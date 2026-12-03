@@ -283,3 +283,10 @@ differentiated parameter update. A zero cosine-trough rate is valid: Adam
 moments advance, parameters stay unchanged before clipping, and clipping still
 runs. Scheduled single-batch updates are available; epoch orchestration,
 validation, progress, collection integration, and UI remain open.
+
+`optimizeFsrsTrainingBatch()` composes one packed batch's Sum weighted BCE and
+batch-scaled L2 gradients with one source-ordered cosine scheduler advancement,
+gradient freeze mask, Adam update, and parameter clipping. Its immutable result
+contains the unmasked gradients, learning rate, clipped parameters, Adam state,
+and scheduler step count for continuation. Batch iteration, epoch/validation
+orchestration, progress, collection integration, and UI remain open.

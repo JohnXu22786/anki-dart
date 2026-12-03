@@ -1754,3 +1754,16 @@ the source initialization, padding, clamp, and branch-selection behavior.
 Gradient calculation for one batch is available; epoch orchestration,
 validation/model selection, optimizer and scheduler advancement, progress,
 collection integration, and UI remain separate.
+
+### Unit 210 — one FSRS training-batch optimization step
+
+`anki_backend_models.optimizeFsrsTrainingBatch()` advances the caller-owned
+cosine scheduler before calculating one packed batch's Sum weighted BCE and
+batch-scaled L2 gradients, then applies the configured freeze masks, one
+Burn-compatible Adam update, and parameter clipping in FSRS 5.2.0 source order.
+Its immutable result carries the objective gradient, scheduled rate, clipped
+parameters, Adam state, and scheduler step count into the next batch. A zero
+rate still advances Adam moments and runs clipping; gradient-validation
+failures retain the source scheduler side effect. A single optimization step
+is available; batch/epoch iteration, validation, progress, collection
+integration, and UI remain open.

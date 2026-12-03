@@ -51,6 +51,21 @@ void main() {
     throw StateError('FSRS training parameter update differs on JavaScript');
   }
 
+  final scheduledUpdate = updateFsrsTrainingParametersForScheduledBatch(
+    FsrsCosineAnnealingLr(tMax: 4, initialLearningRate: 0.03),
+    List<double>.filled(21, 0.5),
+    List<double>.filled(21, 1.0),
+    freezeInitialStability: false,
+    freezeShortTermStability: false,
+    numRelearningSteps: 0,
+  );
+  if (scheduledUpdate.learningRate != 0.03 ||
+      scheduledUpdate.schedulerStepCount != 0 ||
+      scheduledUpdate.state.time != 1 ||
+      scheduledUpdate.parameters.length != 21) {
+    throw StateError('Scheduled FSRS training update differs on JavaScript');
+  }
+
   if (calculateFsrsTrainingIterationCount(
         itemsTotal: 8,
         batchSize: 4,

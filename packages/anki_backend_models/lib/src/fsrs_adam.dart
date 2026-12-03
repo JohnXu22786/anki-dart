@@ -54,6 +54,7 @@ class FsrsAdamStepResult {
 /// with FSRS 5.2.0's beta values and epsilon. Inputs are externally computed
 /// gradients; this helper does not calculate or clip them, and applies no weight
 /// decay. All arithmetic results are rounded to Float32 in operation order.
+/// A zero learning rate advances the Adam moments without changing parameters.
 /// The input lists and optional [state] are never mutated.
 FsrsAdamStepResult stepFsrsAdam(
   List<double> parameters,
@@ -70,11 +71,11 @@ FsrsAdamStepResult stepFsrsAdam(
     throw ArgumentError(
         'Parameters, gradients, and moments must have equal lengths');
   }
-  if (!learningRate.isFinite || learningRate <= 0) {
+  if (!learningRate.isFinite || learningRate < 0) {
     throw ArgumentError.value(
       learningRate,
       'learningRate',
-      'must be finite and positive',
+      'must be finite and nonnegative',
     );
   }
   _validateFinite(parameters, 'parameters');

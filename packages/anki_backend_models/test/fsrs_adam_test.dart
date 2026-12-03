@@ -194,12 +194,21 @@ void main() {
             time: 1, firstMoment: [double.nan], secondMoment: [1]),
         throwsArgumentError,
       );
-      for (final learningRate in [0.0, -0.1, double.nan, double.infinity]) {
+      for (final learningRate in [-0.1, double.nan, double.infinity]) {
         expect(
           () => stepFsrsAdam([1], [1], learningRate: learningRate),
           throwsArgumentError,
         );
       }
+    });
+
+    test('zero learning rate advances moments without changing parameters', () {
+      final result = stepFsrsAdam([1], [2], learningRate: 0);
+
+      expect(result.parameters, [1]);
+      expect(result.state.time, 1);
+      expect(result.state.firstMoment, [closeTo(0.2, 1e-7)]);
+      expect(result.state.secondMoment, [closeTo(0.004, 1e-7)]);
     });
 
     test('returns Float32 rounded immutable parameter and state snapshots', () {

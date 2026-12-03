@@ -252,3 +252,11 @@ one Burn-compatible Adam step, then clip the updated parameters using the
 short-term setting and relearning-step count. This handles already-computed
 gradients only; gradient calculation, the training loop, validation, progress,
 collection integration, and UI remain open.
+
+`updateFsrsTrainingParametersForScheduledBatch()` advances a caller-owned
+`FsrsCosineAnnealingLr` once and applies that scheduled rate to one already-
+differentiated parameter update. A zero cosine-trough rate is valid: Adam
+moments advance, parameters stay unchanged before clipping, and clipping still
+runs. Scheduled single-batch updates are available; gradient calculation,
+epoch orchestration, validation, progress, collection integration, and UI
+remain open.

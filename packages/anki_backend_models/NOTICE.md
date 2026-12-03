@@ -571,3 +571,14 @@ Validation, best-model selection orchestration, outer epoch lifecycle,
 collection integration, and UI remain caller-owned. The upstream FSRS crate is
 Copyright Open Spaced Repetition and licensed under BSD-3-Clause; see
 `LICENSES/BSD-3-Clause-FSRS.txt`.
+
+`runFsrsTrainingLoop()` adapts the source-ordered outer multi-epoch loop in
+`fsrs-5.2.0/src/training.rs::train()`, composing the separately documented
+training/validation epoch helper while preserving parameter, optimizer,
+scheduler, progress, and best-model carry-forward. It also preserves the source
+interruption check timing and `FSRSError::Interrupted` outcome. Model
+initialization, data preparation, loader and scheduler creation, progress locks
+and async cancellation publication, collection integration, and UI remain
+outside this helper. The upstream FSRS crate is Copyright Open Spaced
+Repetition and licensed under BSD-3-Clause; see
+`LICENSES/BSD-3-Clause-FSRS.txt`.

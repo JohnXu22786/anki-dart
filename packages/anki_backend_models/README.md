@@ -267,6 +267,18 @@ loader RNG, while validation interruption preserves partial loss and selection.
 The outer multi-epoch loop, progress locks and async cancellation publication,
 collection integration, and UI remain separate.
 
+`runFsrsTrainingLoop()` runs the source-ordered outer epoch loop over initialized
+parameters, caller-owned seeded loaders, and a caller-owned scheduler. It carries
+training parameters, Adam state, progress, and best-model selection across
+epochs, and returns an immutable final snapshot with attempted/completed epoch
+counts and an explicit interrupted outcome corresponding to
+`FSRSError::Interrupted`. Training interruption skips that epoch's validation;
+validation interruption does not block the next epoch from starting, where its
+first training batch is updated before the shared abort state is checked. Model
+initialization and early returns, data preparation, optimizer/scheduler setup,
+loader creation, progress locks and async cancellation publication, collection
+integration, and UI remain separate.
+
 `calculateFsrsTrainingIterationCount()` projects the FSRS 5.2.0 training
 iteration count from item, batch, and epoch totals, preserving the source's
 extra batch slot for empty datasets and exact batch multiples. It does not

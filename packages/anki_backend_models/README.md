@@ -335,3 +335,12 @@ weighted items. Loader and scheduler construction, invoking the Unit214
 training loop, optimizer construction, progress completion,
 optimized-parameter post-processing, collection integration, and UI remain
 separate caller-owned steps.
+
+`prepareFsrsOptimizerRunSetup()` composes optimizer-branch input preparation
+with FSRS 5.2.0 model initialization, standard deviations, stable review-length
+batch packing, separate seeded training and validation loaders, the cosine
+scheduler, initial progress, and the initial best-model snapshot. It accepts
+only `FsrsOptimizerTrainingInputPreparation`; the default and initialized
+early-return branches remain separate. Invoking Unit214's training loop,
+progress completion/errors, optimized-parameter post-processing, collection
+integration, and UI remain subsequent work.

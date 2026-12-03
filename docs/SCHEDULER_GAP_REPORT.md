@@ -1848,3 +1848,20 @@ integration, and UI remain separate.
 The source is FSRS 5.2.0 (`training.rs` SHA-256
 `9d69b14b82145f1c562d355dcfdcda56ec9da7b6e9da69db1c5ab4c12645214f`; crate
 SHA-256 `cab5f80c16d1d07e492a6828478ecb9f379f142ba6f19fa3b7955edd180ddc2e`).
+
+### Unit 216 — source-ordered FSRS optimizer-run setup
+
+`prepareFsrsOptimizerRunSetup()` accepts only Unit215's optimizer preparation
+result and prepares the FSRS 5.2.0 `train()` arguments: Float32 model
+parameters and standard deviations, stable 512-item batches, independent
+training and validation loader shuffle streams seeded with 2023, the cosine
+scheduler from the exact iteration-count helper, initial progress, and the
+initialized model as the initial infinite-loss best snapshot. Empty retained
+optimizer input remains valid. Defaults and initialized early returns are not
+conflated with optimizer setup. Invoking Unit214's loop, progress
+completion/errors, optimized-parameter post-processing, collection
+integration, and UI remain subsequent work.
+
+The source is FSRS 5.2.0 (`training.rs` SHA-256
+`9d69b14b82145f1c562d355dcfdcda56ec9da7b6e9da69db1c5ab4c12645214f`; crate
+SHA-256 `cab5f80c16d1d07e492a6828478ecb9f379f142ba6f19fa3b7955edd180ddc2e`).

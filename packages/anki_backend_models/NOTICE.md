@@ -556,6 +556,14 @@ realistic training-count ranges; the Dart projection uses Dart integer
 arithmetic. The upstream FSRS crate is Copyright Open Spaced Repetition and
 licensed under BSD-3-Clause; see `LICENSES/BSD-3-Clause-FSRS.txt`.
 
+`prepareFsrsOptimizerRunSetup()` composes optimizer input with the model,
+batcher, seeded loaders, scheduler, and initial progress/best snapshot setup
+from FSRS 5.2.0 `src/training.rs::compute_parameters()` and `train()`. The
+source hashes are recorded in `SOURCE.sha256` and
+`THIRD_PARTY_SOURCE.sha256`. The upstream FSRS crate is Copyright Open Spaced
+Repetition and licensed under BSD-3-Clause; see
+`LICENSES/BSD-3-Clause-FSRS.txt`.
+
 `stepFsrsAdam()` adapts the pure vector update in `AdaptiveMomentum::transform()`
 and `Adam::step()` from Burn 0.17.1 `burn-core/src/optim/adam.rs`, using the
 beta values and epsilon configured by FSRS 5.2.0. The pinned Adam source and

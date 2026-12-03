@@ -598,3 +598,10 @@ stability-initialization, parameter-selection, recency-weight, and sequence-
 filter helpers without copying their algorithms. The upstream FSRS crate is
 Copyright Open Spaced Repetition and licensed under BSD-3-Clause; see
 `LICENSES/BSD-3-Clause-FSRS.txt`.
+
+`computeFsrsParameters()` composes the source-ordered `compute_parameters()`
+flow from FSRS 5.2.0 `src/training.rs`, reusing the separately documented
+preparation, optimizer setup, training loop, and post-processing ports. Source
+hashes are recorded in `SOURCE.sha256` and `THIRD_PARTY_SOURCE.sha256`. The
+upstream FSRS crate is Copyright Open Spaced Repetition and licensed under
+BSD-3-Clause; see `LICENSES/BSD-3-Clause-FSRS.txt`.

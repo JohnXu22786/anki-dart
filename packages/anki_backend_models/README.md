@@ -344,3 +344,16 @@ only `FsrsOptimizerTrainingInputPreparation`; the default and initialized
 early-return branches remain separate. Invoking Unit214's training loop,
 progress completion/errors, optimized-parameter post-processing, collection
 integration, and UI remain subsequent work.
+
+`computeFsrsParameters()` composes Unit215 preparation, Unit216 optimizer setup,
+Unit214 training, and optimized-stability post-processing in FSRS 5.2.0 source
+order. Its immutable default, initialized, and optimized results include final
+progress; the optimized result also retains the training-loop snapshot.
+Interruption throws the typed `FsrsTrainingInterrupted` error corresponding to
+`FSRSError::Interrupted`. Per-batch progress callbacks preserve source order.
+The optional completion callback receives one finished snapshot on source
+completion paths, including initialization and optimizer errors and interruption;
+malformed input rejected before progress completion propagates without invoking
+it. Early-return branches finish the supplied initial progress snapshot while
+preserving its splits. Collection IO, persistence and transaction integration,
+cross-platform host APIs, and Reviewer UI remain separate migration areas.

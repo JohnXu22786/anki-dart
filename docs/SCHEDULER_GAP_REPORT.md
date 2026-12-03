@@ -1865,3 +1865,28 @@ integration, and UI remain subsequent work.
 The source is FSRS 5.2.0 (`training.rs` SHA-256
 `9d69b14b82145f1c562d355dcfdcda56ec9da7b6e9da69db1c5ab4c12645214f`; crate
 SHA-256 `cab5f80c16d1d07e492a6828478ecb9f379f142ba6f19fa3b7955edd180ddc2e`).
+
+### Unit 217 — source-ordered FSRS parameter computation
+
+`computeFsrsParameters()` composes Units 215, 216, and 214 with the existing
+optimized-parameter post-processing helper to implement the public pure-Dart
+FSRS 5.2.0 `compute_parameters()` flow. It preserves the default return below
+eight prepared training items, the initialized return when counts match or
+prepared training size is below 64, and constructs optimizer setup only for the
+remaining branch. Optimization passes the setup values to Unit214 exactly
+once and post-processes the best validation model using Unit215's initialization
+rating counts. Immutable discriminated results expose the branch, final
+parameters, and finished progress; the optimized result also exposes the loop
+snapshot. Early returns finish the supplied initial progress and preserve its
+splits. Completion callbacks receive one finished snapshot on source completion
+paths, including initialization/optimizer errors and interruption; malformed
+input errors raised before progress completion propagate without invoking the
+callback. Interruption throws `FsrsTrainingInterrupted` for
+`FSRSError::Interrupted`. NaN behavior is left to the existing post-processing
+helper. Collection IO, persistence and
+transaction integration, cross-platform host APIs, and Reviewer UI remain
+separate migration areas.
+
+The source is FSRS 5.2.0 (`training.rs` SHA-256
+`9d69b14b82145f1c562d355dcfdcda56ec9da7b6e9da69db1c5ab4c12645214f`; crate
+SHA-256 `cab5f80c16d1d07e492a6828478ecb9f379f142ba6f19fa3b7955edd180ddc2e`).

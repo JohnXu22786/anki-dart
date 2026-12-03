@@ -499,6 +499,14 @@ Burn's optimizer. Source hashes are recorded in
 Copyright Open Spaced Repetition and licensed under BSD-3-Clause; see
 `LICENSES/BSD-3-Clause-FSRS.txt`.
 
+`runFsrsValidationPass()` adapts the post-epoch validation batch traversal,
+Float64 loss accumulation, interruption checkpoint, full validation-set
+denominator, and strict best-model decision from the same pinned FSRS 5.2.0
+`src/training.rs::train()` source. The pinned source and crate archive hashes
+are recorded in `SOURCE.sha256` and `THIRD_PARTY_SOURCE.sha256`. The upstream
+FSRS crate is Copyright Open Spaced Repetition and licensed under BSD-3-Clause;
+see `LICENSES/BSD-3-Clause-FSRS.txt`.
+
 `maskFsrsParameterGradients()` adapts the pure vector projections in
 `Model::freeze_initial_stability()` and `Model::free_short_term_stability()`
 from `fsrs-5.2.0/src/training.rs` at the pinned Anki Core commit. It zeroes

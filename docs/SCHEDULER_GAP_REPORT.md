@@ -1780,3 +1780,17 @@ progress. An empty traversal performs no optimizer or callback calls. This
 helper covers one epoch's training side only; validation, best-model selection
 orchestration, outer epoch lifecycle, collection integration, and UI remain
 separate.
+
+### Unit 212 — one source-ordered FSRS validation pass
+
+`runFsrsValidationPass()` adapts the validation portion immediately following
+one epoch in FSRS 5.2.0 `src/training.rs::train()`. Unless the training epoch
+already requested interruption, it consumes exactly one iterator from the
+stateful validation loader and visits its seeded batch order. Each batch's
+Float32 Sum BCE plus batch-scaled L2 objective is accumulated in Float64. The
+optional abort callback is queried after each successfully scored batch; a
+partial pass still divides by the full validation item count before strict
+best-model selection. An empty pass yields NaN and preserves the current best.
+Malformed batches retain iterator and loader RNG consumption. This unit does
+not compose the validation pass with the training epoch or outer multi-epoch
+lifecycle; collection integration and UI also remain separate.

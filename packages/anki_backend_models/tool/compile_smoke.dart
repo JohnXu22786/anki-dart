@@ -37,6 +37,20 @@ void main() {
     throw StateError('FSRS Adam update differs on JavaScript');
   }
 
+  final composedUpdate = updateFsrsTrainingParameters(
+    List<double>.filled(21, 0.5),
+    List<double>.filled(21, 1.0),
+    learningRate: 0.1,
+    freezeInitialStability: true,
+    freezeShortTermStability: false,
+    numRelearningSteps: 0,
+  );
+  if (composedUpdate.state.time != 1 ||
+      composedUpdate.parameters.length != 21 ||
+      composedUpdate.state.firstMoment.take(4).any((value) => value != 0)) {
+    throw StateError('FSRS training parameter update differs on JavaScript');
+  }
+
   if (calculateFsrsTrainingIterationCount(
         itemsTotal: 8,
         batchSize: 4,

@@ -389,6 +389,17 @@ void main() {
       initializedStabilities.ratingCounts[2] != 1) {
     throw StateError('FSRS stability initialization differs on JavaScript');
   }
+  final optimizedParameters = postProcessOptimizedFsrsParameters(
+    [0.5, 1.5, 2.5, 8.5, ...List<double>.filled(17, 1.25)],
+    const {1: 8, 2: 7, 3: 6, 4: 5},
+  );
+  if (optimizedParameters.length != 21 ||
+      optimizedParameters[0] != 0.5 ||
+      optimizedParameters[3] != 8.5 ||
+      optimizedParameters[4] != 1.25) {
+    throw StateError(
+        'FSRS optimized stability post-processing differs on JavaScript');
+  }
 
   final timeSeriesFolds = splitFsrsTrainingItemsByTimeSeries(
     smokeItems,

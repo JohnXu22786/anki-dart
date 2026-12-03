@@ -1108,7 +1108,9 @@ app call-site wiring, and Reviewer UI remain open.
   graduation intervals, deterministic fuzz, and FSRS next states are supplied
   explicitly. Source hashes and AGPL attribution are in the package notice and
   `SOURCE.sha256`.
-- FSRS parameter training.
+- FSRS parameter training, including optimizer/autodiff orchestration. The
+  post-processing of optimized initial stabilities is available through
+  `postProcessOptimizedFsrsParameters()`.
 - FSRS memory-state derivation has a pure per-card model in
   `anki_backend_models.computeFsrsMemoryState()`. It takes ordered revlogs,
   parameters, historical retention, cutoff, and the next-day timestamp as
@@ -1500,6 +1502,15 @@ values from FSRS 5.2.0 initialization examples and average recall, returning the
 retained per-rating item counts. Initial-stability parameter derivation is
 available; optimizer model fitting, time-series evaluation orchestration,
 progress, collection integration, and UI remain open.
+
+### Unit 208 — post-process optimized FSRS initial stabilities
+
+`postProcessOptimizedFsrsParameters()` takes a 21-value optimized Float32
+parameter vector and retained initialization rating counts, removes optimized
+stabilities for ratings without counts, and reuses the FSRS 5.2.0
+initialization smoothing, fill, and clamp logic. It returns four post-processed
+stabilities followed by optimized weights 4–20 as an immutable snapshot.
+Optimizer/autodiff training, collection integration, and UI remain open.
 
 ### Unit 180 — clip FSRS optimizer parameters
 

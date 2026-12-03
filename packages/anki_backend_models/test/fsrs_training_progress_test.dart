@@ -306,4 +306,101 @@ void main() {
       expect(completedAgain.total, original.total);
     });
   });
+  group('FSRS training collector transition', () {
+    FsrsTrainingProgress sourceProgress() => FsrsTrainingProgress(
+          splits: [
+            _split(epoch: 1, epochTotal: 2, itemsProcessed: 1, itemsTotal: 4),
+            _split(epoch: 2, epochTotal: 3, itemsProcessed: 2, itemsTotal: 5),
+          ],
+          finished: true,
+        );
+
+    FsrsTrainingProgressCollectorTransition transition(
+      FsrsTrainingProgress progress, {
+      required bool abortRequested,
+    }) =>
+        transitionFsrsTrainingProgressCollector(
+          progress: progress,
+          splitIndex: 1,
+          epoch: 3,
+          epochTotal: 4,
+          itemsProcessed: 3,
+          itemsTotal: 6,
+          abortRequested: abortRequested,
+        );
+
+    test('without abort, replaces only the selected split', () {
+      final original = sourceProgress();
+
+      final result = transition(original, abortRequested: false);
+
+      expect(result.shouldInterrupt, isFalse);
+      expect(result.progress.finished, isTrue);
+      expect(result.progress.splits, hasLength(2));
+      expect(result.progress.splits[0], same(original.splits[0]));
+      expect(result.progress.splits[1].epoch, 3);
+      expect(result.progress.splits[1].epochTotal, 4);
+      expect(result.progress.splits[1].itemsProcessed, 3);
+      expect(result.progress.splits[1].itemsTotal, 6);
+      expect(original.splits[1].epoch, 2);
+    });
+
+    test('with abort, returns the updated snapshot before interruption', () {
+      final original = sourceProgress();
+
+      final result = transition(original, abortRequested: true);
+
+      expect(result.shouldInterrupt, isTrue);
+      expect(result.progress.splits[1].epoch, 3);
+      expect(result.progress.splits[1].epochTotal, 4);
+      expect(result.progress.splits[1].itemsProcessed, 3);
+      expect(result.progress.splits[1].itemsTotal, 6);
+      expect(result.progress.finished, isTrue);
+    });
+
+    test('returns immutable snapshots without changing caller-owned state', () {
+      final original = sourceProgress();
+
+      final result = transition(original, abortRequested: false);
+
+      expect(result.progress, isNot(same(original)));
+      expect(() => result.progress.splits.clear(), throwsUnsupportedError);
+      expect(
+        () => result.progress.splits[0] = original.splits[1],
+        throwsUnsupportedError,
+      );
+      expect(original.splits[1].epoch, 2);
+      expect(original.splits[1].itemsTotal, 5);
+      expect(original.finished, isTrue);
+    });
+
+    test('propagates existing split index and count validation errors', () {
+      final original = sourceProgress();
+      expect(
+        () => transitionFsrsTrainingProgressCollector(
+          progress: original,
+          splitIndex: -1,
+          epoch: 3,
+          epochTotal: 4,
+          itemsProcessed: 3,
+          itemsTotal: 6,
+          abortRequested: true,
+        ),
+        throwsRangeError,
+      );
+      expect(
+        () => transitionFsrsTrainingProgressCollector(
+          progress: original,
+          splitIndex: 1,
+          epoch: -1,
+          epochTotal: 4,
+          itemsProcessed: 3,
+          itemsTotal: 6,
+          abortRequested: true,
+        ),
+        throwsArgumentError,
+      );
+      expect(original.splits[1].epoch, 2);
+    });
+  });
 }

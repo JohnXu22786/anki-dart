@@ -1724,3 +1724,12 @@ moments advance, parameters stay unchanged before clipping, and clipping still
 runs. Scheduled single-batch parameter updates are available; gradient
 calculation, epoch orchestration, validation, progress, collection integration,
 and UI remain open.
+
+### Unit 207 — FSRS collector progress and abort projection
+
+`transitionFsrsTrainingProgressCollector()` first replaces the selected split's
+progress counts, then returns whether the supplied abort snapshot requests an
+interruption, matching FSRS 5.2.0 `ProgressCollector::render_train()` ordering.
+This immutable value transition leaves mutex/lock ownership, shared abort
+publication, `TrainingInterrupter` control, callback delivery, training
+lifecycle, collection integration, and UI with the caller.

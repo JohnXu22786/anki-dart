@@ -38,7 +38,7 @@ void main() {
 
       final result = postProcessOptimizedFsrsParameters(
         parameters,
-        {2: 3, 4: 1},
+        {1: 0, 2: 3, 3: 0, 4: 1},
       );
 
       // FSRS 5.2.0's two-rating (2, 4) geometric interpolation and f32
@@ -91,6 +91,10 @@ void main() {
       );
       expect(
         () => postProcessOptimizedFsrsParameters(parameters, {}),
+        throwsA(isA<StateError>()),
+      );
+      expect(
+        () => postProcessOptimizedFsrsParameters(parameters, {1: 0, 2: 0}),
         throwsA(isA<StateError>()),
       );
       expect(

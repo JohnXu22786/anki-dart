@@ -136,8 +136,8 @@ FsrsStabilityParameters initializeFsrsStabilityParameters(
 ///
 /// The vector must contain exactly 21 Float32 parameters. Its first four
 /// values are the optimized initial stabilities for ratings 1 through 4;
-/// values without a matching [ratingCounts] entry are removed before the same
-/// smoothing, filling, and clamping used during initialization. The output is
+/// values without a positive matching [ratingCounts] entry are removed before
+/// the same smoothing, filling, and clamping used during initialization. The output is
 /// an immutable Float32 snapshot with the resulting four stabilities followed
 /// by the original optimized weights at indexes 4 through 20. Caller inputs
 /// are not modified.
@@ -180,7 +180,7 @@ List<double> postProcessOptimizedFsrsParameters(
   final stabilityByRating = <int, double>{};
   for (var index = 0; index < 4; index++) {
     final rating = index + 1;
-    if (ratingCounts.containsKey(rating)) {
+    if ((ratingCounts[rating] ?? 0) > 0) {
       stabilityByRating[rating] = parameters[index];
     }
   }

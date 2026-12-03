@@ -1507,7 +1507,7 @@ progress, collection integration, and UI remain open.
 
 `postProcessOptimizedFsrsParameters()` takes a 21-value optimized Float32
 parameter vector and retained initialization rating counts, removes optimized
-stabilities for ratings without counts, and reuses the FSRS 5.2.0
+stabilities for ratings without positive counts, and reuses the FSRS 5.2.0
 initialization smoothing, fill, and clamp logic. It returns four post-processed
 stabilities followed by optimized weights 4–20 as an immutable snapshot.
 Optimizer/autodiff training, collection integration, and UI remain open.

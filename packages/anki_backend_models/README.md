@@ -203,9 +203,10 @@ pure initialization helper.
 
 `postProcessOptimizedFsrsParameters()` projects the 21-value optimized vector
 by smoothing and filling its four initial stabilities with the retained
-initialization rating counts, then preserves optimized weights 4–20. It shares
-the initialization smoothing and Float32 operation order; optimizer training,
-collection integration, and UI remain outside this helper.
+initialization rating counts, treating absent and zero-count ratings as
+unobserved, then preserves optimized weights 4–20. It shares the initialization
+smoothing and Float32 operation order; optimizer training, collection
+integration, and UI remain outside this helper.
 
 `calculateFsrsBinaryCrossEntropy()` ports FSRS 5.2.0's weighted binary
 cross-entropy reduction with Burn's Mean, Sum, and Auto modes and Float32

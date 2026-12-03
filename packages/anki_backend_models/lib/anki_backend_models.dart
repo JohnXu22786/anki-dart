@@ -75,3 +75,4 @@ export 'src/fsrs_best_model_selection.dart';
 export 'src/fsrs_validation_model_selection.dart';
 export 'src/fsrs_validation_pass.dart';
 export 'src/fsrs_training_validation_epoch.dart';
+export 'src/fsrs_training_loop.dart';

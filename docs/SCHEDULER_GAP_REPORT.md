@@ -1809,3 +1809,27 @@ selection and partial-pass interruption behavior. Errors propagate without
 rolling back iterator, scheduler, or Adam side effects. This composes one pair
 of phases only; the outer multi-epoch loop, progress locks and async
 cancellation publication, collection integration, and UI remain separate.
+
+### Unit 214 — source-ordered multi-epoch FSRS training loop
+
+`runFsrsTrainingLoop()` ports the outer `for epoch in 1..=num_epochs` loop in
+FSRS 5.2.0 `src/training.rs::train()`, invoking Unit 213 once per attempted
+epoch and carrying parameters, Adam state, scheduler advancement, progress, and
+best-model selection forward. It accepts initialized state, caller-owned
+training and validation loaders, scheduler, split/progress snapshot, and
+callbacks; it does not initialize a model, create loaders, seed RNG, or
+configure the scheduler. Training interruption exits immediately and skips
+validation. Validation interruption does not trigger an outer pre-epoch check:
+the next epoch starts, and its first training batch is updated before the
+shared, latched abort state is observed by the post-update callback. A final
+validation interruption returns the explicit `FSRSError::Interrupted` outcome.
+Zero epochs preserve supplied state and consume no loader permutations. The
+result is immutable and reports best model, last training state, attempted and
+completed epoch counts, scheduler steps, and outcome. Exceptions propagate
+without rolling back loader, scheduler, or optimizer side effects. Model
+initialization and early returns, data preparation, progress locks/async
+cancellation publication, collection integration, and UI remain separate.
+
+The source is FSRS 5.2.0 (`training.rs` SHA-256
+`9d69b14b82145f1c562d355dcfdcda56ec9da7b6e9da69db1c5ab4c12645214f`; crate
+SHA-256 `cab5f80c16d1d07e492a6828478ecb9f379f142ba6f19fa3b7955edd180ddc2e`).

@@ -93,6 +93,50 @@ FsrsTrainingProgress updateFsrsTrainingProgressSplit({
   );
 }
 
+/// Immutable value result of projecting one FSRS training collector callback.
+class FsrsTrainingProgressCollectorTransition {
+  const FsrsTrainingProgressCollectorTransition({
+    required this.progress,
+    required this.shouldInterrupt,
+  });
+
+  /// The updated progress snapshot produced before checking interruption.
+  final FsrsTrainingProgress progress;
+
+  /// Whether the caller should request interruption after publishing progress.
+  final bool shouldInterrupt;
+}
+
+/// Projects the value-level transition from one FSRS training callback.
+///
+/// Replaces the selected split's counts before returning the abort snapshot,
+/// matching FSRS 5.2.0 `ProgressCollector::render_train()` ordering. Mutex or
+/// lock ownership, shared abort publication, `TrainingInterrupter.stop()`,
+/// callback delivery, and host lifecycle remain the caller's responsibility.
+FsrsTrainingProgressCollectorTransition
+    transitionFsrsTrainingProgressCollector({
+  required FsrsTrainingProgress progress,
+  required int splitIndex,
+  required int epoch,
+  required int epochTotal,
+  required int itemsProcessed,
+  required int itemsTotal,
+  required bool abortRequested,
+}) {
+  final updatedProgress = updateFsrsTrainingProgressSplit(
+    progress: progress,
+    splitIndex: splitIndex,
+    epoch: epoch,
+    epochTotal: epochTotal,
+    itemsProcessed: itemsProcessed,
+    itemsTotal: itemsTotal,
+  );
+  return FsrsTrainingProgressCollectorTransition(
+    progress: updatedProgress,
+    shouldInterrupt: abortRequested,
+  );
+}
+
 /// Returns a new progress snapshot with [FsrsTrainingProgress.finished] set.
 ///
 /// Split values and their order are preserved. The supplied [progress] is not

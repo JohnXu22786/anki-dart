@@ -76,6 +76,13 @@ batch values using the next permutation in that stream. Training epochs,
 optimization, evaluation orchestration, collection integration, and UI remain
 caller-owned.
 
+`transitionFsrsTrainingProgressCollector()` replaces the selected split's
+progress counts and returns the caller-supplied abort snapshot afterward,
+matching FSRS 5.2.0 collector update-before-abort ordering. The value transition
+is immutable; lock ownership, shared abort publication, interrupter control,
+callback delivery, training lifecycle, collection integration, and UI remain
+caller-owned.
+
 `splitFsrsTrainingItemsByTimeSeries()` creates immutable expanding-window
 training and validation folds from FSRS training items already ordered by
 review timestamp, matching FSRS 5.2.0 segment boundaries. It preserves item

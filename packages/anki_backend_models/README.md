@@ -326,3 +326,12 @@ abort callback and returns the final parameters, optimizer state, scheduler
 count, and interruption status. Epoch progress counts batches traversed.
 Validation, best-model selection orchestration, outer epoch lifecycle,
 collection integration, and UI remain separate.
+
+`prepareFsrsTrainingInput()` composes FSRS 5.2.0 training-data preparation,
+average recall, stability initialization, early-return parameter selection,
+and optimizer-item recency weighting in source order. Its immutable result
+distinguishes default parameters, initialized parameters, and optimizer-ready
+weighted items. Loader and scheduler construction, invoking the Unit214
+training loop, optimizer construction, progress completion,
+optimized-parameter post-processing, collection integration, and UI remain
+separate caller-owned steps.

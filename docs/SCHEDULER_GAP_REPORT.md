@@ -1830,6 +1830,21 @@ without rolling back loader, scheduler, or optimizer side effects. Model
 initialization and early returns, data preparation, progress locks/async
 cancellation publication, collection integration, and UI remain separate.
 
+### Unit 215 — source-ordered FSRS training-input preparation
+
+`prepareFsrsTrainingInput()` composes the FSRS 5.2.0 `compute_parameters()`
+preparation stages through, but not including, `train()`. It prepares and
+outlier-filters data, calculates average recall from the retained training
+items, and returns default parameters below eight items without initializing
+stabilities. Otherwise it derives initialization stabilities and rating
+counts, builds the initialized 21-value vector, and applies the Unit 202 branch
+selection. Only the optimizer branch assigns recency weights and filters
+histories longer than 64, preserving input order and item identity. The result
+is immutable and uses distinct default, initialized, and optimizer variants.
+Loader, scheduler, and optimizer construction, invoking Unit214's training
+loop, progress completion, optimized-parameter post-processing, collection
+integration, and UI remain separate.
+
 The source is FSRS 5.2.0 (`training.rs` SHA-256
 `9d69b14b82145f1c562d355dcfdcda56ec9da7b6e9da69db1c5ab4c12645214f`; crate
 SHA-256 `cab5f80c16d1d07e492a6828478ecb9f379f142ba6f19fa3b7955edd180ddc2e`).

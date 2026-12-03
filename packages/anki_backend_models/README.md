@@ -251,6 +251,14 @@ composes that loss with best-model selection in one immutable result. Training,
 gradient calculation, progress, collection integration, and UI remain outside
 this step.
 
+`runFsrsValidationPass()` consumes one iterator from the validation loader's
+seeded stream, accumulates each Float32 Sum BCE plus batch-scaled L2 objective
+in Float64, checks interruption after each scored batch, and divides even a
+partial pass by the full validation item count before strict best-model
+selection. An interruption already requested after the training epoch skips
+iterator creation and selection. Composition with the training epoch, the
+outer multi-epoch lifecycle, collection integration, and UI remain separate.
+
 `calculateFsrsTrainingIterationCount()` projects the FSRS 5.2.0 training
 iteration count from item, batch, and epoch totals, preserving the source's
 extra batch slot for empty datasets and exact batch multiples. It does not

@@ -11,9 +11,16 @@ import 'fsrs_training_batch_shuffle.dart';
 class FsrsTrainingBatchLoader {
   FsrsTrainingBatchLoader(List<FsrsTrainingBatch> batches, BigInt seed)
       : _batches = List.unmodifiable(batches),
+        totalItemCount = batches.fold<int>(
+          0,
+          (count, batch) => count + batch.deltaTs.length,
+        ),
         _shuffle = FsrsTrainingBatchShuffle(seed);
 
   final List<FsrsTrainingBatch> _batches;
+
+  /// Number of validation or training items represented by these batches.
+  final int totalItemCount;
   final FsrsTrainingBatchShuffle _shuffle;
 
   /// Returns a new traversal using the next permutation in the seeded stream.

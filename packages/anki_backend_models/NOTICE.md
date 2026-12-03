@@ -487,6 +487,18 @@ parameters, or alter scheduler inference. The upstream FSRS crate is Copyright
 Open Spaced Repetition and licensed under BSD-3-Clause; see
 `LICENSES/BSD-3-Clause-FSRS.txt`.
 
+`calculateFsrsTrainingBatchGradients()` differentiates `Model::forward_classification()`
+and `Model::l2_regularization()` from `fsrs-5.2.0/src/training.rs` through the
+sequence-major model operations in `fsrs-5.2.0/src/model.rs`. Its reverse-mode
+Float32 tape follows the source branch selections for initialization, padding,
+clamping, and stability selection, including the strict comparison behavior
+that keeps the original input gradient at equality for the source `clamp_min`
+and failure masks. It returns the unmasked parameter gradient without advancing
+Burn's optimizer. Source hashes are recorded in
+`SOURCE.sha256` and `THIRD_PARTY_SOURCE.sha256`. The upstream FSRS crate is
+Copyright Open Spaced Repetition and licensed under BSD-3-Clause; see
+`LICENSES/BSD-3-Clause-FSRS.txt`.
+
 `maskFsrsParameterGradients()` adapts the pure vector projections in
 `Model::freeze_initial_stability()` and `Model::free_short_term_stability()`
 from `fsrs-5.2.0/src/training.rs` at the pinned Anki Core commit. It zeroes

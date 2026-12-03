@@ -218,8 +218,14 @@ orchestration.
 `calculateFsrsTrainingBatchObjective()` composes the Sum-reduced weighted BCE
 from already-computed retrievabilities with the batch-scaled L2 parameter
 penalty, preserving the final Float32 addition from FSRS 5.2.0 training. It is
-a scalar objective only; gradients, optimizer updates, and training loops
-remain outside this helper.
+a scalar objective only; gradient calculation, optimizer updates, and training
+loops are separate helpers.
+
+`calculateFsrsTrainingBatchGradients()` differentiates the pinned FSRS 5.2.0
+Sum weighted BCE and batch-scaled L2 objective through the sequence-major
+training model, returning an immutable Float32 gradient vector. It preserves
+the model's selection, padding, and clamp branches and does not apply gradient
+masks, advance an optimizer or scheduler, or run a training loop.
 
 `predictFsrsTrainingBatchRetrievability()` adapts `Model::{forward,step,
 power_forgetting_curve}` from `fsrs-5.2.0/src/model.rs` as called by
@@ -275,6 +281,5 @@ collection integration, and UI remain open.
 `FsrsCosineAnnealingLr` once and applies that scheduled rate to one already-
 differentiated parameter update. A zero cosine-trough rate is valid: Adam
 moments advance, parameters stay unchanged before clipping, and clipping still
-runs. Scheduled single-batch updates are available; gradient calculation,
-epoch orchestration, validation, progress, collection integration, and UI
-remain open.
+runs. Scheduled single-batch updates are available; epoch orchestration,
+validation, progress, collection integration, and UI remain open.

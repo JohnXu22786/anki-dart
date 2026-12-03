@@ -582,3 +582,11 @@ and async cancellation publication, collection integration, and UI remain
 outside this helper. The upstream FSRS crate is Copyright Open Spaced
 Repetition and licensed under BSD-3-Clause; see
 `LICENSES/BSD-3-Clause-FSRS.txt`.
+
+`prepareFsrsTrainingInput()` adapts the data preparation and parameter branch
+selection stages of `fsrs-5.2.0/src/training.rs::compute_parameters()` before
+`train()`. It composes the separately documented training-data, average-recall,
+stability-initialization, parameter-selection, recency-weight, and sequence-
+filter helpers without copying their algorithms. The upstream FSRS crate is
+Copyright Open Spaced Repetition and licensed under BSD-3-Clause; see
+`LICENSES/BSD-3-Clause-FSRS.txt`.

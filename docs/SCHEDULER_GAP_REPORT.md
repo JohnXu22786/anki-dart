@@ -1676,6 +1676,16 @@ candidate losses preserve the existing snapshot, matching Rust floating-point
 comparison semantics. Best-model selection is available while training-loop
 orchestration, autodiff, collection integration, and UI remain open.
 
+### Unit 206 — compose validation scoring and best-model selection
+
+`composeFsrsValidationModelSelection()` scores candidate parameters over
+caller-ordered validation batches with the Unit 200 loss helper, then applies
+Unit 201's strict best-model selection and returns the loss, selected immutable
+snapshot, and candidate-selection status. Empty validation retains the current
+best through the source-compatible NaN comparison. One validation-and-best-
+selection step is available; training, gradient calculation, progress,
+collection integration, and UI remain open.
+
 ### Unit 202 — FSRS training early-return parameter selection
 
 `selectFsrsTrainingParameters()` applies the pinned FSRS 5.2.0 branch order to

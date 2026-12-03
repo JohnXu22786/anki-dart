@@ -854,6 +854,37 @@ void main() {
       training.items.single.reviews.last.rating != 4) {
     throw StateError('FSRS training-item projection differs on JavaScript');
   }
+  final optimizerInput = FsrsOptimizerTrainingInputPreparation(
+    averageRecall: 1,
+    trainingItemCount: 1,
+    initializationItemCount: 0,
+    initialStabilities: const [1, 2, 3, 4],
+    initializationRatingCounts: const {},
+    initializedParameters: const [1, 2, 3, 4],
+    weightedTrainingItems: [
+      WeightedFsrsTrainingItem(
+        item: FsrsTrainingItem(
+          reviews: const [
+            FsrsTrainingReview(rating: 3, deltaT: 0),
+            FsrsTrainingReview(rating: 3, deltaT: 2),
+          ],
+        ),
+        weight: 1,
+      ),
+    ],
+    weightedItemCountBeforeMaxHistoryFilter: 1,
+  );
+  final optimizerRunSetup = prepareFsrsOptimizerRunSetup(
+    optimizerInput,
+    enableShortTerm: false,
+  );
+  if (optimizerRunSetup.totalSize != 1 ||
+      optimizerRunSetup.parameters.length != 21 ||
+      optimizerRunSetup.parameters.sublist(17, 20).any((value) => value != 0) ||
+      optimizerRunSetup.scheduler.tMax != 5 ||
+      optimizerRunSetup.progress.finished) {
+    throw StateError('FSRS optimizer run setup differs on JavaScript');
+  }
   final queue = LearningQueue(
     nowSecs: 100,
     learningCutoffSecs: 100,

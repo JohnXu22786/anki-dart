@@ -1695,3 +1695,12 @@ to the training model's maximum history length (default 64), preserving input
 order and weighted item identity. This filter is available as a pure model
 helper; training orchestration, optimizer/autodiff, evaluation, collection
 integration, and UI remain open.
+
+### Unit 204 — compose one FSRS training parameter update
+
+`updateFsrsTrainingParameters()` applies the pinned FSRS 5.2.0 update order to
+an exact 21-value parameter and gradient vector: configured initial-stability
+and short-term gradient freezes, one Burn-compatible Adam step, then parameter
+clipping using the relearning-step count and short-term setting. One already-
+differentiated update is available; gradient calculation, the training loop,
+validation, progress reporting, collection integration, and UI remain open.

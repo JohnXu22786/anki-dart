@@ -245,3 +245,10 @@ immutable moment state, and returns Float32-rounded parameters and new state.
 It does not calculate gradients, clip them, apply weight decay, or run training.
 Burn's `burn-core` crate is dual licensed under Apache-2.0 and MIT; see
 `LICENSES/Apache-2.0-Burn.txt` and `LICENSES/MIT-Burn.txt`.
+
+`updateFsrsTrainingParameters()` composes one FSRS 5.2.0 training update in
+source order: apply initial-stability and short-term gradient freezes, perform
+one Burn-compatible Adam step, then clip the updated parameters using the
+short-term setting and relearning-step count. This handles already-computed
+gradients only; gradient calculation, the training loop, validation, progress,
+collection integration, and UI remain open.

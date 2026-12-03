@@ -508,6 +508,14 @@ evaluation orchestration, progress, collection integration, and UI remain
 outside its scope. The upstream FSRS crate is Copyright Open Spaced Repetition
 and licensed under BSD-3-Clause; see `LICENSES/BSD-3-Clause-FSRS.txt`.
 
+`composeFsrsValidationModelSelection()` composes the `train()` validation
+scoring and strict best-snapshot comparison from `fsrs-5.2.0/src/training.rs`.
+It delegates scoring and comparison to the separately documented Unit 200 and
+Unit 201 helpers, preserves caller batch order and empty-validation NaN
+behavior, and does not perform training or gradient calculation. The upstream
+FSRS crate is Copyright Open Spaced Repetition and licensed under BSD-3-Clause;
+see `LICENSES/BSD-3-Clause-FSRS.txt`.
+
 `calculateFsrsTrainingIterationCount()` adapts the iteration count expression
 in `train()` from `fsrs-5.2.0/src/training.rs` at the pinned Anki Core commit.
 It preserves the source operation order, including its extra batch slot.

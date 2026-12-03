@@ -225,7 +225,11 @@ outside this helper.
 parameter values. `selectFsrsBestModel()` returns a new snapshot, replacing the
 current best only when the candidate loss is strictly lower. Callers supply
 already-computed parameters and validation losses; equal, worse, and NaN
-candidate losses preserve the current best.
+candidate losses preserve the current best. `composeFsrsValidationModelSelection()`
+scores candidate parameters across caller-ordered validation batches and
+composes that loss with best-model selection in one immutable result. Training,
+gradient calculation, progress, collection integration, and UI remain outside
+this step.
 
 `calculateFsrsTrainingIterationCount()` projects the FSRS 5.2.0 training
 iteration count from item, batch, and epoch totals, preserving the source's

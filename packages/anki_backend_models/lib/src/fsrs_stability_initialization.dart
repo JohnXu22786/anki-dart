@@ -132,6 +132,69 @@ FsrsStabilityParameters initializeFsrsStabilityParameters(
   );
 }
 
+/// Post-processes the optimized FSRS 5.2.0 parameter vector.
+///
+/// The vector must contain exactly 21 Float32 parameters. Its first four
+/// values are the optimized initial stabilities for ratings 1 through 4;
+/// values without a positive matching [ratingCounts] entry are removed before
+/// the same smoothing, filling, and clamping used during initialization. The output is
+/// an immutable Float32 snapshot with the resulting four stabilities followed
+/// by the original optimized weights at indexes 4 through 20. Caller inputs
+/// are not modified.
+///
+/// Infinite parameters and negative rating counts are rejected. NaN values
+/// retain FSRS Core's behavior and are not rejected here. If no rating has a
+/// retained count, a [StateError] is thrown.
+List<double> postProcessOptimizedFsrsParameters(
+  List<double> optimizedParameters,
+  Map<int, int> ratingCounts,
+) {
+  if (optimizedParameters.length != 21) {
+    throw ArgumentError.value(
+      optimizedParameters.length,
+      'optimizedParameters.length',
+      'must be 21',
+    );
+  }
+  for (final entry in ratingCounts.entries) {
+    if (entry.value < 0) {
+      throw ArgumentError.value(
+        entry.value,
+        'ratingCounts[${entry.key}]',
+        'must not be negative',
+      );
+    }
+  }
+
+  final parameters = Float32List.fromList(optimizedParameters);
+  for (var index = 0; index < parameters.length; index++) {
+    if (parameters[index].isInfinite) {
+      throw ArgumentError.value(
+        parameters[index],
+        'optimizedParameters[$index]',
+        'must not be infinite',
+      );
+    }
+  }
+
+  final stabilityByRating = <int, double>{};
+  for (var index = 0; index < 4; index++) {
+    final rating = index + 1;
+    if ((ratingCounts[rating] ?? 0) > 0) {
+      stabilityByRating[rating] = parameters[index];
+    }
+  }
+  final stabilities = _smoothAndFill(
+    stabilityByRating,
+    ratingCounts,
+    _float32Rounder(),
+  );
+  return List<double>.unmodifiable([
+    ...stabilities,
+    ...parameters.skip(4),
+  ]);
+}
+
 double _searchStability(
   List<MapEntry<int, List<int>>> summaries,
   double averageRecallF32,

@@ -1744,3 +1744,13 @@ interruption, matching FSRS 5.2.0 `ProgressCollector::render_train()` ordering.
 This immutable value transition leaves mutex/lock ownership, shared abort
 publication, `TrainingInterrupter` control, callback delivery, training
 lifecycle, collection integration, and UI with the caller.
+
+### Unit 209 — FSRS training batch objective gradients
+
+`calculateFsrsTrainingBatchGradients()` differentiates the pinned FSRS 5.2.0
+Sum weighted BCE and batch-scaled L2 objective through the sequence-major
+training model. It returns an immutable Float32 gradient vector and preserves
+the source initialization, padding, clamp, and branch-selection behavior.
+Gradient calculation for one batch is available; epoch orchestration,
+validation/model selection, optimizer and scheduler advancement, progress,
+collection integration, and UI remain separate.

@@ -32,11 +32,11 @@ void main() {
       expect(result, hasLength(3));
       expect(
         result,
-        [0.8388614058494568, 0.9450342655181885, 0.9397124648094177],
+        [0.8388614058494568, 0.9450342655181885, 0.8007699847221375],
       );
     });
 
-    test('preserves the zero initial state for empty history', () {
+    test('preserves an absent state only when there are no history rows', () {
       final batch = FsrsTrainingBatch(
         timeHistories: const [],
         ratingHistories: const [],
@@ -75,13 +75,13 @@ void main() {
         labels: const [1, 1],
         weights: const [1, 1],
       );
-      // A padded column with no prior reviews keeps the zero initial state.
+      // The source step clamps zero state before applying the padding mask.
       expect(
         predictFsrsTrainingBatchRetrievability(
           paddedEmptyHistoryBatch,
           parameters,
         ),
-        [isNaN, 1],
+        [1, 1],
       );
     });
 

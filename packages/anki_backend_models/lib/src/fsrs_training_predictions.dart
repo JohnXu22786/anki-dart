@@ -14,7 +14,7 @@ const _difficultyMax = 10.0;
 /// training batch using exactly 21 FSRS 5.2.0 training parameters.
 ///
 /// History rows are processed in sequence-major order and padding rating zero
-/// retains the clamped state. The immutable Float32 result is suitable for
+/// selects the clamped prior state. The immutable Float32 result is suitable for
 /// composition with [calculateFsrsBinaryCrossEntropy]; this function applies
 /// no loss/reduction or optimizer step and does not affect scheduler inference.
 /// With no history, the source model's zero initial stability is preserved.
@@ -139,17 +139,12 @@ List<double> predictFsrsTrainingBatchRetrievability(
         );
       }
       if (rating == 0) {
-        // Padding preserves the current state, including its zero initial
-        // value, rather than initializing a card from a padded row.
-        newS = stability[item] == 0 ? stability[item] : lastS;
-        newD = difficulty[item] == 0 ? difficulty[item] : lastD;
+        // The source step selects the already-clamped prior state for padding.
+        newS = lastS;
+        newD = lastD;
       }
-      stability[item] = rating == 0 && stability[item] == 0
-          ? 0
-          : _clamp32(newS, _stabilityMin, _stabilityMax);
-      difficulty[item] = rating == 0 && difficulty[item] == 0
-          ? 0
-          : _clamp32(newD, _difficultyMin, _difficultyMax);
+      stability[item] = _clamp32(newS, _stabilityMin, _stabilityMax);
+      difficulty[item] = _clamp32(newD, _difficultyMin, _difficultyMax);
     }
   }
 
@@ -199,7 +194,7 @@ double _trainingStepStability(
       1,
     ),
   );
-  final failure = _max32(
+  final failure = _min32(
     _mul32(
       _mul32(
         _mul32(w[11], _pow32(d, -w[12])),
@@ -257,6 +252,12 @@ double _max32(num a, num b) {
   final left = _f32(a);
   final right = _f32(b);
   return _f32(left > right ? left : right);
+}
+
+double _min32(num a, num b) {
+  final left = _f32(a);
+  final right = _f32(b);
+  return _f32(left < right ? left : right);
 }
 
 double _clamp32(num value, num min, num max) =>

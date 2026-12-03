@@ -259,6 +259,14 @@ selection. An interruption already requested after the training epoch skips
 iterator creation and selection. Composition with the training epoch, the
 outer multi-epoch lifecycle, collection integration, and UI remain separate.
 
+`runFsrsTrainingValidationEpoch()` composes one training epoch followed by one
+validation pass in FSRS 5.2.0 source order. It carries the training phase's
+final parameters into validation and returns both immutable phase snapshots;
+training interruption enters validation's skip path without consuming its
+loader RNG, while validation interruption preserves partial loss and selection.
+The outer multi-epoch loop, progress locks and async cancellation publication,
+collection integration, and UI remain separate.
+
 `calculateFsrsTrainingIterationCount()` projects the FSRS 5.2.0 training
 iteration count from item, batch, and epoch totals, preserving the source's
 extra batch slot for empty datasets and exact batch multiples. It does not

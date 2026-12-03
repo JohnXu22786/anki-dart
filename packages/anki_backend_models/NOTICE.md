@@ -499,6 +499,18 @@ Burn's optimizer. Source hashes are recorded in
 Copyright Open Spaced Repetition and licensed under BSD-3-Clause; see
 `LICENSES/BSD-3-Clause-FSRS.txt`.
 
+`runFsrsTrainingValidationEpoch()` composes `trainFsrsTrainingEpoch()` and
+`runFsrsValidationPass()` in the source order of pinned FSRS 5.2.0
+`src/training.rs::train()`. It forwards final training parameters and carries
+the scheduler/Adam/progress snapshot, then makes one validation call with the
+current-best snapshot. Training interruption uses validation's existing
+interrupted-entry behavior without advancing its loader RNG; validation
+interruption retains the partial validation decision. The outer multi-epoch
+loop, progress locks and asynchronous cancellation publication, collection
+integration, and UI remain separate. The upstream FSRS crate is Copyright Open
+Spaced Repetition and licensed under BSD-3-Clause; see
+`LICENSES/BSD-3-Clause-FSRS.txt`.
+
 `runFsrsValidationPass()` adapts the post-epoch validation batch traversal,
 Float64 loss accumulation, interruption checkpoint, full validation-set
 denominator, and strict best-model decision from the same pinned FSRS 5.2.0

@@ -1794,3 +1794,18 @@ best-model selection. An empty pass yields NaN and preserves the current best.
 Malformed batches retain iterator and loader RNG consumption. This unit does
 not compose the validation pass with the training epoch or outer multi-epoch
 lifecycle; collection integration and UI also remain separate.
+
+### Unit 213 — one source-ordered FSRS training and validation epoch
+
+`runFsrsTrainingValidationEpoch()` composes Unit 211's
+`trainFsrsTrainingEpoch()` with Unit 212's `runFsrsValidationPass()` in the
+pinned FSRS 5.2.0 `training.rs::train()` order. Training progress callbacks
+and interruption checks finish first. The epoch then invokes the validation
+helper once with the final training parameters and caller's current-best model.
+When training was interrupted, that helper returns its existing interrupted-
+entry result without consuming validation loader RNG or selecting a model;
+otherwise one validation traversal runs and preserves strict lower-loss
+selection and partial-pass interruption behavior. Errors propagate without
+rolling back iterator, scheduler, or Adam side effects. This composes one pair
+of phases only; the outer multi-epoch loop, progress locks and async
+cancellation publication, collection integration, and UI remain separate.

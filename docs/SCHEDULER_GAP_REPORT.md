@@ -1704,3 +1704,13 @@ and short-term gradient freezes, one Burn-compatible Adam step, then parameter
 clipping using the relearning-step count and short-term setting. One already-
 differentiated update is available; gradient calculation, the training loop,
 validation, progress reporting, collection integration, and UI remain open.
+
+### Unit 205 — apply a scheduled rate to one FSRS training update
+
+`updateFsrsTrainingParametersForScheduledBatch()` advances the caller-owned
+cosine learning-rate scheduler once, then applies its rate through the Unit204
+gradient-mask, Adam, and clip update. A zero cosine-trough rate is valid: Adam
+moments advance, parameters stay unchanged before clipping, and clipping still
+runs. Scheduled single-batch parameter updates are available; gradient
+calculation, epoch orchestration, validation, progress, collection integration,
+and UI remain open.

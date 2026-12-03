@@ -138,6 +138,40 @@ void main() {
       expect(update.state.firstMoment[0], closeTo(-0.1, 1e-7));
     });
 
+    test('zero rate still updates Adam moments and clips the parameters', () {
+      final originalParameters = <double>[
+        200,
+        ...List<double>.filled(20, 0.5),
+      ];
+      final zeroRate = updateFsrsTrainingParameters(
+        originalParameters,
+        List<double>.filled(21, -1),
+        learningRate: 0,
+        freezeInitialStability: false,
+        freezeShortTermStability: false,
+        numRelearningSteps: 0,
+      );
+      final adamOnly = stepFsrsAdam(
+        originalParameters,
+        List<double>.filled(21, -1),
+        learningRate: 0,
+      );
+
+      expect(
+        zeroRate.parameters,
+        clipFsrsParameters(
+          originalParameters,
+          numRelearningSteps: 0,
+          enableShortTerm: true,
+        ),
+      );
+      expect(zeroRate.parameters[0], 100);
+      expect(zeroRate.state.time, 1);
+      expect(zeroRate.state.firstMoment, adamOnly.state.firstMoment);
+      expect(zeroRate.state.secondMoment, adamOnly.state.secondMoment);
+      expect(zeroRate.state.firstMoment[0], closeTo(-0.1, 1e-7));
+    });
+
     test('rejects malformed vectors, state, options, and nonfinite inputs', () {
       for (final length in [20, 22]) {
         expect(
@@ -180,7 +214,7 @@ void main() {
         ),
         throwsArgumentError,
       );
-      for (final learningRate in [0.0, -0.1, double.nan, double.infinity]) {
+      for (final learningRate in [-0.1, double.nan, double.infinity]) {
         expect(
           () => updateFsrsTrainingParameters(
             parameters,

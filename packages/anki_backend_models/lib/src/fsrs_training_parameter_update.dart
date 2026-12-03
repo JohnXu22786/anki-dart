@@ -25,7 +25,9 @@ class FsrsTrainingParameterUpdateResult {
 /// supplied by the caller, and this helper does not calculate gradients or
 /// execute training epochs. It masks configured frozen gradients, applies one
 /// Burn-compatible Adam step, then clips the updated parameters. Caller-owned
-/// lists and the optional [state] are never mutated.
+/// lists and the optional [state] are never mutated. A zero learning rate is
+/// valid: Adam moments still advance, the parameters are unchanged by Adam,
+/// and clipping still runs.
 FsrsTrainingParameterUpdateResult updateFsrsTrainingParameters(
   List<double> parameters,
   List<double> gradients, {
@@ -42,11 +44,11 @@ FsrsTrainingParameterUpdateResult updateFsrsTrainingParameters(
           state.secondMoment.length != _fsrsTrainingParameterCount)) {
     throw ArgumentError('Adam state must contain exactly 21 moments');
   }
-  if (!learningRate.isFinite || learningRate <= 0) {
+  if (!learningRate.isFinite || learningRate < 0) {
     throw ArgumentError.value(
       learningRate,
       'learningRate',
-      'must be finite and positive',
+      'must be finite and nonnegative',
     );
   }
   if (numRelearningSteps < 0) {

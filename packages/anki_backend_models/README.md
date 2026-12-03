@@ -290,3 +290,11 @@ gradient freeze mask, Adam update, and parameter clipping. Its immutable result
 contains the unmasked gradients, learning rate, clipped parameters, Adam state,
 and scheduler step count for continuation. Batch iteration, epoch/validation
 orchestration, progress, collection integration, and UI remain open.
+
+`trainFsrsTrainingEpoch()` consumes one next seeded batch permutation and
+optimizes its batches sequentially, carrying parameters and Adam state forward.
+It publishes immutable batch-progress snapshots before checking the caller's
+abort callback and returns the final parameters, optimizer state, scheduler
+count, and interruption status. Epoch progress counts batches traversed.
+Validation, best-model selection orchestration, outer epoch lifecycle,
+collection integration, and UI remain separate.

@@ -38,6 +38,7 @@ export 'src/fsrs_l2_regularization.dart';
 export 'src/fsrs_training_batch_objective.dart';
 export 'src/fsrs_training_batch_gradients.dart';
 export 'src/fsrs_training_batch_step.dart';
+export 'src/fsrs_training_epoch.dart';
 export 'src/fsrs_validation_loss.dart';
 export 'src/fsrs_adam.dart';
 export 'src/fsrs_training_parameter_update.dart';

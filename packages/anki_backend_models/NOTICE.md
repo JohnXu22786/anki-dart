@@ -542,3 +542,12 @@ beta values and epsilon configured by FSRS 5.2.0. The pinned Adam source and
 crate archive hashes are recorded in `SOURCE.sha256` and
 `THIRD_PARTY_SOURCE.sha256`. Burn is dual licensed under Apache-2.0 and MIT; see
 `LICENSES/Apache-2.0-Burn.txt` and `LICENSES/MIT-Burn.txt`.
+
+`trainFsrsTrainingEpoch()` adapts the one-epoch training batch loop in
+`fsrs-5.2.0/src/training.rs::train()`: it consumes one seeded loader iterator,
+applies one scheduled optimizer update per batch, carries parameters and Adam
+state forward, and publishes iterator progress before querying interruption.
+Validation, best-model selection orchestration, outer epoch lifecycle,
+collection integration, and UI remain caller-owned. The upstream FSRS crate is
+Copyright Open Spaced Repetition and licensed under BSD-3-Clause; see
+`LICENSES/BSD-3-Clause-FSRS.txt`.

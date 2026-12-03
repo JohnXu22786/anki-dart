@@ -1767,3 +1767,16 @@ rate still advances Adam moments and runs clipping; gradient-validation
 failures retain the source scheduler side effect. A single optimization step
 is available; batch/epoch iteration, validation, progress, collection
 integration, and UI remain open.
+
+### Unit 211 — one source-ordered FSRS training epoch
+
+`trainFsrsTrainingEpoch()` creates one iterator from the caller-owned seeded
+batch loader and optimizes each returned batch once, carrying clipped
+parameters and Adam moments forward while advancing the caller-owned cosine
+scheduler. After each update it replaces the selected split's progress with
+the iterator's batch counts, calls the optional progress callback, then checks
+the optional abort callback. Interruption returns the just-updated state and
+progress. An empty traversal performs no optimizer or callback calls. This
+helper covers one epoch's training side only; validation, best-model selection
+orchestration, outer epoch lifecycle, collection integration, and UI remain
+separate.

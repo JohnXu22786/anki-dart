@@ -385,6 +385,14 @@
   "browserActionFailed": "The browser action could not be completed",
   "browserPreviewTitle": "Card Preview",
   "reviewerTitle": "Review",
+  "reviewerAnswerTimerSemantics": "Time elapsed: {time}",
+  "@reviewerAnswerTimerSemantics": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "reviewerShowAnswer": "Show answer",
   "reviewerAgain": "Again",
   "reviewerHard": "Hard",

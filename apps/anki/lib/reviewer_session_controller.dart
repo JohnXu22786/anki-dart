@@ -3,10 +3,15 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import 'dart:math' as math;
+
 import 'package:anki_backend_models/anki_backend_models.dart'
     as models
     show
         BrowserCardTemplateRenderer,
+        Card,
+        Deck,
+        DeckConfig,
         MainQueueEntryKind,
         NotetypeId,
         ReviewSchedulingContext;
@@ -21,7 +26,8 @@ import 'package:anki_dart/anki_dart.dart'
         ReviewRating,
         ReviewScheduler,
         ReviewSession,
-        ReviewSessionPhase;
+        ReviewSessionPhase,
+        CardReviewTimer;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
 
@@ -51,14 +57,120 @@ List<({Int64 id, ReviewQueueKind kind})> reviewerQueueCards(
 /// Measures the displayed card duration in milliseconds for Core's answer
 /// request. Collection answer handling applies the deck's configured cap.
 final class ReviewerAnswerTimer {
-  Stopwatch? _stopwatch;
+  ReviewerAnswerTimer({this.timeNow}) : _clock = Stopwatch()..start();
 
-  void start() => _stopwatch = Stopwatch()..start();
+  final Stopwatch _clock;
+  final int Function()? timeNow;
+  CardReviewTimer _timer = CardReviewTimer();
+  bool _isVisible = false;
+  bool _isRunning = false;
+  bool _isPaused = false;
+  int _limitMilliseconds = 0;
+
+  bool get isVisible => _isVisible;
 
   int get elapsedMilliseconds =>
-      (_stopwatch?.elapsedMilliseconds ?? 0).clamp(0, 0xffffffff).toInt();
+      _elapsedAt(_now()).clamp(0, 0xffffffff).toInt();
 
-  void stop() => _stopwatch?.stop();
+  int get displayElapsedMilliseconds =>
+      math.min(elapsedMilliseconds, _limitMilliseconds);
+
+  String get formattedElapsedTime =>
+      formatElapsedAnswerTime(displayElapsedMilliseconds);
+
+  static String formatElapsedAnswerTime(int milliseconds) {
+    final seconds = math.max(0, milliseconds) ~/ 1000;
+    final minutes = seconds ~/ 60;
+    return '$minutes:${(seconds % 60).toString().padLeft(2, '0')}';
+  }
+
+  void configureForCard({
+    required bool showTimer,
+    required int limitMilliseconds,
+    bool stopTimerOnAnswer = false,
+  }) => configure(
+    ReviewerAnswerTimerConfiguration(
+      showTimer: showTimer,
+      stopTimerOnAnswer: stopTimerOnAnswer,
+      limitMilliseconds: limitMilliseconds,
+    ),
+  );
+
+  void configure(ReviewerAnswerTimerConfiguration configuration) {
+    _isVisible = configuration.showTimer;
+    _limitMilliseconds = math.max(0, configuration.limitMilliseconds);
+    _timer = CardReviewTimer();
+    _isRunning = true;
+    _isPaused = false;
+    _timer.startTimer(timeNow: _now);
+  }
+
+  void pause() {
+    if (!_isRunning) return;
+    _timer.stopTimer(timeNow: _now);
+    _isRunning = false;
+    _isPaused = true;
+  }
+
+  void resume() {
+    if (!_isPaused) return;
+    _timer.resumeTimer(timeNow: _now);
+    _isRunning = true;
+    _isPaused = false;
+  }
+
+  void stop() {
+    if (_isRunning) _timer.stopTimer(timeNow: _now);
+    _isRunning = false;
+    _isPaused = false;
+  }
+
+  int _now() => timeNow?.call() ?? _clock.elapsedMilliseconds;
+
+  int _elapsedAt(int now) =>
+      _isRunning ? now - _timer.timerStarted : _timer.elapsedTime;
+}
+
+final class ReviewerAnswerTimerConfiguration {
+  const ReviewerAnswerTimerConfiguration({
+    required this.showTimer,
+    required this.stopTimerOnAnswer,
+    required this.limitMilliseconds,
+  });
+
+  final bool showTimer;
+  final bool stopTimerOnAnswer;
+  final int limitMilliseconds;
+}
+
+/// Resolves the effective home-deck timer options for a displayed card.
+ReviewerAnswerTimerConfiguration reviewerAnswerTimerConfigurationForCard(
+  models.Card card, {
+  required models.Deck? Function(Int64 deckId) deckForId,
+  required models.DeckConfig? Function(Int64 configId) configForId,
+}) {
+  final deckId = card.originalDeckId == Int64.ZERO
+      ? card.deckId
+      : card.originalDeckId;
+  final configId = deckForId(deckId)?.configId;
+  final inner = configId == null ? null : configForId(configId)?.inner;
+  return ReviewerAnswerTimerConfiguration(
+    showTimer: inner?.showTimer ?? false,
+    stopTimerOnAnswer: inner?.stopTimerOnAnswer ?? false,
+    limitMilliseconds: (inner?.capAnswerTimeToSecs ?? 0) * 1000,
+  );
+}
+
+/// Optional host timer state exposed by collection-backed Reviewer schedulers.
+abstract interface class ReviewerAnswerTimerSource {
+  bool get hasVisibleAnswerTimer;
+  int get answerTimerElapsedMilliseconds;
+  int get answerTimerDisplayElapsedMilliseconds;
+
+  void pauseAnswerTimer();
+  void resumeAnswerTimer();
+  void onReviewerAnswerShown();
+  void disposeAnswerTimer();
 }
 
 /// A shared screen-facing session controller. The controller owns its
@@ -67,6 +179,8 @@ abstract interface class ReviewerSessionController implements Listenable {
   ReviewSessionPhase get phase;
   String? get visibleContent;
   ReviewQueueState<Int64>? get current;
+  bool get hasVisibleAnswerTimer;
+  String get answerTimerText;
   Object? get error;
   bool get isBusy;
 
@@ -74,6 +188,8 @@ abstract interface class ReviewerSessionController implements Listenable {
   Future<void> retry();
   Future<void> showAnswer();
   Future<void> answerCard(ReviewRating rating);
+  void pauseAnswerTimer();
+  void resumeAnswerTimer();
   void clearError();
   void dispose();
 }
@@ -82,9 +198,13 @@ abstract interface class ReviewerSessionController implements Listenable {
 class ReviewSessionControllerAdapter extends ChangeNotifier
     implements ReviewerSessionController {
   ReviewSessionControllerAdapter(ReviewScheduler<Int64> scheduler)
-    : _session = ReviewSession<Int64>(scheduler);
+    : _session = ReviewSession<Int64>(scheduler),
+      _timerSource = scheduler is ReviewerAnswerTimerSource
+          ? scheduler as ReviewerAnswerTimerSource
+          : null;
 
   final ReviewSession<Int64> _session;
+  final ReviewerAnswerTimerSource? _timerSource;
   Object? _error;
   ReviewRating? _failedRating;
   bool _busy = false;
@@ -98,6 +218,15 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
 
   @override
   ReviewQueueState<Int64>? get current => _session.current;
+
+  @override
+  bool get hasVisibleAnswerTimer =>
+      _timerSource?.hasVisibleAnswerTimer ?? false;
+
+  @override
+  String get answerTimerText => ReviewerAnswerTimer.formatElapsedAnswerTime(
+    _timerSource?.answerTimerDisplayElapsedMilliseconds ?? 0,
+  );
 
   @override
   Object? get error => _error;
@@ -121,7 +250,10 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   }
 
   @override
-  Future<void> showAnswer() => _perform(_session.showAnswer);
+  Future<void> showAnswer() => _perform(() async {
+    await _session.showAnswer();
+    _timerSource?.onReviewerAnswerShown();
+  });
 
   @override
   Future<void> answerCard(ReviewRating rating) => _perform(() async {
@@ -140,6 +272,12 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
       rethrow;
     }
   });
+
+  @override
+  void pauseAnswerTimer() => _timerSource?.pauseAnswerTimer();
+
+  @override
+  void resumeAnswerTimer() => _timerSource?.resumeAnswerTimer();
 
   @override
   void clearError() {
@@ -166,6 +304,7 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   @override
   void dispose() {
     _disposed = true;
+    _timerSource?.disposeAnswerTimer();
     super.dispose();
   }
 }
@@ -180,7 +319,8 @@ final class CollectionReviewerSessionController
   final Int64 deckId;
 }
 
-final class _CollectionReviewScheduler implements ReviewScheduler<Int64> {
+final class _CollectionReviewScheduler
+    implements ReviewScheduler<Int64>, ReviewerAnswerTimerSource {
   _CollectionReviewScheduler(this.collections, this.deckId);
 
   final CollectionRuntime collections;
@@ -189,6 +329,42 @@ final class _CollectionReviewScheduler implements ReviewScheduler<Int64> {
   List<({Int64 id, ReviewQueueKind kind})> _cards = const [];
   int _nextIndex = 0;
   ReviewerAnswerTimer? _cardTimer;
+  bool _stopTimerOnAnswer = false;
+  bool _lifecyclePaused = false;
+
+  @override
+  bool get hasVisibleAnswerTimer => _cardTimer?.isVisible ?? false;
+
+  @override
+  int get answerTimerElapsedMilliseconds =>
+      _cardTimer?.elapsedMilliseconds ?? 0;
+
+  @override
+  int get answerTimerDisplayElapsedMilliseconds =>
+      _cardTimer?.displayElapsedMilliseconds ?? 0;
+
+  @override
+  void pauseAnswerTimer() {
+    _lifecyclePaused = true;
+    _cardTimer?.pause();
+  }
+
+  @override
+  void resumeAnswerTimer() {
+    _lifecyclePaused = false;
+    _cardTimer?.resume();
+  }
+
+  @override
+  void onReviewerAnswerShown() {
+    if (hasVisibleAnswerTimer && _stopTimerOnAnswer) _cardTimer?.stop();
+  }
+
+  @override
+  void disposeAnswerTimer() {
+    _cardTimer?.stop();
+    _cardTimer = null;
+  }
 
   CollectionSqliteStorage get _storage {
     final storage = collections.storage;
@@ -203,13 +379,14 @@ final class _CollectionReviewScheduler implements ReviewScheduler<Int64> {
     final queue = await _loadQueueIfNeeded();
     if (_nextIndex >= _cards.length) return null;
     final selected = _cards[_nextIndex];
-    final card = await _storage.getCard(selected.id);
+    final storage = _storage;
+    final card = await storage.getCard(selected.id);
     if (card == null) {
       throw StateError('review card no longer exists: ${selected.id}');
     }
-    final note = await _storage.getNote(card.noteId);
+    final note = await storage.getNote(card.noteId);
     if (note == null) throw StateError('review note no longer exists.');
-    final notetypes = await _storage.getNotetypesByIds([
+    final notetypes = await storage.getNotetypesByIds([
       models.NotetypeId(note.notetypeId),
     ]);
     if (notetypes.isEmpty) {
@@ -223,7 +400,7 @@ final class _CollectionReviewScheduler implements ReviewScheduler<Int64> {
       note: note,
       card: card,
       notetype: notetype,
-      deckName: _storage.decks.getDeck(homeDeckId)?.name ?? '(Deck)',
+      deckName: storage.decks.getDeck(homeDeckId)?.name ?? '(Deck)',
     );
     if (!sides.isAvailable) {
       throw StateError('The card template could not be rendered.');
@@ -245,7 +422,14 @@ final class _CollectionReviewScheduler implements ReviewScheduler<Int64> {
     );
     _nextIndex++;
     _lastState = state;
-    _cardTimer = ReviewerAnswerTimer()..start();
+    final timerConfiguration = reviewerAnswerTimerConfigurationForCard(
+      card,
+      deckForId: storage.decks.getDeck,
+      configForId: storage.deckConfigs.getDeckConfig,
+    );
+    _stopTimerOnAnswer = timerConfiguration.stopTimerOnAnswer;
+    _cardTimer = ReviewerAnswerTimer()..configure(timerConfiguration);
+    if (_lifecyclePaused) _cardTimer!.pause();
     return state;
   }
 

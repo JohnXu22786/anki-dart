@@ -1531,6 +1531,12 @@ abstract class AppLocalizations {
   /// **'Review'**
   String get reviewerTitle;
 
+  /// No description provided for @reviewerAnswerTimerSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Time elapsed: {time}'**
+  String reviewerAnswerTimerSemantics(String time);
+
   /// No description provided for @reviewerShowAnswer.
   ///
   /// In en, this message translates to:

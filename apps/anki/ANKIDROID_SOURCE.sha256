@@ -21,7 +21,12 @@ a6ce7314b1306eb25e092e83caa4781795b0fba9c8b5bf8a6a63eb6ef29a0268  libanki/src/ma
 # AnkiDroid 2.25.3 Reviewer screen and scheduler queue lifecycle, d9bf072f814a0c37d30a694192593b31ff2df875
 5851cdf81d417bcdee74d7ceab1157e6516d8bb976ac834f56448739c1106861  AnkiDroid/src/main/java/com/ichi2/anki/ui/windows/reviewer/ReviewerViewModel.kt
 9cc50a229c693357569c90b06edaf4588ac3e67aa2dae238e78fc97b44bc896f  AnkiDroid/src/main/java/com/ichi2/anki/ui/windows/reviewer/ReviewerFragment.kt
+54b67f01b88e3c9cd3b6d440f498fd5d2bf60a601c5299fd6f890529a9ce68f1  AnkiDroid/src/main/java/com/ichi2/anki/ui/windows/reviewer/AnswerTimer.kt
+e63e6b9e9318a6acc9b174e8fe359a9b3611f9fc9839bd376bd59e21d1ebb06f  AnkiDroid/src/main/java/com/ichi2/anki/ui/windows/reviewer/AnswerTimerState.kt
 026afc6f75327add608cf4cef6183292b994f02432e17460b008150365e591a8  libanki/src/main/java/com/ichi2/anki/libanki/sched/Scheduler.kt
+
+# AnkiDroid 2.25.3 Card answer timer configuration, d9bf072f814a0c37d30a694192593b31ff2df875
+d1876476288c47b01f3cfd9e19fee52cc5e297e6c628666dfb3296ef06439baa  libanki/src/main/java/com/ichi2/anki/libanki/Card.kt
 
 # Anki Core, e64c6b1aee3e8d668fb8bbe084beada8e070d985
 877e18ef2ddcc497a91fca0c2a84d2f22658f09582d8c7f2ba1f03ca2d4ba73c  rslib/src/storage/sqlite.rs

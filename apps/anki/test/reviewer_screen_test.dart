@@ -9,6 +9,9 @@ import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/reviewer_screen.dart';
 import 'package:anki_app/reviewer_session_controller.dart';
 import 'package:anki_backend_models/anki_backend_models.dart';
+import 'package:anki_backend_models/anki_backend_models.dart' as backend;
+import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
+import 'package:anki_backend_protocol/anki/deck_config.pb.dart' as config_proto;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_dart/anki_dart.dart';
 import 'package:fixnum/fixnum.dart';
@@ -18,10 +21,96 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('records positive elapsed card time in milliseconds', () async {
-    final timer = ReviewerAnswerTimer()..start();
+    final timer = ReviewerAnswerTimer()
+      ..configureForCard(showTimer: true, limitMilliseconds: 60000);
     await Future<void>.delayed(const Duration(milliseconds: 5));
     expect(timer.elapsedMilliseconds, greaterThan(0));
     timer.stop();
+  });
+
+  test('answer timer formats elapsed time and excludes paused intervals', () {
+    var now = 0;
+    final timer = ReviewerAnswerTimer(timeNow: () => now)
+      ..configureForCard(showTimer: true, limitMilliseconds: 65000);
+
+    now = 65000;
+    expect(timer.displayElapsedMilliseconds, 65000);
+    expect(timer.formattedElapsedTime, '1:05');
+
+    timer.pause();
+    now += 60000;
+    expect(timer.elapsedMilliseconds, 65000);
+    timer.resume();
+    now += 2000;
+    expect(timer.elapsedMilliseconds, 67000);
+    expect(timer.displayElapsedMilliseconds, 65000);
+    expect(timer.formattedElapsedTime, '1:05');
+
+    timer.stop();
+    now += 10000;
+    expect(timer.elapsedMilliseconds, 67000);
+  });
+
+  test(
+    'answer timer configuration selects the original deck when filtered',
+    () {
+      var queriedDeckId = Int64.ZERO;
+      var queriedConfigId = Int64.ZERO;
+      final configuration = reviewerAnswerTimerConfigurationForCard(
+        backend.Card(
+          id: Int64(4),
+          deckId: Int64(20),
+          originalDeckId: Int64(10),
+        ),
+        deckForId: (deckId) {
+          queriedDeckId = deckId;
+          return backend.Deck(
+            id: deckId,
+            kind: backend.NormalDeckKind(
+              deck_proto.Deck_Normal(configId: Int64(7)),
+            ),
+          );
+        },
+        configForId: (configId) {
+          queriedConfigId = configId;
+          return backend.DeckConfig(
+            id: configId,
+            inner: config_proto.DeckConfig_Config(
+              showTimer: true,
+              stopTimerOnAnswer: true,
+              capAnswerTimeToSecs: 90,
+            ),
+          );
+        },
+      );
+
+      expect(queriedDeckId, Int64(10));
+      expect(queriedConfigId, Int64(7));
+      expect(configuration.showTimer, isTrue);
+      expect(configuration.stopTimerOnAnswer, isTrue);
+      expect(configuration.limitMilliseconds, 90000);
+    },
+  );
+
+  test('disabled timer configuration is hidden without extra reads', () {
+    var now = 0;
+    var configLookups = 0;
+    final configuration = reviewerAnswerTimerConfigurationForCard(
+      backend.Card(id: Int64(4), deckId: Int64(20)),
+      deckForId: (_) => backend.Deck.newNormal(),
+      configForId: (_) {
+        configLookups++;
+        return null;
+      },
+    );
+
+    expect(configuration.showTimer, isFalse);
+    expect(configLookups, 1);
+    final timer = ReviewerAnswerTimer(timeNow: () => now)
+      ..configure(configuration);
+    expect(timer.isVisible, isFalse);
+    now = 1500;
+    expect(timer.elapsedMilliseconds, 1500);
   });
 
   test('consumes due learning, main queues, and learn-ahead after main', () {
@@ -116,6 +205,95 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('shows, ticks, pauses, resumes, and disposes the answer timer', (
+    tester,
+  ) async {
+    var now = 0;
+    final scheduler =
+        _FakeReviewScheduler([_state(41, queue: ReviewQueueKind.newCards)])
+          ..enableTimer = true
+          ..timerNow = () => now;
+    final controller = ReviewSessionControllerAdapter(scheduler);
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('0:00'), findsOneWidget);
+    now = 1000;
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('0:01'), findsOneWidget);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    now += 60000;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    now += 1000;
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('0:02'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(scheduler.timerDisposed, isTrue);
+  });
+
+  testWidgets(
+    'keeps a card loaded while paused from counting background time',
+    (tester) async {
+      var now = 0;
+      final scheduler =
+          _FakeReviewScheduler([_state(41, queue: ReviewQueueKind.newCards)])
+            ..enableTimer = true
+            ..timerNow = (() => now);
+      scheduler.queueStateGate = Completer<void>();
+      final controller = ReviewSessionControllerAdapter(scheduler);
+      await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      now = 60000;
+      scheduler.queueStateGate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('0:00'), findsOneWidget);
+
+      now += 60000;
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('0:00'), findsOneWidget);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      now += 1000;
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('0:01'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'answer failure preserves elapsed time and success resets next card',
+    (tester) async {
+      var now = 0;
+      final scheduler =
+          _FakeReviewScheduler([
+              _state(41, queue: ReviewQueueKind.newCards),
+              _state(42, queue: ReviewQueueKind.review),
+            ])
+            ..enableTimer = true
+            ..timerNow = (() => now);
+      scheduler.failAnswer = true;
+      final controller = ReviewSessionControllerAdapter(scheduler);
+      await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+      await tester.pumpAndSettle();
+
+      now = 5000;
+      await tester.tap(find.text('Show answer'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('review-rating-good')));
+      await tester.pumpAndSettle();
+      expect(controller.answerTimerText, '0:05');
+
+      now = 9000;
+      scheduler.failAnswer = false;
+      await controller.retry();
+      await tester.pumpAndSettle();
+      expect(find.text('Question 42'), findsOneWidget);
+      expect(controller.answerTimerText, '0:00');
+    },
+  );
 
   testWidgets('prevents a second rating while the answer is saving', (
     tester,
@@ -268,7 +446,8 @@ ReviewQueueState<Int64> _state(int id, {required ReviewQueueKind queue}) =>
       activeQueue: queue,
     );
 
-final class _FakeReviewScheduler implements ReviewScheduler<Int64> {
+final class _FakeReviewScheduler
+    implements ReviewScheduler<Int64>, ReviewerAnswerTimerSource {
   _FakeReviewScheduler(this.states);
 
   final List<ReviewQueueState<Int64>> states;
@@ -278,7 +457,46 @@ final class _FakeReviewScheduler implements ReviewScheduler<Int64> {
   bool failAnswer = false;
   bool failNextQueueRead = false;
   Completer<void>? answerGate;
+  Completer<void>? queueStateGate;
   ReviewQueueState<Int64>? _current;
+  bool enableTimer = false;
+  int Function() timerNow = () => 0;
+  ReviewerAnswerTimer? _timer;
+  bool timerDisposed = false;
+
+  @override
+  bool get hasVisibleAnswerTimer => _timer?.isVisible ?? false;
+
+  @override
+  int get answerTimerElapsedMilliseconds => _timer?.elapsedMilliseconds ?? 0;
+
+  @override
+  int get answerTimerDisplayElapsedMilliseconds =>
+      _timer?.displayElapsedMilliseconds ?? 0;
+
+  bool _lifecyclePaused = false;
+
+  @override
+  void pauseAnswerTimer() {
+    _lifecyclePaused = true;
+    _timer?.pause();
+  }
+
+  @override
+  void resumeAnswerTimer() {
+    _lifecyclePaused = false;
+    _timer?.resume();
+  }
+
+  @override
+  void onReviewerAnswerShown() {}
+
+  @override
+  void disposeAnswerTimer() {
+    _timer?.stop();
+    _timer = null;
+    timerDisposed = true;
+  }
 
   @override
   Future<ReviewQueueState<Int64>?> currentQueueState() async {
@@ -287,7 +505,12 @@ final class _FakeReviewScheduler implements ReviewScheduler<Int64> {
       failNextQueueRead = false;
       throw StateError('queue reload failed');
     }
+    await queueStateGate?.future;
     if (_index >= states.length) return null;
+    _timer = ReviewerAnswerTimer(timeNow: timerNow)
+      ..configureForCard(showTimer: enableTimer, limitMilliseconds: 120000);
+    if (_lifecyclePaused) _timer!.pause();
+    timerDisposed = false;
     return _current = states[_index++];
   }
 
@@ -300,6 +523,7 @@ final class _FakeReviewScheduler implements ReviewScheduler<Int64> {
     ReviewQueueState<Int64> state,
     ReviewRating rating,
   ) async {
+    _timer?.stop();
     if (failAnswer) throw StateError('answer persistence failed');
     answers.add((state.schedulingSnapshot, rating));
     await answerGate?.future;

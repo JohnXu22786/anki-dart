@@ -484,6 +484,54 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get deckOptionsFsrsComputeCurrent =>
+      'Compute FSRS parameters for this preset';
+
+  @override
+  String get deckOptionsFsrsComputeFailed =>
+      'Could not compute FSRS parameters.';
+
+  @override
+  String get deckOptionsFsrsComputeCancelled =>
+      'FSRS parameter computation cancelled.';
+
+  @override
+  String get deckOptionsFsrsComputeCancelling =>
+      'Cancelling FSRS parameter computation…';
+
+  @override
+  String get deckOptionsFsrsComputeProgressLabel =>
+      'FSRS parameter computation progress';
+
+  @override
+  String deckOptionsFsrsComputeProgress(int current, int total) {
+    return '$current of $total computation steps';
+  }
+
+  @override
+  String get deckOptionsFsrsParamsOptimal =>
+      'FSRS parameters are already optimal.';
+
+  @override
+  String get deckOptionsFsrsNoReviews =>
+      'No review history is available for FSRS computation.';
+
+  @override
+  String get deckOptionsFsrsGoodFit => 'The FSRS health check passed.';
+
+  @override
+  String get deckOptionsFsrsBadFit =>
+      'The FSRS health check suggests a poor fit.';
+
+  @override
+  String get deckOptionsFsrsParametersUnsaved =>
+      'Computed FSRS parameters, unsaved';
+
+  @override
+  String get deckOptionsSavedButFsrsReloadFailed =>
+      'Deck options were saved, but FSRS parameters could not be reloaded.';
+
+  @override
   String get deckOptionsInvalid =>
       'Enter whole numbers between 0 and 9999 and non-negative seconds.';
 

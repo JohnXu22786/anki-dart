@@ -10,7 +10,8 @@ import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
         CollectionIntegrityException,
         DatabaseCheckProgress,
         DatabaseCheckResult,
-        DatabaseCheckStage;
+        DatabaseCheckStage,
+        FsrsCurrentPresetParametersResult;
 import 'package:anki_backend_models/anki_backend_models.dart'
     show FsrsTrainingProgress;
 import 'package:anki_dart/deck_picker.dart';
@@ -293,6 +294,19 @@ abstract interface class DeckPickerOptionsProvider {
     required int newPerDay,
     required int reviewsPerDay,
     required DeckAutoAdvanceOptions autoAdvance,
+    List<double>? fsrsParameters,
+  });
+}
+
+/// Read-only current-preset FSRS computation for a normal Deck Options host.
+abstract interface class DeckPickerCurrentPresetFsrsParametersProvider {
+  bool get currentPresetFsrsHealthCheckEnabled;
+  bool canComputeCurrentPresetFsrsParameters(DeckPickerDeck deck);
+  Future<FsrsCurrentPresetParametersResult>
+  computeCurrentPresetFsrsParametersForDeck(
+    DeckPickerDeck deck, {
+    required void Function(FsrsTrainingProgress progress) onProgress,
+    required bool Function() shouldAbort,
   });
 }
 
@@ -1453,8 +1467,15 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         widget.repository is DeckPickerFsrsOptimizationProvider
         ? widget.repository as DeckPickerFsrsOptimizationProvider
         : null;
+    final currentPresetComputer =
+        widget.repository is DeckPickerCurrentPresetFsrsParametersProvider
+        ? widget.repository as DeckPickerCurrentPresetFsrsParametersProvider
+        : null;
     final canOptimizeFsrs =
         fsrsOptimizer?.canOptimizeFsrsParameters(deck) ?? false;
+    final canComputeCurrentPresetFsrs =
+        currentPresetComputer?.canComputeCurrentPresetFsrsParameters(deck) ??
+        false;
     final undoHistory = widget.repository is DeckPickerCollectionUndoProvider
         ? widget.repository as DeckPickerCollectionUndoProvider
         : null;
@@ -1472,20 +1493,34 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           initialNewPerDay: limits.newPerDay,
           initialReviewsPerDay: limits.reviewsPerDay,
           initialAutoAdvance: limits.autoAdvance,
-          onSave: (newPerDay, reviewsPerDay, autoAdvance) async {
-            try {
-              await provider.saveDeckOptions(
-                deck,
-                newPerDay: newPerDay,
-                reviewsPerDay: reviewsPerDay,
-                autoAdvance: autoAdvance,
-              );
-            } on Object {
-              // Storage may commit before a platform flush fails.
-              if (mounted) _reload();
-              rethrow;
-            }
-          },
+          initialFsrsParameters: limits.fsrsParameters,
+          onSave:
+              (newPerDay, reviewsPerDay, autoAdvance, {fsrsParameters}) async {
+                try {
+                  await provider.saveDeckOptions(
+                    deck,
+                    newPerDay: newPerDay,
+                    reviewsPerDay: reviewsPerDay,
+                    autoAdvance: autoAdvance,
+                    fsrsParameters: fsrsParameters,
+                  );
+                } on Object {
+                  // Storage may commit before a platform flush fails.
+                  if (mounted) _reload();
+                  rethrow;
+                }
+              },
+          onComputeFsrsParameters: canComputeCurrentPresetFsrs
+              ? ({required onProgress, required shouldAbort}) =>
+                    currentPresetComputer!
+                        .computeCurrentPresetFsrsParametersForDeck(
+                          deck,
+                          onProgress: onProgress,
+                          shouldAbort: shouldAbort,
+                        )
+              : null,
+          onReloadFsrsParameters: () async =>
+              (await provider.loadDeckOptions(deck)).fsrsParameters,
           onSaved: () {
             if (!mounted) return;
             _reload();

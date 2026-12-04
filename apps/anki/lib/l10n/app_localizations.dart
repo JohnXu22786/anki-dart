@@ -919,6 +919,78 @@ abstract class AppLocalizations {
   /// **'{current} of {total} training steps'**
   String deckOptionsFsrsOptimizationProgress(int current, int total);
 
+  /// No description provided for @deckOptionsFsrsComputeCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Compute FSRS parameters for this preset'**
+  String get deckOptionsFsrsComputeCurrent;
+
+  /// No description provided for @deckOptionsFsrsComputeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not compute FSRS parameters.'**
+  String get deckOptionsFsrsComputeFailed;
+
+  /// No description provided for @deckOptionsFsrsComputeCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'FSRS parameter computation cancelled.'**
+  String get deckOptionsFsrsComputeCancelled;
+
+  /// No description provided for @deckOptionsFsrsComputeCancelling.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelling FSRS parameter computation…'**
+  String get deckOptionsFsrsComputeCancelling;
+
+  /// No description provided for @deckOptionsFsrsComputeProgressLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'FSRS parameter computation progress'**
+  String get deckOptionsFsrsComputeProgressLabel;
+
+  /// No description provided for @deckOptionsFsrsComputeProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} of {total} computation steps'**
+  String deckOptionsFsrsComputeProgress(int current, int total);
+
+  /// No description provided for @deckOptionsFsrsParamsOptimal.
+  ///
+  /// In en, this message translates to:
+  /// **'FSRS parameters are already optimal.'**
+  String get deckOptionsFsrsParamsOptimal;
+
+  /// No description provided for @deckOptionsFsrsNoReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'No review history is available for FSRS computation.'**
+  String get deckOptionsFsrsNoReviews;
+
+  /// No description provided for @deckOptionsFsrsGoodFit.
+  ///
+  /// In en, this message translates to:
+  /// **'The FSRS health check passed.'**
+  String get deckOptionsFsrsGoodFit;
+
+  /// No description provided for @deckOptionsFsrsBadFit.
+  ///
+  /// In en, this message translates to:
+  /// **'The FSRS health check suggests a poor fit.'**
+  String get deckOptionsFsrsBadFit;
+
+  /// No description provided for @deckOptionsFsrsParametersUnsaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Computed FSRS parameters, unsaved'**
+  String get deckOptionsFsrsParametersUnsaved;
+
+  /// No description provided for @deckOptionsSavedButFsrsReloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Deck options were saved, but FSRS parameters could not be reloaded.'**
+  String get deckOptionsSavedButFsrsReloadFailed;
+
   /// No description provided for @deckOptionsInvalid.
   ///
   /// In en, this message translates to:

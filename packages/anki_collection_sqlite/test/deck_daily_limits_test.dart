@@ -171,6 +171,78 @@ void main() {
     },
   );
 
+  test(
+    'deck options save computed FSRS parameters with undo and redo',
+    () async {
+      final deckId = Int64.parseInt('9007199254740995');
+      final configId = storage.decks.getDeck(deckId)!.configId!;
+      final before = storage.deckConfigs.getDeckConfig(configId)!;
+      final computed = List<double>.filled(21, 1)..[0] = 1.125;
+      await storage.updateDeckOptions(
+        deckId,
+        newPerDay: before.inner.newPerDay,
+        reviewsPerDay: before.inner.reviewsPerDay,
+        questionActionCode: before.inner.questionAction.value,
+        answerActionCode: before.inner.answerAction.value,
+        secondsToShowQuestion: before.inner.secondsToShowQuestion,
+        secondsToShowAnswer: before.inner.secondsToShowAnswer,
+        waitForAudio: before.inner.waitForAudio,
+        fsrsParameters: computed,
+      );
+
+      final saved = storage.deckConfigs.getDeckConfig(configId)!;
+      expect(saved.inner.fsrsParams6, computed);
+      expect(storage.canUndoCollectionOperation, isTrue);
+      await storage.undoLastCollectionOperation();
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.inner.fsrsParams6,
+        before.inner.fsrsParams6,
+      );
+      await storage.redoLastCollectionOperation();
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.inner.fsrsParams6,
+        computed,
+      );
+    },
+  );
+
+  test(
+    'computed FSRS save retries flush and rejects invalid vectors',
+    () async {
+      final deckId = Int64.parseInt('9007199254740995');
+      final configId = storage.decks.getDeck(deckId)!.configId!;
+      final before = storage.deckConfigs.getDeckConfig(configId)!;
+      final computed = List<double>.filled(21, 1)..[0] = 1.25;
+      Future<void> save({List<double>? parameters}) =>
+          storage.updateDeckOptions(
+            deckId,
+            newPerDay: before.inner.newPerDay,
+            reviewsPerDay: before.inner.reviewsPerDay,
+            questionActionCode: before.inner.questionAction.value,
+            answerActionCode: before.inner.answerAction.value,
+            secondsToShowQuestion: before.inner.secondsToShowQuestion,
+            secondsToShowAnswer: before.inner.secondsToShowAnswer,
+            waitForAudio: before.inner.waitForAudio,
+            fsrsParameters: parameters,
+          );
+      for (final invalid in [
+        List<double>.filled(20, 1),
+        [...List<double>.filled(20, 1), double.nan],
+      ]) {
+        await expectLater(save(parameters: invalid), throwsArgumentError);
+      }
+      failFlushCount = 1;
+      await expectLater(save(parameters: computed), throwsStateError);
+      final generationAfterCommit = storage.collectionUndoGeneration;
+      await save(parameters: computed);
+      expect(storage.collectionUndoGeneration, generationAfterCommit);
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.inner.fsrsParams6,
+        computed,
+      );
+    },
+  );
+
   test('default values stay absent when saving daily limits', () async {
     final configId = Int64(901);
     final deckId = Int64(902);

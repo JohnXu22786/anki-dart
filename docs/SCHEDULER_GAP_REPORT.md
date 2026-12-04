@@ -2164,7 +2164,8 @@ computation so progress can render and Cancel can be processed on Flutter's
 single-isolate platforms without moving collection state to a worker isolate.
 When validation observes cancellation, the async runner stops before starting
 another training epoch so progress does not advance after the user cancels.
-Single-preset editing and optimization remain open.
+Single-preset parameter computation is wired into the shared Deck-Options form
+in Unit234 below; broader single-preset FSRS editing remains open.
 
 Core audit at pinned commit `e64c6b1aee3e8d668fb8bbe084beada8e070d985`:
 `ts/routes/deck-options/FsrsOptions.svelte` SHA-256
@@ -2196,7 +2197,18 @@ Core behavior was audited at commit
 `e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Exact source hashes for
 `FsrsOptions.svelte`, `params.rs`, scheduler service, `scheduler.proto`, and
 `deckconfig/update.rs` are recorded in `packages/anki_collection_sqlite/SOURCE.sha256`
-and validated by the package provenance checker. The current-preset
-Deck-Options editor/button and applying computed values to its unsaved form
-remain a later UI migration gap. This implementation is an independent
-adaptation; no upstream implementation code was copied.
+and validated by the package provenance checker. Unit234 closes the
+current-preset Deck-Options action and unsaved-form/save path: it calls the
+read-only per-preset API, shows the returned vector in the draft only when
+Core's four-decimal comparison detects a change, and persists it with the
+selected preset through the ordinary Deck-Options Save operation. No-history
+and already-optimal results retain the current vector; cancellation and
+retryable failure remain distinct; cancellation requested during Core's
+uncancellable health check discards its eventual result. The all-preset optimizer remains a separate
+transactional action with collection undo. The shared Flutter app currently
+has no control for Core's global FSRS health-check setting; computation reads
+the `fsrsHealthCheck` collection-config value and preserves Core's default of
+true when absent. The setting UI remains queued. This behavior follows
+`rslib/src/config/bool.rs` (`FsrsHealthCheck` is in Core's default-true group).
+This implementation is an independent adaptation; no upstream implementation
+code was copied.

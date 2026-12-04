@@ -4231,8 +4231,8 @@ GROUP BY did
     );
   }
 
-  /// Updates daily limits and Auto Advance values on the exact normal deck's
-  /// existing preset as one undoable change.
+  /// Updates daily limits, Auto Advance values, and optional current-preset
+  /// FSRS parameters on the exact normal deck's preset as one undoable change.
   Future<void> updateDeckOptions(
     Int64 deckId, {
     required int newPerDay,
@@ -4242,6 +4242,7 @@ GROUP BY did
     required double secondsToShowQuestion,
     required double secondsToShowAnswer,
     required bool waitForAudio,
+    List<double>? fsrsParameters,
   }) async {
     _validateDailyLimit('newPerDay', newPerDay);
     _validateDailyLimit('reviewsPerDay', reviewsPerDay);
@@ -4288,13 +4289,26 @@ GROUP BY did
     final currentWaitForAudio = current.hasWaitForAudio()
         ? current.waitForAudio
         : defaults.waitForAudio;
+    final storedFsrsParameters = fsrsParameters
+        ?.map<double>(_fsrsFloat32)
+        .toList(growable: false);
+    if (storedFsrsParameters != null &&
+        (storedFsrsParameters.length != 21 ||
+            storedFsrsParameters.any((parameter) => !parameter.isFinite))) {
+      throw ArgumentError.value(fsrsParameters, 'fsrsParameters');
+    }
     if (current.newPerDay == newPerDay &&
         current.reviewsPerDay == reviewsPerDay &&
         currentQuestion == questionAction &&
         currentAnswer == answerAction &&
         currentQuestionSeconds == storedQuestionSeconds &&
         currentAnswerSeconds == storedAnswerSeconds &&
-        currentWaitForAudio == waitForAudio) {
+        currentWaitForAudio == waitForAudio &&
+        (storedFsrsParameters == null ||
+            _sameFsrsParameters(
+              before.inner.fsrsParams6,
+              storedFsrsParameters,
+            ))) {
       // Retry a prior flush failure without adding another undo step.
       if (_database.autocommit) await _flush();
       return;
@@ -4303,6 +4317,11 @@ GROUP BY did
     final updatedInner = current.deepCopy()
       ..newPerDay = newPerDay
       ..reviewsPerDay = reviewsPerDay;
+    if (storedFsrsParameters != null) {
+      updatedInner
+        ..fsrsParams6.clear()
+        ..fsrsParams6.addAll(storedFsrsParameters);
+    }
     if (current.hasQuestionAction() ||
         questionAction != defaults.questionAction) {
       updatedInner.questionAction = questionAction;
@@ -4343,6 +4362,13 @@ GROUP BY did
     final data = ByteData(4)..setFloat32(0, value);
     return data.getFloat32(0);
   }
+
+  static bool _sameFsrsParameters(List<double> a, List<double> b) =>
+      a.length == b.length &&
+      List.generate(
+        a.length,
+        (index) => index,
+      ).every((index) => a[index] == b[index]);
 
   static void _validateDailyLimit(String name, int value) {
     if (value < 0 || value > 9999) {

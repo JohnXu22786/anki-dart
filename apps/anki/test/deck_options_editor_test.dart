@@ -9,6 +9,8 @@ import 'package:anki_backend_models/anki_backend_models.dart'
         FsrsTrainingInterrupted,
         FsrsTrainingProgress,
         FsrsTrainingSplitProgress;
+import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
+    show FsrsCurrentPresetParametersResult;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +25,16 @@ const _autoAdvance = DeckAutoAdvanceOptions(
 );
 
 void main() {
+  FsrsCurrentPresetParametersResult result(
+    List<double> parameters, {
+    int items = 4,
+  }) => FsrsCurrentPresetParametersResult(
+    parameters: parameters,
+    fsrsItems: items,
+    healthCheckPassed: null,
+    progress: FsrsTrainingProgress(splits: const [], finished: true),
+  );
+
   testWidgets('rounds stored Float32 seconds without marking options changed', (
     tester,
   ) async {
@@ -48,7 +60,7 @@ void main() {
               secondsToShowAnswer: 3.0999999046325684,
               waitForAudio: true,
             ),
-            onSave: (_, _, _) async {
+            onSave: (_, _, _, {fsrsParameters}) async {
               saveCount++;
             },
           ),
@@ -98,7 +110,7 @@ void main() {
             initialNewPerDay: 32,
             initialReviewsPerDay: 215,
             initialAutoAdvance: _autoAdvance,
-            onSave: (_, _, autoAdvance) async {
+            onSave: (_, _, autoAdvance, {fsrsParameters}) async {
               saves++;
               saved = autoAdvance;
             },
@@ -174,6 +186,7 @@ void main() {
     var newLimit = 32;
     var reviewLimit = 215;
     var fail = false;
+    var fsrsReloadCalls = 0;
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: const [
@@ -193,10 +206,20 @@ void main() {
                   initialNewPerDay: newLimit,
                   initialReviewsPerDay: reviewLimit,
                   initialAutoAdvance: _autoAdvance,
-                  onSave: (newPerDay, reviewsPerDay, autoAdvance) async {
-                    if (fail) throw StateError('write failed');
-                    newLimit = newPerDay;
-                    reviewLimit = reviewsPerDay;
+                  onSave:
+                      (
+                        newPerDay,
+                        reviewsPerDay,
+                        autoAdvance, {
+                        fsrsParameters,
+                      }) async {
+                        if (fail) throw StateError('write failed');
+                        newLimit = newPerDay;
+                        reviewLimit = reviewsPerDay;
+                      },
+                  onReloadFsrsParameters: () async {
+                    fsrsReloadCalls++;
+                    throw StateError('unused FSRS reload');
                   },
                 ),
               ),
@@ -259,6 +282,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(newLimit, 40);
     expect(reviewLimit, 250);
+    expect(fsrsReloadCalls, 0);
+    expect(
+      find.text(
+        'Deck options were saved, but FSRS parameters could not be reloaded.',
+      ),
+      findsNothing,
+    );
     expect(find.byType(DeckOptionsEditor), findsOneWidget);
     expect(
       tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
@@ -301,7 +331,7 @@ void main() {
                   initialNewPerDay: 32,
                   initialReviewsPerDay: 215,
                   initialAutoAdvance: _autoAdvance,
-                  onSave: (_, _, _) async {},
+                  onSave: (_, _, _, {fsrsParameters}) async {},
                   onOptimize:
                       ({required onProgress, required shouldAbort}) async {
                         optimizerCalls++;
@@ -378,7 +408,7 @@ void main() {
             initialNewPerDay: 32,
             initialReviewsPerDay: 215,
             initialAutoAdvance: _autoAdvance,
-            onSave: (_, _, _) async {},
+            onSave: (_, _, _, {fsrsParameters}) async {},
             onOptimize: ({required onProgress, required shouldAbort}) async {
               throw StateError('optimizer failed');
             },
@@ -396,5 +426,364 @@ void main() {
     expect(find.text('Could not optimize FSRS parameters.'), findsOneWidget);
     expect(completionCount, 0);
     expect(find.byType(DeckOptionsEditor), findsOneWidget);
+  });
+
+  testWidgets('current-preset computation stays draft-only until Save', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final initial = List<double>.filled(21, 1.0);
+    final computed = List<double>.filled(21, 1.0)..[4] = 1.23456;
+    List<double>? persisted;
+    var saveCalls = 0;
+    var allPresetOptimizeCalls = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Languages',
+            initialNewPerDay: 32,
+            initialReviewsPerDay: 215,
+            initialAutoAdvance: _autoAdvance,
+            initialFsrsParameters: initial,
+            onSave: (_, _, _, {fsrsParameters}) async {
+              saveCalls++;
+              persisted = fsrsParameters;
+            },
+            onComputeFsrsParameters: ({
+              required onProgress,
+              required shouldAbort,
+            }) async => result(computed),
+            onOptimize: ({required onProgress, required shouldAbort}) async {
+              allPresetOptimizeCalls++;
+            },
+            onReloadFsrsParameters: () async => computed,
+          ),
+        ),
+      ),
+    );
+
+    final save = tester.widget<FilledButton>(find.byType(FilledButton));
+    expect(save.onPressed, isNull);
+    final compute = find.byKey(const ValueKey('deck-fsrs-compute-current'));
+    await tester.ensureVisible(compute);
+    await tester.enterText(find.byKey(const ValueKey('deck-new-limit')), '33');
+    await tester.pump();
+    expect(tester.widget<TextButton>(compute).onPressed, isNull);
+    await tester.enterText(find.byKey(const ValueKey('deck-new-limit')), '32');
+    await tester.pump();
+    expect(tester.widget<TextButton>(compute).onPressed, isNotNull);
+    await tester.tap(compute);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1.2346'), findsOneWidget);
+    expect(
+      tester
+          .widget<SelectableText>(
+            find.byKey(const ValueKey('deck-fsrs-computed-parameters')),
+          )
+          .data,
+      contains('1.2346'),
+    );
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNotNull,
+    );
+    expect(saveCalls, 0);
+    expect(allPresetOptimizeCalls, 0);
+    expect(persisted, isNull);
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(saveCalls, 1);
+    expect(persisted, computed);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('current-preset optimal and no-history results stay unchanged', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final initial = List<double>.filled(21, 1.0);
+    var computeCount = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Languages',
+            initialNewPerDay: 32,
+            initialReviewsPerDay: 215,
+            initialAutoAdvance: _autoAdvance,
+            initialFsrsParameters: initial,
+            onSave: (_, _, _, {fsrsParameters}) async {},
+            onComputeFsrsParameters:
+                ({required onProgress, required shouldAbort}) async {
+                  computeCount++;
+                  return computeCount == 1
+                      ? result(const [], items: 0)
+                      : result(List<double>.filled(21, 1.00001));
+                },
+          ),
+        ),
+      ),
+    );
+    final compute = find.byKey(const ValueKey('deck-fsrs-compute-current'));
+    await tester.ensureVisible(compute);
+    await tester.tap(compute);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('No review history is available for FSRS computation.'),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    await tester.tap(compute);
+    await tester.pumpAndSettle();
+    expect(find.text('FSRS parameters are already optimal.'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('current-preset computation reports progress and cancellation', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final gate = Completer<void>();
+    var calls = 0;
+    var allPresetOptimizeCalls = 0;
+    var abortedAtCompletion = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Languages',
+            initialNewPerDay: 32,
+            initialReviewsPerDay: 215,
+            initialAutoAdvance: _autoAdvance,
+            onSave: (_, _, _, {fsrsParameters}) async {},
+            onOptimize: ({required onProgress, required shouldAbort}) async {
+              allPresetOptimizeCalls++;
+            },
+            onComputeFsrsParameters:
+                ({required onProgress, required shouldAbort}) async {
+                  calls++;
+                  if (calls == 2) throw StateError('temporary compute failure');
+                  if (calls >= 3) {
+                    return result(List<double>.filled(21, 2));
+                  }
+                  onProgress(
+                    FsrsTrainingProgress(
+                      splits: [
+                        FsrsTrainingSplitProgress(
+                          epoch: 1,
+                          epochTotal: 2,
+                          itemsProcessed: 8,
+                          itemsTotal: 16,
+                        ),
+                      ],
+                      finished: false,
+                    ),
+                  );
+                  await gate.future;
+                  abortedAtCompletion = shouldAbort();
+                  if (abortedAtCompletion) {
+                    // Models Core's optional health-check phase, which can
+                    // finish and return even after cancellation was requested.
+                    return result(List<double>.filled(21, 2));
+                  }
+                  throw StateError('retryable compute error');
+                },
+          ),
+        ),
+      ),
+    );
+    final computeButton = find.byKey(
+      const ValueKey('deck-fsrs-compute-current'),
+    );
+    await tester.ensureVisible(computeButton);
+    await tester.tap(computeButton);
+    await tester.pump();
+    expect(
+      tester
+          .widget<TextButton>(
+            find.byKey(const ValueKey('deck-fsrs-optimize-all')),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('deck-fsrs-compute-cancel')));
+    await tester.pump();
+    expect(find.text('Cancelling FSRS parameter computation…'), findsOneWidget);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(abortedAtCompletion, isTrue);
+    expect(find.text('FSRS parameter computation cancelled.'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('deck-fsrs-computed-parameters')),
+      findsNothing,
+    );
+    expect(calls, 1);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    await tester.ensureVisible(computeButton);
+    await tester.tap(computeButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Could not compute FSRS parameters.'), findsOneWidget);
+    expect(find.byType(DeckOptionsEditor), findsOneWidget);
+    await tester.ensureVisible(computeButton);
+    await tester.tap(computeButton);
+    await tester.pumpAndSettle();
+    expect(calls, 3);
+    expect(allPresetOptimizeCalls, 0);
+    expect(find.textContaining('2.0000'), findsOneWidget);
+  });
+
+  testWidgets('discard drops computed current-preset parameters', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final initial = List<double>.filled(21, 1.0);
+    final computed = List<double>.filled(21, 1.0)..[0] = 2.0;
+    var saveCalls = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Languages',
+            initialNewPerDay: 32,
+            initialReviewsPerDay: 215,
+            initialAutoAdvance: _autoAdvance,
+            initialFsrsParameters: initial,
+            onSave: (_, _, _, {fsrsParameters}) async => saveCalls++,
+            onComputeFsrsParameters: ({
+              required onProgress,
+              required shouldAbort,
+            }) async => result(computed),
+          ),
+        ),
+      ),
+    );
+    final compute = find.byKey(const ValueKey('deck-fsrs-compute-current'));
+    await tester.ensureVisible(compute);
+    await tester.tap(compute);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DeckOptionsEditor), findsNothing);
+    expect(saveCalls, 0);
+  });
+
+  testWidgets('reread failure does not turn a committed save into a retry', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final initial = List<double>.filled(21, 1);
+    final computed = List<double>.filled(21, 2);
+    var saveCalls = 0;
+    var savedCallbacks = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Languages',
+            initialNewPerDay: 32,
+            initialReviewsPerDay: 215,
+            initialAutoAdvance: _autoAdvance,
+            initialFsrsParameters: initial,
+            onSave: (_, _, _, {fsrsParameters}) async => saveCalls++,
+            onSaved: () => savedCallbacks++,
+            onComputeFsrsParameters: ({
+              required onProgress,
+              required shouldAbort,
+            }) async => result(computed),
+            onReloadFsrsParameters: () async => throw StateError('read failed'),
+          ),
+        ),
+      ),
+    );
+    final compute = find.byKey(const ValueKey('deck-fsrs-compute-current'));
+    await tester.ensureVisible(compute);
+    await tester.tap(compute);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(saveCalls, 1);
+    expect(savedCallbacks, 1);
+    expect(
+      find.text(
+        'Deck options were saved, but FSRS parameters could not be reloaded.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsNothing);
+    expect(saveCalls, 1);
   });
 }

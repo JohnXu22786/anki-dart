@@ -6,6 +6,8 @@
 import 'package:anki_dart/anki_dart.dart' show AnswerAction, QuestionAction;
 import 'package:anki_backend_models/anki_backend_models.dart'
     show FsrsTrainingInterrupted, FsrsTrainingProgress;
+import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
+    show FsrsCurrentPresetParametersResult;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -16,11 +18,13 @@ final class DeckOptionsValues {
     required this.newPerDay,
     required this.reviewsPerDay,
     required this.autoAdvance,
+    this.fsrsParameters = const [],
   });
 
   final int newPerDay;
   final int reviewsPerDay;
   final DeckAutoAdvanceOptions autoAdvance;
+  final List<double> fsrsParameters;
 }
 
 final class DeckAutoAdvanceOptions {
@@ -50,6 +54,9 @@ final class DeckOptionsEditor extends StatefulWidget {
     this.onSaved,
     this.onOptimize,
     this.onOptimized,
+    this.initialFsrsParameters = const [],
+    this.onComputeFsrsParameters,
+    this.onReloadFsrsParameters,
     super.key,
   });
 
@@ -60,8 +67,9 @@ final class DeckOptionsEditor extends StatefulWidget {
   final Future<void> Function(
     int newPerDay,
     int reviewsPerDay,
-    DeckAutoAdvanceOptions autoAdvance,
-  )
+    DeckAutoAdvanceOptions autoAdvance, {
+    List<double>? fsrsParameters,
+  })
   onSave;
   final VoidCallback? onSaved;
   final Future<void> Function({
@@ -70,6 +78,13 @@ final class DeckOptionsEditor extends StatefulWidget {
   })?
   onOptimize;
   final VoidCallback? onOptimized;
+  final List<double> initialFsrsParameters;
+  final Future<FsrsCurrentPresetParametersResult> Function({
+    required void Function(FsrsTrainingProgress progress) onProgress,
+    required bool Function() shouldAbort,
+  })?
+  onComputeFsrsParameters;
+  final Future<List<double>> Function()? onReloadFsrsParameters;
 
   @override
   State<DeckOptionsEditor> createState() => _DeckOptionsEditorState();
@@ -94,13 +109,21 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   late bool _waitForAudio = widget.initialAutoAdvance.waitForAudio;
   bool _saving = false;
   bool _optimizing = false;
+  bool _computingParameters = false;
   bool _cancelOptimizationRequested = false;
+  bool _cancelParameterComputationRequested = false;
   FsrsTrainingProgress? _optimizationProgress;
   String? _optimizationStatus;
+  FsrsTrainingProgress? _parameterProgress;
+  String? _parameterStatus;
+  List<double>? _computedFsrsParameters;
   String? _error;
   late int _savedNewPerDay = widget.initialNewPerDay;
   late int _savedReviewsPerDay = widget.initialReviewsPerDay;
   late DeckAutoAdvanceOptions _savedAutoAdvance = widget.initialAutoAdvance;
+  late List<double> _savedFsrsParameters = List<double>.of(
+    widget.initialFsrsParameters,
+  );
 
   static double _normalizeSeconds(double value) {
     final data = ByteData(4)..setFloat32(0, value);
@@ -140,6 +163,16 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       _waitForAudio != _savedAutoAdvance.waitForAudio;
 
   bool get _hasAnyChanges => _hasChanges || _autoAdvanceHasChanges;
+  bool get _fsrsParametersChanged =>
+      _computedFsrsParameters != null &&
+      !_sameFsrsParameters(_computedFsrsParameters!, _savedFsrsParameters);
+  bool get _hasDraftChanges => _hasAnyChanges || _fsrsParametersChanged;
+
+  static bool _sameFsrsParameters(List<double> a, List<double> b) =>
+      a.length == b.length &&
+      List.generate(a.length, (index) => index).every(
+        (index) => a[index].toStringAsFixed(4) == b[index].toStringAsFixed(4),
+      );
 
   @override
   void initState() {
@@ -151,6 +184,75 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   }
 
   void _inputChanged() => setState(() => _error = null);
+
+  Future<void> _computeFsrsParameters() async {
+    final compute = widget.onComputeFsrsParameters;
+    if (compute == null ||
+        _saving ||
+        _computingParameters ||
+        _hasDraftChanges) {
+      return;
+    }
+    setState(() {
+      _computingParameters = true;
+      _cancelParameterComputationRequested = false;
+      _parameterProgress = null;
+      _parameterStatus = null;
+      _error = null;
+    });
+    try {
+      final result = await compute(
+        onProgress: (progress) {
+          if (mounted) setState(() => _parameterProgress = progress);
+        },
+        shouldAbort: () => _cancelParameterComputationRequested,
+      );
+      if (!mounted) return;
+      if (_cancelParameterComputationRequested) {
+        throw const FsrsTrainingInterrupted();
+      }
+      final changed =
+          result.parameters.isNotEmpty &&
+          !_sameFsrsParameters(result.parameters, _savedFsrsParameters);
+      final messages = <String>[];
+      if (!changed) {
+        messages.add(
+          result.fsrsItems == 0
+              ? AppLocalizations.of(context)!.deckOptionsFsrsNoReviews
+              : AppLocalizations.of(context)!.deckOptionsFsrsParamsOptimal,
+        );
+      }
+      if (result.healthCheckPassed != null) {
+        messages.add(
+          result.healthCheckPassed!
+              ? AppLocalizations.of(context)!.deckOptionsFsrsGoodFit
+              : AppLocalizations.of(context)!.deckOptionsFsrsBadFit,
+        );
+      }
+      setState(() {
+        _computingParameters = false;
+        _computedFsrsParameters = changed
+            ? List<double>.of(result.parameters)
+            : null;
+        _parameterStatus = messages.isEmpty ? null : messages.join('\n\n');
+      });
+    } on FsrsTrainingInterrupted {
+      if (mounted) {
+        setState(() {
+          _computingParameters = false;
+          _parameterStatus = AppLocalizations.of(context)!
+              .deckOptionsFsrsComputeCancelled;
+        });
+      }
+    } on Object {
+      if (mounted) {
+        setState(() {
+          _computingParameters = false;
+          _error = AppLocalizations.of(context)!.deckOptionsFsrsComputeFailed;
+        });
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -166,7 +268,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   }
 
   Future<void> _requestClose() async {
-    if (!_hasAnyChanges) {
+    if (!_hasDraftChanges) {
       Navigator.of(context).pop(false);
       return;
     }
@@ -192,6 +294,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   }
 
   Future<void> _save() async {
+    final savingFsrsParameters = _fsrsParametersChanged;
     final newPerDay = int.tryParse(_newLimit.text);
     final reviewsPerDay = int.tryParse(_reviewLimit.text);
     final secondsToShowQuestion = double.tryParse(_questionSeconds.text);
@@ -225,13 +328,39 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         secondsToShowAnswer: secondsToShowAnswer,
         waitForAudio: _waitForAudio,
       );
-      await widget.onSave(newPerDay, reviewsPerDay, autoAdvance);
+      await widget.onSave(
+        newPerDay,
+        reviewsPerDay,
+        autoAdvance,
+        fsrsParameters: savingFsrsParameters ? _computedFsrsParameters : null,
+      );
+      List<double>? persistedFsrsParameters;
+      var fsrsReloadFailed = false;
+      if (savingFsrsParameters) {
+        try {
+          persistedFsrsParameters = await widget.onReloadFsrsParameters?.call();
+        } on Object {
+          fsrsReloadFailed = true;
+        }
+      }
       if (mounted) {
         setState(() {
           _savedNewPerDay = newPerDay;
           _savedReviewsPerDay = reviewsPerDay;
           _savedAutoAdvance = autoAdvance;
+          if (persistedFsrsParameters != null) {
+            _savedFsrsParameters = List<double>.of(persistedFsrsParameters);
+          } else if (savingFsrsParameters) {
+            _savedFsrsParameters = List<double>.of(_computedFsrsParameters!);
+          }
+          if (savingFsrsParameters) {
+            _computedFsrsParameters = null;
+          }
           _saving = false;
+          _error = fsrsReloadFailed
+              ? AppLocalizations.of(context)!
+                    .deckOptionsSavedButFsrsReloadFailed
+              : null;
         });
         widget.onSaved?.call();
       }
@@ -247,7 +376,13 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
 
   Future<void> _optimize() async {
     final optimize = widget.onOptimize;
-    if (optimize == null || _saving || _optimizing || _hasAnyChanges) return;
+    if (optimize == null ||
+        _saving ||
+        _optimizing ||
+        _computingParameters ||
+        _hasDraftChanges) {
+      return;
+    }
     setState(() {
       _optimizing = true;
       _cancelOptimizationRequested = false;
@@ -290,7 +425,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     return PopScope<void>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !_saving && !_optimizing) _requestClose();
+        if (!didPop && !_saving && !_optimizing && !_computingParameters) {
+          _requestClose();
+        }
       },
       child: AlertDialog(
         title: Text('${strings.deckOptions}: ${widget.deckName}'),
@@ -303,7 +440,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                 TextField(
                   key: const ValueKey('deck-new-limit'),
                   controller: _newLimit,
-                  enabled: !_saving && !_optimizing,
+                  enabled: !_saving && !_optimizing && !_computingParameters,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: InputDecoration(
@@ -328,7 +465,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                       child: Text(strings.deckAutoAdvanceShowReminder),
                     ),
                   ],
-                  onChanged: _saving || _optimizing
+                  onChanged: _saving || _optimizing || _computingParameters
                       ? null
                       : (value) => setState(() {
                           _questionAction = value!;
@@ -364,7 +501,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                       child: Text(strings.deckAutoAdvanceShowReminder),
                     ),
                   ],
-                  onChanged: _saving || _optimizing
+                  onChanged: _saving || _optimizing || _computingParameters
                       ? null
                       : (value) => setState(() {
                           _answerAction = value!;
@@ -374,7 +511,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                 TextField(
                   key: const ValueKey('deck-question-seconds'),
                   controller: _questionSeconds,
-                  enabled: !_saving && !_optimizing,
+                  enabled: !_saving && !_optimizing && !_computingParameters,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
@@ -388,7 +525,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                 TextField(
                   key: const ValueKey('deck-answer-seconds'),
                   controller: _answerSeconds,
-                  enabled: !_saving && !_optimizing,
+                  enabled: !_saving && !_optimizing && !_computingParameters,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
@@ -404,7 +541,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                   contentPadding: EdgeInsets.zero,
                   title: Text(strings.deckWaitForAudio),
                   value: _waitForAudio,
-                  onChanged: _saving || _optimizing
+                  onChanged: _saving || _optimizing || _computingParameters
                       ? null
                       : (value) => setState(() {
                           _waitForAudio = value;
@@ -414,20 +551,97 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                 TextField(
                   key: const ValueKey('deck-review-limit'),
                   controller: _reviewLimit,
-                  enabled: !_saving && !_optimizing,
+                  enabled: !_saving && !_optimizing && !_computingParameters,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: InputDecoration(
                     labelText: strings.deckOptionsReviewLimit,
                   ),
                 ),
+                if (widget.onComputeFsrsParameters != null) ...[
+                  const SizedBox(height: 16),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const ValueKey('deck-fsrs-compute-current'),
+                      onPressed:
+                          _saving ||
+                              _computingParameters ||
+                              _optimizing ||
+                              _hasDraftChanges
+                          ? null
+                          : _computeFsrsParameters,
+                      icon: const Icon(Icons.auto_awesome),
+                      label: Text(strings.deckOptionsFsrsComputeCurrent),
+                    ),
+                  ),
+                ],
+                if (_computedFsrsParameters != null) ...[
+                  const SizedBox(height: 8),
+                  Semantics(
+                    label: strings.deckOptionsFsrsParametersUnsaved,
+                    child: SelectableText(
+                      _computedFsrsParameters!
+                          .map((parameter) => parameter.toStringAsFixed(4))
+                          .join(', '),
+                      key: const ValueKey('deck-fsrs-computed-parameters'),
+                    ),
+                  ),
+                ],
+                if (_parameterStatus != null) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      _parameterStatus!,
+                      key: const ValueKey('deck-fsrs-compute-status'),
+                    ),
+                  ),
+                ],
+                if (_computingParameters) ...[
+                  const SizedBox(height: 8),
+                  Semantics(
+                    liveRegion: true,
+                    label: strings.deckOptionsFsrsComputeProgress(
+                      _parameterProgress?.current ?? 0,
+                      _parameterProgress?.total ?? 0,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        LinearProgressIndicator(
+                          value:
+                              _parameterProgress == null ||
+                                  _parameterProgress!.total == 0
+                              ? null
+                              : (_parameterProgress!.current /
+                                        _parameterProgress!.total)
+                                    .clamp(0.0, 1.0),
+                          semanticsLabel:
+                              strings.deckOptionsFsrsComputeProgressLabel,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          strings.deckOptionsFsrsComputeProgress(
+                            _parameterProgress?.current ?? 0,
+                            _parameterProgress?.total ?? 0,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 if (widget.onOptimize != null) ...[
                   const SizedBox(height: 16),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
                       key: const ValueKey('deck-fsrs-optimize-all'),
-                      onPressed: _saving || _optimizing || _hasAnyChanges
+                      onPressed:
+                          _saving ||
+                              _optimizing ||
+                              _computingParameters ||
+                              _hasDraftChanges
                           ? null
                           : _optimize,
                       icon: const Icon(Icons.auto_awesome),
@@ -489,25 +703,40 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           ),
         ),
         actions: [
-          if (_optimizing)
+          if (_optimizing || _computingParameters)
             TextButton(
-              key: const ValueKey('deck-fsrs-optimize-cancel'),
-              onPressed: _cancelOptimizationRequested
+              key: ValueKey(
+                _computingParameters
+                    ? 'deck-fsrs-compute-cancel'
+                    : 'deck-fsrs-optimize-cancel',
+              ),
+              onPressed:
+                  (_computingParameters
+                      ? _cancelParameterComputationRequested
+                      : _cancelOptimizationRequested)
                   ? null
                   : () => setState(() {
-                      _cancelOptimizationRequested = true;
-                      _optimizationStatus =
-                          strings.deckOptionsFsrsOptimizationCancelling;
+                      if (_computingParameters) {
+                        _cancelParameterComputationRequested = true;
+                        _parameterStatus =
+                            strings.deckOptionsFsrsComputeCancelling;
+                      } else {
+                        _cancelOptimizationRequested = true;
+                        _optimizationStatus =
+                            strings.deckOptionsFsrsOptimizationCancelling;
+                      }
                     }),
               child: Text(strings.cancel),
             )
           else
             TextButton(
-              onPressed: _saving ? null : _requestClose,
+              onPressed: _saving || _computingParameters ? null : _requestClose,
               child: Text(strings.close),
             ),
           FilledButton(
-            onPressed: _saving || _optimizing || !_hasAnyChanges ? null : _save,
+            onPressed: _saving || _optimizing || !_hasDraftChanges
+                ? null
+                : _save,
             child: Text(strings.save),
           ),
         ],

@@ -69,6 +69,7 @@ final class CollectionDeckPickerRepository
         DeckPickerForgottenCardsProvider,
         DeckPickerPreviewNewCardsProvider,
         DeckPickerOptionsProvider,
+        DeckPickerCurrentPresetFsrsParametersProvider,
         DeckPickerFsrsOptimizationProvider,
         DeckPickerExtendLimitsProvider,
         DeckPickerCollectionUndoProvider,
@@ -522,6 +523,7 @@ final class CollectionDeckPickerRepository
     return DeckOptionsValues(
       newPerDay: config.inner.newPerDay,
       reviewsPerDay: config.inner.reviewsPerDay,
+      fsrsParameters: config.fsrsParams,
       autoAdvance: DeckAutoAdvanceOptions(
         questionAction: QuestionAction.fromCode(
           config.inner.hasQuestionAction()
@@ -559,6 +561,42 @@ final class CollectionDeckPickerRepository
   }
 
   @override
+  bool canComputeCurrentPresetFsrsParameters(DeckPickerDeck deck) {
+    if (deck.filtered || deck.exactId == null) return false;
+    final storage = _storage;
+    if (storage.readCollectionConfig('fsrs') != true) return false;
+    final stored = storage.decks.getDeck(deck.exactId!);
+    final configId = stored?.configId;
+    return stored?.kind is NormalDeckKind &&
+        configId != null &&
+        storage.deckConfigs.getDeckConfig(configId) != null;
+  }
+
+  @override
+  bool get currentPresetFsrsHealthCheckEnabled =>
+      _storage.readCollectionConfig('fsrsHealthCheck') != false;
+
+  @override
+  Future<FsrsCurrentPresetParametersResult>
+  computeCurrentPresetFsrsParametersForDeck(
+    DeckPickerDeck deck, {
+    required void Function(FsrsTrainingProgress progress) onProgress,
+    required bool Function() shouldAbort,
+  }) {
+    if (!canComputeCurrentPresetFsrsParameters(deck)) {
+      throw StateError(
+        'Current-preset FSRS computation is unavailable for this deck.',
+      );
+    }
+    return _storage.computeCurrentPresetFsrsParametersForDeck(
+      deck.exactId!,
+      healthCheck: currentPresetFsrsHealthCheckEnabled,
+      onProgress: onProgress,
+      shouldAbort: shouldAbort,
+    );
+  }
+
+  @override
   Future<void> optimizeFsrsParametersForDeck(
     DeckPickerDeck deck, {
     required void Function(FsrsTrainingProgress progress) onProgress,
@@ -580,6 +618,7 @@ final class CollectionDeckPickerRepository
     required int newPerDay,
     required int reviewsPerDay,
     required DeckAutoAdvanceOptions autoAdvance,
+    List<double>? fsrsParameters,
   }) => _storage.updateDeckOptions(
     deck.exactId ?? Int64(deck.id),
     newPerDay: newPerDay,
@@ -589,6 +628,7 @@ final class CollectionDeckPickerRepository
     secondsToShowQuestion: autoAdvance.secondsToShowQuestion,
     secondsToShowAnswer: autoAdvance.secondsToShowAnswer,
     waitForAudio: autoAdvance.waitForAudio,
+    fsrsParameters: fsrsParameters,
   );
 
   @override

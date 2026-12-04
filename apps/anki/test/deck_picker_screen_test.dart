@@ -2417,6 +2417,7 @@ class _DeckRepository
     required int newPerDay,
     required int reviewsPerDay,
     required DeckAutoAdvanceOptions autoAdvance,
+    List<double>? fsrsParameters,
   }) async {
     dailyLimitSaves.add((
       deck.exactId ?? Int64(deck.id),

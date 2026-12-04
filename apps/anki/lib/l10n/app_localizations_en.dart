@@ -809,6 +809,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewerTitle => 'Review';
 
   @override
+  String get reviewerAutoAdvance => 'Auto advance';
+
+  @override
+  String get reviewerAutoAdvanceActivated => 'Auto advance activated';
+
+  @override
+  String get reviewerAutoAdvanceDeactivated => 'Auto advance deactivated';
+
+  @override
+  String get reviewerQuestionReminder => 'Question time elapsed';
+
+  @override
+  String get reviewerAnswerReminder => 'Answer time elapsed';
+
+  @override
   String reviewerAnswerTimerSemantics(String time) {
     return 'Time elapsed: $time';
   }

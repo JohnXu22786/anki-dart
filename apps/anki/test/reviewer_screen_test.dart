@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/reviewer_screen.dart';
+import 'package:anki_app/reviewer_card_audio.dart';
 import 'package:anki_app/reviewer_session_controller.dart';
 import 'package:anki_backend_models/anki_backend_models.dart';
 import 'package:anki_backend_models/anki_backend_models.dart' as backend;
@@ -91,6 +92,69 @@ void main() {
       expect(configuration.limitMilliseconds, 90000);
     },
   );
+
+  test('auto advance settings use the filtered card home deck config', () {
+    var queriedDeckId = Int64.ZERO;
+    var queriedConfigId = Int64.ZERO;
+    final settings = reviewerAutoAdvanceSettingsForCard(
+      backend.Card(id: Int64(4), deckId: Int64(20), originalDeckId: Int64(10)),
+      deckForId: (deckId) {
+        queriedDeckId = deckId;
+        return backend.Deck(
+          id: deckId,
+          kind: backend.NormalDeckKind(
+            deck_proto.Deck_Normal(configId: Int64(7)),
+          ),
+        );
+      },
+      configForId: (configId) {
+        queriedConfigId = configId;
+        return backend.DeckConfig(
+          id: configId,
+          inner: config_proto.DeckConfig_Config(
+            questionAction: config_proto
+                .DeckConfig_Config_QuestionAction
+                .QUESTION_ACTION_SHOW_ANSWER,
+            answerAction: config_proto
+                .DeckConfig_Config_AnswerAction
+                .ANSWER_ACTION_ANSWER_HARD,
+            secondsToShowQuestion: 2.5,
+            secondsToShowAnswer: 4,
+            waitForAudio: true,
+          ),
+        );
+      },
+    );
+
+    expect(queriedDeckId, Int64(10));
+    expect(queriedConfigId, Int64(7));
+    expect(settings.questionAction, QuestionAction.showAnswer);
+    expect(settings.answerAction, AnswerAction.answerHard);
+    expect(
+      settings.durationToShowQuestionFor,
+      const Duration(milliseconds: 2500),
+    );
+    expect(settings.durationToShowAnswerFor, const Duration(seconds: 4));
+    expect(settings.waitForAudio, isTrue);
+
+    final defaults = reviewerAutoAdvanceSettingsForCard(
+      backend.Card(id: Int64(5), deckId: Int64(10)),
+      deckForId: (_) => backend.Deck(
+        kind: backend.NormalDeckKind(
+          deck_proto.Deck_Normal(configId: Int64(7)),
+        ),
+      ),
+      configForId: (configId) => backend.DeckConfig(
+        id: configId,
+        inner: config_proto.DeckConfig_Config(),
+      ),
+    );
+    expect(defaults.questionAction, QuestionAction.showAnswer);
+    expect(defaults.answerAction, AnswerAction.buryCard);
+    expect(defaults.durationToShowQuestionFor, Duration.zero);
+    expect(defaults.durationToShowAnswerFor, Duration.zero);
+    expect(defaults.waitForAudio, isTrue);
+  });
 
   test('disabled timer configuration is hidden without extra reads', () {
     var now = 0;
@@ -200,6 +264,288 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('review-rating-good')));
     await tester.pumpAndSettle();
     expect(scheduler.answers.single, (Int64(41), ReviewRating.good));
+    expect(
+      find.text('No cards are available to study in this deck.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'auto advance control starts disabled and toggles with feedback',
+    (tester) async {
+      final controller = ReviewSessionControllerAdapter(
+        _FakeReviewScheduler([_state(41, queue: ReviewQueueKind.newCards)]),
+      );
+      await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+      await tester.pumpAndSettle();
+
+      expect(controller.isAutoAdvanceEnabled, isFalse);
+      expect(find.byTooltip('Auto advance'), findsOneWidget);
+      await tester.tap(find.byTooltip('Auto advance'));
+      await tester.pumpAndSettle();
+
+      expect(controller.isAutoAdvanceEnabled, isTrue);
+      expect(find.text('Auto advance activated'), findsOneWidget);
+    },
+  );
+
+  testWidgets('auto advance action follows the configured side transition', (
+    tester,
+  ) async {
+    final scheduler =
+        _FakeReviewScheduler([_state(41, queue: ReviewQueueKind.newCards)])
+          ..autoAdvanceSettings = const AutoAdvanceSettings(
+            questionAction: QuestionAction.showAnswer,
+            answerAction: AnswerAction.showReminder,
+            durationToShowQuestionFor: Duration(milliseconds: 10),
+            durationToShowAnswerFor: Duration.zero,
+            waitForAudio: false,
+          );
+    final controller = ReviewSessionControllerAdapter(scheduler);
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    expect(scheduler.settingsCardIds, [Int64(41)]);
+    await controller.toggleAutoAdvance(
+      activatedMessage: 'enabled',
+      deactivatedMessage: 'disabled',
+    );
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Answer 41'), findsOneWidget);
+  });
+
+  testWidgets(
+    'leaving and resuming the lifecycle leaves auto advance timers cancelled',
+    (tester) async {
+      final scheduler =
+          _FakeReviewScheduler([_state(41, queue: ReviewQueueKind.newCards)])
+            ..autoAdvanceSettings = const AutoAdvanceSettings(
+              questionAction: QuestionAction.showAnswer,
+              answerAction: AnswerAction.showReminder,
+              durationToShowQuestionFor: Duration(seconds: 5),
+              durationToShowAnswerFor: Duration.zero,
+              waitForAudio: false,
+            );
+      final controller = ReviewSessionControllerAdapter(scheduler);
+      await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Auto advance'));
+      await tester.pumpAndSettle();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(const Duration(milliseconds: 200));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Question 41'), findsOneWidget);
+    },
+  );
+
+  testWidgets('wait for audio starts the timer after playback completes', (
+    tester,
+  ) async {
+    final scheduler =
+        _FakeReviewScheduler([_state(41, queue: ReviewQueueKind.newCards)])
+          ..autoPlayQuestionAudio = true
+          ..autoAdvanceSettings = const AutoAdvanceSettings(
+            questionAction: QuestionAction.showAnswer,
+            answerAction: AnswerAction.showReminder,
+            durationToShowQuestionFor: Duration(milliseconds: 10),
+            durationToShowAnswerFor: Duration.zero,
+            waitForAudio: true,
+          );
+    final controller = ReviewSessionControllerAdapter(scheduler);
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    await controller.toggleAutoAdvance(
+      activatedMessage: 'enabled',
+      deactivatedMessage: 'disabled',
+    );
+    await tester.pump(const Duration(milliseconds: 30));
+    expect(find.text('Question 41'), findsOneWidget);
+
+    scheduler.completeAudio();
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Answer 41'), findsOneWidget);
+  });
+
+  testWidgets(
+    'settings completing after pause and resume do not restart a stale timer',
+    (tester) async {
+      final scheduler =
+          _FakeReviewScheduler([
+              _state(41, queue: ReviewQueueKind.newCards),
+              _state(42, queue: ReviewQueueKind.newCards),
+            ])
+            ..autoAdvanceSettings = const AutoAdvanceSettings(
+              questionAction: QuestionAction.showAnswer,
+              answerAction: AnswerAction.showReminder,
+              durationToShowQuestionFor: Duration(seconds: 30),
+              durationToShowAnswerFor: Duration.zero,
+              waitForAudio: false,
+            );
+      final controller = ReviewSessionControllerAdapter(scheduler);
+      await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+      await tester.pumpAndSettle();
+      await controller.toggleAutoAdvance(
+        activatedMessage: 'enabled',
+        deactivatedMessage: 'disabled',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Show answer'));
+      await tester.pumpAndSettle();
+
+      scheduler.autoAdvanceSettings = const AutoAdvanceSettings(
+        questionAction: QuestionAction.showAnswer,
+        answerAction: AnswerAction.showReminder,
+        durationToShowQuestionFor: Duration(milliseconds: 10),
+        durationToShowAnswerFor: Duration.zero,
+        waitForAudio: false,
+      );
+      scheduler.delayedSettingsCardId = Int64(42);
+      scheduler.delayedSettingsGate = Completer<AutoAdvanceSettings>();
+      scheduler.delayedSettingsStarted = Completer<void>();
+      await tester.tap(find.byKey(const ValueKey('review-rating-good')));
+      await tester.pump();
+      await scheduler.delayedSettingsStarted!.future;
+
+      controller.setAutoAdvanceLifecycleActive(false);
+      controller.setAutoAdvanceLifecycleActive(true);
+      scheduler.delayedSettingsGate!.complete(scheduler.autoAdvanceSettings);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 20));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Question 42'), findsOneWidget);
+    },
+  );
+
+  testWidgets('audio completion while stopped does not reschedule on resume', (
+    tester,
+  ) async {
+    final scheduler =
+        _FakeReviewScheduler([_state(41, queue: ReviewQueueKind.newCards)])
+          ..autoPlayQuestionAudio = true
+          ..autoAdvanceSettings = const AutoAdvanceSettings(
+            questionAction: QuestionAction.showAnswer,
+            answerAction: AnswerAction.showReminder,
+            durationToShowQuestionFor: Duration(milliseconds: 10),
+            durationToShowAnswerFor: Duration.zero,
+            waitForAudio: true,
+          );
+    final controller = ReviewSessionControllerAdapter(scheduler);
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    await controller.toggleAutoAdvance(
+      activatedMessage: 'enabled',
+      deactivatedMessage: 'disabled',
+    );
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    scheduler.completeAudio();
+    await tester.pump(const Duration(milliseconds: 20));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Question 41'), findsOneWidget);
+  });
+
+  testWidgets('Auto Advance settings failures use the retryable error banner', (
+    tester,
+  ) async {
+    final scheduler = _FakeReviewScheduler([
+      _state(41, queue: ReviewQueueKind.newCards),
+    ])..failNextSettingsLoad = true;
+    final controller = ReviewSessionControllerAdapter(scheduler);
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('The review action could not be completed.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Auto advance'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('The review action could not be completed.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('The review action could not be completed.'),
+      findsNothing,
+    );
+  });
+
+  testWidgets('automatic action playback errors use the retryable banner', (
+    tester,
+  ) async {
+    final scheduler =
+        _FakeReviewScheduler([_state(41, queue: ReviewQueueKind.newCards)])
+          ..autoAdvanceSettings = const AutoAdvanceSettings(
+            questionAction: QuestionAction.showAnswer,
+            answerAction: AnswerAction.showReminder,
+            durationToShowQuestionFor: Duration(milliseconds: 10),
+            durationToShowAnswerFor: Duration.zero,
+            waitForAudio: true,
+          );
+    final controller = ReviewSessionControllerAdapter(scheduler);
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    await controller.toggleAutoAdvance(
+      activatedMessage: 'enabled',
+      deactivatedMessage: 'disabled',
+    );
+    scheduler.startAudio(failCompletionRead: true);
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('The review action could not be completed.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('The review action could not be completed.'),
+      findsNothing,
+    );
+  });
+
+  testWidgets('answer-side Auto Advance buries through the session operation', (
+    tester,
+  ) async {
+    final scheduler =
+        _FakeReviewScheduler([_state(41, queue: ReviewQueueKind.newCards)])
+          ..autoAdvanceSettings = const AutoAdvanceSettings(
+            questionAction: QuestionAction.showAnswer,
+            answerAction: AnswerAction.buryCard,
+            durationToShowQuestionFor: Duration.zero,
+            durationToShowAnswerFor: Duration(milliseconds: 10),
+            waitForAudio: false,
+          );
+    final controller = ReviewSessionControllerAdapter(scheduler);
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    await controller.toggleAutoAdvance(
+      activatedMessage: 'enabled',
+      deactivatedMessage: 'disabled',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show answer'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pumpAndSettle();
+
+    expect(scheduler.buriedCards, [Int64(41)]);
     expect(
       find.text('No cards are available to study in this deck.'),
       findsOneWidget,
@@ -522,12 +868,18 @@ ReviewQueueState<Int64> _state(int id, {required ReviewQueueKind queue}) =>
       activeQueue: queue,
     );
 
-final class _FakeReviewScheduler
-    implements ReviewScheduler<Int64>, ReviewerAnswerTimerSource {
+final class _FakeReviewScheduler extends ChangeNotifier
+    implements
+        ReviewScheduler<Int64>,
+        ReviewerAnswerTimerSource,
+        AutoAdvanceSettingsAdapter<Int64>,
+        ReviewerCardBurySource,
+        ReviewerAudioSource {
   _FakeReviewScheduler(this.states);
 
   final List<ReviewQueueState<Int64>> states;
   final answers = <(Int64, ReviewRating)>[];
+  final buriedCards = <Int64>[];
   int currentStateCalls = 0;
   int _index = 0;
   bool failAnswer = false;
@@ -539,6 +891,106 @@ final class _FakeReviewScheduler
   int Function() timerNow = () => 0;
   ReviewerAnswerTimer? _timer;
   bool timerDisposed = false;
+  bool autoPlayQuestionAudio = false;
+  bool _playingAudio = false;
+  bool _failAudioCompletionRead = false;
+  Completer<void> _audioComplete = Completer<void>()..complete();
+  AutoAdvanceSettings autoAdvanceSettings = const AutoAdvanceSettings(
+    questionAction: QuestionAction.showAnswer,
+    answerAction: AnswerAction.buryCard,
+    durationToShowQuestionFor: Duration.zero,
+    durationToShowAnswerFor: Duration.zero,
+    waitForAudio: false,
+  );
+  final settingsCardIds = <Int64>[];
+  bool failNextSettingsLoad = false;
+  Int64? delayedSettingsCardId;
+  Completer<AutoAdvanceSettings>? delayedSettingsGate;
+  Completer<void>? delayedSettingsStarted;
+
+  @override
+  Future<AutoAdvanceSettings> loadForCard(Int64 card) async {
+    settingsCardIds.add(card);
+    if (card == Int64.ZERO) {
+      throw StateError('the placeholder card must not be loaded');
+    }
+    if (failNextSettingsLoad) {
+      failNextSettingsLoad = false;
+      throw StateError('Auto Advance settings read failed');
+    }
+    if (card == delayedSettingsCardId) {
+      delayedSettingsStarted?.complete();
+      return delayedSettingsGate!.future;
+    }
+    return autoAdvanceSettings;
+  }
+
+  @override
+  Future<void> buryReviewCard(Int64 cardId) async {
+    buriedCards.add(cardId);
+  }
+
+  @override
+  bool get isPlayingAudio => _playingAudio;
+
+  @override
+  Object? get audioError => null;
+
+  @override
+  Future<void> get audioPlaybackComplete {
+    if (_failAudioCompletionRead) {
+      _failAudioCompletionRead = false;
+      return Future<void>.error(StateError('audio completion failed'));
+    }
+    return _audioComplete.future;
+  }
+
+  @override
+  bool hasAudioOnSide({required bool showingAnswer}) => true;
+
+  @override
+  void configureCardAudio({
+    required ReviewerCardAudioContent question,
+    required ReviewerCardAudioContent answer,
+    required bool autoplay,
+    required bool replayQuestionOnAnswer,
+  }) {}
+
+  @override
+  void onQuestionDisplayed() {
+    if (!autoPlayQuestionAudio) return;
+    startAudio();
+  }
+
+  @override
+  void onAnswerDisplayed() {}
+
+  @override
+  Future<void> replayVisibleSide({required bool showingAnswer}) async {}
+
+  @override
+  Future<void> playAudioLink(String url) async {}
+
+  @override
+  void clearAudioError() {}
+
+  @override
+  Future<void> disposeAudio() async {
+    completeAudio();
+  }
+
+  void completeAudio() {
+    _playingAudio = false;
+    if (!_audioComplete.isCompleted) _audioComplete.complete();
+    notifyListeners();
+  }
+
+  void startAudio({bool failCompletionRead = false}) {
+    _playingAudio = true;
+    _failAudioCompletionRead = failCompletionRead;
+    _audioComplete = Completer<void>();
+    notifyListeners();
+  }
 
   @override
   bool get hasVisibleAnswerTimer => _timer?.isVisible ?? false;

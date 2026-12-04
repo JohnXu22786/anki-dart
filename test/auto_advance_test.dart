@@ -227,6 +227,44 @@ void main() {
     );
 
     test(
+      'card changes cancel a side event while settings are still loading',
+      () async {
+        final delay = _FakeDelay();
+        final actions = <AutoAdvanceAction>[];
+        final adapter = _DelayedSettingsAdapter();
+        final autoAdvance = AutoAdvance<_Card>(
+          initialCard: const _Card(1),
+          settingsAdapter: adapter,
+          listener: (action, _) => actions.add(action),
+          scheduler: delay,
+        )..isEnabled = true;
+
+        final pendingQuestion = autoAdvance.onShowQuestion();
+        autoAdvance.onCardChange(const _Card(2));
+        adapter.complete(
+          2,
+          _settings(
+            questionAction: QuestionAction.showReminder,
+            questionDelay: const Duration(seconds: 5),
+          ),
+        );
+        adapter.complete(
+          1,
+          _settings(
+            questionAction: QuestionAction.showAnswer,
+            questionDelay: const Duration(seconds: 1),
+          ),
+        );
+
+        await pendingQuestion;
+        await delay.flush();
+        await delay.advanceBy(const Duration(seconds: 5));
+
+        expect(actions, isEmpty);
+      },
+    );
+
+    test(
       'disabling signals cancellation to a suspended question listener',
       () async {
         final delay = _FakeDelay();
@@ -359,6 +397,20 @@ class _FakeSettingsAdapter implements AutoAdvanceSettingsAdapter<_Card> {
     loadedDecks.add(card.deckId);
     return settingsByDeck[card.deckId]!;
   }
+}
+
+class _DelayedSettingsAdapter implements AutoAdvanceSettingsAdapter<_Card> {
+  final Map<int, Completer<AutoAdvanceSettings>> _settings = {
+    1: Completer<AutoAdvanceSettings>(),
+    2: Completer<AutoAdvanceSettings>(),
+  };
+
+  void complete(int deckId, AutoAdvanceSettings settings) =>
+      _settings[deckId]!.complete(settings);
+
+  @override
+  Future<AutoAdvanceSettings> loadForCard(_Card card) =>
+      _settings[card.deckId]!.future;
 }
 
 class _FakeDelay implements AutoAdvanceScheduler {

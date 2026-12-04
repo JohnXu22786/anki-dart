@@ -74,20 +74,35 @@ explicit Replay on the answer side replays question audio first when
 `skipQuestionWhenReplayingAnswer` is false, followed by answer-side media.
 Explicit Replay on the question side uses that side's source order. Missing
 media and player failures do not abort review; playback completion is exposed
-on the session controller so a future Auto Advance integration can await it.
+on the session controller and gates Auto Advance scheduling/actions.
+
+The collection-backed Reviewer now owns one shared `AutoAdvance<Int64>` adapter
+per session. It resolves each displayed card's effective home-deck `DeckConfig`
+(including Core defaults), schedules on question/answer transitions, exposes an
+accessible opt-in control that starts disabled, and dispatches the modeled
+show-answer, Again/Hard/Good, bury-card, and localized reminder actions. Audio
+completion gates side scheduling and in-flight actions; job cancellation covers
+side/card changes, disable, timebox, non-resumed route lifecycle, and disposal.
+The bury route uses the collection's undoable card operation and then reloads
+the scheduler-selected queue.
 
 The audit follows AnkiDroid 2.25.3 at pinned commit
 `d9bf072f814a0c37d30a694192593b31ff2df875`: `ReviewerViewModel.kt:210–237`
 and `:563–566` load answer-side audio, `:582–610` updates the card and plays
 question-side audio, and `:695–698` selects the visible side for explicit
-replay. `CardMediaPlayer.kt:122–164, 236–258, 312–315` owns AV tag order,
+replay. `AutoAdvance.kt` owns the two cancellable side jobs and deck setting
+refresh; `ReviewerViewModel.kt:119,137,151–159,210–229,414–437,472–478,595–606,796–805`
+owns timer initialization, audio callback scheduling, toggle feedback/order,
+side transitions, card refresh, and action routing. `ReviewerFragment.kt:142–147`
+and `:594–610` cancel scheduled work on stop and before the timebox dialog.
+`CardMediaPlayer.kt:122–164, 236–258, 312–315` owns AV tag order,
 autoplay, completion callbacks, and question replay preference; `CardSoundConfig.kt`
 resolves those settings for the card's effective deck. `SoundUtils.kt:50–104`
 expands audio references to replay links. Source hashes are recorded in
-`ANKIDROID_SOURCE.sha256`.
+`ANKIDROID_SOURCE.sha256` records exact hashes for `AutoAdvance.kt`,
+`ReviewerViewModel.kt`, `ReviewerFragment.kt`, and `CardSoundConfig.kt`.
 
 The Flutter implementation and tests are original AGPL-3.0-or-later code; no
 upstream code was copied. The `audioplayers` plugin registers Android, iOS,
-macOS, Linux, Windows, and Web implementations. Video playback and Auto Advance
-scheduling remain follow-up work; this session exposes the playback completion
-future for a future wait-for-audio hook.
+macOS, Linux, Windows, and Web implementations. Video playback remains follow-up
+work. The playback completion future now gates Reviewer Auto Advance.

@@ -1849,6 +1849,49 @@ The source is FSRS 5.2.0 (`training.rs` SHA-256
 `9d69b14b82145f1c562d355dcfdcda56ec9da7b6e9da69db1c5ab4c12645214f`; crate
 SHA-256 `cab5f80c16d1d07e492a6828478ecb9f379f142ba6f19fa3b7955edd180ddc2e`).
 
+### Unit 226 — collection-backed Reviewer Auto Advance
+
+The Flutter Reviewer now creates the existing shared `AutoAdvance<Int64>` for
+each session and resolves question/answer actions, durations, and wait-for-audio
+from the displayed card's effective home-deck config, including Core defaults.
+The accessible Auto Advance control starts disabled and follows the source
+toggle effect order and localized feedback. Question and answer transitions
+schedule their configured side; audio completion gates scheduling and
+in-progress actions. Card/side changes, disabling, app lifecycle stop, session
+end, timebox presentation, and route disposal cancel pending work. Supported
+actions route through existing Reviewer operations for show-answer,
+Again/Hard/Good, and collection-backed undoable card bury; reminder actions use
+localized feedback. Settings and callback errors reach the existing retryable
+Reviewer error surface. The collection adapter avoids a storage read for the
+AutoAdvance constructor's placeholder ID and loads settings only for an actual
+displayed card.
+
+This closes the Reviewer Auto Advance integration gap; it does not add deck
+option editing UI. The pinned AnkiDroid baseline is 2.25.3 commit
+`d9bf072f814a0c37d30a694192593b31ff2df875`. Exact hashes for `AutoAdvance.kt`,
+`ReviewerViewModel.kt`, `ReviewerFragment.kt`, and `CardSoundConfig.kt` are
+recorded in `apps/anki/ANKIDROID_SOURCE.sha256`; detailed behavior mapping is in
+`ANKIDROID_UPSTREAM.md` and `apps/anki/ANKIDROID_UPSTREAM.md`. This is an
+independent AGPL-3.0-or-later adaptation; no upstream implementation was copied.
+
+### Unit 227 — Reviewer keyboard and gesture integration
+
+Reviewer keyboard commands and gestures remain outside the Flutter route.
+
+### Unit 228 — learn-ahead due waiting
+
+Learn-ahead entries are still presented immediately after the main queue
+empties; source-ordered delay scheduling until their due time remains open.
+
+### Unit 229 — Reviewer video playback
+
+Video playback in card content remains unimplemented.
+
+### Unit 230 — Flutter Auto Advance deck-option editing
+
+Flutter Deck Options still needs controls for the Auto Advance settings that the
+Reviewer now reads from collection deck configs.
+
 ### Unit 223 — Reviewer answer timer display
 
 The collection-backed Reviewer now reads each displayed card's effective

@@ -19,6 +19,7 @@ a6ce7314b1306eb25e092e83caa4781795b0fba9c8b5bf8a6a63eb6ef29a0268  libanki/src/ma
 2f134af8e03d9c967818a73dccd48d46ee43fd5d850ed84b2b81aeb545120371  anki-common/src/main/kotlin/com/ichi2/anki/common/utils/ext/Config.kt
 
 # AnkiDroid 2.25.3 Reviewer screen and scheduler queue lifecycle, d9bf072f814a0c37d30a694192593b31ff2df875
+a7cb107e4bf3fb38fa71d83e9902e15e03d4bc1a6c31f6ea528bdf4b23e213b3  AnkiDroid/src/main/java/com/ichi2/anki/ui/windows/reviewer/autoadvance/AutoAdvance.kt
 5851cdf81d417bcdee74d7ceab1157e6516d8bb976ac834f56448739c1106861  AnkiDroid/src/main/java/com/ichi2/anki/ui/windows/reviewer/ReviewerViewModel.kt
 9cc50a229c693357569c90b06edaf4588ac3e67aa2dae238e78fc97b44bc896f  AnkiDroid/src/main/java/com/ichi2/anki/ui/windows/reviewer/ReviewerFragment.kt
 54b67f01b88e3c9cd3b6d440f498fd5d2bf60a601c5299fd6f890529a9ce68f1  AnkiDroid/src/main/java/com/ichi2/anki/ui/windows/reviewer/AnswerTimer.kt

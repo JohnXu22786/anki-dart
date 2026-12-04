@@ -13,6 +13,7 @@ import 'package:anki_backend_models/anki_backend_models.dart'
     show
         BrowserCardTemplateRenderer,
         Card,
+        CardQueue,
         Deck,
         DeckConfig,
         MainQueueEntryKind,
@@ -22,6 +23,13 @@ import 'package:anki_backend_protocol/anki/scheduler.pb.dart' as scheduler;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_dart/anki_dart.dart'
     show
+        AnswerAction,
+        AutoAdvance,
+        AutoAdvanceAction,
+        AutoAdvanceCancellation,
+        AutoAdvanceSettings,
+        AutoAdvanceSettingsAdapter,
+        ViewerCommand,
         ReviewCard,
         ReviewQueueCounts,
         ReviewQueueKind,
@@ -32,7 +40,17 @@ import 'package:anki_dart/anki_dart.dart'
         ReviewSessionPhase,
         ReviewTimeboxReached,
         ReviewTimeboxTracker,
-        CardReviewTimer;
+        CardReviewTimer,
+        QuestionAction,
+        ReviewerAutoAdvanceCommand,
+        ReviewerAutoAdvanceFeedback,
+        ReviewerAutoAdvanceSide,
+        RequestAutoAdvanceScheduleEffect,
+        SetAutoAdvanceEnabledEffect,
+        PublishAutoAdvanceEnabledEffect,
+        PublishAutoAdvanceFeedbackEffect,
+        planReviewerAutoAdvanceToggle,
+        reviewerAutoAdvanceDirective;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
 
@@ -166,6 +184,51 @@ ReviewerAnswerTimerConfiguration reviewerAnswerTimerConfigurationForCard(
   );
 }
 
+/// Resolves Auto Advance options from a card's effective home-deck config.
+AutoAdvanceSettings reviewerAutoAdvanceSettingsForCard(
+  models.Card card, {
+  required models.Deck? Function(Int64 deckId) deckForId,
+  required models.DeckConfig? Function(Int64 configId) configForId,
+}) {
+  final homeDeckId = card.originalDeckId == Int64.ZERO
+      ? card.deckId
+      : card.originalDeckId;
+  final configId = deckForId(homeDeckId)?.configId;
+  final defaults = models.DeckConfig.defaults().inner;
+  final inner = configId == null ? null : configForId(configId)?.inner;
+  return AutoAdvanceSettings(
+    questionAction: QuestionAction.fromCode(
+      inner?.hasQuestionAction() == true
+          ? inner!.questionAction.value
+          : defaults.questionAction.value,
+    ),
+    answerAction: AnswerAction.fromCode(
+      inner?.hasAnswerAction() == true
+          ? inner!.answerAction.value
+          : defaults.answerAction.value,
+    ),
+    durationToShowQuestionFor: Duration(
+      microseconds:
+          ((inner?.hasSecondsToShowQuestion() == true
+                      ? inner!.secondsToShowQuestion
+                      : defaults.secondsToShowQuestion) *
+                  Duration.microsecondsPerSecond)
+              .round(),
+    ),
+    durationToShowAnswerFor: Duration(
+      microseconds:
+          ((inner?.hasSecondsToShowAnswer() == true
+                      ? inner!.secondsToShowAnswer
+                      : defaults.secondsToShowAnswer) *
+                  Duration.microsecondsPerSecond)
+              .round(),
+    ),
+    waitForAudio: inner?.hasWaitForAudio() == true
+        ? inner!.waitForAudio
+        : defaults.waitForAudio,
+  );
+}
+
 /// Optional host timer state exposed by collection-backed Reviewer schedulers.
 abstract interface class ReviewerAnswerTimerSource {
   bool get hasVisibleAnswerTimer;
@@ -199,6 +262,11 @@ abstract interface class ReviewerAudioSource implements Listenable {
   Future<void> disposeAudio();
 }
 
+/// Bury operation exposed by schedulers that can persist collection changes.
+abstract interface class ReviewerCardBurySource {
+  Future<void> buryReviewCard(Int64 cardId);
+}
+
 /// A shared screen-facing session controller. The controller owns its
 /// collection session and should be disposed when the Reviewer route closes.
 abstract interface class ReviewerSessionController implements Listenable {
@@ -210,6 +278,7 @@ abstract interface class ReviewerSessionController implements Listenable {
   ReviewTimeboxReached? get timeboxReached;
   Object? get error;
   bool get isBusy;
+  bool get isAutoAdvanceEnabled;
   bool get hasAudioOnVisibleSide;
   bool get isPlayingAudio;
   Object? get audioError;
@@ -219,6 +288,17 @@ abstract interface class ReviewerSessionController implements Listenable {
   Future<void> retry();
   Future<void> showAnswer();
   Future<void> answerCard(ReviewRating rating);
+  Future<String> toggleAutoAdvance({
+    required String activatedMessage,
+    required String deactivatedMessage,
+  });
+  void setAutoAdvanceReminderMessages({
+    required String questionReminder,
+    required String answerReminder,
+  });
+  void setAutoAdvanceFeedbackHandler(void Function(String message)? handler);
+  void stopAutoAdvance();
+  void setAutoAdvanceLifecycleActive(bool isActive);
   Future<void> replayAudio();
   Future<void> playAudioLink(String url);
   void clearAudioError();
@@ -239,16 +319,39 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
           : null,
       _audioSource = scheduler is ReviewerAudioSource
           ? scheduler as ReviewerAudioSource
+          : null,
+      _burySource = scheduler is ReviewerCardBurySource
+          ? scheduler as ReviewerCardBurySource
           : null {
     _audioSource?.addListener(_onAudioChanged);
+    _autoAdvance = AutoAdvance<Int64>(
+      initialCard: Int64.ZERO,
+      settingsAdapter: _AutoAdvanceSettingsAdapterWithNoInitialCard(
+        scheduler is AutoAdvanceSettingsAdapter<Int64>
+            ? scheduler as AutoAdvanceSettingsAdapter<Int64>
+            : _DefaultAutoAdvanceSettingsAdapter(),
+      ),
+      listener: _onAutoAdvanceAction,
+    );
   }
 
   final ReviewSession<Int64> _session;
   final ReviewerAnswerTimerSource? _timerSource;
   final ReviewerAudioSource? _audioSource;
+  final ReviewerCardBurySource? _burySource;
+  late final AutoAdvance<Int64> _autoAdvance;
+  Int64? _autoAdvanceCardId;
+  String _questionReminderMessage = '';
+  String _answerReminderMessage = '';
+  void Function(String message)? _autoAdvanceFeedbackHandler;
+  bool _wasPlayingAudio = false;
+  bool _autoAdvanceLifecycleActive = true;
+  int _autoAdvanceLifecycleGeneration = 0;
   Object? _error;
   ReviewRating? _failedRating;
+  Future<void> Function()? _failedOperation;
   bool _busy = false;
+  Completer<void> _operationIdle = Completer<void>()..complete();
   bool _disposed = false;
 
   @override
@@ -279,6 +382,9 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   bool get isBusy => _busy;
 
   @override
+  bool get isAutoAdvanceEnabled => _autoAdvance.isEnabled;
+
+  @override
   bool get hasAudioOnVisibleSide =>
       _audioSource?.hasAudioOnSide(
         showingAnswer: _session.phase == ReviewSessionPhase.answer,
@@ -298,8 +404,10 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   @override
   Future<void> start() => _perform(() async {
     await _session.start();
+    _syncAutoAdvanceCard();
     if (_session.phase == ReviewSessionPhase.question) {
       _audioSource?.onQuestionDisplayed();
+      await _scheduleAutoAdvanceForVisibleSide();
     }
   });
 
@@ -310,15 +418,23 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
       return _perform(() async {
         await _session.answerCard(failedRating);
         _failedRating = null;
+        _syncAutoAdvanceCard();
         if (_session.phase == ReviewSessionPhase.question) {
           _audioSource?.onQuestionDisplayed();
+          await _scheduleAutoAdvanceForVisibleSide();
         }
       });
     }
+    final failedOperation = _failedOperation;
+    if (failedOperation != null && phase != ReviewSessionPhase.loading) {
+      return _perform(failedOperation);
+    }
     return _perform(() async {
       await _session.retryCurrentQueueState();
+      _syncAutoAdvanceCard();
       if (_session.phase == ReviewSessionPhase.question) {
         _audioSource?.onQuestionDisplayed();
+        await _scheduleAutoAdvanceForVisibleSide();
       }
     });
   }
@@ -328,6 +444,7 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
     await _session.showAnswer();
     _timerSource?.onReviewerAnswerShown();
     _audioSource?.onAnswerDisplayed();
+    await _scheduleAutoAdvanceForVisibleSide();
   });
 
   @override
@@ -336,8 +453,10 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
     try {
       await _session.answerCard(rating);
       _failedRating = null;
+      _syncAutoAdvanceCard();
       if (_session.phase == ReviewSessionPhase.question) {
         _audioSource?.onQuestionDisplayed();
+        await _scheduleAutoAdvanceForVisibleSide();
       }
     } on Object {
       // The collection write may succeed before fetching the next queue fails.
@@ -350,6 +469,83 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
       rethrow;
     }
   });
+
+  Future<void> buryCard() => _perform(() async {
+    final burySource = _burySource;
+    if (burySource == null) {
+      throw StateError('The active Reviewer scheduler cannot bury cards.');
+    }
+    await _session.performCurrentCardOperation(
+      (state) => burySource.buryReviewCard(state.schedulingSnapshot),
+    );
+    _syncAutoAdvanceCard();
+    if (_session.phase == ReviewSessionPhase.question) {
+      _audioSource?.onQuestionDisplayed();
+      await _scheduleAutoAdvanceForVisibleSide();
+    }
+  });
+
+  @override
+  Future<String> toggleAutoAdvance({
+    required String activatedMessage,
+    required String deactivatedMessage,
+  }) async {
+    final lifecycleGeneration = _autoAdvanceLifecycleGeneration;
+    try {
+      final effects = planReviewerAutoAdvanceToggle(
+        wasEnabled: _autoAdvance.isEnabled,
+        activatedMessage: activatedMessage,
+        deactivatedMessage: deactivatedMessage,
+        shouldWaitForAudio: await _autoAdvance.shouldWaitForAudio(),
+        isPlaying: isPlayingAudio,
+        showingAnswer: phase == ReviewSessionPhase.answer,
+      );
+      String? feedback;
+      for (final effect in effects) {
+        switch (effect) {
+          case SetAutoAdvanceEnabledEffect(:final enabled):
+            _autoAdvance.isEnabled = enabled;
+          case PublishAutoAdvanceEnabledEffect():
+            if (!_disposed) notifyListeners();
+          case PublishAutoAdvanceFeedbackEffect(:final message):
+            feedback = message;
+          case RequestAutoAdvanceScheduleEffect():
+            await _scheduleAutoAdvanceForVisibleSide(
+              lifecycleGeneration: lifecycleGeneration,
+            );
+        }
+      }
+      return feedback ?? '';
+    } on Object catch (error) {
+      _recordAutoAdvanceError(error);
+      return '';
+    }
+  }
+
+  @override
+  void setAutoAdvanceReminderMessages({
+    required String questionReminder,
+    required String answerReminder,
+  }) {
+    _questionReminderMessage = questionReminder;
+    _answerReminderMessage = answerReminder;
+  }
+
+  @override
+  void setAutoAdvanceFeedbackHandler(void Function(String message)? handler) {
+    _autoAdvanceFeedbackHandler = handler;
+  }
+
+  @override
+  void stopAutoAdvance() => _autoAdvance.cancelQuestionAndAnswerActionJobs();
+
+  @override
+  void setAutoAdvanceLifecycleActive(bool isActive) {
+    if (_autoAdvanceLifecycleActive == isActive) return;
+    _autoAdvanceLifecycleGeneration++;
+    _autoAdvanceLifecycleActive = isActive;
+    if (!isActive) stopAutoAdvance();
+  }
 
   @override
   Future<void> replayAudio() =>
@@ -367,12 +563,153 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   void clearAudioError() => _audioSource?.clearAudioError();
 
   void _onAudioChanged() {
-    if (!_disposed) notifyListeners();
+    if (_disposed) return;
+    notifyListeners();
+    final isPlaying = isPlayingAudio;
+    final playbackJustCompleted = _wasPlayingAudio && !isPlaying;
+    _wasPlayingAudio = isPlaying;
+    if (playbackJustCompleted && phase != ReviewSessionPhase.timeboxReached) {
+      unawaited(_scheduleAutoAdvanceAfterAudio());
+    }
+  }
+
+  Future<void> _scheduleAutoAdvanceAfterAudio() async {
+    final lifecycleGeneration = _autoAdvanceLifecycleGeneration;
+    try {
+      if (!_isAutoAdvanceLifecycleGenerationCurrent(lifecycleGeneration)) {
+        return;
+      }
+      final shouldWaitForAudio = await _autoAdvance.shouldWaitForAudio();
+      if (!shouldWaitForAudio ||
+          !_isAutoAdvanceLifecycleGenerationCurrent(lifecycleGeneration)) {
+        return;
+      }
+      await _scheduleAutoAdvanceForVisibleSide(
+        lifecycleGeneration: lifecycleGeneration,
+      );
+    } on Object catch (error) {
+      _recordAutoAdvanceError(error);
+    }
+  }
+
+  void _recordAutoAdvanceError(Object error) {
+    if (_disposed) return;
+    _error = error;
+    _failedOperation = _retryAutoAdvanceSchedule;
+    notifyListeners();
+  }
+
+  Future<void> _retryAutoAdvanceSchedule() async {
+    final cardId = _session.current?.schedulingSnapshot;
+    if (cardId == null) return;
+    _autoAdvance.onCardChange(cardId);
+    await _scheduleAutoAdvanceForVisibleSide();
+  }
+
+  void _syncAutoAdvanceCard() {
+    final cardId = _session.current?.schedulingSnapshot;
+    if (cardId == null) {
+      _autoAdvance.cancelQuestionAndAnswerActionJobs();
+      _autoAdvanceCardId = null;
+      return;
+    }
+    if (_autoAdvanceCardId == cardId) return;
+    _autoAdvanceCardId = cardId;
+    _autoAdvance.onCardChange(cardId);
+  }
+
+  Future<void> _scheduleAutoAdvanceForVisibleSide({
+    int? lifecycleGeneration,
+  }) async {
+    final generation = lifecycleGeneration ?? _autoAdvanceLifecycleGeneration;
+    if (!_isAutoAdvanceLifecycleGenerationCurrent(generation)) return;
+    final side = switch (phase) {
+      ReviewSessionPhase.question => ReviewerAutoAdvanceSide.question,
+      ReviewSessionPhase.answer => ReviewerAutoAdvanceSide.answer,
+      _ => null,
+    };
+    if (side == null) return;
+    try {
+      final shouldWaitForAudio = await _autoAdvance.shouldWaitForAudio();
+      if (!_isAutoAdvanceLifecycleGenerationCurrent(generation)) return;
+      if (shouldWaitForAudio && isPlayingAudio) return;
+      switch (side) {
+        case ReviewerAutoAdvanceSide.question:
+          await _autoAdvance.onShowQuestion();
+        case ReviewerAutoAdvanceSide.answer:
+          await _autoAdvance.onShowAnswer();
+      }
+    } on Object catch (error) {
+      _recordAutoAdvanceError(error);
+      rethrow;
+    }
+  }
+
+  bool _isAutoAdvanceLifecycleGenerationCurrent(int generation) =>
+      _autoAdvanceLifecycleActive &&
+      _autoAdvanceLifecycleGeneration == generation;
+
+  Future<void> _onAutoAdvanceAction(
+    AutoAdvanceAction action,
+    AutoAdvanceCancellation cancellation,
+  ) async {
+    try {
+      if (await _autoAdvance.shouldWaitForAudio()) {
+        while (isPlayingAudio) {
+          await Future.any<void>([
+            audioPlaybackComplete,
+            cancellation.whenCancelled,
+          ]);
+          if (cancellation.isCancelled) return;
+        }
+      }
+      if (cancellation.isCancelled || _disposed) return;
+      while (_busy) {
+        await Future.any<void>([
+          _operationIdle.future,
+          cancellation.whenCancelled,
+        ]);
+        if (cancellation.isCancelled || _disposed) return;
+      }
+      final directive = reviewerAutoAdvanceDirective(
+        action,
+        questionReminderText: _questionReminderMessage,
+        answerReminderText: _answerReminderMessage,
+      );
+      switch (directive) {
+        case ReviewerAutoAdvanceFeedback(:final message):
+          _autoAdvanceFeedbackHandler?.call(message);
+        case ReviewerAutoAdvanceCommand(:final command):
+          switch (command) {
+            case ViewerCommand.SHOW_ANSWER:
+              await showAnswer();
+            case ViewerCommand.ANSWER_AGAIN:
+              await answerCard(ReviewRating.again);
+            case ViewerCommand.ANSWER_HARD:
+              await answerCard(ReviewRating.hard);
+            case ViewerCommand.ANSWER_GOOD:
+              await answerCard(ReviewRating.good);
+            case ViewerCommand.BURY_CARD:
+              await buryCard();
+            default:
+              break;
+          }
+      }
+    } on Object catch (error) {
+      if (cancellation.isCancelled) return;
+      _recordAutoAdvanceError(error);
+    }
   }
 
   @override
-  Future<void> continueAfterTimebox() =>
-      _perform(_session.continueAfterTimebox);
+  Future<void> continueAfterTimebox() => _perform(() async {
+    await _session.continueAfterTimebox();
+    _syncAutoAdvanceCard();
+    if (_session.phase == ReviewSessionPhase.question) {
+      _audioSource?.onQuestionDisplayed();
+      await _scheduleAutoAdvanceForVisibleSide();
+    }
+  });
 
   @override
   void pauseAnswerTimer() => _timerSource?.pauseAnswerTimer();
@@ -384,20 +721,25 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   void clearError() {
     if (_error == null || _disposed) return;
     _error = null;
+    _failedOperation = null;
     notifyListeners();
   }
 
   Future<void> _perform(Future<void> Function() action) async {
     if (_busy || _disposed) return;
     _busy = true;
+    _operationIdle = Completer<void>();
     _error = null;
+    _failedOperation = null;
     notifyListeners();
     try {
       await action();
     } on Object catch (error) {
       _error = error;
+      _failedOperation ??= action;
     } finally {
       _busy = false;
+      if (!_operationIdle.isCompleted) _operationIdle.complete();
       if (!_disposed) notifyListeners();
     }
   }
@@ -405,6 +747,7 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   @override
   void dispose() {
     _disposed = true;
+    _autoAdvance.cancelQuestionAndAnswerActionJobs();
     _audioSource?.removeListener(_onAudioChanged);
     _timerSource?.disposeAnswerTimer();
     unawaited(_audioSource?.disposeAudio());
@@ -437,11 +780,40 @@ final class _ReviewerAudioNotifier extends ChangeNotifier {
   void emit() => notifyListeners();
 }
 
+final class _DefaultAutoAdvanceSettingsAdapter
+    implements AutoAdvanceSettingsAdapter<Int64> {
+  const _DefaultAutoAdvanceSettingsAdapter();
+
+  @override
+  Future<AutoAdvanceSettings> loadForCard(Int64 card) async =>
+      const AutoAdvanceSettings(
+        questionAction: QuestionAction.showAnswer,
+        answerAction: AnswerAction.buryCard,
+        durationToShowQuestionFor: Duration.zero,
+        durationToShowAnswerFor: Duration.zero,
+        waitForAudio: true,
+      );
+}
+
+final class _AutoAdvanceSettingsAdapterWithNoInitialCard
+    implements AutoAdvanceSettingsAdapter<Int64> {
+  const _AutoAdvanceSettingsAdapterWithNoInitialCard(this.delegate);
+
+  final AutoAdvanceSettingsAdapter<Int64> delegate;
+
+  @override
+  Future<AutoAdvanceSettings> loadForCard(Int64 card) => card == Int64.ZERO
+      ? const _DefaultAutoAdvanceSettingsAdapter().loadForCard(card)
+      : delegate.loadForCard(card);
+}
+
 final class _CollectionReviewScheduler
     implements
         ReviewScheduler<Int64>,
         ReviewerAnswerTimerSource,
-        ReviewerAudioSource {
+        ReviewerAudioSource,
+        AutoAdvanceSettingsAdapter<Int64>,
+        ReviewerCardBurySource {
   _CollectionReviewScheduler(
     this.collections,
     this.deckId, {
@@ -745,6 +1117,74 @@ final class _CollectionReviewScheduler
   Future<ReviewQueueState<Int64>?> waitForCurrentCardStateMutation() async =>
       _lastState;
   ReviewQueueState<Int64>? _lastState;
+
+  @override
+  Future<AutoAdvanceSettings> loadForCard(Int64 cardId) async {
+    final storage = _storage;
+    final card = await storage.getCard(cardId);
+    if (card == null) {
+      throw StateError('review card no longer exists: $cardId');
+    }
+    return reviewerAutoAdvanceSettingsForCard(
+      card,
+      deckForId: storage.decks.getDeck,
+      configForId: storage.deckConfigs.getDeckConfig,
+    );
+  }
+
+  @override
+  Future<void> buryReviewCard(Int64 cardId) async {
+    final storage = _storage;
+    models.Card? before;
+    models.Card? after;
+    Int64? modifiedAtBefore;
+    final modifiedAt = Int64(DateTime.now().toUtc().millisecondsSinceEpoch);
+    final committed = await storage.runUndoableCollectionOperation(
+      label: 'Bury card',
+      operation: CollectionUndoOperation.buryCards,
+      prepare: () async {
+        final card = await storage.getCard(cardId);
+        if (card == null) {
+          throw StateError('review card no longer exists: $cardId');
+        }
+        if (card.queue == models.CardQueue.suspended ||
+            card.queue == models.CardQueue.userBuried ||
+            card.queue == models.CardQueue.schedBuried) {
+          return false;
+        }
+        before = card;
+        modifiedAtBefore = storage.collectionModifiedAt;
+        after = models.Card.fromProto(
+          card.toProto()
+            ..queue = models.CardQueue.userBuried.value
+            ..usn = -1
+            ..mtimeSecs = Int64(modifiedAt.toInt() ~/ 1000),
+        );
+        return true;
+      },
+      apply: () async {
+        await storage.updateCard(after!);
+        await storage.updateCollectionModifiedAt(modifiedAt);
+      },
+      undo: () async {
+        await storage.updateCard(before!);
+        storage.restoreCollectionModifiedAt(modifiedAtBefore!);
+      },
+      redo: () async {
+        await storage.updateCard(after!);
+        storage.restoreCollectionModifiedAt(modifiedAt);
+      },
+    );
+    if (!committed) {
+      return;
+    }
+    _cardTimer?.stop();
+    _cardTimer = null;
+    _queue = null;
+    _cards = const [];
+    _nextIndex = 0;
+    _lastState = null;
+  }
 
   @override
   Future<void> answerCard(

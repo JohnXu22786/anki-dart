@@ -265,6 +265,30 @@ class ReviewSession<TSchedulingSnapshot> {
     await _loadCurrentQueueState();
   });
 
+  /// Runs a card-removing operation after the current mutation hook, then
+  /// advances to the next scheduler-selected queue item.
+  Future<void> performCurrentCardOperation(
+    Future<void> Function(ReviewQueueState<TSchedulingSnapshot> state)
+    operation,
+  ) => _serialize(() async {
+    final state = _current;
+    if (state == null ||
+        _phase == ReviewSessionPhase.idle ||
+        _phase == ReviewSessionPhase.loading ||
+        _phase == ReviewSessionPhase.finished) {
+      return;
+    }
+
+    final currentState = await scheduler.waitForCurrentCardStateMutation();
+    if (currentState == null) return;
+    _current = currentState;
+    await operation(currentState);
+    _current = null;
+    _timeboxReached = null;
+    _phase = ReviewSessionPhase.loading;
+    await _loadCurrentQueueState();
+  });
+
   Future<void> _loadCurrentQueueState() async {
     final next = await scheduler.currentQueueState();
     if (next == null) {

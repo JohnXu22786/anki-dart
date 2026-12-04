@@ -5,7 +5,8 @@
 
 import 'dart:async';
 
-import 'package:anki_dart/anki_dart.dart' show ReviewRating, ReviewSessionPhase;
+import 'package:anki_dart/anki_dart.dart'
+    show ReviewRating, ReviewSessionPhase, reviewTimeboxRoundedMinutes;
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 
@@ -26,6 +27,7 @@ final class ReviewerScreen extends StatefulWidget {
 final class _ReviewerScreenState extends State<ReviewerScreen>
     with WidgetsBindingObserver {
   Timer? _answerTimerTicker;
+  bool _timeboxDialogShowing = false;
 
   @override
   void initState() {
@@ -68,6 +70,65 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
     }
   }
 
+  void _showTimeboxDialogIfNeeded(
+    ReviewerSessionController controller,
+    AppLocalizations strings,
+  ) {
+    final reached = controller.timeboxReached;
+    if (controller.phase != ReviewSessionPhase.timeboxReached ||
+        reached == null ||
+        _timeboxDialogShowing) {
+      return;
+    }
+    _timeboxDialogShowing = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final minutes = reviewTimeboxRoundedMinutes(reached.secs);
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => PopScope(
+          canPop: false,
+          child: AlertDialog(
+            title: Text(strings.reviewerTimeboxTitle),
+            content: Text(
+              strings.reviewerTimeboxBody(
+                reached.reps,
+                minutes,
+                minutes == 1
+                    ? strings.reviewerTimeboxMinute
+                    : strings.reviewerTimeboxMinutes,
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: controller.isBusy
+                    ? null
+                    : () {
+                        Navigator.of(dialogContext).pop();
+                        controller.continueAfterTimebox();
+                      },
+                child: Text(strings.reviewerTimeboxContinue),
+              ),
+              TextButton(
+                onPressed: controller.isBusy
+                    ? null
+                    : () {
+                        Navigator.of(dialogContext).pop();
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted) _close();
+                        });
+                      },
+                child: Text(strings.reviewerTimeboxFinish),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (mounted) _timeboxDialogShowing = false;
+    });
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -84,6 +145,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
       builder: (context, _) {
         final controller = widget.controller;
         _syncAnswerTimerTicker(controller.hasVisibleAnswerTimer);
+        _showTimeboxDialogIfNeeded(controller, strings);
         return Scaffold(
           appBar: AppBar(
             title: Text(strings.reviewerTitle),

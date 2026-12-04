@@ -323,6 +323,82 @@ void main() {
     expect(scheduler.answers, [(Int64(21), ReviewRating.good)]);
   });
 
+  testWidgets('covers the selected next card until Continue is pressed', (
+    tester,
+  ) async {
+    final first = _state(51, queue: ReviewQueueKind.review);
+    final next = _state(52, queue: ReviewQueueKind.review);
+    final reached = ReviewQueueState<Int64>(
+      card: next.card,
+      schedulingSnapshot: next.schedulingSnapshot,
+      counts: next.counts,
+      activeQueue: next.activeQueue,
+      timeboxReached: const ReviewTimeboxReached(secs: 90, reps: 4),
+    );
+    final scheduler = _FakeReviewScheduler([first, reached, next]);
+    var closed = false;
+    final controller = ReviewSessionControllerAdapter(scheduler);
+    await tester.pumpWidget(
+      _app(
+        ReviewerScreen(controller: controller, onClose: () => closed = true),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Show answer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('review-rating-good')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Answer 51'), findsOneWidget);
+    expect(find.text('Question 52'), findsNothing);
+    expect(find.text('Timebox reached'), findsOneWidget);
+    expect(find.text('You have studied 4 cards in 2 minutes.'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
+    expect(find.text('Finish'), findsOneWidget);
+
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('Timebox reached'), findsOneWidget);
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Question 52'), findsOneWidget);
+    expect(find.text('Timebox reached'), findsNothing);
+    expect(closed, isFalse);
+  });
+
+  testWidgets('Finish closes the review route without another answer', (
+    tester,
+  ) async {
+    final next = _state(61, queue: ReviewQueueKind.review);
+    final reached = ReviewQueueState<Int64>(
+      card: next.card,
+      schedulingSnapshot: next.schedulingSnapshot,
+      counts: next.counts,
+      activeQueue: next.activeQueue,
+      timeboxReached: const ReviewTimeboxReached(secs: 60, reps: 0),
+    );
+    final scheduler = _FakeReviewScheduler([reached, next]);
+    var closed = false;
+    final controller = ReviewSessionControllerAdapter(scheduler);
+    await tester.pumpWidget(
+      _app(
+        ReviewerScreen(controller: controller, onClose: () => closed = true),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Finish'));
+    await tester.pumpAndSettle();
+    expect(closed, isTrue);
+    expect(scheduler.answers, isEmpty);
+  });
+
   testWidgets('retains the answer after persistence failure for retry', (
     tester,
   ) async {

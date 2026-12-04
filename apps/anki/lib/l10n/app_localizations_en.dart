@@ -452,7 +452,41 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deckOptionsSaveFailed => 'Could not save deck options.';
 
   @override
-  String get deckOptionsInvalid => 'Enter whole numbers between 0 and 9999.';
+  String get deckOptionsInvalid =>
+      'Enter whole numbers between 0 and 9999 and non-negative seconds.';
+
+  @override
+  String get deckQuestionAction => 'Question action';
+
+  @override
+  String get deckAnswerAction => 'Answer action';
+
+  @override
+  String get deckSecondsToShowQuestion => 'Seconds to show question';
+
+  @override
+  String get deckSecondsToShowAnswer => 'Seconds to show answer';
+
+  @override
+  String get deckWaitForAudio => 'Wait for audio';
+
+  @override
+  String get deckAutoAdvanceShowAnswer => 'Show answer';
+
+  @override
+  String get deckAutoAdvanceShowReminder => 'Show reminder';
+
+  @override
+  String get deckAutoAdvanceBuryCard => 'Bury card';
+
+  @override
+  String get deckAutoAdvanceAnswerAgain => 'Answer Again';
+
+  @override
+  String get deckAutoAdvanceAnswerGood => 'Answer Good';
+
+  @override
+  String get deckAutoAdvanceAnswerHard => 'Answer Hard';
 
   @override
   String get deckOptionsDiscardTitle => 'Discard changes?';
@@ -952,6 +986,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get collectionUndoLabelChangeDeckLimits => 'change deck limits';
+
+  @override
+  String get collectionUndoLabelChangeDeckOptions => 'change deck options';
 
   @override
   String get collectionUndoLabelCreateDeck => 'create deck';

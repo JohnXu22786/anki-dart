@@ -184,3 +184,30 @@ characters, cannot guarantee Android keyboard-layout equivalence, and does not
 dispatch Android axis or multi-finger events. This is an independent
 AGPL-3.0-or-later adaptation; no upstream implementation was copied. Exact
 source and adjacent test hashes are in `ANKIDROID_SOURCE.sha256`.
+
+## Flutter Deck Options Auto Advance editing
+
+Unit230 adds the five Auto Advance values consumed by the collection-backed
+Reviewer to the existing normal-deck Deck Options editor: question action,
+answer action, question seconds, answer seconds, and wait-for-audio. The
+existing daily new/review limits remain in that editor. The update targets the
+selected normal deck's existing DeckConfig preset; it keeps unrelated fields
+and absent Core-default fields, and stores the combined edit as one undoable
+collection operation. Filtered decks keep their separate unsupported action.
+
+The behavior audit used AnkiDroid 2.25.3 at commit
+`d9bf072f814a0c37d30a694192593b31ff2df875`. `AutoAdvanceSettings.kt` loads the
+five values through the deck's current config. `QuestionAction.kt` supports
+Show Answer (0) and Show Reminder (1), defaulting unknown codes to Show Answer.
+`AnswerAction.kt` supports Bury Card (0), Again (1), Good (2), Hard (3), and
+Show Reminder (4), defaulting unknown codes to Bury Card. `DeckConfig.kt`
+defines absent wait-for-audio as true and both timer durations as 0 seconds;
+`AutoAdvance.kt` confirms that non-positive durations do not schedule an
+action. The pinned sources define no editor-specific upper limit or validation
+for these durations, so Flutter accepts finite non-negative decimal seconds.
+AnkiDroid's `DeckOptions.kt` is a WebView route to Core's Deck Options page;
+the Auto Advance settings model itself is the native source boundary used for
+the Reviewer. The source hashes are recorded in `ANKIDROID_SOURCE.sha256`.
+
+The Flutter implementation remains original AGPL-3.0-or-later code; no
+upstream implementation was copied.

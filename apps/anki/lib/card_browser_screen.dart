@@ -149,6 +149,7 @@ String _localizedCollectionUndoLabel(
         'changeDeckDescription' =>
           strings.collectionUndoLabelChangeDeckDescription,
         'changeDeckDailyLimits' => strings.collectionUndoLabelChangeDeckLimits,
+        'changeDeckOptions' => strings.collectionUndoLabelChangeDeckOptions,
         'createDeck' => strings.collectionUndoLabelCreateDeck,
         'deleteDeck' => strings.collectionUndoLabelDeleteDeck,
         'renameDeck' => strings.collectionUndoLabelRenameDeck,

@@ -874,8 +874,74 @@ abstract class AppLocalizations {
   /// No description provided for @deckOptionsInvalid.
   ///
   /// In en, this message translates to:
-  /// **'Enter whole numbers between 0 and 9999.'**
+  /// **'Enter whole numbers between 0 and 9999 and non-negative seconds.'**
   String get deckOptionsInvalid;
+
+  /// No description provided for @deckQuestionAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Question action'**
+  String get deckQuestionAction;
+
+  /// No description provided for @deckAnswerAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer action'**
+  String get deckAnswerAction;
+
+  /// No description provided for @deckSecondsToShowQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Seconds to show question'**
+  String get deckSecondsToShowQuestion;
+
+  /// No description provided for @deckSecondsToShowAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Seconds to show answer'**
+  String get deckSecondsToShowAnswer;
+
+  /// No description provided for @deckWaitForAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for audio'**
+  String get deckWaitForAudio;
+
+  /// No description provided for @deckAutoAdvanceShowAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Show answer'**
+  String get deckAutoAdvanceShowAnswer;
+
+  /// No description provided for @deckAutoAdvanceShowReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Show reminder'**
+  String get deckAutoAdvanceShowReminder;
+
+  /// No description provided for @deckAutoAdvanceBuryCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Bury card'**
+  String get deckAutoAdvanceBuryCard;
+
+  /// No description provided for @deckAutoAdvanceAnswerAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer Again'**
+  String get deckAutoAdvanceAnswerAgain;
+
+  /// No description provided for @deckAutoAdvanceAnswerGood.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer Good'**
+  String get deckAutoAdvanceAnswerGood;
+
+  /// No description provided for @deckAutoAdvanceAnswerHard.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer Hard'**
+  String get deckAutoAdvanceAnswerHard;
 
   /// No description provided for @deckOptionsDiscardTitle.
   ///
@@ -1800,6 +1866,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'change deck limits'**
   String get collectionUndoLabelChangeDeckLimits;
+
+  /// No description provided for @collectionUndoLabelChangeDeckOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'change deck options'**
+  String get collectionUndoLabelChangeDeckOptions;
 
   /// No description provided for @collectionUndoLabelCreateDeck.
   ///

@@ -1946,10 +1946,19 @@ failures; poster URLs share video origin resolution, and an unavailable poster
 does not block playback. See `apps/anki/ANKIDROID_UPSTREAM.md` for the source
 mapping, dependency and platform boundaries.
 
-### Unit 230 — Flutter Auto Advance deck-option editing
+### Unit 230 — Flutter Auto Advance deck-option editing — closed
 
-Flutter Deck Options still needs controls for the Auto Advance settings that the
-Reviewer now reads from collection deck configs.
+Flutter Deck Options now edits the question and answer actions, seconds to show
+each side, and wait-for-audio alongside the existing daily limits. Saves target
+the selected normal deck's existing config, retain unrelated and absent
+default fields, and support undo/redo and retry after a committed flush failure.
+The editor is localized, validates finite non-negative seconds, and scrolls
+within narrow layouts. Filtered-deck options remain separate.
+
+AnkiDroid 2.25.3's Auto Advance model and DeckConfig defaults/actions were
+audited at pinned commit `d9bf072f814a0c37d30a694192593b31ff2df875`; source
+hashes and behavior details are in `apps/anki/ANKIDROID_SOURCE.sha256` and
+`apps/anki/ANKIDROID_UPSTREAM.md`.
 
 ### Unit 223 — Reviewer answer timer display
 

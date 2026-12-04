@@ -284,12 +284,13 @@ abstract interface class DeckPickerDescriptionProvider {
 }
 
 /// Collection-backed daily limit editing for normal decks and their presets.
-abstract interface class DeckPickerDailyLimitsProvider {
-  Future<DeckDailyLimits> loadDailyLimits(DeckPickerDeck deck);
-  Future<void> saveDailyLimits(
+abstract interface class DeckPickerOptionsProvider {
+  Future<DeckOptionsValues> loadDeckOptions(DeckPickerDeck deck);
+  Future<void> saveDeckOptions(
     DeckPickerDeck deck, {
     required int newPerDay,
     required int reviewsPerDay,
+    required DeckAutoAdvanceOptions autoAdvance,
   });
 }
 
@@ -353,6 +354,7 @@ String _localizedDeckPickerUndoLabel(
         'changeDeckDescription' =>
           strings.collectionUndoLabelChangeDeckDescription,
         'changeDeckDailyLimits' => strings.collectionUndoLabelChangeDeckLimits,
+        'changeDeckOptions' => strings.collectionUndoLabelChangeDeckOptions,
         'createDeck' => strings.collectionUndoLabelCreateDeck,
         'deleteDeck' => strings.collectionUndoLabelDeleteDeck,
         'renameDeck' => strings.collectionUndoLabelRenameDeck,
@@ -1114,8 +1116,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         await _editDescription(deck);
       } else if (action == DeckPickerAction.deckOptions &&
           !deck.filtered &&
-          widget.repository is DeckPickerDailyLimitsProvider) {
-        await _editDailyLimits(deck);
+          widget.repository is DeckPickerOptionsProvider) {
+        await _editDeckOptions(deck);
       } else {
         await _invoke(() => widget.repository.performAction(action, deck.id));
       }
@@ -1430,14 +1432,14 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     }
   }
 
-  Future<void> _editDailyLimits(DeckPickerDeck deck) async {
-    final provider = widget.repository as DeckPickerDailyLimitsProvider;
+  Future<void> _editDeckOptions(DeckPickerDeck deck) async {
+    final provider = widget.repository as DeckPickerOptionsProvider;
     final undoHistory = widget.repository is DeckPickerCollectionUndoProvider
         ? widget.repository as DeckPickerCollectionUndoProvider
         : null;
     final undoGenerationBefore = undoHistory?.collectionUndoGeneration;
     try {
-      final limits = await provider.loadDailyLimits(deck);
+      final limits = await provider.loadDeckOptions(deck);
       if (!mounted) return;
       await showDialog<void>(
         context: context,
@@ -1446,12 +1448,14 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           deckName: deck.name,
           initialNewPerDay: limits.newPerDay,
           initialReviewsPerDay: limits.reviewsPerDay,
-          onSave: (newPerDay, reviewsPerDay) async {
+          initialAutoAdvance: limits.autoAdvance,
+          onSave: (newPerDay, reviewsPerDay, autoAdvance) async {
             try {
-              await provider.saveDailyLimits(
+              await provider.saveDeckOptions(
                 deck,
                 newPerDay: newPerDay,
                 reviewsPerDay: reviewsPerDay,
+                autoAdvance: autoAdvance,
               );
             } on Object {
               // Storage may commit before a platform flush fails.

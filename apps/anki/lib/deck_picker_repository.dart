@@ -6,7 +6,7 @@
 import 'package:anki_backend_protocol/anki/decks.pb.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_backend_models/anki_backend_models.dart'
-    show FilteredDeckKind, NormalDeckKind, normalizeDeckName;
+    show DeckConfig, FilteredDeckKind, NormalDeckKind, normalizeDeckName;
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
 import 'package:anki_search_parser/anki_search_parser.dart' show deckSearch;
 import 'package:anki_dart/anki_dart.dart'
@@ -21,6 +21,7 @@ import 'package:anki_dart/anki_dart.dart'
         validateForgottenCardsDays,
         validateReviewAheadDays,
         validatePreviewNewCardsDays;
+import 'package:anki_dart/anki_dart.dart' show AnswerAction, QuestionAction;
 import 'package:anki_dart/deck_picker.dart' show DeckPickerExportDeckRequest;
 import 'package:fixnum/fixnum.dart';
 import 'package:protobuf/protobuf.dart';
@@ -62,7 +63,7 @@ final class CollectionDeckPickerRepository
         DeckPickerReviewAheadProvider,
         DeckPickerForgottenCardsProvider,
         DeckPickerPreviewNewCardsProvider,
-        DeckPickerDailyLimitsProvider,
+        DeckPickerOptionsProvider,
         DeckPickerExtendLimitsProvider,
         DeckPickerCollectionUndoProvider,
         DeckPickerDatabaseCheckProvider {
@@ -502,7 +503,7 @@ final class CollectionDeckPickerRepository
   );
 
   @override
-  Future<DeckDailyLimits> loadDailyLimits(DeckPickerDeck deck) async {
+  Future<DeckOptionsValues> loadDeckOptions(DeckPickerDeck deck) async {
     final id = deck.exactId ?? Int64(deck.id);
     final stored = _storage.decks.getDeck(id);
     if (stored == null) throw StateError('deck not found: $id');
@@ -512,21 +513,48 @@ final class CollectionDeckPickerRepository
     if (config == null) {
       throw StateError('missing deck configuration: $configId');
     }
-    return DeckDailyLimits(
+    return DeckOptionsValues(
       newPerDay: config.inner.newPerDay,
       reviewsPerDay: config.inner.reviewsPerDay,
+      autoAdvance: DeckAutoAdvanceOptions(
+        questionAction: QuestionAction.fromCode(
+          config.inner.hasQuestionAction()
+              ? config.inner.questionAction.value
+              : DeckConfig.defaults().inner.questionAction.value,
+        ),
+        answerAction: AnswerAction.fromCode(
+          config.inner.hasAnswerAction()
+              ? config.inner.answerAction.value
+              : DeckConfig.defaults().inner.answerAction.value,
+        ),
+        secondsToShowQuestion: config.inner.hasSecondsToShowQuestion()
+            ? config.inner.secondsToShowQuestion
+            : DeckConfig.defaults().inner.secondsToShowQuestion,
+        secondsToShowAnswer: config.inner.hasSecondsToShowAnswer()
+            ? config.inner.secondsToShowAnswer
+            : DeckConfig.defaults().inner.secondsToShowAnswer,
+        waitForAudio: config.inner.hasWaitForAudio()
+            ? config.inner.waitForAudio
+            : DeckConfig.defaults().inner.waitForAudio,
+      ),
     );
   }
 
   @override
-  Future<void> saveDailyLimits(
+  Future<void> saveDeckOptions(
     DeckPickerDeck deck, {
     required int newPerDay,
     required int reviewsPerDay,
-  }) => _storage.updateDeckDailyLimits(
+    required DeckAutoAdvanceOptions autoAdvance,
+  }) => _storage.updateDeckOptions(
     deck.exactId ?? Int64(deck.id),
     newPerDay: newPerDay,
     reviewsPerDay: reviewsPerDay,
+    questionActionCode: autoAdvance.questionAction.code,
+    answerActionCode: autoAdvance.answerAction.code,
+    secondsToShowQuestion: autoAdvance.secondsToShowQuestion,
+    secondsToShowAnswer: autoAdvance.secondsToShowAnswer,
+    waitForAudio: autoAdvance.waitForAudio,
   );
 
   @override

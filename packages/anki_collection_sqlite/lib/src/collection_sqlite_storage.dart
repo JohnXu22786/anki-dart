@@ -477,6 +477,7 @@ enum CollectionUndoOperation {
   extendStudyLimits,
   changeDeckDescription,
   changeDeckDailyLimits,
+  changeDeckOptions,
   createDeck,
   renameDeck,
   answerCard,
@@ -3559,6 +3560,119 @@ GROUP BY did
       undo: () async => _deckConfigStorage.updateDeckConfig(before),
       redo: () async => _deckConfigStorage.updateDeckConfig(after),
     );
+  }
+
+  /// Updates daily limits and Auto Advance values on the exact normal deck's
+  /// existing preset as one undoable change.
+  Future<void> updateDeckOptions(
+    Int64 deckId, {
+    required int newPerDay,
+    required int reviewsPerDay,
+    required int questionActionCode,
+    required int answerActionCode,
+    required double secondsToShowQuestion,
+    required double secondsToShowAnswer,
+    required bool waitForAudio,
+  }) async {
+    _validateDailyLimit('newPerDay', newPerDay);
+    _validateDailyLimit('reviewsPerDay', reviewsPerDay);
+    final storedQuestionSeconds = _toDeckConfigFloat(secondsToShowQuestion);
+    final storedAnswerSeconds = _toDeckConfigFloat(secondsToShowAnswer);
+    if (!storedQuestionSeconds.isFinite || storedQuestionSeconds < 0) {
+      throw ArgumentError.value(secondsToShowQuestion, 'secondsToShowQuestion');
+    }
+    if (!storedAnswerSeconds.isFinite || storedAnswerSeconds < 0) {
+      throw ArgumentError.value(secondsToShowAnswer, 'secondsToShowAnswer');
+    }
+    final questionAction = protoConfig.DeckConfig_Config_QuestionAction.valueOf(
+      questionActionCode,
+    );
+    final answerAction = protoConfig.DeckConfig_Config_AnswerAction.valueOf(
+      answerActionCode,
+    );
+    if (questionAction == null || answerAction == null) {
+      throw ArgumentError('unsupported Auto Advance action');
+    }
+
+    final deck = _deckStorage.getDeck(deckId);
+    if (deck == null) throw StateError('deck not found: $deckId');
+    final configId = deck.configId;
+    if (configId == null) throw StateError('normal deck required: $deckId');
+    final before = _deckConfigStorage.getDeckConfig(configId);
+    if (before == null) {
+      throw StateError('missing deck configuration: $configId');
+    }
+    final defaults = DeckConfig.defaults().inner;
+    final current = before.inner;
+    final currentQuestion = current.hasQuestionAction()
+        ? current.questionAction
+        : defaults.questionAction;
+    final currentAnswer = current.hasAnswerAction()
+        ? current.answerAction
+        : defaults.answerAction;
+    final currentQuestionSeconds = current.hasSecondsToShowQuestion()
+        ? current.secondsToShowQuestion
+        : defaults.secondsToShowQuestion;
+    final currentAnswerSeconds = current.hasSecondsToShowAnswer()
+        ? current.secondsToShowAnswer
+        : defaults.secondsToShowAnswer;
+    final currentWaitForAudio = current.hasWaitForAudio()
+        ? current.waitForAudio
+        : defaults.waitForAudio;
+    if (current.newPerDay == newPerDay &&
+        current.reviewsPerDay == reviewsPerDay &&
+        currentQuestion == questionAction &&
+        currentAnswer == answerAction &&
+        currentQuestionSeconds == storedQuestionSeconds &&
+        currentAnswerSeconds == storedAnswerSeconds &&
+        currentWaitForAudio == waitForAudio) {
+      // Retry a prior flush failure without adding another undo step.
+      if (_database.autocommit) await _flush();
+      return;
+    }
+
+    final updatedInner = current.deepCopy()
+      ..newPerDay = newPerDay
+      ..reviewsPerDay = reviewsPerDay;
+    if (current.hasQuestionAction() ||
+        questionAction != defaults.questionAction) {
+      updatedInner.questionAction = questionAction;
+    }
+    if (current.hasAnswerAction() || answerAction != defaults.answerAction) {
+      updatedInner.answerAction = answerAction;
+    }
+    if (current.hasSecondsToShowQuestion() ||
+        storedQuestionSeconds != defaults.secondsToShowQuestion) {
+      updatedInner.secondsToShowQuestion = storedQuestionSeconds;
+    }
+    if (current.hasSecondsToShowAnswer() ||
+        storedAnswerSeconds != defaults.secondsToShowAnswer) {
+      updatedInner.secondsToShowAnswer = storedAnswerSeconds;
+    }
+    if (current.hasWaitForAudio() || waitForAudio != defaults.waitForAudio) {
+      updatedInner.waitForAudio = waitForAudio;
+    }
+    final after = DeckConfig(
+      id: before.id,
+      name: before.name,
+      mtimeSecs: Int64(
+        (_nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch) ~/ 1000,
+      ),
+      usn: -1,
+      inner: updatedInner,
+    );
+    await runUndoableCollectionOperation(
+      operation: CollectionUndoOperation.changeDeckOptions,
+      captureSqlChanges: true,
+      apply: () async => _deckConfigStorage.updateDeckConfig(after),
+      undo: () async => _deckConfigStorage.updateDeckConfig(before),
+      redo: () async => _deckConfigStorage.updateDeckConfig(after),
+    );
+  }
+
+  static double _toDeckConfigFloat(double value) {
+    final data = ByteData(4)..setFloat32(0, value);
+    return data.getFloat32(0);
   }
 
   static void _validateDailyLimit(String name, int value) {

@@ -359,7 +359,7 @@ void main() {
     ]);
     expect(repository.loadCalls, 2);
     expect(find.text('Deck options saved'), findsOneWidget);
-    expect(find.text('Undo change deck limits'), findsOneWidget);
+    expect(find.text('Undo change deck options'), findsOneWidget);
     expect(find.byType(DeckOptionsEditor), findsOneWidget);
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
@@ -2055,7 +2055,7 @@ class _DeckRepository
         DeckPickerForgottenCardsProvider,
         DeckPickerPreviewNewCardsProvider,
         DeckPickerExtendLimitsProvider,
-        DeckPickerDailyLimitsProvider,
+        DeckPickerOptionsProvider,
         DeckPickerCollectionUndoProvider {
   _DeckRepository(this.decks);
   final List<DeckPickerExportDeckRequest> exportRequests = [];
@@ -2283,16 +2283,27 @@ class _DeckRepository
   }
 
   @override
-  Future<DeckDailyLimits> loadDailyLimits(DeckPickerDeck deck) async {
+  Future<DeckOptionsValues> loadDeckOptions(DeckPickerDeck deck) async {
     dailyLimitLoads.add(deck.exactId ?? Int64(deck.id));
-    return DeckDailyLimits(newPerDay: newLimit, reviewsPerDay: reviewLimit);
+    return DeckOptionsValues(
+      newPerDay: newLimit,
+      reviewsPerDay: reviewLimit,
+      autoAdvance: const DeckAutoAdvanceOptions(
+        questionAction: QuestionAction.showAnswer,
+        answerAction: AnswerAction.buryCard,
+        secondsToShowQuestion: 0,
+        secondsToShowAnswer: 0,
+        waitForAudio: true,
+      ),
+    );
   }
 
   @override
-  Future<void> saveDailyLimits(
+  Future<void> saveDeckOptions(
     DeckPickerDeck deck, {
     required int newPerDay,
     required int reviewsPerDay,
+    required DeckAutoAdvanceOptions autoAdvance,
   }) async {
     dailyLimitSaves.add((
       deck.exactId ?? Int64(deck.id),
@@ -2303,7 +2314,7 @@ class _DeckRepository
     reviewLimit = reviewsPerDay;
     canUndoCollectionOperation = true;
     canRedoCollectionOperation = false;
-    collectionUndoLabel = 'changeDeckDailyLimits';
+    collectionUndoLabel = 'changeDeckOptions';
     collectionRedoLabel = null;
     collectionUndoGeneration++;
   }

@@ -3,7 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import 'dart:async';
 import 'dart:math' as math;
+
+import 'reviewer_card_audio.dart';
 
 import 'package:anki_backend_models/anki_backend_models.dart'
     as models
@@ -175,6 +178,27 @@ abstract interface class ReviewerAnswerTimerSource {
   void disposeAnswerTimer();
 }
 
+/// Media effects supplied by collection-backed Reviewer schedulers.
+abstract interface class ReviewerAudioSource implements Listenable {
+  bool get isPlayingAudio;
+  Object? get audioError;
+  Future<void> get audioPlaybackComplete;
+  bool hasAudioOnSide({required bool showingAnswer});
+
+  void configureCardAudio({
+    required ReviewerCardAudioContent question,
+    required ReviewerCardAudioContent answer,
+    required bool autoplay,
+    required bool replayQuestionOnAnswer,
+  });
+  void onQuestionDisplayed();
+  void onAnswerDisplayed();
+  Future<void> replayVisibleSide({required bool showingAnswer});
+  Future<void> playAudioLink(String url);
+  void clearAudioError();
+  Future<void> disposeAudio();
+}
+
 /// A shared screen-facing session controller. The controller owns its
 /// collection session and should be disposed when the Reviewer route closes.
 abstract interface class ReviewerSessionController implements Listenable {
@@ -186,11 +210,18 @@ abstract interface class ReviewerSessionController implements Listenable {
   ReviewTimeboxReached? get timeboxReached;
   Object? get error;
   bool get isBusy;
+  bool get hasAudioOnVisibleSide;
+  bool get isPlayingAudio;
+  Object? get audioError;
+  Future<void> get audioPlaybackComplete;
 
   Future<void> start();
   Future<void> retry();
   Future<void> showAnswer();
   Future<void> answerCard(ReviewRating rating);
+  Future<void> replayAudio();
+  Future<void> playAudioLink(String url);
+  void clearAudioError();
   Future<void> continueAfterTimebox();
   void pauseAnswerTimer();
   void resumeAnswerTimer();
@@ -205,10 +236,16 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
     : _session = ReviewSession<Int64>(scheduler),
       _timerSource = scheduler is ReviewerAnswerTimerSource
           ? scheduler as ReviewerAnswerTimerSource
-          : null;
+          : null,
+      _audioSource = scheduler is ReviewerAudioSource
+          ? scheduler as ReviewerAudioSource
+          : null {
+    _audioSource?.addListener(_onAudioChanged);
+  }
 
   final ReviewSession<Int64> _session;
   final ReviewerAnswerTimerSource? _timerSource;
+  final ReviewerAudioSource? _audioSource;
   Object? _error;
   ReviewRating? _failedRating;
   bool _busy = false;
@@ -242,7 +279,29 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   bool get isBusy => _busy;
 
   @override
-  Future<void> start() => _perform(_session.start);
+  bool get hasAudioOnVisibleSide =>
+      _audioSource?.hasAudioOnSide(
+        showingAnswer: _session.phase == ReviewSessionPhase.answer,
+      ) ??
+      false;
+
+  @override
+  bool get isPlayingAudio => _audioSource?.isPlayingAudio ?? false;
+
+  @override
+  Object? get audioError => _audioSource?.audioError;
+
+  @override
+  Future<void> get audioPlaybackComplete =>
+      _audioSource?.audioPlaybackComplete ?? Future<void>.value();
+
+  @override
+  Future<void> start() => _perform(() async {
+    await _session.start();
+    if (_session.phase == ReviewSessionPhase.question) {
+      _audioSource?.onQuestionDisplayed();
+    }
+  });
 
   @override
   Future<void> retry() {
@@ -251,15 +310,24 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
       return _perform(() async {
         await _session.answerCard(failedRating);
         _failedRating = null;
+        if (_session.phase == ReviewSessionPhase.question) {
+          _audioSource?.onQuestionDisplayed();
+        }
       });
     }
-    return _perform(_session.retryCurrentQueueState);
+    return _perform(() async {
+      await _session.retryCurrentQueueState();
+      if (_session.phase == ReviewSessionPhase.question) {
+        _audioSource?.onQuestionDisplayed();
+      }
+    });
   }
 
   @override
   Future<void> showAnswer() => _perform(() async {
     await _session.showAnswer();
     _timerSource?.onReviewerAnswerShown();
+    _audioSource?.onAnswerDisplayed();
   });
 
   @override
@@ -268,6 +336,9 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
     try {
       await _session.answerCard(rating);
       _failedRating = null;
+      if (_session.phase == ReviewSessionPhase.question) {
+        _audioSource?.onQuestionDisplayed();
+      }
     } on Object {
       // The collection write may succeed before fetching the next queue fails.
       // In that case the session has cleared its current card; retry the queue
@@ -279,6 +350,25 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
       rethrow;
     }
   });
+
+  @override
+  Future<void> replayAudio() =>
+      _audioSource?.replayVisibleSide(
+        showingAnswer: _session.phase == ReviewSessionPhase.answer,
+      ) ??
+      Future<void>.value();
+
+  @override
+  Future<void> playAudioLink(String url) async {
+    await _audioSource?.playAudioLink(url);
+  }
+
+  @override
+  void clearAudioError() => _audioSource?.clearAudioError();
+
+  void _onAudioChanged() {
+    if (!_disposed) notifyListeners();
+  }
 
   @override
   Future<void> continueAfterTimebox() =>
@@ -315,7 +405,9 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   @override
   void dispose() {
     _disposed = true;
+    _audioSource?.removeListener(_onAudioChanged);
     _timerSource?.disposeAnswerTimer();
+    unawaited(_audioSource?.disposeAudio());
     super.dispose();
   }
 }
@@ -327,11 +419,13 @@ final class CollectionReviewerSessionController
     this.collections,
     this.deckId, {
     int Function()? timeboxTimeNowMilliseconds,
+    ReviewerAudioPlayer? audioPlayer,
   }) : super(
          _CollectionReviewScheduler(
            collections,
            deckId,
            timeboxTimeNowMilliseconds: timeboxTimeNowMilliseconds,
+           audioPlayer: audioPlayer,
          ),
        );
 
@@ -339,18 +433,33 @@ final class CollectionReviewerSessionController
   final Int64 deckId;
 }
 
+final class _ReviewerAudioNotifier extends ChangeNotifier {
+  void emit() => notifyListeners();
+}
+
 final class _CollectionReviewScheduler
-    implements ReviewScheduler<Int64>, ReviewerAnswerTimerSource {
+    implements
+        ReviewScheduler<Int64>,
+        ReviewerAnswerTimerSource,
+        ReviewerAudioSource {
   _CollectionReviewScheduler(
     this.collections,
     this.deckId, {
     int Function()? timeboxTimeNowMilliseconds,
-  }) : _providedTimeboxTimeNowMilliseconds = timeboxTimeNowMilliseconds;
+    ReviewerAudioPlayer? audioPlayer,
+  }) : _providedTimeboxTimeNowMilliseconds = timeboxTimeNowMilliseconds,
+       _audioPlayback = ReviewerAudioPlayback(
+         audioPlayer ?? AudioplayersReviewerAudioPlayer(),
+       ) {
+    _audioPlayback.addListener(_audioNotifier.emit);
+  }
 
   final CollectionRuntime collections;
   final Int64 deckId;
   final Stopwatch _monotonicClock = Stopwatch()..start();
   final int Function()? _providedTimeboxTimeNowMilliseconds;
+  final ReviewerAudioPlayback _audioPlayback;
+  final _ReviewerAudioNotifier _audioNotifier = _ReviewerAudioNotifier();
   int _activeMilliseconds = 0;
   int? _timeboxClockStartedAt;
   int _answersRecorded = 0;
@@ -367,6 +476,102 @@ final class _CollectionReviewScheduler
   ReviewerAnswerTimer? _cardTimer;
   bool _stopTimerOnAnswer = false;
   bool _lifecyclePaused = false;
+  ReviewerCardAudioContent? _questionAudio;
+  ReviewerCardAudioContent? _answerAudio;
+  bool _autoplayAudio = true;
+  bool _replayQuestionOnAnswer = true;
+
+  @override
+  bool get isPlayingAudio => _audioPlayback.isPlaying;
+
+  @override
+  bool hasAudioOnSide({required bool showingAnswer}) => reviewerHasAudioOnSide(
+    question: _questionAudio?.tracks ?? const [],
+    answer: _answerAudio?.tracks ?? const [],
+    showingAnswer: showingAnswer,
+  );
+
+  @override
+  Object? get audioError => _audioPlayback.error;
+
+  @override
+  Future<void> get audioPlaybackComplete => _audioPlayback.playbackComplete;
+
+  @override
+  void addListener(VoidCallback listener) =>
+      _audioNotifier.addListener(listener);
+
+  @override
+  void removeListener(VoidCallback listener) =>
+      _audioNotifier.removeListener(listener);
+
+  @override
+  void configureCardAudio({
+    required ReviewerCardAudioContent question,
+    required ReviewerCardAudioContent answer,
+    required bool autoplay,
+    required bool replayQuestionOnAnswer,
+  }) {
+    _questionAudio = question;
+    _answerAudio = answer;
+    _autoplayAudio = autoplay;
+    _replayQuestionOnAnswer = replayQuestionOnAnswer;
+  }
+
+  @override
+  void onQuestionDisplayed() {
+    unawaited(
+      _audioPlayback.playTracks(
+        _autoplayAudio ? _questionAudio?.tracks ?? const [] : const [],
+      ),
+    );
+  }
+
+  @override
+  void onAnswerDisplayed() {
+    unawaited(_audioPlayback.playTracks(_answerDisplayTracks));
+  }
+
+  List<ReviewerAudioTrack> get _answerDisplayTracks =>
+      reviewerAnswerAudioTracks(
+        answer: _answerAudio?.tracks ?? const [],
+        autoplay: _autoplayAudio,
+      );
+
+  @override
+  Future<void> replayVisibleSide({required bool showingAnswer}) =>
+      _audioPlayback.playTracks(
+        reviewerReplayAudioTracks(
+          question: _questionAudio?.tracks ?? const [],
+          answer: _answerAudio?.tracks ?? const [],
+          showingAnswer: showingAnswer,
+          replayQuestionOnAnswer: _replayQuestionOnAnswer,
+        ),
+      );
+
+  @override
+  Future<void> playAudioLink(String url) {
+    final match = RegExp(r'^playsound:([qa]):(\d+)$').firstMatch(url);
+    if (match == null) return Future<void>.value();
+    final tracks = match.group(1) == 'q'
+        ? _questionAudio?.tracks
+        : _answerAudio?.tracks;
+    final index = int.parse(match.group(2)!);
+    if (tracks == null || index >= tracks.length) {
+      return Future<void>.value();
+    }
+    return _audioPlayback.playTracks([tracks[index]]);
+  }
+
+  @override
+  void clearAudioError() => _audioPlayback.clearError();
+
+  @override
+  Future<void> disposeAudio() async {
+    _audioPlayback.removeListener(_audioNotifier.emit);
+    await _audioPlayback.dispose();
+    _audioNotifier.dispose();
+  }
 
   int _timeNowMilliseconds() =>
       _providedTimeboxTimeNowMilliseconds?.call() ??
@@ -476,12 +681,34 @@ final class _CollectionReviewScheduler
     if (!sides.isAvailable) {
       throw StateError('The card template could not be rendered.');
     }
+    final questionAudio = await prepareReviewerCardAudio(
+      sides.questionHtml!,
+      side: ReviewerAudioSide.question,
+      readMedia: storage.readMedia,
+    );
+    final answerAudio = await prepareReviewerCardAudio(
+      sides.answerHtml!,
+      side: ReviewerAudioSide.answer,
+      readMedia: storage.readMedia,
+    );
+    final homeDeckConfig = storage.deckConfigs
+        .getDeckConfig(
+          storage.decks.getDeck(homeDeckId)?.configId ?? Int64.ZERO,
+        )
+        ?.inner;
+    configureCardAudio(
+      question: questionAudio,
+      answer: answerAudio,
+      autoplay: !(homeDeckConfig?.disableAutoplay ?? false),
+      replayQuestionOnAnswer:
+          !(homeDeckConfig?.skipQuestionWhenReplayingAnswer ?? false),
+    );
     final loadedQueue = queue;
     final state = ReviewQueueState<Int64>(
       card: ReviewCard(
         id: selected.id.toInt(),
-        questionHtml: sides.questionHtml!,
-        answerHtml: sides.answerHtml!,
+        questionHtml: questionAudio.html,
+        answerHtml: answerAudio.html,
       ),
       schedulingSnapshot: selected.id,
       counts: ReviewQueueCounts(

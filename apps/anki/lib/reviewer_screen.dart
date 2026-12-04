@@ -232,10 +232,43 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
               ),
             ],
           ),
+        if (controller.audioError != null)
+          MaterialBanner(
+            content: Text(strings.reviewerActionFailed),
+            actions: [
+              TextButton(
+                onPressed: controller.isPlayingAudio
+                    ? null
+                    : () {
+                        controller.clearAudioError();
+                        controller.replayAudio();
+                      },
+                child: Text(strings.tryAgain),
+              ),
+            ],
+          ),
+        if (controller.hasAudioOnVisibleSide)
+          Align(
+            alignment: Alignment.centerRight,
+            child: IconButton(
+              tooltip: strings.reviewerReplayAudio,
+              onPressed: controller.isPlayingAudio
+                  ? null
+                  : controller.replayAudio,
+              icon: const Icon(Icons.replay),
+            ),
+          ),
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
-            child: Html(data: content),
+            child: Html(
+              data: content,
+              onLinkTap: (url, _, _) {
+                if (url?.startsWith('playsound:') ?? false) {
+                  controller.playAudioLink(url!);
+                }
+              },
+            ),
           ),
         ),
         SafeArea(

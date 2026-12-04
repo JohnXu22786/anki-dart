@@ -61,3 +61,33 @@ copied. AnkiDroid is GPL-3.0-or-later; the new Flutter UI and controller remain
 AGPL-3.0-or-later. The existing shared `CardReviewTimer` model already carries
 the LibAnki Card timer attribution. Pinned source hashes for these files are
 recorded in `ANKIDROID_SOURCE.sha256`.
+
+## Reviewer card audio playback
+
+The collection-backed Reviewer resolves local sound references from the
+rendered question and answer HTML through the active collection's media store.
+It preserves unresolved references and remote URLs, renders tap-to-play controls
+for resolved local media, and plays card audio in source order through
+`audioplayers` byte sources. Autoplay follows the effective home-deck
+`disableAutoplay` setting. Showing the answer autoplays its answer-side media;
+explicit Replay on the answer side replays question audio first when
+`skipQuestionWhenReplayingAnswer` is false, followed by answer-side media.
+Explicit Replay on the question side uses that side's source order. Missing
+media and player failures do not abort review; playback completion is exposed
+on the session controller so a future Auto Advance integration can await it.
+
+The audit follows AnkiDroid 2.25.3 at pinned commit
+`d9bf072f814a0c37d30a694192593b31ff2df875`: `ReviewerViewModel.kt:210–237`
+and `:563–566` load answer-side audio, `:582–610` updates the card and plays
+question-side audio, and `:695–698` selects the visible side for explicit
+replay. `CardMediaPlayer.kt:122–164, 236–258, 312–315` owns AV tag order,
+autoplay, completion callbacks, and question replay preference; `CardSoundConfig.kt`
+resolves those settings for the card's effective deck. `SoundUtils.kt:50–104`
+expands audio references to replay links. Source hashes are recorded in
+`ANKIDROID_SOURCE.sha256`.
+
+The Flutter implementation and tests are original AGPL-3.0-or-later code; no
+upstream code was copied. The `audioplayers` plugin registers Android, iOS,
+macOS, Linux, Windows, and Web implementations. Video playback and Auto Advance
+scheduling remain follow-up work; this session exposes the playback completion
+future for a future wait-for-audio hook.

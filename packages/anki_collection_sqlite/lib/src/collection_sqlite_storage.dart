@@ -166,6 +166,101 @@ final class CollectionLoadBalancerContext {
       );
 }
 
+/// The source-ordered queues and counts assembled for one selected normal deck.
+final class CollectionReviewQueue {
+  const CollectionReviewQueue({
+    required this.main,
+    required this.learning,
+    required this.counts,
+    required this.currentDay,
+    required this.buildTimeMillis,
+    required this.loadBalancer,
+  });
+
+  final List<MainQueueEntry> main;
+  final LearningQueue learning;
+  final CollectionReviewQueueCounts counts;
+  final int currentDay;
+  final int buildTimeMillis;
+  final CollectionLoadBalancerContext? loadBalancer;
+}
+
+/// Core queue counts calculated from the gathered, admitted candidates.
+final class CollectionReviewQueueCounts {
+  const CollectionReviewQueueCounts({
+    required this.newCards,
+    required this.review,
+    required this.learning,
+  });
+
+  final int newCards;
+  final int review;
+  final int learning;
+}
+
+QueueDeckLimit _queueDeckLimit(
+  Deck deck,
+  Map<Int64, DeckConfig> configs,
+  int today,
+  bool newCardsIgnoreReviewLimit,
+) {
+  if (deck.kind is! NormalDeckKind || deck.configId == null) {
+    return const QueueDeckLimit(review: 9999, newCards: 9999);
+  }
+  final config = configs[deck.configId];
+  if (config == null) {
+    return const QueueDeckLimit(review: 9999, newCards: 9999);
+  }
+  final normal = (deck.kind as NormalDeckKind).value;
+  final reviewLimit =
+      normal.hasReviewLimitToday() && normal.reviewLimitToday.today == today
+      ? normal.reviewLimitToday.limit
+      : normal.hasReviewLimit()
+      ? normal.reviewLimit
+      : config.inner.reviewsPerDay;
+  final newLimit =
+      normal.hasNewLimitToday() && normal.newLimitToday.today == today
+      ? normal.newLimitToday.limit
+      : normal.hasNewLimit()
+      ? normal.newLimit
+      : config.inner.newPerDay;
+  final studiedToday = deck.common.lastDayStudied == today;
+  var remainingReview =
+      reviewLimit - (studiedToday ? deck.common.reviewStudied : 0);
+  var remainingNew = newLimit - (studiedToday ? deck.common.newStudied : 0);
+  if (!newCardsIgnoreReviewLimit) {
+    if (studiedToday) remainingReview -= deck.common.newStudied;
+    if (remainingNew > remainingReview) remainingNew = remainingReview;
+  }
+  return QueueDeckLimit(
+    review: remainingReview < 0 ? 0 : remainingReview,
+    newCards: remainingNew < 0 ? 0 : remainingNew,
+  );
+}
+
+int? _minQueueLimit(int? one, int? two) {
+  if (one == null) return two;
+  if (two == null) return one;
+  return one < two ? one : two;
+}
+
+ReviewCardOrder _reviewCardOrder(int value) => switch (value) {
+  0 => ReviewCardOrder.day,
+  1 => ReviewCardOrder.dayThenDeck,
+  2 => ReviewCardOrder.deckThenDay,
+  3 => ReviewCardOrder.intervalsAscending,
+  4 => ReviewCardOrder.intervalsDescending,
+  5 => ReviewCardOrder.easeAscending,
+  6 => ReviewCardOrder.easeDescending,
+  7 => ReviewCardOrder.retrievabilityAscending,
+  8 => ReviewCardOrder.random,
+  9 => ReviewCardOrder.added,
+  10 => ReviewCardOrder.reverseAdded,
+  11 => ReviewCardOrder.retrievabilityDescending,
+  12 => ReviewCardOrder.relativeOverdueness,
+  _ => throw ArgumentError.value(value, 'reviewOrder'),
+};
+
 /// Answer timing inputs resolved from one collection day snapshot.
 final class CollectionAnswerTiming {
   const CollectionAnswerTiming({
@@ -6651,6 +6746,340 @@ WHERE queue IN (-2, -3)
           ),
         )
         .toList(growable: false);
+  }
+
+  /// Builds the normal review queues for [deckId], or the currently selected
+  /// deck when omitted. The collection is read only; the caller owns rollover
+  /// unburying and any later scheduling or answer operations.
+  Future<CollectionReviewQueue> buildReviewQueue({
+    Int64? deckId,
+    DateTime? now,
+  }) async {
+    final capturedNow = now ?? DateTime.now();
+    final timing = timingTodayForNow(now: capturedNow);
+    final rootId = deckId ?? currentDeckId;
+    final root = _deckStorage.getDeck(rootId);
+    if (root == null) throw StateError('deck not found: $rootId');
+    if (root.kind is FilteredDeckKind) {
+      throw UnsupportedError('filtered-deck queue gathering is not supported');
+    }
+
+    final configMap = _deckConfigStorage.getDeckConfigMap();
+    final rootConfig = root.configId == null ? null : configMap[root.configId];
+    final defaultConfig = DeckConfig.defaults().inner;
+    final config = rootConfig?.inner;
+    final activeDecks = <Deck>[
+      root,
+      ..._deckStorage
+          .childDecks(root)
+          .where((deck) => deck.kind is NormalDeckKind),
+    ];
+    final activeDeckIds = activeDecks.map((deck) => deck.id).toList();
+    final applyAllParentLimits =
+        _readConfigBool('applyAllParentLimits') ?? false;
+    final newCardsIgnoreReviewLimit =
+        _readConfigBool('newCardsIgnoreReviewLimit') ?? false;
+    final limitsDecks = <Deck>[...activeDecks];
+    if (applyAllParentLimits) {
+      final activeNames = activeDecks.map((deck) => deck.name).toSet();
+      for (final deck in _deckStorage.getAllDecksInNameOrder()) {
+        if (deck.name != root.name &&
+            root.name.startsWith('${deck.name}::') &&
+            !activeNames.contains(deck.name)) {
+          limitsDecks.add(deck);
+        }
+      }
+    }
+
+    final parents = <Int64, Int64?>{};
+    final decksByName = {for (final deck in limitsDecks) deck.name: deck};
+    for (final deck in limitsDecks) {
+      if (deck.id == root.id) continue;
+      final separator = deck.name.lastIndexOf('::');
+      if (separator >= 0) {
+        final parent = decksByName[deck.name.substring(0, separator)];
+        if (parent != null) parents[deck.id] = parent.id;
+      }
+    }
+
+    final deckLimits = <Int64, QueueDeckLimit>{};
+    for (final deck in limitsDecks) {
+      if (deck.id == root.id) continue;
+      deckLimits[deck.id] = _queueDeckLimit(
+        deck,
+        configMap,
+        timing.daysElapsed,
+        newCardsIgnoreReviewLimit,
+      );
+    }
+    var rootLimit = _queueDeckLimit(
+      root,
+      configMap,
+      timing.daysElapsed,
+      newCardsIgnoreReviewLimit,
+    );
+    if (applyAllParentLimits) {
+      for (final parent in limitsDecks) {
+        if (parent.id == root.id || !root.name.startsWith('${parent.name}::')) {
+          continue;
+        }
+        final parentLimit = _queueDeckLimit(
+          parent,
+          configMap,
+          timing.daysElapsed,
+          newCardsIgnoreReviewLimit,
+        );
+        rootLimit = QueueDeckLimit(
+          review: _minQueueLimit(rootLimit.review, parentLimit.review),
+          newCards: _minQueueLimit(rootLimit.newCards, parentLimit.newCards),
+        );
+      }
+    }
+
+    final reviewOrder = _reviewCardOrder(config?.reviewOrder.value ?? 0);
+    final fsrsEnabled = _readConfigBool('fsrs') ?? false;
+    final intraday = await intradayLearningCandidates(
+      activeDeckIds: activeDeckIds,
+      learnCutoffSecs: Int64(timing.nextDayAt),
+    );
+    final dayLearning = await dueCardCandidates(
+      activeDeckIds: activeDeckIds,
+      kind: DueCardKind.interdayLearning,
+      reviewOrder: reviewOrder,
+      fsrsEnabled: fsrsEnabled,
+      daysElapsed: timing.daysElapsed,
+      now: Int64(timing.now),
+      nextDayAt: Int64(timing.nextDayAt),
+    );
+    final reviews = await dueCardCandidates(
+      activeDeckIds: activeDeckIds,
+      kind: DueCardKind.review,
+      reviewOrder: reviewOrder,
+      fsrsEnabled: fsrsEnabled,
+      daysElapsed: timing.daysElapsed,
+      now: Int64(timing.now),
+      nextDayAt: Int64(timing.nextDayAt),
+    );
+
+    final gatherPriority = config?.newCardGatherPriority.value ?? 0;
+    final gatherByDeck = gatherPriority == 0 || gatherPriority == 5;
+    final salt =
+        ((BigInt.from(timing.daysElapsed) * BigInt.from(2654435761)) &
+                BigInt.from(0xffffffff))
+            .toInt();
+    final gatherSorting = switch (gatherPriority) {
+      0 => NewCardCandidateSorting.lowestPosition,
+      1 => NewCardCandidateSorting.lowestPosition,
+      2 => NewCardCandidateSorting.highestPosition,
+      3 || 5 => NewCardCandidateSorting.randomNotes,
+      4 => NewCardCandidateSorting.randomCards,
+      _ => throw ArgumentError.value(gatherPriority, 'newCardGatherPriority'),
+    };
+    final newByDeck = <Int64, List<NewCardCandidate>>{};
+    var sortedNew = <NewCardCandidate>[];
+    if (gatherByDeck) {
+      for (final activeDeck in activeDecks) {
+        newByDeck[activeDeck.id] = await newCardCandidates(
+          deckId: activeDeck.id,
+          sorting: gatherSorting,
+          salt: gatherSorting == NewCardCandidateSorting.randomNotes
+              ? salt
+              : null,
+        );
+      }
+    } else {
+      sortedNew = await activeNewCardCandidates(
+        activeDeckIds: activeDeckIds,
+        sorting: gatherSorting,
+        salt:
+            gatherSorting == NewCardCandidateSorting.randomNotes ||
+                gatherSorting == NewCardCandidateSorting.randomCards
+            ? salt
+            : null,
+      );
+    }
+    final mtimeById = <Int64, Int64>{
+      for (final card in intraday) card.id: card.mtimeSecs,
+      for (final card in dayLearning) card.id: card.mtimeSecs,
+      for (final card in reviews) card.id: card.mtimeSecs,
+      for (final card in sortedNew) card.id: card.mtimeSecs,
+      for (final cards in newByDeck.values)
+        for (final card in cards) card.id: card.mtimeSecs,
+    };
+    final newById = <Int64, NewCardCandidate>{
+      for (final card in sortedNew) card.id: card,
+      for (final cards in newByDeck.values)
+        for (final card in cards) card.id: card,
+    };
+
+    final decksById = {
+      for (final deck in _deckStorage.getAllDecks()) deck.id: deck,
+    };
+    QueueBuryMode buryMode(Int64 id) {
+      final deck = decksById[id];
+      if (deck == null) return const QueueBuryMode();
+      final configId = deck.configId;
+      final inner = configId == null ? null : configMap[configId]?.inner;
+      return QueueBuryMode(
+        buryNew: inner?.buryNew ?? false,
+        buryReviews: inner?.buryReviews ?? false,
+        buryInterdayLearning: inner?.buryInterdayLearning ?? false,
+      );
+    }
+
+    QueueCandidate<Int64, Int64, Int64> queueCandidate({
+      required Int64 cardId,
+      required Int64 noteId,
+      required Int64 currentDeckId,
+      required Int64 originalDeckId,
+    }) => QueueCandidate(
+      cardId: cardId,
+      noteId: noteId,
+      currentDeckId: currentDeckId,
+      originalDeckId: originalDeckId,
+      buryMode: buryMode(
+        originalDeckId == Int64.ZERO ? currentDeckId : originalDeckId,
+      ),
+    );
+
+    final admitted = admitQueueCandidates<Int64, Int64, Int64>(
+      QueueAdmissionInput(
+        time: QueueAdmissionTime(
+          nowSecs: timing.now,
+          daysElapsed: timing.daysElapsed,
+          nextDayAtSecs: timing.nextDayAt,
+        ),
+        rootDeckId: root.id,
+        intradayCandidatesForBuryState: [
+          for (final card in intraday)
+            queueCandidate(
+              cardId: card.id,
+              noteId: card.noteId,
+              currentDeckId: card.currentDeckId,
+              originalDeckId: card.originalDeckId,
+            ),
+        ],
+        dayLearningCandidates: [
+          for (final card in dayLearning)
+            queueCandidate(
+              cardId: card.id,
+              noteId: card.noteId,
+              currentDeckId: card.currentDeckId,
+              originalDeckId: card.originalDeckId,
+            ),
+        ],
+        reviewCandidates: [
+          for (final card in reviews)
+            queueCandidate(
+              cardId: card.id,
+              noteId: card.noteId,
+              currentDeckId: card.currentDeckId,
+              originalDeckId: card.originalDeckId,
+            ),
+        ],
+        newCandidates: [
+          for (final card in sortedNew)
+            queueCandidate(
+              cardId: card.id,
+              noteId: card.noteId,
+              currentDeckId: card.currentDeckId,
+              originalDeckId: card.originalDeckId,
+            ),
+        ],
+        newCandidatesByDeck: {
+          for (final entry in newByDeck.entries)
+            entry.key: [
+              for (final card in entry.value)
+                queueCandidate(
+                  cardId: card.id,
+                  noteId: card.noteId,
+                  currentDeckId: card.currentDeckId,
+                  originalDeckId: card.originalDeckId,
+                ),
+            ],
+        },
+        newDeckOrder: activeDeckIds,
+        newGatherPath: gatherByDeck
+            ? NewCardGatherPath.byDeck
+            : NewCardGatherPath.sorted,
+        newCardsIgnoreReviewLimit: newCardsIgnoreReviewLimit,
+        rootReviewLimit: rootLimit.review,
+        rootNewLimit: rootLimit.newCards,
+        deckLimits: deckLimits,
+        parentDeckIds: parents,
+      ),
+    );
+
+    final admittedReviews = [
+      for (final candidate in admitted.reviews)
+        ReviewQueueEntry(
+          id: candidate.cardId,
+          mtime: mtimeById[candidate.cardId]!,
+          kind: ReviewQueueEntryKind.review,
+        ),
+    ];
+    final admittedDayLearning = [
+      for (final candidate in admitted.dayLearning)
+        ReviewQueueEntry(
+          id: candidate.cardId,
+          mtime: mtimeById[candidate.cardId]!,
+          kind: ReviewQueueEntryKind.learning,
+        ),
+    ];
+    final main = composeMainQueue(
+      reviews: admittedReviews,
+      dayLearning: admittedDayLearning,
+      newCards: [
+        for (final candidate in admitted.newCards)
+          MainQueueSortCandidate(
+            id: candidate.cardId,
+            noteId: candidate.noteId,
+            templateIndex: newById[candidate.cardId]!.templateOrdinal,
+            mtime: newById[candidate.cardId]!.mtimeSecs,
+          ),
+      ],
+      sortOrder: config == null
+          ? protoConfig
+                .DeckConfig_Config_NewCardSortOrder
+                .NEW_CARD_SORT_ORDER_NO_SORT
+          : config.newCardSortOrder,
+      daysElapsed: timing.daysElapsed,
+      dayLearningMix:
+          config?.interdayLearningMix ?? defaultConfig.interdayLearningMix,
+      newReviewMix: config?.newMix ?? defaultConfig.newMix,
+    );
+    final learnAheadSecs = _readConfigInt('collapseTime') ?? 1200;
+    final learningQueue = LearningQueue(
+      nowSecs: timing.now,
+      learningCutoffSecs: timing.now,
+      learnAheadSecs: learnAheadSecs,
+      nextDayAtSecs: timing.nextDayAt,
+      mainQueueIsEmpty: main.isEmpty,
+      entries: [
+        for (final card in intraday)
+          LearningQueueEntry(
+            due: Int64(card.due),
+            id: card.id,
+            mtime: card.mtimeSecs,
+            reps: card.reps,
+          ),
+      ],
+    );
+    final loadBalancer = (_readConfigBool('loadBalancer') ?? false)
+        ? await _loadBalancerContextForTiming(timing)
+        : null;
+    return CollectionReviewQueue(
+      main: List.unmodifiable(main),
+      learning: learningQueue,
+      counts: CollectionReviewQueueCounts(
+        newCards: admitted.newCards.length,
+        review: admitted.reviews.length,
+        learning: learningQueue.learningCount + admitted.dayLearning.length,
+      ),
+      currentDay: timing.daysElapsed,
+      buildTimeMillis: capturedNow.millisecondsSinceEpoch,
+      loadBalancer: loadBalancer,
+    );
   }
 
   /// Returns stored cards due in the half-open day range `[minDay, maxDay)`.

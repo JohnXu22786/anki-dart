@@ -86,6 +86,21 @@ final class _AnswerSiblingBuryInput {
   final int usn;
 }
 
+/// Read-only result of computing FSRS parameters for one deck's assigned preset.
+final class FsrsCurrentPresetParametersResult {
+  FsrsCurrentPresetParametersResult({
+    required Iterable<double> parameters,
+    required this.fsrsItems,
+    required this.healthCheckPassed,
+    required this.progress,
+  }) : parameters = List.unmodifiable(parameters);
+
+  final List<double> parameters;
+  final int fsrsItems;
+  final bool? healthCheckPassed;
+  final FsrsTrainingProgress progress;
+}
+
 int _wrapInt32(int value) {
   final wrapped = value & 0xffffffff;
   return wrapped >= 0x80000000 ? wrapped - 0x100000000 : wrapped;
@@ -1821,6 +1836,258 @@ INSERT OR REPLACE INTO cards (
     return result;
   }
 
+  /// Computes parameters for the preset assigned to [deckId] without writing
+  /// configuration, card data, or collection undo history. [shouldAbort] applies
+  /// to parameter computation; Core's optional health check is not cancellable.
+  Future<FsrsCurrentPresetParametersResult>
+  computeCurrentPresetFsrsParametersForDeck(
+    Int64 deckId, {
+    DateTime? now,
+    bool healthCheck = false,
+    FsrsTrainingAbortCallback? shouldAbort,
+    FsrsTrainingProgressCallback? onProgress,
+  }) async {
+    final deck = _deckStorage.getDeck(deckId);
+    if (deck == null) throw StateError('deck not found: $deckId');
+    final configId = deck.configId;
+    if (configId == null) throw StateError('normal deck required: $deckId');
+    final config = _deckConfigStorage.getDeckConfig(configId);
+    if (config == null) {
+      throw StateError('missing deck configuration: $configId');
+    }
+
+    final capturedNow = now ?? DateTime.now();
+    final timing = timingTodayForNow(now: capturedNow);
+    final search = config.inner.paramSearch.trim().isEmpty
+        ? 'preset:"${_quoteSearchValue(config.name)}" -is:suspended'
+        : config.inner.paramSearch;
+    final deckIdsByPreset = <String, List<BigInt>>{};
+    final decks = _deckStorage.getAllDecks();
+    final deckIdsWithChildren = <BigInt, List<BigInt>>{};
+    for (final parent in decks) {
+      final parentId = BigInt.parse(parent.id.toString());
+      deckIdsWithChildren[parentId] = decks
+          .where(
+            (candidate) =>
+                candidate.id == parent.id ||
+                candidate.name.startsWith('${parent.name}::'),
+          )
+          .map((candidate) => BigInt.parse(candidate.id.toString()))
+          .toList(growable: false);
+    }
+    for (final preset in _deckConfigStorage.allDeckConfigs()) {
+      deckIdsByPreset[preset.name] = decks
+          .where((candidate) => candidate.configId == preset.id)
+          .map((candidate) => BigInt.parse(candidate.id.toString()))
+          .toList(growable: false);
+    }
+    final cardIds = (await _searchCardIds(
+      search,
+      now: capturedNow,
+      deckIdsByPreset: deckIdsByPreset,
+      deckIdsWithChildren: deckIdsWithChildren,
+    )).map((id) => Int64.parseInt(id.toString())).toSet();
+    final revlogsByCard = <Int64, List<RevlogEntry>>{};
+    for (final entry in _revlogStorage.getAllRevlogEntriesInCardOrder()) {
+      if (cardIds.contains(entry.cardId)) {
+        (revlogsByCard[entry.cardId] ??= <RevlogEntry>[]).add(entry);
+      }
+    }
+    final items = computeFsrsTrainingItems(
+      revlogsByCard: revlogsByCard.values.toList(growable: false),
+      nextDayAt: TimestampSecs(timing.nextDayAt),
+      ignoreRevlogsBefore: _fsrsIgnoreRevlogsBefore(
+        config.inner.ignoreRevlogsBeforeDate,
+      ),
+    ).items;
+    if (items.isEmpty) {
+      if (shouldAbort?.call() ?? false) {
+        throw const FsrsTrainingInterrupted();
+      }
+      return FsrsCurrentPresetParametersResult(
+        parameters: config.fsrsParams,
+        fsrsItems: 0,
+        healthCheckPassed: null,
+        progress: FsrsTrainingProgress(splits: const [], finished: true),
+      );
+    }
+
+    var relearningStepsInDay = 0;
+    var accumulatedMinutes = 0.0;
+    for (final minutes in config.inner.relearnSteps) {
+      accumulatedMinutes += minutes;
+      if (accumulatedMinutes >= 1440) break;
+      relearningStepsInDay++;
+    }
+    var computed = await computeFsrsParametersAsync(
+      items,
+      enableShortTerm: true,
+      numRelearningSteps: relearningStepsInDay,
+      onProgress: onProgress,
+      shouldAbort: shouldAbort,
+    );
+    if (_shouldRetainCurrentFsrsParameters(
+      items,
+      current: config.fsrsParams,
+      optimized: computed.parameters,
+      relearningSteps: relearningStepsInDay,
+    )) {
+      computed = _withFsrsParameters(computed, config.fsrsParams);
+    }
+    final healthCheckPassed = healthCheck && items.length > 300
+        ? await _evaluateCurrentFsrsHealth(
+            items,
+            numRelearningSteps: relearningStepsInDay,
+          )
+        : null;
+    return FsrsCurrentPresetParametersResult(
+      parameters: computed.parameters,
+      fsrsItems: items.length,
+      healthCheckPassed: healthCheckPassed,
+      progress: computed.progress,
+    );
+  }
+
+  Future<bool?> _evaluateCurrentFsrsHealth(
+    List<FsrsTrainingItem> items, {
+    required int numRelearningSteps,
+  }) async {
+    try {
+      final splits = splitFsrsTrainingItemsByTimeSeries(items, nSplits: 5);
+      if (splits.isEmpty) return null;
+      final predictions = <double>[];
+      final labels = <double>[];
+      final bins = <(int, int, int), List<(double, double)>>{};
+      for (final split in splits) {
+        final parameters = await computeFsrsParametersAsync(
+          split.trainingItems,
+          enableShortTerm: true,
+          numRelearningSteps: numRelearningSteps,
+        );
+        final weighted = split.validationItems
+            .map((item) => WeightedFsrsTrainingItem(item: item, weight: 1))
+            .toList(growable: false);
+        final batch = packFsrsTrainingBatch(weighted);
+        final retrievabilities = predictFsrsTrainingBatchRetrievability(
+          batch,
+          parameters.parameters,
+        );
+        for (var index = 0; index < split.validationItems.length; index++) {
+          final item = split.validationItems[index];
+          final prediction = retrievabilities[index];
+          final label = item.reviews.last.rating > 1 ? 1.0 : 0.0;
+          predictions.add(prediction);
+          labels.add(label);
+          bins.putIfAbsent(_fsrsHealthBin(item), () => []).add((
+            prediction,
+            label,
+          ));
+        }
+      }
+      final logLoss = calculateFsrsBinaryCrossEntropy(
+        predictions,
+        labels,
+        List<double>.filled(predictions.length, 1),
+        reduction: FsrsBceReduction.mean,
+      );
+      final rmse = _fsrsHealthRmse(bins);
+      final averageRecall = calculateAverageFsrsRecall(items);
+      final adjustedLogLoss =
+          logLoss / _fsrsHealthLogLossAdjustment(averageRecall);
+      final adjustedRmse =
+          rmse / _fsrsHealthRmseAdjustment(averageRecall, items.length);
+      return adjustedLogLoss <= 1.11 || adjustedRmse <= 1.53;
+    } on FsrsTrainingInterrupted {
+      return null;
+    } on Object {
+      return null;
+    }
+  }
+
+  (int, int, int) _fsrsHealthBin(FsrsTrainingItem item) {
+    final current = item.reviews.last;
+    final deltaBin = (2.48 * current.deltaT * 100).round();
+    final longTermReviews = item.reviews
+        .where((review) => review.deltaT > 0)
+        .length;
+    final length = longTermReviews + 1;
+    final lengthBin = (1.99 * length).round();
+    final lapses = item.reviews
+        .take(item.reviews.length - 1)
+        .where((review) => review.rating == 1 && review.deltaT > 0)
+        .length;
+    final lapseBin = lapses == 0 ? 0 : (1.65 * lapses).round();
+    return (deltaBin, lengthBin, lapseBin);
+  }
+
+  double _fsrsHealthRmse(Map<(int, int, int), List<(double, double)>> bins) {
+    final storage = Float32List(1);
+    double round32(double value) {
+      storage[0] = value;
+      return storage[0];
+    }
+
+    var weightedSquaredError = 0.0;
+    var totalWeight = 0.0;
+    for (final values in bins.values) {
+      var predicted = 0.0;
+      var actual = 0.0;
+      var count = 0.0;
+      var weight = 0.0;
+      for (final value in values) {
+        predicted = round32(predicted + value.$1);
+        actual = round32(actual + value.$2);
+        count = round32(count + 1);
+        weight = round32(weight + 1);
+      }
+      final difference = round32(
+        round32(predicted / count) - round32(actual / count),
+      );
+      final squared = round32(difference * difference);
+      weightedSquaredError = round32(
+        weightedSquaredError + round32(squared * weight),
+      );
+      totalWeight = round32(totalWeight + weight);
+    }
+    return round32(sqrt(round32(weightedSquaredError / totalWeight)));
+  }
+
+  double _fsrsHealthLogLossAdjustment(double recall) {
+    final f32 = Float32List(1);
+    double round32(double value) {
+      f32[0] = value;
+      return f32[0];
+    }
+
+    final balancedRecall = round32(
+      round32(round32(4 * recall) * round32(1 - recall)),
+    );
+    return round32(0.623 * round32(pow(balancedRecall, 0.738).toDouble()));
+  }
+
+  double _fsrsHealthRmseAdjustment(double recall, int count) {
+    final f32 = Float32List(1);
+    double round32(double value) {
+      f32[0] = value;
+      return f32[0];
+    }
+
+    final recallBase = round32(
+      round32(pow(recall, 0.504).toDouble()) - round32(1.14),
+    );
+    final itemBase = round32(
+      round32(pow(round32(count / 1000), 0.825).toDouble()) + round32(2.22),
+    );
+    return round32(
+      round32(round32(0.0135) / recallBase) +
+          round32(round32(0.176) / itemBase) +
+          round32(0.101),
+    );
+  }
+
+  String _quoteSearchValue(String value) =>
+      value.replaceAll(r'\', r'\\').replaceAll('"', r'\"');
+
   Set<Int64> _cardsForConfig(DeckConfigId configId) {
     final deckIds = _deckStorage
         .getAllDecks()
@@ -1859,7 +2126,12 @@ INSERT OR REPLACE INTO cards (
         .toSet();
   }
 
-  Future<List<BigInt>> _searchCardIds(String search, {DateTime? now}) async {
+  Future<List<BigInt>> _searchCardIds(
+    String search, {
+    DateTime? now,
+    Map<String, List<BigInt>> deckIdsByPreset = const {},
+    Map<BigInt, List<BigInt>> deckIdsWithChildren = const {},
+  }) async {
     final nodes = searchParser.parse(search);
     final node = nodes.length == 1
         ? nodes.single
@@ -1867,6 +2139,8 @@ INSERT OR REPLACE INTO cards (
     final plan = compileSearchSqlWithSort(
       node,
       timing: _filteredSearchTiming(now: now),
+      deckIdsByPreset: deckIdsByPreset,
+      deckIdsWithChildren: deckIdsWithChildren,
       sortOrder: SearchSqlSortOrder.custom('c.id'),
     );
     return executeSearchPlan(plan);

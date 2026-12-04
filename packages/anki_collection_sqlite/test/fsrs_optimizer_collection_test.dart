@@ -26,6 +26,230 @@ void main() {
   tearDown(() async => storage.close());
 
   test(
+    'computes current preset without saving or creating undo history',
+    () async {
+      final config = _addConfig(storage, 'Current', [0.31, 0.42]);
+      final deck = _addDeck(storage, 'Current deck', config.id);
+      final before = storage.deckConfigs.getDeckConfig(config.id)!;
+
+      final result = await storage.computeCurrentPresetFsrsParametersForDeck(
+        deck.id,
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      );
+
+      expect(result.parameters, before.fsrsParams);
+      expect(result.fsrsItems, 0);
+      expect(result.healthCheckPassed, isNull);
+      expect(result.progress.finished, isTrue);
+      expect(
+        storage.deckConfigs.getDeckConfig(config.id)!.toProto().writeToBuffer(),
+        before.toProto().writeToBuffer(),
+      );
+      await expectLater(
+        storage.computeCurrentPresetFsrsParametersForDeck(
+          deck.id,
+          now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+          shouldAbort: () => true,
+        ),
+        throwsA(isA<FsrsTrainingInterrupted>()),
+      );
+      expect(storage.canUndoCollectionOperation, isFalse);
+      await expectLater(
+        storage.computeCurrentPresetFsrsParametersForDeck(
+          Int64(999),
+          now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+        ),
+        throwsA(isA<StateError>()),
+      );
+      final filteredDeck = storage.decks.addDeck(
+        Deck(
+          name: 'Filtered',
+          kind: FilteredDeckKind(deck_proto.Deck_Filtered()),
+        ),
+      );
+      await expectLater(
+        storage.computeCurrentPresetFsrsParametersForDeck(
+          filteredDeck.id,
+          now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+        ),
+        throwsA(isA<StateError>()),
+      );
+    },
+  );
+
+  test('computes only selected preset search results after cutoff', () async {
+    final config = _addConfig(storage, 'Current preset', [0.31, 0.42]);
+    final otherConfig = _addConfig(storage, 'Other preset', [0.51, 0.62]);
+    final deck = _addDeck(storage, 'Selected deck', config.id);
+    final otherDeck = _addDeck(storage, 'Other deck', otherConfig.id);
+    final timing = storage.timingTodayForNow(
+      now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+    );
+    for (var cardId = 1; cardId <= 9; cardId++) {
+      final cardDeck = cardId == 9 ? otherDeck : deck;
+      await storage.addOrUpdateCard(
+        _card(
+          cardId,
+          cardDeck.id,
+          cardId == 8 ? CardQueue.suspended : CardQueue.review,
+        ),
+      );
+      final first = cardId == 7
+          ? DateTime.utc(2023, 10, 31).millisecondsSinceEpoch ~/ 1000
+          : timing.nextDayAt - 3 * 86400;
+      storage.revlog.addRevlogEntry(
+        _revlog(cardId, first, RevlogReviewKind.learning),
+      );
+      storage.revlog.addRevlogEntry(
+        _revlog(cardId, timing.nextDayAt - 2 * 86400, RevlogReviewKind.review),
+      );
+      storage.revlog.addRevlogEntry(
+        _revlog(cardId, timing.nextDayAt - 86400, RevlogReviewKind.review),
+      );
+    }
+    final result = await storage.computeCurrentPresetFsrsParametersForDeck(
+      deck.id,
+      healthCheck: true,
+      now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+    );
+
+    expect(result.fsrsItems, 12);
+    expect(result.parameters, hasLength(21));
+    expect(result.healthCheckPassed, isNull);
+    expect(storage.canUndoCollectionOperation, isFalse);
+
+    final before = storage.deckConfigs.getDeckConfig(config.id)!;
+    storage.deckConfigs.updateDeckConfig(
+      DeckConfig(
+        id: config.id,
+        name: config.name,
+        mtimeSecs: before.mtimeSecs,
+        usn: before.usn,
+        inner: before.inner.deepCopy()..paramSearch = 'preset:"Other preset"',
+      ),
+    );
+    final customSearchResult = await storage
+        .computeCurrentPresetFsrsParametersForDeck(
+          deck.id,
+          now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+        );
+    expect(customSearchResult.fsrsItems, 2);
+    expect(storage.canUndoCollectionOperation, isFalse);
+  });
+
+  test(
+    'current-preset progress can abort without collection side effects',
+    () async {
+      final config = _addConfig(storage, 'Interrupted current', [0.4, 0.5]);
+      final deck = _addDeck(storage, 'Interrupted current deck', config.id);
+      final timing = storage.timingTodayForNow(
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      );
+      for (var cardId = 1; cardId <= 70; cardId++) {
+        await storage.addOrUpdateCard(_card(cardId, deck.id, CardQueue.review));
+        storage.revlog.addRevlogEntry(
+          _revlog(
+            cardId,
+            timing.nextDayAt - 3 * 86400,
+            RevlogReviewKind.learning,
+          ),
+        );
+        storage.revlog.addRevlogEntry(
+          _revlog(
+            cardId,
+            timing.nextDayAt - 2 * 86400,
+            RevlogReviewKind.review,
+          ),
+        );
+        storage.revlog.addRevlogEntry(
+          _revlog(cardId, timing.nextDayAt - 86400, RevlogReviewKind.review),
+        );
+      }
+      final before = storage.deckConfigs.getDeckConfig(config.id)!;
+      var abortRequested = false;
+      var progressUpdates = 0;
+
+      await expectLater(
+        storage.computeCurrentPresetFsrsParametersForDeck(
+          deck.id,
+          now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+          onProgress: (_) {
+            progressUpdates++;
+            if (progressUpdates == 1) {
+              Timer.run(() => abortRequested = true);
+            }
+          },
+          shouldAbort: () => abortRequested,
+        ),
+        throwsA(isA<FsrsTrainingInterrupted>()),
+      );
+
+      expect(progressUpdates, greaterThan(0));
+      expect(
+        storage.deckConfigs.getDeckConfig(config.id)!.toProto().writeToBuffer(),
+        before.toProto().writeToBuffer(),
+      );
+      expect(storage.canUndoCollectionOperation, isFalse);
+    },
+  );
+
+  test(
+    'runs the current-preset health check above its item threshold',
+    () async {
+      final config = _addConfig(storage, 'Health current', [0.4, 0.5]);
+      final deck = _addDeck(storage, 'Health current deck', config.id);
+      final timing = storage.timingTodayForNow(
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      );
+      for (var cardId = 1; cardId <= 152; cardId++) {
+        await storage.addOrUpdateCard(_card(cardId, deck.id, CardQueue.review));
+        storage.revlog.addRevlogEntry(
+          _revlog(
+            cardId,
+            timing.nextDayAt - 3 * 86400,
+            RevlogReviewKind.learning,
+          ),
+        );
+        storage.revlog.addRevlogEntry(
+          _revlog(
+            cardId,
+            timing.nextDayAt - 2 * 86400,
+            RevlogReviewKind.review,
+            buttonChosen: cardId.isEven ? 1 : 3,
+          ),
+        );
+        storage.revlog.addRevlogEntry(
+          _revlog(
+            cardId,
+            timing.nextDayAt - 86400,
+            RevlogReviewKind.review,
+            buttonChosen: cardId.isEven ? 3 : 1,
+          ),
+        );
+      }
+      final before = storage.deckConfigs.getDeckConfig(config.id)!;
+      var progressUpdates = 0;
+
+      final result = await storage.computeCurrentPresetFsrsParametersForDeck(
+        deck.id,
+        healthCheck: true,
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+        onProgress: (_) => progressUpdates++,
+      );
+
+      expect(result.fsrsItems, greaterThan(300));
+      expect(result.healthCheckPassed, isFalse);
+      expect(result.progress.finished, isTrue);
+      expect(progressUpdates, greaterThan(0));
+      expect(
+        storage.deckConfigs.getDeckConfig(config.id)!.toProto().writeToBuffer(),
+        before.toProto().writeToBuffer(),
+      );
+      expect(storage.canUndoCollectionOperation, isFalse);
+    },
+  );
+
+  test(
     'optimizes all presets in selected-last order and supports undo',
     () async {
       final selectedConfig = _addConfig(storage, 'Selected', [0.5, 0.6]);
@@ -617,10 +841,15 @@ Card _card(
   decay: decay,
 );
 
-RevlogEntry _revlog(int cardId, int secs, RevlogReviewKind kind) => RevlogEntry(
+RevlogEntry _revlog(
+  int cardId,
+  int secs,
+  RevlogReviewKind kind, {
+  int buttonChosen = 3,
+}) => RevlogEntry(
   id: RevlogId(Int64(secs * 1000 + cardId)),
   cardId: Int64(cardId),
-  buttonChosen: 3,
+  buttonChosen: buttonChosen,
   interval: 1,
   reviewKind: kind,
 );

@@ -353,6 +353,29 @@ void main() {
       },
     );
 
+    test('disposing cancels pending and future single tap dispatch', () async {
+      final scheduler = _FakeGestureScheduler();
+      final parser = _parser(doubleTapEnabled: true, scheduler: scheduler);
+      final actual = <Gesture?>[];
+
+      parser.parse(
+        _input(x: '450', y: '1250', time: '10000'),
+        _viewport(),
+        actual.add,
+      );
+      parser.dispose();
+      expect(scheduler.handles.single.isCancelled, isTrue);
+      await scheduler.complete(0);
+      parser.parse(
+        _input(x: '450', y: '1250', time: '10200'),
+        _viewport(),
+        actual.add,
+      );
+
+      expect(actual, isEmpty);
+      expect(scheduler.handles, hasLength(1));
+    });
+
     test(
       'enabled single tap waits for timeout and equality starts another timer',
       () async {

@@ -6,9 +6,31 @@
 import 'dart:async';
 
 import 'package:anki_dart/anki_dart.dart'
-    show ReviewRating, ReviewSessionPhase, reviewTimeboxRoundedMinutes;
+    show
+        AnswerButtons,
+        Gesture,
+        GestureInput,
+        GestureParser,
+        GestureParserConfig,
+        GestureViewportState,
+        ReviewerBindingMap,
+        ReviewerBindingPreferenceResolver,
+        ReviewerKeyEventProjection,
+        ReviewerViewAction,
+        ReviewerViewActionAnswerArgument,
+        ReviewerViewActionOperation,
+        ReviewRating,
+        ReviewSessionPhase,
+        TapGestureMode,
+        ViewerCommand,
+        dispatchReviewerKeyEvent,
+        reviewerViewActionRoute,
+        reviewTimeboxRoundedMinutes,
+        shouldProcessReviewerAction;
 import 'package:flutter/material.dart';
-import 'package:flutter_html/flutter_html.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_html/flutter_html.dart' show Html;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'l10n/app_localizations.dart';
 import 'reviewer_session_controller.dart';
@@ -26,14 +48,108 @@ final class ReviewerScreen extends StatefulWidget {
 
 final class _ReviewerScreenState extends State<ReviewerScreen>
     with WidgetsBindingObserver {
+  // GestureParser uses the Android source's zero-initialized epoch sentinel.
+  // Translate Flutter's monotonic event clock to a stable epoch while keeping
+  // all elapsed-time calculations on PointerEvent.timeStamp.
+  static const int _gestureTimestampEpochOffset = 1700000000000;
+
   Timer? _answerTimerTicker;
   bool _timeboxDialogShowing = false;
+  _ReviewerInputBindings? _inputBindings;
+  final ScrollController _reviewScrollController = ScrollController();
+  bool _inputBindingsLoading = false;
+  String? _scrollDirection;
+  Duration? _pointerDownAt;
+  final Set<int> _activePointers = {};
+  int? _pointerId;
+  int _pointerSequence = 0;
+  int? _lastCompletedPointerSequence;
+  Offset? _pointerStart;
+  bool _suppressPointerSequence = false;
+  int? _suppressPointerGestureSequence;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.controller.start();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_inputBindingsLoading || _inputBindings != null) return;
+    _inputBindingsLoading = true;
+    unawaited(_loadInputBindings());
+  }
+
+  Future<void> _loadInputBindings() async {
+    try {
+      final preferences = SharedPreferencesAsync();
+      final bindings = await _ReviewerInputBindings.load(
+        preferences,
+        widget.controller,
+        strings: AppLocalizations.of(context)!,
+        showFeedback: (message) {
+          if (!mounted || message.isEmpty) return;
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(message)));
+        },
+      );
+      if (!mounted) return;
+      setState(() => _inputBindings = bindings);
+    } catch (_) {
+      if (!mounted) return;
+      _inputBindingsLoading = false;
+      final strings = AppLocalizations.of(context)!;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(strings.reviewerActionFailed),
+              action: SnackBarAction(
+                label: strings.tryAgain,
+                onPressed: () {
+                  if (!mounted || _inputBindingsLoading) return;
+                  _inputBindingsLoading = true;
+                  unawaited(_loadInputBindings());
+                },
+              ),
+            ),
+          );
+      });
+    }
+  }
+
+  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
+    final inputBindings = _inputBindings;
+    if (event is KeyUpEvent || inputBindings == null) {
+      return KeyEventResult.ignored;
+    }
+    final handled = inputBindings.dispatchKey(
+      event,
+      widget.controller,
+      isInputFocused: _isEditableControlFocused(),
+    );
+    return handled ? KeyEventResult.handled : KeyEventResult.ignored;
+  }
+
+  bool _isEditableControlFocused() {
+    var context = FocusManager.instance.primaryFocus?.context;
+    while (context != null) {
+      if (context.widget is EditableText) return true;
+      var parentContext = context;
+      context.visitAncestorElements((element) {
+        parentContext = element;
+        return false;
+      });
+      if (identical(parentContext, context)) break;
+      context = parentContext;
+    }
+    return false;
   }
 
   @override
@@ -136,6 +252,8 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _answerTimerTicker?.cancel();
+    _inputBindings?.gestureParser.dispose();
+    _reviewScrollController.dispose();
     widget.controller.stopAutoAdvance();
     widget.controller.dispose();
     super.dispose();
@@ -160,38 +278,42 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
         });
         _syncAnswerTimerTicker(controller.hasVisibleAnswerTimer);
         _showTimeboxDialogIfNeeded(controller, strings);
-        return Scaffold(
-          appBar: AppBar(
-            title: Text(strings.reviewerTitle),
-            actions: [
-              IconButton(
-                tooltip: strings.reviewerAutoAdvance,
-                isSelected: controller.isAutoAdvanceEnabled,
-                onPressed: controller.isBusy
-                    ? null
-                    : () async {
-                        final message = await controller.toggleAutoAdvance(
-                          activatedMessage:
-                              strings.reviewerAutoAdvanceActivated,
-                          deactivatedMessage:
-                              strings.reviewerAutoAdvanceDeactivated,
-                        );
-                        if (!context.mounted || message.isEmpty) return;
-                        ScaffoldMessenger.of(context)
-                          ..hideCurrentSnackBar()
-                          ..showSnackBar(SnackBar(content: Text(message)));
-                      },
-                icon: const Icon(Icons.timer_outlined),
-                selectedIcon: const Icon(Icons.timer),
+        return Focus(
+          autofocus: true,
+          onKeyEvent: _onKeyEvent,
+          child: Scaffold(
+            appBar: AppBar(
+              title: Text(strings.reviewerTitle),
+              actions: [
+                IconButton(
+                  tooltip: strings.reviewerAutoAdvance,
+                  isSelected: controller.isAutoAdvanceEnabled,
+                  onPressed: controller.isBusy
+                      ? null
+                      : () async {
+                          final message = await controller.toggleAutoAdvance(
+                            activatedMessage:
+                                strings.reviewerAutoAdvanceActivated,
+                            deactivatedMessage:
+                                strings.reviewerAutoAdvanceDeactivated,
+                          );
+                          if (!context.mounted || message.isEmpty) return;
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(SnackBar(content: Text(message)));
+                        },
+                  icon: const Icon(Icons.timer_outlined),
+                  selectedIcon: const Icon(Icons.timer),
+                ),
+              ],
+              leading: IconButton(
+                tooltip: strings.back,
+                onPressed: _close,
+                icon: const Icon(Icons.arrow_back),
               ),
-            ],
-            leading: IconButton(
-              tooltip: strings.back,
-              onPressed: _close,
-              icon: const Icon(Icons.arrow_back),
             ),
+            body: SafeArea(child: _body(controller, strings)),
           ),
-          body: SafeArea(child: _body(controller, strings)),
         );
       },
     );
@@ -294,19 +416,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
               icon: const Icon(Icons.replay),
             ),
           ),
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Html(
-              data: content,
-              onLinkTap: (url, _, _) {
-                if (url?.startsWith('playsound:') ?? false) {
-                  controller.playAudioLink(url!);
-                }
-              },
-            ),
-          ),
-        ),
+        Expanded(child: _reviewContent(content, controller)),
         SafeArea(
           top: false,
           child: Padding(
@@ -325,6 +435,132 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
           ),
         ),
       ],
+    );
+  }
+
+  Widget _reviewContent(String content, ReviewerSessionController controller) {
+    return Builder(
+      builder: (gestureContext) => NotificationListener<ScrollNotification>(
+        onNotification: (notification) {
+          if (notification is ScrollUpdateNotification &&
+              notification.scrollDelta != null &&
+              notification.scrollDelta != 0) {
+            _scrollDirection = notification.metrics.axis == Axis.horizontal
+                ? 'h'
+                : 'v';
+          }
+          return false;
+        },
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: (event) {
+            _activePointers.add(event.pointer);
+            if (_activePointers.length > 1) {
+              _suppressPointerSequence = true;
+              _pointerId = null;
+              _pointerStart = null;
+              return;
+            }
+            if (_suppressPointerSequence) return;
+            if (_pointerId != null) return;
+            _pointerSequence++;
+            _pointerId = event.pointer;
+            _pointerStart = event.localPosition;
+            _pointerDownAt = event.timeStamp;
+            _scrollDirection = null;
+          },
+          onPointerUp: (event) {
+            _activePointers.remove(event.pointer);
+            if (_suppressPointerSequence) {
+              if (_activePointers.isEmpty) {
+                _suppressPointerSequence = false;
+                _pointerDownAt = null;
+                _scrollDirection = null;
+              }
+              return;
+            }
+            if (_pointerId != event.pointer) return;
+            final pointerSequence = _pointerSequence;
+            _lastCompletedPointerSequence = pointerSequence;
+            final start = _pointerStart;
+            final pointerDownAt = _pointerDownAt;
+            final size =
+                (gestureContext.findRenderObject() as RenderBox?)?.size;
+            final scrollDirection = _scrollDirection;
+            _pointerId = null;
+            _pointerStart = null;
+            _pointerDownAt = null;
+            _scrollDirection = null;
+            if (start == null ||
+                pointerDownAt == null ||
+                size == null ||
+                size.isEmpty) {
+              return;
+            }
+            if (event.timeStamp - pointerDownAt >
+                const Duration(milliseconds: 800)) {
+              return;
+            }
+            final delta = event.localPosition - start;
+            Timer.run(() {
+              if (!mounted) return;
+              if (_suppressPointerGestureSequence == pointerSequence) {
+                _suppressPointerGestureSequence = null;
+                return;
+              }
+              final hasScrollPosition = _reviewScrollController.hasClients;
+              final scrollY = hasScrollPosition
+                  ? _reviewScrollController.offset.round()
+                  : 0;
+              final viewportSize = hasScrollPosition
+                  ? Size(
+                      size.width,
+                      _reviewScrollController.position.viewportDimension,
+                    )
+                  : size;
+              _inputBindings?.parseGesture(
+                time:
+                    _gestureTimestampEpochOffset +
+                    event.timeStamp.inMilliseconds,
+                x: start.dx.round(),
+                y: start.dy.round() + scrollY,
+                deltaX: delta.dx.round(),
+                deltaY: delta.dy.round(),
+                scrollDirection: scrollDirection,
+                scrollY: scrollY,
+                size: viewportSize,
+                controller: controller,
+              );
+            });
+          },
+          onPointerCancel: (event) {
+            _activePointers.remove(event.pointer);
+            if (_pointerId == event.pointer) {
+              _pointerId = null;
+              _pointerStart = null;
+              _pointerDownAt = null;
+            }
+            if (_activePointers.isEmpty) _suppressPointerSequence = false;
+            if (_activePointers.isEmpty) {
+              _pointerDownAt = null;
+              _scrollDirection = null;
+            }
+          },
+          child: SingleChildScrollView(
+            controller: _reviewScrollController,
+            padding: const EdgeInsets.all(24),
+            child: Html(
+              data: content,
+              onLinkTap: (url, _, _) {
+                _suppressPointerGestureSequence = _lastCompletedPointerSequence;
+                if (url?.startsWith('playsound:') ?? false) {
+                  controller.playAudioLink(url!);
+                }
+              },
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -351,4 +587,254 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
         ),
     ],
   );
+}
+
+final class _ReviewerInputBindings {
+  _ReviewerInputBindings({
+    required this.bindingMap,
+    required this.gestureParser,
+    required this.controller,
+    required this.strings,
+    required this.showFeedback,
+  });
+
+  final ReviewerBindingMap bindingMap;
+  final GestureParser gestureParser;
+  final ReviewerSessionController controller;
+  final AppLocalizations strings;
+  final void Function(String message) showFeedback;
+
+  static final _androidKeyCodes = <String, int>{
+    'KEYCODE_BUTTON_A': 96,
+    'KEYCODE_BUTTON_B': 97,
+    'KEYCODE_BUTTON_X': 99,
+    'KEYCODE_BUTTON_Y': 100,
+    'KEYCODE_DPAD_CENTER': 23,
+    'KEYCODE_ENTER': 66,
+    'KEYCODE_F5': 135,
+    'KEYCODE_NUMPAD_ENTER': 160,
+    'KEYCODE_SPACE': 62,
+    for (var digit = 1; digit <= 7; digit++) 'KEYCODE_$digit': digit + 7,
+    for (var digit = 1; digit <= 7; digit++)
+      'KEYCODE_NUMPAD_$digit': digit + 144,
+    'KEYCODE_A': 29,
+    'KEYCODE_E': 33,
+    'KEYCODE_G': 35,
+    'KEYCODE_H': 36,
+    'KEYCODE_I': 37,
+    'KEYCODE_R': 46,
+    'KEYCODE_S': 47,
+    'KEYCODE_V': 50,
+    'KEYCODE_Z': 54,
+  };
+
+  static Future<_ReviewerInputBindings> load(
+    SharedPreferencesAsync preferences,
+    ReviewerSessionController controller, {
+    required AppLocalizations strings,
+    required void Function(String message) showFeedback,
+  }) async {
+    final preferenceValues = await preferences.getAll(
+      allowList: {
+        for (final command in ViewerCommand.values) 'binding_${command.name}',
+        'gestureCornerTouch',
+        'swipeSensitivity',
+        'doubleTapTimeout',
+      },
+    );
+    final serialized = <ViewerCommand, String?>{
+      for (final command in ViewerCommand.values)
+        command: preferenceValues['binding_${command.name}'] as String?,
+    };
+    final bindingsByCommand = <ViewerCommand, Iterable>{
+      for (final command in ViewerCommand.values)
+        command: ReviewerBindingPreferenceResolver.resolve(
+          command,
+          preferenceValue: serialized[command],
+          androidKeyCodes: _androidKeyCodes,
+        ),
+    };
+    final bindingMap = ReviewerBindingMap(
+      bindingsByCommand: bindingsByCommand.cast(),
+    );
+    final cornerTouchEnabled =
+        preferenceValues['gestureCornerTouch'] as bool? ?? false;
+    final sensitivity = preferenceValues['swipeSensitivity'] as int? ?? 100;
+    final timeout = preferenceValues['doubleTapTimeout'] as int? ?? 200;
+    final parser = GestureParser(
+      config: GestureParserConfig(
+        isDoubleTapEnabled: bindingMap.isGestureBound(Gesture.doubleTap),
+        gestureMode: cornerTouchEnabled
+            ? TapGestureMode.ninePoint
+            : TapGestureMode.fourPoint,
+        swipeSensitivity: sensitivity / 100,
+        doubleTapTimeout: Duration(milliseconds: timeout),
+      ),
+    );
+    return _ReviewerInputBindings(
+      bindingMap: bindingMap,
+      gestureParser: parser,
+      controller: controller,
+      strings: strings,
+      showFeedback: showFeedback,
+    );
+  }
+
+  bool dispatchKey(
+    KeyEvent event,
+    ReviewerSessionController controller, {
+    required bool isInputFocused,
+  }) {
+    final label = event.logicalKey.keyLabel;
+    final character = event.character;
+    final unicodeCodeUnit = character == null || character.isEmpty
+        ? 0
+        : character.codeUnitAt(0);
+    return dispatchReviewerKeyEvent(
+      bindingMap: bindingMap,
+      event: ReviewerKeyEventProjection(
+        keyCode: _logicalKeyCode(event, label),
+        repeatCount: event is KeyRepeatEvent ? 1 : 0,
+        shiftPressed: HardwareKeyboard.instance.isShiftPressed,
+        ctrlPressed: HardwareKeyboard.instance.isControlPressed,
+        altPressed: HardwareKeyboard.instance.isAltPressed,
+        unicodeCharForShiftAndNumLockMask: unicodeCodeUnit,
+      ),
+      processor: (registration) {
+        if (!shouldProcessReviewerAction(
+          registration.binding,
+          showingAnswer: controller.phase == ReviewSessionPhase.answer,
+          isInputFocused: isInputFocused,
+        )) {
+          return false;
+        }
+        return _executeCommand(registration.command, controller);
+      },
+    );
+  }
+
+  void parseGesture({
+    required int time,
+    required int x,
+    required int y,
+    required int deltaX,
+    required int deltaY,
+    required String? scrollDirection,
+    required int scrollY,
+    required Size size,
+    required ReviewerSessionController controller,
+  }) {
+    gestureParser.parse(
+      GestureInput(
+        host: null,
+        queryParameters: {
+          GestureParser.paramX: '$x',
+          GestureParser.paramY: '$y',
+          GestureParser.paramDeltaX: '$deltaX',
+          GestureParser.paramDeltaY: '$deltaY',
+          GestureParser.paramTime: '$time',
+          GestureParser.paramScrollDirection: scrollDirection,
+        },
+      ),
+      GestureViewportState(
+        scale: 1,
+        scrollX: 0,
+        scrollY: scrollY,
+        width: size.width.round(),
+        height: size.height.round(),
+      ),
+      (gesture) {
+        if (gesture == null) return;
+        for (final registration in bindingMap.bindingsForGesture(gesture)) {
+          if (!shouldProcessReviewerAction(
+            registration.binding,
+            showingAnswer: controller.phase == ReviewSessionPhase.answer,
+            isInputFocused: false,
+          )) {
+            continue;
+          }
+          if (_executeCommand(registration.command, controller)) break;
+        }
+      },
+    );
+  }
+
+  bool _executeCommand(
+    ViewerCommand command,
+    ReviewerSessionController controller,
+  ) {
+    if (controller.isBusy) return false;
+    final viewAction = switch (command) {
+      ViewerCommand.SHOW_ANSWER => ReviewerViewAction.SHOW_ANSWER,
+      ViewerCommand.ANSWER_AGAIN => ReviewerViewAction.ANSWER_AGAIN,
+      ViewerCommand.ANSWER_HARD => ReviewerViewAction.ANSWER_HARD,
+      ViewerCommand.ANSWER_GOOD => ReviewerViewAction.ANSWER_GOOD,
+      ViewerCommand.ANSWER_EASY => ReviewerViewAction.ANSWER_EASY,
+      ViewerCommand.BURY_CARD => ReviewerViewAction.BURY_CARD,
+      ViewerCommand.PLAY_MEDIA => ReviewerViewAction.PLAY_MEDIA,
+      ViewerCommand.REPLAY_VOICE => ReviewerViewAction.REPLAY_VOICE,
+      ViewerCommand.TOGGLE_AUTO_ADVANCE =>
+        ReviewerViewAction.TOGGLE_AUTO_ADVANCE,
+      _ => null,
+    };
+    if (viewAction == null) return false;
+    final route = reviewerViewActionRoute(
+      viewAction,
+      showingAnswer: controller.phase == ReviewSessionPhase.answer,
+    );
+    final action = switch (route.operation) {
+      ReviewerViewActionOperation.showAnswer => controller.showAnswer,
+      ReviewerViewActionOperation.answerCard
+          when route.argument is ReviewerViewActionAnswerArgument =>
+        () => controller.answerCard(switch ((route.argument!
+                as ReviewerViewActionAnswerArgument)
+            .answer) {
+          AnswerButtons.again => ReviewRating.again,
+          AnswerButtons.hard => ReviewRating.hard,
+          AnswerButtons.good => ReviewRating.good,
+          AnswerButtons.easy => ReviewRating.easy,
+        }),
+      ReviewerViewActionOperation.buryCard => controller.buryCard,
+      ReviewerViewActionOperation.replayMedia => controller.replayAudio,
+      // This screen has visible-side media playback but no voice replay flow.
+      ReviewerViewActionOperation.replayVoice => null,
+      ReviewerViewActionOperation.toggleAutoAdvance => () async {
+        final message = await controller.toggleAutoAdvance(
+          activatedMessage: strings.reviewerAutoAdvanceActivated,
+          deactivatedMessage: strings.reviewerAutoAdvanceDeactivated,
+        );
+        showFeedback(message);
+      },
+      _ => null,
+    };
+    if (action == null) return false;
+    unawaited(action());
+    return true;
+  }
+
+  static int _logicalKeyCode(KeyEvent event, String label) {
+    final logicalKey = event.logicalKey;
+    for (var digit = 1; digit <= 7; digit++) {
+      if (logicalKey.keyId == LogicalKeyboardKey.numpad1.keyId + digit - 1) {
+        return digit + 144;
+      }
+    }
+    if (logicalKey == LogicalKeyboardKey.gameButtonA) return 96;
+    if (logicalKey == LogicalKeyboardKey.gameButtonB) return 97;
+    if (logicalKey == LogicalKeyboardKey.gameButtonX) return 99;
+    if (logicalKey == LogicalKeyboardKey.gameButtonY) return 100;
+    final upper = label.toUpperCase();
+    if (upper.length == 1) {
+      final code = upper.codeUnitAt(0);
+      if (code >= 65 && code <= 90) return code - 65 + 29;
+      if (code >= 49 && code <= 55) return code - 49 + 8;
+    }
+    return switch (label) {
+      ' ' || 'Space' => 62,
+      'Enter' => 66,
+      'Numpad Enter' => 160,
+      'F5' => 135,
+      _ => 0,
+    };
+  }
 }

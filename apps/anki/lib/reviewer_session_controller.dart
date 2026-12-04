@@ -288,6 +288,7 @@ abstract interface class ReviewerSessionController implements Listenable {
   Future<void> retry();
   Future<void> showAnswer();
   Future<void> answerCard(ReviewRating rating);
+  Future<void> buryCard();
   Future<String> toggleAutoAdvance({
     required String activatedMessage,
     required String deactivatedMessage,
@@ -470,6 +471,7 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
     }
   });
 
+  @override
   Future<void> buryCard() => _perform(() async {
     final burySource = _burySource;
     if (burySource == null) {

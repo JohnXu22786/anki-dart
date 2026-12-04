@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import 'dart:async';
+
 import 'package:anki_dart/anki_dart.dart' show ReviewRating, ReviewSessionPhase;
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
@@ -21,11 +23,40 @@ final class ReviewerScreen extends StatefulWidget {
   State<ReviewerScreen> createState() => _ReviewerScreenState();
 }
 
-final class _ReviewerScreenState extends State<ReviewerScreen> {
+final class _ReviewerScreenState extends State<ReviewerScreen>
+    with WidgetsBindingObserver {
+  Timer? _answerTimerTicker;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     widget.controller.start();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      widget.controller.resumeAnswerTimer();
+    } else {
+      widget.controller.pauseAnswerTimer();
+    }
+  }
+
+  void _syncAnswerTimerTicker(bool visible) {
+    if (visible && _answerTimerTicker == null) {
+      _answerTimerTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted && widget.controller.hasVisibleAnswerTimer) {
+          setState(() {});
+        } else {
+          _answerTimerTicker?.cancel();
+          _answerTimerTicker = null;
+        }
+      });
+    } else if (!visible) {
+      _answerTimerTicker?.cancel();
+      _answerTimerTicker = null;
+    }
   }
 
   void _close() {
@@ -39,6 +70,8 @@ final class _ReviewerScreenState extends State<ReviewerScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _answerTimerTicker?.cancel();
     widget.controller.dispose();
     super.dispose();
   }
@@ -50,6 +83,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen> {
       animation: widget.controller,
       builder: (context, _) {
         final controller = widget.controller;
+        _syncAnswerTimerTicker(controller.hasVisibleAnswerTimer);
         return Scaffold(
           appBar: AppBar(
             title: Text(strings.reviewerTitle),
@@ -112,6 +146,20 @@ final class _ReviewerScreenState extends State<ReviewerScreen> {
     if (content == null) return const SizedBox.shrink();
     return Column(
       children: [
+        if (controller.hasVisibleAnswerTimer)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Semantics(
+              label: strings.reviewerAnswerTimerSemantics(
+                controller.answerTimerText,
+              ),
+              child: Text(
+                controller.answerTimerText,
+                key: const ValueKey('review-answer-timer'),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+          ),
         if (controller.error != null)
           MaterialBanner(
             content: Text(strings.reviewerActionFailed),

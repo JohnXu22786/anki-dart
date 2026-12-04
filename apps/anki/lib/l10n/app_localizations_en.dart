@@ -809,6 +809,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewerTitle => 'Review';
 
   @override
+  String reviewerAnswerTimerSemantics(String time) {
+    return 'Time elapsed: $time';
+  }
+
+  @override
   String get reviewerShowAnswer => 'Show answer';
 
   @override

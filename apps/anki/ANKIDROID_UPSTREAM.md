@@ -35,3 +35,29 @@ was copied:
 | Anki Core `proto/anki/scheduler.proto` | `9ebdd150185cdaccef2a7957481361b869344e573cce4dc0be77489cac7b71e3` |
 
 AnkiDroid's source is GPL-3.0-or-later and Anki Core's source is AGPL-3.0-or-later.
+
+## Reviewer answer timer display
+
+The collection-backed Reviewer displays elapsed answer time from the selected
+card's effective home-deck configuration. Timer state uses the existing shared
+`CardReviewTimer` model for monotonic start, stop, and resume accounting; the
+Flutter host owns display ticks and app lifecycle notifications. The stored
+`millisecondsTaken` path remains the pre-existing uncapped elapsed value passed
+to collection answering, which applies `capAnswerTimeToSecs` when recording.
+
+The behavior audit follows AnkiDroid 2.25.3 at commit
+`d9bf072f814a0c37d30a694192593b31ff2df875`: `AnswerTimer.kt:11–27` configures
+hidden or running display state per card, `AnswerTimer.kt:30–88` stops,
+pauses, and resumes, and `AnswerTimerState.kt:5–21` defines those states.
+`ReviewerViewModel.kt:231–236` consults `stopTimerOnAnswer` only for a visible
+timer; `ReviewerViewModel.kt:689–693` resolves visibility and the time limit
+for each new card. `ReviewerFragment.kt:526–530` attaches the timer to the
+Android lifecycle and binds state to its view. `Card.kt:266–309` resolves the
+time limit and timer visibility through `currentDeckId()`, which selects
+`oDid` for filtered cards.
+
+The implementation is an independent Dart adaptation; no upstream code was
+copied. AnkiDroid is GPL-3.0-or-later; the new Flutter UI and controller remain
+AGPL-3.0-or-later. The existing shared `CardReviewTimer` model already carries
+the LibAnki Card timer attribution. Pinned source hashes for these files are
+recorded in `ANKIDROID_SOURCE.sha256`.

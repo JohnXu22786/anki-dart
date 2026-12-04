@@ -1849,6 +1849,27 @@ The source is FSRS 5.2.0 (`training.rs` SHA-256
 `9d69b14b82145f1c562d355dcfdcda56ec9da7b6e9da69db1c5ab4c12645214f`; crate
 SHA-256 `cab5f80c16d1d07e492a6828478ecb9f379f142ba6f19fa3b7955edd180ddc2e`).
 
+### Unit 223 — Reviewer answer timer display
+
+The collection-backed Reviewer now reads each displayed card's effective
+home-deck timer configuration, including cards currently in filtered decks.
+When enabled, it shows an accessible, localized elapsed timer in `m:ss` form.
+The shared `CardReviewTimer` state is stopped on answer, configured fresh for
+the next card, and paused/resumed with Flutter app lifecycle changes. Answer
+time passed to the collection remains the monotonic elapsed-milliseconds value;
+collection answer handling still applies `capAnswerTimeToSecs`.
+
+AnkiDroid behavior was audited at commit
+`d9bf072f814a0c37d30a694192593b31ff2df875`: `AnswerTimer.kt:11–27,30–88`,
+`AnswerTimerState.kt:5–21`, `ReviewerViewModel.kt:231–236,689–693`,
+`ReviewerFragment.kt:526–530`, and `libanki/.../Card.kt:266–309`. Exact source
+hashes are recorded in `apps/anki/ANKIDROID_SOURCE.sha256`. The implementation
+is an independent adaptation; no upstream code was copied.
+
+The study Timebox dialog and expiry tracker, media/audio, gestures and keyboard
+controls, and learn-ahead delay scheduling remain explicit Reviewer follow-up
+gaps.
+
 ### Unit 222 — collection-backed Reviewer screen
 
 Deck Picker Study now opens a shared Flutter Reviewer session using the exact
@@ -1862,14 +1883,15 @@ Queue consumption presents due-now learning before the ordered main queue and
 learn-ahead entries after the main queue is empty. Empty and finished sessions
 have a localized return action to Deck Picker.
 
-This closes the first end-to-end study path across Flutter targets. Reviewer
-answer-time display and timebox dialogs, media/audio, gestures and keyboard
-controls remain separate. The controller still records elapsed question time
-for Core's `millisecondsTaken` answer field in milliseconds; the collection
-applies the deck-configured `capAnswerTimeToSecs` cap before recording stats. Because timers are excluded from this unit, learn-ahead cards
-are presented as soon as the main queue is exhausted rather than waiting for
-their scheduled delay. Card-queue timing, review-state display details and
-future Reviewer controls should be tracked as follow-up gaps.
+This closes the first end-to-end study path across Flutter targets. At that
+stage, reviewer answer-time display, timebox dialogs, media/audio, gestures and
+keyboard controls remained separate. The controller recorded elapsed question
+time for Core's `millisecondsTaken` answer field in milliseconds; the
+collection applies the deck-configured `capAnswerTimeToSecs` cap before
+recording stats. Learn-ahead cards are presented as soon as the main queue is
+exhausted rather than waiting for their scheduled delay. Card-queue timing,
+review-state display details and future Reviewer controls remain follow-up
+gaps.
 
 The Reviewer lifecycle source is AnkiDroid 2.25.3 commit
 `d9bf072f814a0c37d30a694192593b31ff2df875`; the queue model is Core commit

@@ -74,8 +74,10 @@ FsrsValidationPassResult runFsrsValidationPass({
     final FsrsTrainingBatch? batch = iterator.nextBatch();
     if (batch == null) break;
 
-    final retrievabilities =
-        predictFsrsTrainingBatchRetrievability(batch, candidateParameters);
+    final retrievabilities = predictFsrsTrainingBatchRetrievability(
+      batch,
+      candidateParameters,
+    );
     final batchSize = batch.deltaTs.length;
     totalLoss += calculateFsrsTrainingBatchObjective(
       retrievabilities,
@@ -90,6 +92,81 @@ FsrsValidationPassResult runFsrsValidationPass({
     );
     processedBatchCount++;
 
+    if (shouldAbort?.call() ?? false) {
+      interrupted = true;
+      break;
+    }
+  }
+
+  final validationLoss = totalLoss / loader.totalItemCount;
+  final candidate = FsrsBestModelSnapshot(
+    validationLoss: validationLoss,
+    parameters: candidateParameters,
+  );
+  final bestModel = selectFsrsBestModel(
+    currentBest: currentBest,
+    candidate: candidate,
+  );
+
+  return FsrsValidationPassResult(
+    validationLoss: validationLoss,
+    processedBatchCount: processedBatchCount,
+    bestModel: bestModel,
+    candidateSelected: validationLoss < currentBest.validationLoss,
+    interrupted: interrupted,
+  );
+}
+
+/// Async counterpart to [runFsrsValidationPass] that yields after each scored
+/// batch while preserving the synchronous traversal and selection order.
+Future<FsrsValidationPassResult> runFsrsValidationPassAsync({
+  required FsrsTrainingBatchLoader loader,
+  required List<double> candidateParameters,
+  required List<double> initialParameters,
+  required List<double> parameterStddevs,
+  required FsrsBestModelSnapshot currentBest,
+  required int totalSize,
+  required double gamma,
+  bool trainingInterrupted = false,
+  FsrsValidationAbortCallback? shouldAbort,
+}) async {
+  if (trainingInterrupted) {
+    return FsrsValidationPassResult(
+      validationLoss: double.nan,
+      processedBatchCount: 0,
+      bestModel: currentBest,
+      candidateSelected: false,
+      interrupted: true,
+    );
+  }
+
+  final iterator = loader.iterator();
+  var totalLoss = 0.0;
+  var processedBatchCount = 0;
+  var interrupted = false;
+  while (true) {
+    final FsrsTrainingBatch? batch = iterator.nextBatch();
+    if (batch == null) break;
+
+    final retrievabilities = predictFsrsTrainingBatchRetrievability(
+      batch,
+      candidateParameters,
+    );
+    final batchSize = batch.deltaTs.length;
+    totalLoss += calculateFsrsTrainingBatchObjective(
+      retrievabilities,
+      batch.labels.map((label) => label.toDouble()).toList(),
+      batch.weights,
+      candidateParameters,
+      initialParameters,
+      parameterStddevs,
+      batchSize: batchSize,
+      totalSize: totalSize,
+      gamma: gamma,
+    );
+    processedBatchCount++;
+
+    await Future<void>.delayed(Duration.zero);
     if (shouldAbort?.call() ?? false) {
       interrupted = true;
       break;

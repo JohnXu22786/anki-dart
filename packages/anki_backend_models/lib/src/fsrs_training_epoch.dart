@@ -126,3 +126,81 @@ FsrsTrainingEpochResult trainFsrsTrainingEpoch({
     interrupted: interrupted,
   );
 }
+
+/// Async counterpart to [trainFsrsTrainingEpoch] that yields after each
+/// optimized batch so UI hosts can publish progress and observe cancellation.
+/// Batch order and callback-before-abort ordering are identical to the
+/// synchronous API.
+Future<FsrsTrainingEpochResult> trainFsrsTrainingEpochAsync({
+  required FsrsTrainingBatchLoader loader,
+  required List<double> parameters,
+  required List<double> initialParameters,
+  required List<double> parameterStddevs,
+  required FsrsCosineAnnealingLr scheduler,
+  FsrsAdamState? state,
+  required int totalSize,
+  required double gamma,
+  required bool freezeInitialStability,
+  required bool freezeShortTermStability,
+  required int numRelearningSteps,
+  required int epoch,
+  required int epochTotal,
+  required FsrsTrainingProgress progress,
+  required int splitIndex,
+  FsrsTrainingProgressCallback? onProgress,
+  FsrsTrainingAbortCallback? shouldAbort,
+}) async {
+  final iterator = loader.iterator();
+  var currentParameters = parameters;
+  var currentState = state;
+  var currentProgress = progress;
+  var batchCount = 0;
+  var interrupted = false;
+
+  while (true) {
+    final batch = iterator.nextBatch();
+    if (batch == null) break;
+
+    final update = optimizeFsrsTrainingBatch(
+      batch,
+      currentParameters,
+      initialParameters,
+      parameterStddevs,
+      scheduler,
+      state: currentState,
+      totalSize: totalSize,
+      gamma: gamma,
+      freezeInitialStability: freezeInitialStability,
+      freezeShortTermStability: freezeShortTermStability,
+      numRelearningSteps: numRelearningSteps,
+    );
+    currentParameters = update.parameters;
+    currentState = update.state;
+    batchCount++;
+
+    final batchProgress = iterator.progress;
+    currentProgress = updateFsrsTrainingProgressSplit(
+      progress: currentProgress,
+      splitIndex: splitIndex,
+      epoch: epoch,
+      epochTotal: epochTotal,
+      itemsProcessed: batchProgress.itemsProcessed,
+      itemsTotal: batchProgress.itemsTotal,
+    );
+    onProgress?.call(currentProgress);
+    await Future<void>.delayed(Duration.zero);
+    if (shouldAbort?.call() ?? false) {
+      interrupted = true;
+      break;
+    }
+  }
+
+  return FsrsTrainingEpochResult(
+    parameters: currentParameters,
+    state: currentState,
+    progress: currentProgress,
+    schedulerStepCount: scheduler.stepCount,
+    batchCount: batchCount,
+    interrupted: interrupted,
+  );
+}

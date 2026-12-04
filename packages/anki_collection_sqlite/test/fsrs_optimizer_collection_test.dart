@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 John Tsui
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:anki_backend_models/anki_backend_models.dart';
@@ -217,6 +218,50 @@ void main() {
       }
       await storage.writeCollectionConfig('lastFsrsOptimize', 11);
       final before = storage.deckConfigs.getDeckConfig(config.id)!;
+      var abortRequested = false;
+      var eventLoopRan = false;
+      var progressUpdates = 0;
+      await expectLater(
+        storage.optimizeFsrsParametersForDeck(
+          deck.id,
+          now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+          onProgress: (_) {
+            progressUpdates++;
+            if (progressUpdates == 1) {
+              Timer.run(() {
+                eventLoopRan = true;
+                abortRequested = true;
+              });
+            }
+          },
+          shouldAbort: () => abortRequested,
+        ),
+        throwsA(isA<FsrsTrainingInterrupted>()),
+      );
+
+      expect(eventLoopRan, isTrue);
+      expect(progressUpdates, greaterThan(0));
+      expect(storage.readCollectionConfig('lastFsrsOptimize'), 11);
+      expect(
+        storage.deckConfigs.getDeckConfig(config.id)!.toProto().writeToBuffer(),
+        before.toProto().writeToBuffer(),
+      );
+    },
+  );
+
+  test(
+    'cancellation after a preset search rolls back when training is skipped',
+    () async {
+      final config = _addConfig(storage, 'No matching cards', [
+        0.4,
+        0.5,
+      ], paramSearch: 'tag:absent');
+      final deck = _addDeck(storage, 'No matching deck', config.id);
+      await storage.executeBatch(
+        'CREATE TABLE notes (id INTEGER PRIMARY KEY, tags TEXT);',
+      );
+      await storage.writeCollectionConfig('lastFsrsOptimize', 17);
+      final before = storage.deckConfigs.getDeckConfig(config.id)!;
 
       await expectLater(
         storage.optimizeFsrsParametersForDeck(
@@ -227,13 +272,86 @@ void main() {
         throwsA(isA<FsrsTrainingInterrupted>()),
       );
 
-      expect(storage.readCollectionConfig('lastFsrsOptimize'), 11);
+      expect(storage.readCollectionConfig('lastFsrsOptimize'), 17);
       expect(
         storage.deckConfigs.getDeckConfig(config.id)!.toProto().writeToBuffer(),
         before.toProto().writeToBuffer(),
       );
+      expect(storage.canUndoCollectionOperation, isFalse);
     },
   );
+
+  test('cancellation during memory refresh rolls back optimization', () async {
+    final config = _addConfig(storage, 'Memory refresh', [0.4, 0.5]);
+    final deck = _addDeck(storage, 'Memory refresh deck', config.id);
+    final timing = storage.timingTodayForNow(
+      now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+    );
+    for (var index = 0; index < 70; index++) {
+      final cardId = index + 1;
+      await storage.addOrUpdateCard(_card(cardId, deck.id, CardQueue.review));
+      storage.revlog.addRevlogEntry(
+        _revlog(
+          cardId,
+          timing.nextDayAt - 3 * 86400,
+          RevlogReviewKind.learning,
+        ),
+      );
+      storage.revlog.addRevlogEntry(
+        _revlog(cardId, timing.nextDayAt - 2 * 86400, RevlogReviewKind.review),
+      );
+      storage.revlog.addRevlogEntry(
+        _revlog(cardId, timing.nextDayAt - 86400, RevlogReviewKind.review),
+      );
+    }
+    final items = storage
+        .fsrsTrainingItems(
+          nextDayAt: Int64(timing.nextDayAt),
+          ignoreRevlogsBefore: Int64.ZERO,
+        )
+        .items;
+    var pureAbortChecks = 0;
+    final expected =
+        await computeFsrsParametersAsync(
+              items,
+              enableShortTerm: true,
+              numRelearningSteps: config.inner.relearnSteps.length,
+              shouldAbort: () {
+                pureAbortChecks++;
+                return false;
+              },
+            )
+            as FsrsOptimizedParametersResult;
+    expect(expected.parameters, isNot(config.fsrsParams));
+
+    await storage.writeCollectionConfig('lastFsrsOptimize', 23);
+    final beforeConfig = storage.deckConfigs.getDeckConfig(config.id)!;
+    final beforeCard = await storage.getCard(Int64(1));
+    var abortChecks = 0;
+    await expectLater(
+      storage.optimizeFsrsParametersForDeck(
+        deck.id,
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+        shouldAbort: () {
+          abortChecks++;
+          return abortChecks == pureAbortChecks + 3;
+        },
+      ),
+      throwsA(isA<FsrsTrainingInterrupted>()),
+    );
+
+    expect(abortChecks, pureAbortChecks + 3);
+    expect(storage.readCollectionConfig('lastFsrsOptimize'), 23);
+    expect(
+      storage.deckConfigs.getDeckConfig(config.id)!.toProto().writeToBuffer(),
+      beforeConfig.toProto().writeToBuffer(),
+    );
+    expect(
+      (await storage.getCard(Int64(1)))!.toProto().writeToBuffer(),
+      beforeCard!.toProto().writeToBuffer(),
+    );
+    expect(storage.canUndoCollectionOperation, isFalse);
+  });
 
   test('preserves current parameters when their evaluation ties', () async {
     final config = _addConfig(storage, 'Initialized', []);

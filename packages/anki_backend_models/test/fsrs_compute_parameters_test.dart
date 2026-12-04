@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import 'dart:async';
+
 import 'package:anki_backend_models/anki_backend_models.dart';
 import 'package:test/test.dart';
 
@@ -147,6 +149,83 @@ void main() {
         () => result.trainingLoop.bestModel.parameters.add(1),
         throwsUnsupportedError,
       );
+    });
+
+    test(
+      'async optimizer yields and matches synchronous training order',
+      () async {
+        final synchronousProgress = <int>[];
+        final synchronous = computeFsrsParameters(
+          _optimizerItems(),
+          enableShortTerm: true,
+          onProgress: (progress) => synchronousProgress.add(progress.current),
+        ) as FsrsOptimizedParametersResult;
+
+        final asynchronousProgress = <int>[];
+        var eventLoopRan = false;
+        Timer.run(() => eventLoopRan = true);
+        final asynchronous = await computeFsrsParametersAsync(
+          _optimizerItems(),
+          enableShortTerm: true,
+          onProgress: (progress) => asynchronousProgress.add(progress.current),
+        ) as FsrsOptimizedParametersResult;
+
+        expect(eventLoopRan, isTrue);
+        expect(asynchronous.parameters, synchronous.parameters);
+        expect(
+          asynchronous.trainingLoop.bestModel.parameters,
+          synchronous.trainingLoop.bestModel.parameters,
+        );
+        expect(
+          asynchronous.trainingLoop.completedEpochCount,
+          synchronous.trainingLoop.completedEpochCount,
+        );
+        expect(asynchronousProgress, synchronousProgress);
+        expect(asynchronous.progress.finished, isTrue);
+      },
+    );
+
+    test(
+      'async cancellation interrupts default and initialized early returns',
+      () async {
+        for (final items in [
+          [
+            for (var index = 0; index < 7; index++) _item(1, [0, 2])
+          ],
+          _optimizerItems(trainingItems: 8),
+        ]) {
+          FsrsTrainingProgress? completed;
+          await expectLater(
+            computeFsrsParametersAsync(
+              items,
+              enableShortTerm: true,
+              shouldAbort: () => true,
+              onComplete: (progress) => completed = progress,
+            ),
+            throwsA(isA<FsrsTrainingInterrupted>()),
+          );
+          expect(completed!.finished, isTrue);
+        }
+      },
+    );
+
+    test('async early-return preparation yields for cancellation', () async {
+      var cancelRequested = false;
+      FsrsTrainingProgress? completed;
+      Timer.run(() => cancelRequested = true);
+
+      await expectLater(
+        computeFsrsParametersAsync(
+          _optimizerItems(trainingItems: 8),
+          enableShortTerm: true,
+          shouldAbort: () => cancelRequested,
+          onComplete: (progress) => completed = progress,
+        ),
+        throwsA(isA<FsrsTrainingInterrupted>()),
+      );
+
+      expect(cancelRequested, isTrue);
+      expect(completed!.finished, isTrue);
     });
 
     test('preserves callback order and batch progress side effects', () {

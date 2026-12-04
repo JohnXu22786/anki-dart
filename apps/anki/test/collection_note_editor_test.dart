@@ -112,6 +112,72 @@ void main() {
   );
 
   test(
+    'Deck Options gates all-preset optimization and preserves exact deck ID',
+    () async {
+      final storage = runtime.storage!;
+      final wideDeckId = Int64.parseInt('9007199254740995');
+      storage.decks.addOrUpdateDeckWithExistingId(
+        Deck(
+          id: wideDeckId,
+          name: 'FSRS wide deck',
+          kind: NormalDeckKind(deck_proto.Deck_Normal(configId: Int64.ONE)),
+        ),
+      );
+      await storage.writeCollectionConfig('fsrs', true);
+      final repository = CollectionDeckPickerRepository(runtime);
+      final deck = DeckPickerDeck(
+        id: 42,
+        exactId: wideDeckId,
+        name: 'FSRS wide deck',
+      );
+
+      expect(repository.canOptimizeFsrsParameters(deck), isTrue);
+      var abortChecks = 0;
+      var progressUpdates = 0;
+      await repository.optimizeFsrsParametersForDeck(
+        deck,
+        onProgress: (_) => progressUpdates++,
+        shouldAbort: () {
+          abortChecks++;
+          return false;
+        },
+      );
+      expect(storage.readCollectionConfig('lastFsrsOptimize'), isNotNull);
+      expect(storage.canUndoCollectionOperation, isTrue);
+      expect(progressUpdates, 0);
+      expect(abortChecks, greaterThan(0));
+
+      final filtered = DeckPickerDeck(
+        id: 43,
+        exactId: Int64(43),
+        name: 'Filtered',
+        filtered: true,
+      );
+      expect(repository.canOptimizeFsrsParameters(filtered), isFalse);
+      storage.decks.addOrUpdateDeckWithExistingId(
+        Deck(
+          id: Int64(44),
+          name: 'Deck without config',
+          kind: NormalDeckKind(deck_proto.Deck_Normal(configId: Int64(44))),
+        ),
+      );
+      expect(
+        repository.canOptimizeFsrsParameters(
+          DeckPickerDeck(
+            id: 44,
+            exactId: Int64(44),
+            name: 'Deck without config',
+          ),
+        ),
+        isFalse,
+      );
+
+      await storage.writeCollectionConfig('fsrs', false);
+      expect(repository.canOptimizeFsrsParameters(deck), isFalse);
+    },
+  );
+
+  test(
     'Deck Picker subdeck creation selects the child of the exact parent',
     () async {
       final storage = runtime.storage!;

@@ -14,7 +14,7 @@ import 'package:anki_app/deck_options_editor.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/note_editor_screen.dart';
 import 'package:anki_backend_models/anki_backend_models.dart'
-    show normalizeDeckName;
+    show FsrsTrainingProgress, FsrsTrainingSplitProgress, normalizeDeckName;
 import 'package:anki_dart/anki_dart.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
     show DatabaseCheckProgress, DatabaseCheckResult, DatabaseCheckStage;
@@ -365,6 +365,77 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(DeckOptionsEditor), findsNothing);
   });
+
+  testWidgets(
+    'Deck Options invokes all-preset FSRS optimization with exact ID',
+    (tester) async {
+      final exactId = Int64.parseInt('9007199254740995');
+      final repository = _DeckRepository([
+        DeckPickerDeck(id: 8, exactId: exactId, name: 'Languages::Spanish'),
+      ])..fsrsOptimizationAvailable = true;
+      await tester.pumpWidget(_app(repository));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('More actions for Spanish'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Deck options'));
+      await tester.pumpAndSettle();
+      final optimize = find.byKey(const ValueKey('deck-fsrs-optimize-all'));
+      expect(optimize, findsOneWidget);
+      await tester.ensureVisible(optimize);
+      await tester.tap(optimize);
+      await tester.pumpAndSettle();
+
+      expect(repository.fsrsOptimizationCalls, 1);
+      expect(repository.fsrsOptimizationDeckIds, [exactId]);
+      expect(repository.loadCalls, 2);
+      expect(find.byType(DeckOptionsEditor), findsNothing);
+      expect(
+        find.text('FSRS parameters optimized for all presets.'),
+        findsOneWidget,
+      );
+      expect(find.text('Undo optimize FSRS parameters'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'committed optimizer flush failure reloads and keeps undo available',
+    (tester) async {
+      final repository =
+          _DeckRepository([
+              DeckPickerDeck(
+                id: 8,
+                exactId: Int64(8),
+                name: 'Languages::Spanish',
+              ),
+            ])
+            ..fsrsOptimizationAvailable = true
+            ..failFsrsOptimizationAfterCommit = true;
+      await tester.pumpWidget(_app(repository));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('More actions for Spanish'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Deck options'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('deck-fsrs-optimize-all')),
+      );
+      await tester.tap(find.byKey(const ValueKey('deck-fsrs-optimize-all')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Could not optimize FSRS parameters.'), findsOneWidget);
+      expect(repository.loadCalls, 2);
+      expect(find.text('Undo optimize FSRS parameters'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text('Undo optimize FSRS parameters'), findsOneWidget);
+    },
+  );
 
   testWidgets('filtered Deck Options stay on their separate action path', (
     tester,
@@ -2056,6 +2127,7 @@ class _DeckRepository
         DeckPickerPreviewNewCardsProvider,
         DeckPickerExtendLimitsProvider,
         DeckPickerOptionsProvider,
+        DeckPickerFsrsOptimizationProvider,
         DeckPickerCollectionUndoProvider {
   _DeckRepository(this.decks);
   final List<DeckPickerExportDeckRequest> exportRequests = [];
@@ -2146,8 +2218,49 @@ class _DeckRepository
   int undoCalls = 0;
   final dailyLimitLoads = <Int64>[];
   final dailyLimitSaves = <(Int64, int, int)>[];
+  bool fsrsOptimizationAvailable = false;
+  bool failFsrsOptimizationAfterCommit = false;
+  final fsrsOptimizationDeckIds = <Int64>[];
+  int fsrsOptimizationCalls = 0;
   int newLimit = 34;
   int reviewLimit = 187;
+
+  @override
+  bool canOptimizeFsrsParameters(DeckPickerDeck deck) =>
+      fsrsOptimizationAvailable && !deck.filtered && deck.exactId != null;
+
+  @override
+  Future<void> optimizeFsrsParametersForDeck(
+    DeckPickerDeck deck, {
+    required void Function(FsrsTrainingProgress progress) onProgress,
+    required bool Function() shouldAbort,
+  }) async {
+    fsrsOptimizationCalls++;
+    fsrsOptimizationDeckIds.add(deck.exactId ?? Int64(deck.id));
+    onProgress(
+      FsrsTrainingProgress(
+        splits: [
+          FsrsTrainingSplitProgress(
+            epoch: 1,
+            epochTotal: 1,
+            itemsProcessed: 1,
+            itemsTotal: 2,
+          ),
+        ],
+        finished: false,
+      ),
+    );
+    if (shouldAbort()) return;
+    canUndoCollectionOperation = true;
+    canRedoCollectionOperation = false;
+    collectionUndoLabel = 'Optimize FSRS parameters';
+    collectionUndoIsCustom = true;
+    collectionUndoGeneration++;
+    if (failFsrsOptimizationAfterCommit) {
+      throw StateError('collection flush failed');
+    }
+  }
+
   final customStudyLimitRequests = <(Int64, CustomStudyLimitRequest)>[];
   @override
   Future<CustomStudyLimitDefaults> customStudyLimitDefaults(

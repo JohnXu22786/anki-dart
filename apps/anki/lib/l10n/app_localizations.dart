@@ -871,6 +871,54 @@ abstract class AppLocalizations {
   /// **'Could not save deck options.'**
   String get deckOptionsSaveFailed;
 
+  /// No description provided for @deckOptionsFsrsOptimizeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Optimize FSRS parameters for all presets'**
+  String get deckOptionsFsrsOptimizeAll;
+
+  /// No description provided for @deckOptionsFsrsOptimizeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not optimize FSRS parameters.'**
+  String get deckOptionsFsrsOptimizeFailed;
+
+  /// No description provided for @deckOptionsFsrsOptimized.
+  ///
+  /// In en, this message translates to:
+  /// **'FSRS parameters optimized for all presets.'**
+  String get deckOptionsFsrsOptimized;
+
+  /// No description provided for @deckOptionsFsrsUndoLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'optimize FSRS parameters'**
+  String get deckOptionsFsrsUndoLabel;
+
+  /// No description provided for @deckOptionsFsrsOptimizationCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'FSRS optimization cancelled.'**
+  String get deckOptionsFsrsOptimizationCancelled;
+
+  /// No description provided for @deckOptionsFsrsOptimizationCancelling.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelling FSRS optimization…'**
+  String get deckOptionsFsrsOptimizationCancelling;
+
+  /// No description provided for @deckOptionsFsrsOptimizationProgressLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'FSRS optimization progress'**
+  String get deckOptionsFsrsOptimizationProgressLabel;
+
+  /// No description provided for @deckOptionsFsrsOptimizationProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} of {total} training steps'**
+  String deckOptionsFsrsOptimizationProgress(int current, int total);
+
   /// No description provided for @deckOptionsInvalid.
   ///
   /// In en, this message translates to:

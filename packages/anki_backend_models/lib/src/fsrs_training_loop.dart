@@ -167,3 +167,101 @@ FsrsTrainingLoopResult runFsrsTrainingLoop({
     outcome: outcome,
   );
 }
+
+/// Async counterpart to [runFsrsTrainingLoop]. It preserves source ordering
+/// while the epoch pipeline yields between each training and validation batch.
+/// If cancellation interrupts validation, it stops before the next epoch so
+/// the responsive UI path does not publish another training batch after cancel.
+Future<FsrsTrainingLoopResult> runFsrsTrainingLoopAsync({
+  required FsrsTrainingBatchLoader trainingLoader,
+  required FsrsTrainingBatchLoader validationLoader,
+  required List<double> parameters,
+  required List<double> initialParameters,
+  required List<double> parameterStddevs,
+  required FsrsCosineAnnealingLr scheduler,
+  FsrsAdamState? state,
+  required int totalSize,
+  required double gamma,
+  required bool freezeInitialStability,
+  required bool freezeShortTermStability,
+  required int numRelearningSteps,
+  required FsrsTrainingProgress progress,
+  required int trainingSplitIndex,
+  required int numEpochs,
+  FsrsTrainingProgressCallback? onProgress,
+  FsrsTrainingAbortCallback? shouldAbort,
+  required FsrsBestModelSnapshot currentBest,
+}) async {
+  if (numEpochs < 0) {
+    throw ArgumentError.value(numEpochs, 'numEpochs', 'must be nonnegative');
+  }
+
+  var currentParameters = parameters;
+  var currentState = state;
+  var currentProgress = progress;
+  var bestModel = currentBest;
+  var abortRequested = false;
+  var attemptedEpochCount = 0;
+  var completedEpochCount = 0;
+  var outcome = FsrsTrainingLoopOutcome.completed;
+
+  bool readAbortState() {
+    if (!abortRequested && (shouldAbort?.call() ?? false)) {
+      abortRequested = true;
+    }
+    return abortRequested;
+  }
+
+  for (var epoch = 1; epoch <= numEpochs; epoch++) {
+    attemptedEpochCount++;
+    final result = await runFsrsTrainingValidationEpochAsync(
+      trainingLoader: trainingLoader,
+      validationLoader: validationLoader,
+      parameters: currentParameters,
+      initialParameters: initialParameters,
+      parameterStddevs: parameterStddevs,
+      scheduler: scheduler,
+      state: currentState,
+      totalSize: totalSize,
+      gamma: gamma,
+      freezeInitialStability: freezeInitialStability,
+      freezeShortTermStability: freezeShortTermStability,
+      numRelearningSteps: numRelearningSteps,
+      epoch: epoch,
+      epochTotal: numEpochs,
+      progress: currentProgress,
+      trainingSplitIndex: trainingSplitIndex,
+      onProgress: onProgress,
+      shouldAbortTraining: readAbortState,
+      currentBest: bestModel,
+      shouldAbortValidation: readAbortState,
+    );
+
+    currentParameters = result.training.parameters;
+    currentState = result.training.state;
+    currentProgress = result.training.progress;
+    bestModel = result.bestModel;
+
+    if (result.training.interrupted) {
+      outcome = FsrsTrainingLoopOutcome.interrupted;
+      break;
+    }
+
+    completedEpochCount++;
+    if (result.validation.interrupted) {
+      outcome = FsrsTrainingLoopOutcome.interrupted;
+      break;
+    }
+  }
+
+  return FsrsTrainingLoopResult(
+    bestModel: bestModel,
+    parameters: currentParameters,
+    state: currentState,
+    progress: currentProgress,
+    attemptedEpochCount: attemptedEpochCount,
+    completedEpochCount: completedEpochCount,
+    schedulerStepCount: scheduler.stepCount,
+    outcome: outcome,
+  );
+}

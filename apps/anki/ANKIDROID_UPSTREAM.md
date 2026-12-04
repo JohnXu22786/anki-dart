@@ -106,3 +106,35 @@ The Flutter implementation and tests are original AGPL-3.0-or-later code; no
 upstream code was copied. The `audioplayers` plugin registers Android, iOS,
 macOS, Linux, Windows, and Web implementations. Video playback remains follow-up
 work. The playback completion future now gates Reviewer Auto Advance.
+
+## Reviewer keyboard and gesture integration
+
+The Flutter Reviewer reads the source `binding_<ViewerCommand>` preferences,
+resolves absent values through the existing AnkiDroid default table, and builds
+the ordered `ReviewerBindingMap`. Flutter key events are projected into the
+existing key candidate dispatcher; the host maps supported logical keys to
+the corresponding Android key-code numbers and supplies Flutter's generated
+character as the Unicode candidate. The current `ReviewerViewAction` route
+selects the collection-backed show-answer, answer-rating, bury-card, media
+replay, and Auto Advance operations. `REPLAY_VOICE` remains unhandled because
+this Reviewer host has no voice replay flow; `PLAY_MEDIA` uses visible-side
+card media playback. Other unsupported host actions also remain unhandled.
+Binding side checks and input-focus suppression run before dispatch.
+
+Card HTML receives raw Flutter pointer events through its own hit-test region,
+then the existing `GestureParser` applies source tap-grid, double-tap timeout,
+swipe-sensitivity, and scroll suppression behavior. Gesture registrations use
+`ReviewerBindingMap` order and stop at the first action accepted by the source
+side guard. Taps on Reviewer controls are outside the card HTML hit region.
+The route reads `gestureCornerTouch`, `swipeSensitivity`, and `doubleTapTimeout`
+with AnkiDroid defaults. As in the pinned `ReviewerFragment`, gesture routing
+uses binding registrations directly; the separate `GestureProcessor.isEnabled`
+flag is not a gate on Reviewer `BindingMap.onGesture()`.
+
+Flutter does not expose Android `KeyEvent.getUnicodeChar(metaState)`,
+`MotionEvent` axes, WebView scroll state, or AnkiDroid's WebView JavaScript
+gesture bridge. The key adapter uses Flutter logical-key labels and generated
+characters, cannot guarantee Android keyboard-layout equivalence, and does not
+dispatch Android axis or multi-finger events. This is an independent
+AGPL-3.0-or-later adaptation; no upstream implementation was copied. Exact
+source and adjacent test hashes are in `ANKIDROID_SOURCE.sha256`.

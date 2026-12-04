@@ -136,3 +136,22 @@ bed6c28a249a2d1ee3066f95dfe028fc5c40ea8abca1720f7f1068aa5aebd081  AnkiDroid/src/
 263cfd8a3b1ebf16899929c50ad13b0511870c6aaae040dc6155113847f44df8  AnkiDroid/src/main/java/com/ichi2/anki/filtered/FilteredDeckOptionsViewModel.kt
 c4b0170e3b1a506cda80dae582c3951ea9250c86054e08abb424ab36dec6429c  AnkiDroid/src/main/java/com/ichi2/anki/filtered/FilteredDeckOptionsState.kt
 4b2f03b44458bf578d2422201b3259bf81e4b3cfd46d9090db419e94f599039f  AnkiDroid/src/test/java/com/ichi2/anki/filtered/FilteredDeckOptionsViewModelTest.kt
+
+# AnkiDroid 2.25.3 Reviewer keyboard and gesture route integration, d9bf072f814a0c37d30a694192593b31ff2df875
+e998650b93a91c9c4b7f7c84bd887a62ab4582688be9ac700e5562205772f901  AnkiDroid/src/main/java/com/ichi2/anki/reviewer/Binding.kt
+fba8c286841ab0c6438108abe68bf35ced885d8e847a6c8131eab81d3053dac3  AnkiDroid/src/main/java/com/ichi2/anki/reviewer/BindingMap.kt
+1a08bb882932c8401827bcf3f79b36ff61dd81031ab8770e700e86ab5cf64d4d  AnkiDroid/src/main/java/com/ichi2/anki/reviewer/MappableBinding.kt
+f02da0f4bcef33c74dfbbc8e33d57fbe854d2953171a04a371ee2d8b4d7bb1f3  AnkiDroid/src/main/java/com/ichi2/anki/reviewer/ReviewerBinding.kt
+948408c2ee2ee3f309cd4a0cbc6cf8ded4f29f8e2f969ef9941542eefe5c9c84  AnkiDroid/src/main/java/com/ichi2/anki/cardviewer/ViewerCommand.kt
+96be26f493c236b0a7b96285cf80180cac9518dc09a573f2246fb3ace1ecb438  AnkiDroid/src/main/java/com/ichi2/anki/cardviewer/GestureProcessor.kt
+965cfb2d040ba480efd049a783867dc772aded58481eaa2207acd9a57768f9b2  AnkiDroid/src/main/java/com/ichi2/anki/reviewer/GestureMapper.kt
+09a38f95db5a50a4d4d6504e4d4c3ab0869a02793d52d226fa18938fef6da6e6  AnkiDroid/src/main/java/com/ichi2/anki/ui/windows/reviewer/GestureParser.kt
+e65ead953a488fd5d4d015a10fc72dd93f148f6142f69f691777664853077b87  AnkiDroid/src/main/java/com/ichi2/anki/settings/Prefs.kt
+5107973f7632929f8dce860747824912ce2358a72ef6c7501c002bcc323b2125  AnkiDroid/src/main/res/values/preferences.xml
+1fbb069e5d26f0009d159fa7c037d7bb1c0ca9f0215efbdb6228570ddde450e0  AnkiDroid/src/test/java/com/ichi2/anki/reviewer/BindingTest.kt
+ddd2f473ac3a8d2276d763837e374789df76d91bd2701544051dd19538059f97  AnkiDroid/src/test/java/com/ichi2/anki/reviewer/BindingMapTest.kt
+5e7c5022cf72cf3f6e4b3b80a73ec96163dae782490b1c6a55a27de1a48992e5  AnkiDroid/src/test/java/com/ichi2/anki/reviewer/MappableBindingTest.kt
+1b0e7d106816194a25e08addfe048b096b8f7f56b2d12001921320fd8c09e7e0  AnkiDroid/src/test/java/com/ichi2/anki/ui/windows/reviewer/ReviewerViewModelTest.kt
+ca668115ea6b6e1418f60dc894cc4e3e418569ba07fdb212cca58771e478df23  AnkiDroid/src/test/java/com/ichi2/anki/ui/windows/reviewer/ReviewerFragmentTest.kt
+3bf448a42e3f90c15d31c4e18c2ca97ff314452d2f87b9512c19e0be8601bacd  AnkiDroid/src/test/java/com/ichi2/anki/ui/windows/reviewer/GestureParserTest.kt
+65898d23109b87b3005da27cc2549d82bb9d3aa671a34627769831c718bcb99e  AnkiDroid/src/test/java/com/ichi2/anki/cardviewer/GestureProcessorTest.kt

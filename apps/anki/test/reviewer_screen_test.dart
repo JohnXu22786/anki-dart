@@ -18,9 +18,14 @@ import 'package:anki_dart/anki_dart.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:shared_preferences_platform_interface/types.dart';
 
 void main() {
+  setUp(() => _setAsyncPreferences({}));
+
   test('records positive elapsed card time in milliseconds', () async {
     final timer = ReviewerAnswerTimer()
       ..configureForCard(showTimer: true, limitMilliseconds: 60000);
@@ -268,6 +273,141 @@ void main() {
       find.text('No cards are available to study in this deck.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('default reviewer keyboard binding answers on the answer side', (
+    tester,
+  ) async {
+    _setAsyncPreferences({});
+    final scheduler = _FakeReviewScheduler([
+      _state(41, queue: ReviewQueueKind.newCards),
+    ]);
+    final controller = ReviewSessionControllerAdapter(scheduler);
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show answer'));
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+    await tester.pumpAndSettle();
+
+    expect(scheduler.answers, [(Int64(41), ReviewRating.good)]);
+  });
+
+  testWidgets('preference load failure offers a working retry', (tester) async {
+    final previous = SharedPreferencesAsyncPlatform.instance;
+    final preferences = _MemoryPreferences({}, failReads: true);
+    SharedPreferencesAsyncPlatform.instance = preferences;
+    addTearDown(() => SharedPreferencesAsyncPlatform.instance = previous);
+    final scheduler = _FakeReviewScheduler([
+      _state(41, queue: ReviewQueueKind.newCards),
+    ]);
+    final controller = ReviewSessionControllerAdapter(scheduler);
+
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('The review action could not be completed.'),
+      findsOneWidget,
+    );
+    expect(find.text('Try again'), findsOneWidget);
+
+    preferences.failReads = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show answer'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+    await tester.pumpAndSettle();
+
+    expect(scheduler.answers, [(Int64(41), ReviewRating.good)]);
+  });
+
+  testWidgets('configured Replay Voice binding stays unhandled', (
+    tester,
+  ) async {
+    const codec = ReviewerBindingCodec();
+    _setAsyncPreferences({
+      'binding_REPLAY_VOICE': codec.encode([
+        ReviewerBindingValue.forKeyCode(50),
+      ]),
+    });
+    final scheduler = _FakeReviewScheduler([
+      _state(41, queue: ReviewQueueKind.newCards),
+    ]);
+    final controller = ReviewSessionControllerAdapter(scheduler);
+
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
+    await tester.pumpAndSettle();
+
+    expect(controller.phase, ReviewSessionPhase.question);
+    expect(scheduler.replayVisibleSideCalls, 0);
+  });
+
+  testWidgets('configured Reviewer gesture binding dispatches from card HTML', (
+    tester,
+  ) async {
+    const codec = ReviewerBindingCodec();
+    _setAsyncPreferences({
+      'gestureCornerTouch': true,
+      'binding_SHOW_ANSWER': codec.encode([
+        ReviewerBindingValue.forGesture(
+          Gesture.tapTopLeft,
+          side: ReviewerCardSide.answer,
+        ),
+        ReviewerBindingValue.forGesture(
+          Gesture.tapTopLeft,
+          side: ReviewerCardSide.question,
+        ),
+      ]),
+    });
+    final scheduler = _FakeReviewScheduler([
+      _state(
+        42,
+        queue: ReviewQueueKind.newCards,
+        questionHtml:
+            '<p><a href="playsound:test.mp3">Open link</a></p>${List.filled(80, '<p>Long card content</p>').join()}',
+      ),
+    ]);
+    final controller = ReviewSessionControllerAdapter(scheduler);
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+
+    final viewport = tester.getRect(find.byType(SingleChildScrollView));
+    await tester.tapAt(Offset(viewport.left + 40, viewport.top + 49));
+    await tester.pumpAndSettle();
+    expect(controller.phase, ReviewSessionPhase.question);
+    expect(scheduler.audioLinks, ['playsound:test.mp3']);
+
+    final tapZone = Offset(viewport.left + 8, viewport.top + 8);
+    final firstPointer = await tester.startGesture(tapZone, pointer: 11);
+    final secondPointer = await tester.startGesture(tapZone, pointer: 12);
+    await firstPointer.up();
+    await secondPointer.up();
+    await tester.pumpAndSettle();
+    expect(controller.phase, ReviewSessionPhase.question);
+
+    final heldPointer = await tester.startGesture(tapZone, pointer: 13);
+    await tester.pump(const Duration(milliseconds: 900));
+    await heldPointer.up(timeStamp: const Duration(milliseconds: 900));
+    await tester.pumpAndSettle();
+    expect(controller.phase, ReviewSessionPhase.question);
+
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -400),
+    );
+    await tester.pumpAndSettle();
+    final postScrollTap = await tester.startGesture(
+      Offset(viewport.left + 8, viewport.top + 8),
+      pointer: 14,
+    );
+    await postScrollTap.up(timeStamp: const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
+
+    expect(controller.phase, ReviewSessionPhase.answer);
   });
 
   testWidgets(
@@ -842,6 +982,119 @@ void main() {
   });
 }
 
+void _setAsyncPreferences(Map<String, Object> values) {
+  final previous = SharedPreferencesAsyncPlatform.instance;
+  SharedPreferencesAsyncPlatform.instance = _MemoryPreferences(values);
+  addTearDown(() => SharedPreferencesAsyncPlatform.instance = previous);
+}
+
+final class _MemoryPreferences extends SharedPreferencesAsyncPlatform {
+  _MemoryPreferences(Map<String, Object> values, {this.failReads = false})
+    : values = Map.of(values);
+
+  final Map<String, Object> values;
+  bool failReads;
+
+  @override
+  Future<void> setString(
+    String key,
+    String value,
+    SharedPreferencesOptions options,
+  ) async => values[key] = value;
+
+  @override
+  Future<void> setBool(
+    String key,
+    bool value,
+    SharedPreferencesOptions options,
+  ) async => values[key] = value;
+
+  @override
+  Future<void> setDouble(
+    String key,
+    double value,
+    SharedPreferencesOptions options,
+  ) async => values[key] = value;
+
+  @override
+  Future<void> setInt(
+    String key,
+    int value,
+    SharedPreferencesOptions options,
+  ) async => values[key] = value;
+
+  @override
+  Future<void> setStringList(
+    String key,
+    List<String> value,
+    SharedPreferencesOptions options,
+  ) async => values[key] = value;
+
+  @override
+  Future<String?> getString(
+    String key,
+    SharedPreferencesOptions options,
+  ) async => values[key] as String?;
+
+  @override
+  Future<bool?> getBool(String key, SharedPreferencesOptions options) async =>
+      values[key] as bool?;
+
+  @override
+  Future<double?> getDouble(
+    String key,
+    SharedPreferencesOptions options,
+  ) async => values[key] as double?;
+
+  @override
+  Future<int?> getInt(String key, SharedPreferencesOptions options) async =>
+      values[key] as int?;
+
+  @override
+  Future<List<String>?> getStringList(
+    String key,
+    SharedPreferencesOptions options,
+  ) async => values[key] as List<String>?;
+
+  @override
+  Future<Map<String, Object>> getPreferences(
+    GetPreferencesParameters parameters,
+    SharedPreferencesOptions options,
+  ) async {
+    if (failReads) throw StateError('preference read failed');
+    return {
+      for (final entry in values.entries)
+        if (parameters.filter.allowList == null ||
+            parameters.filter.allowList!.contains(entry.key))
+          entry.key: entry.value,
+    };
+  }
+
+  @override
+  Future<Set<String>> getKeys(
+    GetPreferencesParameters parameters,
+    SharedPreferencesOptions options,
+  ) async => {
+    for (final key in values.keys)
+      if (parameters.filter.allowList == null ||
+          parameters.filter.allowList!.contains(key))
+        key,
+  };
+
+  @override
+  Future<void> clear(
+    ClearPreferencesParameters parameters,
+    SharedPreferencesOptions options,
+  ) async {
+    final allowList = parameters.filter.allowList;
+    if (allowList == null) {
+      values.clear();
+    } else {
+      values.removeWhere((key, _) => allowList.contains(key));
+    }
+  }
+}
+
 Widget _app(Widget home) => MaterialApp(
   localizationsDelegates: const [
     AppLocalizations.delegate,
@@ -852,21 +1105,21 @@ Widget _app(Widget home) => MaterialApp(
   home: home,
 );
 
-ReviewQueueState<Int64> _state(int id, {required ReviewQueueKind queue}) =>
-    ReviewQueueState<Int64>(
-      card: ReviewCard(
-        id: id,
-        questionHtml: '<p>Question $id</p>',
-        answerHtml: '<p>Answer $id</p>',
-      ),
-      schedulingSnapshot: Int64(id),
-      counts: const ReviewQueueCounts(
-        newCount: 3,
-        learnCount: 2,
-        reviewCount: 1,
-      ),
-      activeQueue: queue,
-    );
+ReviewQueueState<Int64> _state(
+  int id, {
+  required ReviewQueueKind queue,
+  String? questionHtml,
+  String? answerHtml,
+}) => ReviewQueueState<Int64>(
+  card: ReviewCard(
+    id: id,
+    questionHtml: questionHtml ?? '<p>Question $id</p>',
+    answerHtml: answerHtml ?? '<p>Answer $id</p>',
+  ),
+  schedulingSnapshot: Int64(id),
+  counts: const ReviewQueueCounts(newCount: 3, learnCount: 2, reviewCount: 1),
+  activeQueue: queue,
+);
 
 final class _FakeReviewScheduler extends ChangeNotifier
     implements
@@ -880,6 +1133,8 @@ final class _FakeReviewScheduler extends ChangeNotifier
   final List<ReviewQueueState<Int64>> states;
   final answers = <(Int64, ReviewRating)>[];
   final buriedCards = <Int64>[];
+  final audioLinks = <String>[];
+  int replayVisibleSideCalls = 0;
   int currentStateCalls = 0;
   int _index = 0;
   bool failAnswer = false;
@@ -966,10 +1221,12 @@ final class _FakeReviewScheduler extends ChangeNotifier
   void onAnswerDisplayed() {}
 
   @override
-  Future<void> replayVisibleSide({required bool showingAnswer}) async {}
+  Future<void> replayVisibleSide({required bool showingAnswer}) async {
+    replayVisibleSideCalls++;
+  }
 
   @override
-  Future<void> playAudioLink(String url) async {}
+  Future<void> playAudioLink(String url) async => audioLinks.add(url);
 
   @override
   void clearAudioError() {}

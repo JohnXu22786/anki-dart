@@ -2019,6 +2019,7 @@ undo, StateFlow, RecyclerView/lifecycle, and user messages remain host-side.
 | `AnkiDroid/src/main/java/com/ichi2/anki/reviewer/AnswerButtons.kt` and `AutomaticAnswer.kt` (`AutomaticAnswerAction`); tests `AnswerButtonsTest.kt` and `AutomaticAnswerActionTest.kt` | `AnswerButtons` and `AutomaticAnswerAction` in `lib/src/reviewer_answer_action.dart`; focused tests in `test/reviewer_answer_action_test.dart` | Maps Again/Hard/Good/Easy ratings to their exact `ViewerCommand`; preserves automatic-action config values 0–4, declaration order, and unknown-value fallback to BURY_CARD. Actions resolve to BURY_CARD/Again/Good/Hard commands, while SHOW_REMINDER returns no command. Deck-config IO, reviewer command execution, logging, and localized snackbar effects remain with the host. |
 | `AnkiDroid/src/main/java/com/ichi2/anki/reviewer/BindingMap.kt`, `MappableBinding.kt`, `ReviewerBinding.kt`, and `AnkiDroid/src/main/java/com/ichi2/anki/cardviewer/ViewerCommand.kt` | `lib/src/reviewer_binding_map.dart` | Builds separate reviewer key and gesture maps from explicit typed bindings, preserving action-list then binding-list order and retaining duplicate registrations. Lookups use the underlying binding and retain but do not filter by card side. Unknown values are skipped; axis values are kept in a separate ordered registration list. Preference loading, platform event decoding, MotionEvent matching, and command execution are outside; projected key dispatch is mapped separately below. |
 | `AnkiDroid/src/main/java/com/ichi2/anki/reviewer/Binding.kt`, `BindingMap.kt`, and `MappableBinding.kt` | `ReviewerKeyEventProjection` and `dispatchReviewerKeyEvent()` in `lib/src/reviewer_key_dispatch.dart` | Accepts host-decoded key/repeat/modifier fields and the Unicode result computed with Android's `META_SHIFT_ON | META_NUM_LOCK_ON` mask. Ignores repeated key-downs; forms nonzero key-code then Unicode candidates with event modifier values and Kotlin low-16-bit `Int.toChar()` behavior; omits the invalid `|` Unicode preference separator. Lookup delegates to existing binding equality, including the app-defined Unicode binding's shift-tolerant comparison. Resolves each candidate then registrations in source order, retaining card-side metadata, and stops at the first processor result of true. Android KeyEvent access, keyboard-layout Unicode generation, preferences, MotionEvent handling, and command execution remain outside. |
+| `AnkiDroid/src/main/java/com/ichi2/anki/ui/windows/reviewer/ReviewerFragment.kt:347–380,581–584,685–727`, `ReviewerViewModel.kt:782–795`, `reviewer/BindingMap.kt:20–97`, `ViewerCommand.kt:17–200`, and `settings/Prefs.kt:357–379` | Flutter host input wiring in `apps/anki/lib/reviewer_screen.dart` and the existing route in `lib/src/reviewer_view_action_routing.dart`; widget cases in `apps/anki/test/reviewer_screen_test.dart` | Reads `binding_<ViewerCommand>`, `gestureCornerTouch`, `swipeSensitivity`, and `doubleTapTimeout`; resolves absent bindings through the existing source default resolver. Converts Flutter logical key labels/characters into key projections, retains key-repeat/modifier checks and binding side/focused-input guards, and sends supported actions through the existing Reviewer action route/controller. Card HTML is the gesture hit region; the existing parser handles taps, double taps, swipes, and vertical-scroll suppression. Gestures iterate `ReviewerBindingMap` registrations in source order and stop at the first action accepted by `ReviewerViewModel.processAction()` semantics. The separate `GestureProcessor.isEnabled` flag does not gate this Reviewer `BindingMap.onGesture()` path. Flutter does not provide Android `KeyEvent.getUnicodeChar()`, exact Android keyboard layout behavior, Android MotionEvent axes, multi-finger events, or the WebView JavaScript bridge. |
 | `AnkiDroid/src/main/java/com/ichi2/anki/reviewer/SingleAxisDetector.kt`, `BindingMap.kt`, `Binding.kt`, and `Axis.kt` | `ReviewerAxisButtonDispatcher` in `lib/src/reviewer_axis_dispatch.dart` | Consumes the ordered axis registrations and host-supplied Float32 axis values. Keeps one debounce state per registration; positive and negative thresholds compare inclusively, zero/NaN thresholds do not trigger, and a nonqualifying sample rearms. Null events do not evaluate or reset detectors. Evaluates all detectors in source order and reports true if any emits, independent of processor results. Android MotionEvent extraction and device handling remain outside. |
 | `AnkiDroid/src/main/java/com/ichi2/anki/reviewer/ReviewerBinding.kt` (`fromPreference`/`fromPreferenceString`); adjacent tests `MappableBindingTest.kt` and `BindingMapTest.kt` | `test/reviewer_binding_preference_resolver_test.dart` | Derives null-only default selection and non-null override behavior from the source implementation because the pinned tests do not directly cover this preference branch; adjacent tests cover serialization and binding-map behavior. Focused cases verify defaults in source order, configured/empty/unsupported/malformed overrides, and no key-name lookup for configured values. |
 | `AnkiDroid/src/test/java/com/ichi2/anki/deckpicker/DeckPickerViewModelTest.kt` (bounded search; no direct predicate test found) | `test/deck_node_only_has_default_deck_test.dart` | Source-derived cases assert the single default-deck child, empty and non-default singleton lists, and multi-child lists containing ID 1. |
@@ -2310,24 +2311,26 @@ selected reviewer actions (route selection is modeled by
 `reviewerViewActionRoute()`) and audio lifecycle integration, actual leech
 detection, localization,
 StateFlow delivery, scheduling, and card suspension, reviewer undo/redo,
-JavaScript card-state mutation and gesture bridges, WebView state collection,
-Android preference and timeout lookup, imports/exports, notifications,
+JavaScript card-state mutation and Android WebView gesture bridges, WebView state collection,
+Android-specific preference lookup, imports/exports, notifications,
 preferences, and the remaining AnkiDroid modules. Gesture parsing, serialized
 reviewer binding codec, parsed-gesture command routing, source command defaults,
 and the null-versus-configured preference choice are platform-independent
-models. The host still reads SharedPreferences and supplies key-code names when
-defaults need resolution. Android `KeyEvent` extraction
-and hardware/layout `getUnicodeChar()` calculation, display strings, Android
-MotionEvent extraction and device handling, Android `BindingProcessor` wiring,
-touch input, and reviewer action execution are not ported. Candidate
-construction and sequential dispatch for a host-supplied key event projection
-are modeled separately. The source key-code names in command defaults require a
-host-supplied numeric mapping. The resolver models using defaults only when no
+models. The Flutter route reads its SharedPreferences and supplies the
+key-code mapping needed to resolve defaults. Android `KeyEvent` extraction,
+hardware/layout `getUnicodeChar()` calculation, Android display strings,
+MotionEvent extraction/device handling, and Android `BindingProcessor` wiring
+are not ported. Flutter connects its own key and card-HTML pointer events
+to the existing candidate dispatcher, action guard, ordered Reviewer binding
+map, and supported collection actions. Its logical-key/character projection is
+not equivalent to Android `KeyEvent` layout decoding. The source key-code names
+in command defaults require a numeric mapping, provided by the Flutter host.
+The resolver models using defaults only when no
 preference value is supplied; the host still reads preferences and passes the
 null or stored value to that resolver. Axis-button threshold, debounce and ordered
-dispatch behavior consume host-provided Float32 values. `ReviewerBindingMap`
-models only explicit key/gesture registration and lookup plus ordered axis
-registration.
+dispatch behavior consume host-provided Float32 values. The Flutter Reviewer
+route now executes key and gesture registrations from `ReviewerBindingMap` in
+source order; Android MotionEvent/axis execution remains outside.
 The Android WebView integration is not ported.
 The Dart answer-timer model exposes pause/resume calls and an observable state
 stream but does not register a platform lifecycle observer or render timer ticks.

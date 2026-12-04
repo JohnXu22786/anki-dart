@@ -1876,7 +1876,26 @@ independent AGPL-3.0-or-later adaptation; no upstream implementation was copied.
 
 ### Unit 227 — Reviewer keyboard and gesture integration
 
-Reviewer keyboard commands and gestures remain outside the Flutter route.
+The Flutter Reviewer route now resolves source `binding_<ViewerCommand>`
+preferences and defaults, projects supported Flutter key events into the
+existing ordered key dispatcher, and routes card-HTML pointer taps/swipes
+through the existing gesture parser and `ReviewerBindingMap`. Bindings retain
+source order, card-side guards, focused-input suppression for keys, duplicate
+registration fallthrough, and first-success action execution. The existing
+`ReviewerViewAction` route selects supported collection-backed actions for
+show-answer, ratings, card bury, media replay, and Auto Advance.
+`PLAY_MEDIA` replays the visible card media; `REPLAY_VOICE` stays unhandled
+because this Reviewer host has no voice replay flow.
+
+AnkiDroid's pinned `ReviewerFragment` uses the Reviewer `BindingMap` directly
+for gesture registrations; key and gesture preference defaults are resolved
+from the pinned `ViewerCommand` table. Flutter maps its logical key labels and
+generated characters to the available key projection. Android
+`KeyEvent.getUnicodeChar`, hardware key layout behavior, MotionEvent axes,
+multi-finger events, and the WebView JavaScript bridge remain host-specific and
+are not claimed as exact Flutter equivalents. Source and adjacent test hashes
+and the platform boundary are recorded in `apps/anki/ANKIDROID_SOURCE.sha256`
+and `apps/anki/ANKIDROID_UPSTREAM.md`.
 
 ### Unit 228 — learn-ahead due waiting
 

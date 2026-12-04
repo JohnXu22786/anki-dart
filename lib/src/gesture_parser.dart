@@ -159,12 +159,26 @@ class GestureParser {
   final double _swipeThresholdBase;
   BigInt _lastTapTime = BigInt.zero;
   _GestureSingleTapJob? _singleTapJob;
+  final Set<_GestureSingleTapJob> _pendingSingleTapJobs = {};
+  bool _isDisposed = false;
+
+  /// Cancels delayed tap dispatch when the owning screen is torn down.
+  void dispose() {
+    if (_isDisposed) return;
+    _isDisposed = true;
+    for (final job in _pendingSingleTapJobs) {
+      job.cancel();
+    }
+    _pendingSingleTapJobs.clear();
+    _singleTapJob = null;
+  }
 
   void parse(
     GestureInput input,
     GestureViewportState viewport,
     void Function(Gesture?) block,
   ) {
+    if (_isDisposed) return;
     if (input.host == multiFingerHost) {
       block(_getMultiTouchGesture(input));
       return;
@@ -246,6 +260,7 @@ class GestureParser {
         // As in the source, a later single tap overwrites this field without
         // cancelling an earlier same-side timer.
         _singleTapJob = job;
+        _pendingSingleTapJobs.add(job);
         job.delay = _scheduler.schedule(_config.doubleTapTimeout);
         unawaited(_completeSingleTap(job, data, viewport, block));
       }
@@ -264,7 +279,8 @@ class GestureParser {
   ) async {
     final delay = job.delay!;
     await delay.completion;
-    if (job.isCancelled || delay.isCancelled) return;
+    _pendingSingleTapJobs.remove(job);
+    if (_isDisposed || job.isCancelled || delay.isCancelled) return;
     block(_getTap(data, viewport));
   }
 

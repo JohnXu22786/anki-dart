@@ -13,6 +13,7 @@ import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/deck_picker_screen.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_backend_models/anki_backend_models.dart';
+import 'package:anki_backend_protocol/anki/notetypes.pb.dart' as notetype_proto;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
 import 'package:anki_dart/anki_dart.dart';
@@ -1104,6 +1105,30 @@ void main() {
       expect(
         (empty as NoteFieldsCheckFailure).localizedMessage,
         'The first field is empty.',
+      );
+
+      final storage = runtime.storage!;
+      final notetypes = await storage.getNotetypesByIds(
+        await storage.getAllNotetypeIds(),
+      );
+      final imageOcclusion = notetypes.singleWhere(
+        (type) =>
+            type.config.originalStockKind ==
+            notetype_proto
+                .StockNotetype_OriginalStockKind
+                .ORIGINAL_STOCK_KIND_IMAGE_OCCLUSION,
+      );
+      await storage.executeBatch(
+        "UPDATE notetypes SET name = 'Translated label' "
+        'WHERE id = ${imageOcclusion.id.value}',
+      );
+      final emptyImageOcclusion = await controller.validateNewNote(
+        imageOcclusion.id.value,
+        ['', '', '', '', ''],
+      );
+      expect(
+        (emptyImageOcclusion as NoteFieldsCheckFailure).localizedMessage,
+        'Unable to add. Either you have not added any occlusions, or the first field is empty.',
       );
 
       final fields = ['new unique front', 'back'];

@@ -478,6 +478,7 @@
   "noteEditorNoDeckMatches": "No decks match your search.",
   "noteEditorValidationError": "The note fields are invalid.",
   "noteEditorFirstFieldEmpty": "The first field is empty.",
+  "noteEditorImageOcclusionEmpty": "Unable to add. Either you have not added any occlusions, or the first field is empty.",
   "noteEditorMissingCloze": "A cloze deletion is required.",
   "noteEditorNoteTypeNotCloze": "Cloze deletions require a Cloze note type.",
   "noteEditorFieldNotCloze": "Cloze deletions must be in a Cloze field.",

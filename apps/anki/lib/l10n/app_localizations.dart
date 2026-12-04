@@ -1987,6 +1987,12 @@ abstract class AppLocalizations {
   /// **'The first field is empty.'**
   String get noteEditorFirstFieldEmpty;
 
+  /// No description provided for @noteEditorImageOcclusionEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to add. Either you have not added any occlusions, or the first field is empty.'**
+  String get noteEditorImageOcclusionEmpty;
+
   /// No description provided for @noteEditorMissingCloze.
   ///
   /// In en, this message translates to:

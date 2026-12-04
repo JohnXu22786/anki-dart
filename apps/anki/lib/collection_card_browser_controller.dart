@@ -1259,9 +1259,9 @@ final class CollectionCardBrowserController
     };
     return projectNoteFieldsCheckResult(
       status: status,
-      isImageOcclusion: false,
+      isImageOcclusion: values.single.isImageOcclusion,
       messages: NoteFieldsCheckMessages(
-        imageOcclusionEmpty: _l10n.noteEditorFirstFieldEmpty,
+        imageOcclusionEmpty: _l10n.noteEditorImageOcclusionEmpty,
         firstFieldEmpty: _l10n.noteEditorFirstFieldEmpty,
         missingCloze: _l10n.noteEditorMissingCloze,
         noteTypeNotCloze: _l10n.noteEditorNoteTypeNotCloze,

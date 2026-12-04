@@ -64,6 +64,11 @@ class Notetype {
   /// Whether this note type uses Anki Core's cloze card generation rules.
   bool get isCloze => config.kind == proto.Notetype_Config_Kind.KIND_CLOZE;
 
+  /// Whether this note type is Anki Core's stock Image Occlusion type.
+  bool get isImageOcclusion =>
+      config.originalStockKind ==
+      proto.StockNotetype_OriginalStockKind.ORIGINAL_STOCK_KIND_IMAGE_OCCLUSION;
+
   /// Field ordinals referenced through a `cloze` filter in the first
   /// question template. Field-name lookup uses Core's case-insensitive match.
   Set<int> get clozeFields {

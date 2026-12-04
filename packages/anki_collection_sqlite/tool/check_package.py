@@ -19,6 +19,9 @@ SOURCE_HASHES = {
     "rslib/src/deckconfig/mod.rs": "1b85b99ae9188b5f8d2ccb6a23930bc636f86c1a775a564cd24d1017fcebcfac",
     "rslib/src/deckconfig/update.rs": "47335026c471e4ebbb66cbde5f6eb86349d93e3565531b6acbc2a2695b35434c",
     "rslib/src/scheduler/fsrs/params.rs": "fd04b48ca637f9e197eea84de809767fade3e1a449114cc851891300b0068d29",
+    "rslib/src/scheduler/service/mod.rs": "d04e23eafc6ff287a4aa5eef5099ee6fa4012b957ffa4949b383704d3f1dd324",
+    "proto/anki/scheduler.proto": "9ebdd150185cdaccef2a7957481361b869344e573cce4dc0be77489cac7b71e3",
+    "ts/routes/deck-options/FsrsOptions.svelte": "44ee783dff0870f9e9c94c37c7797d75f0e2204cf46d20656e6a1f25f8f1df87",
     "rslib/src/config/number.rs": "06a5b67a6bd2ea71cf9e33581c557af09bf7ac57c299a6fcd306d06e9558174c",
     "rslib/src/collection/transact.rs": "116b662bac90073ef04e40f43ff60e1546c0a5b6b0219466430aba1a31ae8be0",
     "rslib/src/search/builder.rs": "0b5fe9ca6b2113849321620e31b26ba3b1f1c785237f8a7768bdd68ab8e524d2",
@@ -134,7 +137,7 @@ def main() -> int:
     manifest = {}
     for line in (ROOT / "SOURCE.sha256").read_text(encoding="utf-8").splitlines():
         match = re.fullmatch(
-            r"([0-9a-f]{64})  (rslib/src/[a-z0-9_/.]+\.(?:sql|rs)|proto/anki/[a-z0-9_/.]+\.proto|Cargo\.lock|fsrs-[0-9.]+/LICENSE|regex-syntax-[a-z0-9_.]+/src/[a-z0-9_/.]+\.rs|lib/src/[a-z0-9_/.]+\.dart)",
+            r"([0-9a-f]{64})  (rslib/src/[a-z0-9_/.]+\.(?:sql|rs)|proto/anki/[a-z0-9_/.]+\.proto|ts/[A-Za-z0-9_./-]+\.(?:svelte|ts)|Cargo\.lock|fsrs-[0-9.]+/LICENSE|regex-syntax-[a-z0-9_.]+/src/[a-z0-9_/.]+\.rs|lib/src/[a-z0-9_/.]+\.dart)",
             line,
         )
         if not match:

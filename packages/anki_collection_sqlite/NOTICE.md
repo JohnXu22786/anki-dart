@@ -396,6 +396,20 @@ disabled, inside the same transaction.
 Core source hashes are recorded in `SOURCE.sha256` and checked by
 `tool/check_package.py`.
 
+`CollectionSqliteStorage.computeCurrentPresetFsrsParametersForDeck()` independently adapts
+Core's current-preset `computeParams()` path in
+`ts/routes/deck-options/FsrsOptions.svelte`,
+`rslib/src/scheduler/fsrs/params.rs`,
+`rslib/src/scheduler/service/mod.rs`, `proto/anki/scheduler.proto`, and
+`rslib/src/deckconfig/update.rs` at the same pinned commit. It resolves the
+assigned preset for one normal deck, applies Core's custom/default search,
+cutoff, relearning-step, current-parameter retention, and optional health-check
+semantics, then returns an immutable result without persisting it. These
+source hashes are recorded in `SOURCE.sha256` and checked by
+`tool/check_package.py`. Core's editor button and unsaved-form application are
+not part of this collection operation. No upstream implementation code is
+copied.
+
 The parameter computation and evaluation compose existing ports of the pinned
 FSRS 5.2.0 crate, rather than copied upstream code. The wrapper behavior was
 checked against `src/training.rs`, `src/inference.rs`, `src/model.rs`, and

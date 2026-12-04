@@ -2177,3 +2177,26 @@ Core's current-preset `computeParams()` calculates parameters into the unsaved
 config form; its separate `computeAllParams()` commits editing and requests
 `UpdateDeckConfigsMode::ComputeAllParams`. This UI keeps those flows distinct
 and does not copy upstream implementation code.
+
+### Unit 233 — read-only current-preset FSRS computation
+
+`CollectionSqliteStorage.computeCurrentPresetFsrsParametersForDeck()` validates one exact
+normal deck ID and calculates only the FSRS parameters for that deck's assigned
+preset. It uses the configured `paramSearch`, or Core's default
+`preset:"<preset name>" -is:suspended` search, applies the preset's
+ignore-revlogs-before cutoff, and retains the current parameters when Core's
+evaluation and relearning-step guard prefer them. The relearning-step count
+includes steps accumulated before one day. The immutable result reports the
+parameters, FSRS item count, optional health-check outcome, and finished
+progress. The operation does not write deck configs, card memory state, or
+collection undo history; the all-preset optimizer remains a separate
+transactional operation.
+
+Core behavior was audited at commit
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Exact source hashes for
+`FsrsOptions.svelte`, `params.rs`, scheduler service, `scheduler.proto`, and
+`deckconfig/update.rs` are recorded in `packages/anki_collection_sqlite/SOURCE.sha256`
+and validated by the package provenance checker. The current-preset
+Deck-Options editor/button and applying computed values to its unsaved form
+remain a later UI migration gap. This implementation is an independent
+adaptation; no upstream implementation code was copied.

@@ -784,6 +784,30 @@ void main() {
     },
   );
 
+  test(
+    'reads the study time limit from legacy collection preferences',
+    () async {
+      final database = await _openLatestCollection(path);
+      final config =
+          jsonDecode(await database.queryString('SELECT conf FROM col'))
+              as Map<String, dynamic>;
+      expect(database.readLegacyCollectionConfigInt('timeLim'), isNull);
+
+      config['timeLim'] = 180;
+      await database.executeBatch(
+        "UPDATE col SET conf = '${jsonEncode(config)}'",
+      );
+      expect(database.readLegacyCollectionConfigInt('timeLim'), 180);
+
+      config['timeLim'] = '180';
+      await database.executeBatch(
+        "UPDATE col SET conf = '${jsonEncode(config)}'",
+      );
+      expect(database.readLegacyCollectionConfigInt('timeLim'), isNull);
+      await database.close();
+    },
+  );
+
   test('source callbacks create localized defaults and reopen unchanged', () async {
     final database = await CollectionSqliteStorage.open(
       driver: _nativeDriver,

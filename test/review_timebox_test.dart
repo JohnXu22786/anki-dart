@@ -103,6 +103,29 @@ void main() {
       expect(reads, 6);
     });
 
+    test(
+      'a committed-answer counter can advance without counting failures',
+      () {
+        var now = 100;
+        var answers = 0;
+        final tracker = ReviewTimeboxTracker(
+          intTimeSeconds: () => now,
+          timeboxSeconds: () => 10,
+          numberOfAnswersRecorded: () => answers,
+        );
+        tracker.startTimebox();
+
+        // The adapter advances this only after answer persistence succeeds.
+        answers++;
+        now = 111;
+        final reached = tracker.timeboxReached();
+        expect(reached?.reps, 1);
+
+        now = 122;
+        expect(tracker.timeboxReached()?.reps, 0);
+      },
+    );
+
     test('negative limits and a backward clock keep the strict comparison', () {
       var now = 100;
       var limit = -1;

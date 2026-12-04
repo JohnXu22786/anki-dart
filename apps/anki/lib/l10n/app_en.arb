@@ -400,6 +400,19 @@
   "reviewerEasy": "Easy",
   "reviewerNoCards": "No cards are available to study in this deck.",
   "reviewerActionFailed": "The review action could not be completed.",
+  "reviewerTimeboxTitle": "Timebox reached",
+  "reviewerTimeboxBody": "You have studied {reps} cards in {minutes} {minuteUnit}.",
+  "@reviewerTimeboxBody": {
+    "placeholders": {
+      "reps": { "type": "int" },
+      "minutes": { "type": "int" },
+      "minuteUnit": { "type": "String" }
+    }
+  },
+  "reviewerTimeboxMinute": "minute",
+  "reviewerTimeboxMinutes": "minutes",
+  "reviewerTimeboxContinue": "Continue",
+  "reviewerTimeboxFinish": "Finish",
   "backToDecks": "Back to decks",
   "back": "Back",
   "browserPreviewLoadFailed": "This preview could not be loaded. The card or collection may have changed.",

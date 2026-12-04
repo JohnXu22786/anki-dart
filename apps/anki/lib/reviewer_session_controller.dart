@@ -27,6 +27,8 @@ import 'package:anki_dart/anki_dart.dart'
         ReviewScheduler,
         ReviewSession,
         ReviewSessionPhase,
+        ReviewTimeboxReached,
+        ReviewTimeboxTracker,
         CardReviewTimer;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
@@ -181,6 +183,7 @@ abstract interface class ReviewerSessionController implements Listenable {
   ReviewQueueState<Int64>? get current;
   bool get hasVisibleAnswerTimer;
   String get answerTimerText;
+  ReviewTimeboxReached? get timeboxReached;
   Object? get error;
   bool get isBusy;
 
@@ -188,6 +191,7 @@ abstract interface class ReviewerSessionController implements Listenable {
   Future<void> retry();
   Future<void> showAnswer();
   Future<void> answerCard(ReviewRating rating);
+  Future<void> continueAfterTimebox();
   void pauseAnswerTimer();
   void resumeAnswerTimer();
   void clearError();
@@ -227,6 +231,9 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   String get answerTimerText => ReviewerAnswerTimer.formatElapsedAnswerTime(
     _timerSource?.answerTimerDisplayElapsedMilliseconds ?? 0,
   );
+
+  @override
+  ReviewTimeboxReached? get timeboxReached => _session.timeboxReached;
 
   @override
   Object? get error => _error;
@@ -274,6 +281,10 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   });
 
   @override
+  Future<void> continueAfterTimebox() =>
+      _perform(_session.continueAfterTimebox);
+
+  @override
   void pauseAnswerTimer() => _timerSource?.pauseAnswerTimer();
 
   @override
@@ -312,8 +323,17 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
 /// Collection-backed implementation shared by every Flutter target.
 final class CollectionReviewerSessionController
     extends ReviewSessionControllerAdapter {
-  CollectionReviewerSessionController(this.collections, this.deckId)
-    : super(_CollectionReviewScheduler(collections, deckId));
+  CollectionReviewerSessionController(
+    this.collections,
+    this.deckId, {
+    int Function()? timeboxTimeNowMilliseconds,
+  }) : super(
+         _CollectionReviewScheduler(
+           collections,
+           deckId,
+           timeboxTimeNowMilliseconds: timeboxTimeNowMilliseconds,
+         ),
+       );
 
   final CollectionRuntime collections;
   final Int64 deckId;
@@ -321,16 +341,64 @@ final class CollectionReviewerSessionController
 
 final class _CollectionReviewScheduler
     implements ReviewScheduler<Int64>, ReviewerAnswerTimerSource {
-  _CollectionReviewScheduler(this.collections, this.deckId);
+  _CollectionReviewScheduler(
+    this.collections,
+    this.deckId, {
+    int Function()? timeboxTimeNowMilliseconds,
+  }) : _providedTimeboxTimeNowMilliseconds = timeboxTimeNowMilliseconds;
 
   final CollectionRuntime collections;
   final Int64 deckId;
+  final Stopwatch _monotonicClock = Stopwatch()..start();
+  final int Function()? _providedTimeboxTimeNowMilliseconds;
+  int _activeMilliseconds = 0;
+  int? _timeboxClockStartedAt;
+  int _answersRecorded = 0;
+  bool _timeboxStarted = false;
+  late final ReviewTimeboxTracker _timeboxTracker = ReviewTimeboxTracker(
+    intTimeSeconds: () => _activeTimeMilliseconds() ~/ 1000,
+    timeboxSeconds: () =>
+        _storage.readLegacyCollectionConfigInt('timeLim') ?? 0,
+    numberOfAnswersRecorded: () => _answersRecorded,
+  );
   CollectionReviewQueue? _queue;
   List<({Int64 id, ReviewQueueKind kind})> _cards = const [];
   int _nextIndex = 0;
   ReviewerAnswerTimer? _cardTimer;
   bool _stopTimerOnAnswer = false;
   bool _lifecyclePaused = false;
+
+  int _timeNowMilliseconds() =>
+      _providedTimeboxTimeNowMilliseconds?.call() ??
+      _monotonicClock.elapsedMilliseconds;
+
+  int _activeTimeMilliseconds() {
+    final startedAt = _timeboxClockStartedAt;
+    if (startedAt == null) return _activeMilliseconds;
+    return _activeMilliseconds + _timeNowMilliseconds() - startedAt;
+  }
+
+  void _startTimeboxIfNeeded() {
+    if (_timeboxStarted) return;
+    _timeboxStarted = true;
+    if (!_lifecyclePaused) {
+      _timeboxClockStartedAt = _timeNowMilliseconds();
+    }
+    _timeboxTracker.startTimebox();
+  }
+
+  void _pauseTimebox() {
+    final startedAt = _timeboxClockStartedAt;
+    if (startedAt == null) return;
+    _activeMilliseconds += _timeNowMilliseconds() - startedAt;
+    _timeboxClockStartedAt = null;
+  }
+
+  void _resumeTimebox() {
+    if (_timeboxStarted && _timeboxClockStartedAt == null) {
+      _timeboxClockStartedAt = _timeNowMilliseconds();
+    }
+  }
 
   @override
   bool get hasVisibleAnswerTimer => _cardTimer?.isVisible ?? false;
@@ -347,12 +415,14 @@ final class _CollectionReviewScheduler
   void pauseAnswerTimer() {
     _lifecyclePaused = true;
     _cardTimer?.pause();
+    _pauseTimebox();
   }
 
   @override
   void resumeAnswerTimer() {
     _lifecyclePaused = false;
     _cardTimer?.resume();
+    _resumeTimebox();
   }
 
   @override
@@ -376,6 +446,7 @@ final class _CollectionReviewScheduler
 
   @override
   Future<ReviewQueueState<Int64>?> currentQueueState() async {
+    _startTimeboxIfNeeded();
     final queue = await _loadQueueIfNeeded();
     if (_nextIndex >= _cards.length) return null;
     final selected = _cards[_nextIndex];
@@ -420,6 +491,16 @@ final class _CollectionReviewScheduler
       ),
       activeQueue: selected.kind,
     );
+    final reached = _timeboxTracker.timeboxReached();
+    if (reached != null) {
+      return ReviewQueueState<Int64>(
+        card: state.card,
+        schedulingSnapshot: state.schedulingSnapshot,
+        counts: state.counts,
+        activeQueue: state.activeQueue,
+        timeboxReached: reached,
+      );
+    }
     _nextIndex++;
     _lastState = state;
     final timerConfiguration = reviewerAnswerTimerConfigurationForCard(
@@ -458,6 +539,7 @@ final class _CollectionReviewScheduler
       answerTiming: storage.answerTimingForNow(),
       loadBalancerContext: queue.loadBalancer,
     );
+    _answersRecorded++;
     // Invalidate only after the transactional answer succeeds. The session
     // loads the rebuilt queue after this method returns, so a transient queue
     // read failure cannot leave the answered card active for a duplicate retry.

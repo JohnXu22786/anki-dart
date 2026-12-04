@@ -691,6 +691,16 @@ final class CollectionSqliteStorage
     return _decodeJsonValue(rows.single['val']);
   }
 
+  /// Reads an integer from the legacy collection-level `col.conf` object.
+  ///
+  /// AnkiDroid's `Preferences.reviewing.timeLimitSecs` is stored as the
+  /// scheduler's `timeLim` value in this object by the collection runtime.
+  int? readLegacyCollectionConfigInt(String key) {
+    final row = _database.select('SELECT conf FROM col').single;
+    final config = _decodeJsonObjectOrEmpty(row['conf']);
+    return _optionalJsonInt(config[key]);
+  }
+
   /// Reads an integer config value without routing it through a JS number.
   Int64? readCollectionConfigInt64(String key) => _readConfigInt64(key);
 

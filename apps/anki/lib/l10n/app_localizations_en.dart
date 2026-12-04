@@ -836,6 +836,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'The review action could not be completed.';
 
   @override
+  String get reviewerTimeboxTitle => 'Timebox reached';
+
+  @override
+  String reviewerTimeboxBody(int reps, int minutes, String minuteUnit) {
+    return 'You have studied $reps cards in $minutes $minuteUnit.';
+  }
+
+  @override
+  String get reviewerTimeboxMinute => 'minute';
+
+  @override
+  String get reviewerTimeboxMinutes => 'minutes';
+
+  @override
+  String get reviewerTimeboxContinue => 'Continue';
+
+  @override
+  String get reviewerTimeboxFinish => 'Finish';
+
+  @override
   String get backToDecks => 'Back to decks';
 
   @override

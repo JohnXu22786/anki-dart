@@ -1579,6 +1579,42 @@ abstract class AppLocalizations {
   /// **'The review action could not be completed.'**
   String get reviewerActionFailed;
 
+  /// No description provided for @reviewerTimeboxTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Timebox reached'**
+  String get reviewerTimeboxTitle;
+
+  /// No description provided for @reviewerTimeboxBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You have studied {reps} cards in {minutes} {minuteUnit}.'**
+  String reviewerTimeboxBody(int reps, int minutes, String minuteUnit);
+
+  /// No description provided for @reviewerTimeboxMinute.
+  ///
+  /// In en, this message translates to:
+  /// **'minute'**
+  String get reviewerTimeboxMinute;
+
+  /// No description provided for @reviewerTimeboxMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'minutes'**
+  String get reviewerTimeboxMinutes;
+
+  /// No description provided for @reviewerTimeboxContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get reviewerTimeboxContinue;
+
+  /// No description provided for @reviewerTimeboxFinish.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish'**
+  String get reviewerTimeboxFinish;
+
   /// No description provided for @backToDecks.
   ///
   /// In en, this message translates to:

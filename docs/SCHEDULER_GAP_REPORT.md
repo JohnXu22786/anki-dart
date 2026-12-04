@@ -1899,8 +1899,21 @@ and `apps/anki/ANKIDROID_UPSTREAM.md`.
 
 ### Unit 228 — learn-ahead due waiting
 
-Learn-ahead entries are still presented immediately after the main queue
-empties; source-ordered delay scheduling until their due time remains open.
+No implementation gap: this proposed delay would change the pinned Core and
+AnkiDroid behavior. Core's `intraday_ahead_iter()` selects intraday-learning
+entries that can be shown after the main queue empties; `CardQueues::iter()`
+orders due-now learning, the main queue, then learn-ahead entries. AnkiDroid's
+`Scheduler.currentQueueState()` returns the first queued card without waiting
+for its due timestamp; `ReviewerViewModel.updateCurrentCard()` then presents
+that card. The existing Flutter queue projection follows this ordering. A
+due-time wait is therefore not part of this migration.
+
+The audit used AnkiDroid 2.25.3 commit
+`d9bf072f814a0c37d30a694192593b31ff2df875` and Core commit
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Pinned source hashes are already
+recorded in `apps/anki/ANKIDROID_SOURCE.sha256` and
+`packages/anki_collection_sqlite/SOURCE.sha256`; the inspected adjacent
+`ReviewerViewModelTest.kt` contains no learn-ahead waiting case.
 
 ### Unit 229 — Reviewer video playback
 
@@ -1928,9 +1941,10 @@ AnkiDroid behavior was audited at commit
 hashes are recorded in `apps/anki/ANKIDROID_SOURCE.sha256`. The implementation
 is an independent adaptation; no upstream code was copied.
 
-The study Timebox dialog and expiry tracker, media/audio, gestures and keyboard
-controls, and learn-ahead delay scheduling remain explicit Reviewer follow-up
-gaps.
+The study Timebox dialog and expiry tracker, media/audio, and gestures and
+keyboard controls remain explicit Reviewer follow-up gaps. Learn-ahead delay
+scheduling was removed from this list after verifying it would conflict with
+the pinned queue and Reviewer behavior.
 
 ### Unit 222 — collection-backed Reviewer screen
 
@@ -1942,7 +1956,8 @@ already-built filtered queue, renders question and answer HTML with the shared
 after persistence succeeds, then rebuilds from stored collection state so
 remaining cards and any rescheduled card follow the current queue projection.
 Queue consumption presents due-now learning before the ordered main queue and
-learn-ahead entries after the main queue is empty. Empty and finished sessions
+learn-ahead entries after the main queue is empty, matching pinned Core and
+AnkiDroid behavior. Empty and finished sessions
 have a localized return action to Deck Picker.
 
 This closes the first end-to-end study path across Flutter targets. At that
@@ -1950,8 +1965,8 @@ stage, reviewer answer-time display, timebox dialogs, media/audio, gestures and
 keyboard controls remained separate. The controller recorded elapsed question
 time for Core's `millisecondsTaken` answer field in milliseconds; the
 collection applies the deck-configured `capAnswerTimeToSecs` cap before
-recording stats. Learn-ahead cards are presented as soon as the main queue is
-exhausted rather than waiting for their scheduled delay. Card-queue timing,
+recording stats. Learn-ahead cards are presented when the main queue is
+exhausted, as specified by the pinned queue projection. Card-queue timing,
 review-state display details and future Reviewer controls remain follow-up
 gaps.
 

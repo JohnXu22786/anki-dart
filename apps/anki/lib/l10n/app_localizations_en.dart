@@ -806,6 +806,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browserPreviewTitle => 'Card Preview';
 
   @override
+  String get reviewerTitle => 'Review';
+
+  @override
+  String get reviewerShowAnswer => 'Show answer';
+
+  @override
+  String get reviewerAgain => 'Again';
+
+  @override
+  String get reviewerHard => 'Hard';
+
+  @override
+  String get reviewerGood => 'Good';
+
+  @override
+  String get reviewerEasy => 'Easy';
+
+  @override
+  String get reviewerNoCards => 'No cards are available to study in this deck.';
+
+  @override
+  String get reviewerActionFailed =>
+      'The review action could not be completed.';
+
+  @override
+  String get backToDecks => 'Back to decks';
+
+  @override
+  String get back => 'Back';
+
+  @override
   String get browserPreviewLoadFailed =>
       'This preview could not be loaded. The card or collection may have changed.';
 

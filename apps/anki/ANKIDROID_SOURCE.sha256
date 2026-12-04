@@ -18,6 +18,11 @@ e8146c9da9753bd43181ed2dcb877030d2e1e5c0973fa7b2b5ced62aa72f2126  AnkiDroid/src/
 a6ce7314b1306eb25e092e83caa4781795b0fba9c8b5bf8a6a63eb6ef29a0268  libanki/src/main/java/com/ichi2/anki/libanki/Note.kt
 2f134af8e03d9c967818a73dccd48d46ee43fd5d850ed84b2b81aeb545120371  anki-common/src/main/kotlin/com/ichi2/anki/common/utils/ext/Config.kt
 
+# AnkiDroid 2.25.3 Reviewer screen and scheduler queue lifecycle, d9bf072f814a0c37d30a694192593b31ff2df875
+5851cdf81d417bcdee74d7ceab1157e6516d8bb976ac834f56448739c1106861  AnkiDroid/src/main/java/com/ichi2/anki/ui/windows/reviewer/ReviewerViewModel.kt
+9cc50a229c693357569c90b06edaf4588ac3e67aa2dae238e78fc97b44bc896f  AnkiDroid/src/main/java/com/ichi2/anki/ui/windows/reviewer/ReviewerFragment.kt
+026afc6f75327add608cf4cef6183292b994f02432e17460b008150365e591a8  libanki/src/main/java/com/ichi2/anki/libanki/sched/Scheduler.kt
+
 # Anki Core, e64c6b1aee3e8d668fb8bbe084beada8e070d985
 877e18ef2ddcc497a91fca0c2a84d2f22658f09582d8c7f2ba1f03ca2d4ba73c  rslib/src/storage/sqlite.rs
 a2f5175e8dcff92c01bfc09ed30f0e085253b8de01be6769019e505f5704ae15  rslib/src/notetype/stock.rs

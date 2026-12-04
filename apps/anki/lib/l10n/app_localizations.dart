@@ -1525,6 +1525,66 @@ abstract class AppLocalizations {
   /// **'Card Preview'**
   String get browserPreviewTitle;
 
+  /// No description provided for @reviewerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get reviewerTitle;
+
+  /// No description provided for @reviewerShowAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Show answer'**
+  String get reviewerShowAnswer;
+
+  /// No description provided for @reviewerAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Again'**
+  String get reviewerAgain;
+
+  /// No description provided for @reviewerHard.
+  ///
+  /// In en, this message translates to:
+  /// **'Hard'**
+  String get reviewerHard;
+
+  /// No description provided for @reviewerGood.
+  ///
+  /// In en, this message translates to:
+  /// **'Good'**
+  String get reviewerGood;
+
+  /// No description provided for @reviewerEasy.
+  ///
+  /// In en, this message translates to:
+  /// **'Easy'**
+  String get reviewerEasy;
+
+  /// No description provided for @reviewerNoCards.
+  ///
+  /// In en, this message translates to:
+  /// **'No cards are available to study in this deck.'**
+  String get reviewerNoCards;
+
+  /// No description provided for @reviewerActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The review action could not be completed.'**
+  String get reviewerActionFailed;
+
+  /// No description provided for @backToDecks.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to decks'**
+  String get backToDecks;
+
+  /// No description provided for @back.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get back;
+
   /// No description provided for @browserPreviewLoadFailed.
   ///
   /// In en, this message translates to:

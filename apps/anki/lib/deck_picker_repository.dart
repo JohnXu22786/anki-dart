@@ -33,6 +33,7 @@ import 'custom_study_review_ahead_request.dart';
 import 'custom_study_forgotten_cards_request.dart';
 import 'custom_study_preview_new_cards_request.dart';
 import 'deck_picker_screen.dart';
+import 'reviewer_session_controller.dart';
 import 'note_editor_screen.dart';
 import 'text_export_delivery.dart';
 
@@ -48,6 +49,7 @@ final class CollectionDeckPickerRepository
         DeckPickerRepository,
         DeckPickerNewNotePortProvider,
         DeckPickerExactBrowseDeckProvider,
+        DeckPickerExactStudyProvider,
         DeckPickerExportDeckProvider,
         DeckPickerRenameProvider,
         DeckPickerCreateSubdeckProvider,
@@ -219,7 +221,28 @@ final class CollectionDeckPickerRepository
 
   @override
   Future<void> study(int deckId) async {
-    throw UnsupportedError('The Reviewer screen is not implemented yet.');
+    throw UnsupportedError('Study requires the exact deck selection.');
+  }
+
+  @override
+  Int64? get currentStudyDeckId {
+    final storage = collections.storage;
+    if (storage == null || !collections.isInitialized) return null;
+    final id = storage.currentDeckId;
+    return storage.decks.getDeck(id) == null ? null : id;
+  }
+
+  @override
+  Future<void> selectStudyDeck(DeckPickerDeck deck) =>
+      _storage.selectDeck(deck.exactId ?? Int64(deck.id));
+
+  @override
+  ReviewerSessionController createReviewSession(DeckPickerDeck deck) {
+    final id = deck.exactId ?? Int64(deck.id);
+    if (_storage.decks.getDeck(id) == null) {
+      throw StateError('deck not found: $id');
+    }
+    return CollectionReviewerSessionController(collections, id);
   }
 
   @override

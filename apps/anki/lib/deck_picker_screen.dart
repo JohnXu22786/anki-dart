@@ -26,6 +26,8 @@ import 'text_export_ready_dialog.dart';
 import 'note_editor_screen.dart';
 import 'deck_description_editor.dart';
 import 'deck_options_editor.dart';
+import 'reviewer_screen.dart';
+import 'reviewer_session_controller.dart';
 
 /// Deck tree and due counts projected by the collection host for display.
 final class DeckPickerDeck {
@@ -153,6 +155,13 @@ abstract interface class DeckPickerDatabaseCheckProvider {
 /// Optional source route that selects a deck without narrowing its 64-bit ID.
 abstract interface class DeckPickerExactBrowseDeckProvider {
   Future<void> selectDeckForBrowse(DeckPickerDeck deck);
+}
+
+/// Opens a study session while retaining the source deck's exact 64-bit ID.
+abstract interface class DeckPickerExactStudyProvider {
+  Int64? get currentStudyDeckId;
+  Future<void> selectStudyDeck(DeckPickerDeck deck);
+  ReviewerSessionController createReviewSession(DeckPickerDeck deck);
 }
 
 /// Platform-neutral export request route; the host owns export execution.
@@ -405,7 +414,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   late Future<List<DeckPickerDeck>> _load;
   final _filterController = TextEditingController();
   final _searchFocusNode = FocusNode();
-  int? _selectedId;
+  Int64? _selectedExactId;
   final RestorableStringN _customStudyDeckId = RestorableStringN(null);
   final RestorableStringN _customStudyStage = RestorableStringN(null);
   final RestorableInt _customStudyCardStateIndex = RestorableInt(-1);
@@ -447,7 +456,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   @override
   void initState() {
     super.initState();
-    _selectedId = widget.repository.currentDeckId;
+    _selectedExactId = _currentStudyDeckId();
     _load = _requestDecks();
   }
 
@@ -457,7 +466,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     if (oldWidget.repository != widget.repository) {
       _selectionGeneration++;
       _selectionTail = Future<void>.value();
-      _selectedId = widget.repository.currentDeckId;
+      _selectedExactId = _currentStudyDeckId();
       _load = _requestDecks();
     }
   }
@@ -503,10 +512,15 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
             _loadedDecks = decks;
             _hasSearchableDeckList = _countDecks(decks) >= 10;
             final hostSelectedId = widget.repository.currentDeckId;
-            _selectedId =
-                hostSelectedId != null && _containsDeckId(decks, hostSelectedId)
-                ? hostSelectedId
-                : null;
+            final hostSelectedExactId = _currentStudyDeckId();
+            final selectedDeck = hostSelectedExactId == null
+                ? (hostSelectedId == null
+                      ? null
+                      : _findDeckByProjectedId(decks, hostSelectedId))
+                : _findDeck(decks, hostSelectedExactId);
+            _selectedExactId = selectedDeck == null
+                ? null
+                : selectedDeck.exactId ?? Int64(selectedDeck.id);
           });
         }
       },
@@ -798,7 +812,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
             );
             final visible = tree.filterAndFlattenDisplay(
               DeckFilters.create(_filter),
-              selectedDeckId: _selectedId ?? -1,
+              selectedDeckId: _selectedDisplayId(deckIndex) ?? -1,
             );
             if (visible.isEmpty) {
               return _MessageState(
@@ -825,7 +839,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                             ],
                           ),
                         ),
-                        if (_selectedId != null)
+                        if (_selectedExactId != null)
                           SafeArea(
                             top: false,
                             child: Padding(
@@ -839,8 +853,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                                 width: wide ? 320 : double.infinity,
                                 child: FilledButton.icon(
                                   key: const ValueKey('deck-study-selected'),
-                                  onPressed: () => _invoke(
-                                    () => widget.repository.study(_selectedId!),
+                                  onPressed: () => _studyDeck(
+                                    _findDeck(decks, _selectedExactId!)!,
                                   ),
                                   icon: const Icon(Icons.play_arrow),
                                   label: Text(s.study),
@@ -897,7 +911,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     AppLocalizations s,
   ) {
     final label = row.lastDeckNameComponent;
-    final selected = _selectedId == deck.id;
+    final selected = _selectedExactId == (deck.exactId ?? Int64(deck.id));
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 500;
@@ -925,7 +939,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
               const SizedBox(width: 40),
             Expanded(
               child: InkWell(
-                onTap: () => _selectDeck(deck.id),
+                onTap: () => _selectDeck(deck),
                 onSecondaryTapDown: (_) => _showDeckActions(deck, s),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
@@ -977,7 +991,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
             IconButton(
               key: ValueKey('deck-study-${deck.id}'),
               tooltip: s.studyDeck(label),
-              onPressed: () => _invoke(() => widget.repository.study(deck.id)),
+              onPressed: () => _studyDeck(deck),
               icon: const Icon(Icons.play_arrow),
             ),
             IconButton(
@@ -2079,6 +2093,36 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     }
   }
 
+  Future<void> _studyDeck(DeckPickerDeck deck) async {
+    setState(() => _showAddActions = false);
+    final repository = widget.repository;
+    if (repository is! DeckPickerExactStudyProvider) {
+      await _invoke(() => repository.study(deck.id));
+      return;
+    }
+
+    final studyProvider = repository as DeckPickerExactStudyProvider;
+    ReviewerSessionController? session;
+    try {
+      session = studyProvider.createReviewSession(deck);
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => ReviewerScreen(controller: session!),
+        ),
+      );
+      if (mounted) _reload();
+    } on Object {
+      session?.dispose();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context)!.deckActionFailed),
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _invoke(
     Future<void> Function() action, {
     bool reloadOnError = false,
@@ -2324,20 +2368,53 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     }
   }
 
-  Future<void> _selectDeck(int deckId) async {
+  Int64? _currentStudyDeckId() {
+    final repository = widget.repository;
+    if (repository is DeckPickerExactStudyProvider) {
+      return (repository as DeckPickerExactStudyProvider).currentStudyDeckId;
+    }
+    final id = repository.currentDeckId;
+    return id == null ? null : Int64(id);
+  }
+
+  int? _selectedDisplayId(Map<int, DeckPickerDeck> deckIndex) {
+    final exactId = _selectedExactId;
+    if (exactId == null) return null;
+    for (final entry in deckIndex.entries) {
+      if ((entry.value.exactId ?? Int64(entry.value.id)) == exactId) {
+        return entry.key;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _selectDeck(DeckPickerDeck deck) async {
     final selectionGeneration = ++_selectionGeneration;
     final generation = _loadGeneration;
     final repository = widget.repository;
-    final selection = _selectionTail.then((_) => repository.selectDeck(deckId));
+    final exactStudyProvider = repository is DeckPickerExactStudyProvider
+        ? repository as DeckPickerExactStudyProvider
+        : null;
+    final exactId = deck.exactId ?? Int64(deck.id);
+    final selection = _selectionTail.then(
+      (_) => exactStudyProvider == null
+          ? repository.selectDeck(deck.id)
+          : exactStudyProvider.selectStudyDeck(deck),
+    );
     _selectionTail = selection.catchError((Object _) {});
     try {
       await selection;
       if (mounted && selectionGeneration == _selectionGeneration) {
-        final selectedId = generation == _loadGeneration
-            ? deckId
-            : widget.repository.currentDeckId;
-        if (selectedId != null && _containsDeckId(_loadedDecks, selectedId)) {
-          setState(() => _selectedId = selectedId);
+        final selectedExactId = generation == _loadGeneration
+            ? exactId
+            : _currentStudyDeckId();
+        final selectedDeck = selectedExactId == null
+            ? null
+            : _findDeck(_loadedDecks, selectedExactId);
+        if (selectedDeck != null) {
+          setState(() {
+            _selectedExactId = selectedExactId;
+          });
         }
       }
     } on Object {
@@ -2669,8 +2746,14 @@ final class _FilteredDeckOptionsScreenState
 int _countDecks(Iterable<DeckPickerDeck> decks) =>
     decks.fold(0, (count, deck) => count + 1 + _countDecks(deck.children));
 
-bool _containsDeckId(Iterable<DeckPickerDeck> decks, int id) =>
-    decks.any((deck) => deck.id == id || _containsDeckId(deck.children, id));
+DeckPickerDeck? _findDeckByProjectedId(Iterable<DeckPickerDeck> decks, int id) {
+  for (final deck in decks) {
+    if (deck.id == id) return deck;
+    final child = _findDeckByProjectedId(deck.children, id);
+    if (child != null) return child;
+  }
+  return null;
+}
 
 DeckPickerDeck? _findDeck(Iterable<DeckPickerDeck> decks, Int64 exactId) {
   for (final deck in decks) {
@@ -2758,9 +2841,12 @@ DeckNode _toDeckNode(
   int depth,
   Map<int, DeckPickerDeck> deckIndex,
 ) {
-  deckIndex[deck.id] = deck;
+  // The tree model uses Dart int keys, which are not exact for all IDs on Web.
+  // These projection-only keys keep row lookup unique; actions use deck IDs.
+  final displayId = deckIndex.length + 1;
+  deckIndex[displayId] = deck;
   return DeckNode(
-    did: deck.id,
+    did: displayId,
     fullDeckName: deck.name,
     depth: depth,
     collapsed: deck.collapsed,

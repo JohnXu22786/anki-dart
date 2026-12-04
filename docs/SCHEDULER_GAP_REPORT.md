@@ -1849,6 +1849,37 @@ The source is FSRS 5.2.0 (`training.rs` SHA-256
 `9d69b14b82145f1c562d355dcfdcda56ec9da7b6e9da69db1c5ab4c12645214f`; crate
 SHA-256 `cab5f80c16d1d07e492a6828478ecb9f379f142ba6f19fa3b7955edd180ddc2e`).
 
+### Unit 222 — collection-backed Reviewer screen
+
+Deck Picker Study now opens a shared Flutter Reviewer session using the exact
+selected `Int64` deck ID. The controller reads the existing normal or
+already-built filtered queue, renders question and answer HTML with the shared
+`BrowserCardTemplateRenderer`, and uses the collection's transactional
+`answerCard()` operation for Again, Hard, Good, and Easy. It advances only
+after persistence succeeds, then rebuilds from stored collection state so
+remaining cards and any rescheduled card follow the current queue projection.
+Queue consumption presents due-now learning before the ordered main queue and
+learn-ahead entries after the main queue is empty. Empty and finished sessions
+have a localized return action to Deck Picker.
+
+This closes the first end-to-end study path across Flutter targets. Reviewer
+answer-time display and timebox dialogs, media/audio, gestures and keyboard
+controls remain separate. The controller still records elapsed question time
+for Core's `millisecondsTaken` answer field in milliseconds; the collection
+applies the deck-configured `capAnswerTimeToSecs` cap before recording stats. Because timers are excluded from this unit, learn-ahead cards
+are presented as soon as the main queue is exhausted rather than waiting for
+their scheduled delay. Card-queue timing, review-state display details and
+future Reviewer controls should be tracked as follow-up gaps.
+
+The Reviewer lifecycle source is AnkiDroid 2.25.3 commit
+`d9bf072f814a0c37d30a694192593b31ff2df875`; the queue model is Core commit
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Exact hashes for
+`ReviewerViewModel.kt`, `ReviewerFragment.kt`, `Scheduler.kt`, Core's `queue/`
+files, and scheduler answering service are recorded in
+`apps/anki/ANKIDROID_SOURCE.sha256` and
+`packages/anki_collection_sqlite/SOURCE.sha256`. No upstream implementation
+code is copied.
+
 ### Unit 218 — collection-backed active review queue assembly
 
 `CollectionSqliteStorage.buildReviewQueue()` resolves a selected normal root

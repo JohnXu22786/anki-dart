@@ -10,6 +10,55 @@ import 'package:anki_dart/deck_picker.dart'
 
 import 'text_export_delivery.dart';
 
+/// Collection-export arguments mapped from the Deck Picker's APKG controls.
+final class DeckPickerApkgExportRequest {
+  const DeckPickerApkgExportRequest({
+    required this.limit,
+    required this.options,
+  });
+
+  final ApkgExportLimit? limit;
+  final ApkgExportOptions options;
+}
+
+DeckPickerApkgExportRequest mapDeckPickerApkgExportRequest(
+  DeckPickerExportDeckRequest request,
+) {
+  if (request.format != DeckPickerExportFormat.apkg) {
+    throw ArgumentError.value(
+      request.format,
+      'request.format',
+      'not an APKG export',
+    );
+  }
+  return DeckPickerApkgExportRequest(
+    limit: request.deckId == null
+        ? null
+        : ApkgExportLimit(deckId: request.deckId),
+    options: ApkgExportOptions(
+      withScheduling: request.includeScheduling,
+      withDeckConfigs: request.includeDeckConfigs,
+      withMedia: request.includeMedia,
+      legacy: request.includeLegacy,
+    ),
+  );
+}
+
+Future<Uint8List> generateDeckPickerApkgExport(
+  CollectionSqliteStorage storage,
+  DeckPickerExportDeckRequest request,
+) {
+  final mapped = mapDeckPickerApkgExportRequest(request);
+  return storage.exportApkg(limit: mapped.limit, options: mapped.options);
+}
+
+TextExportArtifact createDeckPickerApkgExportArtifact(Uint8List bytes) =>
+    TextExportArtifact(
+      fileName: 'deck.apkg',
+      mimeType: 'application/apkg',
+      bytes: bytes,
+    );
+
 /// Executes the collection-backed portion of a typed Deck Picker text export.
 /// The result is memory text; callers still own the platform file destination.
 Future<CollectionTextExportResult> generateDeckPickerTextExport(

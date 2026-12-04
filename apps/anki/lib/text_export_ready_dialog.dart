@@ -43,6 +43,14 @@ final class _TextExportReadyDialogState extends State<TextExportReadyDialog> {
           () => _error = AppLocalizations.of(context)!.exportShareTooLarge,
         );
       }
+    } on TextExportBinaryShareUnsupportedException {
+      if (mounted) {
+        setState(
+          () =>
+              _error = AppLocalizations.of(context)!
+                  .exportBinaryShareUnsupported,
+        );
+      }
     } on Object {
       if (mounted) {
         setState(

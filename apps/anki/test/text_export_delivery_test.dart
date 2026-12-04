@@ -146,6 +146,27 @@ void main() {
   });
 
   test(
+    'pending store restores APKG bytes and delivery metadata exactly',
+    () async {
+      final factory = newDatabaseFactoryMemory();
+      Future<Database> openDatabase() => factory.openDatabase('binary');
+      final store = PendingTextExportStore(openDatabase: openDatabase);
+      final artifact = createDeckPickerApkgExportArtifact(
+        Uint8List.fromList([0x50, 0x4b, 0x03, 0x04, 0, 0xff, 0x80]),
+      );
+
+      final id = await store.put(artifact);
+      final restored = await PendingTextExportStore(openDatabase: openDatabase)
+          .get(id);
+
+      expect(restored?.fileName, artifact.fileName);
+      expect(restored?.mimeType, artifact.mimeType);
+      expect(restored?.bytes, artifact.bytes);
+      expect(restored?.text, isNull);
+    },
+  );
+
+  test(
     'pending store prunes stale records and enforces aggregate size',
     () async {
       final factory = newDatabaseFactoryMemory();
@@ -223,6 +244,19 @@ void main() {
     },
   );
 
+  test('Save as preserves APKG extension and package bytes', () async {
+    final writer = _FakeFileSaveAs()..result = 'Downloads/deck.apkg';
+    final delivery = PlatformTextExportDelivery(fileSaveAs: writer);
+    final artifact = createDeckPickerApkgExportArtifact(
+      Uint8List.fromList([0x50, 0x4b, 0, 0xff]),
+    );
+
+    expect(await delivery.save(artifact), isTrue);
+    expect(writer.fileName, 'deck.apkg');
+    expect(writer.bytes, artifact.bytes);
+    expect(writer.mimeType, 'application/apkg');
+  });
+
   test(
     'Linux Share sends the export text through its supported mail intent',
     () async {
@@ -239,6 +273,30 @@ void main() {
       expect(sent?.files, isNull);
       expect(sent?.text, 'field\n');
       expect(sent?.subject, 'notes.txt');
+    },
+  );
+
+  test(
+    'Linux Share refuses binary files without opening a mail composer',
+    () async {
+      var shareCalls = 0;
+      final delivery = PlatformTextExportDelivery(
+        isLinux: () => true,
+        shareRequest: (_) async {
+          shareCalls++;
+          return ShareResult.unavailable;
+        },
+      );
+
+      await expectLater(
+        delivery.share(
+          createDeckPickerApkgExportArtifact(
+            Uint8List.fromList([0x50, 0x4b, 0, 0xff]),
+          ),
+        ),
+        throwsA(isA<TextExportBinaryShareUnsupportedException>()),
+      );
+      expect(shareCalls, 0);
     },
   );
 }

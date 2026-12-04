@@ -18,13 +18,14 @@ final class TextExportArtifact {
   TextExportArtifact({
     required this.fileName,
     required Uint8List bytes,
-    required this.text,
+    this.text,
+    this.mimeType = 'text/plain',
   }) : bytes = List<int>.unmodifiable(bytes);
 
   final String fileName;
   final List<int> bytes;
-  final String text;
-  String get mimeType => 'text/plain';
+  final String? text;
+  final String mimeType;
 
   XFile toXFile() => XFile.fromData(
     Uint8List.fromList(bytes),
@@ -56,13 +57,20 @@ final class FileSaverTextFileSaveAs implements TextFileSaveAs {
     required String fileName,
     required Uint8List bytes,
     required String mimeType,
-  }) => FileSaver.instance.saveAs(
-    name: fileName.replaceFirst(RegExp(r'\.txt$'), ''),
-    bytes: bytes,
-    fileExtension: 'txt',
-    mimeType: MimeType.custom,
-    customMimeType: mimeType,
-  );
+  }) {
+    final extensionIndex = fileName.lastIndexOf('.');
+    final hasExtension =
+        extensionIndex > 0 && extensionIndex < fileName.length - 1;
+    return FileSaver.instance.saveAs(
+      name: hasExtension ? fileName.substring(0, extensionIndex) : fileName,
+      bytes: bytes,
+      fileExtension: hasExtension
+          ? fileName.substring(extensionIndex + 1)
+          : 'txt',
+      mimeType: MimeType.custom,
+      customMimeType: mimeType,
+    );
+  }
 }
 
 /// Thin cross-platform adapters; product flow and artifact construction stay
@@ -103,8 +111,11 @@ final class PlatformTextExportDelivery implements TextExportDelivery {
   @override
   Future<bool> share(TextExportArtifact artifact) async {
     final linux = isLinux();
+    if (linux && artifact.text == null) {
+      throw const TextExportBinaryShareUnsupportedException();
+    }
     final estimatedLinuxUriLength =
-        Uri.encodeComponent(artifact.text).length +
+        Uri.encodeComponent(artifact.text ?? '').length +
         Uri.encodeComponent(artifact.fileName).length +
         32;
     if (linux && estimatedLinuxUriLength > maxLinuxShareUriCharacters) {
@@ -161,8 +172,21 @@ final class PendingTextExportStore {
       final records = await _store.find(transaction);
       var pendingBytes = 0;
       for (final record in records) {
+        final bytes = record.value['bytes'];
+        final bytesBase64 = record.value['bytesBase64'];
         final text = record.value['text'];
-        if (text is String) pendingBytes += utf8.encode(text).length;
+        if (bytes is List) {
+          pendingBytes += bytes.length;
+        } else if (bytesBase64 is String) {
+          pendingBytes += (bytesBase64.length * 3) ~/ 4;
+          if (bytesBase64.endsWith('==')) {
+            pendingBytes -= 2;
+          } else if (bytesBase64.endsWith('=')) {
+            pendingBytes -= 1;
+          }
+        } else if (text is String) {
+          pendingBytes += utf8.encode(text).length;
+        }
       }
       if (records.length >= maxPendingEntries ||
           pendingBytes + artifact.bytes.length > maxPendingBytes) {
@@ -170,7 +194,9 @@ final class PendingTextExportStore {
       }
       await _store.record(id).put(transaction, {
         'fileName': artifact.fileName,
+        if (artifact.text == null) 'bytesBase64': base64Encode(artifact.bytes),
         'text': artifact.text,
+        'mimeType': artifact.mimeType,
         'createdAt': DateTime.now().millisecondsSinceEpoch,
       });
     });
@@ -181,13 +207,33 @@ final class PendingTextExportStore {
     final saved = await _store.record(id).get(await _getDatabase());
     if (saved == null) return null;
     final fileName = saved['fileName'];
+    final bytes = saved['bytes'];
+    final bytesBase64 = saved['bytesBase64'];
     final text = saved['text'];
-    if (fileName is! String || text is! String) return null;
+    final mimeType = saved['mimeType'];
+    if (fileName is! String) return null;
+    final restoredBytes = bytesBase64 is String
+        ? _decodeBase64(bytesBase64)
+        : bytes is List && bytes.every((byte) => byte is int)
+        ? bytes.cast<int>().toList(growable: false)
+        : text is String
+        ? utf8.encode(text)
+        : null;
+    if (restoredBytes == null || (text != null && text is! String)) return null;
     return TextExportArtifact(
       fileName: fileName,
-      bytes: Uint8List.fromList(utf8.encode(text)),
-      text: text,
+      bytes: Uint8List.fromList(restoredBytes),
+      text: text as String?,
+      mimeType: mimeType is String ? mimeType : 'text/plain',
     );
+  }
+
+  List<int>? _decodeBase64(String value) {
+    try {
+      return base64Decode(value);
+    } on FormatException {
+      return null;
+    }
   }
 
   Future<void> remove(String id) async {
@@ -235,4 +281,8 @@ final class PendingTextExportStoreFullException implements Exception {
 
 final class TextExportShareTooLargeException implements Exception {
   const TextExportShareTooLargeException();
+}
+
+final class TextExportBinaryShareUnsupportedException implements Exception {
+  const TextExportBinaryShareUnsupportedException();
 }

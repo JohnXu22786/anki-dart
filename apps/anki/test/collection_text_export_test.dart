@@ -4,6 +4,7 @@
  */
 
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:anki_app/collection_text_export.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
@@ -80,4 +81,48 @@ void main() {
       }
     },
   );
+
+  test('APKG requests preserve exact deck ID and exporter options', () {
+    final deckId = Int64.parseInt('9007199254740995');
+    final request = projectDeckPickerExportDeck(
+      legacyDeckId: 7,
+      exactDeckId: deckId,
+      options: const DeckPickerExportOptions(
+        includeScheduling: true,
+        includeDeckConfigs: true,
+        includeMedia: false,
+        includeLegacy: true,
+      ),
+    );
+
+    final mapped = mapDeckPickerApkgExportRequest(request);
+
+    expect(mapped.limit?.deckId, deckId);
+    expect(mapped.options.withScheduling, isTrue);
+    expect(mapped.options.withDeckConfigs, isTrue);
+    expect(mapped.options.withMedia, isFalse);
+    expect(mapped.options.legacy, isTrue);
+
+    final allDecks = mapDeckPickerApkgExportRequest(
+      projectDeckPickerExportDeck(
+        legacyDeckId: 0,
+        allDecks: true,
+        options: DeckPickerExportOptions.defaultsFor(
+          DeckPickerExportFormat.apkg,
+        ),
+      ),
+    );
+    expect(allDecks.limit, isNull);
+  });
+
+  test('APKG artifacts preserve binary payload and package metadata', () {
+    final bytes = Uint8List.fromList([0x50, 0x4b, 0x03, 0x04, 0, 0xff, 0x80]);
+
+    final artifact = createDeckPickerApkgExportArtifact(bytes);
+
+    expect(artifact.fileName, endsWith('.apkg'));
+    expect(artifact.mimeType, 'application/apkg');
+    expect(artifact.bytes, bytes);
+    expect(artifact.text, isNull);
+  });
 }

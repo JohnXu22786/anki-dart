@@ -525,6 +525,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This export is too large to share from Linux. Use Save instead.';
 
   @override
+  String get exportBinaryShareUnsupported =>
+      'File sharing is unavailable on Linux for this export. Use Save instead.';
+
+  @override
   String get includeScheduling => 'Include scheduling information';
 
   @override

@@ -1009,6 +1009,12 @@ abstract class AppLocalizations {
   /// **'This export is too large to share from Linux. Use Save instead.'**
   String get exportShareTooLarge;
 
+  /// No description provided for @exportBinaryShareUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'File sharing is unavailable on Linux for this export. Use Save instead.'**
+  String get exportBinaryShareUnsupported;
+
   /// No description provided for @includeScheduling.
   ///
   /// In en, this message translates to:

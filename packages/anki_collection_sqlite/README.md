@@ -74,13 +74,14 @@ all review ordering modes, caller deck order for Deck sorts, and the determinist
 64-bit values; due uses Core's i32/default-zero conversion and reps is validated
 as u32. It does not inspect collection configuration or choose active decks.
 
-`buildReviewQueue()` assembles the normal queue for a selected root deck (or
-the stored current deck): it resolves active child decks and applicable daily
-limits, gathers intraday learning, interday learning, reviews, and new cards in
-Core order, applies sibling burial, sorting, and configured queue mixing, and
-returns queue counts and timing metadata. It is read only; rollover unburying,
-filtered-deck gathering, answer application, scheduler persistence, and
-Reviewer UI remain separate.
+`buildReviewQueue()` assembles the queue for a selected normal or already built
+filtered deck (or the stored current deck): it resolves the applicable deck
+scope and limits, gathers intraday learning, interday learning, reviews, and
+new cards in Core order, applies sibling burial, sorting, and configured queue
+mixing, and returns queue counts and timing metadata. Filtered decks use their
+stored queue kinds and positions, with home-deck sibling-bury settings. It is
+read only; filtered search/rebuild, card moves, rollover unburying, answer
+application, scheduler persistence, and Reviewer UI remain separate.
 
 `getAllCardsDueInRange()` supplies load-balancer card history for a caller's
 half-open day range. It returns a bucket for each day, includes all queue and

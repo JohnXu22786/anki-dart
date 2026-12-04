@@ -5219,3 +5219,35 @@ Pinned source files and verified SHA-256:
 AnkiDroid source is GPL-3.0-or-later and Anki Core source is
 AGPL-3.0-or-later. The implementation follows those behaviors in the shared
 Dart collection and UI architecture; no upstream source file was copied.
+
+## Filtered-deck review queue assembly (Unit 221)
+
+`CollectionSqliteStorage.buildReviewQueue()` now reads the cards already
+assigned to a selected filtered deck. Core keeps the stored queue classes for
+rescheduling filtered decks and rewrites positive due values to negative
+positions beginning at `-100000`; non-rescheduling filtered decks move every
+selected card into the Review queue. The shared queue gatherer then places
+intraday learning in the learning queue, day-learning/review/new cards in the
+main queue, and derives counts from the gathered candidates. Filtered decks
+have no normal-deck config, so they use Core's default sorts/mixes and
+permissive 9,999-card remaining limits. Sibling burying remains active through
+each card's original/home deck config, and `applyAllParentLimits` still applies
+normal ancestor limits to nested filtered decks. The Dart path scopes gathering
+to the selected filtered deck and leaves normal-deck behavior unchanged.
+
+This closes only queue projection for a filtered deck that has already been
+built. Search/rebuild and card movement, rollover unburying, answer/persistence
+integration, and Reviewer UI remain separate.
+
+The AnkiDroid comparison baseline is 2.25.3 at commit
+`d9bf072f814a0c37d30a694192593b31ff2df875`; `libanki/src/main/java/com/ichi2/anki/libanki/Collection.kt`
+is pinned by SHA-256
+`70410666e0545af8f051d113f3b3ccdbe99adf0b30e0ca4508eae5daa3ae4373` in
+`apps/anki/ANKIDROID_SOURCE.sha256`. Anki Core is pinned at
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`; exact source paths and hashes for
+filtered conversion, queue building, queue tests, candidate queries, and
+limits are listed in `docs/SCHEDULER_GAP_REPORT.md` and
+`packages/anki_collection_sqlite/SOURCE.sha256`. Core's queue builder test
+module has generic queue tests but no filtered-specific queue case; focused
+Dart collection tests cover the filtered behavior and exclusions. The shared
+Dart adaptation copies no upstream implementation code.

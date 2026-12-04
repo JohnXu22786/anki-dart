@@ -214,6 +214,227 @@ void main() {
 
     expect(inherited.counts.review, 0);
   });
+
+  test('returns an empty queue for an existing empty filtered deck', () async {
+    final filtered = _filteredDeck(storage, 'Filtered', reschedule: true);
+
+    final queue = await storage.buildReviewQueue(deckId: filtered.id, now: now);
+
+    expect(queue.main, isEmpty);
+    expect(queue.learning.entries, isEmpty);
+    expect(queue.counts.newCards, 0);
+    expect(queue.counts.review, 0);
+    expect(queue.counts.learning, 0);
+  });
+
+  test(
+    'gathers rescheduling filtered cards by stored queue and due position',
+    () async {
+      final timing = storage.timingTodayForNow(now: now);
+      final filtered = _filteredDeck(storage, 'Filtered', reschedule: true);
+      final home = await _deck(storage, 'Home');
+      await storage.addOrUpdateCard(
+        _card(
+          id: 1,
+          noteId: 11,
+          deckId: filtered.id,
+          queue: CardQueue.newCard,
+          due: -100000,
+          originalDeckId: home.id,
+        ),
+      );
+      await storage.addOrUpdateCard(
+        _card(
+          id: 2,
+          noteId: 12,
+          deckId: filtered.id,
+          queue: CardQueue.learn,
+          due: -99999,
+          reps: 1,
+          originalDeckId: home.id,
+        ),
+      );
+      await storage.addOrUpdateCard(
+        _card(
+          id: 3,
+          noteId: 13,
+          deckId: filtered.id,
+          queue: CardQueue.dayLearn,
+          due: -99998,
+          originalDeckId: home.id,
+        ),
+      );
+      await storage.addOrUpdateCard(
+        _card(
+          id: 4,
+          noteId: 14,
+          deckId: filtered.id,
+          queue: CardQueue.review,
+          due: -99997,
+          originalDeckId: home.id,
+        ),
+      );
+      await storage.addOrUpdateCard(
+        _card(
+          id: 5,
+          noteId: 15,
+          deckId: filtered.id,
+          queue: CardQueue.review,
+          due: timing.daysElapsed + 1,
+          originalDeckId: home.id,
+        ),
+      );
+      await storage.addOrUpdateCard(
+        _card(
+          id: 6,
+          noteId: 16,
+          deckId: home.id,
+          queue: CardQueue.review,
+          due: timing.daysElapsed,
+        ),
+      );
+
+      final queue = await storage.buildReviewQueue(
+        deckId: filtered.id,
+        now: now,
+      );
+
+      expect(queue.learning.entries.map((entry) => entry.id), [Int64(2)]);
+      expect(queue.main.map((entry) => entry.id), [
+        Int64(4),
+        Int64(1),
+        Int64(3),
+      ]);
+      expect(queue.main.map((entry) => entry.id), isNot(contains(Int64(5))));
+      expect(queue.main.map((entry) => entry.id), isNot(contains(Int64(6))));
+      expect(queue.counts.newCards, 1);
+      expect(queue.counts.review, 1);
+      expect(queue.counts.learning, 2);
+    },
+  );
+
+  test('counts non-rescheduling filtered cards as reviews', () async {
+    final timing = storage.timingTodayForNow(now: now);
+    final filtered = _filteredDeck(storage, 'Preview', reschedule: false);
+    final home = await _deck(storage, 'Home');
+    for (var i = 0; i < 3; i++) {
+      await storage.addOrUpdateCard(
+        _card(
+          id: 20 + i,
+          noteId: 30 + i,
+          deckId: filtered.id,
+          queue: CardQueue.review,
+          due: -100000 + i,
+          originalDeckId: home.id,
+          cardType: i == 0 ? CardType.newCard : null,
+        ),
+      );
+    }
+    await storage.addOrUpdateCard(
+      _card(
+        id: 24,
+        noteId: 34,
+        deckId: filtered.id,
+        queue: CardQueue.schedBuried,
+        due: timing.daysElapsed,
+        originalDeckId: home.id,
+      ),
+    );
+
+    final queue = await storage.buildReviewQueue(deckId: filtered.id, now: now);
+
+    expect(queue.main.map((entry) => entry.id), [
+      Int64(20),
+      Int64(21),
+      Int64(22),
+    ]);
+    expect(queue.main.map((entry) => entry.kind), [
+      MainQueueEntryKind.review,
+      MainQueueEntryKind.review,
+      MainQueueEntryKind.review,
+    ]);
+    expect(queue.counts.newCards, 0);
+    expect(queue.counts.review, 3);
+    expect(queue.counts.learning, 0);
+    expect(queue.learning.entries, isEmpty);
+  });
+
+  test(
+    'applies the original deck sibling-bury rules in filtered queues',
+    () async {
+      final filtered = _filteredDeck(storage, 'Filtered', reschedule: true);
+      final home = await _deck(storage, 'Home', buryReviews: true);
+      for (var i = 0; i < 2; i++) {
+        await storage.addOrUpdateCard(
+          _card(
+            id: 40 + i,
+            noteId: 50,
+            deckId: filtered.id,
+            queue: CardQueue.review,
+            due: -100000 + i,
+            originalDeckId: home.id,
+          ),
+        );
+      }
+
+      final queue = await storage.buildReviewQueue(
+        deckId: filtered.id,
+        now: now,
+      );
+
+      expect(queue.main.map((entry) => entry.id), [Int64(40)]);
+      expect(queue.counts.review, 1);
+    },
+  );
+
+  test(
+    'applies normal parent limits to nested filtered decks when enabled',
+    () async {
+      final parentConfig = storage.deckConfigs.addDeckConfig(
+        DeckConfig(
+          inner: config_proto.DeckConfig_Config(newPerDay: 0, reviewsPerDay: 0),
+        ),
+      );
+      storage.decks.addDeck(
+        Deck(
+          name: 'Parent',
+          kind: NormalDeckKind(
+            deck_proto.Deck_Normal(configId: parentConfig.id),
+          ),
+        ),
+      );
+      final filtered = _filteredDeck(
+        storage,
+        'Parent::Filtered',
+        reschedule: true,
+      );
+      await storage.addOrUpdateCard(
+        _card(
+          id: 60,
+          noteId: 70,
+          deckId: filtered.id,
+          queue: CardQueue.review,
+          due: -100000,
+        ),
+      );
+      await storage.writeCollectionConfig('applyAllParentLimits', true);
+
+      final queue = await storage.buildReviewQueue(
+        deckId: filtered.id,
+        now: now,
+      );
+
+      expect(queue.main, isEmpty);
+      expect(queue.counts.review, 0);
+    },
+  );
+
+  test('reports a missing selected deck', () async {
+    await expectLater(
+      storage.buildReviewQueue(deckId: Int64(999), now: now),
+      throwsA(isA<StateError>()),
+    );
+  });
 }
 
 Future<Deck> _deck(
@@ -232,6 +453,17 @@ Future<Deck> _deck(
   );
 }
 
+Deck _filteredDeck(
+  CollectionSqliteStorage storage,
+  String name, {
+  required bool reschedule,
+}) => storage.decks.addDeck(
+  Deck(
+    name: name,
+    kind: FilteredDeckKind(deck_proto.Deck_Filtered(reschedule: reschedule)),
+  ),
+);
+
 Card _card({
   required int id,
   required int noteId,
@@ -239,16 +471,21 @@ Card _card({
   required CardQueue queue,
   required int due,
   int reps = 0,
+  Int64 originalDeckId = Int64.ZERO,
+  CardType? cardType,
 }) => Card(
   id: Int64(id),
   noteId: Int64(noteId),
   deckId: deckId,
-  ctype: queue == CardQueue.newCard
-      ? CardType.newCard
-      : queue == CardQueue.dayLearn
-      ? CardType.learn
-      : CardType.review,
+  ctype:
+      cardType ??
+      (queue == CardQueue.newCard
+          ? CardType.newCard
+          : queue == CardQueue.dayLearn
+          ? CardType.learn
+          : CardType.review),
   queue: queue,
   due: due,
   reps: reps,
+  originalDeckId: originalDeckId,
 );

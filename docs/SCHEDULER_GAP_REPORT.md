@@ -1859,10 +1859,61 @@ state through admission, sorts new cards, composes the configured interday and
 new/review mixes, and returns the main and intraday queues with new, review,
 and learn-ahead counts. When enabled, it also returns the collection load-
 balancer context captured for the same timing day. This is a read-only queue
-build; rollover unburying, filtered-deck queueing, answering/persistence,
-Reviewer UI, and remaining scheduler integration gaps stay open. Core source
-hashes and AGPL attribution are recorded in
+build; rollover unburying, answering/persistence, Reviewer UI, and remaining
+scheduler integration gaps stay open. Filtered-deck gathering is closed by
+Unit 221 below. Core source hashes and AGPL attribution are recorded in
 `packages/anki_collection_sqlite/NOTICE.md` and `SOURCE.sha256`.
+
+### Unit 221 — filtered-deck review queue assembly
+
+`CollectionSqliteStorage.buildReviewQueue()` now accepts the selected existing
+filtered deck and reads only cards already assigned to it. Rescheduling decks
+retain their stored New, Learn, DayLearn, and Review queues; the due-position
+values written when Core builds the deck control day-queue ordering, while
+intraday learning remains in the learning queue. Non-rescheduling filtered
+decks are read from their stored Review queue, matching Core's move operation
+which changes every selected card to Review. Queue counts are computed from
+those gathered candidates. Filtered decks have no normal deck config, so Core
+uses its default queue sorting/mixing and permissive 9,999-card limits. Sibling
+burial still uses the original/home deck's config; when
+`applyAllParentLimits` is enabled, the filtered deck also inherits normal
+ancestor limits. Candidate deck scope is the selected filtered deck only;
+normal-deck assembly is unchanged.
+
+This is a read-only projection over cards in an already built deck. Filtered
+search/rebuild, card moves, rollover unburying, answers, persistence, and
+Reviewer UI remain separate. The exact Core pin is
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`; the queue assembly test module has
+no filtered-specific queue case, so focused Dart collection tests cover empty
+and missing decks, position ordering/cutoffs, both reschedule modes, queue
+counts, excluded cards, and home-deck sibling burial.
+
+Relevant source paths and SHA-256 digests (also recorded in
+`packages/anki_collection_sqlite/SOURCE.sha256`):
+
+- `rslib/src/scheduler/filtered/card.rs` —
+  `6aca7e9b55088f43d981eaafa8a02c5de538cf3c7e1c13640e3565de6ee4fd13`
+- `rslib/src/scheduler/filtered/mod.rs` —
+  `59345ef120b5ef81f96f82796e2814ca90e5609d340c42846ad0eda362a59f79`
+- `rslib/src/scheduler/queue/builder/mod.rs` (including queue tests) —
+  `c4421df5bd8065ea679b0de41fb400450821e9f8a98c7d8da40e0b95e5fb9103`
+- `rslib/src/scheduler/queue/builder/gathering.rs` —
+  `f98edfafb21148077cb7ec89ccb7e5060cce2d474b329ee54ba1c9fa7d8d102a`
+- `rslib/src/storage/card/due_cards.sql` —
+  `fa2ebd2b3a1290fd00b173e67bbb2ce1146c4a1ecc16e74c84d80dcba31dd6a3`
+- `rslib/src/storage/card/intraday_due.sql` —
+  `69d06e4cc1de7fc4618bf1d90948ef8812dbf851fc9cee2ef9e52272cbad8e4a`
+- `rslib/src/storage/card/new_cards.sql` —
+  `0f5ca4827be84cd68f986c1abb34a61040a43f83f81ecc8829e23b2ae8bab35d`
+- `rslib/src/storage/card/mod.rs` —
+  `423e00d89092a4f1ab8e03923bfa8db455748043276c7bd647e2704bfcf7da95`
+- `rslib/src/decks/limits.rs` —
+  `d8de3c382f4f4e130699dd18bbc46b6a93664fc97ef8d45448479b4fb165af27`
+
+The AnkiDroid comparison baseline is 2.25.3 commit
+`d9bf072f814a0c37d30a694192593b31ff2df875`; its `libanki/.../Collection.kt`
+source hash is recorded in `apps/anki/ANKIDROID_SOURCE.sha256`. No upstream
+implementation code is copied.
 
 ### Unit 216 — source-ordered FSRS optimizer-run setup
 

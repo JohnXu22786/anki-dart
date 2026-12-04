@@ -297,39 +297,117 @@ abstract interface class ReviewerAudioPlayer {
 }
 
 final class AudioplayersReviewerAudioPlayer implements ReviewerAudioPlayer {
-  AudioplayersReviewerAudioPlayer() : _player = audio.AudioPlayer();
-
-  final audio.AudioPlayer _player;
+  audio.AudioPlayer? _player;
+  final Set<audio.AudioPlayer> _players = {};
+  final Map<audio.AudioPlayer, Future<void>> _disposingPlayers = {};
+  Completer<void>? _activeCompletion;
+  Object? _stopFailure;
+  bool _disposed = false;
 
   @override
   Future<void> play(Uint8List bytes, String mimeType) async {
+    if (_disposed) return;
+    if (_stopFailure case final error?) throw error;
+    final player = audio.AudioPlayer();
+    _players.add(player);
+    _player = player;
     final completed = Completer<void>();
-    var hasStarted = false;
-    final completionSubscription = _player.onPlayerComplete.listen((_) {
+    _activeCompletion = completed;
+    final completionSubscription = player.onPlayerComplete.listen((_) {
       if (!completed.isCompleted) completed.complete();
     });
-    final stopSubscription = _player.onPlayerStateChanged.listen((state) {
-      if (state == audio.PlayerState.playing) hasStarted = true;
-      if (hasStarted &&
-          state == audio.PlayerState.stopped &&
-          !completed.isCompleted) {
+    final stopSubscription = player.onPlayerStateChanged.listen((state) {
+      if (state == audio.PlayerState.stopped && !completed.isCompleted) {
         completed.complete();
       }
     });
+    final errorSubscription = player.eventStream.listen(
+      (_) {},
+      onError: (Object error, StackTrace stackTrace) {
+        if (!completed.isCompleted) completed.completeError(error, stackTrace);
+      },
+    );
     try {
-      await _player.play(audio.BytesSource(bytes, mimeType: mimeType));
-      await completed.future;
+      final playerStarted = player.play(
+        audio.BytesSource(bytes, mimeType: mimeType),
+      );
+      await Future.any<void>([
+        playerStarted.then((_) => completed.future),
+        completed.future,
+      ]);
     } finally {
       await completionSubscription.cancel();
       await stopSubscription.cancel();
+      await errorSubscription.cancel();
+      if (identical(_activeCompletion, completed)) _activeCompletion = null;
+      if (identical(_player, player)) _player = null;
+      await _disposePlayer(player);
     }
   }
 
   @override
-  Future<void> stop() => _player.stop();
+  Future<void> stop() async {
+    final player = _player;
+    if (player == null) {
+      if (_stopFailure == null) return;
+      for (final retiredPlayer in _players.toList()) {
+        await _disposePlayer(retiredPlayer);
+      }
+      if (_players.isEmpty) _stopFailure = null;
+      if (_stopFailure case final error?) throw error;
+      return;
+    }
+    final completion = _activeCompletion;
+    Object? stopError;
+    StackTrace? stopStackTrace;
+    try {
+      await player.stop();
+    } on Object catch (error, stackTrace) {
+      stopError = error;
+      stopStackTrace = stackTrace;
+    }
+    if (stopError == null && completion != null && !completion.isCompleted) {
+      stopError = StateError('AudioPlayer.stop did not end playback.');
+      stopStackTrace = StackTrace.current;
+    }
+    if (stopError != null) {
+      _stopFailure = stopError;
+      if (identical(_player, player)) _player = null;
+      if (completion != null && !completion.isCompleted) completion.complete();
+      await _disposePlayer(player);
+      Error.throwWithStackTrace(stopError, stopStackTrace!);
+    }
+  }
 
   @override
-  Future<void> dispose() => _player.dispose();
+  Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
+    _player = null;
+    for (final player in _players.toList()) {
+      await _disposePlayer(player);
+    }
+  }
+
+  Future<void> _disposePlayer(audio.AudioPlayer player) async {
+    if (!_players.contains(player)) return;
+    final disposing = _disposingPlayers[player];
+    if (disposing != null) return disposing;
+    final future = _disposePlayerOnce(player);
+    _disposingPlayers[player] = future;
+    await future;
+  }
+
+  Future<void> _disposePlayerOnce(audio.AudioPlayer player) async {
+    try {
+      await player.dispose();
+      _players.remove(player);
+    } on Object {
+      // A platform can already have released its audio handle during teardown.
+    } finally {
+      _disposingPlayers.remove(player);
+    }
+  }
 }
 
 /// Owns ordered playback and publishes a completion future for Auto Advance.
@@ -376,16 +454,19 @@ final class ReviewerAudioPlayback extends ChangeNotifier {
     _error = null;
     _isPlaying = queue.isNotEmpty || (_isPlaying && previousCompletion != null);
     notifyListeners();
+    var stopFailed = false;
     try {
       try {
         await _player.stop();
       } on Object catch (error) {
         _error = error;
+        stopFailed = true;
       } finally {
         if (previousCompletion != null && !previousCompletion.isCompleted) {
           previousCompletion.complete();
         }
       }
+      if (stopFailed) return;
       for (final item in queue) {
         if (_disposed || !identical(_activeCompletion, completion)) break;
         try {

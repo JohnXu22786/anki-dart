@@ -29,9 +29,13 @@ e63e6b9e9318a6acc9b174e8fe359a9b3611f9fc9839bd376bd59e21d1ebb06f  AnkiDroid/src/
 # AnkiDroid 2.25.3 Reviewer audio media and replay, d9bf072f814a0c37d30a694192593b31ff2df875
 04c60b7b17c0c988a0b1d7642ccfd246865c13ceceada7ce3db622ad4534e64d  AnkiDroid/src/main/java/com/ichi2/anki/cardviewer/CardMediaPlayer.kt
 28d321112fdac6d17ded5fc4ecd233e4cd17cd667298d1403fa5ec3f9d323080  AnkiDroid/src/main/java/com/ichi2/anki/cardviewer/CardSoundConfig.kt
+1117364e757f18d0cc83f087e5966d3199bdaed87d03713f3fe6d1a4384548dd  AnkiDroid/src/main/java/com/ichi2/anki/cardviewer/SoundTagPlayer.kt
 4cc47d0679050e682216b9d273528fa56d7906574e9d418f03a3d012a8207923  AnkiDroid/src/main/java/com/ichi2/anki/multimedia/SoundUtils.kt
+7e5f9839aab00dd499a93e029b0d925b9c3ab1704cba88fe5a3109b7c28c993b  AnkiDroid/src/main/java/com/ichi2/anki/cardviewer/VideoPlayer.kt
 27f7094761947a8d08c2a562d291eac61f9f466c19d9b137cb29eab6af3306e9  AnkiDroid/src/test/java/com/ichi2/anki/cardviewer/CardMediaPlayerTest.kt
 2da5a214916e2be949f488b766edfaa274c09f1230f5545264e448af0e6810d1  AnkiDroid/src/test/java/com/ichi2/anki/cardviewer/CardSoundConfigTest.kt
+458c341ca5220563114a6d678e0db677d3a2187068c995b4dbd0db6bf2d321cc  AnkiDroid/src/test/java/com/ichi2/anki/cardviewer/VideoPlayerTest.kt
+7fffda3af74c94c40f76fbb4fe5b9742d311e9ddb2ea001c086d91861ef840a4  AnkiDroid/src/test/java/com/ichi2/anki/libanki/SoundOrVideoTagTest.kt
 
 # AnkiDroid 2.25.3 Card answer timer configuration, d9bf072f814a0c37d30a694192593b31ff2df875
 d1876476288c47b01f3cfd9e19fee52cc5e297e6c628666dfb3296ef06439baa  libanki/src/main/java/com/ichi2/anki/libanki/Card.kt

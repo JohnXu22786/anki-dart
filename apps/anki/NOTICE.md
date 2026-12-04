@@ -106,3 +106,29 @@ Anki Core source attribution and hashes are recorded in
 `packages/anki_collection_sqlite/NOTICE.md` and `SOURCE.sha256`. The app
 adapter is Copyright © 2026 John Tsui under `AGPL-3.0-or-later`; root
 `COPYING` remains unchanged.
+
+Reviewer video playback in `lib/reviewer_video.dart` uses `video_player`
+2.14.1 (BSD-3-Clause), `video_player_media_kit` 2.0.0, `media_kit` 1.2.6,
+`media_kit_video` 2.0.1, and `media_kit_libs_video` 1.0.7 with its Android
+1.3.8, iOS 1.1.4, macOS 1.1.4, Linux 1.2.1, and Windows 1.0.11 platform
+packages (MIT). Exact resolved versions and hosted archive SHA-256 values are
+in `pubspec.lock`; package license texts are distributed in those archives.
+The player uses native media-kit libraries on desktop/mobile and the browser's
+HTML video implementation on Web, where codecs and autoplay remain browser
+controlled. All targets render the video inline; the Web plugin forces
+`playsInline`, while native texture/AVPlayerLayer playback does not emulate the
+iOS WebView fullscreen mode. Linux desktop dynamically links system libmpv;
+building requires `libmpv-dev` and `libepoxy-dev`, and runtime needs a compatible
+libmpv installation. The Flutter adaptation is original AGPL-3.0-or-later code based on
+the AnkiDroid mapping and hashes in `ANKIDROID_SOURCE.sha256`; no upstream
+source was copied. Flutter additionally tracks raw authored `<video>` elements
+in source order; the pinned AnkiDroid `AvTagList` only tracks recognized sound
+references and its generated `[sound:video]` tags carry completion hooks. Raw
+HTML autoplay requires both the authored attribute and the effective deck
+setting; explicit Replay invokes those video items regardless of the markup
+attribute. Absolute HTTP(S) sources remain supported; root-relative and
+protocol-relative sources resolve against the current HTTP(S) Web origin
+(`Uri.base`) and show a nonblocking unavailable state on native targets
+without a card origin. `<source>` alternatives are tried in order after
+initialization failure; poster URLs use the same origin resolution, and an
+unavailable poster does not block playback. Root `COPYING` is unchanged.

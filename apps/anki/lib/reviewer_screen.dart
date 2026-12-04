@@ -34,6 +34,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'l10n/app_localizations.dart';
 import 'reviewer_session_controller.dart';
+import 'reviewer_video.dart';
 
 /// Shared cross-platform surface for a collection-backed study session.
 final class ReviewerScreen extends StatefulWidget {
@@ -551,6 +552,12 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
             padding: const EdgeInsets.all(24),
             child: Html(
               data: content,
+              extensions: [
+                ReviewerVideoHtmlExtension(
+                  readMedia: controller.readVideoMedia,
+                  registry: controller.videoPlaybackRegistry,
+                ),
+              ],
               onLinkTap: (url, _, _) {
                 _suppressPointerGestureSequence = _lastCompletedPointerSequence;
                 if (url?.startsWith('playsound:') ?? false) {

@@ -1917,7 +1917,34 @@ recorded in `apps/anki/ANKIDROID_SOURCE.sha256` and
 
 ### Unit 229 — Reviewer video playback
 
-Video playback in card content remains unimplemented.
+Closed. The shared Reviewer now renders normal card `<video>` elements through
+the registered `video_player_media_kit` adapter on Android, iOS, Web, Windows,
+macOS, and Linux. Local collection media is resolved by the existing media
+boundary; absolute remote sources retain their HTML URL. Root-relative and
+protocol-relative sources resolve against the current HTTP(S) Web origin
+(`Uri.base`); on native targets without such an origin they show the
+nonblocking unavailable state. The renderer preserves supported video
+attributes and CSS sizing/object-fit, including poster, controls, muted, loop,
+and authored autoplay behavior; percentage dimensions resolve against bounded
+layout constraints and use intrinsic sizing when the corresponding axis is
+unbounded. The Flutter surface always renders inline on
+all targets; the Web plugin sets `playsInline` unconditionally, and native
+playback does not emulate iOS WebView fullscreen behavior. Linux builds need
+`libmpv-dev` and `libepoxy-dev`; Linux runtime requires a compatible system
+libmpv installation. AnkiDroid AV-group callbacks are adapted so an ended video
+continues in source order and an early pause or
+explicit audio-only Stop ends the group, keeping Auto Advance gated until
+completion. Flutter also tracks raw
+authored `<video>` elements in card order; AnkiDroid's pinned `AvTagList` only
+tracks recognized sound references, and generated `[sound:video]` tags receive
+the source completion hooks. Raw HTML videos autoplay only when their markup
+requests it and the effective deck setting permits autoplay; explicit Replay
+plays them regardless of that attribute. Ambiguous audio/video containers are
+probed through MediaKit track metadata so audio-only MP4/WebM remain on the
+audio path. `<source>` alternatives are attempted in order after initialization
+failures; poster URLs share video origin resolution, and an unavailable poster
+does not block playback. See `apps/anki/ANKIDROID_UPSTREAM.md` for the source
+mapping, dependency and platform boundaries.
 
 ### Unit 230 — Flutter Auto Advance deck-option editing
 

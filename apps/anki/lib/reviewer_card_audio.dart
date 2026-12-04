@@ -10,6 +10,8 @@ import 'package:flutter/foundation.dart';
 import 'package:html/dom.dart' as html;
 import 'package:html/parser.dart' as html_parser;
 
+import 'reviewer_video.dart' show reviewerIsVideoReference;
+
 enum ReviewerAudioSide { question, answer }
 
 extension on ReviewerAudioSide {
@@ -26,17 +28,57 @@ final class ReviewerAudioTrack {
 }
 
 final class ReviewerCardAudioContent {
-  const ReviewerCardAudioContent({required this.html, required this.tracks});
+  const ReviewerCardAudioContent({
+    required this.html,
+    required this.tracks,
+    this.mediaItems = const [],
+  });
 
   final String html;
   final List<ReviewerAudioTrack> tracks;
+  final List<ReviewerMediaItem> mediaItems;
+}
+
+sealed class ReviewerMediaItem {
+  const ReviewerMediaItem();
+}
+
+final class ReviewerAudioMediaItem extends ReviewerMediaItem {
+  const ReviewerAudioMediaItem(this.trackIndex);
+  final int trackIndex;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ReviewerAudioMediaItem && other.trackIndex == trackIndex;
+
+  @override
+  int get hashCode => trackIndex.hashCode;
+}
+
+final class ReviewerVideoMediaItem extends ReviewerMediaItem {
+  const ReviewerVideoMediaItem(this.playId, {this.autoplay = true});
+  final String playId;
+  final bool autoplay;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ReviewerVideoMediaItem &&
+      other.playId == playId &&
+      other.autoplay == autoplay;
+
+  @override
+  int get hashCode => Object.hash(playId, autoplay);
 }
 
 bool reviewerHasAudioOnSide({
   required Iterable<ReviewerAudioTrack> question,
   required Iterable<ReviewerAudioTrack> answer,
+  Iterable<ReviewerMediaItem> questionItems = const [],
+  Iterable<ReviewerMediaItem> answerItems = const [],
   required bool showingAnswer,
-}) => (showingAnswer ? answer : question).isNotEmpty;
+}) => showingAnswer
+    ? answer.isNotEmpty || answerItems.isNotEmpty
+    : question.isNotEmpty || questionItems.isNotEmpty;
 
 List<ReviewerAudioTrack> reviewerAnswerAudioTracks({
   required Iterable<ReviewerAudioTrack> answer,
@@ -60,11 +102,13 @@ typedef ReviewerMediaReader = Future<Stream<List<int>>?> Function(
 /// Remote URLs and unresolved references remain as they appeared in the card.
 Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
   String sourceHtml, {
+  required String cardIdentity,
   required ReviewerAudioSide side,
   required ReviewerMediaReader readMedia,
 }) async {
   final fragment = html_parser.parseFragment(sourceHtml);
   final tracks = <ReviewerAudioTrack>[];
+  final mediaItems = <ReviewerMediaItem>[];
 
   Future<int?> addTrack(String reference) async {
     final filename = reference.trim();
@@ -76,6 +120,7 @@ Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
       if (bytes.isEmpty) return null;
       final index = tracks.length;
       tracks.add(ReviewerAudioTrack(filename, Uint8List.fromList(bytes)));
+      mediaItems.add(ReviewerAudioMediaItem(index));
       return index;
     } on Object {
       return null;
@@ -87,6 +132,14 @@ Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
     ..attributes['href'] = 'playsound:${side.sourceCode}:$index'
     ..attributes['aria-label'] = 'Play ${tracks[index].filename}'
     ..text = '▶';
+
+  html.Element videoTag(String filename, String playId) =>
+      html.Element.tag('video')
+        ..attributes['src'] = filename
+        ..attributes['controls'] = ''
+        ..attributes['controlslist'] = 'nodownload'
+        ..attributes['data-file'] = filename
+        ..attributes['data-play'] = playId;
 
   void replaceNode(html.Node node, List<html.Node> replacements) {
     final parent = node.parentNode;
@@ -108,10 +161,19 @@ Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
         if (match.start > cursor) {
           replacements.add(html.Text(node.data.substring(cursor, match.start)));
         }
-        final index = await addTrack(match.group(1)!);
-        replacements.add(
-          index == null ? html.Text(match.group(0)!) : playLink(index),
-        );
+        final reference = match.group(1)!.trim();
+        if (reviewerIsVideoReference(reference) &&
+            !_isRemoteMediaReference(reference)) {
+          final playId =
+              '$cardIdentity:${side.sourceCode}:${mediaItems.length}';
+          mediaItems.add(ReviewerVideoMediaItem(playId));
+          replacements.add(videoTag(reference, playId));
+        } else {
+          final index = await addTrack(reference);
+          replacements.add(
+            index == null ? html.Text(match.group(0)!) : playLink(index),
+          );
+        }
         cursor = match.end;
       }
       if (cursor < node.data.length) {
@@ -133,6 +195,23 @@ Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
         }
       }
     }
+    if (node is html.Element && node.localName == 'video') {
+      final playId = '$cardIdentity:${side.sourceCode}:${mediaItems.length}';
+      node.attributes['data-play'] = playId;
+      final source =
+          node.attributes['src'] ??
+          node.querySelector('source[src]')?.attributes['src'];
+      if (source != null) {
+        node.attributes.putIfAbsent('data-file', () => source);
+      }
+      mediaItems.add(
+        ReviewerVideoMediaItem(
+          playId,
+          autoplay: node.attributes.containsKey('autoplay'),
+        ),
+      );
+      return;
+    }
     if (node is html.Element &&
         (node.localName == 'script' || node.localName == 'style')) {
       return;
@@ -146,7 +225,11 @@ Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
   for (final child in fragment.nodes.toList()) {
     await processNode(child);
   }
-  return ReviewerCardAudioContent(html: fragment.outerHtml, tracks: tracks);
+  return ReviewerCardAudioContent(
+    html: fragment.outerHtml,
+    tracks: tracks,
+    mediaItems: mediaItems,
+  );
 }
 
 bool _isRemoteMediaReference(String reference) {
@@ -168,6 +251,42 @@ String reviewerAudioMimeType(String filename) =>
       'webm' => 'audio/webm',
       _ => 'application/octet-stream',
     };
+
+List<ReviewerMediaItem> reviewerReplayMediaItems({
+  required ReviewerCardAudioContent? question,
+  required ReviewerCardAudioContent? answer,
+  required bool showingAnswer,
+  required bool replayQuestionOnAnswer,
+}) {
+  if (!showingAnswer) {
+    return _explicitReplayItems(question?.mediaItems ?? const []);
+  }
+  final questionItems = replayQuestionOnAnswer
+      ? question?.mediaItems ?? const <ReviewerMediaItem>[]
+      : const <ReviewerMediaItem>[];
+  final answerItems = answer?.mediaItems ?? const <ReviewerMediaItem>[];
+  final answerOffset = replayQuestionOnAnswer
+      ? question?.tracks.length ?? 0
+      : 0;
+  return _explicitReplayItems([
+    ...questionItems,
+    for (final item in answerItems)
+      if (item case ReviewerAudioMediaItem(:final trackIndex))
+        ReviewerAudioMediaItem(trackIndex + answerOffset)
+      else
+        item,
+  ]);
+}
+
+List<ReviewerMediaItem> _explicitReplayItems(
+  Iterable<ReviewerMediaItem> items,
+) => [
+  for (final item in items)
+    if (item case ReviewerVideoMediaItem(:final playId))
+      ReviewerVideoMediaItem(playId)
+    else
+      item,
+];
 
 abstract interface class ReviewerAudioPlayer {
   /// Completes after playback finishes, or after [stop] interrupts it.
@@ -221,6 +340,7 @@ final class ReviewerAudioPlayback extends ChangeNotifier {
   Future<void> _playbackComplete = Future<void>.value();
   Completer<void>? _activeCompletion;
   int _generation = 0;
+  Completer<void>? _cancelCurrentTrack;
   bool _isPlaying = false;
   bool _disposed = false;
   Object? _error;
@@ -230,10 +350,26 @@ final class ReviewerAudioPlayback extends ChangeNotifier {
   Future<void> get playbackComplete => _playbackComplete;
 
   Future<void> playTracks(Iterable<ReviewerAudioTrack> tracks) async {
-    if (_disposed) return;
+    final items = <ReviewerMediaItem>[];
     final queue = tracks.toList(growable: false);
+    for (var index = 0; index < queue.length; index++) {
+      items.add(ReviewerAudioMediaItem(index));
+    }
+    await playMediaItems(items, queue);
+  }
+
+  Future<void> playMediaItems(
+    Iterable<ReviewerMediaItem> items,
+    Iterable<ReviewerAudioTrack> tracks, {
+    Future<bool> Function(String playId, Future<void> cancel)? playVideo,
+  }) async {
+    if (_disposed) return;
+    final queue = items.toList(growable: false);
+    final audioTracks = tracks.toList(growable: false);
     final previousCompletion = _activeCompletion;
     _generation++;
+    final generation = _generation;
+    _cancelCurrentTrack?.complete();
     final completion = Completer<void>();
     _activeCompletion = completion;
     _playbackComplete = completion.future;
@@ -250,10 +386,27 @@ final class ReviewerAudioPlayback extends ChangeNotifier {
           previousCompletion.complete();
         }
       }
-      for (final track in queue) {
+      for (final item in queue) {
         if (_disposed || !identical(_activeCompletion, completion)) break;
         try {
-          await _player.play(track.bytes, track.mimeType);
+          if (item is ReviewerAudioMediaItem) {
+            final track = audioTracks[item.trackIndex];
+            await _player.play(track.bytes, track.mimeType);
+          } else if (item is ReviewerVideoMediaItem &&
+              item.autoplay &&
+              playVideo != null) {
+            final cancelled = Completer<void>();
+            _cancelCurrentTrack = cancelled;
+            var ended = true;
+            await Future.any([
+              playVideo(
+                item.playId,
+                cancelled.future,
+              ).then((value) => ended = value),
+              cancelled.future,
+            ]);
+            if (!ended || generation != _generation) break;
+          }
         } on Object catch (error) {
           _error ??= error;
         }
@@ -261,6 +414,7 @@ final class ReviewerAudioPlayback extends ChangeNotifier {
     } finally {
       if (identical(_activeCompletion, completion)) {
         _activeCompletion = null;
+        _cancelCurrentTrack = null;
         _isPlaying = false;
         notifyListeners();
         if (!completion.isCompleted) completion.complete();
@@ -273,6 +427,8 @@ final class ReviewerAudioPlayback extends ChangeNotifier {
       final generation = ++_generation;
       final completion = _activeCompletion;
       _activeCompletion = null;
+      _cancelCurrentTrack?.complete();
+      _cancelCurrentTrack = null;
       try {
         await _player.stop();
       } on Object catch (error) {

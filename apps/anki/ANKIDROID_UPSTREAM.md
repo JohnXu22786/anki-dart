@@ -104,8 +104,54 @@ expands audio references to replay links. Source hashes are recorded in
 
 The Flutter implementation and tests are original AGPL-3.0-or-later code; no
 upstream code was copied. The `audioplayers` plugin registers Android, iOS,
-macOS, Linux, Windows, and Web implementations. Video playback remains follow-up
-work. The playback completion future now gates Reviewer Auto Advance.
+macOS, Linux, Windows, and Web implementations. Video playback is implemented
+in `lib/reviewer_video.dart`, with AV group coordination in
+`lib/reviewer_card_audio.dart` and `lib/reviewer_session_controller.dart`.
+`ReviewerVideoHtmlExtension` keeps the video in its card HTML position and
+maps its dimensions, object-fit, poster, controls, muted, loop, and authored
+autoplay attribute into the platform player; percentage dimensions resolve
+against bounded Flutter layout constraints, while percentages in an unbounded
+axis fall back to intrinsic sizing. The Flutter surface always renders
+inline on all targets; the Web player sets `playsInline` unconditionally, and
+native playback does not emulate iOS WebView fullscreen behavior. Linux desktop
+uses the system libmpv and epoxy libraries; builds require `libmpv-dev` and
+`libepoxy-dev`, and runtime requires a compatible libmpv installation. Every
+`<source>`
+alternative is attempted in order; a failed initialization is disposed before
+trying the next candidate. Poster URLs use the same HTTP(S) base resolution as
+video URLs; an unavailable poster is omitted without preventing playback.
+Local collection files use the existing media resolver; absolute remote URLs
+remain URLs. Root-relative and protocol-relative remote sources resolve
+against the current HTTP(S) Web origin (`Uri.base`); native targets without
+such an origin return the nonblocking unavailable state. Raw authored
+`<video>` elements are additionally assigned card-scoped play IDs and joined
+to the side's ordered media group; the pinned AnkiDroid `AvTagList` only
+contains recognized sound references, while `SoundUtils.expandSounds()` adds
+`data-play` completion hooks to its generated video tags. Raw videos autoplay
+only when authored with `autoplay` and enabled by the effective deck setting;
+explicit Replay plays them regardless of the HTML autoplay attribute. The
+MediaKit adapter uses libmpv on native targets and an HTML `<video>` element
+on Web. The browser therefore retains its own supported-codec and autoplay
+policies. For `.mp4`, `.mpg`, `.mpeg`, and `.webm` sound tags, MediaKit video-
+track metadata distinguishes video from audio-only containers; the latter
+continue through the audio player. AV items retain source order and unique
+card-scoped play IDs. Ended videos resume the AV group, early pause or an explicit audio-only Stop
+completes it as stopped, and registry playback waits for rendered widget/player
+readiness so initial autoplay cannot race HTML creation. Teardown cancels
+pending playback and disposes player resources. Focused tests cover HTML
+parsing/rendering, local and remote sources, player lifecycle/error, audio
+coexistence, group completion/cancellation, ambiguous containers, and replay
+indices.
+
+The implementation is original AGPL-3.0-or-later code; no upstream code was
+copied. Source mapping and hashes for `VideoPlayer.kt`, `SoundUtils.kt`,
+`CardMediaPlayer.kt`, their adjacent tests, and the Reviewer host are recorded
+in `ANKIDROID_SOURCE.sha256`. `video_player` is BSD-3-Clause; `media_kit`,
+`media_kit_video`, `video_player_media_kit`, and the `media_kit_libs_*_video`
+packages are MIT-licensed at the locked versions listed in `pubspec.lock`.
+The platform library package licenses are included with their package
+archives; the archive SHA-256 values are recorded by `pubspec.lock`. Root
+`COPYING` remains unchanged.
 
 ## Reviewer keyboard and gesture integration
 

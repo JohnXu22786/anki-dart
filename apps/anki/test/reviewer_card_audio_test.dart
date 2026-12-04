@@ -11,11 +11,150 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
+    'keeps source video and audio in AV order without routing video as audio',
+    () async {
+      final content = await prepareReviewerCardAudio(
+        '<p>[sound:clip.mkv] middle [sound:speech.mp3]</p>',
+        cardIdentity: 'card-1',
+        side: ReviewerAudioSide.question,
+        readMedia: (filename) async => Stream<List<int>>.value(
+          filename == 'speech.mp3' ? [1, 2] : [9, 9, 9],
+        ),
+      );
+
+      expect(content.tracks, hasLength(1));
+      expect(content.tracks.single.filename, 'speech.mp3');
+      expect(content.mediaItems, [
+        const ReviewerVideoMediaItem('card-1:q:0'),
+        const ReviewerAudioMediaItem(0),
+      ]);
+      expect(content.html, contains('<video src="clip.mkv"'));
+      expect(content.html, contains('data-file="clip.mkv"'));
+      expect(content.html, contains('data-play="card-1:q:0"'));
+      expect(content.html, contains('href="playsound:q:0"'));
+    },
+  );
+
+  test(
+    'tracks authored videos in side order with card-unique AV IDs',
+    () async {
+      const source =
+          '<p>start</p><video controls autoplay>'
+          '<source src="local.mp4" type="video/mp4"></video><p>end</p>';
+      final firstCard = await prepareReviewerCardAudio(
+        source,
+        cardIdentity: 'card-10',
+        side: ReviewerAudioSide.question,
+        readMedia: (_) async => null,
+      );
+      final nextCard = await prepareReviewerCardAudio(
+        source,
+        cardIdentity: 'card-11',
+        side: ReviewerAudioSide.question,
+        readMedia: (_) async => null,
+      );
+      final manualVideo = await prepareReviewerCardAudio(
+        '<video controls src="manual.mp4"></video>',
+        cardIdentity: 'card-12',
+        side: ReviewerAudioSide.question,
+        readMedia: (_) async => null,
+      );
+
+      expect(firstCard.tracks, isEmpty);
+      expect(firstCard.mediaItems, const [
+        ReviewerVideoMediaItem('card-10:q:0'),
+      ]);
+      expect(nextCard.mediaItems, const [
+        ReviewerVideoMediaItem('card-11:q:0'),
+      ]);
+      expect(firstCard.html, contains('data-play="card-10:q:0"'));
+      expect(firstCard.html, contains('data-file="local.mp4"'));
+      expect(firstCard.html, contains('<source src="local.mp4"'));
+      expect(manualVideo.mediaItems, const [
+        ReviewerVideoMediaItem('card-12:q:0', autoplay: false),
+      ]);
+      expect(
+        reviewerReplayMediaItems(
+          question: manualVideo,
+          answer: null,
+          showingAnswer: false,
+          replayQuestionOnAnswer: true,
+        ),
+        const [ReviewerVideoMediaItem('card-12:q:0')],
+      );
+      var manualVideoStarted = false;
+      await ReviewerAudioPlayback(_FakeReviewerAudioPlayer()).playMediaItems(
+        manualVideo.mediaItems,
+        const [],
+        playVideo: (_, _) async {
+          manualVideoStarted = true;
+          return true;
+        },
+      );
+      expect(manualVideoStarted, isFalse);
+      expect(
+        reviewerHasAudioOnSide(
+          question: firstCard.tracks,
+          answer: const [],
+          questionItems: firstCard.mediaItems,
+          showingAnswer: false,
+        ),
+        isTrue,
+      );
+    },
+  );
+
+  test('replay offsets answer audio indices after question AV items', () {
+    final question = ReviewerCardAudioContent(
+      html: '',
+      tracks: [
+        ReviewerAudioTrack('q1.mp3', Uint8List(0)),
+        ReviewerAudioTrack('q2.mp3', Uint8List(0)),
+      ],
+      mediaItems: const [
+        ReviewerAudioMediaItem(0),
+        ReviewerVideoMediaItem('card:q:1'),
+        ReviewerAudioMediaItem(1),
+      ],
+    );
+    final answer = ReviewerCardAudioContent(
+      html: '',
+      tracks: [
+        ReviewerAudioTrack('a1.mp3', Uint8List(0)),
+        ReviewerAudioTrack('a2.mp3', Uint8List(0)),
+      ],
+      mediaItems: const [
+        ReviewerVideoMediaItem('card:a:0'),
+        ReviewerAudioMediaItem(0),
+        ReviewerAudioMediaItem(1),
+      ],
+    );
+
+    expect(
+      reviewerReplayMediaItems(
+        question: question,
+        answer: answer,
+        showingAnswer: true,
+        replayQuestionOnAnswer: true,
+      ),
+      const [
+        ReviewerAudioMediaItem(0),
+        ReviewerVideoMediaItem('card:q:1'),
+        ReviewerAudioMediaItem(1),
+        ReviewerVideoMediaItem('card:a:0'),
+        ReviewerAudioMediaItem(2),
+        ReviewerAudioMediaItem(3),
+      ],
+    );
+  });
+
+  test(
     'resolves local sound refs in order and leaves remote media untouched',
     () async {
       final content = await prepareReviewerCardAudio(
         '<p>before [sound:first.mp3] middle <audio src="second.ogg"></audio> '
         '<audio src="https://example.test/remote.mp3"></audio> after</p>',
+        cardIdentity: 'card-2',
         side: ReviewerAudioSide.question,
         readMedia: (filename) async => Stream.value([filename.length]),
       );
@@ -33,6 +172,7 @@ void main() {
         reviewerHasAudioOnSide(
           question: content.tracks,
           answer: const [],
+          questionItems: content.mediaItems,
           showingAnswer: false,
         ),
         isTrue,
@@ -51,11 +191,13 @@ void main() {
   test('missing and unavailable media keep the original card HTML', () async {
     final missing = await prepareReviewerCardAudio(
       '<p>[sound:missing.mp3]</p>',
+      cardIdentity: 'card-3',
       side: ReviewerAudioSide.answer,
       readMedia: (_) async => null,
     );
     final unavailable = await prepareReviewerCardAudio(
       '<p>[sound:broken.mp3]</p>',
+      cardIdentity: 'card-3',
       side: ReviewerAudioSide.answer,
       readMedia: (_) async => Stream<List<int>>.error(StateError('closed')),
     );
@@ -64,6 +206,46 @@ void main() {
     expect(unavailable.html, '<p>[sound:broken.mp3]</p>');
     expect(missing.tracks, isEmpty);
     expect(unavailable.tracks, isEmpty);
+  });
+
+  test('waits for video end before continuing the AV group and stops on early pause', () async {
+    final player = _FakeReviewerAudioPlayer();
+    final playback = ReviewerAudioPlayback(player);
+    final track = ReviewerAudioTrack('speech.mp3', Uint8List.fromList([4]));
+    final videoEnded = Completer<bool>();
+    final order = <String>[];
+    final run = playback.playMediaItems(
+      const [ReviewerVideoMediaItem('q:0'), ReviewerAudioMediaItem(0)],
+      [track],
+      playVideo: (playId, _) {
+        order.add(playId);
+        return videoEnded.future;
+      },
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(player.played, isEmpty);
+    expect(playback.isPlaying, isTrue);
+    videoEnded.complete(true);
+    await run;
+    expect(order, ['q:0']);
+    expect(player.played, [
+      [4],
+    ]);
+
+    final videoPaused = Completer<bool>();
+    final pauseRun = playback.playMediaItems(
+      const [ReviewerVideoMediaItem('q:1'), ReviewerAudioMediaItem(0)],
+      [track],
+      playVideo: (_, _) => videoPaused.future,
+    );
+    await Future<void>.delayed(Duration.zero);
+    videoPaused.complete(false);
+    await pauseRun;
+    expect(player.played, [
+      [4],
+    ]);
+    expect(playback.isPlaying, isFalse);
+    await playback.dispose();
   });
 
   test(

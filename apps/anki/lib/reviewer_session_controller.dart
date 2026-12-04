@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'reviewer_card_audio.dart';
+import 'reviewer_video.dart';
 
 import 'package:anki_backend_models/anki_backend_models.dart'
     as models
@@ -262,6 +263,11 @@ abstract interface class ReviewerAudioSource implements Listenable {
   Future<void> disposeAudio();
 }
 
+abstract interface class ReviewerVideoMediaSource {
+  Future<Stream<List<int>>?> readReviewerVideoMedia(String filename);
+  void attachReviewerVideoRegistry(ReviewerVideoPlaybackRegistry registry);
+}
+
 /// Bury operation exposed by schedulers that can persist collection changes.
 abstract interface class ReviewerCardBurySource {
   Future<void> buryReviewCard(Int64 cardId);
@@ -301,6 +307,8 @@ abstract interface class ReviewerSessionController implements Listenable {
   void stopAutoAdvance();
   void setAutoAdvanceLifecycleActive(bool isActive);
   Future<void> replayAudio();
+  Future<List<int>?> readVideoMedia(String filename);
+  ReviewerVideoPlaybackRegistry get videoPlaybackRegistry;
   Future<void> playAudioLink(String url);
   void clearAudioError();
   Future<void> continueAfterTimebox();
@@ -321,10 +329,14 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
       _audioSource = scheduler is ReviewerAudioSource
           ? scheduler as ReviewerAudioSource
           : null,
+      _videoMediaSource = scheduler is ReviewerVideoMediaSource
+          ? scheduler as ReviewerVideoMediaSource
+          : null,
       _burySource = scheduler is ReviewerCardBurySource
           ? scheduler as ReviewerCardBurySource
           : null {
     _audioSource?.addListener(_onAudioChanged);
+    _videoMediaSource?.attachReviewerVideoRegistry(_videoRegistry);
     _autoAdvance = AutoAdvance<Int64>(
       initialCard: Int64.ZERO,
       settingsAdapter: _AutoAdvanceSettingsAdapterWithNoInitialCard(
@@ -339,6 +351,9 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   final ReviewSession<Int64> _session;
   final ReviewerAnswerTimerSource? _timerSource;
   final ReviewerAudioSource? _audioSource;
+  final ReviewerVideoMediaSource? _videoMediaSource;
+  final ReviewerVideoPlaybackRegistry _videoRegistry =
+      ReviewerVideoPlaybackRegistry();
   final ReviewerCardBurySource? _burySource;
   late final AutoAdvance<Int64> _autoAdvance;
   Int64? _autoAdvanceCardId;
@@ -557,6 +572,19 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
       Future<void>.value();
 
   @override
+  ReviewerVideoPlaybackRegistry get videoPlaybackRegistry => _videoRegistry;
+
+  @override
+  Future<List<int>?> readVideoMedia(String filename) async {
+    try {
+      final stream = await _videoMediaSource?.readReviewerVideoMedia(filename);
+      return await stream?.expand((chunk) => chunk).toList();
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
   Future<void> playAudioLink(String url) async {
     await _audioSource?.playAudioLink(url);
   }
@@ -753,6 +781,7 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
     _audioSource?.removeListener(_onAudioChanged);
     _timerSource?.disposeAnswerTimer();
     unawaited(_audioSource?.disposeAudio());
+    _videoRegistry.dispose();
     super.dispose();
   }
 }
@@ -814,6 +843,7 @@ final class _CollectionReviewScheduler
         ReviewScheduler<Int64>,
         ReviewerAnswerTimerSource,
         ReviewerAudioSource,
+        ReviewerVideoMediaSource,
         AutoAdvanceSettingsAdapter<Int64>,
         ReviewerCardBurySource {
   _CollectionReviewScheduler(
@@ -834,6 +864,16 @@ final class _CollectionReviewScheduler
   final int Function()? _providedTimeboxTimeNowMilliseconds;
   final ReviewerAudioPlayback _audioPlayback;
   final _ReviewerAudioNotifier _audioNotifier = _ReviewerAudioNotifier();
+  ReviewerVideoPlaybackRegistry? _videoRegistry;
+
+  @override
+  void attachReviewerVideoRegistry(ReviewerVideoPlaybackRegistry registry) {
+    _videoRegistry = registry;
+  }
+
+  @override
+  Future<Stream<List<int>>?> readReviewerVideoMedia(String filename) =>
+      _storage.readMedia(filename);
   int _activeMilliseconds = 0;
   int? _timeboxClockStartedAt;
   int _answersRecorded = 0;
@@ -859,11 +899,18 @@ final class _CollectionReviewScheduler
   bool get isPlayingAudio => _audioPlayback.isPlaying;
 
   @override
-  bool hasAudioOnSide({required bool showingAnswer}) => reviewerHasAudioOnSide(
-    question: _questionAudio?.tracks ?? const [],
-    answer: _answerAudio?.tracks ?? const [],
-    showingAnswer: showingAnswer,
-  );
+  bool hasAudioOnSide({required bool showingAnswer}) =>
+      reviewerHasAudioOnSide(
+        question: _questionAudio?.tracks ?? const [],
+        answer: _answerAudio?.tracks ?? const [],
+        questionItems: _questionAudio?.mediaItems ?? const [],
+        answerItems: _answerAudio?.mediaItems ?? const [],
+        showingAnswer: showingAnswer,
+      ) ||
+      (_showingMediaContent(showingAnswer)?.mediaItems.isNotEmpty ?? false);
+
+  ReviewerCardAudioContent? _showingMediaContent(bool showingAnswer) =>
+      showingAnswer ? _answerAudio : _questionAudio;
 
   @override
   Object? get audioError => _audioPlayback.error;
@@ -895,32 +942,41 @@ final class _CollectionReviewScheduler
   @override
   void onQuestionDisplayed() {
     unawaited(
-      _audioPlayback.playTracks(
-        _autoplayAudio ? _questionAudio?.tracks ?? const [] : const [],
+      _audioPlayback.playMediaItems(
+        _autoplayAudio ? _questionAudio?.mediaItems ?? const [] : const [],
+        _questionAudio?.tracks ?? const [],
+        playVideo: _videoRegistry?.play,
       ),
     );
   }
 
   @override
   void onAnswerDisplayed() {
-    unawaited(_audioPlayback.playTracks(_answerDisplayTracks));
+    unawaited(
+      _audioPlayback.playMediaItems(
+        _autoplayAudio ? _answerAudio?.mediaItems ?? const [] : const [],
+        _answerAudio?.tracks ?? const [],
+        playVideo: _videoRegistry?.play,
+      ),
+    );
   }
-
-  List<ReviewerAudioTrack> get _answerDisplayTracks =>
-      reviewerAnswerAudioTracks(
-        answer: _answerAudio?.tracks ?? const [],
-        autoplay: _autoplayAudio,
-      );
 
   @override
   Future<void> replayVisibleSide({required bool showingAnswer}) =>
-      _audioPlayback.playTracks(
+      _audioPlayback.playMediaItems(
+        reviewerReplayMediaItems(
+          question: _questionAudio,
+          answer: _answerAudio,
+          showingAnswer: showingAnswer,
+          replayQuestionOnAnswer: _replayQuestionOnAnswer,
+        ),
         reviewerReplayAudioTracks(
           question: _questionAudio?.tracks ?? const [],
           answer: _answerAudio?.tracks ?? const [],
           showingAnswer: showingAnswer,
           replayQuestionOnAnswer: _replayQuestionOnAnswer,
         ),
+        playVideo: _videoRegistry?.play,
       );
 
   @override
@@ -1057,11 +1113,13 @@ final class _CollectionReviewScheduler
     }
     final questionAudio = await prepareReviewerCardAudio(
       sides.questionHtml!,
+      cardIdentity: selected.id.toString(),
       side: ReviewerAudioSide.question,
       readMedia: storage.readMedia,
     );
     final answerAudio = await prepareReviewerCardAudio(
       sides.answerHtml!,
+      cardIdentity: selected.id.toString(),
       side: ReviewerAudioSide.answer,
       readMedia: storage.readMedia,
     );

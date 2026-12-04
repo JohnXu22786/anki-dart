@@ -1531,6 +1531,36 @@ abstract class AppLocalizations {
   /// **'Review'**
   String get reviewerTitle;
 
+  /// No description provided for @reviewerAutoAdvance.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto advance'**
+  String get reviewerAutoAdvance;
+
+  /// No description provided for @reviewerAutoAdvanceActivated.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto advance activated'**
+  String get reviewerAutoAdvanceActivated;
+
+  /// No description provided for @reviewerAutoAdvanceDeactivated.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto advance deactivated'**
+  String get reviewerAutoAdvanceDeactivated;
+
+  /// No description provided for @reviewerQuestionReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Question time elapsed'**
+  String get reviewerQuestionReminder;
+
+  /// No description provided for @reviewerAnswerReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer time elapsed'**
+  String get reviewerAnswerReminder;
+
   /// No description provided for @reviewerAnswerTimerSemantics.
   ///
   /// In en, this message translates to:

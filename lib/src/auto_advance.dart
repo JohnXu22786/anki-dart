@@ -206,13 +206,20 @@ class AutoAdvance<TCard> {
   /// Handles the event that the reviewer has shown the question side.
   Future<void> onShowQuestion() async {
     _answerActionJob?.cancel();
-    final duration = (await _settings).durationToShowQuestionFor;
-    if (duration <= Duration.zero || !_isEnabled) return;
-
     final job = _AutoAdvanceActionJob();
+    // Register before loading settings so a card change can cancel this work
+    // while the collection adapter is still reading the current deck config.
+    _questionActionJob = job;
+    final duration = (await _settings).durationToShowQuestionFor;
+    if (job.isCancelled ||
+        !identical(_questionActionJob, job) ||
+        duration <= Duration.zero ||
+        !_isEnabled) {
+      return;
+    }
+
     // Same-side jobs are not cancelled here in the pinned source. This also
     // means that only the newest same-side job remains tracked for cancellation.
-    _questionActionJob = job;
     unawaited(
       _runAction(
         job,
@@ -225,11 +232,18 @@ class AutoAdvance<TCard> {
   /// Handles the event that the reviewer has shown the answer side.
   Future<void> onShowAnswer() async {
     _questionActionJob?.cancel();
-    final duration = (await _settings).durationToShowAnswerFor;
-    if (duration <= Duration.zero || !_isEnabled) return;
-
     final job = _AutoAdvanceActionJob();
+    // Register before loading settings so a card change can cancel this work
+    // while the collection adapter is still reading the current deck config.
     _answerActionJob = job;
+    final duration = (await _settings).durationToShowAnswerFor;
+    if (job.isCancelled ||
+        !identical(_answerActionJob, job) ||
+        duration <= Duration.zero ||
+        !_isEnabled) {
+      return;
+    }
+
     unawaited(
       _runAction(
         job,

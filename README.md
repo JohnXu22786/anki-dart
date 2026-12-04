@@ -3047,7 +3047,8 @@ queue, timebox events, and rating application. Auto Advance requires an
 deck; the model does not read collection storage or supply deck-config defaults.
 Its action listener receives a cancellation signal and should observe it while
 awaiting work that can be cancelled, matching the source coroutine's cooperative
-cancellation.
+cancellation. The Flutter collection adapter resolves the effective home-deck
+config and routes modeled automatic actions through the Reviewer session.
 `PreviewerNavigationModel` consumes the selected-card count and current index
 and side flags, then returns an intent for the host to load a card or show a
 side. It does not access card IDs, collection storage, or the WebView.
@@ -3194,9 +3195,10 @@ Card.ord extraction and cloze-content invocation (pure cloze-index derivation
 and cloze-content extraction are modeled), answer comparison
 (placeholder substitution is modeled when comparison HTML is supplied), Android
 TypeAnswer input events and JavaScript bridge,
-answer-timer widget/tick rendering,
-Auto Advance settings
-controls and Android preference lookup, `KeyEvent` extraction and hardware/layout
+answer-timer widget/tick rendering, Auto Advance deck-option editing and
+Android preference lookup (the collection-backed Reviewer now reads effective
+home-deck settings, exposes the disabled-by-default control, runs supported
+timed actions, and waits for audio), `KeyEvent` extraction and hardware/layout
 `getUnicodeChar()` calculation, binding display strings, Android
 `MotionEvent` extraction and device handling (host-projected axis-button
 debounce and dispatch are modeled), host `KEYCODE_*` resolution and preference-

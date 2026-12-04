@@ -71,6 +71,27 @@ void main() {
     });
 
     test(
+      'current card operation runs before loading the next queue item',
+      () async {
+        final first = _queueState(1, 'question 1', 'answer 1');
+        final next = _queueState(2, 'question 2', 'answer 2');
+        final scheduler = _FakeReviewScheduler([first, next]);
+        final session = ReviewSession<Object>(scheduler);
+        final operatedCards = <ReviewQueueState<Object>>[];
+
+        await session.start();
+        await session.performCurrentCardOperation((state) async {
+          operatedCards.add(state);
+          scheduler.skipCurrentCard();
+        });
+
+        expect(operatedCards, [first]);
+        expect(session.phase, ReviewSessionPhase.question);
+        expect(session.current, next);
+      },
+    );
+
+    test(
       'pauses for a scheduler timebox before showing the queued card',
       () async {
         final cardState = _queueState(1, 'question 1', 'answer 1');
@@ -585,6 +606,8 @@ class _FakeReviewScheduler implements ReviewScheduler<Object> {
     }
     _index++;
   }
+
+  void skipCurrentCard() => _index++;
 
   _MutationGate blockNextMutation() {
     final gate = _MutationGate();

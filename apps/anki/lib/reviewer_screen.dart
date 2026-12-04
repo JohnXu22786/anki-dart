@@ -40,8 +40,10 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       widget.controller.resumeAnswerTimer();
+      widget.controller.setAutoAdvanceLifecycleActive(true);
     } else {
       widget.controller.pauseAnswerTimer();
+      widget.controller.setAutoAdvanceLifecycleActive(false);
     }
   }
 
@@ -81,6 +83,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
       return;
     }
     _timeboxDialogShowing = true;
+    controller.stopAutoAdvance();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       final minutes = reviewTimeboxRoundedMinutes(reached.secs);
@@ -133,6 +136,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _answerTimerTicker?.cancel();
+    widget.controller.stopAutoAdvance();
     widget.controller.dispose();
     super.dispose();
   }
@@ -144,11 +148,43 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
       animation: widget.controller,
       builder: (context, _) {
         final controller = widget.controller;
+        controller.setAutoAdvanceReminderMessages(
+          questionReminder: strings.reviewerQuestionReminder,
+          answerReminder: strings.reviewerAnswerReminder,
+        );
+        controller.setAutoAdvanceFeedbackHandler((message) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(message)));
+        });
         _syncAnswerTimerTicker(controller.hasVisibleAnswerTimer);
         _showTimeboxDialogIfNeeded(controller, strings);
         return Scaffold(
           appBar: AppBar(
             title: Text(strings.reviewerTitle),
+            actions: [
+              IconButton(
+                tooltip: strings.reviewerAutoAdvance,
+                isSelected: controller.isAutoAdvanceEnabled,
+                onPressed: controller.isBusy
+                    ? null
+                    : () async {
+                        final message = await controller.toggleAutoAdvance(
+                          activatedMessage:
+                              strings.reviewerAutoAdvanceActivated,
+                          deactivatedMessage:
+                              strings.reviewerAutoAdvanceDeactivated,
+                        );
+                        if (!context.mounted || message.isEmpty) return;
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(SnackBar(content: Text(message)));
+                      },
+                icon: const Icon(Icons.timer_outlined),
+                selectedIcon: const Icon(Icons.timer),
+              ),
+            ],
             leading: IconButton(
               tooltip: strings.back,
               onPressed: _close,

@@ -1,0 +1,508 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 John Tsui
+
+import 'dart:io';
+
+import 'package:anki_backend_models/anki_backend_models.dart';
+import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
+import 'package:anki_backend_protocol/anki/deck_config.pb.dart' as config_proto;
+import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
+import 'package:anki_search_parser/anki_search_parser.dart' as search;
+import 'package:fixnum/fixnum.dart';
+import 'package:protobuf/protobuf.dart';
+import 'package:sqlite3/sqlite3.dart';
+import 'package:test/test.dart';
+
+const _now = 1700100000000;
+
+void main() {
+  late CollectionSqliteStorage storage;
+
+  setUp(() async {
+    storage = await _open(':memory:');
+  });
+
+  tearDown(() async => storage.close());
+
+  test(
+    'optimizes all presets in selected-last order and supports undo',
+    () async {
+      final selectedConfig = _addConfig(storage, 'Selected', [0.5, 0.6]);
+      final otherConfig = _addConfig(storage, 'Other', [0.7, 0.8]);
+      final selectedDeck = _addDeck(
+        storage,
+        'Selected deck',
+        selectedConfig.id,
+      );
+      final otherDeck = _addDeck(storage, 'Other deck', otherConfig.id);
+      await storage.addOrUpdateCard(
+        _card(1, selectedDeck.id, CardQueue.review),
+      );
+      await storage.addOrUpdateCard(
+        _card(
+          2,
+          otherDeck.id,
+          CardQueue.suspended,
+          memoryState: FsrsMemoryState(stability: 12, difficulty: 6),
+          desiredRetention: 0.77,
+          decay: 0.5,
+        ),
+      );
+      final selectedBefore = storage.deckConfigs.getDeckConfig(
+        selectedConfig.id,
+      )!;
+      final otherBefore = storage.deckConfigs.getDeckConfig(otherConfig.id)!;
+      await storage.writeCollectionConfig('lastFsrsOptimize', 7);
+
+      final result = await storage.optimizeFsrsParametersForDeck(
+        selectedDeck.id,
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      );
+
+      expect(result, isA<FsrsDefaultParametersResult>());
+      expect(
+        storage.deckConfigs.getDeckConfig(selectedConfig.id)!.fsrsParams,
+        selectedBefore.fsrsParams,
+      );
+      expect(
+        storage.deckConfigs.getDeckConfig(otherConfig.id)!.fsrsParams,
+        otherBefore.fsrsParams,
+      );
+      expect(
+        storage.deckConfigs
+            .getDeckConfig(selectedConfig.id)!
+            .inner
+            .desiredRetention,
+        selectedBefore.inner.desiredRetention,
+      );
+      final untouched = await storage.getCard(Int64(2));
+      expect(untouched!.memoryState!.stability, 12);
+      expect(untouched.desiredRetention, closeTo(0.77, 0.001));
+      expect(untouched.decay, 0.5);
+      expect(untouched.mtimeSecs, Int64.ZERO);
+      expect(storage.readCollectionConfig('lastFsrsOptimize'), isA<int>());
+
+      await storage.undoLastCollectionOperation();
+      expect(storage.readCollectionConfig('lastFsrsOptimize'), 7);
+      expect(
+        storage.deckConfigs.getDeckConfig(selectedConfig.id)!.mtimeSecs,
+        selectedBefore.mtimeSecs,
+      );
+    },
+  );
+
+  test(
+    'optimizes presets with unsorted names and returns the selected last',
+    () async {
+      final zulu = _addConfig(storage, 'Zulu', [0.5, 0.6]);
+      final alpha = _addConfig(storage, 'Alpha', [0.5, 0.6]);
+      final selected = _addConfig(storage, 'Middle', [0.5, 0.6]);
+      final configs = [zulu, alpha, selected];
+      final timing = storage.timingTodayForNow(
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      );
+      for (var index = 0; index < configs.length; index++) {
+        final deck = _addDeck(storage, 'Deck $index', configs[index].id);
+        for (var cardOffset = 0; cardOffset < 3; cardOffset++) {
+          final cardId = index * 10 + cardOffset + 1;
+          await storage.addOrUpdateCard(
+            _card(cardId, deck.id, CardQueue.review),
+          );
+          storage.revlog.addRevlogEntry(
+            _revlog(
+              cardId,
+              timing.nextDayAt - 2 * 86400,
+              RevlogReviewKind.learning,
+            ),
+          );
+          storage.revlog.addRevlogEntry(
+            _revlog(cardId, timing.nextDayAt - 86400, RevlogReviewKind.review),
+          );
+        }
+      }
+
+      final result = await storage.optimizeFsrsParametersForDeck(
+        _addDeck(storage, 'Selected deck', selected.id).id,
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      );
+
+      expect(result.parameters, hasLength(21));
+      for (final config in configs) {
+        expect(
+          storage.deckConfigs.getDeckConfig(config.id)!.fsrsParams,
+          hasLength(21),
+          reason: 'each named preset is optimized',
+        );
+      }
+      expect(
+        storage.deckConfigs.getDeckConfig(selected.id)!.fsrsParams,
+        result.parameters,
+      );
+    },
+  );
+
+  test('uses case-sensitive Core preset ordering before optimizing', () async {
+    final lower = _addConfig(storage, 'a', [0.5, 0.6]);
+    _addConfig(storage, 'A', [0.5, 0.6], paramSearch: '(');
+    final selected = _addConfig(storage, 'm', [0.5, 0.6]);
+    final lowerDeck = _addDeck(storage, 'Lower deck', lower.id);
+    final selectedDeck = _addDeck(storage, 'Selected deck', selected.id);
+    final timing = storage.timingTodayForNow(
+      now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+    );
+    for (var index = 0; index < 24; index++) {
+      final cardId = index + 1;
+      await storage.addOrUpdateCard(
+        _card(cardId, lowerDeck.id, CardQueue.review),
+      );
+      storage.revlog.addRevlogEntry(
+        _revlog(
+          cardId,
+          timing.nextDayAt - 3 * 86400,
+          RevlogReviewKind.learning,
+        ),
+      );
+      storage.revlog.addRevlogEntry(
+        _revlog(cardId, timing.nextDayAt - 2 * 86400, RevlogReviewKind.review),
+      );
+      storage.revlog.addRevlogEntry(
+        _revlog(cardId, timing.nextDayAt - 86400, RevlogReviewKind.review),
+      );
+    }
+    var abortChecks = 0;
+
+    await expectLater(
+      storage.optimizeFsrsParametersForDeck(
+        selectedDeck.id,
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+        shouldAbort: () {
+          abortChecks++;
+          return false;
+        },
+      ),
+      throwsA(isA<search.SearchParseException>()),
+    );
+
+    expect(abortChecks, 0);
+  });
+
+  test(
+    'interruption rolls back the optimizer timestamp and preset writes',
+    () async {
+      final config = _addConfig(storage, 'Interrupted', [0.4, 0.5]);
+      final deck = _addDeck(storage, 'Interrupted deck', config.id);
+      final timing = storage.timingTodayForNow(
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      );
+      for (var index = 0; index < 70; index++) {
+        final cardId = index + 1;
+        await storage.addOrUpdateCard(_card(cardId, deck.id, CardQueue.review));
+        storage.revlog.addRevlogEntry(
+          _revlog(
+            cardId,
+            timing.nextDayAt - 3 * 86400,
+            RevlogReviewKind.learning,
+          ),
+        );
+        storage.revlog.addRevlogEntry(
+          _revlog(
+            cardId,
+            timing.nextDayAt - 2 * 86400,
+            RevlogReviewKind.review,
+          ),
+        );
+        storage.revlog.addRevlogEntry(
+          _revlog(cardId, timing.nextDayAt - 86400, RevlogReviewKind.review),
+        );
+      }
+      await storage.writeCollectionConfig('lastFsrsOptimize', 11);
+      final before = storage.deckConfigs.getDeckConfig(config.id)!;
+
+      await expectLater(
+        storage.optimizeFsrsParametersForDeck(
+          deck.id,
+          now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+          shouldAbort: () => true,
+        ),
+        throwsA(isA<FsrsTrainingInterrupted>()),
+      );
+
+      expect(storage.readCollectionConfig('lastFsrsOptimize'), 11);
+      expect(
+        storage.deckConfigs.getDeckConfig(config.id)!.toProto().writeToBuffer(),
+        before.toProto().writeToBuffer(),
+      );
+    },
+  );
+
+  test('preserves current parameters when their evaluation ties', () async {
+    final config = _addConfig(storage, 'Initialized', []);
+    final deck = _addDeck(storage, 'Initialized deck', config.id);
+    final timing = storage.timingTodayForNow(
+      now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+    );
+    for (var index = 0; index < 24; index++) {
+      final cardId = index + 1;
+      await storage.addOrUpdateCard(_card(cardId, deck.id, CardQueue.review));
+      storage.revlog.addRevlogEntry(
+        _revlog(
+          cardId,
+          timing.nextDayAt - 3 * 86400,
+          RevlogReviewKind.learning,
+        ),
+      );
+      storage.revlog.addRevlogEntry(
+        _revlog(cardId, timing.nextDayAt - 2 * 86400, RevlogReviewKind.review),
+      );
+      storage.revlog.addRevlogEntry(
+        _revlog(cardId, timing.nextDayAt - 86400, RevlogReviewKind.review),
+      );
+    }
+    final items = storage
+        .fsrsTrainingItems(
+          nextDayAt: Int64(timing.nextDayAt),
+          ignoreRevlogsBefore: Int64.ZERO,
+        )
+        .items;
+    expect(items.length, greaterThanOrEqualTo(8));
+    final expected = computeFsrsParameters(
+      items,
+      enableShortTerm: true,
+      numRelearningSteps: 1,
+    );
+    expect(expected, isA<FsrsInitializedParametersResult>());
+    final before = storage.deckConfigs.getDeckConfig(config.id)!;
+    storage.deckConfigs.updateDeckConfig(
+      DeckConfig(
+        id: config.id,
+        name: config.name,
+        mtimeSecs: before.mtimeSecs,
+        usn: before.usn,
+        inner: before.inner.deepCopy()..fsrsParams6.addAll(expected.parameters),
+      ),
+    );
+
+    final result = await storage.optimizeFsrsParametersForDeck(
+      deck.id,
+      now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+    );
+
+    expect(result, isA<FsrsInitializedParametersResult>());
+    expect(result.parameters, expected.parameters);
+    expect(
+      storage.deckConfigs.getDeckConfig(config.id)!.fsrsParams,
+      expected.parameters,
+    );
+  });
+
+  test(
+    'includes filtered-deck cards through their original preset deck',
+    () async {
+      final config = _addConfig(storage, 'Filtered source', [0.5, 0.6]);
+      final homeDeck = _addDeck(storage, 'Home', config.id);
+      final filteredDeck = storage.decks.addDeck(
+        Deck(
+          name: 'Filtered',
+          kind: FilteredDeckKind(deck_proto.Deck_Filtered(reschedule: true)),
+        ),
+      );
+      final timing = storage.timingTodayForNow(
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      );
+      await storage.addOrUpdateCard(
+        _card(
+          50,
+          filteredDeck.id,
+          CardQueue.review,
+          originalDeckId: homeDeck.id,
+        ),
+      );
+      await storage.addOrUpdateCard(
+        _card(
+          51,
+          homeDeck.id,
+          CardQueue.review,
+          memoryState: FsrsMemoryState(stability: 8, difficulty: 5),
+          desiredRetention: 0.79,
+          decay: 0.4,
+        ),
+      );
+      storage.revlog.addRevlogEntry(
+        _revlog(50, timing.nextDayAt - 2 * 86400, RevlogReviewKind.learning),
+      );
+      storage.revlog.addRevlogEntry(
+        _revlog(50, timing.nextDayAt - 86400, RevlogReviewKind.review),
+      );
+
+      final result = await storage.optimizeFsrsParametersForDeck(
+        homeDeck.id,
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      );
+
+      expect(result.parameters, hasLength(21));
+      final refreshed = await storage.getCard(Int64(50));
+      expect(refreshed!.memoryState, isNotNull);
+      expect(
+        refreshed.decay,
+        closeTo(fsrsDecayFromParams(result.parameters), 0.001),
+      );
+      expect(
+        refreshed.desiredRetention,
+        closeTo(config.inner.desiredRetention, 0.001),
+      );
+      final withoutRevlog = await storage.getCard(Int64(51));
+      expect(withoutRevlog!.memoryState!.stability, 8);
+      expect(withoutRevlog.desiredRetention, closeTo(0.79, 0.001));
+      expect(withoutRevlog.decay, closeTo(0.4, 0.001));
+      expect(withoutRevlog.mtimeSecs, Int64.ZERO);
+    },
+  );
+
+  test(
+    'flush failure is surfaced after the updated preset is persistent',
+    () async {
+      final directory = await Directory.systemTemp.createTemp('unit231-fsrs-');
+      final path = '${directory.path}/collection.anki2';
+      var failFlush = false;
+      final failing = await _open(
+        path,
+        flush: () async {
+          if (failFlush) throw StateError('flush failed');
+        },
+      );
+      final config = _addConfig(failing, 'Persistent', [0.3, 0.4]);
+      final deck = _addDeck(failing, 'Persistent deck', config.id);
+      final timing = failing.timingTodayForNow(
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      );
+      for (var cardId = 1; cardId <= 3; cardId++) {
+        await failing.addOrUpdateCard(_card(cardId, deck.id, CardQueue.review));
+        failing.revlog.addRevlogEntry(
+          _revlog(
+            cardId,
+            timing.nextDayAt - 2 * 86400,
+            RevlogReviewKind.learning,
+          ),
+        );
+        failing.revlog.addRevlogEntry(
+          _revlog(cardId, timing.nextDayAt - 86400, RevlogReviewKind.review),
+        );
+      }
+      failFlush = true;
+
+      await expectLater(
+        failing.optimizeFsrsParametersForDeck(
+          deck.id,
+          now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+        ),
+        throwsA(isA<StateError>()),
+      );
+      await expectLater(failing.close(), throwsA(isA<StateError>()));
+
+      final reopened = await _open(path);
+      expect(
+        reopened.deckConfigs.getDeckConfig(config.id)!.mtimeSecs,
+        Int64(_now ~/ 1000),
+      );
+      expect(reopened.readCollectionConfig('lastFsrsOptimize'), isA<int>());
+      await reopened.close();
+      await directory.delete(recursive: true);
+    },
+  );
+}
+
+Future<CollectionSqliteStorage> _open(
+  String location, {
+  Future<void> Function()? flush,
+}) async {
+  final result = await CollectionSqliteStorage.open(
+    driver: CollectionSqliteDriver(
+      openDatabase: (path) =>
+          path == ':memory:' ? sqlite3.openInMemory() : sqlite3.open(path),
+      flush: flush,
+    ),
+    location: location,
+  );
+  await result.executeBatch('''
+    CREATE TABLE IF NOT EXISTS col (crt INTEGER NOT NULL, conf TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, usn INTEGER, mtime_secs INTEGER, val BLOB);
+    CREATE TABLE IF NOT EXISTS cards (
+      id INTEGER PRIMARY KEY, nid INTEGER, did INTEGER, ord INTEGER,
+      mod INTEGER, usn INTEGER, type INTEGER, queue INTEGER, due INTEGER,
+      ivl INTEGER, factor INTEGER, reps INTEGER, lapses INTEGER, left INTEGER,
+      odue INTEGER, odid INTEGER, flags INTEGER, data TEXT
+    );
+    CREATE TABLE IF NOT EXISTS revlog (
+      id INTEGER PRIMARY KEY, cid INTEGER, usn INTEGER, ease INTEGER, ivl INTEGER,
+      lastIvl INTEGER, factor INTEGER, time INTEGER, type INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS deck_config (
+      id INTEGER PRIMARY KEY NOT NULL, name TEXT NOT NULL COLLATE NOCASE,
+      mtime_secs INTEGER NOT NULL, usn INTEGER NOT NULL, config BLOB NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS decks (
+      id INTEGER PRIMARY KEY NOT NULL, name TEXT NOT NULL COLLATE NOCASE,
+      mtime_secs INTEGER NOT NULL, usn INTEGER NOT NULL, common BLOB NOT NULL,
+      kind BLOB NOT NULL
+    );
+    INSERT OR IGNORE INTO col VALUES (1700000000, '{}');
+  ''');
+  return result;
+}
+
+DeckConfig _addConfig(
+  CollectionSqliteStorage storage,
+  String name,
+  List<double> params, {
+  String paramSearch = '',
+}) => storage.deckConfigs.addDeckConfig(
+  DeckConfig(
+    name: name,
+    inner: config_proto.DeckConfig_Config(
+      fsrsParams6: params,
+      paramSearch: paramSearch,
+      relearnSteps: [10, 60],
+      desiredRetention: 0.87,
+      historicalRetention: 0.82,
+      ignoreRevlogsBeforeDate: '2023-11-01',
+    ),
+  ),
+);
+
+Deck _addDeck(CollectionSqliteStorage storage, String name, Int64 configId) =>
+    storage.decks.addDeck(
+      Deck(
+        name: name,
+        kind: NormalDeckKind(deck_proto.Deck_Normal(configId: configId)),
+      ),
+    );
+
+Card _card(
+  int id,
+  Int64 deckId,
+  CardQueue queue, {
+  Int64 originalDeckId = Int64.ZERO,
+  FsrsMemoryState? memoryState,
+  double? desiredRetention,
+  double? decay,
+}) => Card(
+  id: Int64(id),
+  noteId: Int64(id + 100),
+  deckId: deckId,
+  ctype: CardType.review,
+  queue: queue,
+  interval: 2,
+  reps: 2,
+  originalDeckId: originalDeckId,
+  memoryState: memoryState,
+  desiredRetention: desiredRetention,
+  decay: decay,
+);
+
+RevlogEntry _revlog(int cardId, int secs, RevlogReviewKind kind) => RevlogEntry(
+  id: RevlogId(Int64(secs * 1000 + cardId)),
+  cardId: Int64(cardId),
+  buttonChosen: 3,
+  interval: 1,
+  reviewKind: kind,
+);

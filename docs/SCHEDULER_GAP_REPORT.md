@@ -1946,6 +1946,28 @@ failures; poster URLs share video origin resolution, and an unavailable poster
 does not block playback. See `apps/anki/ANKIDROID_UPSTREAM.md` for the source
 mapping, dependency and platform boundaries.
 
+### Unit 231 — collection-backed FSRS parameter optimization
+
+`CollectionSqliteStorage.optimizeFsrsParametersForDeck()` optimizes every
+stored preset in Core's case-sensitive name order, with the preset assigned to
+the selected normal deck last. Default preset history includes cards assigned
+to the preset and excludes suspended cards; configured `param_search`
+expressions use the existing Core-compatible search compiler. One exclusive
+undoable transaction captures deck configs, card/revlog history, timing, and
+cutoff before training. After the pass, changed parameters also refresh memory
+state, decay, and desired retention for affected non-new cards, including
+filtered cards through their original deck; unchanged parameters leave cards
+untouched.
+The operation preserves current parameters for empty training histories,
+composes the existing FSRS 5.2.0 default/initialized/optimizer branches,
+retains the current model when its recency-weighted loss is no worse and its
+relearning stability guard permits it, and rolls back on interruption.
+
+The contracts were audited against Core commit
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985` and FSRS 5.2.0. Source hashes are
+recorded in `packages/anki_collection_sqlite/SOURCE.sha256`; the package
+`NOTICE.md` documents the FSRS source mapping and license.
+
 ### Unit 230 — Flutter Auto Advance deck-option editing — closed
 
 Flutter Deck Options now edits the question and answer actions, seconds to show
@@ -1977,10 +1999,14 @@ AnkiDroid behavior was audited at commit
 hashes are recorded in `apps/anki/ANKIDROID_SOURCE.sha256`. The implementation
 is an independent adaptation; no upstream code was copied.
 
-The study Timebox dialog and expiry tracker, media/audio, and gestures and
-keyboard controls remain explicit Reviewer follow-up gaps. Learn-ahead delay
-scheduling was removed from this list after verifying it would conflict with
-the pinned queue and Reviewer behavior.
+At the time this Unit223 entry was written, the study Timebox dialog and
+expiry tracker, media/audio, and gestures and keyboard controls were listed as
+Reviewer follow-up gaps. The subsequent Reviewer work through Units224–230 and
+PR #299 has since closed those items: Auto Advance and its deck options,
+keyboard and gesture bindings, media/audio, and video playback are implemented.
+Learn-ahead delay scheduling remains intentionally excluded because it would
+conflict with the pinned queue and Reviewer behavior. These items are no longer
+open gaps in the current inventory.
 
 ### Unit 222 — collection-backed Reviewer screen
 

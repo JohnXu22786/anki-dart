@@ -372,3 +372,38 @@ and new-card eligibility use the already mapped storage candidate queries.
 The source hashes are recorded in `SOURCE.sha256` and checked by
 `tool/check_package.py`; this is an independent Dart implementation and no
 upstream implementation code is copied.
+
+`CollectionSqliteStorage.optimizeFsrsParametersForDeck()` adapts the collection
+optimizer flow in `rslib/src/deckconfig/update.rs` and
+`rslib/src/scheduler/fsrs/params.rs` at pinned Core commit
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. It resolves every stored preset in
+Core order with the selected preset last, uses each preset's custom search or
+the cards assigned to that preset excluding suspended cards, applies the UTC
+ignore-before date and one captured next-day timing value, and passes
+`enable_short_term=true` with the configured relearning-step count to the
+existing FSRS computation. It preserves current parameters when Core returns
+early for empty history, and compares current and computed models over the same
+recency-weighted items using Core's Auto BCE evaluation and relearning-stability
+guard. All preset/config metadata writes and `lastFsrsOptimize` use one
+undoable exclusive transaction: interruption or another thrown failure rolls
+back; non-interruption optimizer errors preserve that preset's existing
+parameters and continue; the timestamp is recorded after the completed pass.
+When effective parameters change, it also refreshes memory state, decay, and
+desired retention for non-new cards assigned to each affected preset, including
+cards currently in filtered decks through their original deck. This follows
+Core's `rslib/src/scheduler/fsrs/memory_state.rs` update path with rescheduling
+disabled, inside the same transaction.
+Core source hashes are recorded in `SOURCE.sha256` and checked by
+`tool/check_package.py`.
+
+The parameter computation and evaluation compose existing ports of the pinned
+FSRS 5.2.0 crate, rather than copied upstream code. The wrapper behavior was
+checked against `src/training.rs`, `src/inference.rs`, `src/model.rs`, and
+`src/dataset.rs` from the crate whose archive SHA-256 is recorded in
+`anki_backend_models/THIRD_PARTY_SOURCE.sha256`; the inspected source-file
+hashes are `9d69b14b82145f1c562d355dcfdcda56ec9da7b6e9da69db1c5ab4c12645214f`,
+`8576fff074614a702a04ed02c459422eb2d9ca284ea9a66143d7b32abcc6c09f`,
+`2d86e7463e1a76dbee47bf787707d2e74f3576d996f96ffe79c7e922c6ca4633`, and
+`40be295afe41f2e73a8498d88d0e0d7f347c428f6c7de6bd809b102df7f850fa`.
+FSRS is Copyright Open Spaced Repetition and licensed under BSD-3-Clause; see
+`anki_backend_models/LICENSES/BSD-3-Clause-FSRS.txt`.

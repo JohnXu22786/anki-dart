@@ -1063,6 +1063,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noteEditorFirstFieldEmpty => 'The first field is empty.';
 
   @override
+  String get noteEditorImageOcclusionEmpty =>
+      'Unable to add. Either you have not added any occlusions, or the first field is empty.';
+
+  @override
   String get noteEditorMissingCloze => 'A cloze deletion is required.';
 
   @override

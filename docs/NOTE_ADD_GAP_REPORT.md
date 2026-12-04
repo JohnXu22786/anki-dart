@@ -49,10 +49,12 @@ generated state through `projectNoteFieldsCheckResult()`. Its precedence and
 message mapping follow Core and AnkiDroid: invalid Cloze note type/field states
 precede first-field emptiness; an empty first field precedes missing Cloze and
 duplicate checks; `DUPLICATE` is a successful validation state; unknown states
-fail without a specific message. Validation or storage errors leave field and
-tag edits in the editor. A successful add reports Unit38's generated card
-count and loads a fresh empty draft; leaving the editor refreshes the browser's
-active search while preserving its selected rows.
+fail without a specific message. Empty Image Occlusion notes use the dedicated
+Core message, selected by the notetype's `original_stock_kind` metadata rather
+than its localized name. Validation or storage errors leave field and tag edits
+in the editor. A successful add reports Unit38's generated card count and
+loads a fresh empty draft; leaving the editor refreshes the browser's active
+search while preserving its selected rows.
 
 New notes initially use the current deck's legacy `mid` value when that
 notetype exists, then `curModel`, Basic, or the first available type. The
@@ -71,8 +73,9 @@ current draft's selected deck remains selected.
 
 ## Boundaries still owned by the host or follow-up work
 
-- Image Occlusion field setup and its special empty-field message remain out
-  of this editor flow; the app maps ordinary new-note validation only.
+- Image Occlusion field setup remains outside this editor flow. Empty-note
+  validation now selects the source-matched Image Occlusion message from stock
+  notetype metadata.
 - The shared new-note editor now provides both a regular-deck selector and a
   note-type selector. Both preserve exact 64-bit IDs. The deck selector shows
   nested names, filters larger catalogs, changes only the in-memory draft, and

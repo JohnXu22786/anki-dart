@@ -1616,6 +1616,387 @@ INSERT OR REPLACE INTO cards (
     );
   }
 
+  /// Optimizes the FSRS parameters for the preset assigned to [deckId].
+  ///
+  /// The deck, preset, eligible card IDs, revlogs, timing, and cutoff are read
+  /// before training starts. Training is read-only; only a successful result
+  /// is committed to the preset and collection optimization timestamp.
+  Future<FsrsComputeParametersResult> optimizeFsrsParametersForDeck(
+    Int64 deckId, {
+    DateTime? now,
+    FsrsTrainingAbortCallback? shouldAbort,
+    FsrsTrainingProgressCallback? onProgress,
+  }) async {
+    late FsrsComputeParametersResult result;
+    late List<DeckConfig> updatedConfigs;
+    late List<Card> updatedMemoryCards;
+    late SchedTimingToday timing;
+    late DateTime capturedNow;
+    await runUndoableCollectionOperation(
+      label: 'Optimize FSRS parameters',
+      operation: CollectionUndoOperation.custom,
+      captureSqlChanges: true,
+      prepare: () async {
+        final deck = _deckStorage.getDeck(deckId);
+        if (deck == null) throw StateError('deck not found: $deckId');
+        final configId = deck.configId;
+        if (configId == null) {
+          throw StateError('normal deck required: $deckId');
+        }
+        final selected = _deckConfigStorage.getDeckConfig(configId);
+        if (selected == null) {
+          throw StateError('missing deck configuration: $configId');
+        }
+        capturedNow = now ?? DateTime.now();
+        timing = timingTodayForNow(now: capturedNow);
+        final configs = _deckConfigStorage.allDeckConfigs().toList();
+        final selectedIndex = configs.indexWhere((item) => item.id == configId);
+        if (selectedIndex < 0) {
+          throw StateError('missing deck configuration: $configId');
+        }
+        final selectedConfig = configs.removeAt(selectedIndex);
+        configs.sort((left, right) {
+          final nameOrder = left.name.compareTo(right.name);
+          return nameOrder != 0 ? nameOrder : left.id.compareTo(right.id);
+        });
+        configs.add(selectedConfig);
+        result = FsrsDefaultParametersResult(
+          parameters: selectedConfig.fsrsParams,
+          progress: FsrsTrainingProgress(splits: [], finished: true),
+        );
+        final revlogsByCard = <Int64, List<RevlogEntry>>{};
+        for (final entry in _revlogStorage.getAllRevlogEntriesInCardOrder()) {
+          (revlogsByCard[entry.cardId] ??= <RevlogEntry>[]).add(entry);
+        }
+        updatedConfigs = <DeckConfig>[];
+        final effectiveParamsByConfig = <DeckConfigId, List<double>>{};
+        for (final config in configs) {
+          final search = config.inner.paramSearch.trim().isEmpty
+              ? null
+              : config.inner.paramSearch;
+          final eligibleCardIds = search == null
+              ? _cardsForConfig(config.id)
+              : (await _searchCardIds(
+                  search,
+                  now: capturedNow,
+                )).map((id) => Int64.parseInt(id.toString())).toSet();
+          final items = computeFsrsTrainingItems(
+            revlogsByCard: revlogsByCard.entries
+                .where((entry) => eligibleCardIds.contains(entry.key))
+                .map((entry) => entry.value)
+                .toList(growable: false),
+            nextDayAt: TimestampSecs(timing.nextDayAt),
+            ignoreRevlogsBefore: _fsrsIgnoreRevlogsBefore(
+              config.inner.ignoreRevlogsBeforeDate,
+            ),
+          );
+          FsrsComputeParametersResult computed;
+          try {
+            computed = computeFsrsParameters(
+              items.items,
+              enableShortTerm: true,
+              numRelearningSteps: config.inner.relearnSteps.length,
+              onProgress: onProgress,
+              shouldAbort: shouldAbort,
+            );
+          } on FsrsTrainingInterrupted {
+            rethrow;
+          } catch (_) {
+            // Core keeps the existing preset parameters and records the
+            // optimization attempt when a non-interruption optimizer error
+            // occurs.
+            computed = FsrsDefaultParametersResult(
+              parameters: config.fsrsParams,
+              progress: FsrsTrainingProgress(splits: [], finished: true),
+            );
+          }
+          if (items.items.isEmpty) {
+            computed = FsrsDefaultParametersResult(
+              parameters: config.fsrsParams,
+              progress: computed.progress,
+            );
+          } else if (_shouldRetainCurrentFsrsParameters(
+            items.items,
+            current: config.fsrsParams,
+            optimized: computed.parameters,
+            relearningSteps: config.inner.relearnSteps.length,
+          )) {
+            computed = _withFsrsParameters(computed, config.fsrsParams);
+          }
+          final parametersChanged = !_sameDoubleList(
+            config.inner.fsrsParams6,
+            computed.parameters,
+          );
+          final inner = config.inner.deepCopy()
+            ..fsrsParams6.clear()
+            ..fsrsParams6.addAll(computed.parameters);
+          final updated = parametersChanged
+              ? DeckConfig(
+                  id: config.id,
+                  name: config.name,
+                  mtimeSecs: Int64(capturedNow.millisecondsSinceEpoch ~/ 1000),
+                  usn: -1,
+                  inner: inner,
+                )
+              : config;
+          updatedConfigs.add(updated);
+          effectiveParamsByConfig[config.id] = computed.parameters;
+          if (config.id == configId) result = computed;
+        }
+        updatedMemoryCards = <Card>[];
+        for (final config in configs) {
+          final updatedParams = effectiveParamsByConfig[config.id]!;
+          if (_sameDoubleList(config.fsrsParams, updatedParams)) continue;
+          final deckIds = _deckStorage
+              .getAllDecks()
+              .where((deck) => deck.configId == config.id)
+              .map((deck) => deck.id)
+              .toList(growable: false);
+          if (deckIds.isEmpty) continue;
+          final cardIds = _memoryStateCardIds(deckIds);
+          for (final cardId in cardIds.where(revlogsByCard.containsKey)) {
+            final card = await getCard(cardId);
+            if (card == null) continue;
+            final revlogs = revlogsByCard[cardId] ?? const <RevlogEntry>[];
+            final memoryState = computeFsrsMemoryState(
+              revlogs: revlogs,
+              nextDayAt: TimestampSecs(timing.nextDayAt),
+              params: updatedParams,
+              historicalRetention: config.inner.historicalRetention,
+              ignoreRevlogsBefore: _fsrsIgnoreRevlogsBefore(
+                config.inner.ignoreRevlogsBeforeDate,
+              ),
+            );
+            final homeDeckId = card.originalDeckId == Int64.ZERO
+                ? card.deckId
+                : card.originalDeckId;
+            final homeDeck = _deckStorage.getDeck(homeDeckId);
+            final desiredRetention = homeDeck == null
+                ? config.inner.desiredRetention
+                : homeDeck.effectiveDesiredRetention(config.inner);
+            updatedMemoryCards.add(
+              _copyCardWithFsrsData(
+                card,
+                memoryState: memoryState,
+                desiredRetention: desiredRetention,
+                decay: fsrsDecayFromParams(updatedParams),
+                mtimeSecs: Int64(capturedNow.millisecondsSinceEpoch ~/ 1000),
+                usn: -1,
+              ),
+            );
+          }
+        }
+        return true;
+      },
+      apply: () async {
+        for (final config in updatedConfigs) {
+          if (!_sameDoubleList(
+            config.inner.fsrsParams6,
+            _deckConfigStorage.getDeckConfig(config.id)!.inner.fsrsParams6,
+          )) {
+            _deckConfigStorage.updateDeckConfig(config);
+          }
+        }
+        for (final card in updatedMemoryCards) {
+          _updateCardSync(card);
+        }
+        _writeConfigValueSync(
+          'lastFsrsOptimize',
+          jsonEncode(timing.daysElapsed),
+        );
+      },
+    );
+    return result;
+  }
+
+  Set<Int64> _cardsForConfig(DeckConfigId configId) {
+    final deckIds = _deckStorage
+        .getAllDecks()
+        .where((candidate) => candidate.configId == configId)
+        .map((candidate) => candidate.id)
+        .toList(growable: false);
+    if (deckIds.isEmpty) return const {};
+    return _database
+        .select(
+          'SELECT c.id FROM cards c WHERE (c.did IN '
+          '(${deckIds.map((_) => '?').join(',')}) OR c.odid IN '
+          '(${deckIds.map((_) => '?').join(',')})) '
+          'AND c.queue != -1',
+          [
+            ...deckIds.map((id) => BigInt.parse(id.toString())),
+            ...deckIds.map((id) => BigInt.parse(id.toString())),
+          ],
+        )
+        .map((row) => Int64(_requiredSigned(row['id'], 64, 'card id')))
+        .toSet();
+  }
+
+  Set<CardId> _memoryStateCardIds(List<DeckId> deckIds) {
+    return _database
+        .select(
+          'SELECT c.id FROM cards c WHERE (c.did IN '
+          '(${deckIds.map((_) => '?').join(',')}) OR c.odid IN '
+          '(${deckIds.map((_) => '?').join(',')})) AND c.queue != ?',
+          [
+            ...deckIds.map((id) => BigInt.parse(id.toString())),
+            ...deckIds.map((id) => BigInt.parse(id.toString())),
+            CardQueue.newCard.value,
+          ],
+        )
+        .map((row) => Int64(_requiredSigned(row['id'], 64, 'card id')))
+        .toSet();
+  }
+
+  Future<List<BigInt>> _searchCardIds(String search, {DateTime? now}) async {
+    final nodes = searchParser.parse(search);
+    final node = nodes.length == 1
+        ? nodes.single
+        : searchParser.GroupNode(nodes);
+    final plan = compileSearchSqlWithSort(
+      node,
+      timing: _filteredSearchTiming(now: now),
+      sortOrder: SearchSqlSortOrder.custom('c.id'),
+    );
+    return executeSearchPlan(plan);
+  }
+
+  bool _shouldRetainCurrentFsrsParameters(
+    List<FsrsTrainingItem> items, {
+    required List<double> current,
+    required List<double> optimized,
+    required int relearningSteps,
+  }) {
+    late final List<double> currentParameters;
+    try {
+      currentParameters = _fsrsEvaluationParameters(current);
+    } on Object {
+      // Core skips the comparison when the current model cannot be created.
+      return false;
+    }
+    late final double currentLoss;
+    late final double optimizedLoss;
+    try {
+      currentLoss = _fsrsEvaluationLogLoss(items, currentParameters);
+      optimizedLoss = _fsrsEvaluationLogLoss(items, optimized);
+    } on Object {
+      // Core treats evaluation errors as a failed preset optimization and
+      // keeps its current parameters in the outer per-preset error handler.
+      return true;
+    }
+    if (currentLoss > optimizedLoss) return false;
+    if (relearningSteps <= 1) return true;
+
+    try {
+      var memory = FsrsMemoryState(stability: 1, difficulty: 1);
+      memory = computeFsrsNextStates(
+        currentMemoryState: memory,
+        daysElapsed: 2,
+        desiredRetention: 0.9,
+        params: current,
+      ).again.memoryState;
+      for (var step = 0; step < relearningSteps; step++) {
+        memory = computeFsrsNextStates(
+          currentMemoryState: memory,
+          daysElapsed: 0,
+          desiredRetention: 0.9,
+          params: current,
+        ).good.memoryState;
+      }
+      return memory.stability < 1;
+    } on Object {
+      return true;
+    }
+  }
+
+  double _fsrsEvaluationLogLoss(
+    List<FsrsTrainingItem> items,
+    List<double> input,
+  ) {
+    final parameters = _fsrsEvaluationParameters(input);
+    final clipped = clipFsrsParameters(
+      parameters,
+      numRelearningSteps: 1,
+      enableShortTerm: true,
+    );
+    final weighted = weightFsrsTrainingItemsByRecency(items);
+    final batch = packFsrsTrainingBatch(weighted);
+    return calculateFsrsBinaryCrossEntropy(
+      predictFsrsTrainingBatchRetrievability(batch, clipped),
+      batch.labels.map((label) => label.toDouble()).toList(growable: false),
+      batch.weights,
+      reduction: FsrsBceReduction.auto,
+    );
+  }
+
+  List<double> _fsrsEvaluationParameters(List<double> input) {
+    final parameters = input.map(_fsrsFloat32).toList();
+    if (parameters.isEmpty) {
+      return initializeFsrsTrainingModelParameters(
+        freezeShortTermStability: false,
+      );
+    }
+    if (parameters.length == 17) {
+      parameters[4] = _fsrsFloat32(parameters[5] * 2 + parameters[4]);
+      parameters[5] = _fsrsFloat32(
+        log(_fsrsFloat32(parameters[5] * 3 + 1)) / 3,
+      );
+      parameters[6] = _fsrsFloat32(parameters[6] + 0.5);
+      parameters.addAll([0, 0, 0, 0.5]);
+    } else if (parameters.length == 19) {
+      parameters.addAll([0, 0.5]);
+    }
+    if (parameters.length != 21 || parameters.any((value) => !value.isFinite)) {
+      throw const InvalidModelValue('invalid FSRS parameters');
+    }
+    return parameters;
+  }
+
+  double _fsrsFloat32(double value) => (Float32List(1)..[0] = value)[0];
+
+  bool _sameDoubleList(List<double> left, List<double> right) {
+    if (left.length != right.length) return false;
+    for (var index = 0; index < left.length; index++) {
+      if (_fsrsFloat32(left[index]) != _fsrsFloat32(right[index])) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  FsrsComputeParametersResult _withFsrsParameters(
+    FsrsComputeParametersResult result,
+    List<double> parameters,
+  ) => switch (result) {
+    FsrsDefaultParametersResult() => FsrsDefaultParametersResult(
+      parameters: parameters,
+      progress: result.progress,
+    ),
+    FsrsInitializedParametersResult() => FsrsInitializedParametersResult(
+      parameters: parameters,
+      progress: result.progress,
+    ),
+    FsrsOptimizedParametersResult() => FsrsOptimizedParametersResult(
+      parameters: parameters,
+      progress: result.progress,
+      trainingLoop: result.trainingLoop,
+    ),
+  };
+
+  static Int64 _fsrsIgnoreRevlogsBefore(String value) {
+    if (value.isEmpty) return Int64.ZERO;
+    final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(value);
+    if (match == null)
+      throw FormatException('invalid ignore-before date: $value');
+    final year = int.parse(match[1]!);
+    final month = int.parse(match[2]!);
+    final day = int.parse(match[3]!);
+    final date = DateTime.utc(year, month, day);
+    if (date.year != year || date.month != month || date.day != day) {
+      throw FormatException('invalid ignore-before date: $value');
+    }
+    return Int64(date.millisecondsSinceEpoch);
+  }
+
   bool get canUndoCollectionOperation => _collectionUndoSteps.isNotEmpty;
   bool get canRedoCollectionOperation => _collectionRedoSteps.isNotEmpty;
   String? get collectionUndoLabel =>
@@ -2961,9 +3342,11 @@ INSERT OR REPLACE INTO cards (
     return result!;
   }
 
-  SearchSqlTiming _filteredSearchTiming() {
+  SearchSqlTiming _filteredSearchTiming({DateTime? now}) {
     final nowMillis =
-        _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;
+        now?.millisecondsSinceEpoch ??
+        _nowMillis?.call() ??
+        DateTime.now().millisecondsSinceEpoch;
     final fallbackNow = nowMillis ~/ 1000;
     late final SchedTimingToday timing;
     try {
@@ -9200,6 +9583,39 @@ Card _copyCard(Card card) => Card(
   memoryState: card.memoryState,
   desiredRetention: card.desiredRetention,
   decay: card.decay,
+  lastReviewTimeSecs: card.lastReviewTimeSecs,
+  customData: card.customData,
+);
+
+Card _copyCardWithFsrsData(
+  Card card, {
+  required FsrsMemoryState? memoryState,
+  required double desiredRetention,
+  required double decay,
+  required Int64 mtimeSecs,
+  required int usn,
+}) => Card(
+  id: card.id,
+  noteId: card.noteId,
+  deckId: card.deckId,
+  templateIdx: card.templateIdx,
+  mtimeSecs: mtimeSecs,
+  usn: usn,
+  ctype: card.ctype,
+  queue: card.queue,
+  due: card.due,
+  interval: card.interval,
+  easeFactorRaw: card.easeFactorRaw,
+  reps: card.reps,
+  lapses: card.lapses,
+  remainingStepsRaw: card.remainingStepsRaw,
+  originalDue: card.originalDue,
+  originalDeckId: card.originalDeckId,
+  flags: card.flags,
+  originalPosition: card.originalPosition,
+  memoryState: memoryState,
+  desiredRetention: desiredRetention,
+  decay: decay,
   lastReviewTimeSecs: card.lastReviewTimeSecs,
   customData: card.customData,
 );

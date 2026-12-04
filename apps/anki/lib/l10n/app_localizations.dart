@@ -1543,6 +1543,12 @@ abstract class AppLocalizations {
   /// **'Show answer'**
   String get reviewerShowAnswer;
 
+  /// No description provided for @reviewerReplayAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay audio'**
+  String get reviewerReplayAudio;
+
   /// No description provided for @reviewerAgain.
   ///
   /// In en, this message translates to:

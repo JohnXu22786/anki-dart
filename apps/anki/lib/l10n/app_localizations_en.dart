@@ -817,6 +817,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewerShowAnswer => 'Show answer';
 
   @override
+  String get reviewerReplayAudio => 'Replay audio';
+
+  @override
   String get reviewerAgain => 'Again';
 
   @override

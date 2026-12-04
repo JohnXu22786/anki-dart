@@ -42,6 +42,24 @@ void main() {
       ]);
     });
 
+    test('keeps percentage dimensions from attributes and inline CSS', () {
+      final attributes = reviewerVideoElement(
+        html_parser
+            .parseFragment('<video width="50%" height="25%"></video>')
+            .querySelector('video')!,
+      );
+      final inlineStyle = reviewerVideoElement(
+        html_parser
+            .parseFragment('<video style="width: 40%; height: 30%"></video>')
+            .querySelector('video')!,
+      );
+
+      expect(attributes.widthPercent, 0.5);
+      expect(attributes.heightPercent, 0.25);
+      expect(inlineStyle.widthPercent, 0.4);
+      expect(inlineStyle.heightPercent, 0.3);
+    });
+
     test('waits for the rendered player before starting AV autoplay', () async {
       final registry = ReviewerVideoPlaybackRegistry();
       final cancelled = Completer<void>();
@@ -261,6 +279,86 @@ void main() {
       }
     });
 
+    testWidgets('cancelled replay waiting for the prior run never starts', (
+      tester,
+    ) async {
+      final oldPlatform = VideoPlayerPlatform.instance;
+      final platform = _FakeVideoPlayerPlatform();
+      final registry = ReviewerVideoPlaybackRegistry();
+      VideoPlayerPlatform.instance = platform;
+      try {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ReviewerVideoWidget(
+              element: reviewerVideoElement(
+                html_parser
+                    .parseFragment(
+                      '<video src="track.mp4" data-play="card:q:0">',
+                    )
+                    .querySelector('video')!,
+              ),
+              readMedia: (_) async => [1, 2, 3],
+              registry: registry,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final pauseCountBeforePlayback = platform.pauseCount;
+        platform.pauseGate = Completer<void>();
+
+        final firstCancel = Completer<void>();
+        bool? firstResult;
+        unawaited(
+          registry
+              .play('card:q:0', firstCancel.future)
+              .then((result) => firstResult = result),
+        );
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+        expect(platform.playCount, 1);
+
+        firstCancel.complete();
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        expect(platform.pauseCount, pauseCountBeforePlayback + 1);
+
+        final replayCancel = Completer<void>();
+        bool? replayResult;
+        unawaited(
+          registry
+              .play('card:q:0', replayCancel.future)
+              .then((result) => replayResult = result),
+        );
+        replayCancel.complete();
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        expect(platform.playCount, 1);
+        expect(replayResult, isFalse);
+
+        platform.pauseGate!.complete();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+        expect(firstResult, isFalse);
+        expect(platform.playCount, 1);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        registry.dispose();
+        VideoPlayerPlatform.instance = oldPlatform;
+        await platform.events.close();
+      }
+    });
+
     test(
       'releases queued AV playback when the route is disposed first',
       () async {
@@ -321,6 +419,57 @@ void main() {
         });
         expect(platform.disposeCount, 1);
       } finally {
+        registry.dispose();
+        VideoPlayerPlatform.instance = oldPlatform;
+        await platform.events.close();
+      }
+    });
+
+    testWidgets('resolves percentage dimensions against bounded layout', (
+      tester,
+    ) async {
+      final oldPlatform = VideoPlayerPlatform.instance;
+      final platform = _FakeVideoPlayerPlatform();
+      final registry = ReviewerVideoPlaybackRegistry();
+      VideoPlayerPlatform.instance = platform;
+      try {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Center(
+              child: SizedBox(
+                width: 200,
+                height: 160,
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: ReviewerVideoWidget(
+                    element: reviewerVideoElement(
+                      html_parser
+                          .parseFragment(
+                            '<video src="clip.mp4" width="50%" height="25%">',
+                          )
+                          .querySelector('video')!,
+                    ),
+                    readMedia: (_) async => [1, 2, 3],
+                    registry: registry,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final sizedVideo = find.byWidgetPredicate(
+          (widget) =>
+              widget is SizedBox && widget.width == 100 && widget.height == 40,
+        );
+        expect(sizedVideo, findsOneWidget);
+        expect(tester.getSize(sizedVideo), const Size(100, 40));
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
         registry.dispose();
         VideoPlayerPlatform.instance = oldPlatform;
         await platform.events.close();

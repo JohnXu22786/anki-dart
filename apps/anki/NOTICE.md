@@ -117,7 +117,9 @@ The player uses native media-kit libraries on desktop/mobile and the browser's
 HTML video implementation on Web, where codecs and autoplay remain browser
 controlled. All targets render the video inline; the Web plugin forces
 `playsInline`, while native texture/AVPlayerLayer playback does not emulate the
-iOS WebView fullscreen mode. The Flutter adaptation is original AGPL-3.0-or-later code based on
+iOS WebView fullscreen mode. Linux desktop dynamically links system libmpv;
+building requires `libmpv-dev` and `libepoxy-dev`, and runtime needs a compatible
+libmpv installation. The Flutter adaptation is original AGPL-3.0-or-later code based on
 the AnkiDroid mapping and hashes in `ANKIDROID_SOURCE.sha256`; no upstream
 source was copied. Flutter additionally tracks raw authored `<video>` elements
 in source order; the pinned AnkiDroid `AvTagList` only tracks recognized sound

@@ -1925,10 +1925,14 @@ protocol-relative sources resolve against the current HTTP(S) Web origin
 (`Uri.base`); on native targets without such an origin they show the
 nonblocking unavailable state. The renderer preserves supported video
 attributes and CSS sizing/object-fit, including poster, controls, muted, loop,
-and authored autoplay behavior. The Flutter surface always renders inline on
+and authored autoplay behavior; percentage dimensions resolve against bounded
+layout constraints and use intrinsic sizing when the corresponding axis is
+unbounded. The Flutter surface always renders inline on
 all targets; the Web plugin sets `playsInline` unconditionally, and native
-playback does not emulate iOS WebView fullscreen behavior. AnkiDroid AV-group callbacks are
-adapted so an ended video continues in source order and an early pause or
+playback does not emulate iOS WebView fullscreen behavior. Linux builds need
+`libmpv-dev` and `libepoxy-dev`; Linux runtime requires a compatible system
+libmpv installation. AnkiDroid AV-group callbacks are adapted so an ended video
+continues in source order and an early pause or
 explicit audio-only Stop ends the group, keeping Auto Advance gated until
 completion. Flutter also tracks raw
 authored `<video>` elements in card order; AnkiDroid's pinned `AvTagList` only

@@ -109,9 +109,14 @@ in `lib/reviewer_video.dart`, with AV group coordination in
 `lib/reviewer_card_audio.dart` and `lib/reviewer_session_controller.dart`.
 `ReviewerVideoHtmlExtension` keeps the video in its card HTML position and
 maps its dimensions, object-fit, poster, controls, muted, loop, and authored
-autoplay attribute into the platform player. The Flutter surface always renders
+autoplay attribute into the platform player; percentage dimensions resolve
+against bounded Flutter layout constraints, while percentages in an unbounded
+axis fall back to intrinsic sizing. The Flutter surface always renders
 inline on all targets; the Web player sets `playsInline` unconditionally, and
-native playback does not emulate iOS WebView fullscreen behavior. Every `<source>`
+native playback does not emulate iOS WebView fullscreen behavior. Linux desktop
+uses the system libmpv and epoxy libraries; builds require `libmpv-dev` and
+`libepoxy-dev`, and runtime requires a compatible libmpv installation. Every
+`<source>`
 alternative is attempted in order; a failed initialization is disposed before
 trying the next candidate. Poster URLs use the same HTTP(S) base resolution as
 video URLs; an unavailable poster is omitted without preventing playback.

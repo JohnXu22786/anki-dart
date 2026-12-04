@@ -189,7 +189,9 @@ final class ReviewerVideoElement {
     required this.poster,
     required this.playId,
     required this.width,
+    required this.widthPercent,
     required this.height,
+    required this.heightPercent,
     required this.objectFit,
   });
 
@@ -201,7 +203,9 @@ final class ReviewerVideoElement {
   final String? poster;
   final String? playId;
   final double? width;
+  final double? widthPercent;
   final double? height;
+  final double? heightPercent;
   final BoxFit objectFit;
 }
 
@@ -244,10 +248,18 @@ ReviewerVideoElement reviewerVideoElement(
         _videoDimension(attributes['width']) ??
         computedWidth ??
         _videoDimension(style['width']),
+    widthPercent:
+        _videoPercentage(attributes['width']) ??
+        _cssPercentage(computedStyle?.width) ??
+        _videoPercentage(style['width']),
     height:
         _videoDimension(attributes['height']) ??
         computedHeight ??
         _videoDimension(style['height']),
+    heightPercent:
+        _videoPercentage(attributes['height']) ??
+        _cssPercentage(computedStyle?.height) ??
+        _videoPercentage(style['height']),
     objectFit: _objectFit(style['object-fit']),
   );
 }
@@ -370,6 +382,14 @@ double? _videoDimension(String? value) {
   return double.tryParse(value.trim().replaceFirst(RegExp(r'(px|pt)$'), ''));
 }
 
+double? _videoPercentage(String? value) {
+  if (value == null || !value.trim().endsWith('%')) return null;
+  final percentage = double.tryParse(
+    value.trim().substring(0, value.trim().length - 1),
+  );
+  return percentage == null ? null : percentage / 100;
+}
+
 double? _cssDimension(Dimension? value) {
   if (value == null || value.unit == Unit.auto || value.unit == Unit.percent) {
     return null;
@@ -377,6 +397,9 @@ double? _cssDimension(Dimension? value) {
   if (value.unit == Unit.rem || value.unit == Unit.em) return null;
   return value.value;
 }
+
+double? _cssPercentage(Dimension? value) =>
+    value?.unit == Unit.percent ? value!.value / 100 : null;
 
 BoxFit _objectFit(String? value) => switch (value?.toLowerCase()) {
   'cover' => BoxFit.cover,
@@ -632,18 +655,41 @@ final class _ReviewerVideoWidgetState extends State<ReviewerVideoWidget> {
     final runFinished = Completer<void>();
     _groupRunFinished = runFinished.future;
     final generation = ++_groupGeneration;
+    var cancelled = false;
+    unawaited(cancel.then((_) => cancelled = true));
     Completer<bool>? completion;
     try {
-      await previousRun;
-      if (_disposed || generation != _groupGeneration) return false;
+      final canStart = await Future.any([
+        cancel.then((_) => false),
+        previousRun.then((_) => true),
+      ]);
+      if (!canStart ||
+          cancelled ||
+          _disposed ||
+          generation != _groupGeneration) {
+        return false;
+      }
       final groupCompletion = Completer<bool>();
       completion = groupCompletion;
       _groupCompletion = groupCompletion;
       _groupWasPlaying = false;
       await controller.seekTo(Duration.zero);
-      if (_disposed || generation != _groupGeneration) return false;
+      if (cancelled || _disposed || generation != _groupGeneration) {
+        return false;
+      }
       await controller.play();
-      if (_disposed || generation != _groupGeneration) return false;
+      if (cancelled || _disposed || generation != _groupGeneration) {
+        if (!_disposed &&
+            generation == _groupGeneration &&
+            identical(_groupCompletion, groupCompletion)) {
+          await controller.pause();
+          if (identical(_groupCompletion, groupCompletion) &&
+              !groupCompletion.isCompleted) {
+            groupCompletion.complete(false);
+          }
+        }
+        return false;
+      }
       final ended = await Future.any([
         groupCompletion.future,
         cancel.then((_) => false),
@@ -699,38 +745,51 @@ final class _ReviewerVideoWidgetState extends State<ReviewerVideoWidget> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final controller = _controller;
-    final width = widget.element.width;
-    final height = widget.element.height;
-    final aspectRatio = width != null && height != null && height > 0
-        ? width / height
-        : (controller?.value.aspectRatio ?? 16 / 9);
-    final player = _audioOnly
-        ? _audioOnlyControls()
-        : _error != null ||
-              controller == null ||
-              !controller.value.isInitialized
-        ? _failedOrLoading(context)
-        : AspectRatio(
-            aspectRatio: aspectRatio,
-            child: Stack(
-              alignment: Alignment.bottomCenter,
-              children: [
-                Positioned.fill(child: _videoSurface(controller)),
-                if (_showPoster(controller)) Positioned.fill(child: _poster()),
-                if (widget.element.controls) _controls(controller),
-              ],
-            ),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final controller = _controller;
+      final width =
+          widget.element.width ??
+          _resolvePercentage(widget.element.widthPercent, constraints.maxWidth);
+      final height =
+          widget.element.height ??
+          _resolvePercentage(
+            widget.element.heightPercent,
+            constraints.maxHeight,
           );
-    return SizedBox(
-      width: width,
-      height: height,
-      child: width == null && height == null
-          ? AspectRatio(aspectRatio: aspectRatio, child: player)
-          : player,
-    );
-  }
+      final aspectRatio = width != null && height != null && height > 0
+          ? width / height
+          : (controller?.value.aspectRatio ?? 16 / 9);
+      final player = _audioOnly
+          ? _audioOnlyControls()
+          : _error != null ||
+                controller == null ||
+                !controller.value.isInitialized
+          ? _failedOrLoading(context)
+          : AspectRatio(
+              aspectRatio: aspectRatio,
+              child: Stack(
+                alignment: Alignment.bottomCenter,
+                children: [
+                  Positioned.fill(child: _videoSurface(controller)),
+                  if (_showPoster(controller))
+                    Positioned.fill(child: _poster()),
+                  if (widget.element.controls) _controls(controller),
+                ],
+              ),
+            );
+      return SizedBox(
+        width: width,
+        height: height,
+        child: width == null && height == null
+            ? AspectRatio(aspectRatio: aspectRatio, child: player)
+            : player,
+      );
+    },
+  );
+
+  double? _resolvePercentage(double? percentage, double available) =>
+      percentage != null && available.isFinite ? percentage * available : null;
 
   Widget _audioOnlyControls() => ColoredBox(
     color: Colors.black,

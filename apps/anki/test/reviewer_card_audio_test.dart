@@ -3,13 +3,238 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import 'dart:typed_data';
 import 'dart:async';
 
 import 'package:anki_app/reviewer_card_audio.dart';
+import 'package:audioplayers/audioplayers.dart' as audioplayers;
+import 'package:audioplayers_platform_interface/audioplayers_platform_interface.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('a stop during source startup settles the real player waiter', () async {
+    final platform = _FakeAudioplayersPlatform();
+    final globalPlatform = _FakeGlobalAudioplayersPlatform();
+    AudioplayersPlatformInterface.instance = platform;
+    GlobalAudioplayersPlatformInterface.instance = globalPlatform;
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    final player = AudioplayersReviewerAudioPlayer();
+    final play = player.play(Uint8List.fromList([1]), 'audio/mpeg');
+    await platform.sourceStarted.future;
+    await player.stop();
+    platform.releaseSource.complete();
+
+    await expectLater(play.timeout(const Duration(seconds: 1)), completes);
+    await player.dispose();
+    await globalPlatform.dispose();
+  });
+
+  test('a real player completion event releases the playback waiter', () async {
+    final platform = _FakeAudioplayersPlatform();
+    final globalPlatform = _FakeGlobalAudioplayersPlatform();
+    AudioplayersPlatformInterface.instance = platform;
+    GlobalAudioplayersPlatformInterface.instance = globalPlatform;
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    final player = AudioplayersReviewerAudioPlayer();
+    final play = player.play(Uint8List.fromList([1]), 'audio/mpeg');
+    await platform.sourceStarted.future;
+    platform.releaseSource.complete();
+    await platform.resumed.future;
+    platform.events.values.single.add(
+      const audioplayers.AudioEvent(
+        eventType: audioplayers.AudioEventType.complete,
+      ),
+    );
+
+    await expectLater(play.timeout(const Duration(seconds: 1)), completes);
+    await player.dispose();
+    await globalPlatform.dispose();
+  });
+
+  test(
+    'an asynchronous player failure settles the playback completion',
+    () async {
+      final platform = _FakeAudioplayersPlatform()..failResume = true;
+      final globalPlatform = _FakeGlobalAudioplayersPlatform();
+      AudioplayersPlatformInterface.instance = platform;
+      GlobalAudioplayersPlatformInterface.instance = globalPlatform;
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      final playback = ReviewerAudioPlayback(AudioplayersReviewerAudioPlayer());
+      final run = playback.playTracks([
+        ReviewerAudioTrack('question.mp3', Uint8List.fromList([1])),
+      ]);
+      final completion = playback.playbackComplete;
+      await platform.sourceStarted.future;
+      platform.releaseSource.complete();
+
+      await run.timeout(const Duration(seconds: 1));
+      await completion.timeout(const Duration(seconds: 1));
+      expect(playback.error, isA<StateError>());
+      await playback.dispose();
+      await globalPlatform.dispose();
+    },
+  );
+
+  test('disposing during real playback settles the playback futures', () async {
+    final platform = _FakeAudioplayersPlatform();
+    final globalPlatform = _FakeGlobalAudioplayersPlatform();
+    AudioplayersPlatformInterface.instance = platform;
+    GlobalAudioplayersPlatformInterface.instance = globalPlatform;
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    final playback = ReviewerAudioPlayback(AudioplayersReviewerAudioPlayer());
+    final run = playback.playTracks([
+      ReviewerAudioTrack('question.mp3', Uint8List.fromList([1])),
+    ]);
+    final completion = playback.playbackComplete;
+    await platform.sourceStarted.future;
+    platform.releaseSource.complete();
+    await platform.resumed.future;
+    await Future<void>.delayed(Duration.zero);
+
+    await playback.dispose();
+    await completion.timeout(const Duration(seconds: 1));
+    await run.timeout(const Duration(seconds: 1));
+
+    expect(playback.isPlaying, isFalse);
+    expect(platform.disposedPlayers, platform.playerIds);
+    await globalPlatform.dispose();
+  });
+
+  test('replaying during real playback settles the old waiter and resumes only the replacement', () async {
+    final platform = _FakeAudioplayersPlatform();
+    final globalPlatform = _FakeGlobalAudioplayersPlatform();
+    AudioplayersPlatformInterface.instance = platform;
+    GlobalAudioplayersPlatformInterface.instance = globalPlatform;
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    final playback = ReviewerAudioPlayback(AudioplayersReviewerAudioPlayer());
+    final track = ReviewerAudioTrack('question.mp3', Uint8List.fromList([1]));
+    final previousRun = playback.playTracks([track]);
+    await platform.sourceStarted.future;
+    platform.releaseSource.complete();
+    await platform.resumed.future;
+    await Future<void>.delayed(Duration.zero);
+    final previousCompletion = playback.playbackComplete;
+    final resumeCountBeforeReplay = platform.resumedPlayers.length;
+
+    final replacementRun = playback.playTracks([track]);
+    final replacementCompletion = playback.playbackComplete;
+    await previousCompletion.timeout(const Duration(seconds: 1));
+    await previousRun.timeout(const Duration(seconds: 1));
+    await platform.waitForPlayerCount(2);
+    await platform.sourceStartedFor(1);
+    final replacementPlayerId = platform.playerIds[1];
+    platform.releaseSourceFor(1);
+    await platform.resumedFor(replacementPlayerId).future;
+    expect(platform.resumedPlayers.skip(resumeCountBeforeReplay), [
+      replacementPlayerId,
+    ]);
+    platform.events[replacementPlayerId]!.add(
+      const audioplayers.AudioEvent(
+        eventType: audioplayers.AudioEventType.complete,
+      ),
+    );
+    await replacementCompletion.timeout(const Duration(seconds: 1));
+    await replacementRun.timeout(const Duration(seconds: 1));
+
+    expect(platform.disposedPlayers, platform.playerIds);
+    await playback.dispose();
+    await globalPlatform.dispose();
+  });
+
+  test(
+    'a late startup from the previous card cannot resume replacement audio',
+    () async {
+      final platform = _FakeAudioplayersPlatform();
+      final globalPlatform = _FakeGlobalAudioplayersPlatform();
+      AudioplayersPlatformInterface.instance = platform;
+      GlobalAudioplayersPlatformInterface.instance = globalPlatform;
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      final playback = ReviewerAudioPlayback(AudioplayersReviewerAudioPlayer());
+      final previousRun = playback.playTracks([
+        ReviewerAudioTrack('old.mp3', Uint8List.fromList([1])),
+      ]);
+      await platform.sourceStarted.future;
+      final previousPlayerId = platform.playerIds.first;
+
+      final replacementRun = playback.playTracks([
+        ReviewerAudioTrack('new.mp3', Uint8List.fromList([2])),
+      ]);
+      await platform.waitForPlayerCount(2);
+      await platform.sourceStartedFor(1);
+      final replacementPlayerId = platform.playerIds[1];
+      platform.releaseSourceFor(1);
+      await platform.resumedFor(replacementPlayerId).future;
+      platform.events[replacementPlayerId]!.add(
+        const audioplayers.AudioEvent(
+          eventType: audioplayers.AudioEventType.complete,
+        ),
+      );
+      await replacementRun;
+
+      platform.releaseSourceFor(0);
+      await previousRun;
+      expect(platform.resumedPlayers, [replacementPlayerId]);
+      expect(platform.resumedPlayers, isNot(contains(previousPlayerId)));
+      await playback.dispose();
+      await globalPlatform.dispose();
+    },
+  );
+
+  test(
+    'a failed stop settles the old waiter and aborts replacement playback',
+    () async {
+      final platform = _FakeAudioplayersPlatform();
+      final globalPlatform = _FakeGlobalAudioplayersPlatform();
+      AudioplayersPlatformInterface.instance = platform;
+      GlobalAudioplayersPlatformInterface.instance = globalPlatform;
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      final playback = ReviewerAudioPlayback(AudioplayersReviewerAudioPlayer());
+      final previousRun = playback.playTracks([
+        ReviewerAudioTrack('old.mp3', Uint8List.fromList([1])),
+      ]);
+      await platform.sourceStarted.future;
+      platform.releaseSource.complete();
+      await platform.resumed.future;
+      await Future<void>.delayed(Duration.zero);
+
+      platform.failStop = true;
+      final replacementRun = playback.playTracks([
+        ReviewerAudioTrack('new.mp3', Uint8List.fromList([2])),
+      ]);
+      await replacementRun.timeout(
+        const Duration(seconds: 1),
+        onTimeout: () =>
+            throw StateError('replacement playback did not finish'),
+      );
+      await previousRun.timeout(
+        const Duration(seconds: 1),
+        onTimeout: () => throw StateError('previous playback did not finish'),
+      );
+      expect(playback.error, isA<StateError>());
+      expect(platform.playerIds, hasLength(1));
+
+      platform.failStop = false;
+      await playback.dispose();
+      await globalPlatform.dispose();
+    },
+  );
+
   test(
     'keeps source video and audio in AV order without routing video as audio',
     () async {
@@ -351,6 +576,27 @@ void main() {
       await playback.dispose();
     },
   );
+
+  test('disposing playback interrupts the active audio waiter', () async {
+    final player = _FakeReviewerAudioPlayer();
+    final playback = ReviewerAudioPlayback(player);
+    final gate = Completer<void>();
+    final started = Completer<void>();
+    player
+      ..gateNext = gate
+      ..playStarted = started;
+    final track = ReviewerAudioTrack('question.mp3', Uint8List.fromList([1]));
+    final run = playback.playTracks([track]);
+    await started.future;
+    final completion = playback.playbackComplete;
+
+    await playback.dispose();
+    await completion;
+    await run;
+
+    expect(playback.isPlaying, isFalse);
+    expect(player.disposed, isTrue);
+  });
 }
 
 final class _FakeReviewerAudioPlayer implements ReviewerAudioPlayer {
@@ -380,6 +626,7 @@ final class _FakeReviewerAudioPlayer implements ReviewerAudioPlayer {
   }
 
   Completer<void>? activePlayGate;
+  bool disposed = false;
 
   @override
   Future<void> stop() async {
@@ -396,5 +643,129 @@ final class _FakeReviewerAudioPlayer implements ReviewerAudioPlayer {
   }
 
   @override
-  Future<void> dispose() async {}
+  Future<void> dispose() async {
+    disposed = true;
+  }
+}
+
+final class _FakeAudioplayersPlatform extends AudioplayersPlatformInterface {
+  final Map<String, StreamController<audioplayers.AudioEvent>> events = {};
+  final List<String> playerIds = [];
+  final List<String> disposedPlayers = [];
+  final sourceStarted = Completer<void>();
+  final releaseSource = Completer<void>();
+  final resumed = Completer<void>();
+  final Map<String, Completer<void>> _sourceStarted = {};
+  final Map<String, Completer<void>> _releaseSource = {};
+  final Map<String, Completer<void>> _resumed = {};
+  final Map<int, Completer<void>> _playerCountCompleters = {};
+  final List<String> resumedPlayers = [];
+  bool failResume = false;
+  bool failStop = false;
+
+  @override
+  Future<void> create(String playerId) async {
+    playerIds.add(playerId);
+    events[playerId] = StreamController<audioplayers.AudioEvent>.broadcast();
+    for (final entry in _playerCountCompleters.entries) {
+      if (playerIds.length >= entry.key && !entry.value.isCompleted) {
+        entry.value.complete();
+      }
+    }
+  }
+
+  @override
+  Future<void> dispose(String playerId) async {
+    disposedPlayers.add(playerId);
+    await events.remove(playerId)?.close();
+  }
+
+  @override
+  Future<void> setSourceBytes(
+    String playerId,
+    Uint8List bytes, {
+    String? mimeType,
+  }) async {
+    final started = _sourceStarted.putIfAbsent(playerId, Completer<void>.new);
+    if (!started.isCompleted) started.complete();
+    if (playerIds.first == playerId && !sourceStarted.isCompleted) {
+      sourceStarted.complete();
+    }
+    final controller = events[playerId]!;
+    final release = _releaseSource.putIfAbsent(
+      playerId,
+      () => playerIds.first == playerId ? releaseSource : Completer<void>(),
+    );
+    await release.future;
+    controller.add(
+      const audioplayers.AudioEvent(
+        eventType: audioplayers.AudioEventType.prepared,
+        isPrepared: true,
+      ),
+    );
+  }
+
+  @override
+  Future<void> resume(String playerId) async {
+    if (failResume) throw StateError('native playback failed');
+    resumedPlayers.add(playerId);
+    final resumed = _resumed.putIfAbsent(playerId, Completer<void>.new);
+    if (!resumed.isCompleted) resumed.complete();
+    if (playerIds.first == playerId && !this.resumed.isCompleted) {
+      this.resumed.complete();
+    }
+  }
+
+  Future<void> sourceStartedFor(int index) =>
+      _sourceStarted.putIfAbsent(playerIds[index], Completer<void>.new).future;
+
+  Future<void> waitForPlayerCount(int count) {
+    if (playerIds.length >= count) return Future<void>.value();
+    return _playerCountCompleters
+        .putIfAbsent(count, Completer<void>.new)
+        .future;
+  }
+
+  void releaseSourceFor(int index) =>
+      _releaseSource[playerIds[index]]!.complete();
+
+  Completer<void> resumedFor(String playerId) =>
+      _resumed.putIfAbsent(playerId, Completer<void>.new);
+
+  @override
+  Future<int?> getCurrentPosition(String playerId) async => 0;
+
+  @override
+  Future<int?> getDuration(String playerId) async => 0;
+
+  @override
+  Future<void> stop(String playerId) async {
+    if (failStop) throw StateError('native stop failed');
+  }
+
+  @override
+  Future<void> release(String playerId) async {}
+
+  @override
+  Stream<audioplayers.AudioEvent> getEventStream(String playerId) =>
+      events[playerId]!.stream;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _FakeGlobalAudioplayersPlatform
+    extends GlobalAudioplayersPlatformInterface {
+  final events = StreamController<audioplayers.GlobalAudioEvent>.broadcast();
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  Stream<audioplayers.GlobalAudioEvent> getGlobalEventStream() => events.stream;
+
+  Future<void> dispose() => events.close();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

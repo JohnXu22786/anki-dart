@@ -166,7 +166,7 @@ final class CollectionLoadBalancerContext {
       );
 }
 
-/// The source-ordered queues and counts assembled for one selected normal deck.
+/// The source-ordered queues and counts assembled for one selected deck.
 final class CollectionReviewQueue {
   const CollectionReviewQueue({
     required this.main,
@@ -6748,9 +6748,10 @@ WHERE queue IN (-2, -3)
         .toList(growable: false);
   }
 
-  /// Builds the normal review queues for [deckId], or the currently selected
-  /// deck when omitted. The collection is read only; the caller owns rollover
-  /// unburying and any later scheduling or answer operations.
+  /// Builds review queues for a normal or already built filtered [deckId], or
+  /// the currently selected deck when omitted. The collection is read only;
+  /// the caller owns filtered-deck building, rollover unburying, and any later
+  /// scheduling or answer operations.
   Future<CollectionReviewQueue> buildReviewQueue({
     Int64? deckId,
     DateTime? now,
@@ -6760,20 +6761,18 @@ WHERE queue IN (-2, -3)
     final rootId = deckId ?? currentDeckId;
     final root = _deckStorage.getDeck(rootId);
     if (root == null) throw StateError('deck not found: $rootId');
-    if (root.kind is FilteredDeckKind) {
-      throw UnsupportedError('filtered-deck queue gathering is not supported');
-    }
-
     final configMap = _deckConfigStorage.getDeckConfigMap();
     final rootConfig = root.configId == null ? null : configMap[root.configId];
     final defaultConfig = DeckConfig.defaults().inner;
     final config = rootConfig?.inner;
-    final activeDecks = <Deck>[
-      root,
-      ..._deckStorage
-          .childDecks(root)
-          .where((deck) => deck.kind is NormalDeckKind),
-    ];
+    final activeDecks = root.kind is FilteredDeckKind
+        ? <Deck>[root]
+        : <Deck>[
+            root,
+            ..._deckStorage
+                .childDecks(root)
+                .where((deck) => deck.kind is NormalDeckKind),
+          ];
     final activeDeckIds = activeDecks.map((deck) => deck.id).toList();
     final applyAllParentLimits =
         _readConfigBool('applyAllParentLimits') ?? false;

@@ -186,3 +186,120 @@ FsrsComputeParametersResult computeFsrsParameters(
     rethrow;
   }
 }
+
+/// Computes FSRS parameters while yielding between the same ordered training
+/// and validation batches as [computeFsrsParameters]. This variant is intended
+/// for single-isolate UI hosts that must render progress and service aborts.
+Future<FsrsComputeParametersResult> computeFsrsParametersAsync(
+  List<FsrsTrainingItem> items, {
+  required bool enableShortTerm,
+  int numRelearningSteps = 1,
+  FsrsTrainingProgressCallback? onProgress,
+  FsrsTrainingAbortCallback? shouldAbort,
+  FsrsTrainingProgressCallback? onComplete,
+  FsrsTrainingProgress? initialProgress,
+}) async {
+  var progress = initialProgress ??
+      FsrsTrainingProgress(splits: const [], finished: false);
+  var completedCallbackInvoked = false;
+
+  FsrsTrainingProgress finish(FsrsTrainingProgress value) {
+    final finished = finishFsrsTrainingProgress(value);
+    if (!completedCallbackInvoked) {
+      completedCallbackInvoked = true;
+      onComplete?.call(finished);
+    }
+    return finished;
+  }
+
+  late final FsrsTrainingInputPreparation prepared;
+  try {
+    if (shouldAbort?.call() ?? false) {
+      finish(progress);
+      throw const FsrsTrainingInterrupted();
+    }
+    prepared = prepareFsrsTrainingInput(items);
+    await Future<void>.delayed(Duration.zero);
+    if (shouldAbort?.call() ?? false) {
+      finish(progress);
+      throw const FsrsTrainingInterrupted();
+    }
+  } on StateError {
+    finish(progress);
+    rethrow;
+  }
+
+  try {
+    if (prepared is FsrsDefaultTrainingInputPreparation) {
+      final finished = finish(progress);
+      return FsrsDefaultParametersResult(
+        parameters: prepared.parameters,
+        progress: finished,
+      );
+    }
+    if (prepared is FsrsInitializedTrainingInputPreparation) {
+      final finished = finish(progress);
+      return FsrsInitializedParametersResult(
+        parameters: prepared.initializedParameters,
+        progress: finished,
+      );
+    }
+
+    final optimizerInput = prepared as FsrsOptimizerTrainingInputPreparation;
+    final setup = prepareFsrsOptimizerRunSetup(
+      optimizerInput,
+      enableShortTerm: enableShortTerm,
+      numRelearningSteps: numRelearningSteps,
+    );
+    progress = setup.progress;
+    final loop = await runFsrsTrainingLoopAsync(
+      trainingLoader: setup.trainingLoader,
+      validationLoader: setup.validationLoader,
+      parameters: setup.parameters,
+      initialParameters: setup.initialParameters,
+      parameterStddevs: setup.parameterStddevs,
+      scheduler: setup.scheduler,
+      state: setup.adamState,
+      totalSize: setup.totalSize,
+      gamma: setup.gamma,
+      freezeInitialStability: setup.freezeInitialStability,
+      freezeShortTermStability: setup.freezeShortTermStability,
+      numRelearningSteps: setup.numRelearningSteps,
+      progress: progress,
+      trainingSplitIndex: setup.trainingSplitIndex,
+      numEpochs: setup.numEpochs,
+      onProgress: (snapshot) {
+        progress = snapshot;
+        onProgress?.call(snapshot);
+      },
+      shouldAbort: shouldAbort,
+      currentBest: setup.currentBest,
+    );
+    progress = loop.progress;
+    if (loop.interrupted) {
+      finish(progress);
+      throw const FsrsTrainingInterrupted();
+    }
+
+    final finished = finish(progress);
+    if (loop.bestModel.parameters.any((parameter) => parameter.isInfinite)) {
+      throw ArgumentError.value(
+        loop.bestModel.parameters,
+        'optimizedParameters',
+        'must not contain infinite parameters',
+      );
+    }
+    final parameters = postProcessOptimizedFsrsParameters(
+      loop.bestModel.parameters,
+      optimizerInput.initializationRatingCounts,
+    );
+    return FsrsOptimizedParametersResult(
+      parameters: parameters,
+      progress: finished,
+      trainingLoop: loop,
+    );
+  } catch (_) {
+    if (!completedCallbackInvoked) finish(progress);
+    rethrow;
+  }
+}

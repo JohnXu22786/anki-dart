@@ -4,6 +4,8 @@
  */
 
 import 'package:anki_dart/anki_dart.dart' show AnswerAction, QuestionAction;
+import 'package:anki_backend_models/anki_backend_models.dart'
+    show FsrsTrainingInterrupted, FsrsTrainingProgress;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -46,6 +48,8 @@ final class DeckOptionsEditor extends StatefulWidget {
     required this.initialAutoAdvance,
     required this.onSave,
     this.onSaved,
+    this.onOptimize,
+    this.onOptimized,
     super.key,
   });
 
@@ -60,6 +64,12 @@ final class DeckOptionsEditor extends StatefulWidget {
   )
   onSave;
   final VoidCallback? onSaved;
+  final Future<void> Function({
+    required void Function(FsrsTrainingProgress progress) onProgress,
+    required bool Function() shouldAbort,
+  })?
+  onOptimize;
+  final VoidCallback? onOptimized;
 
   @override
   State<DeckOptionsEditor> createState() => _DeckOptionsEditorState();
@@ -83,6 +93,10 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   late AnswerAction _answerAction = widget.initialAutoAdvance.answerAction;
   late bool _waitForAudio = widget.initialAutoAdvance.waitForAudio;
   bool _saving = false;
+  bool _optimizing = false;
+  bool _cancelOptimizationRequested = false;
+  FsrsTrainingProgress? _optimizationProgress;
+  String? _optimizationStatus;
   String? _error;
   late int _savedNewPerDay = widget.initialNewPerDay;
   late int _savedReviewsPerDay = widget.initialReviewsPerDay;
@@ -231,13 +245,52 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     }
   }
 
+  Future<void> _optimize() async {
+    final optimize = widget.onOptimize;
+    if (optimize == null || _saving || _optimizing || _hasAnyChanges) return;
+    setState(() {
+      _optimizing = true;
+      _cancelOptimizationRequested = false;
+      _optimizationProgress = null;
+      _optimizationStatus = null;
+      _error = null;
+    });
+    try {
+      await optimize(
+        onProgress: (progress) {
+          if (!mounted) return;
+          setState(() => _optimizationProgress = progress);
+        },
+        shouldAbort: () => _cancelOptimizationRequested,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      widget.onOptimized?.call();
+    } on FsrsTrainingInterrupted {
+      if (mounted) {
+        setState(() {
+          _optimizing = false;
+          _optimizationStatus = AppLocalizations.of(context)!
+              .deckOptionsFsrsOptimizationCancelled;
+        });
+      }
+    } on Object {
+      if (mounted) {
+        setState(() {
+          _optimizing = false;
+          _error = AppLocalizations.of(context)!.deckOptionsFsrsOptimizeFailed;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
     return PopScope<void>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !_saving) _requestClose();
+        if (!didPop && !_saving && !_optimizing) _requestClose();
       },
       child: AlertDialog(
         title: Text('${strings.deckOptions}: ${widget.deckName}'),
@@ -250,6 +303,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                 TextField(
                   key: const ValueKey('deck-new-limit'),
                   controller: _newLimit,
+                  enabled: !_saving && !_optimizing,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: InputDecoration(
@@ -274,7 +328,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                       child: Text(strings.deckAutoAdvanceShowReminder),
                     ),
                   ],
-                  onChanged: _saving
+                  onChanged: _saving || _optimizing
                       ? null
                       : (value) => setState(() {
                           _questionAction = value!;
@@ -310,7 +364,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                       child: Text(strings.deckAutoAdvanceShowReminder),
                     ),
                   ],
-                  onChanged: _saving
+                  onChanged: _saving || _optimizing
                       ? null
                       : (value) => setState(() {
                           _answerAction = value!;
@@ -320,6 +374,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                 TextField(
                   key: const ValueKey('deck-question-seconds'),
                   controller: _questionSeconds,
+                  enabled: !_saving && !_optimizing,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
@@ -333,6 +388,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                 TextField(
                   key: const ValueKey('deck-answer-seconds'),
                   controller: _answerSeconds,
+                  enabled: !_saving && !_optimizing,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
@@ -348,7 +404,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                   contentPadding: EdgeInsets.zero,
                   title: Text(strings.deckWaitForAudio),
                   value: _waitForAudio,
-                  onChanged: _saving
+                  onChanged: _saving || _optimizing
                       ? null
                       : (value) => setState(() {
                           _waitForAudio = value;
@@ -358,12 +414,64 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                 TextField(
                   key: const ValueKey('deck-review-limit'),
                   controller: _reviewLimit,
+                  enabled: !_saving && !_optimizing,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: InputDecoration(
                     labelText: strings.deckOptionsReviewLimit,
                   ),
                 ),
+                if (widget.onOptimize != null) ...[
+                  const SizedBox(height: 16),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const ValueKey('deck-fsrs-optimize-all'),
+                      onPressed: _saving || _optimizing || _hasAnyChanges
+                          ? null
+                          : _optimize,
+                      icon: const Icon(Icons.auto_awesome),
+                      label: Text(strings.deckOptionsFsrsOptimizeAll),
+                    ),
+                  ),
+                ],
+                if (_optimizing) ...[
+                  const SizedBox(height: 8),
+                  Semantics(
+                    liveRegion: true,
+                    label: strings.deckOptionsFsrsOptimizationProgress(
+                      _optimizationProgress?.current ?? 0,
+                      _optimizationProgress?.total ?? 0,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        LinearProgressIndicator(
+                          value:
+                              _optimizationProgress == null ||
+                                  _optimizationProgress!.total == 0
+                              ? null
+                              : (_optimizationProgress!.current /
+                                        _optimizationProgress!.total)
+                                    .clamp(0.0, 1.0),
+                          semanticsLabel:
+                              strings.deckOptionsFsrsOptimizationProgressLabel,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          strings.deckOptionsFsrsOptimizationProgress(
+                            _optimizationProgress?.current ?? 0,
+                            _optimizationProgress?.total ?? 0,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                if (_optimizationStatus case final status?) ...[
+                  const SizedBox(height: 8),
+                  Align(alignment: Alignment.centerLeft, child: Text(status)),
+                ],
                 if (_error case final error?) ...[
                   const SizedBox(height: 12),
                   Align(
@@ -381,12 +489,25 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: _saving ? null : _requestClose,
-            child: Text(strings.close),
-          ),
+          if (_optimizing)
+            TextButton(
+              key: const ValueKey('deck-fsrs-optimize-cancel'),
+              onPressed: _cancelOptimizationRequested
+                  ? null
+                  : () => setState(() {
+                      _cancelOptimizationRequested = true;
+                      _optimizationStatus =
+                          strings.deckOptionsFsrsOptimizationCancelling;
+                    }),
+              child: Text(strings.cancel),
+            )
+          else
+            TextButton(
+              onPressed: _saving ? null : _requestClose,
+              child: Text(strings.close),
+            ),
           FilledButton(
-            onPressed: _saving || !_hasAnyChanges ? null : _save,
+            onPressed: _saving || _optimizing || !_hasAnyChanges ? null : _save,
             child: Text(strings.save),
           ),
         ],

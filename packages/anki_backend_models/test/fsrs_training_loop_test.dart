@@ -68,6 +68,39 @@ FsrsTrainingLoopResult _run({
       currentBest: currentBest,
     );
 
+Future<FsrsTrainingLoopResult> _runAsync({
+  required int numEpochs,
+  required FsrsTrainingBatchLoader trainingLoader,
+  required FsrsTrainingBatchLoader validationLoader,
+  required FsrsCosineAnnealingLr scheduler,
+  required List<double> parameters,
+  required FsrsBestModelSnapshot currentBest,
+  FsrsAdamState? state,
+  FsrsTrainingProgress? progress,
+  FsrsTrainingProgressCallback? onProgress,
+  FsrsTrainingAbortCallback? shouldAbort,
+}) =>
+    runFsrsTrainingLoopAsync(
+      trainingLoader: trainingLoader,
+      validationLoader: validationLoader,
+      parameters: parameters,
+      initialParameters: parameters,
+      parameterStddevs: List<double>.filled(21, 1),
+      scheduler: scheduler,
+      state: state,
+      totalSize: 3,
+      gamma: 0.1,
+      freezeInitialStability: false,
+      freezeShortTermStability: false,
+      numRelearningSteps: 0,
+      progress: progress ?? _progress(),
+      trainingSplitIndex: 0,
+      numEpochs: numEpochs,
+      onProgress: onProgress,
+      shouldAbort: shouldAbort,
+      currentBest: currentBest,
+    );
+
 void main() {
   final parameters = _parameters();
   final best = _best(parameters);
@@ -260,6 +293,32 @@ void main() {
     expect(result.schedulerStepCount, 1);
     expect(result.state?.time, 2);
     expect(result.interrupted, isTrue);
+    expect(result.outcome, FsrsTrainingLoopOutcome.interrupted);
+  });
+
+  test('async validation interruption stops before the next training batch',
+      () async {
+    final events = <String>[];
+    var abortCalls = 0;
+    final result = await _runAsync(
+      numEpochs: 3,
+      trainingLoader: FsrsTrainingBatchLoader([_batch(4)], BigInt.zero),
+      validationLoader: FsrsTrainingBatchLoader(batches, BigInt.one),
+      scheduler: FsrsCosineAnnealingLr(tMax: 8, initialLearningRate: 0.02),
+      parameters: parameters,
+      currentBest: best,
+      onProgress: (progress) =>
+          events.add('train:${progress.splits.single.epoch}'),
+      shouldAbort: () {
+        abortCalls++;
+        events.add('abort:$abortCalls');
+        return abortCalls == 2;
+      },
+    );
+
+    expect(events, ['train:1', 'abort:1', 'abort:2']);
+    expect(result.attemptedEpochCount, 1);
+    expect(result.completedEpochCount, 1);
     expect(result.outcome, FsrsTrainingLoopOutcome.interrupted);
   });
 

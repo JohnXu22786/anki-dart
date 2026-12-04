@@ -2141,10 +2141,39 @@ paths, including initialization/optimizer errors and interruption; malformed
 input errors raised before progress completion propagate without invoking the
 callback. Interruption throws `FsrsTrainingInterrupted` for
 `FSRSError::Interrupted`. NaN behavior is left to the existing post-processing
-helper. Collection IO, persistence and
-transaction integration, cross-platform host APIs, and Reviewer UI remain
-separate migration areas.
+helper. Unit231 closed collection IO, persistence, undoable transaction
+integration, and interruption rollback for all-preset optimization. Unit232
+closes the shared Flutter Deck Options entry point, including cooperative
+progress and cancellation on all Flutter targets. Single-preset
+editing/optimization and any remaining parity with Core's optimizer progress
+presentation remain separate migration areas.
 
 The source is FSRS 5.2.0 (`training.rs` SHA-256
 `9d69b14b82145f1c562d355dcfdcda56ec9da7b6e9da69db1c5ab4c12645214f`; crate
 SHA-256 `cab5f80c16d1d07e492a6828478ecb9f379f142ba6f19fa3b7955edd180ddc2e`).
+
+### Unit 232 — shared Deck Options entry point for all-preset FSRS optimization
+
+The shared Deck Options route exposes the existing collection all-preset
+operation only when FSRS is enabled and a normal deck configuration exists.
+It preserves the exact 64-bit deck ID, rejects filtered decks, disables the
+action while Deck Options has unsaved edits, and reports live progress,
+cancellation, errors, completion, and collection undo. The collection
+optimizer now uses a cooperative async form of the same source-ordered batch
+computation so progress can render and Cancel can be processed on Flutter's
+single-isolate platforms without moving collection state to a worker isolate.
+When validation observes cancellation, the async runner stops before starting
+another training epoch so progress does not advance after the user cancels.
+Single-preset editing and optimization remain open.
+
+Core audit at pinned commit `e64c6b1aee3e8d668fb8bbe084beada8e070d985`:
+`ts/routes/deck-options/FsrsOptions.svelte` SHA-256
+`44ee783dff0870f9e9c94c37c7797d75f0e2204cf46d20656e6a1f25f8f1df87`,
+`rslib/src/deckconfig/update.rs` SHA-256
+`47335026c471e4ebbb66cbde5f6eb86349d93e3565531b6acbc2a2695b35434c`, and
+`ftl/core/deck-config.ftl` SHA-256
+`bf8aa787bc5f7f74f4e54c6353be4c5e41a866e3c0ee33e3006d049bc6a195cb`.
+Core's current-preset `computeParams()` calculates parameters into the unsaved
+config form; its separate `computeAllParams()` commits editing and requests
+`UpdateDeckConfigsMode::ComputeAllParams`. This UI keeps those flows distinct
+and does not copy upstream implementation code.

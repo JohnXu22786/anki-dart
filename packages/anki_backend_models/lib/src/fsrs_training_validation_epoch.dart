@@ -101,3 +101,66 @@ FsrsTrainingValidationEpochResult runFsrsTrainingValidationEpoch({
     interrupted: training.interrupted || validation.interrupted,
   );
 }
+
+/// Async counterpart to [runFsrsTrainingValidationEpoch], yielding between
+/// training and validation batches so progress and abort callbacks remain
+/// responsive on single-isolate UI hosts.
+Future<FsrsTrainingValidationEpochResult> runFsrsTrainingValidationEpochAsync({
+  required FsrsTrainingBatchLoader trainingLoader,
+  required FsrsTrainingBatchLoader validationLoader,
+  required List<double> parameters,
+  required List<double> initialParameters,
+  required List<double> parameterStddevs,
+  required FsrsCosineAnnealingLr scheduler,
+  FsrsAdamState? state,
+  required int totalSize,
+  required double gamma,
+  required bool freezeInitialStability,
+  required bool freezeShortTermStability,
+  required int numRelearningSteps,
+  required int epoch,
+  required int epochTotal,
+  required FsrsTrainingProgress progress,
+  required int trainingSplitIndex,
+  FsrsTrainingProgressCallback? onProgress,
+  FsrsTrainingAbortCallback? shouldAbortTraining,
+  required FsrsBestModelSnapshot currentBest,
+  FsrsValidationAbortCallback? shouldAbortValidation,
+}) async {
+  final training = await trainFsrsTrainingEpochAsync(
+    loader: trainingLoader,
+    parameters: parameters,
+    initialParameters: initialParameters,
+    parameterStddevs: parameterStddevs,
+    scheduler: scheduler,
+    state: state,
+    totalSize: totalSize,
+    gamma: gamma,
+    freezeInitialStability: freezeInitialStability,
+    freezeShortTermStability: freezeShortTermStability,
+    numRelearningSteps: numRelearningSteps,
+    epoch: epoch,
+    epochTotal: epochTotal,
+    progress: progress,
+    splitIndex: trainingSplitIndex,
+    onProgress: onProgress,
+    shouldAbort: shouldAbortTraining,
+  );
+  final validation = await runFsrsValidationPassAsync(
+    loader: validationLoader,
+    candidateParameters: training.parameters,
+    initialParameters: initialParameters,
+    parameterStddevs: parameterStddevs,
+    currentBest: currentBest,
+    totalSize: totalSize,
+    gamma: gamma,
+    trainingInterrupted: training.interrupted,
+    shouldAbort: shouldAbortValidation,
+  );
+
+  return FsrsTrainingValidationEpochResult(
+    training: training,
+    validation: validation,
+    interrupted: training.interrupted || validation.interrupted,
+  );
+}

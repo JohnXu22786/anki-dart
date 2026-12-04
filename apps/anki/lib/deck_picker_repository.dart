@@ -6,7 +6,12 @@
 import 'package:anki_backend_protocol/anki/decks.pb.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_backend_models/anki_backend_models.dart'
-    show DeckConfig, FilteredDeckKind, NormalDeckKind, normalizeDeckName;
+    show
+        DeckConfig,
+        FilteredDeckKind,
+        FsrsTrainingProgress,
+        NormalDeckKind,
+        normalizeDeckName;
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
 import 'package:anki_search_parser/anki_search_parser.dart' show deckSearch;
 import 'package:anki_dart/anki_dart.dart'
@@ -64,6 +69,7 @@ final class CollectionDeckPickerRepository
         DeckPickerForgottenCardsProvider,
         DeckPickerPreviewNewCardsProvider,
         DeckPickerOptionsProvider,
+        DeckPickerFsrsOptimizationProvider,
         DeckPickerExtendLimitsProvider,
         DeckPickerCollectionUndoProvider,
         DeckPickerDatabaseCheckProvider {
@@ -537,6 +543,34 @@ final class CollectionDeckPickerRepository
             ? config.inner.waitForAudio
             : DeckConfig.defaults().inner.waitForAudio,
       ),
+    );
+  }
+
+  @override
+  bool canOptimizeFsrsParameters(DeckPickerDeck deck) {
+    if (deck.filtered || deck.exactId == null) return false;
+    final storage = _storage;
+    if (storage.readCollectionConfig('fsrs') != true) return false;
+    final stored = storage.decks.getDeck(deck.exactId!);
+    final configId = stored?.configId;
+    return stored?.kind is NormalDeckKind &&
+        configId != null &&
+        storage.deckConfigs.getDeckConfig(configId) != null;
+  }
+
+  @override
+  Future<void> optimizeFsrsParametersForDeck(
+    DeckPickerDeck deck, {
+    required void Function(FsrsTrainingProgress progress) onProgress,
+    required bool Function() shouldAbort,
+  }) async {
+    if (!canOptimizeFsrsParameters(deck)) {
+      throw StateError('FSRS optimization is unavailable for this deck.');
+    }
+    await _storage.optimizeFsrsParametersForDeck(
+      deck.exactId!,
+      onProgress: onProgress,
+      shouldAbort: shouldAbort,
     );
   }
 

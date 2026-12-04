@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:async';
+
 import 'package:anki_app/deck_options_editor.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
+import 'package:anki_backend_models/anki_backend_models.dart'
+    show
+        FsrsTrainingInterrupted,
+        FsrsTrainingProgress,
+        FsrsTrainingSplitProgress;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -266,5 +273,128 @@ void main() {
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
     expect(find.byType(DeckOptionsEditor), findsNothing);
+  });
+
+  testWidgets('guards edits and reports responsive optimization cancellation', (
+    tester,
+  ) async {
+    final optimizationGate = Completer<void>();
+    var abortRequestedAtCompletion = false;
+    var completionCount = 0;
+    var optimizerCalls = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => DeckOptionsEditor(
+                  deckName: 'Languages',
+                  initialNewPerDay: 32,
+                  initialReviewsPerDay: 215,
+                  initialAutoAdvance: _autoAdvance,
+                  onSave: (_, _, _) async {},
+                  onOptimize:
+                      ({required onProgress, required shouldAbort}) async {
+                        optimizerCalls++;
+                        onProgress(
+                          FsrsTrainingProgress(
+                            splits: [
+                              FsrsTrainingSplitProgress(
+                                epoch: 1,
+                                epochTotal: 2,
+                                itemsProcessed: 8,
+                                itemsTotal: 16,
+                              ),
+                            ],
+                            finished: false,
+                          ),
+                        );
+                        await optimizationGate.future;
+                        abortRequestedAtCompletion = shouldAbort();
+                        if (abortRequestedAtCompletion) {
+                          throw const FsrsTrainingInterrupted();
+                        }
+                      },
+                  onOptimized: () => completionCount++,
+                ),
+              ),
+              child: const Text('Open optimizer'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open optimizer'));
+    await tester.pumpAndSettle();
+    final optimizeButton = find.byKey(const ValueKey('deck-fsrs-optimize-all'));
+    await tester.enterText(find.byKey(const ValueKey('deck-new-limit')), '33');
+    await tester.pump();
+    expect(tester.widget<TextButton>(optimizeButton).onPressed, isNull);
+    expect(optimizerCalls, 0);
+
+    await tester.enterText(find.byKey(const ValueKey('deck-new-limit')), '32');
+    await tester.pump();
+    await tester.ensureVisible(optimizeButton);
+    await tester.tap(optimizeButton);
+    await tester.pump();
+    expect(optimizerCalls, 1);
+    expect(find.text('8 of 32 training steps'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('deck-fsrs-optimize-cancel')));
+    await tester.pump();
+    optimizationGate.complete();
+    await tester.pumpAndSettle();
+
+    expect(abortRequestedAtCompletion, isTrue);
+    expect(completionCount, 0);
+    expect(find.text('FSRS optimization cancelled.'), findsOneWidget);
+  });
+
+  testWidgets('reports optimizer errors without a success callback', (
+    tester,
+  ) async {
+    var completionCount = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Languages',
+            initialNewPerDay: 32,
+            initialReviewsPerDay: 215,
+            initialAutoAdvance: _autoAdvance,
+            onSave: (_, _, _) async {},
+            onOptimize: ({required onProgress, required shouldAbort}) async {
+              throw StateError('optimizer failed');
+            },
+            onOptimized: () => completionCount++,
+          ),
+        ),
+      ),
+    );
+
+    final optimizeButton = find.byKey(const ValueKey('deck-fsrs-optimize-all'));
+    await tester.ensureVisible(optimizeButton);
+    await tester.tap(optimizeButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Could not optimize FSRS parameters.'), findsOneWidget);
+    expect(completionCount, 0);
+    expect(find.byType(DeckOptionsEditor), findsOneWidget);
   });
 }

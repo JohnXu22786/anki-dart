@@ -1627,6 +1627,12 @@ INSERT OR REPLACE INTO cards (
     FsrsTrainingAbortCallback? shouldAbort,
     FsrsTrainingProgressCallback? onProgress,
   }) async {
+    void throwIfInterrupted() {
+      if (shouldAbort?.call() ?? false) {
+        throw const FsrsTrainingInterrupted();
+      }
+    }
+
     late FsrsComputeParametersResult result;
     late List<DeckConfig> updatedConfigs;
     late List<Card> updatedMemoryCards;
@@ -1692,7 +1698,7 @@ INSERT OR REPLACE INTO cards (
           );
           FsrsComputeParametersResult computed;
           try {
-            computed = computeFsrsParameters(
+            computed = await computeFsrsParametersAsync(
               items.items,
               enableShortTerm: true,
               numRelearningSteps: config.inner.relearnSteps.length,
@@ -1744,6 +1750,7 @@ INSERT OR REPLACE INTO cards (
           if (config.id == configId) result = computed;
         }
         updatedMemoryCards = <Card>[];
+        throwIfInterrupted();
         for (final config in configs) {
           final updatedParams = effectiveParamsByConfig[config.id]!;
           if (_sameDoubleList(config.fsrsParams, updatedParams)) continue;
@@ -1755,7 +1762,9 @@ INSERT OR REPLACE INTO cards (
           if (deckIds.isEmpty) continue;
           final cardIds = _memoryStateCardIds(deckIds);
           for (final cardId in cardIds.where(revlogsByCard.containsKey)) {
+            throwIfInterrupted();
             final card = await getCard(cardId);
+            throwIfInterrupted();
             if (card == null) continue;
             final revlogs = revlogsByCard[cardId] ?? const <RevlogEntry>[];
             final memoryState = computeFsrsMemoryState(
@@ -1786,10 +1795,12 @@ INSERT OR REPLACE INTO cards (
             );
           }
         }
+        throwIfInterrupted();
         return true;
       },
       apply: () async {
         for (final config in updatedConfigs) {
+          throwIfInterrupted();
           if (!_sameDoubleList(
             config.inner.fsrsParams6,
             _deckConfigStorage.getDeckConfig(config.id)!.inner.fsrsParams6,
@@ -1798,6 +1809,7 @@ INSERT OR REPLACE INTO cards (
           }
         }
         for (final card in updatedMemoryCards) {
+          throwIfInterrupted();
           _updateCardSync(card);
         }
         _writeConfigValueSync(

@@ -11,6 +11,8 @@ import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
         DatabaseCheckProgress,
         DatabaseCheckResult,
         DatabaseCheckStage;
+import 'package:anki_backend_models/anki_backend_models.dart'
+    show FsrsTrainingProgress;
 import 'package:anki_dart/deck_picker.dart';
 import 'package:anki_dart/anki_dart.dart'
     show CustomStudyCardState, CustomStudySavedState;
@@ -294,6 +296,17 @@ abstract interface class DeckPickerOptionsProvider {
   });
 }
 
+/// Optional all-preset FSRS optimizer route for normal Deck Options hosts.
+/// Implementations must keep progress and abort callbacks live while training.
+abstract interface class DeckPickerFsrsOptimizationProvider {
+  bool canOptimizeFsrsParameters(DeckPickerDeck deck);
+  Future<void> optimizeFsrsParametersForDeck(
+    DeckPickerDeck deck, {
+    required void Function(FsrsTrainingProgress progress) onProgress,
+    required bool Function() shouldAbort,
+  });
+}
+
 final class DeckPickerDeletionResult {
   const DeckPickerDeletionResult({
     required this.deckName,
@@ -340,7 +353,9 @@ String _localizedDeckPickerUndoLabel(
   AppLocalizations strings,
   String? key, {
   bool isCustom = false,
-}) => isCustom
+}) => key == 'Optimize FSRS parameters'
+    ? strings.deckOptionsFsrsUndoLabel
+    : isCustom
     ? strings.collectionUndoCustomOperation(key ?? '')
     : switch (key) {
         'updateNote' => strings.collectionUndoLabelEditNote,
@@ -1434,10 +1449,18 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
 
   Future<void> _editDeckOptions(DeckPickerDeck deck) async {
     final provider = widget.repository as DeckPickerOptionsProvider;
+    final fsrsOptimizer =
+        widget.repository is DeckPickerFsrsOptimizationProvider
+        ? widget.repository as DeckPickerFsrsOptimizationProvider
+        : null;
+    final canOptimizeFsrs =
+        fsrsOptimizer?.canOptimizeFsrsParameters(deck) ?? false;
     final undoHistory = widget.repository is DeckPickerCollectionUndoProvider
         ? widget.repository as DeckPickerCollectionUndoProvider
         : null;
     final undoGenerationBefore = undoHistory?.collectionUndoGeneration;
+    var undoGenerationBeforeOptimization =
+        undoHistory?.collectionUndoGeneration;
     try {
       final limits = await provider.loadDeckOptions(deck);
       if (!mounted) return;
@@ -1484,6 +1507,50 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
               );
             }
           },
+          onOptimize: canOptimizeFsrs
+              ? ({
+                  required void Function(FsrsTrainingProgress) onProgress,
+                  required bool Function() shouldAbort,
+                }) {
+                  undoGenerationBeforeOptimization =
+                      undoHistory?.collectionUndoGeneration;
+                  return _runFsrsOptimization(
+                    fsrsOptimizer!,
+                    deck,
+                    onProgress: onProgress,
+                    shouldAbort: shouldAbort,
+                    undoHistory: undoHistory,
+                    undoGenerationBefore: undoGenerationBeforeOptimization,
+                  );
+                }
+              : null,
+          onOptimized: canOptimizeFsrs
+              ? () {
+                  if (!mounted) return;
+                  _reload();
+                  if (undoHistory != null &&
+                      undoGenerationBeforeOptimization !=
+                          undoHistory.collectionUndoGeneration &&
+                      undoHistory.collectionUndoHasEntryAtCurrentGeneration &&
+                      undoHistory.canUndoCollectionOperation) {
+                    _showCollectionUndoSnackbar(
+                      undoHistory,
+                      generation: undoHistory.collectionUndoGeneration,
+                      completionMessage: AppLocalizations.of(context)!
+                          .deckOptionsFsrsOptimized,
+                    );
+                  } else {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          AppLocalizations.of(context)!
+                              .deckOptionsFsrsOptimized,
+                        ),
+                      ),
+                    );
+                  }
+                }
+              : null,
         ),
       );
     } on Object {
@@ -1491,6 +1558,38 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context)!.deckActionFailed)),
       );
+    }
+  }
+
+  Future<void> _runFsrsOptimization(
+    DeckPickerFsrsOptimizationProvider optimizer,
+    DeckPickerDeck deck, {
+    required void Function(FsrsTrainingProgress progress) onProgress,
+    required bool Function() shouldAbort,
+    required DeckPickerCollectionUndoProvider? undoHistory,
+    required int? undoGenerationBefore,
+  }) async {
+    try {
+      await optimizer.optimizeFsrsParametersForDeck(
+        deck,
+        onProgress: onProgress,
+        shouldAbort: shouldAbort,
+      );
+    } on Object {
+      if (!mounted) rethrow;
+      // The transaction may have committed before a platform flush failed.
+      _reload();
+      if (undoHistory != null &&
+          undoGenerationBefore != undoHistory.collectionUndoGeneration &&
+          undoHistory.collectionUndoHasEntryAtCurrentGeneration &&
+          undoHistory.canUndoCollectionOperation) {
+        _showCollectionUndoSnackbar(
+          undoHistory,
+          generation: undoHistory.collectionUndoGeneration,
+          failedAfterCommit: true,
+        );
+      }
+      rethrow;
     }
   }
 

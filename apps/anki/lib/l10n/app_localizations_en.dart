@@ -452,6 +452,38 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deckOptionsSaveFailed => 'Could not save deck options.';
 
   @override
+  String get deckOptionsFsrsOptimizeAll =>
+      'Optimize FSRS parameters for all presets';
+
+  @override
+  String get deckOptionsFsrsOptimizeFailed =>
+      'Could not optimize FSRS parameters.';
+
+  @override
+  String get deckOptionsFsrsOptimized =>
+      'FSRS parameters optimized for all presets.';
+
+  @override
+  String get deckOptionsFsrsUndoLabel => 'optimize FSRS parameters';
+
+  @override
+  String get deckOptionsFsrsOptimizationCancelled =>
+      'FSRS optimization cancelled.';
+
+  @override
+  String get deckOptionsFsrsOptimizationCancelling =>
+      'Cancelling FSRS optimization…';
+
+  @override
+  String get deckOptionsFsrsOptimizationProgressLabel =>
+      'FSRS optimization progress';
+
+  @override
+  String deckOptionsFsrsOptimizationProgress(int current, int total) {
+    return '$current of $total training steps';
+  }
+
+  @override
   String get deckOptionsInvalid =>
       'Enter whole numbers between 0 and 9999 and non-negative seconds.';
 

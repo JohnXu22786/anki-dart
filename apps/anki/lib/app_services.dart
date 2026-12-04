@@ -76,13 +76,17 @@ Future<TextExportArtifact> _generateTextExport(
   CollectionRuntime collections,
   DeckPickerExportDeckRequest request,
 ) async {
-  if (request.format != DeckPickerExportFormat.notes &&
-      request.format != DeckPickerExportFormat.cards) {
-    throw UnsupportedError('This export format is not supported yet.');
-  }
   final storage = collections.storage;
   if (storage == null || !collections.isInitialized) {
     throw StateError('The active profile collection is not open.');
+  }
+  if (request.format == DeckPickerExportFormat.apkg) {
+    final bytes = await generateDeckPickerApkgExport(storage, request);
+    return createDeckPickerApkgExportArtifact(bytes);
+  }
+  if (request.format != DeckPickerExportFormat.notes &&
+      request.format != DeckPickerExportFormat.cards) {
+    throw UnsupportedError('This export format is not supported yet.');
   }
   final CollectionTextExportResult result = await generateDeckPickerTextExport(
     storage,

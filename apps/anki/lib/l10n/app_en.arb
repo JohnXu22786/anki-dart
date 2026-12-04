@@ -228,6 +228,7 @@
   "exportTooLarge": "This export is too large to keep ready. Try a smaller deck.",
   "exportPendingStoreFull": "Too many exports are waiting. Finish or close a pending export and try again.",
   "exportShareTooLarge": "This export is too large to share from Linux. Use Save instead.",
+  "exportBinaryShareUnsupported": "File sharing is unavailable on Linux for this export. Use Save instead.",
   "includeScheduling": "Include scheduling information",
   "includeDeckConfigs": "Include deck configurations",
   "includeMedia": "Include media",

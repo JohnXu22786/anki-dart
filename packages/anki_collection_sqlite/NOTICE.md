@@ -357,3 +357,13 @@ client-mode value even when `col.usn` is nonnegative; explicit-USN lower-level
 storage APIs remain unchanged. These paths are already covered by the package
 source pin and `tool/check_package.py`; no upstream implementation code is
 copied.
+
+`CollectionSqliteStorage.buildReviewQueue()` adapts normal active-deck queue
+assembly from Core's `rslib/src/scheduler/queue/builder/{mod,gathering,
+sorting,intersperser}.rs`, `rslib/src/scheduler/queue/{mod,learning}.rs`, and
+`rslib/src/decks/limits.rs` at pinned commit
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. It composes the collection's
+candidate queries, queue admission, sorting and mixing helpers and exposes the
+result without performing rollover unburying, answer application or other
+database writes. The source hashes are recorded in `SOURCE.sha256` and checked
+by `tool/check_package.py`; no upstream implementation code is copied.

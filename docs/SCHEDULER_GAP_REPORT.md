@@ -1849,6 +1849,21 @@ The source is FSRS 5.2.0 (`training.rs` SHA-256
 `9d69b14b82145f1c562d355dcfdcda56ec9da7b6e9da69db1c5ab4c12645214f`; crate
 SHA-256 `cab5f80c16d1d07e492a6828478ecb9f379f142ba6f19fa3b7955edd180ddc2e`).
 
+### Unit 218 — collection-backed active review queue assembly
+
+`CollectionSqliteStorage.buildReviewQueue()` resolves a selected normal root
+deck (defaulting to the stored current deck), its normal child decks, timing,
+deck configs, and applicable daily limits. It gathers intraday learning,
+interday learning, reviews, and new cards in Core order, carries sibling-bury
+state through admission, sorts new cards, composes the configured interday and
+new/review mixes, and returns the main and intraday queues with new, review,
+and learn-ahead counts. When enabled, it also returns the collection load-
+balancer context captured for the same timing day. This is a read-only queue
+build; rollover unburying, filtered-deck queueing, answering/persistence,
+Reviewer UI, and remaining scheduler integration gaps stay open. Core source
+hashes and AGPL attribution are recorded in
+`packages/anki_collection_sqlite/NOTICE.md` and `SOURCE.sha256`.
+
 ### Unit 216 — source-ordered FSRS optimizer-run setup
 
 `prepareFsrsOptimizerRunSetup()` accepts only Unit215's optimizer preparation

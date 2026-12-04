@@ -2,6 +2,7 @@
 
 import 'package:anki_backend_models/anki_backend_models.dart';
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
+import 'package:anki_backend_protocol/anki/deck_config.pb.dart' as config_proto;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:protobuf/protobuf.dart';
@@ -124,6 +125,157 @@ void main() {
       before.inner.writeToBuffer(),
     );
   });
+
+  test(
+    'Auto Advance edits preserve other config and support undo and redo',
+    () async {
+      final deckId = Int64.parseInt('9007199254740995');
+      final configId = storage.decks.getDeck(deckId)!.configId!;
+      final before = storage.deckConfigs.getDeckConfig(configId)!;
+      await storage.updateDeckOptions(
+        deckId,
+        newPerDay: 42,
+        reviewsPerDay: 240,
+        questionActionCode: 1,
+        answerActionCode: 3,
+        secondsToShowQuestion: 1.25,
+        secondsToShowAnswer: 4.5,
+        waitForAudio: false,
+      );
+
+      var saved = storage.deckConfigs.getDeckConfig(configId)!;
+      expect(saved.inner.newPerDay, 42);
+      expect(saved.inner.reviewsPerDay, 240);
+      expect(saved.inner.questionAction.value, 1);
+      expect(saved.inner.answerAction.value, 3);
+      expect(saved.inner.secondsToShowQuestion, 1.25);
+      expect(saved.inner.secondsToShowAnswer, 4.5);
+      expect(saved.inner.waitForAudio, isFalse);
+      expect(saved.inner.buryNew, before.inner.buryNew);
+      expect(saved.id, before.id);
+      expect(saved.name, before.name);
+      expect(saved.mtimeSecs, isNot(before.mtimeSecs));
+      expect(saved.usn, -1);
+      expect(storage.canUndoCollectionOperation, isTrue);
+
+      await storage.undoLastCollectionOperation();
+      saved = storage.deckConfigs.getDeckConfig(configId)!;
+      expect(saved.inner.writeToBuffer(), before.inner.writeToBuffer());
+      await storage.redoLastCollectionOperation();
+      saved = storage.deckConfigs.getDeckConfig(configId)!;
+      expect(saved.inner.questionAction.value, 1);
+      expect(saved.inner.answerAction.value, 3);
+      expect(saved.inner.secondsToShowQuestion, 1.25);
+      expect(saved.inner.secondsToShowAnswer, 4.5);
+      expect(saved.inner.waitForAudio, isFalse);
+    },
+  );
+
+  test('default values stay absent when saving daily limits', () async {
+    final configId = Int64(901);
+    final deckId = Int64(902);
+    storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
+      DeckConfig(
+        id: configId,
+        name: 'Sparse preset',
+        inner: config_proto.DeckConfig_Config(newPerDay: 12, reviewsPerDay: 34),
+      ),
+    );
+    storage.decks.addOrUpdateDeckWithExistingId(
+      Deck(
+        id: deckId,
+        name: 'Sparse deck',
+        kind: NormalDeckKind(deck_proto.Deck_Normal(configId: configId)),
+      ),
+    );
+    await storage.updateDeckOptions(
+      deckId,
+      newPerDay: 13,
+      reviewsPerDay: 34,
+      questionActionCode: 0,
+      answerActionCode: 0,
+      secondsToShowQuestion: 0,
+      secondsToShowAnswer: 0,
+      waitForAudio: true,
+    );
+    final saved = storage.deckConfigs.getDeckConfig(configId)!.inner;
+    expect(saved.hasQuestionAction(), isFalse);
+    expect(saved.hasAnswerAction(), isFalse);
+    expect(saved.hasSecondsToShowQuestion(), isFalse);
+    expect(saved.hasSecondsToShowAnswer(), isFalse);
+    expect(saved.hasWaitForAudio(), isFalse);
+  });
+
+  test(
+    'unchanged retry flushes committed values without a second undo step',
+    () async {
+      final deckId = Int64.parseInt('9007199254740995');
+      failFlushCount = 1;
+      Future<void> save() => storage.updateDeckOptions(
+        deckId,
+        newPerDay: 40,
+        reviewsPerDay: 241,
+        questionActionCode: 1,
+        answerActionCode: 2,
+        secondsToShowQuestion: 1.2,
+        secondsToShowAnswer: 3.1,
+        waitForAudio: false,
+      );
+      await expectLater(save(), throwsStateError);
+      final generationAfterCommit = storage.collectionUndoGeneration;
+      await save();
+      expect(storage.collectionUndoGeneration, generationAfterCommit);
+      expect(
+        storage.deckConfigs
+            .getDeckConfig(Int64.parseInt('9007199254740997'))!
+            .inner
+            .questionAction
+            .value,
+        1,
+      );
+      expect(
+        storage.deckConfigs
+            .getDeckConfig(Int64.parseInt('9007199254740997'))!
+            .inner
+            .secondsToShowQuestion,
+        closeTo(1.2, 0.000001),
+      );
+      expect(failFlushCount, 0);
+    },
+  );
+
+  test(
+    'rejects invalid Auto Advance values and filtered decks without writing',
+    () async {
+      final deckId = Int64.parseInt('9007199254740995');
+      final configId = storage.decks.getDeck(deckId)!.configId!;
+      final before = storage.deckConfigs
+          .getDeckConfig(configId)!
+          .inner
+          .writeToBuffer();
+      Future<void> save({
+        Int64? target,
+        int questionActionCode = 0,
+        double secondsToShowQuestion = 0,
+      }) => storage.updateDeckOptions(
+        target ?? deckId,
+        newPerDay: 37,
+        reviewsPerDay: 241,
+        questionActionCode: questionActionCode,
+        answerActionCode: 0,
+        secondsToShowQuestion: secondsToShowQuestion,
+        secondsToShowAnswer: 0,
+        waitForAudio: true,
+      );
+      await expectLater(save(questionActionCode: 9), throwsArgumentError);
+      await expectLater(save(secondsToShowQuestion: -0.1), throwsArgumentError);
+      await expectLater(save(target: Int64(900)), throwsStateError);
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.inner.writeToBuffer(),
+        before,
+      );
+    },
+  );
 
   test(
     'today queue extensions preserve selected deck values and undo/redo',

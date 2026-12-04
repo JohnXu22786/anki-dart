@@ -34,6 +34,12 @@ e63e6b9e9318a6acc9b174e8fe359a9b3611f9fc9839bd376bd59e21d1ebb06f  AnkiDroid/src/
 7e5f9839aab00dd499a93e029b0d925b9c3ab1704cba88fe5a3109b7c28c993b  AnkiDroid/src/main/java/com/ichi2/anki/cardviewer/VideoPlayer.kt
 27f7094761947a8d08c2a562d291eac61f9f466c19d9b137cb29eab6af3306e9  AnkiDroid/src/test/java/com/ichi2/anki/cardviewer/CardMediaPlayerTest.kt
 2da5a214916e2be949f488b766edfaa274c09f1230f5545264e448af0e6810d1  AnkiDroid/src/test/java/com/ichi2/anki/cardviewer/CardSoundConfigTest.kt
+
+# AnkiDroid 2.25.3 Auto Advance Deck Options model and config, d9bf072f814a0c37d30a694192593b31ff2df875
+66d3d4c877003965e1c9027d0c65898f91c43f566dd6963db8af05ff41b353fa  AnkiDroid/src/main/java/com/ichi2/anki/ui/windows/reviewer/autoadvance/AutoAdvanceSettings.kt
+518742e12e54a59a25d52c66271052a623ae6d792d682ceb761038e9579f1f6f  AnkiDroid/src/main/java/com/ichi2/anki/ui/windows/reviewer/autoadvance/QuestionAction.kt
+3153da2aaf704e9ac12f52b87183a87fac7ce9d210be8aed3b2f029064c08c2d  AnkiDroid/src/main/java/com/ichi2/anki/ui/windows/reviewer/autoadvance/AnswerAction.kt
+404f17094c71c46fc801d319e8de4eaf0c6ffa08a9ca4536c6bb49cb746f1c2d  libanki/src/main/java/com/ichi2/anki/libanki/DeckConfig.kt
 458c341ca5220563114a6d678e0db677d3a2187068c995b4dbd0db6bf2d321cc  AnkiDroid/src/test/java/com/ichi2/anki/cardviewer/VideoPlayerTest.kt
 7fffda3af74c94c40f76fbb4fe5b9742d311e9ddb2ea001c086d91861ef840a4  AnkiDroid/src/test/java/com/ichi2/anki/libanki/SoundOrVideoTagTest.kt
 

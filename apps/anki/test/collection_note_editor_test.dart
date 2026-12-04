@@ -11,6 +11,7 @@ import 'package:anki_app/collection_card_browser_controller.dart';
 import 'package:anki_app/deck_picker_repository.dart';
 import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/deck_picker_screen.dart';
+import 'package:anki_app/deck_options_editor.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_backend_models/anki_backend_models.dart';
 import 'package:anki_backend_protocol/anki/notetypes.pb.dart' as notetype_proto;
@@ -1496,14 +1497,33 @@ UPDATE fields SET name = 'Text' WHERE ntid = ${cloze.id.value} AND ord = 0;
     final repository = CollectionDeckPickerRepository(runtime);
     final target = DeckPickerDeck(id: 5, exactId: deckId, name: 'Wide deck');
 
-    final loaded = await repository.loadDailyLimits(target);
+    final loaded = await repository.loadDeckOptions(target);
     expect(loaded.newPerDay, 37);
     expect(loaded.reviewsPerDay, 241);
-    await repository.saveDailyLimits(target, newPerDay: 0, reviewsPerDay: 9999);
+    expect(loaded.autoAdvance.questionAction, QuestionAction.showAnswer);
+    expect(loaded.autoAdvance.answerAction, AnswerAction.buryCard);
+    expect(loaded.autoAdvance.waitForAudio, isTrue);
+    await repository.saveDeckOptions(
+      target,
+      newPerDay: 0,
+      reviewsPerDay: 9999,
+      autoAdvance: const DeckAutoAdvanceOptions(
+        questionAction: QuestionAction.showReminder,
+        answerAction: AnswerAction.answerHard,
+        secondsToShowQuestion: 1.5,
+        secondsToShowAnswer: 3.25,
+        waitForAudio: false,
+      ),
+    );
     final saved = storage.deckConfigs.getDeckConfig(configId)!;
     expect(saved.id, configId);
     expect(saved.inner.newPerDay, 0);
     expect(saved.inner.reviewsPerDay, 9999);
     expect(saved.inner.buryNew, isTrue);
+    expect(saved.inner.questionAction.value, 1);
+    expect(saved.inner.answerAction.value, 3);
+    expect(saved.inner.secondsToShowQuestion, 1.5);
+    expect(saved.inner.secondsToShowAnswer, 3.25);
+    expect(saved.inner.waitForAudio, isFalse);
   });
 }

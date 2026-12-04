@@ -5,8 +5,162 @@ import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:anki_dart/anki_dart.dart' show AnswerAction, QuestionAction;
+
+const _autoAdvance = DeckAutoAdvanceOptions(
+  questionAction: QuestionAction.showAnswer,
+  answerAction: AnswerAction.buryCard,
+  secondsToShowQuestion: 0,
+  secondsToShowAnswer: 0,
+  waitForAudio: true,
+);
 
 void main() {
+  testWidgets('rounds stored Float32 seconds without marking options changed', (
+    tester,
+  ) async {
+    var saveCount = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Languages',
+            initialNewPerDay: 32,
+            initialReviewsPerDay: 215,
+            initialAutoAdvance: const DeckAutoAdvanceOptions(
+              questionAction: QuestionAction.showAnswer,
+              answerAction: AnswerAction.buryCard,
+              secondsToShowQuestion: 1.2345677614212036,
+              secondsToShowAnswer: 3.0999999046325684,
+              waitForAudio: true,
+            ),
+            onSave: (_, _, _) async {
+              saveCount++;
+            },
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester
+          .widget<TextField>(
+            find.byKey(const ValueKey('deck-question-seconds')),
+          )
+          .controller!
+          .text,
+      '1.2345678',
+    );
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(saveCount, 0);
+    expect(find.text('Discard changes?'), findsNothing);
+  });
+
+  testWidgets('edits every Auto Advance field and rejects invalid durations', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    DeckAutoAdvanceOptions? saved;
+    var saves = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Languages',
+            initialNewPerDay: 32,
+            initialReviewsPerDay: 215,
+            initialAutoAdvance: _autoAdvance,
+            onSave: (_, _, autoAdvance) async {
+              saves++;
+              saved = autoAdvance;
+            },
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byKey(const ValueKey('deck-question-action')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show reminder').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('deck-answer-action')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Answer Good').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('deck-question-seconds')),
+      '1.5',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('deck-answer-seconds')),
+      '2.25',
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('deck-wait-for-audio')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('deck-wait-for-audio')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(saves, 1);
+    expect(saved!.questionAction, QuestionAction.showReminder);
+    expect(saved!.answerAction, AnswerAction.answerGood);
+    expect(saved!.secondsToShowQuestion, 1.5);
+    expect(saved!.secondsToShowAnswer, 2.25);
+    expect(saved!.waitForAudio, isFalse);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('deck-question-seconds')),
+      '1.2.3',
+    );
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(saves, 1);
+    expect(
+      find.text(
+        'Enter whole numbers between 0 and 9999 and non-negative seconds.',
+      ),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('deck-question-seconds')),
+      '1e39',
+    );
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(saves, 1);
+    expect(
+      find.text(
+        'Enter whole numbers between 0 and 9999 and non-negative seconds.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('shows limits, saves edits, and reports storage failures', (
     tester,
   ) async {
@@ -31,7 +185,8 @@ void main() {
                   deckName: 'Languages',
                   initialNewPerDay: newLimit,
                   initialReviewsPerDay: reviewLimit,
-                  onSave: (newPerDay, reviewsPerDay) async {
+                  initialAutoAdvance: _autoAdvance,
+                  onSave: (newPerDay, reviewsPerDay, autoAdvance) async {
                     if (fail) throw StateError('write failed');
                     newLimit = newPerDay;
                     reviewLimit = reviewsPerDay;
@@ -48,6 +203,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('32'), findsOneWidget);
     expect(find.text('215'), findsOneWidget);
+    expect(find.text('Question action'), findsOneWidget);
+    expect(find.text('Answer action'), findsOneWidget);
+    expect(find.text('Wait for audio'), findsOneWidget);
 
     await tester.enterText(
       find.byKey(const ValueKey('deck-new-limit')),
@@ -68,7 +226,9 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(
-      find.text('Enter whole numbers between 0 and 9999.'),
+      find.text(
+        'Enter whole numbers between 0 and 9999 and non-negative seconds.',
+      ),
       findsOneWidget,
     );
     expect(newLimit, 32);

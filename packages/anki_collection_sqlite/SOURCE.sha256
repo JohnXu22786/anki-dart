@@ -120,3 +120,4 @@ a9aeea597aa76b57a90bf91124d4245bde91c672f60e56337460a60300795f17  rslib/src/sche
 63340173b2583598487f61ca7d8ab5e4d8a46ecbb95a6a2ada197c7891aad927  rslib/src/storage/deckconfig/get.sql
 74d1d0e0be58d68a6ebe0ae95acfd221f74cbc5ec80e4f391147e2047f6c5459  rslib/src/storage/deckconfig/mod.rs
 dd3614803244132a7379202dcdfe28e20973186d2bba28dd86faf4e1c424d4ec  rslib/src/search/sqlwriter.rs
+7f1bc220967a7e45cf164d529abb2e4ac7f43425aa0de4304dbcaa4cc637ff4c  proto/anki/decks.proto

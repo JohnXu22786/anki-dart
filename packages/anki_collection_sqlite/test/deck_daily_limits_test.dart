@@ -288,6 +288,106 @@ void main() {
   );
 
   test(
+    'deck options save and clear desired retention on only the selected deck',
+    () async {
+      final deckId = Int64.parseInt('9007199254740995');
+      final configId = storage.decks.getDeck(deckId)!.configId!;
+      final config = storage.deckConfigs.getDeckConfig(configId)!;
+      storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
+        DeckConfig(
+          id: config.id,
+          name: config.name,
+          inner: config.inner.deepCopy()..desiredRetention = 0.9,
+        ),
+      );
+      final sharedConfigBefore = storage.deckConfigs.getDeckConfig(configId)!;
+      final selected = storage.decks.getDeck(deckId)!;
+      storage.decks.updateDeck(
+        Deck(
+          id: selected.id,
+          name: selected.name,
+          kind: NormalDeckKind(
+            (selected.kind as NormalDeckKind).value.deepCopy()
+              ..desiredRetention = 0.87,
+          ),
+        ),
+      );
+      final beforeOther = storage.decks.getDeck(Int64(12))!;
+
+      Future<void> saveDeckRetention(double? value) =>
+          storage.updateDeckOptions(
+            deckId,
+            newPerDay: config.inner.newPerDay,
+            reviewsPerDay: config.inner.reviewsPerDay,
+            questionActionCode: config.inner.questionAction.value,
+            answerActionCode: config.inner.answerAction.value,
+            secondsToShowQuestion: config.inner.secondsToShowQuestion,
+            secondsToShowAnswer: config.inner.secondsToShowAnswer,
+            waitForAudio: config.inner.waitForAudio,
+            updateDeckDesiredRetention: true,
+            deckDesiredRetention: value,
+          );
+
+      await saveDeckRetention(0.95);
+      var updated = storage.decks.getDeck(deckId)!;
+      expect(
+        (updated.kind as NormalDeckKind).value.desiredRetention,
+        closeTo(0.95, 0.000001),
+      );
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.inner.desiredRetention,
+        closeTo(0.9, 0.000001),
+      );
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.toProto().writeToBuffer(),
+        sharedConfigBefore.toProto().writeToBuffer(),
+      );
+      expect(
+        storage.decks.getDeck(Int64(12))!.toProto().writeToBuffer(),
+        beforeOther.toProto().writeToBuffer(),
+      );
+
+      await storage.undoLastCollectionOperation();
+      updated = storage.decks.getDeck(deckId)!;
+      expect(
+        (updated.kind as NormalDeckKind).value.desiredRetention,
+        closeTo(0.87, 0.000001),
+      );
+      await storage.redoLastCollectionOperation();
+      updated = storage.decks.getDeck(deckId)!;
+      expect(
+        (updated.kind as NormalDeckKind).value.desiredRetention,
+        closeTo(0.95, 0.000001),
+      );
+
+      await saveDeckRetention(null);
+      updated = storage.decks.getDeck(deckId)!;
+      expect(
+        (updated.kind as NormalDeckKind).value.hasDesiredRetention(),
+        isFalse,
+      );
+      expect(
+        updated.effectiveDesiredRetention(config.inner),
+        closeTo(0.9, 0.000001),
+      );
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.inner.desiredRetention,
+        closeTo(0.9, 0.000001),
+      );
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.toProto().writeToBuffer(),
+        sharedConfigBefore.toProto().writeToBuffer(),
+      );
+
+      await expectLater(saveDeckRetention(0.699), throwsArgumentError);
+      expect(
+        storage.decks.getDeck(deckId)!.toProto().writeToBuffer(),
+        updated.toProto().writeToBuffer(),
+      );
+    },
+  );
+
+  test(
     'deck options save every Core FSRS vector length on assigned preset',
     () async {
       final deckId = Int64.parseInt('9007199254740995');

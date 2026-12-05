@@ -66,6 +66,7 @@ SOURCE_HASHES = {
     "rslib/src/storage/collection_timestamps.rs": "1652457f868e36766c281f848b70bd619eeed31e32ccf8b3972083a4ff70de38",
     "rslib/src/decks/tree.rs": "0ab80ff9af9ebe7e9c06e6901e358f526ea938c2c315189c9528267c8c510b93",
     "rslib/src/decks/limits.rs": "d8de3c382f4f4e130699dd18bbc46b6a93664fc97ef8d45448479b4fb165af27",
+    "proto/anki/decks.proto": "7f1bc220967a7e45cf164d529abb2e4ac7f43425aa0de4304dbcaa4cc637ff4c",
     "rslib/src/decks/counts.rs": "6f2072a10af7c063eb98ebccca40395ee58ffd287d74061ab381645c4d36a01d",
     "rslib/src/storage/deck/mod.rs": "f55e715844e364b530b292d3a7e7dfddcad4abe9a81b778f788e1224932edc0d",
     "rslib/src/storage/deck/due_counts.sql": "31a67aed11f26fba9ed321f2b70486a70d83136dc5ffe887e3412da6c4492537",

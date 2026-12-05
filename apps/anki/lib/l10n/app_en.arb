@@ -205,6 +205,8 @@
   "deckOptionsReviewLimit": "Review cards per day",
   "deckOptionsFsrsDesiredRetention": "Desired retention",
   "deckOptionsFsrsDesiredRetentionInvalid": "Enter a desired retention between 70% and 99%.",
+  "deckOptionsFsrsPresetTab": "Preset",
+  "deckOptionsFsrsThisDeckTab": "This deck",
   "deckOptionsSaved": "Deck options saved",
   "deckOptionsSaveFailed": "Could not save deck options.",
   "deckOptionsFsrsOptimizeAll": "Optimize FSRS parameters for all presets",

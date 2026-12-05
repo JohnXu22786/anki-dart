@@ -4233,8 +4233,10 @@ GROUP BY did
     );
   }
 
-  /// Updates daily limits, Auto Advance values, and optional current-preset
-  /// FSRS parameters on the exact normal deck's preset as one undoable change.
+  /// Updates deck options and optional current-preset FSRS parameters as one
+  /// undoable change. [desiredRetention] updates the shared preset; when
+  /// [updateDeckDesiredRetention] is true, [deckDesiredRetention] sets or clears
+  /// only the selected normal deck's override.
   Future<void> updateDeckOptions(
     Int64 deckId, {
     required int newPerDay,
@@ -4246,6 +4248,8 @@ GROUP BY did
     required bool waitForAudio,
     List<double>? fsrsParameters,
     double? desiredRetention,
+    bool updateDeckDesiredRetention = false,
+    double? deckDesiredRetention,
   }) async {
     _validateDailyLimit('newPerDay', newPerDay);
     _validateDailyLimit('reviewsPerDay', reviewsPerDay);
@@ -4260,6 +4264,17 @@ GROUP BY did
             desiredRetention > 0.99 ||
             !storedDesiredRetention.isFinite)) {
       throw ArgumentError.value(desiredRetention, 'desiredRetention');
+    }
+    final storedDeckDesiredRetention = deckDesiredRetention == null
+        ? null
+        : _toDeckConfigFloat(deckDesiredRetention);
+    if (updateDeckDesiredRetention &&
+        deckDesiredRetention != null &&
+        (!deckDesiredRetention.isFinite ||
+            deckDesiredRetention < 0.7 ||
+            deckDesiredRetention > 0.99 ||
+            !storedDeckDesiredRetention!.isFinite)) {
+      throw ArgumentError.value(deckDesiredRetention, 'deckDesiredRetention');
     }
     if (!storedQuestionSeconds.isFinite || storedQuestionSeconds < 0) {
       throw ArgumentError.value(secondsToShowQuestion, 'secondsToShowQuestion');
@@ -4287,6 +4302,7 @@ GROUP BY did
     }
     final defaults = DeckConfig.defaults().inner;
     final current = before.inner;
+    final normalDeck = (deck.kind as NormalDeckKind).value;
     final currentQuestion = current.hasQuestionAction()
         ? current.questionAction
         : defaults.questionAction;
@@ -4310,23 +4326,31 @@ GROUP BY did
             storedFsrsParameters.any((parameter) => !parameter.isFinite))) {
       throw ArgumentError.value(fsrsParameters, 'fsrsParameters');
     }
-    if (current.newPerDay == newPerDay &&
-        current.reviewsPerDay == reviewsPerDay &&
-        currentQuestion == questionAction &&
-        currentAnswer == answerAction &&
-        currentQuestionSeconds == storedQuestionSeconds &&
-        currentAnswerSeconds == storedAnswerSeconds &&
-        currentWaitForAudio == waitForAudio &&
-        (storedDesiredRetention == null ||
-            current.desiredRetention == storedDesiredRetention) &&
-        (storedFsrsParameters == null ||
-            (_sameFsrsParameters(
+    final configChanged =
+        current.newPerDay != newPerDay ||
+        current.reviewsPerDay != reviewsPerDay ||
+        currentQuestion != questionAction ||
+        currentAnswer != answerAction ||
+        currentQuestionSeconds != storedQuestionSeconds ||
+        currentAnswerSeconds != storedAnswerSeconds ||
+        currentWaitForAudio != waitForAudio ||
+        (storedDesiredRetention != null &&
+            current.desiredRetention != storedDesiredRetention) ||
+        (storedFsrsParameters != null &&
+            (!_sameFsrsParameters(
                   before.inner.fsrsParams6,
                   storedFsrsParameters,
-                ) &&
-                (storedFsrsParameters.isNotEmpty ||
-                    (before.inner.fsrsParams5.isEmpty &&
-                        before.inner.fsrsParams4.isEmpty))))) {
+                ) ||
+                (storedFsrsParameters.isEmpty &&
+                    (before.inner.fsrsParams5.isNotEmpty ||
+                        before.inner.fsrsParams4.isNotEmpty))));
+    final deckDesiredRetentionChanged =
+        updateDeckDesiredRetention &&
+        (storedDeckDesiredRetention == null
+            ? normalDeck.hasDesiredRetention()
+            : !normalDeck.hasDesiredRetention() ||
+                  normalDeck.desiredRetention != storedDeckDesiredRetention);
+    if (!configChanged && !deckDesiredRetentionChanged) {
       // Retry a prior flush failure without adding another undo step.
       if (_database.autocommit) await _flush();
       return;
@@ -4376,12 +4400,40 @@ GROUP BY did
       usn: -1,
       inner: updatedInner,
     );
+    Deck? afterDeck;
+    if (deckDesiredRetentionChanged) {
+      final updatedNormalDeck = normalDeck.deepCopy();
+      if (storedDeckDesiredRetention == null) {
+        updatedNormalDeck.clearDesiredRetention();
+      } else {
+        updatedNormalDeck.desiredRetention = storedDeckDesiredRetention;
+      }
+      afterDeck = Deck(
+        id: deck.id,
+        name: deck.name,
+        mtimeSecs: Int64(
+          (_nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch) ~/ 1000,
+        ),
+        usn: -1,
+        common: deck.common,
+        kind: NormalDeckKind(updatedNormalDeck),
+      );
+    }
     await runUndoableCollectionOperation(
       operation: CollectionUndoOperation.changeDeckOptions,
       captureSqlChanges: true,
-      apply: () async => _deckConfigStorage.updateDeckConfig(after),
-      undo: () async => _deckConfigStorage.updateDeckConfig(before),
-      redo: () async => _deckConfigStorage.updateDeckConfig(after),
+      apply: () async {
+        if (configChanged) _deckConfigStorage.updateDeckConfig(after);
+        if (afterDeck != null) _deckStorage.updateDeck(afterDeck);
+      },
+      undo: () async {
+        if (configChanged) _deckConfigStorage.updateDeckConfig(before);
+        if (afterDeck != null) _deckStorage.updateDeck(deck);
+      },
+      redo: () async {
+        if (configChanged) _deckConfigStorage.updateDeckConfig(after);
+        if (afterDeck != null) _deckStorage.updateDeck(afterDeck);
+      },
     );
   }
 

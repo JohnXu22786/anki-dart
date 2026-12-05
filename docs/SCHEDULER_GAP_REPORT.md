@@ -2274,3 +2274,25 @@ This closes only Core's shared-preset desired-retention field. The deck-only
 desired-retention override, FSRS parameter search, rescheduling toggle,
 simulator, and optimizer progress UI remain open gaps. The implementation is
 an independent adaptation; no upstream implementation code was copied.
+
+### Unit 238 — deck-only FSRS desired-retention override
+
+Shared Flutter Deck Options now provides Core's separate preset and this-deck
+desired-retention tabs. The deck tab edits the selected normal deck's optional
+`desired_retention` limit; an empty value clears the override and makes the
+effective value fall back to the shared preset. The ordinary Save/Discard flow
+validates the same 70% through 99% range, stores Float32 values, and includes
+the deck and any preset changes in one undoable operation. Updating the deck
+does not mutate its shared preset or another deck using that preset. Existing
+collection scheduling paths already resolve effective retention from the deck
+override before the preset value.
+
+This adapts `NormalDeck.desired_retention` in Core's `proto/anki/decks.proto`,
+the deck limit conversion and update path in `rslib/src/decks/limits.rs` and
+`rslib/src/deckconfig/update.rs`, and the two retention scopes in
+`ts/routes/deck-options/FsrsOptions.svelte`, all pinned to
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Their SHA-256 digests are recorded
+in the collection package source manifest and checked by its provenance tool.
+This is an independent adaptation; no upstream UI or implementation code was
+copied. FSRS parameter search, rescheduling toggle, simulator, and optimizer
+progress UI remain open.

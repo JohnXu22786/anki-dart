@@ -871,6 +871,18 @@ abstract class AppLocalizations {
   /// **'Enter a desired retention between 70% and 99%.'**
   String get deckOptionsFsrsDesiredRetentionInvalid;
 
+  /// No description provided for @deckOptionsFsrsPresetTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Preset'**
+  String get deckOptionsFsrsPresetTab;
+
+  /// No description provided for @deckOptionsFsrsThisDeckTab.
+  ///
+  /// In en, this message translates to:
+  /// **'This deck'**
+  String get deckOptionsFsrsThisDeckTab;
+
   /// No description provided for @deckOptionsSaved.
   ///
   /// In en, this message translates to:

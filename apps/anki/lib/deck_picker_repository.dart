@@ -521,6 +521,7 @@ final class CollectionDeckPickerRepository
     if (config == null) {
       throw StateError('missing deck configuration: $configId');
     }
+    final normal = (stored.kind as NormalDeckKind).value;
     return DeckOptionsValues(
       newPerDay: config.inner.newPerDay,
       reviewsPerDay: config.inner.reviewsPerDay,
@@ -547,6 +548,9 @@ final class CollectionDeckPickerRepository
             : DeckConfig.defaults().inner.waitForAudio,
       ),
       desiredRetention: config.inner.desiredRetention,
+      deckDesiredRetention: normal.hasDesiredRetention()
+          ? normal.desiredRetention
+          : null,
     );
   }
 
@@ -629,6 +633,8 @@ final class CollectionDeckPickerRepository
     required DeckAutoAdvanceOptions autoAdvance,
     List<double>? fsrsParameters,
     double? desiredRetention,
+    bool updateDeckDesiredRetention = false,
+    double? deckDesiredRetention,
   }) => _storage.updateDeckOptions(
     deck.exactId ?? Int64(deck.id),
     newPerDay: newPerDay,
@@ -640,6 +646,8 @@ final class CollectionDeckPickerRepository
     waitForAudio: autoAdvance.waitForAudio,
     fsrsParameters: fsrsParameters,
     desiredRetention: desiredRetention,
+    updateDeckDesiredRetention: updateDeckDesiredRetention,
+    deckDesiredRetention: deckDesiredRetention,
   );
 
   @override

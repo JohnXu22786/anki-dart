@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import 'package:anki_app/fsrs_simulator_dialog.dart';
 import 'package:anki_backend_protocol/anki/deck_config.pbenum.dart';
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart';

@@ -56,6 +56,7 @@ e200cfa0719882e7092e345d0be8e2357d9d8058be3da11601e81ffa4ebe29f4  rslib/src/sche
 e5b494807a5bd94e09e80829399669808cbd6377786dce6567ab557b18d1a799  rslib/src/scheduler/fsrs/memory_state.rs
 e072955875ea0a51ce3841521d052fb8f02d471d5bddd77828e5070a90aca75f  rslib/src/scheduler/fsrs/rescheduler.rs
 fd04b48ca637f9e197eea84de809767fade3e1a449114cc851891300b0068d29  rslib/src/scheduler/fsrs/params.rs
+5f0b5cf2c76df1816ea90de046fa0c6ed91ee1fc6df76cdfba6704ce9435c71e  rslib/src/scheduler/fsrs/simulator.rs
 2d86e7463e1a76dbee47bf787707d2e74f3576d996f96ffe79c7e922c6ca4633  fsrs-5.2.0/src/model.rs
 8576fff074614a702a04ed02c459422eb2d9ca284ea9a66143d7b32abcc6c09f  fsrs-5.2.0/src/inference.rs
 8b9f3f62b7ad02cf54a4bf1263fc8c6e6615b481082440bf660acb557901b113  fsrs-5.2.0/src/parameter_clipper.rs

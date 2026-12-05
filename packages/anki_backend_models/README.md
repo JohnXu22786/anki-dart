@@ -364,3 +364,11 @@ malformed input rejected before progress completion propagates without invoking
 it. Early-return branches finish the supplied initial progress snapshot while
 preserving its splits. Collection IO, persistence and transaction integration,
 cross-platform host APIs, and Reviewer UI remain separate migration areas.
+
+`FsrsSimulationCard`, `isIncludedFsrsSimulatorCard()`,
+`convertCardToFsrsSimulationCard()`, and `createFsrsSimulatorNewCards()` project
+stored cards and caller-supplied timing/effective memory into FSRS 5.2.0
+simulation inputs. The projection preserves signed 64-bit IDs and Core's
+Float32 fields and synthetic-card integer division. Memory-state computation,
+collection searches and updates, the simulator loop, workload and optimizer
+orchestration, progress, and UI remain outside this pure boundary.

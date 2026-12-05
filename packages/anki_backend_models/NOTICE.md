@@ -616,3 +616,14 @@ preparation, optimizer setup, training loop, and post-processing ports. Source
 hashes are recorded in `SOURCE.sha256` and `THIRD_PARTY_SOURCE.sha256`. The
 upstream FSRS crate is Copyright Open Spaced Repetition and licensed under
 BSD-3-Clause; see `LICENSES/BSD-3-Clause-FSRS.txt`.
+
+The FSRS simulator card projection adapts `is_included_card()` and
+`Card::convert()` from `rslib/src/scheduler/fsrs/simulator.rs`, together with
+the `fsrs::Card` input shape from `fsrs-5.2.0/src/simulation.rs`, at Anki Core
+commit `e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Synthetic new-card inputs
+preserve Core's negative IDs, sentinel values, and integer due calculation.
+Collection lookup, missing-memory-state fallback, simulation execution,
+progress, and UI remain outside this pure projection. The Core and FSRS source
+hashes are recorded in `SOURCE.sha256`; Anki Core is Copyright Ankitects Pty
+Ltd and contributors under AGPL-3.0-or-later, and FSRS is Copyright Open Spaced
+Repetition under BSD-3-Clause. Root `COPYING` remains unchanged.

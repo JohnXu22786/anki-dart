@@ -2332,3 +2332,20 @@ This unit does not query collection storage, read cards or revlogs, recalculate
 FSRS memory state, persist due changes or rescheduling logs, orchestrate
 progress/cancellation/undo, or expose the Deck Options toggle. Those remain
 separate integration work.
+
+### Unit 244 — FSRS simulator card projection
+
+The shared backend-model package now projects a stored Card and explicitly
+supplied effective FSRS memory/timing into an immutable FSRS 5.2.0 simulator
+card. It preserves Core's included-card predicate, queue conversion, signed
+64-bit IDs, Float32 values, original/current due selection, and overdue last
+date calculation. A separate pure helper creates Core-compatible synthetic
+new-card inputs from caller-supplied cards, extra deck size, new limit, and
+introduced-today count, including the negative IDs and integer due division.
+
+This closes only the simulator input-card projection. Collection search and
+updates, missing-memory-state calculation and SM-2 fallback, simulator
+configuration and execution, review/workload simulation, progress, and UI
+remain open. The implementation is independently adapted from the pinned Core
+and FSRS sources; source hashes and license notices are recorded in
+`packages/anki_backend_models/SOURCE.sha256` and `packages/anki_backend_models/NOTICE.md`.

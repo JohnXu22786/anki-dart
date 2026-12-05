@@ -990,4 +990,31 @@ void main() {
   if (admitted.reviews.isNotEmpty) {
     throw StateError('queue admission differs on JavaScript');
   }
+
+  final projectedSimulatorCard = convertCardToFsrsSimulationCard(
+    card: Card(
+      id: Int64.parseInt('9007199254740997'),
+      ctype: CardType.review,
+      queue: CardQueue.review,
+      due: 10,
+      interval: 20,
+      lapses: 2,
+    ),
+    daysElapsed: 15,
+    memoryState: FsrsMemoryState(stability: 2.5, difficulty: 7.25),
+  );
+  final syntheticSimulatorCards = createFsrsSimulatorNewCards(
+    cards: [Card(ctype: CardType.newCard, queue: CardQueue.newCard)],
+    extraDeckSize: 1,
+    newLimit: 2,
+    introducedTodayCount: 1,
+  );
+  if (projectedSimulatorCard?.id.toString() != '9007199254740997' ||
+      projectedSimulatorCard?.due != -5 ||
+      projectedSimulatorCard?.lastDate != -25 ||
+      syntheticSimulatorCards.map((card) => card.id.toString()).join(',') !=
+          '0,-1' ||
+      syntheticSimulatorCards.map((card) => card.due).join(',') != '0,1') {
+    throw StateError('FSRS simulator card projection differs on JavaScript');
+  }
 }

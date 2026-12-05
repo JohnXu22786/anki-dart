@@ -2333,6 +2333,24 @@ FSRS memory state, persist due changes or rescheduling logs, orchestrate
 progress/cancellation/undo, or expose the Deck Options toggle. Those remain
 separate integration work.
 
+### Unit 253 — Core-shaped FSRS optimization progress
+
+The shared FSRS progress snapshot now carries the eligible review-revlog count
+separately from training items and optimizer iterations. The selected-preset
+computation and transactional all-preset optimizer attach that count to
+progress callbacks and completed results. All-preset progress also carries the
+one-based current preset and preset total in Core's selected-last iteration
+order. Deck Options presents localized progress percentage and review count,
+the checking-for-improvement completion phase, and preset position for
+all-preset optimization through an accessible live region.
+
+The progress contract follows `ComputeParamsProgress` in Core's
+`proto/anki/collection.proto`, while the wording follows
+`ts/routes/deck-options/FsrsOptions.svelte`; their pinned source hashes are
+recorded in `packages/anki_collection_sqlite/SOURCE.sha256`. Split/epoch
+iteration counts, cancellation, selected-preset draft behavior, and
+all-preset transaction semantics remain unchanged.
+
 ### Unit 244 — FSRS simulator card projection
 
 The shared backend-model package now projects a stored Card and explicitly

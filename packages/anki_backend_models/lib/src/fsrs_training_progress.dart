@@ -34,6 +34,9 @@ class FsrsTrainingProgress {
   FsrsTrainingProgress({
     required Iterable<FsrsTrainingSplitProgress> splits,
     required this.finished,
+    this.reviews = 0,
+    this.currentPreset,
+    this.totalPresets,
   }) : splits = List.unmodifiable(splits);
 
   /// Per-split progress in the order supplied by the caller.
@@ -42,11 +45,35 @@ class FsrsTrainingProgress {
   /// Whether the caller's training process has finished.
   final bool finished;
 
+  /// Number of eligible review revlogs represented by the active computation.
+  /// This is distinct from FSRS training items and optimizer iterations.
+  final int reviews;
+
+  /// One-based preset position for all-preset optimization, matching Core.
+  final int? currentPreset;
+
+  /// Number of presets in an all-preset optimization, matching Core.
+  final int? totalPresets;
+
   /// Sum of current progress across all splits.
   int get current => splits.fold(0, (sum, split) => sum + split.current);
 
   /// Sum of total progress across all splits.
   int get total => splits.fold(0, (sum, split) => sum + split.total);
+
+  /// Returns a snapshot with collection-level progress metadata attached.
+  FsrsTrainingProgress withMetadata({
+    int? reviews,
+    int? currentPreset,
+    int? totalPresets,
+  }) =>
+      FsrsTrainingProgress(
+        splits: splits,
+        finished: finished,
+        reviews: reviews ?? this.reviews,
+        currentPreset: currentPreset ?? this.currentPreset,
+        totalPresets: totalPresets ?? this.totalPresets,
+      );
 }
 
 int _nonnegativeCount(Object? value, String name) {
@@ -90,6 +117,9 @@ FsrsTrainingProgress updateFsrsTrainingProgressSplit({
   return FsrsTrainingProgress(
     splits: updatedSplits,
     finished: progress.finished,
+    reviews: progress.reviews,
+    currentPreset: progress.currentPreset,
+    totalPresets: progress.totalPresets,
   );
 }
 
@@ -142,5 +172,12 @@ FsrsTrainingProgressCollectorTransition
 /// Split values and their order are preserved. The supplied [progress] is not
 /// modified.
 FsrsTrainingProgress finishFsrsTrainingProgress(
-        FsrsTrainingProgress progress) =>
-    FsrsTrainingProgress(splits: progress.splits, finished: true);
+  FsrsTrainingProgress progress,
+) =>
+    FsrsTrainingProgress(
+      splits: progress.splits,
+      finished: true,
+      reviews: progress.reviews,
+      currentPreset: progress.currentPreset,
+      totalPresets: progress.totalPresets,
+    );

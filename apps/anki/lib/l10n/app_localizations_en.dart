@@ -502,8 +502,41 @@ class AppLocalizationsEn extends AppLocalizations {
       'FSRS optimization progress';
 
   @override
-  String deckOptionsFsrsOptimizationProgress(int current, int total) {
-    return '$current of $total training steps';
+  String deckOptionsFsrsProgressReviews(String percent, int reviews) {
+    String _temp0 = intl.Intl.pluralLogic(
+      reviews,
+      locale: localeName,
+      other: '$reviews reviews',
+      one: '$reviews review',
+    );
+    return '$percent% of $_temp0';
+  }
+
+  @override
+  String deckOptionsFsrsCheckingImprovement(int reviews) {
+    String _temp0 = intl.Intl.pluralLogic(
+      reviews,
+      locale: localeName,
+      other: '$reviews reviews',
+      one: '$reviews review',
+    );
+    return 'Checking for improvement · $_temp0';
+  }
+
+  @override
+  String deckOptionsFsrsPresetProgress(int current, int total) {
+    return 'Preset $current of $total';
+  }
+
+  @override
+  String deckOptionsFsrsReviewCount(int reviews) {
+    String _temp0 = intl.Intl.pluralLogic(
+      reviews,
+      locale: localeName,
+      other: '$reviews reviews',
+      one: '$reviews review',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -566,11 +599,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deckOptionsFsrsComputeProgressLabel =>
       'FSRS parameter computation progress';
-
-  @override
-  String deckOptionsFsrsComputeProgress(int current, int total) {
-    return '$current of $total computation steps';
-  }
 
   @override
   String get deckOptionsFsrsParamsOptimal =>

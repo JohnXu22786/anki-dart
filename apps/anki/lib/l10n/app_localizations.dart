@@ -955,11 +955,29 @@ abstract class AppLocalizations {
   /// **'FSRS optimization progress'**
   String get deckOptionsFsrsOptimizationProgressLabel;
 
-  /// No description provided for @deckOptionsFsrsOptimizationProgress.
+  /// No description provided for @deckOptionsFsrsProgressReviews.
   ///
   /// In en, this message translates to:
-  /// **'{current} of {total} training steps'**
-  String deckOptionsFsrsOptimizationProgress(int current, int total);
+  /// **'{percent}% of {reviews, plural, one{{reviews} review} other{{reviews} reviews}}'**
+  String deckOptionsFsrsProgressReviews(String percent, int reviews);
+
+  /// No description provided for @deckOptionsFsrsCheckingImprovement.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking for improvement · {reviews, plural, one{{reviews} review} other{{reviews} reviews}}'**
+  String deckOptionsFsrsCheckingImprovement(int reviews);
+
+  /// No description provided for @deckOptionsFsrsPresetProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Preset {current} of {total}'**
+  String deckOptionsFsrsPresetProgress(int current, int total);
+
+  /// No description provided for @deckOptionsFsrsReviewCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{reviews, plural, one{{reviews} review} other{{reviews} reviews}}'**
+  String deckOptionsFsrsReviewCount(int reviews);
 
   /// No description provided for @deckOptionsFsrsComputeCurrent.
   ///
@@ -1056,12 +1074,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'FSRS parameter computation progress'**
   String get deckOptionsFsrsComputeProgressLabel;
-
-  /// No description provided for @deckOptionsFsrsComputeProgress.
-  ///
-  /// In en, this message translates to:
-  /// **'{current} of {total} computation steps'**
-  String deckOptionsFsrsComputeProgress(int current, int total);
 
   /// No description provided for @deckOptionsFsrsParamsOptimal.
   ///

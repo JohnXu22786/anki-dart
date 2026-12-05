@@ -391,6 +391,37 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       _fsrsParametersChanged || _manualFsrsParametersChanged;
   bool get _hasDraftChanges => _hasAnyChanges || _hasFsrsParameterDraft;
 
+  String _fsrsProgressText(
+    FsrsTrainingProgress? progress, {
+    bool includePreset = false,
+  }) {
+    if (progress == null) return '';
+    final strings = AppLocalizations.of(context)!;
+    final String? training;
+    if (progress.total > 0) {
+      training = progress.current >= progress.total
+          ? strings.deckOptionsFsrsCheckingImprovement(progress.reviews)
+          : strings.deckOptionsFsrsProgressReviews(
+              (progress.current / progress.total * 100).toStringAsFixed(1),
+              progress.reviews,
+            );
+    } else if (progress.reviews > 0) {
+      training = strings.deckOptionsFsrsReviewCount(progress.reviews);
+    } else {
+      training = null;
+    }
+    final preset =
+        includePreset &&
+            progress.currentPreset != null &&
+            progress.totalPresets != null
+        ? strings.deckOptionsFsrsPresetProgress(
+            progress.currentPreset!,
+            progress.totalPresets!,
+          )
+        : null;
+    return [?training, ?preset].join(' · ');
+  }
+
   List<double>? get _fsrsParametersToSave {
     if (_hasManualFsrsDraft) return _parseManualFsrsParameters();
     if (_fsrsParametersChanged) return _computedFsrsParameters;
@@ -437,7 +468,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     try {
       final result = await compute(
         onProgress: (progress) {
-          if (mounted) setState(() => _parameterProgress = progress);
+          if (mounted && !_cancelParameterComputationRequested) {
+            setState(() => _parameterProgress = progress);
+          }
         },
         shouldAbort: () => _cancelParameterComputationRequested,
       );
@@ -764,7 +797,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     try {
       await optimize(
         onProgress: (progress) {
-          if (!mounted) return;
+          if (!mounted || _cancelOptimizationRequested) return;
           setState(() => _optimizationProgress = progress);
         },
         shouldAbort: () => _cancelOptimizationRequested,
@@ -1245,10 +1278,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                   const SizedBox(height: 8),
                   Semantics(
                     liveRegion: true,
-                    label: strings.deckOptionsFsrsComputeProgress(
-                      _parameterProgress?.current ?? 0,
-                      _parameterProgress?.total ?? 0,
-                    ),
+                    label: _fsrsProgressText(_parameterProgress),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -1264,12 +1294,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                               strings.deckOptionsFsrsComputeProgressLabel,
                         ),
                         const SizedBox(height: 8),
-                        Text(
-                          strings.deckOptionsFsrsComputeProgress(
-                            _parameterProgress?.current ?? 0,
-                            _parameterProgress?.total ?? 0,
-                          ),
-                        ),
+                        Text(_fsrsProgressText(_parameterProgress)),
                       ],
                     ),
                   ),
@@ -1297,9 +1322,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                   const SizedBox(height: 8),
                   Semantics(
                     liveRegion: true,
-                    label: strings.deckOptionsFsrsOptimizationProgress(
-                      _optimizationProgress?.current ?? 0,
-                      _optimizationProgress?.total ?? 0,
+                    label: _fsrsProgressText(
+                      _optimizationProgress,
+                      includePreset: true,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1317,9 +1342,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          strings.deckOptionsFsrsOptimizationProgress(
-                            _optimizationProgress?.current ?? 0,
-                            _optimizationProgress?.total ?? 0,
+                          _fsrsProgressText(
+                            _optimizationProgress,
+                            includePreset: true,
                           ),
                         ),
                       ],

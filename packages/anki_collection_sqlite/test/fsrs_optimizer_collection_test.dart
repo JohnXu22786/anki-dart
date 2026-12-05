@@ -138,6 +138,114 @@ void main() {
   });
 
   test(
+    'current-preset progress reports retained review revlog count',
+    () async {
+      final config = _addConfig(storage, 'Progress current', [0.31, 0.42]);
+      final deck = _addDeck(storage, 'Progress current deck', config.id);
+      final timing = storage.timingTodayForNow(
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      );
+      for (var cardId = 1; cardId <= 10; cardId++) {
+        await storage.addOrUpdateCard(_card(cardId, deck.id, CardQueue.review));
+        storage.revlog.addRevlogEntry(
+          _revlog(
+            cardId,
+            timing.nextDayAt - 3 * 86400,
+            RevlogReviewKind.learning,
+          ),
+        );
+        storage.revlog.addRevlogEntry(
+          _revlog(
+            cardId,
+            timing.nextDayAt - 2 * 86400,
+            RevlogReviewKind.review,
+          ),
+        );
+        storage.revlog.addRevlogEntry(
+          _revlog(cardId, timing.nextDayAt - 86400, RevlogReviewKind.review),
+        );
+      }
+      final progressEvents = <FsrsTrainingProgress>[];
+
+      final result = await storage.computeCurrentPresetFsrsParametersForDeck(
+        deck.id,
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+        onProgress: progressEvents.add,
+      );
+
+      expect(result.fsrsItems, lessThan(30));
+      expect(result.progress.reviews, 30);
+      expect(result.progress.currentPreset, isNull);
+      expect(result.progress.totalPresets, isNull);
+      expect(progressEvents, isNotEmpty);
+      expect(progressEvents.last.reviews, 30);
+      expect(progressEvents.last.finished, isTrue);
+    },
+  );
+
+  test(
+    'all-preset progress reports Core-order one-based preset metadata',
+    () async {
+      final zulu = _addConfig(storage, 'Zulu progress', [0.5, 0.6]);
+      final alpha = _addConfig(storage, 'Alpha progress', [0.5, 0.6]);
+      final selected = _addConfig(storage, 'Middle progress', [0.5, 0.6]);
+      final configs = [zulu, alpha, selected];
+      final timing = storage.timingTodayForNow(
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      );
+      for (var index = 0; index < configs.length; index++) {
+        final deck = _addDeck(
+          storage,
+          'Progress deck $index',
+          configs[index].id,
+        );
+        for (var cardOffset = 0; cardOffset < 10; cardOffset++) {
+          final cardId = index * 100 + cardOffset + 1;
+          await storage.addOrUpdateCard(
+            _card(cardId, deck.id, CardQueue.review),
+          );
+          storage.revlog.addRevlogEntry(
+            _revlog(
+              cardId,
+              timing.nextDayAt - 3 * 86400,
+              RevlogReviewKind.learning,
+            ),
+          );
+          storage.revlog.addRevlogEntry(
+            _revlog(
+              cardId,
+              timing.nextDayAt - 2 * 86400,
+              RevlogReviewKind.review,
+            ),
+          );
+          storage.revlog.addRevlogEntry(
+            _revlog(cardId, timing.nextDayAt - 86400, RevlogReviewKind.review),
+          );
+        }
+      }
+      final events = <FsrsTrainingProgress>[];
+
+      final result = await storage.optimizeFsrsParametersForDeck(
+        _addDeck(storage, 'Selected progress deck', selected.id).id,
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+        onProgress: events.add,
+      );
+
+      expect(events, isNotEmpty);
+      expect(events.map((progress) => progress.currentPreset).toSet(), {
+        1,
+        2,
+        3,
+      });
+      expect(events.every((progress) => progress.totalPresets == 3), isTrue);
+      expect(events.every((progress) => progress.reviews == 30), isTrue);
+      expect(result.progress.currentPreset, 3);
+      expect(result.progress.totalPresets, 3);
+      expect(result.progress.reviews, 30);
+    },
+  );
+
+  test(
     'current-preset progress can abort without collection side effects',
     () async {
       final config = _addConfig(storage, 'Interrupted current', [0.4, 0.5]);

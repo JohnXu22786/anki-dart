@@ -1019,6 +1019,15 @@ final class CollectionSqliteStorage
   }) async {
     final request = inputRequest.deepCopy();
     final inputs = await fsrsSimulatorInputsForRequest(request, now: now);
+    if (inputs.config.deckSize == 0) {
+      final days = request.daysToSimulate;
+      return protoScheduler.SimulateFsrsReviewResponse(
+        accumulatedKnowledgeAcquisition: List<double>.filled(days, 0),
+        dailyReviewCount: List<int>.filled(days, 0),
+        dailyNewCount: List<int>.filled(days, 0),
+        dailyTimeCost: List<double>.filled(days, 0),
+      );
+    }
     final result = backendModels.simulateFsrsReview(
       config: inputs.config,
       parameters: request.params,

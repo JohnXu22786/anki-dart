@@ -6,14 +6,18 @@
 import 'dart:async';
 
 import 'package:anki_dart/anki_dart.dart' show AnswerAction, QuestionAction;
+import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
+    show SimulateFsrsReviewRequest;
 import 'package:anki_backend_models/anki_backend_models.dart'
     show FsrsTrainingInterrupted, FsrsTrainingProgress;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
     show FsrsCurrentPresetParametersResult;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:protobuf/protobuf.dart';
 
 import 'l10n/app_localizations.dart';
+import 'fsrs_simulator_dialog.dart';
 
 final class DeckOptionsValues {
   const DeckOptionsValues({
@@ -25,6 +29,7 @@ final class DeckOptionsValues {
     this.fsrsParamSearchPlaceholder,
     this.desiredRetention,
     this.deckDesiredRetention,
+    this.fsrsSimulatorRequest,
   });
 
   final int newPerDay;
@@ -35,6 +40,7 @@ final class DeckOptionsValues {
   final String? fsrsParamSearchPlaceholder;
   final double? desiredRetention;
   final double? deckDesiredRetention;
+  final SimulateFsrsReviewRequest? fsrsSimulatorRequest;
 }
 
 final class DeckAutoAdvanceOptions {
@@ -74,6 +80,9 @@ final class DeckOptionsEditor extends StatefulWidget {
     this.onReloadFsrsParameters,
     this.initialFsrsHealthCheckEnabled = true,
     this.onFsrsHealthCheckChanged,
+    this.fsrsSimulatorRequest,
+    this.onSimulateFsrsReview,
+    this.onSimulateFsrsWorkload,
     super.key,
   });
 
@@ -114,6 +123,9 @@ final class DeckOptionsEditor extends StatefulWidget {
   final Future<List<double>> Function()? onReloadFsrsParameters;
   final bool initialFsrsHealthCheckEnabled;
   final Future<void> Function(bool enabled)? onFsrsHealthCheckChanged;
+  final SimulateFsrsReviewRequest? fsrsSimulatorRequest;
+  final FsrsReviewSimulator? onSimulateFsrsReview;
+  final FsrsWorkloadSimulator? onSimulateFsrsWorkload;
 
   @override
   State<DeckOptionsEditor> createState() => _DeckOptionsEditorState();
@@ -776,6 +788,67 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     }
   }
 
+  Future<void> _launchFsrsSimulator(bool workload) async {
+    final request = widget.fsrsSimulatorRequest;
+    final simulateReview = widget.onSimulateFsrsReview;
+    final simulateWorkload = widget.onSimulateFsrsWorkload;
+    if (request == null || simulateReview == null || simulateWorkload == null) {
+      return;
+    }
+    if (_hasFsrsParameterDraft) {
+      final strings = AppLocalizations.of(context)!;
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(strings.fsrsSimulatorUnsavedTitle),
+          content: Text(strings.fsrsSimulatorUnsavedMessage),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(strings.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(strings.fsrsSimulatorContinue),
+            ),
+          ],
+        ),
+      );
+      if (proceed != true || !mounted) {
+        return;
+      }
+    }
+    final effectiveRetention = _showDeckDesiredRetention
+        ? (_deckDesiredRetentionToSave ?? _desiredRetentionToSave)
+        : _desiredRetentionToSave;
+    final startingRequest = request.deepCopy()
+      ..newLimit = int.tryParse(_newLimit.text) ?? request.newLimit
+      ..reviewLimit = int.tryParse(_reviewLimit.text) ?? request.reviewLimit;
+    if (effectiveRetention != null) {
+      startingRequest.desiredRetention = effectiveRetention;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (_) => FsrsSimulatorDialog(
+        request: startingRequest,
+        initialWorkload: workload,
+        onSimulateReview: simulateReview,
+        onSimulateWorkload: simulateWorkload,
+        onUseOptions: (request) {
+          setState(() {
+            _newLimit.text = '${request.newLimit}';
+            _reviewLimit.text = '${request.reviewLimit}';
+            if (_activeFsrsDesiredRetention != null) {
+              _activeFsrsDesiredRetention!.text =
+                  (request.desiredRetention * 100).toStringAsFixed(1);
+            }
+            _error = null;
+          });
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
@@ -798,6 +871,32 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (widget.fsrsSimulatorRequest != null &&
+                    widget.onSimulateFsrsReview != null &&
+                    widget.onSimulateFsrsWorkload != null) ...[
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed:
+                            _saving || _optimizing || _computingParameters
+                            ? null
+                            : () => _launchFsrsSimulator(false),
+                        icon: const Icon(Icons.insights_outlined),
+                        label: Text(strings.fsrsSimulatorOpen),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed:
+                            _saving || _optimizing || _computingParameters
+                            ? null
+                            : () => _launchFsrsSimulator(true),
+                        icon: const Icon(Icons.compare_arrows),
+                        label: Text(strings.fsrsSimulatorCompare),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 TextField(
                   key: const ValueKey('deck-new-limit'),
                   controller: _newLimit,

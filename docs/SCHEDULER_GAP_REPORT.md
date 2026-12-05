@@ -2367,3 +2367,31 @@ configuration and execution, review/workload simulation, progress, and UI
 remain open. The implementation is independently adapted from the pinned Core
 and FSRS sources; source hashes and license notices are recorded in
 `packages/anki_backend_models/SOURCE.sha256` and `packages/anki_backend_models/NOTICE.md`.
+
+### Unit 258 — shared Deck Options Easy Days
+
+The shared Deck Options editor now projects the selected preset's seven Easy
+Days percentages into an editable form draft and uses seven normal days when a
+persisted vector is malformed. Monday through Sunday each have a localized,
+accessible 0.0–1.0 slider with Core's 0.5 increments and Minimum, Reduced, and
+Normal labels. The editor warns when no weekday is Normal and warns that a
+changed draft may affect existing schedules unless collection FSRS and the
+one-shot reschedule switch are both enabled.
+
+Ordinary Save writes the draft into only the selected deck's shared preset
+configuration. A change by itself does not recompute memory or change due
+dates; with FSRS and rescheduling enabled, the existing single undoable Deck
+Options operation applies the changed preset and recomputes/reschedules every
+normal deck assigned to it. FSRS-disabled collections do not write reschedule
+logs. Save-and-Optimize includes Easy Days in its existing optimizer
+transaction. Config, memory state, due dates, revlogs, undo, redo, and rollback
+remain part of the same collection operation. English labels and warnings are
+new app copy; upstream resource strings and implementation code were not
+copied.
+
+Anki Core behavior was audited at `e64c6b1aee3e8d668fb8bbe084beada8e070d985`.
+Exact source hashes for the Easy Days form, weekday controls, shared Deck
+Options page, config projection, config field, and source meanings are recorded
+in `apps/anki/ANKI_CORE_SOURCE.sha256`; the update and reschedule source hash is
+recorded in `packages/anki_collection_sqlite/SOURCE.sha256`. AGPL attribution is
+recorded in the respective source manifests.

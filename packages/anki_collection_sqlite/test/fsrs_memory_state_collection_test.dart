@@ -1115,6 +1115,7 @@ void main() {
           desiredRetention: 0.92,
           updateDeckDesiredRetention: true,
           deckDesiredRetention: 0.94,
+          easyDaysPercentages: const [0, 0, 0.5, 0.5, 0.5, 0.5, 1],
           fsrsReschedule: true,
         ),
         throwsA(isA<SqliteException>()),
@@ -1168,6 +1169,7 @@ void main() {
         secondsToShowAnswer: config.inner.secondsToShowAnswer,
         waitForAudio: config.inner.waitForAudio,
         fsrsParameters: parameters,
+        easyDaysPercentages: const [0, 0, 0.5, 0.5, 0.5, 0.5, 1],
         fsrsReschedule: true,
       );
       final updated = (await storage.getCard(Int64(131)))!;
@@ -1190,6 +1192,190 @@ void main() {
       );
       expect(storage.collectionUndoGeneration, generation);
       expect(storage.revlog.getAllRevlogEntriesInCardOrder(), originalRevlogs);
+    },
+  );
+
+  test(
+    'Easy Days reschedule updates every normal deck on the preset atomically',
+    () async {
+      final config = _addConfig(storage, 'Easy Days shared', _params);
+      final unrelatedConfig = _addConfig(
+        storage,
+        'Easy Days unrelated',
+        _params,
+      );
+      final first = _addDeck(storage, 'Easy Days first', config.id);
+      final second = _addDeck(storage, 'Easy Days second', config.id);
+      final unrelated = _addDeck(
+        storage,
+        'Easy Days unrelated deck',
+        unrelatedConfig.id,
+      );
+      await storage.writeCollectionConfig('fsrs', true);
+      final timing = storage.timingTodayForNow(
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      );
+      for (final (id, deck) in [
+        (201, first),
+        (202, second),
+        (203, unrelated),
+      ]) {
+        await storage.addOrUpdateCard(
+          _card(
+            id,
+            deck.id,
+            CardQueue.review,
+            memoryState: FsrsMemoryState(stability: 2, difficulty: 4),
+            desiredRetention: 0.82,
+            due: timing.daysElapsed + 8,
+            interval: 8,
+            reps: 5,
+            easeFactorRaw: 2500,
+          ),
+        );
+        storage.revlog.addRevlogEntry(
+          _revlogWithScheduling(
+            id,
+            timing.nextDayAt - 86400,
+            RevlogReviewKind.review,
+            interval: 8,
+            lastInterval: 7,
+          ),
+        );
+      }
+      final before = [
+        (await storage.getCard(Int64(201)))!,
+        (await storage.getCard(Int64(202)))!,
+        (await storage.getCard(Int64(203)))!,
+      ];
+      final logsBefore = storage.revlog
+          .getAllRevlogEntriesInCardOrder()
+          .map((entry) => entry.toProto().writeToBuffer())
+          .toList();
+      final days = [0.0, 0.0, 0.5, 0.5, 0.5, 0.5, 1.0];
+      await storage.updateDeckOptions(
+        first.id,
+        newPerDay: config.inner.newPerDay,
+        reviewsPerDay: config.inner.reviewsPerDay,
+        questionActionCode: config.inner.questionAction.value,
+        answerActionCode: config.inner.answerAction.value,
+        secondsToShowQuestion: config.inner.secondsToShowQuestion,
+        secondsToShowAnswer: config.inner.secondsToShowAnswer,
+        waitForAudio: config.inner.waitForAudio,
+        easyDaysPercentages: days,
+        fsrsReschedule: true,
+      );
+      expect(
+        storage.deckConfigs.getDeckConfig(config.id)!.inner.easyDaysPercentages,
+        days,
+      );
+      expect(
+        storage.deckConfigs
+            .getDeckConfig(unrelatedConfig.id)!
+            .inner
+            .easyDaysPercentages,
+        List<double>.filled(7, 1),
+      );
+      for (final id in [201, 202]) {
+        expect(
+          (await storage.getCard(Int64(id)))!.due,
+          isNot(before[id - 201].due),
+        );
+      }
+      expect(
+        (await storage.getCard(Int64(203)))!.toProto().writeToBuffer(),
+        before[2].toProto().writeToBuffer(),
+      );
+      expect(
+        storage.revlog.getAllRevlogEntriesInCardOrder().where(
+          (entry) => entry.reviewKind == RevlogReviewKind.rescheduled,
+        ),
+        hasLength(2),
+      );
+      final after = [
+        (await storage.getCard(Int64(201)))!.toProto().writeToBuffer(),
+        (await storage.getCard(Int64(202)))!.toProto().writeToBuffer(),
+      ];
+      await storage.undoLastCollectionOperation();
+      expect(
+        storage.deckConfigs.getDeckConfig(config.id)!.inner.easyDaysPercentages,
+        List<double>.filled(7, 1),
+      );
+      expect(
+        [
+          (await storage.getCard(Int64(201)))!.toProto().writeToBuffer(),
+          (await storage.getCard(Int64(202)))!.toProto().writeToBuffer(),
+        ],
+        [
+          before[0].toProto().writeToBuffer(),
+          before[1].toProto().writeToBuffer(),
+        ],
+      );
+      expect(
+        storage.revlog
+            .getAllRevlogEntriesInCardOrder()
+            .map((entry) => entry.toProto().writeToBuffer())
+            .toList(),
+        logsBefore,
+      );
+      await storage.redoLastCollectionOperation();
+      expect([
+        (await storage.getCard(Int64(201)))!.toProto().writeToBuffer(),
+        (await storage.getCard(Int64(202)))!.toProto().writeToBuffer(),
+      ], after);
+    },
+  );
+
+  test(
+    'Easy Days save without reschedule leaves schedules and logs unchanged',
+    () async {
+      final config = _addConfig(storage, 'Easy Days draft', _params);
+      final deck = _addDeck(storage, 'Easy Days draft deck', config.id);
+      await storage.writeCollectionConfig('fsrs', true);
+      await storage.addOrUpdateCard(
+        _card(
+          204,
+          deck.id,
+          CardQueue.review,
+          memoryState: FsrsMemoryState(stability: 2, difficulty: 4),
+          due: 80,
+          interval: 8,
+        ),
+      );
+      final before = (await storage.getCard(
+        Int64(204),
+      ))!.toProto().writeToBuffer();
+      final logsBefore = storage.revlog.getAllRevlogEntriesInCardOrder();
+      await expectLater(
+        storage.updateDeckOptions(
+          deck.id,
+          newPerDay: config.inner.newPerDay,
+          reviewsPerDay: config.inner.reviewsPerDay,
+          questionActionCode: config.inner.questionAction.value,
+          answerActionCode: config.inner.answerAction.value,
+          secondsToShowQuestion: config.inner.secondsToShowQuestion,
+          secondsToShowAnswer: config.inner.secondsToShowAnswer,
+          waitForAudio: config.inner.waitForAudio,
+          easyDaysPercentages: const [0, 0, 0.5, 0.5, 0.5, 0.5, 1.1],
+        ),
+        throwsArgumentError,
+      );
+      await storage.updateDeckOptions(
+        deck.id,
+        newPerDay: config.inner.newPerDay,
+        reviewsPerDay: config.inner.reviewsPerDay,
+        questionActionCode: config.inner.questionAction.value,
+        answerActionCode: config.inner.answerAction.value,
+        secondsToShowQuestion: config.inner.secondsToShowQuestion,
+        secondsToShowAnswer: config.inner.secondsToShowAnswer,
+        waitForAudio: config.inner.waitForAudio,
+        easyDaysPercentages: const [0, 0, 0.5, 0.5, 0.5, 0.5, 1],
+      );
+      expect(
+        (await storage.getCard(Int64(204)))!.toProto().writeToBuffer(),
+        before,
+      );
+      expect(storage.revlog.getAllRevlogEntriesInCardOrder(), logsBefore);
     },
   );
 }

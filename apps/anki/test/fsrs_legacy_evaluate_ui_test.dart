@@ -70,6 +70,7 @@ void main() {
             updateDeckDesiredRetention,
             deckDesiredRetention,
             fsrsReschedule,
+            easyDaysPercentages,
           }) async {},
           onEvaluateFsrsParametersLegacy: ({
             required search,
@@ -117,6 +118,7 @@ void main() {
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
+              easyDaysPercentages,
             }) async {},
             onComputeFsrsParameters:
                 ({required onProgress, required shouldAbort}) async =>
@@ -211,6 +213,7 @@ void main() {
             updateDeckDesiredRetention,
             deckDesiredRetention,
             fsrsReschedule,
+            easyDaysPercentages,
           }) async {},
           onEvaluateFsrsParametersLegacy:
               ({
@@ -257,6 +260,7 @@ void main() {
             updateDeckDesiredRetention,
             deckDesiredRetention,
             fsrsReschedule,
+            easyDaysPercentages,
           }) async {},
           onEvaluateFsrsParametersLegacy:
               ({
@@ -314,6 +318,7 @@ void main() {
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
+              easyDaysPercentages,
             }) async {},
             onEvaluateFsrsParametersLegacy:
                 ({

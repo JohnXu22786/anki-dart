@@ -5,3 +5,11 @@
 cb3a33a222e22cb7de75b6a12746e82fbfdf8997704d646ca1093bbb5ff17946  ts/routes/deck-options/SaveButton.svelte
 a1b694e983967b0de4a05ae3fffbb71899f7fe6bc874fd0ec539ed06b6a103e6  ts/routes/deck-options/[deckId]/+page.ts
 c501a8c381a7e4b729223056f3f4cb751c5a8a41d7120a16ba84742b15f2a1e6  ts/routes/deck-options/[deckId]/+page.svelte
+
+# Anki Core Easy Days Deck Options mapping, e64c6b1aee3e8d668fb8bbe084beada8e070d985
+fb6a0e8a3e514c107d23b5070fa641b462efdfe405c7fbd49e6eb57386b0c19f  ts/routes/deck-options/EasyDays.svelte
+7c6271aa393f93a9f351b4d1cce997084dc3d79f118c8b2eede8edce2fb5a55d  ts/routes/deck-options/EasyDaysInput.svelte
+f8059aadfaf5b0a150aaf0dddd46b3eb07df65e26f9e38a2452ca54e558a9f83  ts/routes/deck-options/DeckOptionsPage.svelte
+691ca18e2fea2dfcfd87b5e650c9fb31514a99984c51dcd0d047591919e89e33  ts/routes/deck-options/lib.ts
+ee07a4f2fd6f18e0924ea11c666e32b9427063d8313ac958ad920f9cb762e44e  proto/anki/deck_config.proto
+bf8aa787bc5f7f74f4e54c6353be4c5e41a866e3c0ee33e3006d049bc6a195cb  ftl/core/deck-config.ftl

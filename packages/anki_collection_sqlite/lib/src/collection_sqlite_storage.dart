@@ -731,6 +731,7 @@ final class _DeckOptionsOptimizationDraft {
     required this.updateDeckDesiredRetention,
     required this.deckDesiredRetention,
     required this.fsrsReschedule,
+    required this.easyDaysPercentages,
   });
 
   final int newPerDay;
@@ -746,6 +747,7 @@ final class _DeckOptionsOptimizationDraft {
   final bool updateDeckDesiredRetention;
   final double? deckDesiredRetention;
   final bool fsrsReschedule;
+  final List<double>? easyDaysPercentages;
 }
 
 final class CollectionSqliteStorage
@@ -3002,6 +3004,7 @@ GROUP BY deck_id
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
+    List<double>? easyDaysPercentages,
     DateTime? now,
     FsrsTrainingAbortCallback? shouldAbort,
     FsrsTrainingProgressCallback? onProgress,
@@ -3025,6 +3028,7 @@ GROUP BY deck_id
         updateDeckDesiredRetention: updateDeckDesiredRetention,
         deckDesiredRetention: deckDesiredRetention,
         fsrsReschedule: fsrsReschedule,
+        easyDaysPercentages: easyDaysPercentages,
       ),
     );
   }
@@ -3052,6 +3056,8 @@ GROUP BY deck_id
     Int64? selectedConfigId;
     var selectedDeckRetentionChanged = false;
     var selectedOptionsChanged = false;
+    var selectedEasyDaysChanged = false;
+    var fsrsEnabled = false;
     await runUndoableCollectionOperation(
       label: 'Optimize FSRS parameters',
       operation: CollectionUndoOperation.custom,
@@ -3068,6 +3074,7 @@ GROUP BY deck_id
           throw StateError('missing deck configuration: $configId');
         }
         capturedNow = now ?? DateTime.now();
+        fsrsEnabled = readCollectionConfig('fsrs') == true;
         timing = timingTodayForNow(now: capturedNow);
         var selected = storedSelected;
         selectedConfigId = configId;
@@ -3107,6 +3114,19 @@ GROUP BY deck_id
                   storedParameters.any((parameter) => !parameter.isFinite))) {
             throw ArgumentError.value(options.fsrsParameters, 'fsrsParameters');
           }
+          final storedEasyDays = options.easyDaysPercentages
+              ?.map(_toDeckConfigFloat)
+              .toList(growable: false);
+          if (storedEasyDays != null &&
+              (storedEasyDays.length != 7 ||
+                  storedEasyDays.any(
+                    (value) => !value.isFinite || value < 0 || value > 1,
+                  ))) {
+            throw ArgumentError.value(
+              options.easyDaysPercentages,
+              'easyDaysPercentages',
+            );
+          }
           final storedRetention = options.desiredRetention == null
               ? null
               : _toDeckConfigFloat(options.desiredRetention!);
@@ -3136,6 +3156,15 @@ GROUP BY deck_id
           }
           final current = storedSelected.inner;
           final defaults = DeckConfig.defaults().inner;
+          final currentEasyDays = current.easyDaysPercentages.length == 7
+              ? current.easyDaysPercentages
+              : defaults.easyDaysPercentages;
+          selectedEasyDaysChanged =
+              storedEasyDays != null &&
+              !_sameDoubleList(currentEasyDays, storedEasyDays);
+          final easyDaysConfigChanged =
+              storedEasyDays != null &&
+              !_sameDoubleList(current.easyDaysPercentages, storedEasyDays);
           final currentQuestion = current.hasQuestionAction()
               ? current.questionAction
               : defaults.questionAction;
@@ -3159,6 +3188,7 @@ GROUP BY deck_id
               currentQuestionSeconds != questionSeconds ||
               currentAnswerSeconds != answerSeconds ||
               currentWaitForAudio != options.waitForAudio ||
+              easyDaysConfigChanged ||
               (storedRetention != null &&
                   current.desiredRetention != storedRetention) ||
               (options.fsrsParamSearch != null &&
@@ -3174,6 +3204,11 @@ GROUP BY deck_id
           final updatedInner = current.deepCopy()
             ..newPerDay = options.newPerDay
             ..reviewsPerDay = options.reviewsPerDay;
+          if (storedEasyDays != null) {
+            updatedInner.easyDaysPercentages
+              ..clear()
+              ..addAll(storedEasyDays);
+          }
           if (storedParameters != null) {
             updatedInner
               ..fsrsParams6.clear()
@@ -3369,9 +3404,17 @@ GROUP BY deck_id
           final refreshSelectedDeck =
               config.id == configId &&
               options != null &&
-              selectedDeckRetentionChanged;
+              (selectedDeckRetentionChanged ||
+                  (selectedEasyDaysChanged &&
+                      options.fsrsReschedule &&
+                      fsrsEnabled));
           if (!paramsChanged && !refreshSelectedDeck) continue;
-          final deckIds = paramsChanged
+          final presetEasyDaysRescheduled =
+              config.id == configId &&
+              selectedEasyDaysChanged &&
+              options?.fsrsReschedule == true &&
+              fsrsEnabled;
+          final deckIds = paramsChanged || presetEasyDaysRescheduled
               ? _deckStorage
                     .getAllDecks()
                     .where((candidate) => candidate.configId == config.id)
@@ -3430,9 +3473,12 @@ GROUP BY deck_id
               selectedUpdatedConfig.inner.desiredRetention;
           if (selectedParametersChanged ||
               selectedPresetRetentionChanged ||
-              selectedDeckRetentionChanged) {
+              selectedDeckRetentionChanged ||
+              (selectedEasyDaysChanged && fsrsEnabled)) {
             final rescheduleDeckIds =
-                selectedParametersChanged || selectedPresetRetentionChanged
+                selectedParametersChanged ||
+                    selectedPresetRetentionChanged ||
+                    (selectedEasyDaysChanged && fsrsEnabled)
                 ? _deckStorage
                       .getAllDecks()
                       .where((candidate) => candidate.configId == configId)
@@ -6001,6 +6047,7 @@ GROUP BY did
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
+    List<double>? easyDaysPercentages,
   }) async {
     _validateDailyLimit('newPerDay', newPerDay);
     _validateDailyLimit('reviewsPerDay', reviewsPerDay);
@@ -6009,6 +6056,16 @@ GROUP BY did
     final storedDesiredRetention = desiredRetention == null
         ? null
         : _toDeckConfigFloat(desiredRetention);
+    final storedEasyDays = easyDaysPercentages
+        ?.map(_toDeckConfigFloat)
+        .toList();
+    if (storedEasyDays != null &&
+        (storedEasyDays.length != 7 ||
+            storedEasyDays.any(
+              (value) => !value.isFinite || value < 0 || value > 1,
+            ))) {
+      throw ArgumentError.value(easyDaysPercentages, 'easyDaysPercentages');
+    }
     if (storedDesiredRetention != null &&
         (!desiredRetention!.isFinite ||
             desiredRetention < 0.7 ||
@@ -6053,6 +6110,16 @@ GROUP BY did
     }
     final defaults = DeckConfig.defaults().inner;
     final current = before.inner;
+    final currentEasyDays = current.easyDaysPercentages.length == 7
+        ? current.easyDaysPercentages
+        : defaults.easyDaysPercentages;
+    final easyDaysChanged =
+        storedEasyDays != null &&
+        !_sameDoubleList(currentEasyDays, storedEasyDays);
+    final easyDaysConfigChanged =
+        storedEasyDays != null &&
+        !_sameDoubleList(current.easyDaysPercentages, storedEasyDays);
+    final fsrsEnabled = readCollectionConfig('fsrs') == true;
     final normalDeck = (deck.kind as NormalDeckKind).value;
     final currentQuestion = current.hasQuestionAction()
         ? current.questionAction
@@ -6085,6 +6152,7 @@ GROUP BY did
         currentQuestionSeconds != storedQuestionSeconds ||
         currentAnswerSeconds != storedAnswerSeconds ||
         currentWaitForAudio != waitForAudio ||
+        easyDaysConfigChanged ||
         (storedDesiredRetention != null &&
             current.desiredRetention != storedDesiredRetention) ||
         (fsrsParamSearch != null && current.paramSearch != fsrsParamSearch) ||
@@ -6118,6 +6186,11 @@ GROUP BY did
     final updatedInner = current.deepCopy()
       ..newPerDay = newPerDay
       ..reviewsPerDay = reviewsPerDay;
+    if (storedEasyDays != null) {
+      updatedInner.easyDaysPercentages
+        ..clear()
+        ..addAll(storedEasyDays);
+    }
     if (storedFsrsParameters != null) {
       updatedInner
         ..fsrsParams6.clear()
@@ -6182,7 +6255,8 @@ GROUP BY did
       );
     }
     final memoryDeckIds = <DeckId>{};
-    if (fsrsConfigChanged) {
+    if (fsrsConfigChanged ||
+        (easyDaysChanged && fsrsReschedule && fsrsEnabled)) {
       memoryDeckIds.addAll(
         _deckStorage
             .getAllDecks()
@@ -6202,7 +6276,7 @@ GROUP BY did
           if (afterDeck != null) _deckStorage.updateDeck(afterDeck);
           memoryUpdate = await _prepareFsrsMemoryStateForDecks(
             memoryDeckIds,
-            reschedule: fsrsReschedule,
+            reschedule: fsrsReschedule && fsrsEnabled,
           );
           return true;
         },

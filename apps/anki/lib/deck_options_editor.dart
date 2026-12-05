@@ -36,6 +36,8 @@ final class DeckOptionsValues {
     this.desiredRetention,
     this.deckDesiredRetention,
     this.fsrsSimulatorRequest,
+    this.easyDaysPercentages = const [1, 1, 1, 1, 1, 1, 1],
+    this.fsrsEnabled = false,
   });
 
   final int newPerDay;
@@ -48,6 +50,8 @@ final class DeckOptionsValues {
   final double? desiredRetention;
   final double? deckDesiredRetention;
   final SimulateFsrsReviewRequest? fsrsSimulatorRequest;
+  final List<double> easyDaysPercentages;
+  final bool fsrsEnabled;
 }
 
 final class DeckAutoAdvanceOptions {
@@ -76,6 +80,7 @@ typedef DeckOptionsSaveAndOptimize = Future<void> Function(
   bool? updateDeckDesiredRetention,
   double? deckDesiredRetention,
   bool? fsrsReschedule,
+  List<double>? easyDaysPercentages,
   required void Function(FsrsTrainingProgress progress) onProgress,
   required bool Function() shouldAbort,
 });
@@ -103,6 +108,8 @@ final class DeckOptionsEditor extends StatefulWidget {
     this.onComputeFsrsParameters,
     this.onReloadFsrsParameters,
     this.initialFsrsHealthCheckEnabled = true,
+    this.initialEasyDaysPercentages = const [1, 1, 1, 1, 1, 1, 1],
+    this.initialFsrsEnabled = false,
     this.onFsrsHealthCheckChanged,
     this.fsrsSimulatorRequest,
     this.onSimulateFsrsReview,
@@ -125,6 +132,7 @@ final class DeckOptionsEditor extends StatefulWidget {
     bool? updateDeckDesiredRetention,
     double? deckDesiredRetention,
     bool? fsrsReschedule,
+    List<double>? easyDaysPercentages,
   })
   onSave;
   final DeckOptionsSaveAndOptimize? onSaveAndOptimize;
@@ -156,6 +164,8 @@ final class DeckOptionsEditor extends StatefulWidget {
   })?
   onEvaluateFsrsParametersLegacy;
   final bool initialFsrsHealthCheckEnabled;
+  final List<double> initialEasyDaysPercentages;
+  final bool initialFsrsEnabled;
   final Future<void> Function(bool enabled)? onFsrsHealthCheckChanged;
   final SimulateFsrsReviewRequest? fsrsSimulatorRequest;
   final FsrsReviewSimulator? onSimulateFsrsReview;
@@ -204,6 +214,12 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         );
   bool _showDeckDesiredRetention = false;
   bool _fsrsReschedule = false;
+  late final List<double> _easyDays = List<double>.of(
+    widget.initialEasyDaysPercentages.length == 7
+        ? widget.initialEasyDaysPercentages
+        : const [1, 1, 1, 1, 1, 1, 1],
+  );
+  late List<double> _savedEasyDays = List<double>.of(_easyDays);
   final FocusNode _manualFsrsParametersFocus = FocusNode();
   late QuestionAction _questionAction =
       widget.initialAutoAdvance.questionAction;
@@ -366,7 +382,15 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
 
   bool get _hasChanges =>
       int.tryParse(_newLimit.text) != _savedNewPerDay ||
-      int.tryParse(_reviewLimit.text) != _savedReviewsPerDay;
+      int.tryParse(_reviewLimit.text) != _savedReviewsPerDay ||
+      !_sameEasyDays(_easyDays, _savedEasyDays);
+
+  static bool _sameEasyDays(List<double> a, List<double> b) =>
+      a.length == b.length &&
+      List.generate(
+        a.length,
+        (index) => a[index] == b[index],
+      ).every((same) => same);
   bool get _autoAdvanceHasChanges =>
       _questionAction != _savedAutoAdvance.questionAction ||
       _answerAction != _savedAutoAdvance.answerAction ||
@@ -805,6 +829,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
               ? deckDesiredRetentionToSave
               : null,
           fsrsReschedule: _fsrsReschedule,
+          easyDaysPercentages: List<double>.of(_easyDays),
           onProgress: (progress) {
             if (!mounted || _cancelOptimizationRequested) return;
             setState(() => _optimizationProgress = progress);
@@ -830,6 +855,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
             ? deckDesiredRetentionToSave
             : null,
         fsrsReschedule: _fsrsReschedule,
+        easyDaysPercentages: List<double>.of(_easyDays),
       );
       List<double>? persistedFsrsParameters;
       var fsrsReloadFailed = false;
@@ -856,6 +882,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         setState(() {
           _savedNewPerDay = newPerDay;
           _savedReviewsPerDay = reviewsPerDay;
+          _savedEasyDays = List<double>.of(_easyDays);
           _savedAutoAdvance = autoAdvance;
           _fsrsReschedule = false;
           if (savingFsrsParamSearch) {
@@ -1048,6 +1075,15 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
+    final easyDayNames = [
+      strings.deckOptionsEasyDayMonday,
+      strings.deckOptionsEasyDayTuesday,
+      strings.deckOptionsEasyDayWednesday,
+      strings.deckOptionsEasyDayThursday,
+      strings.deckOptionsEasyDayFriday,
+      strings.deckOptionsEasyDaySaturday,
+      strings.deckOptionsEasyDaySunday,
+    ];
     return PopScope<void>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -1610,6 +1646,73 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                   const SizedBox(height: 8),
                   Align(alignment: Alignment.centerLeft, child: Text(status)),
                 ],
+                const SizedBox(height: 16),
+                Text(
+                  strings.deckOptionsEasyDaysTitle,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                Text(strings.deckOptionsEasyDaysDescription),
+                for (var index = 0; index < _easyDays.length; index++) ...[
+                  Semantics(
+                    label: easyDayNames[index],
+                    value: _easyDays[index].toStringAsFixed(1),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 88,
+                          child: ExcludeSemantics(
+                            child: Text(easyDayNames[index]),
+                          ),
+                        ),
+                        Expanded(
+                          child: Slider(
+                            key: ValueKey('deck-easy-day-$index'),
+                            min: 0,
+                            max: 1,
+                            divisions: 2,
+                            label: _easyDays[index].toStringAsFixed(1),
+                            value: _easyDays[index],
+                            onChanged:
+                                _saving || _optimizing || _computingParameters
+                                ? null
+                                : (value) => setState(() {
+                                    _easyDays[index] = value;
+                                    _error = null;
+                                  }),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                Row(
+                  children: [
+                    Expanded(child: Text(strings.deckOptionsEasyDayMinimum)),
+                    Expanded(
+                      child: Text(
+                        strings.deckOptionsEasyDayReduced,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        strings.deckOptionsEasyDayNormal,
+                        textAlign: TextAlign.end,
+                      ),
+                    ),
+                  ],
+                ),
+                if (!_easyDays.contains(1))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(strings.deckOptionsEasyDaysNoNormalWarning),
+                  ),
+                if (!_sameEasyDays(_easyDays, _savedEasyDays) &&
+                    !(widget.initialFsrsEnabled && _fsrsReschedule))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(strings.deckOptionsEasyDaysRescheduleWarning),
+                  ),
                 if (_error case final error?) ...[
                   const SizedBox(height: 12),
                   Align(

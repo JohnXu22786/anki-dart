@@ -67,6 +67,7 @@ void main() {
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
+              easyDaysPercentages,
             }) async {},
             onSaveAndOptimize:
                 (
@@ -79,6 +80,7 @@ void main() {
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   fsrsReschedule,
+                  easyDaysPercentages,
                   required onProgress,
                   required shouldAbort,
                 }) async {
@@ -131,6 +133,7 @@ void main() {
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
+              easyDaysPercentages,
             }) async {},
             onSaveAndOptimize:
                 (
@@ -143,6 +146,7 @@ void main() {
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   fsrsReschedule,
+                  easyDaysPercentages,
                   required onProgress,
                   required shouldAbort,
                 }) async {
@@ -205,6 +209,7 @@ void main() {
                     updateDeckDesiredRetention,
                     deckDesiredRetention,
                     fsrsReschedule,
+                    easyDaysPercentages,
                   }) async {
                     savedSearch = fsrsParamSearch;
                   },
@@ -281,6 +286,7 @@ void main() {
                       updateDeckDesiredRetention,
                       deckDesiredRetention,
                       fsrsReschedule,
+                      easyDaysPercentages,
                     }) async {},
                     onOptimize:
                         ({required onProgress, required shouldAbort}) async {
@@ -405,6 +411,7 @@ void main() {
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   fsrsReschedule,
+                  easyDaysPercentages,
                 }) async {
                   saveCalls++;
                 },
@@ -462,6 +469,7 @@ void main() {
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   fsrsReschedule,
+                  easyDaysPercentages,
                 }) async {
                   saveCount++;
                 },
@@ -528,6 +536,7 @@ void main() {
                     updateDeckDesiredRetention,
                     deckDesiredRetention,
                     fsrsReschedule,
+                    easyDaysPercentages,
                   }) async {
                     savedRetention = desiredRetention;
                   },
@@ -610,6 +619,7 @@ void main() {
                     updateDeckDesiredRetention,
                     deckDesiredRetention,
                     fsrsReschedule,
+                    easyDaysPercentages,
                   }) async {
                     saveCalls++;
                   },
@@ -678,6 +688,7 @@ void main() {
                   updateDeckDesiredRetention = false,
                   deckDesiredRetention,
                   fsrsReschedule,
+                  easyDaysPercentages,
                 }) async {
                   saveCalls++;
                   savedSharedRetention = desiredRetention;
@@ -753,6 +764,7 @@ void main() {
                 updateDeckDesiredRetention,
                 deckDesiredRetention,
                 fsrsReschedule,
+                easyDaysPercentages,
               }) async {},
             ),
           ),
@@ -806,6 +818,7 @@ void main() {
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
+              easyDaysPercentages,
             }) async => saved = fsrsParameters,
             onComputeFsrsParameters: ({
               required onProgress,
@@ -911,6 +924,7 @@ void main() {
                 updateDeckDesiredRetention,
                 deckDesiredRetention,
                 fsrsReschedule,
+                easyDaysPercentages,
               }) async => saveCalls++,
               onComputeFsrsParameters: ({
                 required onProgress,
@@ -986,6 +1000,7 @@ void main() {
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
+              easyDaysPercentages,
             }) async => saveCalls++,
             onFsrsHealthCheckChanged: (_) async => preferenceCalls++,
             onComputeFsrsParameters: ({
@@ -1048,6 +1063,7 @@ void main() {
                     updateDeckDesiredRetention,
                     deckDesiredRetention,
                     fsrsReschedule,
+                    easyDaysPercentages,
                   }) async {
                     deckOptionWrites++;
                   },
@@ -1123,6 +1139,7 @@ void main() {
                 updateDeckDesiredRetention,
                 deckDesiredRetention,
                 fsrsReschedule,
+                easyDaysPercentages,
               }) async {},
               onFsrsHealthCheckChanged: (_) => pendingWrite.future,
             ),
@@ -1185,6 +1202,7 @@ void main() {
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   fsrsReschedule,
+                  easyDaysPercentages,
                 }) async {
                   saves++;
                   saved = autoAdvance;
@@ -1292,6 +1310,7 @@ void main() {
                         updateDeckDesiredRetention,
                         deckDesiredRetention,
                         fsrsReschedule,
+                        easyDaysPercentages,
                       }) async {
                         if (fail) throw StateError('write failed');
                         newLimit = newPerDay;
@@ -1421,6 +1440,7 @@ void main() {
                     updateDeckDesiredRetention,
                     deckDesiredRetention,
                     fsrsReschedule,
+                    easyDaysPercentages,
                   }) async {},
                   onOptimize:
                       ({required onProgress, required shouldAbort}) async {
@@ -1511,6 +1531,7 @@ void main() {
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
+              easyDaysPercentages,
             }) async {},
             onOptimize: ({required onProgress, required shouldAbort}) async {
               throw StateError('optimizer failed');
@@ -1534,7 +1555,7 @@ void main() {
   testWidgets('current-preset computation stays draft-only until Save', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -1574,6 +1595,7 @@ void main() {
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   fsrsReschedule,
+                  easyDaysPercentages,
                 }) async {
                   saveCalls++;
                   persisted = fsrsParameters;
@@ -1601,6 +1623,7 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('deck-new-limit')), '32');
     await tester.pump();
     expect(tester.widget<TextButton>(compute).onPressed, isNotNull);
+    await tester.ensureVisible(compute);
     await tester.tap(compute);
     await tester.pumpAndSettle();
     expect(find.textContaining('1.2346'), findsOneWidget);
@@ -1679,6 +1702,7 @@ void main() {
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
+              easyDaysPercentages,
             }) async {},
             onComputeFsrsParameters:
                 ({required onProgress, required shouldAbort}) async {
@@ -1748,6 +1772,7 @@ void main() {
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
+              easyDaysPercentages,
             }) async {},
             onOptimize: ({required onProgress, required shouldAbort}) async {
               allPresetOptimizeCalls++;
@@ -1865,6 +1890,7 @@ void main() {
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
+              easyDaysPercentages,
             }) async => saveCalls++,
             onComputeFsrsParameters: ({
               required onProgress,
@@ -1924,6 +1950,7 @@ void main() {
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
+              easyDaysPercentages,
             }) async => saveCalls++,
             onSaved: () => savedCallbacks++,
             onComputeFsrsParameters: ({
@@ -1991,6 +2018,7 @@ void main() {
                     updateDeckDesiredRetention,
                     deckDesiredRetention,
                     fsrsReschedule,
+                    easyDaysPercentages,
                   }) async {
                     savedChoices.add(fsrsReschedule ?? false);
                     if (desiredRetention != null) retention = desiredRetention;
@@ -2034,4 +2062,125 @@ void main() {
       expect(savedChoices, [true, false]);
     },
   );
+
+  testWidgets('Easy Days controls stay draft-only until save', (tester) async {
+    List<double>? savedEasyDays;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Easy Days',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            enableFsrsDesiredRetentionTabs: true,
+            initialEasyDaysPercentages: const [1, 1, 1, 1, 1, 1, 1],
+            initialFsrsEnabled: true,
+            onSave:
+                (
+                  _,
+                  _,
+                  _, {
+                  fsrsParameters,
+                  fsrsParamSearch,
+                  desiredRetention,
+                  updateDeckDesiredRetention,
+                  deckDesiredRetention,
+                  easyDaysPercentages,
+                  fsrsReschedule,
+                }) async {
+                  savedEasyDays = easyDaysPercentages;
+                  expect(fsrsReschedule, isTrue);
+                },
+          ),
+        ),
+      ),
+    );
+
+    for (var day = 0; day < 7; day++) {
+      final slider = tester.widget<Slider>(
+        find.byKey(ValueKey('deck-easy-day-$day')),
+      );
+      expect(slider.min, 0);
+      expect(slider.max, 1);
+      expect(slider.divisions, 2);
+      expect(slider.value, 1);
+    }
+    expect(find.bySemanticsLabel('Monday'), findsOneWidget);
+    for (var day = 0; day < 7; day++) {
+      tester
+          .widget<Slider>(find.byKey(ValueKey('deck-easy-day-$day')))
+          .onChanged!(day == 0 ? 0 : 0.5);
+    }
+    await tester.pump();
+    expect(
+      tester
+          .widget<Slider>(find.byKey(const ValueKey('deck-easy-day-0')))
+          .value,
+      0,
+    );
+    expect(find.textContaining('Changing Easy Days'), findsOneWidget);
+    expect(find.textContaining('at least one day to Normal'), findsOneWidget);
+    final reschedule = find.byKey(const ValueKey('deck-fsrs-reschedule'));
+    await tester.ensureVisible(reschedule);
+    await tester.tap(reschedule);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Changing Easy Days'), findsNothing);
+    expect(find.textContaining('at least one day to Normal'), findsOneWidget);
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(savedEasyDays, [0, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]);
+  });
+
+  testWidgets('discard drops Easy Days draft changes', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Easy Days',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            onSave: (
+              _,
+              _,
+              _, {
+              fsrsParameters,
+              fsrsParamSearch,
+              desiredRetention,
+              updateDeckDesiredRetention,
+              deckDesiredRetention,
+              easyDaysPercentages,
+              fsrsReschedule,
+            }) async {},
+          ),
+        ),
+      ),
+    );
+    tester
+        .widget<Slider>(find.byKey(const ValueKey('deck-easy-day-0')))
+        .onChanged!(0);
+    await tester.pump();
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DeckOptionsEditor), findsNothing);
+  });
 }

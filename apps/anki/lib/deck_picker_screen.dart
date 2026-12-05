@@ -306,6 +306,7 @@ abstract interface class DeckPickerOptionsProvider {
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
+    List<double>? easyDaysPercentages,
   });
 }
 
@@ -380,6 +381,7 @@ abstract interface class DeckPickerFsrsOptimizationProvider {
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
+    List<double>? easyDaysPercentages,
     required void Function(FsrsTrainingProgress progress) onProgress,
     required bool Function() shouldAbort,
   });
@@ -1596,6 +1598,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           enableFsrsDesiredRetentionTabs: canComputeCurrentPresetFsrs,
           initialFsrsHealthCheckEnabled: fsrsHealthCheckEnabled,
           fsrsSimulatorRequest: limits.fsrsSimulatorRequest,
+          initialEasyDaysPercentages: limits.easyDaysPercentages,
+          initialFsrsEnabled: limits.fsrsEnabled,
           onSimulateFsrsReview:
               widget.repository is DeckPickerFsrsSimulationProvider
               ? (request) =>
@@ -1634,6 +1638,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 updateDeckDesiredRetention = false,
                 deckDesiredRetention,
                 fsrsReschedule = false,
+                easyDaysPercentages,
               }) async {
                 try {
                   await provider.saveDeckOptions(
@@ -1648,6 +1653,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                         updateDeckDesiredRetention == true,
                     deckDesiredRetention: deckDesiredRetention,
                     fsrsReschedule: fsrsReschedule == true,
+                    easyDaysPercentages: easyDaysPercentages,
                   );
                 } on Object {
                   // Storage may commit before a platform flush fails.
@@ -1666,6 +1672,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                   updateDeckDesiredRetention = false,
                   deckDesiredRetention,
                   fsrsReschedule = false,
+                  easyDaysPercentages,
                   required onProgress,
                   required shouldAbort,
                 }) async {
@@ -1685,6 +1692,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                               updateDeckDesiredRetention == true,
                           deckDesiredRetention: deckDesiredRetention,
                           fsrsReschedule: fsrsReschedule == true,
+                          easyDaysPercentages: easyDaysPercentages,
                           onProgress: onProgress,
                           shouldAbort: shouldAbort,
                         );

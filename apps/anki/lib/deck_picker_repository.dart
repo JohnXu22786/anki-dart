@@ -548,6 +548,17 @@ final class CollectionDeckPickerRepository
       throw StateError('missing deck configuration: $configId');
     }
     final normal = (stored.kind as NormalDeckKind).value;
+    final defaults = DeckConfig.defaults().inner;
+    final storedEasyDaysPercentages = config.inner.easyDaysPercentages;
+    final easyDaysPercentages =
+        storedEasyDaysPercentages.length == 7 &&
+            storedEasyDaysPercentages.every(
+              (percentage) =>
+                  percentage.isFinite && percentage >= 0 && percentage <= 1,
+            )
+        ? storedEasyDaysPercentages
+        : defaults.easyDaysPercentages;
+    final fsrsEnabled = _storage.readCollectionConfig('fsrs') == true;
     final escapedPresetName = config.name
         .replaceAll(r'\', r'\\')
         .replaceAll('"', r'\"');
@@ -581,10 +592,12 @@ final class CollectionDeckPickerRepository
             : DeckConfig.defaults().inner.waitForAudio,
       ),
       desiredRetention: config.inner.desiredRetention,
+      easyDaysPercentages: List<double>.of(easyDaysPercentages),
+      fsrsEnabled: fsrsEnabled,
       deckDesiredRetention: normal.hasDesiredRetention()
           ? normal.desiredRetention
           : null,
-      fsrsSimulatorRequest: _storage.readCollectionConfig('fsrs') == true
+      fsrsSimulatorRequest: fsrsEnabled
           ? SimulateFsrsReviewRequest(
               params: config.fsrsParams,
               desiredRetention: normal.hasDesiredRetention()
@@ -599,7 +612,7 @@ final class CollectionDeckPickerRepository
               newCardsIgnoreReviewLimit:
                   _storage.readCollectionConfig('newCardsIgnoreReviewLimit') ==
                   true,
-              easyDaysPercentages: config.inner.easyDaysPercentages,
+              easyDaysPercentages: easyDaysPercentages,
               reviewOrder: config.inner.reviewOrder,
               suspendAfterLapseCount: config.inner.leechAction.value == 0
                   ? config.inner.leechThreshold
@@ -772,6 +785,7 @@ final class CollectionDeckPickerRepository
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
+    List<double>? easyDaysPercentages,
     required void Function(FsrsTrainingProgress progress) onProgress,
     required bool Function() shouldAbort,
   }) async {
@@ -793,6 +807,7 @@ final class CollectionDeckPickerRepository
       updateDeckDesiredRetention: updateDeckDesiredRetention,
       deckDesiredRetention: deckDesiredRetention,
       fsrsReschedule: fsrsReschedule,
+      easyDaysPercentages: easyDaysPercentages,
       onProgress: onProgress,
       shouldAbort: shouldAbort,
     );
@@ -810,6 +825,7 @@ final class CollectionDeckPickerRepository
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
+    List<double>? easyDaysPercentages,
   }) => _storage.updateDeckOptions(
     deck.exactId ?? Int64(deck.id),
     newPerDay: newPerDay,
@@ -825,6 +841,7 @@ final class CollectionDeckPickerRepository
     updateDeckDesiredRetention: updateDeckDesiredRetention,
     deckDesiredRetention: deckDesiredRetention,
     fsrsReschedule: fsrsReschedule,
+    easyDaysPercentages: easyDaysPercentages,
   );
 
   @override

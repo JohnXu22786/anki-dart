@@ -22,6 +22,7 @@ final class DeckOptionsValues {
     required this.autoAdvance,
     this.fsrsParameters = const [],
     this.desiredRetention,
+    this.deckDesiredRetention,
   });
 
   final int newPerDay;
@@ -29,6 +30,7 @@ final class DeckOptionsValues {
   final DeckAutoAdvanceOptions autoAdvance;
   final List<double> fsrsParameters;
   final double? desiredRetention;
+  final double? deckDesiredRetention;
 }
 
 final class DeckAutoAdvanceOptions {
@@ -60,6 +62,8 @@ final class DeckOptionsEditor extends StatefulWidget {
     this.onOptimized,
     this.initialFsrsParameters = const [],
     this.initialFsrsDesiredRetention,
+    this.initialFsrsDeckDesiredRetention,
+    this.enableFsrsDesiredRetentionTabs = false,
     this.onComputeFsrsParameters,
     this.onReloadFsrsParameters,
     this.initialFsrsHealthCheckEnabled = true,
@@ -77,6 +81,8 @@ final class DeckOptionsEditor extends StatefulWidget {
     DeckAutoAdvanceOptions autoAdvance, {
     List<double>? fsrsParameters,
     double? desiredRetention,
+    bool? updateDeckDesiredRetention,
+    double? deckDesiredRetention,
   })
   onSave;
   final VoidCallback? onSaved;
@@ -88,6 +94,8 @@ final class DeckOptionsEditor extends StatefulWidget {
   final VoidCallback? onOptimized;
   final List<double> initialFsrsParameters;
   final double? initialFsrsDesiredRetention;
+  final double? initialFsrsDeckDesiredRetention;
+  final bool enableFsrsDesiredRetentionTabs;
   final Future<FsrsCurrentPresetParametersResult> Function({
     required void Function(FsrsTrainingProgress progress) onProgress,
     required bool Function() shouldAbort,
@@ -118,12 +126,23 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       TextEditingController(
         text: _renderFsrsParameters(widget.initialFsrsParameters),
       );
-  late final TextEditingController? _fsrsDesiredRetention =
+  late final TextEditingController? _presetFsrsDesiredRetention =
       widget.initialFsrsDesiredRetention == null
       ? null
       : TextEditingController(
           text: _renderDesiredRetention(widget.initialFsrsDesiredRetention!),
         );
+  late final TextEditingController? _deckFsrsDesiredRetention =
+      !widget.enableFsrsDesiredRetentionTabs
+      ? null
+      : TextEditingController(
+          text: widget.initialFsrsDeckDesiredRetention == null
+              ? ''
+              : _renderDesiredRetention(
+                  widget.initialFsrsDeckDesiredRetention!,
+                ),
+        );
+  bool _showDeckDesiredRetention = false;
   final FocusNode _manualFsrsParametersFocus = FocusNode();
   late QuestionAction _questionAction =
       widget.initialAutoAdvance.questionAction;
@@ -146,7 +165,14 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   late List<double> _savedFsrsParameters = List<double>.of(
     widget.initialFsrsParameters,
   );
-  late double? _savedFsrsDesiredRetention = widget.initialFsrsDesiredRetention;
+  late double? _savedFsrsDesiredRetention =
+      widget.initialFsrsDesiredRetention == null
+      ? null
+      : _normalizeDesiredRetention(widget.initialFsrsDesiredRetention!);
+  late double? _savedDeckFsrsDesiredRetention =
+      widget.initialFsrsDeckDesiredRetention == null
+      ? null
+      : _normalizeDesiredRetention(widget.initialFsrsDeckDesiredRetention!);
   late bool _fsrsHealthCheckEnabled = widget.initialFsrsHealthCheckEnabled;
   bool _fsrsHealthCheckDirty = false;
   bool _fsrsHealthCheckSaving = false;
@@ -171,13 +197,47 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     return data.getFloat32(0);
   }
 
-  static String _renderDesiredRetention(double value) =>
-      (value * 100).toStringAsFixed(2).replaceFirst(RegExp(r'\.0+$'), '');
+  static String _renderDesiredRetention(double value) {
+    final normalized = _normalizeDesiredRetention(value);
+    final percentage = value * 100;
+    for (var decimals = 0; decimals <= 8; decimals++) {
+      final candidate = percentage.toStringAsFixed(decimals);
+      final parsed = double.tryParse(candidate);
+      if (parsed != null &&
+          _normalizeDesiredRetention(parsed / 100) == normalized) {
+        return candidate.contains('.')
+            ? candidate
+                  .replaceFirst(RegExp(r'0+$'), '')
+                  .replaceFirst(RegExp(r'\.$'), '')
+            : candidate;
+      }
+    }
+    return percentage.toString();
+  }
 
   double? get _desiredRetentionToSave {
-    final controller = _fsrsDesiredRetention;
+    final controller = _presetFsrsDesiredRetention;
     if (controller == null) return null;
     final percentage = double.tryParse(controller.text.trim());
+    if (percentage == null ||
+        !percentage.isFinite ||
+        percentage < 70 ||
+        percentage > 99) {
+      return null;
+    }
+    final retention = _normalizeDesiredRetention(percentage / 100);
+    return retention.isFinite ? retention : null;
+  }
+
+  TextEditingController? get _activeFsrsDesiredRetention =>
+      _showDeckDesiredRetention
+      ? _deckFsrsDesiredRetention
+      : _presetFsrsDesiredRetention;
+
+  double? get _deckDesiredRetentionToSave {
+    final text = _deckFsrsDesiredRetention?.text.trim();
+    if (text == null || text.isEmpty) return null;
+    final percentage = double.tryParse(text);
     if (percentage == null ||
         !percentage.isFinite ||
         percentage < 70 ||
@@ -252,8 +312,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           _normalizeSeconds(_savedAutoAdvance.secondsToShowAnswer) ||
       _waitForAudio != _savedAutoAdvance.waitForAudio;
 
-  bool get _desiredRetentionChanged {
-    final controller = _fsrsDesiredRetention;
+  bool get _presetDesiredRetentionChanged {
+    final controller = _presetFsrsDesiredRetention;
     final saved = _savedFsrsDesiredRetention;
     if (controller == null || saved == null) return false;
     final value = _desiredRetentionToSave;
@@ -262,8 +322,27 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         : value != _normalizeDesiredRetention(saved);
   }
 
+  bool get _deckDesiredRetentionChanged {
+    final controller = _deckFsrsDesiredRetention;
+    if (controller == null) return false;
+    final value = _deckDesiredRetentionToSave;
+    if (value == null) {
+      return controller.text.trim().isEmpty
+          ? _savedDeckFsrsDesiredRetention != null
+          : true;
+    }
+    return value != _savedDeckFsrsDesiredRetention;
+  }
+
+  bool get _deckRetentionInputValid =>
+      _deckFsrsDesiredRetention?.text.trim().isEmpty == true ||
+      _deckDesiredRetentionToSave != null;
+
   bool get _hasAnyChanges =>
-      _hasChanges || _autoAdvanceHasChanges || _desiredRetentionChanged;
+      _hasChanges ||
+      _autoAdvanceHasChanges ||
+      _presetDesiredRetentionChanged ||
+      _deckDesiredRetentionChanged;
   bool get _fsrsParametersChanged =>
       _computedFsrsParameters != null &&
       !_sameFsrsParameters(_computedFsrsParameters!, _savedFsrsParameters);
@@ -302,7 +381,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     _reviewLimit.addListener(_inputChanged);
     _questionSeconds.addListener(_inputChanged);
     _answerSeconds.addListener(_inputChanged);
-    _fsrsDesiredRetention?.addListener(_inputChanged);
+    _presetFsrsDesiredRetention?.addListener(_inputChanged);
+    _deckFsrsDesiredRetention?.addListener(_inputChanged);
   }
 
   void _inputChanged() => setState(() => _error = null);
@@ -387,7 +467,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     _reviewLimit.removeListener(_inputChanged);
     _questionSeconds.removeListener(_inputChanged);
     _answerSeconds.removeListener(_inputChanged);
-    _fsrsDesiredRetention?.removeListener(_inputChanged);
+    _presetFsrsDesiredRetention?.removeListener(_inputChanged);
+    _deckFsrsDesiredRetention?.removeListener(_inputChanged);
     _manualFsrsParameters.removeListener(_manualFsrsInputChanged);
     _manualFsrsUnlockTimer?.cancel();
     _newLimit.dispose();
@@ -395,7 +476,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     _questionSeconds.dispose();
     _answerSeconds.dispose();
     _manualFsrsParameters.dispose();
-    _fsrsDesiredRetention?.dispose();
+    _presetFsrsDesiredRetention?.dispose();
+    _deckFsrsDesiredRetention?.dispose();
     _manualFsrsParametersFocus.dispose();
     super.dispose();
   }
@@ -457,9 +539,12 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   Future<void> _save() async {
     final savingFsrsParameters = _hasFsrsParameterDraft;
     final fsrsParametersToSave = _fsrsParametersToSave;
-    final savingDesiredRetention = _desiredRetentionChanged;
+    final savingDesiredRetention = _presetDesiredRetentionChanged;
+    final savingDeckDesiredRetention = _deckDesiredRetentionChanged;
     final desiredRetentionToSave = _desiredRetentionToSave;
-    if (savingDesiredRetention && desiredRetentionToSave == null) {
+    final deckDesiredRetentionToSave = _deckDesiredRetentionToSave;
+    if ((savingDesiredRetention && desiredRetentionToSave == null) ||
+        (savingDeckDesiredRetention && !_deckRetentionInputValid)) {
       setState(
         () =>
             _error = AppLocalizations.of(context)!
@@ -526,6 +611,10 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         desiredRetention: savingDesiredRetention
             ? desiredRetentionToSave
             : null,
+        updateDeckDesiredRetention: savingDeckDesiredRetention,
+        deckDesiredRetention: savingDeckDesiredRetention
+            ? deckDesiredRetentionToSave
+            : null,
       );
       List<double>? persistedFsrsParameters;
       var fsrsReloadFailed = false;
@@ -539,9 +628,15 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       if (mounted) {
         if (savingDesiredRetention) {
           _savedFsrsDesiredRetention = desiredRetentionToSave;
-          _fsrsDesiredRetention!.text = _renderDesiredRetention(
+          _presetFsrsDesiredRetention!.text = _renderDesiredRetention(
             desiredRetentionToSave!,
           );
+        }
+        if (savingDeckDesiredRetention) {
+          _savedDeckFsrsDesiredRetention = deckDesiredRetentionToSave;
+          _deckFsrsDesiredRetention!.text = deckDesiredRetentionToSave == null
+              ? ''
+              : _renderDesiredRetention(deckDesiredRetentionToSave);
         }
         setState(() {
           _savedNewPerDay = newPerDay;
@@ -798,7 +893,31 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                     labelText: strings.deckOptionsReviewLimit,
                   ),
                 ),
-                if (_fsrsDesiredRetention case final retention?) ...[
+                if (widget.enableFsrsDesiredRetentionTabs) ...[
+                  const SizedBox(height: 16),
+                  SegmentedButton<bool>(
+                    key: const ValueKey('deck-fsrs-retention-scope'),
+                    segments: [
+                      ButtonSegment(
+                        value: false,
+                        label: Text(strings.deckOptionsFsrsPresetTab),
+                      ),
+                      ButtonSegment(
+                        value: true,
+                        label: Text(strings.deckOptionsFsrsThisDeckTab),
+                      ),
+                    ],
+                    selected: {_showDeckDesiredRetention},
+                    onSelectionChanged:
+                        _saving || _optimizing || _computingParameters
+                        ? null
+                        : (selection) => setState(() {
+                            _showDeckDesiredRetention = selection.single;
+                            _error = null;
+                          }),
+                  ),
+                ],
+                if (_activeFsrsDesiredRetention case final retention?) ...[
                   const SizedBox(height: 16),
                   TextField(
                     key: const ValueKey('deck-fsrs-desired-retention'),

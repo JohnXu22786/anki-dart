@@ -296,6 +296,8 @@ abstract interface class DeckPickerOptionsProvider {
     required DeckAutoAdvanceOptions autoAdvance,
     List<double>? fsrsParameters,
     double? desiredRetention,
+    bool updateDeckDesiredRetention = false,
+    double? deckDesiredRetention,
   });
 }
 
@@ -1512,6 +1514,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           initialFsrsDesiredRetention: canComputeCurrentPresetFsrs
               ? limits.desiredRetention
               : null,
+          initialFsrsDeckDesiredRetention: canComputeCurrentPresetFsrs
+              ? limits.deckDesiredRetention
+              : null,
+          enableFsrsDesiredRetentionTabs: canComputeCurrentPresetFsrs,
           initialFsrsHealthCheckEnabled: fsrsHealthCheckEnabled,
           onFsrsHealthCheckChanged: canComputeCurrentPresetFsrs
               ? fsrsHealthCheckProvider?.saveFsrsHealthCheckEnabled
@@ -1523,6 +1529,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 autoAdvance, {
                 fsrsParameters,
                 desiredRetention,
+                updateDeckDesiredRetention = false,
+                deckDesiredRetention,
               }) async {
                 try {
                   await provider.saveDeckOptions(
@@ -1532,6 +1540,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                     autoAdvance: autoAdvance,
                     fsrsParameters: fsrsParameters,
                     desiredRetention: desiredRetention,
+                    updateDeckDesiredRetention:
+                        updateDeckDesiredRetention == true,
+                    deckDesiredRetention: deckDesiredRetention,
                   );
                 } on Object {
                   // Storage may commit before a platform flush fails.

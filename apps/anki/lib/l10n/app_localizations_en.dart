@@ -453,6 +453,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enter a desired retention between 70% and 99%.';
 
   @override
+  String get deckOptionsFsrsPresetTab => 'Preset';
+
+  @override
+  String get deckOptionsFsrsThisDeckTab => 'This deck';
+
+  @override
   String get deckOptionsSaved => 'Deck options saved';
 
   @override

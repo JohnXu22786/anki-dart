@@ -410,6 +410,16 @@ source hashes are recorded in `SOURCE.sha256` and checked by
 not part of this collection operation. No upstream implementation code is
 copied.
 
+Deck Options adapts Core's two desired-retention scopes from
+`ts/routes/deck-options/FsrsOptions.svelte`, `NormalDeck.desired_retention` in
+`proto/anki/decks.proto`, and the deck limits/config update paths in
+`rslib/src/decks/limits.rs` and `rslib/src/deckconfig/update.rs` at the same
+pinned commit. It saves the selected deck override together with any preset
+changes as one undoable mutation, clearing the optional override when the form
+is blank. All source hashes are recorded in `SOURCE.sha256` and checked by
+`tool/check_package.py`. This is an independent adaptation and does not copy
+upstream implementation code.
+
 The parameter computation and evaluation compose existing ports of the pinned
 FSRS 5.2.0 crate, rather than copied upstream code. The wrapper behavior was
 checked against `src/training.rs`, `src/inference.rs`, `src/model.rs`, and

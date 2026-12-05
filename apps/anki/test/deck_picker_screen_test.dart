@@ -2464,6 +2464,8 @@ class _DeckRepository
     required DeckAutoAdvanceOptions autoAdvance,
     List<double>? fsrsParameters,
     double? desiredRetention,
+    bool updateDeckDesiredRetention = false,
+    double? deckDesiredRetention,
   }) async {
     dailyLimitSaves.add((
       deck.exactId ?? Int64(deck.id),

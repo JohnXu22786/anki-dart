@@ -61,9 +61,18 @@ void main() {
               secondsToShowAnswer: 3.0999999046325684,
               waitForAudio: true,
             ),
-            onSave: (_, _, _, {fsrsParameters, desiredRetention}) async {
-              saveCount++;
-            },
+            onSave:
+                (
+                  _,
+                  _,
+                  _, {
+                  fsrsParameters,
+                  desiredRetention,
+                  updateDeckDesiredRetention,
+                  deckDesiredRetention,
+                }) async {
+                  saveCount++;
+                },
           ),
         ),
       ),
@@ -116,9 +125,18 @@ void main() {
               initialAutoAdvance: _autoAdvance,
               initialFsrsParameters: initial,
               initialFsrsDesiredRetention: 0.9,
-              onSave: (_, _, _, {fsrsParameters, desiredRetention}) async {
-                savedRetention = desiredRetention;
-              },
+              onSave:
+                  (
+                    _,
+                    _,
+                    _, {
+                    fsrsParameters,
+                    desiredRetention,
+                    updateDeckDesiredRetention,
+                    deckDesiredRetention,
+                  }) async {
+                    savedRetention = desiredRetention;
+                  },
               onComputeFsrsParameters:
                   ({required onProgress, required shouldAbort}) async {
                     computeCalls++;
@@ -187,9 +205,18 @@ void main() {
               initialReviewsPerDay: 215,
               initialAutoAdvance: _autoAdvance,
               initialFsrsDesiredRetention: 0.9,
-              onSave: (_, _, _, {fsrsParameters, desiredRetention}) async {
-                saveCalls++;
-              },
+              onSave:
+                  (
+                    _,
+                    _,
+                    _, {
+                    fsrsParameters,
+                    desiredRetention,
+                    updateDeckDesiredRetention,
+                    deckDesiredRetention,
+                  }) async {
+                    saveCalls++;
+                  },
             ),
           ),
         ),
@@ -219,6 +246,130 @@ void main() {
     },
   );
 
+  testWidgets('deck FSRS retention tab saves and clears only its override', (
+    tester,
+  ) async {
+    double? savedSharedRetention;
+    double? savedDeckRetention;
+    var updateDeckRetention = false;
+    var saveCalls = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Languages',
+            initialNewPerDay: 32,
+            initialReviewsPerDay: 215,
+            initialAutoAdvance: _autoAdvance,
+            initialFsrsDesiredRetention: 0.9,
+            initialFsrsDeckDesiredRetention: null,
+            enableFsrsDesiredRetentionTabs: true,
+            onSave:
+                (
+                  _,
+                  _,
+                  _, {
+                  fsrsParameters,
+                  desiredRetention,
+                  updateDeckDesiredRetention = false,
+                  deckDesiredRetention,
+                }) async {
+                  saveCalls++;
+                  savedSharedRetention = desiredRetention;
+                  updateDeckRetention = updateDeckDesiredRetention == true;
+                  savedDeckRetention = deckDesiredRetention;
+                },
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Preset'), findsOneWidget);
+    expect(find.text('This deck'), findsOneWidget);
+    await tester.ensureVisible(find.text('This deck'));
+    await tester.tap(find.text('This deck'));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('deck-fsrs-desired-retention'));
+    expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+    await tester.enterText(field, '95');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(saveCalls, 1);
+    expect(savedSharedRetention, isNull);
+    expect(updateDeckRetention, isTrue);
+    expect(savedDeckRetention, closeTo(0.95, 0.000001));
+
+    await tester.enterText(field, '');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(saveCalls, 2);
+    expect(updateDeckRetention, isTrue);
+    expect(savedDeckRetention, isNull);
+
+    await tester.enterText(field, '92');
+    await tester.pump();
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(saveCalls, 2);
+  });
+
+  testWidgets(
+    'deck FSRS retention preserves stored Float32 precision when untouched',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: DeckOptionsEditor(
+              deckName: 'Languages',
+              initialNewPerDay: 32,
+              initialReviewsPerDay: 215,
+              initialAutoAdvance: _autoAdvance,
+              initialFsrsDesiredRetention: 0.9,
+              initialFsrsDeckDesiredRetention: 0.90123,
+              enableFsrsDesiredRetentionTabs: true,
+              onSave: (
+                _,
+                _,
+                _, {
+                fsrsParameters,
+                desiredRetention,
+                updateDeckDesiredRetention,
+                deckDesiredRetention,
+              }) async {},
+            ),
+          ),
+        ),
+      );
+      await tester.ensureVisible(find.text('This deck'));
+      await tester.tap(find.text('This deck'));
+      await tester.pumpAndSettle();
+      final field = find.byKey(const ValueKey('deck-fsrs-desired-retention'));
+      expect(tester.widget<TextField>(field).controller!.text, '90.123');
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
+      );
+    },
+  );
+
   testWidgets('manual FSRS editing unlocks accessibly and keeps a draft', (
     tester,
   ) async {
@@ -245,8 +396,15 @@ void main() {
             initialReviewsPerDay: 215,
             initialAutoAdvance: _autoAdvance,
             initialFsrsParameters: initial,
-            onSave: (_, _, _, {fsrsParameters, desiredRetention}) async =>
-                saved = fsrsParameters,
+            onSave: (
+              _,
+              _,
+              _, {
+              fsrsParameters,
+              desiredRetention,
+              updateDeckDesiredRetention,
+              deckDesiredRetention,
+            }) async => saved = fsrsParameters,
             onComputeFsrsParameters: ({
               required onProgress,
               required shouldAbort,
@@ -341,8 +499,15 @@ void main() {
               initialReviewsPerDay: 215,
               initialAutoAdvance: _autoAdvance,
               initialFsrsParameters: initial,
-              onSave: (_, _, _, {fsrsParameters, desiredRetention}) async =>
-                  saveCalls++,
+              onSave: (
+                _,
+                _,
+                _, {
+                fsrsParameters,
+                desiredRetention,
+                updateDeckDesiredRetention,
+                deckDesiredRetention,
+              }) async => saveCalls++,
               onComputeFsrsParameters: ({
                 required onProgress,
                 required shouldAbort,
@@ -407,8 +572,15 @@ void main() {
             initialReviewsPerDay: 215,
             initialAutoAdvance: _autoAdvance,
             initialFsrsParameters: initial,
-            onSave: (_, _, _, {fsrsParameters, desiredRetention}) async =>
-                saveCalls++,
+            onSave: (
+              _,
+              _,
+              _, {
+              fsrsParameters,
+              desiredRetention,
+              updateDeckDesiredRetention,
+              deckDesiredRetention,
+            }) async => saveCalls++,
             onFsrsHealthCheckChanged: (_) async => preferenceCalls++,
             onComputeFsrsParameters: ({
               required onProgress,
@@ -459,9 +631,18 @@ void main() {
               initialReviewsPerDay: 215,
               initialAutoAdvance: _autoAdvance,
               initialFsrsHealthCheckEnabled: true,
-              onSave: (_, _, _, {fsrsParameters, desiredRetention}) async {
-                deckOptionWrites++;
-              },
+              onSave:
+                  (
+                    _,
+                    _,
+                    _, {
+                    fsrsParameters,
+                    desiredRetention,
+                    updateDeckDesiredRetention,
+                    deckDesiredRetention,
+                  }) async {
+                    deckOptionWrites++;
+                  },
               onFsrsHealthCheckChanged: (enabled) async {
                 preferenceWrites++;
                 if (fail) throw StateError('preference write failed');
@@ -524,7 +705,15 @@ void main() {
               initialReviewsPerDay: 215,
               initialAutoAdvance: _autoAdvance,
               initialFsrsHealthCheckEnabled: true,
-              onSave: (_, _, _, {fsrsParameters, desiredRetention}) async {},
+              onSave: (
+                _,
+                _,
+                _, {
+                fsrsParameters,
+                desiredRetention,
+                updateDeckDesiredRetention,
+                deckDesiredRetention,
+              }) async {},
               onFsrsHealthCheckChanged: (_) => pendingWrite.future,
             ),
           ),
@@ -576,7 +765,15 @@ void main() {
             initialReviewsPerDay: 215,
             initialAutoAdvance: _autoAdvance,
             onSave:
-                (_, _, autoAdvance, {fsrsParameters, desiredRetention}) async {
+                (
+                  _,
+                  _,
+                  autoAdvance, {
+                  fsrsParameters,
+                  desiredRetention,
+                  updateDeckDesiredRetention,
+                  deckDesiredRetention,
+                }) async {
                   saves++;
                   saved = autoAdvance;
                 },
@@ -679,6 +876,8 @@ void main() {
                         autoAdvance, {
                         fsrsParameters,
                         desiredRetention,
+                        updateDeckDesiredRetention,
+                        deckDesiredRetention,
                       }) async {
                         if (fail) throw StateError('write failed');
                         newLimit = newPerDay;
@@ -804,6 +1003,8 @@ void main() {
                     _, {
                     fsrsParameters,
                     desiredRetention,
+                    updateDeckDesiredRetention,
+                    deckDesiredRetention,
                   }) async {},
                   onOptimize:
                       ({required onProgress, required shouldAbort}) async {
@@ -881,7 +1082,15 @@ void main() {
             initialNewPerDay: 32,
             initialReviewsPerDay: 215,
             initialAutoAdvance: _autoAdvance,
-            onSave: (_, _, _, {fsrsParameters, desiredRetention}) async {},
+            onSave: (
+              _,
+              _,
+              _, {
+              fsrsParameters,
+              desiredRetention,
+              updateDeckDesiredRetention,
+              deckDesiredRetention,
+            }) async {},
             onOptimize: ({required onProgress, required shouldAbort}) async {
               throw StateError('optimizer failed');
             },
@@ -933,10 +1142,19 @@ void main() {
             initialReviewsPerDay: 215,
             initialAutoAdvance: _autoAdvance,
             initialFsrsParameters: initial,
-            onSave: (_, _, _, {fsrsParameters, desiredRetention}) async {
-              saveCalls++;
-              persisted = fsrsParameters;
-            },
+            onSave:
+                (
+                  _,
+                  _,
+                  _, {
+                  fsrsParameters,
+                  desiredRetention,
+                  updateDeckDesiredRetention,
+                  deckDesiredRetention,
+                }) async {
+                  saveCalls++;
+                  persisted = fsrsParameters;
+                },
             onComputeFsrsParameters: ({
               required onProgress,
               required shouldAbort,
@@ -1028,7 +1246,15 @@ void main() {
             initialReviewsPerDay: 215,
             initialAutoAdvance: _autoAdvance,
             initialFsrsParameters: initial,
-            onSave: (_, _, _, {fsrsParameters, desiredRetention}) async {},
+            onSave: (
+              _,
+              _,
+              _, {
+              fsrsParameters,
+              desiredRetention,
+              updateDeckDesiredRetention,
+              deckDesiredRetention,
+            }) async {},
             onComputeFsrsParameters:
                 ({required onProgress, required shouldAbort}) async {
                   computeCount++;
@@ -1087,7 +1313,15 @@ void main() {
             initialNewPerDay: 32,
             initialReviewsPerDay: 215,
             initialAutoAdvance: _autoAdvance,
-            onSave: (_, _, _, {fsrsParameters, desiredRetention}) async {},
+            onSave: (
+              _,
+              _,
+              _, {
+              fsrsParameters,
+              desiredRetention,
+              updateDeckDesiredRetention,
+              deckDesiredRetention,
+            }) async {},
             onOptimize: ({required onProgress, required shouldAbort}) async {
               allPresetOptimizeCalls++;
             },
@@ -1194,8 +1428,15 @@ void main() {
             initialReviewsPerDay: 215,
             initialAutoAdvance: _autoAdvance,
             initialFsrsParameters: initial,
-            onSave: (_, _, _, {fsrsParameters, desiredRetention}) async =>
-                saveCalls++,
+            onSave: (
+              _,
+              _,
+              _, {
+              fsrsParameters,
+              desiredRetention,
+              updateDeckDesiredRetention,
+              deckDesiredRetention,
+            }) async => saveCalls++,
             onComputeFsrsParameters: ({
               required onProgress,
               required shouldAbort,
@@ -1244,8 +1485,15 @@ void main() {
             initialReviewsPerDay: 215,
             initialAutoAdvance: _autoAdvance,
             initialFsrsParameters: initial,
-            onSave: (_, _, _, {fsrsParameters, desiredRetention}) async =>
-                saveCalls++,
+            onSave: (
+              _,
+              _,
+              _, {
+              fsrsParameters,
+              desiredRetention,
+              updateDeckDesiredRetention,
+              deckDesiredRetention,
+            }) async => saveCalls++,
             onSaved: () => savedCallbacks++,
             onComputeFsrsParameters: ({
               required onProgress,

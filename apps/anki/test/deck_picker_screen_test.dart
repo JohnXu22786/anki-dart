@@ -2463,6 +2463,7 @@ class _DeckRepository
     required int reviewsPerDay,
     required DeckAutoAdvanceOptions autoAdvance,
     List<double>? fsrsParameters,
+    String? fsrsParamSearch,
     double? desiredRetention,
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,

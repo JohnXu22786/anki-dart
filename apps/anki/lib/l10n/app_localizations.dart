@@ -865,6 +865,12 @@ abstract class AppLocalizations {
   /// **'Desired retention'**
   String get deckOptionsFsrsDesiredRetention;
 
+  /// No description provided for @deckOptionsFsrsParamSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Parameter search'**
+  String get deckOptionsFsrsParamSearch;
+
   /// No description provided for @deckOptionsFsrsDesiredRetentionInvalid.
   ///
   /// In en, this message translates to:

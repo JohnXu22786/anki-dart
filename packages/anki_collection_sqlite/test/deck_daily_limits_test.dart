@@ -209,6 +209,70 @@ void main() {
   );
 
   test(
+    'deck options save parameter search on the selected preset with undo and redo',
+    () async {
+      final deckId = Int64.parseInt('9007199254740995');
+      final configId = storage.decks.getDeck(deckId)!.configId!;
+      final before = storage.deckConfigs.getDeckConfig(configId)!;
+      storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
+        DeckConfig(
+          id: Int64(901),
+          name: 'Other',
+          inner: DeckConfig.defaults().inner..paramSearch = 'tag:untouched',
+        ),
+      );
+      const search = 'tag:language -is:suspended';
+      await storage.updateDeckOptions(
+        deckId,
+        newPerDay: before.inner.newPerDay,
+        reviewsPerDay: before.inner.reviewsPerDay,
+        questionActionCode: before.inner.questionAction.value,
+        answerActionCode: before.inner.answerAction.value,
+        secondsToShowQuestion: before.inner.secondsToShowQuestion,
+        secondsToShowAnswer: before.inner.secondsToShowAnswer,
+        waitForAudio: before.inner.waitForAudio,
+        fsrsParamSearch: search,
+      );
+
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.inner.paramSearch,
+        search,
+      );
+      expect(
+        storage.deckConfigs.getDeckConfig(Int64(901))!.inner.paramSearch,
+        'tag:untouched',
+      );
+      expect(storage.canUndoCollectionOperation, isTrue);
+      await storage.undoLastCollectionOperation();
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.inner.paramSearch,
+        before.inner.paramSearch,
+      );
+      await storage.redoLastCollectionOperation();
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.inner.paramSearch,
+        search,
+      );
+
+      await storage.updateDeckOptions(
+        deckId,
+        newPerDay: before.inner.newPerDay,
+        reviewsPerDay: before.inner.reviewsPerDay,
+        questionActionCode: before.inner.questionAction.value,
+        answerActionCode: before.inner.answerAction.value,
+        secondsToShowQuestion: before.inner.secondsToShowQuestion,
+        secondsToShowAnswer: before.inner.secondsToShowAnswer,
+        waitForAudio: before.inner.waitForAudio,
+        fsrsParamSearch: '',
+      );
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.inner.paramSearch,
+        '',
+      );
+    },
+  );
+
+  test(
     'deck options save shared desired retention on the exact preset as Float32',
     () async {
       final deckId = Int64.parseInt('9007199254740995');

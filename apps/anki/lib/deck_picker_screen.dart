@@ -295,6 +295,7 @@ abstract interface class DeckPickerOptionsProvider {
     required int reviewsPerDay,
     required DeckAutoAdvanceOptions autoAdvance,
     List<double>? fsrsParameters,
+    String? fsrsParamSearch,
     double? desiredRetention,
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
@@ -1511,6 +1512,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           initialReviewsPerDay: limits.reviewsPerDay,
           initialAutoAdvance: limits.autoAdvance,
           initialFsrsParameters: limits.fsrsParameters,
+          initialFsrsParamSearch: limits.fsrsParamSearch,
+          fsrsParamSearchPlaceholder: limits.fsrsParamSearchPlaceholder,
           initialFsrsDesiredRetention: canComputeCurrentPresetFsrs
               ? limits.desiredRetention
               : null,
@@ -1528,6 +1531,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 reviewsPerDay,
                 autoAdvance, {
                 fsrsParameters,
+                fsrsParamSearch,
                 desiredRetention,
                 updateDeckDesiredRetention = false,
                 deckDesiredRetention,
@@ -1539,6 +1543,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                     reviewsPerDay: reviewsPerDay,
                     autoAdvance: autoAdvance,
                     fsrsParameters: fsrsParameters,
+                    fsrsParamSearch: fsrsParamSearch,
                     desiredRetention: desiredRetention,
                     updateDeckDesiredRetention:
                         updateDeckDesiredRetention == true,

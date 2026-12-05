@@ -2296,3 +2296,22 @@ in the collection package source manifest and checked by its provenance tool.
 This is an independent adaptation; no upstream UI or implementation code was
 copied. FSRS parameter search, rescheduling toggle, simulator, and optimizer
 progress UI remain open.
+
+### Unit 239 — shared-preset FSRS parameter search
+
+Shared Flutter Deck Options now exposes the selected preset's `paramSearch` as
+an unsaved draft. An empty saved value remains empty, so current-preset
+parameter computation continues to use Core's default
+`preset:"<preset name>" -is:suspended` query. The field uses the assigned
+preset name for its placeholder, participates in the existing Save/Discard
+flow, and blocks current-preset compute and all-preset optimize while dirty.
+Save updates only the selected deck's shared config in the normal undoable Deck
+Options operation.
+
+This behavior was audited against `FsrsOptions.svelte` and
+`ParamsSearchRow.svelte` in Anki Core at
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Both source hashes are recorded in
+`packages/anki_collection_sqlite/SOURCE.sha256` and checked by its provenance
+tool. The implementation is independent and copies no upstream UI or
+implementation code. The rescheduling toggle, simulator, and optimizer
+progress UI remain open gaps.

@@ -346,13 +346,15 @@ void main() {
       final storage = runtime.storage!;
       final wideDeckId = Int64.parseInt('9007199254740995');
       final alternateConfigId = Int64.parseInt('9007199254740998');
+      const currentPresetName = 'Default "preset" \\slash';
       final currentPreset = storage.deckConfigs.getDeckConfig(Int64.ONE)!;
       storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
         DeckConfig(
           id: currentPreset.id,
-          name: currentPreset.name,
+          name: currentPresetName,
           inner: DeckConfig.defaults().inner
             ..desiredRetention = 0.88
+            ..paramSearch = 'tag:current-preset'
             ..fsrsParams6.addAll(List<double>.filled(21, 1)),
         ),
       );
@@ -394,6 +396,14 @@ void main() {
       expect(
         (await repository.loadDeckOptions(deck)).desiredRetention,
         retentionData.getFloat32(0),
+      );
+      expect(
+        (await repository.loadDeckOptions(deck)).fsrsParamSearch,
+        'tag:current-preset',
+      );
+      expect(
+        (await repository.loadDeckOptions(deck)).fsrsParamSearchPlaceholder,
+        'preset:"Default \\"preset\\" \\\\slash" -is:suspended',
       );
       expect(repository.canComputeCurrentPresetFsrsParameters(deck), isFalse);
       await storage.writeCollectionConfig('fsrs', true);
@@ -443,11 +453,13 @@ void main() {
           waitForAudio: true,
         ),
         fsrsParameters: changed,
+        fsrsParamSearch: 'tag:language -is:suspended',
         desiredRetention: retention,
       );
       expect(storage.deckConfigs.getDeckConfig(Int64.ONE)!.fsrsParams, changed);
       final loaded = await repository.loadDeckOptions(deck);
       expect(loaded.fsrsParameters, changed);
+      expect(loaded.fsrsParamSearch, 'tag:language -is:suspended');
       final savedRetentionData = ByteData(4)..setFloat32(0, retention);
       expect(loaded.desiredRetention, savedRetentionData.getFloat32(0));
       expect(

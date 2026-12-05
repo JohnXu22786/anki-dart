@@ -106,6 +106,77 @@ int _wrapInt32(int value) {
   return wrapped >= 0x80000000 ? wrapped - 0x100000000 : wrapped;
 }
 
+int _fsrsRescheduleFuzz({
+  required double interval,
+  required int minimumInterval,
+  required int maximumInterval,
+  required BigInt fuzzSeed,
+}) {
+  final (lower, upper) = constrainedFuzzBounds(
+    interval,
+    minimumInterval,
+    maximumInterval,
+  );
+  final width = (upper - lower + 1).toUnsigned(32);
+  final factor = seededStdRngFuzzFactor(fuzzSeed);
+  final float32 = Float32List(1);
+  float32[0] = factor;
+  final fuzzedWidth = Float32List(1)..[0] = width.toDouble();
+  final product = Float32List(1)..[0] = float32[0] * fuzzedWidth[0];
+  final sum = Float32List(1)..[0] = lower.toDouble() + product[0];
+  return sum[0].floor().clamp(minimumInterval, maximumInterval);
+}
+
+int _fsrsRevlogEaseFactor(FsrsMemoryState state) {
+  final normalized = Float32List(1)..[0] = (state.difficulty - 1.0) / 9.0;
+  final shifted = Float32List(1)..[0] = normalized[0] + 0.1;
+  final scaled = Float32List(1)..[0] = shifted[0] * 1000.0;
+  return scaled[0].toInt().clamp(0, 0xffff);
+}
+
+Map<CardId, _LastFsrsRescheduleInfo> _lastFsrsRescheduleInfo(
+  Iterable<List<RevlogEntry>> revlogsByCard,
+) {
+  final result = <CardId, _LastFsrsRescheduleInfo>{};
+  for (final revlogs in revlogsByCard) {
+    if (revlogs.isEmpty) continue;
+    var lastReviewedAt = 0;
+    var previousInterval = 0;
+    var hasLastReview = false;
+    var hasPreviousInterval = false;
+    for (final entry in revlogs) {
+      if (entry.hasRatingAndAffectsScheduling) {
+        lastReviewedAt = entry.id.asSecs().toInt();
+        hasLastReview = true;
+        if (entry.lastInterval >= 0 && entry.buttonChosen > 1) {
+          previousInterval = entry.lastInterval;
+          hasPreviousInterval = true;
+        } else {
+          hasPreviousInterval = false;
+        }
+      } else if (entry.isReset) {
+        hasLastReview = false;
+        hasPreviousInterval = false;
+      }
+    }
+    result[revlogs.first.cardId] = _LastFsrsRescheduleInfo(
+      lastReviewedAt: hasLastReview ? TimestampSecs(lastReviewedAt) : null,
+      previousInterval: hasPreviousInterval ? previousInterval : null,
+    );
+  }
+  return result;
+}
+
+final class _LastFsrsRescheduleInfo {
+  const _LastFsrsRescheduleInfo({
+    required this.lastReviewedAt,
+    required this.previousInterval,
+  });
+
+  final TimestampSecs? lastReviewedAt;
+  final int? previousInterval;
+}
+
 /// Derives Core's normal-answering fuzz seed from a Card ID and reps count.
 ///
 /// The ID is interpreted as a u64 bit pattern, reps is truncated to u32, and
@@ -1639,10 +1710,13 @@ INSERT OR REPLACE INTO cards (
   /// to one of those decks, including cards temporarily in a filtered deck
   /// with an original deck in the selection, are updated as one undoable
   /// collection operation. Review history is projected only when FSRS is
-  /// enabled; scheduling fields and revlogs are left untouched.
+  /// enabled. Scheduling fields and revlogs are left untouched unless
+  /// [reschedule] is true; then eligible review cards are rescheduled in the
+  /// same operation.
   Future<void> updateFsrsMemoryStateForDecks(
     Set<DeckId> deckIds, {
     DateTime? now,
+    bool reschedule = false,
   }) async {
     if (deckIds.isEmpty) return;
 
@@ -1652,6 +1726,7 @@ INSERT OR REPLACE INTO cards (
     late bool fsrsEnabled;
     late SchedTimingToday timing;
     late List<Card> updatedCards;
+    late List<RevlogEntry> updatedRevlogs;
     await runUndoableCollectionOperation(
       label: 'Update FSRS memory state',
       operation: CollectionUndoOperation.custom,
@@ -1659,6 +1734,7 @@ INSERT OR REPLACE INTO cards (
       prepare: () async {
         fsrsEnabled = readCollectionConfig('fsrs') == true;
         timing = timingTodayForNow(now: capturedNow);
+        updatedRevlogs = <RevlogEntry>[];
         for (final deckId in deckIds) {
           final deck = _deckStorage.getDeck(deckId);
           if (deck == null) throw StateError('deck not found: $deckId');
@@ -1709,6 +1785,13 @@ INSERT OR REPLACE INTO cards (
           }
         }
         final cards = <Card>[];
+        final rescheduler =
+            reschedule && readCollectionConfig('loadBalancerEnabled') == true
+            ? await _fsrsReschedulerForTiming(timing, selectedDecks)
+            : null;
+        final lastRevlogInfo = reschedule
+            ? _lastFsrsRescheduleInfo(revlogsByCard.values)
+            : const <CardId, _LastFsrsRescheduleInfo>{};
         for (final card in storedCards) {
           // Filtered-deck cards use the selected normal deck recorded in odid.
           final selectedDeckId = deckIds.contains(card.deckId)
@@ -1727,18 +1810,99 @@ INSERT OR REPLACE INTO cards (
                     selectedConfig.inner.ignoreRevlogsBeforeDate,
                   ),
                 );
-          cards.add(
-            _copyCardWithFsrsData(
+          var nextCard = _copyCardWithFsrsData(
+            card,
+            memoryState: memoryState,
+            desiredRetention: deck.effectiveDesiredRetention(
+              selectedConfig.inner,
+            ),
+            decay: fsrsDecayFromParams(selectedConfig.fsrsParams),
+            mtimeSecs: mtimeSecs,
+            usn: -1,
+          );
+          final lastReviewInfo = lastRevlogInfo[card.id];
+          if (reschedule &&
+              memoryState != null &&
+              card.ctype == CardType.review &&
+              card.queue != CardQueue.suspended &&
+              lastReviewInfo?.lastReviewedAt != null) {
+            final lastReviewedAt = lastReviewInfo!.lastReviewedAt!;
+            final daysElapsed = max(
+              (timing.nextDayAt - lastReviewedAt.toInt()) ~/ 86400,
+              0,
+            );
+            final targetInterval = computeFsrsNextInterval(
+              stability: memoryState.stability,
+              desiredRetention: nextCard.desiredRetention!,
+              params: selectedConfig.fsrsParams,
+            );
+            final maximumInterval = selectedConfig.inner.maximumReviewInterval;
+            final targetWholeDays = targetInterval.toInt();
+            final previousInterval = lastReviewInfo.previousInterval ?? 0;
+            final minimumInterval = targetWholeDays > previousInterval
+                ? previousInterval + 1
+                : 1;
+            final boundedMinimum = minimumInterval.clamp(1, maximumInterval);
+            final fuzzSeed = answerFuzzSeedForCardIdAndReps(
+              cardId: BigInt.parse(card.id.toString()),
+              reps: max(card.reps - 1, 0),
+            );
+            final newInterval =
+                rescheduler?.findInterval(
+                  interval: targetInterval,
+                  minimumInterval: boundedMinimum,
+                  maximumInterval: maximumInterval,
+                  daysElapsed: daysElapsed,
+                  deckConfigId: selectedConfig.id,
+                  fuzzSeed: fuzzSeed,
+                ) ??
+                _fsrsRescheduleFuzz(
+                  interval: targetInterval,
+                  minimumInterval: boundedMinimum,
+                  maximumInterval: maximumInterval,
+                  fuzzSeed: fuzzSeed,
+                );
+            final dueBefore = card.originalDue != 0
+                ? card.originalDue
+                : card.due;
+            final newDue =
+                (timing.daysElapsed.toSigned(32) -
+                        daysElapsed.toSigned(32) +
+                        newInterval.toSigned(32))
+                    .toSigned(32);
+            if (rescheduler != null) {
+              rescheduler.updateDueCountPerDay(
+                dueBefore: dueBefore,
+                dueAfter: newDue,
+                deckConfigId: selectedConfig.id,
+              );
+            }
+            nextCard = _copyCardWithFsrsData(
               card,
               memoryState: memoryState,
-              desiredRetention: deck.effectiveDesiredRetention(
-                selectedConfig.inner,
-              ),
-              decay: fsrsDecayFromParams(selectedConfig.fsrsParams),
+              desiredRetention: nextCard.desiredRetention!,
+              decay: nextCard.decay!,
               mtimeSecs: mtimeSecs,
               usn: -1,
-            ),
-          );
+              interval: newInterval,
+              due: card.originalDue == 0 ? newDue : card.due,
+              originalDue: card.originalDue == 0 ? card.originalDue : newDue,
+            );
+            updatedRevlogs.add(
+              RevlogEntry(
+                id: RevlogId(Int64(capturedNow.millisecondsSinceEpoch)),
+                cardId: card.id,
+                usn: -1,
+                buttonChosen: 0,
+                interval: newInterval,
+                lastInterval: card.interval,
+                easeFactor: _fsrsRevlogEaseFactor(memoryState),
+                takenMillis: 0,
+                reviewKind: RevlogReviewKind.rescheduled,
+              ),
+            );
+          }
+          cards.add(nextCard);
         }
         updatedCards = cards;
         return true;
@@ -1747,7 +1911,83 @@ INSERT OR REPLACE INTO cards (
         for (final card in updatedCards) {
           _updateCardSync(card);
         }
+        for (final revlog in updatedRevlogs) {
+          if (_revlogStorage.addRevlogEntry(revlog, uniquify: true) == null) {
+            throw StateError(
+              'failed to add rescheduled revlog for ${revlog.cardId}',
+            );
+          }
+        }
       },
+    );
+  }
+
+  Future<FsrsRescheduler> _fsrsReschedulerForTiming(
+    SchedTimingToday timing,
+    Map<DeckId, (Deck, DeckConfig?)> selectedDecks,
+  ) async {
+    final configsByDeck = <DeckId, DeckConfigId>{};
+    for (final deck in _deckStorage.getAllDecks()) {
+      final configId = deck.configId;
+      if (configId != null) configsByDeck[deck.id] = configId;
+    }
+    final dueCounts = <DeckConfigId, Map<int, int>>{};
+    for (final row in _database.select(
+      '''
+SELECT CASE WHEN odid = 0 THEN did ELSE odid END AS deck_id,
+  CASE WHEN odid = 0 THEN due ELSE odue END AS due_day, COUNT(*) AS count
+FROM cards
+WHERE type = ? AND queue != ?
+GROUP BY deck_id, due_day
+''',
+      [CardType.review.value, CardQueue.suspended.value],
+    )) {
+      final configId =
+          configsByDeck[Int64(_requiredSigned(row['deck_id'], 64, 'deck_id'))];
+      if (configId == null) continue;
+      final dueDay = _requiredSigned(row['due_day'], 32, 'due_day');
+      final count = _requiredSigned(row['count'], 64, 'count');
+      final counts = dueCounts.putIfAbsent(configId, () => <int, int>{});
+      counts[dueDay] = (counts[dueDay] ?? 0) + count;
+    }
+    final dueToday = <DeckConfigId, int>{};
+    for (final entry in dueCounts.entries) {
+      dueToday[entry.key] = entry.value.entries
+          .where((entry) => entry.key <= timing.daysElapsed.toSigned(32))
+          .fold(0, (sum, entry) => sum + entry.value);
+    }
+    final reviewedToday = <DeckConfigId, int>{};
+    final studiedRows = _database.select(
+      '''
+SELECT CASE WHEN c.odid = 0 THEN c.did ELSE c.odid END AS deck_id,
+  COUNT(DISTINCT r.cid) AS count
+FROM revlog AS r JOIN cards AS c ON r.cid = c.id
+WHERE r.id > ? AND r.ease > 0 AND (r.type < 3 OR r.factor != 0)
+GROUP BY deck_id
+''',
+      [(timing.nextDayAt - 86400) * 1000],
+    );
+    for (final row in studiedRows) {
+      final configId =
+          configsByDeck[Int64(_requiredSigned(row['deck_id'], 64, 'deck_id'))];
+      if (configId == null) continue;
+      reviewedToday[configId] = _requiredSigned(row['count'], 64, 'count');
+    }
+    final selectedConfigs = <DeckConfigId, DeckConfig>{
+      for (final entry in selectedDecks.entries)
+        if (entry.value.$2 != null) entry.value.$2!.id: entry.value.$2!,
+    };
+    final cache = await buildLoadBalancerCacheFromCollection(
+      today: timing.daysElapsed,
+      additionalConfigs: selectedConfigs,
+    );
+    return FsrsRescheduler(
+      today: timing.daysElapsed.toSigned(32),
+      nextDayAt: TimestampSecs(timing.nextDayAt),
+      dueCountPerDayByPreset: dueCounts,
+      dueTodayByPreset: dueToday,
+      reviewedTodayByPreset: reviewedToday,
+      easyDaysPercentagesByPreset: cache.easyDaysByPreset,
     );
   }
 
@@ -10108,6 +10348,9 @@ Card _copyCardWithFsrsData(
   required double decay,
   required Int64 mtimeSecs,
   required int usn,
+  int? due,
+  int? originalDue,
+  int? interval,
 }) => Card(
   id: card.id,
   noteId: card.noteId,
@@ -10117,13 +10360,13 @@ Card _copyCardWithFsrsData(
   usn: usn,
   ctype: card.ctype,
   queue: card.queue,
-  due: card.due,
-  interval: card.interval,
+  due: due ?? card.due,
+  interval: interval ?? card.interval,
   easeFactorRaw: card.easeFactorRaw,
   reps: card.reps,
   lapses: card.lapses,
   remainingStepsRaw: card.remainingStepsRaw,
-  originalDue: card.originalDue,
+  originalDue: originalDue ?? card.originalDue,
   originalDeckId: card.originalDeckId,
   flags: card.flags,
   originalPosition: card.originalPosition,

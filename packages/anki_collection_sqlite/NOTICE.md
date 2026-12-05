@@ -396,6 +396,18 @@ disabled, inside the same transaction.
 Core source hashes are recorded in `SOURCE.sha256` and checked by
 `tool/check_package.py`.
 
+`CollectionSqliteStorage.updateFsrsMemoryStateForDecks(reschedule: true)`
+adapts the rescheduling path from Core's
+`rslib/src/scheduler/fsrs/memory_state.rs`,
+`rslib/src/scheduler/fsrs/rescheduler.rs`, `rslib/src/revlog/mod.rs`, and
+`rslib/src/scheduler/states/fuzz.rs` at commit
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. It uses the collection's current
+due and reviewed-today counts, the shared FSRS rescheduler and seeded random
+helpers, and records scheduling changes in the same undoable operation. Core
+source hashes are recorded in `SOURCE.sha256` and checked by
+`tool/check_package.py`; this Dart adaptation copies no upstream implementation
+code and remains licensed under AGPL-3.0-or-later. Root `COPYING` is unchanged.
+
 `CollectionSqliteStorage.computeCurrentPresetFsrsParametersForDeck()` independently adapts
 Core's current-preset `computeParams()` path in
 `ts/routes/deck-options/FsrsOptions.svelte`,

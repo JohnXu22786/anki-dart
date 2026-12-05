@@ -176,6 +176,141 @@ void main() {
   );
 
   test(
+    'maps the FSRS workload sweep and preserves prepared input cards',
+    () async {
+      final deckConfig = _addConfig(storage);
+      final deck = _addDeck(storage, 'Workload', deckConfig.id);
+      await storage.addOrUpdateCard(
+        _card(
+          29,
+          deck.id,
+          CardQueue.review,
+          memoryState: FsrsMemoryState(stability: 8, difficulty: 4),
+          due: 0,
+        ),
+      );
+      await storage.addOrUpdateCard(
+        _card(30, deck.id, CardQueue.newCard, ctype: CardType.newCard),
+      );
+      final request = _request(search: 'deck:Workload', deckSize: 1)
+        ..daysToSimulate = 3
+        ..newLimit = 1
+        ..reviewLimit = 0xffffffff;
+      final now = DateTime.fromMillisecondsSinceEpoch(_nowMillis);
+      final prepared = await storage.fsrsSimulatorInputsForRequest(
+        request,
+        now: now,
+      );
+      expect(
+        prepared.cards.any((card) => card.lastDate == double.negativeInfinity),
+        isTrue,
+      );
+      final before = prepared.cards
+          .map(
+            (card) => [
+              card.id,
+              card.difficulty,
+              card.stability,
+              card.lastDate,
+              card.due,
+              card.interval,
+              card.lapses,
+            ],
+          )
+          .toList();
+
+      final expected = <int, FsrsSimulationResult>{};
+      for (var percent = 70; percent <= 99; percent++) {
+        expected[percent] = simulateFsrsReview(
+          config: prepared.config,
+          parameters: request.params,
+          desiredRetention: percent / 100,
+          existingCards: prepared.cards,
+        );
+      }
+      final actual = await storage.simulateFsrsWorkload(request, now: now);
+
+      expect(actual.memorized.keys.toSet(), Set<int>.from(expected.keys));
+      expect(actual.cost.keys.toSet(), Set<int>.from(expected.keys));
+      expect(actual.reviewCount.keys.toSet(), Set<int>.from(expected.keys));
+      for (final entry in expected.entries) {
+        final result = entry.value;
+        expect(actual.memorized[entry.key], result.memorizedCountPerDay.last);
+        expect(
+          actual.cost[entry.key],
+          closeTo(
+            result.costPerDay.fold<double>(0, (sum, cost) => sum + cost),
+            1e-5,
+          ),
+        );
+        expect(
+          actual.reviewCount[entry.key],
+          result.reviewCountPerDay.fold<int>(0, (sum, count) => sum + count) +
+              result.learnCountPerDay.fold<int>(0, (sum, count) => sum + count),
+        );
+      }
+      expect(
+        actual.reviewlessEndMemorized,
+        closeTo(
+          prepared.cards.fold<double>(
+            0,
+            (sum, card) =>
+                sum +
+                computeFsrsRetention(
+                  parameters: request.params,
+                  daysElapsed:
+                      request.daysToSimulate.toDouble() - card.lastDate,
+                  stability: card.stability,
+                ),
+          ),
+          1e-5,
+        ),
+      );
+      expect(
+        prepared.cards.map(
+          (card) => [
+            card.id,
+            card.difficulty,
+            card.stability,
+            card.lastDate,
+            card.due,
+            card.interval,
+            card.lapses,
+          ],
+        ),
+        before,
+      );
+    },
+  );
+
+  test(
+    'workload returns zero metrics for an empty card set and propagates errors',
+    () async {
+      final empty = await storage.simulateFsrsWorkload(
+        _request(search: 'deck:Missing', deckSize: 1, newLimit: 0)
+          ..daysToSimulate = 2,
+        now: DateTime.fromMillisecondsSinceEpoch(_nowMillis),
+      );
+      expect(
+        empty.memorized.keys.toSet(),
+        Set<int>.from(List.generate(30, (i) => i + 70)),
+      );
+      expect(empty.cost.values, everyElement(0));
+      expect(empty.reviewCount.values, everyElement(0));
+      expect(empty.memorized.values, everyElement(0));
+      expect(empty.reviewlessEndMemorized, 0);
+
+      await expectLater(
+        storage.simulateFsrsWorkload(
+          _request(search: 'deck:Missing', deckSize: 1, params: [1]),
+          now: DateTime.fromMillisecondsSinceEpoch(_nowMillis),
+        ),
+        throwsA(isA<InvalidModelValue>()),
+      );
+    },
+  );
+
+  test(
     'preserves collection memory-state preparation and propagates errors',
     () async {
       final config = _addConfig(storage);

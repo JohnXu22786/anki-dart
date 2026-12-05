@@ -1633,6 +1633,124 @@ INSERT OR REPLACE INTO cards (
     );
   }
 
+  /// Recomputes and stores FSRS memory data for cards belonging to [deckIds].
+  ///
+  /// Selected IDs must refer to stored normal decks. Cards currently assigned
+  /// to one of those decks, including cards temporarily in a filtered deck
+  /// with an original deck in the selection, are updated as one undoable
+  /// collection operation. Review history is projected only when FSRS is
+  /// enabled; scheduling fields and revlogs are left untouched.
+  Future<void> updateFsrsMemoryStateForDecks(
+    Set<DeckId> deckIds, {
+    DateTime? now,
+  }) async {
+    if (deckIds.isEmpty) return;
+
+    final capturedNow = now ?? DateTime.now();
+    final mtimeSecs = Int64(capturedNow.millisecondsSinceEpoch ~/ 1000);
+    final selectedDecks = <DeckId, (Deck, DeckConfig?)>{};
+    late bool fsrsEnabled;
+    late SchedTimingToday timing;
+    late List<Card> updatedCards;
+    await runUndoableCollectionOperation(
+      label: 'Update FSRS memory state',
+      operation: CollectionUndoOperation.custom,
+      captureSqlChanges: true,
+      prepare: () async {
+        fsrsEnabled = readCollectionConfig('fsrs') == true;
+        timing = timingTodayForNow(now: capturedNow);
+        for (final deckId in deckIds) {
+          final deck = _deckStorage.getDeck(deckId);
+          if (deck == null) throw StateError('deck not found: $deckId');
+          final configId = deck.configId;
+          if (configId == null) {
+            throw StateError('normal deck required: $deckId');
+          }
+          final config = _deckConfigStorage.getDeckConfig(configId);
+          if (fsrsEnabled && config == null) {
+            throw StateError('missing deck configuration: $configId');
+          }
+          selectedDecks[deckId] = (deck, config);
+        }
+        final ids = deckIds.toList(growable: false);
+        final placeholders = List.filled(ids.length, '?').join(', ');
+        final rows = _database.select(
+          'SELECT id FROM cards WHERE did IN ($placeholders) '
+          'OR odid IN ($placeholders) ORDER BY id',
+          [...ids.map(_toSqlInt64), ...ids.map(_toSqlInt64)],
+        );
+        final storedCards = <Card>[];
+        for (final row in rows) {
+          final cardId = Int64(_requiredSigned(row['id'], 64, 'card id'));
+          final card = await getCard(cardId);
+          if (card != null) storedCards.add(card);
+        }
+        if (!fsrsEnabled) {
+          updatedCards = storedCards
+              .map(
+                (card) => _copyCardWithClearedFsrsData(
+                  card,
+                  mtimeSecs: mtimeSecs,
+                  usn: -1,
+                ),
+              )
+              .toList(growable: false);
+          return true;
+        }
+
+        final cardsWithHistory = storedCards
+            .where((card) => card.ctype != CardType.newCard)
+            .map((card) => card.id)
+            .toSet();
+        final revlogsByCard = <CardId, List<RevlogEntry>>{};
+        for (final entry in _revlogStorage.getAllRevlogEntriesInCardOrder()) {
+          if (cardsWithHistory.contains(entry.cardId)) {
+            (revlogsByCard[entry.cardId] ??= <RevlogEntry>[]).add(entry);
+          }
+        }
+        final cards = <Card>[];
+        for (final card in storedCards) {
+          // Filtered-deck cards use the selected normal deck recorded in odid.
+          final selectedDeckId = deckIds.contains(card.deckId)
+              ? card.deckId
+              : card.originalDeckId;
+          final (deck, config) = selectedDecks[selectedDeckId]!;
+          final selectedConfig = config!;
+          final memoryState = card.ctype == CardType.newCard
+              ? null
+              : computeFsrsMemoryState(
+                  revlogs: revlogsByCard[card.id] ?? const <RevlogEntry>[],
+                  nextDayAt: TimestampSecs(timing.nextDayAt),
+                  params: selectedConfig.fsrsParams,
+                  historicalRetention: selectedConfig.inner.historicalRetention,
+                  ignoreRevlogsBefore: _fsrsIgnoreRevlogsBefore(
+                    selectedConfig.inner.ignoreRevlogsBeforeDate,
+                  ),
+                );
+          cards.add(
+            _copyCardWithFsrsData(
+              card,
+              memoryState: memoryState,
+              desiredRetention: deck.effectiveDesiredRetention(
+                selectedConfig.inner,
+              ),
+              decay: fsrsDecayFromParams(selectedConfig.fsrsParams),
+              mtimeSecs: mtimeSecs,
+              usn: -1,
+            ),
+          );
+        }
+        updatedCards = cards;
+        return true;
+      },
+      apply: () async {
+        for (final card in updatedCards) {
+          _updateCardSync(card);
+        }
+      },
+    );
+  }
+
   /// Optimizes the FSRS parameters for the preset assigned to [deckId].
   ///
   /// The deck, preset, eligible card IDs, revlogs, timing, and cutoff are read
@@ -10012,6 +10130,33 @@ Card _copyCardWithFsrsData(
   memoryState: memoryState,
   desiredRetention: desiredRetention,
   decay: decay,
+  lastReviewTimeSecs: card.lastReviewTimeSecs,
+  customData: card.customData,
+);
+
+Card _copyCardWithClearedFsrsData(
+  Card card, {
+  required Int64 mtimeSecs,
+  required int usn,
+}) => Card(
+  id: card.id,
+  noteId: card.noteId,
+  deckId: card.deckId,
+  templateIdx: card.templateIdx,
+  mtimeSecs: mtimeSecs,
+  usn: usn,
+  ctype: card.ctype,
+  queue: card.queue,
+  due: card.due,
+  interval: card.interval,
+  easeFactorRaw: card.easeFactorRaw,
+  reps: card.reps,
+  lapses: card.lapses,
+  remainingStepsRaw: card.remainingStepsRaw,
+  originalDue: card.originalDue,
+  originalDeckId: card.originalDeckId,
+  flags: card.flags,
+  originalPosition: card.originalPosition,
   lastReviewTimeSecs: card.lastReviewTimeSecs,
   customData: card.customData,
 );

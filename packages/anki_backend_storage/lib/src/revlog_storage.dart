@@ -66,9 +66,10 @@ class RevlogStorage {
   /// Returns entries for searched cards on/after [after] in seconds.
   List<RevlogEntry> getRevlogEntriesForSearchedCardsAfterStamp(
     TimestampSecs after,
-  ) => _query('WHERE cid IN (SELECT cid FROM search_cids) AND id >= ?', [
-    after * Int64(1000),
-  ]);
+  ) =>
+      _query('WHERE cid IN (SELECT cid FROM search_cids) AND id >= ?', [
+        after * Int64(1000),
+      ]);
 
   /// Returns entries for searched cards in Core's natural query order.
   List<RevlogEntry> getRevlogEntriesForSearchedCards() =>
@@ -148,9 +149,8 @@ class RevlogStorage {
       Int64? lastCardId;
       Int64? lastRevlogId;
       while (true) {
-        final cursorSql = lastCardId == null
-            ? ''
-            : 'AND (cid > ? OR (cid = ? AND id > ?)) ';
+        final cursorSql =
+            lastCardId == null ? '' : 'AND (cid > ? OR (cid = ? AND id > ?)) ';
         final cursorArgs = lastCardId == null
             ? const <Object?>[]
             : <Object?>[lastCardId, lastCardId, lastRevlogId];
@@ -175,9 +175,9 @@ class RevlogStorage {
 
   /// Returns entries included in Core's export dataset, ordered by card.
   List<RevlogEntry> getRevlogEntriesForExportDataset() => _query(
-    'WHERE (ease BETWEEN 1 AND 4) OR (ease = 0 AND factor = 0) '
-    'ORDER BY cid, id',
-  );
+        'WHERE (ease BETWEEN 1 AND 4) OR (ease = 0 AND factor = 0) '
+        'ORDER BY cid, id',
+      );
 
   /// Returns every entry ordered by card ID and then revlog ID.
   List<RevlogEntry> getAllRevlogEntriesInCardOrder() =>
@@ -198,29 +198,31 @@ class RevlogStorage {
   List<RevlogEntry> _query([
     String suffix = '',
     List<Object?> parameters = const [],
-  ]) => db
-      .select('$_getSql $suffix', parameters)
-      .map(_entryFromRow)
-      .toList(growable: false);
+  ]) =>
+      db
+          .select('$_getSql $suffix', parameters)
+          .map(_entryFromRow)
+          .toList(growable: false);
 
   static RevlogEntry _entryFromRow(Map<String, Object?> row) => RevlogEntry(
-    id: RevlogId(_int64(row['id'], 'id')),
-    cardId: _int64(row['cid'], 'cid'),
-    usn: _signedInt32(_integer(row['usn'], 'usn'), 'usn'),
-    buttonChosen: _unsignedInt8(_integer(row['ease'], 'ease'), 'ease'),
-    interval: _signedInt32(_integer(row['ivl'], 'ivl'), 'ivl'),
-    lastInterval: _signedInt32(_integer(row['lastIvl'], 'lastIvl'), 'lastIvl'),
-    easeFactor: _unsignedInt32(_integer(row['factor'], 'factor'), 'factor'),
-    takenMillis: _nullableUint32(row['time']),
-    reviewKind: _reviewKind(row['type']),
-  );
+        id: RevlogId(_int64(row['id'], 'id')),
+        cardId: _int64(row['cid'], 'cid'),
+        usn: _signedInt32(_integer(row['usn'], 'usn'), 'usn'),
+        buttonChosen: _unsignedInt8(_integer(row['ease'], 'ease'), 'ease'),
+        interval: _signedInt32(_integer(row['ivl'], 'ivl'), 'ivl'),
+        lastInterval:
+            _signedInt32(_integer(row['lastIvl'], 'lastIvl'), 'lastIvl'),
+        easeFactor: _unsignedInt32(_integer(row['factor'], 'factor'), 'factor'),
+        takenMillis: _nullableUint32(row['time']),
+        reviewKind: _reviewKind(row['type']),
+      );
 
   static Int64 _int64(Object? value, String field) => switch (value) {
-    Int64 value => value,
-    int value => Int64(value),
-    BigInt value => Int64.parseInt(value.toString()),
-    _ => throw FormatException('invalid 64-bit revlog $field'),
-  };
+        Int64 value => value,
+        int value => Int64(value),
+        BigInt value => Int64.parseInt(value.toString()),
+        _ => throw FormatException('invalid 64-bit revlog $field'),
+      };
 
   static int _integer(Object? value, String field) {
     final big = switch (value) {
@@ -336,12 +338,10 @@ Future<List<Int64>> _sortInt64Cooperatively(
   var operations = 0;
   while (width < values.length) {
     for (var start = 0; start < values.length; start += width * 2) {
-      final middle = start + width < values.length
-          ? start + width
-          : values.length;
-      final end = start + width * 2 < values.length
-          ? start + width * 2
-          : values.length;
+      final middle =
+          start + width < values.length ? start + width : values.length;
+      final end =
+          start + width * 2 < values.length ? start + width * 2 : values.length;
       var left = start;
       var right = middle;
       var output = start;

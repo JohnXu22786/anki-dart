@@ -372,3 +372,11 @@ simulation inputs. The projection preserves signed 64-bit IDs and Core's
 Float32 fields and synthetic-card integer division. Memory-state computation,
 collection searches and updates, the simulator loop, workload and optimizer
 orchestration, progress, and UI remain outside this pure boundary.
+
+`FsrsSimulatorProfile` and `extractFsrsSimulatorProfile()` derive FSRS 5.2.0
+first-rating and review probabilities, same-day learning/relearning transitions,
+and per-state answer-time costs from caller-supplied revlogs. The rows must be
+grouped by card ID and ordered by revlog ID within each card, matching Core's
+storage query. Invalid ratings and answer durations are ignored before day
+bucketing. Optional smoothing blends empirical values with the simulator's
+defaults; returned vectors and matrices are immutable.

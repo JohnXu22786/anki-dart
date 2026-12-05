@@ -627,3 +627,14 @@ progress, and UI remain outside this pure projection. The Core and FSRS source
 hashes are recorded in `SOURCE.sha256`; Anki Core is Copyright Ankitects Pty
 Ltd and contributors under AGPL-3.0-or-later, and FSRS is Copyright Open Spaced
 Repetition under BSD-3-Clause. Root `COPYING` remains unchanged.
+
+`extractFsrsSimulatorProfile()` adapts `extract_simulator_config()` and its
+`calculate_transitions()` helper from FSRS 5.2.0 `src/simulation.rs`, using the
+Core revlog field and day-cutoff conventions established by the pinned
+`rslib/src/scheduler/fsrs/retention.rs`. It derives empirical rating
+probabilities, same-day transition matrices, and answer-time costs, with the
+upstream optional smoothing behavior. The source hashes are recorded in
+`SOURCE.sha256`, including the FSRS simulation module and Core retention
+module. FSRS is Copyright Open Spaced Repetition and licensed under
+BSD-3-Clause; Anki Core is Copyright Ankitects Pty Ltd and contributors under
+AGPL-3.0-or-later. Root `COPYING` remains unchanged.

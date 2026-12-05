@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:fixnum/fixnum.dart';
 
 import 'revlog.dart';
+import 'fsrs_simulation.dart' show FsrsSimulationInterrupted;
 
 /// The revlog-derived probability and time-cost inputs used by the FSRS
 /// 5.2.0 simulator.
@@ -133,6 +134,148 @@ FsrsSimulatorProfile extractFsrsSimulatorProfile({
   );
 }
 
+/// Extracts simulator profile data cooperatively for cancellable UI work.
+///
+/// [shouldAbort] is polled throughout history copying, bucketing, and
+/// transition counting. It throws [FsrsSimulationInterrupted] when cancelled.
+Future<FsrsSimulatorProfile> extractFsrsSimulatorProfileAsync({
+  required List<RevlogEntry> revlogs,
+  required int dayCutoffSecs,
+  required bool smooth,
+  bool Function()? shouldAbort,
+}) async {
+  var workInChunk = 0;
+
+  Future<void> checkpoint() async {
+    if (shouldAbort?.call() ?? false) {
+      throw const FsrsSimulationInterrupted();
+    }
+    if (++workInChunk < 1024) return;
+    workInChunk = 0;
+    await Future<void>.delayed(Duration.zero);
+    if (shouldAbort?.call() ?? false) {
+      throw const FsrsSimulationInterrupted();
+    }
+  }
+
+  // The input can be caller-owned and mutated while this async extraction
+  // yields. Capture its initial length and copy it cooperatively.
+  final sourceLength = revlogs.length;
+  final snapshot = <RevlogEntry>[];
+  if (shouldAbort?.call() ?? false) {
+    throw const FsrsSimulationInterrupted();
+  }
+  for (var index = 0; index < sourceLength; index++) {
+    snapshot.add(revlogs[index]);
+    await checkpoint();
+  }
+  final rows = List<RevlogEntry>.unmodifiable(snapshot);
+  if (rows.isEmpty) return _defaultProfile();
+
+  final costs = List.generate(3, (_) => List<double>.filled(4, 0));
+  final costCounts = List.generate(3, (_) => List<int>.filled(4, 0));
+  final costDurationSums = List.generate(3, (_) => List<int>.filled(4, 0));
+  final buckets = <_CardDay, List<RevlogEntry>>{};
+
+  for (final row in rows) {
+    if (_validRow(row)) {
+      final state = row.reviewKind.value;
+      final ratingIndex = row.buttonChosen - 1;
+      if (state < 3) {
+        costCounts[state][ratingIndex]++;
+        costDurationSums[state][ratingIndex] =
+            (costDurationSums[state][ratingIndex] + row.takenMillis) &
+                0xffffffff;
+      }
+      final day = (row.id.asSecs().toInt() - dayCutoffSecs) ~/ 86400;
+      (buckets[_CardDay(row.cardId, day)] ??= <RevlogEntry>[]).add(row);
+    }
+    if (shouldAbort != null) await checkpoint();
+  }
+
+  for (var state = 0; state < 3; state++) {
+    for (var rating = 0; rating < 4; rating++) {
+      final count = costCounts[state][rating];
+      if (count != 0) {
+        final meanMillis = costDurationSums[state][rating] ~/ count;
+        costs[state][rating] = _f32(meanMillis / 1000.0);
+      }
+    }
+  }
+
+  final firstRatingCounts = List<int>.filled(4, 0);
+  final reviewRatingCounts = List<int>.filled(4, 0);
+  final learningCounts = List.generate(4, (_) => List<double>.filled(4, 1));
+  final relearningCounts = List.generate(4, (_) => List<double>.filled(4, 1));
+
+  for (final entries in buckets.values) {
+    if (entries.isEmpty) continue;
+    final first = entries.first;
+    final firstState = first.reviewKind.value;
+    final firstRating = first.buttonChosen;
+    final isLearning = firstState == RevlogReviewKind.learning.value;
+    final isRelearning =
+        firstState == RevlogReviewKind.review.value && firstRating == 1;
+    var previousRating = 0;
+    for (final entry in entries) {
+      if (previousRating != 0) {
+        final counts = isLearning
+            ? learningCounts
+            : isRelearning
+                ? relearningCounts
+                : null;
+        if (counts != null) {
+          final current = previousRating - 1;
+          final next = entry.buttonChosen - 1;
+          counts[current][next] = _f32(counts[current][next] + 1.0);
+        }
+      }
+      previousRating = entry.buttonChosen;
+      if (shouldAbort != null) await checkpoint();
+    }
+    if (firstState == RevlogReviewKind.learning.value) {
+      firstRatingCounts[firstRating - 1]++;
+    } else if (firstState == RevlogReviewKind.review.value) {
+      reviewRatingCounts[firstRating - 1]++;
+    }
+    if (shouldAbort != null) await checkpoint();
+  }
+
+  if (firstRatingCounts.every((count) => count == 0)) {
+    firstRatingCounts.fillRange(0, 4, 1);
+  }
+  if (reviewRatingCounts.skip(1).every((count) => count == 0)) {
+    for (var rating = 1; rating < 4; rating++) {
+      reviewRatingCounts[rating] = 1;
+    }
+  }
+
+  final firstRatingProb = _normalize(firstRatingCounts);
+  final reviewRatingProb = _normalize(reviewRatingCounts.skip(1).toList());
+  final learning = _transitionsFromCounts(learningCounts);
+  final relearning = _transitionsFromCounts(relearningCounts);
+
+  if (smooth) {
+    final defaults = _defaultProfile();
+    _smoothVector(firstRatingProb, defaults.firstRatingProb,
+        firstRatingCounts.fold<int>(0, (sum, value) => sum + value));
+    _smoothVector(reviewRatingProb, defaults.reviewRatingProb,
+        reviewRatingCounts.skip(1).fold<int>(0, (sum, value) => sum + value));
+    _smoothMatrix(learning, defaults.learningStepTransitions, learningCounts);
+    _smoothMatrix(
+        relearning, defaults.relearningStepTransitions, relearningCounts);
+    _smoothCosts(costs, defaults.stateRatingCosts, costCounts);
+  }
+
+  return FsrsSimulatorProfile(
+    firstRatingProb: firstRatingProb,
+    reviewRatingProb: reviewRatingProb,
+    learningStepTransitions: learning,
+    relearningStepTransitions: relearning,
+    stateRatingCosts: costs,
+  );
+}
+
 bool _validRow(RevlogEntry row) =>
     row.takenMillis > 0 &&
     row.takenMillis < 1200000 &&
@@ -149,6 +292,10 @@ List<double> _normalize(List<int> counts) {
 
 List<List<double>> _transitions(List<List<int>> sequences) {
   final counts = _transitionCounts(sequences);
+  return _transitionsFromCounts(counts);
+}
+
+List<List<double>> _transitionsFromCounts(List<List<double>> counts) {
   return List.generate(3, (state) {
     var rowTotal = 0.0;
     for (final count in counts[state]) {

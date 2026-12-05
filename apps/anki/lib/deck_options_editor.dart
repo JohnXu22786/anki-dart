@@ -83,6 +83,7 @@ final class DeckOptionsEditor extends StatefulWidget {
     this.fsrsSimulatorRequest,
     this.onSimulateFsrsReview,
     this.onSimulateFsrsWorkload,
+    this.onComputeOptimalRetention,
     super.key,
   });
 
@@ -126,6 +127,7 @@ final class DeckOptionsEditor extends StatefulWidget {
   final SimulateFsrsReviewRequest? fsrsSimulatorRequest;
   final FsrsReviewSimulator? onSimulateFsrsReview;
   final FsrsWorkloadSimulator? onSimulateFsrsWorkload;
+  final FsrsOptimalRetentionComputer? onComputeOptimalRetention;
 
   @override
   State<DeckOptionsEditor> createState() => _DeckOptionsEditorState();
@@ -821,6 +823,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     final effectiveRetention = _showDeckDesiredRetention
         ? (_deckDesiredRetentionToSave ?? _desiredRetentionToSave)
         : _desiredRetentionToSave;
+    final effectiveDeckRetention = request.desiredRetention;
     final startingRequest = request.deepCopy()
       ..newLimit = int.tryParse(_newLimit.text) ?? request.newLimit
       ..reviewLimit = int.tryParse(_reviewLimit.text) ?? request.reviewLimit;
@@ -834,6 +837,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         initialWorkload: workload,
         onSimulateReview: simulateReview,
         onSimulateWorkload: simulateWorkload,
+        onComputeOptimalRetention: widget.onComputeOptimalRetention,
+        effectiveDesiredRetention: effectiveDeckRetention,
         onUseOptions: (request) {
           setState(() {
             _newLimit.text = '${request.newLimit}';

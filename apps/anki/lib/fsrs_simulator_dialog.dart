@@ -5,6 +5,8 @@
 
 import 'package:anki_backend_protocol/anki/deck_config.pbenum.dart';
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart';
+import 'package:anki_backend_models/anki_backend_models.dart'
+    show FsrsComputeRetentionProgress, FsrsOptimalRetentionInterrupted;
 import 'package:protobuf/protobuf.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,6 +19,11 @@ typedef FsrsReviewSimulator = Future<SimulateFsrsReviewResponse> Function(
 typedef FsrsWorkloadSimulator = Future<SimulateFsrsWorkloadResponse> Function(
   SimulateFsrsReviewRequest request,
 );
+typedef FsrsOptimalRetentionComputer = Future<double> Function(
+  SimulateFsrsReviewRequest request, {
+  required bool Function(FsrsComputeRetentionProgress progress) onProgress,
+  bool Function()? shouldAbort,
+});
 
 /// Shared, platform-independent FSRS simulator. The table remains available to
 /// assistive technology even when the graph is being viewed.
@@ -27,6 +34,8 @@ final class FsrsSimulatorDialog extends StatefulWidget {
     required this.onSimulateWorkload,
     this.initialWorkload = false,
     this.onUseOptions,
+    this.onComputeOptimalRetention,
+    this.effectiveDesiredRetention,
     super.key,
   });
 
@@ -34,6 +43,8 @@ final class FsrsSimulatorDialog extends StatefulWidget {
   final FsrsReviewSimulator onSimulateReview;
   final FsrsWorkloadSimulator onSimulateWorkload;
   final ValueChanged<SimulateFsrsReviewRequest>? onUseOptions;
+  final FsrsOptimalRetentionComputer? onComputeOptimalRetention;
+  final double? effectiveDesiredRetention;
   final bool initialWorkload;
 
   @override
@@ -90,10 +101,17 @@ final class _FsrsSimulatorDialogState extends State<FsrsSimulatorDialog> {
       ? widget.request.reviewOrder
       : _simulatorReviewOrders.first;
   bool _busy = false;
+  bool _computingRetention = false;
+  bool _cancelRetention = false;
+  int? _retentionIterations;
+  double? _optimalRetention;
   String? _error;
+  String? _retentionError;
   int _seriesNumber = 0;
   final List<_SimulatorSeries> _series = [];
   _SimulatorMetric _metric = _SimulatorMetric.count;
+
+  bool get _processing => _busy || _computingRetention;
 
   int _bounded(
     TextEditingController controller,
@@ -142,7 +160,7 @@ final class _FsrsSimulatorDialogState extends State<FsrsSimulatorDialog> {
   }
 
   Future<void> _run() async {
-    if (_busy) return;
+    if (_processing) return;
     final request = _requestSnapshot(forSimulation: true);
     final retention = double.tryParse(_desiredRetention.text);
     if (!_workload && (retention == null || retention < 70 || retention > 99)) {
@@ -210,6 +228,66 @@ final class _FsrsSimulatorDialogState extends State<FsrsSimulatorDialog> {
     }
   }
 
+  Future<void> _computeOptimalRetention() async {
+    final compute = widget.onComputeOptimalRetention;
+    if (compute == null || _processing) return;
+    final retention = double.tryParse(_desiredRetention.text);
+    if (!_workload && (retention == null || retention < 70 || retention > 99)) {
+      setState(
+        () =>
+            _retentionError = AppLocalizations.of(context)!
+                .fsrsSimulatorRetentionError,
+      );
+      return;
+    }
+    final request = _requestSnapshot();
+    if (!_workload) request.desiredRetention = retention! / 100;
+    setState(() {
+      _computingRetention = true;
+      _cancelRetention = false;
+      _retentionIterations = null;
+      _optimalRetention = null;
+      _error = null;
+      _retentionError = null;
+    });
+    try {
+      final retention = await compute(
+        request,
+        onProgress: (progress) {
+          if (!mounted || _cancelRetention) return false;
+          setState(() => _retentionIterations = progress.current);
+          return true;
+        },
+        shouldAbort: () => !mounted || _cancelRetention,
+      );
+      if (mounted && !_cancelRetention) {
+        setState(() => _optimalRetention = retention);
+      }
+    } on FsrsOptimalRetentionInterrupted {
+      // Cancellation is an expected outcome and should not be announced as an error.
+    } on Object {
+      if (mounted && !_cancelRetention) {
+        setState(
+          () =>
+              _retentionError = AppLocalizations.of(context)!
+                  .fsrsSimulatorRetentionFailed,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _computingRetention = false;
+          _cancelRetention = false;
+        });
+      }
+    }
+  }
+
+  void _cancelOptimalRetention() {
+    if (!_computingRetention) return;
+    setState(() => _cancelRetention = true);
+  }
+
   void _clearLast() {
     if (_series.isEmpty) return;
     setState(() => _series.removeLast());
@@ -243,8 +321,14 @@ final class _FsrsSimulatorDialogState extends State<FsrsSimulatorDialog> {
     inputFormatters: [
       FilteringTextInputFormatter.allow(RegExp(decimal ? r'[0-9.]' : r'[0-9]')),
     ],
+    enabled: !_processing,
     decoration: InputDecoration(labelText: label),
-    onChanged: (_) => setState(() {}),
+    onChanged: _processing
+        ? null
+        : (_) => setState(() {
+            _optimalRetention = null;
+            _retentionError = null;
+          }),
   );
 
   String _reviewOrderLabel(
@@ -309,9 +393,11 @@ final class _FsrsSimulatorDialogState extends State<FsrsSimulatorDialog> {
                   ),
                 ],
                 selected: {_workload},
-                onSelectionChanged: _busy
+                onSelectionChanged: _processing
                     ? null
                     : (value) => setState(() {
+                        _optimalRetention = null;
+                        _retentionError = null;
                         _workload = value.single;
                         _metric = _SimulatorMetric.count;
                       }),
@@ -344,21 +430,36 @@ final class _FsrsSimulatorDialogState extends State<FsrsSimulatorDialog> {
                           ),
                         )
                         .toList(),
-                    onChanged: (value) {
-                      if (value != null) setState(() => _reviewOrder = value);
-                    },
+                    onChanged: _processing
+                        ? null
+                        : (value) {
+                            if (value != null) {
+                              setState(() {
+                                _optimalRetention = null;
+                                _reviewOrder = value;
+                              });
+                            }
+                          },
                   ),
                   SwitchListTile(
                     title: Text(strings.fsrsSimulatorIgnoreReviewLimit),
                     value: _ignoreReviewLimit,
-                    onChanged: (value) =>
-                        setState(() => _ignoreReviewLimit = value),
+                    onChanged: _processing
+                        ? null
+                        : (value) => setState(() {
+                            _optimalRetention = null;
+                            _ignoreReviewLimit = value;
+                          }),
                   ),
                   SwitchListTile(
                     title: Text(strings.fsrsSimulatorSuspendLeeches),
                     value: _suspendLeeches,
-                    onChanged: (value) =>
-                        setState(() => _suspendLeeches = value),
+                    onChanged: _processing
+                        ? null
+                        : (value) => setState(() {
+                            _optimalRetention = null;
+                            _suspendLeeches = value;
+                          }),
                   ),
                   if (_suspendLeeches)
                     _numberField(
@@ -368,7 +469,9 @@ final class _FsrsSimulatorDialogState extends State<FsrsSimulatorDialog> {
                   SwitchListTile(
                     title: Text(strings.fsrsSimulatorSmooth),
                     value: _smooth,
-                    onChanged: (value) => setState(() => _smooth = value),
+                    onChanged: _processing
+                        ? null
+                        : (value) => setState(() => _smooth = value),
                   ),
                   Text(strings.fsrsSimulatorEasyDays),
                   Wrap(
@@ -385,6 +488,71 @@ final class _FsrsSimulatorDialogState extends State<FsrsSimulatorDialog> {
                       ),
                     ),
                   ),
+                  if (widget.onComputeOptimalRetention != null)
+                    ExpansionTile(
+                      key: const ValueKey('fsrs-optimal-retention'),
+                      title: Text(strings.fsrsSimulatorOptimalRetention),
+                      children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: OutlinedButton(
+                            onPressed: _computingRetention
+                                ? _cancelOptimalRetention
+                                : _processing
+                                ? null
+                                : _computeOptimalRetention,
+                            child: Text(
+                              _computingRetention
+                                  ? strings.cancel
+                                  : strings
+                                        .fsrsSimulatorComputeOptimalRetention,
+                            ),
+                          ),
+                        ),
+                        if (_computingRetention && _retentionIterations != null)
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              strings.fsrsSimulatorRetentionIterations(
+                                _retentionIterations!,
+                              ),
+                            ),
+                          ),
+                        if (_retentionError != null)
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              _retentionError!,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                          ),
+                        if (_optimalRetention case final retention?) ...[
+                          Text(
+                            strings.fsrsSimulatorRecommendedRetention(
+                              (retention * 100).toStringAsFixed(1),
+                            ),
+                          ),
+                          if (widget.effectiveDesiredRetention
+                              case final current?) ...[
+                            Text(
+                              strings.fsrsSimulatorCurrentRetention(
+                                (current * 100).toStringAsFixed(1),
+                              ),
+                            ),
+                            if (retention - current >= 0.01)
+                              Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  strings
+                                      .fsrsSimulatorRetentionBelowRecommendation,
+                                ),
+                              ),
+                          ],
+                        ],
+                      ],
+                    ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -392,16 +560,18 @@ final class _FsrsSimulatorDialogState extends State<FsrsSimulatorDialog> {
                 spacing: 8,
                 children: [
                   FilledButton(
-                    onPressed: _busy ? null : _run,
+                    onPressed: _processing ? null : _run,
                     child: Text(strings.fsrsSimulatorRun),
                   ),
                   OutlinedButton(
-                    onPressed: _busy || _series.isEmpty ? null : _clearLast,
+                    onPressed: _processing || _series.isEmpty
+                        ? null
+                        : _clearLast,
                     child: Text(strings.fsrsSimulatorClearLast),
                   ),
                   if (widget.onUseOptions != null)
                     OutlinedButton(
-                      onPressed: _busy
+                      onPressed: _processing
                           ? null
                           : () => widget.onUseOptions!(_requestSnapshot()),
                       child: Text(strings.fsrsSimulatorUseOptions),
@@ -451,7 +621,9 @@ final class _FsrsSimulatorDialogState extends State<FsrsSimulatorDialog> {
                     ),
                 ],
                 selected: {_metric},
-                onSelectionChanged: (v) => setState(() => _metric = v.single),
+                onSelectionChanged: _processing
+                    ? null
+                    : (v) => setState(() => _metric = v.single),
               ),
               SizedBox(
                 height: 210,

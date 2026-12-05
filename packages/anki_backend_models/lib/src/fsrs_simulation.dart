@@ -53,6 +53,119 @@ FsrsSimulationResult simulateFsrsReview({
   BigInt? seed,
   List<FsrsSimulationCard>? existingCards,
 }) {
+  late FsrsSimulationResult result;
+  for (final _ in _simulateFsrsReviewSteps(
+    config: config,
+    parameters: parameters,
+    desiredRetention: desiredRetention,
+    seed: seed,
+    existingCards: existingCards,
+    includeCards: true,
+    onComplete: (value) => result = value,
+  )) {}
+  return result;
+}
+
+/// Simulates FSRS cooperatively, yielding after bounded chunks of card work.
+///
+/// When [shouldAbort] becomes true, throws [FsrsSimulationInterrupted] after
+/// the current chunk and returns no partial result.
+Future<FsrsSimulationResult> simulateFsrsReviewAsync({
+  required FsrsSimulatorConfig config,
+  List<double>? parameters,
+  double? desiredRetention,
+  BigInt? seed,
+  List<FsrsSimulationCard>? existingCards,
+  bool Function()? shouldAbort,
+  bool includeCards = true,
+}) async {
+  final inputParameters =
+      List<double>.unmodifiable(parameters ?? config.params);
+  final inputCards = await snapshotFsrsSimulationCardsAsync(
+    existingCards: existingCards,
+    shouldAbort: shouldAbort,
+  );
+  return simulateFsrsReviewAsyncFromSnapshot(
+    config: config,
+    parameters: inputParameters,
+    desiredRetention: desiredRetention,
+    seed: seed,
+    existingCardsSnapshot: inputCards,
+    shouldAbort: shouldAbort,
+    includeCards: includeCards,
+  );
+}
+
+/// Takes an immutable card snapshot while allowing cancellation to run.
+/// Package-internal so optimal-retention samples can reuse one snapshot.
+Future<List<FsrsSimulationCard>> snapshotFsrsSimulationCardsAsync({
+  List<FsrsSimulationCard>? existingCards,
+  bool Function()? shouldAbort,
+}) async {
+  final source = existingCards ?? const <FsrsSimulationCard>[];
+  final sourceLength = source.length;
+  if (shouldAbort?.call() ?? false) {
+    throw const FsrsSimulationInterrupted();
+  }
+  final snapshot = <FsrsSimulationCard>[];
+  for (var index = 0; index < sourceLength; index++) {
+    snapshot.add(source[index]);
+    if ((index + 1) % 256 == 0) {
+      await Future<void>.delayed(Duration.zero);
+      if (shouldAbort?.call() ?? false) {
+        throw const FsrsSimulationInterrupted();
+      }
+    }
+  }
+  if (shouldAbort?.call() ?? false) throw const FsrsSimulationInterrupted();
+  return List<FsrsSimulationCard>.unmodifiable(snapshot);
+}
+
+/// Runs a cooperative simulation from a previously captured immutable list.
+/// Package-internal; callers should use [simulateFsrsReviewAsync].
+Future<FsrsSimulationResult> simulateFsrsReviewAsyncFromSnapshot({
+  required FsrsSimulatorConfig config,
+  List<double>? parameters,
+  double? desiredRetention,
+  BigInt? seed,
+  required List<FsrsSimulationCard> existingCardsSnapshot,
+  bool Function()? shouldAbort,
+  bool includeCards = true,
+}) async {
+  final inputParameters =
+      List<double>.unmodifiable(parameters ?? config.params);
+  final inputCards = existingCardsSnapshot;
+  if (shouldAbort?.call() ?? false) throw const FsrsSimulationInterrupted();
+  late FsrsSimulationResult result;
+  for (final _ in _simulateFsrsReviewSteps(
+    config: config,
+    parameters: inputParameters,
+    desiredRetention: desiredRetention,
+    seed: seed,
+    existingCards: inputCards,
+    includeCards: includeCards,
+    onComplete: (value) => result = value,
+  )) {
+    await Future<void>.delayed(Duration.zero);
+    if (shouldAbort?.call() ?? false) throw const FsrsSimulationInterrupted();
+  }
+  return result;
+}
+
+/// A cooperative FSRS simulation was cancelled before it completed.
+final class FsrsSimulationInterrupted implements Exception {
+  const FsrsSimulationInterrupted();
+}
+
+Iterable<int> _simulateFsrsReviewSteps({
+  required FsrsSimulatorConfig config,
+  List<double>? parameters,
+  double? desiredRetention,
+  BigInt? seed,
+  List<FsrsSimulationCard>? existingCards,
+  required bool includeCards,
+  required void Function(FsrsSimulationResult result) onComplete,
+}) sync* {
   if (config.deckSize <= 0) {
     throw ArgumentError.value(config.deckSize, 'deckSize', 'must be positive');
   }
@@ -91,21 +204,43 @@ FsrsSimulationResult simulateFsrsReview({
   final rng = SeededStdRng(seed ?? BigInt.from(42));
   final cards = <_SimCard>[];
 
-  for (final card in inputCards) {
-    if (card.stability > 1e-9) cards.add(_SimCard.fromInput(card));
+  final workChunkSize = math.max(8192, dueCounts.length);
+  const maxYieldDelay = Duration(milliseconds: 8);
+  final workTimer = Stopwatch()..start();
+  var workInChunk = 0;
+
+  bool recordWork([int units = 1]) {
+    workInChunk += units;
+    if (workInChunk < workChunkSize) return false;
+    workInChunk = 0;
+    if (workTimer.elapsed < maxYieldDelay) return false;
+    workTimer.reset();
+    return true;
   }
-  final existingIntroduced =
-      cards.where((card) => card.lastDate != double.negativeInfinity).length;
+
+  for (var index = 0; index < inputCards.length; index++) {
+    final card = inputCards[index];
+    if (card.stability > 1e-9) cards.add(_SimCard.fromInput(card));
+    if (recordWork()) yield 0;
+  }
+  var existingIntroduced = 0;
+  for (var index = 0; index < cards.length; index++) {
+    if (cards[index].lastDate != double.negativeInfinity) existingIntroduced++;
+    if (recordWork()) yield 0;
+  }
   if (existingIntroduced > 0) {
     for (var day = 0; day < span; day++) {
       introduced[day] += existingIntroduced;
+      if (recordWork()) yield 0;
     }
   }
-  for (final card in cards) {
+  for (var cardIndex = 0; cardIndex < cards.length; cardIndex++) {
+    final card = cards[cardIndex];
     // Rust casts f32 to usize before checking the histogram bound; NaN and
     // negative due values therefore map to day zero.
     final index = _toUsize(card.due);
     if (index < dueCounts.length) dueCounts[index]++;
+    if (recordWork()) yield 0;
   }
   if (config.learnLimit > 0) {
     final count = config.deckSize - cards.length;
@@ -119,6 +254,7 @@ FsrsSimulationResult simulateFsrsReview({
         interval: double.negativeInfinity,
         lapses: 0,
       ));
+      if (recordWork()) yield 0;
     }
   }
 
@@ -140,10 +276,12 @@ FsrsSimulationResult simulateFsrsReview({
     return key;
   }
 
-  final priorities = <int>[
-    for (final card in cards)
-      priority(card, card.lastDate == double.negativeInfinity),
-  ];
+  final priorities = <int>[];
+  for (var index = 0; index < cards.length; index++) {
+    final card = cards[index];
+    priorities.add(priority(card, card.lastDate == double.negativeInfinity));
+    if (recordWork()) yield 0;
+  }
 
   int compareIndex(int left, int right) {
     final a = cards[left];
@@ -229,9 +367,11 @@ FsrsSimulationResult simulateFsrsReview({
     queue.add(index);
     positions[index] = queue.length - 1;
     bubbleUp(queue.length - 1);
+    if (recordWork()) yield 0;
   }
 
   while (queue.isNotEmpty) {
+    if (recordWork()) yield 0;
     final cardIndex = queue.first;
     final card = cards[cardIndex];
     final dayIndex = _toUsize(card.due);
@@ -244,6 +384,7 @@ FsrsSimulationResult simulateFsrsReview({
               memorized[day],
               _retention(
                   weights, day.toDouble() - card.lastDate, card.stability));
+          if (recordWork()) yield 0;
         }
       }
       popHighestPriority();
@@ -288,6 +429,7 @@ FsrsSimulationResult simulateFsrsReview({
       dailyCost[dayIndex] = _add(dailyCost[dayIndex], cost);
       for (var day = dayIndex; day < span; day++) {
         introduced[day]++;
+        if (recordWork()) yield 0;
       }
     } else {
       final lastStability = card.stability;
@@ -328,6 +470,7 @@ FsrsSimulationResult simulateFsrsReview({
             memorized[day],
             _retention(
                 weights, day.toDouble() - card.lastDate, card.stability));
+        if (recordWork()) yield 0;
       }
       card.stability = updated.$1;
       card.difficulty = updated.$2;
@@ -342,6 +485,7 @@ FsrsSimulationResult simulateFsrsReview({
     card.due = _f(dayIndex + interval);
     final callback = config.postScheduling;
     if (callback != null) {
+      if (recordWork(dueCounts.length)) yield 0;
       // Core draws a u64 seed from the same stream before invoking this hook.
       interval = _f(callback.apply(
         interval: card.interval,
@@ -361,15 +505,23 @@ FsrsSimulationResult simulateFsrsReview({
     changePriority(cardIndex, false);
   }
 
-  return FsrsSimulationResult(
+  yield 0;
+  final publicCards = <FsrsSimulationCard>[];
+  if (includeCards) {
+    for (final card in cards) {
+      publicCards.add(card.toPublic());
+      if (recordWork()) yield 0;
+    }
+  }
+  onComplete(FsrsSimulationResult(
     memorizedCountPerDay: memorized,
     reviewCountPerDay: reviews,
     learnCountPerDay: learns,
     costPerDay: dailyCost,
     correctCountPerDay: correct,
     introducedCountPerDay: introduced,
-    cards: cards.map((card) => card.toPublic()).toList(),
-  );
+    cards: publicCards,
+  ));
 }
 
 /// Computes FSRS 5.2.0 retrievability at [daysElapsed] for [stability].

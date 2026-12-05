@@ -1032,6 +1032,74 @@ final class CollectionSqliteStorage
     );
   }
 
+  /// Simulates FSRS workload across Core's supported desired-retention range.
+  Future<protoScheduler.SimulateFsrsWorkloadResponse> simulateFsrsWorkload(
+    protoScheduler.SimulateFsrsReviewRequest inputRequest, {
+    DateTime? now,
+  }) async {
+    final request = inputRequest.deepCopy();
+    final inputs = await fsrsSimulatorInputsForRequest(request, now: now);
+    final memorized = <int, double>{};
+    final cost = <int, double>{};
+    final reviewCount = <int, int>{};
+
+    double sumFloat32(Iterable<double> values) {
+      final value = Float32List(1);
+      for (final item in values) {
+        value[0] = value[0] + item;
+      }
+      return value[0];
+    }
+
+    int sumAsU32(Iterable<int> values) {
+      var sum = 0;
+      for (final item in values) {
+        sum = (sum + item).toUnsigned(32);
+      }
+      return sum;
+    }
+
+    for (var percent = 70; percent <= 99; percent++) {
+      if (inputs.config.deckSize == 0) {
+        memorized[percent] = 0;
+        cost[percent] = 0;
+        reviewCount[percent] = 0;
+      } else {
+        final result = backendModels.simulateFsrsReview(
+          config: inputs.config,
+          parameters: request.params,
+          desiredRetention: percent / 100,
+          existingCards: inputs.cards,
+        );
+        memorized[percent] = result.memorizedCountPerDay.isEmpty
+            ? 0
+            : result.memorizedCountPerDay.last;
+        cost[percent] = sumFloat32(result.costPerDay);
+        reviewCount[percent] =
+            (sumAsU32(result.reviewCountPerDay) +
+                    sumAsU32(result.learnCountPerDay))
+                .toUnsigned(32);
+      }
+    }
+
+    final reviewlessEndMemorized = sumFloat32(
+      inputs.cards.map(
+        (card) => computeFsrsRetention(
+          parameters: request.params,
+          daysElapsed: request.daysToSimulate.toDouble() - card.lastDate,
+          stability: card.stability,
+        ),
+      ),
+    );
+
+    return protoScheduler.SimulateFsrsWorkloadResponse(
+      memorized: memorized,
+      cost: cost,
+      reviewCount: reviewCount,
+      reviewlessEndMemorized: reviewlessEndMemorized,
+    );
+  }
+
   Future<
     ({
       Map<String, List<BigInt>> deckIdsByPreset,

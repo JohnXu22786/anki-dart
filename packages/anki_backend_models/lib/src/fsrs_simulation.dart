@@ -49,6 +49,7 @@ class FsrsSimulationResult {
 FsrsSimulationResult simulateFsrsReview({
   required FsrsSimulatorConfig config,
   List<double>? parameters,
+  double? desiredRetention,
   BigInt? seed,
   List<FsrsSimulationCard>? existingCards,
 }) {
@@ -77,7 +78,7 @@ FsrsSimulationResult simulateFsrsReview({
   final relearnTransitions = _transitionMatrix(
       config.relearningStepTransitions, 'relearningStepTransitions');
   final costs = _matrix(config.stateRatingCosts, 'stateRatingCosts');
-  final retention = _f(config.desiredRetention);
+  final retention = _f(desiredRetention ?? config.desiredRetention);
   final maxInterval = _f(config.maxInterval);
   final span = config.learnSpan;
   final reviews = List<int>.filled(span, 0);
@@ -370,6 +371,17 @@ FsrsSimulationResult simulateFsrsReview({
     cards: cards.map((card) => card.toPublic()).toList(),
   );
 }
+
+/// Computes FSRS 5.2.0 retrievability at [daysElapsed] for [stability].
+///
+/// Uses the same validated parameter conversion and Float32 operations as the
+/// simulator, for collection projections that do not run review events.
+double computeFsrsRetention({
+  required List<double> parameters,
+  required double daysElapsed,
+  required double stability,
+}) =>
+    _retention(_checkAndFill(parameters), daysElapsed, stability);
 
 class _SimCard {
   _SimCard(

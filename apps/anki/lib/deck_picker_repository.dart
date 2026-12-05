@@ -559,6 +559,14 @@ final class CollectionDeckPickerRepository
         ? storedEasyDaysPercentages
         : defaults.easyDaysPercentages;
     final fsrsEnabled = _storage.readCollectionConfig('fsrs') == true;
+    final insertionOrderUnknown = config.inner.unknownFields
+        .getField(20)
+        ?.varints;
+    final newCardInsertOrder = config.inner.hasNewCardInsertOrder()
+        ? config.inner.newCardInsertOrder.value
+        : insertionOrderUnknown != null && insertionOrderUnknown.isNotEmpty
+        ? insertionOrderUnknown.last.toInt()
+        : defaults.newCardInsertOrder.value;
     final escapedPresetName = config.name
         .replaceAll(r'\', r'\\')
         .replaceAll('"', r'\"');
@@ -594,6 +602,12 @@ final class CollectionDeckPickerRepository
       desiredRetention: config.inner.desiredRetention,
       easyDaysPercentages: List<double>.of(easyDaysPercentages),
       fsrsEnabled: fsrsEnabled,
+      learnSteps: List<double>.of(config.inner.learnSteps),
+      newCardInsertOrder: newCardInsertOrder,
+      defaultLearnSteps: List<double>.of(defaults.learnSteps),
+      graduatingIntervalGood: config.inner.hasGraduatingIntervalGood()
+          ? config.inner.graduatingIntervalGood.toDouble()
+          : defaults.graduatingIntervalGood.toDouble(),
       deckDesiredRetention: normal.hasDesiredRetention()
           ? normal.desiredRetention
           : null,
@@ -786,6 +800,8 @@ final class CollectionDeckPickerRepository
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
     List<double>? easyDaysPercentages,
+    List<double>? learnSteps,
+    int? newCardInsertOrder,
     required void Function(FsrsTrainingProgress progress) onProgress,
     required bool Function() shouldAbort,
   }) async {
@@ -808,6 +824,8 @@ final class CollectionDeckPickerRepository
       deckDesiredRetention: deckDesiredRetention,
       fsrsReschedule: fsrsReschedule,
       easyDaysPercentages: easyDaysPercentages,
+      learnSteps: learnSteps,
+      newCardInsertOrder: newCardInsertOrder,
       onProgress: onProgress,
       shouldAbort: shouldAbort,
     );
@@ -826,6 +844,8 @@ final class CollectionDeckPickerRepository
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
     List<double>? easyDaysPercentages,
+    List<double>? learnSteps,
+    int? newCardInsertOrder,
   }) => _storage.updateDeckOptions(
     deck.exactId ?? Int64(deck.id),
     newPerDay: newPerDay,
@@ -842,6 +862,8 @@ final class CollectionDeckPickerRepository
     deckDesiredRetention: deckDesiredRetention,
     fsrsReschedule: fsrsReschedule,
     easyDaysPercentages: easyDaysPercentages,
+    learnSteps: learnSteps,
+    newCardInsertOrder: newCardInsertOrder,
   );
 
   @override

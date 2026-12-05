@@ -1116,6 +1116,8 @@ void main() {
           updateDeckDesiredRetention: true,
           deckDesiredRetention: 0.94,
           easyDaysPercentages: const [0, 0, 0.5, 0.5, 0.5, 0.5, 1],
+          learnSteps: const [2, 15],
+          newCardInsertOrder: 1,
           fsrsReschedule: true,
         ),
         throwsA(isA<SqliteException>()),

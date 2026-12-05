@@ -68,6 +68,8 @@ void main() {
               deckDesiredRetention,
               fsrsReschedule,
               easyDaysPercentages,
+              learnSteps,
+              newCardInsertOrder,
             }) async {},
             onSaveAndOptimize:
                 (
@@ -81,6 +83,8 @@ void main() {
                   deckDesiredRetention,
                   fsrsReschedule,
                   easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
                   required onProgress,
                   required shouldAbort,
                 }) async {
@@ -134,6 +138,8 @@ void main() {
               deckDesiredRetention,
               fsrsReschedule,
               easyDaysPercentages,
+              learnSteps,
+              newCardInsertOrder,
             }) async {},
             onSaveAndOptimize:
                 (
@@ -147,6 +153,8 @@ void main() {
                   deckDesiredRetention,
                   fsrsReschedule,
                   easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
                   required onProgress,
                   required shouldAbort,
                 }) async {
@@ -210,6 +218,8 @@ void main() {
                     deckDesiredRetention,
                     fsrsReschedule,
                     easyDaysPercentages,
+                    learnSteps,
+                    newCardInsertOrder,
                   }) async {
                     savedSearch = fsrsParamSearch;
                   },
@@ -287,6 +297,8 @@ void main() {
                       deckDesiredRetention,
                       fsrsReschedule,
                       easyDaysPercentages,
+                      learnSteps,
+                      newCardInsertOrder,
                     }) async {},
                     onOptimize:
                         ({required onProgress, required shouldAbort}) async {
@@ -412,6 +424,8 @@ void main() {
                   deckDesiredRetention,
                   fsrsReschedule,
                   easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
                 }) async {
                   saveCalls++;
                 },
@@ -470,6 +484,8 @@ void main() {
                   deckDesiredRetention,
                   fsrsReschedule,
                   easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
                 }) async {
                   saveCount++;
                 },
@@ -537,6 +553,8 @@ void main() {
                     deckDesiredRetention,
                     fsrsReschedule,
                     easyDaysPercentages,
+                    learnSteps,
+                    newCardInsertOrder,
                   }) async {
                     savedRetention = desiredRetention;
                   },
@@ -620,6 +638,8 @@ void main() {
                     deckDesiredRetention,
                     fsrsReschedule,
                     easyDaysPercentages,
+                    learnSteps,
+                    newCardInsertOrder,
                   }) async {
                     saveCalls++;
                   },
@@ -689,6 +709,8 @@ void main() {
                   deckDesiredRetention,
                   fsrsReschedule,
                   easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
                 }) async {
                   saveCalls++;
                   savedSharedRetention = desiredRetention;
@@ -765,6 +787,8 @@ void main() {
                 deckDesiredRetention,
                 fsrsReschedule,
                 easyDaysPercentages,
+                learnSteps,
+                newCardInsertOrder,
               }) async {},
             ),
           ),
@@ -819,6 +843,8 @@ void main() {
               deckDesiredRetention,
               fsrsReschedule,
               easyDaysPercentages,
+              learnSteps,
+              newCardInsertOrder,
             }) async => saved = fsrsParameters,
             onComputeFsrsParameters: ({
               required onProgress,
@@ -925,6 +951,8 @@ void main() {
                 deckDesiredRetention,
                 fsrsReschedule,
                 easyDaysPercentages,
+                learnSteps,
+                newCardInsertOrder,
               }) async => saveCalls++,
               onComputeFsrsParameters: ({
                 required onProgress,
@@ -1001,6 +1029,8 @@ void main() {
               deckDesiredRetention,
               fsrsReschedule,
               easyDaysPercentages,
+              learnSteps,
+              newCardInsertOrder,
             }) async => saveCalls++,
             onFsrsHealthCheckChanged: (_) async => preferenceCalls++,
             onComputeFsrsParameters: ({
@@ -1064,6 +1094,8 @@ void main() {
                     deckDesiredRetention,
                     fsrsReschedule,
                     easyDaysPercentages,
+                    learnSteps,
+                    newCardInsertOrder,
                   }) async {
                     deckOptionWrites++;
                   },
@@ -1140,6 +1172,8 @@ void main() {
                 deckDesiredRetention,
                 fsrsReschedule,
                 easyDaysPercentages,
+                learnSteps,
+                newCardInsertOrder,
               }) async {},
               onFsrsHealthCheckChanged: (_) => pendingWrite.future,
             ),
@@ -1203,6 +1237,8 @@ void main() {
                   deckDesiredRetention,
                   fsrsReschedule,
                   easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
                 }) async {
                   saves++;
                   saved = autoAdvance;
@@ -1311,6 +1347,8 @@ void main() {
                         deckDesiredRetention,
                         fsrsReschedule,
                         easyDaysPercentages,
+                        learnSteps,
+                        newCardInsertOrder,
                       }) async {
                         if (fail) throw StateError('write failed');
                         newLimit = newPerDay;
@@ -1441,6 +1479,8 @@ void main() {
                     deckDesiredRetention,
                     fsrsReschedule,
                     easyDaysPercentages,
+                    learnSteps,
+                    newCardInsertOrder,
                   }) async {},
                   onOptimize:
                       ({required onProgress, required shouldAbort}) async {
@@ -1532,6 +1572,8 @@ void main() {
               deckDesiredRetention,
               fsrsReschedule,
               easyDaysPercentages,
+              learnSteps,
+              newCardInsertOrder,
             }) async {},
             onOptimize: ({required onProgress, required shouldAbort}) async {
               throw StateError('optimizer failed');
@@ -1596,6 +1638,8 @@ void main() {
                   deckDesiredRetention,
                   fsrsReschedule,
                   easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
                 }) async {
                   saveCalls++;
                   persisted = fsrsParameters;
@@ -1623,7 +1667,14 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('deck-new-limit')), '32');
     await tester.pump();
     expect(tester.widget<TextButton>(compute).onPressed, isNotNull);
-    await tester.ensureVisible(compute);
+    await tester.drag(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(SingleChildScrollView),
+      ),
+      const Offset(0, -360),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(compute);
     await tester.pumpAndSettle();
     expect(find.textContaining('1.2346'), findsOneWidget);
@@ -1703,6 +1754,8 @@ void main() {
               deckDesiredRetention,
               fsrsReschedule,
               easyDaysPercentages,
+              learnSteps,
+              newCardInsertOrder,
             }) async {},
             onComputeFsrsParameters:
                 ({required onProgress, required shouldAbort}) async {
@@ -1773,6 +1826,8 @@ void main() {
               deckDesiredRetention,
               fsrsReschedule,
               easyDaysPercentages,
+              learnSteps,
+              newCardInsertOrder,
             }) async {},
             onOptimize: ({required onProgress, required shouldAbort}) async {
               allPresetOptimizeCalls++;
@@ -1891,6 +1946,8 @@ void main() {
               deckDesiredRetention,
               fsrsReschedule,
               easyDaysPercentages,
+              learnSteps,
+              newCardInsertOrder,
             }) async => saveCalls++,
             onComputeFsrsParameters: ({
               required onProgress,
@@ -1951,6 +2008,8 @@ void main() {
               deckDesiredRetention,
               fsrsReschedule,
               easyDaysPercentages,
+              learnSteps,
+              newCardInsertOrder,
             }) async => saveCalls++,
             onSaved: () => savedCallbacks++,
             onComputeFsrsParameters: ({
@@ -2019,6 +2078,8 @@ void main() {
                     deckDesiredRetention,
                     fsrsReschedule,
                     easyDaysPercentages,
+                    learnSteps,
+                    newCardInsertOrder,
                   }) async {
                     savedChoices.add(fsrsReschedule ?? false);
                     if (desiredRetention != null) retention = desiredRetention;
@@ -2094,6 +2155,8 @@ void main() {
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
                   fsrsReschedule,
                 }) async {
                   savedEasyDays = easyDaysPercentages;
@@ -2140,6 +2203,344 @@ void main() {
     expect(savedEasyDays, [0, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]);
   });
 
+  testWidgets('learning steps and new-card order are guarded drafts', (
+    tester,
+  ) async {
+    List<double>? savedSteps;
+    int? savedOrder;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Steps',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            initialLearnSteps: const [1, 10],
+            initialDefaultLearnSteps: const [1, 10],
+            onSave:
+                (
+                  _,
+                  _,
+                  _, {
+                  fsrsParameters,
+                  fsrsParamSearch,
+                  desiredRetention,
+                  updateDeckDesiredRetention,
+                  deckDesiredRetention,
+                  fsrsReschedule,
+                  easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
+                }) async {
+                  savedSteps = learnSteps;
+                  savedOrder = newCardInsertOrder;
+                },
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('deck-learning-steps')),
+      '30s 2m 3h',
+    );
+    final order = find.byKey(const ValueKey('deck-new-card-insert-order'));
+    await tester.ensureVisible(order);
+    await tester.tap(order);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Random').last);
+    await tester.pumpAndSettle();
+    final save = find.widgetWithText(FilledButton, 'Save');
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(savedSteps, [0.5, 2, 180]);
+    expect(savedOrder, 1);
+  });
+
+  testWidgets('unknown insertion order can be explicitly replaced with DUE', (
+    tester,
+  ) async {
+    int? savedOrder;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Unknown order',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            initialNewCardInsertOrder: 99,
+            onSave:
+                (
+                  _,
+                  _,
+                  _, {
+                  fsrsParameters,
+                  fsrsParamSearch,
+                  desiredRetention,
+                  updateDeckDesiredRetention,
+                  deckDesiredRetention,
+                  fsrsReschedule,
+                  easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
+                }) async {
+                  savedOrder = newCardInsertOrder;
+                },
+          ),
+        ),
+      ),
+    );
+    expect(
+      find.text(
+        'Unrecognized saved order (99); it will be kept until changed.',
+      ),
+      findsOneWidget,
+    );
+    final order = find.byKey(const ValueKey('deck-new-card-insert-order'));
+    await tester.ensureVisible(order);
+    await tester.tap(order);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sequential (oldest cards first)').last);
+    await tester.pumpAndSettle();
+    final save = find.widgetWithText(FilledButton, 'Save');
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(savedOrder, 0);
+  });
+
+  testWidgets('save-and-optimize uses the last saved insertion order', (
+    tester,
+  ) async {
+    int? savedOrder;
+    int? optimizedOrder;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Order flow',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            onSave:
+                (
+                  _,
+                  _,
+                  _, {
+                  fsrsParameters,
+                  fsrsParamSearch,
+                  desiredRetention,
+                  updateDeckDesiredRetention,
+                  deckDesiredRetention,
+                  fsrsReschedule,
+                  easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
+                }) async {
+                  savedOrder = newCardInsertOrder;
+                },
+            onSaveAndOptimize:
+                (
+                  _,
+                  _,
+                  _, {
+                  fsrsParameters,
+                  fsrsParamSearch,
+                  desiredRetention,
+                  updateDeckDesiredRetention,
+                  deckDesiredRetention,
+                  fsrsReschedule,
+                  easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
+                  required onProgress,
+                  required shouldAbort,
+                }) async {
+                  optimizedOrder = newCardInsertOrder;
+                },
+          ),
+        ),
+      ),
+    );
+    final order = find.byKey(const ValueKey('deck-new-card-insert-order'));
+    await tester.ensureVisible(order);
+    await tester.tap(order);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Random').last);
+    await tester.pumpAndSettle();
+    final save = find.widgetWithText(FilledButton, 'Save');
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(savedOrder, 1);
+
+    await tester.ensureVisible(order);
+    await tester.tap(order);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sequential (oldest cards first)').last);
+    await tester.pumpAndSettle();
+    final optimize = find.byKey(const ValueKey('deck-fsrs-save-optimize-all'));
+    await tester.ensureVisible(optimize);
+    await tester.pumpAndSettle();
+    await tester.tap(optimize);
+    await tester.pumpAndSettle();
+    expect(optimizedOrder, 0);
+  });
+
+  testWidgets('discarding new-card drafts does not save them', (tester) async {
+    var saveCalls = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Discard new-card options',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            onSave:
+                (
+                  _,
+                  _,
+                  _, {
+                  fsrsParameters,
+                  fsrsParamSearch,
+                  desiredRetention,
+                  updateDeckDesiredRetention,
+                  deckDesiredRetention,
+                  fsrsReschedule,
+                  easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
+                }) async {
+                  saveCalls++;
+                },
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('deck-learning-steps')),
+      '2m 12m',
+    );
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(saveCalls, 0);
+    expect(find.byType(DeckOptionsEditor), findsNothing);
+  });
+
+  testWidgets('learning-step warnings use Core interval boundaries', (
+    tester,
+  ) async {
+    Widget editor({required bool fsrsEnabled}) => MaterialApp(
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: DeckOptionsEditor(
+          deckName: 'Warnings',
+          initialNewPerDay: 20,
+          initialReviewsPerDay: 200,
+          initialAutoAdvance: _autoAdvance,
+          initialFsrsEnabled: fsrsEnabled,
+          initialGraduatingIntervalGood: 1,
+          onSave: (
+            _,
+            _,
+            _, {
+            fsrsParameters,
+            fsrsParamSearch,
+            desiredRetention,
+            updateDeckDesiredRetention,
+            deckDesiredRetention,
+            fsrsReschedule,
+            easyDaysPercentages,
+            learnSteps,
+            newCardInsertOrder,
+          }) async {},
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(editor(fsrsEnabled: false));
+    await tester.enterText(
+      find.byKey(const ValueKey('deck-learning-steps')),
+      '1d',
+    );
+    await tester.pump();
+    expect(
+      find.text(
+        'The graduating interval should be longer than the final learning step.',
+      ),
+      findsNothing,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('deck-learning-steps')),
+      '2d',
+    );
+    await tester.pump();
+    expect(
+      find.text(
+        'The graduating interval should be longer than the final learning step.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(editor(fsrsEnabled: true));
+    await tester.enterText(
+      find.byKey(const ValueKey('deck-learning-steps')),
+      '1d',
+    );
+    await tester.pump();
+    expect(
+      find.text(
+        'With FSRS enabled, learning steps of one day or longer are not recommended.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('discard drops Easy Days draft changes', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -2166,6 +2567,8 @@ void main() {
               updateDeckDesiredRetention,
               deckDesiredRetention,
               easyDaysPercentages,
+              learnSteps,
+              newCardInsertOrder,
               fsrsReschedule,
             }) async {},
           ),

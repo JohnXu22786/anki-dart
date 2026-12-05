@@ -174,6 +174,112 @@ void main() {
   );
 
   test(
+    'learning steps and insertion order update only the selected preset and undo together',
+    () async {
+      final deckId = Int64.parseInt('9007199254740995');
+      final configId = storage.decks.getDeck(deckId)!.configId!;
+      final before = storage.deckConfigs.getDeckConfig(configId)!;
+      final unrelatedId = Int64(41);
+      storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
+        DeckConfig(
+          id: unrelatedId,
+          name: 'Unrelated',
+          inner: DeckConfig.defaults().inner,
+        ),
+      );
+      final unrelatedBefore = storage.deckConfigs.getDeckConfig(unrelatedId)!;
+      final steps = <double>[0.5, 2, 180];
+
+      await storage.updateDeckOptions(
+        deckId,
+        newPerDay: before.inner.newPerDay,
+        reviewsPerDay: before.inner.reviewsPerDay,
+        questionActionCode: before.inner.questionAction.value,
+        answerActionCode: before.inner.answerAction.value,
+        secondsToShowQuestion: before.inner.secondsToShowQuestion,
+        secondsToShowAnswer: before.inner.secondsToShowAnswer,
+        waitForAudio: before.inner.waitForAudio,
+        learnSteps: steps,
+        newCardInsertOrder: 1,
+      );
+
+      final saved = storage.deckConfigs.getDeckConfig(configId)!;
+      expect(saved.inner.learnSteps, steps);
+      expect(saved.inner.newCardInsertOrder.value, 1);
+      expect(saved.inner.buryNew, before.inner.buryNew);
+      expect(
+        storage.deckConfigs
+            .getDeckConfig(unrelatedId)!
+            .toProto()
+            .writeToBuffer(),
+        unrelatedBefore.toProto().writeToBuffer(),
+      );
+      await storage.undoLastCollectionOperation();
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.toProto().writeToBuffer(),
+        before.toProto().writeToBuffer(),
+      );
+      await storage.redoLastCollectionOperation();
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.inner.learnSteps,
+        steps,
+      );
+      expect(
+        storage.deckConfigs
+            .getDeckConfig(configId)!
+            .inner
+            .newCardInsertOrder
+            .value,
+        1,
+      );
+    },
+  );
+
+  test(
+    'untouched unknown insertion-order values survive option saves',
+    () async {
+      final deckId = Int64.parseInt('9007199254740995');
+      final configId = storage.decks.getDeck(deckId)!.configId!;
+      final config = storage.deckConfigs.getDeckConfig(configId)!;
+      config.inner.clearNewCardInsertOrder();
+      config.inner.mergeFromBuffer(const [0xa0, 0x01, 0x63]);
+      storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(config);
+      final before = storage.deckConfigs.getDeckConfig(configId)!;
+
+      await storage.updateDeckOptions(
+        deckId,
+        newPerDay: before.inner.newPerDay + 1,
+        reviewsPerDay: before.inner.reviewsPerDay,
+        questionActionCode: before.inner.questionAction.value,
+        answerActionCode: before.inner.answerAction.value,
+        secondsToShowQuestion: before.inner.secondsToShowQuestion,
+        secondsToShowAnswer: before.inner.secondsToShowAnswer,
+        waitForAudio: before.inner.waitForAudio,
+      );
+
+      final saved = storage.deckConfigs.getDeckConfig(configId)!;
+      expect(saved.inner.writeToBuffer(), containsAll([0xa0, 0x01, 0x63]));
+      expect(saved.inner.newPerDay, before.inner.newPerDay + 1);
+
+      await storage.updateDeckOptions(
+        deckId,
+        newPerDay: saved.inner.newPerDay,
+        reviewsPerDay: saved.inner.reviewsPerDay,
+        questionActionCode: before.inner.questionAction.value,
+        answerActionCode: before.inner.answerAction.value,
+        secondsToShowQuestion: before.inner.secondsToShowQuestion,
+        secondsToShowAnswer: before.inner.secondsToShowAnswer,
+        waitForAudio: before.inner.waitForAudio,
+        newCardInsertOrder: 0,
+      );
+      final replaced = storage.deckConfigs.getDeckConfig(configId)!;
+      expect(replaced.inner.unknownFields.getField(20), isNull);
+      expect(replaced.inner.hasNewCardInsertOrder(), isTrue);
+      expect(replaced.inner.newCardInsertOrder.value, 0);
+    },
+  );
+
+  test(
     'deck options save computed FSRS parameters with undo and redo',
     () async {
       final deckId = Int64.parseInt('9007199254740995');

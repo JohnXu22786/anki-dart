@@ -456,6 +456,42 @@ class AppLocalizationsEn extends AppLocalizations {
       'Rescheduling adds a review entry to each affected card and may make many cards due. Use sparingly.';
 
   @override
+  String get deckOptionsLearningStepsTitle => 'Learning steps';
+
+  @override
+  String get deckOptionsLearningStepsDescription =>
+      'Set the wait times for new cards while they are being learned. Use s for seconds, m for minutes, h for hours, and d for days.';
+
+  @override
+  String get deckOptionsLearningStepsRevert => 'Restore default learning steps';
+
+  @override
+  String get deckOptionsLearningStepsAboveGraduating =>
+      'The graduating interval should be longer than the final learning step.';
+
+  @override
+  String get deckOptionsLearningStepsTooLargeForFsrs =>
+      'With FSRS enabled, learning steps of one day or longer are not recommended.';
+
+  @override
+  String get deckOptionsNewCardOrderTitle => 'New-card insertion order';
+
+  @override
+  String get deckOptionsNewCardOrderDue => 'Sequential (oldest cards first)';
+
+  @override
+  String get deckOptionsNewCardOrderRandom => 'Random';
+
+  @override
+  String get deckOptionsNewCardOrderRandomWarning =>
+      'Random insertion can conflict with the v3 scheduler. Sequential order is recommended.';
+
+  @override
+  String deckOptionsNewCardOrderUnknown(int code) {
+    return 'Unrecognized saved order ($code); it will be kept until changed.';
+  }
+
+  @override
   String get deckOptionsEasyDaysTitle => 'Easy Days';
 
   @override

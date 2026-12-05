@@ -8,6 +8,14 @@ provides pinned stored card and note reads, card and note row mutations, and
 source-compatible first-create callbacks using shared models from
 `anki_backend_models`.
 
+`CollectionSqliteStorage.evaluateFsrsParametersLegacy()` captures collection
+timing once, prepares histories from the caller's card search and cutoff, and
+evaluates the supplied 21 FSRS values without writing collection state. Null
+and empty searches use Core's whole-collection path, including revlogs for
+deleted cards. Its progress callback receives Core-shaped item counts and the
+fixed retained review count; returning `false` cancels with
+`FsrsTrainingInterrupted`.
+
 ## Portable package I/O boundary
 
 `CollectionSqliteStorage.createSnapshot()` flushes pending driver writes, rejects

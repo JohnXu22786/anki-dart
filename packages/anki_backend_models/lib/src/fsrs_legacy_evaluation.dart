@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -19,8 +20,10 @@ class FsrsEvaluationProgress {
 
 /// Metrics returned by the pure FSRS 5.2.0 legacy parameter evaluator.
 class FsrsLegacyEvaluationMetrics {
-  const FsrsLegacyEvaluationMetrics(
-      {required this.logLoss, required this.rmseBins});
+  const FsrsLegacyEvaluationMetrics({
+    required this.logLoss,
+    required this.rmseBins,
+  });
 
   /// Weighted binary cross entropy using Burn's `Reduction::Auto`.
   final double logLoss;
@@ -50,56 +53,88 @@ FsrsLegacyEvaluationMetrics evaluateFsrsParametersLegacy(
   List<double> parameters, {
   bool Function(FsrsEvaluationProgress progress)? onProgress,
 }) {
-  if (parameters.length != 21) {
-    throw ArgumentError.value(
-      parameters.length,
-      'parameters.length',
-      'must contain exactly 21 FSRS training values',
-    );
+  final evaluator = _FsrsLegacyEvaluator(items, parameters);
+  for (var start = 0; start < items.length; start += 512) {
+    evaluator.evaluateChunk(start, math.min(start + 512, items.length));
+    evaluator.publishProgress(onProgress);
   }
-  final parameterStorage = Float32List(1);
-  for (var index = 0; index < parameters.length; index++) {
-    parameterStorage[0] = parameters[index];
-    if (!parameters[index].isFinite || !parameterStorage[0].isFinite) {
+  return evaluator.finish();
+}
+
+/// Asynchronously evaluates prepared histories using the same predictions and
+/// metric arithmetic as [evaluateFsrsParametersLegacy]. It yields to the event
+/// loop after each reported 512-item chunk so collection/UI work can run.
+Future<FsrsLegacyEvaluationMetrics> evaluateFsrsParametersLegacyAsync(
+  List<FsrsTrainingItem> items,
+  List<double> parameters, {
+  bool Function(FsrsEvaluationProgress progress)? onProgress,
+}) async {
+  final evaluator = _FsrsLegacyEvaluator(items, parameters);
+  for (var start = 0; start < items.length; start += 512) {
+    evaluator.evaluateChunk(start, math.min(start + 512, items.length));
+    evaluator.publishProgress(onProgress);
+    await Future<void>.delayed(Duration.zero);
+  }
+  return evaluator.finish();
+}
+
+final class _FsrsLegacyEvaluator {
+  _FsrsLegacyEvaluator(List<FsrsTrainingItem> items, List<double> parameters)
+      : _items = items {
+    if (parameters.length != 21) {
       throw ArgumentError.value(
-        parameters[index],
-        'parameters[$index]',
-        'must be finite as a Float32 value',
+        parameters.length,
+        'parameters.length',
+        'must contain exactly 21 FSRS training values',
       );
     }
+    final parameterStorage = Float32List(1);
+    for (var index = 0; index < parameters.length; index++) {
+      parameterStorage[0] = parameters[index];
+      if (!parameters[index].isFinite || !parameterStorage[0].isFinite) {
+        throw ArgumentError.value(
+          parameters[index],
+          'parameters[$index]',
+          'must be finite as a Float32 value',
+        );
+      }
+    }
+    if (items.isEmpty) throw const FsrsEvaluationNotEnoughData();
+
+    // FSRS::new uses the default ModelConfig: one relearning step and short-term
+    // stability disabled, so inference clips this exact model vector first.
+    _clippedParameters = clipFsrsParameters(
+      parameters,
+      numRelearningSteps: 1,
+      enableShortTerm: false,
+    );
+    _weightedItems = weightFsrsTrainingItemsByRecency(items);
   }
-  if (items.isEmpty) throw const FsrsEvaluationNotEnoughData();
 
-  // FSRS::new uses the default ModelConfig: one relearning step and short-term
-  // stability disabled, so inference clips this exact model vector first.
-  final clippedParameters = clipFsrsParameters(
-    parameters,
-    numRelearningSteps: 1,
-    enableShortTerm: false,
-  );
-  final weightedItems = weightFsrsTrainingItemsByRecency(items);
-  final predicted = <double>[];
-  final labels = <double>[];
-  final weights = <double>[];
-  final bins = <(int, int, int), _FsrsEvaluationBin>{};
-  var current = 0;
+  final List<FsrsTrainingItem> _items;
+  late final List<double> _clippedParameters;
+  late final List<WeightedFsrsTrainingItem> _weightedItems;
+  final List<double> _predicted = [];
+  final List<double> _labels = [];
+  final List<double> _weights = [];
+  final Map<(int, int, int), _FsrsEvaluationBin> _bins = {};
+  var _current = 0;
 
-  for (var start = 0; start < weightedItems.length; start += 512) {
-    final end = math.min(start + 512, weightedItems.length);
-    final chunk = weightedItems.sublist(start, end);
+  void evaluateChunk(int start, int end) {
+    final chunk = _weightedItems.sublist(start, end);
     final batch = packFsrsTrainingBatch(chunk);
     final chunkPredictions = predictFsrsTrainingBatchRetrievability(
       batch,
-      clippedParameters,
+      _clippedParameters,
     );
-    predicted.addAll(chunkPredictions);
-    labels.addAll(batch.labels.map((label) => label.toDouble()));
-    weights.addAll(batch.weights);
+    _predicted.addAll(chunkPredictions);
+    _labels.addAll(batch.labels.map((label) => label.toDouble()));
+    _weights.addAll(batch.weights);
 
     for (var index = 0; index < chunk.length; index++) {
       final weightedItem = chunk[index];
       final key = _rMatrixIndex(weightedItem.item);
-      final bin = bins.putIfAbsent(key, _FsrsEvaluationBin.new);
+      final bin = _bins.putIfAbsent(key, _FsrsEvaluationBin.new);
       bin.add(
         chunkPredictions[index],
         batch.labels[index],
@@ -107,41 +142,50 @@ FsrsLegacyEvaluationMetrics evaluateFsrsParametersLegacy(
       );
     }
 
-    current += chunk.length;
-    final progress =
-        FsrsEvaluationProgress(current: current, total: items.length);
+    _current += chunk.length;
+  }
+
+  void publishProgress(
+    bool Function(FsrsEvaluationProgress progress)? onProgress,
+  ) {
+    final progress = FsrsEvaluationProgress(
+      current: _current,
+      total: _items.length,
+    );
     if (onProgress != null && !onProgress(progress)) {
       throw const FsrsTrainingInterrupted();
     }
   }
 
-  final storage = Float32List(1);
-  double f32(double value) {
-    storage[0] = value;
-    return storage[0];
-  }
+  FsrsLegacyEvaluationMetrics finish() {
+    final storage = Float32List(1);
+    double f32(double value) {
+      storage[0] = value;
+      return storage[0];
+    }
 
-  var weightedSquaredError = 0.0;
-  var totalBinWeight = 0.0;
-  for (final bin in bins.values) {
-    final predictedRecall = f32(bin.predicted / bin.count);
-    final actualRecall = f32(bin.actual / bin.count);
-    final error = f32(predictedRecall - actualRecall);
-    final squaredError = f32(error * error);
-    weightedSquaredError = f32(
-      weightedSquaredError + f32(squaredError * bin.weight),
+    var weightedSquaredError = 0.0;
+    var totalBinWeight = 0.0;
+    for (final bin in _bins.values) {
+      final predictedRecall = f32(bin.predicted / bin.count);
+      final actualRecall = f32(bin.actual / bin.count);
+      final error = f32(predictedRecall - actualRecall);
+      final squaredError = f32(error * error);
+      weightedSquaredError = f32(
+        weightedSquaredError + f32(squaredError * bin.weight),
+      );
+      totalBinWeight = f32(totalBinWeight + bin.weight);
+    }
+    final meanSquaredError = f32(weightedSquaredError / totalBinWeight);
+    final rmseBins = f32(math.sqrt(meanSquaredError));
+    final logLoss = calculateFsrsBinaryCrossEntropy(
+      _predicted,
+      _labels,
+      _weights,
+      reduction: FsrsBceReduction.auto,
     );
-    totalBinWeight = f32(totalBinWeight + bin.weight);
+    return FsrsLegacyEvaluationMetrics(logLoss: logLoss, rmseBins: rmseBins);
   }
-  final meanSquaredError = f32(weightedSquaredError / totalBinWeight);
-  final rmseBins = f32(math.sqrt(meanSquaredError));
-  final logLoss = calculateFsrsBinaryCrossEntropy(
-    predicted,
-    labels,
-    weights,
-    reduction: FsrsBceReduction.auto,
-  );
-  return FsrsLegacyEvaluationMetrics(logLoss: logLoss, rmseBins: rmseBins);
 }
 
 (int, int, int) _rMatrixIndex(FsrsTrainingItem item) {

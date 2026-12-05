@@ -103,6 +103,17 @@ final class FsrsCurrentPresetParametersResult {
   final FsrsTrainingProgress progress;
 }
 
+/// Metrics and retained review count from read-only legacy parameter evaluation.
+final class FsrsLegacyCollectionEvaluationResult {
+  const FsrsLegacyCollectionEvaluationResult({
+    required this.metrics,
+    required this.reviewCount,
+  });
+
+  final FsrsLegacyEvaluationMetrics metrics;
+  final int reviewCount;
+}
+
 int _wrapInt32(int value) {
   final wrapped = value & 0xffffffff;
   return wrapped >= 0x80000000 ? wrapped - 0x100000000 : wrapped;
@@ -2574,6 +2585,85 @@ INSERT OR REPLACE INTO cards (
       revlogsByCard: revlogsByCard,
       nextDayAt: nextDayAt,
       ignoreRevlogsBefore: ignoreRevlogsBefore,
+    );
+  }
+
+  /// Evaluates current FSRS parameters against histories selected by [search].
+  ///
+  /// A null or empty search denotes Core's whole-collection fast path, which
+  /// includes revlogs whose cards have been deleted. A non-empty search uses
+  /// the collection search planner and includes histories only for matching
+  /// cards. The operation captures timing once and does not mutate storage.
+  Future<FsrsLegacyCollectionEvaluationResult> evaluateFsrsParametersLegacy({
+    required String? search,
+    required Int64 ignoreRevlogsBefore,
+    required List<double> parameters,
+    DateTime? now,
+    bool Function(FsrsTrainingProgress progress)? onProgress,
+  }) async {
+    final capturedNow = now ?? DateTime.now();
+    final timing = timingTodayForNow(now: capturedNow);
+    final isWholeCollection = search == null || search.trim().isEmpty;
+    Set<Int64>? selectedCardIds;
+    if (!isWholeCollection) {
+      final searchTiming = SearchSqlTiming(
+        daysElapsed: timing.daysElapsed,
+        now: BigInt.from(timing.now),
+        learnAheadSecs: _readSearchIntConfig(
+          'collapseTime',
+          defaultValue: 1200,
+        ),
+        nextDayAt: BigInt.from(timing.nextDayAt),
+      );
+      final searchContext = await _fsrsSimulatorSearchContext([search]);
+      selectedCardIds = (await _searchCardIds(
+        search,
+        searchTiming: searchTiming,
+        deckIdsByPreset: searchContext.deckIdsByPreset,
+        deckIdsWithChildren: searchContext.deckIdsWithChildren,
+        currentDeckName: searchContext.currentDeckName,
+        regexFieldsByNotetype: searchContext.regexFieldsByNotetype,
+        normalizeNoteText: searchContext.normalizeNoteText,
+        textSearchContext: searchContext.textSearchContext,
+        fieldSearchContext: searchContext.fieldSearchContext,
+        duplicatesContext: searchContext.duplicatesContext,
+      )).map((id) => Int64.parseInt(id.toString())).toSet();
+    }
+    final revlogsByCard = <Int64, List<RevlogEntry>>{};
+    final revlogs = selectedCardIds == null
+        ? _revlogStorage.getAllRevlogEntriesInCardOrder()
+        : _revlogStorage.getRevlogEntriesForCardsInCardOrder(selectedCardIds);
+    for (final entry in revlogs) {
+      (revlogsByCard[entry.cardId] ??= <RevlogEntry>[]).add(entry);
+    }
+    final trainingItems = computeFsrsTrainingItems(
+      revlogsByCard: revlogsByCard.values.toList(growable: false),
+      nextDayAt: TimestampSecs(timing.nextDayAt),
+      ignoreRevlogsBefore: ignoreRevlogsBefore,
+    );
+    final metrics = await evaluateFsrsParametersLegacyAsync(
+      trainingItems.items,
+      parameters,
+      onProgress: (progress) =>
+          onProgress?.call(
+            FsrsTrainingProgress(
+              splits: [
+                FsrsTrainingSplitProgress(
+                  epoch: 1,
+                  epochTotal: 1,
+                  itemsProcessed: progress.current,
+                  itemsTotal: progress.total,
+                ),
+              ],
+              finished: progress.current == progress.total,
+              reviews: trainingItems.reviewCount,
+            ),
+          ) ??
+          true,
+    );
+    return FsrsLegacyCollectionEvaluationResult(
+      metrics: metrics,
+      reviewCount: trainingItems.reviewCount,
     );
   }
 

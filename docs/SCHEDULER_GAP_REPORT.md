@@ -2315,3 +2315,20 @@ This behavior was audited against `FsrsOptions.svelte` and
 tool. The implementation is independent and copies no upstream UI or
 implementation code. The rescheduling toggle, simulator, and optimizer
 progress UI remain open gaps.
+
+### Unit 240 — pure Core FSRS rescheduler
+
+`anki_backend_models.FsrsRescheduler` accepts explicit scheduler timing,
+per-config due-day buckets, due-today backlog, reviewed-today counts, and
+parsed seven-day easy-day settings. It mirrors Core's incremental count update
+when a card moves between due days, then projects the constrained fuzz window
+against elapsed days, computes source-compatible future/today review counts
+and local weekdays, and composes the existing easy-day, interval-weight, and
+seeded-selection helpers. Constructor inputs are copied and count snapshots are
+immutable. Core source hashes and AGPL attribution are recorded in the model
+package manifests.
+
+This unit does not query collection storage, read cards or revlogs, recalculate
+FSRS memory state, persist due changes or rescheduling logs, orchestrate
+progress/cancellation/undo, or expose the Deck Options toggle. Those remain
+separate integration work.

@@ -34,6 +34,13 @@ answer/reviewer UI, and full cross-platform review integration remain outside
 this model package. `LoadBalancerCache.addCard()` and `removeCard()` update
 only the in-memory day buckets, matching Core's cache bookkeeping.
 
+`FsrsRescheduler` accepts caller-supplied timing, per-config daily due counts,
+today backlog/review counts, and parsed easy-day settings. It incrementally
+updates moved-card due counts and selects deterministic FSRS reschedule
+intervals through the shared constrained-fuzz, weekday, easy-day, weight, and
+seeded-selection helpers. It does not read storage, update FSRS memory state,
+or persist rescheduled cards.
+
 Pinned Anki Core source digests and license attribution are recorded in
 `SOURCE.sha256` and `NOTICE.md`.
 

@@ -546,6 +546,7 @@ final class CollectionDeckPickerRepository
             ? config.inner.waitForAudio
             : DeckConfig.defaults().inner.waitForAudio,
       ),
+      desiredRetention: config.inner.desiredRetention,
     );
   }
 
@@ -627,6 +628,7 @@ final class CollectionDeckPickerRepository
     required int reviewsPerDay,
     required DeckAutoAdvanceOptions autoAdvance,
     List<double>? fsrsParameters,
+    double? desiredRetention,
   }) => _storage.updateDeckOptions(
     deck.exactId ?? Int64(deck.id),
     newPerDay: newPerDay,
@@ -637,6 +639,7 @@ final class CollectionDeckPickerRepository
     secondsToShowAnswer: autoAdvance.secondsToShowAnswer,
     waitForAudio: autoAdvance.waitForAudio,
     fsrsParameters: fsrsParameters,
+    desiredRetention: desiredRetention,
   );
 
   @override

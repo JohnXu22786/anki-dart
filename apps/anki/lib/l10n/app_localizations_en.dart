@@ -446,6 +446,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deckOptionsReviewLimit => 'Review cards per day';
 
   @override
+  String get deckOptionsFsrsDesiredRetention => 'Desired retention';
+
+  @override
+  String get deckOptionsFsrsDesiredRetentionInvalid =>
+      'Enter a desired retention between 70% and 99%.';
+
+  @override
   String get deckOptionsSaved => 'Deck options saved';
 
   @override

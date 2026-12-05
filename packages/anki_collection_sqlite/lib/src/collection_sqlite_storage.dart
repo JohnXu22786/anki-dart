@@ -55,6 +55,7 @@ part 'database_check.dart';
 const _preparedStatementCacheCapacity = 50;
 final _collectionUndoOperationZoneKey = Object();
 final _externalCollectionMutationZoneKey = Object();
+final _closeMigrationMutationZoneKey = Object();
 // Carries answerCard's snapshot through existing apply helpers to the
 // transaction's prepare check without changing their public signatures.
 final _answerCardExpectedSnapshotZoneKey = Object();
@@ -1849,7 +1850,8 @@ final class CollectionSqliteStorage
     FutureOr<T> Function() mutation,
   ) async {
     if (identical(Zone.current[_collectionUndoOperationZoneKey], this) ||
-        identical(Zone.current[_externalCollectionMutationZoneKey], this)) {
+        identical(Zone.current[_externalCollectionMutationZoneKey], this) ||
+        identical(Zone.current[_closeMigrationMutationZoneKey], this)) {
       return await mutation();
     }
     if (_closing || _connectionClosed || _closed) {
@@ -10361,10 +10363,13 @@ WHERE queue IN (-2, -3)
           if (callbacks == null) {
             throw ArgumentError.notNull('callbacks');
           }
-          await downgradeCollectionSchema(
-            this,
-            callbacks,
-            toVersion: desiredVersion,
+          await runZoned(
+            () => downgradeCollectionSchema(
+              this,
+              callbacks,
+              toVersion: desiredVersion,
+            ),
+            zoneValues: {_closeMigrationMutationZoneKey: this},
           );
           final journalMode = _database
               .select('pragma journal_mode = delete')

@@ -1719,207 +1719,216 @@ INSERT OR REPLACE INTO cards (
     bool reschedule = false,
   }) async {
     if (deckIds.isEmpty) return;
-
-    final capturedNow = now ?? DateTime.now();
-    final mtimeSecs = Int64(capturedNow.millisecondsSinceEpoch ~/ 1000);
-    final selectedDecks = <DeckId, (Deck, DeckConfig?)>{};
-    late bool fsrsEnabled;
-    late SchedTimingToday timing;
-    late List<Card> updatedCards;
-    late List<RevlogEntry> updatedRevlogs;
+    late ({List<Card> cards, List<RevlogEntry> revlogs}) update;
     await runUndoableCollectionOperation(
       label: 'Update FSRS memory state',
       operation: CollectionUndoOperation.custom,
       captureSqlChanges: true,
       prepare: () async {
-        fsrsEnabled = readCollectionConfig('fsrs') == true;
-        timing = timingTodayForNow(now: capturedNow);
-        updatedRevlogs = <RevlogEntry>[];
-        for (final deckId in deckIds) {
-          final deck = _deckStorage.getDeck(deckId);
-          if (deck == null) throw StateError('deck not found: $deckId');
-          final configId = deck.configId;
-          if (configId == null) {
-            throw StateError('normal deck required: $deckId');
-          }
-          final config = _deckConfigStorage.getDeckConfig(configId);
-          if (fsrsEnabled && config == null) {
-            throw StateError('missing deck configuration: $configId');
-          }
-          selectedDecks[deckId] = (deck, config);
-        }
-        final ids = deckIds.toList(growable: false);
-        final placeholders = List.filled(ids.length, '?').join(', ');
-        final rows = _database.select(
-          'SELECT id FROM cards WHERE did IN ($placeholders) '
-          'OR odid IN ($placeholders) ORDER BY id',
-          [...ids.map(_toSqlInt64), ...ids.map(_toSqlInt64)],
+        update = await _prepareFsrsMemoryStateForDecks(
+          deckIds,
+          now: now,
+          reschedule: reschedule,
         );
-        final storedCards = <Card>[];
-        for (final row in rows) {
-          final cardId = Int64(_requiredSigned(row['id'], 64, 'card id'));
-          final card = await getCard(cardId);
-          if (card != null) storedCards.add(card);
-        }
-        if (!fsrsEnabled) {
-          updatedCards = storedCards
-              .map(
-                (card) => _copyCardWithClearedFsrsData(
-                  card,
-                  mtimeSecs: mtimeSecs,
-                  usn: -1,
-                ),
-              )
-              .toList(growable: false);
-          return true;
-        }
-
-        final cardsWithHistory = storedCards
-            .where((card) => card.ctype != CardType.newCard)
-            .map((card) => card.id)
-            .toSet();
-        final revlogsByCard = <CardId, List<RevlogEntry>>{};
-        for (final entry in _revlogStorage.getAllRevlogEntriesInCardOrder()) {
-          if (cardsWithHistory.contains(entry.cardId)) {
-            (revlogsByCard[entry.cardId] ??= <RevlogEntry>[]).add(entry);
-          }
-        }
-        final cards = <Card>[];
-        final rescheduler =
-            reschedule && readCollectionConfig('loadBalancerEnabled') == true
-            ? await _fsrsReschedulerForTiming(timing, selectedDecks)
-            : null;
-        final lastRevlogInfo = reschedule
-            ? _lastFsrsRescheduleInfo(revlogsByCard.values)
-            : const <CardId, _LastFsrsRescheduleInfo>{};
-        for (final card in storedCards) {
-          // Filtered-deck cards use the selected normal deck recorded in odid.
-          final selectedDeckId = deckIds.contains(card.deckId)
-              ? card.deckId
-              : card.originalDeckId;
-          final (deck, config) = selectedDecks[selectedDeckId]!;
-          final selectedConfig = config!;
-          final memoryState = card.ctype == CardType.newCard
-              ? null
-              : computeFsrsMemoryState(
-                  revlogs: revlogsByCard[card.id] ?? const <RevlogEntry>[],
-                  nextDayAt: TimestampSecs(timing.nextDayAt),
-                  params: selectedConfig.fsrsParams,
-                  historicalRetention: selectedConfig.inner.historicalRetention,
-                  ignoreRevlogsBefore: _fsrsIgnoreRevlogsBefore(
-                    selectedConfig.inner.ignoreRevlogsBeforeDate,
-                  ),
-                );
-          var nextCard = _copyCardWithFsrsData(
-            card,
-            memoryState: memoryState,
-            desiredRetention: deck.effectiveDesiredRetention(
-              selectedConfig.inner,
-            ),
-            decay: fsrsDecayFromParams(selectedConfig.fsrsParams),
-            mtimeSecs: mtimeSecs,
-            usn: -1,
-          );
-          final lastReviewInfo = lastRevlogInfo[card.id];
-          if (reschedule &&
-              memoryState != null &&
-              card.ctype == CardType.review &&
-              card.queue != CardQueue.suspended &&
-              lastReviewInfo?.lastReviewedAt != null) {
-            final lastReviewedAt = lastReviewInfo!.lastReviewedAt!;
-            final daysElapsed = max(
-              (timing.nextDayAt - lastReviewedAt.toInt()) ~/ 86400,
-              0,
-            );
-            final targetInterval = computeFsrsNextInterval(
-              stability: memoryState.stability,
-              desiredRetention: nextCard.desiredRetention!,
-              params: selectedConfig.fsrsParams,
-            );
-            final maximumInterval = selectedConfig.inner.maximumReviewInterval;
-            final targetWholeDays = targetInterval.toInt();
-            final previousInterval = lastReviewInfo.previousInterval ?? 0;
-            final minimumInterval = targetWholeDays > previousInterval
-                ? previousInterval + 1
-                : 1;
-            final boundedMinimum = minimumInterval.clamp(1, maximumInterval);
-            final fuzzSeed = answerFuzzSeedForCardIdAndReps(
-              cardId: BigInt.parse(card.id.toString()),
-              reps: max(card.reps - 1, 0),
-            );
-            final newInterval =
-                rescheduler?.findInterval(
-                  interval: targetInterval,
-                  minimumInterval: boundedMinimum,
-                  maximumInterval: maximumInterval,
-                  daysElapsed: daysElapsed,
-                  deckConfigId: selectedConfig.id,
-                  fuzzSeed: fuzzSeed,
-                ) ??
-                _fsrsRescheduleFuzz(
-                  interval: targetInterval,
-                  minimumInterval: boundedMinimum,
-                  maximumInterval: maximumInterval,
-                  fuzzSeed: fuzzSeed,
-                );
-            final dueBefore = card.originalDue != 0
-                ? card.originalDue
-                : card.due;
-            final newDue =
-                (timing.daysElapsed.toSigned(32) -
-                        daysElapsed.toSigned(32) +
-                        newInterval.toSigned(32))
-                    .toSigned(32);
-            if (rescheduler != null) {
-              rescheduler.updateDueCountPerDay(
-                dueBefore: dueBefore,
-                dueAfter: newDue,
-                deckConfigId: selectedConfig.id,
-              );
-            }
-            nextCard = _copyCardWithFsrsData(
-              card,
-              memoryState: memoryState,
-              desiredRetention: nextCard.desiredRetention!,
-              decay: nextCard.decay!,
-              mtimeSecs: mtimeSecs,
-              usn: -1,
-              interval: newInterval,
-              due: card.originalDue == 0 ? newDue : card.due,
-              originalDue: card.originalDue == 0 ? card.originalDue : newDue,
-            );
-            updatedRevlogs.add(
-              RevlogEntry(
-                id: RevlogId(Int64(capturedNow.millisecondsSinceEpoch)),
-                cardId: card.id,
-                usn: -1,
-                buttonChosen: 0,
-                interval: newInterval,
-                lastInterval: card.interval,
-                easeFactor: _fsrsRevlogEaseFactor(memoryState),
-                takenMillis: 0,
-                reviewKind: RevlogReviewKind.rescheduled,
-              ),
-            );
-          }
-          cards.add(nextCard);
-        }
-        updatedCards = cards;
         return true;
       },
-      apply: () async {
-        for (final card in updatedCards) {
-          _updateCardSync(card);
-        }
-        for (final revlog in updatedRevlogs) {
-          if (_revlogStorage.addRevlogEntry(revlog, uniquify: true) == null) {
-            throw StateError(
-              'failed to add rescheduled revlog for ${revlog.cardId}',
-            );
-          }
-        }
-      },
+      apply: () => _applyFsrsMemoryStateUpdate(update),
     );
+  }
+
+  Future<({List<Card> cards, List<RevlogEntry> revlogs})>
+  _prepareFsrsMemoryStateForDecks(
+    Set<DeckId> deckIds, {
+    DateTime? now,
+    bool reschedule = false,
+  }) async {
+    if (deckIds.isEmpty)
+      return (cards: const <Card>[], revlogs: const <RevlogEntry>[]);
+    final capturedNow = now ?? DateTime.now();
+    final mtimeSecs = Int64(capturedNow.millisecondsSinceEpoch ~/ 1000);
+    final selectedDecks = <DeckId, (Deck, DeckConfig?)>{};
+    final fsrsEnabled = readCollectionConfig('fsrs') == true;
+    final timing = timingTodayForNow(now: capturedNow);
+    final updatedRevlogs = <RevlogEntry>[];
+    for (final deckId in deckIds) {
+      final deck = _deckStorage.getDeck(deckId);
+      if (deck == null) throw StateError('deck not found: $deckId');
+      final configId = deck.configId;
+      if (configId == null) throw StateError('normal deck required: $deckId');
+      final config = _deckConfigStorage.getDeckConfig(configId);
+      if (fsrsEnabled && config == null) {
+        throw StateError('missing deck configuration: $configId');
+      }
+      selectedDecks[deckId] = (deck, config);
+    }
+    final ids = deckIds.toList(growable: false);
+    final placeholders = List.filled(ids.length, '?').join(', ');
+    final rows = _database.select(
+      'SELECT id FROM cards WHERE did IN ($placeholders) '
+      'OR odid IN ($placeholders) ORDER BY id',
+      [...ids.map(_toSqlInt64), ...ids.map(_toSqlInt64)],
+    );
+    final storedCards = <Card>[];
+    for (final row in rows) {
+      final cardId = Int64(_requiredSigned(row['id'], 64, 'card id'));
+      final card = await getCard(cardId);
+      if (card != null) storedCards.add(card);
+    }
+    if (!fsrsEnabled) {
+      final cards = storedCards
+          .map(
+            (card) => _copyCardWithClearedFsrsData(
+              card,
+              mtimeSecs: mtimeSecs,
+              usn: -1,
+            ),
+          )
+          .toList(growable: false);
+      return (cards: cards, revlogs: updatedRevlogs);
+    }
+
+    final cardsWithHistory = storedCards
+        .where((card) => card.ctype != CardType.newCard)
+        .map((card) => card.id)
+        .toSet();
+    final revlogsByCard = <CardId, List<RevlogEntry>>{};
+    for (final entry in _revlogStorage.getAllRevlogEntriesInCardOrder()) {
+      if (cardsWithHistory.contains(entry.cardId)) {
+        (revlogsByCard[entry.cardId] ??= <RevlogEntry>[]).add(entry);
+      }
+    }
+    final cards = <Card>[];
+    final rescheduler =
+        reschedule && readCollectionConfig('loadBalancerEnabled') == true
+        ? await _fsrsReschedulerForTiming(timing, selectedDecks)
+        : null;
+    final lastRevlogInfo = reschedule
+        ? _lastFsrsRescheduleInfo(revlogsByCard.values)
+        : const <CardId, _LastFsrsRescheduleInfo>{};
+    for (final card in storedCards) {
+      // Filtered-deck cards use the selected normal deck recorded in odid.
+      final selectedDeckId = deckIds.contains(card.deckId)
+          ? card.deckId
+          : card.originalDeckId;
+      final (deck, config) = selectedDecks[selectedDeckId]!;
+      final selectedConfig = config!;
+      final memoryState = card.ctype == CardType.newCard
+          ? null
+          : computeFsrsMemoryState(
+              revlogs: revlogsByCard[card.id] ?? const <RevlogEntry>[],
+              nextDayAt: TimestampSecs(timing.nextDayAt),
+              params: selectedConfig.fsrsParams,
+              historicalRetention: selectedConfig.inner.historicalRetention,
+              ignoreRevlogsBefore: _fsrsIgnoreRevlogsBefore(
+                selectedConfig.inner.ignoreRevlogsBeforeDate,
+              ),
+            );
+      var nextCard = _copyCardWithFsrsData(
+        card,
+        memoryState: memoryState,
+        desiredRetention: deck.effectiveDesiredRetention(selectedConfig.inner),
+        decay: fsrsDecayFromParams(selectedConfig.fsrsParams),
+        mtimeSecs: mtimeSecs,
+        usn: -1,
+      );
+      final lastReviewInfo = lastRevlogInfo[card.id];
+      if (reschedule &&
+          memoryState != null &&
+          card.ctype == CardType.review &&
+          card.queue != CardQueue.suspended &&
+          lastReviewInfo?.lastReviewedAt != null) {
+        final lastReviewedAt = lastReviewInfo!.lastReviewedAt!;
+        final daysElapsed = max(
+          (timing.nextDayAt - lastReviewedAt.toInt()) ~/ 86400,
+          0,
+        );
+        final targetInterval = computeFsrsNextInterval(
+          stability: memoryState.stability,
+          desiredRetention: nextCard.desiredRetention!,
+          params: selectedConfig.fsrsParams,
+        );
+        final maximumInterval = selectedConfig.inner.maximumReviewInterval;
+        final targetWholeDays = targetInterval.toInt();
+        final previousInterval = lastReviewInfo.previousInterval ?? 0;
+        final minimumInterval = targetWholeDays > previousInterval
+            ? previousInterval + 1
+            : 1;
+        final boundedMinimum = minimumInterval.clamp(1, maximumInterval);
+        final fuzzSeed = answerFuzzSeedForCardIdAndReps(
+          cardId: BigInt.parse(card.id.toString()),
+          reps: max(card.reps - 1, 0),
+        );
+        final newInterval =
+            rescheduler?.findInterval(
+              interval: targetInterval,
+              minimumInterval: boundedMinimum,
+              maximumInterval: maximumInterval,
+              daysElapsed: daysElapsed,
+              deckConfigId: selectedConfig.id,
+              fuzzSeed: fuzzSeed,
+            ) ??
+            _fsrsRescheduleFuzz(
+              interval: targetInterval,
+              minimumInterval: boundedMinimum,
+              maximumInterval: maximumInterval,
+              fuzzSeed: fuzzSeed,
+            );
+        final dueBefore = card.originalDue != 0 ? card.originalDue : card.due;
+        final newDue =
+            (timing.daysElapsed.toSigned(32) -
+                    daysElapsed.toSigned(32) +
+                    newInterval.toSigned(32))
+                .toSigned(32);
+        if (rescheduler != null) {
+          rescheduler.updateDueCountPerDay(
+            dueBefore: dueBefore,
+            dueAfter: newDue,
+            deckConfigId: selectedConfig.id,
+          );
+        }
+        nextCard = _copyCardWithFsrsData(
+          card,
+          memoryState: memoryState,
+          desiredRetention: nextCard.desiredRetention!,
+          decay: nextCard.decay!,
+          mtimeSecs: mtimeSecs,
+          usn: -1,
+          interval: newInterval,
+          due: card.originalDue == 0 ? newDue : card.due,
+          originalDue: card.originalDue == 0 ? card.originalDue : newDue,
+        );
+        updatedRevlogs.add(
+          RevlogEntry(
+            id: RevlogId(Int64(capturedNow.millisecondsSinceEpoch)),
+            cardId: card.id,
+            usn: -1,
+            buttonChosen: 0,
+            interval: newInterval,
+            lastInterval: card.interval,
+            easeFactor: _fsrsRevlogEaseFactor(memoryState),
+            takenMillis: 0,
+            reviewKind: RevlogReviewKind.rescheduled,
+          ),
+        );
+      }
+      cards.add(nextCard);
+    }
+    return (cards: cards, revlogs: updatedRevlogs);
+  }
+
+  Future<void> _applyFsrsMemoryStateUpdate(
+    ({List<Card> cards, List<RevlogEntry> revlogs}) update,
+  ) async {
+    for (final card in update.cards) {
+      _updateCardSync(card);
+    }
+    for (final revlog in update.revlogs) {
+      if (_revlogStorage.addRevlogEntry(revlog, uniquify: true) == null) {
+        throw StateError(
+          'failed to add rescheduled revlog for ${revlog.cardId}',
+        );
+      }
+    }
   }
 
   Future<FsrsRescheduler> _fsrsReschedulerForTiming(
@@ -4609,6 +4618,7 @@ GROUP BY did
     double? desiredRetention,
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
+    bool fsrsReschedule = false,
   }) async {
     _validateDailyLimit('newPerDay', newPerDay);
     _validateDailyLimit('reviewsPerDay', reviewsPerDay);
@@ -4710,6 +4720,13 @@ GROUP BY did
             ? normalDeck.hasDesiredRetention()
             : !normalDeck.hasDesiredRetention() ||
                   normalDeck.desiredRetention != storedDeckDesiredRetention);
+    final fsrsParametersChanged =
+        storedFsrsParameters != null &&
+        !_sameFsrsParameters(before.fsrsParams, storedFsrsParameters);
+    final presetRetentionChanged =
+        storedDesiredRetention != null &&
+        current.desiredRetention != storedDesiredRetention;
+    final fsrsConfigChanged = fsrsParametersChanged || presetRetentionChanged;
     if (!configChanged && !deckDesiredRetentionChanged) {
       // Retry a prior flush failure without adding another undo step.
       if (_database.autocommit) await _flush();
@@ -4781,6 +4798,35 @@ GROUP BY did
         common: deck.common,
         kind: NormalDeckKind(updatedNormalDeck),
       );
+    }
+    final memoryDeckIds = <DeckId>{};
+    if (fsrsConfigChanged) {
+      memoryDeckIds.addAll(
+        _deckStorage
+            .getAllDecks()
+            .where((candidate) => candidate.configId == configId)
+            .map((candidate) => candidate.id),
+      );
+    } else if (deckDesiredRetentionChanged) {
+      memoryDeckIds.add(deckId);
+    }
+    if (memoryDeckIds.isNotEmpty) {
+      late ({List<Card> cards, List<RevlogEntry> revlogs}) memoryUpdate;
+      await runUndoableCollectionOperation(
+        operation: CollectionUndoOperation.changeDeckOptions,
+        captureSqlChanges: true,
+        prepare: () async {
+          if (configChanged) _deckConfigStorage.updateDeckConfig(after);
+          if (afterDeck != null) _deckStorage.updateDeck(afterDeck);
+          memoryUpdate = await _prepareFsrsMemoryStateForDecks(
+            memoryDeckIds,
+            reschedule: fsrsReschedule,
+          );
+          return true;
+        },
+        apply: () => _applyFsrsMemoryStateUpdate(memoryUpdate),
+      );
+      return;
     }
     await runUndoableCollectionOperation(
       operation: CollectionUndoOperation.changeDeckOptions,

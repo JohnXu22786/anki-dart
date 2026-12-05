@@ -641,6 +641,7 @@ final class CollectionDeckPickerRepository
     double? desiredRetention,
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
+    bool fsrsReschedule = false,
   }) => _storage.updateDeckOptions(
     deck.exactId ?? Int64(deck.id),
     newPerDay: newPerDay,
@@ -655,6 +656,7 @@ final class CollectionDeckPickerRepository
     desiredRetention: desiredRetention,
     updateDeckDesiredRetention: updateDeckDesiredRetention,
     deckDesiredRetention: deckDesiredRetention,
+    fsrsReschedule: fsrsReschedule,
   );
 
   @override

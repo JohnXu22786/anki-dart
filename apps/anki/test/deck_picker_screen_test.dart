@@ -2467,6 +2467,7 @@ class _DeckRepository
     double? desiredRetention,
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
+    bool fsrsReschedule = false,
   }) async {
     dailyLimitSaves.add((
       deck.exactId ?? Int64(deck.id),

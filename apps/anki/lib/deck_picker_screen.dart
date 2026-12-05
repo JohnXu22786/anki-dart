@@ -299,6 +299,7 @@ abstract interface class DeckPickerOptionsProvider {
     double? desiredRetention,
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
+    bool fsrsReschedule = false,
   });
 }
 
@@ -1535,6 +1536,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 desiredRetention,
                 updateDeckDesiredRetention = false,
                 deckDesiredRetention,
+                fsrsReschedule = false,
               }) async {
                 try {
                   await provider.saveDeckOptions(
@@ -1548,6 +1550,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                     updateDeckDesiredRetention:
                         updateDeckDesiredRetention == true,
                     deckDesiredRetention: deckDesiredRetention,
+                    fsrsReschedule: fsrsReschedule == true,
                   );
                 } on Object {
                   // Storage may commit before a platform flush fails.

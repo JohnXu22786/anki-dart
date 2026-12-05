@@ -356,6 +356,20 @@ abstract interface class DeckPickerFsrsOptimizationProvider {
     required void Function(FsrsTrainingProgress progress) onProgress,
     required bool Function() shouldAbort,
   });
+  Future<void> saveDeckOptionsAndOptimizeFsrsParametersForDeck(
+    DeckPickerDeck deck, {
+    required int newPerDay,
+    required int reviewsPerDay,
+    required DeckAutoAdvanceOptions autoAdvance,
+    List<double>? fsrsParameters,
+    String? fsrsParamSearch,
+    double? desiredRetention,
+    bool updateDeckDesiredRetention = false,
+    double? deckDesiredRetention,
+    bool fsrsReschedule = false,
+    required void Function(FsrsTrainingProgress progress) onProgress,
+    required bool Function() shouldAbort,
+  });
 }
 
 final class DeckPickerDeletionResult {
@@ -1609,6 +1623,59 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                   rethrow;
                 }
               },
+          onSaveAndOptimize: canOptimizeFsrs
+              ? (
+                  newPerDay,
+                  reviewsPerDay,
+                  autoAdvance, {
+                  fsrsParameters,
+                  fsrsParamSearch,
+                  desiredRetention,
+                  updateDeckDesiredRetention = false,
+                  deckDesiredRetention,
+                  fsrsReschedule = false,
+                  required onProgress,
+                  required shouldAbort,
+                }) async {
+                  undoGenerationBeforeOptimization =
+                      undoHistory?.collectionUndoGeneration;
+                  try {
+                    await fsrsOptimizer!
+                        .saveDeckOptionsAndOptimizeFsrsParametersForDeck(
+                          deck,
+                          newPerDay: newPerDay,
+                          reviewsPerDay: reviewsPerDay,
+                          autoAdvance: autoAdvance,
+                          fsrsParameters: fsrsParameters,
+                          fsrsParamSearch: fsrsParamSearch,
+                          desiredRetention: desiredRetention,
+                          updateDeckDesiredRetention:
+                              updateDeckDesiredRetention == true,
+                          deckDesiredRetention: deckDesiredRetention,
+                          fsrsReschedule: fsrsReschedule == true,
+                          onProgress: onProgress,
+                          shouldAbort: shouldAbort,
+                        );
+                  } on Object {
+                    if (!mounted) rethrow;
+                    // The transaction may commit before its platform flush
+                    // reports a persistence error.
+                    _reload();
+                    if (undoHistory != null &&
+                        undoGenerationBeforeOptimization !=
+                            undoHistory.collectionUndoGeneration &&
+                        undoHistory.collectionUndoHasEntryAtCurrentGeneration &&
+                        undoHistory.canUndoCollectionOperation) {
+                      _showCollectionUndoSnackbar(
+                        undoHistory,
+                        generation: undoHistory.collectionUndoGeneration,
+                        failedAfterCommit: true,
+                      );
+                    }
+                    rethrow;
+                  }
+                }
+              : null,
           onComputeFsrsParameters: canComputeCurrentPresetFsrs
               ? ({required onProgress, required shouldAbort}) =>
                     currentPresetComputer!

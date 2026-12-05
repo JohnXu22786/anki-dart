@@ -479,6 +479,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Optimize FSRS parameters for all presets';
 
   @override
+  String get deckOptionsFsrsSaveAndOptimizeAll => 'Save and optimize all';
+
+  @override
   String get deckOptionsFsrsOptimizeFailed =>
       'Could not optimize FSRS parameters.';
 

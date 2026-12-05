@@ -36,6 +36,141 @@ void main() {
     progress: FsrsTrainingProgress(splits: const [], finished: true),
   );
 
+  testWidgets('save and optimize commits valid dirty drafts in one call', (
+    tester,
+  ) async {
+    var combinedCalls = 0;
+    var savedNewLimit = 0;
+    var completionCalls = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Combined',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            onSave: (
+              _,
+              _,
+              _, {
+              fsrsParameters,
+              fsrsParamSearch,
+              desiredRetention,
+              updateDeckDesiredRetention,
+              deckDesiredRetention,
+              fsrsReschedule,
+            }) async {},
+            onSaveAndOptimize:
+                (
+                  newPerDay,
+                  _,
+                  _, {
+                  fsrsParameters,
+                  fsrsParamSearch,
+                  desiredRetention,
+                  updateDeckDesiredRetention,
+                  deckDesiredRetention,
+                  fsrsReschedule,
+                  required onProgress,
+                  required shouldAbort,
+                }) async {
+                  combinedCalls++;
+                  savedNewLimit = newPerDay;
+                },
+            onOptimize: ({required onProgress, required shouldAbort}) async {},
+            onOptimized: () => completionCalls++,
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byKey(const ValueKey('deck-new-limit')), '47');
+    final action = find.byKey(const ValueKey('deck-fsrs-save-optimize-all'));
+    await tester.ensureVisible(action);
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+
+    expect(combinedCalls, 1);
+    expect(savedNewLimit, 47);
+    expect(completionCalls, 1);
+  });
+
+  testWidgets('save and optimize rejects invalid drafts before storage', (
+    tester,
+  ) async {
+    var combinedCalls = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Combined',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            onSave: (
+              _,
+              _,
+              _, {
+              fsrsParameters,
+              fsrsParamSearch,
+              desiredRetention,
+              updateDeckDesiredRetention,
+              deckDesiredRetention,
+              fsrsReschedule,
+            }) async {},
+            onSaveAndOptimize:
+                (
+                  _,
+                  _,
+                  _, {
+                  fsrsParameters,
+                  fsrsParamSearch,
+                  desiredRetention,
+                  updateDeckDesiredRetention,
+                  deckDesiredRetention,
+                  fsrsReschedule,
+                  required onProgress,
+                  required shouldAbort,
+                }) async {
+                  combinedCalls++;
+                },
+            onOptimize: ({required onProgress, required shouldAbort}) async {},
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('deck-new-limit')),
+      '10000',
+    );
+    final action = find.byKey(const ValueKey('deck-fsrs-save-optimize-all'));
+    await tester.ensureVisible(action);
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+
+    expect(combinedCalls, 0);
+    expect(
+      find.text(
+        'Enter whole numbers between 0 and 9999 and non-negative seconds.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets(
     'FSRS parameter search uses the preset default and saves a guarded draft',
     (tester) async {

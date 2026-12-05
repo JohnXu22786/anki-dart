@@ -310,6 +310,12 @@ abstract interface class DeckPickerCurrentPresetFsrsParametersProvider {
   });
 }
 
+/// Collection-wide health-check preference shown with FSRS Deck Options.
+abstract interface class DeckPickerFsrsHealthCheckProvider {
+  bool get fsrsHealthCheckEnabled;
+  Future<void> saveFsrsHealthCheckEnabled(bool enabled);
+}
+
 /// Optional all-preset FSRS optimizer route for normal Deck Options hosts.
 /// Implementations must keep progress and abort callbacks live while training.
 abstract interface class DeckPickerFsrsOptimizationProvider {
@@ -1471,6 +1477,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         widget.repository is DeckPickerCurrentPresetFsrsParametersProvider
         ? widget.repository as DeckPickerCurrentPresetFsrsParametersProvider
         : null;
+    final fsrsHealthCheckProvider =
+        widget.repository is DeckPickerFsrsHealthCheckProvider
+        ? widget.repository as DeckPickerFsrsHealthCheckProvider
+        : null;
     final canOptimizeFsrs =
         fsrsOptimizer?.canOptimizeFsrsParameters(deck) ?? false;
     final canComputeCurrentPresetFsrs =
@@ -1485,6 +1495,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     try {
       final limits = await provider.loadDeckOptions(deck);
       if (!mounted) return;
+      final fsrsHealthCheckEnabled =
+          canComputeCurrentPresetFsrs && fsrsHealthCheckProvider != null
+          ? fsrsHealthCheckProvider.fsrsHealthCheckEnabled
+          : true;
       await showDialog<void>(
         context: context,
         barrierDismissible: false,
@@ -1494,6 +1508,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           initialReviewsPerDay: limits.reviewsPerDay,
           initialAutoAdvance: limits.autoAdvance,
           initialFsrsParameters: limits.fsrsParameters,
+          initialFsrsHealthCheckEnabled: fsrsHealthCheckEnabled,
+          onFsrsHealthCheckChanged: canComputeCurrentPresetFsrs
+              ? fsrsHealthCheckProvider?.saveFsrsHealthCheckEnabled
+              : null,
           onSave:
               (newPerDay, reviewsPerDay, autoAdvance, {fsrsParameters}) async {
                 try {

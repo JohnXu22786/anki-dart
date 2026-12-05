@@ -492,6 +492,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not compute FSRS parameters.';
 
   @override
+  String get deckOptionsFsrsHealthCheck =>
+      'Check health when computing current-preset parameters';
+
+  @override
+  String get deckOptionsFsrsHealthCheckCollectionWide =>
+      'Shared across this collection; only current-preset computation runs the health check.';
+
+  @override
+  String get deckOptionsFsrsHealthCheckSaveFailed =>
+      'Could not save the FSRS health-check setting.';
+
+  @override
+  String get deckOptionsFsrsHealthCheckRetry => 'Retry';
+
+  @override
   String get deckOptionsFsrsComputeCancelled =>
       'FSRS parameter computation cancelled.';
 

@@ -17,7 +17,11 @@ import 'package:anki_backend_models/anki_backend_models.dart'
     show FsrsTrainingProgress, FsrsTrainingSplitProgress, normalizeDeckName;
 import 'package:anki_dart/anki_dart.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
-    show DatabaseCheckProgress, DatabaseCheckResult, DatabaseCheckStage;
+    show
+        DatabaseCheckProgress,
+        DatabaseCheckResult,
+        DatabaseCheckStage,
+        FsrsCurrentPresetParametersResult;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -341,6 +345,7 @@ void main() {
     expect(repository.dailyLimitLoads, [Int64.parseInt('9007199254740995')]);
     expect(find.text('34'), findsOneWidget);
     expect(find.text('187'), findsOneWidget);
+    expect(find.byKey(const ValueKey('deck-fsrs-health-check')), findsNothing);
     await tester.enterText(find.byKey(const ValueKey('deck-new-limit')), '42');
     expect(
       tester
@@ -382,6 +387,18 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Deck options'));
       await tester.pumpAndSettle();
+      final healthCheck = find.byKey(const ValueKey('deck-fsrs-health-check'));
+      expect(healthCheck, findsOneWidget);
+      expect(
+        find.text(
+          'Shared across this collection; only current-preset computation runs the health check.',
+        ),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(healthCheck);
+      await tester.tap(healthCheck);
+      await tester.pumpAndSettle();
+      expect(repository.savedFsrsHealthCheckValues, [false]);
       final optimize = find.byKey(const ValueKey('deck-fsrs-optimize-all'));
       expect(optimize, findsOneWidget);
       await tester.ensureVisible(optimize);
@@ -2127,6 +2144,8 @@ class _DeckRepository
         DeckPickerPreviewNewCardsProvider,
         DeckPickerExtendLimitsProvider,
         DeckPickerOptionsProvider,
+        DeckPickerCurrentPresetFsrsParametersProvider,
+        DeckPickerFsrsHealthCheckProvider,
         DeckPickerFsrsOptimizationProvider,
         DeckPickerCollectionUndoProvider {
   _DeckRepository(this.decks);
@@ -2219,11 +2238,37 @@ class _DeckRepository
   final dailyLimitLoads = <Int64>[];
   final dailyLimitSaves = <(Int64, int, int)>[];
   bool fsrsOptimizationAvailable = false;
+  @override
+  bool fsrsHealthCheckEnabled = true;
+  final savedFsrsHealthCheckValues = <bool>[];
   bool failFsrsOptimizationAfterCommit = false;
   final fsrsOptimizationDeckIds = <Int64>[];
   int fsrsOptimizationCalls = 0;
   int newLimit = 34;
   int reviewLimit = 187;
+
+  @override
+  bool get currentPresetFsrsHealthCheckEnabled => fsrsHealthCheckEnabled;
+
+  @override
+  bool canComputeCurrentPresetFsrsParameters(DeckPickerDeck deck) =>
+      fsrsOptimizationAvailable && !deck.filtered && deck.exactId != null;
+
+  @override
+  Future<FsrsCurrentPresetParametersResult>
+  computeCurrentPresetFsrsParametersForDeck(
+    DeckPickerDeck deck, {
+    required void Function(FsrsTrainingProgress progress) onProgress,
+    required bool Function() shouldAbort,
+  }) => throw UnsupportedError(
+    'Current-preset compute is not part of this test.',
+  );
+
+  @override
+  Future<void> saveFsrsHealthCheckEnabled(bool enabled) async {
+    fsrsHealthCheckEnabled = enabled;
+    savedFsrsHealthCheckValues.add(enabled);
+  }
 
   @override
   bool canOptimizeFsrsParameters(DeckPickerDeck deck) =>

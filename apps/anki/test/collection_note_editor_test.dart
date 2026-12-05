@@ -112,6 +112,168 @@ void main() {
   );
 
   test(
+    'FSRS health preference follows Core default and is collection-wide',
+    () async {
+      final storage = runtime.storage!;
+      final firstDeckId = Int64(420);
+      final secondDeckId = Int64(421);
+      final secondConfigId = Int64(423);
+      storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
+        DeckConfig(
+          id: secondConfigId,
+          name: 'Health second preset',
+          inner: DeckConfig.defaults().inner,
+        ),
+      );
+      storage.decks.addOrUpdateDeckWithExistingId(
+        Deck(
+          id: firstDeckId,
+          name: 'Health first',
+          kind: NormalDeckKind(deck_proto.Deck_Normal(configId: Int64.ONE)),
+        ),
+      );
+      storage.decks.addOrUpdateDeckWithExistingId(
+        Deck(
+          id: secondDeckId,
+          name: 'Health second',
+          kind: NormalDeckKind(
+            deck_proto.Deck_Normal(configId: secondConfigId),
+          ),
+        ),
+      );
+      final repository = CollectionDeckPickerRepository(runtime);
+      final first = DeckPickerDeck(
+        id: 420,
+        exactId: firstDeckId,
+        name: 'Health first',
+      );
+      final second = DeckPickerDeck(
+        id: 421,
+        exactId: secondDeckId,
+        name: 'Health second',
+      );
+      final firstConfigBefore = storage.deckConfigs
+          .getDeckConfig(Int64.ONE)!
+          .toProto()
+          .writeToBuffer();
+      final secondConfigBefore = storage.deckConfigs
+          .getDeckConfig(secondConfigId)!
+          .toProto()
+          .writeToBuffer();
+
+      expect(repository.currentPresetFsrsHealthCheckEnabled, isTrue);
+      await repository.saveFsrsHealthCheckEnabled(false);
+      expect(storage.readCollectionConfig('fsrsHealthCheck'), isFalse);
+      expect(repository.currentPresetFsrsHealthCheckEnabled, isFalse);
+      await storage.selectDeck(secondDeckId);
+      expect(repository.currentPresetFsrsHealthCheckEnabled, isFalse);
+      await repository.saveFsrsHealthCheckEnabled(true);
+      expect(repository.currentPresetFsrsHealthCheckEnabled, isTrue);
+      expect(
+        storage.deckConfigs.getDeckConfig(Int64.ONE)!.toProto().writeToBuffer(),
+        firstConfigBefore,
+      );
+      expect(
+        storage.deckConfigs
+            .getDeckConfig(secondConfigId)!
+            .toProto()
+            .writeToBuffer(),
+        secondConfigBefore,
+      );
+      expect(first.exactId, firstDeckId);
+      expect(second.exactId, secondDeckId);
+    },
+  );
+
+  test('current-preset compute uses health preference; all-preset optimize does not', () async {
+    final storage = runtime.storage!;
+    final deckId = Int64(422);
+    storage.decks.addOrUpdateDeckWithExistingId(
+      Deck(
+        id: deckId,
+        name: 'Health operations',
+        kind: NormalDeckKind(deck_proto.Deck_Normal(configId: Int64.ONE)),
+      ),
+    );
+    await storage.writeCollectionConfig('fsrs', true);
+    final deck = DeckPickerDeck(
+      id: 422,
+      exactId: deckId,
+      name: 'Health operations',
+    );
+    final now = DateTime.utc(2023, 11, 16);
+    final timing = storage.timingTodayForNow(now: now);
+    for (var cardId = 1; cardId <= 152; cardId++) {
+      await storage.addOrUpdateCard(
+        Card(
+          id: Int64(cardId),
+          noteId: Int64(cardId + 1000),
+          deckId: deckId,
+          ctype: CardType.review,
+          queue: CardQueue.review,
+          interval: 2,
+          reps: 2,
+        ),
+      );
+      storage.revlog.addRevlogEntry(
+        RevlogEntry(
+          id: RevlogId(Int64((timing.nextDayAt - 3 * 86400) * 1000 + cardId)),
+          cardId: Int64(cardId),
+          buttonChosen: 3,
+          interval: 1,
+          reviewKind: RevlogReviewKind.learning,
+        ),
+      );
+      storage.revlog.addRevlogEntry(
+        RevlogEntry(
+          id: RevlogId(Int64((timing.nextDayAt - 2 * 86400) * 1000 + cardId)),
+          cardId: Int64(cardId),
+          buttonChosen: cardId.isEven ? 1 : 3,
+          interval: 1,
+          reviewKind: RevlogReviewKind.review,
+        ),
+      );
+      storage.revlog.addRevlogEntry(
+        RevlogEntry(
+          id: RevlogId(Int64((timing.nextDayAt - 86400) * 1000 + cardId)),
+          cardId: Int64(cardId),
+          buttonChosen: cardId.isEven ? 3 : 1,
+          interval: 1,
+          reviewKind: RevlogReviewKind.review,
+        ),
+      );
+    }
+    final repository = CollectionDeckPickerRepository(runtime);
+
+    await repository.saveFsrsHealthCheckEnabled(false);
+    final unchecked = await repository
+        .computeCurrentPresetFsrsParametersForDeck(
+          deck,
+          onProgress: (_) {},
+          shouldAbort: () => false,
+        );
+    expect(unchecked.fsrsItems, greaterThan(300));
+    expect(unchecked.healthCheckPassed, isNull);
+
+    await repository.saveFsrsHealthCheckEnabled(true);
+    final checked = await repository.computeCurrentPresetFsrsParametersForDeck(
+      deck,
+      onProgress: (_) {},
+      shouldAbort: () => false,
+    );
+    expect(checked.fsrsItems, greaterThan(300));
+    expect(checked.healthCheckPassed, isFalse);
+
+    await repository.saveFsrsHealthCheckEnabled(false);
+    await repository.optimizeFsrsParametersForDeck(
+      deck,
+      onProgress: (_) {},
+      shouldAbort: () => false,
+    );
+    expect(storage.readCollectionConfig('fsrsHealthCheck'), isFalse);
+  });
+
+  test(
     'Deck Options gates all-preset optimization and preserves exact deck ID',
     () async {
       final storage = runtime.storage!;

@@ -80,11 +80,126 @@ void main() {
       tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
       isNull,
     );
+    expect(find.byKey(const ValueKey('deck-fsrs-health-check')), findsNothing);
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
     expect(saveCount, 0);
     expect(find.text('Discard changes?'), findsNothing);
   });
+
+  testWidgets(
+    'persists the collection-wide FSRS health setting with visible retry',
+    (tester) async {
+      var fail = true;
+      var preferenceWrites = 0;
+      var deckOptionWrites = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: DeckOptionsEditor(
+              deckName: 'Languages',
+              initialNewPerDay: 32,
+              initialReviewsPerDay: 215,
+              initialAutoAdvance: _autoAdvance,
+              initialFsrsHealthCheckEnabled: true,
+              onSave: (_, _, _, {fsrsParameters}) async {
+                deckOptionWrites++;
+              },
+              onFsrsHealthCheckChanged: (enabled) async {
+                preferenceWrites++;
+                if (fail) throw StateError('preference write failed');
+              },
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        find.text(
+          'Shared across this collection; only current-preset computation runs the health check.',
+        ),
+        findsOneWidget,
+      );
+      final toggle = find.byKey(const ValueKey('deck-fsrs-health-check'));
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(preferenceWrites, 1);
+      expect(deckOptionWrites, 0);
+      expect(
+        find.text('Could not save the FSRS health-check setting.'),
+        findsOneWidget,
+      );
+
+      fail = false;
+      final retry = find.byKey(const ValueKey('deck-fsrs-health-check-retry'));
+      await tester.ensureVisible(retry);
+      await tester.pumpAndSettle();
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+      expect(preferenceWrites, 2);
+      expect(
+        find.text('Could not save the FSRS health-check setting.'),
+        findsNothing,
+      );
+      expect(deckOptionWrites, 0);
+    },
+  );
+
+  testWidgets(
+    'defers closing while the collection preference write is pending',
+    (tester) async {
+      final pendingWrite = Completer<void>();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: DeckOptionsEditor(
+              deckName: 'Languages',
+              initialNewPerDay: 32,
+              initialReviewsPerDay: 215,
+              initialAutoAdvance: _autoAdvance,
+              initialFsrsHealthCheckEnabled: true,
+              onSave: (_, _, _, {fsrsParameters}) async {},
+              onFsrsHealthCheckChanged: (_) => pendingWrite.future,
+            ),
+          ),
+        ),
+      );
+      final toggle = find.byKey(const ValueKey('deck-fsrs-health-check'));
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pump();
+
+      final close = find.widgetWithText(TextButton, 'Close');
+      expect(tester.widget<TextButton>(close).onPressed, isNull);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.byType(DeckOptionsEditor), findsOneWidget);
+      expect(find.text('Discard changes?'), findsNothing);
+
+      pendingWrite.complete();
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextButton>(close).onPressed, isNotNull);
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      expect(find.byType(DeckOptionsEditor), findsNothing);
+    },
+  );
 
   testWidgets('edits every Auto Advance field and rejects invalid durations', (
     tester,

@@ -70,6 +70,7 @@ final class CollectionDeckPickerRepository
         DeckPickerPreviewNewCardsProvider,
         DeckPickerOptionsProvider,
         DeckPickerCurrentPresetFsrsParametersProvider,
+        DeckPickerFsrsHealthCheckProvider,
         DeckPickerFsrsOptimizationProvider,
         DeckPickerExtendLimitsProvider,
         DeckPickerCollectionUndoProvider,
@@ -573,8 +574,15 @@ final class CollectionDeckPickerRepository
   }
 
   @override
-  bool get currentPresetFsrsHealthCheckEnabled =>
+  bool get currentPresetFsrsHealthCheckEnabled => fsrsHealthCheckEnabled;
+
+  @override
+  bool get fsrsHealthCheckEnabled =>
       _storage.readCollectionConfig('fsrsHealthCheck') != false;
+
+  @override
+  Future<void> saveFsrsHealthCheckEnabled(bool enabled) =>
+      _storage.writeCollectionConfig('fsrsHealthCheck', enabled);
 
   @override
   Future<FsrsCurrentPresetParametersResult>

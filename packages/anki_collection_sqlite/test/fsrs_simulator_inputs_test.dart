@@ -284,6 +284,21 @@ void main() {
   );
 
   test(
+    'single-retention simulation returns zero metrics for an empty card set',
+    () async {
+      final empty = await storage.simulateFsrsReview(
+        _request(search: 'deck:Missing', deckSize: 0, newLimit: 0)
+          ..daysToSimulate = 2,
+        now: DateTime.fromMillisecondsSinceEpoch(_nowMillis),
+      );
+      expect(empty.accumulatedKnowledgeAcquisition, [0, 0]);
+      expect(empty.dailyReviewCount, [0, 0]);
+      expect(empty.dailyNewCount, [0, 0]);
+      expect(empty.dailyTimeCost, [0, 0]);
+    },
+  );
+
+  test(
     'workload returns zero metrics for an empty card set and propagates errors',
     () async {
       final empty = await storage.simulateFsrsWorkload(

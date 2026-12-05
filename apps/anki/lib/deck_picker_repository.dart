@@ -4,6 +4,11 @@
  */
 
 import 'package:anki_backend_protocol/anki/decks.pb.dart';
+import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
+    show
+        SimulateFsrsReviewRequest,
+        SimulateFsrsReviewResponse,
+        SimulateFsrsWorkloadResponse;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_backend_models/anki_backend_models.dart'
     show
@@ -69,6 +74,7 @@ final class CollectionDeckPickerRepository
         DeckPickerForgottenCardsProvider,
         DeckPickerPreviewNewCardsProvider,
         DeckPickerOptionsProvider,
+        DeckPickerFsrsSimulationProvider,
         DeckPickerCurrentPresetFsrsParametersProvider,
         DeckPickerFsrsHealthCheckProvider,
         DeckPickerFsrsOptimizationProvider,
@@ -556,7 +562,54 @@ final class CollectionDeckPickerRepository
       deckDesiredRetention: normal.hasDesiredRetention()
           ? normal.desiredRetention
           : null,
+      fsrsSimulatorRequest: _storage.readCollectionConfig('fsrs') == true
+          ? SimulateFsrsReviewRequest(
+              params: config.fsrsParams,
+              desiredRetention: normal.hasDesiredRetention()
+                  ? normal.desiredRetention
+                  : config.inner.desiredRetention,
+              deckSize: 0,
+              daysToSimulate: 365,
+              newLimit: config.inner.newPerDay,
+              reviewLimit: config.inner.reviewsPerDay,
+              maxInterval: config.inner.maximumReviewInterval,
+              search: 'preset:"$escapedPresetName" -is:suspended',
+              newCardsIgnoreReviewLimit:
+                  _storage.readCollectionConfig('newCardsIgnoreReviewLimit') ==
+                  true,
+              easyDaysPercentages: config.inner.easyDaysPercentages,
+              reviewOrder: config.inner.reviewOrder,
+              suspendAfterLapseCount: config.inner.leechAction.value == 0
+                  ? config.inner.leechThreshold
+                  : null,
+              historicalRetention: config.inner.historicalRetention,
+              learningStepCount: config.inner.learnSteps.length,
+              relearningStepCount: config.inner.relearnSteps.length,
+            )
+          : null,
     );
+  }
+
+  @override
+  Future<SimulateFsrsReviewResponse> simulateFsrsReviewForDeck(
+    DeckPickerDeck deck,
+    SimulateFsrsReviewRequest request,
+  ) {
+    if (deck.filtered) {
+      throw StateError('FSRS simulation requires a normal deck.');
+    }
+    return _storage.simulateFsrsReview(request);
+  }
+
+  @override
+  Future<SimulateFsrsWorkloadResponse> simulateFsrsWorkloadForDeck(
+    DeckPickerDeck deck,
+    SimulateFsrsReviewRequest request,
+  ) {
+    if (deck.filtered) {
+      throw StateError('FSRS simulation requires a normal deck.');
+    }
+    return _storage.simulateFsrsWorkload(request);
   }
 
   @override

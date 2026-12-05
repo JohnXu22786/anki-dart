@@ -2718,6 +2718,282 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'days'**
   String get days;
+
+  /// No description provided for @fsrsSimulatorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'FSRS simulator'**
+  String get fsrsSimulatorTitle;
+
+  /// No description provided for @fsrsSimulatorWorkloadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare desired retention workload'**
+  String get fsrsSimulatorWorkloadTitle;
+
+  /// No description provided for @fsrsSimulatorOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulate retention'**
+  String get fsrsSimulatorOpen;
+
+  /// No description provided for @fsrsSimulatorCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare workload'**
+  String get fsrsSimulatorCompare;
+
+  /// No description provided for @fsrsSimulatorSingleMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Single retention'**
+  String get fsrsSimulatorSingleMode;
+
+  /// No description provided for @fsrsSimulatorWorkloadMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Workload comparison'**
+  String get fsrsSimulatorWorkloadMode;
+
+  /// No description provided for @fsrsSimulatorDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulation days'**
+  String get fsrsSimulatorDays;
+
+  /// No description provided for @fsrsSimulatorExtraCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Additional new cards'**
+  String get fsrsSimulatorExtraCards;
+
+  /// No description provided for @fsrsSimulatorDesiredRetention.
+  ///
+  /// In en, this message translates to:
+  /// **'Desired retention (%)'**
+  String get fsrsSimulatorDesiredRetention;
+
+  /// No description provided for @fsrsSimulatorAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced settings'**
+  String get fsrsSimulatorAdvanced;
+
+  /// No description provided for @fsrsSimulatorMaxInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum interval (days)'**
+  String get fsrsSimulatorMaxInterval;
+
+  /// No description provided for @fsrsSimulatorIgnoreReviewLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'New cards ignore review limit'**
+  String get fsrsSimulatorIgnoreReviewLimit;
+
+  /// No description provided for @fsrsSimulatorSuspendLeeches.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspend leeches'**
+  String get fsrsSimulatorSuspendLeeches;
+
+  /// No description provided for @fsrsSimulatorLeechThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'Leech threshold'**
+  String get fsrsSimulatorLeechThreshold;
+
+  /// No description provided for @fsrsSimulatorSmooth.
+  ///
+  /// In en, this message translates to:
+  /// **'Smooth graph'**
+  String get fsrsSimulatorSmooth;
+
+  /// No description provided for @fsrsSimulatorEasyDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Easy day percentages'**
+  String get fsrsSimulatorEasyDays;
+
+  /// No description provided for @fsrsSimulatorDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get fsrsSimulatorDay;
+
+  /// No description provided for @fsrsSimulatorRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulate'**
+  String get fsrsSimulatorRun;
+
+  /// No description provided for @fsrsSimulatorClearLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear last run'**
+  String get fsrsSimulatorClearLast;
+
+  /// No description provided for @fsrsSimulatorRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulation in progress…'**
+  String get fsrsSimulatorRunning;
+
+  /// No description provided for @fsrsSimulatorFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not run the FSRS simulation.'**
+  String get fsrsSimulatorFailed;
+
+  /// No description provided for @fsrsSimulatorRetentionError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a desired retention from 70% to 99%.'**
+  String get fsrsSimulatorRetentionError;
+
+  /// No description provided for @fsrsSimulatorReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviews and new cards'**
+  String get fsrsSimulatorReviews;
+
+  /// No description provided for @fsrsSimulatorTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time cost'**
+  String get fsrsSimulatorTime;
+
+  /// No description provided for @fsrsSimulatorMemorized.
+  ///
+  /// In en, this message translates to:
+  /// **'Accumulated knowledge'**
+  String get fsrsSimulatorMemorized;
+
+  /// No description provided for @fsrsSimulatorEfficiency.
+  ///
+  /// In en, this message translates to:
+  /// **'Efficiency'**
+  String get fsrsSimulatorEfficiency;
+
+  /// No description provided for @fsrsSimulatorChartDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulation result graph. Values are also listed in the results table.'**
+  String get fsrsSimulatorChartDescription;
+
+  /// No description provided for @fsrsSimulatorResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulation results'**
+  String get fsrsSimulatorResults;
+
+  /// No description provided for @fsrsSimulatorRetentionAxis.
+  ///
+  /// In en, this message translates to:
+  /// **'Retention'**
+  String get fsrsSimulatorRetentionAxis;
+
+  /// No description provided for @fsrsSimulatorBaseline.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviewless retention baseline'**
+  String get fsrsSimulatorBaseline;
+
+  /// No description provided for @fsrsSimulatorUnsavedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsaved FSRS parameters'**
+  String get fsrsSimulatorUnsavedTitle;
+
+  /// No description provided for @fsrsSimulatorUnsavedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The simulator uses the saved preset parameters. Save or continue with the saved values.'**
+  String get fsrsSimulatorUnsavedMessage;
+
+  /// No description provided for @fsrsSimulatorContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with saved values'**
+  String get fsrsSimulatorContinue;
+
+  /// No description provided for @fsrsSimulatorUseOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Use these options in Deck Options'**
+  String get fsrsSimulatorUseOptions;
+
+  /// No description provided for @fsrsSimulatorWorkloadReviewLimitInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Workload comparisons simulate with a high review limit.'**
+  String get fsrsSimulatorWorkloadReviewLimitInfo;
+
+  /// No description provided for @fsrsSimulatorReviewOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Review order'**
+  String get fsrsSimulatorReviewOrder;
+
+  /// No description provided for @fsrsReviewOrderDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Due date'**
+  String get fsrsReviewOrderDay;
+
+  /// No description provided for @fsrsReviewOrderDayThenDeck.
+  ///
+  /// In en, this message translates to:
+  /// **'Due date, then deck'**
+  String get fsrsReviewOrderDayThenDeck;
+
+  /// No description provided for @fsrsReviewOrderDeckThenDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Deck, then due date'**
+  String get fsrsReviewOrderDeckThenDay;
+
+  /// No description provided for @fsrsReviewOrderIntervalsAscending.
+  ///
+  /// In en, this message translates to:
+  /// **'Interval, shortest first'**
+  String get fsrsReviewOrderIntervalsAscending;
+
+  /// No description provided for @fsrsReviewOrderIntervalsDescending.
+  ///
+  /// In en, this message translates to:
+  /// **'Interval, longest first'**
+  String get fsrsReviewOrderIntervalsDescending;
+
+  /// No description provided for @fsrsReviewOrderEaseAscending.
+  ///
+  /// In en, this message translates to:
+  /// **'Ease, lowest first'**
+  String get fsrsReviewOrderEaseAscending;
+
+  /// No description provided for @fsrsReviewOrderEaseDescending.
+  ///
+  /// In en, this message translates to:
+  /// **'Ease, highest first'**
+  String get fsrsReviewOrderEaseDescending;
+
+  /// No description provided for @fsrsReviewOrderRetrievabilityAscending.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrievability, lowest first'**
+  String get fsrsReviewOrderRetrievabilityAscending;
+
+  /// No description provided for @fsrsReviewOrderRetrievabilityDescending.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrievability, highest first'**
+  String get fsrsReviewOrderRetrievabilityDescending;
+
+  /// No description provided for @fsrsReviewOrderRandom.
+  ///
+  /// In en, this message translates to:
+  /// **'Random'**
+  String get fsrsReviewOrderRandom;
 }
 
 class _AppLocalizationsDelegate

@@ -1478,4 +1478,148 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get days => 'days';
+
+  @override
+  String get fsrsSimulatorTitle => 'FSRS simulator';
+
+  @override
+  String get fsrsSimulatorWorkloadTitle => 'Compare desired retention workload';
+
+  @override
+  String get fsrsSimulatorOpen => 'Simulate retention';
+
+  @override
+  String get fsrsSimulatorCompare => 'Compare workload';
+
+  @override
+  String get fsrsSimulatorSingleMode => 'Single retention';
+
+  @override
+  String get fsrsSimulatorWorkloadMode => 'Workload comparison';
+
+  @override
+  String get fsrsSimulatorDays => 'Simulation days';
+
+  @override
+  String get fsrsSimulatorExtraCards => 'Additional new cards';
+
+  @override
+  String get fsrsSimulatorDesiredRetention => 'Desired retention (%)';
+
+  @override
+  String get fsrsSimulatorAdvanced => 'Advanced settings';
+
+  @override
+  String get fsrsSimulatorMaxInterval => 'Maximum interval (days)';
+
+  @override
+  String get fsrsSimulatorIgnoreReviewLimit => 'New cards ignore review limit';
+
+  @override
+  String get fsrsSimulatorSuspendLeeches => 'Suspend leeches';
+
+  @override
+  String get fsrsSimulatorLeechThreshold => 'Leech threshold';
+
+  @override
+  String get fsrsSimulatorSmooth => 'Smooth graph';
+
+  @override
+  String get fsrsSimulatorEasyDays => 'Easy day percentages';
+
+  @override
+  String get fsrsSimulatorDay => 'Day';
+
+  @override
+  String get fsrsSimulatorRun => 'Simulate';
+
+  @override
+  String get fsrsSimulatorClearLast => 'Clear last run';
+
+  @override
+  String get fsrsSimulatorRunning => 'Simulation in progress…';
+
+  @override
+  String get fsrsSimulatorFailed => 'Could not run the FSRS simulation.';
+
+  @override
+  String get fsrsSimulatorRetentionError =>
+      'Enter a desired retention from 70% to 99%.';
+
+  @override
+  String get fsrsSimulatorReviews => 'Reviews and new cards';
+
+  @override
+  String get fsrsSimulatorTime => 'Time cost';
+
+  @override
+  String get fsrsSimulatorMemorized => 'Accumulated knowledge';
+
+  @override
+  String get fsrsSimulatorEfficiency => 'Efficiency';
+
+  @override
+  String get fsrsSimulatorChartDescription =>
+      'Simulation result graph. Values are also listed in the results table.';
+
+  @override
+  String get fsrsSimulatorResults => 'Simulation results';
+
+  @override
+  String get fsrsSimulatorRetentionAxis => 'Retention';
+
+  @override
+  String get fsrsSimulatorBaseline => 'Reviewless retention baseline';
+
+  @override
+  String get fsrsSimulatorUnsavedTitle => 'Unsaved FSRS parameters';
+
+  @override
+  String get fsrsSimulatorUnsavedMessage =>
+      'The simulator uses the saved preset parameters. Save or continue with the saved values.';
+
+  @override
+  String get fsrsSimulatorContinue => 'Continue with saved values';
+
+  @override
+  String get fsrsSimulatorUseOptions => 'Use these options in Deck Options';
+
+  @override
+  String get fsrsSimulatorWorkloadReviewLimitInfo =>
+      'Workload comparisons simulate with a high review limit.';
+
+  @override
+  String get fsrsSimulatorReviewOrder => 'Review order';
+
+  @override
+  String get fsrsReviewOrderDay => 'Due date';
+
+  @override
+  String get fsrsReviewOrderDayThenDeck => 'Due date, then deck';
+
+  @override
+  String get fsrsReviewOrderDeckThenDay => 'Deck, then due date';
+
+  @override
+  String get fsrsReviewOrderIntervalsAscending => 'Interval, shortest first';
+
+  @override
+  String get fsrsReviewOrderIntervalsDescending => 'Interval, longest first';
+
+  @override
+  String get fsrsReviewOrderEaseAscending => 'Ease, lowest first';
+
+  @override
+  String get fsrsReviewOrderEaseDescending => 'Ease, highest first';
+
+  @override
+  String get fsrsReviewOrderRetrievabilityAscending =>
+      'Retrievability, lowest first';
+
+  @override
+  String get fsrsReviewOrderRetrievabilityDescending =>
+      'Retrievability, highest first';
+
+  @override
+  String get fsrsReviewOrderRandom => 'Random';
 }

@@ -5,6 +5,11 @@
 
 import 'dart:async';
 
+import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
+    show
+        SimulateFsrsReviewRequest,
+        SimulateFsrsReviewResponse,
+        SimulateFsrsWorkloadResponse;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
     show
         CollectionIntegrityException,
@@ -304,6 +309,17 @@ abstract interface class DeckPickerOptionsProvider {
 }
 
 /// Read-only current-preset FSRS computation for a normal Deck Options host.
+abstract interface class DeckPickerFsrsSimulationProvider {
+  Future<SimulateFsrsReviewResponse> simulateFsrsReviewForDeck(
+    DeckPickerDeck deck,
+    SimulateFsrsReviewRequest request,
+  );
+  Future<SimulateFsrsWorkloadResponse> simulateFsrsWorkloadForDeck(
+    DeckPickerDeck deck,
+    SimulateFsrsReviewRequest request,
+  );
+}
+
 abstract interface class DeckPickerCurrentPresetFsrsParametersProvider {
   bool get currentPresetFsrsHealthCheckEnabled;
   bool canComputeCurrentPresetFsrsParameters(DeckPickerDeck deck);
@@ -1523,6 +1539,19 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
               : null,
           enableFsrsDesiredRetentionTabs: canComputeCurrentPresetFsrs,
           initialFsrsHealthCheckEnabled: fsrsHealthCheckEnabled,
+          fsrsSimulatorRequest: limits.fsrsSimulatorRequest,
+          onSimulateFsrsReview:
+              widget.repository is DeckPickerFsrsSimulationProvider
+              ? (request) =>
+                    (widget.repository as DeckPickerFsrsSimulationProvider)
+                        .simulateFsrsReviewForDeck(deck, request)
+              : null,
+          onSimulateFsrsWorkload:
+              widget.repository is DeckPickerFsrsSimulationProvider
+              ? (request) =>
+                    (widget.repository as DeckPickerFsrsSimulationProvider)
+                        .simulateFsrsWorkloadForDeck(deck, request)
+              : null,
           onFsrsHealthCheckChanged: canComputeCurrentPresetFsrs
               ? fsrsHealthCheckProvider?.saveFsrsHealthCheckEnabled
               : null,

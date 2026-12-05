@@ -620,6 +620,8 @@ final class FilteredDeckBuildResult {
 
 final class CollectionSqliteStorage
     implements CollectionOpenDatabase, CollectionSchemaMigrationDatabase {
+  static const _validFsrsParameterCounts = {0, 17, 19, 21};
+
   CollectionSqliteStorage._(
     this._database,
     this._driver,
@@ -4293,7 +4295,7 @@ GROUP BY did
         ?.map<double>(_fsrsFloat32)
         .toList(growable: false);
     if (storedFsrsParameters != null &&
-        (storedFsrsParameters.length != 21 ||
+        (!_validFsrsParameterCounts.contains(storedFsrsParameters.length) ||
             storedFsrsParameters.any((parameter) => !parameter.isFinite))) {
       throw ArgumentError.value(fsrsParameters, 'fsrsParameters');
     }
@@ -4305,10 +4307,13 @@ GROUP BY did
         currentAnswerSeconds == storedAnswerSeconds &&
         currentWaitForAudio == waitForAudio &&
         (storedFsrsParameters == null ||
-            _sameFsrsParameters(
-              before.inner.fsrsParams6,
-              storedFsrsParameters,
-            ))) {
+            (_sameFsrsParameters(
+                  before.inner.fsrsParams6,
+                  storedFsrsParameters,
+                ) &&
+                (storedFsrsParameters.isNotEmpty ||
+                    (before.inner.fsrsParams5.isEmpty &&
+                        before.inner.fsrsParams4.isEmpty))))) {
       // Retry a prior flush failure without adding another undo step.
       if (_database.autocommit) await _flush();
       return;
@@ -4321,6 +4326,12 @@ GROUP BY did
       updatedInner
         ..fsrsParams6.clear()
         ..fsrsParams6.addAll(storedFsrsParameters);
+      if (storedFsrsParameters.isEmpty) {
+        // Prevent legacy fallback from resurrecting weights cleared in the UI.
+        updatedInner
+          ..fsrsParams5.clear()
+          ..fsrsParams4.clear();
+      }
     }
     if (current.hasQuestionAction() ||
         questionAction != defaults.questionAction) {

@@ -925,6 +925,48 @@ abstract class AppLocalizations {
   /// **'Compute FSRS parameters for this preset'**
   String get deckOptionsFsrsComputeCurrent;
 
+  /// No description provided for @deckOptionsFsrsParameters.
+  ///
+  /// In en, this message translates to:
+  /// **'FSRS parameters'**
+  String get deckOptionsFsrsParameters;
+
+  /// No description provided for @deckOptionsFsrsParametersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Comma-separated values (0, 17, 19, or 21 values)'**
+  String get deckOptionsFsrsParametersHint;
+
+  /// No description provided for @deckOptionsFsrsUnlockParameters.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock manual editing (activate 3 times quickly)'**
+  String get deckOptionsFsrsUnlockParameters;
+
+  /// No description provided for @deckOptionsFsrsManualEditWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual FSRS parameter editing is unlocked. Changing these values can affect scheduling. Save applies them to this preset; closing the form locks editing again.'**
+  String get deckOptionsFsrsManualEditWarning;
+
+  /// No description provided for @deckOptionsFsrsRelockParameters.
+  ///
+  /// In en, this message translates to:
+  /// **'Relock manual editing'**
+  String get deckOptionsFsrsRelockParameters;
+
+  /// No description provided for @deckOptionsFsrsInvalidLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter 0, 17, 19, or 21 comma-separated FSRS parameters.'**
+  String get deckOptionsFsrsInvalidLength;
+
+  /// No description provided for @deckOptionsFsrsInvalidValues.
+  ///
+  /// In en, this message translates to:
+  /// **'FSRS parameters must be finite numbers that fit in Float32.'**
+  String get deckOptionsFsrsInvalidValues;
+
   /// No description provided for @deckOptionsFsrsComputeFailed.
   ///
   /// In en, this message translates to:

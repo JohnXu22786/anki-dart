@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:anki_app/deck_options_editor.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
@@ -85,6 +86,221 @@ void main() {
     await tester.pumpAndSettle();
     expect(saveCount, 0);
     expect(find.text('Discard changes?'), findsNothing);
+  });
+
+  testWidgets('manual FSRS editing unlocks accessibly and keeps a draft', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final initial = List<double>.filled(17, 0.5);
+    List<double>? saved;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Languages',
+            initialNewPerDay: 32,
+            initialReviewsPerDay: 215,
+            initialAutoAdvance: _autoAdvance,
+            initialFsrsParameters: initial,
+            onSave: (_, _, _, {fsrsParameters}) async => saved = fsrsParameters,
+            onComputeFsrsParameters: ({
+              required onProgress,
+              required shouldAbort,
+            }) async => result(initial),
+            onOptimize: ({required onProgress, required shouldAbort}) async {},
+          ),
+        ),
+      ),
+    );
+
+    final unlock = find.byKey(const ValueKey('deck-fsrs-unlock-editing'));
+    expect(
+      find.bySemanticsLabel('Unlock manual editing (activate 3 times quickly)'),
+      findsWidgets,
+    );
+    final input = tester.widget<TextField>(
+      find.byKey(const ValueKey('deck-fsrs-manual-parameters')),
+    );
+    expect(input.enabled, isFalse);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(unlock);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(
+      find.textContaining('Manual FSRS parameter editing is unlocked.'),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<TextField>(
+            find.byKey(const ValueKey('deck-fsrs-manual-parameters')),
+          )
+          .enabled,
+      isTrue,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('deck-fsrs-manual-parameters')),
+      List<double>.filled(17, 0.75).join(', '),
+    );
+    await tester.pump();
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNotNull,
+    );
+    final compute = find.byKey(const ValueKey('deck-fsrs-compute-current'));
+    final optimize = find.byKey(const ValueKey('deck-fsrs-optimize-all'));
+    expect(tester.widget<TextButton>(compute).onPressed, isNull);
+    expect(tester.widget<TextButton>(optimize).onPressed, isNull);
+    expect(saved, isNull);
+    await tester.tap(find.byKey(const ValueKey('deck-fsrs-relock-editing')));
+    await tester.pump();
+    expect(
+      tester
+          .widget<TextField>(
+            find.byKey(const ValueKey('deck-fsrs-manual-parameters')),
+          )
+          .enabled,
+      isFalse,
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(saved, List<double>.filled(17, 0.75));
+    semantics.dispose();
+  });
+
+  testWidgets(
+    'manual FSRS vectors reject invalid length and non-finite values',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final initial = List<double>.filled(21, 0.5);
+      var saveCalls = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: DeckOptionsEditor(
+              deckName: 'Languages',
+              initialNewPerDay: 32,
+              initialReviewsPerDay: 215,
+              initialAutoAdvance: _autoAdvance,
+              initialFsrsParameters: initial,
+              onSave: (_, _, _, {fsrsParameters}) async => saveCalls++,
+              onComputeFsrsParameters: ({
+                required onProgress,
+                required shouldAbort,
+              }) async => result(initial),
+            ),
+          ),
+        ),
+      );
+      final unlock = find.byKey(const ValueKey('deck-fsrs-unlock-editing'));
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(unlock);
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final field = find.byKey(const ValueKey('deck-fsrs-manual-parameters'));
+      await tester.enterText(field, '1, 2, 3');
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(saveCalls, 0);
+      expect(
+        find.text('Enter 0, 17, 19, or 21 comma-separated FSRS parameters.'),
+        findsOneWidget,
+      );
+
+      await tester.enterText(field, List<double>.filled(21, 1).join(', '));
+      await tester.pump();
+      await tester.enterText(
+        field,
+        'Infinity, ${List<double>.filled(20, 1).join(', ')}',
+      );
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(saveCalls, 0);
+      expect(find.textContaining('finite'), findsOneWidget);
+    },
+  );
+
+  testWidgets('discarding manual FSRS edits keeps health preference separate', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final initial = List<double>.filled(21, 0.5);
+    var saveCalls = 0;
+    var preferenceCalls = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Languages',
+            initialNewPerDay: 32,
+            initialReviewsPerDay: 215,
+            initialAutoAdvance: _autoAdvance,
+            initialFsrsParameters: initial,
+            onSave: (_, _, _, {fsrsParameters}) async => saveCalls++,
+            onFsrsHealthCheckChanged: (_) async => preferenceCalls++,
+            onComputeFsrsParameters: ({
+              required onProgress,
+              required shouldAbort,
+            }) async => result(initial),
+          ),
+        ),
+      ),
+    );
+    final unlock = find.byKey(const ValueKey('deck-fsrs-unlock-editing'));
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(unlock);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.enterText(
+      find.byKey(const ValueKey('deck-fsrs-manual-parameters')),
+      List<double>.filled(21, 0.75).join(', '),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(saveCalls, 0);
+    expect(preferenceCalls, 0);
   });
 
   testWidgets(
@@ -552,6 +768,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final initial = List<double>.filled(21, 1.0);
     final computed = List<double>.filled(21, 1.0)..[4] = 1.23456;
+    final edited = List<double>.of(computed)..[0] = 2.5;
+    final float32Edited = edited
+        .map((value) => (Float32List(1)..[0] = value)[0])
+        .toList();
     List<double>? persisted;
     var saveCalls = 0;
     var allPresetOptimizeCalls = 0;
@@ -582,7 +802,7 @@ void main() {
             onOptimize: ({required onProgress, required shouldAbort}) async {
               allPresetOptimizeCalls++;
             },
-            onReloadFsrsParameters: () async => computed,
+            onReloadFsrsParameters: () async => persisted ?? computed,
           ),
         ),
       ),
@@ -617,10 +837,24 @@ void main() {
     expect(allPresetOptimizeCalls, 0);
     expect(persisted, isNull);
 
+    final parametersField = find.byKey(
+      const ValueKey('deck-fsrs-manual-parameters'),
+    );
+    expect(
+      tester.widget<TextField>(parametersField).controller!.text,
+      contains('1.23456'),
+    );
+    final unlock = find.byKey(const ValueKey('deck-fsrs-unlock-editing'));
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(unlock);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.enterText(parametersField, edited.join(', '));
+    await tester.pump();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(saveCalls, 1);
-    expect(persisted, computed);
+    expect(persisted, float32Edited);
     expect(
       tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
       isNull,

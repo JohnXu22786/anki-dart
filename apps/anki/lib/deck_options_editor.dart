@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import 'dart:async';
+
 import 'package:anki_dart/anki_dart.dart' show AnswerAction, QuestionAction;
 import 'package:anki_backend_models/anki_backend_models.dart'
     show FsrsTrainingInterrupted, FsrsTrainingProgress;
@@ -107,6 +109,11 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   late final TextEditingController _answerSeconds = TextEditingController(
     text: _formatSeconds(widget.initialAutoAdvance.secondsToShowAnswer),
   );
+  late final TextEditingController _manualFsrsParameters =
+      TextEditingController(
+        text: _renderFsrsParameters(widget.initialFsrsParameters),
+      );
+  final FocusNode _manualFsrsParametersFocus = FocusNode();
   late QuestionAction _questionAction =
       widget.initialAutoAdvance.questionAction;
   late AnswerAction _answerAction = widget.initialAutoAdvance.answerAction;
@@ -132,6 +139,47 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   bool _fsrsHealthCheckDirty = false;
   bool _fsrsHealthCheckSaving = false;
   String? _fsrsHealthCheckError;
+  bool _manualFsrsEditingUnlocked = false;
+  int _manualFsrsUnlockTapCount = 0;
+  Timer? _manualFsrsUnlockTimer;
+  bool _syncingManualFsrsParameters = false;
+
+  static const _validFsrsParameterCounts = {0, 17, 19, 21};
+
+  static double _normalizeFsrsParameter(double value) {
+    final data = ByteData(4)..setFloat32(0, value);
+    return data.getFloat32(0);
+  }
+
+  static String _renderFsrsParameters(List<double> parameters) =>
+      parameters.map((parameter) => parameter.toString()).join(', ');
+
+  List<double>? _parseManualFsrsParameters() {
+    final text = _manualFsrsParameters.text.trim();
+    if (text.isEmpty) return const [];
+    final parts = text.split(',').map((part) => part.trim()).toList();
+    if (parts.any((part) => part.isEmpty)) return null;
+    final parsed = parts.map(double.tryParse).toList();
+    if (parsed.any((parameter) => parameter == null)) return null;
+    final parameters = parsed.cast<double>();
+    if (!_validFsrsParameterCounts.contains(parameters.length) ||
+        parameters.any(
+          (parameter) =>
+              !parameter.isFinite ||
+              !_normalizeFsrsParameter(parameter).isFinite,
+        )) {
+      return null;
+    }
+    return parameters.map(_normalizeFsrsParameter).toList(growable: false);
+  }
+
+  static bool _sameFloat32FsrsParameters(List<double> a, List<double> b) =>
+      a.length == b.length &&
+      List.generate(a.length, (index) => index).every(
+        (index) =>
+            _normalizeFsrsParameter(a[index]) ==
+            _normalizeFsrsParameter(b[index]),
+      );
 
   static double _normalizeSeconds(double value) {
     final data = ByteData(4)..setFloat32(0, value);
@@ -174,7 +222,26 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   bool get _fsrsParametersChanged =>
       _computedFsrsParameters != null &&
       !_sameFsrsParameters(_computedFsrsParameters!, _savedFsrsParameters);
-  bool get _hasDraftChanges => _hasAnyChanges || _fsrsParametersChanged;
+  bool get _manualFsrsParametersChanged {
+    if (widget.onComputeFsrsParameters == null) return false;
+    final parameters = _parseManualFsrsParameters();
+    return parameters == null
+        ? _manualFsrsParameters.text !=
+              _renderFsrsParameters(_savedFsrsParameters)
+        : !_sameFloat32FsrsParameters(parameters, _savedFsrsParameters);
+  }
+
+  bool get _hasManualFsrsDraft =>
+      widget.onComputeFsrsParameters != null && _manualFsrsParametersChanged;
+  bool get _hasFsrsParameterDraft =>
+      _fsrsParametersChanged || _manualFsrsParametersChanged;
+  bool get _hasDraftChanges => _hasAnyChanges || _hasFsrsParameterDraft;
+
+  List<double>? get _fsrsParametersToSave {
+    if (_hasManualFsrsDraft) return _parseManualFsrsParameters();
+    if (_fsrsParametersChanged) return _computedFsrsParameters;
+    return null;
+  }
 
   static bool _sameFsrsParameters(List<double> a, List<double> b) =>
       a.length == b.length &&
@@ -185,6 +252,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   @override
   void initState() {
     super.initState();
+    _manualFsrsParameters.addListener(_manualFsrsInputChanged);
     _newLimit.addListener(_inputChanged);
     _reviewLimit.addListener(_inputChanged);
     _questionSeconds.addListener(_inputChanged);
@@ -238,11 +306,15 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
               : AppLocalizations.of(context)!.deckOptionsFsrsBadFit,
         );
       }
+      final computedParameters = changed
+          ? List<double>.of(result.parameters)
+          : null;
+      if (computedParameters != null) {
+        _setManualFsrsParameters(computedParameters);
+      }
       setState(() {
         _computingParameters = false;
-        _computedFsrsParameters = changed
-            ? List<double>.of(result.parameters)
-            : null;
+        _computedFsrsParameters = computedParameters;
         _parameterStatus = messages.isEmpty ? null : messages.join('\n\n');
       });
     } on FsrsTrainingInterrupted {
@@ -269,10 +341,14 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     _reviewLimit.removeListener(_inputChanged);
     _questionSeconds.removeListener(_inputChanged);
     _answerSeconds.removeListener(_inputChanged);
+    _manualFsrsParameters.removeListener(_manualFsrsInputChanged);
+    _manualFsrsUnlockTimer?.cancel();
     _newLimit.dispose();
     _reviewLimit.dispose();
     _questionSeconds.dispose();
     _answerSeconds.dispose();
+    _manualFsrsParameters.dispose();
+    _manualFsrsParametersFocus.dispose();
     super.dispose();
   }
 
@@ -331,7 +407,26 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   }
 
   Future<void> _save() async {
-    final savingFsrsParameters = _fsrsParametersChanged;
+    final savingFsrsParameters = _hasFsrsParameterDraft;
+    final fsrsParametersToSave = _fsrsParametersToSave;
+    if (_hasManualFsrsDraft && fsrsParametersToSave == null) {
+      final strings = AppLocalizations.of(context)!;
+      final text = _manualFsrsParameters.text.trim();
+      final parts = text.isEmpty ? <String>[] : text.split(',');
+      final hasValidLength = _validFsrsParameterCounts.contains(parts.length);
+      final hasInvalidNumber = parts.any((part) {
+        final value = double.tryParse(part.trim());
+        return value == null ||
+            !value.isFinite ||
+            !_normalizeFsrsParameter(value).isFinite;
+      });
+      setState(
+        () => _error = hasValidLength && hasInvalidNumber
+            ? strings.deckOptionsFsrsInvalidValues
+            : strings.deckOptionsFsrsInvalidLength,
+      );
+      return;
+    }
     final newPerDay = int.tryParse(_newLimit.text);
     final reviewsPerDay = int.tryParse(_reviewLimit.text);
     final secondsToShowQuestion = double.tryParse(_questionSeconds.text);
@@ -369,7 +464,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         newPerDay,
         reviewsPerDay,
         autoAdvance,
-        fsrsParameters: savingFsrsParameters ? _computedFsrsParameters : null,
+        fsrsParameters: savingFsrsParameters ? fsrsParametersToSave : null,
       );
       List<double>? persistedFsrsParameters;
       var fsrsReloadFailed = false;
@@ -388,10 +483,11 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           if (persistedFsrsParameters != null) {
             _savedFsrsParameters = List<double>.of(persistedFsrsParameters);
           } else if (savingFsrsParameters) {
-            _savedFsrsParameters = List<double>.of(_computedFsrsParameters!);
+            _savedFsrsParameters = List<double>.of(fsrsParametersToSave!);
           }
           if (savingFsrsParameters) {
             _computedFsrsParameters = null;
+            _setManualFsrsParameters(_savedFsrsParameters);
           }
           _saving = false;
           _error = fsrsReloadFailed
@@ -409,6 +505,41 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         });
       }
     }
+  }
+
+  void _onManualFsrsEditingActivation() {
+    if (_manualFsrsEditingUnlocked) return;
+    _manualFsrsUnlockTapCount++;
+    _manualFsrsUnlockTimer?.cancel();
+    if (_manualFsrsUnlockTapCount == 3) {
+      setState(() {
+        _manualFsrsEditingUnlocked = true;
+        _manualFsrsUnlockTapCount = 0;
+        _error = null;
+      });
+      _manualFsrsParametersFocus.requestFocus();
+      return;
+    }
+    _manualFsrsUnlockTimer = Timer(const Duration(milliseconds: 500), () {
+      _manualFsrsUnlockTapCount = 0;
+    });
+  }
+
+  void _setManualFsrsParameters(List<double> parameters) {
+    _syncingManualFsrsParameters = true;
+    try {
+      _manualFsrsParameters.text = _renderFsrsParameters(parameters);
+    } finally {
+      _syncingManualFsrsParameters = false;
+    }
+  }
+
+  void _manualFsrsInputChanged() {
+    if (_syncingManualFsrsParameters) return;
+    setState(() {
+      _computedFsrsParameters = null;
+      _error = null;
+    });
   }
 
   Future<void> _optimize() async {
@@ -650,6 +781,71 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                 ],
                 if (widget.onComputeFsrsParameters != null) ...[
                   const SizedBox(height: 16),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextField(
+                      key: const ValueKey('deck-fsrs-manual-parameters'),
+                      controller: _manualFsrsParameters,
+                      focusNode: _manualFsrsParametersFocus,
+                      enabled:
+                          _manualFsrsEditingUnlocked &&
+                          !_saving &&
+                          !_optimizing &&
+                          !_computingParameters,
+                      keyboardType: TextInputType.multiline,
+                      minLines: 3,
+                      maxLines: 6,
+                      decoration: InputDecoration(
+                        labelText: strings.deckOptionsFsrsParameters,
+                        hintText: strings.deckOptionsFsrsParametersHint,
+                        alignLabelWithHint: true,
+                      ),
+                    ),
+                  ),
+                  if (_manualFsrsEditingUnlocked) ...[
+                    Semantics(
+                      liveRegion: true,
+                      label: strings.deckOptionsFsrsManualEditWarning,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          strings.deckOptionsFsrsManualEditWarning,
+                          key: const ValueKey('deck-fsrs-manual-warning'),
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        key: const ValueKey('deck-fsrs-relock-editing'),
+                        onPressed: () => setState(() {
+                          _manualFsrsEditingUnlocked = false;
+                          _manualFsrsUnlockTimer?.cancel();
+                          _manualFsrsUnlockTapCount = 0;
+                        }),
+                        child: Text(strings.deckOptionsFsrsRelockParameters),
+                      ),
+                    ),
+                  ] else
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Semantics(
+                        container: true,
+                        label: strings.deckOptionsFsrsUnlockParameters,
+                        button: true,
+                        child: TextButton(
+                          key: const ValueKey('deck-fsrs-unlock-editing'),
+                          onPressed:
+                              _saving || _optimizing || _computingParameters
+                              ? null
+                              : _onManualFsrsEditingActivation,
+                          child: Text(strings.deckOptionsFsrsUnlockParameters),
+                        ),
+                      ),
+                    ),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(

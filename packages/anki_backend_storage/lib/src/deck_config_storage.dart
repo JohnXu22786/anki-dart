@@ -212,14 +212,14 @@ class DeckConfigStorage {
     _ensureInt(
       config.graduatingIntervalGood,
       defaults.graduatingIntervalGood,
-      1,
+      0,
       36500,
       (value) => config.graduatingIntervalGood = value,
     );
     _ensureInt(
       config.graduatingIntervalEasy,
       defaults.graduatingIntervalEasy,
-      1,
+      0,
       36500,
       (value) => config.graduatingIntervalEasy = value,
     );

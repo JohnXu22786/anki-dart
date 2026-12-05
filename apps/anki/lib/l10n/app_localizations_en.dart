@@ -470,6 +470,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'The graduating interval should be longer than the final learning step.';
 
   @override
+  String get deckOptionsGraduatingIntervalGood => 'Graduating interval (Good)';
+
+  @override
+  String get deckOptionsGraduatingIntervalEasy => 'Graduating interval (Easy)';
+
+  @override
+  String get deckOptionsGraduatingIntervalRevert => 'Restore default interval';
+
+  @override
+  String get deckOptionsGoodIntervalAboveEasy =>
+      'The Good interval should not exceed the Easy interval.';
+
+  @override
   String get deckOptionsLearningStepsTooLargeForFsrs =>
       'With FSRS enabled, learning steps of one day or longer are not recommended.';
 

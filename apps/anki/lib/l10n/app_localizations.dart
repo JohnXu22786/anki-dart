@@ -901,6 +901,30 @@ abstract class AppLocalizations {
   /// **'The graduating interval should be longer than the final learning step.'**
   String get deckOptionsLearningStepsAboveGraduating;
 
+  /// No description provided for @deckOptionsGraduatingIntervalGood.
+  ///
+  /// In en, this message translates to:
+  /// **'Graduating interval (Good)'**
+  String get deckOptionsGraduatingIntervalGood;
+
+  /// No description provided for @deckOptionsGraduatingIntervalEasy.
+  ///
+  /// In en, this message translates to:
+  /// **'Graduating interval (Easy)'**
+  String get deckOptionsGraduatingIntervalEasy;
+
+  /// No description provided for @deckOptionsGraduatingIntervalRevert.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore default interval'**
+  String get deckOptionsGraduatingIntervalRevert;
+
+  /// No description provided for @deckOptionsGoodIntervalAboveEasy.
+  ///
+  /// In en, this message translates to:
+  /// **'The Good interval should not exceed the Easy interval.'**
+  String get deckOptionsGoodIntervalAboveEasy;
+
   /// No description provided for @deckOptionsLearningStepsTooLargeForFsrs.
   ///
   /// In en, this message translates to:

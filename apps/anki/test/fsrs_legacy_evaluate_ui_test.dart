@@ -73,6 +73,8 @@ void main() {
             easyDaysPercentages,
             learnSteps,
             newCardInsertOrder,
+            graduatingIntervalGood,
+            graduatingIntervalEasy,
           }) async {},
           onEvaluateFsrsParametersLegacy: ({
             required search,
@@ -123,6 +125,8 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              graduatingIntervalGood,
+              graduatingIntervalEasy,
             }) async {},
             onComputeFsrsParameters:
                 ({required onProgress, required shouldAbort}) async =>
@@ -220,6 +224,8 @@ void main() {
             easyDaysPercentages,
             learnSteps,
             newCardInsertOrder,
+            graduatingIntervalGood,
+            graduatingIntervalEasy,
           }) async {},
           onEvaluateFsrsParametersLegacy:
               ({
@@ -269,6 +275,8 @@ void main() {
             easyDaysPercentages,
             learnSteps,
             newCardInsertOrder,
+            graduatingIntervalGood,
+            graduatingIntervalEasy,
           }) async {},
           onEvaluateFsrsParametersLegacy:
               ({
@@ -329,6 +337,8 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              graduatingIntervalGood,
+              graduatingIntervalEasy,
             }) async {},
             onEvaluateFsrsParametersLegacy:
                 ({

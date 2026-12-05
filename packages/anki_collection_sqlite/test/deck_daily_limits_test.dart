@@ -107,6 +107,33 @@ void main() {
     },
   );
 
+  test(
+    'unchanged daily limit retry flushes a committed write without another undo step',
+    () async {
+      final deckId = Int64.parseInt('9007199254740995');
+      final configId = storage.decks.getDeck(deckId)!.configId!;
+      failFlushCount = 1;
+
+      Future<void> save() => storage.updateDeckDailyLimits(
+        deckId,
+        newPerDay: 40,
+        reviewsPerDay: 242,
+      );
+
+      await expectLater(save(), throwsStateError);
+      final generationAfterCommit = storage.collectionUndoGeneration;
+      final committed = storage.deckConfigs.getDeckConfig(configId)!;
+      await save();
+
+      expect(storage.collectionUndoGeneration, generationAfterCommit);
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.mtimeSecs,
+        committed.mtimeSecs,
+      );
+      expect(failFlushCount, 0);
+    },
+  );
+
   test('rejects invalid limits and filtered decks without writing', () async {
     final configId = Int64.parseInt('9007199254740997');
     final before = storage.deckConfigs.getDeckConfig(configId)!;
@@ -234,6 +261,132 @@ void main() {
       );
     },
   );
+
+  test(
+    'graduating intervals update only the selected preset and undo together',
+    () async {
+      final deckId = Int64.parseInt('9007199254740995');
+      final configId = storage.decks.getDeck(deckId)!.configId!;
+      final before = storage.deckConfigs.getDeckConfig(configId)!;
+      final unrelatedId = Int64(41);
+      storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
+        DeckConfig(
+          id: unrelatedId,
+          name: 'Unrelated',
+          inner: DeckConfig.defaults().inner,
+        ),
+      );
+      final unrelatedBefore = storage.deckConfigs.getDeckConfig(unrelatedId)!;
+
+      await storage.updateDeckOptions(
+        deckId,
+        newPerDay: before.inner.newPerDay,
+        reviewsPerDay: before.inner.reviewsPerDay,
+        questionActionCode: before.inner.questionAction.value,
+        answerActionCode: before.inner.answerAction.value,
+        secondsToShowQuestion: before.inner.secondsToShowQuestion,
+        secondsToShowAnswer: before.inner.secondsToShowAnswer,
+        waitForAudio: before.inner.waitForAudio,
+        graduatingIntervalGood: 0,
+        graduatingIntervalEasy: 9999,
+      );
+
+      var saved = storage.deckConfigs.getDeckConfig(configId)!;
+      expect(saved.inner.graduatingIntervalGood, 0);
+      expect(saved.inner.graduatingIntervalEasy, 9999);
+      expect(saved.inner.learnSteps, before.inner.learnSteps);
+      expect(saved.inner.buryNew, before.inner.buryNew);
+      expect(
+        storage.deckConfigs
+            .getDeckConfig(unrelatedId)!
+            .toProto()
+            .writeToBuffer(),
+        unrelatedBefore.toProto().writeToBuffer(),
+      );
+      await storage.undoLastCollectionOperation();
+      saved = storage.deckConfigs.getDeckConfig(configId)!;
+      expect(saved.toProto().writeToBuffer(), before.toProto().writeToBuffer());
+      await storage.redoLastCollectionOperation();
+      saved = storage.deckConfigs.getDeckConfig(configId)!;
+      expect(saved.inner.graduatingIntervalGood, 0);
+      expect(saved.inner.graduatingIntervalEasy, 9999);
+    },
+  );
+
+  test(
+    'invalid graduating intervals leave preset and undo history untouched',
+    () async {
+      final deckId = Int64.parseInt('9007199254740995');
+      final configId = storage.decks.getDeck(deckId)!.configId!;
+      final before = storage.deckConfigs.getDeckConfig(configId)!;
+      for (final invalid in [-1, 10000]) {
+        await expectLater(
+          storage.updateDeckOptions(
+            deckId,
+            newPerDay: before.inner.newPerDay,
+            reviewsPerDay: before.inner.reviewsPerDay,
+            questionActionCode: before.inner.questionAction.value,
+            answerActionCode: before.inner.answerAction.value,
+            secondsToShowQuestion: before.inner.secondsToShowQuestion,
+            secondsToShowAnswer: before.inner.secondsToShowAnswer,
+            waitForAudio: before.inner.waitForAudio,
+            graduatingIntervalGood: invalid,
+          ),
+          throwsArgumentError,
+        );
+      }
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.toProto().writeToBuffer(),
+        before.toProto().writeToBuffer(),
+      );
+      expect(storage.canUndoCollectionOperation, isFalse);
+    },
+  );
+
+  test('FSRS option saves retain stored graduating intervals', () async {
+    final deckId = Int64.parseInt('9007199254740995');
+    final configId = storage.decks.getDeck(deckId)!.configId!;
+    final original = storage.deckConfigs.getDeckConfig(configId)!;
+    storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
+      DeckConfig(
+        id: original.id,
+        name: original.name,
+        mtimeSecs: original.mtimeSecs,
+        usn: original.usn,
+        inner: original.inner.deepCopy()
+          ..graduatingIntervalGood = 10000
+          ..graduatingIntervalEasy = 12000,
+      ),
+    );
+    final before = storage.deckConfigs.getDeckConfig(configId)!;
+    expect(before.inner.graduatingIntervalGood, 10000);
+    expect(before.inner.graduatingIntervalEasy, 12000);
+    await storage.writeCollectionConfig('fsrs', true);
+
+    await storage.updateDeckOptions(
+      deckId,
+      newPerDay: before.inner.newPerDay + 1,
+      reviewsPerDay: before.inner.reviewsPerDay,
+      questionActionCode: before.inner.questionAction.value,
+      answerActionCode: before.inner.answerAction.value,
+      secondsToShowQuestion: before.inner.secondsToShowQuestion,
+      secondsToShowAnswer: before.inner.secondsToShowAnswer,
+      waitForAudio: before.inner.waitForAudio,
+      graduatingIntervalGood: 0,
+      graduatingIntervalEasy: 9999,
+    );
+
+    final saved = storage.deckConfigs.getDeckConfig(configId)!;
+    expect(saved.inner.newPerDay, before.inner.newPerDay + 1);
+    expect(
+      saved.inner.graduatingIntervalGood,
+      before.inner.graduatingIntervalGood,
+    );
+    expect(
+      saved.inner.graduatingIntervalEasy,
+      before.inner.graduatingIntervalEasy,
+    );
+  });
 
   test(
     'untouched unknown insertion-order values survive option saves',

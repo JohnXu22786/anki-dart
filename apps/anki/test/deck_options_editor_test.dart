@@ -70,6 +70,8 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              graduatingIntervalGood,
+              graduatingIntervalEasy,
             }) async {},
             onSaveAndOptimize:
                 (
@@ -85,6 +87,8 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
                   required onProgress,
                   required shouldAbort,
                 }) async {
@@ -140,6 +144,8 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              graduatingIntervalGood,
+              graduatingIntervalEasy,
             }) async {},
             onSaveAndOptimize:
                 (
@@ -155,6 +161,8 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
                   required onProgress,
                   required shouldAbort,
                 }) async {
@@ -220,6 +228,8 @@ void main() {
                     easyDaysPercentages,
                     learnSteps,
                     newCardInsertOrder,
+                    graduatingIntervalGood,
+                    graduatingIntervalEasy,
                   }) async {
                     savedSearch = fsrsParamSearch;
                   },
@@ -299,6 +309,8 @@ void main() {
                       easyDaysPercentages,
                       learnSteps,
                       newCardInsertOrder,
+                      graduatingIntervalGood,
+                      graduatingIntervalEasy,
                     }) async {},
                     onOptimize:
                         ({required onProgress, required shouldAbort}) async {
@@ -426,6 +438,8 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
                 }) async {
                   saveCalls++;
                 },
@@ -486,6 +500,8 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
                 }) async {
                   saveCount++;
                 },
@@ -555,6 +571,8 @@ void main() {
                     easyDaysPercentages,
                     learnSteps,
                     newCardInsertOrder,
+                    graduatingIntervalGood,
+                    graduatingIntervalEasy,
                   }) async {
                     savedRetention = desiredRetention;
                   },
@@ -640,6 +658,8 @@ void main() {
                     easyDaysPercentages,
                     learnSteps,
                     newCardInsertOrder,
+                    graduatingIntervalGood,
+                    graduatingIntervalEasy,
                   }) async {
                     saveCalls++;
                   },
@@ -711,6 +731,8 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
                 }) async {
                   saveCalls++;
                   savedSharedRetention = desiredRetention;
@@ -789,6 +811,8 @@ void main() {
                 easyDaysPercentages,
                 learnSteps,
                 newCardInsertOrder,
+                graduatingIntervalGood,
+                graduatingIntervalEasy,
               }) async {},
             ),
           ),
@@ -845,6 +869,8 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              graduatingIntervalGood,
+              graduatingIntervalEasy,
             }) async => saved = fsrsParameters,
             onComputeFsrsParameters: ({
               required onProgress,
@@ -953,6 +979,8 @@ void main() {
                 easyDaysPercentages,
                 learnSteps,
                 newCardInsertOrder,
+                graduatingIntervalGood,
+                graduatingIntervalEasy,
               }) async => saveCalls++,
               onComputeFsrsParameters: ({
                 required onProgress,
@@ -1031,6 +1059,8 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              graduatingIntervalGood,
+              graduatingIntervalEasy,
             }) async => saveCalls++,
             onFsrsHealthCheckChanged: (_) async => preferenceCalls++,
             onComputeFsrsParameters: ({
@@ -1096,6 +1126,8 @@ void main() {
                     easyDaysPercentages,
                     learnSteps,
                     newCardInsertOrder,
+                    graduatingIntervalGood,
+                    graduatingIntervalEasy,
                   }) async {
                     deckOptionWrites++;
                   },
@@ -1174,6 +1206,8 @@ void main() {
                 easyDaysPercentages,
                 learnSteps,
                 newCardInsertOrder,
+                graduatingIntervalGood,
+                graduatingIntervalEasy,
               }) async {},
               onFsrsHealthCheckChanged: (_) => pendingWrite.future,
             ),
@@ -1239,6 +1273,8 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
                 }) async {
                   saves++;
                   saved = autoAdvance;
@@ -1349,6 +1385,8 @@ void main() {
                         easyDaysPercentages,
                         learnSteps,
                         newCardInsertOrder,
+                        graduatingIntervalGood,
+                        graduatingIntervalEasy,
                       }) async {
                         if (fail) throw StateError('write failed');
                         newLimit = newPerDay;
@@ -1481,6 +1519,8 @@ void main() {
                     easyDaysPercentages,
                     learnSteps,
                     newCardInsertOrder,
+                    graduatingIntervalGood,
+                    graduatingIntervalEasy,
                   }) async {},
                   onOptimize:
                       ({required onProgress, required shouldAbort}) async {
@@ -1574,6 +1614,8 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              graduatingIntervalGood,
+              graduatingIntervalEasy,
             }) async {},
             onOptimize: ({required onProgress, required shouldAbort}) async {
               throw StateError('optimizer failed');
@@ -1640,6 +1682,8 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
                 }) async {
                   saveCalls++;
                   persisted = fsrsParameters;
@@ -1756,6 +1800,8 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              graduatingIntervalGood,
+              graduatingIntervalEasy,
             }) async {},
             onComputeFsrsParameters:
                 ({required onProgress, required shouldAbort}) async {
@@ -1828,6 +1874,8 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              graduatingIntervalGood,
+              graduatingIntervalEasy,
             }) async {},
             onOptimize: ({required onProgress, required shouldAbort}) async {
               allPresetOptimizeCalls++;
@@ -1948,6 +1996,8 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              graduatingIntervalGood,
+              graduatingIntervalEasy,
             }) async => saveCalls++,
             onComputeFsrsParameters: ({
               required onProgress,
@@ -2010,6 +2060,8 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              graduatingIntervalGood,
+              graduatingIntervalEasy,
             }) async => saveCalls++,
             onSaved: () => savedCallbacks++,
             onComputeFsrsParameters: ({
@@ -2080,6 +2132,8 @@ void main() {
                     easyDaysPercentages,
                     learnSteps,
                     newCardInsertOrder,
+                    graduatingIntervalGood,
+                    graduatingIntervalEasy,
                   }) async {
                     savedChoices.add(fsrsReschedule ?? false);
                     if (desiredRetention != null) retention = desiredRetention;
@@ -2157,6 +2211,8 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
                   fsrsReschedule,
                 }) async {
                   savedEasyDays = easyDaysPercentages;
@@ -2239,6 +2295,8 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
                 }) async {
                   savedSteps = learnSteps;
                   savedOrder = newCardInsertOrder;
@@ -2302,6 +2360,8 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
                 }) async {
                   savedOrder = newCardInsertOrder;
                 },
@@ -2363,6 +2423,8 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
                 }) async {
                   savedOrder = newCardInsertOrder;
                 },
@@ -2380,6 +2442,8 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
                   required onProgress,
                   required shouldAbort,
                 }) async {
@@ -2446,6 +2510,8 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
                 }) async {
                   saveCalls++;
                 },
@@ -2498,6 +2564,8 @@ void main() {
             easyDaysPercentages,
             learnSteps,
             newCardInsertOrder,
+            graduatingIntervalGood,
+            graduatingIntervalEasy,
           }) async {},
         ),
       ),
@@ -2569,6 +2637,8 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              graduatingIntervalGood,
+              graduatingIntervalEasy,
               fsrsReschedule,
             }) async {},
           ),
@@ -2585,5 +2655,403 @@ void main() {
     await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
     expect(find.byType(DeckOptionsEditor), findsNothing);
+  });
+
+  testWidgets('SM-2 graduating intervals save defaults and draft warnings', (
+    tester,
+  ) async {
+    int? savedGood;
+    int? savedEasy;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'SM-2',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            initialLearnSteps: const [1440],
+            initialFsrsEnabled: false,
+            initialGraduatingIntervalGood: 7,
+            initialGraduatingIntervalEasy: 10,
+            initialDefaultGraduatingIntervalGood: 1,
+            initialDefaultGraduatingIntervalEasy: 4,
+            onSave:
+                (
+                  _,
+                  _,
+                  _, {
+                  fsrsParameters,
+                  fsrsParamSearch,
+                  desiredRetention,
+                  updateDeckDesiredRetention,
+                  deckDesiredRetention,
+                  fsrsReschedule,
+                  easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
+                }) async {
+                  savedGood = graduatingIntervalGood;
+                  savedEasy = graduatingIntervalEasy;
+                },
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      find.byKey(const ValueKey('deck-graduating-interval-good')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('deck-graduating-interval-easy')),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('deck-graduating-interval-good')),
+      '11',
+    );
+    await tester.pump();
+    expect(
+      find.text(
+        'The graduating interval should be longer than the final learning step.',
+      ),
+      findsNothing,
+    );
+    expect(
+      find.text('The Good interval should not exceed the Easy interval.'),
+      findsOneWidget,
+    );
+    final easyRevert = find.byKey(
+      const ValueKey('deck-graduating-interval-easy-revert'),
+    );
+    await tester.ensureVisible(easyRevert);
+    await tester.tap(easyRevert);
+    await tester.pump();
+    expect(
+      tester
+          .widget<TextField>(
+            find.byKey(const ValueKey('deck-graduating-interval-easy')),
+          )
+          .controller!
+          .text,
+      '4',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('deck-graduating-interval-easy')),
+      '9999',
+    );
+    final revert = find.byKey(
+      const ValueKey('deck-graduating-interval-good-revert'),
+    );
+    await tester.ensureVisible(revert);
+    await tester.pumpAndSettle();
+    await tester.tap(revert);
+    await tester.pump();
+    expect(
+      tester
+          .widget<TextField>(
+            find.byKey(const ValueKey('deck-graduating-interval-good')),
+          )
+          .controller!
+          .text,
+      '1',
+    );
+    expect(
+      find.text('The Good interval should not exceed the Easy interval.'),
+      findsNothing,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('deck-graduating-interval-good')),
+      '0',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('deck-graduating-interval-easy')),
+      '9999',
+    );
+    await tester.pump();
+    expect(
+      find.text(
+        'The graduating interval should be longer than the final learning step.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(savedGood, 0);
+    expect(savedEasy, 9999);
+  });
+
+  testWidgets('graduating interval draft is guarded and discarded', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'SM-2',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            onSave: (
+              _,
+              _,
+              _, {
+              fsrsParameters,
+              fsrsParamSearch,
+              desiredRetention,
+              updateDeckDesiredRetention,
+              deckDesiredRetention,
+              fsrsReschedule,
+              easyDaysPercentages,
+              learnSteps,
+              newCardInsertOrder,
+              graduatingIntervalGood,
+              graduatingIntervalEasy,
+            }) async {},
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('deck-graduating-interval-good')),
+      '0',
+    );
+    await tester.pump();
+    final close = find.text('Close');
+    await tester.ensureVisible(close);
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DeckOptionsEditor), findsNothing);
+  });
+
+  testWidgets('graduating intervals preserve and reject invalid text', (
+    tester,
+  ) async {
+    var saveCalls = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'SM-2',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            onSave:
+                (
+                  _,
+                  _,
+                  _, {
+                  fsrsParameters,
+                  fsrsParamSearch,
+                  desiredRetention,
+                  updateDeckDesiredRetention,
+                  deckDesiredRetention,
+                  fsrsReschedule,
+                  easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
+                }) async {
+                  saveCalls++;
+                },
+          ),
+        ),
+      ),
+    );
+
+    final interval = find.byKey(
+      const ValueKey('deck-graduating-interval-good'),
+    );
+    final save = find.text('Save');
+    await tester.enterText(interval, '-1');
+    await tester.pump();
+    expect(tester.widget<TextField>(interval).controller!.text, '-1');
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNotNull,
+    );
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Enter whole numbers between 0 and 9999 and non-negative seconds.',
+      ),
+      findsOneWidget,
+    );
+    expect(saveCalls, 0);
+
+    await tester.enterText(interval, '1.5');
+    await tester.pump();
+    expect(tester.widget<TextField>(interval).controller!.text, '1.5');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(saveCalls, 0);
+  });
+
+  testWidgets('unchanged legacy intervals do not block unrelated saves', (
+    tester,
+  ) async {
+    int? savedGood;
+    int? savedEasy;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'SM-2',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            initialGraduatingIntervalGood: 10000,
+            initialGraduatingIntervalEasy: 12000,
+            onSave:
+                (
+                  _,
+                  _,
+                  _, {
+                  fsrsParameters,
+                  fsrsParamSearch,
+                  desiredRetention,
+                  updateDeckDesiredRetention,
+                  deckDesiredRetention,
+                  fsrsReschedule,
+                  easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
+                }) async {
+                  savedGood = graduatingIntervalGood;
+                  savedEasy = graduatingIntervalEasy;
+                },
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byKey(const ValueKey('deck-new-limit')), '21');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(savedGood, isNull);
+    expect(savedEasy, isNull);
+  });
+
+  testWidgets('FSRS hides graduating controls and optimize receives drafts', (
+    tester,
+  ) async {
+    var savedGood = -1;
+    var savedEasy = -1;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'FSRS',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            initialFsrsEnabled: true,
+            onSave: (
+              _,
+              _,
+              _, {
+              fsrsParameters,
+              fsrsParamSearch,
+              desiredRetention,
+              updateDeckDesiredRetention,
+              deckDesiredRetention,
+              fsrsReschedule,
+              easyDaysPercentages,
+              learnSteps,
+              newCardInsertOrder,
+              graduatingIntervalGood,
+              graduatingIntervalEasy,
+            }) async {},
+            onSaveAndOptimize:
+                (
+                  _,
+                  _,
+                  _, {
+                  fsrsParameters,
+                  fsrsParamSearch,
+                  desiredRetention,
+                  updateDeckDesiredRetention,
+                  deckDesiredRetention,
+                  fsrsReschedule,
+                  easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
+                  required onProgress,
+                  required shouldAbort,
+                }) async {
+                  savedGood = graduatingIntervalGood ?? -1;
+                  savedEasy = graduatingIntervalEasy ?? -1;
+                },
+            onOptimize: ({required onProgress, required shouldAbort}) async {},
+          ),
+        ),
+      ),
+    );
+    expect(
+      find.byKey(const ValueKey('deck-graduating-interval-good')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('deck-graduating-interval-easy')),
+      findsNothing,
+    );
+    await tester.enterText(find.byKey(const ValueKey('deck-new-limit')), '21');
+    final saveOptimize = find.byKey(
+      const ValueKey('deck-fsrs-save-optimize-all'),
+    );
+    await tester.ensureVisible(saveOptimize);
+    await tester.tap(saveOptimize);
+    await tester.pumpAndSettle();
+    expect(savedGood, -1);
+    expect(savedEasy, -1);
   });
 }

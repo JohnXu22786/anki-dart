@@ -42,6 +42,42 @@ void main() {
   tearDown(() async => storage.close());
 
   test(
+    'computes optimal retention with Core progress and cancellation',
+    () async {
+      final progress = <FsrsComputeRetentionProgress>[];
+      final result = await storage.computeOptimalRetention(
+        _request(search: 'deck:Missing', deckSize: 1, newLimit: 1)
+          ..daysToSimulate = 2,
+        now: DateTime.fromMillisecondsSinceEpoch(_nowMillis),
+        onProgress: (value) {
+          progress.add(value);
+          return true;
+        },
+      );
+
+      expect(result, inInclusiveRange(0.70, 0.95));
+      expect(progress, isNotEmpty);
+      expect(progress.every((value) => value.total == 0), isTrue);
+      await expectLater(
+        storage.computeOptimalRetention(
+          _request(search: 'deck:Missing', deckSize: 1, newLimit: 1)
+            ..daysToSimulate = 2,
+          now: DateTime.fromMillisecondsSinceEpoch(_nowMillis),
+          onProgress: (_) => false,
+        ),
+        throwsA(isA<FsrsOptimalRetentionInterrupted>()),
+      );
+      await expectLater(
+        storage.computeOptimalRetention(
+          _request(search: 'deck:Missing')..daysToSimulate = 0,
+          now: DateTime.fromMillisecondsSinceEpoch(_nowMillis),
+        ),
+        throwsArgumentError,
+      );
+    },
+  );
+
+  test(
     'searches only matching cards and orders matching revlogs by card and ID',
     () async {
       final config = _addConfig(storage);

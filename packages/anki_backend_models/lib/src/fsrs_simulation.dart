@@ -383,6 +383,11 @@ double computeFsrsRetention({
 }) =>
     _retention(_checkAndFill(parameters), daysElapsed, stability);
 
+/// Validates and fills FSRS parameters with the same conversion used by the
+/// simulator.
+List<double> checkAndFillFsrsSimulationParameters(List<double> parameters) =>
+    _checkAndFill(parameters);
+
 class _SimCard {
   _SimCard(
       {required this.id,

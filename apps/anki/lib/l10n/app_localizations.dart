@@ -1111,6 +1111,60 @@ abstract class AppLocalizations {
   /// **'Computed FSRS parameters, unsaved'**
   String get deckOptionsFsrsParametersUnsaved;
 
+  /// No description provided for @deckOptionsFsrsLegacyEvaluate.
+  ///
+  /// In en, this message translates to:
+  /// **'Evaluate legacy FSRS parameters'**
+  String get deckOptionsFsrsLegacyEvaluate;
+
+  /// No description provided for @deckOptionsFsrsLegacyCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel legacy FSRS evaluation'**
+  String get deckOptionsFsrsLegacyCancel;
+
+  /// No description provided for @deckOptionsFsrsLegacyCancelling.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelling legacy FSRS evaluation…'**
+  String get deckOptionsFsrsLegacyCancelling;
+
+  /// No description provided for @deckOptionsFsrsLegacyCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy FSRS evaluation cancelled.'**
+  String get deckOptionsFsrsLegacyCancelled;
+
+  /// No description provided for @deckOptionsFsrsLegacyProgressLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy FSRS evaluation progress'**
+  String get deckOptionsFsrsLegacyProgressLabel;
+
+  /// No description provided for @deckOptionsFsrsLegacyNoReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'No review history is available for legacy FSRS evaluation.'**
+  String get deckOptionsFsrsLegacyNoReviews;
+
+  /// No description provided for @deckOptionsFsrsLegacyNotEnoughData.
+  ///
+  /// In en, this message translates to:
+  /// **'There is not enough review data to evaluate these FSRS parameters.'**
+  String get deckOptionsFsrsLegacyNotEnoughData;
+
+  /// No description provided for @deckOptionsFsrsLegacyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not evaluate legacy FSRS parameters.'**
+  String get deckOptionsFsrsLegacyFailed;
+
+  /// No description provided for @deckOptionsFsrsLegacyResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Log loss: {logLoss}, RMSE (bins): {rmse}%. Smaller is better.'**
+  String deckOptionsFsrsLegacyResult(String logLoss, String rmse);
+
   /// No description provided for @deckOptionsSavedButFsrsReloadFailed.
   ///
   /// In en, this message translates to:

@@ -16,7 +16,8 @@ import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
         DatabaseCheckProgress,
         DatabaseCheckResult,
         DatabaseCheckStage,
-        FsrsCurrentPresetParametersResult;
+        FsrsCurrentPresetParametersResult,
+        FsrsLegacyCollectionEvaluationResult;
 import 'package:anki_backend_models/anki_backend_models.dart'
     show FsrsComputeRetentionProgress, FsrsTrainingProgress;
 import 'package:anki_dart/deck_picker.dart';
@@ -336,6 +337,18 @@ abstract interface class DeckPickerCurrentPresetFsrsParametersProvider {
   Future<FsrsCurrentPresetParametersResult>
   computeCurrentPresetFsrsParametersForDeck(
     DeckPickerDeck deck, {
+    required void Function(FsrsTrainingProgress progress) onProgress,
+    required bool Function() shouldAbort,
+  });
+}
+
+/// Read-only legacy FSRS evaluation route for the selected normal deck.
+abstract interface class DeckPickerFsrsLegacyEvaluationProvider {
+  Future<FsrsLegacyCollectionEvaluationResult>
+  evaluateFsrsParametersLegacyForDeck(
+    DeckPickerDeck deck, {
+    required String search,
+    required List<double> parameters,
     required void Function(FsrsTrainingProgress progress) onProgress,
     required bool Function() shouldAbort,
   });
@@ -1555,6 +1568,25 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           initialFsrsParameters: limits.fsrsParameters,
           initialFsrsParamSearch: limits.fsrsParamSearch,
           fsrsParamSearchPlaceholder: limits.fsrsParamSearchPlaceholder,
+          enableFsrsLegacyEvaluate: limits.fsrsLegacyEvaluateEnabled,
+          onEvaluateFsrsParametersLegacy:
+              widget.repository is DeckPickerFsrsLegacyEvaluationProvider
+              ? ({
+                  required search,
+                  required parameters,
+                  required onProgress,
+                  required shouldAbort,
+                }) =>
+                    (widget.repository
+                            as DeckPickerFsrsLegacyEvaluationProvider)
+                        .evaluateFsrsParametersLegacyForDeck(
+                          deck,
+                          search: search,
+                          parameters: parameters,
+                          onProgress: onProgress,
+                          shouldAbort: shouldAbort,
+                        )
+              : null,
           initialFsrsDesiredRetention: canComputeCurrentPresetFsrs
               ? limits.desiredRetention
               : null,

@@ -623,6 +623,41 @@ class AppLocalizationsEn extends AppLocalizations {
       'Computed FSRS parameters, unsaved';
 
   @override
+  String get deckOptionsFsrsLegacyEvaluate => 'Evaluate legacy FSRS parameters';
+
+  @override
+  String get deckOptionsFsrsLegacyCancel => 'Cancel legacy FSRS evaluation';
+
+  @override
+  String get deckOptionsFsrsLegacyCancelling =>
+      'Cancelling legacy FSRS evaluation…';
+
+  @override
+  String get deckOptionsFsrsLegacyCancelled =>
+      'Legacy FSRS evaluation cancelled.';
+
+  @override
+  String get deckOptionsFsrsLegacyProgressLabel =>
+      'Legacy FSRS evaluation progress';
+
+  @override
+  String get deckOptionsFsrsLegacyNoReviews =>
+      'No review history is available for legacy FSRS evaluation.';
+
+  @override
+  String get deckOptionsFsrsLegacyNotEnoughData =>
+      'There is not enough review data to evaluate these FSRS parameters.';
+
+  @override
+  String get deckOptionsFsrsLegacyFailed =>
+      'Could not evaluate legacy FSRS parameters.';
+
+  @override
+  String deckOptionsFsrsLegacyResult(String logLoss, String rmse) {
+    return 'Log loss: $logLoss, RMSE (bins): $rmse%. Smaller is better.';
+  }
+
+  @override
   String get deckOptionsSavedButFsrsReloadFailed =>
       'Deck options were saved, but FSRS parameters could not be reloaded.';
 

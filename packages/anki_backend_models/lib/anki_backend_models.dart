@@ -30,7 +30,8 @@ export 'src/fsrs_simulation.dart'
         FsrsSimulationResult,
         simulateFsrsReview,
         simulateFsrsReviewAsync,
-        computeFsrsRetention;
+        computeFsrsRetention,
+        checkAndFillFsrsSimulationParameters;
 export 'src/fsrs_optimal_retention.dart';
 export 'src/fsrs_training_items.dart';
 export 'src/fsrs_training_batch.dart';

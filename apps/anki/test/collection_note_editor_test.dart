@@ -5,6 +5,7 @@
 
 import 'dart:convert';
 import 'dart:io' as io;
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:anki_app/app_collection_callbacks.dart';
@@ -1888,5 +1889,96 @@ UPDATE fields SET name = 'Text' WHERE ntid = ${cloze.id.value} AND ord = 0;
     expect(saved.inner.secondsToShowQuestion, 1.5);
     expect(saved.inner.secondsToShowAnswer, 3.25);
     expect(saved.inner.waitForAudio, isFalse);
+  });
+
+  test('Deck Options projects legacy evaluation setting and evaluation is read only', () async {
+    final storage = runtime.storage!;
+    final configId = Int64(8101);
+    final deckId = Int64(8102);
+    storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
+      DeckConfig(
+        id: configId,
+        name: 'Legacy evaluation preset',
+        inner: DeckConfig.defaults().inner,
+      ),
+    );
+    storage.decks.addOrUpdateDeckWithExistingId(
+      Deck(
+        id: deckId,
+        name: 'Legacy evaluation deck',
+        kind: NormalDeckKind(deck_proto.Deck_Normal(configId: configId)),
+      ),
+    );
+    final repository = CollectionDeckPickerRepository(runtime);
+    final deck = DeckPickerDeck(
+      id: deckId.toInt(),
+      exactId: deckId,
+      name: 'Legacy evaluation deck',
+    );
+
+    expect(
+      (await repository.loadDeckOptions(deck)).fsrsLegacyEvaluateEnabled,
+      isFalse,
+    );
+    await storage.writeCollectionConfig('fsrsLegacyEvaluate', false);
+    expect(
+      (await repository.loadDeckOptions(deck)).fsrsLegacyEvaluateEnabled,
+      isFalse,
+    );
+    await storage.writeCollectionConfig('fsrsLegacyEvaluate', true);
+    expect(
+      (await repository.loadDeckOptions(deck)).fsrsLegacyEvaluateEnabled,
+      isTrue,
+    );
+
+    final undoGeneration = storage.collectionUndoGeneration;
+    final configBeforeEvaluation = storage.deckConfigs
+        .getDeckConfig(configId)!
+        .inner
+        .writeToBuffer();
+    final converted17 = checkAndFillFsrsSimulationParameters(
+      List<double>.filled(17, 0.5),
+    );
+    expect(converted17.length, 21);
+    expect(converted17[4], closeTo(1.5, 1e-6));
+    expect(converted17[5], closeTo(math.log(2.5) / 3, 1e-6));
+    expect(converted17[6], 1.0);
+    expect(converted17.sublist(17), [0, 0, 0, 0.5]);
+    expect(
+      checkAndFillFsrsSimulationParameters(List<double>.filled(19, 0.5))
+          .sublist(19),
+      [0, 0.5],
+    );
+    expect(
+      checkAndFillFsrsSimulationParameters(List<double>.filled(21, 0.5)),
+      List<double>.filled(21, 0.5),
+    );
+    final defaultParameters = checkAndFillFsrsSimulationParameters(const []);
+    expect(defaultParameters.length, 21);
+    expect(defaultParameters[20], closeTo(0.1542, 1e-6));
+
+    for (final parameters in [
+      const <double>[],
+      List<double>.filled(17, 0.5),
+      List<double>.filled(19, 0.5),
+      List<double>.filled(21, 0.5),
+    ]) {
+      await expectLater(
+        repository.evaluateFsrsParametersLegacyForDeck(
+          deck,
+          search: '',
+          parameters: parameters,
+          onProgress: (_) {},
+          shouldAbort: () => false,
+        ),
+        throwsA(isA<FsrsEvaluationNotEnoughData>()),
+      );
+    }
+    expect(storage.collectionUndoGeneration, undoGeneration);
+    expect(storage.canUndoCollectionOperation, isFalse);
+    expect(
+      storage.deckConfigs.getDeckConfig(configId)!.inner.writeToBuffer(),
+      configBeforeEvaluation,
+    );
   });
 }

@@ -488,6 +488,32 @@ class AppLocalizationsEn extends AppLocalizations {
       'Compute FSRS parameters for this preset';
 
   @override
+  String get deckOptionsFsrsParameters => 'FSRS parameters';
+
+  @override
+  String get deckOptionsFsrsParametersHint =>
+      'Comma-separated values (0, 17, 19, or 21 values)';
+
+  @override
+  String get deckOptionsFsrsUnlockParameters =>
+      'Unlock manual editing (activate 3 times quickly)';
+
+  @override
+  String get deckOptionsFsrsManualEditWarning =>
+      'Manual FSRS parameter editing is unlocked. Changing these values can affect scheduling. Save applies them to this preset; closing the form locks editing again.';
+
+  @override
+  String get deckOptionsFsrsRelockParameters => 'Relock manual editing';
+
+  @override
+  String get deckOptionsFsrsInvalidLength =>
+      'Enter 0, 17, 19, or 21 comma-separated FSRS parameters.';
+
+  @override
+  String get deckOptionsFsrsInvalidValues =>
+      'FSRS parameters must be finite numbers that fit in Float32.';
+
+  @override
   String get deckOptionsFsrsComputeFailed =>
       'Could not compute FSRS parameters.';
 

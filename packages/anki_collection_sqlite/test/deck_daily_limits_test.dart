@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:typed_data';
+
 import 'package:anki_backend_models/anki_backend_models.dart';
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart' as config_proto;
@@ -203,6 +205,92 @@ void main() {
         storage.deckConfigs.getDeckConfig(configId)!.inner.fsrsParams6,
         computed,
       );
+    },
+  );
+
+  test(
+    'deck options save every Core FSRS vector length on assigned preset',
+    () async {
+      final deckId = Int64.parseInt('9007199254740995');
+      final configId = storage.decks.getDeck(deckId)!.configId!;
+      final selected = storage.deckConfigs.getDeckConfig(configId)!;
+      final selectedInner = selected.inner.deepCopy()
+        ..fsrsParams4.addAll(List<double>.filled(17, 4.5))
+        ..fsrsParams5.addAll(List<double>.filled(19, 5.5));
+      final selectedBefore = DeckConfig(
+        id: selected.id,
+        name: selected.name,
+        mtimeSecs: selected.mtimeSecs,
+        usn: selected.usn,
+        inner: selectedInner,
+      );
+      storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(selectedBefore);
+      final otherId = Int64(901);
+      final otherInner = DeckConfig.defaults().inner
+        ..fsrsParams6.addAll(List<double>.filled(21, 3.25));
+      final otherBefore = DeckConfig(
+        id: otherId,
+        name: 'Unrelated preset',
+        inner: otherInner,
+      );
+      storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(otherBefore);
+
+      for (final length in [0, 17, 19, 21]) {
+        final parameters = List<double>.generate(
+          length,
+          (index) => 0.123456789123 + index,
+        );
+        await storage.updateDeckOptions(
+          deckId,
+          newPerDay: selectedBefore.inner.newPerDay,
+          reviewsPerDay: selectedBefore.inner.reviewsPerDay,
+          questionActionCode: selectedBefore.inner.questionAction.value,
+          answerActionCode: selectedBefore.inner.answerAction.value,
+          secondsToShowQuestion: selectedBefore.inner.secondsToShowQuestion,
+          secondsToShowAnswer: selectedBefore.inner.secondsToShowAnswer,
+          waitForAudio: selectedBefore.inner.waitForAudio,
+          fsrsParameters: parameters,
+        );
+        final saved = storage.deckConfigs.getDeckConfig(configId)!;
+        expect(saved.inner.fsrsParams6, hasLength(length));
+        if (length == 0) {
+          expect(saved.inner.fsrsParams5, isEmpty);
+          expect(saved.inner.fsrsParams4, isEmpty);
+          expect(saved.fsrsParams, isEmpty);
+        }
+        for (var index = 0; index < length; index++) {
+          expect(
+            saved.inner.fsrsParams6[index],
+            (Float32List(1)..[0] = parameters[index])[0],
+          );
+        }
+        expect(
+          storage.deckConfigs.getDeckConfig(otherId)!.inner.writeToBuffer(),
+          otherBefore.inner.writeToBuffer(),
+        );
+      }
+
+      for (final invalid in [
+        List<double>.filled(18, 1),
+        [double.nan, ...List<double>.filled(16, 1)],
+        [double.infinity, ...List<double>.filled(16, 1)],
+        [double.maxFinite, ...List<double>.filled(16, 1)],
+      ]) {
+        await expectLater(
+          storage.updateDeckOptions(
+            deckId,
+            newPerDay: selectedBefore.inner.newPerDay,
+            reviewsPerDay: selectedBefore.inner.reviewsPerDay,
+            questionActionCode: selectedBefore.inner.questionAction.value,
+            answerActionCode: selectedBefore.inner.answerAction.value,
+            secondsToShowQuestion: selectedBefore.inner.secondsToShowQuestion,
+            secondsToShowAnswer: selectedBefore.inner.secondsToShowAnswer,
+            waitForAudio: selectedBefore.inner.waitForAudio,
+            fsrsParameters: invalid,
+          ),
+          throwsArgumentError,
+        );
+      }
     },
   );
 

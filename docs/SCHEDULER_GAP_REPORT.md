@@ -2165,7 +2165,8 @@ single-isolate platforms without moving collection state to a worker isolate.
 When validation observes cancellation, the async runner stops before starting
 another training epoch so progress does not advance after the user cancels.
 Single-preset parameter computation is wired into the shared Deck-Options form
-in Unit234 below; broader single-preset FSRS editing remains open.
+in Unit234 below; manual editing of a single preset's weights closes in Unit236
+below.
 
 Core audit at pinned commit `e64c6b1aee3e8d668fb8bbe084beada8e070d985`:
 `ts/routes/deck-options/FsrsOptions.svelte` SHA-256
@@ -2214,6 +2215,45 @@ compute consumes the setting; Core's all-preset optimization explicitly keeps
 health checking disabled. This follows `rslib/src/config/bool.rs` (the absent
 value defaults true), `rslib/src/deckconfig/update.rs` (global read/write), and
 the health-check tooltip in `ftl/core/deck-config.ftl`. Unit235 closes only
-this setting gap. Broader single-preset FSRS option editing and simulator
-parity remain open as tracked under Unit232. This implementation is an
-independent adaptation; no upstream implementation code was copied.
+this setting gap. Unit236 closes manual editing of the selected preset's FSRS
+weight vector. Current-preset computation, all-preset optimization and the
+collection-wide health setting remain separate operations. FSRS simulator
+support and exact Core progress-presentation parity remain open. This
+implementation is an independent adaptation; no upstream implementation code
+was copied.
+
+### Unit 236 — manual FSRS weight editing in shared Deck Options
+
+The shared Flutter Deck Options form now provides a deliberate manual editor
+for the selected normal deck's assigned preset when FSRS current-preset
+computation is available. Three quick keyboard or pointer activations unlock
+the accessible multiline field and show a localized warning; the form exposes
+a relock action and starts locked whenever it is opened. Valid edits remain
+draft-only, mark the form dirty, block current-preset computation and the
+separate all-preset optimizer, and persist only through Save. Discard drops
+the draft. The collection-wide health-check preference remains independent.
+
+The collection save boundary retains Float32 conversion and finite-value
+validation while accepting Core's legacy parameter counts of 0, 17, 19, and
+21. Save updates only the selected deck's assigned preset, including an empty
+vector, and leaves unrelated presets untouched. Invalid lengths, NaN,
+infinity, and values that overflow Float32 are rejected with localized form
+validation.
+
+Core source was audited at commit
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`; source hashes are:
+
+- `ts/routes/deck-options/FsrsOptions.svelte` —
+  `44ee783dff0870f9e9c94c37c7797d75f0e2204cf46d20656e6a1f25f8f1df87`
+- `ts/routes/deck-options/ParamsInputRow.svelte` —
+  `24e6b691d16ed16963fab51d428c51cec283ec692b5bfa37723f210f9a259617`
+- `ts/routes/deck-options/ParamsInput.svelte` —
+  `cdfdaee42d8f686b1016cc1ec908c24d594e474914bd329e07c46cfe0cab7a46`
+- `rslib/src/deckconfig/update.rs` —
+  `47335026c471e4ebbb66cbde5f6eb86349d93e3565531b6acbc2a2695b35434c`
+- `proto/anki/deck_config.proto` —
+  `ee07a4f2fd6f18e0924ea11c666e32b9427063d8313ac958ad920f9cb762e44e`
+
+Core's manual editor accepts exactly 0, 17, 19, and 21 values. Flutter's
+implementation is an independent adaptation and preserves AGPL attribution;
+it does not copy upstream UI code.

@@ -175,4 +175,15 @@ void main() {
       expect(find.text('Added, oldest first'), findsNothing);
     },
   );
+
+  test('chart places different run lengths on one shared day axis', () {
+    expect(
+      fsrsSimulatorChartXPosition(x: 29, minX: 0, maxX: 364, width: 600),
+      closeTo(600 * 29 / 364, 0.001),
+    );
+    expect(
+      fsrsSimulatorChartXPosition(x: 364, minX: 0, maxX: 364, width: 600),
+      600,
+    );
+  });
 }

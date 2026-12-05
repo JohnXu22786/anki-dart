@@ -531,6 +531,14 @@ final class _FsrsSimulatorDialogState extends State<FsrsSimulatorDialog> {
   }
 }
 
+@visibleForTesting
+double fsrsSimulatorChartXPosition({
+  required double x,
+  required double minX,
+  required double maxX,
+  required double width,
+}) => maxX == minX ? 0 : (x - minX) / (maxX - minX) * width;
+
 enum _SimulatorMetric { count, time, memorized, efficiency }
 
 final class _SimulatorPoint {
@@ -578,6 +586,9 @@ final class _SimulatorChartPainter extends CustomPainter {
         )
         .toList();
     if (values.isEmpty || size.isEmpty) return;
+    final xs = series.expand((run) => run).map((point) => point.x).toList();
+    final minX = xs.reduce((a, b) => a < b ? a : b);
+    final maxX = xs.reduce((a, b) => a > b ? a : b);
     final maxValue = values.reduce((a, b) => a > b ? a : b);
     final paint = Paint()
       ..style = PaintingStyle.stroke
@@ -610,7 +621,12 @@ final class _SimulatorChartPainter extends CustomPainter {
       final path = Path();
       for (var i = 0; i < selected.length; i++) {
         final point = Offset(
-          i / (selected.length - 1) * size.width,
+          fsrsSimulatorChartXPosition(
+            x: points[i].x,
+            minX: minX,
+            maxX: maxX,
+            width: size.width,
+          ),
           size.height -
               selected[i] / (maxValue == 0 ? 1 : maxValue) * (size.height - 8) -
               4,

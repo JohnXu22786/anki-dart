@@ -43,6 +43,9 @@ final class DeckOptionsValues {
     this.newCardInsertOrder = 0,
     this.defaultLearnSteps = const [1, 10],
     this.graduatingIntervalGood = 1,
+    this.graduatingIntervalEasy = 4,
+    this.defaultGraduatingIntervalGood = 1,
+    this.defaultGraduatingIntervalEasy = 4,
   });
 
   final int newPerDay;
@@ -61,6 +64,9 @@ final class DeckOptionsValues {
   final int newCardInsertOrder;
   final List<double> defaultLearnSteps;
   final double graduatingIntervalGood;
+  final double graduatingIntervalEasy;
+  final int defaultGraduatingIntervalGood;
+  final int defaultGraduatingIntervalEasy;
 }
 
 final class DeckAutoAdvanceOptions {
@@ -92,6 +98,8 @@ typedef DeckOptionsSaveAndOptimize = Future<void> Function(
   List<double>? easyDaysPercentages,
   List<double>? learnSteps,
   int? newCardInsertOrder,
+  int? graduatingIntervalGood,
+  int? graduatingIntervalEasy,
   required void Function(FsrsTrainingProgress progress) onProgress,
   required bool Function() shouldAbort,
 });
@@ -125,6 +133,9 @@ final class DeckOptionsEditor extends StatefulWidget {
     this.initialDefaultLearnSteps = const [1, 10],
     this.initialNewCardInsertOrder = 0,
     this.initialGraduatingIntervalGood = 1,
+    this.initialGraduatingIntervalEasy = 4,
+    this.initialDefaultGraduatingIntervalGood = 1,
+    this.initialDefaultGraduatingIntervalEasy = 4,
     this.onFsrsHealthCheckChanged,
     this.fsrsSimulatorRequest,
     this.onSimulateFsrsReview,
@@ -150,6 +161,8 @@ final class DeckOptionsEditor extends StatefulWidget {
     List<double>? easyDaysPercentages,
     List<double>? learnSteps,
     int? newCardInsertOrder,
+    int? graduatingIntervalGood,
+    int? graduatingIntervalEasy,
   })
   onSave;
   final DeckOptionsSaveAndOptimize? onSaveAndOptimize;
@@ -187,6 +200,9 @@ final class DeckOptionsEditor extends StatefulWidget {
   final List<double> initialDefaultLearnSteps;
   final int initialNewCardInsertOrder;
   final double initialGraduatingIntervalGood;
+  final double initialGraduatingIntervalEasy;
+  final int initialDefaultGraduatingIntervalGood;
+  final int initialDefaultGraduatingIntervalEasy;
   final Future<void> Function(bool enabled)? onFsrsHealthCheckChanged;
   final SimulateFsrsReviewRequest? fsrsSimulatorRequest;
   final FsrsReviewSimulator? onSimulateFsrsReview;
@@ -208,6 +224,18 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     text: stepsToString(widget.initialLearnSteps),
   );
   late String _savedLearningSteps = _learningSteps.text;
+  late final TextEditingController _graduatingIntervalGood =
+      TextEditingController(
+        text: widget.initialGraduatingIntervalGood.toInt().toString(),
+      );
+  late final TextEditingController _graduatingIntervalEasy =
+      TextEditingController(
+        text: widget.initialGraduatingIntervalEasy.toInt().toString(),
+      );
+  late int _savedGraduatingIntervalGood = widget.initialGraduatingIntervalGood
+      .toInt();
+  late int _savedGraduatingIntervalEasy = widget.initialGraduatingIntervalEasy
+      .toInt();
   late int _newCardInsertOrder = widget.initialNewCardInsertOrder;
   late int _savedNewCardInsertOrder = _newCardInsertOrder;
   late final TextEditingController _questionSeconds = TextEditingController(
@@ -417,6 +445,10 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       int.tryParse(_reviewLimit.text) != _savedReviewsPerDay ||
       !_sameEasyDays(_easyDays, _savedEasyDays) ||
       _learningSteps.text != _savedLearningSteps ||
+      int.tryParse(_graduatingIntervalGood.text) !=
+          _savedGraduatingIntervalGood ||
+      int.tryParse(_graduatingIntervalEasy.text) !=
+          _savedGraduatingIntervalEasy ||
       _newCardInsertOrder != _savedNewCardInsertOrder;
 
   static bool _sameEasyDays(List<double> a, List<double> b) =>
@@ -536,6 +568,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     _fsrsParamSearch.addListener(_inputChanged);
     _newLimit.addListener(_inputChanged);
     _learningSteps.addListener(_inputChanged);
+    _graduatingIntervalGood.addListener(_inputChanged);
+    _graduatingIntervalEasy.addListener(_inputChanged);
     _reviewLimit.addListener(_inputChanged);
     _questionSeconds.addListener(_inputChanged);
     _answerSeconds.addListener(_inputChanged);
@@ -711,6 +745,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     _manualFsrsUnlockTimer?.cancel();
     _newLimit.dispose();
     _learningSteps.dispose();
+    _graduatingIntervalGood.dispose();
+    _graduatingIntervalEasy.dispose();
     _reviewLimit.dispose();
     _questionSeconds.dispose();
     _answerSeconds.dispose();
@@ -815,6 +851,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     }
     final newPerDay = int.tryParse(_newLimit.text);
     final reviewsPerDay = int.tryParse(_reviewLimit.text);
+    final graduatingIntervalGood = int.tryParse(_graduatingIntervalGood.text);
+    final graduatingIntervalEasy = int.tryParse(_graduatingIntervalEasy.text);
     final secondsToShowQuestion = double.tryParse(_questionSeconds.text);
     final secondsToShowAnswer = double.tryParse(_answerSeconds.text);
     if (newPerDay == null ||
@@ -823,6 +861,15 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         newPerDay > 9999 ||
         reviewsPerDay < 0 ||
         reviewsPerDay > 9999 ||
+        (!widget.initialFsrsEnabled &&
+            ((graduatingIntervalGood != _savedGraduatingIntervalGood &&
+                    (graduatingIntervalGood == null ||
+                        graduatingIntervalGood < 0 ||
+                        graduatingIntervalGood > 9999)) ||
+                (graduatingIntervalEasy != _savedGraduatingIntervalEasy &&
+                    (graduatingIntervalEasy == null ||
+                        graduatingIntervalEasy < 0 ||
+                        graduatingIntervalEasy > 9999)))) ||
         secondsToShowQuestion == null ||
         !secondsToShowQuestion.isFinite ||
         !_normalizeSeconds(secondsToShowQuestion).isFinite ||
@@ -873,6 +920,16 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           newCardInsertOrder: _newCardInsertOrder == _savedNewCardInsertOrder
               ? null
               : _newCardInsertOrder,
+          graduatingIntervalGood:
+              !widget.initialFsrsEnabled &&
+                  graduatingIntervalGood != _savedGraduatingIntervalGood
+              ? graduatingIntervalGood
+              : null,
+          graduatingIntervalEasy:
+              !widget.initialFsrsEnabled &&
+                  graduatingIntervalEasy != _savedGraduatingIntervalEasy
+              ? graduatingIntervalEasy
+              : null,
           onProgress: (progress) {
             if (!mounted || _cancelOptimizationRequested) return;
             setState(() => _optimizationProgress = progress);
@@ -905,6 +962,16 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         newCardInsertOrder: _newCardInsertOrder == _savedNewCardInsertOrder
             ? null
             : _newCardInsertOrder,
+        graduatingIntervalGood:
+            !widget.initialFsrsEnabled &&
+                graduatingIntervalGood != _savedGraduatingIntervalGood
+            ? graduatingIntervalGood
+            : null,
+        graduatingIntervalEasy:
+            !widget.initialFsrsEnabled &&
+                graduatingIntervalEasy != _savedGraduatingIntervalEasy
+            ? graduatingIntervalEasy
+            : null,
       );
       List<double>? persistedFsrsParameters;
       var fsrsReloadFailed = false;
@@ -936,6 +1003,10 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
             stringToSteps(_learningSteps.text),
           );
           _learningSteps.text = _savedLearningSteps;
+          if (!widget.initialFsrsEnabled) {
+            _savedGraduatingIntervalGood = graduatingIntervalGood!;
+            _savedGraduatingIntervalEasy = graduatingIntervalEasy!;
+          }
           _savedNewCardInsertOrder = _newCardInsertOrder;
           _savedAutoAdvance = autoAdvance;
           _fsrsReschedule = false;
@@ -996,6 +1067,38 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     _manualFsrsUnlockTimer = Timer(const Duration(milliseconds: 500), () {
       _manualFsrsUnlockTapCount = 0;
     });
+  }
+
+  Widget _graduatingIntervalRow({
+    required TextEditingController controller,
+    required String keyName,
+    required String revertKeyName,
+    required String label,
+    required int defaultValue,
+    required bool enabled,
+  }) {
+    final strings = AppLocalizations.of(context)!;
+    return Row(
+      children: [
+        Expanded(
+          child: TextField(
+            key: ValueKey(keyName),
+            controller: controller,
+            enabled: enabled,
+            keyboardType: const TextInputType.numberWithOptions(decimal: false),
+            decoration: InputDecoration(labelText: label),
+          ),
+        ),
+        IconButton(
+          key: ValueKey(revertKeyName),
+          tooltip: strings.deckOptionsGraduatingIntervalRevert,
+          onPressed: enabled
+              ? () => setState(() => controller.text = defaultValue.toString())
+              : null,
+          icon: const Icon(Icons.restart_alt),
+        ),
+      ],
+    );
   }
 
   void _setManualFsrsParameters(List<double> parameters) {
@@ -1734,7 +1837,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                 ),
                 if (!widget.initialFsrsEnabled &&
                     _lastLearningStepDays >
-                        widget.initialGraduatingIntervalGood)
+                        (int.tryParse(_graduatingIntervalGood.text) ??
+                            widget.initialGraduatingIntervalGood))
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
@@ -1784,6 +1888,31 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                           }
                         },
                 ),
+                if (!widget.initialFsrsEnabled) ...[
+                  const SizedBox(height: 8),
+                  _graduatingIntervalRow(
+                    controller: _graduatingIntervalGood,
+                    keyName: 'deck-graduating-interval-good',
+                    revertKeyName: 'deck-graduating-interval-good-revert',
+                    label: strings.deckOptionsGraduatingIntervalGood,
+                    defaultValue: widget.initialDefaultGraduatingIntervalGood,
+                    enabled: !_saving && !_optimizing,
+                  ),
+                  if ((int.tryParse(_graduatingIntervalGood.text) ?? 0) >
+                      (int.tryParse(_graduatingIntervalEasy.text) ?? 0))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(strings.deckOptionsGoodIntervalAboveEasy),
+                    ),
+                  _graduatingIntervalRow(
+                    controller: _graduatingIntervalEasy,
+                    keyName: 'deck-graduating-interval-easy',
+                    revertKeyName: 'deck-graduating-interval-easy-revert',
+                    label: strings.deckOptionsGraduatingIntervalEasy,
+                    defaultValue: widget.initialDefaultGraduatingIntervalEasy,
+                    enabled: !_saving && !_optimizing,
+                  ),
+                ],
                 if (_newCardInsertOrder == 1)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),

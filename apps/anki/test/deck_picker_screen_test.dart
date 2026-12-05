@@ -391,6 +391,14 @@ void main() {
         find.byKey(const ValueKey('deck-new-limit')),
         '53',
       );
+      await tester.enterText(
+        find.byKey(const ValueKey('deck-graduating-interval-good')),
+        '8',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('deck-graduating-interval-easy')),
+        '9',
+      );
       tester
           .widget<Slider>(find.byKey(const ValueKey('deck-easy-day-0')))
           .onChanged!(0.5);
@@ -405,6 +413,8 @@ void main() {
       expect(repository.fsrsSaveOptimizeEasyDays, [
         [0.5, 1, 1, 1, 1, 1, 1],
       ]);
+      expect(repository.fsrsSaveOptimizeGraduatingGood, [8]);
+      expect(repository.fsrsSaveOptimizeGraduatingEasy, [9]);
       expect(find.byType(DeckOptionsEditor), findsNothing);
     },
   );
@@ -2285,6 +2295,8 @@ class _DeckRepository
   final fsrsSaveOptimizeDeckIds = <Int64>[];
   final fsrsSaveOptimizeNewLimits = <int>[];
   final fsrsSaveOptimizeEasyDays = <List<double>?>[];
+  final fsrsSaveOptimizeGraduatingGood = <int?>[];
+  final fsrsSaveOptimizeGraduatingEasy = <int?>[];
   int newLimit = 34;
   int reviewLimit = 187;
 
@@ -2464,12 +2476,16 @@ class _DeckRepository
     List<double>? easyDaysPercentages,
     List<double>? learnSteps,
     int? newCardInsertOrder,
+    int? graduatingIntervalGood,
+    int? graduatingIntervalEasy,
     required void Function(FsrsTrainingProgress progress) onProgress,
     required bool Function() shouldAbort,
   }) async {
     fsrsSaveOptimizeDeckIds.add(deck.exactId ?? Int64(deck.id));
     fsrsSaveOptimizeNewLimits.add(newPerDay);
     fsrsSaveOptimizeEasyDays.add(easyDaysPercentages);
+    fsrsSaveOptimizeGraduatingGood.add(graduatingIntervalGood);
+    fsrsSaveOptimizeGraduatingEasy.add(graduatingIntervalEasy);
   }
 
   @override
@@ -2535,6 +2551,8 @@ class _DeckRepository
     List<double>? easyDaysPercentages,
     List<double>? learnSteps,
     int? newCardInsertOrder,
+    int? graduatingIntervalGood,
+    int? graduatingIntervalEasy,
   }) async {
     dailyLimitSaves.add((
       deck.exactId ?? Int64(deck.id),

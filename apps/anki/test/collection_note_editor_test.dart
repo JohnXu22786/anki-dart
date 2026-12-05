@@ -1879,7 +1879,10 @@ UPDATE fields SET name = 'Text' WHERE ntid = ${cloze.id.value} AND ord = 0;
     final storage = runtime.storage!;
     final deckId = Int64.parseInt('9007199254740995');
     final configId = Int64.parseInt('9007199254740997');
-    final config = DeckConfig.defaults()..inner.buryNew = true;
+    final config = DeckConfig.defaults()
+      ..inner.buryNew = true
+      ..inner.clearGraduatingIntervalGood()
+      ..inner.clearGraduatingIntervalEasy();
     storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
       DeckConfig(
         id: configId,
@@ -1905,6 +1908,8 @@ UPDATE fields SET name = 'Text' WHERE ntid = ${cloze.id.value} AND ord = 0;
     expect(loaded.autoAdvance.questionAction, QuestionAction.showAnswer);
     expect(loaded.autoAdvance.answerAction, AnswerAction.buryCard);
     expect(loaded.autoAdvance.waitForAudio, isTrue);
+    expect(loaded.graduatingIntervalGood, 1);
+    expect(loaded.graduatingIntervalEasy, 4);
     await repository.saveDeckOptions(
       target,
       newPerDay: 0,
@@ -1916,6 +1921,8 @@ UPDATE fields SET name = 'Text' WHERE ntid = ${cloze.id.value} AND ord = 0;
         secondsToShowAnswer: 3.25,
         waitForAudio: false,
       ),
+      graduatingIntervalGood: 0,
+      graduatingIntervalEasy: 9999,
     );
     final saved = storage.deckConfigs.getDeckConfig(configId)!;
     expect(saved.id, configId);
@@ -1927,6 +1934,8 @@ UPDATE fields SET name = 'Text' WHERE ntid = ${cloze.id.value} AND ord = 0;
     expect(saved.inner.secondsToShowQuestion, 1.5);
     expect(saved.inner.secondsToShowAnswer, 3.25);
     expect(saved.inner.waitForAudio, isFalse);
+    expect(saved.inner.graduatingIntervalGood, 0);
+    expect(saved.inner.graduatingIntervalEasy, 9999);
   });
 
   test('Deck Options projects legacy evaluation setting and evaluation is read only', () async {

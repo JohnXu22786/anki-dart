@@ -20,3 +20,8 @@ bf8aa787bc5f7f74f4e54c6353be4c5e41a866e3c0ee33e3006d049bc6a195cb  ftl/core/deck-
 d39a3af0e6ad5c9b18c36058df7a863861d13e4efaedca0a158b60e424490fbd  ts/routes/deck-options/StepsInput.svelte
 46374c9a073d0d09d5254d6d246769d5d3291b3bbd12195f416ded8ad9c39cb6  ts/routes/deck-options/steps.ts
 6c8b69587dd95e9937afc0f05ead815a25265d48a48fde14226e385602b6e5da  ts/routes/deck-options/choices.ts
+
+# Anki Core SM-2 graduating intervals, e64c6b1aee3e8d668fb8bbe084beada8e070d985
+4ac7c4b7f44078b209b67516b2ba704296edb6ca94327e1a9f3c94201b2ea666  ts/routes/deck-options/NewOptions.svelte
+0f0a38ddd05e4f83457dcb2767cb1375f13f015bed0cc58510c19199c1d6b5c6  ts/routes/deck-options/SpinBoxRow.svelte
+ee07a4f2fd6f18e0924ea11c666e32b9427063d8313ac958ad920f9cb762e44e  proto/anki/deck_config.proto

@@ -734,6 +734,8 @@ final class _DeckOptionsOptimizationDraft {
     required this.easyDaysPercentages,
     this.learnSteps,
     this.newCardInsertOrder,
+    this.graduatingIntervalGood,
+    this.graduatingIntervalEasy,
   });
 
   final int newPerDay;
@@ -752,6 +754,8 @@ final class _DeckOptionsOptimizationDraft {
   final List<double>? easyDaysPercentages;
   final List<double>? learnSteps;
   final int? newCardInsertOrder;
+  final int? graduatingIntervalGood;
+  final int? graduatingIntervalEasy;
 }
 
 final class CollectionSqliteStorage
@@ -3011,6 +3015,8 @@ GROUP BY deck_id
     List<double>? easyDaysPercentages,
     List<double>? learnSteps,
     int? newCardInsertOrder,
+    int? graduatingIntervalGood,
+    int? graduatingIntervalEasy,
     DateTime? now,
     FsrsTrainingAbortCallback? shouldAbort,
     FsrsTrainingProgressCallback? onProgress,
@@ -3037,6 +3043,8 @@ GROUP BY deck_id
         easyDaysPercentages: easyDaysPercentages,
         learnSteps: learnSteps,
         newCardInsertOrder: newCardInsertOrder,
+        graduatingIntervalGood: graduatingIntervalGood,
+        graduatingIntervalEasy: graduatingIntervalEasy,
       ),
     );
   }
@@ -3126,6 +3134,16 @@ GROUP BY deck_id
               ?.map(_toDeckConfigFloat)
               .toList(growable: false);
           final storedLearnSteps = options.learnSteps?.toList(growable: false);
+          final storedGraduatingGood = options.graduatingIntervalGood;
+          final storedGraduatingEasy = options.graduatingIntervalEasy;
+          if ((storedGraduatingGood != null &&
+                  (storedGraduatingGood < 0 || storedGraduatingGood > 9999)) ||
+              (storedGraduatingEasy != null &&
+                  (storedGraduatingEasy < 0 || storedGraduatingEasy > 9999))) {
+            throw ArgumentError(
+              'graduating intervals must be between 0 and 9999',
+            );
+          }
           if (storedLearnSteps != null &&
               storedLearnSteps.any((step) => !step.isFinite || step < 0)) {
             throw ArgumentError.value(options.learnSteps, 'learnSteps');
@@ -3197,6 +3215,18 @@ GROUP BY deck_id
               (current.newCardInsertOrder != storedInsertOrder ||
                   current.unknownFields.getField(20)?.varints.isNotEmpty ==
                       true);
+          final graduatingIntervalChanged =
+              !fsrsEnabled &&
+              ((storedGraduatingGood != null &&
+                      (current.hasGraduatingIntervalGood()
+                              ? current.graduatingIntervalGood
+                              : defaults.graduatingIntervalGood) !=
+                          storedGraduatingGood) ||
+                  (storedGraduatingEasy != null &&
+                      (current.hasGraduatingIntervalEasy()
+                              ? current.graduatingIntervalEasy
+                              : defaults.graduatingIntervalEasy) !=
+                          storedGraduatingEasy));
           final currentQuestion = current.hasQuestionAction()
               ? current.questionAction
               : defaults.questionAction;
@@ -3223,6 +3253,7 @@ GROUP BY deck_id
               easyDaysConfigChanged ||
               learnStepsChanged ||
               insertOrderChanged ||
+              graduatingIntervalChanged ||
               (storedRetention != null &&
                   current.desiredRetention != storedRetention) ||
               (options.fsrsParamSearch != null &&
@@ -3251,6 +3282,12 @@ GROUP BY deck_id
           if (storedInsertOrder != null) {
             updatedInner.unknownFields.clearField(20);
             updatedInner.newCardInsertOrder = storedInsertOrder;
+          }
+          if (!fsrsEnabled && storedGraduatingGood != null) {
+            updatedInner.graduatingIntervalGood = storedGraduatingGood;
+          }
+          if (!fsrsEnabled && storedGraduatingEasy != null) {
+            updatedInner.graduatingIntervalEasy = storedGraduatingEasy;
           }
           if (storedParameters != null) {
             updatedInner
@@ -6050,7 +6087,6 @@ GROUP BY did
       if (_database.autocommit) await _flush();
       return;
     }
-
     final after = DeckConfig(
       id: before.id,
       name: before.name,
@@ -6093,6 +6129,8 @@ GROUP BY did
     List<double>? easyDaysPercentages,
     List<double>? learnSteps,
     int? newCardInsertOrder,
+    int? graduatingIntervalGood,
+    int? graduatingIntervalEasy,
   }) async {
     _validateDailyLimit('newPerDay', newPerDay);
     _validateDailyLimit('reviewsPerDay', reviewsPerDay);
@@ -6105,6 +6143,12 @@ GROUP BY did
         ?.map(_toDeckConfigFloat)
         .toList();
     final storedLearnSteps = learnSteps?.toList(growable: false);
+    if ((graduatingIntervalGood != null &&
+            (graduatingIntervalGood < 0 || graduatingIntervalGood > 9999)) ||
+        (graduatingIntervalEasy != null &&
+            (graduatingIntervalEasy < 0 || graduatingIntervalEasy > 9999))) {
+      throw ArgumentError('graduating intervals must be between 0 and 9999');
+    }
     if (storedLearnSteps != null &&
         storedLearnSteps.any((step) => !step.isFinite || step < 0)) {
       throw ArgumentError.value(learnSteps, 'learnSteps');
@@ -6220,6 +6264,17 @@ GROUP BY did
         easyDaysConfigChanged ||
         learnStepsChanged ||
         insertOrderChanged ||
+        (!fsrsEnabled &&
+            ((graduatingIntervalGood != null &&
+                    (current.hasGraduatingIntervalGood()
+                            ? current.graduatingIntervalGood
+                            : defaults.graduatingIntervalGood) !=
+                        graduatingIntervalGood) ||
+                (graduatingIntervalEasy != null &&
+                    (current.hasGraduatingIntervalEasy()
+                            ? current.graduatingIntervalEasy
+                            : defaults.graduatingIntervalEasy) !=
+                        graduatingIntervalEasy))) ||
         (storedDesiredRetention != null &&
             current.desiredRetention != storedDesiredRetention) ||
         (fsrsParamSearch != null && current.paramSearch != fsrsParamSearch) ||
@@ -6266,6 +6321,12 @@ GROUP BY did
     if (storedInsertOrder != null) {
       updatedInner.unknownFields.clearField(20);
       updatedInner.newCardInsertOrder = storedInsertOrder;
+    }
+    if (!fsrsEnabled && graduatingIntervalGood != null) {
+      updatedInner.graduatingIntervalGood = graduatingIntervalGood;
+    }
+    if (!fsrsEnabled && graduatingIntervalEasy != null) {
+      updatedInner.graduatingIntervalEasy = graduatingIntervalEasy;
     }
     if (storedFsrsParameters != null) {
       updatedInner

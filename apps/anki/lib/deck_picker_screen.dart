@@ -309,6 +309,8 @@ abstract interface class DeckPickerOptionsProvider {
     List<double>? easyDaysPercentages,
     List<double>? learnSteps,
     int? newCardInsertOrder,
+    int? graduatingIntervalGood,
+    int? graduatingIntervalEasy,
   });
 }
 
@@ -386,6 +388,8 @@ abstract interface class DeckPickerFsrsOptimizationProvider {
     List<double>? easyDaysPercentages,
     List<double>? learnSteps,
     int? newCardInsertOrder,
+    int? graduatingIntervalGood,
+    int? graduatingIntervalEasy,
     required void Function(FsrsTrainingProgress progress) onProgress,
     required bool Function() shouldAbort,
   });
@@ -1607,6 +1611,11 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           initialDefaultLearnSteps: limits.defaultLearnSteps,
           initialNewCardInsertOrder: limits.newCardInsertOrder,
           initialGraduatingIntervalGood: limits.graduatingIntervalGood,
+          initialGraduatingIntervalEasy: limits.graduatingIntervalEasy,
+          initialDefaultGraduatingIntervalGood:
+              limits.defaultGraduatingIntervalGood,
+          initialDefaultGraduatingIntervalEasy:
+              limits.defaultGraduatingIntervalEasy,
           initialFsrsEnabled: limits.fsrsEnabled,
           onSimulateFsrsReview:
               widget.repository is DeckPickerFsrsSimulationProvider
@@ -1649,6 +1658,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 easyDaysPercentages,
                 learnSteps,
                 newCardInsertOrder,
+                graduatingIntervalGood,
+                graduatingIntervalEasy,
               }) async {
                 try {
                   await provider.saveDeckOptions(
@@ -1666,6 +1677,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                     easyDaysPercentages: easyDaysPercentages,
                     learnSteps: learnSteps,
                     newCardInsertOrder: newCardInsertOrder,
+                    graduatingIntervalGood: graduatingIntervalGood,
+                    graduatingIntervalEasy: graduatingIntervalEasy,
                   );
                 } on Object {
                   // Storage may commit before a platform flush fails.
@@ -1687,6 +1700,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
                   required onProgress,
                   required shouldAbort,
                 }) async {
@@ -1709,6 +1724,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                           easyDaysPercentages: easyDaysPercentages,
                           learnSteps: learnSteps,
                           newCardInsertOrder: newCardInsertOrder,
+                          graduatingIntervalGood: graduatingIntervalGood,
+                          graduatingIntervalEasy: graduatingIntervalEasy,
                           onProgress: onProgress,
                           shouldAbort: shouldAbort,
                         );

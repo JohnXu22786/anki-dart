@@ -162,3 +162,11 @@ The shared Deck Options learning-step input and new-card insertion-order selecto
 and English UI copy are independently authored; no upstream implementation or
 localized strings were copied. The app remains AGPL-3.0-or-later and root
 `COPYING` is unchanged.
+
+The shared Deck Options editor also supports Anki Core's SM-2 Good and Easy
+graduating intervals, preset defaults, and the learning-step warning boundary.
+Its behavior follows the pinned `NewOptions.svelte`, `SpinBoxRow.svelte`, and
+`deck_config.proto` files at `e64c6b1aee3e8d668fb8bbe084beada8e070d985`;
+hashes are recorded in `ANKI_CORE_SOURCE.sha256`. Anki Core is
+AGPL-3.0-or-later. The Dart behavior and English UI copy are independently
+authored; no upstream implementation or localized strings were copied.

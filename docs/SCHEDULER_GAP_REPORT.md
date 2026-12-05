@@ -2412,5 +2412,13 @@ behavior. Tests cover conversion edges, draft callbacks, selected-preset storage
 undo/redo, and rollback. Source hashes and AGPL attribution are in
 `apps/anki/ANKI_CORE_SOURCE.sha256` and `apps/anki/NOTICE.md`.
 
-Graduating interval editing and the other New Cards settings remain follow-up
-work.
+### Unit 260 — SM-2 graduating intervals
+
+The shared Deck Options form edits the selected preset's Good and Easy
+graduating intervals when FSRS is disabled. Both values use Core defaults when
+absent, expose default-revert actions, and enforce the inclusive 0–9999 range.
+The draft Good value drives Core's strict learning-step warning boundary and
+the Good-above-Easy warning updates with both drafts. Save and Save-and-Optimize
+include changed intervals in their selected-preset undoable config operation;
+FSRS mode retains stored intervals. Other Core New Cards settings and
+follow-up panes remain open.

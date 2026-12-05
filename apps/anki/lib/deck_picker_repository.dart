@@ -608,6 +608,11 @@ final class CollectionDeckPickerRepository
       graduatingIntervalGood: config.inner.hasGraduatingIntervalGood()
           ? config.inner.graduatingIntervalGood.toDouble()
           : defaults.graduatingIntervalGood.toDouble(),
+      graduatingIntervalEasy: config.inner.hasGraduatingIntervalEasy()
+          ? config.inner.graduatingIntervalEasy.toDouble()
+          : defaults.graduatingIntervalEasy.toDouble(),
+      defaultGraduatingIntervalGood: defaults.graduatingIntervalGood,
+      defaultGraduatingIntervalEasy: defaults.graduatingIntervalEasy,
       deckDesiredRetention: normal.hasDesiredRetention()
           ? normal.desiredRetention
           : null,
@@ -802,6 +807,8 @@ final class CollectionDeckPickerRepository
     List<double>? easyDaysPercentages,
     List<double>? learnSteps,
     int? newCardInsertOrder,
+    int? graduatingIntervalGood,
+    int? graduatingIntervalEasy,
     required void Function(FsrsTrainingProgress progress) onProgress,
     required bool Function() shouldAbort,
   }) async {
@@ -826,6 +833,8 @@ final class CollectionDeckPickerRepository
       easyDaysPercentages: easyDaysPercentages,
       learnSteps: learnSteps,
       newCardInsertOrder: newCardInsertOrder,
+      graduatingIntervalGood: graduatingIntervalGood,
+      graduatingIntervalEasy: graduatingIntervalEasy,
       onProgress: onProgress,
       shouldAbort: shouldAbort,
     );
@@ -846,6 +855,8 @@ final class CollectionDeckPickerRepository
     List<double>? easyDaysPercentages,
     List<double>? learnSteps,
     int? newCardInsertOrder,
+    int? graduatingIntervalGood,
+    int? graduatingIntervalEasy,
   }) => _storage.updateDeckOptions(
     deck.exactId ?? Int64(deck.id),
     newPerDay: newPerDay,
@@ -864,6 +875,8 @@ final class CollectionDeckPickerRepository
     easyDaysPercentages: easyDaysPercentages,
     learnSteps: learnSteps,
     newCardInsertOrder: newCardInsertOrder,
+    graduatingIntervalGood: graduatingIntervalGood,
+    graduatingIntervalEasy: graduatingIntervalEasy,
   );
 
   @override

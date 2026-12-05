@@ -38,7 +38,7 @@ class FsrsSimulatorPostScheduling {
   final TimestampSecs nextDayAt;
 
   /// Rebalances an interval with due counts and an injectable Core RNG seed.
-  /// Returns the input interval when no candidate weight can be selected.
+  /// Throws [StateError] when weighted selection cannot choose an interval.
   double apply({
     required double interval,
     required double maxInterval,
@@ -46,10 +46,11 @@ class FsrsSimulatorPostScheduling {
     required List<int> dueCountPerDay,
     required BigInt fuzzSeed,
   }) {
+    final maxIntervalF32 = _float32(maxInterval);
     final bounds = constrainedFuzzBounds(
       interval,
       1,
-      maxInterval.toInt().clamp(0, 0xffffffff),
+      maxIntervalF32.toInt().clamp(0, 0xffffffff),
     );
     final (lower, upper) = bounds;
     final start = today + lower;
@@ -90,7 +91,10 @@ class FsrsSimulatorPostScheduling {
       ),
       fuzzSeed,
     );
-    return (selected ?? interval.toInt()).toDouble();
+    if (selected == null) {
+      throw StateError('Unable to select a load-balanced interval');
+    }
+    return _float32(selected.toDouble());
   }
 }
 
@@ -124,7 +128,7 @@ class FsrsSimulatorConfig {
         relearningStepTransitions = _immutableMatrix(relearningStepTransitions),
         stateRatingCosts = _immutableMatrix(stateRatingCosts),
         maxInterval = _float32(maxInterval),
-        params = List.unmodifiable(params),
+        params = List.unmodifiable(params.map(_float32)),
         desiredRetention = _float32(desiredRetention);
 
   final int deckSize;
@@ -158,7 +162,7 @@ class FsrsSimulatorConfig {
     if (mode == null) return null;
     return switch (mode) {
       FsrsSimulatorReviewPriorityMode.easeAscending =>
-        _saturatingNeg(_toI32(_float32(card.difficulty * 100))),
+        _toI32(-_float32(card.difficulty * 100)),
       FsrsSimulatorReviewPriorityMode.easeDescending =>
         _toI32(_float32(card.difficulty * 100)),
       FsrsSimulatorReviewPriorityMode.intervalsAscending =>
@@ -166,15 +170,17 @@ class FsrsSimulatorConfig {
       FsrsSimulatorReviewPriorityMode.intervalsDescending =>
         _saturatingNeg(_toI32(card.interval)),
       FsrsSimulatorReviewPriorityMode.retrievabilityAscending =>
-        retrievability == null ? null : _toI32(_float32(retrievability * 1000)),
+        retrievability == null
+            ? null
+            : _toI32(_float32(_float32(retrievability) * 1000)),
       FsrsSimulatorReviewPriorityMode.retrievabilityDescending =>
         retrievability == null
             ? null
-            : _saturatingNeg(_toI32(_float32(retrievability * 1000))),
+            : _toI32(-_float32(_float32(retrievability) * 1000)),
       FsrsSimulatorReviewPriorityMode.day ||
       FsrsSimulatorReviewPriorityMode.dayThenDeck ||
       FsrsSimulatorReviewPriorityMode.deckThenDay =>
-        _toI32(card.due),
+        _toI32(_float32(card.lastDate + card.interval)),
       FsrsSimulatorReviewPriorityMode.random => randomValue,
     };
   }

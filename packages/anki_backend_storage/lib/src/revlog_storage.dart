@@ -84,7 +84,7 @@ class RevlogStorage {
   List<RevlogEntry> getRevlogEntriesForCardsInCardOrder(
     Iterable<Int64> cardIds,
   ) {
-    final ids = cardIds.toList(growable: false);
+    final ids = cardIds.toSet().toList(growable: false);
     if (ids.isEmpty) return const <RevlogEntry>[];
     final entries = <RevlogEntry>[];
     // Keep below SQLite's portable bind-parameter limits for large searches.
@@ -100,7 +100,9 @@ class RevlogStorage {
     }
     entries.sort((left, right) {
       final cardOrder = left.cardId.compareTo(right.cardId);
-      return cardOrder != 0 ? cardOrder : left.id.value.compareTo(right.id.value);
+      return cardOrder != 0
+          ? cardOrder
+          : left.id.value.compareTo(right.id.value);
     });
     return entries;
   }

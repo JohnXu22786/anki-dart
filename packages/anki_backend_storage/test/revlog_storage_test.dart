@@ -90,6 +90,20 @@ CREATE TABLE revlog (
         [Int64(3000), Int64(5000), Int64(1000)]);
   });
 
+  test('card-order query deduplicates IDs across SQL batch boundaries', () {
+    _insert(sqlite, _entry(id: 1000, cardId: 10));
+    final ids = <Int64>[Int64(10)];
+    ids.addAll(List<Int64>.generate(899, (index) => Int64(index + 100)));
+    ids.add(Int64(10));
+
+    expect(
+      storage
+          .getRevlogEntriesForCardsInCardOrder(ids)
+          .map((entry) => entry.id.value),
+      [Int64(1000)],
+    );
+  });
+
   test('last review time follows Core review and cramming filters', () {
     // Older qualifying rows establish that the query chooses the latest one.
     _insert(sqlite, _entry(id: 1000, cardId: 10, ease: 1));

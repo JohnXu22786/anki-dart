@@ -751,6 +751,7 @@ final class CollectionSqliteStorage
   bool _closed = false;
   bool _mediaStorageClosed = false;
   bool _closing = false;
+  bool _fsrsSimulatorMemoryDataNeedsFlush = false;
 
   /// Executes a compiled Core-compatible search and sort plan against this
   /// collection. Sort preparation and the final ID query share this connection.
@@ -788,159 +789,554 @@ final class CollectionSqliteStorage
   /// Builds the collection-backed FSRS simulator configuration and card inputs.
   /// Search results and their revlogs follow Core's card ID/revlog ID order.
   Future<FsrsSimulatorInputs> fsrsSimulatorInputsForRequest(
-    protoScheduler.SimulateFsrsReviewRequest request, {
+    protoScheduler.SimulateFsrsReviewRequest inputRequest, {
     DateTime? now,
   }) async {
+    final request = inputRequest.deepCopy();
     validateFsrsParameters(request.params);
     parseEasyDaysPercentages(request.easyDaysPercentages);
     final capturedNow = now ?? DateTime.now();
-    final cardIds = await _searchCardIds(request.search, now: capturedNow);
-    final cards = <Card>[];
-    for (final id in cardIds) {
-      final card = await getCard(Int64.parseInt(id.toString()));
-      if (card != null) cards.add(card);
-    }
-    final revlogs = _revlogStorage.getRevlogEntriesForCardsInCardOrder(
-      cards.map((card) => card.id),
-    );
-    final revlogsByCard = <Int64, List<RevlogEntry>>{};
-    for (final revlog in revlogs) {
-      (revlogsByCard[revlog.cardId] ??= <RevlogEntry>[]).add(revlog);
-    }
-    final timing = timingTodayForNow(now: capturedNow);
-    final converted = <FsrsSimulationCard>[];
+    return _withExternalCollectionMutation(() async {
+      var memoryDataSavepointOpen = false;
+      try {
+        if (_fsrsSimulatorMemoryDataNeedsFlush) {
+          await _flushIfAutocommit(preserveNoteUpdateHistory: true);
+          _fsrsSimulatorMemoryDataNeedsFlush = false;
+        }
+        final timing = timingTodayForNow(now: capturedNow);
+        final searchTiming = SearchSqlTiming(
+          daysElapsed: timing.daysElapsed,
+          now: BigInt.from(timing.now),
+          learnAheadSecs: _readSearchIntConfig(
+            'collapseTime',
+            defaultValue: 1200,
+          ),
+          nextDayAt: BigInt.from(timing.nextDayAt),
+        );
+        final searchContext = await _fsrsSimulatorSearchContext([
+          request.search,
+          '${request.search} introduced:1',
+        ]);
+        final introducedNodes = searchParser.parse(
+          '${request.search} introduced:1',
+        );
+        final introducedRoot = introducedNodes.length == 1
+            ? introducedNodes.single
+            : searchParser.GroupNode(introducedNodes);
+        final introducedPlan = compileSearchSqlWithSort(
+          introducedRoot,
+          timing: searchTiming,
+          currentDeckName: searchContext.currentDeckName,
+          deckIdsByPreset: searchContext.deckIdsByPreset,
+          deckIdsWithChildren: searchContext.deckIdsWithChildren,
+          regexFieldsByNotetype: searchContext.regexFieldsByNotetype,
+          normalizeNoteText: searchContext.normalizeNoteText,
+          textSearchContext: searchContext.textSearchContext,
+          fieldSearchContext: searchContext.fieldSearchContext,
+          duplicatesContext: searchContext.duplicatesContext,
+          sortOrder: SearchSqlSortOrder.custom('c.id'),
+        );
+        if (introducedPlan.preparationSql.isNotEmpty) {
+          throw StateError(
+            'simulator search unexpectedly requires preparation',
+          );
+        }
+        final cardIds = await _searchCardIds(
+          request.search,
+          now: capturedNow,
+          searchTiming: searchTiming,
+          deckIdsByPreset: searchContext.deckIdsByPreset,
+          deckIdsWithChildren: searchContext.deckIdsWithChildren,
+          currentDeckName: searchContext.currentDeckName,
+          regexFieldsByNotetype: searchContext.regexFieldsByNotetype,
+          normalizeNoteText: searchContext.normalizeNoteText,
+          textSearchContext: searchContext.textSearchContext,
+          fieldSearchContext: searchContext.fieldSearchContext,
+          duplicatesContext: searchContext.duplicatesContext,
+        );
+        final cards = await getCardsByIds(
+          cardIds.map((id) => Int64.parseInt(id.toString())),
+        );
+        final revlogs = _revlogStorage.getRevlogEntriesForCardsInCardOrder(
+          cards.map((card) => card.id),
+        );
+        final revlogsByCard = <Int64, List<RevlogEntry>>{};
+        for (final revlog in revlogs) {
+          (revlogsByCard[revlog.cardId] ??= <RevlogEntry>[]).add(revlog);
+        }
+        final converted = <FsrsSimulationCard>[];
+        final memoryDataUpdates = <Card>[];
 
-    for (var index = 0; index < cards.length; index++) {
-      var card = cards[index];
-      if (!isIncludedFsrsSimulatorCard(card) || card.memoryState != null) {
-        continue;
+        for (var index = 0; index < cards.length; index++) {
+          var card = cards[index];
+          if (!isIncludedFsrsSimulatorCard(card) || card.memoryState != null) {
+            continue;
+          }
+          final homeDeckId = card.originalDeckId != Int64.ZERO
+              ? card.originalDeckId
+              : card.deckId;
+          final deck = _deckStorage.getDeck(homeDeckId);
+          if (deck == null || deck.configId == null) {
+            throw StateError('missing simulator card deck config: $homeDeckId');
+          }
+          final deckConfig = _deckConfigStorage.getDeckConfig(deck.configId!);
+          if (deckConfig == null) {
+            throw StateError('missing simulator deck config: ${deck.configId}');
+          }
+          final memoryState = computeFsrsMemoryState(
+            revlogs: revlogsByCard[card.id] ?? const <RevlogEntry>[],
+            nextDayAt: Int64(timing.nextDayAt),
+            params: deckConfig.fsrsParams,
+            historicalRetention: deckConfig.inner.historicalRetention,
+            ignoreRevlogsBefore: _fsrsIgnoreRevlogsBefore(
+              deckConfig.inner.ignoreRevlogsBeforeDate,
+            ),
+          );
+          card = _copyCardWithFsrsData(
+            card,
+            memoryState: memoryState,
+            desiredRetention: deck.effectiveDesiredRetention(deckConfig.inner),
+            decay: fsrsDecayFromParams(deckConfig.fsrsParams),
+            mtimeSecs: card.mtimeSecs,
+            usn: card.usn,
+          );
+          memoryDataUpdates.add(card);
+          cards[index] = card;
+        }
+        memoryDataSavepointOpen = _persistFsrsSimulatorMemoryData(
+          memoryDataUpdates,
+        );
+
+        final introducedToday = _database
+            .select(introducedPlan.search.sql, introducedPlan.search.arguments)
+            .length
+            .clamp(0, request.newLimit);
+
+        for (final card in cards) {
+          if (!isIncludedFsrsSimulatorCard(card)) continue;
+          final FsrsMemoryState memoryState;
+          if (card.memoryState != null) {
+            memoryState = card.memoryState!;
+          } else {
+            try {
+              memoryState = fsrsMemoryStateFromSm2(
+                ease: card.easeFactor,
+                interval: card.interval.toDouble(),
+                historicalRetention: request.historicalRetention,
+                params: request.params,
+              );
+            } on InvalidModelValue {
+              // Core drops cards when neither revlogs nor SM-2 data yield a state.
+              continue;
+            }
+          }
+          final projected = convertCardToFsrsSimulationCard(
+            card: card,
+            daysElapsed: timing.daysElapsed,
+            memoryState: memoryState,
+          );
+          if (projected != null) converted.add(projected);
+        }
+
+        converted.addAll(
+          createFsrsSimulatorNewCards(
+            cards: cards,
+            extraDeckSize: request.deckSize,
+            newLimit: request.newLimit,
+            introducedTodayCount: introducedToday,
+          ),
+        );
+
+        final profile = extractFsrsSimulatorProfile(
+          revlogs: revlogs,
+          dayCutoffSecs: timing.nextDayAt,
+          smooth: true,
+        );
+        final postScheduling = _loadBalancerEnabledForFsrsSimulator()
+            ? FsrsSimulatorPostScheduling(
+                easyDaysPercentages: request.easyDaysPercentages,
+                nextDayAt: Int64(timing.nextDayAt),
+              )
+            : null;
+        final config = FsrsSimulatorConfig(
+          deckSize: converted.length,
+          learnSpan: request.daysToSimulate,
+          maxInterval: request.maxInterval.toDouble(),
+          params: request.params,
+          desiredRetention: request.desiredRetention,
+          firstRatingProb: profile.firstRatingProb,
+          reviewRatingProb: profile.reviewRatingProb,
+          learnLimit: request.newLimit,
+          reviewLimit: request.reviewLimit,
+          newCardsIgnoreReviewLimit: request.newCardsIgnoreReviewLimit,
+          suspendAfterLapses: request.hasSuspendAfterLapseCount()
+              ? request.suspendAfterLapseCount
+              : null,
+          learningStepTransitions: profile.learningStepTransitions,
+          relearningStepTransitions: profile.relearningStepTransitions,
+          stateRatingCosts: profile.stateRatingCosts,
+          learningStepCount: request.learningStepCount,
+          relearningStepCount: request.relearningStepCount,
+          reviewPriority: _fsrsSimulatorReviewPriority(request),
+          postScheduling: postScheduling,
+        );
+        final result = FsrsSimulatorInputs(
+          config: config,
+          cards: List.unmodifiable(converted),
+          revlogs: List.unmodifiable(revlogs),
+        );
+        if (memoryDataSavepointOpen) {
+          _database.execute('RELEASE fsrs_simulator_memory_data');
+          memoryDataSavepointOpen = false;
+          _fsrsSimulatorMemoryDataNeedsFlush = true;
+          await _flushIfAutocommit(preserveNoteUpdateHistory: true);
+          _fsrsSimulatorMemoryDataNeedsFlush = false;
+        }
+        return result;
+      } catch (error, stackTrace) {
+        if (memoryDataSavepointOpen) {
+          try {
+            _database.execute('ROLLBACK TO fsrs_simulator_memory_data');
+            _database.execute('RELEASE fsrs_simulator_memory_data');
+          } catch (_) {
+            // Preserve the original preparation failure.
+          }
+        }
+        Error.throwWithStackTrace(error, stackTrace);
       }
-      final homeDeckId = card.originalDeckId != Int64.ZERO
-          ? card.originalDeckId
-          : card.deckId;
-      final deck = _deckStorage.getDeck(homeDeckId);
-      if (deck == null || deck.configId == null) {
-        throw StateError('missing simulator card deck config: $homeDeckId');
+    });
+  }
+
+  Future<
+    ({
+      Map<String, List<BigInt>> deckIdsByPreset,
+      Map<BigInt, List<BigInt>> deckIdsWithChildren,
+      String currentDeckName,
+      RegexFieldsByNotetype? regexFieldsByNotetype,
+      bool normalizeNoteText,
+      SearchSqlTextContext? textSearchContext,
+      SearchSqlFieldContext? fieldSearchContext,
+      SearchSqlDuplicatesContext? duplicatesContext,
+    })
+  >
+  _fsrsSimulatorSearchContext(Iterable<String> searches) async {
+    final searchNodes = <searchParser.SearchNode>[];
+    for (final search in searches) {
+      final nodes = searchParser.parse(search);
+      final root = nodes.length == 1
+          ? nodes.single
+          : searchParser.GroupNode(nodes);
+      searchNodes.addAll(_searchNodes(root));
+    }
+    final presetNames = searchNodes
+        .whereType<searchParser.Preset>()
+        .map((preset) => preset.name)
+        .toSet();
+    final presetConfigIds = <String, Int64>{};
+    for (final name in presetNames) {
+      final configId = _deckConfigStorage.getDeckConfigIdByName(name);
+      if (configId != null) presetConfigIds[name] = configId;
+    }
+    final deckIdsByConfig = <Int64, List<BigInt>>{};
+    if (presetConfigIds.isNotEmpty) {
+      final neededConfigIds = presetConfigIds.values.toSet();
+      for (final deck in _deckStorage.getAllDecks()) {
+        final configId = deck.configId;
+        if (configId == null || !neededConfigIds.contains(configId)) continue;
+        (deckIdsByConfig[configId] ??= <BigInt>[]).add(
+          BigInt.parse(deck.id.toString()),
+        );
       }
-      final deckConfig = _deckConfigStorage.getDeckConfig(deck.configId!);
-      if (deckConfig == null) {
-        throw StateError('missing simulator deck config: ${deck.configId}');
+    }
+    final deckIdsByPreset = <String, List<BigInt>>{
+      for (final entry in presetConfigIds.entries)
+        entry.key: deckIdsByConfig[entry.value] ?? const <BigInt>[],
+    };
+    final deckIdsWithChildren = <BigInt, List<BigInt>>{};
+    for (final parentSearch
+        in searchNodes.whereType<searchParser.DeckIdWithChildren>()) {
+      final parent = _deckStorage.getDeck(parentSearch.id);
+      if (parent == null) {
+        throw StateError('deck not found: ${parentSearch.id}');
       }
-      final memoryState = computeFsrsMemoryState(
-        revlogs: revlogsByCard[card.id] ?? const <RevlogEntry>[],
-        nextDayAt: Int64(timing.nextDayAt),
-        params: deckConfig.fsrsParams,
-        historicalRetention: deckConfig.inner.historicalRetention,
-        ignoreRevlogsBefore: _fsrsIgnoreRevlogsBefore(
-          deckConfig.inner.ignoreRevlogsBeforeDate,
+      deckIdsWithChildren[BigInt.parse(parent.id.toString())] = _deckStorage
+          .deckIdWithChildren(parent)
+          .map((id) => BigInt.parse(id.toString()))
+          .toList(growable: false);
+    }
+    final needsCurrentDeckName = searchNodes.any(
+      (node) => node is searchParser.Deck && node.name == 'current',
+    );
+    final selectedDeckName = needsCurrentDeckName
+        ? _deckStorage.getDeck(_currentDeckIdForFsrsSimulator())?.name ??
+              'Default'
+        : 'Default';
+    final normalizeNoteText = _readSearchBooleanConfig(
+      'normalize_note_text',
+      defaultValue: true,
+    );
+    final ignoreAccents = _readSearchBooleanConfig(
+      'ignoreAccentsInSearch',
+      defaultValue: false,
+    );
+    final needsNotetypeFields = searchNodes.any(
+      (node) =>
+          node is searchParser.SingleFieldSearch ||
+          node is searchParser.TextSearch ||
+          node is searchParser.NoCombining ||
+          node is searchParser.StripClozes ||
+          node is searchParser.RegexSearch ||
+          node is searchParser.WordBoundary,
+    );
+    final notetypes = needsNotetypeFields
+        ? await getNotetypesByIds(await getAllNotetypeIds())
+        : const <Notetype>[];
+    final hasExcludedFields = notetypes.any(
+      (notetype) =>
+          notetype.fields.any((field) => field.config.excludeFromSearch),
+    );
+    final fieldSearchContext =
+        searchNodes.any((node) => node is searchParser.SingleFieldSearch)
+        ? SearchSqlFieldContext([
+            for (final notetype in notetypes)
+              SearchSqlNotetypeFields(
+                notetypeId: BigInt.parse(notetype.id.value.toString()),
+                fields: [
+                  for (var index = 0; index < notetype.fields.length; index++)
+                    SearchSqlField(
+                      name: notetype.fields[index].name,
+                      ordinal: notetype.fields[index].ord ?? index,
+                    ),
+                ],
+              ),
+          ])
+        : null;
+    final includedRegexContexts = <RegexNotetypeSearchContext>[];
+    final includedTextContexts = <TextNotetypeSearchContext>[];
+    final clozeNotetypeIds = <BigInt>[];
+    for (final notetype in notetypes) {
+      final fields = notetype.fields;
+      if (notetype.isCloze) {
+        clozeNotetypeIds.add(BigInt.parse(notetype.id.value.toString()));
+      }
+      final included = <int>[];
+      for (var index = 0; index < fields.length; index++) {
+        final ordinal = fields[index].ord ?? index;
+        if (!fields[index].config.excludeFromSearch) included.add(ordinal);
+      }
+      if (included.isEmpty) continue;
+      includedRegexContexts.add(
+        RegexNotetypeSearchContext(
+          notetypeId: BigInt.parse(notetype.id.value.toString()),
+          totalFieldsInNote: fields.length,
+          includedFieldIndices: included,
         ),
       );
-      card = _copyCardWithFsrsData(
-        card,
-        memoryState: memoryState,
-        desiredRetention: deck.effectiveDesiredRetention(deckConfig.inner),
-        decay: fsrsDecayFromParams(deckConfig.fsrsParams),
-        mtimeSecs: card.mtimeSecs,
-        usn: card.usn,
+      includedTextContexts.add(
+        TextNotetypeSearchContext(
+          notetypeId: BigInt.parse(notetype.id.value.toString()),
+          totalFieldsInNote: fields.length,
+          sortFieldExcluded: fields.any(
+            (field) =>
+                field.config.excludeFromSearch &&
+                (field.ord ?? fields.indexOf(field)) ==
+                    notetype.config.sortFieldIdx,
+          ),
+          fieldRangesToSearch: _searchableFieldRanges(included),
+        ),
       );
-      await updateCard(card);
-      cards[index] = card;
     }
-
-    for (final card in cards) {
-      if (!isIncludedFsrsSimulatorCard(card)) continue;
-      final FsrsMemoryState memoryState;
-      if (card.memoryState != null) {
-        memoryState = card.memoryState!;
-      } else {
-        try {
-          memoryState = fsrsMemoryStateFromSm2(
-            ease: card.easeFactor,
-            interval: card.interval.toDouble(),
-            historicalRetention: request.historicalRetention,
-            params: request.params,
-          );
-        } on InvalidModelValue {
-          // Core drops cards when neither revlogs nor SM-2 data yield a state.
-          continue;
-        }
-      }
-      final projected = convertCardToFsrsSimulationCard(
-        card: card,
-        daysElapsed: timing.daysElapsed,
-        memoryState: memoryState,
-      );
-      if (projected != null) converted.add(projected);
-    }
-
-    final introducedToday = (await _searchCardIds(
-      '${request.search} introduced:1',
-      now: capturedNow,
-    )).length.clamp(0, request.newLimit);
-    converted.addAll(
-      createFsrsSimulatorNewCards(
-        cards: cards,
-        extraDeckSize: request.deckSize,
-        newLimit: request.newLimit,
-        introducedTodayCount: introducedToday,
-      ),
+    final hasRegexOrTextSearch = searchNodes.any(
+      (node) =>
+          node is searchParser.TextSearch ||
+          node is searchParser.NoCombining ||
+          node is searchParser.StripClozes ||
+          node is searchParser.RegexSearch ||
+          node is searchParser.WordBoundary,
     );
-
-    final profile = extractFsrsSimulatorProfile(
-      revlogs: revlogs,
-      dayCutoffSecs: timing.nextDayAt,
-      smooth: true,
-    );
-    final postScheduling = readCollectionConfig('loadBalancerEnabled') == true
-        ? FsrsSimulatorPostScheduling(
-            easyDaysPercentages: request.easyDaysPercentages,
-            nextDayAt: Int64(timing.nextDayAt),
-          )
-        : null;
-    final config = FsrsSimulatorConfig(
-      deckSize: converted.length,
-      learnSpan: request.daysToSimulate,
-      maxInterval: request.maxInterval.toDouble(),
-      params: request.params,
-      desiredRetention: request.desiredRetention,
-      firstRatingProb: profile.firstRatingProb,
-      reviewRatingProb: profile.reviewRatingProb,
-      learnLimit: request.newLimit,
-      reviewLimit: request.reviewLimit,
-      newCardsIgnoreReviewLimit: request.newCardsIgnoreReviewLimit,
-      suspendAfterLapses: request.hasSuspendAfterLapseCount()
-          ? request.suspendAfterLapseCount
+    final needsDuplicates = searchNodes.whereType<searchParser.Duplicates>();
+    final duplicatesContext = needsDuplicates.isEmpty
+        ? null
+        : SearchSqlDuplicatesContext([
+            for (final duplicate in needsDuplicates)
+              _simulatorDuplicateSearchMatch(duplicate, normalizeNoteText),
+          ]);
+    return (
+      deckIdsByPreset: deckIdsByPreset,
+      deckIdsWithChildren: deckIdsWithChildren,
+      currentDeckName: selectedDeckName.replaceAll('::', '\x1f'),
+      regexFieldsByNotetype: hasRegexOrTextSearch && hasExcludedFields
+          ? RegexFieldsByNotetype(includedRegexContexts)
           : null,
-      learningStepTransitions: profile.learningStepTransitions,
-      relearningStepTransitions: profile.relearningStepTransitions,
-      stateRatingCosts: profile.stateRatingCosts,
-      learningStepCount: request.learningStepCount,
-      relearningStepCount: request.relearningStepCount,
-      reviewPriority: _fsrsSimulatorReviewPriority(request.reviewOrder),
-      postScheduling: postScheduling,
-    );
-    return FsrsSimulatorInputs(
-      config: config,
-      cards: List.unmodifiable(converted),
-      revlogs: List.unmodifiable(revlogs),
+      normalizeNoteText: normalizeNoteText,
+      textSearchContext: hasRegexOrTextSearch
+          ? SearchSqlTextContext(
+              ignoreAccentsInSearch: ignoreAccents,
+              fieldsByNotetype: hasExcludedFields ? includedTextContexts : null,
+              clozeNotetypeIds: clozeNotetypeIds,
+            )
+          : null,
+      fieldSearchContext: fieldSearchContext,
+      duplicatesContext: duplicatesContext,
     );
   }
 
+  Iterable<searchParser.SearchNode> _searchNodes(searchParser.Node node) sync* {
+    switch (node) {
+      case searchParser.Search(:final value):
+        yield value;
+      case searchParser.GroupNode(:final nodes):
+        for (final child in nodes) {
+          yield* _searchNodes(child);
+        }
+      case searchParser.NegatedNode(:final node):
+        yield* _searchNodes(node);
+      case searchParser.BooleanNode():
+        break;
+    }
+  }
+
+  List<SearchableFieldRange> _searchableFieldRanges(List<int> included) {
+    if (included.isEmpty) return const [];
+    final ranges = <SearchableFieldRange>[];
+    var start = included.first;
+    var previous = start;
+    for (final ordinal in included.skip(1)) {
+      if (ordinal != previous + 1) {
+        ranges.add(SearchableFieldRange(start, previous + 1));
+        start = ordinal;
+      }
+      previous = ordinal;
+    }
+    ranges.add(SearchableFieldRange(start, previous + 1));
+    return ranges;
+  }
+
+  SearchSqlDuplicateMatch _simulatorDuplicateSearchMatch(
+    searchParser.Duplicates duplicate,
+    bool normalizeNoteText,
+  ) {
+    final normalized = normalizeNoteText
+        ? unorm.nfc(duplicate.text)
+        : duplicate.text;
+    final textWithoutHtml = stripHtmlPreservingMediaFilenames(normalized);
+    final checksum = fieldChecksum(textWithoutHtml);
+    final matchingIds = getNoteFieldsByChecksum(duplicate.notetypeId, checksum)
+        .where(
+          (match) =>
+              stripHtmlPreservingMediaFilenames(match.firstField) ==
+              textWithoutHtml,
+        )
+        .map((match) => BigInt.parse(match.noteId.toString()))
+        .toList(growable: false);
+    return SearchSqlDuplicateMatch(
+      notetypeId: BigInt.parse(duplicate.notetypeId.toString()),
+      queryText: duplicate.text,
+      noteIds: matchingIds,
+    );
+  }
+
+  /// Persists the derived FSRS fields without replacing scheduling columns or
+  /// invalidating user undo history. Validation and calculation for every card
+  /// complete before this savepoint is opened, so a failed request writes none.
+  bool _persistFsrsSimulatorMemoryData(List<Card> cards) {
+    if (cards.isEmpty) return false;
+    _database.execute('SAVEPOINT fsrs_simulator_memory_data');
+    try {
+      for (final card in cards) {
+        _database.execute('UPDATE cards SET data = ? WHERE id = ?', [
+          _cardDataJson(card),
+          _toSqlInt64(card.id),
+        ]);
+        if (_database.updatedRows == 0) {
+          throw StateError(
+            'card disappeared while preparing simulator: ${card.id}',
+          );
+        }
+      }
+      return true;
+    } catch (error, stackTrace) {
+      try {
+        _database.execute('ROLLBACK TO fsrs_simulator_memory_data');
+        _database.execute('RELEASE fsrs_simulator_memory_data');
+      } catch (_) {
+        // Preserve the original persistence failure.
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+  }
+
   FsrsSimulatorReviewPriorityMode? _fsrsSimulatorReviewPriority(
-    protoConfig.DeckConfig_Config_ReviewCardOrder order,
-  ) => switch (order.value) {
-    0 => FsrsSimulatorReviewPriorityMode.day,
-    1 => FsrsSimulatorReviewPriorityMode.dayThenDeck,
-    2 => FsrsSimulatorReviewPriorityMode.deckThenDay,
-    3 => FsrsSimulatorReviewPriorityMode.intervalsAscending,
-    4 => FsrsSimulatorReviewPriorityMode.intervalsDescending,
-    5 => FsrsSimulatorReviewPriorityMode.easeAscending,
-    6 => FsrsSimulatorReviewPriorityMode.easeDescending,
-    7 => FsrsSimulatorReviewPriorityMode.retrievabilityAscending,
-    11 => FsrsSimulatorReviewPriorityMode.retrievabilityDescending,
-    8 => FsrsSimulatorReviewPriorityMode.random,
-    _ => null,
-  };
+    protoScheduler.SimulateFsrsReviewRequest request,
+  ) {
+    // Protobuf keeps unknown enum varints outside the generated getter, whose
+    // default would otherwise turn an unknown Core value into DAY.
+    if (request.unknownFields.hasField(11)) return null;
+    return switch (request.reviewOrder.value) {
+      0 => FsrsSimulatorReviewPriorityMode.day,
+      1 => FsrsSimulatorReviewPriorityMode.dayThenDeck,
+      2 => FsrsSimulatorReviewPriorityMode.deckThenDay,
+      3 => FsrsSimulatorReviewPriorityMode.intervalsAscending,
+      4 => FsrsSimulatorReviewPriorityMode.intervalsDescending,
+      5 => FsrsSimulatorReviewPriorityMode.easeAscending,
+      6 => FsrsSimulatorReviewPriorityMode.easeDescending,
+      7 => FsrsSimulatorReviewPriorityMode.retrievabilityAscending,
+      11 => FsrsSimulatorReviewPriorityMode.retrievabilityDescending,
+      8 => FsrsSimulatorReviewPriorityMode.random,
+      _ => null,
+    };
+  }
+
+  bool _loadBalancerEnabledForFsrsSimulator() {
+    final value = _readSimulatorConfigValue('loadBalancerEnabled');
+    return value is bool ? value : true;
+  }
+
+  bool _readSearchBooleanConfig(String key, {required bool defaultValue}) {
+    final value = _readSimulatorConfigValue(key);
+    return value is bool ? value : defaultValue;
+  }
+
+  int _readSearchIntConfig(String key, {required int defaultValue}) {
+    try {
+      final value = _readConfigJsonInteger(key);
+      if (value == null ||
+          value < BigInt.zero ||
+          value > BigInt.from(0xffffffff)) {
+        return defaultValue;
+      }
+      return value.toInt();
+    } on FormatException {
+      // Invalid optional config is treated as absent by Core.
+      return defaultValue;
+    }
+  }
+
+  int? _readOptionalConfigInt(
+    String key, {
+    int minValue = 0,
+    required int maxValue,
+  }) {
+    try {
+      final value = _readConfigJsonInteger(key);
+      if (value == null ||
+          value < BigInt.from(minValue) ||
+          value > BigInt.from(maxValue)) {
+        return null;
+      }
+      return value.toInt();
+    } on FormatException {
+      return null;
+    }
+  }
+
+  Int64 _currentDeckIdForFsrsSimulator() {
+    try {
+      return readCollectionConfigInt64('curDeck') ?? Int64.ONE;
+    } on FormatException {
+      return Int64.ONE;
+    }
+  }
 
   /// Reads a JSON value from the collection config table.
   Object? readCollectionConfig(String key) {
@@ -950,6 +1346,26 @@ final class CollectionSqliteStorage
     if (rows.isEmpty) return null;
     return _decodeJsonValue(rows.single['val']);
   }
+
+  Object? _readSimulatorConfigValue(String key) {
+    final rows = _database.select('SELECT val FROM config WHERE key = ?', [
+      key,
+    ]);
+    if (rows.isEmpty) return null;
+    final raw = rows.single['val'];
+    if (raw is! List<int> || _hasUtf8Bom(raw)) return null;
+    try {
+      return jsonDecode(utf8.decode(raw));
+    } on FormatException {
+      return null;
+    }
+  }
+
+  static bool _hasUtf8Bom(List<int> bytes) =>
+      bytes.length >= 3 &&
+      bytes[0] == 0xef &&
+      bytes[1] == 0xbb &&
+      bytes[2] == 0xbf;
 
   /// Reads an integer from the legacy collection-level `col.conf` object.
   ///
@@ -2669,8 +3085,15 @@ GROUP BY deck_id
   Future<List<BigInt>> _searchCardIds(
     String search, {
     DateTime? now,
+    SearchSqlTiming? searchTiming,
     Map<String, List<BigInt>> deckIdsByPreset = const {},
     Map<BigInt, List<BigInt>> deckIdsWithChildren = const {},
+    String? currentDeckName,
+    RegexFieldsByNotetype? regexFieldsByNotetype,
+    bool normalizeNoteText = false,
+    SearchSqlTextContext? textSearchContext,
+    SearchSqlFieldContext? fieldSearchContext,
+    SearchSqlDuplicatesContext? duplicatesContext,
   }) async {
     final nodes = searchParser.parse(search);
     final node = nodes.length == 1
@@ -2678,9 +3101,15 @@ GROUP BY deck_id
         : searchParser.GroupNode(nodes);
     final plan = compileSearchSqlWithSort(
       node,
-      timing: _filteredSearchTiming(now: now),
+      timing: searchTiming ?? _filteredSearchTiming(now: now),
+      currentDeckName: currentDeckName,
       deckIdsByPreset: deckIdsByPreset,
       deckIdsWithChildren: deckIdsWithChildren,
+      regexFieldsByNotetype: regexFieldsByNotetype,
+      normalizeNoteText: normalizeNoteText,
+      textSearchContext: textSearchContext,
+      fieldSearchContext: fieldSearchContext,
+      duplicatesContext: duplicatesContext,
       sortOrder: SearchSqlSortOrder.custom('c.id'),
     );
     return executeSearchPlan(plan);
@@ -4190,7 +4619,7 @@ GROUP BY deck_id
     return SearchSqlTiming(
       daysElapsed: timing.daysElapsed,
       now: BigInt.from(timing.now),
-      learnAheadSecs: _readConfigInt('collapseTime') ?? 1200,
+      learnAheadSecs: _readSearchIntConfig('collapseTime', defaultValue: 1200),
       nextDayAt: BigInt.from(timing.nextDayAt),
     );
   }
@@ -4400,14 +4829,18 @@ GROUP BY did
     final creationSecs = _requiredSigned(metadata['crt'], 64, 'crt');
     final collectionConfig = _decodeJsonObjectOrEmpty(metadata['conf']);
     final schedulerVersion =
-        _readConfigInt('schedVer') ??
+        _readOptionalConfigInt('schedVer', maxValue: 0xffffffff) ??
         _optionalJsonInt(collectionConfig['schedVer']) ??
         1;
     final rollover = schedulerVersion == 2
-        ? (_readConfigInt('rollover') ?? 4).clamp(0, 23)
+        ? (_readOptionalConfigInt('rollover', maxValue: 0xff) ?? 4).clamp(0, 23)
         : null;
     final creationOffset =
-        _readConfigInt('creationOffset') ??
+        _readOptionalConfigInt(
+          'creationOffset',
+          minValue: -0x80000000,
+          maxValue: 0x7fffffff,
+        ) ??
         _optionalJsonInt(collectionConfig['creationOffset']);
     final minutesWest = -current.toLocal().timeZoneOffset.inMinutes;
     final timing = schedTimingToday(
@@ -5371,15 +5804,56 @@ WHERE queue IN (-2, -3)
     return value is int ? value : null;
   }
 
+  BigInt? _readConfigJsonInteger(String key) {
+    final rows = _database.select('SELECT val FROM config WHERE key = ?', [
+      key,
+    ]);
+    if (rows.isEmpty) return null;
+    final raw = rows.single['val'];
+    if (raw is! List<int> || _hasUtf8Bom(raw)) return null;
+    final String value;
+    try {
+      value = utf8
+          .decode(raw)
+          .replaceAll(RegExp(r'^[ \t\r\n]+|[ \t\r\n]+$'), '');
+    } on FormatException {
+      return null;
+    }
+    if (value == '-0' || !RegExp(r'^-?(?:0|[1-9][0-9]*)$').hasMatch(value)) {
+      return null;
+    }
+    try {
+      return BigInt.parse(value);
+    } on FormatException {
+      return null;
+    }
+  }
+
   /// Reads an integer JSON config value without routing it through a JS number.
   Int64? _readConfigInt64(String key) {
     final rows = _database.select('SELECT val FROM config WHERE key = ?', [
       key,
     ]);
     if (rows.isEmpty) return null;
-    final value = utf8.decode(rows.single['val'] as List<int>).trim();
-    if (!RegExp(r'^-?(?:0|[1-9][0-9]*)$').hasMatch(value)) return null;
+    final raw = rows.single['val'];
+    if (raw is! List<int> || _hasUtf8Bom(raw)) return null;
+    final String value;
     try {
+      value = utf8
+          .decode(raw)
+          .replaceAll(RegExp(r'^[ \t\r\n]+|[ \t\r\n]+$'), '');
+    } on FormatException {
+      return null;
+    }
+    if (value == '-0' || !RegExp(r'^-?(?:0|[1-9][0-9]*)$').hasMatch(value)) {
+      return null;
+    }
+    try {
+      final parsed = BigInt.parse(value);
+      if (parsed < BigInt.parse('-9223372036854775808') ||
+          parsed > BigInt.parse('9223372036854775807')) {
+        return null;
+      }
       return Int64.parseInt(value);
     } on FormatException {
       return null;

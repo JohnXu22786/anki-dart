@@ -57,6 +57,8 @@ final class DeckOptionsEditor extends StatefulWidget {
     this.initialFsrsParameters = const [],
     this.onComputeFsrsParameters,
     this.onReloadFsrsParameters,
+    this.initialFsrsHealthCheckEnabled = true,
+    this.onFsrsHealthCheckChanged,
     super.key,
   });
 
@@ -85,6 +87,8 @@ final class DeckOptionsEditor extends StatefulWidget {
   })?
   onComputeFsrsParameters;
   final Future<List<double>> Function()? onReloadFsrsParameters;
+  final bool initialFsrsHealthCheckEnabled;
+  final Future<void> Function(bool enabled)? onFsrsHealthCheckChanged;
 
   @override
   State<DeckOptionsEditor> createState() => _DeckOptionsEditorState();
@@ -124,6 +128,10 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   late List<double> _savedFsrsParameters = List<double>.of(
     widget.initialFsrsParameters,
   );
+  late bool _fsrsHealthCheckEnabled = widget.initialFsrsHealthCheckEnabled;
+  bool _fsrsHealthCheckDirty = false;
+  bool _fsrsHealthCheckSaving = false;
+  String? _fsrsHealthCheckError;
 
   static double _normalizeSeconds(double value) {
     final data = ByteData(4)..setFloat32(0, value);
@@ -190,6 +198,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     if (compute == null ||
         _saving ||
         _computingParameters ||
+        _fsrsHealthCheckDirty ||
         _hasDraftChanges) {
       return;
     }
@@ -268,6 +277,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   }
 
   Future<void> _requestClose() async {
+    if (_fsrsHealthCheckSaving) return;
     if (!_hasDraftChanges) {
       Navigator.of(context).pop(false);
       return;
@@ -291,6 +301,33 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       ),
     );
     if (discard == true && mounted) Navigator.of(context).pop(false);
+  }
+
+  Future<void> _persistFsrsHealthCheck(bool enabled) async {
+    final persist = widget.onFsrsHealthCheckChanged;
+    if (persist == null || _fsrsHealthCheckSaving) return;
+    setState(() {
+      _fsrsHealthCheckDirty = true;
+      _fsrsHealthCheckSaving = true;
+      _fsrsHealthCheckError = null;
+    });
+    try {
+      await persist(enabled);
+      if (mounted) {
+        setState(() {
+          _fsrsHealthCheckDirty = false;
+          _fsrsHealthCheckSaving = false;
+        });
+      }
+    } on Object {
+      if (mounted) {
+        setState(() {
+          _fsrsHealthCheckSaving = false;
+          _fsrsHealthCheckError = AppLocalizations.of(context)!
+              .deckOptionsFsrsHealthCheckSaveFailed;
+        });
+      }
+    }
   }
 
   Future<void> _save() async {
@@ -380,6 +417,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         _saving ||
         _optimizing ||
         _computingParameters ||
+        _fsrsHealthCheckDirty ||
         _hasDraftChanges) {
       return;
     }
@@ -425,7 +463,11 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     return PopScope<void>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !_saving && !_optimizing && !_computingParameters) {
+        if (!didPop &&
+            !_saving &&
+            !_optimizing &&
+            !_computingParameters &&
+            !_fsrsHealthCheckSaving) {
           _requestClose();
         }
       },
@@ -558,6 +600,54 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                     labelText: strings.deckOptionsReviewLimit,
                   ),
                 ),
+                if (widget.onFsrsHealthCheckChanged != null) ...[
+                  const SizedBox(height: 16),
+                  SwitchListTile(
+                    key: const ValueKey('deck-fsrs-health-check'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(strings.deckOptionsFsrsHealthCheck),
+                    subtitle: Text(
+                      strings.deckOptionsFsrsHealthCheckCollectionWide,
+                    ),
+                    value: _fsrsHealthCheckEnabled,
+                    onChanged:
+                        _saving ||
+                            _optimizing ||
+                            _computingParameters ||
+                            _fsrsHealthCheckSaving
+                        ? null
+                        : (value) {
+                            setState(() {
+                              _fsrsHealthCheckEnabled = value;
+                              _fsrsHealthCheckDirty = true;
+                              _fsrsHealthCheckError = null;
+                            });
+                            _persistFsrsHealthCheck(value);
+                          },
+                  ),
+                  if (_fsrsHealthCheckSaving) const LinearProgressIndicator(),
+                  if (_fsrsHealthCheckError != null) ...[
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        _fsrsHealthCheckError!,
+                        key: const ValueKey('deck-fsrs-health-check-error'),
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        key: const ValueKey('deck-fsrs-health-check-retry'),
+                        onPressed: _fsrsHealthCheckSaving
+                            ? null
+                            : () => _persistFsrsHealthCheck(
+                                _fsrsHealthCheckEnabled,
+                              ),
+                        child: Text(strings.deckOptionsFsrsHealthCheckRetry),
+                      ),
+                    ),
+                  ],
+                ],
                 if (widget.onComputeFsrsParameters != null) ...[
                   const SizedBox(height: 16),
                   Align(
@@ -568,6 +658,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                           _saving ||
                               _computingParameters ||
                               _optimizing ||
+                              _fsrsHealthCheckDirty ||
                               _hasDraftChanges
                           ? null
                           : _computeFsrsParameters,
@@ -641,6 +732,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                           _saving ||
                               _optimizing ||
                               _computingParameters ||
+                              _fsrsHealthCheckDirty ||
                               _hasDraftChanges
                           ? null
                           : _optimize,
@@ -730,7 +822,10 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
             )
           else
             TextButton(
-              onPressed: _saving || _computingParameters ? null : _requestClose,
+              onPressed:
+                  _saving || _computingParameters || _fsrsHealthCheckSaving
+                  ? null
+                  : _requestClose,
               child: Text(strings.close),
             ),
           FilledButton(

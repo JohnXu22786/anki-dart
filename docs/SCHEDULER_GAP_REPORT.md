@@ -2205,10 +2205,15 @@ selected preset through the ordinary Deck-Options Save operation. No-history
 and already-optimal results retain the current vector; cancellation and
 retryable failure remain distinct; cancellation requested during Core's
 uncancellable health check discards its eventual result. The all-preset optimizer remains a separate
-transactional action with collection undo. The shared Flutter app currently
-has no control for Core's global FSRS health-check setting; computation reads
-the `fsrsHealthCheck` collection-config value and preserves Core's default of
-true when absent. The setting UI remains queued. This behavior follows
-`rslib/src/config/bool.rs` (`FsrsHealthCheck` is in Core's default-true group).
-This implementation is an independent adaptation; no upstream implementation
-code was copied.
+transactional action with collection undo. Unit235 closes the shared Flutter
+UI gap for Core's global FSRS health-check setting. Deck Options reads and
+writes `fsrsHealthCheck` through the collection-config boundary, displays the
+same value across decks and presets, defaults an absent key to true, and gives
+visible error and retry feedback when persistence fails. Current-preset
+compute consumes the setting; Core's all-preset optimization explicitly keeps
+health checking disabled. This follows `rslib/src/config/bool.rs` (the absent
+value defaults true), `rslib/src/deckconfig/update.rs` (global read/write), and
+the health-check tooltip in `ftl/core/deck-config.ftl`. Unit235 closes only
+this setting gap. Broader single-preset FSRS option editing and simulator
+parity remain open as tracked under Unit232. This implementation is an
+independent adaptation; no upstream implementation code was copied.

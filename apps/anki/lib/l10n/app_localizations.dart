@@ -931,6 +931,30 @@ abstract class AppLocalizations {
   /// **'Could not compute FSRS parameters.'**
   String get deckOptionsFsrsComputeFailed;
 
+  /// No description provided for @deckOptionsFsrsHealthCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check health when computing current-preset parameters'**
+  String get deckOptionsFsrsHealthCheck;
+
+  /// No description provided for @deckOptionsFsrsHealthCheckCollectionWide.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared across this collection; only current-preset computation runs the health check.'**
+  String get deckOptionsFsrsHealthCheckCollectionWide;
+
+  /// No description provided for @deckOptionsFsrsHealthCheckSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the FSRS health-check setting.'**
+  String get deckOptionsFsrsHealthCheckSaveFailed;
+
+  /// No description provided for @deckOptionsFsrsHealthCheckRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get deckOptionsFsrsHealthCheckRetry;
+
   /// No description provided for @deckOptionsFsrsComputeCancelled.
   ///
   /// In en, this message translates to:

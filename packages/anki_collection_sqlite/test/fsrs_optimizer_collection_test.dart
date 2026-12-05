@@ -389,6 +389,7 @@ void main() {
             desiredRetention: 0.91,
             updateDeckDesiredRetention: true,
             deckDesiredRetention: 0.94,
+            easyDaysPercentages: const [0, 0, 0.5, 0.5, 0.5, 0.5, 1],
             fsrsReschedule: true,
             now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
             onProgress: events.add,
@@ -413,6 +414,7 @@ void main() {
       expect(updated.inner.secondsToShowQuestion, 1.25);
       expect(updated.inner.secondsToShowAnswer, 2.5);
       expect(updated.inner.waitForAudio, isFalse);
+      expect(updated.inner.easyDaysPercentages, [0, 0, 0.5, 0.5, 0.5, 0.5, 1]);
       expect(
         (storage.decks.getDeck(deck.id)!.kind as NormalDeckKind)
             .value
@@ -432,6 +434,13 @@ void main() {
       expect(
         storage.deckConfigs.getDeckConfig(selected.id)!.inner.paramSearch,
         '',
+      );
+      expect(
+        storage.deckConfigs
+            .getDeckConfig(selected.id)!
+            .inner
+            .easyDaysPercentages,
+        before.inner.easyDaysPercentages,
       );
       expect(
         (storage.decks.getDeck(deck.id)!.kind as NormalDeckKind).value
@@ -464,17 +473,26 @@ void main() {
     () async {
       final config = _addConfig(storage, 'Combined reschedule', [0.5, 0.6]);
       final deck = _addDeck(storage, 'Combined reschedule deck', config.id);
+      final secondDeck = _addDeck(
+        storage,
+        'Combined reschedule sibling',
+        config.id,
+      );
       await storage.writeCollectionConfig('fsrs', true);
       final timing = storage.timingTodayForNow(
         now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
       );
-      await storage.addOrUpdateCard(_card(1, deck.id, CardQueue.review));
-      storage.revlog.addRevlogEntry(
-        _revlog(1, timing.nextDayAt - 3 * 86400, RevlogReviewKind.learning),
-      );
-      storage.revlog.addRevlogEntry(
-        _revlog(1, timing.nextDayAt - 2 * 86400, RevlogReviewKind.review),
-      );
+      for (final (id, targetDeck) in [(1, deck), (2, secondDeck)]) {
+        await storage.addOrUpdateCard(
+          _card(id, targetDeck.id, CardQueue.review, due: 0),
+        );
+        storage.revlog.addRevlogEntry(
+          _revlog(id, timing.nextDayAt - 3 * 86400, RevlogReviewKind.learning),
+        );
+        storage.revlog.addRevlogEntry(
+          _revlog(id, timing.nextDayAt - 2 * 86400, RevlogReviewKind.review),
+        );
+      }
 
       await storage.saveDeckOptionsAndOptimizeFsrsParametersForDeck(
         deck.id,
@@ -485,27 +503,30 @@ void main() {
         secondsToShowQuestion: config.inner.secondsToShowQuestion,
         secondsToShowAnswer: config.inner.secondsToShowAnswer,
         waitForAudio: config.inner.waitForAudio,
-        desiredRetention: 0.91,
+        easyDaysPercentages: const [0, 0, 0.5, 0.5, 0.5, 0.5, 1],
         fsrsReschedule: true,
         now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
       );
 
       final card = await storage.getCard(Int64.ONE);
+      final sibling = await storage.getCard(Int64(2));
       expect(card!.due, isNot(0));
+      expect(sibling!.due, isNot(0));
       expect(
-        storage.revlog.getAllRevlogEntriesInCardOrder().any(
+        storage.revlog.getAllRevlogEntriesInCardOrder().where(
           (entry) => entry.reviewKind == RevlogReviewKind.rescheduled,
         ),
-        isTrue,
+        hasLength(2),
       );
       expect(storage.canUndoCollectionOperation, isTrue);
       await storage.undoLastCollectionOperation();
       expect((await storage.getCard(Int64.ONE))!.due, 0);
+      expect((await storage.getCard(Int64(2)))!.due, 0);
       expect(
-        storage.revlog.getAllRevlogEntriesInCardOrder().any(
+        storage.revlog.getAllRevlogEntriesInCardOrder().where(
           (entry) => entry.reviewKind == RevlogReviewKind.rescheduled,
         ),
-        isFalse,
+        isEmpty,
       );
     },
   );
@@ -1218,6 +1239,7 @@ Card _card(
   FsrsMemoryState? memoryState,
   double? desiredRetention,
   double? decay,
+  int due = 0,
 }) => Card(
   id: Int64(id),
   noteId: Int64(id + 100),
@@ -1225,6 +1247,7 @@ Card _card(
   ctype: CardType.review,
   queue: queue,
   interval: 2,
+  due: due,
   reps: 2,
   originalDeckId: originalDeckId,
   memoryState: memoryState,

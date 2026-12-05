@@ -456,6 +456,51 @@ class AppLocalizationsEn extends AppLocalizations {
       'Rescheduling adds a review entry to each affected card and may make many cards due. Use sparingly.';
 
   @override
+  String get deckOptionsEasyDaysTitle => 'Easy Days';
+
+  @override
+  String get deckOptionsEasyDaysDescription =>
+      'Choose how often cards are scheduled on each day of the week.';
+
+  @override
+  String get deckOptionsEasyDayMonday => 'Monday';
+
+  @override
+  String get deckOptionsEasyDayTuesday => 'Tuesday';
+
+  @override
+  String get deckOptionsEasyDayWednesday => 'Wednesday';
+
+  @override
+  String get deckOptionsEasyDayThursday => 'Thursday';
+
+  @override
+  String get deckOptionsEasyDayFriday => 'Friday';
+
+  @override
+  String get deckOptionsEasyDaySaturday => 'Saturday';
+
+  @override
+  String get deckOptionsEasyDaySunday => 'Sunday';
+
+  @override
+  String get deckOptionsEasyDayMinimum => 'Minimum';
+
+  @override
+  String get deckOptionsEasyDayReduced => 'Reduced';
+
+  @override
+  String get deckOptionsEasyDayNormal => 'Normal';
+
+  @override
+  String get deckOptionsEasyDaysNoNormalWarning =>
+      'Set at least one day to Normal so reviews can be scheduled.';
+
+  @override
+  String get deckOptionsEasyDaysRescheduleWarning =>
+      'Changing Easy Days can affect existing review schedules. To update them now, enable FSRS rescheduling before you save.';
+
+  @override
   String get deckOptionsFsrsParamSearch => 'Parameter search';
 
   @override

@@ -877,6 +877,90 @@ abstract class AppLocalizations {
   /// **'Rescheduling adds a review entry to each affected card and may make many cards due. Use sparingly.'**
   String get deckOptionsFsrsRescheduleWarning;
 
+  /// No description provided for @deckOptionsEasyDaysTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Easy Days'**
+  String get deckOptionsEasyDaysTitle;
+
+  /// No description provided for @deckOptionsEasyDaysDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose how often cards are scheduled on each day of the week.'**
+  String get deckOptionsEasyDaysDescription;
+
+  /// No description provided for @deckOptionsEasyDayMonday.
+  ///
+  /// In en, this message translates to:
+  /// **'Monday'**
+  String get deckOptionsEasyDayMonday;
+
+  /// No description provided for @deckOptionsEasyDayTuesday.
+  ///
+  /// In en, this message translates to:
+  /// **'Tuesday'**
+  String get deckOptionsEasyDayTuesday;
+
+  /// No description provided for @deckOptionsEasyDayWednesday.
+  ///
+  /// In en, this message translates to:
+  /// **'Wednesday'**
+  String get deckOptionsEasyDayWednesday;
+
+  /// No description provided for @deckOptionsEasyDayThursday.
+  ///
+  /// In en, this message translates to:
+  /// **'Thursday'**
+  String get deckOptionsEasyDayThursday;
+
+  /// No description provided for @deckOptionsEasyDayFriday.
+  ///
+  /// In en, this message translates to:
+  /// **'Friday'**
+  String get deckOptionsEasyDayFriday;
+
+  /// No description provided for @deckOptionsEasyDaySaturday.
+  ///
+  /// In en, this message translates to:
+  /// **'Saturday'**
+  String get deckOptionsEasyDaySaturday;
+
+  /// No description provided for @deckOptionsEasyDaySunday.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunday'**
+  String get deckOptionsEasyDaySunday;
+
+  /// No description provided for @deckOptionsEasyDayMinimum.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum'**
+  String get deckOptionsEasyDayMinimum;
+
+  /// No description provided for @deckOptionsEasyDayReduced.
+  ///
+  /// In en, this message translates to:
+  /// **'Reduced'**
+  String get deckOptionsEasyDayReduced;
+
+  /// No description provided for @deckOptionsEasyDayNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get deckOptionsEasyDayNormal;
+
+  /// No description provided for @deckOptionsEasyDaysNoNormalWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Set at least one day to Normal so reviews can be scheduled.'**
+  String get deckOptionsEasyDaysNoNormalWarning;
+
+  /// No description provided for @deckOptionsEasyDaysRescheduleWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Changing Easy Days can affect existing review schedules. To update them now, enable FSRS rescheduling before you save.'**
+  String get deckOptionsEasyDaysRescheduleWarning;
+
   /// No description provided for @deckOptionsFsrsParamSearch.
   ///
   /// In en, this message translates to:

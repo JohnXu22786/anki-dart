@@ -406,6 +406,36 @@ void main() {
         (await repository.loadDeckOptions(deck)).fsrsParamSearchPlaceholder,
         'preset:"Default \\"preset\\" \\\\slash" -is:suspended',
       );
+      final initialEasyDays = (await repository.loadDeckOptions(deck))
+          .easyDaysPercentages;
+      expect(initialEasyDays, List<double>.filled(7, 1));
+      final malformedConfig = storage.deckConfigs.getDeckConfig(Int64.ONE)!;
+      malformedConfig.inner.easyDaysPercentages
+        ..clear()
+        ..add(0.5);
+      storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(malformedConfig);
+      expect(
+        (await repository.loadDeckOptions(deck)).easyDaysPercentages,
+        List<double>.filled(7, 1),
+      );
+      for (final invalidPercentage in [
+        double.nan,
+        double.infinity,
+        -0.1,
+        1.1,
+      ]) {
+        malformedConfig.inner.easyDaysPercentages
+          ..clear()
+          ..addAll([1, 1, 1, invalidPercentage, 1, 1, 1]);
+        storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
+          malformedConfig,
+        );
+        expect(
+          (await repository.loadDeckOptions(deck)).easyDaysPercentages,
+          List<double>.filled(7, 1),
+          reason: 'Invalid Easy Days value $invalidPercentage should fall back',
+        );
+      }
       expect(repository.canComputeCurrentPresetFsrsParameters(deck), isFalse);
       await storage.writeCollectionConfig('fsrs', true);
       expect(repository.canComputeCurrentPresetFsrsParameters(deck), isTrue);

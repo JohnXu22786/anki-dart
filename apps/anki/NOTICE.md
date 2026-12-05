@@ -97,6 +97,14 @@ The AnkiDroid source is GPL-3.0-or-later and the Anki Core source is
 AGPL-3.0-or-later. No upstream implementation or localized strings were
 copied; root `COPYING` is unchanged.
 
+The shared Deck Options Easy Days controls and warning predicates independently
+adapt Anki Core's `EasyDays.svelte`, `EasyDaysInput.svelte`, `DeckOptionsPage.svelte`,
+and `lib.ts` at pinned commit `e64c6b1aee3e8d668fb8bbe084beada8e070d985`.
+Exact Core hashes are recorded in `ANKI_CORE_SOURCE.sha256`. Weekday labels and
+warnings are new English app strings. These Flutter files and strings are
+Copyright © 2026 John Tsui under `AGPL-3.0-or-later`; no upstream UI or
+translated resource strings were copied.
+
 The shared Deck Options FSRS parameter-search editor in
 `lib/deck_options_editor.dart`, `lib/deck_picker_screen.dart`, and
 `lib/deck_picker_repository.dart` independently adapts Anki Core's

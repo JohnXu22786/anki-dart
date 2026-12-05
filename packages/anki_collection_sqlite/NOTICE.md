@@ -463,3 +463,10 @@ post-scheduling callback follows the same simulator function and the existing
 load-balancer helpers. The simulation loop, workload computation, progress,
 and UI remain outside this entry point. The upstream source hashes are
 recorded in `SOURCE.sha256`; root `COPYING` remains unchanged.
+
+The shared preset Easy Days update and optional all-assigned-decks reschedule
+follow the behavior of Anki Core's `rslib/src/deckconfig/update.rs` at pinned
+commit `e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Its exact SHA-256 is recorded
+in `SOURCE.sha256`. The Dart collection transaction is independently
+implemented and does not copy upstream code. The package's existing
+`AGPL-3.0-or-later` attribution and root `COPYING` remain unchanged.

@@ -391,6 +391,10 @@ void main() {
         find.byKey(const ValueKey('deck-new-limit')),
         '53',
       );
+      tester
+          .widget<Slider>(find.byKey(const ValueKey('deck-easy-day-0')))
+          .onChanged!(0.5);
+      await tester.pump();
       final action = find.byKey(const ValueKey('deck-fsrs-save-optimize-all'));
       await tester.ensureVisible(action);
       await tester.tap(action);
@@ -398,6 +402,9 @@ void main() {
 
       expect(repository.fsrsSaveOptimizeDeckIds, [exactId]);
       expect(repository.fsrsSaveOptimizeNewLimits, [53]);
+      expect(repository.fsrsSaveOptimizeEasyDays, [
+        [0.5, 1, 1, 1, 1, 1, 1],
+      ]);
       expect(find.byType(DeckOptionsEditor), findsNothing);
     },
   );
@@ -2277,6 +2284,7 @@ class _DeckRepository
   int fsrsOptimizationCalls = 0;
   final fsrsSaveOptimizeDeckIds = <Int64>[];
   final fsrsSaveOptimizeNewLimits = <int>[];
+  final fsrsSaveOptimizeEasyDays = <List<double>?>[];
   int newLimit = 34;
   int reviewLimit = 187;
 
@@ -2453,11 +2461,13 @@ class _DeckRepository
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
+    List<double>? easyDaysPercentages,
     required void Function(FsrsTrainingProgress progress) onProgress,
     required bool Function() shouldAbort,
   }) async {
     fsrsSaveOptimizeDeckIds.add(deck.exactId ?? Int64(deck.id));
     fsrsSaveOptimizeNewLimits.add(newPerDay);
+    fsrsSaveOptimizeEasyDays.add(easyDaysPercentages);
   }
 
   @override
@@ -2520,6 +2530,7 @@ class _DeckRepository
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
+    List<double>? easyDaysPercentages,
   }) async {
     dailyLimitSaves.add((
       deck.exactId ?? Int64(deck.id),

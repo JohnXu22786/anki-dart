@@ -2901,7 +2901,9 @@ GROUP BY deck_id
         }
         updatedConfigs = <DeckConfig>[];
         final effectiveParamsByConfig = <DeckConfigId, List<double>>{};
-        for (final config in configs) {
+        for (var presetIndex = 0; presetIndex < configs.length; presetIndex++) {
+          final config = configs[presetIndex];
+          final currentPreset = presetIndex + 1;
           final search = config.inner.paramSearch.trim().isEmpty
               ? null
               : config.inner.paramSearch;
@@ -2922,12 +2924,23 @@ GROUP BY deck_id
             ),
           );
           FsrsComputeParametersResult computed;
+          void publishProgress(FsrsTrainingProgress progress) {
+            onProgress?.call(
+              progress.withMetadata(
+                reviews: items.reviewCount,
+                currentPreset: currentPreset,
+                totalPresets: configs.length,
+              ),
+            );
+          }
+
           try {
             computed = await computeFsrsParametersAsync(
               items.items,
               enableShortTerm: true,
               numRelearningSteps: config.inner.relearnSteps.length,
-              onProgress: onProgress,
+              onProgress: publishProgress,
+              onComplete: publishProgress,
               shouldAbort: shouldAbort,
             );
           } on FsrsTrainingInterrupted {
@@ -2954,6 +2967,12 @@ GROUP BY deck_id
           )) {
             computed = _withFsrsParameters(computed, config.fsrsParams);
           }
+          computed = _withFsrsProgressMetadata(
+            computed,
+            reviews: items.reviewCount,
+            currentPreset: currentPreset,
+            totalPresets: configs.length,
+          );
           final parametersChanged = !_sameDoubleList(
             config.inner.fsrsParams6,
             computed.parameters,
@@ -3103,13 +3122,14 @@ GROUP BY deck_id
         (revlogsByCard[entry.cardId] ??= <RevlogEntry>[]).add(entry);
       }
     }
-    final items = computeFsrsTrainingItems(
+    final trainingItems = computeFsrsTrainingItems(
       revlogsByCard: revlogsByCard.values.toList(growable: false),
       nextDayAt: TimestampSecs(timing.nextDayAt),
       ignoreRevlogsBefore: _fsrsIgnoreRevlogsBefore(
         config.inner.ignoreRevlogsBeforeDate,
       ),
-    ).items;
+    );
+    final items = trainingItems.items;
     if (items.isEmpty) {
       if (shouldAbort?.call() ?? false) {
         throw const FsrsTrainingInterrupted();
@@ -3118,7 +3138,11 @@ GROUP BY deck_id
         parameters: config.fsrsParams,
         fsrsItems: 0,
         healthCheckPassed: null,
-        progress: FsrsTrainingProgress(splits: const [], finished: true),
+        progress: FsrsTrainingProgress(
+          splits: const [],
+          finished: true,
+          reviews: trainingItems.reviewCount,
+        ),
       );
     }
 
@@ -3129,11 +3153,18 @@ GROUP BY deck_id
       if (accumulatedMinutes >= 1440) break;
       relearningStepsInDay++;
     }
+    void publishProgress(FsrsTrainingProgress progress) {
+      onProgress?.call(
+        progress.withMetadata(reviews: trainingItems.reviewCount),
+      );
+    }
+
     var computed = await computeFsrsParametersAsync(
       items,
       enableShortTerm: true,
       numRelearningSteps: relearningStepsInDay,
-      onProgress: onProgress,
+      onProgress: publishProgress,
+      onComplete: publishProgress,
       shouldAbort: shouldAbort,
     );
     if (_shouldRetainCurrentFsrsParameters(
@@ -3154,7 +3185,9 @@ GROUP BY deck_id
       parameters: computed.parameters,
       fsrsItems: items.length,
       healthCheckPassed: healthCheckPassed,
-      progress: computed.progress,
+      progress: computed.progress.withMetadata(
+        reviews: trainingItems.reviewCount,
+      ),
     );
   }
 
@@ -3519,6 +3552,34 @@ GROUP BY deck_id
       trainingLoop: result.trainingLoop,
     ),
   };
+
+  FsrsComputeParametersResult _withFsrsProgressMetadata(
+    FsrsComputeParametersResult result, {
+    required int reviews,
+    required int currentPreset,
+    required int totalPresets,
+  }) {
+    final progress = result.progress.withMetadata(
+      reviews: reviews,
+      currentPreset: currentPreset,
+      totalPresets: totalPresets,
+    );
+    return switch (result) {
+      FsrsDefaultParametersResult() => FsrsDefaultParametersResult(
+        parameters: result.parameters,
+        progress: progress,
+      ),
+      FsrsInitializedParametersResult() => FsrsInitializedParametersResult(
+        parameters: result.parameters,
+        progress: progress,
+      ),
+      FsrsOptimizedParametersResult() => FsrsOptimizedParametersResult(
+        parameters: result.parameters,
+        progress: progress,
+        trainingLoop: result.trainingLoop,
+      ),
+    };
+  }
 
   static Int64 _fsrsIgnoreRevlogsBefore(String value) {
     if (value.isEmpty) return Int64.ZERO;

@@ -112,6 +112,132 @@ void main() {
     },
   );
 
+  testWidgets(
+    'FSRS optimizer progress shows reviews, preset, and completion phase',
+    (tester) async {
+      final singularGate = Completer<void>();
+      final pluralGate = Completer<void>();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => DeckOptionsEditor(
+                    deckName: 'Languages',
+                    initialNewPerDay: 32,
+                    initialReviewsPerDay: 215,
+                    initialAutoAdvance: _autoAdvance,
+                    onSave: (
+                      _,
+                      _,
+                      _, {
+                      fsrsParamSearch,
+                      fsrsParameters,
+                      desiredRetention,
+                      updateDeckDesiredRetention,
+                      deckDesiredRetention,
+                      fsrsReschedule,
+                    }) async {},
+                    onOptimize:
+                        ({required onProgress, required shouldAbort}) async {
+                          onProgress(
+                            FsrsTrainingProgress(
+                              splits: [
+                                FsrsTrainingSplitProgress(
+                                  epoch: 1,
+                                  epochTotal: 2,
+                                  itemsProcessed: 20,
+                                  itemsTotal: 20,
+                                ),
+                              ],
+                              finished: false,
+                              reviews: 1,
+                              currentPreset: 2,
+                              totalPresets: 4,
+                            ),
+                          );
+                          await singularGate.future;
+                          onProgress(
+                            FsrsTrainingProgress(
+                              splits: [
+                                FsrsTrainingSplitProgress(
+                                  epoch: 1,
+                                  epochTotal: 2,
+                                  itemsProcessed: 20,
+                                  itemsTotal: 20,
+                                ),
+                              ],
+                              finished: false,
+                              reviews: 45,
+                              currentPreset: 2,
+                              totalPresets: 4,
+                            ),
+                          );
+                          await pluralGate.future;
+                          onProgress(
+                            FsrsTrainingProgress(
+                              splits: [
+                                FsrsTrainingSplitProgress(
+                                  epoch: 2,
+                                  epochTotal: 2,
+                                  itemsProcessed: 20,
+                                  itemsTotal: 20,
+                                ),
+                              ],
+                              finished: true,
+                              reviews: 45,
+                              currentPreset: 2,
+                              totalPresets: 4,
+                            ),
+                          );
+                        },
+                  ),
+                ),
+                child: const Text('Open optimizer progress'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open optimizer progress'));
+      await tester.pumpAndSettle();
+      final optimizeButton = find.byKey(
+        const ValueKey('deck-fsrs-optimize-all'),
+      );
+      await tester.ensureVisible(optimizeButton);
+      await tester.tap(optimizeButton);
+      await tester.pump();
+      expect(find.text('50.0% of 1 review · Preset 2 of 4'), findsOneWidget);
+      final progressSemantics = tester.getSemantics(
+        find.byType(LinearProgressIndicator).last,
+      );
+      expect(progressSemantics.label, contains('50.0% of 1 review'));
+      expect(progressSemantics.flagsCollection.isLiveRegion, isTrue);
+
+      singularGate.complete();
+      await tester.pump();
+      expect(find.text('50.0% of 45 reviews · Preset 2 of 4'), findsOneWidget);
+
+      pluralGate.complete();
+      await tester.pump();
+      expect(
+        find.text('Checking for improvement · 45 reviews · Preset 2 of 4'),
+        findsOneWidget,
+      );
+      await tester.pumpAndSettle();
+    },
+  );
+
   testWidgets('discard drops the FSRS parameter-search draft', (tester) async {
     var saveCalls = 0;
     await tester.pumpWidget(
@@ -1175,6 +1301,9 @@ void main() {
                               ),
                             ],
                             finished: false,
+                            reviews: 128,
+                            currentPreset: 1,
+                            totalPresets: 4,
                           ),
                         );
                         await optimizationGate.future;
@@ -1207,7 +1336,7 @@ void main() {
     await tester.tap(optimizeButton);
     await tester.pump();
     expect(optimizerCalls, 1);
-    expect(find.text('8 of 32 training steps'), findsOneWidget);
+    expect(find.text('25.0% of 128 reviews · Preset 1 of 4'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('deck-fsrs-optimize-cancel')));
     await tester.pump();
     optimizationGate.complete();

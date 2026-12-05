@@ -17,6 +17,38 @@ FsrsTrainingSplitProgress _split({
 
 void main() {
   group('FSRS training progress projection', () {
+    test('preserves review and preset metadata across split updates and finish',
+        () {
+      final progress = FsrsTrainingProgress(
+        splits: [
+          _split(epoch: 1, epochTotal: 3, itemsProcessed: 2, itemsTotal: 10),
+        ],
+        finished: false,
+        reviews: 37,
+        currentPreset: 2,
+        totalPresets: 4,
+      );
+
+      final updated = updateFsrsTrainingProgressSplit(
+        progress: progress,
+        splitIndex: 0,
+        epoch: 2,
+        epochTotal: 3,
+        itemsProcessed: 4,
+        itemsTotal: 10,
+      );
+      final finished = finishFsrsTrainingProgress(updated);
+
+      expect(progress.reviews, 37);
+      expect(updated.reviews, 37);
+      expect(updated.currentPreset, 2);
+      expect(updated.totalPresets, 4);
+      expect(finished.finished, isTrue);
+      expect(finished.reviews, 37);
+      expect(finished.currentPreset, 2);
+      expect(finished.totalPresets, 4);
+    });
+
     test('calculates current progress at epoch zero, one, and later epochs',
         () {
       expect(

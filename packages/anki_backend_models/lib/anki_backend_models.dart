@@ -45,6 +45,7 @@ export 'src/fsrs_parameter_clipping.dart';
 export 'src/fsrs_training_model_parameters.dart';
 export 'src/fsrs_binary_cross_entropy.dart';
 export 'src/fsrs_training_predictions.dart';
+export 'src/fsrs_legacy_evaluation.dart';
 export 'src/fsrs_l2_regularization.dart';
 export 'src/fsrs_training_batch_objective.dart';
 export 'src/fsrs_training_batch_gradients.dart';

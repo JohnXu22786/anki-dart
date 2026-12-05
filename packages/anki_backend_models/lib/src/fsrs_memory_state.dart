@@ -50,6 +50,11 @@ class FsrsCalculatedNextStates {
   final FsrsCalculatedState easy;
 }
 
+/// Validates an FSRS parameter vector using Core's accepted lengths and bounds.
+void validateFsrsParameters(List<double> params) {
+  _parameters(params);
+}
+
 /// Computes the raw interval for an existing stability and desired retention.
 ///
 /// This matches FSRS 5.2.0's `next_interval()` calculation and does not apply
@@ -60,6 +65,27 @@ double computeFsrsNextInterval({
   required List<double> params,
 }) =>
     _nextInterval(_parameters(params), stability, desiredRetention);
+
+/// Infers FSRS memory from an SM-2 card when its history has no usable items.
+/// This matches FSRS 5.2.0's `memory_state_from_sm2()` conversion.
+FsrsMemoryState fsrsMemoryStateFromSm2({
+  required double ease,
+  required double interval,
+  required double historicalRetention,
+  required List<double> params,
+}) {
+  final weights = _parameters(params);
+  final memory = _memoryFromSm2(
+    weights,
+    _f32(ease),
+    _f32(interval),
+    _f32(historicalRetention),
+  );
+  return FsrsMemoryState(
+    stability: memory.stability,
+    difficulty: memory.difficulty,
+  );
+}
 
 /// Computes the FSRS 5.2.0 memory state and interval for all four ratings.
 ///

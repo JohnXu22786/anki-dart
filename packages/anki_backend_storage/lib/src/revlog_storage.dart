@@ -80,6 +80,33 @@ class RevlogStorage {
   List<RevlogEntry> getRevlogEntriesForSearchedCardsInCardOrder() =>
       _query('WHERE cid IN (SELECT cid FROM search_cids) ORDER BY cid, id');
 
+  /// Returns entries for [cardIds] in Core's card ID and revlog ID order.
+  List<RevlogEntry> getRevlogEntriesForCardsInCardOrder(
+    Iterable<Int64> cardIds,
+  ) {
+    final ids = cardIds.toSet().toList(growable: false);
+    if (ids.isEmpty) return const <RevlogEntry>[];
+    final entries = <RevlogEntry>[];
+    // Keep below SQLite's portable bind-parameter limits for large searches.
+    for (var start = 0; start < ids.length; start += 900) {
+      final end = start + 900 < ids.length ? start + 900 : ids.length;
+      final chunk = ids.sublist(start, end);
+      entries.addAll(
+        _query(
+          'WHERE cid IN (${List.filled(chunk.length, '?').join(',')}) ORDER BY cid, id',
+          chunk,
+        ),
+      );
+    }
+    entries.sort((left, right) {
+      final cardOrder = left.cardId.compareTo(right.cardId);
+      return cardOrder != 0
+          ? cardOrder
+          : left.id.value.compareTo(right.id.value);
+    });
+    return entries;
+  }
+
   /// Returns entries included in Core's export dataset, ordered by card.
   List<RevlogEntry> getRevlogEntriesForExportDataset() => _query(
         'WHERE (ease BETWEEN 1 AND 4) OR (ease = 0 AND factor = 0) '

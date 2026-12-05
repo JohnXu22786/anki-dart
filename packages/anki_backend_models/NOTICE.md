@@ -638,3 +638,10 @@ upstream optional smoothing behavior. The source hashes are recorded in
 module. FSRS is Copyright Open Spaced Repetition and licensed under
 BSD-3-Clause; Anki Core is Copyright Ankitects Pty Ltd and contributors under
 AGPL-3.0-or-later. Root `COPYING` remains unchanged.
+
+The FSRS simulator configuration model records the request-derived limits,
+step counts, parameters, desired retention, rating profile, priority mode, and
+collection post-scheduling callback inputs used by Core's `simulate_request_to_config()` in
+`rslib/src/scheduler/fsrs/simulator.rs`. Its SM-2 fallback uses FSRS
+5.2.0's `FSRS::memory_state_from_sm2()` in `src/inference.rs`. The source
+hashes are recorded in `SOURCE.sha256`; no FSRS simulation loop is included.

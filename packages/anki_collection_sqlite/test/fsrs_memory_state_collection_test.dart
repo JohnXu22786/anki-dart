@@ -274,6 +274,434 @@ void main() {
   );
 
   test(
+    'reschedules eligible review cards and logs the scheduling change',
+    () async {
+      final config = _addConfig(storage, 'Reschedule', _params);
+      final deck = _addDeck(storage, 'Reschedule deck', config.id);
+      final filteredDeck = storage.decks.addDeck(
+        Deck(
+          name: 'Reschedule filtered deck',
+          kind: FilteredDeckKind(deck_proto.Deck_Filtered()),
+        ),
+      );
+      await storage.writeCollectionConfig('fsrs', true);
+      final timing = storage.timingTodayForNow(
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      );
+      final lastReview = timing.nextDayAt - 3 * 86400;
+      final regular = _card(
+        40,
+        deck.id,
+        CardQueue.review,
+        interval: 10,
+        due: timing.daysElapsed + 4,
+        reps: 8,
+        easeFactorRaw: 2500,
+      );
+      final filtered = _card(
+        41,
+        filteredDeck.id,
+        CardQueue.review,
+        originalDeckId: deck.id,
+        originalDue: timing.daysElapsed + 5,
+        due: 123,
+        interval: 12,
+        reps: 8,
+        easeFactorRaw: 2500,
+      );
+      final suspended = _card(
+        42,
+        deck.id,
+        CardQueue.suspended,
+        interval: 10,
+        reps: 8,
+        easeFactorRaw: 2500,
+      );
+      final learning = _card(
+        43,
+        deck.id,
+        CardQueue.dayLearn,
+        ctype: CardType.learn,
+        interval: 10,
+        reps: 8,
+        easeFactorRaw: 2500,
+      );
+      final reset = _card(
+        44,
+        deck.id,
+        CardQueue.review,
+        interval: 10,
+        reps: 8,
+        easeFactorRaw: 2500,
+      );
+      for (final card in [regular, filtered, suspended, learning, reset]) {
+        await storage.addOrUpdateCard(card);
+      }
+      for (final id in [40, 41, 42, 43]) {
+        storage.revlog.addRevlogEntry(
+          _revlogWithScheduling(
+            id,
+            lastReview - 2 * 86400,
+            RevlogReviewKind.learning,
+            interval: 4,
+            lastInterval: 2,
+          ),
+        );
+        storage.revlog.addRevlogEntry(
+          _revlogWithScheduling(
+            id,
+            lastReview,
+            RevlogReviewKind.review,
+            interval: 10,
+            lastInterval: 6,
+          ),
+        );
+      }
+      storage.revlog.addRevlogEntry(
+        _revlogWithScheduling(
+          44,
+          lastReview,
+          RevlogReviewKind.manual,
+          interval: 10,
+          lastInterval: 6,
+          buttonChosen: 0,
+          easeFactor: 0,
+        ),
+      );
+
+      await storage.updateFsrsMemoryStateForDecks(
+        {deck.id},
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+        reschedule: true,
+      );
+
+      final updated = (await storage.getCard(Int64(40)))!;
+      final updatedFiltered = (await storage.getCard(Int64(41)))!;
+      final targetInterval = computeFsrsNextInterval(
+        stability: updated.memoryState!.stability,
+        desiredRetention: updated.desiredRetention!,
+        params: config.fsrsParams,
+      );
+      final fuzzBounds = constrainedFuzzBounds(targetInterval, 7, 36500);
+      final fuzzSeed = answerFuzzSeedForCardIdAndReps(
+        cardId: BigInt.from(40),
+        reps: 7,
+      );
+      final expectedInterval =
+          (fuzzBounds.$1 +
+                  (seededStdRngFuzzFactor(fuzzSeed) *
+                          (fuzzBounds.$2 - fuzzBounds.$1 + 1))
+                      .floor())
+              .clamp(7, 36500);
+      expect(updated.interval, expectedInterval);
+      expect(updated.due, timing.daysElapsed - 3 + updated.interval);
+      expect(
+        updatedFiltered.originalDue,
+        timing.daysElapsed - 3 + updatedFiltered.interval,
+      );
+      expect(updatedFiltered.due, filtered.due);
+      expect(updatedFiltered.deckId, filteredDeck.id);
+      for (final id in [42, 43, 44]) {
+        final original = [
+          suspended,
+          learning,
+          reset,
+        ].singleWhere((card) => card.id == Int64(id));
+        final actual = (await storage.getCard(Int64(id)))!;
+        expect(actual.due, original.due);
+        expect(actual.interval, original.interval);
+      }
+
+      final rescheduled = storage.revlog
+          .getAllRevlogEntriesInCardOrder()
+          .where((entry) => entry.reviewKind == RevlogReviewKind.rescheduled)
+          .toList();
+      expect(rescheduled.map((entry) => entry.cardId), [Int64(40), Int64(41)]);
+      for (final entry in rescheduled) {
+        expect(entry.buttonChosen, 0);
+        expect(entry.takenMillis, 0);
+        expect(entry.lastInterval, entry.cardId == Int64(40) ? 10 : 12);
+        expect(
+          entry.interval,
+          entry.cardId == Int64(40)
+              ? updated.interval
+              : updatedFiltered.interval,
+        );
+        expect(entry.easeFactor, inInclusiveRange(100, 1100));
+      }
+    },
+  );
+
+  test(
+    'reschedule option defaults off and disabled FSRS writes no logs',
+    () async {
+      final config = _addConfig(storage, 'Opt out', _params);
+      final deck = _addDeck(storage, 'Opt out deck', config.id);
+      await storage.writeCollectionConfig('fsrs', true);
+      final timing = storage.timingTodayForNow(
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      );
+      final card = _card(
+        50,
+        deck.id,
+        CardQueue.review,
+        interval: 10,
+        due: timing.daysElapsed + 3,
+        reps: 5,
+        easeFactorRaw: 2500,
+      );
+      await storage.addOrUpdateCard(card);
+      storage.revlog.addRevlogEntry(
+        _revlogWithScheduling(
+          50,
+          timing.nextDayAt - 86400,
+          RevlogReviewKind.learning,
+          interval: 10,
+          lastInterval: 5,
+        ),
+      );
+      await storage.updateFsrsMemoryStateForDecks({
+        deck.id,
+      }, now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true));
+      expect((await storage.getCard(Int64(50)))!.due, card.due);
+      expect(
+        storage.revlog.getAllRevlogEntriesInCardOrder().where(
+          (entry) => entry.reviewKind == RevlogReviewKind.rescheduled,
+        ),
+        isEmpty,
+      );
+
+      await storage.writeCollectionConfig('fsrs', false);
+      await storage.updateFsrsMemoryStateForDecks(
+        {deck.id},
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+        reschedule: true,
+      );
+      final disabled = (await storage.getCard(Int64(50)))!;
+      expect(disabled.memoryState, isNull);
+      expect(disabled.due, card.due);
+      expect(disabled.interval, card.interval);
+      expect(
+        storage.revlog.getAllRevlogEntriesInCardOrder().where(
+          (entry) => entry.reviewKind == RevlogReviewKind.rescheduled,
+        ),
+        isEmpty,
+      );
+    },
+  );
+
+  test('uses collection due counts for load-balanced rescheduling', () async {
+    final config = _addConfig(storage, 'Load balanced', _params);
+    final deck = _addDeck(storage, 'Load balanced deck', config.id);
+    await storage.writeCollectionConfig('fsrs', true);
+    await storage.writeCollectionConfig('loadBalancerEnabled', true);
+    final timing = storage.timingTodayForNow(
+      now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+    );
+    final lastReview = timing.nextDayAt - 86400;
+    final targetCards = <Card>[];
+    final targets = <double>[];
+    for (final id in [60, 61]) {
+      final card = _card(
+        id,
+        deck.id,
+        CardQueue.review,
+        interval: 10,
+        due: timing.daysElapsed + 100,
+        reps: 5,
+        easeFactorRaw: 2500,
+      );
+      targetCards.add(card);
+      await storage.addOrUpdateCard(card);
+      storage.revlog.addRevlogEntry(
+        _revlogWithScheduling(
+          id,
+          lastReview - 86400,
+          RevlogReviewKind.learning,
+          interval: 8,
+          lastInterval: 4,
+        ),
+      );
+      storage.revlog.addRevlogEntry(
+        _revlogWithScheduling(
+          id,
+          lastReview,
+          RevlogReviewKind.review,
+          interval: 10,
+          lastInterval: 6,
+        ),
+      );
+      final memory = computeFsrsMemoryState(
+        revlogs: storage.revlog.getRevlogEntriesForCard(Int64(id)),
+        nextDayAt: Int64(timing.nextDayAt),
+        params: config.fsrsParams,
+        historicalRetention: config.inner.historicalRetention,
+        ignoreRevlogsBefore: Int64(
+          DateTime.utc(2023, 11).millisecondsSinceEpoch,
+        ),
+      )!;
+      targets.add(
+        computeFsrsNextInterval(
+          stability: memory.stability,
+          desiredRetention: config.inner.desiredRetention,
+          params: config.fsrsParams,
+        ),
+      );
+    }
+    final candidates = <int>{};
+    for (final interval in targets) {
+      final bounds = constrainedFuzzBounds(interval, 7, 36500);
+      for (var day = bounds.$1; day <= bounds.$2; day++) {
+        candidates.add(day);
+      }
+    }
+    final dueCounts = <int, int>{};
+    var fillerId = 1000;
+    for (final day in candidates) {
+      final count = day % 3 + 1;
+      final dueDate = timing.daysElapsed + day - 1;
+      dueCounts[dueDate] = count;
+      for (var index = 0; index < count; index++) {
+        await storage.addOrUpdateCard(
+          _card(
+            fillerId++,
+            deck.id,
+            CardQueue.review,
+            due: dueDate,
+            interval: day,
+            reps: 1,
+          ),
+        );
+      }
+    }
+    final expected = FsrsRescheduler(
+      today: timing.daysElapsed,
+      nextDayAt: Int64(timing.nextDayAt),
+      dueCountPerDayByPreset: {config.id: dueCounts},
+      dueTodayByPreset: {config.id: 0},
+      reviewedTodayByPreset: {config.id: 2},
+      easyDaysPercentagesByPreset: {
+        config.id: List<EasyDay>.filled(7, EasyDay.normal),
+      },
+    );
+    final expectedIntervals = <int>[];
+    for (var index = 0; index < targetCards.length; index++) {
+      final card = targetCards[index];
+      final seed = answerFuzzSeedForCardIdAndReps(
+        cardId: BigInt.from(card.id.toInt()),
+        reps: card.reps - 1,
+      );
+      final interval = expected.findInterval(
+        interval: targets[index],
+        minimumInterval: 7,
+        maximumInterval: 36500,
+        daysElapsed: 1,
+        deckConfigId: config.id,
+        fuzzSeed: seed,
+      )!;
+      expectedIntervals.add(interval);
+      expected.updateDueCountPerDay(
+        dueBefore: card.due,
+        dueAfter: timing.daysElapsed - 1 + interval,
+        deckConfigId: config.id,
+      );
+    }
+
+    await storage.updateFsrsMemoryStateForDecks(
+      {deck.id},
+      now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      reschedule: true,
+    );
+
+    expect([
+      (await storage.getCard(Int64(60)))!.interval,
+      (await storage.getCard(Int64(61)))!.interval,
+    ], expectedIntervals);
+  });
+
+  test('overdue load-balanced cards use seeded fuzz fallback', () async {
+    final config = _addConfig(storage, 'Overdue fallback', _params);
+    storage.deckConfigs.updateDeckConfig(
+      DeckConfig(
+        id: config.id,
+        name: config.name,
+        mtimeSecs: config.mtimeSecs,
+        usn: config.usn,
+        inner: config.inner.deepCopy()..ignoreRevlogsBeforeDate = '',
+      ),
+    );
+    final deck = _addDeck(storage, 'Overdue fallback deck', config.id);
+    await storage.writeCollectionConfig('fsrs', true);
+    await storage.writeCollectionConfig('loadBalancerEnabled', true);
+    final timing = storage.timingTodayForNow(
+      now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+    );
+    final lastReview = timing.nextDayAt - 1000 * 86400;
+    final card = _card(
+      70,
+      deck.id,
+      CardQueue.review,
+      interval: 10,
+      due: timing.daysElapsed - 1,
+      reps: 5,
+      easeFactorRaw: 2500,
+    );
+    await storage.addOrUpdateCard(card);
+    storage.revlog.addRevlogEntry(
+      _revlogWithScheduling(
+        70,
+        lastReview - 86400,
+        RevlogReviewKind.learning,
+        interval: 8,
+        lastInterval: 4,
+      ),
+    );
+    storage.revlog.addRevlogEntry(
+      _revlogWithScheduling(
+        70,
+        lastReview,
+        RevlogReviewKind.review,
+        interval: 10,
+        lastInterval: 6,
+      ),
+    );
+    final memory = computeFsrsMemoryState(
+      revlogs: storage.revlog.getRevlogEntriesForCard(Int64(70)),
+      nextDayAt: Int64(timing.nextDayAt),
+      params: config.fsrsParams,
+      historicalRetention: config.inner.historicalRetention,
+      ignoreRevlogsBefore: Int64.ZERO,
+    )!;
+    final target = computeFsrsNextInterval(
+      stability: memory.stability,
+      desiredRetention: config.inner.desiredRetention,
+      params: config.fsrsParams,
+    );
+    final bounds = constrainedFuzzBounds(target, 7, 36500);
+    const daysElapsed = 1000;
+    expect(bounds.$2, lessThan(daysElapsed));
+    final seed = answerFuzzSeedForCardIdAndReps(
+      cardId: BigInt.from(70),
+      reps: 4,
+    );
+    final expectedInterval =
+        (bounds.$1 +
+                (seededStdRngFuzzFactor(seed) * (bounds.$2 - bounds.$1 + 1))
+                    .floor())
+            .clamp(7, 36500);
+
+    await storage.updateFsrsMemoryStateForDecks(
+      {deck.id},
+      now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      reschedule: true,
+    );
+
+    final updated = (await storage.getCard(Int64(70)))!;
+    expect(updated.interval, expectedInterval);
+    expect(updated.due, timing.daysElapsed - daysElapsed + expectedInterval);
+  });
+
+  test(
     'clears FSRS fields when disabled and scopes updates to selected decks',
     () async {
       final config = _addConfig(storage, 'Disabled', _params);
@@ -343,26 +771,51 @@ void main() {
       (await storage.getCard(Int64(30)))!.toProto().writeToBuffer(),
       (await storage.getCard(Int64(31)))!.toProto().writeToBuffer(),
     ];
+    final revlogsBefore = storage.revlog
+        .getAllRevlogEntriesInCardOrder()
+        .map((entry) => entry.toProto().writeToBuffer())
+        .toList();
 
-    await storage.updateFsrsMemoryStateForDecks({
-      deck.id,
-    }, now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true));
+    await storage.updateFsrsMemoryStateForDecks(
+      {deck.id},
+      now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      reschedule: true,
+    );
     final after = [
       (await storage.getCard(Int64(30)))!.toProto().writeToBuffer(),
       (await storage.getCard(Int64(31)))!.toProto().writeToBuffer(),
     ];
     expect(after, isNot(before));
+    expect(
+      storage.revlog.getAllRevlogEntriesInCardOrder().where(
+        (entry) => entry.reviewKind == RevlogReviewKind.rescheduled,
+      ),
+      hasLength(2),
+    );
     expect(storage.collectionUndoLabel, 'Update FSRS memory state');
     await storage.undoLastCollectionOperation();
     expect([
       (await storage.getCard(Int64(30)))!.toProto().writeToBuffer(),
       (await storage.getCard(Int64(31)))!.toProto().writeToBuffer(),
     ], before);
+    expect(
+      storage.revlog
+          .getAllRevlogEntriesInCardOrder()
+          .map((entry) => entry.toProto().writeToBuffer())
+          .toList(),
+      revlogsBefore,
+    );
     await storage.redoLastCollectionOperation();
     expect([
       (await storage.getCard(Int64(30)))!.toProto().writeToBuffer(),
       (await storage.getCard(Int64(31)))!.toProto().writeToBuffer(),
     ], after);
+    expect(
+      storage.revlog.getAllRevlogEntriesInCardOrder().where(
+        (entry) => entry.reviewKind == RevlogReviewKind.rescheduled,
+      ),
+      hasLength(2),
+    );
 
     await storage.undoLastCollectionOperation();
     await storage.executeBatch('''
@@ -379,6 +832,13 @@ void main() {
       (await storage.getCard(Int64(30)))!.toProto().writeToBuffer(),
       (await storage.getCard(Int64(31)))!.toProto().writeToBuffer(),
     ], before);
+    expect(
+      storage.revlog
+          .getAllRevlogEntriesInCardOrder()
+          .map((entry) => entry.toProto().writeToBuffer())
+          .toList(),
+      revlogsBefore,
+    );
   });
 }
 
@@ -426,6 +886,8 @@ DeckConfig _addConfig(
       desiredRetention: 0.87,
       historicalRetention: 0.82,
       ignoreRevlogsBeforeDate: '2023-11-01',
+      maximumReviewInterval: 36500,
+      easyDaysPercentages: List<double>.filled(7, 1),
     ),
   ),
 );
@@ -453,6 +915,11 @@ Card _card(
   FsrsMemoryState? memoryState,
   double? desiredRetention,
   double? decay,
+  int due = 42,
+  int originalDue = 0,
+  int interval = 2,
+  int reps = 2,
+  int easeFactorRaw = 0,
 }) => Card(
   id: Int64(id),
   noteId: Int64(id + 100),
@@ -460,9 +927,11 @@ Card _card(
   originalDeckId: originalDeckId,
   ctype: ctype,
   queue: queue,
-  due: 42,
-  interval: 2,
-  reps: 2,
+  due: due,
+  originalDue: originalDue,
+  interval: interval,
+  reps: reps,
+  easeFactorRaw: easeFactorRaw,
   customData: '{"kept":true}',
   memoryState: memoryState,
   desiredRetention: desiredRetention,
@@ -474,5 +943,23 @@ RevlogEntry _revlog(int cardId, int secs, RevlogReviewKind kind) => RevlogEntry(
   cardId: Int64(cardId),
   buttonChosen: 3,
   interval: 1,
+  reviewKind: kind,
+);
+
+RevlogEntry _revlogWithScheduling(
+  int cardId,
+  int secs,
+  RevlogReviewKind kind, {
+  required int interval,
+  required int lastInterval,
+  int buttonChosen = 3,
+  int easeFactor = 2500,
+}) => RevlogEntry(
+  id: RevlogId(Int64(secs * 1000 + cardId)),
+  cardId: Int64(cardId),
+  buttonChosen: buttonChosen,
+  interval: interval,
+  lastInterval: lastInterval,
+  easeFactor: easeFactor,
   reviewKind: kind,
 );

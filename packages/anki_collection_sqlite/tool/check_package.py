@@ -120,6 +120,9 @@ SOURCE_HASHES = {
     "rslib/src/decks/tree.rs": "0ab80ff9af9ebe7e9c06e6901e358f526ea938c2c315189c9528267c8c510b93",
     "rslib/src/decks/addupdate.rs": "724f8c20a37b54e05890be486d949fa932dd4aabaa0b9edd70ee9ad49c891fc2",
     "rslib/src/scheduler/fsrs/memory_state.rs": "e5b494807a5bd94e09e80829399669808cbd6377786dce6567ab557b18d1a799",
+    "rslib/src/scheduler/fsrs/rescheduler.rs": "e072955875ea0a51ce3841521d052fb8f02d471d5bddd77828e5070a90aca75f",
+    "rslib/src/revlog/mod.rs": "e528d4708a21ae2da87705434249e2e842155e3a34161d556979e5d611b63faa",
+    "rslib/src/scheduler/states/fuzz.rs": "30a33e2e522ebcb56ca434a897f66209fcb4284065115ee031def73097343105",
 }
 
 

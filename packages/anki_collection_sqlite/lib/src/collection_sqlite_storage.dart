@@ -680,6 +680,20 @@ final class FilteredDeckBuildResult {
   final int cardsMoved;
 }
 
+/// Prepared collection inputs for the FSRS simulation loop.
+final class FsrsSimulatorInputs {
+  FsrsSimulatorInputs({
+    required this.config,
+    required List<FsrsSimulationCard> cards,
+    required List<RevlogEntry> revlogs,
+  }) : cards = List.unmodifiable(cards),
+       revlogs = List.unmodifiable(revlogs);
+
+  final FsrsSimulatorConfig config;
+  final List<FsrsSimulationCard> cards;
+  final List<RevlogEntry> revlogs;
+}
+
 /// A concrete adapter for the source-compatible collection open sequence.
 ///
 /// This configures SQLite before schema inspection with zero busy timeout,
@@ -770,6 +784,163 @@ final class CollectionSqliteStorage
     );
     return (await executeSearchPlan(plan)).isNotEmpty;
   }
+
+  /// Builds the collection-backed FSRS simulator configuration and card inputs.
+  /// Search results and their revlogs follow Core's card ID/revlog ID order.
+  Future<FsrsSimulatorInputs> fsrsSimulatorInputsForRequest(
+    protoScheduler.SimulateFsrsReviewRequest request, {
+    DateTime? now,
+  }) async {
+    validateFsrsParameters(request.params);
+    parseEasyDaysPercentages(request.easyDaysPercentages);
+    final capturedNow = now ?? DateTime.now();
+    final cardIds = await _searchCardIds(request.search, now: capturedNow);
+    final cards = <Card>[];
+    for (final id in cardIds) {
+      final card = await getCard(Int64.parseInt(id.toString()));
+      if (card != null) cards.add(card);
+    }
+    final revlogs = _revlogStorage.getRevlogEntriesForCardsInCardOrder(
+      cards.map((card) => card.id),
+    );
+    final revlogsByCard = <Int64, List<RevlogEntry>>{};
+    for (final revlog in revlogs) {
+      (revlogsByCard[revlog.cardId] ??= <RevlogEntry>[]).add(revlog);
+    }
+    final timing = timingTodayForNow(now: capturedNow);
+    final converted = <FsrsSimulationCard>[];
+
+    for (var index = 0; index < cards.length; index++) {
+      var card = cards[index];
+      if (!isIncludedFsrsSimulatorCard(card) || card.memoryState != null) {
+        continue;
+      }
+      final homeDeckId = card.originalDeckId != Int64.ZERO
+          ? card.originalDeckId
+          : card.deckId;
+      final deck = _deckStorage.getDeck(homeDeckId);
+      if (deck == null || deck.configId == null) {
+        throw StateError('missing simulator card deck config: $homeDeckId');
+      }
+      final deckConfig = _deckConfigStorage.getDeckConfig(deck.configId!);
+      if (deckConfig == null) {
+        throw StateError('missing simulator deck config: ${deck.configId}');
+      }
+      final memoryState = computeFsrsMemoryState(
+        revlogs: revlogsByCard[card.id] ?? const <RevlogEntry>[],
+        nextDayAt: Int64(timing.nextDayAt),
+        params: deckConfig.fsrsParams,
+        historicalRetention: deckConfig.inner.historicalRetention,
+        ignoreRevlogsBefore: _fsrsIgnoreRevlogsBefore(
+          deckConfig.inner.ignoreRevlogsBeforeDate,
+        ),
+      );
+      card = _copyCardWithFsrsData(
+        card,
+        memoryState: memoryState,
+        desiredRetention: deck.effectiveDesiredRetention(deckConfig.inner),
+        decay: fsrsDecayFromParams(deckConfig.fsrsParams),
+        mtimeSecs: card.mtimeSecs,
+        usn: card.usn,
+      );
+      await updateCard(card);
+      cards[index] = card;
+    }
+
+    for (final card in cards) {
+      if (!isIncludedFsrsSimulatorCard(card)) continue;
+      final FsrsMemoryState memoryState;
+      if (card.memoryState != null) {
+        memoryState = card.memoryState!;
+      } else {
+        try {
+          memoryState = fsrsMemoryStateFromSm2(
+            ease: card.easeFactor,
+            interval: card.interval.toDouble(),
+            historicalRetention: request.historicalRetention,
+            params: request.params,
+          );
+        } on InvalidModelValue {
+          // Core drops cards when neither revlogs nor SM-2 data yield a state.
+          continue;
+        }
+      }
+      final projected = convertCardToFsrsSimulationCard(
+        card: card,
+        daysElapsed: timing.daysElapsed,
+        memoryState: memoryState,
+      );
+      if (projected != null) converted.add(projected);
+    }
+
+    final introducedToday = (await _searchCardIds(
+      '${request.search} introduced:1',
+      now: capturedNow,
+    )).length.clamp(0, request.newLimit);
+    converted.addAll(
+      createFsrsSimulatorNewCards(
+        cards: cards,
+        extraDeckSize: request.deckSize,
+        newLimit: request.newLimit,
+        introducedTodayCount: introducedToday,
+      ),
+    );
+
+    final profile = extractFsrsSimulatorProfile(
+      revlogs: revlogs,
+      dayCutoffSecs: timing.nextDayAt,
+      smooth: true,
+    );
+    final postScheduling = readCollectionConfig('loadBalancerEnabled') == true
+        ? FsrsSimulatorPostScheduling(
+            easyDaysPercentages: request.easyDaysPercentages,
+            nextDayAt: Int64(timing.nextDayAt),
+          )
+        : null;
+    final config = FsrsSimulatorConfig(
+      deckSize: converted.length,
+      learnSpan: request.daysToSimulate,
+      maxInterval: request.maxInterval.toDouble(),
+      params: request.params,
+      desiredRetention: request.desiredRetention,
+      firstRatingProb: profile.firstRatingProb,
+      reviewRatingProb: profile.reviewRatingProb,
+      learnLimit: request.newLimit,
+      reviewLimit: request.reviewLimit,
+      newCardsIgnoreReviewLimit: request.newCardsIgnoreReviewLimit,
+      suspendAfterLapses: request.hasSuspendAfterLapseCount()
+          ? request.suspendAfterLapseCount
+          : null,
+      learningStepTransitions: profile.learningStepTransitions,
+      relearningStepTransitions: profile.relearningStepTransitions,
+      stateRatingCosts: profile.stateRatingCosts,
+      learningStepCount: request.learningStepCount,
+      relearningStepCount: request.relearningStepCount,
+      reviewPriority: _fsrsSimulatorReviewPriority(request.reviewOrder),
+      postScheduling: postScheduling,
+    );
+    return FsrsSimulatorInputs(
+      config: config,
+      cards: List.unmodifiable(converted),
+      revlogs: List.unmodifiable(revlogs),
+    );
+  }
+
+  FsrsSimulatorReviewPriorityMode? _fsrsSimulatorReviewPriority(
+    protoConfig.DeckConfig_Config_ReviewCardOrder order,
+  ) => switch (order.value) {
+    0 => FsrsSimulatorReviewPriorityMode.day,
+    1 => FsrsSimulatorReviewPriorityMode.dayThenDeck,
+    2 => FsrsSimulatorReviewPriorityMode.deckThenDay,
+    3 => FsrsSimulatorReviewPriorityMode.intervalsAscending,
+    4 => FsrsSimulatorReviewPriorityMode.intervalsDescending,
+    5 => FsrsSimulatorReviewPriorityMode.easeAscending,
+    6 => FsrsSimulatorReviewPriorityMode.easeDescending,
+    7 => FsrsSimulatorReviewPriorityMode.retrievabilityAscending,
+    11 => FsrsSimulatorReviewPriorityMode.retrievabilityDescending,
+    8 => FsrsSimulatorReviewPriorityMode.random,
+    _ => null,
+  };
 
   /// Reads a JSON value from the collection config table.
   Object? readCollectionConfig(String key) {

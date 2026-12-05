@@ -451,3 +451,15 @@ hashes are `9d69b14b82145f1c562d355dcfdcda56ec9da7b6e9da69db1c5ab4c12645214f`,
 `40be295afe41f2e73a8498d88d0e0d7f347c428f6c7de6bd809b102df7f850fa`.
 FSRS is Copyright Open Spaced Repetition and licensed under BSD-3-Clause; see
 `anki_backend_models/LICENSES/BSD-3-Clause-FSRS.txt`.
+
+`fsrsSimulatorInputsForRequest()` adapts collection input preparation from
+`Collection::simulate_request_to_config()` in
+`rslib/src/scheduler/fsrs/simulator.rs` and parameter extraction from
+`rslib/src/scheduler/fsrs/retention.rs` at pinned Anki Core commit
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. It searches and orders matching
+cards and revlogs, persists missing memory metadata, projects stored and
+synthetic cards, and assembles the simulator config. The optional deterministic
+post-scheduling callback follows the same simulator function and the existing
+load-balancer helpers. The simulation loop, workload computation, progress,
+and UI remain outside this entry point. The upstream source hashes are
+recorded in `SOURCE.sha256`; root `COPYING` remains unchanged.

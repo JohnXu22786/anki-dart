@@ -67,10 +67,9 @@ class RevlogStorage {
   List<RevlogEntry> getRevlogEntriesForSearchedCardsAfterStamp(
     TimestampSecs after,
   ) =>
-      _query(
-        'WHERE cid IN (SELECT cid FROM search_cids) AND id >= ?',
-        [after * Int64(1000)],
-      );
+      _query('WHERE cid IN (SELECT cid FROM search_cids) AND id >= ?', [
+        after * Int64(1000),
+      ]);
 
   /// Returns entries for searched cards in Core's natural query order.
   List<RevlogEntry> getRevlogEntriesForSearchedCards() =>
@@ -107,6 +106,73 @@ class RevlogStorage {
     return entries;
   }
 
+  /// Loads searched-card revlogs in bounded pages so UI callers can cancel.
+  Future<List<RevlogEntry>> getRevlogEntriesForCardsInCardOrderAsync(
+    Iterable<Int64> cardIds, {
+    bool Function()? shouldAbort,
+    bool cardIdsSortedAndUnique = false,
+  }) async {
+    var workSinceYield = 0;
+
+    Future<void> checkpoint() async {
+      if (shouldAbort?.call() ?? false) {
+        throw const FsrsSimulationInterrupted();
+      }
+      if (++workSinceYield < 256) return;
+      workSinceYield = 0;
+      await Future<void>.delayed(Duration.zero);
+      if (shouldAbort?.call() ?? false) {
+        throw const FsrsSimulationInterrupted();
+      }
+    }
+
+    if (shouldAbort?.call() ?? false) {
+      throw const FsrsSimulationInterrupted();
+    }
+    var ids = <Int64>[];
+    final seen = cardIdsSortedAndUnique ? null : <Int64>{};
+    for (final cardId in cardIds) {
+      if (seen == null || seen.add(cardId)) ids.add(cardId);
+      await checkpoint();
+    }
+    if (ids.isEmpty) return const <RevlogEntry>[];
+    if (!cardIdsSortedAndUnique) {
+      ids = await _sortInt64Cooperatively(ids, checkpoint);
+    }
+
+    const pageSize = 512;
+    final entries = <RevlogEntry>[];
+    for (var start = 0; start < ids.length; start += 900) {
+      final end = start + 900 < ids.length ? start + 900 : ids.length;
+      final chunk = ids.sublist(start, end);
+      final placeholders = List.filled(chunk.length, '?').join(',');
+      Int64? lastCardId;
+      Int64? lastRevlogId;
+      while (true) {
+        final cursorSql =
+            lastCardId == null ? '' : 'AND (cid > ? OR (cid = ? AND id > ?)) ';
+        final cursorArgs = lastCardId == null
+            ? const <Object?>[]
+            : <Object?>[lastCardId, lastCardId, lastRevlogId];
+        final rows = db.select(
+          '$_getSql WHERE cid IN ($placeholders) $cursorSql '
+          'ORDER BY cid, id LIMIT ?',
+          [...chunk, ...cursorArgs, pageSize],
+        );
+        for (final row in rows) {
+          final entry = _entryFromRow(row);
+          entries.add(entry);
+          lastCardId = entry.cardId;
+          lastRevlogId = entry.id.value;
+          if (shouldAbort != null) await checkpoint();
+        }
+        if (rows.length < pageSize) break;
+        if (shouldAbort != null) await checkpoint();
+      }
+    }
+    return entries;
+  }
+
   /// Returns entries included in Core's export dataset, ordered by card.
   List<RevlogEntry> getRevlogEntriesForExportDataset() => _query(
         'WHERE (ease BETWEEN 1 AND 4) OR (ease = 0 AND factor = 0) '
@@ -129,8 +195,10 @@ class RevlogStorage {
   /// Repairs stored interval, time, and review-kind values using Core's SQL.
   int fixRevlogProperties() => db.execute(_fixPropertiesSql);
 
-  List<RevlogEntry> _query(
-          [String suffix = '', List<Object?> parameters = const []]) =>
+  List<RevlogEntry> _query([
+    String suffix = '',
+    List<Object?> parameters = const [],
+  ]) =>
       db
           .select('$_getSql $suffix', parameters)
           .map(_entryFromRow)
@@ -257,4 +325,47 @@ WHERE ivl != min(max(round(ivl), -2147483648), 2147483647)
   OR lastIvl != min(max(round(lastIvl), -2147483648), 2147483647)
   OR time != min(max(round(time), 0), 2147483647)
   OR type != CASE WHEN type = 0 AND time = 0 AND ease = 0 THEN 5 ELSE type END''';
+}
+
+Future<List<Int64>> _sortInt64Cooperatively(
+  List<Int64> values,
+  Future<void> Function() checkpoint,
+) async {
+  if (values.length < 2) return values;
+  var source = values;
+  var target = List<Int64>.filled(values.length, Int64.ZERO);
+  var width = 1;
+  var operations = 0;
+  while (width < values.length) {
+    for (var start = 0; start < values.length; start += width * 2) {
+      final middle =
+          start + width < values.length ? start + width : values.length;
+      final end =
+          start + width * 2 < values.length ? start + width * 2 : values.length;
+      var left = start;
+      var right = middle;
+      var output = start;
+      while (left < middle && right < end) {
+        if (source[left].compareTo(source[right]) <= 0) {
+          target[output++] = source[left++];
+        } else {
+          target[output++] = source[right++];
+        }
+        if (++operations % 256 == 0) await checkpoint();
+      }
+      while (left < middle) {
+        target[output++] = source[left++];
+        if (++operations % 256 == 0) await checkpoint();
+      }
+      while (right < end) {
+        target[output++] = source[right++];
+        if (++operations % 256 == 0) await checkpoint();
+      }
+    }
+    final previousSource = source;
+    source = target;
+    target = previousSource;
+    width = width > values.length ~/ 2 ? values.length : width * 2;
+  }
+  return source;
 }

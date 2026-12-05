@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import 'dart:async';
+
 import 'package:anki_backend_models/anki_backend_models.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:test/test.dart';
@@ -56,6 +58,66 @@ void main() {
             [19.38, 17.59, 12.38, 8.94],
             [16.44, 15.25, 12.32, 8.03],
           ]));
+    });
+
+    test('async extraction matches sync and yields for cancellation', () async {
+      final entries = List.generate(
+        2048,
+        (index) => _entry(
+          index * 1000 + 1000,
+          cardId: index ~/ 2,
+          rating: index.isEven ? 1 : 3,
+          kind: index.isEven
+              ? RevlogReviewKind.learning
+              : RevlogReviewKind.review,
+        ),
+      );
+      final sync = extractFsrsSimulatorProfile(
+        revlogs: entries,
+        dayCutoffSecs: 0,
+        smooth: true,
+      );
+      final async = await extractFsrsSimulatorProfileAsync(
+        revlogs: entries,
+        dayCutoffSecs: 0,
+        smooth: true,
+      );
+      expect(async.firstRatingProb, sync.firstRatingProb);
+      expect(async.reviewRatingProb, sync.reviewRatingProb);
+      expect(async.learningStepTransitions, sync.learningStepTransitions);
+      expect(async.relearningStepTransitions, sync.relearningStepTransitions);
+      expect(async.stateRatingCosts, sync.stateRatingCosts);
+
+      final mutableEntries = List<RevlogEntry>.of(entries);
+      var mutationScheduled = false;
+      final snapshotted = await extractFsrsSimulatorProfileAsync(
+        revlogs: mutableEntries,
+        dayCutoffSecs: 0,
+        smooth: true,
+        shouldAbort: () {
+          if (!mutationScheduled) {
+            mutationScheduled = true;
+            Timer.run(() => mutableEntries.add(_entry(9000000)));
+          }
+          return false;
+        },
+      );
+      expect(mutableEntries, hasLength(entries.length + 1));
+      expect(snapshotted.firstRatingProb, sync.firstRatingProb);
+
+      var aborted = false;
+      await expectLater(
+        extractFsrsSimulatorProfileAsync(
+          revlogs: entries,
+          dayCutoffSecs: 0,
+          smooth: true,
+          shouldAbort: () {
+            if (!aborted) Timer.run(() => aborted = true);
+            return aborted;
+          },
+        ),
+        throwsA(isA<FsrsSimulationInterrupted>()),
+      );
     });
 
     test('first row per ordered card/day bucket uses exact Int64 card IDs', () {

@@ -79,7 +79,10 @@ double computeFsrsOptimalRetention({
       for (final cost in result.costPerDay) {
         totalCost = _f(totalCost + cost);
       }
-      sum = _f(sum + _f(totalCost / totalMemorized));
+      final objective = totalCost / totalMemorized;
+      if (!objective.isFinite) throw const FsrsOptimalRetentionNotFound();
+      sum = _f(sum + _f(objective));
+      if (!sum.isFinite) throw const FsrsOptimalRetentionNotFound();
     }
     return _f(sum / _f(sampleSize.toDouble()));
   }
@@ -129,6 +132,169 @@ double computeFsrsOptimalRetention({
     }
     u = _f(x + (rat.abs() < tol1 ? _f(tol1 * (rat >= 0 ? 1.0 : -1.0)) : rat));
     final fu = sample(u);
+    if (fu > fx) {
+      if (u < x) {
+        a = u;
+      } else {
+        b = u;
+      }
+      if (fu <= fw || w == x) {
+        v = w;
+        w = u;
+        fv = fw;
+        fw = fu;
+      } else if (fu <= fv || v == x || v == w) {
+        v = u;
+        fv = fu;
+      }
+    } else {
+      if (u >= x) {
+        a = x;
+      } else {
+        b = x;
+      }
+      v = w;
+      w = x;
+      x = u;
+      fv = fw;
+      fw = fx;
+      fx = fu;
+    }
+    iteration++;
+  }
+  if (iteration < maxIterations && x >= minRetention && x <= maxRetention) {
+    return x;
+  }
+  throw const FsrsOptimalRetentionNotFound();
+}
+
+/// Asynchronous counterpart to [computeFsrsOptimalRetention].
+///
+/// It yields between seeded simulations so callers can render progress and
+/// cancel a long search without blocking the UI isolate. [shouldAbort] is
+/// polled after each yield and seeded simulation.
+Future<double> computeFsrsOptimalRetentionAsync({
+  required FsrsSimulatorConfig config,
+  List<double>? parameters,
+  List<FsrsSimulationCard>? existingCards,
+  bool Function(FsrsComputeRetentionProgress progress)? onProgress,
+  bool Function()? shouldAbort,
+}) async {
+  if (config.learnSpan <= 0) {
+    throw ArgumentError.value(
+        config.learnSpan, 'learnSpan', 'must be positive');
+  }
+  const minRetention = 0.70;
+  const maxRetention = 0.95;
+  const minTolerance = 1e-10;
+  const golden = 0.381966;
+  const maxIterations = 64;
+  const tolerance = 0.01;
+  final params =
+      checkAndFillFsrsSimulationParameters(parameters ?? config.params);
+  final inputParameters = List<double>.unmodifiable(params);
+  final List<FsrsSimulationCard> inputCards;
+  try {
+    inputCards = await snapshotFsrsSimulationCardsAsync(
+      existingCards: existingCards,
+      shouldAbort: shouldAbort,
+    );
+  } on FsrsSimulationInterrupted {
+    throw const FsrsOptimalRetentionInterrupted();
+  }
+  final sampleSize = fsrsOptimalRetentionSampleSize(config.learnSpan);
+  var current = 0;
+
+  Future<double> sample(double retention) async {
+    current++;
+    if (!(onProgress?.call(FsrsComputeRetentionProgress(current: current)) ??
+        true)) {
+      throw const FsrsOptimalRetentionInterrupted();
+    }
+    // Yield between samples so progress can render and callers can cancel.
+    await Future<void>.delayed(Duration.zero);
+    var sum = 0.0;
+    for (var index = 0; index < sampleSize; index++) {
+      await Future<void>.delayed(Duration.zero);
+      if (shouldAbort?.call() ?? false) {
+        throw const FsrsOptimalRetentionInterrupted();
+      }
+      late final FsrsSimulationResult result;
+      try {
+        result = await simulateFsrsReviewAsyncFromSnapshot(
+          config: config,
+          parameters: inputParameters,
+          desiredRetention: retention,
+          seed: BigInt.from(index + 42),
+          existingCardsSnapshot: inputCards,
+          shouldAbort: shouldAbort,
+          includeCards: false,
+        );
+      } on FsrsSimulationInterrupted {
+        throw const FsrsOptimalRetentionInterrupted();
+      }
+      await Future<void>.delayed(Duration.zero);
+      final totalMemorized = result.memorizedCountPerDay.last;
+      var totalCost = 0.0;
+      for (final cost in result.costPerDay) {
+        totalCost = _f(totalCost + cost);
+      }
+      if (shouldAbort?.call() ?? false) {
+        throw const FsrsOptimalRetentionInterrupted();
+      }
+      final objective = totalCost / totalMemorized;
+      if (!objective.isFinite) throw const FsrsOptimalRetentionNotFound();
+      sum = _f(sum + _f(objective));
+      if (!sum.isFinite) throw const FsrsOptimalRetentionNotFound();
+    }
+    return _f(sum / _f(sampleSize.toDouble()));
+  }
+
+  var x = minRetention;
+  var w = x;
+  var v = x;
+  var fx = await sample(x);
+  var fw = fx;
+  var fv = fx;
+  var a = minRetention;
+  var b = maxRetention;
+  var deltaX = 0.0;
+  var iteration = 0;
+  var rat = 0.0;
+  var u = 0.0;
+
+  while (iteration < maxIterations) {
+    final tol1 = _fma(tolerance, x.abs(), minTolerance);
+    final tol2 = _f(2.0 * tol1);
+    final midpoint = _f(0.5 * _f(a + b));
+    if (_f(x - midpoint).abs() < _fma(0.5, -_f(b - a), tol2)) break;
+    if (deltaX.abs() <= tol1) {
+      deltaX = _f((x >= midpoint ? a : b) - x);
+      rat = _f(golden * deltaX);
+    } else {
+      final tmp1 = _f(_f(x - w) * _f(fx - fv));
+      var tmp2 = _f(_f(x - v) * _f(fx - fw));
+      var p = _fma(_f(x - v), tmp2, -_f(_f(x - w) * tmp1));
+      tmp2 = _f(2.0 * _f(tmp2 - tmp1));
+      if (tmp2 > 0) p = -p;
+      tmp2 = tmp2.abs();
+      final deltaXTmp = deltaX;
+      deltaX = rat;
+      if (p > _f(tmp2 * _f(a - x)) &&
+          p < _f(tmp2 * _f(b - x)) &&
+          p.abs() < _f(_f(0.5 * tmp2) * deltaXTmp).abs()) {
+        rat = _f(p / tmp2);
+        u = _f(x + rat);
+        if (_f(u - a) < tol2 || _f(b - u) < tol2) {
+          rat = _xmidSign(midpoint, x, tol1);
+        }
+      } else {
+        deltaX = _f((x >= midpoint ? a : b) - x);
+        rat = _f(golden * deltaX);
+      }
+    }
+    u = _f(x + (rat.abs() < tol1 ? _f(tol1 * (rat >= 0 ? 1.0 : -1.0)) : rat));
+    final fu = await sample(u);
     if (fu > fx) {
       if (u < x) {
         a = u;

@@ -1592,6 +1592,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fsrsSimulatorReviewOrder => 'Review order';
 
   @override
+  String get fsrsSimulatorOptimalRetention => 'Compute optimal retention';
+
+  @override
+  String get fsrsSimulatorComputeOptimalRetention => 'Compute recommendation';
+
+  @override
+  String fsrsSimulatorRetentionIterations(int count) {
+    return 'Iterations: $count';
+  }
+
+  @override
+  String fsrsSimulatorRecommendedRetention(String retention) {
+    return 'Recommended desired retention: $retention%';
+  }
+
+  @override
+  String fsrsSimulatorCurrentRetention(String retention) {
+    return 'Current desired retention: $retention%';
+  }
+
+  @override
+  String get fsrsSimulatorRetentionBelowRecommendation =>
+      'The selected deck\'s current desired retention is below the recommendation.';
+
+  @override
+  String get fsrsSimulatorRetentionFailed =>
+      'Could not compute optimal retention.';
+
+  @override
   String get fsrsReviewOrderDay => 'Due date';
 
   @override

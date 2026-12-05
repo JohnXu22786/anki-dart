@@ -25,7 +25,12 @@ export 'src/fsrs_simulation_card.dart';
 export 'src/fsrs_simulator_profile.dart';
 export 'src/fsrs_simulator_config.dart';
 export 'src/fsrs_simulation.dart'
-    show FsrsSimulationResult, simulateFsrsReview, computeFsrsRetention;
+    show
+        FsrsSimulationInterrupted,
+        FsrsSimulationResult,
+        simulateFsrsReview,
+        simulateFsrsReviewAsync,
+        computeFsrsRetention;
 export 'src/fsrs_optimal_retention.dart';
 export 'src/fsrs_training_items.dart';
 export 'src/fsrs_training_batch.dart';

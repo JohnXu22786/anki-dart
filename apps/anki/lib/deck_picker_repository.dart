@@ -14,6 +14,7 @@ import 'package:anki_backend_models/anki_backend_models.dart'
     show
         DeckConfig,
         FilteredDeckKind,
+        FsrsComputeRetentionProgress,
         FsrsTrainingProgress,
         NormalDeckKind,
         normalizeDeckName;
@@ -75,6 +76,7 @@ final class CollectionDeckPickerRepository
         DeckPickerPreviewNewCardsProvider,
         DeckPickerOptionsProvider,
         DeckPickerFsrsSimulationProvider,
+        DeckPickerFsrsOptimalRetentionProvider,
         DeckPickerCurrentPresetFsrsParametersProvider,
         DeckPickerFsrsHealthCheckProvider,
         DeckPickerFsrsOptimizationProvider,
@@ -610,6 +612,23 @@ final class CollectionDeckPickerRepository
       throw StateError('FSRS simulation requires a normal deck.');
     }
     return _storage.simulateFsrsWorkload(request);
+  }
+
+  @override
+  Future<double> computeOptimalRetentionForDeck(
+    DeckPickerDeck deck,
+    SimulateFsrsReviewRequest request, {
+    required bool Function(FsrsComputeRetentionProgress progress) onProgress,
+    bool Function()? shouldAbort,
+  }) {
+    if (deck.filtered) {
+      throw StateError('FSRS retention computation requires a normal deck.');
+    }
+    return _storage.computeOptimalRetention(
+      request,
+      onProgress: onProgress,
+      shouldAbort: shouldAbort,
+    );
   }
 
   @override

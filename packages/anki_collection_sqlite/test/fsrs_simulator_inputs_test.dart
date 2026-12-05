@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import 'dart:async';
+
 import 'package:anki_backend_models/anki_backend_models.dart';
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
     as scheduler_proto;
@@ -61,9 +63,28 @@ void main() {
       await expectLater(
         storage.computeOptimalRetention(
           _request(search: 'deck:Missing', deckSize: 1, newLimit: 1)
+            ..daysToSimulate = 2
+            ..reviewLimit = 0
+            ..newCardsIgnoreReviewLimit = false,
+          now: DateTime.fromMillisecondsSinceEpoch(_nowMillis),
+        ),
+        throwsA(isA<FsrsOptimalRetentionNotFound>()),
+      );
+      await expectLater(
+        storage.computeOptimalRetention(
+          _request(search: 'deck:Missing', deckSize: 1, newLimit: 1)
             ..daysToSimulate = 2,
           now: DateTime.fromMillisecondsSinceEpoch(_nowMillis),
           onProgress: (_) => false,
+        ),
+        throwsA(isA<FsrsOptimalRetentionInterrupted>()),
+      );
+      await expectLater(
+        storage.computeOptimalRetention(
+          _request(search: 'deck:Missing', deckSize: 1, newLimit: 1)
+            ..daysToSimulate = 2,
+          now: DateTime.fromMillisecondsSinceEpoch(_nowMillis),
+          shouldAbort: () => true,
         ),
         throwsA(isA<FsrsOptimalRetentionInterrupted>()),
       );
@@ -76,6 +97,80 @@ void main() {
       );
     },
   );
+
+  test(
+    'cancelling during batched input loading yields between revlogs',
+    () async {
+      final config = _addConfig(storage);
+      final deck = _addDeck(storage, 'Target', config.id);
+      final timing = storage.timingTodayForNow(
+        now: DateTime.fromMillisecondsSinceEpoch(_nowMillis),
+      );
+      for (var id = 1; id <= 600; id++) {
+        await storage.addOrUpdateCard(_card(id, deck.id, CardQueue.review));
+        storage.revlog.addRevlogEntry(
+          _revlog(id, timing.nextDayAt - 86400 + id),
+        );
+      }
+
+      var abortChecks = 0;
+      var abortScheduled = false;
+      var aborted = false;
+      await expectLater(
+        storage.computeOptimalRetention(
+          _request(search: 'deck:Target', deckSize: 1, newLimit: 1)
+            ..daysToSimulate = 2,
+          now: DateTime.fromMillisecondsSinceEpoch(_nowMillis),
+          shouldAbort: () {
+            abortChecks++;
+            if (abortChecks >= 2100 && !abortScheduled) {
+              abortScheduled = true;
+              Timer.run(() => aborted = true);
+            }
+            return aborted;
+          },
+        ),
+        throwsA(isA<FsrsOptimalRetentionInterrupted>()),
+      );
+
+      expect(aborted, isTrue);
+      expect(abortChecks, greaterThanOrEqualTo(2100));
+      expect((await storage.getCard(Int64(1)))!.memoryState, isNull);
+    },
+  );
+
+  test('close waits for cancellable simulator preparation to finish', () async {
+    final config = _addConfig(storage);
+    final deck = _addDeck(storage, 'Target', config.id);
+    final timing = storage.timingTodayForNow(
+      now: DateTime.fromMillisecondsSinceEpoch(_nowMillis),
+    );
+    for (var id = 1; id <= 600; id++) {
+      await storage.addOrUpdateCard(_card(id, deck.id, CardQueue.review));
+      storage.revlog.addRevlogEntry(_revlog(id, timing.nextDayAt - 86400 + id));
+    }
+
+    Future<void>? closeFuture;
+    var abortChecks = 0;
+    final inputsFuture = storage.fsrsSimulatorInputsForRequest(
+      _request(search: 'deck:Target'),
+      now: DateTime.fromMillisecondsSinceEpoch(_nowMillis),
+      shouldAbort: () {
+        abortChecks++;
+        if (abortChecks >= 520 && closeFuture == null) {
+          Timer.run(() => closeFuture ??= storage.close());
+        }
+        return false;
+      },
+    );
+
+    final inputs = await inputsFuture;
+    expect(inputs.cards, hasLength(600));
+    final requestedClose = closeFuture;
+    expect(requestedClose, isNotNull);
+    await requestedClose;
+    expect(abortChecks, greaterThanOrEqualTo(520));
+  });
 
   test(
     'searches only matching cards and orders matching revlogs by card and ID',
@@ -133,6 +228,76 @@ void main() {
         now: DateTime.fromMillisecondsSinceEpoch(_nowMillis),
       );
       expect(currentDeckResult.cards.map((card) => card.id.toInt()), [40]);
+    },
+  );
+
+  test(
+    'loads simulator revlogs in cancellable pages and preserves order',
+    () async {
+      final config = _addConfig(storage);
+      final deck = _addDeck(storage, 'Target', config.id);
+      final timing = storage.timingTodayForNow(
+        now: DateTime.fromMillisecondsSinceEpoch(_nowMillis),
+      );
+      for (var id = 1; id <= 600; id++) {
+        await storage.addOrUpdateCard(
+          _card(
+            id,
+            deck.id,
+            CardQueue.review,
+            memoryState: FsrsMemoryState(stability: 5, difficulty: 4),
+          ),
+        );
+        storage.revlog.addRevlogEntry(
+          _revlog(id, timing.nextDayAt - 86400 + id),
+        );
+      }
+
+      final inputs = await storage.fsrsSimulatorInputsForRequest(
+        _request(search: 'deck:Target', newLimit: 0),
+        now: DateTime.fromMillisecondsSinceEpoch(_nowMillis),
+        shouldAbort: () => false,
+      );
+
+      expect(inputs.cards, hasLength(600));
+      expect(inputs.revlogs, hasLength(600));
+      expect(
+        inputs.revlogs.map((entry) => entry.cardId.toInt()),
+        List<int>.generate(600, (index) => index + 1),
+      );
+    },
+  );
+
+  test(
+    'revlog input IDs snapshot cooperatively and sort arbitrary IDs',
+    () async {
+      for (var id = 1; id <= 3; id++) {
+        storage.revlog.addRevlogEntry(_revlog(id, _nowMillis - 86400 + id));
+      }
+      final sorted = await storage.revlog
+          .getRevlogEntriesForCardsInCardOrderAsync([
+            Int64(3),
+            Int64(1),
+            Int64(1),
+            Int64(2),
+          ]);
+      expect(sorted.map((entry) => entry.cardId.toInt()), [1, 2, 3]);
+
+      final cardIds = [for (var id = 1; id <= 4096; id++) Int64(id)];
+      var aborted = false;
+      var abortChecks = 0;
+      await expectLater(
+        storage.revlog.getRevlogEntriesForCardsInCardOrderAsync(
+          cardIds,
+          shouldAbort: () {
+            abortChecks++;
+            if (abortChecks == 1) Timer.run(() => aborted = true);
+            return aborted;
+          },
+        ),
+        throwsA(isA<FsrsSimulationInterrupted>()),
+      );
+      expect(abortChecks, greaterThanOrEqualTo(2));
     },
   );
 

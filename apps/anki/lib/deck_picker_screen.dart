@@ -18,7 +18,7 @@ import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
         DatabaseCheckStage,
         FsrsCurrentPresetParametersResult;
 import 'package:anki_backend_models/anki_backend_models.dart'
-    show FsrsTrainingProgress;
+    show FsrsComputeRetentionProgress, FsrsTrainingProgress;
 import 'package:anki_dart/deck_picker.dart';
 import 'package:anki_dart/anki_dart.dart'
     show CustomStudyCardState, CustomStudySavedState;
@@ -318,6 +318,16 @@ abstract interface class DeckPickerFsrsSimulationProvider {
     DeckPickerDeck deck,
     SimulateFsrsReviewRequest request,
   );
+}
+
+/// Optional collection-backed FSRS optimal-retention computation.
+abstract interface class DeckPickerFsrsOptimalRetentionProvider {
+  Future<double> computeOptimalRetentionForDeck(
+    DeckPickerDeck deck,
+    SimulateFsrsReviewRequest request, {
+    required bool Function(FsrsComputeRetentionProgress progress) onProgress,
+    bool Function()? shouldAbort,
+  });
 }
 
 abstract interface class DeckPickerCurrentPresetFsrsParametersProvider {
@@ -1551,6 +1561,18 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
               ? (request) =>
                     (widget.repository as DeckPickerFsrsSimulationProvider)
                         .simulateFsrsWorkloadForDeck(deck, request)
+              : null,
+          onComputeOptimalRetention:
+              widget.repository is DeckPickerFsrsOptimalRetentionProvider
+              ? (request, {required onProgress, shouldAbort}) =>
+                    (widget.repository
+                            as DeckPickerFsrsOptimalRetentionProvider)
+                        .computeOptimalRetentionForDeck(
+                          deck,
+                          request,
+                          onProgress: onProgress,
+                          shouldAbort: shouldAbort,
+                        )
               : null,
           onFsrsHealthCheckChanged: canComputeCurrentPresetFsrs
               ? fsrsHealthCheckProvider?.saveFsrsHealthCheckEnabled

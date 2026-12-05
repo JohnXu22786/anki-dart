@@ -55,6 +55,7 @@ part 'database_check.dart';
 const _preparedStatementCacheCapacity = 50;
 final _collectionUndoOperationZoneKey = Object();
 final _externalCollectionMutationZoneKey = Object();
+final _closeMigrationMutationZoneKey = Object();
 // Carries answerCard's snapshot through existing apply helpers to the
 // transaction's prepare check without changing their public signatures.
 final _answerCardExpectedSnapshotZoneKey = Object();
@@ -792,6 +793,7 @@ final class CollectionSqliteStorage
   Future<FsrsSimulatorInputs> fsrsSimulatorInputsForRequest(
     protoScheduler.SimulateFsrsReviewRequest inputRequest, {
     DateTime? now,
+    bool Function()? shouldAbort,
   }) async {
     final request = inputRequest.deepCopy();
     validateFsrsParameters(request.params);
@@ -799,9 +801,34 @@ final class CollectionSqliteStorage
     final capturedNow = now ?? DateTime.now();
     return _withExternalCollectionMutation(() async {
       var memoryDataSavepointOpen = false;
+      var workSinceYield = 0;
+
+      // Invoke caller code in the root zone. This prevents timers and writes
+      // scheduled by the callback from inheriting the collection-mutation
+      // zone while a metadata savepoint is open.
+      bool shouldAbortFromRoot() =>
+          Zone.root.run(() => shouldAbort?.call() ?? false);
+
+      void checkAbort() {
+        if (shouldAbortFromRoot()) {
+          throw const FsrsOptimalRetentionInterrupted();
+        }
+      }
+
+      Future<void> preparationCheckpoint() async {
+        if (shouldAbort == null) return;
+        checkAbort();
+        if (++workSinceYield < 256) return;
+        workSinceYield = 0;
+        await Future<void>.delayed(Duration.zero);
+        checkAbort();
+      }
+
       try {
+        checkAbort();
         if (_fsrsSimulatorMemoryDataNeedsFlush) {
           await _flushIfAutocommit(preserveNoteUpdateHistory: true);
+          checkAbort();
           _fsrsSimulatorMemoryDataNeedsFlush = false;
         }
         final timing = timingTodayForNow(now: capturedNow);
@@ -835,7 +862,7 @@ final class CollectionSqliteStorage
           textSearchContext: searchContext.textSearchContext,
           fieldSearchContext: searchContext.fieldSearchContext,
           duplicatesContext: searchContext.duplicatesContext,
-          sortOrder: SearchSqlSortOrder.custom('c.id'),
+          sortOrder: const SearchSqlSortOrder.none(),
         );
         if (introducedPlan.preparationSql.isNotEmpty) {
           throw StateError(
@@ -854,21 +881,41 @@ final class CollectionSqliteStorage
           textSearchContext: searchContext.textSearchContext,
           fieldSearchContext: searchContext.fieldSearchContext,
           duplicatesContext: searchContext.duplicatesContext,
+          shouldAbort: shouldAbort == null ? null : shouldAbortFromRoot,
         );
         final cards = await getCardsByIds(
           cardIds.map((id) => Int64.parseInt(id.toString())),
+          shouldAbort: shouldAbort == null ? null : shouldAbortFromRoot,
         );
-        final revlogs = _revlogStorage.getRevlogEntriesForCardsInCardOrder(
-          cards.map((card) => card.id),
-        );
+        checkAbort();
+        late final List<RevlogEntry> revlogs;
+        try {
+          if (shouldAbort == null) {
+            revlogs = _revlogStorage.getRevlogEntriesForCardsInCardOrder(
+              cards.map((card) => card.id),
+            );
+          } else {
+            revlogs = await _revlogStorage
+                .getRevlogEntriesForCardsInCardOrderAsync(
+                  cards.map((card) => card.id),
+                  shouldAbort: shouldAbortFromRoot,
+                  cardIdsSortedAndUnique: true,
+                );
+          }
+        } on FsrsSimulationInterrupted {
+          throw const FsrsOptimalRetentionInterrupted();
+        }
+        checkAbort();
         final revlogsByCard = <Int64, List<RevlogEntry>>{};
         for (final revlog in revlogs) {
           (revlogsByCard[revlog.cardId] ??= <RevlogEntry>[]).add(revlog);
+          if (shouldAbort != null) await preparationCheckpoint();
         }
         final converted = <FsrsSimulationCard>[];
         final memoryDataUpdates = <Card>[];
 
         for (var index = 0; index < cards.length; index++) {
+          if (shouldAbort != null) await preparationCheckpoint();
           var card = cards[index];
           if (!isIncludedFsrsSimulatorCard(card) || card.memoryState != null) {
             continue;
@@ -904,16 +951,24 @@ final class CollectionSqliteStorage
           memoryDataUpdates.add(card);
           cards[index] = card;
         }
-        memoryDataSavepointOpen = _persistFsrsSimulatorMemoryData(
-          memoryDataUpdates,
-        );
-
-        final introducedToday = _database
-            .select(introducedPlan.search.sql, introducedPlan.search.arguments)
-            .length
-            .clamp(0, request.newLimit);
+        checkAbort();
+        if (request.deckSize < 0) {
+          throw ArgumentError.value(
+            request.deckSize,
+            'extraDeckSize',
+            'must be nonnegative',
+          );
+        }
+        if (request.newLimit < 0) {
+          throw ArgumentError.value(
+            request.newLimit,
+            'newLimit',
+            'must be nonnegative',
+          );
+        }
 
         for (final card in cards) {
+          if (shouldAbort != null) await preparationCheckpoint();
           if (!isIncludedFsrsSimulatorCard(card)) continue;
           final FsrsMemoryState memoryState;
           if (card.memoryState != null) {
@@ -939,20 +994,63 @@ final class CollectionSqliteStorage
           if (projected != null) converted.add(projected);
         }
 
-        converted.addAll(
-          createFsrsSimulatorNewCards(
-            cards: cards,
-            extraDeckSize: request.deckSize,
-            newLimit: request.newLimit,
-            introducedTodayCount: introducedToday,
-          ),
+        var storedNewCards = 0;
+        for (final card in cards) {
+          if (card.ctype == CardType.newCard &&
+              card.queue != CardQueue.suspended) {
+            storedNewCards++;
+          }
+          if (shouldAbort != null) await preparationCheckpoint();
+        }
+        final profile = await backendModels
+            .extractFsrsSimulatorProfileAsync(
+              revlogs: revlogs,
+              dayCutoffSecs: timing.nextDayAt,
+              smooth: true,
+              shouldAbort: shouldAbort == null ? null : shouldAbortFromRoot,
+            )
+            .catchError((Object error, StackTrace stackTrace) {
+              if (error is FsrsSimulationInterrupted) {
+                throw const FsrsOptimalRetentionInterrupted();
+              }
+              Error.throwWithStackTrace(error, stackTrace);
+            });
+        checkAbort();
+        memoryDataSavepointOpen = await _persistFsrsSimulatorMemoryDataAsync(
+          memoryDataUpdates,
+          shouldAbort: shouldAbort == null ? null : shouldAbortFromRoot,
         );
-
-        final profile = extractFsrsSimulatorProfile(
-          revlogs: revlogs,
-          dayCutoffSecs: timing.nextDayAt,
-          smooth: true,
-        );
+        var introducedToday = 0;
+        if (request.newLimit > 0) {
+          final count =
+              _database
+                      .select(
+                        'SELECT COUNT(*) FROM (${introducedPlan.search.sql} LIMIT ?) '
+                        'AS introduced_today',
+                        [...introducedPlan.search.arguments, request.newLimit],
+                      )
+                      .first
+                      .columnAt(0)
+                  as int;
+          introducedToday = count.clamp(0, request.newLimit);
+        }
+        final syntheticNewCardCount = storedNewCards + request.deckSize;
+        if (request.newLimit > 0) {
+          for (var index = 0; index < syntheticNewCardCount; index++) {
+            if (shouldAbort != null) await preparationCheckpoint();
+            converted.add(
+              FsrsSimulationCard(
+                id: -Int64(index),
+                difficulty: double.negativeInfinity,
+                stability: 1e-8,
+                lastDate: double.negativeInfinity,
+                due: ((introducedToday + index) ~/ request.newLimit).toDouble(),
+                interval: double.negativeInfinity,
+                lapses: 0,
+              ),
+            );
+          }
+        }
         final postScheduling = _loadBalancerEnabledForFsrsSimulator()
             ? FsrsSimulatorPostScheduling(
                 easyDaysPercentages: request.easyDaysPercentages,
@@ -1045,11 +1143,13 @@ final class CollectionSqliteStorage
   ///
   /// Progress is reported before each deterministic simulation sample. The
   /// callback receives Core-compatible `total == 0`; returning false cancels
-  /// the search and throws [FsrsOptimalRetentionInterrupted].
+  /// the search and throws [FsrsOptimalRetentionInterrupted]. [shouldAbort] is
+  /// polled between seeded simulations for responsive cancellation.
   Future<double> computeOptimalRetention(
     protoScheduler.SimulateFsrsReviewRequest inputRequest, {
     DateTime? now,
     bool Function(FsrsComputeRetentionProgress progress)? onProgress,
+    bool Function()? shouldAbort,
   }) async {
     final request = inputRequest.deepCopy();
     if (request.daysToSimulate == 0) {
@@ -1059,12 +1159,17 @@ final class CollectionSqliteStorage
         'no days to simulate',
       );
     }
-    final inputs = await fsrsSimulatorInputsForRequest(request, now: now);
-    final retention = backendModels.computeFsrsOptimalRetention(
+    final inputs = await fsrsSimulatorInputsForRequest(
+      request,
+      now: now,
+      shouldAbort: shouldAbort,
+    );
+    final retention = await backendModels.computeFsrsOptimalRetentionAsync(
       config: inputs.config,
       parameters: request.params,
       existingCards: inputs.cards,
       onProgress: onProgress,
+      shouldAbort: shouldAbort,
     );
     return retention.clamp(0.70, 0.95).toDouble();
   }
@@ -1366,14 +1471,20 @@ final class CollectionSqliteStorage
     );
   }
 
-  /// Persists the derived FSRS fields without replacing scheduling columns or
-  /// invalidating user undo history. Validation and calculation for every card
-  /// complete before this savepoint is opened, so a failed request writes none.
-  bool _persistFsrsSimulatorMemoryData(List<Card> cards) {
+  /// Persists derived FSRS fields with bounded yields. The callback runs in the
+  /// root zone so work it schedules cannot escape the collection mutation lock.
+  Future<bool> _persistFsrsSimulatorMemoryDataAsync(
+    List<Card> cards, {
+    bool Function()? shouldAbort,
+  }) async {
     if (cards.isEmpty) return false;
     _database.execute('SAVEPOINT fsrs_simulator_memory_data');
     try {
-      for (final card in cards) {
+      for (var index = 0; index < cards.length; index++) {
+        if (shouldAbort?.call() ?? false) {
+          throw const FsrsOptimalRetentionInterrupted();
+        }
+        final card = cards[index];
         _database.execute('UPDATE cards SET data = ? WHERE id = ?', [
           _cardDataJson(card),
           _toSqlInt64(card.id),
@@ -1382,6 +1493,12 @@ final class CollectionSqliteStorage
           throw StateError(
             'card disappeared while preparing simulator: ${card.id}',
           );
+        }
+        if ((index + 1) % 256 == 0) {
+          await Future<void>.delayed(Duration.zero);
+          if (shouldAbort?.call() ?? false) {
+            throw const FsrsOptimalRetentionInterrupted();
+          }
         }
       }
       return true;
@@ -1733,11 +1850,18 @@ final class CollectionSqliteStorage
     FutureOr<T> Function() mutation,
   ) async {
     if (identical(Zone.current[_collectionUndoOperationZoneKey], this) ||
-        identical(Zone.current[_externalCollectionMutationZoneKey], this)) {
+        identical(Zone.current[_externalCollectionMutationZoneKey], this) ||
+        identical(Zone.current[_closeMigrationMutationZoneKey], this)) {
       return await mutation();
+    }
+    if (_closing || _connectionClosed || _closed) {
+      throw StateError('collection storage is closing');
     }
     final operationDone = await _acquireCollectionUndoOperation();
     try {
+      if (_closing || _connectionClosed || _closed) {
+        throw StateError('collection storage is closing');
+      }
       return await runZoned(
         () async => await mutation(),
         zoneValues: {_externalCollectionMutationZoneKey: this},
@@ -3224,6 +3348,7 @@ GROUP BY deck_id
     SearchSqlTextContext? textSearchContext,
     SearchSqlFieldContext? fieldSearchContext,
     SearchSqlDuplicatesContext? duplicatesContext,
+    bool Function()? shouldAbort,
   }) async {
     final nodes = searchParser.parse(search);
     final node = nodes.length == 1
@@ -3242,7 +3367,35 @@ GROUP BY deck_id
       duplicatesContext: duplicatesContext,
       sortOrder: SearchSqlSortOrder.custom('c.id'),
     );
-    return executeSearchPlan(plan);
+    if (shouldAbort == null) return executeSearchPlan(plan);
+    if (shouldAbort()) throw const FsrsOptimalRetentionInterrupted();
+    for (final sql in plan.preparationSql) {
+      await CollectionSqliteSearchExecutor(_database).executeBatch(sql);
+      if (shouldAbort()) throw const FsrsOptimalRetentionInterrupted();
+    }
+    const pageSize = 512;
+    final queryExecutor = CollectionSqliteSearchExecutor(_database);
+    final ids = <BigInt>[];
+    BigInt? lastId;
+    while (true) {
+      if (shouldAbort()) throw const FsrsOptimalRetentionInterrupted();
+      final pageSql = lastId == null
+          ? 'SELECT matched_cards.id FROM (${plan.search.sql}) '
+                'AS matched_cards ORDER BY matched_cards.id LIMIT ?'
+          : 'SELECT matched_cards.id FROM (${plan.search.sql}) '
+                'AS matched_cards WHERE matched_cards.id > ? '
+                'ORDER BY matched_cards.id LIMIT ?';
+      final pageArgs = lastId == null
+          ? [...plan.search.arguments, '$pageSize']
+          : [...plan.search.arguments, lastId.toString(), '$pageSize'];
+      final page = await queryExecutor.queryIds(pageSql, pageArgs);
+      ids.addAll(page);
+      if (page.length < pageSize) break;
+      lastId = page.last;
+      await Future<void>.delayed(Duration.zero);
+      if (shouldAbort()) throw const FsrsOptimalRetentionInterrupted();
+    }
+    return ids;
   }
 
   bool _shouldRetainCurrentFsrsParameters(
@@ -8504,8 +8657,31 @@ WHERE queue IN (-2, -3)
   /// Returns stored cards in the requested ID order, omitting missing IDs.
   ///
   /// IDs are chunked to stay below conservative SQLite bind-parameter limits.
-  Future<List<Card>> getCardsByIds(Iterable<CardId> ids) async {
-    final orderedIds = ids.toList(growable: false);
+  Future<List<Card>> getCardsByIds(
+    Iterable<CardId> ids, {
+    bool Function()? shouldAbort,
+  }) async {
+    var workSinceYield = 0;
+    Future<void> checkpoint() async {
+      if (shouldAbort?.call() ?? false) {
+        throw const FsrsOptimalRetentionInterrupted();
+      }
+      if (++workSinceYield < 256) return;
+      workSinceYield = 0;
+      await Future<void>.delayed(Duration.zero);
+      if (shouldAbort?.call() ?? false) {
+        throw const FsrsOptimalRetentionInterrupted();
+      }
+    }
+
+    if (shouldAbort?.call() ?? false) {
+      throw const FsrsOptimalRetentionInterrupted();
+    }
+    final orderedIds = <CardId>[];
+    for (final id in ids) {
+      orderedIds.add(id);
+      if (shouldAbort != null) await checkpoint();
+    }
     if (orderedIds.isEmpty) return const [];
     final cardsById = <String, Card>{};
     for (var start = 0; start < orderedIds.length; start += 500) {
@@ -8520,12 +8696,15 @@ WHERE queue IN (-2, -3)
       for (final row in rows) {
         final card = _cardFromRow(row);
         cardsById[card.id.toString()] = card;
+        if (shouldAbort != null) await checkpoint();
       }
     }
-    return [
-      for (final id in orderedIds)
-        if (cardsById[id.toString()] case final card?) card,
-    ];
+    final result = <Card>[];
+    for (final id in orderedIds) {
+      if (cardsById[id.toString()] case final card?) result.add(card);
+      if (shouldAbort != null) await checkpoint();
+    }
+    return result;
   }
 
   /// Generates Notes or Cards text for the whole collection or a selected
@@ -10165,6 +10344,7 @@ WHERE queue IN (-2, -3)
     if (_closed) return;
     _closing = true;
     await _portableSnapshotDone?.future;
+    await _collectionUndoOperationDone?.future;
     await _searchQueue;
     Object? closeError;
     StackTrace? closeStack;
@@ -10183,10 +10363,13 @@ WHERE queue IN (-2, -3)
           if (callbacks == null) {
             throw ArgumentError.notNull('callbacks');
           }
-          await downgradeCollectionSchema(
-            this,
-            callbacks,
-            toVersion: desiredVersion,
+          await runZoned(
+            () => downgradeCollectionSchema(
+              this,
+              callbacks,
+              toVersion: desiredVersion,
+            ),
+            zoneValues: {_closeMigrationMutationZoneKey: this},
           );
           final journalMode = _database
               .select('pragma journal_mode = delete')

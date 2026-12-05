@@ -2935,6 +2935,48 @@ abstract class AppLocalizations {
   /// **'Review order'**
   String get fsrsSimulatorReviewOrder;
 
+  /// No description provided for @fsrsSimulatorOptimalRetention.
+  ///
+  /// In en, this message translates to:
+  /// **'Compute optimal retention'**
+  String get fsrsSimulatorOptimalRetention;
+
+  /// No description provided for @fsrsSimulatorComputeOptimalRetention.
+  ///
+  /// In en, this message translates to:
+  /// **'Compute recommendation'**
+  String get fsrsSimulatorComputeOptimalRetention;
+
+  /// No description provided for @fsrsSimulatorRetentionIterations.
+  ///
+  /// In en, this message translates to:
+  /// **'Iterations: {count}'**
+  String fsrsSimulatorRetentionIterations(int count);
+
+  /// No description provided for @fsrsSimulatorRecommendedRetention.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended desired retention: {retention}%'**
+  String fsrsSimulatorRecommendedRetention(String retention);
+
+  /// No description provided for @fsrsSimulatorCurrentRetention.
+  ///
+  /// In en, this message translates to:
+  /// **'Current desired retention: {retention}%'**
+  String fsrsSimulatorCurrentRetention(String retention);
+
+  /// No description provided for @fsrsSimulatorRetentionBelowRecommendation.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected deck\'s current desired retention is below the recommendation.'**
+  String get fsrsSimulatorRetentionBelowRecommendation;
+
+  /// No description provided for @fsrsSimulatorRetentionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not compute optimal retention.'**
+  String get fsrsSimulatorRetentionFailed;
+
   /// No description provided for @fsrsReviewOrderDay.
   ///
   /// In en, this message translates to:

@@ -688,6 +688,16 @@
   ,"fsrsSimulatorUseOptions": "Use these options in Deck Options"
   ,"fsrsSimulatorWorkloadReviewLimitInfo": "Workload comparisons simulate with a high review limit."
   ,"fsrsSimulatorReviewOrder": "Review order"
+  ,"fsrsSimulatorOptimalRetention": "Compute optimal retention"
+  ,"fsrsSimulatorComputeOptimalRetention": "Compute recommendation"
+  ,"fsrsSimulatorRetentionIterations": "Iterations: {count}"
+  ,"@fsrsSimulatorRetentionIterations": {"placeholders": {"count": {"type": "int"}}}
+  ,"fsrsSimulatorRecommendedRetention": "Recommended desired retention: {retention}%"
+  ,"@fsrsSimulatorRecommendedRetention": {"placeholders": {"retention": {"type": "String"}}}
+  ,"fsrsSimulatorCurrentRetention": "Current desired retention: {retention}%"
+  ,"@fsrsSimulatorCurrentRetention": {"placeholders": {"retention": {"type": "String"}}}
+  ,"fsrsSimulatorRetentionBelowRecommendation": "The selected deck's current desired retention is below the recommendation."
+  ,"fsrsSimulatorRetentionFailed": "Could not compute optimal retention."
   ,"fsrsReviewOrderDay": "Due date"
   ,"fsrsReviewOrderDayThenDeck": "Due date, then deck"
   ,"fsrsReviewOrderDeckThenDay": "Deck, then due date"

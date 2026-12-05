@@ -919,6 +919,12 @@ abstract class AppLocalizations {
   /// **'Optimize FSRS parameters for all presets'**
   String get deckOptionsFsrsOptimizeAll;
 
+  /// No description provided for @deckOptionsFsrsSaveAndOptimizeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Save and optimize all'**
+  String get deckOptionsFsrsSaveAndOptimizeAll;
+
   /// No description provided for @deckOptionsFsrsOptimizeFailed.
   ///
   /// In en, this message translates to:

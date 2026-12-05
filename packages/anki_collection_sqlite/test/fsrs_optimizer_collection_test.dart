@@ -358,6 +358,289 @@ void main() {
   );
 
   test(
+    'saves Deck Options and optimizes all presets atomically with exact IDs',
+    () async {
+      final selected = _addConfig(storage, 'Selected combined', [0.5, 0.6]);
+      _addConfig(storage, 'Other combined', [0.7, 0.8]);
+      final deck = _addDeck(storage, 'Selected combined deck', selected.id);
+      await storage.executeBatch(
+        'CREATE TABLE notes (id INTEGER PRIMARY KEY, tags TEXT)',
+      );
+      final before = storage.deckConfigs.getDeckConfig(selected.id)!;
+      final events = <FsrsTrainingProgress>[];
+
+      final result = await storage
+          .saveDeckOptionsAndOptimizeFsrsParametersForDeck(
+            deck.id,
+            newPerDay: 17,
+            reviewsPerDay: 213,
+            questionActionCode: config_proto
+                .DeckConfig_Config_QuestionAction
+                .QUESTION_ACTION_SHOW_ANSWER
+                .value,
+            answerActionCode: config_proto
+                .DeckConfig_Config_AnswerAction
+                .ANSWER_ACTION_BURY_CARD
+                .value,
+            secondsToShowQuestion: 1.25,
+            secondsToShowAnswer: 2.5,
+            waitForAudio: false,
+            fsrsParamSearch: 'tag:combined-draft',
+            desiredRetention: 0.91,
+            updateDeckDesiredRetention: true,
+            deckDesiredRetention: 0.94,
+            fsrsReschedule: true,
+            now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+            onProgress: events.add,
+          );
+
+      final updated = storage.deckConfigs.getDeckConfig(selected.id)!;
+      expect(deck.id, isA<Int64>());
+      expect(updated.inner.newPerDay, 17);
+      expect(updated.inner.reviewsPerDay, 213);
+      expect(updated.inner.paramSearch, 'tag:combined-draft');
+      expect(updated.inner.desiredRetention, closeTo(0.91, 0.0001));
+      expect(
+        updated.inner.questionAction,
+        config_proto
+            .DeckConfig_Config_QuestionAction
+            .QUESTION_ACTION_SHOW_ANSWER,
+      );
+      expect(
+        updated.inner.answerAction,
+        config_proto.DeckConfig_Config_AnswerAction.ANSWER_ACTION_BURY_CARD,
+      );
+      expect(updated.inner.secondsToShowQuestion, 1.25);
+      expect(updated.inner.secondsToShowAnswer, 2.5);
+      expect(updated.inner.waitForAudio, isFalse);
+      expect(
+        (storage.decks.getDeck(deck.id)!.kind as NormalDeckKind)
+            .value
+            .desiredRetention,
+        closeTo(0.94, 0.0001),
+      );
+      expect(events, isEmpty, reason: 'empty presets do not report progress');
+      expect(result.progress.currentPreset, 2);
+      expect(result.progress.totalPresets, 2);
+      expect(storage.canUndoCollectionOperation, isTrue);
+
+      await storage.undoLastCollectionOperation();
+      expect(
+        storage.deckConfigs.getDeckConfig(selected.id)!.inner.newPerDay,
+        before.inner.newPerDay,
+      );
+      expect(
+        storage.deckConfigs.getDeckConfig(selected.id)!.inner.paramSearch,
+        '',
+      );
+      expect(
+        (storage.decks.getDeck(deck.id)!.kind as NormalDeckKind).value
+            .hasDesiredRetention(),
+        isFalse,
+      );
+
+      final noEditEvents = <FsrsTrainingProgress>[];
+      final noEdit = await storage
+          .saveDeckOptionsAndOptimizeFsrsParametersForDeck(
+            deck.id,
+            newPerDay: before.inner.newPerDay,
+            reviewsPerDay: before.inner.reviewsPerDay,
+            questionActionCode: before.inner.questionAction.value,
+            answerActionCode: before.inner.answerAction.value,
+            secondsToShowQuestion: before.inner.secondsToShowQuestion,
+            secondsToShowAnswer: before.inner.secondsToShowAnswer,
+            waitForAudio: before.inner.waitForAudio,
+            now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+            onProgress: noEditEvents.add,
+          );
+      expect(noEditEvents, isEmpty);
+      expect(noEdit.progress.currentPreset, 2);
+      expect(noEdit.progress.totalPresets, 2);
+    },
+  );
+
+  test(
+    'combined optimization applies requested FSRS rescheduling in transaction',
+    () async {
+      final config = _addConfig(storage, 'Combined reschedule', [0.5, 0.6]);
+      final deck = _addDeck(storage, 'Combined reschedule deck', config.id);
+      await storage.writeCollectionConfig('fsrs', true);
+      final timing = storage.timingTodayForNow(
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      );
+      await storage.addOrUpdateCard(_card(1, deck.id, CardQueue.review));
+      storage.revlog.addRevlogEntry(
+        _revlog(1, timing.nextDayAt - 3 * 86400, RevlogReviewKind.learning),
+      );
+      storage.revlog.addRevlogEntry(
+        _revlog(1, timing.nextDayAt - 2 * 86400, RevlogReviewKind.review),
+      );
+
+      await storage.saveDeckOptionsAndOptimizeFsrsParametersForDeck(
+        deck.id,
+        newPerDay: config.inner.newPerDay,
+        reviewsPerDay: config.inner.reviewsPerDay,
+        questionActionCode: config.inner.questionAction.value,
+        answerActionCode: config.inner.answerAction.value,
+        secondsToShowQuestion: config.inner.secondsToShowQuestion,
+        secondsToShowAnswer: config.inner.secondsToShowAnswer,
+        waitForAudio: config.inner.waitForAudio,
+        desiredRetention: 0.91,
+        fsrsReschedule: true,
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      );
+
+      final card = await storage.getCard(Int64.ONE);
+      expect(card!.due, isNot(0));
+      expect(
+        storage.revlog.getAllRevlogEntriesInCardOrder().any(
+          (entry) => entry.reviewKind == RevlogReviewKind.rescheduled,
+        ),
+        isTrue,
+      );
+      expect(storage.canUndoCollectionOperation, isTrue);
+      await storage.undoLastCollectionOperation();
+      expect((await storage.getCard(Int64.ONE))!.due, 0);
+      expect(
+        storage.revlog.getAllRevlogEntriesInCardOrder().any(
+          (entry) => entry.reviewKind == RevlogReviewKind.rescheduled,
+        ),
+        isFalse,
+      );
+    },
+  );
+
+  test(
+    'failed combined reschedule rolls back options, cards, and revlogs',
+    () async {
+      final config = _addConfig(storage, 'Combined reschedule failure', [
+        0.5,
+        0.6,
+      ]);
+      final deck = _addDeck(
+        storage,
+        'Combined reschedule failure deck',
+        config.id,
+      );
+      await storage.writeCollectionConfig('fsrs', true);
+      final timing = storage.timingTodayForNow(
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      );
+      await storage.addOrUpdateCard(_card(1, deck.id, CardQueue.review));
+      storage.revlog.addRevlogEntry(
+        _revlog(1, timing.nextDayAt - 3 * 86400, RevlogReviewKind.learning),
+      );
+      storage.revlog.addRevlogEntry(
+        _revlog(1, timing.nextDayAt - 2 * 86400, RevlogReviewKind.review),
+      );
+      final before = storage.deckConfigs.getDeckConfig(config.id)!;
+      await storage.executeBatch('''
+        CREATE TRIGGER reject_fsrs_reschedule
+        BEFORE INSERT ON revlog
+        WHEN NEW.type = ${RevlogReviewKind.rescheduled.value}
+        BEGIN SELECT RAISE(ABORT, 'reschedule rejected'); END;
+      ''');
+
+      await expectLater(
+        storage.saveDeckOptionsAndOptimizeFsrsParametersForDeck(
+          deck.id,
+          newPerDay: 99,
+          reviewsPerDay: before.inner.reviewsPerDay,
+          questionActionCode: before.inner.questionAction.value,
+          answerActionCode: before.inner.answerAction.value,
+          secondsToShowQuestion: before.inner.secondsToShowQuestion,
+          secondsToShowAnswer: before.inner.secondsToShowAnswer,
+          waitForAudio: before.inner.waitForAudio,
+          desiredRetention: 0.91,
+          fsrsReschedule: true,
+          now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+        ),
+        throwsA(isA<SqliteException>()),
+      );
+
+      expect(
+        storage.deckConfigs.getDeckConfig(config.id)!.toProto().writeToBuffer(),
+        before.toProto().writeToBuffer(),
+      );
+      expect((await storage.getCard(Int64.ONE))!.due, 0);
+      expect(
+        storage.revlog.getAllRevlogEntriesInCardOrder().where(
+          (entry) => entry.reviewKind == RevlogReviewKind.rescheduled,
+        ),
+        isEmpty,
+      );
+      expect(storage.canUndoCollectionOperation, isFalse);
+    },
+  );
+
+  test(
+    'interrupted save-and-optimize rolls back the Deck Options draft',
+    () async {
+      final config = _addConfig(storage, 'Combined interrupted', [0.4, 0.5]);
+      final deck = _addDeck(storage, 'Combined interrupted deck', config.id);
+      final timing = storage.timingTodayForNow(
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      );
+      for (var cardId = 1; cardId <= 70; cardId++) {
+        await storage.addOrUpdateCard(_card(cardId, deck.id, CardQueue.review));
+        storage.revlog.addRevlogEntry(
+          _revlog(
+            cardId,
+            timing.nextDayAt - 3 * 86400,
+            RevlogReviewKind.learning,
+          ),
+        );
+        storage.revlog.addRevlogEntry(
+          _revlog(
+            cardId,
+            timing.nextDayAt - 2 * 86400,
+            RevlogReviewKind.review,
+          ),
+        );
+        storage.revlog.addRevlogEntry(
+          _revlog(cardId, timing.nextDayAt - 86400, RevlogReviewKind.review),
+        );
+      }
+      final before = storage.deckConfigs.getDeckConfig(config.id)!;
+      var abortRequested = false;
+      var progressUpdates = 0;
+      await expectLater(
+        storage.saveDeckOptionsAndOptimizeFsrsParametersForDeck(
+          deck.id,
+          newPerDay: 99,
+          reviewsPerDay: 100,
+          questionActionCode: config_proto
+              .DeckConfig_Config_QuestionAction
+              .QUESTION_ACTION_SHOW_ANSWER
+              .value,
+          answerActionCode: config_proto
+              .DeckConfig_Config_AnswerAction
+              .ANSWER_ACTION_BURY_CARD
+              .value,
+          secondsToShowQuestion: 0,
+          secondsToShowAnswer: 0,
+          waitForAudio: true,
+          now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+          onProgress: (_) {
+            progressUpdates++;
+            if (progressUpdates == 1) {
+              Timer.run(() => abortRequested = true);
+            }
+          },
+          shouldAbort: () => abortRequested,
+        ),
+        throwsA(isA<FsrsTrainingInterrupted>()),
+      );
+      expect(progressUpdates, greaterThan(0));
+      expect(
+        storage.deckConfigs.getDeckConfig(config.id)!.toProto().writeToBuffer(),
+        before.toProto().writeToBuffer(),
+      );
+      expect(storage.canUndoCollectionOperation, isFalse);
+    },
+  );
+
+  test(
     'optimizes all presets in selected-last order and supports undo',
     () async {
       final selectedConfig = _addConfig(storage, 'Selected', [0.5, 0.6]);

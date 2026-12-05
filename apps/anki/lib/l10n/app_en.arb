@@ -213,6 +213,7 @@
   "deckOptionsSaved": "Deck options saved",
   "deckOptionsSaveFailed": "Could not save deck options.",
   "deckOptionsFsrsOptimizeAll": "Optimize FSRS parameters for all presets",
+  "deckOptionsFsrsSaveAndOptimizeAll": "Save and optimize all",
   "deckOptionsFsrsOptimizeFailed": "Could not optimize FSRS parameters.",
   "deckOptionsFsrsOptimized": "FSRS parameters optimized for all presets.",
   "deckOptionsFsrsUndoLabel": "optimize FSRS parameters",

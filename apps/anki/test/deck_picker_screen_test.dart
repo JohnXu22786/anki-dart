@@ -372,6 +372,37 @@ void main() {
   });
 
   testWidgets(
+    'Deck Options save-and-optimize passes dirty drafts with exact ID',
+    (tester) async {
+      final exactId = Int64.parseInt('9007199254740995');
+      final repository = _DeckRepository([
+        DeckPickerDeck(id: 8, exactId: exactId, name: 'Languages::Spanish'),
+      ])..fsrsOptimizationAvailable = true;
+      await tester.pumpWidget(_app(repository));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('More actions for Spanish'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Deck options'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('deck-new-limit')),
+        '53',
+      );
+      final action = find.byKey(const ValueKey('deck-fsrs-save-optimize-all'));
+      await tester.ensureVisible(action);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+
+      expect(repository.fsrsSaveOptimizeDeckIds, [exactId]);
+      expect(repository.fsrsSaveOptimizeNewLimits, [53]);
+      expect(find.byType(DeckOptionsEditor), findsNothing);
+    },
+  );
+
+  testWidgets(
     'Deck Options invokes all-preset FSRS optimization with exact ID',
     (tester) async {
       final exactId = Int64.parseInt('9007199254740995');
@@ -2244,6 +2275,8 @@ class _DeckRepository
   bool failFsrsOptimizationAfterCommit = false;
   final fsrsOptimizationDeckIds = <Int64>[];
   int fsrsOptimizationCalls = 0;
+  final fsrsSaveOptimizeDeckIds = <Int64>[];
+  final fsrsSaveOptimizeNewLimits = <int>[];
   int newLimit = 34;
   int reviewLimit = 187;
 
@@ -2406,6 +2439,25 @@ class _DeckRepository
       text: 'export',
       bytes: Uint8List.fromList(utf8.encode('export')),
     );
+  }
+
+  @override
+  Future<void> saveDeckOptionsAndOptimizeFsrsParametersForDeck(
+    DeckPickerDeck deck, {
+    required int newPerDay,
+    required int reviewsPerDay,
+    required DeckAutoAdvanceOptions autoAdvance,
+    List<double>? fsrsParameters,
+    String? fsrsParamSearch,
+    double? desiredRetention,
+    bool updateDeckDesiredRetention = false,
+    double? deckDesiredRetention,
+    bool fsrsReschedule = false,
+    required void Function(FsrsTrainingProgress progress) onProgress,
+    required bool Function() shouldAbort,
+  }) async {
+    fsrsSaveOptimizeDeckIds.add(deck.exactId ?? Int64(deck.id));
+    fsrsSaveOptimizeNewLimits.add(newPerDay);
   }
 
   @override

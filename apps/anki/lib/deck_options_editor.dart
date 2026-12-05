@@ -59,6 +59,20 @@ final class DeckAutoAdvanceOptions {
   final bool waitForAudio;
 }
 
+typedef DeckOptionsSaveAndOptimize = Future<void> Function(
+  int newPerDay,
+  int reviewsPerDay,
+  DeckAutoAdvanceOptions autoAdvance, {
+  List<double>? fsrsParameters,
+  String? fsrsParamSearch,
+  double? desiredRetention,
+  bool? updateDeckDesiredRetention,
+  double? deckDesiredRetention,
+  bool? fsrsReschedule,
+  required void Function(FsrsTrainingProgress progress) onProgress,
+  required bool Function() shouldAbort,
+});
+
 /// Shared editor for the new-card and review-card limits in a deck preset.
 final class DeckOptionsEditor extends StatefulWidget {
   const DeckOptionsEditor({
@@ -67,6 +81,7 @@ final class DeckOptionsEditor extends StatefulWidget {
     required this.initialReviewsPerDay,
     required this.initialAutoAdvance,
     required this.onSave,
+    this.onSaveAndOptimize,
     this.onSaved,
     this.onOptimize,
     this.onOptimized,
@@ -103,6 +118,7 @@ final class DeckOptionsEditor extends StatefulWidget {
     bool? fsrsReschedule,
   })
   onSave;
+  final DeckOptionsSaveAndOptimize? onSaveAndOptimize;
   final VoidCallback? onSaved;
   final Future<void> Function({
     required void Function(FsrsTrainingProgress progress) onProgress,
@@ -601,7 +617,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     }
   }
 
-  Future<void> _save() async {
+  Future<void> _save({bool optimize = false}) async {
     final savingFsrsParameters = _hasFsrsParameterDraft;
     final savingFsrsParamSearch =
         _fsrsParamSearch.text != _savedFsrsParamSearch;
@@ -658,8 +674,13 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       setState(() => _error = AppLocalizations.of(context)!.deckOptionsInvalid);
       return;
     }
+    if (optimize && widget.onSaveAndOptimize == null) return;
     setState(() {
-      _saving = true;
+      _saving = !optimize;
+      _optimizing = optimize;
+      _cancelOptimizationRequested = false;
+      _optimizationProgress = null;
+      _optimizationStatus = null;
       _error = null;
     });
     try {
@@ -670,6 +691,32 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         secondsToShowAnswer: secondsToShowAnswer,
         waitForAudio: _waitForAudio,
       );
+      if (optimize) {
+        await widget.onSaveAndOptimize!(
+          newPerDay,
+          reviewsPerDay,
+          autoAdvance,
+          fsrsParameters: savingFsrsParameters ? fsrsParametersToSave : null,
+          fsrsParamSearch: savingFsrsParamSearch ? _fsrsParamSearch.text : null,
+          desiredRetention: savingDesiredRetention
+              ? desiredRetentionToSave
+              : null,
+          updateDeckDesiredRetention: savingDeckDesiredRetention,
+          deckDesiredRetention: savingDeckDesiredRetention
+              ? deckDesiredRetentionToSave
+              : null,
+          fsrsReschedule: _fsrsReschedule,
+          onProgress: (progress) {
+            if (!mounted || _cancelOptimizationRequested) return;
+            setState(() => _optimizationProgress = progress);
+          },
+          shouldAbort: () => _cancelOptimizationRequested,
+        );
+        if (!mounted) return;
+        Navigator.of(context).pop();
+        widget.onOptimized?.call();
+        return;
+      }
       await widget.onSave(
         newPerDay,
         reviewsPerDay,
@@ -732,11 +779,22 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         });
         widget.onSaved?.call();
       }
+    } on FsrsTrainingInterrupted {
+      if (mounted) {
+        setState(() {
+          _optimizing = false;
+          _optimizationStatus = AppLocalizations.of(context)!
+              .deckOptionsFsrsOptimizationCancelled;
+        });
+      }
     } on Object {
       if (mounted) {
         setState(() {
           _saving = false;
-          _error = AppLocalizations.of(context)!.deckOptionsSaveFailed;
+          _optimizing = false;
+          _error = optimize
+              ? AppLocalizations.of(context)!.deckOptionsFsrsOptimizeFailed
+              : AppLocalizations.of(context)!.deckOptionsSaveFailed;
         });
       }
     }
@@ -1296,6 +1354,25 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                         const SizedBox(height: 8),
                         Text(_fsrsProgressText(_parameterProgress)),
                       ],
+                    ),
+                  ),
+                ],
+                if (widget.onSaveAndOptimize != null) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const ValueKey('deck-fsrs-save-optimize-all'),
+                      onPressed:
+                          _saving ||
+                              _optimizing ||
+                              _computingParameters ||
+                              _fsrsHealthCheckDirty ||
+                              _fsrsHealthCheckSaving
+                          ? null
+                          : () => _save(optimize: true),
+                      icon: const Icon(Icons.auto_awesome),
+                      label: Text(strings.deckOptionsFsrsSaveAndOptimizeAll),
                     ),
                   ),
                 ],

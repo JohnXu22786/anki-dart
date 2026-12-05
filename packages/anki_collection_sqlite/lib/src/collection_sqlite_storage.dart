@@ -705,6 +705,38 @@ final class FsrsSimulatorInputs {
 /// `fnvhash`, card-data, FSRS, and regex extraction functions and `unicase`
 /// collation are installed on every connection; other functions are not.
 
+final class _DeckOptionsOptimizationDraft {
+  const _DeckOptionsOptimizationDraft({
+    required this.newPerDay,
+    required this.reviewsPerDay,
+    required this.questionActionCode,
+    required this.answerActionCode,
+    required this.secondsToShowQuestion,
+    required this.secondsToShowAnswer,
+    required this.waitForAudio,
+    required this.fsrsParameters,
+    required this.fsrsParamSearch,
+    required this.desiredRetention,
+    required this.updateDeckDesiredRetention,
+    required this.deckDesiredRetention,
+    required this.fsrsReschedule,
+  });
+
+  final int newPerDay;
+  final int reviewsPerDay;
+  final int questionActionCode;
+  final int answerActionCode;
+  final double secondsToShowQuestion;
+  final double secondsToShowAnswer;
+  final bool waitForAudio;
+  final List<double>? fsrsParameters;
+  final String? fsrsParamSearch;
+  final double? desiredRetention;
+  final bool updateDeckDesiredRetention;
+  final double? deckDesiredRetention;
+  final bool fsrsReschedule;
+}
+
 final class CollectionSqliteStorage
     implements CollectionOpenDatabase, CollectionSchemaMigrationDatabase {
   static const _validFsrsParameterCounts = {0, 17, 19, 21};
@@ -2582,6 +2614,8 @@ INSERT OR REPLACE INTO cards (
     Set<DeckId> deckIds, {
     DateTime? now,
     bool reschedule = false,
+    Map<DeckId, Deck> deckOverrides = const {},
+    Map<DeckConfigId, DeckConfig> configOverrides = const {},
   }) async {
     if (deckIds.isEmpty)
       return (cards: const <Card>[], revlogs: const <RevlogEntry>[]);
@@ -2592,11 +2626,13 @@ INSERT OR REPLACE INTO cards (
     final timing = timingTodayForNow(now: capturedNow);
     final updatedRevlogs = <RevlogEntry>[];
     for (final deckId in deckIds) {
-      final deck = _deckStorage.getDeck(deckId);
+      final deck = deckOverrides[deckId] ?? _deckStorage.getDeck(deckId);
       if (deck == null) throw StateError('deck not found: $deckId');
       final configId = deck.configId;
       if (configId == null) throw StateError('normal deck required: $deckId');
-      final config = _deckConfigStorage.getDeckConfig(configId);
+      final config =
+          configOverrides[configId] ??
+          _deckConfigStorage.getDeckConfig(configId);
       if (fsrsEnabled && config == null) {
         throw StateError('missing deck configuration: $configId');
       }
@@ -2851,6 +2887,64 @@ GROUP BY deck_id
     DateTime? now,
     FsrsTrainingAbortCallback? shouldAbort,
     FsrsTrainingProgressCallback? onProgress,
+  }) => _optimizeFsrsParametersForDeck(
+    deckId,
+    now: now,
+    shouldAbort: shouldAbort,
+    onProgress: onProgress,
+  );
+
+  /// Saves the current Deck Options values and optimizes every preset in one
+  /// undoable transaction. The selected deck ID remains an exact Int64.
+  Future<FsrsComputeParametersResult>
+  saveDeckOptionsAndOptimizeFsrsParametersForDeck(
+    Int64 deckId, {
+    required int newPerDay,
+    required int reviewsPerDay,
+    required int questionActionCode,
+    required int answerActionCode,
+    required double secondsToShowQuestion,
+    required double secondsToShowAnswer,
+    required bool waitForAudio,
+    List<double>? fsrsParameters,
+    String? fsrsParamSearch,
+    double? desiredRetention,
+    bool updateDeckDesiredRetention = false,
+    double? deckDesiredRetention,
+    bool fsrsReschedule = false,
+    DateTime? now,
+    FsrsTrainingAbortCallback? shouldAbort,
+    FsrsTrainingProgressCallback? onProgress,
+  }) {
+    return _optimizeFsrsParametersForDeck(
+      deckId,
+      now: now,
+      shouldAbort: shouldAbort,
+      onProgress: onProgress,
+      options: _DeckOptionsOptimizationDraft(
+        newPerDay: newPerDay,
+        reviewsPerDay: reviewsPerDay,
+        questionActionCode: questionActionCode,
+        answerActionCode: answerActionCode,
+        secondsToShowQuestion: secondsToShowQuestion,
+        secondsToShowAnswer: secondsToShowAnswer,
+        waitForAudio: waitForAudio,
+        fsrsParameters: fsrsParameters,
+        fsrsParamSearch: fsrsParamSearch,
+        desiredRetention: desiredRetention,
+        updateDeckDesiredRetention: updateDeckDesiredRetention,
+        deckDesiredRetention: deckDesiredRetention,
+        fsrsReschedule: fsrsReschedule,
+      ),
+    );
+  }
+
+  Future<FsrsComputeParametersResult> _optimizeFsrsParametersForDeck(
+    Int64 deckId, {
+    required DateTime? now,
+    required FsrsTrainingAbortCallback? shouldAbort,
+    required FsrsTrainingProgressCallback? onProgress,
+    _DeckOptionsOptimizationDraft? options,
   }) async {
     void throwIfInterrupted() {
       if (shouldAbort?.call() ?? false) {
@@ -2861,8 +2955,13 @@ GROUP BY deck_id
     late FsrsComputeParametersResult result;
     late List<DeckConfig> updatedConfigs;
     late List<Card> updatedMemoryCards;
+    late List<RevlogEntry> updatedRescheduleRevlogs;
     late SchedTimingToday timing;
     late DateTime capturedNow;
+    Deck? editedDeck;
+    Int64? selectedConfigId;
+    var selectedDeckRetentionChanged = false;
+    var selectedOptionsChanged = false;
     await runUndoableCollectionOperation(
       label: 'Optimize FSRS parameters',
       operation: CollectionUndoOperation.custom,
@@ -2874,13 +2973,188 @@ GROUP BY deck_id
         if (configId == null) {
           throw StateError('normal deck required: $deckId');
         }
-        final selected = _deckConfigStorage.getDeckConfig(configId);
-        if (selected == null) {
+        final storedSelected = _deckConfigStorage.getDeckConfig(configId);
+        if (storedSelected == null) {
           throw StateError('missing deck configuration: $configId');
         }
         capturedNow = now ?? DateTime.now();
         timing = timingTodayForNow(now: capturedNow);
-        final configs = _deckConfigStorage.allDeckConfigs().toList();
+        var selected = storedSelected;
+        selectedConfigId = configId;
+        if (options != null) {
+          _validateDailyLimit('newPerDay', options.newPerDay);
+          _validateDailyLimit('reviewsPerDay', options.reviewsPerDay);
+          final questionSeconds = _toDeckConfigFloat(
+            options.secondsToShowQuestion,
+          );
+          final answerSeconds = _toDeckConfigFloat(options.secondsToShowAnswer);
+          if (!questionSeconds.isFinite || questionSeconds < 0) {
+            throw ArgumentError.value(
+              options.secondsToShowQuestion,
+              'secondsToShowQuestion',
+            );
+          }
+          if (!answerSeconds.isFinite || answerSeconds < 0) {
+            throw ArgumentError.value(
+              options.secondsToShowAnswer,
+              'secondsToShowAnswer',
+            );
+          }
+          final questionAction =
+              protoConfig.DeckConfig_Config_QuestionAction.valueOf(
+                options.questionActionCode,
+              );
+          final answerAction = protoConfig
+              .DeckConfig_Config_AnswerAction.valueOf(options.answerActionCode);
+          if (questionAction == null || answerAction == null) {
+            throw ArgumentError('unsupported Auto Advance action');
+          }
+          final storedParameters = options.fsrsParameters
+              ?.map<double>(_fsrsFloat32)
+              .toList(growable: false);
+          if (storedParameters != null &&
+              (!_validFsrsParameterCounts.contains(storedParameters.length) ||
+                  storedParameters.any((parameter) => !parameter.isFinite))) {
+            throw ArgumentError.value(options.fsrsParameters, 'fsrsParameters');
+          }
+          final storedRetention = options.desiredRetention == null
+              ? null
+              : _toDeckConfigFloat(options.desiredRetention!);
+          if (storedRetention != null &&
+              (!options.desiredRetention!.isFinite ||
+                  options.desiredRetention! < 0.7 ||
+                  options.desiredRetention! > 0.99 ||
+                  !storedRetention.isFinite)) {
+            throw ArgumentError.value(
+              options.desiredRetention,
+              'desiredRetention',
+            );
+          }
+          final storedDeckRetention = options.deckDesiredRetention == null
+              ? null
+              : _toDeckConfigFloat(options.deckDesiredRetention!);
+          if (options.updateDeckDesiredRetention &&
+              options.deckDesiredRetention != null &&
+              (!options.deckDesiredRetention!.isFinite ||
+                  options.deckDesiredRetention! < 0.7 ||
+                  options.deckDesiredRetention! > 0.99 ||
+                  !storedDeckRetention!.isFinite)) {
+            throw ArgumentError.value(
+              options.deckDesiredRetention,
+              'deckDesiredRetention',
+            );
+          }
+          final current = storedSelected.inner;
+          final defaults = DeckConfig.defaults().inner;
+          final currentQuestion = current.hasQuestionAction()
+              ? current.questionAction
+              : defaults.questionAction;
+          final currentAnswer = current.hasAnswerAction()
+              ? current.answerAction
+              : defaults.answerAction;
+          final currentQuestionSeconds = current.hasSecondsToShowQuestion()
+              ? current.secondsToShowQuestion
+              : defaults.secondsToShowQuestion;
+          final currentAnswerSeconds = current.hasSecondsToShowAnswer()
+              ? current.secondsToShowAnswer
+              : defaults.secondsToShowAnswer;
+          final currentWaitForAudio = current.hasWaitForAudio()
+              ? current.waitForAudio
+              : defaults.waitForAudio;
+          selectedOptionsChanged =
+              current.newPerDay != options.newPerDay ||
+              current.reviewsPerDay != options.reviewsPerDay ||
+              currentQuestion != questionAction ||
+              currentAnswer != answerAction ||
+              currentQuestionSeconds != questionSeconds ||
+              currentAnswerSeconds != answerSeconds ||
+              currentWaitForAudio != options.waitForAudio ||
+              (storedRetention != null &&
+                  current.desiredRetention != storedRetention) ||
+              (options.fsrsParamSearch != null &&
+                  current.paramSearch != options.fsrsParamSearch) ||
+              (storedParameters != null &&
+                  (!_sameFsrsParameters(
+                        current.fsrsParams6,
+                        storedParameters,
+                      ) ||
+                      (storedParameters.isEmpty &&
+                          (current.fsrsParams5.isNotEmpty ||
+                              current.fsrsParams4.isNotEmpty))));
+          final updatedInner = current.deepCopy()
+            ..newPerDay = options.newPerDay
+            ..reviewsPerDay = options.reviewsPerDay;
+          if (storedParameters != null) {
+            updatedInner
+              ..fsrsParams6.clear()
+              ..fsrsParams6.addAll(storedParameters);
+            if (storedParameters.isEmpty) {
+              updatedInner
+                ..fsrsParams5.clear()
+                ..fsrsParams4.clear();
+            }
+          }
+          if (storedRetention != null) {
+            updatedInner.desiredRetention = storedRetention;
+          }
+          if (options.fsrsParamSearch != null) {
+            updatedInner.paramSearch = options.fsrsParamSearch!;
+          }
+          if (current.hasQuestionAction() ||
+              questionAction != defaults.questionAction) {
+            updatedInner.questionAction = questionAction;
+          }
+          if (current.hasAnswerAction() ||
+              answerAction != defaults.answerAction) {
+            updatedInner.answerAction = answerAction;
+          }
+          if (current.hasSecondsToShowQuestion() ||
+              questionSeconds != defaults.secondsToShowQuestion) {
+            updatedInner.secondsToShowQuestion = questionSeconds;
+          }
+          if (current.hasSecondsToShowAnswer() ||
+              answerSeconds != defaults.secondsToShowAnswer) {
+            updatedInner.secondsToShowAnswer = answerSeconds;
+          }
+          if (current.hasWaitForAudio() ||
+              options.waitForAudio != defaults.waitForAudio) {
+            updatedInner.waitForAudio = options.waitForAudio;
+          }
+          selected = DeckConfig(
+            id: storedSelected.id,
+            name: storedSelected.name,
+            mtimeSecs: Int64(capturedNow.millisecondsSinceEpoch ~/ 1000),
+            usn: -1,
+            inner: updatedInner,
+          );
+          if (options.updateDeckDesiredRetention) {
+            final normal = (deck.kind as NormalDeckKind).value;
+            selectedDeckRetentionChanged = storedDeckRetention == null
+                ? normal.hasDesiredRetention()
+                : !normal.hasDesiredRetention() ||
+                      normal.desiredRetention != storedDeckRetention;
+            if (selectedDeckRetentionChanged) {
+              final updatedNormal = normal.deepCopy();
+              if (storedDeckRetention == null) {
+                updatedNormal.clearDesiredRetention();
+              } else {
+                updatedNormal.desiredRetention = storedDeckRetention;
+              }
+              editedDeck = Deck(
+                id: deck.id,
+                name: deck.name,
+                mtimeSecs: Int64(capturedNow.millisecondsSinceEpoch ~/ 1000),
+                usn: -1,
+                common: deck.common,
+                kind: NormalDeckKind(updatedNormal),
+              );
+            }
+          }
+        }
+        final configs = _deckConfigStorage
+            .allDeckConfigs()
+            .map((config) => config.id == configId ? selected : config)
+            .toList();
         final selectedIndex = configs.indexWhere((item) => item.id == configId);
         if (selectedIndex < 0) {
           throw StateError('missing deck configuration: $configId');
@@ -2998,12 +3272,22 @@ GROUP BY deck_id
         throwIfInterrupted();
         for (final config in configs) {
           final updatedParams = effectiveParamsByConfig[config.id]!;
-          if (_sameDoubleList(config.fsrsParams, updatedParams)) continue;
-          final deckIds = _deckStorage
-              .getAllDecks()
-              .where((deck) => deck.configId == config.id)
-              .map((deck) => deck.id)
-              .toList(growable: false);
+          final paramsChanged = !_sameDoubleList(
+            config.fsrsParams,
+            updatedParams,
+          );
+          final refreshSelectedDeck =
+              config.id == configId &&
+              options != null &&
+              selectedDeckRetentionChanged;
+          if (!paramsChanged && !refreshSelectedDeck) continue;
+          final deckIds = paramsChanged
+              ? _deckStorage
+                    .getAllDecks()
+                    .where((candidate) => candidate.configId == config.id)
+                    .map((candidate) => candidate.id)
+                    .toList(growable: false)
+              : [deckId];
           if (deckIds.isEmpty) continue;
           final cardIds = _memoryStateCardIds(deckIds);
           for (final cardId in cardIds.where(revlogsByCard.containsKey)) {
@@ -3024,7 +3308,9 @@ GROUP BY deck_id
             final homeDeckId = card.originalDeckId == Int64.ZERO
                 ? card.deckId
                 : card.originalDeckId;
-            final homeDeck = _deckStorage.getDeck(homeDeckId);
+            final homeDeck = homeDeckId == deckId && editedDeck != null
+                ? editedDeck
+                : _deckStorage.getDeck(homeDeckId);
             final desiredRetention = homeDeck == null
                 ? config.inner.desiredRetention
                 : homeDeck.effectiveDesiredRetention(config.inner);
@@ -3040,22 +3326,79 @@ GROUP BY deck_id
             );
           }
         }
+        updatedRescheduleRevlogs = <RevlogEntry>[];
+        if (options?.fsrsReschedule == true) {
+          final selectedUpdatedConfig = updatedConfigs.firstWhere(
+            (config) => config.id == configId,
+          );
+          final selectedParametersChanged = !_sameDoubleList(
+            storedSelected.fsrsParams,
+            selectedUpdatedConfig.fsrsParams,
+          );
+          final selectedPresetRetentionChanged =
+              storedSelected.inner.desiredRetention !=
+              selectedUpdatedConfig.inner.desiredRetention;
+          if (selectedParametersChanged ||
+              selectedPresetRetentionChanged ||
+              selectedDeckRetentionChanged) {
+            final rescheduleDeckIds =
+                selectedParametersChanged || selectedPresetRetentionChanged
+                ? _deckStorage
+                      .getAllDecks()
+                      .where((candidate) => candidate.configId == configId)
+                      .map((candidate) => candidate.id)
+                      .toSet()
+                : <DeckId>{deckId};
+            final rescheduled = await _prepareFsrsMemoryStateForDecks(
+              rescheduleDeckIds,
+              now: capturedNow,
+              reschedule: true,
+              deckOverrides: editedDeck == null
+                  ? const {}
+                  : {deckId: editedDeck!},
+              configOverrides: {configId: selectedUpdatedConfig},
+            );
+            final rescheduledCardIds = rescheduled.cards
+                .map((card) => card.id)
+                .toSet();
+            updatedMemoryCards.removeWhere(
+              (card) => rescheduledCardIds.contains(card.id),
+            );
+            updatedMemoryCards.addAll(rescheduled.cards);
+            updatedRescheduleRevlogs = rescheduled.revlogs;
+          }
+        }
         throwIfInterrupted();
         return true;
       },
       apply: () async {
         for (final config in updatedConfigs) {
           throwIfInterrupted();
-          if (!_sameDoubleList(
+          if (options != null &&
+              config.id == selectedConfigId &&
+              selectedOptionsChanged) {
+            // The complete selected configuration, including ordinary Deck
+            // Options fields, shares the optimizer's SQLite transaction.
+            _deckConfigStorage.updateDeckConfig(config);
+          } else if (!_sameDoubleList(
             config.inner.fsrsParams6,
             _deckConfigStorage.getDeckConfig(config.id)!.inner.fsrsParams6,
           )) {
             _deckConfigStorage.updateDeckConfig(config);
           }
         }
+        if (editedDeck != null) _deckStorage.updateDeck(editedDeck!);
         for (final card in updatedMemoryCards) {
           throwIfInterrupted();
           _updateCardSync(card);
+        }
+        for (final revlog in updatedRescheduleRevlogs) {
+          throwIfInterrupted();
+          if (_revlogStorage.addRevlogEntry(revlog, uniquify: true) == null) {
+            throw StateError(
+              'failed to add rescheduled revlog for ${revlog.cardId}',
+            );
+          }
         }
         _writeConfigValueSync(
           'lastFsrsOptimize',

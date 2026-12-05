@@ -703,6 +703,44 @@ final class CollectionDeckPickerRepository
   }
 
   @override
+  Future<void> saveDeckOptionsAndOptimizeFsrsParametersForDeck(
+    DeckPickerDeck deck, {
+    required int newPerDay,
+    required int reviewsPerDay,
+    required DeckAutoAdvanceOptions autoAdvance,
+    List<double>? fsrsParameters,
+    String? fsrsParamSearch,
+    double? desiredRetention,
+    bool updateDeckDesiredRetention = false,
+    double? deckDesiredRetention,
+    bool fsrsReschedule = false,
+    required void Function(FsrsTrainingProgress progress) onProgress,
+    required bool Function() shouldAbort,
+  }) async {
+    if (!canOptimizeFsrsParameters(deck)) {
+      throw StateError('FSRS optimization is unavailable for this deck.');
+    }
+    await _storage.saveDeckOptionsAndOptimizeFsrsParametersForDeck(
+      deck.exactId!,
+      newPerDay: newPerDay,
+      reviewsPerDay: reviewsPerDay,
+      questionActionCode: autoAdvance.questionAction.code,
+      answerActionCode: autoAdvance.answerAction.code,
+      secondsToShowQuestion: autoAdvance.secondsToShowQuestion,
+      secondsToShowAnswer: autoAdvance.secondsToShowAnswer,
+      waitForAudio: autoAdvance.waitForAudio,
+      fsrsParameters: fsrsParameters,
+      fsrsParamSearch: fsrsParamSearch,
+      desiredRetention: desiredRetention,
+      updateDeckDesiredRetention: updateDeckDesiredRetention,
+      deckDesiredRetention: deckDesiredRetention,
+      fsrsReschedule: fsrsReschedule,
+      onProgress: onProgress,
+      shouldAbort: shouldAbort,
+    );
+  }
+
+  @override
   Future<void> saveDeckOptions(
     DeckPickerDeck deck, {
     required int newPerDay,

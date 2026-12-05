@@ -24,6 +24,7 @@ export 'src/fsrs_memory_state.dart';
 export 'src/fsrs_simulation_card.dart';
 export 'src/fsrs_simulator_profile.dart';
 export 'src/fsrs_simulator_config.dart';
+export 'src/fsrs_simulation.dart';
 export 'src/fsrs_training_items.dart';
 export 'src/fsrs_training_batch.dart';
 export 'src/fsrs_training_batch_iterator.dart'

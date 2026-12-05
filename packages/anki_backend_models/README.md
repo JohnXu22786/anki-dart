@@ -244,6 +244,10 @@ optimizer steps, and scheduler inference.
 
 `evaluateFsrsParametersLegacy()` evaluates already-prepared, caller-ordered FSRS histories with the legacy FSRS 5.2.0 parameter vector, first applying the default model configuration's one-step, no-short-term parameter clipping. It composes recency weighting, the shared batch predictor, weighted BCE with `Reduction::Auto`, and Core's review-interval/history/lapse binned RMSE. Progress follows Core's 512-item chunks and cancellation throws `FsrsTrainingInterrupted`. The returned `rmseBins` remains a ratio; UI percentage conversion, collection gathering, and storage are caller responsibilities.
 
+`evaluateFsrsParametersLegacyAsync()` uses the same predictions and metric
+arithmetic while yielding to the event loop between the same progress chunks.
+The synchronous entry point remains available for pure-model callers.
+
 `calculateFsrsValidationLoss()` scores caller-ordered validation batches with each
 batch's Sum BCE and training-size-scaled L2 penalty, accumulating Float32
 batch objectives in Float64 and averaging by validation item count. It is

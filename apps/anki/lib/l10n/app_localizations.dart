@@ -859,6 +859,18 @@ abstract class AppLocalizations {
   /// **'Review cards per day'**
   String get deckOptionsReviewLimit;
 
+  /// No description provided for @deckOptionsFsrsDesiredRetention.
+  ///
+  /// In en, this message translates to:
+  /// **'Desired retention'**
+  String get deckOptionsFsrsDesiredRetention;
+
+  /// No description provided for @deckOptionsFsrsDesiredRetentionInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a desired retention between 70% and 99%.'**
+  String get deckOptionsFsrsDesiredRetentionInvalid;
+
   /// No description provided for @deckOptionsSaved.
   ///
   /// In en, this message translates to:

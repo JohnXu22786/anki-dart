@@ -295,6 +295,7 @@ abstract interface class DeckPickerOptionsProvider {
     required int reviewsPerDay,
     required DeckAutoAdvanceOptions autoAdvance,
     List<double>? fsrsParameters,
+    double? desiredRetention,
   });
 }
 
@@ -1508,12 +1509,21 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           initialReviewsPerDay: limits.reviewsPerDay,
           initialAutoAdvance: limits.autoAdvance,
           initialFsrsParameters: limits.fsrsParameters,
+          initialFsrsDesiredRetention: canComputeCurrentPresetFsrs
+              ? limits.desiredRetention
+              : null,
           initialFsrsHealthCheckEnabled: fsrsHealthCheckEnabled,
           onFsrsHealthCheckChanged: canComputeCurrentPresetFsrs
               ? fsrsHealthCheckProvider?.saveFsrsHealthCheckEnabled
               : null,
           onSave:
-              (newPerDay, reviewsPerDay, autoAdvance, {fsrsParameters}) async {
+              (
+                newPerDay,
+                reviewsPerDay,
+                autoAdvance, {
+                fsrsParameters,
+                desiredRetention,
+              }) async {
                 try {
                   await provider.saveDeckOptions(
                     deck,
@@ -1521,6 +1531,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                     reviewsPerDay: reviewsPerDay,
                     autoAdvance: autoAdvance,
                     fsrsParameters: fsrsParameters,
+                    desiredRetention: desiredRetention,
                   );
                 } on Object {
                   // Storage may commit before a platform flush fails.

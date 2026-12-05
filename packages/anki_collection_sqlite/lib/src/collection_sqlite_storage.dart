@@ -4245,11 +4245,22 @@ GROUP BY did
     required double secondsToShowAnswer,
     required bool waitForAudio,
     List<double>? fsrsParameters,
+    double? desiredRetention,
   }) async {
     _validateDailyLimit('newPerDay', newPerDay);
     _validateDailyLimit('reviewsPerDay', reviewsPerDay);
     final storedQuestionSeconds = _toDeckConfigFloat(secondsToShowQuestion);
     final storedAnswerSeconds = _toDeckConfigFloat(secondsToShowAnswer);
+    final storedDesiredRetention = desiredRetention == null
+        ? null
+        : _toDeckConfigFloat(desiredRetention);
+    if (storedDesiredRetention != null &&
+        (!desiredRetention!.isFinite ||
+            desiredRetention < 0.7 ||
+            desiredRetention > 0.99 ||
+            !storedDesiredRetention.isFinite)) {
+      throw ArgumentError.value(desiredRetention, 'desiredRetention');
+    }
     if (!storedQuestionSeconds.isFinite || storedQuestionSeconds < 0) {
       throw ArgumentError.value(secondsToShowQuestion, 'secondsToShowQuestion');
     }
@@ -4306,6 +4317,8 @@ GROUP BY did
         currentQuestionSeconds == storedQuestionSeconds &&
         currentAnswerSeconds == storedAnswerSeconds &&
         currentWaitForAudio == waitForAudio &&
+        (storedDesiredRetention == null ||
+            current.desiredRetention == storedDesiredRetention) &&
         (storedFsrsParameters == null ||
             (_sameFsrsParameters(
                   before.inner.fsrsParams6,
@@ -4332,6 +4345,9 @@ GROUP BY did
           ..fsrsParams5.clear()
           ..fsrsParams4.clear();
       }
+    }
+    if (storedDesiredRetention != null) {
+      updatedInner.desiredRetention = storedDesiredRetention;
     }
     if (current.hasQuestionAction() ||
         questionAction != defaults.questionAction) {

@@ -209,6 +209,85 @@ void main() {
   );
 
   test(
+    'deck options save shared desired retention on the exact preset as Float32',
+    () async {
+      final deckId = Int64.parseInt('9007199254740995');
+      final configId = storage.decks.getDeck(deckId)!.configId!;
+      final before = storage.deckConfigs.getDeckConfig(configId)!;
+      final otherId = Int64(901);
+      final other = DeckConfig(
+        id: otherId,
+        name: 'Other',
+        inner: DeckConfig.defaults().inner,
+      );
+      storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(other);
+      final otherBefore = storage.deckConfigs.getDeckConfig(otherId)!;
+
+      for (final retention in [0.70, 0.99]) {
+        await storage.updateDeckOptions(
+          deckId,
+          newPerDay: before.inner.newPerDay,
+          reviewsPerDay: before.inner.reviewsPerDay,
+          questionActionCode: before.inner.questionAction.value,
+          answerActionCode: before.inner.answerAction.value,
+          secondsToShowQuestion: before.inner.secondsToShowQuestion,
+          secondsToShowAnswer: before.inner.secondsToShowAnswer,
+          waitForAudio: before.inner.waitForAudio,
+          desiredRetention: retention,
+        );
+        final saved = storage.deckConfigs.getDeckConfig(configId)!;
+        final data = ByteData(4)..setFloat32(0, retention);
+        expect(saved.inner.desiredRetention, data.getFloat32(0));
+        expect(saved.inner.newPerDay, before.inner.newPerDay);
+        expect(saved.inner.reviewsPerDay, before.inner.reviewsPerDay);
+        expect(
+          storage.deckConfigs.getDeckConfig(otherId)!.inner.writeToBuffer(),
+          otherBefore.inner.writeToBuffer(),
+        );
+      }
+      final beforeInvalid = storage.deckConfigs.getDeckConfig(configId)!;
+      for (final retention in [0.699, 0.991, double.nan, double.infinity]) {
+        await expectLater(
+          storage.updateDeckOptions(
+            deckId,
+            newPerDay: before.inner.newPerDay,
+            reviewsPerDay: before.inner.reviewsPerDay,
+            questionActionCode: before.inner.questionAction.value,
+            answerActionCode: before.inner.answerAction.value,
+            secondsToShowQuestion: before.inner.secondsToShowQuestion,
+            secondsToShowAnswer: before.inner.secondsToShowAnswer,
+            waitForAudio: before.inner.waitForAudio,
+            desiredRetention: retention,
+          ),
+          throwsArgumentError,
+        );
+        expect(
+          storage.deckConfigs.getDeckConfig(configId)!.inner.writeToBuffer(),
+          beforeInvalid.inner.writeToBuffer(),
+        );
+      }
+      expect(storage.canUndoCollectionOperation, isTrue);
+      await storage.undoLastCollectionOperation();
+      final float32Minimum = ByteData(4)..setFloat32(0, 0.70);
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.inner.desiredRetention,
+        float32Minimum.getFloat32(0),
+      );
+      await storage.undoLastCollectionOperation();
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.inner.desiredRetention,
+        before.inner.desiredRetention,
+      );
+      await storage.redoLastCollectionOperation();
+      await storage.redoLastCollectionOperation();
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.inner.desiredRetention,
+        (ByteData(4)..setFloat32(0, 0.99)).getFloat32(0),
+      );
+    },
+  );
+
+  test(
     'deck options save every Core FSRS vector length on assigned preset',
     () async {
       final deckId = Int64.parseInt('9007199254740995');

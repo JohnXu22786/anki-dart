@@ -240,8 +240,8 @@ class DeckConfigStorage {
     _ensureDouble(
       config.desiredRetention,
       defaults.desiredRetention,
-      0.7,
-      0.99,
+      _float32(0.7),
+      _float32(0.99),
       (value) => config.desiredRetention = value,
     );
     _ensureDouble(
@@ -271,6 +271,11 @@ class DeckConfigStorage {
     void Function(double) set,
   ) {
     if (value.isNaN || value < min || value > max) set(defaultValue);
+  }
+
+  static double _float32(double value) {
+    final data = ByteData(4)..setFloat32(0, value);
+    return data.getFloat32(0);
   }
 
   static Int64 _int64(Object? value, String field) {

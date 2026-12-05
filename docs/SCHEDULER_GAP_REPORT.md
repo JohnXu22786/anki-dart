@@ -2257,3 +2257,20 @@ Core source was audited at commit
 Core's manual editor accepts exactly 0, 17, 19, and 21 values. Flutter's
 implementation is an independent adaptation and preserves AGPL attribution;
 it does not copy upstream UI code.
+
+### Unit 237 — shared-preset FSRS desired retention in Deck Options
+
+Shared Flutter Deck Options now displays the selected normal deck preset's
+desired retention as a percentage while collection FSRS is enabled. The field
+accepts Core's 70% through 99% range, remains an unsaved form draft, and saves
+through the ordinary Deck Options Save operation. Invalid or non-finite input
+is rejected without a write. A dirty retention draft blocks current-preset
+parameter computation and all-preset optimization, and participates in the
+existing Save/Discard flow. Persistence updates only the selected deck's
+assigned shared config and stores Core's Float32 value; collection-wide health
+checking, manual FSRS parameters, and deck-only limits remain independent.
+
+This closes only Core's shared-preset desired-retention field. The deck-only
+desired-retention override, FSRS parameter search, rescheduling toggle,
+simulator, and optimizer progress UI remain open gaps. The implementation is
+an independent adaptation; no upstream implementation code was copied.

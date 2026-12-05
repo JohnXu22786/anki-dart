@@ -21,12 +21,14 @@ final class DeckOptionsValues {
     required this.reviewsPerDay,
     required this.autoAdvance,
     this.fsrsParameters = const [],
+    this.desiredRetention,
   });
 
   final int newPerDay;
   final int reviewsPerDay;
   final DeckAutoAdvanceOptions autoAdvance;
   final List<double> fsrsParameters;
+  final double? desiredRetention;
 }
 
 final class DeckAutoAdvanceOptions {
@@ -57,6 +59,7 @@ final class DeckOptionsEditor extends StatefulWidget {
     this.onOptimize,
     this.onOptimized,
     this.initialFsrsParameters = const [],
+    this.initialFsrsDesiredRetention,
     this.onComputeFsrsParameters,
     this.onReloadFsrsParameters,
     this.initialFsrsHealthCheckEnabled = true,
@@ -73,6 +76,7 @@ final class DeckOptionsEditor extends StatefulWidget {
     int reviewsPerDay,
     DeckAutoAdvanceOptions autoAdvance, {
     List<double>? fsrsParameters,
+    double? desiredRetention,
   })
   onSave;
   final VoidCallback? onSaved;
@@ -83,6 +87,7 @@ final class DeckOptionsEditor extends StatefulWidget {
   onOptimize;
   final VoidCallback? onOptimized;
   final List<double> initialFsrsParameters;
+  final double? initialFsrsDesiredRetention;
   final Future<FsrsCurrentPresetParametersResult> Function({
     required void Function(FsrsTrainingProgress progress) onProgress,
     required bool Function() shouldAbort,
@@ -113,6 +118,12 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       TextEditingController(
         text: _renderFsrsParameters(widget.initialFsrsParameters),
       );
+  late final TextEditingController? _fsrsDesiredRetention =
+      widget.initialFsrsDesiredRetention == null
+      ? null
+      : TextEditingController(
+          text: _renderDesiredRetention(widget.initialFsrsDesiredRetention!),
+        );
   final FocusNode _manualFsrsParametersFocus = FocusNode();
   late QuestionAction _questionAction =
       widget.initialAutoAdvance.questionAction;
@@ -135,6 +146,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   late List<double> _savedFsrsParameters = List<double>.of(
     widget.initialFsrsParameters,
   );
+  late double? _savedFsrsDesiredRetention = widget.initialFsrsDesiredRetention;
   late bool _fsrsHealthCheckEnabled = widget.initialFsrsHealthCheckEnabled;
   bool _fsrsHealthCheckDirty = false;
   bool _fsrsHealthCheckSaving = false;
@@ -153,6 +165,28 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
 
   static String _renderFsrsParameters(List<double> parameters) =>
       parameters.map((parameter) => parameter.toString()).join(', ');
+
+  static double _normalizeDesiredRetention(double value) {
+    final data = ByteData(4)..setFloat32(0, value);
+    return data.getFloat32(0);
+  }
+
+  static String _renderDesiredRetention(double value) =>
+      (value * 100).toStringAsFixed(2).replaceFirst(RegExp(r'\.0+$'), '');
+
+  double? get _desiredRetentionToSave {
+    final controller = _fsrsDesiredRetention;
+    if (controller == null) return null;
+    final percentage = double.tryParse(controller.text.trim());
+    if (percentage == null ||
+        !percentage.isFinite ||
+        percentage < 70 ||
+        percentage > 99) {
+      return null;
+    }
+    final retention = _normalizeDesiredRetention(percentage / 100);
+    return retention.isFinite ? retention : null;
+  }
 
   List<double>? _parseManualFsrsParameters() {
     final text = _manualFsrsParameters.text.trim();
@@ -218,7 +252,18 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           _normalizeSeconds(_savedAutoAdvance.secondsToShowAnswer) ||
       _waitForAudio != _savedAutoAdvance.waitForAudio;
 
-  bool get _hasAnyChanges => _hasChanges || _autoAdvanceHasChanges;
+  bool get _desiredRetentionChanged {
+    final controller = _fsrsDesiredRetention;
+    final saved = _savedFsrsDesiredRetention;
+    if (controller == null || saved == null) return false;
+    final value = _desiredRetentionToSave;
+    return value == null
+        ? controller.text != _renderDesiredRetention(saved)
+        : value != _normalizeDesiredRetention(saved);
+  }
+
+  bool get _hasAnyChanges =>
+      _hasChanges || _autoAdvanceHasChanges || _desiredRetentionChanged;
   bool get _fsrsParametersChanged =>
       _computedFsrsParameters != null &&
       !_sameFsrsParameters(_computedFsrsParameters!, _savedFsrsParameters);
@@ -257,6 +302,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     _reviewLimit.addListener(_inputChanged);
     _questionSeconds.addListener(_inputChanged);
     _answerSeconds.addListener(_inputChanged);
+    _fsrsDesiredRetention?.addListener(_inputChanged);
   }
 
   void _inputChanged() => setState(() => _error = null);
@@ -341,6 +387,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     _reviewLimit.removeListener(_inputChanged);
     _questionSeconds.removeListener(_inputChanged);
     _answerSeconds.removeListener(_inputChanged);
+    _fsrsDesiredRetention?.removeListener(_inputChanged);
     _manualFsrsParameters.removeListener(_manualFsrsInputChanged);
     _manualFsrsUnlockTimer?.cancel();
     _newLimit.dispose();
@@ -348,6 +395,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     _questionSeconds.dispose();
     _answerSeconds.dispose();
     _manualFsrsParameters.dispose();
+    _fsrsDesiredRetention?.dispose();
     _manualFsrsParametersFocus.dispose();
     super.dispose();
   }
@@ -409,6 +457,16 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   Future<void> _save() async {
     final savingFsrsParameters = _hasFsrsParameterDraft;
     final fsrsParametersToSave = _fsrsParametersToSave;
+    final savingDesiredRetention = _desiredRetentionChanged;
+    final desiredRetentionToSave = _desiredRetentionToSave;
+    if (savingDesiredRetention && desiredRetentionToSave == null) {
+      setState(
+        () =>
+            _error = AppLocalizations.of(context)!
+                .deckOptionsFsrsDesiredRetentionInvalid,
+      );
+      return;
+    }
     if (_hasManualFsrsDraft && fsrsParametersToSave == null) {
       final strings = AppLocalizations.of(context)!;
       final text = _manualFsrsParameters.text.trim();
@@ -465,6 +523,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         reviewsPerDay,
         autoAdvance,
         fsrsParameters: savingFsrsParameters ? fsrsParametersToSave : null,
+        desiredRetention: savingDesiredRetention
+            ? desiredRetentionToSave
+            : null,
       );
       List<double>? persistedFsrsParameters;
       var fsrsReloadFailed = false;
@@ -476,6 +537,12 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         }
       }
       if (mounted) {
+        if (savingDesiredRetention) {
+          _savedFsrsDesiredRetention = desiredRetentionToSave;
+          _fsrsDesiredRetention!.text = _renderDesiredRetention(
+            desiredRetentionToSave!,
+          );
+        }
         setState(() {
           _savedNewPerDay = newPerDay;
           _savedReviewsPerDay = reviewsPerDay;
@@ -731,6 +798,24 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                     labelText: strings.deckOptionsReviewLimit,
                   ),
                 ),
+                if (_fsrsDesiredRetention case final retention?) ...[
+                  const SizedBox(height: 16),
+                  TextField(
+                    key: const ValueKey('deck-fsrs-desired-retention'),
+                    controller: retention,
+                    enabled: !_saving && !_optimizing && !_computingParameters,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.eE+-]*')),
+                    ],
+                    decoration: InputDecoration(
+                      labelText: strings.deckOptionsFsrsDesiredRetention,
+                      suffixText: '%',
+                    ),
+                  ),
+                ],
                 if (widget.onFsrsHealthCheckChanged != null) ...[
                   const SizedBox(height: 16),
                   SwitchListTile(

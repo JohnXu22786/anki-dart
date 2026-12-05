@@ -5,6 +5,7 @@
 
 import 'dart:convert';
 import 'dart:io' as io;
+import 'dart:typed_data';
 
 import 'package:anki_app/app_collection_callbacks.dart';
 import 'package:anki_app/collection_card_browser_controller.dart';
@@ -351,6 +352,7 @@ void main() {
           id: currentPreset.id,
           name: currentPreset.name,
           inner: DeckConfig.defaults().inner
+            ..desiredRetention = 0.88
             ..fsrsParams6.addAll(List<double>.filled(21, 1)),
         ),
       );
@@ -388,6 +390,11 @@ void main() {
         exactId: wideDeckId,
         name: 'Current FSRS deck',
       );
+      final retentionData = ByteData(4)..setFloat32(0, 0.88);
+      expect(
+        (await repository.loadDeckOptions(deck)).desiredRetention,
+        retentionData.getFloat32(0),
+      );
       expect(repository.canComputeCurrentPresetFsrsParameters(deck), isFalse);
       await storage.writeCollectionConfig('fsrs', true);
       expect(repository.canComputeCurrentPresetFsrsParameters(deck), isTrue);
@@ -423,6 +430,7 @@ void main() {
 
       final beforeOther = storage.deckConfigs.getDeckConfig(alternateConfigId)!;
       final changed = result.parameters.toList()..[0] += 0.5;
+      final retention = 0.97;
       await repository.saveDeckOptions(
         deck,
         newPerDay: 20,
@@ -435,9 +443,13 @@ void main() {
           waitForAudio: true,
         ),
         fsrsParameters: changed,
+        desiredRetention: retention,
       );
       expect(storage.deckConfigs.getDeckConfig(Int64.ONE)!.fsrsParams, changed);
-      expect((await repository.loadDeckOptions(deck)).fsrsParameters, changed);
+      final loaded = await repository.loadDeckOptions(deck);
+      expect(loaded.fsrsParameters, changed);
+      final savedRetentionData = ByteData(4)..setFloat32(0, retention);
+      expect(loaded.desiredRetention, savedRetentionData.getFloat32(0));
       expect(
         storage.deckConfigs
             .getDeckConfig(alternateConfigId)!

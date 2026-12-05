@@ -56,7 +56,7 @@ double computeFsrsOptimalRetention({
   const tolerance = 0.01;
   final params =
       checkAndFillFsrsSimulationParameters(parameters ?? config.params);
-  final sampleSize = _sampleSize(config.learnSpan);
+  final sampleSize = fsrsOptimalRetentionSampleSize(config.learnSpan);
   var current = 0;
 
   double sample(double retention) {
@@ -168,7 +168,8 @@ double computeFsrsOptimalRetention({
 double _xmidSign(double midpoint, double x, double tolerance) =>
     _f(midpoint - x) >= 0 ? tolerance : -tolerance;
 
-int _sampleSize(int learnSpan) {
+/// Returns FSRS's source-selected number of seeded simulations per sample.
+int fsrsOptimalRetentionSampleSize(int learnSpan) {
   if (learnSpan <= 30) return 180;
   if (learnSpan < 365) {
     final span = _f(learnSpan.toDouble());

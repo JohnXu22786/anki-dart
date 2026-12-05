@@ -3,6 +3,8 @@ import 'package:anki_backend_models/anki_backend_models.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:test/test.dart';
 
+import '../lib/src/fsrs_optimal_retention.dart' as implementation;
+
 FsrsSimulatorConfig _config({int learnSpan = 12}) => FsrsSimulatorConfig(
       deckSize: 1,
       learnSpan: learnSpan,
@@ -37,6 +39,13 @@ FsrsSimulatorConfig _config({int learnSpan = 12}) => FsrsSimulatorConfig(
     );
 
 void main() {
+  test('selects source-compatible sample sizes at span boundaries', () {
+    expect(implementation.fsrsOptimalRetentionSampleSize(30), 180);
+    expect(implementation.fsrsOptimalRetentionSampleSize(31), 181);
+    expect(implementation.fsrsOptimalRetentionSampleSize(364), 16);
+    expect(implementation.fsrsOptimalRetentionSampleSize(365), 16);
+  });
+
   test('uses default parameters and leaves existing card inputs unchanged', () {
     final card = FsrsSimulationCard(
       id: Int64(1),
@@ -113,13 +122,18 @@ void main() {
   });
 
   test('cancellation and invalid simulator inputs are reported', () {
+    var cancellationCallbacks = 0;
     expect(
       () => computeFsrsOptimalRetention(
         config: _config(),
-        onProgress: (_) => false,
+        onProgress: (_) {
+          cancellationCallbacks++;
+          return false;
+        },
       ),
       throwsA(isA<FsrsOptimalRetentionInterrupted>()),
     );
+    expect(cancellationCallbacks, 1);
     expect(
       () => computeFsrsOptimalRetention(config: _config(learnSpan: 0)),
       throwsArgumentError,

@@ -10,6 +10,22 @@ import 'package:anki_backend_protocol/anki/scheduler.pb.dart' as scheduler;
 import 'package:fixnum/fixnum.dart';
 
 void main() {
+  final legacyEvaluation = evaluateFsrsParametersLegacy(
+    [
+      const FsrsTrainingItem(
+        reviews: [
+          FsrsTrainingReview(rating: 3, deltaT: 0),
+          FsrsTrainingReview(rating: 3, deltaT: 7),
+        ],
+      ),
+    ],
+    initializeFsrsTrainingModelParameters(freezeShortTermStability: false),
+  );
+  if (!legacyEvaluation.logLoss.isFinite ||
+      !legacyEvaluation.rmseBins.isFinite) {
+    throw StateError('legacy FSRS evaluation smoke failed');
+  }
+
   final filteredTrainingItems = filterFsrsTrainingItemsByMaxSequenceLength([
     WeightedFsrsTrainingItem(
       item: FsrsTrainingItem(

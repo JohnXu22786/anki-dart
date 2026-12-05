@@ -6,24 +6,52 @@
 /// Formats minute-valued learning steps using Core's compact time units.
 String stepsToString(List<double> steps) => steps.map(_stepToString).join(' ');
 
+const _secondsPerUnit = [
+  1.0,
+  60.0,
+  3600.0,
+  86400.0,
+  365.0 * 86400 / 12,
+  365.0 * 86400,
+];
+const _numberEpsilon = 2.220446049250313e-16;
+
 String _stepToString(double minutes) {
   final seconds = minutes * 60;
-  late final String suffix;
-  late final double amount;
-  if (seconds % 86400 == 0) {
-    suffix = 'd';
-    amount = seconds / 86400;
-  } else if (seconds % 3600 == 0) {
-    suffix = 'h';
-    amount = seconds / 3600;
-  } else if (seconds % 60 == 0) {
-    suffix = 'm';
-    amount = seconds / 60;
-  } else {
-    suffix = 's';
-    amount = seconds;
+  var unit = _naturalWholeUnit(seconds);
+  if (unit >= 4) unit = 3;
+  final amount = (seconds / _secondsPerUnit[unit]).round();
+  final suffix = switch (unit) {
+    0 => 's',
+    1 => 'm',
+    2 => 'h',
+    _ => 'd',
+  };
+  return '$amount$suffix';
+}
+
+int _naturalWholeUnit(double seconds) {
+  final absSeconds = seconds.abs();
+  var unit = absSeconds < 60
+      ? 0
+      : absSeconds < 3600
+      ? 1
+      : absSeconds < 86400
+      ? 2
+      : absSeconds < _secondsPerUnit[4]
+      ? 3
+      : absSeconds < _secondsPerUnit[5]
+      ? 4
+      : 5;
+
+  while (unit > 0) {
+    final amount = (seconds / _secondsPerUnit[unit]).round();
+    if ((seconds - amount * _secondsPerUnit[unit]).abs() < _numberEpsilon) {
+      return unit;
+    }
+    unit--;
   }
-  return '${amount.round()}$suffix';
+  return unit;
 }
 
 /// Parses Core's space-separated learning-step syntax into minutes.

@@ -349,14 +349,17 @@ void main() {
       final alternateConfigId = Int64.parseInt('9007199254740998');
       const currentPresetName = 'Default "preset" \\slash';
       final currentPreset = storage.deckConfigs.getDeckConfig(Int64.ONE)!;
+      final currentPresetConfig = DeckConfig.defaults().inner
+        ..desiredRetention = 0.88
+        ..paramSearch = 'tag:current-preset'
+        ..fsrsParams6.addAll(List<double>.filled(21, 1))
+        ..clearNewCardInsertOrder()
+        ..mergeFromBuffer(const [0xa0, 0x01, 0x63]);
       storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
         DeckConfig(
           id: currentPreset.id,
           name: currentPresetName,
-          inner: DeckConfig.defaults().inner
-            ..desiredRetention = 0.88
-            ..paramSearch = 'tag:current-preset'
-            ..fsrsParams6.addAll(List<double>.filled(21, 1)),
+          inner: currentPresetConfig,
         ),
       );
       storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
@@ -398,6 +401,7 @@ void main() {
         (await repository.loadDeckOptions(deck)).desiredRetention,
         retentionData.getFloat32(0),
       );
+      expect((await repository.loadDeckOptions(deck)).newCardInsertOrder, 99);
       expect(
         (await repository.loadDeckOptions(deck)).fsrsParamSearch,
         'tag:current-preset',

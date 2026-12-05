@@ -1,11 +1,16 @@
+/*
+ * Copyright (c) 2026 John Tsui <110079544+JohnXu22786@users.noreply.github.com>
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
 import 'package:anki_app/learning_steps.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('learning-step conversion follows Core units and parser boundaries', () {
     expect(
-      stepsToString([1 / 60, 1, 60, 1440, 43200, 44640, 525600]),
-      '1s 1m 1h 1d 30d 31d 365d',
+      stepsToString([1 / 60, 1, 60, 1440, 43200, 43800, 43801, 44640, 525600]),
+      '1s 1m 1h 1d 30d 30d 43801m 31d 365d',
     );
     expect(stringToSteps('30s 2m 3h 4d 5w 0m bad 12'), [
       0.5,

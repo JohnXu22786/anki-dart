@@ -2268,6 +2268,67 @@ void main() {
     expect(savedOrder, 1);
   });
 
+  testWidgets('unknown insertion order can be explicitly replaced with DUE', (
+    tester,
+  ) async {
+    int? savedOrder;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Unknown order',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            initialNewCardInsertOrder: 99,
+            onSave:
+                (
+                  _,
+                  _,
+                  _, {
+                  fsrsParameters,
+                  fsrsParamSearch,
+                  desiredRetention,
+                  updateDeckDesiredRetention,
+                  deckDesiredRetention,
+                  fsrsReschedule,
+                  easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
+                }) async {
+                  savedOrder = newCardInsertOrder;
+                },
+          ),
+        ),
+      ),
+    );
+    expect(
+      find.text(
+        'Unrecognized saved order (99); it will be kept until changed.',
+      ),
+      findsOneWidget,
+    );
+    final order = find.byKey(const ValueKey('deck-new-card-insert-order'));
+    await tester.ensureVisible(order);
+    await tester.tap(order);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sequential (oldest cards first)').last);
+    await tester.pumpAndSettle();
+    final save = find.widgetWithText(FilledButton, 'Save');
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(savedOrder, 0);
+  });
+
   testWidgets('save-and-optimize uses the last saved insertion order', (
     tester,
   ) async {

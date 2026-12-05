@@ -260,6 +260,22 @@ void main() {
       final saved = storage.deckConfigs.getDeckConfig(configId)!;
       expect(saved.inner.writeToBuffer(), containsAll([0xa0, 0x01, 0x63]));
       expect(saved.inner.newPerDay, before.inner.newPerDay + 1);
+
+      await storage.updateDeckOptions(
+        deckId,
+        newPerDay: saved.inner.newPerDay,
+        reviewsPerDay: saved.inner.reviewsPerDay,
+        questionActionCode: before.inner.questionAction.value,
+        answerActionCode: before.inner.answerAction.value,
+        secondsToShowQuestion: before.inner.secondsToShowQuestion,
+        secondsToShowAnswer: before.inner.secondsToShowAnswer,
+        waitForAudio: before.inner.waitForAudio,
+        newCardInsertOrder: 0,
+      );
+      final replaced = storage.deckConfigs.getDeckConfig(configId)!;
+      expect(replaced.inner.unknownFields.getField(20), isNull);
+      expect(replaced.inner.hasNewCardInsertOrder(), isTrue);
+      expect(replaced.inner.newCardInsertOrder.value, 0);
     },
   );
 

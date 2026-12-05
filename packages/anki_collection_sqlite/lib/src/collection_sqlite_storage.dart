@@ -3194,7 +3194,9 @@ GROUP BY deck_id
               !_sameDoubleList(current.learnSteps, storedLearnSteps);
           final insertOrderChanged =
               storedInsertOrder != null &&
-              current.newCardInsertOrder != storedInsertOrder;
+              (current.newCardInsertOrder != storedInsertOrder ||
+                  current.unknownFields.getField(20)?.varints.isNotEmpty ==
+                      true);
           final currentQuestion = current.hasQuestionAction()
               ? current.questionAction
               : defaults.questionAction;
@@ -3247,6 +3249,7 @@ GROUP BY deck_id
               ..addAll(storedLearnSteps);
           }
           if (storedInsertOrder != null) {
+            updatedInner.unknownFields.clearField(20);
             updatedInner.newCardInsertOrder = storedInsertOrder;
           }
           if (storedParameters != null) {
@@ -6179,7 +6182,8 @@ GROUP BY did
         !_sameDoubleList(current.learnSteps, storedLearnSteps);
     final insertOrderChanged =
         storedInsertOrder != null &&
-        current.newCardInsertOrder != storedInsertOrder;
+        (current.newCardInsertOrder != storedInsertOrder ||
+            current.unknownFields.getField(20)?.varints.isNotEmpty == true);
     final fsrsEnabled = readCollectionConfig('fsrs') == true;
     final normalDeck = (deck.kind as NormalDeckKind).value;
     final currentQuestion = current.hasQuestionAction()
@@ -6260,6 +6264,7 @@ GROUP BY did
         ..addAll(storedLearnSteps);
     }
     if (storedInsertOrder != null) {
+      updatedInner.unknownFields.clearField(20);
       updatedInner.newCardInsertOrder = storedInsertOrder;
     }
     if (storedFsrsParameters != null) {

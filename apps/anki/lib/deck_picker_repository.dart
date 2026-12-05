@@ -559,6 +559,14 @@ final class CollectionDeckPickerRepository
         ? storedEasyDaysPercentages
         : defaults.easyDaysPercentages;
     final fsrsEnabled = _storage.readCollectionConfig('fsrs') == true;
+    final insertionOrderUnknown = config.inner.unknownFields
+        .getField(20)
+        ?.varints;
+    final newCardInsertOrder = config.inner.hasNewCardInsertOrder()
+        ? config.inner.newCardInsertOrder.value
+        : insertionOrderUnknown != null && insertionOrderUnknown.isNotEmpty
+        ? insertionOrderUnknown.last.toInt()
+        : defaults.newCardInsertOrder.value;
     final escapedPresetName = config.name
         .replaceAll(r'\', r'\\')
         .replaceAll('"', r'\"');
@@ -595,7 +603,7 @@ final class CollectionDeckPickerRepository
       easyDaysPercentages: List<double>.of(easyDaysPercentages),
       fsrsEnabled: fsrsEnabled,
       learnSteps: List<double>.of(config.inner.learnSteps),
-      newCardInsertOrder: config.inner.newCardInsertOrder.value,
+      newCardInsertOrder: newCardInsertOrder,
       defaultLearnSteps: List<double>.of(defaults.learnSteps),
       graduatingIntervalGood: config.inner.hasGraduatingIntervalGood()
           ? config.inner.graduatingIntervalGood.toDouble()

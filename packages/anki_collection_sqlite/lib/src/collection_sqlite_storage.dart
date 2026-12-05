@@ -2925,6 +2925,7 @@ GROUP BY deck_id
           );
           FsrsComputeParametersResult computed;
           void publishProgress(FsrsTrainingProgress progress) {
+            if (items.items.isEmpty) return;
             onProgress?.call(
               progress.withMetadata(
                 reviews: items.reviewCount,

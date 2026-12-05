@@ -100,6 +100,114 @@ void main() {
     },
   );
 
+  test(
+    'simulates FSRS reviews and maps the seeded result to the response',
+    () async {
+      final deckConfig = _addConfig(storage);
+      final deck = _addDeck(storage, 'Simulation', deckConfig.id);
+      final memory = FsrsMemoryState(stability: 8, difficulty: 4);
+      await storage.addOrUpdateCard(
+        _card(17, deck.id, CardQueue.review, memoryState: memory, due: 0),
+      );
+      final request = _request(search: 'deck:Simulation', deckSize: 1)
+        ..daysToSimulate = 3
+        ..newLimit = 0xffffffff
+        ..reviewLimit = 0xffffffff;
+      final prepared = await storage.fsrsSimulatorInputsForRequest(
+        request,
+        now: DateTime.fromMillisecondsSinceEpoch(_nowMillis),
+      );
+      expect(prepared.config.params, hasLength(request.params.length));
+      for (var index = 0; index < request.params.length; index++) {
+        expect(
+          prepared.config.params[index],
+          closeTo(request.params[index], 1e-6),
+        );
+      }
+      expect(prepared.config.deckSize, 2);
+      expect(prepared.config.learnSpan, request.daysToSimulate);
+      expect(prepared.config.maxInterval, request.maxInterval.toDouble());
+      expect(
+        prepared.config.desiredRetention,
+        closeTo(request.desiredRetention, 1e-6),
+      );
+      expect(prepared.config.learnLimit, request.newLimit);
+      expect(prepared.config.reviewLimit, 0xffffffff);
+      expect(
+        prepared.config.newCardsIgnoreReviewLimit,
+        request.newCardsIgnoreReviewLimit,
+      );
+      expect(
+        prepared.config.suspendAfterLapses,
+        request.suspendAfterLapseCount,
+      );
+      final expected = simulateFsrsReview(
+        config: prepared.config,
+        parameters: request.params,
+        existingCards: prepared.cards,
+      );
+
+      final actual = await storage.simulateFsrsReview(
+        request,
+        now: DateTime.fromMillisecondsSinceEpoch(_nowMillis),
+      );
+
+      expect(
+        actual.accumulatedKnowledgeAcquisition,
+        expected.memorizedCountPerDay,
+      );
+      expect(actual.dailyReviewCount, expected.reviewCountPerDay);
+      expect(actual.dailyNewCount, expected.learnCountPerDay);
+      expect(actual.dailyTimeCost, expected.costPerDay);
+      expect(
+        actual.dailyReviewCount,
+        everyElement(inInclusiveRange(0, 0xffffffff)),
+      );
+      expect(
+        actual.writeToBuffer(),
+        scheduler_proto.SimulateFsrsReviewResponse(
+          accumulatedKnowledgeAcquisition: expected.memorizedCountPerDay,
+          dailyReviewCount: expected.reviewCountPerDay,
+          dailyNewCount: expected.learnCountPerDay,
+          dailyTimeCost: expected.costPerDay,
+        ).writeToBuffer(),
+      );
+    },
+  );
+
+  test(
+    'preserves collection memory-state preparation and propagates errors',
+    () async {
+      final config = _addConfig(storage);
+      final deck = _addDeck(storage, 'Simulation', config.id);
+      await storage.addOrUpdateCard(
+        _card(18, deck.id, CardQueue.review, memoryState: null, due: 0),
+      );
+      final timing = storage.timingTodayForNow(
+        now: DateTime.fromMillisecondsSinceEpoch(_nowMillis),
+      );
+      storage.revlog.addRevlogEntry(_revlog(18, timing.nextDayAt - 86400));
+      final request = _request(search: 'deck:Simulation', deckSize: 1)
+        ..daysToSimulate = 2;
+
+      final result = await storage.simulateFsrsReview(
+        request,
+        now: DateTime.fromMillisecondsSinceEpoch(_nowMillis),
+      );
+
+      expect(result.accumulatedKnowledgeAcquisition, hasLength(2));
+      final updated = await storage.getCardsByIds([Int64(18)]);
+      expect(updated.single.memoryState, isNotNull);
+      await expectLater(
+        storage.simulateFsrsReview(
+          _request(search: 'deck:Simulation', deckSize: 1, params: [1]),
+          now: DateTime.fromMillisecondsSinceEpoch(_nowMillis),
+        ),
+        throwsA(isA<InvalidModelValue>()),
+      );
+    },
+  );
+
   test('simulator preparation preserves collection undo history', () async {
     final config = _addConfig(storage);
     final deck = _addDeck(storage, 'Target', config.id);

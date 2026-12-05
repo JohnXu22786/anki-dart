@@ -2462,6 +2462,8 @@ class _DeckRepository
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
     List<double>? easyDaysPercentages,
+    List<double>? learnSteps,
+    int? newCardInsertOrder,
     required void Function(FsrsTrainingProgress progress) onProgress,
     required bool Function() shouldAbort,
   }) async {
@@ -2531,6 +2533,8 @@ class _DeckRepository
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
     List<double>? easyDaysPercentages,
+    List<double>? learnSteps,
+    int? newCardInsertOrder,
   }) async {
     dailyLimitSaves.add((
       deck.exactId ?? Int64(deck.id),

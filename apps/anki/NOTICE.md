@@ -150,3 +150,15 @@ protocol-relative sources resolve against the current HTTP(S) Web origin
 without a card origin. `<source>` alternatives are tried in order after
 initialization failure; poster URLs use the same origin resolution, and an
 unavailable poster does not block playback. Root `COPYING` is unchanged.
+
+The shared Deck Options learning-step input and new-card insertion-order selector in
+`lib/deck_options_editor.dart`, `lib/learning_steps.dart`, and
+`lib/deck_picker_repository.dart` follow the behavior of Anki Core's
+`ts/routes/deck-options/NewOptions.svelte`, `StepsInputRow.svelte`,
+`StepsInput.svelte`, `steps.ts`, `choices.ts`, and
+`proto/anki/deck_config.proto`, pinned to
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Exact SHA-256 values are in
+`ANKI_CORE_SOURCE.sha256`. Anki Core is AGPL-3.0-or-later. The Dart behavior
+and English UI copy are independently authored; no upstream implementation or
+localized strings were copied. The app remains AGPL-3.0-or-later and root
+`COPYING` is unchanged.

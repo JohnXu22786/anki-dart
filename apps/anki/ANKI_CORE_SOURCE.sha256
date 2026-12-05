@@ -13,3 +13,10 @@ f8059aadfaf5b0a150aaf0dddd46b3eb07df65e26f9e38a2452ca54e558a9f83  ts/routes/deck
 691ca18e2fea2dfcfd87b5e650c9fb31514a99984c51dcd0d047591919e89e33  ts/routes/deck-options/lib.ts
 ee07a4f2fd6f18e0924ea11c666e32b9427063d8313ac958ad920f9cb762e44e  proto/anki/deck_config.proto
 bf8aa787bc5f7f74f4e54c6353be4c5e41a866e3c0ee33e3006d049bc6a195cb  ftl/core/deck-config.ftl
+
+# Anki Core Deck Options learning steps and insertion order, e64c6b1aee3e8d668fb8bbe084beada8e070d985
+4ac7c4b7f44078b209b67516b2ba704296edb6ca94327e1a9f3c94201b2ea666  ts/routes/deck-options/NewOptions.svelte
+482ac191bba2e7eca5150cc2c4ef3150776259fcbe817c2b3587f53bade76363  ts/routes/deck-options/StepsInputRow.svelte
+d39a3af0e6ad5c9b18c36058df7a863861d13e4efaedca0a158b60e424490fbd  ts/routes/deck-options/StepsInput.svelte
+46374c9a073d0d09d5254d6d246769d5d3291b3bbd12195f416ded8ad9c39cb6  ts/routes/deck-options/steps.ts
+6c8b69587dd95e9937afc0f05ead815a25265d48a48fde14226e385602b6e5da  ts/routes/deck-options/choices.ts

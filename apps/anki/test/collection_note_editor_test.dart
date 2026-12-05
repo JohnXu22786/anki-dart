@@ -486,10 +486,14 @@ void main() {
         fsrsParameters: changed,
         fsrsParamSearch: 'tag:language -is:suspended',
         desiredRetention: retention,
+        learnSteps: const [0.5, 2, 180],
+        newCardInsertOrder: 1,
       );
       expect(storage.deckConfigs.getDeckConfig(Int64.ONE)!.fsrsParams, changed);
       final loaded = await repository.loadDeckOptions(deck);
       expect(loaded.fsrsParameters, changed);
+      expect(loaded.learnSteps, const [0.5, 2, 180]);
+      expect(loaded.newCardInsertOrder, 1);
       expect(loaded.fsrsParamSearch, 'tag:language -is:suspended');
       final savedRetentionData = ByteData(4)..setFloat32(0, retention);
       expect(loaded.desiredRetention, savedRetentionData.getFloat32(0));

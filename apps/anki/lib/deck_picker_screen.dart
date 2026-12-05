@@ -307,6 +307,8 @@ abstract interface class DeckPickerOptionsProvider {
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
     List<double>? easyDaysPercentages,
+    List<double>? learnSteps,
+    int? newCardInsertOrder,
   });
 }
 
@@ -382,6 +384,8 @@ abstract interface class DeckPickerFsrsOptimizationProvider {
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
     List<double>? easyDaysPercentages,
+    List<double>? learnSteps,
+    int? newCardInsertOrder,
     required void Function(FsrsTrainingProgress progress) onProgress,
     required bool Function() shouldAbort,
   });
@@ -1599,6 +1603,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           initialFsrsHealthCheckEnabled: fsrsHealthCheckEnabled,
           fsrsSimulatorRequest: limits.fsrsSimulatorRequest,
           initialEasyDaysPercentages: limits.easyDaysPercentages,
+          initialLearnSteps: limits.learnSteps,
+          initialDefaultLearnSteps: limits.defaultLearnSteps,
+          initialNewCardInsertOrder: limits.newCardInsertOrder,
+          initialGraduatingIntervalGood: limits.graduatingIntervalGood,
           initialFsrsEnabled: limits.fsrsEnabled,
           onSimulateFsrsReview:
               widget.repository is DeckPickerFsrsSimulationProvider
@@ -1639,6 +1647,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 deckDesiredRetention,
                 fsrsReschedule = false,
                 easyDaysPercentages,
+                learnSteps,
+                newCardInsertOrder,
               }) async {
                 try {
                   await provider.saveDeckOptions(
@@ -1654,6 +1664,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                     deckDesiredRetention: deckDesiredRetention,
                     fsrsReschedule: fsrsReschedule == true,
                     easyDaysPercentages: easyDaysPercentages,
+                    learnSteps: learnSteps,
+                    newCardInsertOrder: newCardInsertOrder,
                   );
                 } on Object {
                   // Storage may commit before a platform flush fails.
@@ -1673,6 +1685,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                   deckDesiredRetention,
                   fsrsReschedule = false,
                   easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
                   required onProgress,
                   required shouldAbort,
                 }) async {
@@ -1693,6 +1707,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                           deckDesiredRetention: deckDesiredRetention,
                           fsrsReschedule: fsrsReschedule == true,
                           easyDaysPercentages: easyDaysPercentages,
+                          learnSteps: learnSteps,
+                          newCardInsertOrder: newCardInsertOrder,
                           onProgress: onProgress,
                           shouldAbort: shouldAbort,
                         );

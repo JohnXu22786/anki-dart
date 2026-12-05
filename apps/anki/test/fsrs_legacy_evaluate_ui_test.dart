@@ -71,6 +71,8 @@ void main() {
             deckDesiredRetention,
             fsrsReschedule,
             easyDaysPercentages,
+            learnSteps,
+            newCardInsertOrder,
           }) async {},
           onEvaluateFsrsParametersLegacy: ({
             required search,
@@ -119,6 +121,8 @@ void main() {
               deckDesiredRetention,
               fsrsReschedule,
               easyDaysPercentages,
+              learnSteps,
+              newCardInsertOrder,
             }) async {},
             onComputeFsrsParameters:
                 ({required onProgress, required shouldAbort}) async =>
@@ -214,6 +218,8 @@ void main() {
             deckDesiredRetention,
             fsrsReschedule,
             easyDaysPercentages,
+            learnSteps,
+            newCardInsertOrder,
           }) async {},
           onEvaluateFsrsParametersLegacy:
               ({
@@ -261,6 +267,8 @@ void main() {
             deckDesiredRetention,
             fsrsReschedule,
             easyDaysPercentages,
+            learnSteps,
+            newCardInsertOrder,
           }) async {},
           onEvaluateFsrsParametersLegacy:
               ({
@@ -319,6 +327,8 @@ void main() {
               deckDesiredRetention,
               fsrsReschedule,
               easyDaysPercentages,
+              learnSteps,
+              newCardInsertOrder,
             }) async {},
             onEvaluateFsrsParametersLegacy:
                 ({

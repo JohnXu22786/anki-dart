@@ -22,6 +22,7 @@ SOURCE_HASHES = {
     "rslib/src/scheduler/service/mod.rs": "d04e23eafc6ff287a4aa5eef5099ee6fa4012b957ffa4949b383704d3f1dd324",
     "proto/anki/scheduler.proto": "9ebdd150185cdaccef2a7957481361b869344e573cce4dc0be77489cac7b71e3",
     "ts/routes/deck-options/FsrsOptions.svelte": "44ee783dff0870f9e9c94c37c7797d75f0e2204cf46d20656e6a1f25f8f1df87",
+    "ts/routes/deck-options/ParamsSearchRow.svelte": "9ad945b0b07ab197eb409be59eb5c94ff792e4ad9cafd65fe4eab303d44c160f",
     "rslib/src/config/number.rs": "06a5b67a6bd2ea71cf9e33581c557af09bf7ac57c299a6fcd306d06e9558174c",
     "rslib/src/collection/transact.rs": "116b662bac90073ef04e40f43ff60e1546c0a5b6b0219466430aba1a31ae8be0",
     "rslib/src/search/builder.rs": "0b5fe9ca6b2113849321620e31b26ba3b1f1c785237f8a7768bdd68ab8e524d2",

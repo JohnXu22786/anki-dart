@@ -36,6 +36,133 @@ void main() {
     progress: FsrsTrainingProgress(splits: const [], finished: true),
   );
 
+  testWidgets(
+    'FSRS parameter search uses the preset default and saves a guarded draft',
+    (tester) async {
+      String? savedSearch;
+      var computeCalls = 0;
+      var optimizeCalls = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: DeckOptionsEditor(
+              deckName: 'Languages',
+              initialNewPerDay: 32,
+              initialReviewsPerDay: 215,
+              initialAutoAdvance: _autoAdvance,
+              initialFsrsParamSearch: '',
+              fsrsParamSearchPlaceholder: 'preset:"Languages" -is:suspended',
+              onSave:
+                  (
+                    _,
+                    _,
+                    _, {
+                    fsrsParamSearch,
+                    fsrsParameters,
+                    desiredRetention,
+                    updateDeckDesiredRetention,
+                    deckDesiredRetention,
+                  }) async {
+                    savedSearch = fsrsParamSearch;
+                  },
+              onComputeFsrsParameters:
+                  ({required onProgress, required shouldAbort}) async {
+                    computeCalls++;
+                    return result(List<double>.filled(17, 0.5));
+                  },
+              onOptimize: ({required onProgress, required shouldAbort}) async {
+                optimizeCalls++;
+              },
+            ),
+          ),
+        ),
+      );
+
+      final field = find.byKey(const ValueKey('deck-fsrs-param-search'));
+      expect(tester.widget<TextField>(field).controller!.text, '');
+      expect(
+        tester.widget<TextField>(field).decoration!.hintText,
+        'preset:"Languages" -is:suspended',
+      );
+      await tester.enterText(field, 'tag:language -is:suspended');
+      await tester.pump();
+      for (final key in [
+        'deck-fsrs-compute-current',
+        'deck-fsrs-optimize-all',
+      ]) {
+        expect(
+          tester.widget<TextButton>(find.byKey(ValueKey(key))).onPressed,
+          isNull,
+        );
+      }
+      expect(savedSearch, isNull);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(savedSearch, 'tag:language -is:suspended');
+      expect(computeCalls, 0);
+      expect(optimizeCalls, 0);
+    },
+  );
+
+  testWidgets('discard drops the FSRS parameter-search draft', (tester) async {
+    var saveCalls = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Languages',
+            initialNewPerDay: 32,
+            initialReviewsPerDay: 215,
+            initialAutoAdvance: _autoAdvance,
+            onComputeFsrsParameters: ({
+              required onProgress,
+              required shouldAbort,
+            }) async => result(List<double>.filled(17, 0.5)),
+            onSave:
+                (
+                  _,
+                  _,
+                  _, {
+                  fsrsParamSearch,
+                  fsrsParameters,
+                  desiredRetention,
+                  updateDeckDesiredRetention,
+                  deckDesiredRetention,
+                }) async {
+                  saveCalls++;
+                },
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('deck-fsrs-param-search')),
+      'tag:discard-me',
+    );
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(saveCalls, 0);
+    expect(find.byType(DeckOptionsEditor), findsNothing);
+  });
+
   testWidgets('rounds stored Float32 seconds without marking options changed', (
     tester,
   ) async {
@@ -66,6 +193,7 @@ void main() {
                   _,
                   _,
                   _, {
+                  fsrsParamSearch,
                   fsrsParameters,
                   desiredRetention,
                   updateDeckDesiredRetention,
@@ -130,6 +258,7 @@ void main() {
                     _,
                     _,
                     _, {
+                    fsrsParamSearch,
                     fsrsParameters,
                     desiredRetention,
                     updateDeckDesiredRetention,
@@ -210,6 +339,7 @@ void main() {
                     _,
                     _,
                     _, {
+                    fsrsParamSearch,
                     fsrsParameters,
                     desiredRetention,
                     updateDeckDesiredRetention,
@@ -276,6 +406,7 @@ void main() {
                   _,
                   _,
                   _, {
+                  fsrsParamSearch,
                   fsrsParameters,
                   desiredRetention,
                   updateDeckDesiredRetention = false,
@@ -349,6 +480,7 @@ void main() {
                 _,
                 _,
                 _, {
+                fsrsParamSearch,
                 fsrsParameters,
                 desiredRetention,
                 updateDeckDesiredRetention,
@@ -400,6 +532,7 @@ void main() {
               _,
               _,
               _, {
+              fsrsParamSearch,
               fsrsParameters,
               desiredRetention,
               updateDeckDesiredRetention,
@@ -503,6 +636,7 @@ void main() {
                 _,
                 _,
                 _, {
+                fsrsParamSearch,
                 fsrsParameters,
                 desiredRetention,
                 updateDeckDesiredRetention,
@@ -576,6 +710,7 @@ void main() {
               _,
               _,
               _, {
+              fsrsParamSearch,
               fsrsParameters,
               desiredRetention,
               updateDeckDesiredRetention,
@@ -636,6 +771,7 @@ void main() {
                     _,
                     _,
                     _, {
+                    fsrsParamSearch,
                     fsrsParameters,
                     desiredRetention,
                     updateDeckDesiredRetention,
@@ -709,6 +845,7 @@ void main() {
                 _,
                 _,
                 _, {
+                fsrsParamSearch,
                 fsrsParameters,
                 desiredRetention,
                 updateDeckDesiredRetention,
@@ -769,6 +906,7 @@ void main() {
                   _,
                   _,
                   autoAdvance, {
+                  fsrsParamSearch,
                   fsrsParameters,
                   desiredRetention,
                   updateDeckDesiredRetention,
@@ -874,6 +1012,7 @@ void main() {
                         newPerDay,
                         reviewsPerDay,
                         autoAdvance, {
+                        fsrsParamSearch,
                         fsrsParameters,
                         desiredRetention,
                         updateDeckDesiredRetention,
@@ -1001,6 +1140,7 @@ void main() {
                     _,
                     _,
                     _, {
+                    fsrsParamSearch,
                     fsrsParameters,
                     desiredRetention,
                     updateDeckDesiredRetention,
@@ -1086,6 +1226,7 @@ void main() {
               _,
               _,
               _, {
+              fsrsParamSearch,
               fsrsParameters,
               desiredRetention,
               updateDeckDesiredRetention,
@@ -1147,6 +1288,7 @@ void main() {
                   _,
                   _,
                   _, {
+                  fsrsParamSearch,
                   fsrsParameters,
                   desiredRetention,
                   updateDeckDesiredRetention,
@@ -1250,6 +1392,7 @@ void main() {
               _,
               _,
               _, {
+              fsrsParamSearch,
               fsrsParameters,
               desiredRetention,
               updateDeckDesiredRetention,
@@ -1317,6 +1460,7 @@ void main() {
               _,
               _,
               _, {
+              fsrsParamSearch,
               fsrsParameters,
               desiredRetention,
               updateDeckDesiredRetention,
@@ -1432,6 +1576,7 @@ void main() {
               _,
               _,
               _, {
+              fsrsParamSearch,
               fsrsParameters,
               desiredRetention,
               updateDeckDesiredRetention,
@@ -1489,6 +1634,7 @@ void main() {
               _,
               _,
               _, {
+              fsrsParamSearch,
               fsrsParameters,
               desiredRetention,
               updateDeckDesiredRetention,

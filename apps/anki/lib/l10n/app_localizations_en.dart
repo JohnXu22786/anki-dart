@@ -449,6 +449,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deckOptionsFsrsDesiredRetention => 'Desired retention';
 
   @override
+  String get deckOptionsFsrsParamSearch => 'Parameter search';
+
+  @override
   String get deckOptionsFsrsDesiredRetentionInvalid =>
       'Enter a desired retention between 70% and 99%.';
 

@@ -97,6 +97,16 @@ The AnkiDroid source is GPL-3.0-or-later and the Anki Core source is
 AGPL-3.0-or-later. No upstream implementation or localized strings were
 copied; root `COPYING` is unchanged.
 
+The shared Deck Options FSRS parameter-search editor in
+`lib/deck_options_editor.dart`, `lib/deck_picker_screen.dart`, and
+`lib/deck_picker_repository.dart` independently adapts Anki Core's
+`FsrsOptions.svelte` and `ParamsSearchRow.svelte` behavior, pinned to
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. The Core hashes and licensing
+mapping are recorded in `../../packages/anki_collection_sqlite/SOURCE.sha256`
+and `../../packages/anki_collection_sqlite/NOTICE.md`. No upstream UI code or
+localized strings are copied; these Flutter files and strings remain
+Copyright © 2026 John Tsui under `AGPL-3.0-or-later`.
+
 `lib/collection_text_export.dart` adapts the text-export option mapping in
 AnkiDroid 2.25.3 `BackendExporting.kt` and delegates record generation to
 `anki_collection_sqlite.CollectionSqliteStorage.exportText()`. It returns only

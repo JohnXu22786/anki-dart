@@ -204,6 +204,7 @@
   "deckOptionsNewLimit": "New cards per day",
   "deckOptionsReviewLimit": "Review cards per day",
   "deckOptionsFsrsDesiredRetention": "Desired retention",
+  "deckOptionsFsrsParamSearch": "Parameter search",
   "deckOptionsFsrsDesiredRetentionInvalid": "Enter a desired retention between 70% and 99%.",
   "deckOptionsFsrsPresetTab": "Preset",
   "deckOptionsFsrsThisDeckTab": "This deck",

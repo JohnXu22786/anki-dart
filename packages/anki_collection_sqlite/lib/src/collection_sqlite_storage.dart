@@ -4233,7 +4233,7 @@ GROUP BY did
     );
   }
 
-  /// Updates deck options and optional current-preset FSRS parameters as one
+  /// Updates deck options and optional current-preset FSRS settings as one
   /// undoable change. [desiredRetention] updates the shared preset; when
   /// [updateDeckDesiredRetention] is true, [deckDesiredRetention] sets or clears
   /// only the selected normal deck's override.
@@ -4247,6 +4247,7 @@ GROUP BY did
     required double secondsToShowAnswer,
     required bool waitForAudio,
     List<double>? fsrsParameters,
+    String? fsrsParamSearch,
     double? desiredRetention,
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
@@ -4336,6 +4337,7 @@ GROUP BY did
         currentWaitForAudio != waitForAudio ||
         (storedDesiredRetention != null &&
             current.desiredRetention != storedDesiredRetention) ||
+        (fsrsParamSearch != null && current.paramSearch != fsrsParamSearch) ||
         (storedFsrsParameters != null &&
             (!_sameFsrsParameters(
                   before.inner.fsrsParams6,
@@ -4372,6 +4374,9 @@ GROUP BY did
     }
     if (storedDesiredRetention != null) {
       updatedInner.desiredRetention = storedDesiredRetention;
+    }
+    if (fsrsParamSearch != null) {
+      updatedInner.paramSearch = fsrsParamSearch;
     }
     if (current.hasQuestionAction() ||
         questionAction != defaults.questionAction) {

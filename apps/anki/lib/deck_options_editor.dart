@@ -21,6 +21,8 @@ final class DeckOptionsValues {
     required this.reviewsPerDay,
     required this.autoAdvance,
     this.fsrsParameters = const [],
+    this.fsrsParamSearch = '',
+    this.fsrsParamSearchPlaceholder,
     this.desiredRetention,
     this.deckDesiredRetention,
   });
@@ -29,6 +31,8 @@ final class DeckOptionsValues {
   final int reviewsPerDay;
   final DeckAutoAdvanceOptions autoAdvance;
   final List<double> fsrsParameters;
+  final String fsrsParamSearch;
+  final String? fsrsParamSearchPlaceholder;
   final double? desiredRetention;
   final double? deckDesiredRetention;
 }
@@ -61,6 +65,8 @@ final class DeckOptionsEditor extends StatefulWidget {
     this.onOptimize,
     this.onOptimized,
     this.initialFsrsParameters = const [],
+    this.initialFsrsParamSearch = '',
+    this.fsrsParamSearchPlaceholder,
     this.initialFsrsDesiredRetention,
     this.initialFsrsDeckDesiredRetention,
     this.enableFsrsDesiredRetentionTabs = false,
@@ -80,6 +86,7 @@ final class DeckOptionsEditor extends StatefulWidget {
     int reviewsPerDay,
     DeckAutoAdvanceOptions autoAdvance, {
     List<double>? fsrsParameters,
+    String? fsrsParamSearch,
     double? desiredRetention,
     bool? updateDeckDesiredRetention,
     double? deckDesiredRetention,
@@ -93,6 +100,8 @@ final class DeckOptionsEditor extends StatefulWidget {
   onOptimize;
   final VoidCallback? onOptimized;
   final List<double> initialFsrsParameters;
+  final String initialFsrsParamSearch;
+  final String? fsrsParamSearchPlaceholder;
   final double? initialFsrsDesiredRetention;
   final double? initialFsrsDeckDesiredRetention;
   final bool enableFsrsDesiredRetentionTabs;
@@ -126,6 +135,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       TextEditingController(
         text: _renderFsrsParameters(widget.initialFsrsParameters),
       );
+  late final TextEditingController _fsrsParamSearch = TextEditingController(
+    text: widget.initialFsrsParamSearch,
+  );
   late final TextEditingController? _presetFsrsDesiredRetention =
       widget.initialFsrsDesiredRetention == null
       ? null
@@ -165,6 +177,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   late List<double> _savedFsrsParameters = List<double>.of(
     widget.initialFsrsParameters,
   );
+  late String _savedFsrsParamSearch = widget.initialFsrsParamSearch;
   late double? _savedFsrsDesiredRetention =
       widget.initialFsrsDesiredRetention == null
       ? null
@@ -341,6 +354,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   bool get _hasAnyChanges =>
       _hasChanges ||
       _autoAdvanceHasChanges ||
+      _fsrsParamSearch.text != _savedFsrsParamSearch ||
       _presetDesiredRetentionChanged ||
       _deckDesiredRetentionChanged;
   bool get _fsrsParametersChanged =>
@@ -377,6 +391,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   void initState() {
     super.initState();
     _manualFsrsParameters.addListener(_manualFsrsInputChanged);
+    _fsrsParamSearch.addListener(_inputChanged);
     _newLimit.addListener(_inputChanged);
     _reviewLimit.addListener(_inputChanged);
     _questionSeconds.addListener(_inputChanged);
@@ -476,6 +491,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     _questionSeconds.dispose();
     _answerSeconds.dispose();
     _manualFsrsParameters.dispose();
+    _fsrsParamSearch.dispose();
     _presetFsrsDesiredRetention?.dispose();
     _deckFsrsDesiredRetention?.dispose();
     _manualFsrsParametersFocus.dispose();
@@ -538,6 +554,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
 
   Future<void> _save() async {
     final savingFsrsParameters = _hasFsrsParameterDraft;
+    final savingFsrsParamSearch =
+        _fsrsParamSearch.text != _savedFsrsParamSearch;
     final fsrsParametersToSave = _fsrsParametersToSave;
     final savingDesiredRetention = _presetDesiredRetentionChanged;
     final savingDeckDesiredRetention = _deckDesiredRetentionChanged;
@@ -608,6 +626,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         reviewsPerDay,
         autoAdvance,
         fsrsParameters: savingFsrsParameters ? fsrsParametersToSave : null,
+        fsrsParamSearch: savingFsrsParamSearch ? _fsrsParamSearch.text : null,
         desiredRetention: savingDesiredRetention
             ? desiredRetentionToSave
             : null,
@@ -642,6 +661,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           _savedNewPerDay = newPerDay;
           _savedReviewsPerDay = reviewsPerDay;
           _savedAutoAdvance = autoAdvance;
+          if (savingFsrsParamSearch) {
+            _savedFsrsParamSearch = _fsrsParamSearch.text;
+          }
           if (persistedFsrsParameters != null) {
             _savedFsrsParameters = List<double>.of(persistedFsrsParameters);
           } else if (savingFsrsParameters) {
@@ -932,6 +954,18 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                     decoration: InputDecoration(
                       labelText: strings.deckOptionsFsrsDesiredRetention,
                       suffixText: '%',
+                    ),
+                  ),
+                ],
+                if (widget.onComputeFsrsParameters != null) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const ValueKey('deck-fsrs-param-search'),
+                    controller: _fsrsParamSearch,
+                    enabled: !_saving && !_optimizing && !_computingParameters,
+                    decoration: InputDecoration(
+                      labelText: strings.deckOptionsFsrsParamSearch,
+                      hintText: widget.fsrsParamSearchPlaceholder,
                     ),
                   ),
                 ],

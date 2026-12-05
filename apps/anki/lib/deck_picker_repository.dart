@@ -522,10 +522,15 @@ final class CollectionDeckPickerRepository
       throw StateError('missing deck configuration: $configId');
     }
     final normal = (stored.kind as NormalDeckKind).value;
+    final escapedPresetName = config.name
+        .replaceAll(r'\', r'\\')
+        .replaceAll('"', r'\"');
     return DeckOptionsValues(
       newPerDay: config.inner.newPerDay,
       reviewsPerDay: config.inner.reviewsPerDay,
       fsrsParameters: config.fsrsParams,
+      fsrsParamSearch: config.inner.paramSearch,
+      fsrsParamSearchPlaceholder: 'preset:"$escapedPresetName" -is:suspended',
       autoAdvance: DeckAutoAdvanceOptions(
         questionAction: QuestionAction.fromCode(
           config.inner.hasQuestionAction()
@@ -632,6 +637,7 @@ final class CollectionDeckPickerRepository
     required int reviewsPerDay,
     required DeckAutoAdvanceOptions autoAdvance,
     List<double>? fsrsParameters,
+    String? fsrsParamSearch,
     double? desiredRetention,
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
@@ -645,6 +651,7 @@ final class CollectionDeckPickerRepository
     secondsToShowAnswer: autoAdvance.secondsToShowAnswer,
     waitForAudio: autoAdvance.waitForAudio,
     fsrsParameters: fsrsParameters,
+    fsrsParamSearch: fsrsParamSearch,
     desiredRetention: desiredRetention,
     updateDeckDesiredRetention: updateDeckDesiredRetention,
     deckDesiredRetention: deckDesiredRetention,

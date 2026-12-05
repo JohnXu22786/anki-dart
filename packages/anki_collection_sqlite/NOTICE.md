@@ -420,6 +420,14 @@ is blank. All source hashes are recorded in `SOURCE.sha256` and checked by
 `tool/check_package.py`. This is an independent adaptation and does not copy
 upstream implementation code.
 
+The shared Deck Options FSRS parameter-search field independently adapts
+`ParamsSearchRow.svelte` and its binding in `FsrsOptions.svelte` at the same
+pinned Core commit. Its configured search remains a draft until the ordinary
+selected-preset Save operation, while an empty value retains Core's default
+search fallback during parameter computation. Both UI source hashes are
+recorded in `SOURCE.sha256` and checked by `tool/check_package.py`. No upstream
+implementation or UI code is copied.
+
 The parameter computation and evaluation compose existing ports of the pinned
 FSRS 5.2.0 crate, rather than copied upstream code. The wrapper behavior was
 checked against `src/training.rs`, `src/inference.rs`, `src/model.rs`, and

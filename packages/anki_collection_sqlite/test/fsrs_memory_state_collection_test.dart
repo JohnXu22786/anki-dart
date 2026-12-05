@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 John Tsui
 
+import 'dart:typed_data';
+
 import 'package:anki_backend_models/anki_backend_models.dart';
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart' as config_proto;
@@ -840,6 +842,356 @@ void main() {
       revlogsBefore,
     );
   });
+  test(
+    'Deck Options recomputes a shared preset without rescheduling by default',
+    () async {
+      final config = _addConfig(storage, 'Deck Options shared', _params);
+      final first = _addDeck(storage, 'Deck Options first', config.id);
+      final second = _addDeck(storage, 'Deck Options second', config.id);
+      await storage.writeCollectionConfig('fsrs', true);
+      final timing = storage.timingTodayForNow();
+      for (final (id, deck) in [(101, first), (102, second)]) {
+        await storage.addOrUpdateCard(
+          _card(
+            id,
+            deck.id,
+            CardQueue.review,
+            memoryState: FsrsMemoryState(stability: 1, difficulty: 1),
+            desiredRetention: 0.8,
+            due: timing.daysElapsed + 8,
+            interval: 8,
+            reps: 5,
+            easeFactorRaw: 2500,
+          ),
+        );
+        storage.revlog.addRevlogEntry(
+          _revlogWithScheduling(
+            id,
+            timing.nextDayAt - 86400,
+            RevlogReviewKind.review,
+            interval: 8,
+            lastInterval: 7,
+          ),
+        );
+      }
+      final before = [
+        (await storage.getCard(Int64(101)))!,
+        (await storage.getCard(Int64(102)))!,
+      ];
+      final revlogs = storage.revlog.getAllRevlogEntriesInCardOrder();
+      final parameters = [..._params]..[0] += 0.1;
+      await storage.updateDeckOptions(
+        first.id,
+        newPerDay: config.inner.newPerDay,
+        reviewsPerDay: config.inner.reviewsPerDay,
+        questionActionCode: config.inner.questionAction.value,
+        answerActionCode: config.inner.answerAction.value,
+        secondsToShowQuestion: config.inner.secondsToShowQuestion,
+        secondsToShowAnswer: config.inner.secondsToShowAnswer,
+        waitForAudio: config.inner.waitForAudio,
+        fsrsParameters: parameters,
+      );
+      expect(
+        storage.deckConfigs.getDeckConfig(config.id)!.fsrsParams,
+        parameters.map((value) => (Float32List(1)..[0] = value)[0]),
+      );
+      for (var i = 0; i < before.length; i++) {
+        final after = (await storage.getCard(before[i].id))!;
+        expect(after.memoryState, isNot(before[i].memoryState));
+        expect(after.due, before[i].due);
+        expect(after.interval, before[i].interval);
+      }
+      expect(
+        storage.revlog.getAllRevlogEntriesInCardOrder().map(
+          (entry) => entry.toProto().writeToBuffer(),
+        ),
+        revlogs.map((entry) => entry.toProto().writeToBuffer()),
+      );
+      await storage.undoLastCollectionOperation();
+      expect(
+        storage.deckConfigs.getDeckConfig(config.id)!.fsrsParams,
+        _params.map((value) => (Float32List(1)..[0] = value)[0]),
+      );
+      expect([
+        (await storage.getCard(
+          Int64(101),
+        ))!.memoryState!.toProto().writeToBuffer(),
+        (await storage.getCard(
+          Int64(102),
+        ))!.memoryState!.toProto().writeToBuffer(),
+      ], before.map((card) => card.memoryState!.toProto().writeToBuffer()));
+      await storage.redoLastCollectionOperation();
+      expect(
+        storage.deckConfigs.getDeckConfig(config.id)!.fsrsParams,
+        parameters.map((value) => (Float32List(1)..[0] = value)[0]),
+      );
+      final beforeReschedule = [
+        (await storage.getCard(Int64(101)))!,
+        (await storage.getCard(Int64(102)))!,
+      ];
+      final beforeRescheduleLogs = storage.revlog
+          .getAllRevlogEntriesInCardOrder()
+          .length;
+      await storage.updateDeckOptions(
+        first.id,
+        newPerDay: config.inner.newPerDay,
+        reviewsPerDay: config.inner.reviewsPerDay,
+        questionActionCode: config.inner.questionAction.value,
+        answerActionCode: config.inner.answerAction.value,
+        secondsToShowQuestion: config.inner.secondsToShowQuestion,
+        secondsToShowAnswer: config.inner.secondsToShowAnswer,
+        waitForAudio: config.inner.waitForAudio,
+        desiredRetention: 0.93,
+        fsrsReschedule: true,
+      );
+      for (var i = 0; i < beforeReschedule.length; i++) {
+        final after = (await storage.getCard(beforeReschedule[i].id))!;
+        expect(after.due, isNot(beforeReschedule[i].due));
+      }
+      expect(
+        storage.revlog.getAllRevlogEntriesInCardOrder().where(
+          (entry) => entry.reviewKind == RevlogReviewKind.rescheduled,
+        ),
+        hasLength(2),
+      );
+      expect(
+        storage.revlog.getAllRevlogEntriesInCardOrder(),
+        hasLength(beforeRescheduleLogs + 2),
+      );
+    },
+  );
+
+  test(
+    'Deck Options reschedule is atomic and applies deck retention only to selection',
+    () async {
+      final config = _addConfig(storage, 'Deck Options retention', _params);
+      final selected = _addDeck(
+        storage,
+        'Deck Options selected',
+        config.id,
+        retention: 0.87,
+      );
+      final other = _addDeck(
+        storage,
+        'Deck Options other',
+        config.id,
+        retention: 0.87,
+      );
+      await storage.writeCollectionConfig('fsrs', true);
+      final timing = storage.timingTodayForNow();
+      for (final (id, deck) in [(111, selected), (112, other)]) {
+        await storage.addOrUpdateCard(
+          _card(
+            id,
+            deck.id,
+            CardQueue.review,
+            memoryState: FsrsMemoryState(stability: 1, difficulty: 1),
+            desiredRetention: 0.8,
+            due: timing.daysElapsed + 8,
+            interval: 8,
+            reps: 5,
+            easeFactorRaw: 2500,
+          ),
+        );
+        storage.revlog.addRevlogEntry(
+          _revlogWithScheduling(
+            id,
+            timing.nextDayAt - 86400,
+            RevlogReviewKind.review,
+            interval: 8,
+            lastInterval: 7,
+          ),
+        );
+      }
+      final beforeSelected = (await storage.getCard(Int64(111)))!;
+      final beforeOther = (await storage.getCard(Int64(112)))!;
+      final beforeRevlogs = storage.revlog.getAllRevlogEntriesInCardOrder();
+      await storage.updateDeckOptions(
+        selected.id,
+        newPerDay: config.inner.newPerDay,
+        reviewsPerDay: config.inner.reviewsPerDay,
+        questionActionCode: config.inner.questionAction.value,
+        answerActionCode: config.inner.answerAction.value,
+        secondsToShowQuestion: config.inner.secondsToShowQuestion,
+        secondsToShowAnswer: config.inner.secondsToShowAnswer,
+        waitForAudio: config.inner.waitForAudio,
+        updateDeckDesiredRetention: true,
+        deckDesiredRetention: 0.95,
+        fsrsReschedule: true,
+      );
+      final afterSelected = (await storage.getCard(Int64(111)))!;
+      final afterOther = (await storage.getCard(Int64(112)))!;
+      expect(afterSelected.desiredRetention, closeTo(0.95, 0.000001));
+      expect(afterSelected.memoryState, isNot(beforeSelected.memoryState));
+      expect(afterSelected.interval, isNot(beforeSelected.interval));
+      expect(afterSelected.due, isNot(beforeSelected.due));
+      expect(
+        afterOther.toProto().writeToBuffer(),
+        beforeOther.toProto().writeToBuffer(),
+      );
+      final afterRevlogs = storage.revlog.getAllRevlogEntriesInCardOrder();
+      expect(afterRevlogs, hasLength(beforeRevlogs.length + 1));
+      expect(
+        afterRevlogs.where(
+          (entry) => entry.reviewKind == RevlogReviewKind.rescheduled,
+        ),
+        hasLength(1),
+      );
+      await storage.undoLastCollectionOperation();
+      expect(
+        (await storage.getCard(Int64(111)))!.toProto().writeToBuffer(),
+        beforeSelected.toProto().writeToBuffer(),
+      );
+      expect(
+        storage.revlog.getAllRevlogEntriesInCardOrder().map(
+          (entry) => entry.toProto().writeToBuffer(),
+        ),
+        beforeRevlogs.map((entry) => entry.toProto().writeToBuffer()),
+      );
+      await storage.redoLastCollectionOperation();
+      expect(
+        (await storage.getCard(Int64(111)))!.interval,
+        afterSelected.interval,
+      );
+      expect(
+        storage.revlog.getAllRevlogEntriesInCardOrder().map(
+          (entry) => entry.toProto().writeToBuffer(),
+        ),
+        afterRevlogs.map((entry) => entry.toProto().writeToBuffer()),
+      );
+    },
+  );
+
+  test(
+    'Deck Options reschedule write failure rolls back config, deck, cards and logs',
+    () async {
+      final config = _addConfig(storage, 'Deck Options rollback', _params);
+      final deck = _addDeck(
+        storage,
+        'Deck Options rollback deck',
+        config.id,
+        retention: 0.87,
+      );
+      await storage.writeCollectionConfig('fsrs', true);
+      final timing = storage.timingTodayForNow();
+      final card = _card(
+        121,
+        deck.id,
+        CardQueue.review,
+        memoryState: FsrsMemoryState(stability: 1, difficulty: 1),
+        due: timing.daysElapsed + 8,
+        interval: 8,
+        reps: 5,
+        easeFactorRaw: 2500,
+      );
+      await storage.addOrUpdateCard(card);
+      storage.revlog.addRevlogEntry(
+        _revlogWithScheduling(
+          121,
+          timing.nextDayAt - 86400,
+          RevlogReviewKind.review,
+          interval: 8,
+          lastInterval: 7,
+        ),
+      );
+      final beforeConfig = storage.deckConfigs.getDeckConfig(config.id)!;
+      final beforeDeck = storage.decks.getDeck(deck.id)!;
+      final beforeCard = (await storage.getCard(card.id))!;
+      final beforeRevlogs = storage.revlog.getAllRevlogEntriesInCardOrder();
+      await storage.executeBatch('''
+      CREATE TRIGGER fail_deck_options_reschedule BEFORE UPDATE ON cards
+      WHEN OLD.id = 121 BEGIN SELECT RAISE(ABORT, 'forced card write failure'); END;
+    ''');
+      await expectLater(
+        storage.updateDeckOptions(
+          deck.id,
+          newPerDay: config.inner.newPerDay,
+          reviewsPerDay: config.inner.reviewsPerDay,
+          questionActionCode: config.inner.questionAction.value,
+          answerActionCode: config.inner.answerAction.value,
+          secondsToShowQuestion: config.inner.secondsToShowQuestion,
+          secondsToShowAnswer: config.inner.secondsToShowAnswer,
+          waitForAudio: config.inner.waitForAudio,
+          desiredRetention: 0.92,
+          updateDeckDesiredRetention: true,
+          deckDesiredRetention: 0.94,
+          fsrsReschedule: true,
+        ),
+        throwsA(isA<SqliteException>()),
+      );
+      expect(
+        storage.deckConfigs.getDeckConfig(config.id)!.toProto().writeToBuffer(),
+        beforeConfig.toProto().writeToBuffer(),
+      );
+      expect(
+        storage.decks.getDeck(deck.id)!.toProto().writeToBuffer(),
+        beforeDeck.toProto().writeToBuffer(),
+      );
+      expect(
+        (await storage.getCard(card.id))!.toProto().writeToBuffer(),
+        beforeCard.toProto().writeToBuffer(),
+      );
+      expect(
+        storage.revlog.getAllRevlogEntriesInCardOrder().map(
+          (entry) => entry.toProto().writeToBuffer(),
+        ),
+        beforeRevlogs.map((entry) => entry.toProto().writeToBuffer()),
+      );
+    },
+  );
+
+  test(
+    'Deck Options does not reschedule with FSRS disabled or on a no-op save',
+    () async {
+      final config = _addConfig(storage, 'Deck Options disabled', _params);
+      final deck = _addDeck(storage, 'Deck Options disabled deck', config.id);
+      await storage.addOrUpdateCard(
+        _card(
+          131,
+          deck.id,
+          CardQueue.review,
+          memoryState: FsrsMemoryState(stability: 2, difficulty: 5),
+          desiredRetention: 0.82,
+          due: 77,
+          interval: 9,
+        ),
+      );
+      final originalRevlogs = storage.revlog.getAllRevlogEntriesInCardOrder();
+      final parameters = [..._params]..[0] += 0.1;
+      await storage.updateDeckOptions(
+        deck.id,
+        newPerDay: config.inner.newPerDay,
+        reviewsPerDay: config.inner.reviewsPerDay,
+        questionActionCode: config.inner.questionAction.value,
+        answerActionCode: config.inner.answerAction.value,
+        secondsToShowQuestion: config.inner.secondsToShowQuestion,
+        secondsToShowAnswer: config.inner.secondsToShowAnswer,
+        waitForAudio: config.inner.waitForAudio,
+        fsrsParameters: parameters,
+        fsrsReschedule: true,
+      );
+      final updated = (await storage.getCard(Int64(131)))!;
+      expect(updated.memoryState, isNull);
+      expect(updated.due, 77);
+      expect(updated.interval, 9);
+      expect(storage.revlog.getAllRevlogEntriesInCardOrder(), originalRevlogs);
+      final generation = storage.collectionUndoGeneration;
+      await storage.updateDeckOptions(
+        deck.id,
+        newPerDay: config.inner.newPerDay,
+        reviewsPerDay: config.inner.reviewsPerDay,
+        questionActionCode: config.inner.questionAction.value,
+        answerActionCode: config.inner.answerAction.value,
+        secondsToShowQuestion: config.inner.secondsToShowQuestion,
+        secondsToShowAnswer: config.inner.secondsToShowAnswer,
+        waitForAudio: config.inner.waitForAudio,
+        fsrsParameters: parameters,
+        fsrsReschedule: true,
+      );
+      expect(storage.collectionUndoGeneration, generation);
+      expect(storage.revlog.getAllRevlogEntriesInCardOrder(), originalRevlogs);
+    },
+  );
 }
 
 Future<CollectionSqliteStorage> _open() async {

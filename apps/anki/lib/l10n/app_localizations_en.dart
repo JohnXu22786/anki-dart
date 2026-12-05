@@ -449,6 +449,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deckOptionsFsrsDesiredRetention => 'Desired retention';
 
   @override
+  String get deckOptionsFsrsRescheduleOnChange => 'Reschedule cards on change';
+
+  @override
+  String get deckOptionsFsrsRescheduleWarning =>
+      'Rescheduling adds a review entry to each affected card and may make many cards due. Use sparingly.';
+
+  @override
   String get deckOptionsFsrsParamSearch => 'Parameter search';
 
   @override

@@ -90,6 +90,7 @@ final class DeckOptionsEditor extends StatefulWidget {
     double? desiredRetention,
     bool? updateDeckDesiredRetention,
     double? deckDesiredRetention,
+    bool? fsrsReschedule,
   })
   onSave;
   final VoidCallback? onSaved;
@@ -155,6 +156,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                 ),
         );
   bool _showDeckDesiredRetention = false;
+  bool _fsrsReschedule = false;
   final FocusNode _manualFsrsParametersFocus = FocusNode();
   late QuestionAction _questionAction =
       widget.initialAutoAdvance.questionAction;
@@ -634,6 +636,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         deckDesiredRetention: savingDeckDesiredRetention
             ? deckDesiredRetentionToSave
             : null,
+        fsrsReschedule: _fsrsReschedule,
       );
       List<double>? persistedFsrsParameters;
       var fsrsReloadFailed = false;
@@ -661,6 +664,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           _savedNewPerDay = newPerDay;
           _savedReviewsPerDay = reviewsPerDay;
           _savedAutoAdvance = autoAdvance;
+          _fsrsReschedule = false;
           if (savingFsrsParamSearch) {
             _savedFsrsParamSearch = _fsrsParamSearch.text;
           }
@@ -916,6 +920,16 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                   ),
                 ),
                 if (widget.enableFsrsDesiredRetentionTabs) ...[
+                  SwitchListTile(
+                    key: const ValueKey('deck-fsrs-reschedule'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(strings.deckOptionsFsrsRescheduleOnChange),
+                    subtitle: Text(strings.deckOptionsFsrsRescheduleWarning),
+                    value: _fsrsReschedule,
+                    onChanged: _saving || _optimizing || _computingParameters
+                        ? null
+                        : (value) => setState(() => _fsrsReschedule = value),
+                  ),
                   const SizedBox(height: 16),
                   SegmentedButton<bool>(
                     key: const ValueKey('deck-fsrs-retention-scope'),

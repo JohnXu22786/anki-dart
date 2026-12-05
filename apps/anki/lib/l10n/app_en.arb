@@ -204,6 +204,8 @@
   "deckOptionsNewLimit": "New cards per day",
   "deckOptionsReviewLimit": "Review cards per day",
   "deckOptionsFsrsDesiredRetention": "Desired retention",
+  "deckOptionsFsrsRescheduleOnChange": "Reschedule cards on change",
+  "deckOptionsFsrsRescheduleWarning": "Rescheduling adds a review entry to each affected card and may make many cards due. Use sparingly.",
   "deckOptionsFsrsParamSearch": "Parameter search",
   "deckOptionsFsrsDesiredRetentionInvalid": "Enter a desired retention between 70% and 99%.",
   "deckOptionsFsrsPresetTab": "Preset",

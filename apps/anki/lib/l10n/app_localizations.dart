@@ -865,6 +865,18 @@ abstract class AppLocalizations {
   /// **'Desired retention'**
   String get deckOptionsFsrsDesiredRetention;
 
+  /// No description provided for @deckOptionsFsrsRescheduleOnChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Reschedule cards on change'**
+  String get deckOptionsFsrsRescheduleOnChange;
+
+  /// No description provided for @deckOptionsFsrsRescheduleWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescheduling adds a review entry to each affected card and may make many cards due. Use sparingly.'**
+  String get deckOptionsFsrsRescheduleWarning;
+
   /// No description provided for @deckOptionsFsrsParamSearch.
   ///
   /// In en, this message translates to:

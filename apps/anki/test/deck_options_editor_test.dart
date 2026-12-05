@@ -69,6 +69,7 @@ void main() {
                     desiredRetention,
                     updateDeckDesiredRetention,
                     deckDesiredRetention,
+                    fsrsReschedule,
                   }) async {
                     savedSearch = fsrsParamSearch;
                   },
@@ -142,6 +143,7 @@ void main() {
                   desiredRetention,
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
+                  fsrsReschedule,
                 }) async {
                   saveCalls++;
                 },
@@ -198,6 +200,7 @@ void main() {
                   desiredRetention,
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
+                  fsrsReschedule,
                 }) async {
                   saveCount++;
                 },
@@ -263,6 +266,7 @@ void main() {
                     desiredRetention,
                     updateDeckDesiredRetention,
                     deckDesiredRetention,
+                    fsrsReschedule,
                   }) async {
                     savedRetention = desiredRetention;
                   },
@@ -344,6 +348,7 @@ void main() {
                     desiredRetention,
                     updateDeckDesiredRetention,
                     deckDesiredRetention,
+                    fsrsReschedule,
                   }) async {
                     saveCalls++;
                   },
@@ -411,6 +416,7 @@ void main() {
                   desiredRetention,
                   updateDeckDesiredRetention = false,
                   deckDesiredRetention,
+                  fsrsReschedule,
                 }) async {
                   saveCalls++;
                   savedSharedRetention = desiredRetention;
@@ -485,6 +491,7 @@ void main() {
                 desiredRetention,
                 updateDeckDesiredRetention,
                 deckDesiredRetention,
+                fsrsReschedule,
               }) async {},
             ),
           ),
@@ -537,6 +544,7 @@ void main() {
               desiredRetention,
               updateDeckDesiredRetention,
               deckDesiredRetention,
+              fsrsReschedule,
             }) async => saved = fsrsParameters,
             onComputeFsrsParameters: ({
               required onProgress,
@@ -641,6 +649,7 @@ void main() {
                 desiredRetention,
                 updateDeckDesiredRetention,
                 deckDesiredRetention,
+                fsrsReschedule,
               }) async => saveCalls++,
               onComputeFsrsParameters: ({
                 required onProgress,
@@ -715,6 +724,7 @@ void main() {
               desiredRetention,
               updateDeckDesiredRetention,
               deckDesiredRetention,
+              fsrsReschedule,
             }) async => saveCalls++,
             onFsrsHealthCheckChanged: (_) async => preferenceCalls++,
             onComputeFsrsParameters: ({
@@ -776,6 +786,7 @@ void main() {
                     desiredRetention,
                     updateDeckDesiredRetention,
                     deckDesiredRetention,
+                    fsrsReschedule,
                   }) async {
                     deckOptionWrites++;
                   },
@@ -850,6 +861,7 @@ void main() {
                 desiredRetention,
                 updateDeckDesiredRetention,
                 deckDesiredRetention,
+                fsrsReschedule,
               }) async {},
               onFsrsHealthCheckChanged: (_) => pendingWrite.future,
             ),
@@ -911,6 +923,7 @@ void main() {
                   desiredRetention,
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
+                  fsrsReschedule,
                 }) async {
                   saves++;
                   saved = autoAdvance;
@@ -1017,6 +1030,7 @@ void main() {
                         desiredRetention,
                         updateDeckDesiredRetention,
                         deckDesiredRetention,
+                        fsrsReschedule,
                       }) async {
                         if (fail) throw StateError('write failed');
                         newLimit = newPerDay;
@@ -1145,6 +1159,7 @@ void main() {
                     desiredRetention,
                     updateDeckDesiredRetention,
                     deckDesiredRetention,
+                    fsrsReschedule,
                   }) async {},
                   onOptimize:
                       ({required onProgress, required shouldAbort}) async {
@@ -1231,6 +1246,7 @@ void main() {
               desiredRetention,
               updateDeckDesiredRetention,
               deckDesiredRetention,
+              fsrsReschedule,
             }) async {},
             onOptimize: ({required onProgress, required shouldAbort}) async {
               throw StateError('optimizer failed');
@@ -1293,6 +1309,7 @@ void main() {
                   desiredRetention,
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
+                  fsrsReschedule,
                 }) async {
                   saveCalls++;
                   persisted = fsrsParameters;
@@ -1397,6 +1414,7 @@ void main() {
               desiredRetention,
               updateDeckDesiredRetention,
               deckDesiredRetention,
+              fsrsReschedule,
             }) async {},
             onComputeFsrsParameters:
                 ({required onProgress, required shouldAbort}) async {
@@ -1465,6 +1483,7 @@ void main() {
               desiredRetention,
               updateDeckDesiredRetention,
               deckDesiredRetention,
+              fsrsReschedule,
             }) async {},
             onOptimize: ({required onProgress, required shouldAbort}) async {
               allPresetOptimizeCalls++;
@@ -1581,6 +1600,7 @@ void main() {
               desiredRetention,
               updateDeckDesiredRetention,
               deckDesiredRetention,
+              fsrsReschedule,
             }) async => saveCalls++,
             onComputeFsrsParameters: ({
               required onProgress,
@@ -1639,6 +1659,7 @@ void main() {
               desiredRetention,
               updateDeckDesiredRetention,
               deckDesiredRetention,
+              fsrsReschedule,
             }) async => saveCalls++,
             onSaved: () => savedCallbacks++,
             onComputeFsrsParameters: ({
@@ -1673,4 +1694,80 @@ void main() {
     expect(find.text('Discard changes?'), findsNothing);
     expect(saveCalls, 1);
   });
+  testWidgets(
+    'FSRS reschedule choice defaults off and is sent once with save',
+    (tester) async {
+      final savedChoices = <bool>[];
+      var retention = 0.87;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: DeckOptionsEditor(
+              deckName: 'Languages',
+              initialNewPerDay: 32,
+              initialReviewsPerDay: 215,
+              initialAutoAdvance: _autoAdvance,
+              initialFsrsDesiredRetention: retention,
+              enableFsrsDesiredRetentionTabs: true,
+              onSave:
+                  (
+                    _,
+                    _,
+                    _, {
+                    fsrsParameters,
+                    fsrsParamSearch,
+                    desiredRetention,
+                    updateDeckDesiredRetention,
+                    deckDesiredRetention,
+                    fsrsReschedule,
+                  }) async {
+                    savedChoices.add(fsrsReschedule ?? false);
+                    if (desiredRetention != null) retention = desiredRetention;
+                  },
+            ),
+          ),
+        ),
+      );
+
+      final toggle = find.byKey(const ValueKey('deck-fsrs-reschedule'));
+      await tester.ensureVisible(toggle);
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(savedChoices, isEmpty);
+
+      final retentionField = find.byKey(
+        const ValueKey('deck-fsrs-desired-retention'),
+      );
+      await tester.ensureVisible(retentionField);
+      await tester.enterText(retentionField, '90');
+      expect(tester.widget<TextField>(retentionField).controller!.text, '90');
+      final newLimit = find.byKey(const ValueKey('deck-new-limit'));
+      await tester.ensureVisible(newLimit);
+      await tester.enterText(newLimit, '33');
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNotNull,
+      );
+      await tester.ensureVisible(find.text('Save'));
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(savedChoices, [true]);
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+
+      await tester.enterText(retentionField, '91');
+      await tester.enterText(newLimit, '34');
+      await tester.ensureVisible(find.text('Save'));
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(savedChoices, [true, false]);
+    },
+  );
 }

@@ -83,6 +83,7 @@ SOURCE_HASHES = {
     "rslib/src/scheduler/states/mod.rs": "f4247b73f39403a1f8eb423d52bec91bf3e7f6a005f1b93767a24a0a0ee8f7a9",
     "rslib/src/scheduler/states/steps.rs": "3baf0c2c125599998929dfb292e91d07202458977d67f906a27b632776eaf4fa",
     "rslib/src/scheduler/fsrs/memory_state.rs": "e5b494807a5bd94e09e80829399669808cbd6377786dce6567ab557b18d1a799",
+    "rslib/src/scheduler/fsrs/rescheduler.rs": "e072955875ea0a51ce3841521d052fb8f02d471d5bddd77828e5070a90aca75f",
     "rslib/src/scheduler/fsrs/params.rs": "fd04b48ca637f9e197eea84de809767fade3e1a449114cc851891300b0068d29",
     "fsrs-5.2.0/src/model.rs": "2d86e7463e1a76dbee47bf787707d2e74f3576d996f96ffe79c7e922c6ca4633",
     "fsrs-5.2.0/src/inference.rs": "8576fff074614a702a04ed02c459422eb2d9ca284ea9a66143d7b32abcc6c09f",

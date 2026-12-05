@@ -487,6 +487,17 @@ parameters, or alter scheduler inference. The upstream FSRS crate is Copyright
 Open Spaced Repetition and licensed under BSD-3-Clause; see
 `LICENSES/BSD-3-Clause-FSRS.txt`.
 
+`FsrsRescheduler` adapts the pure due-count projection and interval selection
+from Core's `rslib/src/scheduler/fsrs/rescheduler.rs`, pinned to commit
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`; its digest is recorded in
+`SOURCE.sha256`. Inputs are supplied by the caller, and the Dart model composes
+the existing constrained-fuzz, easy-day, weekday, weighted-load, and seeded
+selection helpers. Collection queries, card/revlog writes, FSRS memory-state
+updates, and scheduler/UI integration remain outside this unit. Anki Core is
+Copyright Ankitects Pty Ltd and contributors and licensed under GNU Affero
+General Public License, version 3 or later. This is an independent adaptation;
+no upstream implementation code was copied.
+
 `calculateFsrsTrainingBatchGradients()` differentiates `Model::forward_classification()`
 and `Model::l2_regularization()` from `fsrs-5.2.0/src/training.rs` through the
 sequence-major model operations in `fsrs-5.2.0/src/model.rs`. Its reverse-mode

@@ -349,14 +349,17 @@ void main() {
       final alternateConfigId = Int64.parseInt('9007199254740998');
       const currentPresetName = 'Default "preset" \\slash';
       final currentPreset = storage.deckConfigs.getDeckConfig(Int64.ONE)!;
+      final currentPresetConfig = DeckConfig.defaults().inner
+        ..desiredRetention = 0.88
+        ..paramSearch = 'tag:current-preset'
+        ..fsrsParams6.addAll(List<double>.filled(21, 1))
+        ..clearNewCardInsertOrder()
+        ..mergeFromBuffer(const [0xa0, 0x01, 0x63]);
       storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
         DeckConfig(
           id: currentPreset.id,
           name: currentPresetName,
-          inner: DeckConfig.defaults().inner
-            ..desiredRetention = 0.88
-            ..paramSearch = 'tag:current-preset'
-            ..fsrsParams6.addAll(List<double>.filled(21, 1)),
+          inner: currentPresetConfig,
         ),
       );
       storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
@@ -398,6 +401,7 @@ void main() {
         (await repository.loadDeckOptions(deck)).desiredRetention,
         retentionData.getFloat32(0),
       );
+      expect((await repository.loadDeckOptions(deck)).newCardInsertOrder, 99);
       expect(
         (await repository.loadDeckOptions(deck)).fsrsParamSearch,
         'tag:current-preset',
@@ -486,10 +490,14 @@ void main() {
         fsrsParameters: changed,
         fsrsParamSearch: 'tag:language -is:suspended',
         desiredRetention: retention,
+        learnSteps: const [0.5, 2, 180],
+        newCardInsertOrder: 1,
       );
       expect(storage.deckConfigs.getDeckConfig(Int64.ONE)!.fsrsParams, changed);
       final loaded = await repository.loadDeckOptions(deck);
       expect(loaded.fsrsParameters, changed);
+      expect(loaded.learnSteps, const [0.5, 2, 180]);
+      expect(loaded.newCardInsertOrder, 1);
       expect(loaded.fsrsParamSearch, 'tag:language -is:suspended');
       final savedRetentionData = ByteData(4)..setFloat32(0, retention);
       expect(loaded.desiredRetention, savedRetentionData.getFloat32(0));

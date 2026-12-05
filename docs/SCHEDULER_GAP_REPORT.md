@@ -2395,3 +2395,22 @@ Options page, config projection, config field, and source meanings are recorded
 in `apps/anki/ANKI_CORE_SOURCE.sha256`; the update and reschedule source hash is
 recorded in `packages/anki_collection_sqlite/SOURCE.sha256`. AGPL attribution is
 recorded in the respective source manifests.
+
+### Unit 259 — learning steps and new-card insertion order
+
+The shared Deck Options form now edits the selected preset's learning-step list
+and new-card insertion order. Learning steps use Core-compatible text conversion
+for seconds, minutes, hours, and days; invalid and zero tokens are discarded,
+unknown suffixes are interpreted as minutes, and large values are capped at the
+revlog seconds limit. A revert action uses the current Core defaults. The form
+shows the Core graduation-interval warning boundary and FSRS one-day warning.
+The insertion selector supports the Core due and random values and leaves
+unmodified unknown stored enum values intact. Ordinary Save and Save-and-Optimize
+pass changes through the selected preset's undoable config operation, preserving
+other config fields; Discard and dirty navigation follow the existing form
+behavior. Tests cover conversion edges, draft callbacks, selected-preset storage,
+undo/redo, and rollback. Source hashes and AGPL attribution are in
+`apps/anki/ANKI_CORE_SOURCE.sha256` and `apps/anki/NOTICE.md`.
+
+Graduating interval editing and the other New Cards settings remain follow-up
+work.

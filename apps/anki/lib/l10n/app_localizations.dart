@@ -877,6 +877,66 @@ abstract class AppLocalizations {
   /// **'Rescheduling adds a review entry to each affected card and may make many cards due. Use sparingly.'**
   String get deckOptionsFsrsRescheduleWarning;
 
+  /// No description provided for @deckOptionsLearningStepsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning steps'**
+  String get deckOptionsLearningStepsTitle;
+
+  /// No description provided for @deckOptionsLearningStepsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Set the wait times for new cards while they are being learned. Use s for seconds, m for minutes, h for hours, and d for days.'**
+  String get deckOptionsLearningStepsDescription;
+
+  /// No description provided for @deckOptionsLearningStepsRevert.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore default learning steps'**
+  String get deckOptionsLearningStepsRevert;
+
+  /// No description provided for @deckOptionsLearningStepsAboveGraduating.
+  ///
+  /// In en, this message translates to:
+  /// **'The graduating interval should be longer than the final learning step.'**
+  String get deckOptionsLearningStepsAboveGraduating;
+
+  /// No description provided for @deckOptionsLearningStepsTooLargeForFsrs.
+  ///
+  /// In en, this message translates to:
+  /// **'With FSRS enabled, learning steps of one day or longer are not recommended.'**
+  String get deckOptionsLearningStepsTooLargeForFsrs;
+
+  /// No description provided for @deckOptionsNewCardOrderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New-card insertion order'**
+  String get deckOptionsNewCardOrderTitle;
+
+  /// No description provided for @deckOptionsNewCardOrderDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Sequential (oldest cards first)'**
+  String get deckOptionsNewCardOrderDue;
+
+  /// No description provided for @deckOptionsNewCardOrderRandom.
+  ///
+  /// In en, this message translates to:
+  /// **'Random'**
+  String get deckOptionsNewCardOrderRandom;
+
+  /// No description provided for @deckOptionsNewCardOrderRandomWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Random insertion can conflict with the v3 scheduler. Sequential order is recommended.'**
+  String get deckOptionsNewCardOrderRandomWarning;
+
+  /// No description provided for @deckOptionsNewCardOrderUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unrecognized saved order ({code}); it will be kept until changed.'**
+  String deckOptionsNewCardOrderUnknown(int code);
+
   /// No description provided for @deckOptionsEasyDaysTitle.
   ///
   /// In en, this message translates to:

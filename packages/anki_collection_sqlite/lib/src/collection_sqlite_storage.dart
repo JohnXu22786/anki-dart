@@ -732,6 +732,8 @@ final class _DeckOptionsOptimizationDraft {
     required this.deckDesiredRetention,
     required this.fsrsReschedule,
     required this.easyDaysPercentages,
+    this.learnSteps,
+    this.newCardInsertOrder,
   });
 
   final int newPerDay;
@@ -748,6 +750,8 @@ final class _DeckOptionsOptimizationDraft {
   final double? deckDesiredRetention;
   final bool fsrsReschedule;
   final List<double>? easyDaysPercentages;
+  final List<double>? learnSteps;
+  final int? newCardInsertOrder;
 }
 
 final class CollectionSqliteStorage
@@ -3005,6 +3009,8 @@ GROUP BY deck_id
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
     List<double>? easyDaysPercentages,
+    List<double>? learnSteps,
+    int? newCardInsertOrder,
     DateTime? now,
     FsrsTrainingAbortCallback? shouldAbort,
     FsrsTrainingProgressCallback? onProgress,
@@ -3029,6 +3035,8 @@ GROUP BY deck_id
         deckDesiredRetention: deckDesiredRetention,
         fsrsReschedule: fsrsReschedule,
         easyDaysPercentages: easyDaysPercentages,
+        learnSteps: learnSteps,
+        newCardInsertOrder: newCardInsertOrder,
       ),
     );
   }
@@ -3117,6 +3125,22 @@ GROUP BY deck_id
           final storedEasyDays = options.easyDaysPercentages
               ?.map(_toDeckConfigFloat)
               .toList(growable: false);
+          final storedLearnSteps = options.learnSteps?.toList(growable: false);
+          if (storedLearnSteps != null &&
+              storedLearnSteps.any((step) => !step.isFinite || step < 0)) {
+            throw ArgumentError.value(options.learnSteps, 'learnSteps');
+          }
+          final storedInsertOrder = options.newCardInsertOrder == null
+              ? null
+              : protoConfig.DeckConfig_Config_NewCardInsertOrder.valueOf(
+                  options.newCardInsertOrder!,
+                );
+          if (options.newCardInsertOrder != null && storedInsertOrder == null) {
+            throw ArgumentError.value(
+              options.newCardInsertOrder,
+              'newCardInsertOrder',
+            );
+          }
           if (storedEasyDays != null &&
               (storedEasyDays.length != 7 ||
                   storedEasyDays.any(
@@ -3165,6 +3189,14 @@ GROUP BY deck_id
           final easyDaysConfigChanged =
               storedEasyDays != null &&
               !_sameDoubleList(current.easyDaysPercentages, storedEasyDays);
+          final learnStepsChanged =
+              storedLearnSteps != null &&
+              !_sameDoubleList(current.learnSteps, storedLearnSteps);
+          final insertOrderChanged =
+              storedInsertOrder != null &&
+              (current.newCardInsertOrder != storedInsertOrder ||
+                  current.unknownFields.getField(20)?.varints.isNotEmpty ==
+                      true);
           final currentQuestion = current.hasQuestionAction()
               ? current.questionAction
               : defaults.questionAction;
@@ -3189,6 +3221,8 @@ GROUP BY deck_id
               currentAnswerSeconds != answerSeconds ||
               currentWaitForAudio != options.waitForAudio ||
               easyDaysConfigChanged ||
+              learnStepsChanged ||
+              insertOrderChanged ||
               (storedRetention != null &&
                   current.desiredRetention != storedRetention) ||
               (options.fsrsParamSearch != null &&
@@ -3208,6 +3242,15 @@ GROUP BY deck_id
             updatedInner.easyDaysPercentages
               ..clear()
               ..addAll(storedEasyDays);
+          }
+          if (storedLearnSteps != null) {
+            updatedInner.learnSteps
+              ..clear()
+              ..addAll(storedLearnSteps);
+          }
+          if (storedInsertOrder != null) {
+            updatedInner.unknownFields.clearField(20);
+            updatedInner.newCardInsertOrder = storedInsertOrder;
           }
           if (storedParameters != null) {
             updatedInner
@@ -6048,6 +6091,8 @@ GROUP BY did
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
     List<double>? easyDaysPercentages,
+    List<double>? learnSteps,
+    int? newCardInsertOrder,
   }) async {
     _validateDailyLimit('newPerDay', newPerDay);
     _validateDailyLimit('reviewsPerDay', reviewsPerDay);
@@ -6059,6 +6104,19 @@ GROUP BY did
     final storedEasyDays = easyDaysPercentages
         ?.map(_toDeckConfigFloat)
         .toList();
+    final storedLearnSteps = learnSteps?.toList(growable: false);
+    if (storedLearnSteps != null &&
+        storedLearnSteps.any((step) => !step.isFinite || step < 0)) {
+      throw ArgumentError.value(learnSteps, 'learnSteps');
+    }
+    final storedInsertOrder = newCardInsertOrder == null
+        ? null
+        : protoConfig.DeckConfig_Config_NewCardInsertOrder.valueOf(
+            newCardInsertOrder,
+          );
+    if (newCardInsertOrder != null && storedInsertOrder == null) {
+      throw ArgumentError.value(newCardInsertOrder, 'newCardInsertOrder');
+    }
     if (storedEasyDays != null &&
         (storedEasyDays.length != 7 ||
             storedEasyDays.any(
@@ -6119,6 +6177,13 @@ GROUP BY did
     final easyDaysConfigChanged =
         storedEasyDays != null &&
         !_sameDoubleList(current.easyDaysPercentages, storedEasyDays);
+    final learnStepsChanged =
+        storedLearnSteps != null &&
+        !_sameDoubleList(current.learnSteps, storedLearnSteps);
+    final insertOrderChanged =
+        storedInsertOrder != null &&
+        (current.newCardInsertOrder != storedInsertOrder ||
+            current.unknownFields.getField(20)?.varints.isNotEmpty == true);
     final fsrsEnabled = readCollectionConfig('fsrs') == true;
     final normalDeck = (deck.kind as NormalDeckKind).value;
     final currentQuestion = current.hasQuestionAction()
@@ -6153,6 +6218,8 @@ GROUP BY did
         currentAnswerSeconds != storedAnswerSeconds ||
         currentWaitForAudio != waitForAudio ||
         easyDaysConfigChanged ||
+        learnStepsChanged ||
+        insertOrderChanged ||
         (storedDesiredRetention != null &&
             current.desiredRetention != storedDesiredRetention) ||
         (fsrsParamSearch != null && current.paramSearch != fsrsParamSearch) ||
@@ -6190,6 +6257,15 @@ GROUP BY did
       updatedInner.easyDaysPercentages
         ..clear()
         ..addAll(storedEasyDays);
+    }
+    if (storedLearnSteps != null) {
+      updatedInner.learnSteps
+        ..clear()
+        ..addAll(storedLearnSteps);
+    }
+    if (storedInsertOrder != null) {
+      updatedInner.unknownFields.clearField(20);
+      updatedInner.newCardInsertOrder = storedInsertOrder;
     }
     if (storedFsrsParameters != null) {
       updatedInner

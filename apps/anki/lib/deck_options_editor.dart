@@ -23,6 +23,7 @@ import 'package:protobuf/protobuf.dart';
 
 import 'l10n/app_localizations.dart';
 import 'fsrs_simulator_dialog.dart';
+import 'learning_steps.dart';
 
 final class DeckOptionsValues {
   const DeckOptionsValues({
@@ -38,6 +39,10 @@ final class DeckOptionsValues {
     this.fsrsSimulatorRequest,
     this.easyDaysPercentages = const [1, 1, 1, 1, 1, 1, 1],
     this.fsrsEnabled = false,
+    this.learnSteps = const [1, 10],
+    this.newCardInsertOrder = 0,
+    this.defaultLearnSteps = const [1, 10],
+    this.graduatingIntervalGood = 1,
   });
 
   final int newPerDay;
@@ -52,6 +57,10 @@ final class DeckOptionsValues {
   final SimulateFsrsReviewRequest? fsrsSimulatorRequest;
   final List<double> easyDaysPercentages;
   final bool fsrsEnabled;
+  final List<double> learnSteps;
+  final int newCardInsertOrder;
+  final List<double> defaultLearnSteps;
+  final double graduatingIntervalGood;
 }
 
 final class DeckAutoAdvanceOptions {
@@ -81,6 +90,8 @@ typedef DeckOptionsSaveAndOptimize = Future<void> Function(
   double? deckDesiredRetention,
   bool? fsrsReschedule,
   List<double>? easyDaysPercentages,
+  List<double>? learnSteps,
+  int? newCardInsertOrder,
   required void Function(FsrsTrainingProgress progress) onProgress,
   required bool Function() shouldAbort,
 });
@@ -110,6 +121,10 @@ final class DeckOptionsEditor extends StatefulWidget {
     this.initialFsrsHealthCheckEnabled = true,
     this.initialEasyDaysPercentages = const [1, 1, 1, 1, 1, 1, 1],
     this.initialFsrsEnabled = false,
+    this.initialLearnSteps = const [1, 10],
+    this.initialDefaultLearnSteps = const [1, 10],
+    this.initialNewCardInsertOrder = 0,
+    this.initialGraduatingIntervalGood = 1,
     this.onFsrsHealthCheckChanged,
     this.fsrsSimulatorRequest,
     this.onSimulateFsrsReview,
@@ -133,6 +148,8 @@ final class DeckOptionsEditor extends StatefulWidget {
     double? deckDesiredRetention,
     bool? fsrsReschedule,
     List<double>? easyDaysPercentages,
+    List<double>? learnSteps,
+    int? newCardInsertOrder,
   })
   onSave;
   final DeckOptionsSaveAndOptimize? onSaveAndOptimize;
@@ -166,6 +183,10 @@ final class DeckOptionsEditor extends StatefulWidget {
   final bool initialFsrsHealthCheckEnabled;
   final List<double> initialEasyDaysPercentages;
   final bool initialFsrsEnabled;
+  final List<double> initialLearnSteps;
+  final List<double> initialDefaultLearnSteps;
+  final int initialNewCardInsertOrder;
+  final double initialGraduatingIntervalGood;
   final Future<void> Function(bool enabled)? onFsrsHealthCheckChanged;
   final SimulateFsrsReviewRequest? fsrsSimulatorRequest;
   final FsrsReviewSimulator? onSimulateFsrsReview;
@@ -183,6 +204,12 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   late final TextEditingController _reviewLimit = TextEditingController(
     text: widget.initialReviewsPerDay.toString(),
   );
+  late final TextEditingController _learningSteps = TextEditingController(
+    text: stepsToString(widget.initialLearnSteps),
+  );
+  late String _savedLearningSteps = _learningSteps.text;
+  late int _newCardInsertOrder = widget.initialNewCardInsertOrder;
+  late int _savedNewCardInsertOrder = _newCardInsertOrder;
   late final TextEditingController _questionSeconds = TextEditingController(
     text: _formatSeconds(widget.initialAutoAdvance.secondsToShowQuestion),
   );
@@ -380,10 +407,17 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     return value.toString();
   }
 
+  double get _lastLearningStepDays {
+    final steps = stringToSteps(_learningSteps.text);
+    return steps.isEmpty ? 0 : steps.last / 60 / 24;
+  }
+
   bool get _hasChanges =>
       int.tryParse(_newLimit.text) != _savedNewPerDay ||
       int.tryParse(_reviewLimit.text) != _savedReviewsPerDay ||
-      !_sameEasyDays(_easyDays, _savedEasyDays);
+      !_sameEasyDays(_easyDays, _savedEasyDays) ||
+      _learningSteps.text != _savedLearningSteps ||
+      _newCardInsertOrder != _savedNewCardInsertOrder;
 
   static bool _sameEasyDays(List<double> a, List<double> b) =>
       a.length == b.length &&
@@ -501,6 +535,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     _manualFsrsParameters.addListener(_manualFsrsInputChanged);
     _fsrsParamSearch.addListener(_inputChanged);
     _newLimit.addListener(_inputChanged);
+    _learningSteps.addListener(_inputChanged);
     _reviewLimit.addListener(_inputChanged);
     _questionSeconds.addListener(_inputChanged);
     _answerSeconds.addListener(_inputChanged);
@@ -666,6 +701,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   void dispose() {
     _cancelLegacyEvaluationRequested = true;
     _newLimit.removeListener(_inputChanged);
+    _learningSteps.removeListener(_inputChanged);
     _reviewLimit.removeListener(_inputChanged);
     _questionSeconds.removeListener(_inputChanged);
     _answerSeconds.removeListener(_inputChanged);
@@ -674,6 +710,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     _manualFsrsParameters.removeListener(_manualFsrsInputChanged);
     _manualFsrsUnlockTimer?.cancel();
     _newLimit.dispose();
+    _learningSteps.dispose();
     _reviewLimit.dispose();
     _questionSeconds.dispose();
     _answerSeconds.dispose();
@@ -830,6 +867,12 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
               : null,
           fsrsReschedule: _fsrsReschedule,
           easyDaysPercentages: List<double>.of(_easyDays),
+          learnSteps: _learningSteps.text == _savedLearningSteps
+              ? null
+              : stringToSteps(_learningSteps.text),
+          newCardInsertOrder: _newCardInsertOrder == _savedNewCardInsertOrder
+              ? null
+              : _newCardInsertOrder,
           onProgress: (progress) {
             if (!mounted || _cancelOptimizationRequested) return;
             setState(() => _optimizationProgress = progress);
@@ -856,6 +899,12 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
             : null,
         fsrsReschedule: _fsrsReschedule,
         easyDaysPercentages: List<double>.of(_easyDays),
+        learnSteps: _learningSteps.text == _savedLearningSteps
+            ? null
+            : stringToSteps(_learningSteps.text),
+        newCardInsertOrder: _newCardInsertOrder == _savedNewCardInsertOrder
+            ? null
+            : _newCardInsertOrder,
       );
       List<double>? persistedFsrsParameters;
       var fsrsReloadFailed = false;
@@ -883,6 +932,11 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           _savedNewPerDay = newPerDay;
           _savedReviewsPerDay = reviewsPerDay;
           _savedEasyDays = List<double>.of(_easyDays);
+          _savedLearningSteps = stepsToString(
+            stringToSteps(_learningSteps.text),
+          );
+          _learningSteps.text = _savedLearningSteps;
+          _savedNewCardInsertOrder = _newCardInsertOrder;
           _savedAutoAdvance = autoAdvance;
           _fsrsReschedule = false;
           if (savingFsrsParamSearch) {
@@ -1646,6 +1700,95 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                   const SizedBox(height: 8),
                   Align(alignment: Alignment.centerLeft, child: Text(status)),
                 ],
+                const SizedBox(height: 16),
+                Text(
+                  strings.deckOptionsLearningStepsTitle,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                Text(strings.deckOptionsLearningStepsDescription),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey('deck-learning-steps'),
+                        controller: _learningSteps,
+                        decoration: InputDecoration(
+                          labelText: strings.deckOptionsLearningStepsTitle,
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('deck-learning-steps-revert'),
+                      tooltip: strings.deckOptionsLearningStepsRevert,
+                      onPressed: _saving || _optimizing
+                          ? null
+                          : () => setState(() {
+                              _learningSteps.text = stepsToString(
+                                widget.initialDefaultLearnSteps,
+                              );
+                            }),
+                      icon: const Icon(Icons.restart_alt),
+                    ),
+                  ],
+                ),
+                if (!widget.initialFsrsEnabled &&
+                    _lastLearningStepDays >
+                        widget.initialGraduatingIntervalGood)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      strings.deckOptionsLearningStepsAboveGraduating,
+                    ),
+                  ),
+                if (widget.initialFsrsEnabled && _lastLearningStepDays >= 1)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      strings.deckOptionsLearningStepsTooLargeForFsrs,
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<int>(
+                  isExpanded: true,
+                  key: const ValueKey('deck-new-card-insert-order'),
+                  initialValue: _newCardInsertOrder,
+                  decoration: InputDecoration(
+                    labelText: strings.deckOptionsNewCardOrderTitle,
+                  ),
+                  items: [
+                    if (_newCardInsertOrder != 0 && _newCardInsertOrder != 1)
+                      DropdownMenuItem(
+                        value: _newCardInsertOrder,
+                        enabled: false,
+                        child: Text(
+                          strings.deckOptionsNewCardOrderUnknown(
+                            _newCardInsertOrder,
+                          ),
+                        ),
+                      ),
+                    DropdownMenuItem(
+                      value: 0,
+                      child: Text(strings.deckOptionsNewCardOrderDue),
+                    ),
+                    DropdownMenuItem(
+                      value: 1,
+                      child: Text(strings.deckOptionsNewCardOrderRandom),
+                    ),
+                  ],
+                  onChanged: _saving || _optimizing
+                      ? null
+                      : (value) {
+                          if (value != null) {
+                            setState(() => _newCardInsertOrder = value);
+                          }
+                        },
+                ),
+                if (_newCardInsertOrder == 1)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(strings.deckOptionsNewCardOrderRandomWarning),
+                  ),
                 const SizedBox(height: 16),
                 Text(
                   strings.deckOptionsEasyDaysTitle,

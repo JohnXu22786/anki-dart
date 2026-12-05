@@ -1,0 +1,478 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 John Tsui
+
+import 'package:anki_backend_models/anki_backend_models.dart';
+import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
+import 'package:anki_backend_protocol/anki/deck_config.pb.dart' as config_proto;
+import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
+import 'package:fixnum/fixnum.dart';
+import 'package:protobuf/protobuf.dart';
+import 'package:sqlite3/sqlite3.dart';
+import 'package:test/test.dart';
+
+const _now = 1700100000000;
+final _params = <double>[
+  0.212,
+  1.2931,
+  2.3065,
+  8.2956,
+  6.4133,
+  0.8334,
+  3.0194,
+  0.001,
+  1.8722,
+  0.1666,
+  0.796,
+  1.4835,
+  0.0614,
+  0.2629,
+  1.6483,
+  0.6014,
+  1.8729,
+  0.5425,
+  0.0912,
+  0.0658,
+  0.1542,
+];
+
+void main() {
+  late CollectionSqliteStorage storage;
+
+  setUp(() async => storage = await _open());
+  tearDown(() async => storage.close());
+
+  test(
+    'recomputes selected decks from complete and truncated history',
+    () async {
+      final config = _addConfig(storage, 'Selected', _params);
+      final otherConfig = _addConfig(storage, 'Other', _params);
+      final deck = _addDeck(
+        storage,
+        'Selected deck',
+        config.id,
+        retention: 0.93,
+      );
+      final otherDeck = _addDeck(storage, 'Other deck', otherConfig.id);
+      final filteredDeck = storage.decks.addDeck(
+        Deck(
+          name: 'Temporary filtered deck',
+          kind: FilteredDeckKind(deck_proto.Deck_Filtered()),
+        ),
+      );
+      await storage.writeCollectionConfig('fsrs', true);
+      final timing = storage.timingTodayForNow(
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      );
+
+      final complete = _card(
+        1,
+        deck.id,
+        CardQueue.review,
+        memoryState: FsrsMemoryState(stability: 1, difficulty: 1),
+        desiredRetention: 0.7,
+        decay: 0.5,
+      );
+      final truncated = _card(
+        2,
+        deck.id,
+        CardQueue.review,
+        memoryState: FsrsMemoryState(stability: 3, difficulty: 4),
+      );
+      final itemless = _card(
+        3,
+        deck.id,
+        CardQueue.review,
+        memoryState: FsrsMemoryState(stability: 5, difficulty: 6),
+      );
+      final newCard = _card(
+        4,
+        deck.id,
+        CardQueue.newCard,
+        ctype: CardType.newCard,
+        memoryState: FsrsMemoryState(stability: 7, difficulty: 8),
+      );
+      final unrelated = _card(
+        5,
+        otherDeck.id,
+        CardQueue.review,
+        memoryState: FsrsMemoryState(stability: 9, difficulty: 2),
+      );
+      final noHistory = _card(
+        6,
+        deck.id,
+        CardQueue.review,
+        memoryState: FsrsMemoryState(stability: 4, difficulty: 6),
+      );
+      final filtered = _card(
+        7,
+        filteredDeck.id,
+        CardQueue.review,
+        originalDeckId: deck.id,
+        memoryState: FsrsMemoryState(stability: 6, difficulty: 7),
+      );
+      for (final card in [
+        complete,
+        truncated,
+        itemless,
+        newCard,
+        unrelated,
+        noHistory,
+        filtered,
+      ]) {
+        await storage.addOrUpdateCard(card);
+      }
+
+      storage.revlog.addRevlogEntry(
+        _revlog(1, timing.nextDayAt - 3 * 86400, RevlogReviewKind.learning),
+      );
+      storage.revlog.addRevlogEntry(
+        _revlog(1, timing.nextDayAt - 2 * 86400, RevlogReviewKind.review),
+      );
+      storage.revlog.addRevlogEntry(
+        _revlog(1, timing.nextDayAt - 86400, RevlogReviewKind.review),
+      );
+      // This history has no learning start, so Core infers its truncated
+      // starting state from the first review's ease and interval.
+      storage.revlog.addRevlogEntry(
+        _revlog(2, timing.nextDayAt - 2 * 86400, RevlogReviewKind.review),
+      );
+      storage.revlog.addRevlogEntry(
+        _revlog(2, timing.nextDayAt - 86400, RevlogReviewKind.review),
+      );
+      // All history is before the configured cutoff, leaving no usable item.
+      storage.revlog.addRevlogEntry(
+        _revlog(
+          3,
+          DateTime.utc(2023, 10, 30).millisecondsSinceEpoch ~/ 1000,
+          RevlogReviewKind.learning,
+        ),
+      );
+      storage.revlog.addRevlogEntry(
+        _revlog(
+          3,
+          DateTime.utc(2023, 10, 31).millisecondsSinceEpoch ~/ 1000,
+          RevlogReviewKind.review,
+        ),
+      );
+      // New cards' revlogs are excluded from training input even if present.
+      storage.revlog.addRevlogEntry(
+        _revlog(4, timing.nextDayAt - 86400, RevlogReviewKind.learning),
+      );
+      storage.revlog.addRevlogEntry(
+        _revlog(4, timing.nextDayAt - 43200, RevlogReviewKind.review),
+      );
+
+      await storage.updateFsrsMemoryStateForDecks({
+        deck.id,
+      }, now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true));
+
+      for (final id in [1, 2]) {
+        final actual = (await storage.getCard(Int64(id)))!;
+        final expected = computeFsrsMemoryState(
+          revlogs: storage.revlog.getRevlogEntriesForCard(Int64(id)),
+          nextDayAt: Int64(timing.nextDayAt),
+          params: config.fsrsParams,
+          historicalRetention: config.inner.historicalRetention,
+          ignoreRevlogsBefore: Int64(
+            DateTime.utc(2023, 11).millisecondsSinceEpoch,
+          ),
+        );
+        expect(
+          actual.memoryState!.stability,
+          closeTo(expected!.stability, 1e-3),
+        );
+        expect(
+          actual.memoryState!.difficulty,
+          closeTo(expected.difficulty, 1e-3),
+        );
+      }
+      for (final id in [1, 2, 3, 4, 6, 7]) {
+        final actual = (await storage.getCard(Int64(id)))!;
+        expect(actual.desiredRetention, closeTo(0.93, 1e-6));
+        expect(
+          actual.decay,
+          closeTo(fsrsDecayFromParams(config.fsrsParams), 1e-3),
+        );
+      }
+      expect((await storage.getCard(Int64(3)))!.memoryState, isNull);
+      expect((await storage.getCard(Int64(4)))!.memoryState, isNull);
+      expect((await storage.getCard(Int64(6)))!.memoryState, isNull);
+      final filteredAfter = (await storage.getCard(Int64(7)))!;
+      expect(filteredAfter.memoryState, isNull);
+      expect(filteredAfter.deckId, filtered.deckId);
+      expect(filteredAfter.originalDeckId, deck.id);
+      expect(filteredAfter.desiredRetention, closeTo(0.93, 1e-6));
+      expect(
+        (await storage.getCard(Int64(5)))!.toProto().writeToBuffer(),
+        unrelated.toProto().writeToBuffer(),
+      );
+      final updated = (await storage.getCard(Int64(1)))!;
+      expect(updated.id, complete.id);
+      expect(updated.deckId, complete.deckId);
+      expect(updated.originalDeckId, complete.originalDeckId);
+      expect(updated.queue, complete.queue);
+      expect(updated.due, complete.due);
+      expect(updated.interval, complete.interval);
+      expect(updated.reps, complete.reps);
+      expect(updated.customData, complete.customData);
+      expect(updated.mtimeSecs, Int64(_now ~/ 1000));
+      expect(updated.usn, -1);
+    },
+  );
+
+  test(
+    'uses per-deck ignore-before cutoff and preserves missing-item metadata',
+    () async {
+      final config = _addConfig(storage, 'Cutoff', _params);
+      final deck = _addDeck(storage, 'Cutoff deck', config.id);
+      await storage.writeCollectionConfig('fsrs', true);
+      final timing = storage.timingTodayForNow(
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      );
+      final card = _card(
+        10,
+        deck.id,
+        CardQueue.review,
+        memoryState: FsrsMemoryState(stability: 12, difficulty: 6),
+        desiredRetention: 0.77,
+        decay: 0.5,
+      );
+      await storage.addOrUpdateCard(card);
+      storage.revlog.addRevlogEntry(
+        _revlog(10, timing.nextDayAt - 3 * 86400, RevlogReviewKind.learning),
+      );
+      storage.revlog.addRevlogEntry(
+        _revlog(10, timing.nextDayAt - 2 * 86400, RevlogReviewKind.review),
+      );
+      final updatedConfig = DeckConfig(
+        id: config.id,
+        name: config.name,
+        mtimeSecs: config.mtimeSecs,
+        usn: config.usn,
+        inner: config.inner.deepCopy()..ignoreRevlogsBeforeDate = '2023-11-16',
+      );
+      storage.deckConfigs.updateDeckConfig(updatedConfig);
+
+      await storage.updateFsrsMemoryStateForDecks({
+        deck.id,
+      }, now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true));
+
+      final updated = (await storage.getCard(Int64(10)))!;
+      expect(updated.memoryState, isNull);
+      expect(
+        updated.desiredRetention,
+        closeTo(config.inner.desiredRetention, 1e-6),
+      );
+      expect(
+        updated.decay,
+        closeTo(fsrsDecayFromParams(updatedConfig.fsrsParams), 1e-3),
+      );
+      expect(updated.queue, card.queue);
+      expect(updated.due, card.due);
+      expect(updated.interval, card.interval);
+    },
+  );
+
+  test(
+    'clears FSRS fields when disabled and scopes updates to selected decks',
+    () async {
+      final config = _addConfig(storage, 'Disabled', _params);
+      final otherConfig = _addConfig(storage, 'Other', _params);
+      final deck = _addDeck(storage, 'Disabled deck', config.id);
+      final otherDeck = _addDeck(storage, 'Other deck', otherConfig.id);
+      final selected = _card(
+        20,
+        deck.id,
+        CardQueue.review,
+        memoryState: FsrsMemoryState(stability: 2, difficulty: 5),
+        desiredRetention: 0.82,
+        decay: 0.1542,
+      );
+      final unrelated = _card(
+        21,
+        otherDeck.id,
+        CardQueue.review,
+        memoryState: FsrsMemoryState(stability: 3, difficulty: 4),
+        desiredRetention: 0.79,
+        decay: 0.5,
+      );
+      await storage.addOrUpdateCard(selected);
+      await storage.addOrUpdateCard(unrelated);
+
+      await storage.updateFsrsMemoryStateForDecks({
+        deck.id,
+      }, now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true));
+
+      final updated = (await storage.getCard(Int64(20)))!;
+      expect(updated.memoryState, isNull);
+      expect(updated.desiredRetention, isNull);
+      expect(updated.decay, isNull);
+      expect(updated.queue, selected.queue);
+      expect(updated.due, selected.due);
+      expect(updated.interval, selected.interval);
+      expect(
+        (await storage.getCard(Int64(21)))!.toProto().writeToBuffer(),
+        unrelated.toProto().writeToBuffer(),
+      );
+    },
+  );
+
+  test('is undoable and atomic when a card write fails', () async {
+    final config = _addConfig(storage, 'Undo', _params);
+    final deck = _addDeck(storage, 'Undo deck', config.id);
+    await storage.writeCollectionConfig('fsrs', true);
+    final timing = storage.timingTodayForNow(
+      now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+    );
+    for (final id in [30, 31]) {
+      await storage.addOrUpdateCard(
+        _card(
+          id,
+          deck.id,
+          CardQueue.review,
+          memoryState: FsrsMemoryState(stability: id.toDouble(), difficulty: 4),
+          desiredRetention: 0.78,
+          decay: 0.5,
+        ),
+      );
+      storage.revlog.addRevlogEntry(
+        _revlog(id, timing.nextDayAt - 86400, RevlogReviewKind.learning),
+      );
+    }
+    final before = [
+      (await storage.getCard(Int64(30)))!.toProto().writeToBuffer(),
+      (await storage.getCard(Int64(31)))!.toProto().writeToBuffer(),
+    ];
+
+    await storage.updateFsrsMemoryStateForDecks({
+      deck.id,
+    }, now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true));
+    final after = [
+      (await storage.getCard(Int64(30)))!.toProto().writeToBuffer(),
+      (await storage.getCard(Int64(31)))!.toProto().writeToBuffer(),
+    ];
+    expect(after, isNot(before));
+    expect(storage.collectionUndoLabel, 'Update FSRS memory state');
+    await storage.undoLastCollectionOperation();
+    expect([
+      (await storage.getCard(Int64(30)))!.toProto().writeToBuffer(),
+      (await storage.getCard(Int64(31)))!.toProto().writeToBuffer(),
+    ], before);
+    await storage.redoLastCollectionOperation();
+    expect([
+      (await storage.getCard(Int64(30)))!.toProto().writeToBuffer(),
+      (await storage.getCard(Int64(31)))!.toProto().writeToBuffer(),
+    ], after);
+
+    await storage.undoLastCollectionOperation();
+    await storage.executeBatch('''
+      CREATE TRIGGER fail_memory_state_update BEFORE UPDATE ON cards
+      WHEN OLD.id = 31 BEGIN SELECT RAISE(ABORT, 'forced card write failure'); END;
+    ''');
+    await expectLater(
+      storage.updateFsrsMemoryStateForDecks({
+        deck.id,
+      }, now: DateTime.fromMillisecondsSinceEpoch(_now + 1000, isUtc: true)),
+      throwsA(isA<SqliteException>()),
+    );
+    expect([
+      (await storage.getCard(Int64(30)))!.toProto().writeToBuffer(),
+      (await storage.getCard(Int64(31)))!.toProto().writeToBuffer(),
+    ], before);
+  });
+}
+
+Future<CollectionSqliteStorage> _open() async {
+  final result = await CollectionSqliteStorage.open(
+    driver: CollectionSqliteDriver(openDatabase: (_) => sqlite3.openInMemory()),
+    location: ':memory:',
+  );
+  await result.executeBatch('''
+    CREATE TABLE IF NOT EXISTS col (crt INTEGER NOT NULL, conf TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, usn INTEGER, mtime_secs INTEGER, val BLOB);
+    CREATE TABLE IF NOT EXISTS cards (
+      id INTEGER PRIMARY KEY, nid INTEGER, did INTEGER, ord INTEGER,
+      mod INTEGER, usn INTEGER, type INTEGER, queue INTEGER, due INTEGER,
+      ivl INTEGER, factor INTEGER, reps INTEGER, lapses INTEGER, left INTEGER,
+      odue INTEGER, odid INTEGER, flags INTEGER, data TEXT
+    );
+    CREATE TABLE IF NOT EXISTS revlog (
+      id INTEGER PRIMARY KEY, cid INTEGER, usn INTEGER, ease INTEGER, ivl INTEGER,
+      lastIvl INTEGER, factor INTEGER, time INTEGER, type INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS deck_config (
+      id INTEGER PRIMARY KEY NOT NULL, name TEXT NOT NULL COLLATE NOCASE,
+      mtime_secs INTEGER NOT NULL, usn INTEGER NOT NULL, config BLOB NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS decks (
+      id INTEGER PRIMARY KEY NOT NULL, name TEXT NOT NULL COLLATE NOCASE,
+      mtime_secs INTEGER NOT NULL, usn INTEGER NOT NULL, common BLOB NOT NULL,
+      kind BLOB NOT NULL
+    );
+    INSERT OR IGNORE INTO col VALUES (1700000000, '{}');
+  ''');
+  return result;
+}
+
+DeckConfig _addConfig(
+  CollectionSqliteStorage storage,
+  String name,
+  List<double> params,
+) => storage.deckConfigs.addDeckConfig(
+  DeckConfig(
+    name: name,
+    inner: config_proto.DeckConfig_Config(
+      fsrsParams6: params,
+      desiredRetention: 0.87,
+      historicalRetention: 0.82,
+      ignoreRevlogsBeforeDate: '2023-11-01',
+    ),
+  ),
+);
+
+Deck _addDeck(
+  CollectionSqliteStorage storage,
+  String name,
+  Int64 configId, {
+  double? retention,
+}) => storage.decks.addDeck(
+  Deck(
+    name: name,
+    kind: NormalDeckKind(
+      deck_proto.Deck_Normal(configId: configId, desiredRetention: retention),
+    ),
+  ),
+);
+
+Card _card(
+  int id,
+  Int64 deckId,
+  CardQueue queue, {
+  CardType ctype = CardType.review,
+  Int64 originalDeckId = Int64.ZERO,
+  FsrsMemoryState? memoryState,
+  double? desiredRetention,
+  double? decay,
+}) => Card(
+  id: Int64(id),
+  noteId: Int64(id + 100),
+  deckId: deckId,
+  originalDeckId: originalDeckId,
+  ctype: ctype,
+  queue: queue,
+  due: 42,
+  interval: 2,
+  reps: 2,
+  customData: '{"kept":true}',
+  memoryState: memoryState,
+  desiredRetention: desiredRetention,
+  decay: decay,
+);
+
+RevlogEntry _revlog(int cardId, int secs, RevlogReviewKind kind) => RevlogEntry(
+  id: RevlogId(Int64(secs * 1000 + cardId)),
+  cardId: Int64(cardId),
+  buttonChosen: 3,
+  interval: 1,
+  reviewKind: kind,
+);

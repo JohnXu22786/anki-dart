@@ -7,6 +7,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:anki_backend_models/anki_backend_models.dart';
+import 'package:anki_backend_models/anki_backend_models.dart' as backendModels;
 import 'package:anki_backend_storage/anki_backend_storage.dart';
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as protoDeck;
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart' as protoConfig;
@@ -1005,6 +1006,30 @@ final class CollectionSqliteStorage
         Error.throwWithStackTrace(error, stackTrace);
       }
     });
+  }
+
+  /// Simulates the collection's FSRS reviews and returns Core's response shape.
+  ///
+  /// The simulation uses FSRS's default seed (42), and propagates preparation
+  /// and simulator errors without applying simulated card state to the
+  /// collection.
+  Future<protoScheduler.SimulateFsrsReviewResponse> simulateFsrsReview(
+    protoScheduler.SimulateFsrsReviewRequest inputRequest, {
+    DateTime? now,
+  }) async {
+    final request = inputRequest.deepCopy();
+    final inputs = await fsrsSimulatorInputsForRequest(request, now: now);
+    final result = backendModels.simulateFsrsReview(
+      config: inputs.config,
+      parameters: request.params,
+      existingCards: inputs.cards,
+    );
+    return protoScheduler.SimulateFsrsReviewResponse(
+      accumulatedKnowledgeAcquisition: result.memorizedCountPerDay,
+      dailyReviewCount: result.reviewCountPerDay,
+      dailyNewCount: result.learnCountPerDay,
+      dailyTimeCost: result.costPerDay,
+    );
   }
 
   Future<

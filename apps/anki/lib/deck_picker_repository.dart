@@ -17,6 +17,7 @@ import 'package:anki_backend_models/anki_backend_models.dart'
         FsrsComputeRetentionProgress,
         FsrsTrainingProgress,
         NormalDeckKind,
+        checkAndFillFsrsSimulationParameters,
         normalizeDeckName;
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
 import 'package:anki_search_parser/anki_search_parser.dart' show deckSearch;
@@ -53,6 +54,22 @@ Int64 _customStudyDeckId(DeckPickerDeck deck) =>
     deck.exactId ??
     (throw StateError('exact deck ID required for Custom Study'));
 
+Int64 _fsrsIgnoreRevlogsBefore(String value) {
+  if (value.isEmpty) return Int64.ZERO;
+  final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(value);
+  if (match == null) throw FormatException('Error parsing date: $value');
+  final year = int.parse(match[1]!);
+  final month = int.parse(match[2]!);
+  final day = int.parse(match[3]!);
+  final utcMidnight = DateTime.utc(year, month, day);
+  if (utcMidnight.year != year ||
+      utcMidnight.month != month ||
+      utcMidnight.day != day) {
+    throw FormatException('Error parsing date: $value');
+  }
+  return Int64(utcMidnight.millisecondsSinceEpoch);
+}
+
 /// Collection-backed Deck Picker projection shared by all Flutter targets.
 /// Unsupported feature routes fail visibly until their backend units are
 /// implemented; successful-looking placeholder actions are not emitted.
@@ -78,6 +95,7 @@ final class CollectionDeckPickerRepository
         DeckPickerFsrsSimulationProvider,
         DeckPickerFsrsOptimalRetentionProvider,
         DeckPickerCurrentPresetFsrsParametersProvider,
+        DeckPickerFsrsLegacyEvaluationProvider,
         DeckPickerFsrsHealthCheckProvider,
         DeckPickerFsrsOptimizationProvider,
         DeckPickerExtendLimitsProvider,
@@ -539,6 +557,8 @@ final class CollectionDeckPickerRepository
       fsrsParameters: config.fsrsParams,
       fsrsParamSearch: config.inner.paramSearch,
       fsrsParamSearchPlaceholder: 'preset:"$escapedPresetName" -is:suspended',
+      fsrsLegacyEvaluateEnabled:
+          _storage.readCollectionConfig('fsrsLegacyEvaluate') == true,
       autoAdvance: DeckAutoAdvanceOptions(
         questionAction: QuestionAction.fromCode(
           config.inner.hasQuestionAction()
@@ -589,6 +609,44 @@ final class CollectionDeckPickerRepository
               relearningStepCount: config.inner.relearnSteps.length,
             )
           : null,
+    );
+  }
+
+  @override
+  Future<FsrsLegacyCollectionEvaluationResult>
+  evaluateFsrsParametersLegacyForDeck(
+    DeckPickerDeck deck, {
+    required String search,
+    required List<double> parameters,
+    required void Function(FsrsTrainingProgress progress) onProgress,
+    required bool Function() shouldAbort,
+  }) async {
+    final id = deck.exactId ?? Int64(deck.id);
+    final stored = _storage.decks.getDeck(id);
+    if (deck.filtered || stored == null || stored.kind is! NormalDeckKind) {
+      throw StateError('legacy FSRS evaluation requires a normal deck');
+    }
+    final configId = stored.configId;
+    if (configId == null) throw StateError('normal deck requires a preset');
+    final config = _storage.deckConfigs.getDeckConfig(configId);
+    if (config == null) {
+      throw StateError('missing deck configuration: $configId');
+    }
+    final query = search.trim().isEmpty
+        ? 'preset:"${config.name.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}" -is:suspended'
+        : search;
+    final ignoreBefore = _fsrsIgnoreRevlogsBefore(
+      config.inner.ignoreRevlogsBeforeDate,
+    );
+    return _storage.evaluateFsrsParametersLegacy(
+      search: query,
+      ignoreRevlogsBefore: ignoreBefore,
+      parameters: checkAndFillFsrsSimulationParameters(parameters),
+      onProgress: (progress) {
+        if (shouldAbort()) return false;
+        onProgress(progress);
+        return !shouldAbort();
+      },
     );
   }
 

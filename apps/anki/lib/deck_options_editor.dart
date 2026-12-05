@@ -9,9 +9,14 @@ import 'package:anki_dart/anki_dart.dart' show AnswerAction, QuestionAction;
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
     show SimulateFsrsReviewRequest;
 import 'package:anki_backend_models/anki_backend_models.dart'
-    show FsrsTrainingInterrupted, FsrsTrainingProgress;
+    show
+        FsrsEvaluationNotEnoughData,
+        FsrsTrainingInterrupted,
+        FsrsTrainingProgress;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
-    show FsrsCurrentPresetParametersResult;
+    show
+        FsrsCurrentPresetParametersResult,
+        FsrsLegacyCollectionEvaluationResult;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:protobuf/protobuf.dart';
@@ -27,6 +32,7 @@ final class DeckOptionsValues {
     this.fsrsParameters = const [],
     this.fsrsParamSearch = '',
     this.fsrsParamSearchPlaceholder,
+    this.fsrsLegacyEvaluateEnabled = false,
     this.desiredRetention,
     this.deckDesiredRetention,
     this.fsrsSimulatorRequest,
@@ -38,6 +44,7 @@ final class DeckOptionsValues {
   final List<double> fsrsParameters;
   final String fsrsParamSearch;
   final String? fsrsParamSearchPlaceholder;
+  final bool fsrsLegacyEvaluateEnabled;
   final double? desiredRetention;
   final double? deckDesiredRetention;
   final SimulateFsrsReviewRequest? fsrsSimulatorRequest;
@@ -88,6 +95,8 @@ final class DeckOptionsEditor extends StatefulWidget {
     this.initialFsrsParameters = const [],
     this.initialFsrsParamSearch = '',
     this.fsrsParamSearchPlaceholder,
+    this.enableFsrsLegacyEvaluate = false,
+    this.onEvaluateFsrsParametersLegacy,
     this.initialFsrsDesiredRetention,
     this.initialFsrsDeckDesiredRetention,
     this.enableFsrsDesiredRetentionTabs = false,
@@ -129,6 +138,7 @@ final class DeckOptionsEditor extends StatefulWidget {
   final List<double> initialFsrsParameters;
   final String initialFsrsParamSearch;
   final String? fsrsParamSearchPlaceholder;
+  final bool enableFsrsLegacyEvaluate;
   final double? initialFsrsDesiredRetention;
   final double? initialFsrsDeckDesiredRetention;
   final bool enableFsrsDesiredRetentionTabs;
@@ -138,6 +148,13 @@ final class DeckOptionsEditor extends StatefulWidget {
   })?
   onComputeFsrsParameters;
   final Future<List<double>> Function()? onReloadFsrsParameters;
+  final Future<FsrsLegacyCollectionEvaluationResult> Function({
+    required String search,
+    required List<double> parameters,
+    required void Function(FsrsTrainingProgress progress) onProgress,
+    required bool Function() shouldAbort,
+  })?
+  onEvaluateFsrsParametersLegacy;
   final bool initialFsrsHealthCheckEnabled;
   final Future<void> Function(bool enabled)? onFsrsHealthCheckChanged;
   final SimulateFsrsReviewRequest? fsrsSimulatorRequest;
@@ -197,10 +214,14 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   bool _computingParameters = false;
   bool _cancelOptimizationRequested = false;
   bool _cancelParameterComputationRequested = false;
+  bool _evaluatingLegacyParameters = false;
+  bool _cancelLegacyEvaluationRequested = false;
   FsrsTrainingProgress? _optimizationProgress;
   String? _optimizationStatus;
   FsrsTrainingProgress? _parameterProgress;
   String? _parameterStatus;
+  FsrsTrainingProgress? _legacyEvaluationProgress;
+  String? _legacyEvaluationStatus;
   List<double>? _computedFsrsParameters;
   String? _error;
   late int _savedNewPerDay = widget.initialNewPerDay;
@@ -470,6 +491,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     if (compute == null ||
         _saving ||
         _computingParameters ||
+        _evaluatingLegacyParameters ||
         _fsrsHealthCheckDirty ||
         _hasDraftChanges) {
       return;
@@ -541,8 +563,84 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     }
   }
 
+  Future<void> _evaluateFsrsParametersLegacy() async {
+    final evaluate = widget.onEvaluateFsrsParametersLegacy;
+    if (evaluate == null ||
+        _saving ||
+        _optimizing ||
+        _computingParameters ||
+        _evaluatingLegacyParameters) {
+      return;
+    }
+    final parameters = _parseManualFsrsParameters();
+    if (parameters == null) {
+      setState(() {
+        _error = AppLocalizations.of(context)!.deckOptionsFsrsInvalidValues;
+      });
+      return;
+    }
+    setState(() {
+      _evaluatingLegacyParameters = true;
+      _cancelLegacyEvaluationRequested = false;
+      _legacyEvaluationProgress = null;
+      _legacyEvaluationStatus = null;
+      _error = null;
+    });
+    try {
+      final result = await evaluate(
+        search: _fsrsParamSearch.text.trim().isEmpty
+            ? (widget.fsrsParamSearchPlaceholder ?? '')
+            : _fsrsParamSearch.text,
+        parameters: parameters,
+        onProgress: (progress) {
+          if (mounted && !_cancelLegacyEvaluationRequested) {
+            setState(() => _legacyEvaluationProgress = progress);
+          }
+        },
+        shouldAbort: () => _cancelLegacyEvaluationRequested || !mounted,
+      );
+      if (!mounted) return;
+      if (_cancelLegacyEvaluationRequested) {
+        throw const FsrsTrainingInterrupted();
+      }
+      setState(() {
+        _evaluatingLegacyParameters = false;
+        _legacyEvaluationStatus = result.reviewCount == 0
+            ? AppLocalizations.of(context)!.deckOptionsFsrsLegacyNoReviews
+            : AppLocalizations.of(context)!.deckOptionsFsrsLegacyResult(
+                result.metrics.logLoss.toStringAsFixed(4),
+                (result.metrics.rmseBins * 100).toStringAsFixed(2),
+              );
+      });
+    } on FsrsEvaluationNotEnoughData {
+      if (mounted) {
+        setState(() {
+          _evaluatingLegacyParameters = false;
+          _legacyEvaluationStatus = AppLocalizations.of(context)!
+              .deckOptionsFsrsLegacyNotEnoughData;
+        });
+      }
+    } on FsrsTrainingInterrupted {
+      if (mounted) {
+        setState(() {
+          _evaluatingLegacyParameters = false;
+          _legacyEvaluationStatus = AppLocalizations.of(context)!
+              .deckOptionsFsrsLegacyCancelled;
+        });
+      }
+    } on Object {
+      if (mounted) {
+        setState(() {
+          _evaluatingLegacyParameters = false;
+          _error = AppLocalizations.of(context)!.deckOptionsFsrsLegacyFailed;
+        });
+      }
+    }
+  }
+
   @override
   void dispose() {
+    _cancelLegacyEvaluationRequested = true;
     _newLimit.removeListener(_inputChanged);
     _reviewLimit.removeListener(_inputChanged);
     _questionSeconds.removeListener(_inputChanged);
@@ -618,6 +716,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   }
 
   Future<void> _save({bool optimize = false}) async {
+    if (_evaluatingLegacyParameters) return;
     final savingFsrsParameters = _hasFsrsParameterDraft;
     final savingFsrsParamSearch =
         _fsrsParamSearch.text != _savedFsrsParamSearch;
@@ -841,6 +940,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         _saving ||
         _optimizing ||
         _computingParameters ||
+        _evaluatingLegacyParameters ||
         _fsrsHealthCheckDirty ||
         _hasDraftChanges) {
       return;
@@ -951,7 +1051,13 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     return PopScope<void>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop &&
+        if (!didPop && _evaluatingLegacyParameters) {
+          setState(() {
+            _cancelLegacyEvaluationRequested = true;
+            _legacyEvaluationStatus = AppLocalizations.of(context)!
+                .deckOptionsFsrsLegacyCancelling;
+          });
+        } else if (!didPop &&
             !_saving &&
             !_optimizing &&
             !_computingParameters &&
@@ -1171,7 +1277,11 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                   TextField(
                     key: const ValueKey('deck-fsrs-param-search'),
                     controller: _fsrsParamSearch,
-                    enabled: !_saving && !_optimizing && !_computingParameters,
+                    enabled:
+                        !_saving &&
+                        !_optimizing &&
+                        !_computingParameters &&
+                        !_evaluatingLegacyParameters,
                     decoration: InputDecoration(
                       labelText: strings.deckOptionsFsrsParamSearch,
                       hintText: widget.fsrsParamSearchPlaceholder,
@@ -1226,7 +1336,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                     ),
                   ],
                 ],
-                if (widget.onComputeFsrsParameters != null) ...[
+                if (widget.onComputeFsrsParameters != null ||
+                    widget.onEvaluateFsrsParametersLegacy != null) ...[
                   const SizedBox(height: 16),
                   Align(
                     alignment: Alignment.centerLeft,
@@ -1286,29 +1397,34 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                         child: TextButton(
                           key: const ValueKey('deck-fsrs-unlock-editing'),
                           onPressed:
-                              _saving || _optimizing || _computingParameters
+                              _saving ||
+                                  _optimizing ||
+                                  _computingParameters ||
+                                  _evaluatingLegacyParameters
                               ? null
                               : _onManualFsrsEditingActivation,
                           child: Text(strings.deckOptionsFsrsUnlockParameters),
                         ),
                       ),
                     ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      key: const ValueKey('deck-fsrs-compute-current'),
-                      onPressed:
-                          _saving ||
-                              _computingParameters ||
-                              _optimizing ||
-                              _fsrsHealthCheckDirty ||
-                              _hasDraftChanges
-                          ? null
-                          : _computeFsrsParameters,
-                      icon: const Icon(Icons.auto_awesome),
-                      label: Text(strings.deckOptionsFsrsComputeCurrent),
+                  if (widget.onComputeFsrsParameters != null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        key: const ValueKey('deck-fsrs-compute-current'),
+                        onPressed:
+                            _saving ||
+                                _computingParameters ||
+                                _evaluatingLegacyParameters ||
+                                _optimizing ||
+                                _fsrsHealthCheckDirty ||
+                                _hasDraftChanges
+                            ? null
+                            : _computeFsrsParameters,
+                        icon: const Icon(Icons.auto_awesome),
+                        label: Text(strings.deckOptionsFsrsComputeCurrent),
+                      ),
                     ),
-                  ),
                 ],
                 if (_computedFsrsParameters != null) ...[
                   const SizedBox(height: 8),
@@ -1353,6 +1469,68 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                         ),
                         const SizedBox(height: 8),
                         Text(_fsrsProgressText(_parameterProgress)),
+                      ],
+                    ),
+                  ),
+                ],
+                if (widget.enableFsrsLegacyEvaluate &&
+                    widget.onEvaluateFsrsParametersLegacy != null) ...[
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const ValueKey('deck-fsrs-evaluate-legacy'),
+                      onPressed: _evaluatingLegacyParameters
+                          ? (_cancelLegacyEvaluationRequested
+                                ? null
+                                : () => setState(() {
+                                    _cancelLegacyEvaluationRequested = true;
+                                    _legacyEvaluationStatus =
+                                        strings.deckOptionsFsrsLegacyCancelling;
+                                  }))
+                          : _saving || _optimizing || _computingParameters
+                          ? null
+                          : _evaluateFsrsParametersLegacy,
+                      icon: const Icon(Icons.analytics_outlined),
+                      label: Text(
+                        _evaluatingLegacyParameters
+                            ? strings.deckOptionsFsrsLegacyCancel
+                            : strings.deckOptionsFsrsLegacyEvaluate,
+                      ),
+                    ),
+                  ),
+                ],
+                if (_legacyEvaluationStatus case final status?) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      status,
+                      key: const ValueKey('deck-fsrs-legacy-result'),
+                    ),
+                  ),
+                ],
+                if (_evaluatingLegacyParameters) ...[
+                  const SizedBox(height: 8),
+                  Semantics(
+                    liveRegion: true,
+                    label: _fsrsProgressText(_legacyEvaluationProgress),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        LinearProgressIndicator(
+                          value:
+                              _legacyEvaluationProgress == null ||
+                                  _legacyEvaluationProgress!.total == 0
+                              ? null
+                              : (_legacyEvaluationProgress!.current /
+                                        _legacyEvaluationProgress!.total)
+                                    .clamp(0.0, 1.0),
+                          semanticsLabel:
+                              strings.deckOptionsFsrsLegacyProgressLabel,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(_fsrsProgressText(_legacyEvaluationProgress)),
                       ],
                     ),
                   ),
@@ -1449,20 +1627,30 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           ),
         ),
         actions: [
-          if (_optimizing || _computingParameters)
+          if (_optimizing ||
+              _computingParameters ||
+              _evaluatingLegacyParameters)
             TextButton(
               key: ValueKey(
-                _computingParameters
+                _evaluatingLegacyParameters
+                    ? 'deck-fsrs-legacy-evaluate-cancel'
+                    : _computingParameters
                     ? 'deck-fsrs-compute-cancel'
                     : 'deck-fsrs-optimize-cancel',
               ),
               onPressed:
-                  (_computingParameters
+                  (_evaluatingLegacyParameters
+                      ? _cancelLegacyEvaluationRequested
+                      : _computingParameters
                       ? _cancelParameterComputationRequested
                       : _cancelOptimizationRequested)
                   ? null
                   : () => setState(() {
-                      if (_computingParameters) {
+                      if (_evaluatingLegacyParameters) {
+                        _cancelLegacyEvaluationRequested = true;
+                        _legacyEvaluationStatus =
+                            strings.deckOptionsFsrsLegacyCancelling;
+                      } else if (_computingParameters) {
                         _cancelParameterComputationRequested = true;
                         _parameterStatus =
                             strings.deckOptionsFsrsComputeCancelling;
@@ -1483,7 +1671,11 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
               child: Text(strings.close),
             ),
           FilledButton(
-            onPressed: _saving || _optimizing || !_hasDraftChanges
+            onPressed:
+                _saving ||
+                    _optimizing ||
+                    _evaluatingLegacyParameters ||
+                    !_hasDraftChanges
                 ? null
                 : _save,
             child: Text(strings.save),

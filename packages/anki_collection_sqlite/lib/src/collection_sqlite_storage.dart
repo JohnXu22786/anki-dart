@@ -1041,6 +1041,34 @@ final class CollectionSqliteStorage
     );
   }
 
+  /// Computes the collection's FSRS desired-retention recommendation.
+  ///
+  /// Progress is reported before each deterministic simulation sample. The
+  /// callback receives Core-compatible `total == 0`; returning false cancels
+  /// the search and throws [FsrsOptimalRetentionInterrupted].
+  Future<double> computeOptimalRetention(
+    protoScheduler.SimulateFsrsReviewRequest inputRequest, {
+    DateTime? now,
+    bool Function(FsrsComputeRetentionProgress progress)? onProgress,
+  }) async {
+    final request = inputRequest.deepCopy();
+    if (request.daysToSimulate == 0) {
+      throw ArgumentError.value(
+        request.daysToSimulate,
+        'daysToSimulate',
+        'no days to simulate',
+      );
+    }
+    final inputs = await fsrsSimulatorInputsForRequest(request, now: now);
+    final retention = backendModels.computeFsrsOptimalRetention(
+      config: inputs.config,
+      parameters: request.params,
+      existingCards: inputs.cards,
+      onProgress: onProgress,
+    );
+    return retention.clamp(0.70, 0.95).toDouble();
+  }
+
   /// Simulates FSRS workload across Core's supported desired-retention range.
   Future<protoScheduler.SimulateFsrsWorkloadResponse> simulateFsrsWorkload(
     protoScheduler.SimulateFsrsReviewRequest inputRequest, {

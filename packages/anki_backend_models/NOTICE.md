@@ -639,6 +639,14 @@ module. FSRS is Copyright Open Spaced Repetition and licensed under
 BSD-3-Clause; Anki Core is Copyright Ankitects Pty Ltd and contributors under
 AGPL-3.0-or-later. Root `COPYING` remains unchanged.
 
+`computeFsrsOptimalRetention()` adapts FSRS 5.2.0 `FSRS::optimal_retention()`
+and its bounded Brent search from `src/simulation.rs`. It samples seeded
+simulations at the source-selected per-span sample size, reports accumulated
+Core-compatible progress, and preserves cancellation and optimal-not-found
+errors. The source hashes are recorded in `SOURCE.sha256`. FSRS is Copyright
+Open Spaced Repetition and licensed under BSD-3-Clause; see
+`LICENSES/BSD-3-Clause-FSRS.txt`.
+
 The FSRS simulator configuration model records the request-derived limits,
 step counts, parameters, desired retention, rating profile, priority mode, and
 collection post-scheduling callback inputs used by Core's `simulate_request_to_config()` in

@@ -380,3 +380,8 @@ grouped by card ID and ordered by revlog ID within each card, matching Core's
 storage query. Invalid ratings and answer durations are ignored before day
 bucketing. Optional smoothing blends empirical values with the simulator's
 defaults; returned vectors and matrices are immutable.
+
+`computeFsrsOptimalRetention()` searches the FSRS 5.2.0 bounded desired-retention
+range with deterministic seeded samples and Brent optimization. Its progress
+callback preserves Core's monotonically increasing current count and zero
+total; returning false cancels the search.

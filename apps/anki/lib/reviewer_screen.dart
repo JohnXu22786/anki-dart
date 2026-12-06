@@ -28,10 +28,12 @@ import 'package:anki_dart/anki_dart.dart'
         reviewerViewActionRoute,
         reviewerStatisticsDestination,
         reviewTimeboxRoundedMinutes,
-        shouldProcessReviewerAction;
+        shouldProcessReviewerAction,
+        filterReviewerTypeAnswerQuestion;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_html/flutter_html.dart' show Html;
+import 'package:flutter_html/flutter_html.dart'
+    show ExtensionContext, Html, HtmlExtension;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'l10n/app_localizations.dart';
@@ -77,6 +79,10 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   Offset? _pointerStart;
   bool _suppressPointerSequence = false;
   int? _suppressPointerGestureSequence;
+  bool _typeAnswerPointerSequence = false;
+  String _typedAnswer = '';
+  Object? _typedAnswerCard;
+  int _typedAnswerEpoch = 0;
 
   @override
   void initState() {
@@ -467,6 +473,16 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   }
 
   Widget _reviewContent(String content, ReviewerSessionController controller) {
+    final currentCard = controller.current?.card;
+    if (!identical(currentCard, _typedAnswerCard)) {
+      _typedAnswerCard = currentCard;
+      _typedAnswerEpoch++;
+      _typedAnswer = '';
+    }
+    final showingQuestion = controller.phase == ReviewSessionPhase.question;
+    final renderedContent = showingQuestion
+        ? filterReviewerTypeAnswerQuestion(content, font: '', fontSize: 0)
+        : content;
     return Builder(
       builder: (gestureContext) => NotificationListener<ScrollNotification>(
         onNotification: (notification) {
@@ -502,9 +518,18 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
             if (_suppressPointerSequence) {
               if (_activePointers.isEmpty) {
                 _suppressPointerSequence = false;
+                _typeAnswerPointerSequence = false;
                 _pointerDownAt = null;
                 _scrollDirection = null;
               }
+              return;
+            }
+            if (_typeAnswerPointerSequence) {
+              _typeAnswerPointerSequence = false;
+              _pointerId = null;
+              _pointerStart = null;
+              _pointerDownAt = null;
+              _scrollDirection = null;
               return;
             }
             if (_pointerId != event.pointer) return;
@@ -563,6 +588,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
           },
           onPointerCancel: (event) {
             _activePointers.remove(event.pointer);
+            _typeAnswerPointerSequence = false;
             if (_pointerId == event.pointer) {
               _pointerId = null;
               _pointerStart = null;
@@ -578,9 +604,16 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
             controller: _reviewScrollController,
             padding: const EdgeInsets.all(24),
             child: Html(
-              data: content,
+              data: renderedContent,
               extensions: [
                 ReviewerMathJaxHtmlExtension(),
+                _ReviewerTypeAnswerHtmlExtension(
+                  inputEpoch: _typedAnswerEpoch,
+                  onChanged: (value) => _typedAnswer = value,
+                  onPointerDown: () => _typeAnswerPointerSequence = true,
+                  onSubmitted: () => unawaited(controller.showAnswer()),
+                  initialValue: _typedAnswer,
+                ),
                 ReviewerVideoHtmlExtension(
                   readMedia: controller.readVideoMedia,
                   registry: controller.videoPlaybackRegistry,
@@ -622,6 +655,61 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
         ),
     ],
   );
+}
+
+/// Turns the source-mapped Reviewer type-answer input marker into a native
+/// Flutter text field. Answer comparison requires Core's CompareAnswer RPC.
+final class _ReviewerTypeAnswerHtmlExtension extends HtmlExtension {
+  const _ReviewerTypeAnswerHtmlExtension({
+    required this.inputEpoch,
+    required this.initialValue,
+    required this.onChanged,
+    required this.onPointerDown,
+    required this.onSubmitted,
+  });
+
+  final int inputEpoch;
+  final String initialValue;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onPointerDown;
+  final VoidCallback onSubmitted;
+
+  @override
+  Set<String> get supportedTags => const {'input'};
+
+  @override
+  InlineSpan build(ExtensionContext context) {
+    final element = context.element;
+    if (element?.attributes['id'] != 'typeans') {
+      return const WidgetSpan(child: SizedBox.shrink());
+    }
+    return WidgetSpan(
+      alignment: PlaceholderAlignment.middle,
+      child: SizedBox(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth.isFinite
+                ? constraints.maxWidth.clamp(0.0, 280.0)
+                : 280.0;
+            return SizedBox(
+              width: width,
+              child: Listener(
+                onPointerDown: (_) => onPointerDown(),
+                child: TextFormField(
+                  key: ValueKey('review-type-answer-$inputEpoch'),
+                  initialValue: initialValue,
+                  autofocus: false,
+                  textInputAction: TextInputAction.done,
+                  onChanged: onChanged,
+                  onFieldSubmitted: (_) => onSubmitted(),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
 }
 
 final class _ReviewerInputBindings {

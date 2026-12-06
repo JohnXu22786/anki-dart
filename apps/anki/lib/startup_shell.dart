@@ -33,6 +33,8 @@ final class _StartupShellState extends State<StartupShell>
   ProfileSnapshot? _snapshot;
   final RestorableString _routeStack = RestorableString('home');
   final RestorableString _browserLaunchDeckId = RestorableString('');
+  final RestorableString _browserLaunchRequest = RestorableString('');
+  final RestorableBool _routeRequestSourceChecked = RestorableBool(false);
 
   static const _homeRoute = 'home';
   static const _profilesRoute = 'profiles';
@@ -48,6 +50,11 @@ final class _StartupShellState extends State<StartupShell>
     return value.isEmpty ? null : Int64.parseInt(value);
   }
 
+  AppBrowserLaunchRequest? get _restoredBrowserLaunchRequest {
+    final value = _browserLaunchRequest.value;
+    return value.isEmpty ? null : AppBrowserLaunchRequest.tryDeserialize(value);
+  }
+
   @override
   String get restorationId => 'startup-shell';
 
@@ -55,6 +62,11 @@ final class _StartupShellState extends State<StartupShell>
   void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
     registerForRestoration(_routeStack, 'route-stack');
     registerForRestoration(_browserLaunchDeckId, 'browser-launch-deck-id');
+    registerForRestoration(_browserLaunchRequest, 'browser-launch-request');
+    registerForRestoration(
+      _routeRequestSourceChecked,
+      'route-request-source-checked',
+    );
     final validRoutes = _routes.where(
       (route) => const {
         _homeRoute,
@@ -76,11 +88,40 @@ final class _StartupShellState extends State<StartupShell>
   void _popRoute() {
     if (_routes.length <= 1) return;
     _setRoutes(_routes.sublist(0, _routes.length - 1));
-    if (!_showCardBrowser) _browserLaunchDeckId.value = '';
+    if (!_showCardBrowser) {
+      _browserLaunchDeckId.value = '';
+      _browserLaunchRequest.value = '';
+    }
   }
 
   void _setRoutes(List<String> routes) {
     _routeStack.value = routes.join(',');
+  }
+
+  Future<void> _takePendingRouteRequestIfReady() async {
+    final services = widget.services;
+    if (_routeRequestSourceChecked.value ||
+        !services.collectionRuntimeConfigured ||
+        !services.collections.isInitialized) {
+      return;
+    }
+    _routeRequestSourceChecked.value = true;
+    final AppBrowserLaunchRequest? request;
+    try {
+      request = await services.routeRequests.takePendingBrowserLaunchRequest();
+    } on Object catch (error) {
+      if (!mounted) return;
+      _routeRequestSourceChecked.value = false;
+      _showError(error.toString());
+      return;
+    }
+    if (!mounted || request == null) return;
+    final launchRequest = request;
+    setState(() {
+      _browserLaunchRequest.value = launchRequest.serialize();
+      _browserLaunchDeckId.value = launchRequest.launchDeckId?.toString() ?? '';
+      if (!_showCardBrowser) _pushRoute(_browserRoute);
+    });
   }
 
   @override
@@ -134,6 +175,7 @@ final class _StartupShellState extends State<StartupShell>
       _firstRun = firstRun;
       _loading = false;
     });
+    await _takePendingRouteRequestIfReady();
   }
 
   Future<void> _completeOnboarding() async {
@@ -172,6 +214,7 @@ final class _StartupShellState extends State<StartupShell>
         _snapshot = snapshot;
         _loading = false;
       });
+      await _takePendingRouteRequestIfReady();
     } on Object {
       if (!mounted) return;
       setState(() {
@@ -277,7 +320,10 @@ final class _StartupShellState extends State<StartupShell>
     if (_showCardBrowser) {
       return CardBrowserScreen(
         controller: widget.services.cardBrowser,
-        launchDeckId: _restoredBrowserLaunchDeckId,
+        launchDeckId:
+            _restoredBrowserLaunchRequest?.launchDeckId ??
+            _restoredBrowserLaunchDeckId,
+        launchOption: _restoredBrowserLaunchRequest?.option,
         onClose: () => setState(_popRoute),
       );
     }

@@ -217,17 +217,29 @@ abstract interface class CardBrowserDeckSelectionController {
   Future<CardBrowserSnapshot> selectBrowserDeck(Int64? deckId);
 }
 
+/// Optional collection-backed support for a complete mapped launch request.
+abstract interface class CardBrowserLaunchRequestController {
+  int? get launchCardIdToBeScrolledTo;
+
+  Future<void> initializeBrowserLaunchRequest({
+    required Int64? launchDeckId,
+    required BrowserLaunchOption? launchOption,
+  });
+}
+
 /// Responsive Card Browser UI shared by Flutter's mobile and desktop targets.
 final class CardBrowserScreen extends StatefulWidget {
   const CardBrowserScreen({
     required this.controller,
     this.launchDeckId,
+    this.launchOption,
     this.onClose,
     super.key,
   });
 
   final CardBrowserController controller;
   final Int64? launchDeckId;
+  final BrowserLaunchOption? launchOption;
   final VoidCallback? onClose;
 
   @override
@@ -280,7 +292,8 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
   void didUpdateWidget(covariant CardBrowserScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller ||
-        oldWidget.launchDeckId != widget.launchDeckId) {
+        oldWidget.launchDeckId != widget.launchDeckId ||
+        oldWidget.launchOption != widget.launchOption) {
       _searchController.clear();
       _searchHistory = const [];
       _searchFilters = const BrowserSearchFilters();
@@ -316,8 +329,16 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
         final initializeBrowser = !_browserControllerInitialized;
         _browserControllerInitialized = true;
         if (initializeBrowser) {
-          await (deckController as CardBrowserDeckSelectionController)
-              .initializeBrowser(launchDeckId: widget.launchDeckId);
+          if (deckController is CardBrowserLaunchRequestController) {
+            await (deckController as CardBrowserLaunchRequestController)
+                .initializeBrowserLaunchRequest(
+                  launchDeckId: widget.launchDeckId,
+                  launchOption: widget.launchOption,
+                );
+          } else {
+            await (deckController as CardBrowserDeckSelectionController)
+                .initializeBrowser(launchDeckId: widget.launchDeckId);
+          }
         }
         _selectedBrowserDeckId =
             await (deckController as CardBrowserDeckSelectionController)
@@ -345,6 +366,10 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
       }
       final snapshot = await widget.controller.load();
       if (!mounted || generation != _requestGeneration) return;
+      final launchPatch = projectBrowserLaunchState(widget.launchOption);
+      if (launchPatch.searchTerms case BrowserLaunchAssigned(:final value)) {
+        _searchController.text = value;
+      }
       setState(() {
         _snapshot = snapshot;
         _loadState = _BrowserLoadState.loaded;

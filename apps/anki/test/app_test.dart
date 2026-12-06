@@ -7,7 +7,10 @@ import 'dart:io';
 import 'dart:async';
 
 import 'package:anki_dart/profile_onboarding.dart';
+import 'package:anki_dart/anki_dart.dart'
+    show BrowserLaunchDeepLink, BrowserLaunchScrollToCard;
 import 'package:anki_app/app.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -292,6 +295,36 @@ void main() {
     startup.firstRun.complete(true);
     await tester.pump();
     expect(tester.takeException(), isNull);
+  });
+
+  test('app browser launch request keeps mapped source precedence', () {
+    final request = AppBrowserLaunchRequest.fromInput(
+      deepLinkUri: 'anki://browser?search=from-link',
+      searchQueryJs: 'from-js',
+      allDecks: true,
+      cardId: 41,
+      actionIsProcessText: true,
+      processTextSearch: 'from-text',
+      launchDeckId: Int64(7),
+    );
+
+    expect(request!.option, const BrowserLaunchDeepLink('from-link'));
+    expect(request.launchDeckId, Int64(7));
+    expect(
+      AppBrowserLaunchRequest.tryDeserialize(request.serialize())!.option,
+      const BrowserLaunchDeepLink('from-link'),
+    );
+  });
+
+  test('app browser launch request restores a card scroll target exactly', () {
+    final request = AppBrowserLaunchRequest.fromInput(
+      cardId: 9223372036854775807,
+    );
+
+    expect(
+      AppBrowserLaunchRequest.tryDeserialize(request!.serialize())!.option,
+      const BrowserLaunchScrollToCard(9223372036854775807),
+    );
   });
 
   test('Flutter UI keeps its dependency on the separate pure Dart package', () {

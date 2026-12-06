@@ -44,6 +44,7 @@ final class CollectionCardBrowserController
         CardBrowserSearchHistoryDisplayController,
         CardBrowserSearchFilterOptionsController,
         CardBrowserDeckSelectionController,
+        CardBrowserLaunchRequestController,
         CardBrowserPreviewController {
   CollectionCardBrowserController(
     this.collections, {
@@ -98,6 +99,8 @@ final class CollectionCardBrowserController
   bool _noteUpdateUndoPending = false;
   Int64 _selectedBrowserDeckId = Int64.ZERO;
   Int64? _launchDeckId;
+  BrowserLaunchOption? _launchOption;
+  int? _launchCardIdToBeScrolledTo;
   bool _launchIntentConsumed = true;
   bool _browserDeckInitialized = false;
   static final BigInt _allDecksLastId = BigInt.from(-1);
@@ -122,7 +125,23 @@ final class CollectionCardBrowserController
 
   @override
   Future<void> initializeBrowser({required Int64? launchDeckId}) async {
+    await initializeBrowserLaunchRequest(
+      launchDeckId: launchDeckId,
+      launchOption: null,
+    );
+  }
+
+  @override
+  int? get launchCardIdToBeScrolledTo => _launchCardIdToBeScrolledTo;
+
+  @override
+  Future<void> initializeBrowserLaunchRequest({
+    required Int64? launchDeckId,
+    required BrowserLaunchOption? launchOption,
+  }) async {
     _launchDeckId = launchDeckId;
+    _launchOption = launchOption;
+    _launchCardIdToBeScrolledTo = null;
     _launchIntentConsumed = false;
     _browserDeckInitialized = false;
   }
@@ -209,11 +228,39 @@ final class CollectionCardBrowserController
       allDecksId: _allDecksLastId,
       currentRequest: _activeRequest,
     );
-    _query = updatePlan.updatedRequest.query;
-    _activeRequest = updatePlan.updatedRequest;
+    final launchPatch = projectBrowserLaunchState(_launchOption);
+    _query = switch (launchPatch.searchTerms) {
+      BrowserLaunchAssigned(:final value) => value,
+      BrowserLaunchUnchanged() => updatePlan.updatedRequest.query,
+    };
+    _activeRequest = BrowserSearchRequest(
+      query: _query,
+      filters: updatePlan.updatedRequest.filters,
+    );
+    switch (launchPatch.allDecks) {
+      case BrowserLaunchAssigned(value: true):
+        _selectedBrowserDeckId = Int64.ZERO;
+        _activeRequest = _withDeckFilters(_activeRequest, const []);
+      case BrowserLaunchAssigned(value: false):
+        if (plan.selectedDeck is BrowserAllDecksSelection) {
+          final selectedDeck = selectionFor(currentDeck.id);
+          _selectedBrowserDeckId = Int64.parseInt(selectedDeck.id.toString());
+          _activeRequest = _withDeckFilters(_activeRequest, [
+            BrowserDeckNameId(name: selectedDeck.name, id: selectedDeck.id),
+          ]);
+        }
+      case BrowserLaunchUnchanged<bool>():
+        break;
+    }
+    _launchCardIdToBeScrolledTo = switch (launchPatch.cardIdToBeScrolledTo) {
+      BrowserLaunchAssigned(:final value) => value,
+      BrowserLaunchUnchanged() => null,
+    };
     await _preferences.setString(
       _lastDeckIdKey,
-      updatePlan.lastDeckId.toString(),
+      _selectedBrowserDeckId == Int64.ZERO
+          ? _allDecksLastId.toString()
+          : _selectedBrowserDeckId.toString(),
     );
     _browserDeckInitialized = true;
   }
@@ -2005,5 +2052,19 @@ Node _browserSearchPlanNode(BrowserSearchNodePlan plan) => switch (plan) {
     }),
   ),
 };
+
+BrowserSearchRequest _withDeckFilters(
+  BrowserSearchRequest request,
+  List<BrowserDeckNameId> decks,
+) => BrowserSearchRequest(
+  query: request.query,
+  filters: BrowserSearchFilters(
+    decks: decks,
+    flags: request.filters.flags,
+    tags: request.filters.tags,
+    noteTypes: request.filters.noteTypes,
+    cardStateCodes: request.filters.cardStateCodes,
+  ),
+);
 
 Int64 _toInt64(Object id) => Int64.parseInt(id.toString());

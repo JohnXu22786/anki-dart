@@ -1489,6 +1489,9 @@ final class _CollectionReviewScheduler
     final storage = _storage;
     final pending = _pendingReviewerSuspensions[currentCardId];
     List<Int64>? flushedPendingCardIds;
+    var queueResetForCurrentCard = _queueWasResetAfterCurrentCard(
+      currentCardId,
+    );
     if (pending != null) {
       await storage.flushPendingWrites();
       _clearPendingReviewerWriteRetries();
@@ -1497,12 +1500,26 @@ final class _CollectionReviewScheduler
         requestedCardIds: cardIds,
         pendingCardIds: pending,
       )) {
+        if (queueResetForCurrentCard) {
+          _queueResumeSuccessorIds = [
+            for (final successorId in _queueResumeSuccessorIds)
+              if (!pending.contains(successorId)) successorId,
+          ];
+        } else {
+          _resetQueueAfterCurrentCard(
+            currentCardId,
+            removedCardIds: pending.toSet(),
+          );
+        }
+        _lastState = null;
+        return;
+      }
+      if (!queueResetForCurrentCard) {
         _resetQueueAfterCurrentCard(
           currentCardId,
           removedCardIds: pending.toSet(),
         );
-        _lastState = null;
-        return;
+        queueResetForCurrentCard = true;
       }
     }
     final before = <models.Card>[];
@@ -1571,14 +1588,23 @@ final class _CollectionReviewScheduler
       }
       Error.throwWithStackTrace(error, stackTrace);
     }
-    if (reviewerSuspensionQueueNeedsRefresh(
-      operationChanged: changed,
-      pendingWriteFlushed: flushedPendingCardIds != null,
-    )) {
-      _resetQueueAfterCurrentCard(
-        currentCardId,
-        removedCardIds: {...?flushedPendingCardIds, if (changed) ...cardIds},
-      );
+    if (queueResetForCurrentCard ||
+        reviewerSuspensionQueueNeedsRefresh(
+          operationChanged: changed,
+          pendingWriteFlushed: flushedPendingCardIds != null,
+        )) {
+      final removedCardIds = {...?flushedPendingCardIds, ...cardIds};
+      if (queueResetForCurrentCard) {
+        _queueResumeSuccessorIds = [
+          for (final successorId in _queueResumeSuccessorIds)
+            if (!removedCardIds.contains(successorId)) successorId,
+        ];
+      } else {
+        _resetQueueAfterCurrentCard(
+          currentCardId,
+          removedCardIds: removedCardIds,
+        );
+      }
       _lastState = null;
     }
   }
@@ -1609,6 +1635,9 @@ final class _CollectionReviewScheduler
     _cards = const [];
     _nextIndex = 0;
   }
+
+  bool _queueWasResetAfterCurrentCard(Int64 cardId) =>
+      _queue == null && _cards.isEmpty && _queueResumeCardId == cardId;
 
   void _resetQueueAfterHistoryChange(Int64 currentCardId) {
     final oldIndex = _cards.indexWhere((card) => card.id == currentCardId);

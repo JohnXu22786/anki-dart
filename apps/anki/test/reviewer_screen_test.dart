@@ -207,10 +207,11 @@ void main() {
         'anki-reviewer-write-retry-',
       );
       var failNextFlush = false;
+      late sqlite.Database database;
       final runtime = CollectionRuntime(
         locationForProfile: (_) async => '${directory.path}/collection.anki2',
         createDriver: () async => CollectionSqliteDriver(
-          openDatabase: (location) => sqlite.sqlite3.open(location),
+          openDatabase: (location) => database = sqlite.sqlite3.open(location),
           flush: () {
             if (failNextFlush) {
               failNextFlush = false;
@@ -240,6 +241,28 @@ void main() {
           templateIdx: 0,
           deckId: Int64.ONE,
           due: 0,
+        ),
+      );
+      final siblingCardId = await storage.addCard(
+        backend.Card.newCard(
+          noteId: note.id,
+          templateIdx: 0,
+          deckId: Int64.ONE,
+          due: 1,
+        ),
+      );
+      final otherNote =
+          backend.Note.newNote(basic, randomU64: () => BigInt.from(2))
+            ..setField(0, 'Other question')
+            ..setField(1, 'Other answer');
+      otherNote.prepareForUpdate(basic, normalizeText: false);
+      await storage.addNote(otherNote);
+      final successorCardId = await storage.addCard(
+        backend.Card.newCard(
+          noteId: otherNote.id,
+          templateIdx: 0,
+          deckId: Int64.ONE,
+          due: 2,
         ),
       );
       final controller = CollectionReviewerSessionController(
@@ -281,15 +304,37 @@ void main() {
       expect(controller.current?.schedulingSnapshot, cardId);
 
       await controller.setFlag(PreviewerFlag.blue);
-      await controller.suspendCard();
+      database.execute('''
+        CREATE TRIGGER fail_sibling_suspend
+        BEFORE UPDATE ON cards
+        WHEN OLD.id = ${siblingCardId.toInt()}
+        BEGIN SELECT RAISE(ABORT, 'sibling suspend failed'); END
+      ''');
+      await controller.suspendNote();
+      expect(controller.error, isNotNull);
+      expect(controller.current?.schedulingSnapshot, cardId);
+      expect(
+        (await storage.getCard(cardId))!.queue,
+        backend.CardQueue.suspended,
+      );
+      expect(
+        (await storage.getCard(siblingCardId))!.queue,
+        isNot(backend.CardQueue.suspended),
+      );
+      database.execute('DROP TRIGGER fail_sibling_suspend');
+      await controller.suspendNote();
 
       expect(
-        controller.current,
-        isNull,
+        controller.current?.schedulingSnapshot,
+        successorCardId,
         reason: 'a successful flag write must not discard suspension queue reconciliation',
       );
       expect(
         (await storage.getCard(cardId))!.queue,
+        backend.CardQueue.suspended,
+      );
+      expect(
+        (await storage.getCard(siblingCardId))!.queue,
         backend.CardQueue.suspended,
       );
     },

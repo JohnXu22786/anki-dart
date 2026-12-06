@@ -33,6 +33,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'l10n/app_localizations.dart';
 import 'deck_picker_export_dialog.dart';
 import 'text_export_delivery.dart';
+import 'import_file.dart';
 import 'text_export_ready_dialog.dart';
 import 'note_editor_screen.dart';
 import 'deck_description_editor.dart';
@@ -184,6 +185,17 @@ abstract interface class DeckPickerExactStudyProvider {
 /// Platform-neutral export request route; the host owns export execution.
 abstract interface class DeckPickerExportDeckProvider {
   Future<TextExportArtifact> exportDeck(DeckPickerExportDeckRequest request);
+}
+
+/// Backend adapter for a platform-selected file. The host owns import
+/// execution and returns a user-safe summary without exposing credentials or
+/// platform URI details to the shared UI.
+abstract interface class DeckPickerImportProvider {
+  bool get canImportFiles;
+  Future<String> importFile(
+    ImportFile file, {
+    void Function(ImportProgress progress)? onProgress,
+  });
 }
 
 /// Optional exact-ID route for Deck Picker rename, including validation used
@@ -568,12 +580,14 @@ final class DeckPickerScreen extends StatefulWidget {
   const DeckPickerScreen({
     required this.repository,
     this.exportDelivery = const PlatformTextExportDelivery(),
+    this.importFilePicker = const PlatformImportFilePicker(),
     this.onClose,
     this.onBrowseCards,
     super.key,
   });
   final DeckPickerRepository repository;
   final TextExportDelivery exportDelivery;
+  final ImportFilePicker importFilePicker;
   final VoidCallback? onClose;
   final ValueChanged<Int64>? onBrowseCards;
   @override
@@ -1070,7 +1084,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.end,
     children: [
-      _AddAction(label: s.importDeck, onPressed: _showImportUnavailable),
+      _AddAction(label: s.importDeck, onPressed: _importDeck),
       const SizedBox(height: 8),
       _AddAction(
         label: s.addSharedDeck,
@@ -2638,11 +2652,91 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     DeckPickerAction.deleteDeck,
   ];
 
-  void _showImportUnavailable() {
+  Future<void> _importDeck() async {
     setState(() => _showAddActions = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(AppLocalizations.of(context)!.importUnavailable)),
-    );
+    final strings = AppLocalizations.of(context)!;
+    final repository = widget.repository;
+    if (repository is! DeckPickerImportProvider) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.importUnavailable)));
+      return;
+    }
+    final importer = repository as DeckPickerImportProvider;
+    if (!importer.canImportFiles) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.importUnavailable)));
+      return;
+    }
+
+    try {
+      final file = await widget.importFilePicker.pickImportFile();
+      if (!mounted || file == null) return;
+      final progressValue = ValueNotifier<ImportProgress?>(null);
+      final progress = showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => PopScope(
+          canPop: false,
+          child: AlertDialog(
+            content: ValueListenableBuilder<ImportProgress?>(
+              valueListenable: progressValue,
+              builder: (context, progress, _) => Row(
+                children: [
+                  SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: LinearProgressIndicator(value: progress?.fraction),
+                  ),
+                  const SizedBox(width: 20),
+                  Expanded(child: Text(strings.importInProgress)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      try {
+        final summary = await importer.importFile(
+          file,
+          onProgress: (value) => progressValue.value = value,
+        );
+        if (!mounted) return;
+        Navigator.of(context).pop();
+        await progress;
+        if (!mounted) return;
+        _reload();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(strings.importComplete(summary))),
+        );
+      } on Object {
+        if (!mounted) return;
+        Navigator.of(context).pop();
+        await progress;
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(strings.importFailed),
+            action: SnackBarAction(
+              label: strings.importRetry,
+              onPressed: () => unawaited(_importDeck()),
+            ),
+          ),
+        );
+      } finally {
+        progressValue.dispose();
+      }
+    } on Object {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(strings.importFailed),
+          action: SnackBarAction(
+            label: strings.importRetry,
+            onPressed: () => unawaited(_importDeck()),
+          ),
+        ),
+      );
+    }
   }
 
   String _actionLabel(DeckPickerAction a, AppLocalizations s) => switch (a) {

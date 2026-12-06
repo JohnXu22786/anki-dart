@@ -995,6 +995,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'Import is unavailable until the collection import service is connected.';
 
   @override
+  String get importInProgress => 'Importing file…';
+
+  @override
+  String importComplete(String summary) {
+    return 'Import complete: $summary';
+  }
+
+  @override
+  String get importFailed =>
+      'The file could not be imported. Check the file and try again.';
+
+  @override
+  String get importRetry => 'Choose file again';
+
+  @override
   String get exportReadyTitle => 'Export ready';
 
   @override

@@ -51,6 +51,7 @@ import 'deck_picker_screen.dart';
 import 'reviewer_session_controller.dart';
 import 'note_editor_screen.dart';
 import 'text_export_delivery.dart';
+import 'import_file.dart';
 
 Int64 _customStudyDeckId(DeckPickerDeck deck) =>
     deck.exactId ??
@@ -82,6 +83,7 @@ final class CollectionDeckPickerRepository
         DeckPickerExactBrowseDeckProvider,
         DeckPickerExactStudyProvider,
         DeckPickerExportDeckProvider,
+        DeckPickerImportProvider,
         DeckPickerRenameProvider,
         DeckPickerCreateSubdeckProvider,
         DeckPickerDeleteProvider,
@@ -108,6 +110,7 @@ final class CollectionDeckPickerRepository
   const CollectionDeckPickerRepository(
     this.collections, {
     this.exportDeckHandler,
+    this.importFileHandler,
   });
 
   final CollectionRuntime collections;
@@ -115,6 +118,28 @@ final class CollectionDeckPickerRepository
     DeckPickerExportDeckRequest request,
   )?
   exportDeckHandler;
+  final Future<String> Function(
+    ImportFile file, {
+    void Function(ImportProgress progress)? onProgress,
+  })?
+  importFileHandler;
+
+  @override
+  bool get canImportFiles => importFileHandler != null;
+
+  @override
+  Future<String> importFile(
+    ImportFile file, {
+    void Function(ImportProgress progress)? onProgress,
+  }) {
+    final handler = importFileHandler;
+    if (handler == null) {
+      return Future.error(
+        UnsupportedError('Collection import service is not configured.'),
+      );
+    }
+    return handler(file, onProgress: onProgress);
+  }
 
   @override
   int get currentCollectionDay =>

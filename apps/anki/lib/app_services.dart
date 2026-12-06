@@ -21,8 +21,10 @@ import 'deck_picker_repository.dart';
 import 'collection_text_export.dart';
 import 'profile_manager.dart';
 import 'text_export_delivery.dart';
+import 'import_file.dart';
 
 export 'app_contracts.dart';
+export 'import_file.dart' show ImportFile, ImportFileKind, ImportProgress;
 
 /// Startup and profile boundaries implemented by the platform/backend host.
 ///
@@ -36,6 +38,11 @@ final class AppServices {
     DeckPickerRepository? deckPicker,
     Future<TextExportArtifact> Function(DeckPickerExportDeckRequest request)?
     exportDeck,
+    Future<String> Function(
+      ImportFile file, {
+      void Function(ImportProgress progress)? onProgress,
+    })?
+    importFile,
     TextExportDelivery? exportDelivery,
     CardBrowserController? cardBrowser,
     AppRouteRequestSource? routeRequests,
@@ -52,6 +59,7 @@ final class AppServices {
                    exportDeckHandler:
                        exportDeck ??
                        ((request) => _generateTextExport(collections, request)),
+                   importFileHandler: importFile,
                  )),
        cardBrowser =
            cardBrowser ??

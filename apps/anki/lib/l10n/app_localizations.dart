@@ -1777,6 +1777,30 @@ abstract class AppLocalizations {
   /// **'Import is unavailable until the collection import service is connected.'**
   String get importUnavailable;
 
+  /// No description provided for @importInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Importing file…'**
+  String get importInProgress;
+
+  /// No description provided for @importComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Import complete: {summary}'**
+  String importComplete(String summary);
+
+  /// No description provided for @importFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The file could not be imported. Check the file and try again.'**
+  String get importFailed;
+
+  /// No description provided for @importRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose file again'**
+  String get importRetry;
+
   /// No description provided for @exportReadyTitle.
   ///
   /// In en, this message translates to:

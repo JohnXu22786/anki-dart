@@ -613,6 +613,18 @@ final class CollectionDeckPickerRepository
           : defaults.graduatingIntervalEasy.toDouble(),
       defaultGraduatingIntervalGood: defaults.graduatingIntervalGood,
       defaultGraduatingIntervalEasy: defaults.graduatingIntervalEasy,
+      buryNew: config.inner.hasBuryNew()
+          ? config.inner.buryNew
+          : defaults.buryNew,
+      buryReviews: config.inner.hasBuryReviews()
+          ? config.inner.buryReviews
+          : defaults.buryReviews,
+      buryInterdayLearning: config.inner.hasBuryInterdayLearning()
+          ? config.inner.buryInterdayLearning
+          : defaults.buryInterdayLearning,
+      defaultBuryNew: defaults.buryNew,
+      defaultBuryReviews: defaults.buryReviews,
+      defaultBuryInterdayLearning: defaults.buryInterdayLearning,
       deckDesiredRetention: normal.hasDesiredRetention()
           ? normal.desiredRetention
           : null,
@@ -809,6 +821,9 @@ final class CollectionDeckPickerRepository
     int? newCardInsertOrder,
     int? graduatingIntervalGood,
     int? graduatingIntervalEasy,
+    bool? buryNew,
+    bool? buryReviews,
+    bool? buryInterdayLearning,
     required void Function(FsrsTrainingProgress progress) onProgress,
     required bool Function() shouldAbort,
   }) async {
@@ -835,6 +850,9 @@ final class CollectionDeckPickerRepository
       newCardInsertOrder: newCardInsertOrder,
       graduatingIntervalGood: graduatingIntervalGood,
       graduatingIntervalEasy: graduatingIntervalEasy,
+      buryNew: buryNew,
+      buryReviews: buryReviews,
+      buryInterdayLearning: buryInterdayLearning,
       onProgress: onProgress,
       shouldAbort: shouldAbort,
     );
@@ -857,6 +875,9 @@ final class CollectionDeckPickerRepository
     int? newCardInsertOrder,
     int? graduatingIntervalGood,
     int? graduatingIntervalEasy,
+    bool? buryNew,
+    bool? buryReviews,
+    bool? buryInterdayLearning,
   }) => _storage.updateDeckOptions(
     deck.exactId ?? Int64(deck.id),
     newPerDay: newPerDay,
@@ -877,6 +898,9 @@ final class CollectionDeckPickerRepository
     newCardInsertOrder: newCardInsertOrder,
     graduatingIntervalGood: graduatingIntervalGood,
     graduatingIntervalEasy: graduatingIntervalEasy,
+    buryNew: buryNew,
+    buryReviews: buryReviews,
+    buryInterdayLearning: buryInterdayLearning,
   );
 
   @override

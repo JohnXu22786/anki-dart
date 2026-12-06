@@ -46,6 +46,12 @@ final class DeckOptionsValues {
     this.graduatingIntervalEasy = 4,
     this.defaultGraduatingIntervalGood = 1,
     this.defaultGraduatingIntervalEasy = 4,
+    this.buryNew = false,
+    this.buryReviews = false,
+    this.buryInterdayLearning = false,
+    this.defaultBuryNew = false,
+    this.defaultBuryReviews = false,
+    this.defaultBuryInterdayLearning = false,
   });
 
   final int newPerDay;
@@ -67,6 +73,12 @@ final class DeckOptionsValues {
   final double graduatingIntervalEasy;
   final int defaultGraduatingIntervalGood;
   final int defaultGraduatingIntervalEasy;
+  final bool buryNew;
+  final bool buryReviews;
+  final bool buryInterdayLearning;
+  final bool defaultBuryNew;
+  final bool defaultBuryReviews;
+  final bool defaultBuryInterdayLearning;
 }
 
 final class DeckAutoAdvanceOptions {
@@ -100,6 +112,9 @@ typedef DeckOptionsSaveAndOptimize = Future<void> Function(
   int? newCardInsertOrder,
   int? graduatingIntervalGood,
   int? graduatingIntervalEasy,
+  bool? buryNew,
+  bool? buryReviews,
+  bool? buryInterdayLearning,
   required void Function(FsrsTrainingProgress progress) onProgress,
   required bool Function() shouldAbort,
 });
@@ -136,6 +151,12 @@ final class DeckOptionsEditor extends StatefulWidget {
     this.initialGraduatingIntervalEasy = 4,
     this.initialDefaultGraduatingIntervalGood = 1,
     this.initialDefaultGraduatingIntervalEasy = 4,
+    this.initialBuryNew = false,
+    this.initialBuryReviews = false,
+    this.initialBuryInterdayLearning = false,
+    this.initialDefaultBuryNew = false,
+    this.initialDefaultBuryReviews = false,
+    this.initialDefaultBuryInterdayLearning = false,
     this.onFsrsHealthCheckChanged,
     this.fsrsSimulatorRequest,
     this.onSimulateFsrsReview,
@@ -163,6 +184,9 @@ final class DeckOptionsEditor extends StatefulWidget {
     int? newCardInsertOrder,
     int? graduatingIntervalGood,
     int? graduatingIntervalEasy,
+    bool? buryNew,
+    bool? buryReviews,
+    bool? buryInterdayLearning,
   })
   onSave;
   final DeckOptionsSaveAndOptimize? onSaveAndOptimize;
@@ -203,6 +227,12 @@ final class DeckOptionsEditor extends StatefulWidget {
   final double initialGraduatingIntervalEasy;
   final int initialDefaultGraduatingIntervalGood;
   final int initialDefaultGraduatingIntervalEasy;
+  final bool initialBuryNew;
+  final bool initialBuryReviews;
+  final bool initialBuryInterdayLearning;
+  final bool initialDefaultBuryNew;
+  final bool initialDefaultBuryReviews;
+  final bool initialDefaultBuryInterdayLearning;
   final Future<void> Function(bool enabled)? onFsrsHealthCheckChanged;
   final SimulateFsrsReviewRequest? fsrsSimulatorRequest;
   final FsrsReviewSimulator? onSimulateFsrsReview;
@@ -238,6 +268,12 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       .toInt();
   late int _newCardInsertOrder = widget.initialNewCardInsertOrder;
   late int _savedNewCardInsertOrder = _newCardInsertOrder;
+  late bool _buryNew = widget.initialBuryNew;
+  late bool _buryReviews = widget.initialBuryReviews;
+  late bool _buryInterdayLearning = widget.initialBuryInterdayLearning;
+  late bool _savedBuryNew = _buryNew;
+  late bool _savedBuryReviews = _buryReviews;
+  late bool _savedBuryInterdayLearning = _buryInterdayLearning;
   late final TextEditingController _questionSeconds = TextEditingController(
     text: _formatSeconds(widget.initialAutoAdvance.secondsToShowQuestion),
   );
@@ -449,7 +485,10 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           _savedGraduatingIntervalGood ||
       int.tryParse(_graduatingIntervalEasy.text) !=
           _savedGraduatingIntervalEasy ||
-      _newCardInsertOrder != _savedNewCardInsertOrder;
+      _newCardInsertOrder != _savedNewCardInsertOrder ||
+      _buryNew != _savedBuryNew ||
+      _buryReviews != _savedBuryReviews ||
+      _buryInterdayLearning != _savedBuryInterdayLearning;
 
   static bool _sameEasyDays(List<double> a, List<double> b) =>
       a.length == b.length &&
@@ -930,6 +969,12 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                   graduatingIntervalEasy != _savedGraduatingIntervalEasy
               ? graduatingIntervalEasy
               : null,
+          buryNew: _buryNew != _savedBuryNew ? _buryNew : null,
+          buryReviews: _buryReviews != _savedBuryReviews ? _buryReviews : null,
+          buryInterdayLearning:
+              _buryInterdayLearning != _savedBuryInterdayLearning
+              ? _buryInterdayLearning
+              : null,
           onProgress: (progress) {
             if (!mounted || _cancelOptimizationRequested) return;
             setState(() => _optimizationProgress = progress);
@@ -972,6 +1017,12 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                 graduatingIntervalEasy != _savedGraduatingIntervalEasy
             ? graduatingIntervalEasy
             : null,
+        buryNew: _buryNew != _savedBuryNew ? _buryNew : null,
+        buryReviews: _buryReviews != _savedBuryReviews ? _buryReviews : null,
+        buryInterdayLearning:
+            _buryInterdayLearning != _savedBuryInterdayLearning
+            ? _buryInterdayLearning
+            : null,
       );
       List<double>? persistedFsrsParameters;
       var fsrsReloadFailed = false;
@@ -1008,6 +1059,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
             _savedGraduatingIntervalEasy = graduatingIntervalEasy!;
           }
           _savedNewCardInsertOrder = _newCardInsertOrder;
+          _savedBuryNew = _buryNew;
+          _savedBuryReviews = _buryReviews;
+          _savedBuryInterdayLearning = _buryInterdayLearning;
           _savedAutoAdvance = autoAdvance;
           _fsrsReschedule = false;
           if (savingFsrsParamSearch) {
@@ -1918,6 +1972,64 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(strings.deckOptionsNewCardOrderRandomWarning),
                   ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        strings.deckOptionsBurySiblingsTitle,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('deck-bury-options-revert'),
+                      tooltip: strings.deckOptionsBurySiblingsRevert,
+                      onPressed: _saving || _optimizing
+                          ? null
+                          : () => setState(() {
+                              _buryNew = widget.initialDefaultBuryNew;
+                              _buryReviews = widget.initialDefaultBuryReviews;
+                              _buryInterdayLearning =
+                                  widget.initialDefaultBuryInterdayLearning;
+                            }),
+                      icon: const Icon(Icons.restart_alt),
+                    ),
+                  ],
+                ),
+                Text(strings.deckOptionsBurySiblingsDescription),
+                SwitchListTile(
+                  key: const ValueKey('deck-bury-new'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(strings.deckOptionsBuryNew),
+                  subtitle: Text(strings.deckOptionsBuryNewDescription),
+                  value: _buryNew,
+                  onChanged: _saving || _optimizing
+                      ? null
+                      : (value) => setState(() => _buryNew = value),
+                ),
+                SwitchListTile(
+                  key: const ValueKey('deck-bury-reviews'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(strings.deckOptionsBuryReviews),
+                  subtitle: Text(strings.deckOptionsBuryReviewsDescription),
+                  value: _buryReviews,
+                  onChanged: _saving || _optimizing
+                      ? null
+                      : (value) => setState(() => _buryReviews = value),
+                ),
+                SwitchListTile(
+                  key: const ValueKey('deck-bury-interday-learning'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(strings.deckOptionsBuryInterdayLearning),
+                  subtitle: Text(
+                    strings.deckOptionsBuryInterdayLearningDescription,
+                  ),
+                  value: _buryInterdayLearning,
+                  onChanged: _saving || _optimizing
+                      ? null
+                      : (value) =>
+                            setState(() => _buryInterdayLearning = value),
+                ),
                 const SizedBox(height: 16),
                 Text(
                   strings.deckOptionsEasyDaysTitle,

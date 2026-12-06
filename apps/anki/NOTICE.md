@@ -170,3 +170,12 @@ Its behavior follows the pinned `NewOptions.svelte`, `SpinBoxRow.svelte`, and
 hashes are recorded in `ANKI_CORE_SOURCE.sha256`. Anki Core is
 AGPL-3.0-or-later. The Dart behavior and English UI copy are independently
 authored; no upstream implementation or localized strings were copied.
+
+The shared Deck Options editor's sibling bury switches adapt the selected
+preset fields from Anki Core's `BuryOptions.svelte`, `DeckOptionsPage.svelte`,
+`proto/anki/deck_config.proto`, and `rslib/src/deckconfig/mod.rs` at pinned
+commit `e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Their SHA-256 hashes are
+recorded in `ANKI_CORE_SOURCE.sha256`. Anki Core is AGPL-3.0-or-later. The Dart
+behavior and English UI copy are independently authored; no upstream
+implementation or localized strings were copied. The app remains
+AGPL-3.0-or-later and root `COPYING` is unchanged.

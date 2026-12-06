@@ -116,7 +116,7 @@ void main() {
     expect(find.text('3'), findsOneWidget);
   });
 
-  testWidgets('Import action explains that the collection service is pending', (
+  testWidgets('unavailable collection actions are not offered', (
     tester,
   ) async {
     final repository = _DeckRepository([
@@ -125,17 +125,16 @@ void main() {
     await tester.pumpWidget(_app(repository));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
+    await tester.tap(find.byTooltip('More actions for Default'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Import'));
+    expect(find.text('Create shortcut'), findsNothing);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    expect(
-      find.text(
-        'Import is unavailable until the collection import service is connected.',
-      ),
-      findsOneWidget,
-    );
+    await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
+    await tester.pumpAndSettle();
+    expect(find.text('Import'), findsNothing);
+    expect(find.text('Add shared deck'), findsNothing);
     expect(repository.actions, isEmpty);
   });
 

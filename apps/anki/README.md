@@ -48,7 +48,10 @@ directory and bundled SQLite; Web uses the `sqlite3.wasm` asset and an
 IndexedDB-backed virtual file system. The stable location is derived from the
 profile ID, not its editable display name. Closing or switching profiles
 flushes and closes the prior connection without deleting its database. The
-Web IndexedDB driver is experimental and does not guarantee crash durability.
+default lifecycle coordinator flushes committed writes when the app becomes
+inactive, hidden, paused, or detached; a failed flush is reported by the shell
+and retried on the next lifecycle event. The Web IndexedDB driver is
+experimental and does not guarantee crash durability.
 Collection schema opening and first-create callbacks follow Anki Core's
 pinned `rslib/src/storage/sqlite.rs`; the app supplies localized default names
 and timezone/ID callbacks to the schema and SQLite packages. The default

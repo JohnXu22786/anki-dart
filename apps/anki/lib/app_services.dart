@@ -10,6 +10,7 @@ import 'package:anki_dart/anki_dart.dart'
     show BrowserColumn, BrowserRowId, BrowserSavedSearch, BrowserSortType;
 import 'package:anki_dart/deck_picker.dart'
     show DeckPickerExportDeckRequest, DeckPickerExportFormat;
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 
 import 'app_contracts.dart';
 import 'card_browser_screen.dart';
@@ -65,7 +66,10 @@ final class AppServices {
        exportDelivery = exportDelivery ?? const PlatformTextExportDelivery(),
        routeRequests = routeRequests ?? const NoAppRouteRequestSource(),
        lifecycleCoordinator =
-           lifecycleCoordinator ?? const NoAppLifecycleCoordinator();
+           lifecycleCoordinator ??
+           (collections == null
+               ? const NoAppLifecycleCoordinator()
+               : CollectionAppLifecycleCoordinator(collections));
 
   final StartupService startup;
   final ProfileRepository profiles;
@@ -160,6 +164,37 @@ final class UnavailableCardBrowserController implements CardBrowserController {
     CardBrowserBulkAction action,
     List<BrowserRowId> selectedRows,
   ) => Future.error(_unavailable);
+}
+
+/// Flushes committed collection writes when the app leaves the foreground.
+/// A failed flush remains pending and is retried on the next lifecycle event.
+final class CollectionAppLifecycleCoordinator
+    implements AppLifecycleCoordinator {
+  CollectionAppLifecycleCoordinator(this._collections);
+
+  final CollectionRuntime _collections;
+  bool _flushPending = false;
+
+  @override
+  Future<void> onLifecycleStateChanged(AppLifecycleState state) async {
+    final shouldFlush = switch (state) {
+      AppLifecycleState.inactive ||
+      AppLifecycleState.hidden ||
+      AppLifecycleState.paused ||
+      AppLifecycleState.detached => true,
+      AppLifecycleState.resumed => _flushPending,
+    };
+    if (!shouldFlush) return;
+    final storage = _collections.storage;
+    if (storage == null || !_collections.isInitialized) return;
+    try {
+      await storage.flushPendingWrites();
+      _flushPending = false;
+    } catch (_) {
+      _flushPending = true;
+      rethrow;
+    }
+  }
 }
 
 final _unconfiguredCollections = CollectionRuntime(

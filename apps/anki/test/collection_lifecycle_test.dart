@@ -275,6 +275,36 @@ void main() {
     },
   );
 
+  testWidgets(
+    'default lifecycle handling flushes and retries collection writes',
+    (tester) async {
+      final events = <String>[];
+      var failFlush = false;
+      final services = _services(
+        directory,
+        store,
+        events: events,
+        flushFailure: () =>
+            failFlush ? StateError('lifecycle flush failed') : null,
+      );
+      await tester.pumpWidget(AppRouter(services: services));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Set up Anki'));
+      await tester.pumpAndSettle();
+      events.clear();
+
+      failFlush = true;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pumpAndSettle();
+      expect(events, ['flush:default']);
+
+      failFlush = false;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(events, ['flush:default', 'flush:default']);
+    },
+  );
+
   testWidgets('creation failures retry and invalid collection bytes survive', (
     tester,
   ) async {
@@ -361,6 +391,7 @@ AppServices _services(
   _MemoryStore store, {
   List<String>? events,
   AppRouteRequestSource? routeRequests,
+  Object? Function()? flushFailure,
 }) {
   final profiles = SharedProfileRuntime(store);
   return AppServices(
@@ -381,6 +412,8 @@ AppServices _services(
           },
           flush: () {
             events?.add('flush:${openedPath.split('/').last.split('.').first}');
+            final error = flushFailure?.call();
+            if (error != null) throw error;
           },
         );
       },

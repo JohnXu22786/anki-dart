@@ -4,6 +4,7 @@
  */
 
 import 'package:anki_dart/anki_dart.dart';
+import 'package:fixnum/fixnum.dart';
 
 /// One card prepared for the shared Card Browser preview surface.
 final class CardBrowserPreviewCard {
@@ -34,6 +35,15 @@ abstract interface class CardBrowserPreviewController {
   Future<CardBrowserPreviewSession> loadPreview({
     required List<BrowserRowId> selectedRows,
   });
+}
+
+/// Active-collection operations exposed by the Previewer for its current card.
+abstract interface class CardBrowserPreviewActions {
+  Future<bool> isMarked(BigInt cardId);
+  Future<PreviewerFlag> flagFor(BigInt cardId);
+  Future<void> toggleMark(BigInt cardId);
+  Future<void> setFlag(BigInt cardId, PreviewerFlag flag);
+  Future<Int64> resolveNoteIdForPreviewCard(BigInt cardId);
 }
 
 /// Injectable loader used by [CardBrowserPreviewController] implementations.

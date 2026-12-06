@@ -651,4 +651,50 @@ void main() {
       expect(preview.currentIndex, 0);
     },
   );
+
+  test(
+    'Previewer mark and flag actions persist on the exact 64-bit card',
+    () async {
+      final controller = CollectionCardBrowserController(
+        runtime,
+        preferences: preferences,
+      );
+      final exactCardId = Int64.parseInt('9007199254740997');
+      await storage.addOrUpdateCard(
+        models.Card.fromProto(
+          (await storage.getCard(cardIds.first))!.toProto()..id = exactCardId,
+        ),
+      );
+      final id = BigInt.parse(exactCardId.toString());
+      final exactNoteId = noteIds.first;
+      expect(await controller.resolveNoteIdForPreviewCard(id), exactNoteId);
+      expect(await controller.isMarked(id), isFalse);
+
+      await controller.toggleMark(id);
+      expect(await controller.isMarked(id), isTrue);
+      expect((await storage.getNote(exactNoteId))!.tags, contains('marked'));
+      expect(
+        (await storage.getNote(noteIds.last))!.tags,
+        isNot(contains('marked')),
+      );
+
+      await controller.setFlag(id, PreviewerFlag.purple);
+      expect(await controller.flagFor(id), PreviewerFlag.purple);
+      expect(
+        (await storage.getCard(exactCardId))!.flags,
+        PreviewerFlag.purple.code,
+      );
+      expect(
+        (await storage.getCard(cardIds.first))!.flags,
+        PreviewerFlag.none.code,
+      );
+
+      await controller.toggleMark(id);
+      expect(await controller.isMarked(id), isFalse);
+      await expectLater(
+        controller.setFlag(BigInt.from(999), PreviewerFlag.red),
+        throwsStateError,
+      );
+    },
+  );
 }

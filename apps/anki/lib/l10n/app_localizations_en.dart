@@ -468,7 +468,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deckOptionsTodayLimitsNotSaved =>
-      "The collection day changed while saving, so today's limits were not applied.";
+      'The collection day changed while saving, so today\'s limits were not applied.';
 
   @override
   String get deckOptionsFsrsDesiredRetention => 'Desired retention';
@@ -1394,6 +1394,43 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get browserPreviewRetry => 'Try again';
+
+  @override
+  String get browserPreviewMark => 'Toggle mark';
+
+  @override
+  String get browserPreviewFlag => 'Set flag';
+
+  @override
+  String get browserPreviewEdit => 'Edit note';
+
+  @override
+  String get browserPreviewActionFailed =>
+      'The preview action could not be completed.';
+
+  @override
+  String get browserPreviewFlagNone => 'No flag';
+
+  @override
+  String get browserPreviewFlagRed => 'Red flag';
+
+  @override
+  String get browserPreviewFlagOrange => 'Orange flag';
+
+  @override
+  String get browserPreviewFlagGreen => 'Green flag';
+
+  @override
+  String get browserPreviewFlagBlue => 'Blue flag';
+
+  @override
+  String get browserPreviewFlagPink => 'Pink flag';
+
+  @override
+  String get browserPreviewFlagTurquoise => 'Turquoise flag';
+
+  @override
+  String get browserPreviewFlagPurple => 'Purple flag';
 
   @override
   String get browserPreviewPrevious => 'Previous card';

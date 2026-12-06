@@ -46,6 +46,7 @@ final class CollectionCardBrowserController
         CardBrowserDeckSelectionController,
         CardBrowserLaunchRequestController,
         CardBrowserPreviewController,
+        CardBrowserPreviewActions,
         CardBrowserAdvancedSearchController {
   CollectionCardBrowserController(
     this.collections, {
@@ -1008,6 +1009,67 @@ final class CollectionCardBrowserController
   @override
   Future<void> preview(BrowserRowId rowId) =>
       loadPreview(selectedRows: _selectedRows).then((_) {});
+
+  @override
+  Future<bool> isMarked(BigInt cardId) async {
+    final card = await _storage.getCard(Int64.parseInt(cardId.toString()));
+    if (card == null) throw StateError('The preview card no longer exists.');
+    final note = await _storage.getNote(card.noteId);
+    if (note == null) throw StateError('The preview note no longer exists.');
+    return note.tags.any((tag) => tag.toLowerCase() == 'marked');
+  }
+
+  @override
+  Future<PreviewerFlag> flagFor(BigInt cardId) async {
+    final card = await _storage.getCard(Int64.parseInt(cardId.toString()));
+    if (card == null) throw StateError('The preview card no longer exists.');
+    return previewerCardFlag(() => card.flags);
+  }
+
+  @override
+  Future<void> toggleMark(BigInt cardId) async {
+    final storage = _storage;
+    final exactCardId = Int64.parseInt(cardId.toString());
+    final card = await storage.getCard(exactCardId);
+    if (card == null) throw StateError('The preview card no longer exists.');
+    final note = await storage.getNote(card.noteId);
+    if (note == null) throw StateError('The preview note no longer exists.');
+    final marked = note.tags.any((tag) => tag.toLowerCase() == 'marked');
+    if (marked) {
+      note.tags.removeWhere((tag) => tag.toLowerCase() == 'marked');
+    } else {
+      note.tags.add('marked');
+    }
+    await storage.updateExistingNote(note);
+  }
+
+  @override
+  Future<void> setFlag(BigInt cardId, PreviewerFlag flag) async {
+    final storage = _storage;
+    final exactCardId = Int64.parseInt(cardId.toString());
+    await storage.runUndoableCollectionOperation(
+      operation: CollectionUndoOperation.custom,
+      label: 'Set Card Flag',
+      apply: () async {
+        final card = await storage.getCard(exactCardId);
+        if (card == null) {
+          throw StateError('The preview card no longer exists.');
+        }
+        await storage.updateCard(
+          models.Card.fromProto(card.toProto()..flags = flag.code),
+        );
+      },
+    );
+  }
+
+  @override
+  Future<Int64> resolveNoteIdForPreviewCard(BigInt cardId) async {
+    final card = await _storage.getCard(Int64.parseInt(cardId.toString()));
+    if (card == null || await _storage.getNote(card.noteId) == null) {
+      throw StateError('The preview card no longer has a note.');
+    }
+    return card.noteId;
+  }
 
   @override
   Future<void> edit(BrowserRowId rowId) =>

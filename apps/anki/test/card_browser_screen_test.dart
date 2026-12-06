@@ -18,6 +18,69 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('browser column controls expose localized accessible names', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final strings = await AppLocalizations.delegate.load(const Locale('en'));
+    await tester.pumpWidget(_app(_Controller(_sample()), const Size(400, 800)));
+    await tester.pumpAndSettle();
+
+    final manageColumns = find.byKey(const ValueKey('browser-manage-columns'));
+    expect(
+      tester.getSemantics(manageColumns).label,
+      strings.browserManageColumns,
+    );
+    await tester.tap(manageColumns);
+    await tester.pumpAndSettle();
+    expect(find.text(strings.browserManageColumns), findsOneWidget);
+    expect(find.text(strings.cancel), findsOneWidget);
+    expect(find.text(strings.browserApply), findsOneWidget);
+    expect(find.byTooltip(strings.browserMoveColumnUp), findsWidgets);
+    expect(find.byTooltip(strings.browserMoveColumnDown), findsWidgets);
+
+    await tester.tap(find.text(strings.cancel));
+    await tester.pumpAndSettle();
+    final advancedSearch = find.byKey(
+      const ValueKey('browser-advanced-search'),
+    );
+    expect(
+      tester.getSemantics(advancedSearch).label,
+      strings.browserAdvancedFieldSearch,
+    );
+    await tester.tap(advancedSearch);
+    await tester.pumpAndSettle();
+    expect(find.text(strings.browserAdvancedFieldSearch), findsWidgets);
+
+    await tester.tap(find.text(strings.cancel));
+    await tester.pumpAndSettle();
+    semantics.dispose();
+  });
+
+  testWidgets('row column-options action has a localized screen-reader name', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final semantics = tester.ensureSemantics();
+    final strings = await AppLocalizations.delegate.load(const Locale('en'));
+    await tester.pumpWidget(_app(_Controller(_sample()), const Size(400, 800)));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const ValueKey('browser-row-41')));
+    await tester.pumpAndSettle();
+    final rowColumnOptions = find.byKey(
+      const ValueKey('browser-column-options-noteTags'),
+    );
+    expect(
+      tester.getSemantics(rowColumnOptions.first).label,
+      strings.browserColumnOptionsForColumn('Tags'),
+    );
+    semantics.dispose();
+  });
+
   testWidgets('advanced field search inserts a selected field query', (
     tester,
   ) async {
@@ -51,6 +114,7 @@ void main() {
   testWidgets('advanced field option changes discard hidden text', (
     tester,
   ) async {
+    final strings = await AppLocalizations.delegate.load(const Locale('en'));
     await tester.pumpWidget(_app(_Controller(_sample()), const Size(400, 800)));
     await tester.pumpAndSettle();
 
@@ -62,6 +126,17 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('browser-advanced-option')));
     await tester.pumpAndSettle();
+    expect(find.text(strings.browserAdvancedSearchNamedField), findsWidgets);
+    expect(find.text(strings.browserAdvancedSearchExactField), findsWidgets);
+    expect(find.text(strings.browserAdvancedSearchEmptyField), findsWidgets);
+    expect(
+      find.text(strings.browserAdvancedSearchNonEmptyField),
+      findsWidgets,
+    );
+    expect(
+      find.text(strings.browserAdvancedSearchEitherEmptyField),
+      findsWidgets,
+    );
     await tester.tap(
       find.byKey(const ValueKey('browser-advanced-option-field_empty')),
     );

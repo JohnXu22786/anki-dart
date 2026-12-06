@@ -657,7 +657,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                 ) as BrowserFilterUpdateUser).state;
                 Navigator.pop(dialogContext, filters);
               },
-              child: const Text('Apply'),
+              child: Text(AppLocalizations.of(context)!.browserApply),
             ),
           ],
         ),
@@ -691,9 +691,10 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
         var fieldText = '';
         return StatefulBuilder(
           builder: (context, updateDialog) {
+            final strings = AppLocalizations.of(context)!;
             final option = advancedSearchFieldsOptions[selectedType]!;
             return AlertDialog(
-              title: const Text('Advanced field search'),
+              title: Text(strings.browserAdvancedFieldSearch),
               content: SizedBox(
                 width: 360,
                 child: SingleChildScrollView(
@@ -704,8 +705,9 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                         key: const ValueKey('browser-advanced-option'),
                         initialValue: selectedType,
                         isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Search type',
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.of(context)!
+                              .browserAdvancedSearchType,
                         ),
                         items: [
                           for (final entry
@@ -715,7 +717,9 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                                 'browser-advanced-option-${entry.key.value}',
                               ),
                               value: entry.key,
-                              child: Text(entry.value.title),
+                              child: Text(
+                                _advancedSearchOptionLabel(strings, entry.key),
+                              ),
                             ),
                         ],
                         onChanged: (value) {
@@ -735,7 +739,10 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                         key: const ValueKey('browser-advanced-field'),
                         initialValue: selectedField,
                         isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Field'),
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.of(context)!
+                              .browserAdvancedSearchField,
+                        ),
                         items: [
                           for (final field in fields)
                             DropdownMenuItem(value: field, child: Text(field)),
@@ -752,7 +759,8 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                           onChanged: (value) =>
                               updateDialog(() => fieldText = value),
                           decoration: InputDecoration(
-                            labelText: 'Text',
+                            labelText: AppLocalizations.of(context)!
+                                .browserAdvancedSearchText,
                             hintText: option.example,
                           ),
                         ),
@@ -769,7 +777,10 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                   key: const ValueKey('browser-advanced-insert'),
                   onPressed: () {
                     final selectedOption = AdvancedSearchFieldOption(
-                      title: option.title,
+                      title: _advancedSearchOptionLabel(
+                        AppLocalizations.of(context)!,
+                        selectedType,
+                      ),
                       example: option.example,
                       fieldText: option.fieldText.isEmpty ? '' : fieldText,
                       appendBefore: option.appendBefore,
@@ -788,7 +799,9 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                     );
                     Navigator.pop(dialogContext, result);
                   },
-                  child: const Text('Insert'),
+                  child: Text(
+                    AppLocalizations.of(context)!.browserAdvancedSearchInsert,
+                  ),
                 ),
               ],
             );
@@ -1014,7 +1027,11 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                           visibleEntries[index].entry,
                           submit: false,
                         ),
-                        icon: const Icon(Icons.edit_outlined),
+                        icon: Icon(
+                          Icons.edit_outlined,
+                          semanticLabel: AppLocalizations.of(context)!
+                              .browserHistoryEdit,
+                        ),
                       ),
                       IconButton(
                         key: ValueKey('browser-history-remove-$index'),
@@ -1023,7 +1040,11 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                         onPressed: () => _removeSearchHistoryEntry(
                           visibleEntries[index].entry,
                         ),
-                        icon: const Icon(Icons.close),
+                        icon: Icon(
+                          Icons.close,
+                          semanticLabel: AppLocalizations.of(context)!
+                              .browserHistoryRemove,
+                        ),
                       ),
                     ],
                   ),
@@ -1164,7 +1185,12 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                                     _searchController.text = search.query;
                                     _search(search.query);
                                   },
-                                  icon: const Icon(Icons.search),
+                                  icon: Icon(
+                                    Icons.search,
+                                    semanticLabel: AppLocalizations.of(
+                                      dialogContext,
+                                    )!.browserSubmitSavedSearch,
+                                  ),
                                 ),
                                 IconButton(
                                   key: ValueKey(
@@ -1176,7 +1202,12 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                                     Navigator.pop(dialogContext);
                                     _searchController.text = '${search.query} ';
                                   },
-                                  icon: const Icon(Icons.edit_outlined),
+                                  icon: Icon(
+                                    Icons.edit_outlined,
+                                    semanticLabel: AppLocalizations.of(
+                                      dialogContext,
+                                    )!.browserApplySavedSearch,
+                                  ),
                                 ),
                                 IconButton(
                                   key: ValueKey(
@@ -1193,7 +1224,12 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                                     }
                                     await _showSavedSearches();
                                   }),
-                                  icon: const Icon(Icons.delete_outline),
+                                  icon: Icon(
+                                    Icons.delete_outline,
+                                    semanticLabel: AppLocalizations.of(
+                                      dialogContext,
+                                    )!.browserDelete,
+                                  ),
                                 ),
                               ],
                             ),
@@ -1712,13 +1748,13 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
               key: const ValueKey('browser-add-note'),
               tooltip: s.noteEditorAddTitle,
               onPressed: _addNewNote,
-              icon: const Icon(Icons.add),
+              icon: Icon(Icons.add, semanticLabel: s.noteEditorAddTitle),
             ),
           if (_noteUpdateUndoAvailable)
             PopupMenuButton<String>(
               key: const ValueKey('browser-note-update-undo-menu'),
               tooltip: s.browserUndoNoteEdit,
-              icon: const Icon(Icons.more_vert),
+              icon: Icon(Icons.more_vert, semanticLabel: s.browserUndoNoteEdit),
               onOpened: _refreshNoteUpdateUndoStatus,
               itemBuilder: (context) => [
                 PopupMenuItem(
@@ -1732,16 +1768,22 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
             ),
           IconButton(
             key: const ValueKey('browser-manage-columns'),
-            tooltip: 'Manage columns',
+            tooltip: s.browserManageColumns,
             onPressed: _manageColumns,
-            icon: const Icon(Icons.view_column_outlined),
+            icon: Icon(
+              Icons.view_column_outlined,
+              semanticLabel: s.browserManageColumns,
+            ),
           ),
           if (_snapshot != null &&
               widget.controller is CardBrowserModeController)
             PopupMenuButton<BrowserColumnMode>(
               key: const ValueKey('browser-mode-menu'),
               tooltip: s.browserMode,
-              icon: const Icon(Icons.view_list_outlined),
+              icon: Icon(
+                Icons.view_list_outlined,
+                semanticLabel: s.browserMode,
+              ),
               itemBuilder: (context) => [
                 PopupMenuItem(
                   value: BrowserColumnMode.cards,
@@ -1758,19 +1800,28 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
             key: const ValueKey('browser-save-search'),
             tooltip: s.browserSaveSearch,
             onPressed: _saveSearch,
-            icon: const Icon(Icons.bookmark_add_outlined),
+            icon: Icon(
+              Icons.bookmark_add_outlined,
+              semanticLabel: s.browserSaveSearch,
+            ),
           ),
           IconButton(
             key: const ValueKey('browser-saved-searches'),
             tooltip: s.browserSavedSearches,
             onPressed: _showSavedSearches,
-            icon: const Icon(Icons.bookmarks_outlined),
+            icon: Icon(
+              Icons.bookmarks_outlined,
+              semanticLabel: s.browserSavedSearches,
+            ),
           ),
           if (snapshot != null)
             PopupMenuButton<BrowserColumn>(
               key: const ValueKey('browser-column-options-menu'),
-              tooltip: 'Column options',
-              icon: const Icon(Icons.more_horiz),
+              tooltip: s.browserColumnOptions,
+              icon: Icon(
+                Icons.more_horiz,
+                semanticLabel: s.browserColumnOptions,
+              ),
               itemBuilder: (context) => [
                 for (final column in snapshot.columns)
                   PopupMenuItem(value: column.type, child: Text(column.label)),
@@ -1781,7 +1832,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
             PopupMenuButton<BrowserSortType>(
               key: const ValueKey('browser-sort-menu'),
               tooltip: s.browserSort,
-              icon: const Icon(Icons.sort),
+              icon: Icon(Icons.sort, semanticLabel: s.browserSort),
               itemBuilder: (context) {
                 final options = buildBrowserSortOptions(
                   mode: snapshot.mode,
@@ -1855,17 +1906,21 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
               key: const ValueKey('browser-preview'),
               tooltip: s.browserPreview,
               onPressed: _previewSelected,
-              icon: const Icon(Icons.visibility_outlined),
+              icon: Icon(
+                Icons.visibility_outlined,
+                semanticLabel: s.browserPreview,
+              ),
             ),
           if (_selectedRows.isNotEmpty) ...[
             IconButton(
               key: const ValueKey('browser-edit'),
               tooltip: s.browserEdit,
               onPressed: _editSelected,
-              icon: const Icon(Icons.edit_outlined),
+              icon: Icon(Icons.edit_outlined, semanticLabel: s.browserEdit),
             ),
             PopupMenuButton<CardBrowserBulkAction>(
               tooltip: s.browserBulkActions,
+              icon: Icon(Icons.more_vert, semanticLabel: s.browserBulkActions),
               itemBuilder: (context) => [
                 PopupMenuItem(
                   key: const ValueKey('browser-bulk-suspend'),
@@ -1904,7 +1959,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                 suffixIcon: IconButton(
                   tooltip: s.search,
                   onPressed: () => _search(_searchController.text),
-                  icon: const Icon(Icons.arrow_forward),
+                  icon: Icon(Icons.arrow_forward, semanticLabel: s.search),
                 ),
                 border: const OutlineInputBorder(),
               ),
@@ -1917,7 +1972,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                 key: const ValueKey('browser-advanced-search'),
                 onPressed: _insertAdvancedFieldSearch,
                 icon: const Icon(Icons.manage_search),
-                label: const Text('Advanced field search'),
+                label: Text(s.browserAdvancedFieldSearch),
               ),
             ),
           Align(
@@ -2136,17 +2191,19 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
           children: [
             ListTile(
               title: Text(column.key),
-              subtitle: const Text('Column options'),
+              subtitle: Text(
+                AppLocalizations.of(context)!.browserColumnOptions,
+              ),
             ),
             ListTile(
               leading: const Icon(Icons.remove_circle_outline),
-              title: const Text('Remove column'),
+              title: Text(AppLocalizations.of(context)!.browserRemoveColumn),
               enabled: (_snapshot?.columns.length ?? 0) > 1,
               onTap: () => Navigator.pop(context, 'remove'),
             ),
             ListTile(
               leading: const Icon(Icons.tune),
-              title: const Text('Manage columns'),
+              title: Text(AppLocalizations.of(context)!.browserManageColumns),
               onTap: () => Navigator.pop(context, 'manage'),
             ),
           ],
@@ -2178,7 +2235,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Manage columns'),
+          title: Text(AppLocalizations.of(context)!.browserManageColumns),
           content: SizedBox(
             width: 360,
             child: SingleChildScrollView(
@@ -2208,7 +2265,8 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
-                                  tooltip: 'Move up',
+                                  tooltip: AppLocalizations.of(context)!
+                                      .browserMoveColumnUp,
                                   onPressed: selected.indexOf(column) <= 0
                                       ? null
                                       : () => setDialogState(() {
@@ -2220,10 +2278,15 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                                           );
                                           selected.insert(index - 1, value);
                                         }),
-                                  icon: const Icon(Icons.arrow_upward),
+                                  icon: Icon(
+                                    Icons.arrow_upward,
+                                    semanticLabel: AppLocalizations.of(context)!
+                                        .browserMoveColumnUp,
+                                  ),
                                 ),
                                 IconButton(
-                                  tooltip: 'Move down',
+                                  tooltip: AppLocalizations.of(context)!
+                                      .browserMoveColumnDown,
                                   onPressed:
                                       selected.indexOf(column) >=
                                           selected.length - 1
@@ -2237,7 +2300,11 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                                           );
                                           selected.insert(index + 1, value);
                                         }),
-                                  icon: const Icon(Icons.arrow_downward),
+                                  icon: Icon(
+                                    Icons.arrow_downward,
+                                    semanticLabel: AppLocalizations.of(context)!
+                                        .browserMoveColumnDown,
+                                  ),
                                 ),
                               ],
                             )
@@ -2250,13 +2317,13 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
+              child: Text(AppLocalizations.of(context)!.cancel),
             ),
             TextButton(
               onPressed: selected.isEmpty
                   ? null
                   : () => Navigator.pop(context, List.of(selected)),
-              child: const Text('Apply'),
+              child: Text(AppLocalizations.of(context)!.browserApply),
             ),
           ],
         ),
@@ -2371,7 +2438,10 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                                   key: ValueKey(
                                     'browser-column-options-${column.type.key}',
                                   ),
-                                  tooltip: 'Column options: ${column.label}',
+                                  tooltip: AppLocalizations.of(context)!
+                                      .browserColumnOptionsForColumn(
+                                        column.label,
+                                      ),
                                   visualDensity: VisualDensity.compact,
                                   onPressed: () =>
                                       _openColumnOptions(column.type),
@@ -2379,6 +2449,10 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                                     Icons.more_vert,
                                     size: 18,
                                     color: foreground,
+                                    semanticLabel: AppLocalizations.of(context)!
+                                        .browserColumnOptionsForColumn(
+                                          column.label,
+                                        ),
                                   ),
                                 ),
                               ],
@@ -2433,6 +2507,16 @@ String _sortOptionSubtitle(AppLocalizations s, BrowserSortOption option) {
     null => '',
   };
 }
+
+String _advancedSearchOptionLabel(AppLocalizations s, ResultType type) =>
+    switch (type.value) {
+      'field' => s.browserAdvancedSearchNamedField,
+      'field_exact_match' => s.browserAdvancedSearchExactField,
+      'field_empty' => s.browserAdvancedSearchEmptyField,
+      'field_non_empty' => s.browserAdvancedSearchNonEmptyField,
+      'field_either_empty' => s.browserAdvancedSearchEitherEmptyField,
+      _ => type.value,
+    };
 
 String _browserColumnSortLabel(
   AppLocalizations s,

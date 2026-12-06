@@ -6281,3 +6281,10 @@ root `anki_dart` browser column, row selection, and sort contracts. Focused
 widget coverage is in `apps/anki/test/card_browser_screen_test.dart`; source
 mapping and attribution are in [ANKIDROID_UPSTREAM.md](ANKIDROID_UPSTREAM.md)
 and [NOTICE.md](NOTICE.md).
+
+The Unit 16 Browser localization/accessibility change is a bounded slice: it
+localizes the column-management and advanced-search controls and labels
+actionable icon semantics in the Browser and Previewer. The entries currently
+use English fallback text. Full locale parity remains pending access to the
+complete AnkiDroid translation catalogs and confirmation of translation
+ownership.

@@ -130,6 +130,26 @@ abstract interface class AppRouteRequestSource {
   Future<AppBrowserLaunchRequest?> takePendingBrowserLaunchRequest();
 }
 
+/// Delivers reminder notification taps from the platform notification adapter.
+///
+/// The source keeps a cold-start tap available until the shell is ready. The
+/// payload remains opaque here so platform details stay outside shared Dart.
+abstract interface class AppReminderTapSource {
+  void setOnReminderTap(void Function(String? payload)? callback);
+
+  Future<String?> takePendingReminderTap();
+}
+
+final class NoAppReminderTapSource implements AppReminderTapSource {
+  const NoAppReminderTapSource();
+
+  @override
+  void setOnReminderTap(void Function(String? payload)? callback) {}
+
+  @override
+  Future<String?> takePendingReminderTap() async => null;
+}
+
 final class NoAppRouteRequestSource implements AppRouteRequestSource {
   const NoAppRouteRequestSource();
 

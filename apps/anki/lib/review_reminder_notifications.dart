@@ -12,6 +12,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as timezone_data;
 import 'package:timezone/timezone.dart' as timezone;
 
+import 'app_contracts.dart';
 import 'review_reminder_service.dart';
 
 /// Returns the next local occurrence, preserving wall-clock time across DST.
@@ -45,7 +46,7 @@ timezone.TZDateTime nextReviewReminderTime({
 /// Linux has no scheduled-notification API in flutter_local_notifications;
 /// Windows cannot repeat notifications; Web has no background scheduler here.
 final class LocalReviewReminderNotifications
-    implements ReviewReminderNotifications {
+    implements ReviewReminderNotifications, AppReminderTapSource {
   LocalReviewReminderNotifications({
     FlutterLocalNotificationsPlugin? plugin,
     @visibleForTesting Future<void> Function()? initializePlugin,
@@ -55,6 +56,49 @@ final class LocalReviewReminderNotifications
   final FlutterLocalNotificationsPlugin _plugin;
   final Future<void> Function()? _initializePluginOverride;
   Future<void>? _initializing;
+  void Function(String? payload)? _onTap;
+  String? _pendingTapPayload;
+  bool _hasPendingTap = false;
+  bool _launchDetailsChecked = false;
+
+  @override
+  void setOnReminderTap(void Function(String? payload)? callback) {
+    _onTap = callback;
+    if (_hasPendingTap && callback != null) {
+      _hasPendingTap = false;
+      callback(_pendingTapPayload);
+      _pendingTapPayload = null;
+    }
+  }
+
+  @override
+  Future<String?> takePendingReminderTap() async {
+    if (!_supported) return null;
+    await _initialize();
+    if (!_launchDetailsChecked) {
+      final details = await _plugin.getNotificationAppLaunchDetails();
+      _launchDetailsChecked = true;
+      if (details?.didNotificationLaunchApp == true && !_hasPendingTap) {
+        _pendingTapPayload = details?.notificationResponse?.payload ?? '';
+        _hasPendingTap = true;
+      }
+    }
+    if (!_hasPendingTap) return null;
+    _hasPendingTap = false;
+    final payload = _pendingTapPayload;
+    _pendingTapPayload = null;
+    return payload;
+  }
+
+  void _receiveTap(NotificationResponse response) {
+    final callback = _onTap;
+    if (callback != null) {
+      callback(response.payload ?? '');
+    } else {
+      _pendingTapPayload = response.payload ?? '';
+      _hasPendingTap = true;
+    }
+  }
 
   bool get _supported =>
       !kIsWeb &&
@@ -110,6 +154,7 @@ final class LocalReviewReminderNotifications
           requestSoundPermission: false,
         ),
       ),
+      onDidReceiveNotificationResponse: _receiveTap,
     );
   }
 

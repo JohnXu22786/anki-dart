@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import 'dart:convert';
+
 import 'package:anki_dart/profile_onboarding.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
@@ -36,7 +38,13 @@ final class _StartupShellState extends State<StartupShell>
   final RestorableString _browserLaunchDeckId = RestorableString('');
   final RestorableString _browserLaunchRequest = RestorableString('');
   final RestorableString _reminderDeckId = RestorableString('');
+  final RestorableString _pendingReminderTap = RestorableString('');
+  final RestorableString _queuedReminderTaps = RestorableString('[]');
+  final RestorableBool _hasPendingReminderTap = RestorableBool(false);
   final RestorableBool _routeRequestSourceChecked = RestorableBool(false);
+  final Set<String> _seenReminderTaps = {};
+  final Map<String, DateTime> _recentReminderTapDeliveries = {};
+  bool _processingReminderTap = false;
   Future<void> _lifecycleQueue = Future<void>.value();
   bool _lifecycleDisposed = false;
 
@@ -45,6 +53,7 @@ final class _StartupShellState extends State<StartupShell>
   static const _decksRoute = 'decks';
   static const _browserRoute = 'browser';
   static const _remindersRoute = 'reminders';
+  static const _duplicateReminderTapWindow = Duration(seconds: 5);
 
   List<String> get _routes => _routeStack.value.split(',');
   bool get _showProfiles => _routes.last == _profilesRoute;
@@ -70,10 +79,19 @@ final class _StartupShellState extends State<StartupShell>
     registerForRestoration(_browserLaunchDeckId, 'browser-launch-deck-id');
     registerForRestoration(_browserLaunchRequest, 'browser-launch-request');
     registerForRestoration(_reminderDeckId, 'reminder-deck-id');
+    registerForRestoration(_pendingReminderTap, 'pending-reminder-tap');
+    registerForRestoration(_queuedReminderTaps, 'queued-reminder-taps');
+    registerForRestoration(_hasPendingReminderTap, 'has-pending-reminder-tap');
     registerForRestoration(
       _routeRequestSourceChecked,
       'route-request-source-checked',
     );
+    final queuedTaps = _decodeQueuedReminderTaps();
+    if (!_hasPendingReminderTap.value && queuedTaps.isNotEmpty) {
+      _pendingReminderTap.value = queuedTaps.removeAt(0);
+      _hasPendingReminderTap.value = true;
+      _queuedReminderTaps.value = jsonEncode(queuedTaps);
+    }
     final validRoutes = _routes.where(
       (route) => const {
         _homeRoute,
@@ -132,10 +150,171 @@ final class _StartupShellState extends State<StartupShell>
     });
   }
 
+  Future<void> _takePendingReminderTapIfReady() async {
+    if (!mounted || _loading) return;
+    final String? payload;
+    try {
+      payload = await widget.services.reminderTaps.takePendingReminderTap();
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() => _error = 'Could not read reminder notification: $error');
+      return;
+    }
+    if (payload != null) {
+      _onReminderTap(payload);
+    } else if (_hasPendingReminderTap.value) {
+      await _processPendingReminderTap();
+    }
+  }
+
+  void _onReminderTap(String? payload) {
+    if (!mounted) return;
+    final value = payload ?? '';
+    final now = DateTime.now();
+    _recentReminderTapDeliveries.removeWhere(
+      (_, deliveredAt) =>
+          now.difference(deliveredAt) > _duplicateReminderTapWindow,
+    );
+    final previousDelivery = _recentReminderTapDeliveries[value];
+    if (previousDelivery != null &&
+        now.difference(previousDelivery) <= _duplicateReminderTapWindow) {
+      return;
+    }
+    _recentReminderTapDeliveries[value] = now;
+    if (!_seenReminderTaps.add(value)) return;
+    if (_hasPendingReminderTap.value) {
+      if (_pendingReminderTap.value != value) {
+        final queued = _decodeQueuedReminderTaps();
+        if (!queued.contains(value)) {
+          queued.add(value);
+          _queuedReminderTaps.value = jsonEncode(queued);
+        }
+      }
+    } else {
+      _pendingReminderTap.value = value;
+      _hasPendingReminderTap.value = true;
+    }
+    if (!_loading) _processPendingReminderTap();
+  }
+
+  List<String> _decodeQueuedReminderTaps() {
+    try {
+      final decoded = jsonDecode(_queuedReminderTaps.value);
+      if (decoded is List && decoded.every((item) => item is String)) {
+        return decoded.cast<String>();
+      }
+    } on Object {
+      // Corrupt restoration state must not block a newly delivered tap.
+    }
+    return [];
+  }
+
+  void _discardPendingReminderTap() {
+    _seenReminderTaps.remove(_pendingReminderTap.value);
+    final queued = _decodeQueuedReminderTaps();
+    if (queued.isEmpty) {
+      _pendingReminderTap.value = '';
+      _hasPendingReminderTap.value = false;
+      _queuedReminderTaps.value = '[]';
+    } else {
+      _pendingReminderTap.value = queued.removeAt(0);
+      _hasPendingReminderTap.value = true;
+      _queuedReminderTaps.value = jsonEncode(queued);
+    }
+  }
+
+  Future<void> _processPendingReminderTap() async {
+    if (!mounted ||
+        _loading ||
+        _processingReminderTap ||
+        !_hasPendingReminderTap.value) {
+      return;
+    }
+    final payload = _pendingReminderTap.value;
+    if (payload.isEmpty) {
+      _discardPendingReminderTap();
+      _showError('Invalid reminder notification.');
+      _processPendingReminderTap();
+      return;
+    }
+    final parts = payload.split(':');
+    final profileId = parts.length == 2 ? parts.first : '';
+    final reminderId =
+        parts.length == 2 && RegExp(r'^-?[0-9]+$').hasMatch(parts.last)
+        ? int.tryParse(parts.last)
+        : null;
+    final validProfileId =
+        profileId == 'default' ||
+        RegExp(r'^p_[0-9a-f]{8}$').hasMatch(profileId);
+    if (!validProfileId ||
+        reminderId == null ||
+        reminderId < -2147483648 ||
+        reminderId > 2147483647) {
+      _discardPendingReminderTap();
+      _showError('Invalid reminder notification.');
+      _processPendingReminderTap();
+      return;
+    }
+
+    _processingReminderTap = true;
+    try {
+      var snapshot = await widget.services.profileManager.load();
+      final target = snapshot.items
+          .where((profile) => profile.id.value == profileId)
+          .firstOrNull;
+      if (target == null) {
+        _discardPendingReminderTap();
+        _showError('The reminder profile is no longer available.');
+        return;
+      }
+      if (snapshot.active?.id != target.id) {
+        final switchResult = await widget.services.profileManager
+            .switchActiveProfile(target.id);
+        if (!mounted) return;
+        if (switchResult is ProfileSwitchGuardBlocked) {
+          setState(
+            () => _error = AppLocalizations.of(context)!.profileSwitchBlocked,
+          );
+          return;
+        }
+        snapshot = await widget.services.profileManager.load();
+        if (snapshot.active?.id != target.id) {
+          throw StateError('The requested profile did not become active.');
+        }
+      }
+      final reminderFailure = await _reconcileProfileReminders(snapshot);
+      await _openActiveCollection(snapshot);
+      if (!mounted) return;
+      setState(() {
+        _snapshot = snapshot;
+        _error = null;
+        _discardPendingReminderTap();
+        _setRoutes([_homeRoute, _decksRoute]);
+      });
+      if (reminderFailure != null) {
+        _showError(
+          'Profile opened, but reminder notifications could not be restored: $reminderFailure',
+        );
+      }
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() => _error = 'Could not open reminder profile: $error');
+    } finally {
+      _processingReminderTap = false;
+      if (mounted &&
+          !_loading &&
+          _hasPendingReminderTap.value &&
+          _pendingReminderTap.value != payload) {
+        _processPendingReminderTap();
+      }
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.services.reminderTaps.setOnReminderTap(_onReminderTap);
     _initialize();
   }
 
@@ -155,6 +334,7 @@ final class _StartupShellState extends State<StartupShell>
   void dispose() {
     _lifecycleDisposed = true;
     WidgetsBinding.instance.removeObserver(this);
+    widget.services.reminderTaps.setOnReminderTap(null);
     super.dispose();
   }
 
@@ -211,6 +391,7 @@ final class _StartupShellState extends State<StartupShell>
       );
     }
     await _takePendingRouteRequestIfReady();
+    await _takePendingReminderTapIfReady();
   }
 
   Future<void> _completeOnboarding() async {
@@ -256,6 +437,7 @@ final class _StartupShellState extends State<StartupShell>
         );
       }
       await _takePendingRouteRequestIfReady();
+      await _takePendingReminderTapIfReady();
     } on Object {
       if (!mounted) return;
       setState(() {

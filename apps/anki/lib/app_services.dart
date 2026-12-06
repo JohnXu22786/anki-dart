@@ -47,6 +47,7 @@ final class AppServices {
     TextExportDelivery? exportDelivery,
     CardBrowserController? cardBrowser,
     AppRouteRequestSource? routeRequests,
+    AppReminderTapSource? reminderTaps,
     AppLifecycleCoordinator? lifecycleCoordinator,
     ProfileId Function()? generateProfileId,
     this.reviewReminders,
@@ -75,6 +76,7 @@ final class AppServices {
        ),
        exportDelivery = exportDelivery ?? const PlatformTextExportDelivery(),
        routeRequests = routeRequests ?? const NoAppRouteRequestSource(),
+       reminderTaps = reminderTaps ?? const NoAppReminderTapSource(),
        lifecycleCoordinator =
            lifecycleCoordinator ??
            (collections == null
@@ -89,6 +91,7 @@ final class AppServices {
   final TextExportDelivery exportDelivery;
   final CardBrowserController cardBrowser;
   final AppRouteRequestSource routeRequests;
+  final AppReminderTapSource reminderTaps;
   final AppLifecycleCoordinator lifecycleCoordinator;
   final ReviewReminderService? reviewReminders;
   final ProfileManager profileManager;

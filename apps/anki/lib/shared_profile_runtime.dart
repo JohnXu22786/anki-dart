@@ -203,14 +203,13 @@ final class SharedProfileRuntime implements StartupService, ProfileRepository {
 Future<AppServices> createDefaultAppServices() async {
   final store = SharedPreferencesKeyValueStore(SharedPreferencesAsync());
   final runtime = SharedProfileRuntime(store);
+  final reminderNotifications = LocalReviewReminderNotifications();
   return AppServices(
     startup: runtime,
     profiles: runtime,
     collections: await createPlatformCollectionRuntime(),
-    reviewReminders: ReviewReminderService(
-      store,
-      LocalReviewReminderNotifications(),
-    ),
+    reminderTaps: reminderNotifications,
+    reviewReminders: ReviewReminderService(store, reminderNotifications),
   );
 }
 

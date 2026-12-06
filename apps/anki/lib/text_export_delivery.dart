@@ -125,6 +125,7 @@ final class PlatformTextExportDelivery implements TextExportDelivery {
     // mechanism opens a mail composer with the full export as the body.
     final params = ShareParams(
       files: linux ? null : [artifact.toXFile()],
+      fileNameOverrides: linux ? null : [artifact.fileName],
       text: artifact.text,
       title: artifact.fileName,
       subject: artifact.fileName,

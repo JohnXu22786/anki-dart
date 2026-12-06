@@ -271,10 +271,26 @@ void main() {
 
       expect(await delivery.share(_artifact()), isFalse);
       expect(sent?.files, isNull);
+      expect(sent?.fileNameOverrides, isNull);
       expect(sent?.text, 'field\n');
       expect(sent?.subject, 'notes.txt');
     },
   );
+
+  test('Share preserves the export filename for generated files', () async {
+    ShareParams? sent;
+    final delivery = PlatformTextExportDelivery(
+      shareRequest: (params) async {
+        sent = params;
+        return ShareResult.unavailable;
+      },
+      isLinux: () => false,
+    );
+
+    expect(await delivery.share(_artifact()), isFalse);
+    expect(sent?.files, hasLength(1));
+    expect(sent?.fileNameOverrides, ['notes.txt']);
+  });
 
   test(
     'Linux Share refuses binary files without opening a mail composer',

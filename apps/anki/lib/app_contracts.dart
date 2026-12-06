@@ -3,7 +3,139 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import 'dart:convert';
+
 import 'package:anki_dart/profile_onboarding.dart';
+import 'package:anki_dart/anki_dart.dart'
+    show
+        BrowserLaunchDeepLink,
+        BrowserLaunchOption,
+        BrowserLaunchScrollToCard,
+        BrowserLaunchSearchQueryJs,
+        BrowserLaunchSystemContextMenu,
+        browserLaunchOptionFromInput,
+        browserLaunchOptionFromUriString;
+import 'package:fixnum/fixnum.dart';
+
+/// One already-decoded request to open Card Browser from a platform host.
+///
+/// Android Intent extraction and URI acquisition remain in the host adapter;
+/// [fromInput] applies the shared source-ordered launch-option projection.
+final class AppBrowserLaunchRequest {
+  const AppBrowserLaunchRequest({required this.option, this.launchDeckId});
+
+  final BrowserLaunchOption option;
+  final Int64? launchDeckId;
+
+  static AppBrowserLaunchRequest? fromInput({
+    String? deepLinkUri,
+    String? deepLinkSearch,
+    String? searchQueryJs,
+    bool allDecks = false,
+    int? cardId,
+    bool actionIsProcessText = false,
+    String? processTextSearch,
+    Int64? launchDeckId,
+  }) {
+    final option = deepLinkUri == null
+        ? browserLaunchOptionFromInput(
+            deepLinkSearch: deepLinkSearch,
+            searchQueryJs: searchQueryJs,
+            allDecks: allDecks,
+            cardId: cardId,
+            actionIsProcessText: actionIsProcessText,
+            processTextSearch: processTextSearch,
+          )
+        : browserLaunchOptionFromUriString(
+            deepLinkUri: deepLinkUri,
+            searchQueryJs: searchQueryJs,
+            allDecks: allDecks,
+            cardId: cardId,
+            actionIsProcessText: actionIsProcessText,
+            processTextSearch: processTextSearch,
+          );
+    return option == null
+        ? null
+        : AppBrowserLaunchRequest(option: option, launchDeckId: launchDeckId);
+  }
+
+  /// Encodes only the typed app request needed to restore the pending route.
+  String serialize() => jsonEncode({
+    'launchDeckId': launchDeckId?.toString(),
+    'option': switch (option) {
+      BrowserLaunchDeepLink(:final search) => {
+        'type': 'deepLink',
+        'search': search,
+      },
+      BrowserLaunchSearchQueryJs(:final search, :final allDecks) => {
+        'type': 'searchQueryJs',
+        'search': search,
+        'allDecks': allDecks,
+      },
+      BrowserLaunchScrollToCard(:final cardId) => {
+        'type': 'scrollToCard',
+        'cardId': cardId.toString(),
+      },
+      BrowserLaunchSystemContextMenu(:final search) => {
+        'type': 'processText',
+        'search': search,
+      },
+    },
+  });
+
+  /// Decodes saved route state; malformed or unknown values are ignored.
+  static AppBrowserLaunchRequest? tryDeserialize(String source) {
+    try {
+      final decoded = jsonDecode(source);
+      if (decoded is! Map<String, dynamic> ||
+          decoded['option'] is! Map<String, dynamic>) {
+        return null;
+      }
+      final optionMap = decoded['option'] as Map<String, dynamic>;
+      final option = switch (optionMap['type']) {
+        'deepLink' when optionMap['search'] is String => BrowserLaunchDeepLink(
+          optionMap['search'] as String,
+        ),
+        'searchQueryJs'
+            when optionMap['search'] is String &&
+                optionMap['allDecks'] is bool =>
+          BrowserLaunchSearchQueryJs(
+            optionMap['search'] as String,
+            allDecks: optionMap['allDecks'] as bool,
+          ),
+        'scrollToCard' when optionMap['cardId'] is String =>
+          BrowserLaunchScrollToCard(int.parse(optionMap['cardId'] as String)),
+        'processText' when optionMap['search'] is String =>
+          BrowserLaunchSystemContextMenu(optionMap['search'] as String),
+        _ => null,
+      };
+      if (option == null) return null;
+      final rawDeckId = decoded['launchDeckId'];
+      final deckId = rawDeckId == null
+          ? null
+          : Int64.parseInt(rawDeckId as String);
+      return AppBrowserLaunchRequest(option: option, launchDeckId: deckId);
+    } on Object {
+      return null;
+    }
+  }
+}
+
+/// Supplies the single pending native-to-Flutter Card Browser launch request.
+///
+/// The shell calls this only after startup, active-profile and collection
+/// initialization complete. A host keeps the request pending until this call.
+abstract interface class AppRouteRequestSource {
+  Future<AppBrowserLaunchRequest?> takePendingBrowserLaunchRequest();
+}
+
+final class NoAppRouteRequestSource implements AppRouteRequestSource {
+  const NoAppRouteRequestSource();
+
+  @override
+  Future<AppBrowserLaunchRequest?> takePendingBrowserLaunchRequest() async =>
+      null;
+}
 
 abstract interface class StartupService {
   /// Returns true when storage has not yet been configured by the user.

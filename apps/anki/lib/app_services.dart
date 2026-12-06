@@ -37,6 +37,7 @@ final class AppServices {
     exportDeck,
     TextExportDelivery? exportDelivery,
     CardBrowserController? cardBrowser,
+    AppRouteRequestSource? routeRequests,
     ProfileId Function()? generateProfileId,
   }) : collectionRuntimeConfigured = collections != null,
        collections = collections ?? _unconfiguredCollections,
@@ -60,7 +61,8 @@ final class AppServices {
          generateProfileId: generateProfileId,
          profileSwitch: collections?.switchProfile,
        ),
-       exportDelivery = exportDelivery ?? const PlatformTextExportDelivery();
+       exportDelivery = exportDelivery ?? const PlatformTextExportDelivery(),
+       routeRequests = routeRequests ?? const NoAppRouteRequestSource();
 
   final StartupService startup;
   final ProfileRepository profiles;
@@ -69,6 +71,7 @@ final class AppServices {
   final DeckPickerRepository deckPicker;
   final TextExportDelivery exportDelivery;
   final CardBrowserController cardBrowser;
+  final AppRouteRequestSource routeRequests;
   final ProfileManager profileManager;
 }
 

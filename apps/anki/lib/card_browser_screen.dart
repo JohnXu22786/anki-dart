@@ -6,6 +6,7 @@
 import 'dart:collection';
 
 import 'package:anki_dart/anki_dart.dart';
+import 'package:anki_search_parser/anki_search_parser.dart' as search;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 
@@ -207,6 +208,11 @@ final class CardBrowserSearchFilterOptions {
 /// Optional collection lookup used to populate the structured filter editor.
 abstract interface class CardBrowserSearchFilterOptionsController {
   Future<CardBrowserSearchFilterOptions> loadSearchFilterOptions();
+}
+
+/// Active-collection field names used by the advanced field-search chooser.
+abstract interface class CardBrowserAdvancedSearchController {
+  Future<List<String>> loadSearchFieldNames();
 }
 
 /// Optional collection browser deck selection and one-time route intent.
@@ -662,6 +668,142 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     await _searchRequest(
       BrowserSearchRequest(query: _searchController.text, filters: updated),
     );
+  }
+
+  Future<void> _insertAdvancedFieldSearch() async {
+    final controller = widget.controller;
+    if (controller is! CardBrowserAdvancedSearchController) return;
+    final fieldController = controller as CardBrowserAdvancedSearchController;
+    late final List<String> fields;
+    try {
+      fields = await fieldController.loadSearchFieldNames();
+    } catch (error) {
+      _showActionError(error);
+      return;
+    }
+    if (!mounted || controller != widget.controller || fields.isEmpty) return;
+
+    final query = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        var selectedType = const ResultType('field');
+        var selectedField = fields.first;
+        var fieldText = '';
+        return StatefulBuilder(
+          builder: (context, updateDialog) {
+            final option = advancedSearchFieldsOptions[selectedType]!;
+            return AlertDialog(
+              title: const Text('Advanced field search'),
+              content: SizedBox(
+                width: 360,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      DropdownButtonFormField<ResultType>(
+                        key: const ValueKey('browser-advanced-option'),
+                        initialValue: selectedType,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Search type',
+                        ),
+                        items: [
+                          for (final entry
+                              in advancedSearchFieldsOptions.entries)
+                            DropdownMenuItem(
+                              key: ValueKey(
+                                'browser-advanced-option-${entry.key.value}',
+                              ),
+                              value: entry.key,
+                              child: Text(entry.value.title),
+                            ),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) {
+                            updateDialog(() {
+                              selectedType = value;
+                              if (advancedSearchFieldsOptions[value]!
+                                  .fieldText
+                                  .isEmpty) {
+                                fieldText = '';
+                              }
+                            });
+                          }
+                        },
+                      ),
+                      DropdownButtonFormField<String>(
+                        key: const ValueKey('browser-advanced-field'),
+                        initialValue: selectedField,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Field'),
+                        items: [
+                          for (final field in fields)
+                            DropdownMenuItem(value: field, child: Text(field)),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) {
+                            updateDialog(() => selectedField = value);
+                          }
+                        },
+                      ),
+                      if (option.fieldText.isNotEmpty)
+                        TextField(
+                          key: const ValueKey('browser-advanced-field-text'),
+                          onChanged: (value) =>
+                              updateDialog(() => fieldText = value),
+                          decoration: InputDecoration(
+                            labelText: 'Text',
+                            hintText: option.example,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: Text(AppLocalizations.of(context)!.cancel),
+                ),
+                FilledButton(
+                  key: const ValueKey('browser-advanced-insert'),
+                  onPressed: () {
+                    final selectedOption = AdvancedSearchFieldOption(
+                      title: option.title,
+                      example: option.example,
+                      fieldText: option.fieldText.isEmpty ? '' : fieldText,
+                      appendBefore: option.appendBefore,
+                      appendAfter: option.appendAfter,
+                    );
+                    final result = selectedOption.buildSearchString(
+                      fieldName: selectedField,
+                      buildFieldNode: (fieldName, text) => search.Search(
+                        search.SingleFieldSearch(
+                          field: fieldName,
+                          text: text,
+                          mode: search.FieldSearchMode.normal,
+                        ),
+                      ),
+                      buildHostSearchString: search.writeNode,
+                    );
+                    Navigator.pop(dialogContext, result);
+                  },
+                  child: const Text('Insert'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    if (!mounted || controller != widget.controller || query == null) return;
+    final current = _searchController.text;
+    final separator = current.isEmpty || current.endsWith(' ') ? '' : ' ';
+    _searchController.text = '$current$separator$query';
+    _searchController.selection = TextSelection.collapsed(
+      offset: _searchController.text.length,
+    );
+    _searchFocusNode.requestFocus();
   }
 
   Future<void> _editBrowserDeck() async {
@@ -1737,6 +1879,16 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
               ),
             ),
           ),
+          if (widget.controller is CardBrowserAdvancedSearchController)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                key: const ValueKey('browser-advanced-search'),
+                onPressed: _insertAdvancedFieldSearch,
+                icon: const Icon(Icons.manage_search),
+                label: const Text('Advanced field search'),
+              ),
+            ),
           Align(
             alignment: Alignment.centerRight,
             child: TextButton.icon(

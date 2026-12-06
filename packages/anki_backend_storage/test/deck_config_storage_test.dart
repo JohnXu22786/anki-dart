@@ -123,7 +123,8 @@ CREATE TABLE deck_config (
           inner: proto.DeckConfig_Config(historicalRetention: retention),
         ),
       );
-      expect(storage.allDeckConfigs().single.inner.historicalRetention, defaults);
+      expect(
+          storage.allDeckConfigs().single.inner.historicalRetention, defaults);
       final raw = storage
           .allDeckConfigsForSchema16Upgrade()
           .single

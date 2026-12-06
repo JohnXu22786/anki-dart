@@ -2266,6 +2266,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                 DropdownButtonFormField<DeckConfig_Config_LeechAction>(
                   key: const ValueKey('deck-leech-action'),
                   initialValue: _leechAction,
+                  isExpanded: true,
                   decoration: InputDecoration(
                     labelText: strings.deckOptionsLeechAction,
                   ),

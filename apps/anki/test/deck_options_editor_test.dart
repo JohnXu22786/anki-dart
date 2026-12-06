@@ -1185,6 +1185,7 @@ void main() {
     );
     final unlock = find.byKey(const ValueKey('deck-fsrs-unlock-editing'));
     for (var i = 0; i < 3; i++) {
+      await tester.ensureVisible(unlock);
       await tester.tap(unlock);
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -1439,7 +1440,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('deck-wait-for-audio')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Save'));
+    final save = find.text('Save');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
     await tester.pumpAndSettle();
     expect(saves, 1);
     expect(saved!.questionAction, QuestionAction.showReminder);
@@ -1453,7 +1456,8 @@ void main() {
       '1.2.3',
     );
     await tester.pump();
-    await tester.tap(find.text('Save'));
+    await tester.ensureVisible(save);
+    await tester.tap(save);
     await tester.pumpAndSettle();
     expect(saves, 1);
     expect(
@@ -1467,7 +1471,8 @@ void main() {
       '1e39',
     );
     await tester.pump();
-    await tester.tap(find.text('Save'));
+    await tester.ensureVisible(save);
+    await tester.tap(save);
     await tester.pumpAndSettle();
     expect(saves, 1);
     expect(
@@ -1880,6 +1885,7 @@ void main() {
       const Offset(0, -360),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(compute);
     await tester.tap(compute);
     await tester.pumpAndSettle();
     expect(find.textContaining('1.2346'), findsOneWidget);
@@ -1907,7 +1913,20 @@ void main() {
       contains('1.23456'),
     );
     final unlock = find.byKey(const ValueKey('deck-fsrs-unlock-editing'));
+    final dialogScrollView = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(SingleChildScrollView),
+    );
+    final dialogScrollable = find
+        .descendant(of: dialogScrollView, matching: find.byType(Scrollable))
+        .first;
     for (var i = 0; i < 3; i++) {
+      await tester.scrollUntilVisible(
+        unlock,
+        100,
+        scrollable: dialogScrollable,
+      );
+      await tester.ensureVisible(unlock);
       await tester.tap(unlock);
       await tester.pump(const Duration(milliseconds: 100));
     }

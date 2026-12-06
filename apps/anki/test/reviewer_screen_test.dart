@@ -275,6 +275,93 @@ void main() {
     );
   });
 
+  testWidgets(
+    'Reviewer type-answer field is isolated from gestures and reset per attempt',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 780);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      const codec = ReviewerBindingCodec();
+      _setAsyncPreferences({
+        'gestureCornerTouch': true,
+        'binding_SHOW_ANSWER': codec.encode([
+          ReviewerBindingValue.forGesture(
+            Gesture.tapCenter,
+            side: ReviewerCardSide.question,
+          ),
+          ReviewerBindingValue.forGesture(
+            Gesture.tapTopLeft,
+            side: ReviewerCardSide.question,
+          ),
+        ]),
+      });
+      final scheduler = _FakeReviewScheduler([
+        _state(
+          41,
+          queue: ReviewQueueKind.newCards,
+          questionHtml: '<p>Type [[type:Back]]</p>',
+        ),
+        _state(
+          41,
+          queue: ReviewQueueKind.newCards,
+          questionHtml: '<p>Type [[type:Front]]</p>',
+        ),
+        _state(
+          41,
+          queue: ReviewQueueKind.newCards,
+          questionHtml: '<p>Type [[type:Back]]</p>',
+        ),
+      ]);
+      final controller = ReviewSessionControllerAdapter(scheduler);
+      await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+      await tester.pumpAndSettle();
+
+      final typeAnswer = find.byType(TextFormField);
+      expect(typeAnswer, findsOneWidget);
+      expect(tester.getSize(typeAnswer).width, lessThanOrEqualTo(272));
+      await tester.tap(typeAnswer);
+      await tester.pumpAndSettle();
+      expect(controller.phase, ReviewSessionPhase.question);
+
+      final viewport = tester.getRect(find.byType(SingleChildScrollView));
+      final firstPointer = await tester.startGesture(
+        tester.getCenter(typeAnswer),
+        pointer: 11,
+      );
+      final secondPointer = await tester.startGesture(
+        Offset(viewport.left + 8, viewport.top + 8),
+        pointer: 12,
+      );
+      await firstPointer.up();
+      await secondPointer.up();
+      await tester.pumpAndSettle();
+      await tester.tapAt(Offset(viewport.left + 8, viewport.top + 8));
+      await tester.pumpAndSettle();
+      expect(controller.phase, ReviewSessionPhase.answer);
+
+      await tester.tap(find.byKey(const ValueKey('review-rating-good')));
+      await tester.pumpAndSettle();
+      expect(controller.phase, ReviewSessionPhase.question);
+      await tester.enterText(typeAnswer, 'responsive input');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(controller.phase, ReviewSessionPhase.answer);
+      expect(find.text('Answer 41'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('review-rating-good')));
+      await tester.pumpAndSettle();
+      final nextTypeAnswer = find.byType(TextFormField);
+      expect(nextTypeAnswer, findsOneWidget);
+      final nextEditableText = find.descendant(
+        of: nextTypeAnswer,
+        matching: find.byType(EditableText),
+      );
+      expect(tester.widget<EditableText>(nextEditableText).controller.text, '');
+    },
+  );
+
   testWidgets('default reviewer keyboard binding answers on the answer side', (
     tester,
   ) async {

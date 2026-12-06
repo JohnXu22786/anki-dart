@@ -264,6 +264,12 @@ void main() {
       );
 
       await controller.setFlag(PreviewerFlag.red);
+      await controller.undo();
+      expect(controller.current?.schedulingSnapshot, cardId);
+      expect((await storage.getCard(cardId))!.flags, PreviewerFlag.none.code);
+      await controller.redo();
+      expect(controller.current?.schedulingSnapshot, cardId);
+      expect((await storage.getCard(cardId))!.flags, PreviewerFlag.red.code);
       await controller.toggleMark();
 
       expect((await storage.getNote(note.id))!.tags, isNot(contains('marked')));

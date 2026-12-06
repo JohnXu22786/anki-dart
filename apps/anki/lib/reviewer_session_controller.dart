@@ -1612,8 +1612,9 @@ final class _CollectionReviewScheduler
 
   void _resetQueueAfterHistoryChange(Int64 currentCardId) {
     final oldIndex = _cards.indexWhere((card) => card.id == currentCardId);
+    final previouslyPassedCount = oldIndex < 0 ? _nextIndex - 1 : oldIndex;
     _queuePresentedCardIds = {
-      for (final card in _cards.take(_nextIndex)) card.id,
+      for (final card in _cards.take(previouslyPassedCount)) card.id,
     };
     _resetQueueAfterCurrentCard(currentCardId);
     _queueResumeSuccessorIds = const [];
@@ -1772,7 +1773,7 @@ final class _CollectionReviewScheduler
     if (storage.decks.getDeck(deckId) == null) {
       throw StateError('deck not found: $deckId');
     }
-    await storage.selectDeck(deckId);
+    if (storage.currentDeckId != deckId) await storage.selectDeck(deckId);
     final queue = await storage.buildReviewQueue(deckId: deckId);
     _queue = queue;
     _cards = reviewerQueueCards(queue);

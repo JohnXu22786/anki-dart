@@ -55,37 +55,13 @@ class _ReviewRemindersScreenState extends State<ReviewRemindersScreen> {
       helpText: 'Choose reminder time',
     );
     if (time == null || !mounted) return;
-    final threshold = TextEditingController(
-      text: '${existing?.cardTriggerThreshold.threshold ?? 0}',
-    );
     final selectedThreshold = await showDialog<int>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(existing == null ? 'Add reminder' : 'Edit reminder'),
-        content: TextField(
-          controller: threshold,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            labelText: 'Minimum due cards',
-            helperText: '0 reminds regardless of due card count',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final value = int.tryParse(threshold.text);
-              if (value != null && value >= 0) Navigator.pop(context, value);
-            },
-            child: const Text('Save'),
-          ),
-        ],
+      builder: (_) => _ReminderThresholdDialog(
+        title: existing == null ? 'Add reminder' : 'Edit reminder',
+        initialValue: existing?.cardTriggerThreshold.threshold ?? 0,
       ),
     );
-    threshold.dispose();
     if (selectedThreshold == null || !mounted) return;
     final scope =
         existing?.scope ??
@@ -296,5 +272,68 @@ class _ReviewRemindersScreenState extends State<ReviewRemindersScreen> {
         );
       },
     ),
+  );
+}
+
+final class _ReminderThresholdDialog extends StatefulWidget {
+  const _ReminderThresholdDialog({
+    required this.title,
+    required this.initialValue,
+  });
+
+  final String title;
+  final int initialValue;
+
+  @override
+  State<_ReminderThresholdDialog> createState() =>
+      _ReminderThresholdDialogState();
+}
+
+final class _ReminderThresholdDialogState
+    extends State<_ReminderThresholdDialog> {
+  late final TextEditingController _threshold;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _threshold = TextEditingController(text: '${widget.initialValue}');
+  }
+
+  @override
+  void dispose() {
+    _threshold.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: TextField(
+      controller: _threshold,
+      keyboardType: TextInputType.number,
+      decoration: InputDecoration(
+        labelText: 'Minimum due cards',
+        helperText: '0 reminds regardless of due card count',
+        errorText: _error,
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: () {
+          final value = int.tryParse(_threshold.text);
+          if (value == null || value < 0) {
+            setState(() => _error = 'Enter a whole number of zero or more.');
+            return;
+          }
+          Navigator.pop(context, value);
+        },
+        child: const Text('Save'),
+      ),
+    ],
   );
 }

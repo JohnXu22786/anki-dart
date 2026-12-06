@@ -391,6 +391,44 @@ void main() {
     expect(find.text('Try notification permission again'), findsOneWidget);
   });
 
+  testWidgets('threshold dialog explains invalid due-card counts', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ReviewRemindersScreen(
+          profileId: profile,
+          deckId: BigInt.from(4),
+          service: service,
+          onClose: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add deck reminder'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    for (final invalid in ['', 'abc', '-1']) {
+      await tester.enterText(find.byType(TextField), invalid);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Enter a whole number of zero or more.'),
+        findsOneWidget,
+      );
+      expect(find.byType(AlertDialog), findsOneWidget);
+    }
+
+    await tester.enterText(find.byType(TextField), '0');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(await service.load(profile), hasLength(1));
+  });
+
   testWidgets(
     'save completion after leaving the screen does not update state',
     (tester) async {

@@ -1086,12 +1086,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.end,
     children: [
-      _AddAction(label: s.importDeck, onPressed: _importDeck),
-      const SizedBox(height: 8),
-      _AddAction(
-        label: s.addSharedDeck,
-        onPressed: () => _invoke(widget.repository.createSharedDeck),
-      ),
+      if (_canImportFiles) ...[
+        _AddAction(label: s.importDeck, onPressed: _importDeck),
+        const SizedBox(height: 8),
+      ],
       const SizedBox(height: 8),
       _AddAction(label: s.createDeck, onPressed: _createDeck),
       const SizedBox(height: 8),
@@ -2652,12 +2650,15 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     if (!d.filtered) DeckPickerAction.customStudy,
     DeckPickerAction.exportDeck,
     if (d.hasBuried) DeckPickerAction.unbury,
-    DeckPickerAction.createShortcut,
     if (!d.filtered) DeckPickerAction.editDescription,
     if (widget.repository.scheduleRemindersEnabled)
       DeckPickerAction.scheduleReminders,
     DeckPickerAction.deleteDeck,
   ];
+
+  bool get _canImportFiles =>
+      widget.repository is DeckPickerImportProvider &&
+      (widget.repository as DeckPickerImportProvider).canImportFiles;
 
   Future<void> _importDeck() async {
     setState(() => _showAddActions = false);

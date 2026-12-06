@@ -42,10 +42,15 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
       appBar: AppBar(
         title: Text(strings.statistics),
         actions: [
-          IconButton(
-            tooltip: strings.refreshDecks,
-            onPressed: _reload,
-            icon: const Icon(Icons.refresh),
+          MergeSemantics(
+            child: Semantics(
+              label: strings.refreshDecks,
+              child: IconButton(
+                tooltip: strings.refreshDecks,
+                onPressed: _reload,
+                icon: const Icon(Icons.refresh),
+              ),
+            ),
           ),
         ],
       ),

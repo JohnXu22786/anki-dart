@@ -915,7 +915,12 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         appBar: AppBar(
           leading: widget.onClose == null
               ? null
-              : BackButton(onPressed: widget.onClose),
+              : MergeSemantics(
+                  child: Semantics(
+                    label: s.backToDecks,
+                    child: BackButton(onPressed: widget.onClose),
+                  ),
+                ),
           title: _showFilter
               ? TextField(
                   autofocus: true,
@@ -924,10 +929,15 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                   decoration: InputDecoration(
                     hintText: s.searchDecks,
                     border: InputBorder.none,
-                    suffixIcon: IconButton(
-                      tooltip: s.clearSearch,
-                      onPressed: _clearSearch,
-                      icon: const Icon(Icons.clear),
+                    suffixIcon: MergeSemantics(
+                      child: Semantics(
+                        label: s.clearSearch,
+                        child: IconButton(
+                          tooltip: s.clearSearch,
+                          onPressed: _clearSearch,
+                          icon: const Icon(Icons.clear),
+                        ),
+                      ),
                     ),
                   ),
                   onChanged: (v) => setState(() => _filter = v),
@@ -935,36 +945,56 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
               : Text(s.deckPickerTitle),
           actions: [
             if (_hasSearchableDeckList || _showFilter)
-              IconButton(
-                key: const ValueKey('deck-picker-search'),
-                tooltip: _showFilter ? s.closeSearch : s.searchDecks,
-                onPressed: _toggleSearch,
-                icon: Icon(_showFilter ? Icons.close : Icons.search),
+              MergeSemantics(
+                child: Semantics(
+                  label: _showFilter ? s.closeSearch : s.searchDecks,
+                  child: IconButton(
+                    key: const ValueKey('deck-picker-search'),
+                    tooltip: _showFilter ? s.closeSearch : s.searchDecks,
+                    onPressed: _toggleSearch,
+                    icon: Icon(_showFilter ? Icons.close : Icons.search),
+                  ),
+                ),
               ),
-            IconButton(
-              tooltip: s.refreshDecks,
-              onPressed: _reload,
-              icon: const Icon(Icons.refresh),
+            MergeSemantics(
+              child: Semantics(
+                label: s.refreshDecks,
+                child: IconButton(
+                  tooltip: s.refreshDecks,
+                  onPressed: _reload,
+                  icon: const Icon(Icons.refresh),
+                ),
+              ),
             ),
-            IconButton(
-              key: const ValueKey('deck-picker-statistics'),
-              tooltip: s.statistics,
-              onPressed: _openStatistics,
-              icon: const Icon(Icons.bar_chart),
+            MergeSemantics(
+              child: Semantics(
+                label: s.statistics,
+                child: IconButton(
+                  key: const ValueKey('deck-picker-statistics'),
+                  tooltip: s.statistics,
+                  onPressed: _openStatistics,
+                  icon: const Icon(Icons.bar_chart),
+                ),
+              ),
             ),
             if (widget.repository is DeckPickerDatabaseCheckProvider)
-              PopupMenuButton<String>(
-                tooltip: s.checkDatabase,
-                onSelected: (value) {
-                  if (value == 'check-database') _checkDatabase();
-                },
-                itemBuilder: (context) => [
-                  PopupMenuItem(
-                    value: 'check-database',
-                    enabled: !_checkingDatabase,
-                    child: Text(s.checkDatabase),
+              MergeSemantics(
+                child: Semantics(
+                  label: s.checkDatabase,
+                  child: PopupMenuButton<String>(
+                    tooltip: s.checkDatabase,
+                    onSelected: (value) {
+                      if (value == 'check-database') _checkDatabase();
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: 'check-database',
+                        enabled: !_checkingDatabase,
+                        child: Text(s.checkDatabase),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
           ],
         ),
@@ -1065,12 +1095,17 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         ),
         floatingActionButton: _showAddActions
             ? _addActions(s)
-            : FloatingActionButton(
-                key: const ValueKey('deck-picker-add'),
-                heroTag: 'deck-picker-add',
-                tooltip: s.add,
-                onPressed: () => setState(() => _showAddActions = true),
-                child: const Icon(Icons.add),
+            : MergeSemantics(
+                child: Semantics(
+                  label: s.add,
+                  child: FloatingActionButton(
+                    key: const ValueKey('deck-picker-add'),
+                    heroTag: 'deck-picker-add',
+                    tooltip: s.add,
+                    onPressed: () => setState(() => _showAddActions = true),
+                    child: const Icon(Icons.add),
+                  ),
+                ),
               ),
       ),
     );
@@ -1095,11 +1130,16 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       const SizedBox(height: 8),
       _AddAction(label: s.createFilteredDeck, onPressed: _createFilteredDeck),
       const SizedBox(height: 8),
-      FloatingActionButton.small(
-        heroTag: 'deck-picker-add-close',
-        tooltip: s.close,
-        onPressed: () => setState(() => _showAddActions = false),
-        child: const Icon(Icons.close),
+      MergeSemantics(
+        child: Semantics(
+          label: s.close,
+          child: FloatingActionButton.small(
+            heroTag: 'deck-picker-add-close',
+            tooltip: s.close,
+            onPressed: () => setState(() => _showAddActions = false),
+            child: const Icon(Icons.close),
+          ),
+        ),
       ),
     ],
   );
@@ -1122,15 +1162,24 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
             if (row.canCollapse)
               SizedBox(
                 width: 40,
-                child: IconButton(
-                  tooltip: deck.collapsed
-                      ? s.expandDeck(label)
-                      : s.collapseDeck(label),
-                  onPressed: () => _invoke(
-                    () => widget.repository.toggleDeckExpand(deck.id),
-                  ),
-                  icon: Icon(
-                    deck.collapsed ? Icons.chevron_right : Icons.expand_more,
+                child: MergeSemantics(
+                  child: Semantics(
+                    label: deck.collapsed
+                        ? s.expandDeck(label)
+                        : s.collapseDeck(label),
+                    child: IconButton(
+                      tooltip: deck.collapsed
+                          ? s.expandDeck(label)
+                          : s.collapseDeck(label),
+                      onPressed: () => _invoke(
+                        () => widget.repository.toggleDeckExpand(deck.id),
+                      ),
+                      icon: Icon(
+                        deck.collapsed
+                            ? Icons.chevron_right
+                            : Icons.expand_more,
+                      ),
+                    ),
                   ),
                 ),
               )
@@ -1187,16 +1236,26 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         final actions = Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            IconButton(
-              key: ValueKey('deck-study-${deck.id}'),
-              tooltip: s.studyDeck(label),
-              onPressed: () => _studyDeck(deck),
-              icon: const Icon(Icons.play_arrow),
+            MergeSemantics(
+              child: Semantics(
+                label: s.studyDeck(label),
+                child: IconButton(
+                  key: ValueKey('deck-study-${deck.id}'),
+                  tooltip: s.studyDeck(label),
+                  onPressed: () => _studyDeck(deck),
+                  icon: const Icon(Icons.play_arrow),
+                ),
+              ),
             ),
-            IconButton(
-              tooltip: s.deckActions(label),
-              onPressed: () => _showDeckActions(deck, s),
-              icon: const Icon(Icons.more_vert),
+            MergeSemantics(
+              child: Semantics(
+                label: s.deckActions(label),
+                child: IconButton(
+                  tooltip: s.deckActions(label),
+                  onPressed: () => _showDeckActions(deck, s),
+                  icon: const Icon(Icons.more_vert),
+                ),
+              ),
             ),
           ],
         );

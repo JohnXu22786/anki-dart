@@ -73,6 +73,18 @@ void main() {
     expect(find.text('Due'), findsOneWidget);
     expect(find.text('0'), findsNWidgets(4));
   });
+
+  testWidgets('refresh icon exposes an explicit semantic label', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(() async => const []));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getSemantics(find.byTooltip('Refresh decks')).label,
+      'Refresh decks',
+    );
+  });
 }
 
 Widget _app(Future<List<DeckPickerDeck>> Function() loadDecks) => MaterialApp(

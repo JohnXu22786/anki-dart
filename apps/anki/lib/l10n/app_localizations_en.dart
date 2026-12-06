@@ -223,6 +223,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get refreshDecks => 'Refresh decks';
 
   @override
+  String editReminderAtTime(String time) {
+    return 'Edit reminder at $time';
+  }
+
+  @override
+  String deleteReminderAtTime(String time) {
+    return 'Delete reminder at $time';
+  }
+
+  @override
+  String enableReminderAtTime(String time) {
+    return 'Enable reminder at $time';
+  }
+
+  @override
   String get checkDatabase => 'Check Database';
 
   @override

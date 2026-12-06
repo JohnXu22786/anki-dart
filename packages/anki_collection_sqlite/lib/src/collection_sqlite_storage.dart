@@ -746,6 +746,9 @@ final class _DeckOptionsOptimizationDraft {
     this.buryInterdayLearning,
     this.disableAutoplay,
     this.skipQuestionWhenReplayingAnswer,
+    this.capAnswerTimeToSecs,
+    this.showTimer,
+    this.stopTimerOnAnswer,
     this.relearnSteps,
     this.minimumLapseInterval,
     this.leechThreshold,
@@ -780,6 +783,9 @@ final class _DeckOptionsOptimizationDraft {
   final bool? buryInterdayLearning;
   final bool? disableAutoplay;
   final bool? skipQuestionWhenReplayingAnswer;
+  final int? capAnswerTimeToSecs;
+  final bool? showTimer;
+  final bool? stopTimerOnAnswer;
   final List<double>? relearnSteps;
   final int? minimumLapseInterval;
   final int? leechThreshold;
@@ -3055,6 +3061,9 @@ GROUP BY deck_id
     bool? buryInterdayLearning,
     bool? disableAutoplay,
     bool? skipQuestionWhenReplayingAnswer,
+    int? capAnswerTimeToSecs,
+    bool? showTimer,
+    bool? stopTimerOnAnswer,
     List<double>? relearnSteps,
     int? minimumLapseInterval,
     int? leechThreshold,
@@ -3097,6 +3106,9 @@ GROUP BY deck_id
         buryInterdayLearning: buryInterdayLearning,
         disableAutoplay: disableAutoplay,
         skipQuestionWhenReplayingAnswer: skipQuestionWhenReplayingAnswer,
+        capAnswerTimeToSecs: capAnswerTimeToSecs,
+        showTimer: showTimer,
+        stopTimerOnAnswer: stopTimerOnAnswer,
         relearnSteps: relearnSteps,
         minimumLapseInterval: minimumLapseInterval,
         leechThreshold: leechThreshold,
@@ -3153,6 +3165,14 @@ GROUP BY deck_id
         if (options != null) {
           _validateDailyLimit('newPerDay', options.newPerDay);
           _validateDailyLimit('reviewsPerDay', options.reviewsPerDay);
+          if (options.capAnswerTimeToSecs != null &&
+              (options.capAnswerTimeToSecs! < 1 ||
+                  options.capAnswerTimeToSecs! > 7200)) {
+            throw ArgumentError.value(
+              options.capAnswerTimeToSecs,
+              'capAnswerTimeToSecs',
+            );
+          }
           final questionSeconds = _toDeckConfigFloat(
             options.secondsToShowQuestion,
           );
@@ -3389,6 +3409,13 @@ GROUP BY deck_id
                           ? current.skipQuestionWhenReplayingAnswer
                           : defaults.skipQuestionWhenReplayingAnswer) !=
                       options.skipQuestionWhenReplayingAnswer);
+          final timerOptionsChanged =
+              (options.capAnswerTimeToSecs != null &&
+                  current.capAnswerTimeToSecs != options.capAnswerTimeToSecs) ||
+              (options.showTimer != null &&
+                  current.showTimer != options.showTimer) ||
+              (options.stopTimerOnAnswer != null &&
+                  current.stopTimerOnAnswer != options.stopTimerOnAnswer);
           final lapseOptionsChanged =
               relearnStepsChanged ||
               (options.minimumLapseInterval != null &&
@@ -3434,6 +3461,7 @@ GROUP BY deck_id
               graduatingIntervalChanged ||
               buryOptionsChanged ||
               audioOptionsChanged ||
+              timerOptionsChanged ||
               lapseOptionsChanged ||
               (storedRetention != null &&
                   current.desiredRetention != storedRetention) ||
@@ -3519,6 +3547,15 @@ GROUP BY deck_id
           if (options.skipQuestionWhenReplayingAnswer != null) {
             updatedInner.skipQuestionWhenReplayingAnswer =
                 options.skipQuestionWhenReplayingAnswer!;
+          }
+          if (options.capAnswerTimeToSecs != null) {
+            updatedInner.capAnswerTimeToSecs = options.capAnswerTimeToSecs!;
+          }
+          if (options.showTimer != null) {
+            updatedInner.showTimer = options.showTimer!;
+          }
+          if (options.stopTimerOnAnswer != null) {
+            updatedInner.stopTimerOnAnswer = options.stopTimerOnAnswer!;
           }
           if (storedParameters != null) {
             updatedInner
@@ -6301,7 +6338,6 @@ GROUP BY did
   }) async {
     _validateDailyLimit('newPerDay', newPerDay);
     _validateDailyLimit('reviewsPerDay', reviewsPerDay);
-
     final deck = _deckStorage.getDeck(deckId);
     if (deck == null) throw StateError('deck not found: $deckId');
     final configId = deck.configId;
@@ -6372,6 +6408,9 @@ GROUP BY did
     bool? buryInterdayLearning,
     bool? disableAutoplay,
     bool? skipQuestionWhenReplayingAnswer,
+    int? capAnswerTimeToSecs,
+    bool? showTimer,
+    bool? stopTimerOnAnswer,
     List<double>? relearnSteps,
     int? minimumLapseInterval,
     int? leechThreshold,
@@ -6379,6 +6418,10 @@ GROUP BY did
   }) async {
     _validateDailyLimit('newPerDay', newPerDay);
     _validateDailyLimit('reviewsPerDay', reviewsPerDay);
+    if (capAnswerTimeToSecs != null &&
+        (capAnswerTimeToSecs < 1 || capAnswerTimeToSecs > 7200)) {
+      throw ArgumentError.value(capAnswerTimeToSecs, 'capAnswerTimeToSecs');
+    }
     final storedQuestionSeconds = _toDeckConfigFloat(secondsToShowQuestion);
     final storedAnswerSeconds = _toDeckConfigFloat(secondsToShowAnswer);
     final storedDesiredRetention = desiredRetention == null
@@ -6613,6 +6656,11 @@ GROUP BY did
                     ? current.skipQuestionWhenReplayingAnswer
                     : defaults.skipQuestionWhenReplayingAnswer) !=
                 skipQuestionWhenReplayingAnswer) ||
+        (capAnswerTimeToSecs != null &&
+            current.capAnswerTimeToSecs != capAnswerTimeToSecs) ||
+        (showTimer != null && current.showTimer != showTimer) ||
+        (stopTimerOnAnswer != null &&
+            current.stopTimerOnAnswer != stopTimerOnAnswer) ||
         (minimumLapseInterval != null &&
             current.minimumLapseInterval != minimumLapseInterval) ||
         (leechThreshold != null &&
@@ -6719,6 +6767,13 @@ GROUP BY did
     if (skipQuestionWhenReplayingAnswer != null) {
       updatedInner.skipQuestionWhenReplayingAnswer =
           skipQuestionWhenReplayingAnswer;
+    }
+    if (capAnswerTimeToSecs != null) {
+      updatedInner.capAnswerTimeToSecs = capAnswerTimeToSecs;
+    }
+    if (showTimer != null) updatedInner.showTimer = showTimer;
+    if (stopTimerOnAnswer != null) {
+      updatedInner.stopTimerOnAnswer = stopTimerOnAnswer;
     }
     if (storedFsrsParameters != null) {
       updatedInner

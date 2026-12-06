@@ -77,6 +77,42 @@ void main() {
 
   tearDown(() async => storage.close());
 
+  test('timer options update the selected preset with undo and redo', () async {
+    final deckId = Int64.parseInt('9007199254740995');
+    final configId = storage.decks.getDeck(deckId)!.configId!;
+    final before = storage.deckConfigs.getDeckConfig(configId)!;
+
+    await storage.updateDeckOptions(
+      deckId,
+      newPerDay: before.inner.newPerDay,
+      reviewsPerDay: before.inner.reviewsPerDay,
+      questionActionCode: before.inner.questionAction.value,
+      answerActionCode: before.inner.answerAction.value,
+      secondsToShowQuestion: before.inner.secondsToShowQuestion,
+      secondsToShowAnswer: before.inner.secondsToShowAnswer,
+      waitForAudio: before.inner.waitForAudio,
+      capAnswerTimeToSecs: 7200,
+      showTimer: true,
+      stopTimerOnAnswer: true,
+    );
+
+    var saved = storage.deckConfigs.getDeckConfig(configId)!.inner;
+    expect(saved.capAnswerTimeToSecs, 7200);
+    expect(saved.showTimer, isTrue);
+    expect(saved.stopTimerOnAnswer, isTrue);
+    expect(saved.buryNew, isTrue);
+    await storage.undoLastCollectionOperation();
+    saved = storage.deckConfigs.getDeckConfig(configId)!.inner;
+    expect(saved.capAnswerTimeToSecs, before.inner.capAnswerTimeToSecs);
+    expect(saved.showTimer, before.inner.showTimer);
+    expect(saved.stopTimerOnAnswer, before.inner.stopTimerOnAnswer);
+    await storage.redoLastCollectionOperation();
+    saved = storage.deckConfigs.getDeckConfig(configId)!.inner;
+    expect(saved.capAnswerTimeToSecs, 7200);
+    expect(saved.showTimer, isTrue);
+    expect(saved.stopTimerOnAnswer, isTrue);
+  });
+
   test(
     'daily limits edit the exact shared preset and remain undoable',
     () async {

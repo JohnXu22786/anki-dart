@@ -506,3 +506,12 @@ and `rslib/src/deckconfig/mod.rs`, pinned to
 `e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Exact source hashes are in
 `SOURCE.sha256`. Anki Core is AGPL-3.0-or-later; storage behavior is independently
 implemented and root `COPYING` remains unchanged.
+
+The selected-preset timer settings persistence adapts Anki Core's
+`TimerOptions.svelte`, `DeckOptionsPage.svelte`, `proto/anki/deck_config.proto`,
+`rslib/src/deckconfig/mod.rs`, and timer labels/warnings in the pinned English
+Fluent sources at commit `e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Exact source
+hashes are in `apps/anki/ANKI_CORE_SOURCE.sha256`; hashes for the pinned sources
+used in this package are also listed in `SOURCE.sha256`. Anki Core is
+AGPL-3.0-or-later; storage behavior is independently implemented and root
+`COPYING` remains unchanged.

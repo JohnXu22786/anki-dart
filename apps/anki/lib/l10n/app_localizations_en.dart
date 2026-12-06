@@ -532,6 +532,41 @@ class AppLocalizationsEn extends AppLocalizations {
       'Whether the question audio should be included when the Replay action is used while looking at the answer side of a card.';
 
   @override
+  String get deckOptionsTimerTitle => 'Timers';
+
+  @override
+  String get deckOptionsTimerRevert => 'Restore default timer settings';
+
+  @override
+  String get deckOptionsMaximumAnswerSeconds => 'Maximum answer seconds';
+
+  @override
+  String get deckOptionsMaximumAnswerSecondsDescription =>
+      'The maximum number of seconds to record for a single review. If an answer exceeds this time (because you stepped away from the screen for example), the time taken will be recorded as the limit you have set.';
+
+  @override
+  String get deckOptionsMaximumAnswerSecondsInvalid =>
+      'Enter a value between 1 and 7200 seconds.';
+
+  @override
+  String get deckOptionsMaximumAnswerSecondsWarning =>
+      'Anki can schedule your reviews more efficiently when you keep each question short.';
+
+  @override
+  String get deckOptionsShowAnswerTimer => 'Show on-screen timer';
+
+  @override
+  String get deckOptionsShowAnswerTimerDescription =>
+      'On the Study screen, show a timer that counts the time you\'re taking to study each card.';
+
+  @override
+  String get deckOptionsStopTimerOnAnswer => 'Stop on-screen timer on answer';
+
+  @override
+  String get deckOptionsStopTimerOnAnswerDescription =>
+      'Whether to stop the on-screen timer when the answer is revealed. This doesn\'t affect statistics.';
+
+  @override
   String get deckOptionsGoodIntervalAboveEasy =>
       'The Good interval should not exceed the Easy interval.';
 

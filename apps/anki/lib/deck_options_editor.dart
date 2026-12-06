@@ -66,6 +66,12 @@ final class DeckOptionsValues {
     this.skipQuestionWhenReplayingAnswer = false,
     this.defaultDisableAutoplay = false,
     this.defaultSkipQuestionWhenReplayingAnswer = false,
+    this.capAnswerTimeToSecs = 60,
+    this.showTimer = false,
+    this.stopTimerOnAnswer = false,
+    this.defaultCapAnswerTimeToSecs = 60,
+    this.defaultShowTimer = false,
+    this.defaultStopTimerOnAnswer = false,
     this.defaultBuryNew = false,
     this.defaultBuryReviews = false,
     this.defaultBuryInterdayLearning = false,
@@ -116,6 +122,12 @@ final class DeckOptionsValues {
   final bool skipQuestionWhenReplayingAnswer;
   final bool defaultDisableAutoplay;
   final bool defaultSkipQuestionWhenReplayingAnswer;
+  final int capAnswerTimeToSecs;
+  final bool showTimer;
+  final bool stopTimerOnAnswer;
+  final int defaultCapAnswerTimeToSecs;
+  final bool defaultShowTimer;
+  final bool defaultStopTimerOnAnswer;
   final bool defaultBuryNew;
   final bool defaultBuryReviews;
   final bool defaultBuryInterdayLearning;
@@ -141,6 +153,7 @@ final class DeckAutoAdvanceOptions {
     required this.secondsToShowQuestion,
     required this.secondsToShowAnswer,
     required this.waitForAudio,
+    this.timerOptions,
   });
 
   final QuestionAction questionAction;
@@ -148,6 +161,19 @@ final class DeckAutoAdvanceOptions {
   final double secondsToShowQuestion;
   final double secondsToShowAnswer;
   final bool waitForAudio;
+  final DeckTimerOptions? timerOptions;
+}
+
+final class DeckTimerOptions {
+  const DeckTimerOptions({
+    this.capAnswerTimeToSecs = 60,
+    this.showTimer = false,
+    this.stopTimerOnAnswer = false,
+  });
+
+  final int capAnswerTimeToSecs;
+  final bool showTimer;
+  final bool stopTimerOnAnswer;
 }
 
 typedef DeckOptionsSaveAndOptimize = Future<void> Function(
@@ -232,6 +258,12 @@ final class DeckOptionsEditor extends StatefulWidget {
     this.initialDefaultDisableAutoplay = false,
     this.initialSkipQuestionWhenReplayingAnswer = false,
     this.initialDefaultSkipQuestionWhenReplayingAnswer = false,
+    this.initialCapAnswerTimeToSecs = 60,
+    this.initialDefaultCapAnswerTimeToSecs = 60,
+    this.initialShowTimer = false,
+    this.initialDefaultShowTimer = false,
+    this.initialStopTimerOnAnswer = false,
+    this.initialDefaultStopTimerOnAnswer = false,
     this.initialDefaultBuryNew = false,
     this.initialDefaultBuryReviews = false,
     this.initialDefaultBuryInterdayLearning = false,
@@ -346,6 +378,12 @@ final class DeckOptionsEditor extends StatefulWidget {
   final bool initialDefaultDisableAutoplay;
   final bool initialSkipQuestionWhenReplayingAnswer;
   final bool initialDefaultSkipQuestionWhenReplayingAnswer;
+  final int initialCapAnswerTimeToSecs;
+  final int initialDefaultCapAnswerTimeToSecs;
+  final bool initialShowTimer;
+  final bool initialDefaultShowTimer;
+  final bool initialStopTimerOnAnswer;
+  final bool initialDefaultStopTimerOnAnswer;
   final List<double> initialRelearnSteps;
   final List<double> initialDefaultRelearnSteps;
   final int initialMinimumLapseInterval;
@@ -420,6 +458,14 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   late bool _savedDisableAutoplay = _disableAutoplay;
   late bool _savedSkipQuestionWhenReplayingAnswer =
       _skipQuestionWhenReplayingAnswer;
+  late final TextEditingController _capAnswerTimeToSecs = TextEditingController(
+    text: widget.initialCapAnswerTimeToSecs.toString(),
+  );
+  late int _savedCapAnswerTimeToSecs = widget.initialCapAnswerTimeToSecs;
+  late bool _showTimer = widget.initialShowTimer;
+  late bool _savedShowTimer = _showTimer;
+  late bool _stopTimerOnAnswer = widget.initialStopTimerOnAnswer;
+  late bool _savedStopTimerOnAnswer = _stopTimerOnAnswer;
   late final TextEditingController _relearningSteps = TextEditingController(
     text: stepsToString(widget.initialRelearnSteps),
   );
@@ -658,6 +704,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       _disableAutoplay != _savedDisableAutoplay ||
       _skipQuestionWhenReplayingAnswer !=
           _savedSkipQuestionWhenReplayingAnswer ||
+      int.tryParse(_capAnswerTimeToSecs.text) != _savedCapAnswerTimeToSecs ||
+      _showTimer != _savedShowTimer ||
+      _stopTimerOnAnswer != _savedStopTimerOnAnswer ||
       _relearningSteps.text != _savedRelearningSteps ||
       (!widget.initialFsrsEnabled &&
           int.tryParse(_minimumLapseInterval.text) !=
@@ -970,6 +1019,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     _reviewLimit.removeListener(_inputChanged);
     _questionSeconds.removeListener(_inputChanged);
     _answerSeconds.removeListener(_inputChanged);
+    _capAnswerTimeToSecs.dispose();
     _presetFsrsDesiredRetention?.removeListener(_inputChanged);
     _deckFsrsDesiredRetention?.removeListener(_inputChanged);
     _manualFsrsParameters.removeListener(_manualFsrsInputChanged);
@@ -1099,6 +1149,17 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     final leechThreshold = int.tryParse(_leechThreshold.text);
     final secondsToShowQuestion = double.tryParse(_questionSeconds.text);
     final secondsToShowAnswer = double.tryParse(_answerSeconds.text);
+    final capAnswerTimeToSecs = int.tryParse(_capAnswerTimeToSecs.text);
+    if (capAnswerTimeToSecs == null ||
+        capAnswerTimeToSecs < 1 ||
+        capAnswerTimeToSecs > 7200) {
+      setState(
+        () =>
+            _error = AppLocalizations.of(context)!
+                .deckOptionsMaximumAnswerSecondsInvalid,
+      );
+      return;
+    }
     if (newPerDay == null ||
         reviewsPerDay == null ||
         newPerDay < 0 ||
@@ -1149,6 +1210,11 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         secondsToShowQuestion: secondsToShowQuestion,
         secondsToShowAnswer: secondsToShowAnswer,
         waitForAudio: _waitForAudio,
+        timerOptions: DeckTimerOptions(
+          capAnswerTimeToSecs: capAnswerTimeToSecs,
+          showTimer: _showTimer,
+          stopTimerOnAnswer: _stopTimerOnAnswer,
+        ),
       );
       if (optimize) {
         await widget.onSaveAndOptimize!(
@@ -1347,6 +1413,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           _savedDisableAutoplay = _disableAutoplay;
           _savedSkipQuestionWhenReplayingAnswer =
               _skipQuestionWhenReplayingAnswer;
+          _savedCapAnswerTimeToSecs = capAnswerTimeToSecs;
+          _savedShowTimer = _showTimer;
+          _savedStopTimerOnAnswer = _stopTimerOnAnswer;
           _savedRelearningSteps = stepsToString(
             stringToSteps(_relearningSteps.text),
           );
@@ -2779,6 +2848,73 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                       : (value) => setState(
                           () => _skipQuestionWhenReplayingAnswer = value,
                         ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        strings.deckOptionsTimerTitle,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('deck-timer-options-revert'),
+                      tooltip: strings.deckOptionsTimerRevert,
+                      onPressed: _saving || _optimizing
+                          ? null
+                          : () => setState(() {
+                              _capAnswerTimeToSecs.text = widget
+                                  .initialDefaultCapAnswerTimeToSecs
+                                  .toString();
+                              _showTimer = widget.initialDefaultShowTimer;
+                              _stopTimerOnAnswer =
+                                  widget.initialDefaultStopTimerOnAnswer;
+                              _error = null;
+                            }),
+                      icon: const Icon(Icons.restart_alt),
+                    ),
+                  ],
+                ),
+                TextField(
+                  key: const ValueKey('deck-cap-answer-time-secs'),
+                  controller: _capAnswerTimeToSecs,
+                  enabled: !_saving && !_optimizing,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: InputDecoration(
+                    labelText: strings.deckOptionsMaximumAnswerSeconds,
+                    helperText:
+                        strings.deckOptionsMaximumAnswerSecondsDescription,
+                  ),
+                  onChanged: (_) => setState(() => _error = null),
+                ),
+                if ((int.tryParse(_capAnswerTimeToSecs.text) ?? 0) > 600)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(strings.deckOptionsMaximumAnswerSecondsWarning),
+                  ),
+                SwitchListTile(
+                  key: const ValueKey('deck-show-timer'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(strings.deckOptionsShowAnswerTimer),
+                  subtitle: Text(strings.deckOptionsShowAnswerTimerDescription),
+                  value: _showTimer,
+                  onChanged: _saving || _optimizing
+                      ? null
+                      : (value) => setState(() => _showTimer = value),
+                ),
+                SwitchListTile(
+                  key: const ValueKey('deck-stop-timer-on-answer'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(strings.deckOptionsStopTimerOnAnswer),
+                  subtitle: Text(
+                    strings.deckOptionsStopTimerOnAnswerDescription,
+                  ),
+                  value: _stopTimerOnAnswer,
+                  onChanged: _saving || _optimizing
+                      ? null
+                      : (value) => setState(() => _stopTimerOnAnswer = value),
                 ),
                 const SizedBox(height: 16),
                 Text(

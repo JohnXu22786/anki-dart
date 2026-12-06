@@ -356,6 +356,12 @@ void main() {
           .text,
       '42',
     );
+    final capTimer = find.byKey(const ValueKey('deck-cap-answer-time-secs'));
+    expect(tester.widget<TextField>(capTimer).controller!.text, '120');
+    await tester.enterText(capTimer, '321');
+    final showTimer = find.byKey(const ValueKey('deck-show-timer'));
+    await tester.ensureVisible(showTimer);
+    await tester.tap(showTimer);
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
@@ -363,6 +369,9 @@ void main() {
 
     expect(repository.dailyLimitSaves, [
       (Int64.parseInt('9007199254740995'), 42, 187),
+    ]);
+    expect(repository.timerOptionSaves, [
+      (Int64.parseInt('9007199254740995'), 321, true, true),
     ]);
     expect(repository.loadCalls, 2);
     expect(find.text('Deck options saved'), findsOneWidget);
@@ -433,12 +442,20 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Show after reviews').last);
       await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('deck-cap-answer-time-secs')),
+        '456',
+      );
+      final showTimer = find.byKey(const ValueKey('deck-show-timer'));
+      await tester.ensureVisible(showTimer);
+      await tester.tap(showTimer);
       final action = find.byKey(const ValueKey('deck-fsrs-save-optimize-all'));
       await tester.ensureVisible(action);
       await tester.tap(action);
       await tester.pumpAndSettle();
 
       expect(repository.fsrsSaveOptimizeDeckIds, [exactId]);
+      expect(repository.fsrsSaveOptimizeTimerOptions, [(456, true, true)]);
       expect(repository.fsrsSaveOptimizeNewLimits, [53]);
       expect(repository.fsrsSaveOptimizeEasyDays, [
         [0.5, 1, 1, 1, 1, 1, 1],
@@ -2323,6 +2340,7 @@ class _DeckRepository
   int undoCalls = 0;
   final dailyLimitLoads = <Int64>[];
   final dailyLimitSaves = <(Int64, int, int)>[];
+  final timerOptionSaves = <(Int64, int, bool, bool)>[];
   bool fsrsOptimizationAvailable = false;
   @override
   bool fsrsHealthCheckEnabled = true;
@@ -2331,6 +2349,7 @@ class _DeckRepository
   final fsrsOptimizationDeckIds = <Int64>[];
   int fsrsOptimizationCalls = 0;
   final fsrsSaveOptimizeDeckIds = <Int64>[];
+  final fsrsSaveOptimizeTimerOptions = <(int, bool, bool)>[];
   final fsrsSaveOptimizeNewLimits = <int>[];
   final fsrsSaveOptimizeEasyDays = <List<double>?>[];
   final fsrsSaveOptimizeGatherPriorities = <int?>[];
@@ -2545,6 +2564,11 @@ class _DeckRepository
     required bool Function() shouldAbort,
   }) async {
     fsrsSaveOptimizeDeckIds.add(deck.exactId ?? Int64(deck.id));
+    fsrsSaveOptimizeTimerOptions.add((
+      autoAdvance.timerOptions!.capAnswerTimeToSecs,
+      autoAdvance.timerOptions!.showTimer,
+      autoAdvance.timerOptions!.stopTimerOnAnswer,
+    ));
     fsrsSaveOptimizeNewLimits.add(newPerDay);
     fsrsSaveOptimizeEasyDays.add(easyDaysPercentages);
     fsrsSaveOptimizeGatherPriorities.add(newCardGatherPriority);
@@ -2606,7 +2630,15 @@ class _DeckRepository
         secondsToShowQuestion: 0,
         secondsToShowAnswer: 0,
         waitForAudio: true,
+        timerOptions: DeckTimerOptions(
+          capAnswerTimeToSecs: 120,
+          showTimer: false,
+          stopTimerOnAnswer: true,
+        ),
       ),
+      capAnswerTimeToSecs: 120,
+      showTimer: false,
+      stopTimerOnAnswer: true,
     );
   }
 
@@ -2646,6 +2678,12 @@ class _DeckRepository
       deck.exactId ?? Int64(deck.id),
       newPerDay,
       reviewsPerDay,
+    ));
+    timerOptionSaves.add((
+      deck.exactId ?? Int64(deck.id),
+      autoAdvance.timerOptions!.capAnswerTimeToSecs,
+      autoAdvance.timerOptions!.showTimer,
+      autoAdvance.timerOptions!.stopTimerOnAnswer,
     ));
     newLimit = newPerDay;
     reviewLimit = reviewsPerDay;

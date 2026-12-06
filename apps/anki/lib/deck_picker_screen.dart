@@ -1662,6 +1662,12 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           initialBuryInterdayLearning: limits.buryInterdayLearning,
           initialDisableAutoplay: limits.disableAutoplay,
           initialDefaultDisableAutoplay: limits.defaultDisableAutoplay,
+          initialCapAnswerTimeToSecs: limits.capAnswerTimeToSecs,
+          initialDefaultCapAnswerTimeToSecs: limits.defaultCapAnswerTimeToSecs,
+          initialShowTimer: limits.showTimer,
+          initialDefaultShowTimer: limits.defaultShowTimer,
+          initialStopTimerOnAnswer: limits.stopTimerOnAnswer,
+          initialDefaultStopTimerOnAnswer: limits.defaultStopTimerOnAnswer,
           initialSkipQuestionWhenReplayingAnswer:
               limits.skipQuestionWhenReplayingAnswer,
           initialDefaultSkipQuestionWhenReplayingAnswer:

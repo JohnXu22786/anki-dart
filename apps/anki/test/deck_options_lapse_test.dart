@@ -133,6 +133,127 @@ DeckOptionsEditor _editor({
 
 void main() {
   testWidgets(
+    'timer settings use Core defaults, validate bounds, warn, revert, and save',
+    (tester) async {
+      int? savedCapAnswerTimeToSecs;
+      bool? savedShowTimer;
+      bool? savedStopTimerOnAnswer;
+      await tester.pumpWidget(
+        _app(
+          DeckOptionsEditor(
+            deckName: 'Timers',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            initialCapAnswerTimeToSecs: 900,
+            initialDefaultCapAnswerTimeToSecs: 60,
+            initialShowTimer: true,
+            initialDefaultShowTimer: false,
+            initialStopTimerOnAnswer: true,
+            initialDefaultStopTimerOnAnswer: false,
+            onSave:
+                (
+                  _,
+                  _,
+                  autoAdvance, {
+                  fsrsParameters,
+                  fsrsParamSearch,
+                  desiredRetention,
+                  updateDeckDesiredRetention,
+                  deckDesiredRetention,
+                  fsrsReschedule,
+                  easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
+                  newCardGatherPriority,
+                  newCardSortOrder,
+                  newMix,
+                  interdayLearningMix,
+                  reviewOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
+                  disableAutoplay,
+                  skipQuestionWhenReplayingAnswer,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
+                }) async {
+                  savedCapAnswerTimeToSecs =
+                      autoAdvance.timerOptions!.capAnswerTimeToSecs;
+                  savedShowTimer = autoAdvance.timerOptions!.showTimer;
+                  savedStopTimerOnAnswer =
+                      autoAdvance.timerOptions!.stopTimerOnAnswer;
+                },
+          ),
+        ),
+      );
+
+      final cap = find.byKey(const ValueKey('deck-cap-answer-time-secs'));
+      final show = find.byKey(const ValueKey('deck-show-timer'));
+      final stop = find.byKey(const ValueKey('deck-stop-timer-on-answer'));
+      expect(tester.widget<TextField>(cap).controller!.text, '900');
+      expect(
+        find.text(
+          'The maximum number of seconds to record for a single review. If an answer exceeds this time (because you stepped away from the screen for example), the time taken will be recorded as the limit you have set.',
+        ),
+        findsOneWidget,
+      );
+      expect(tester.widget<SwitchListTile>(show).value, isTrue);
+      expect(tester.widget<SwitchListTile>(stop).value, isTrue);
+      expect(
+        find.text(
+          'Anki can schedule your reviews more efficiently when you keep each question short.',
+        ),
+        findsOneWidget,
+      );
+
+      final revert = find.byKey(const ValueKey('deck-timer-options-revert'));
+      await tester.ensureVisible(revert);
+      await tester.tap(revert);
+      await tester.pump();
+      expect(tester.widget<TextField>(cap).controller!.text, '60');
+      expect(tester.widget<SwitchListTile>(show).value, isFalse);
+      expect(tester.widget<SwitchListTile>(stop).value, isFalse);
+
+      await tester.enterText(cap, '0');
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      expect(savedCapAnswerTimeToSecs, isNull);
+      expect(
+        find.text('Enter a value between 1 and 7200 seconds.'),
+        findsOneWidget,
+      );
+      await tester.enterText(cap, '7201');
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      expect(savedCapAnswerTimeToSecs, isNull);
+
+      await tester.enterText(cap, '7200');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(savedCapAnswerTimeToSecs, 7200);
+      expect(savedShowTimer, isFalse);
+      expect(savedStopTimerOnAnswer, isFalse);
+
+      await tester.ensureVisible(show);
+      await tester.tap(show);
+      await tester.pump();
+      final close = find.text('Close');
+      await tester.ensureVisible(close);
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsOneWidget);
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DeckOptionsEditor), findsNothing);
+    },
+  );
+
+  testWidgets(
     'audio switches use Core defaults, revert, and save changed fields only',
     (tester) async {
       bool? savedDisableAutoplay;

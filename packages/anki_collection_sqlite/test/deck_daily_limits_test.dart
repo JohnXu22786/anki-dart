@@ -314,6 +314,132 @@ void main() {
   );
 
   test(
+    'lapse settings update only the shared preset and undo together',
+    () async {
+      final deckId = Int64.parseInt('9007199254740995');
+      final configId = storage.decks.getDeck(deckId)!.configId!;
+      final before = storage.deckConfigs.getDeckConfig(configId)!;
+      final unrelatedId = Int64(41);
+      storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
+        DeckConfig(
+          id: unrelatedId,
+          name: 'Unrelated',
+          inner: DeckConfig.defaults().inner,
+        ),
+      );
+      final unrelatedBefore = storage.deckConfigs.getDeckConfig(unrelatedId)!;
+
+      await storage.updateDeckOptions(
+        deckId,
+        newPerDay: before.inner.newPerDay,
+        reviewsPerDay: before.inner.reviewsPerDay,
+        questionActionCode: before.inner.questionAction.value,
+        answerActionCode: before.inner.answerAction.value,
+        secondsToShowQuestion: before.inner.secondsToShowQuestion,
+        secondsToShowAnswer: before.inner.secondsToShowAnswer,
+        waitForAudio: before.inner.waitForAudio,
+        relearnSteps: const [5, 20],
+        minimumLapseInterval: 12,
+        leechThreshold: 4,
+        leechAction:
+            config_proto.DeckConfig_Config_LeechAction.LEECH_ACTION_SUSPEND,
+      );
+
+      var saved = storage.deckConfigs.getDeckConfig(configId)!;
+      expect(saved.inner.relearnSteps, [5, 20]);
+      expect(saved.inner.minimumLapseInterval, 12);
+      expect(saved.inner.leechThreshold, 4);
+      expect(
+        saved.inner.leechAction,
+        config_proto.DeckConfig_Config_LeechAction.LEECH_ACTION_SUSPEND,
+      );
+      expect(saved.inner.buryNew, before.inner.buryNew);
+      expect(saved.inner.learnSteps, before.inner.learnSteps);
+      expect(
+        storage.deckConfigs
+            .getDeckConfig(unrelatedId)!
+            .toProto()
+            .writeToBuffer(),
+        unrelatedBefore.toProto().writeToBuffer(),
+      );
+
+      await storage.undoLastCollectionOperation();
+      saved = storage.deckConfigs.getDeckConfig(configId)!;
+      expect(saved.toProto().writeToBuffer(), before.toProto().writeToBuffer());
+      await storage.redoLastCollectionOperation();
+      saved = storage.deckConfigs.getDeckConfig(configId)!;
+      expect(saved.inner.relearnSteps, [5, 20]);
+      expect(saved.inner.leechThreshold, 4);
+
+      await storage.writeCollectionConfig('fsrs', true);
+      await storage.updateDeckOptions(
+        deckId,
+        newPerDay: saved.inner.newPerDay + 1,
+        reviewsPerDay: saved.inner.reviewsPerDay,
+        questionActionCode: saved.inner.questionAction.value,
+        answerActionCode: saved.inner.answerAction.value,
+        secondsToShowQuestion: saved.inner.secondsToShowQuestion,
+        secondsToShowAnswer: saved.inner.secondsToShowAnswer,
+        waitForAudio: saved.inner.waitForAudio,
+      );
+      saved = storage.deckConfigs.getDeckConfig(configId)!;
+      expect(saved.inner.minimumLapseInterval, 12);
+      expect(saved.inner.leechThreshold, 4);
+      expect(saved.inner.relearnSteps, [5, 20]);
+    },
+  );
+
+  test(
+    'invalid lapse settings and failed preset writes roll back atomically',
+    () async {
+      final deckId = Int64.parseInt('9007199254740995');
+      final configId = storage.decks.getDeck(deckId)!.configId!;
+      final before = storage.deckConfigs.getDeckConfig(configId)!;
+      for (final invalid in [0, 10000]) {
+        await expectLater(
+          storage.updateDeckOptions(
+            deckId,
+            newPerDay: before.inner.newPerDay,
+            reviewsPerDay: before.inner.reviewsPerDay,
+            questionActionCode: before.inner.questionAction.value,
+            answerActionCode: before.inner.answerAction.value,
+            secondsToShowQuestion: before.inner.secondsToShowQuestion,
+            secondsToShowAnswer: before.inner.secondsToShowAnswer,
+            waitForAudio: before.inner.waitForAudio,
+            leechThreshold: invalid,
+          ),
+          throwsArgumentError,
+        );
+      }
+      expect(storage.canUndoCollectionOperation, isFalse);
+
+      database.execute(
+        "CREATE TRIGGER fail_lapse_config BEFORE UPDATE ON deck_config WHEN new.id = ${configId.toInt()} BEGIN SELECT RAISE(ABORT, 'blocked'); END",
+      );
+      await expectLater(
+        storage.updateDeckOptions(
+          deckId,
+          newPerDay: before.inner.newPerDay,
+          reviewsPerDay: before.inner.reviewsPerDay,
+          questionActionCode: before.inner.questionAction.value,
+          answerActionCode: before.inner.answerAction.value,
+          secondsToShowQuestion: before.inner.secondsToShowQuestion,
+          secondsToShowAnswer: before.inner.secondsToShowAnswer,
+          waitForAudio: before.inner.waitForAudio,
+          relearnSteps: const [7],
+        ),
+        throwsA(isA<Exception>()),
+      );
+      database.execute('DROP TRIGGER fail_lapse_config');
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.toProto().writeToBuffer(),
+        before.toProto().writeToBuffer(),
+      );
+      expect(storage.canUndoCollectionOperation, isFalse);
+    },
+  );
+
+  test(
     'invalid graduating intervals leave preset and undo history untouched',
     () async {
       final deckId = Int64.parseInt('9007199254740995');

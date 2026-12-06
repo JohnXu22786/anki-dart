@@ -77,6 +77,10 @@ void main() {
               buryNew,
               buryReviews,
               buryInterdayLearning,
+              relearnSteps,
+              minimumLapseInterval,
+              leechThreshold,
+              leechAction,
             }) async {},
             onSaveAndOptimize:
                 (
@@ -97,6 +101,10 @@ void main() {
                   buryNew,
                   buryReviews,
                   buryInterdayLearning,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
                   required onProgress,
                   required shouldAbort,
                 }) async {
@@ -162,6 +170,10 @@ void main() {
               buryNew,
               buryReviews,
               buryInterdayLearning,
+              relearnSteps,
+              minimumLapseInterval,
+              leechThreshold,
+              leechAction,
             }) async {},
             onSaveAndOptimize:
                 (
@@ -182,6 +194,10 @@ void main() {
                   buryNew,
                   buryReviews,
                   buryInterdayLearning,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
                   required onProgress,
                   required shouldAbort,
                 }) async {
@@ -252,6 +268,10 @@ void main() {
                     buryNew,
                     buryReviews,
                     buryInterdayLearning,
+                    relearnSteps,
+                    minimumLapseInterval,
+                    leechThreshold,
+                    leechAction,
                   }) async {
                     savedSearch = fsrsParamSearch;
                   },
@@ -336,6 +356,10 @@ void main() {
                       buryNew,
                       buryReviews,
                       buryInterdayLearning,
+                      relearnSteps,
+                      minimumLapseInterval,
+                      leechThreshold,
+                      leechAction,
                     }) async {},
                     onOptimize:
                         ({required onProgress, required shouldAbort}) async {
@@ -468,6 +492,10 @@ void main() {
                   buryNew,
                   buryReviews,
                   buryInterdayLearning,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
                 }) async {
                   saveCalls++;
                 },
@@ -533,6 +561,10 @@ void main() {
                   buryNew,
                   buryReviews,
                   buryInterdayLearning,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
                 }) async {
                   saveCount++;
                 },
@@ -607,6 +639,10 @@ void main() {
                     buryNew,
                     buryReviews,
                     buryInterdayLearning,
+                    relearnSteps,
+                    minimumLapseInterval,
+                    leechThreshold,
+                    leechAction,
                   }) async {
                     savedRetention = desiredRetention;
                   },
@@ -697,6 +733,10 @@ void main() {
                     buryNew,
                     buryReviews,
                     buryInterdayLearning,
+                    relearnSteps,
+                    minimumLapseInterval,
+                    leechThreshold,
+                    leechAction,
                   }) async {
                     saveCalls++;
                   },
@@ -773,6 +813,10 @@ void main() {
                   buryNew,
                   buryReviews,
                   buryInterdayLearning,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
                 }) async {
                   saveCalls++;
                   savedSharedRetention = desiredRetention;
@@ -856,6 +900,10 @@ void main() {
                 buryNew,
                 buryReviews,
                 buryInterdayLearning,
+                relearnSteps,
+                minimumLapseInterval,
+                leechThreshold,
+                leechAction,
               }) async {},
             ),
           ),
@@ -917,6 +965,10 @@ void main() {
               buryNew,
               buryReviews,
               buryInterdayLearning,
+              relearnSteps,
+              minimumLapseInterval,
+              leechThreshold,
+              leechAction,
             }) async => saved = fsrsParameters,
             onComputeFsrsParameters: ({
               required onProgress,
@@ -1030,6 +1082,10 @@ void main() {
                 buryNew,
                 buryReviews,
                 buryInterdayLearning,
+                relearnSteps,
+                minimumLapseInterval,
+                leechThreshold,
+                leechAction,
               }) async => saveCalls++,
               onComputeFsrsParameters: ({
                 required onProgress,
@@ -1113,6 +1169,10 @@ void main() {
               buryNew,
               buryReviews,
               buryInterdayLearning,
+              relearnSteps,
+              minimumLapseInterval,
+              leechThreshold,
+              leechAction,
             }) async => saveCalls++,
             onFsrsHealthCheckChanged: (_) async => preferenceCalls++,
             onComputeFsrsParameters: ({
@@ -1125,6 +1185,7 @@ void main() {
     );
     final unlock = find.byKey(const ValueKey('deck-fsrs-unlock-editing'));
     for (var i = 0; i < 3; i++) {
+      await tester.ensureVisible(unlock);
       await tester.tap(unlock);
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -1183,6 +1244,10 @@ void main() {
                     buryNew,
                     buryReviews,
                     buryInterdayLearning,
+                    relearnSteps,
+                    minimumLapseInterval,
+                    leechThreshold,
+                    leechAction,
                   }) async {
                     deckOptionWrites++;
                   },
@@ -1266,6 +1331,10 @@ void main() {
                 buryNew,
                 buryReviews,
                 buryInterdayLearning,
+                relearnSteps,
+                minimumLapseInterval,
+                leechThreshold,
+                leechAction,
               }) async {},
               onFsrsHealthCheckChanged: (_) => pendingWrite.future,
             ),
@@ -1336,6 +1405,10 @@ void main() {
                   buryNew,
                   buryReviews,
                   buryInterdayLearning,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
                 }) async {
                   saves++;
                   saved = autoAdvance;
@@ -1367,7 +1440,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('deck-wait-for-audio')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Save'));
+    final save = find.text('Save');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
     await tester.pumpAndSettle();
     expect(saves, 1);
     expect(saved!.questionAction, QuestionAction.showReminder);
@@ -1381,7 +1456,8 @@ void main() {
       '1.2.3',
     );
     await tester.pump();
-    await tester.tap(find.text('Save'));
+    await tester.ensureVisible(save);
+    await tester.tap(save);
     await tester.pumpAndSettle();
     expect(saves, 1);
     expect(
@@ -1395,7 +1471,8 @@ void main() {
       '1e39',
     );
     await tester.pump();
-    await tester.tap(find.text('Save'));
+    await tester.ensureVisible(save);
+    await tester.tap(save);
     await tester.pumpAndSettle();
     expect(saves, 1);
     expect(
@@ -1451,6 +1528,10 @@ void main() {
                         buryNew,
                         buryReviews,
                         buryInterdayLearning,
+                        relearnSteps,
+                        minimumLapseInterval,
+                        leechThreshold,
+                        leechAction,
                       }) async {
                         if (fail) throw StateError('write failed');
                         newLimit = newPerDay;
@@ -1588,6 +1669,10 @@ void main() {
                     buryNew,
                     buryReviews,
                     buryInterdayLearning,
+                    relearnSteps,
+                    minimumLapseInterval,
+                    leechThreshold,
+                    leechAction,
                   }) async {},
                   onOptimize:
                       ({required onProgress, required shouldAbort}) async {
@@ -1686,6 +1771,10 @@ void main() {
               buryNew,
               buryReviews,
               buryInterdayLearning,
+              relearnSteps,
+              minimumLapseInterval,
+              leechThreshold,
+              leechAction,
             }) async {},
             onOptimize: ({required onProgress, required shouldAbort}) async {
               throw StateError('optimizer failed');
@@ -1757,6 +1846,10 @@ void main() {
                   buryNew,
                   buryReviews,
                   buryInterdayLearning,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
                 }) async {
                   saveCalls++;
                   persisted = fsrsParameters;
@@ -1792,6 +1885,7 @@ void main() {
       const Offset(0, -360),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(compute);
     await tester.tap(compute);
     await tester.pumpAndSettle();
     expect(find.textContaining('1.2346'), findsOneWidget);
@@ -1819,7 +1913,20 @@ void main() {
       contains('1.23456'),
     );
     final unlock = find.byKey(const ValueKey('deck-fsrs-unlock-editing'));
+    final dialogScrollView = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(SingleChildScrollView),
+    );
+    final dialogScrollable = find
+        .descendant(of: dialogScrollView, matching: find.byType(Scrollable))
+        .first;
     for (var i = 0; i < 3; i++) {
+      await tester.scrollUntilVisible(
+        unlock,
+        100,
+        scrollable: dialogScrollable,
+      );
+      await tester.ensureVisible(unlock);
       await tester.tap(unlock);
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -1878,6 +1985,10 @@ void main() {
               buryNew,
               buryReviews,
               buryInterdayLearning,
+              relearnSteps,
+              minimumLapseInterval,
+              leechThreshold,
+              leechAction,
             }) async {},
             onComputeFsrsParameters:
                 ({required onProgress, required shouldAbort}) async {
@@ -1955,6 +2066,10 @@ void main() {
               buryNew,
               buryReviews,
               buryInterdayLearning,
+              relearnSteps,
+              minimumLapseInterval,
+              leechThreshold,
+              leechAction,
             }) async {},
             onOptimize: ({required onProgress, required shouldAbort}) async {
               allPresetOptimizeCalls++;
@@ -2080,6 +2195,10 @@ void main() {
               buryNew,
               buryReviews,
               buryInterdayLearning,
+              relearnSteps,
+              minimumLapseInterval,
+              leechThreshold,
+              leechAction,
             }) async => saveCalls++,
             onComputeFsrsParameters: ({
               required onProgress,
@@ -2147,6 +2266,10 @@ void main() {
               buryNew,
               buryReviews,
               buryInterdayLearning,
+              relearnSteps,
+              minimumLapseInterval,
+              leechThreshold,
+              leechAction,
             }) async => saveCalls++,
             onSaved: () => savedCallbacks++,
             onComputeFsrsParameters: ({
@@ -2222,6 +2345,10 @@ void main() {
                     buryNew,
                     buryReviews,
                     buryInterdayLearning,
+                    relearnSteps,
+                    minimumLapseInterval,
+                    leechThreshold,
+                    leechAction,
                   }) async {
                     savedChoices.add(fsrsReschedule ?? false);
                     if (desiredRetention != null) retention = desiredRetention;
@@ -2304,6 +2431,10 @@ void main() {
                   buryNew,
                   buryReviews,
                   buryInterdayLearning,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
                   fsrsReschedule,
                 }) async {
                   savedEasyDays = easyDaysPercentages;
@@ -2391,6 +2522,10 @@ void main() {
                   buryNew,
                   buryReviews,
                   buryInterdayLearning,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
                 }) async {
                   savedSteps = learnSteps;
                   savedOrder = newCardInsertOrder;
@@ -2459,6 +2594,10 @@ void main() {
                   buryNew,
                   buryReviews,
                   buryInterdayLearning,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
                 }) async {
                   savedOrder = newCardInsertOrder;
                 },
@@ -2525,6 +2664,10 @@ void main() {
                   buryNew,
                   buryReviews,
                   buryInterdayLearning,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
                 }) async {
                   savedOrder = newCardInsertOrder;
                 },
@@ -2547,6 +2690,10 @@ void main() {
                   buryNew,
                   buryReviews,
                   buryInterdayLearning,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
                   required onProgress,
                   required shouldAbort,
                 }) async {
@@ -2618,6 +2765,10 @@ void main() {
                   buryNew,
                   buryReviews,
                   buryInterdayLearning,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
                 }) async {
                   saveCalls++;
                 },
@@ -2675,6 +2826,10 @@ void main() {
             buryNew,
             buryReviews,
             buryInterdayLearning,
+            relearnSteps,
+            minimumLapseInterval,
+            leechThreshold,
+            leechAction,
           }) async {},
         ),
       ),
@@ -2751,6 +2906,10 @@ void main() {
               buryNew,
               buryReviews,
               buryInterdayLearning,
+              relearnSteps,
+              minimumLapseInterval,
+              leechThreshold,
+              leechAction,
               fsrsReschedule,
             }) async {},
           ),
@@ -2814,6 +2973,10 @@ void main() {
                   buryNew,
                   buryReviews,
                   buryInterdayLearning,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
                 }) async {
                   savedGood = graduatingIntervalGood;
                   savedEasy = graduatingIntervalEasy;
@@ -2942,6 +3105,10 @@ void main() {
               buryNew,
               buryReviews,
               buryInterdayLearning,
+              relearnSteps,
+              minimumLapseInterval,
+              leechThreshold,
+              leechAction,
             }) async {},
           ),
         ),
@@ -3000,6 +3167,10 @@ void main() {
                   buryNew,
                   buryReviews,
                   buryInterdayLearning,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
                 }) async {
                   saveCalls++;
                 },
@@ -3080,6 +3251,10 @@ void main() {
                   buryNew,
                   buryReviews,
                   buryInterdayLearning,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
                 }) async {
                   savedGood = graduatingIntervalGood;
                   savedEasy = graduatingIntervalEasy;
@@ -3135,6 +3310,10 @@ void main() {
               buryNew,
               buryReviews,
               buryInterdayLearning,
+              relearnSteps,
+              minimumLapseInterval,
+              leechThreshold,
+              leechAction,
             }) async {},
             onSaveAndOptimize:
                 (
@@ -3155,6 +3334,10 @@ void main() {
                   buryNew,
                   buryReviews,
                   buryInterdayLearning,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
                   required onProgress,
                   required shouldAbort,
                 }) async {
@@ -3229,6 +3412,10 @@ void main() {
                   buryNew,
                   buryReviews,
                   buryInterdayLearning,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
                 }) async {
                   savedBuryNew = buryNew;
                   savedBuryReviews = buryReviews;
@@ -3329,6 +3516,10 @@ void main() {
               buryNew,
               buryReviews,
               buryInterdayLearning,
+              relearnSteps,
+              minimumLapseInterval,
+              leechThreshold,
+              leechAction,
             }) async {},
           ),
         ),

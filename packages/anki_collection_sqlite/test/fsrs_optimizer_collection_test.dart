@@ -395,6 +395,11 @@ void main() {
             buryNew: true,
             buryReviews: true,
             buryInterdayLearning: true,
+            relearnSteps: const [3, 25],
+            minimumLapseInterval: 16,
+            leechThreshold: 5,
+            leechAction:
+                config_proto.DeckConfig_Config_LeechAction.LEECH_ACTION_SUSPEND,
             fsrsReschedule: true,
             now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
             onProgress: events.add,
@@ -425,6 +430,13 @@ void main() {
       expect(updated.inner.buryNew, isTrue);
       expect(updated.inner.buryReviews, isTrue);
       expect(updated.inner.buryInterdayLearning, isTrue);
+      expect(updated.inner.relearnSteps, [3, 25]);
+      expect(updated.inner.minimumLapseInterval, 16);
+      expect(updated.inner.leechThreshold, 5);
+      expect(
+        updated.inner.leechAction,
+        config_proto.DeckConfig_Config_LeechAction.LEECH_ACTION_SUSPEND,
+      );
       expect(
         (storage.decks.getDeck(deck.id)!.kind as NormalDeckKind)
             .value

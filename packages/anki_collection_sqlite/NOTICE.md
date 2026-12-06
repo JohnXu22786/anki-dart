@@ -479,3 +479,13 @@ defaults in `proto/anki/deck_config.proto` and
 existing undoable Deck Options transaction; no upstream implementation code is
 copied. Anki Core is AGPL-3.0-or-later; the package's existing attribution and
 root `COPYING` remain unchanged.
+
+The shared Deck Options lapse update persists `relearn_steps`,
+`minimum_lapse_interval`, `leech_threshold`, and `leech_action` from the
+selected preset in the existing undoable transaction. Field definitions and
+defaults follow Anki Core's `proto/anki/deck_config.proto` and
+`rslib/src/deckconfig/mod.rs`, pinned to
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`; exact hashes are recorded in
+`SOURCE.sha256`. The storage adaptation is independently implemented and no
+upstream implementation code was copied. Anki Core is AGPL-3.0-or-later; root
+`COPYING` remains unchanged.

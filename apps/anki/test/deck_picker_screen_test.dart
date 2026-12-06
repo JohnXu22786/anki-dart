@@ -15,6 +15,8 @@ import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/note_editor_screen.dart';
 import 'package:anki_backend_models/anki_backend_models.dart'
     show FsrsTrainingProgress, FsrsTrainingSplitProgress, normalizeDeckName;
+import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
+    show DeckConfig_Config_LeechAction;
 import 'package:anki_dart/anki_dart.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
     show
@@ -2306,6 +2308,9 @@ class _DeckRepository
   final fsrsSaveOptimizeBuryNew = <bool?>[];
   final fsrsSaveOptimizeBuryReviews = <bool?>[];
   final fsrsSaveOptimizeBuryInterdayLearning = <bool?>[];
+  final fsrsSaveOptimizeRelearnSteps = <List<double>?>[];
+  final fsrsSaveOptimizeMinimumLapseInterval = <int?>[];
+  final fsrsSaveOptimizeLeechThreshold = <int?>[];
   int newLimit = 34;
   int reviewLimit = 187;
 
@@ -2490,6 +2495,10 @@ class _DeckRepository
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,
+    List<double>? relearnSteps,
+    int? minimumLapseInterval,
+    int? leechThreshold,
+    DeckConfig_Config_LeechAction? leechAction,
     required void Function(FsrsTrainingProgress progress) onProgress,
     required bool Function() shouldAbort,
   }) async {
@@ -2501,6 +2510,9 @@ class _DeckRepository
     fsrsSaveOptimizeBuryNew.add(buryNew);
     fsrsSaveOptimizeBuryReviews.add(buryReviews);
     fsrsSaveOptimizeBuryInterdayLearning.add(buryInterdayLearning);
+    fsrsSaveOptimizeRelearnSteps.add(relearnSteps);
+    fsrsSaveOptimizeMinimumLapseInterval.add(minimumLapseInterval);
+    fsrsSaveOptimizeLeechThreshold.add(leechThreshold);
   }
 
   @override
@@ -2571,6 +2583,10 @@ class _DeckRepository
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,
+    List<double>? relearnSteps,
+    int? minimumLapseInterval,
+    int? leechThreshold,
+    DeckConfig_Config_LeechAction? leechAction,
   }) async {
     dailyLimitSaves.add((
       deck.exactId ?? Int64(deck.id),

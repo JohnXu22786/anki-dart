@@ -45,7 +45,8 @@ final class CollectionCardBrowserController
         CardBrowserSearchFilterOptionsController,
         CardBrowserDeckSelectionController,
         CardBrowserLaunchRequestController,
-        CardBrowserPreviewController {
+        CardBrowserPreviewController,
+        CardBrowserAdvancedSearchController {
   CollectionCardBrowserController(
     this.collections, {
     SharedPreferencesAsync? preferences,
@@ -567,6 +568,19 @@ final class CollectionCardBrowserController
       ],
       tags: storage.tags.allTags().map((tag) => tag.name).toList(),
     );
+  }
+
+  @override
+  Future<List<String>> loadSearchFieldNames() async {
+    final storage = _storage;
+    final notetypes = await storage.getNotetypesByIds(
+      await storage.getAllNotetypeIds(),
+    );
+    final fields = <String>{};
+    for (final notetype in notetypes) {
+      fields.addAll(notetype.fields.map((field) => field.name));
+    }
+    return fields.toList(growable: false);
   }
 
   /// Loads saved searches from this controller's active collection config.

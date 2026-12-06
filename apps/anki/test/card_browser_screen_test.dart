@@ -18,6 +18,97 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('advanced field search inserts a selected field query', (
+    tester,
+  ) async {
+    final controller = _Controller(_sample());
+    await tester.pumpWidget(_app(controller, const Size(400, 800)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('browser-advanced-search')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('browser-advanced-insert')),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('browser-advanced-field-text')),
+      'cell',
+    );
+    await tester.tap(find.byKey(const ValueKey('browser-advanced-insert')));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('browser-search')))
+          .controller!
+          .text,
+      'Front:*cell*',
+    );
+    expect(controller.queries, isEmpty);
+  });
+
+  testWidgets('advanced field option changes discard hidden text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(_Controller(_sample()), const Size(400, 800)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('browser-advanced-search')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('browser-advanced-field-text')),
+      'cell',
+    );
+    await tester.tap(find.byKey(const ValueKey('browser-advanced-option')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('browser-advanced-option-field_empty')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('browser-advanced-option')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('browser-advanced-option-field')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('browser-advanced-insert')));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('browser-search')))
+          .controller!
+          .text,
+      'Front:**',
+    );
+  });
+
+  testWidgets('advanced field chooser ignores a replaced controller', (
+    tester,
+  ) async {
+    const size = Size(400, 800);
+    await tester.pumpWidget(_app(_Controller(_sample()), size));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('browser-advanced-search')));
+    await tester.pumpAndSettle();
+
+    final currentController = _Controller(_sample());
+    await tester.pumpWidget(_app(currentController, size));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('browser-advanced-insert')));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('browser-search')))
+          .controller!
+          .text,
+      isEmpty,
+    );
+    expect(currentController.queries, isEmpty);
+  });
+
   testWidgets('browser deck selector carries exact launch and selection IDs', (
     tester,
   ) async {
@@ -1697,7 +1788,8 @@ class _Controller
         CardBrowserSearchRequestController,
         CardBrowserSearchHistoryController,
         CardBrowserSearchHistoryDisplayController,
-        CardBrowserSearchFilterOptionsController {
+        CardBrowserSearchFilterOptionsController,
+        CardBrowserAdvancedSearchController {
   _Controller(this.snapshot);
 
   CardBrowserSnapshot snapshot;
@@ -1793,6 +1885,9 @@ class _Controller
         noteTypes: [BrowserNoteTypeNameId(name: 'Basic', id: BigInt.from(2))],
         tags: const ['biology', 'cell'],
       );
+
+  @override
+  Future<List<String>> loadSearchFieldNames() async => const ['Front', 'Back'];
 
   @override
   Future<List<BrowserSavedSearch>> loadSavedSearches() async {

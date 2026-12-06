@@ -451,6 +451,36 @@ abstract class AppLocalizations {
   /// **'Profile switching is unavailable while Anki is busy'**
   String get profileSwitchBlocked;
 
+  /// No description provided for @invalidReminderNotification.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid reminder notification.'**
+  String get invalidReminderNotification;
+
+  /// No description provided for @reminderProfileUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The reminder profile is no longer available.'**
+  String get reminderProfileUnavailable;
+
+  /// No description provided for @reminderTapReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read reminder notification: {error}'**
+  String reminderTapReadFailed(String error);
+
+  /// No description provided for @reminderProfileOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open reminder profile: {error}'**
+  String reminderProfileOpenFailed(String error);
+
+  /// No description provided for @reminderProfileOpenedRestoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile opened, but reminder notifications could not be restored: {error}'**
+  String reminderProfileOpenedRestoreFailed(String error);
+
   /// No description provided for @close.
   ///
   /// In en, this message translates to:

@@ -4,10 +4,11 @@
  */
 
 import 'package:anki_app/app.dart';
-import 'package:anki_dart/profile_onboarding.dart'
-    show ProfileId, ProfileItem, ProfileName, ProfileSwitchBlockReason;
+import 'package:anki_app/review_reminder_service.dart';
+import 'package:anki_dart/anki_dart.dart';
 import 'package:anki_app/review_reminder_notifications.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -56,6 +57,7 @@ void main() {
   testWidgets(
     'malformed and deleted-profile taps are visible and do not switch',
     (tester) async {
+      final strings = await AppLocalizations.delegate.load(const Locale('en'));
       final repository = _Profiles();
       final taps = _ReminderTaps();
       final services = _services(repository, taps);
@@ -64,25 +66,69 @@ void main() {
       await tester.pumpAndSettle();
       taps.deliver('bad-profile:4');
       await tester.pumpAndSettle();
-      expect(
-        find.textContaining('Invalid reminder notification'),
-        findsOneWidget,
-      );
+      expect(find.text(strings.invalidReminderNotification), findsOneWidget);
       expect(repository.active, ProfileId.defaultId);
 
       taps.deliver('p_deadbeef:4');
       await tester.pumpAndSettle();
-      expect(
-        find.textContaining('profile is no longer available'),
-        findsOneWidget,
-      );
+      expect(find.text(strings.reminderProfileUnavailable), findsOneWidget);
       expect(repository.active, ProfileId.defaultId);
     },
   );
 
+  testWidgets('reminder tap read errors use generated localized text', (
+    tester,
+  ) async {
+    final strings = await AppLocalizations.delegate.load(const Locale('en'));
+    final repository = _Profiles();
+    final taps = _ReminderTaps()..takeError = StateError('tap source failed');
+    final services = _services(repository, taps);
+
+    await tester.pumpWidget(AppRouter(services: services));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(strings.reminderTapReadFailed('Bad state: tap source failed')),
+      findsOneWidget,
+    );
+    expect(repository.active, ProfileId.defaultId);
+  });
+
+  testWidgets('reminder reconciliation errors use generated localized text', (
+    tester,
+  ) async {
+    final strings = await AppLocalizations.delegate.load(const Locale('en'));
+    final repository = _Profiles();
+    final taps = _ReminderTaps();
+    final store = _ReminderStore();
+    final services = _services(
+      repository,
+      taps,
+      reviewReminders: ReviewReminderService(store, const _Notifications()),
+    );
+
+    await tester.pumpWidget(AppRouter(services: services));
+    await tester.pumpAndSettle();
+    store.failNextRead = true;
+
+    taps.deliver('p_12345678:4');
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        strings.reminderProfileOpenedRestoreFailed(
+          'Could not persist review reminder: Bad state: reminder storage failed',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(repository.active, const ProfileId('p_12345678'));
+  });
+
   testWidgets(
     'failed profile handoff keeps request for retry without permission prompt',
     (tester) async {
+      final strings = await AppLocalizations.delegate.load(const Locale('en'));
       final repository = _Profiles()..failNextSwitch = true;
       final taps = _ReminderTaps(pending: 'p_12345678:4');
       final services = _services(repository, taps);
@@ -91,6 +137,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(repository.active, ProfileId.defaultId);
       expect(find.text('Try again'), findsOneWidget);
+      expect(
+        find.text(
+          strings.reminderProfileOpenFailed(
+            'Bad state: transient profile storage failure',
+          ),
+        ),
+        findsOneWidget,
+      );
       expect(taps.permissionRequests, 0);
 
       await tester.tap(find.text('Try again'));
@@ -134,10 +188,15 @@ void main() {
   );
 }
 
-AppServices _services(_Profiles profiles, _ReminderTaps taps) => AppServices(
+AppServices _services(
+  _Profiles profiles,
+  _ReminderTaps taps, {
+  ReviewReminderService? reviewReminders,
+}) => AppServices(
   startup: const _Startup(),
   profiles: profiles,
   reminderTaps: taps,
+  reviewReminders: reviewReminders,
 );
 
 final class _Startup implements StartupService {
@@ -204,6 +263,7 @@ final class _ReminderTaps implements AppReminderTapSource {
   _ReminderTaps({this.pending});
 
   String? pending;
+  Object? takeError;
   void Function(String? payload)? handler;
   int takeCount = 0;
   int permissionRequests = 0;
@@ -216,10 +276,44 @@ final class _ReminderTaps implements AppReminderTapSource {
   @override
   Future<String?> takePendingReminderTap() async {
     takeCount++;
+    if (takeError != null) throw takeError!;
     final result = pending;
     pending = null;
     return result;
   }
 
   void deliver(String? payload) => handler?.call(payload);
+}
+
+final class _ReminderStore implements AppKeyValueStore {
+  bool failNextRead = false;
+
+  @override
+  Future<String?> read(String key) async {
+    if (failNextRead) {
+      failNextRead = false;
+      throw StateError('reminder storage failed');
+    }
+    return null;
+  }
+
+  @override
+  Future<void> write(String key, String value) async {}
+}
+
+final class _Notifications implements ReviewReminderNotifications {
+  const _Notifications();
+
+  @override
+  String get availabilityMessage => '';
+
+  @override
+  Future<ReminderPermission> requestPermission() async =>
+      ReminderPermission.granted;
+
+  @override
+  Future<void> schedule(String profileId, ReviewReminder reminder) async {}
+
+  @override
+  Future<void> cancel(String profileId, ReviewReminderId id) async {}
 }

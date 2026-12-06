@@ -36,7 +36,12 @@ import 'text_export_delivery.dart';
 import 'text_export_ready_dialog.dart';
 import 'note_editor_screen.dart';
 import 'deck_description_editor.dart';
-import 'deck_options_editor.dart';
+import 'deck_options_editor.dart'
+    show
+        DeckAutoAdvanceOptions,
+        DeckOptionsEditor,
+        DeckOptionsValues,
+        IgnoredBeforeCount;
 import 'reviewer_screen.dart';
 import 'reviewer_session_controller.dart';
 
@@ -304,6 +309,7 @@ abstract interface class DeckPickerOptionsProvider {
     required DeckAutoAdvanceOptions autoAdvance,
     List<double>? fsrsParameters,
     String? fsrsParamSearch,
+    String? ignoreRevlogsBeforeDate,
     double? desiredRetention,
     double? historicalRetention,
     bool updateDeckDesiredRetention = false,
@@ -335,6 +341,14 @@ abstract interface class DeckPickerOptionsProvider {
     int? leechThreshold,
     DeckConfig_Config_LeechAction? leechAction,
   });
+}
+
+abstract interface class DeckPickerIgnoredBeforeCountProvider {
+  Future<IgnoredBeforeCount> getIgnoredBeforeCount(
+    DeckPickerDeck deck,
+    String date,
+    String search,
+  );
 }
 
 /// Read-only current-preset FSRS computation for a normal Deck Options host.
@@ -404,6 +418,7 @@ abstract interface class DeckPickerFsrsOptimizationProvider {
     required DeckAutoAdvanceOptions autoAdvance,
     List<double>? fsrsParameters,
     String? fsrsParamSearch,
+    String? ignoreRevlogsBeforeDate,
     double? desiredRetention,
     double? historicalRetention,
     bool updateDeckDesiredRetention = false,
@@ -1621,6 +1636,13 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           initialAutoAdvance: limits.autoAdvance,
           initialFsrsParameters: limits.fsrsParameters,
           initialFsrsParamSearch: limits.fsrsParamSearch,
+          initialIgnoreRevlogsBeforeDate: limits.ignoreRevlogsBeforeDate,
+          onGetIgnoredBeforeCount:
+              provider is DeckPickerIgnoredBeforeCountProvider
+              ? (date, search) =>
+                    (provider as DeckPickerIgnoredBeforeCountProvider)
+                        .getIgnoredBeforeCount(deck, date, search)
+              : null,
           fsrsParamSearchPlaceholder: limits.fsrsParamSearchPlaceholder,
           enableFsrsLegacyEvaluate: limits.fsrsLegacyEvaluateEnabled,
           onEvaluateFsrsParametersLegacy:
@@ -1749,6 +1771,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 autoAdvance, {
                 fsrsParameters,
                 fsrsParamSearch,
+                ignoreRevlogsBeforeDate,
                 desiredRetention,
                 historicalRetention,
                 updateDeckDesiredRetention = false,
@@ -1788,6 +1811,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                     autoAdvance: autoAdvance,
                     fsrsParameters: fsrsParameters,
                     fsrsParamSearch: fsrsParamSearch,
+                    ignoreRevlogsBeforeDate: ignoreRevlogsBeforeDate,
                     desiredRetention: desiredRetention,
                     historicalRetention: historicalRetention,
                     updateDeckDesiredRetention:
@@ -1834,6 +1858,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                   autoAdvance, {
                   fsrsParameters,
                   fsrsParamSearch,
+                  ignoreRevlogsBeforeDate,
                   desiredRetention,
                   historicalRetention,
                   updateDeckDesiredRetention = false,
@@ -1878,6 +1903,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                           autoAdvance: autoAdvance,
                           fsrsParameters: fsrsParameters,
                           fsrsParamSearch: fsrsParamSearch,
+                          ignoreRevlogsBeforeDate: ignoreRevlogsBeforeDate,
                           desiredRetention: desiredRetention,
                           historicalRetention: historicalRetention,
                           updateDeckDesiredRetention:

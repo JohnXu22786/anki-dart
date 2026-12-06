@@ -239,3 +239,13 @@ maximum-interval warning follow Core's Fluent sources. Exact hashes are in
 `ANKI_CORE_SOURCE.sha256` and `packages/anki_collection_sqlite/SOURCE.sha256`.
 Anki Core is AGPL-3.0-or-later; this Flutter UI, English copy, and storage
 adaptation are independently authored. Root `COPYING` is unchanged.
+
+The shared Deck Options FSRS ignore-before date control and its English help and
+count text follow Anki Core commit `e64c6b1aee3e8d668fb8bbe084beada8e070d985`,
+including `AdvancedOptions.svelte`, `DateInput.svelte`, `DeckOptionsPage.svelte`,
+and `ftl/core/deck-config.ftl`. The cutoff count behavior follows Core's
+`DeckConfigService`, storage count query, and date conversion. SHA-256 source
+records are in `ANKI_CORE_SOURCE.sha256` and
+`packages/anki_collection_sqlite/SOURCE.sha256`. Anki Core is licensed under
+AGPL-3.0-or-later. The Flutter UI and collection adapter are independently
+implemented.

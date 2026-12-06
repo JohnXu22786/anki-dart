@@ -612,6 +612,7 @@ void main() {
         waitForAudio: before.inner.waitForAudio,
         maximumReviewInterval: 12000,
         historicalRetention: 0.86,
+        ignoreRevlogsBeforeDate: '2020-01-01',
         now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
       ),
       throwsA(isA<Exception>()),

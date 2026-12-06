@@ -727,6 +727,7 @@ final class _DeckOptionsOptimizationDraft {
     required this.waitForAudio,
     required this.fsrsParameters,
     required this.fsrsParamSearch,
+    required this.ignoreRevlogsBeforeDate,
     required this.desiredRetention,
     required this.historicalRetention,
     required this.updateDeckDesiredRetention,
@@ -771,6 +772,7 @@ final class _DeckOptionsOptimizationDraft {
   final bool waitForAudio;
   final List<double>? fsrsParameters;
   final String? fsrsParamSearch;
+  final String? ignoreRevlogsBeforeDate;
   final double? desiredRetention;
   final double? historicalRetention;
   final bool updateDeckDesiredRetention;
@@ -3056,6 +3058,7 @@ GROUP BY deck_id
     required bool waitForAudio,
     List<double>? fsrsParameters,
     String? fsrsParamSearch,
+    String? ignoreRevlogsBeforeDate,
     double? desiredRetention,
     double? historicalRetention,
     bool updateDeckDesiredRetention = false,
@@ -3108,6 +3111,7 @@ GROUP BY deck_id
         waitForAudio: waitForAudio,
         fsrsParameters: fsrsParameters,
         fsrsParamSearch: fsrsParamSearch,
+        ignoreRevlogsBeforeDate: ignoreRevlogsBeforeDate,
         desiredRetention: desiredRetention,
         historicalRetention: historicalRetention,
         updateDeckDesiredRetention: updateDeckDesiredRetention,
@@ -3587,6 +3591,9 @@ GROUP BY deck_id
                   current.historicalRetention != storedHistoricalRetention) ||
               (options.fsrsParamSearch != null &&
                   current.paramSearch != options.fsrsParamSearch) ||
+              (options.ignoreRevlogsBeforeDate != null &&
+                  current.ignoreRevlogsBeforeDate !=
+                      options.ignoreRevlogsBeforeDate) ||
               (storedParameters != null &&
                   (!_sameFsrsParameters(
                         current.fsrsParams6,
@@ -3707,6 +3714,10 @@ GROUP BY deck_id
           }
           if (options.fsrsParamSearch != null) {
             updatedInner.paramSearch = options.fsrsParamSearch!;
+          }
+          if (options.ignoreRevlogsBeforeDate != null) {
+            updatedInner.ignoreRevlogsBeforeDate =
+                options.ignoreRevlogsBeforeDate!;
           }
           if (current.hasQuestionAction() ||
               questionAction != defaults.questionAction) {
@@ -4392,6 +4403,77 @@ GROUP BY deck_id
       if (shouldAbort()) throw const FsrsOptimalRetentionInterrupted();
     }
     return ids;
+  }
+
+  /// Counts Core's eligible FSRS cards for the selected preset cutoff.
+  Future<(BigInt included, BigInt total)> ignoredBeforeCardCountForDeck(
+    Int64 deckId,
+    String date, {
+    String search = '',
+  }) async {
+    final deck = _deckStorage.getDeck(deckId);
+    if (deck == null) throw StateError('deck not found: $deckId');
+    final configId = deck.configId;
+    if (configId == null) throw StateError('normal deck required: $deckId');
+    final config = _deckConfigStorage.getDeckConfig(configId);
+    if (config == null)
+      throw StateError('missing deck configuration: $configId');
+    final parsed = DateTime.parse(date);
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date) ||
+        parsed.toIso8601String().substring(0, 10) != date) {
+      throw FormatException('expected ISO date YYYY-MM-DD', date);
+    }
+    final timestamp = BigInt.from(
+      DateTime.utc(
+        parsed.year,
+        parsed.month,
+        parsed.day,
+      ).millisecondsSinceEpoch,
+    );
+    final customSearch = search.trim().isNotEmpty
+        ? search.trim()
+        : config.inner.paramSearch.trim();
+    final preset = _quoteSearchValue(config.name);
+    final query = customSearch.isNotEmpty
+        ? '$customSearch -is:new'
+        : 'preset:"$preset" -is:suspended -is:new';
+    final decks = _deckStorage.getAllDecks();
+    final presetIds = <String, List<BigInt>>{};
+    final children = <BigInt, List<BigInt>>{};
+    for (final presetConfig in _deckConfigStorage.allDeckConfigs()) {
+      presetIds[presetConfig.name] = decks
+          .where((candidate) => candidate.configId == presetConfig.id)
+          .map((candidate) => BigInt.parse(candidate.id.toString()))
+          .toList(growable: false);
+    }
+    for (final candidate in decks) {
+      final id = BigInt.parse(candidate.id.toString());
+      children[id] = decks
+          .where(
+            (child) =>
+                child.id == candidate.id ||
+                child.name.startsWith('${candidate.name}::'),
+          )
+          .map((child) => BigInt.parse(child.id.toString()))
+          .toList(growable: false);
+    }
+    final cardIds = (await _searchCardIds(
+      query,
+      deckIdsByPreset: presetIds,
+      deckIdsWithChildren: children,
+    )).toSet();
+    var included = BigInt.zero;
+    for (var offset = 0; offset < cardIds.length; offset += 500) {
+      final chunk = cardIds.skip(offset).take(500).toList(growable: false);
+      final ids = chunk.map((_) => '?').join(',');
+      final count = _database.select(
+        'SELECT COUNT(DISTINCT cid) AS count FROM revlog '
+        'WHERE id > ? AND type = 0 AND cid IN ($ids)',
+        [timestamp, ...chunk],
+      ).first['count'];
+      included += BigInt.parse(count.toString());
+    }
+    return (included, BigInt.from(cardIds.length));
   }
 
   bool _shouldRetainCurrentFsrsParameters(
@@ -6524,6 +6606,7 @@ GROUP BY did
     required bool waitForAudio,
     List<double>? fsrsParameters,
     String? fsrsParamSearch,
+    String? ignoreRevlogsBeforeDate,
     double? desiredRetention,
     double? historicalRetention,
     bool updateDeckDesiredRetention = false,
@@ -6902,6 +6985,8 @@ GROUP BY did
         (storedHistoricalRetention != null &&
             current.historicalRetention != storedHistoricalRetention) ||
         (fsrsParamSearch != null && current.paramSearch != fsrsParamSearch) ||
+        (ignoreRevlogsBeforeDate != null &&
+            current.ignoreRevlogsBeforeDate != ignoreRevlogsBeforeDate) ||
         (storedFsrsParameters != null &&
             (!_sameFsrsParameters(
                   before.inner.fsrsParams6,
@@ -7032,6 +7117,9 @@ GROUP BY did
     }
     if (fsrsParamSearch != null) {
       updatedInner.paramSearch = fsrsParamSearch;
+    }
+    if (ignoreRevlogsBeforeDate != null) {
+      updatedInner.ignoreRevlogsBeforeDate = ignoreRevlogsBeforeDate;
     }
     if (current.hasQuestionAction() ||
         questionAction != defaults.questionAction) {

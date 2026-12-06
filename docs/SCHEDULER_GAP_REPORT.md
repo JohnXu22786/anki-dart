@@ -2581,3 +2581,28 @@ gaps. Exact hashes for `AdvancedOptions.svelte`, `DeckOptionsPage.svelte`,
 `packages/anki_collection_sqlite/SOURCE.sha256`. The label and tooltip text are
 copied from Anki Core's pinned AGPL-3.0-or-later Fluent resource; attribution
 is in `apps/anki/NOTICE.md` and `packages/anki_collection_sqlite/NOTICE.md`.
+
+### Unit 268 — FSRS ignore-revlogs-before date and count
+
+The shared Deck Options editor exposes the stored `ignoreRevlogsBeforeDate` only
+when FSRS is enabled. The date control defaults to Core's `1970-01-01` HTML
+control value while preserving an empty stored date, and uses Core's label and
+help text. After a changed cutoff it waits 1000 ms, avoids repeating a date
+request, searches the selected preset (or its current custom parameter search)
+without suspended cards, and counts only non-New cards. The warning reports
+Core's included/total counts and uses danger, warning, and info colors at the
+Core boundaries. The selected preset's ordinary Save, Save-and-Optimize,
+discard, undo/redo, and optimization rollback paths preserve other config
+fields and sibling presets.
+
+The collection adapter computes the count from matching cards and learning
+revlogs after the UTC midnight cutoff. Focused coverage includes FSRS-only
+visibility, default date display and clear/save, and count/debounce behavior.
+Core source hashes for `AdvancedOptions.svelte`, `DateInput.svelte`,
+`DeckOptionsPage.svelte`, `deck_config.proto`, the deck-config service and
+storage implementation, the count SQL, and the Fluent strings are recorded in
+`apps/anki/ANKI_CORE_SOURCE.sha256` and
+`packages/anki_collection_sqlite/SOURCE.sha256`. The label, tooltip, and count
+sentence follow pinned Anki Core Fluent strings at
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`; AGPL-3.0-or-later attribution is in
+`apps/anki/NOTICE.md` and `packages/anki_collection_sqlite/NOTICE.md`.

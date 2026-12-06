@@ -96,6 +96,7 @@ void main() {
             minimumLapseInterval,
             leechThreshold,
             leechAction,
+            ignoreRevlogsBeforeDate,
           }) async {},
           onEvaluateFsrsParametersLegacy: ({
             required search,
@@ -169,6 +170,7 @@ void main() {
               minimumLapseInterval,
               leechThreshold,
               leechAction,
+              ignoreRevlogsBeforeDate,
             }) async {},
             onComputeFsrsParameters:
                 ({required onProgress, required shouldAbort}) async =>
@@ -289,6 +291,7 @@ void main() {
             minimumLapseInterval,
             leechThreshold,
             leechAction,
+            ignoreRevlogsBeforeDate,
           }) async {},
           onEvaluateFsrsParametersLegacy:
               ({
@@ -361,6 +364,7 @@ void main() {
             minimumLapseInterval,
             leechThreshold,
             leechAction,
+            ignoreRevlogsBeforeDate,
           }) async {},
           onEvaluateFsrsParametersLegacy:
               ({
@@ -444,6 +448,7 @@ void main() {
               minimumLapseInterval,
               leechThreshold,
               leechAction,
+              ignoreRevlogsBeforeDate,
             }) async {},
             onEvaluateFsrsParametersLegacy:
                 ({

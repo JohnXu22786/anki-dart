@@ -2961,6 +2961,14 @@ Android lifecycle, StateFlow, localization, and UI.
   actual ViewModel methods, collection access, Flow delivery, JavaScript/UI
   effects, and lifecycle. Binding eligibility and `processAction` metadata are
   outside this projection. See `ANKIDROID_UPSTREAM.md`.
+- Collection-backed Reviewer actions: configured commands now execute current
+  card/note suspend, mark-tag toggle, flag set/toggle, and collection undo/redo
+  through the active collection. Suspend resolves the session's exact current
+  card and reconciles the queue from its successor; mark and flag writes keep
+  the card visible. These mutations are serialized with answer/queue actions,
+  and their errors remain retryable. Voice replay/record commands remain
+  unhandled because the Flutter app has no host voice service; this does not
+  complete all Unit 8 Reviewer scope.
 - Reviewer whiteboard toggle: `planReviewerWhiteboardToggle` inverts the
   host-supplied state, publishes the new value, then requests assigning that
   same value to the repository preference. StateFlow mutation, repository

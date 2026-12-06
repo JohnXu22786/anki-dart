@@ -18,6 +18,7 @@ import 'package:anki_dart/anki_dart.dart'
         ReviewerKeyEventProjection,
         ReviewerViewAction,
         ReviewerViewActionAnswerArgument,
+        ReviewerViewActionFlagArgument,
         ReviewerViewActionOperation,
         ReviewerStatisticsDestination,
         ReviewRating,
@@ -27,6 +28,9 @@ import 'package:anki_dart/anki_dart.dart'
         dispatchReviewerKeyEvent,
         reviewerViewActionRoute,
         reviewerStatisticsDestination,
+        reviewerFlagCommandOperation,
+        ReviewerSetFlagCommand,
+        ReviewerToggleFlagCommand,
         reviewTimeboxRoundedMinutes,
         shouldProcessReviewerAction,
         filterReviewerTypeAnswerQuestion;
@@ -887,6 +891,15 @@ final class _ReviewerInputBindings {
     ReviewerSessionController controller,
   ) {
     if (controller.isBusy) return false;
+    final flagOperation = reviewerFlagCommandOperation(command);
+    if (flagOperation case ReviewerSetFlagCommand(:final flag)) {
+      unawaited(controller.setFlag(flag));
+      return true;
+    }
+    if (flagOperation case ReviewerToggleFlagCommand(:final flag)) {
+      unawaited(controller.toggleFlag(flag));
+      return true;
+    }
     final viewAction = switch (command) {
       ViewerCommand.SHOW_ANSWER => ReviewerViewAction.SHOW_ANSWER,
       ViewerCommand.ANSWER_AGAIN => ReviewerViewAction.ANSWER_AGAIN,
@@ -894,6 +907,11 @@ final class _ReviewerInputBindings {
       ViewerCommand.ANSWER_GOOD => ReviewerViewAction.ANSWER_GOOD,
       ViewerCommand.ANSWER_EASY => ReviewerViewAction.ANSWER_EASY,
       ViewerCommand.BURY_CARD => ReviewerViewAction.BURY_CARD,
+      ViewerCommand.SUSPEND_CARD => ReviewerViewAction.SUSPEND_CARD,
+      ViewerCommand.SUSPEND_NOTE => ReviewerViewAction.SUSPEND_NOTE,
+      ViewerCommand.MARK => ReviewerViewAction.MARK,
+      ViewerCommand.UNDO => ReviewerViewAction.UNDO,
+      ViewerCommand.REDO => ReviewerViewAction.REDO,
       ViewerCommand.PLAY_MEDIA => ReviewerViewAction.PLAY_MEDIA,
       ViewerCommand.REPLAY_VOICE => ReviewerViewAction.REPLAY_VOICE,
       ViewerCommand.TOGGLE_AUTO_ADVANCE =>
@@ -906,6 +924,8 @@ final class _ReviewerInputBindings {
       showingAnswer: controller.phase == ReviewSessionPhase.answer,
     );
     final action = switch (route.operation) {
+      ReviewerViewActionOperation.undo => controller.undo,
+      ReviewerViewActionOperation.redo => controller.redo,
       ReviewerViewActionOperation.showAnswer => controller.showAnswer,
       ReviewerViewActionOperation.answerCard
           when route.argument is ReviewerViewActionAnswerArgument =>
@@ -918,6 +938,14 @@ final class _ReviewerInputBindings {
           AnswerButtons.easy => ReviewRating.easy,
         }),
       ReviewerViewActionOperation.buryCard => controller.buryCard,
+      ReviewerViewActionOperation.suspendCard => controller.suspendCard,
+      ReviewerViewActionOperation.suspendNote => controller.suspendNote,
+      ReviewerViewActionOperation.toggleMark => controller.toggleMark,
+      ReviewerViewActionOperation.setFlag
+          when route.argument is ReviewerViewActionFlagArgument =>
+        () => controller.setFlag(
+          (route.argument! as ReviewerViewActionFlagArgument).flag,
+        ),
       ReviewerViewActionOperation.replayMedia => controller.replayAudio,
       // This screen has visible-side media playback but no voice replay flow.
       ReviewerViewActionOperation.replayVoice => null,

@@ -36,6 +36,7 @@ import 'package:anki_dart/anki_dart.dart'
         ReviewQueueKind,
         ReviewQueueState,
         ReviewRating,
+        PreviewerFlag,
         ReviewScheduler,
         ReviewSession,
         ReviewSessionPhase,
@@ -46,6 +47,7 @@ import 'package:anki_dart/anki_dart.dart'
         ReviewerAutoAdvanceCommand,
         ReviewerAutoAdvanceFeedback,
         ReviewerAutoAdvanceSide,
+        reviewerFlagToggleTarget,
         RequestAutoAdvanceScheduleEffect,
         SetAutoAdvanceEnabledEffect,
         PublishAutoAdvanceEnabledEffect,
@@ -77,6 +79,65 @@ List<({Int64 id, ReviewQueueKind kind})> reviewerQueueCards(
     for (final entry in queue.learning.intradayAhead)
       (id: entry.id, kind: ReviewQueueKind.learning),
 ];
+
+/// Finds the next rebuilt queue position after undo/redo without replaying
+/// cards already presented in the current queue or skipping newly eligible
+/// cards restored by the history operation.
+int reviewerQueueResumeIndexAfterHistoryChange({
+  required List<Int64> queuedCardIds,
+  required Set<Int64> presentedCardIds,
+  required Int64 currentCardId,
+  required int fallbackIndex,
+}) {
+  final unseenIndex = queuedCardIds.indexWhere(
+    (cardId) => !presentedCardIds.contains(cardId),
+  );
+  if (unseenIndex >= 0) return unseenIndex;
+  final currentIndex = queuedCardIds.indexOf(currentCardId);
+  return currentIndex >= 0
+      ? currentIndex + 1
+      : fallbackIndex.clamp(0, queuedCardIds.length);
+}
+
+/// Locates the first old-queue successor that is still eligible after a
+/// current-card removal, falling back to a bounded old position when none are.
+int reviewerQueueResumeIndexAfterRemoval({
+  required List<Int64> rebuiltCardIds,
+  required List<Int64> successorCardIds,
+  required int fallbackIndex,
+}) {
+  for (final successorId in successorCardIds) {
+    final index = rebuiltCardIds.indexOf(successorId);
+    if (index >= 0) return index;
+  }
+  return fallbackIndex.clamp(0, rebuiltCardIds.length);
+}
+
+/// Compares the actual card scope of a suspension retry with a pending write.
+bool reviewerSuspensionRequestMatchesPending({
+  required List<Int64> requestedCardIds,
+  required List<Int64> pendingCardIds,
+}) {
+  final requested = requestedCardIds.toSet();
+  final pending = pendingCardIds.toSet();
+  return requested.length == pending.length && pending.containsAll(requested);
+}
+
+/// A flushed pending suspension needs queue reconciliation even when a wider
+/// retry made no additional collection changes.
+bool reviewerSuspensionQueueNeedsRefresh({
+  required bool operationChanged,
+  required bool pendingWriteFlushed,
+}) => operationChanged || pendingWriteFlushed;
+
+/// Whether a failed set/toggle flag operation is being retried with the same
+/// request, allowing a committed write to be flushed without applying it twice.
+bool reviewerFlagRequestMatchesPending({
+  required PreviewerFlag requestedFlag,
+  required bool toggle,
+  required PreviewerFlag pendingRequestedFlag,
+  required bool pendingToggle,
+}) => requestedFlag == pendingRequestedFlag && toggle == pendingToggle;
 
 /// Measures the displayed card duration in milliseconds for Core's answer
 /// request. Collection answer handling applies the deck's configured cap.
@@ -273,6 +334,17 @@ abstract interface class ReviewerCardBurySource {
   Future<void> buryReviewCard(Int64 cardId);
 }
 
+/// Collection-backed Reviewer actions that mutate current card or note state.
+abstract interface class ReviewerCollectionActionSource {
+  Future<void> suspendReviewCard(Int64 cardId);
+  Future<void> suspendReviewNoteForCard(Int64 cardId);
+  Future<void> toggleReviewMark(Int64 cardId);
+  Future<void> setReviewFlag(Int64 cardId, PreviewerFlag flag);
+  Future<void> toggleReviewFlag(Int64 cardId, PreviewerFlag flag);
+  Future<void> undoReviewerAction(Int64 currentCardId);
+  Future<void> redoReviewerAction(Int64 currentCardId);
+}
+
 /// A shared screen-facing session controller. The controller owns its
 /// collection session and should be disposed when the Reviewer route closes.
 abstract interface class ReviewerSessionController implements Listenable {
@@ -295,6 +367,13 @@ abstract interface class ReviewerSessionController implements Listenable {
   Future<void> showAnswer();
   Future<void> answerCard(ReviewRating rating);
   Future<void> buryCard();
+  Future<void> suspendCard();
+  Future<void> suspendNote();
+  Future<void> toggleMark();
+  Future<void> setFlag(PreviewerFlag flag);
+  Future<void> toggleFlag(PreviewerFlag flag);
+  Future<void> undo();
+  Future<void> redo();
   Future<String> toggleAutoAdvance({
     required String activatedMessage,
     required String deactivatedMessage,
@@ -334,6 +413,9 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
           : null,
       _burySource = scheduler is ReviewerCardBurySource
           ? scheduler as ReviewerCardBurySource
+          : null,
+      _collectionActionSource = scheduler is ReviewerCollectionActionSource
+          ? scheduler as ReviewerCollectionActionSource
           : null {
     _audioSource?.addListener(_onAudioChanged);
     _videoMediaSource?.attachReviewerVideoRegistry(_videoRegistry);
@@ -355,6 +437,7 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   final ReviewerVideoPlaybackRegistry _videoRegistry =
       ReviewerVideoPlaybackRegistry();
   final ReviewerCardBurySource? _burySource;
+  final ReviewerCollectionActionSource? _collectionActionSource;
   late final AutoAdvance<Int64> _autoAdvance;
   Int64? _autoAdvanceCardId;
   String _questionReminderMessage = '';
@@ -504,6 +587,97 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
       await _scheduleAutoAdvanceForVisibleSide();
     }
   });
+
+  @override
+  Future<void> suspendCard() => _perform(() async {
+    final source = _requireCollectionActionSource();
+    await _session.performCurrentCardOperation(
+      (state) => source.suspendReviewCard(state.schedulingSnapshot),
+    );
+    _syncAutoAdvanceCard();
+    if (_session.phase == ReviewSessionPhase.question) {
+      _audioSource?.onQuestionDisplayed();
+      await _scheduleAutoAdvanceForVisibleSide();
+    }
+  });
+
+  @override
+  Future<void> suspendNote() => _perform(() async {
+    final source = _requireCollectionActionSource();
+    await _session.performCurrentCardOperation(
+      (state) => source.suspendReviewNoteForCard(state.schedulingSnapshot),
+    );
+    _syncAutoAdvanceCard();
+    if (_session.phase == ReviewSessionPhase.question) {
+      _audioSource?.onQuestionDisplayed();
+      await _scheduleAutoAdvanceForVisibleSide();
+    }
+  });
+
+  @override
+  Future<void> toggleMark() => _perform(() async {
+    final cardId = current?.schedulingSnapshot;
+    if (cardId == null) throw StateError('There is no current review card.');
+    await _requireCollectionActionSource().toggleReviewMark(cardId);
+  });
+
+  @override
+  Future<void> setFlag(PreviewerFlag flag) => _perform(() async {
+    final cardId = current?.schedulingSnapshot;
+    if (cardId == null) throw StateError('There is no current review card.');
+    await _requireCollectionActionSource().setReviewFlag(cardId, flag);
+  });
+
+  @override
+  Future<void> toggleFlag(PreviewerFlag flag) => _perform(() async {
+    final cardId = current?.schedulingSnapshot;
+    if (cardId == null) throw StateError('There is no current review card.');
+    await _requireCollectionActionSource().toggleReviewFlag(cardId, flag);
+  });
+
+  @override
+  Future<void> undo() => _perform(() async {
+    final source = _requireCollectionActionSource();
+    var mutationCompleted = false;
+    try {
+      await _session.performCurrentCardOperation((state) async {
+        await source.undoReviewerAction(state.schedulingSnapshot);
+        mutationCompleted = true;
+      });
+    } on Object {
+      if (mutationCompleted &&
+          _session.current == null &&
+          _session.phase == ReviewSessionPhase.loading) {
+        _failedOperation = null;
+      }
+      rethrow;
+    }
+    _syncAutoAdvanceCard();
+  });
+
+  @override
+  Future<void> redo() => _perform(() async {
+    final source = _requireCollectionActionSource();
+    var mutationCompleted = false;
+    try {
+      await _session.performCurrentCardOperation((state) async {
+        await source.redoReviewerAction(state.schedulingSnapshot);
+        mutationCompleted = true;
+      });
+    } on Object {
+      if (mutationCompleted &&
+          _session.current == null &&
+          _session.phase == ReviewSessionPhase.loading) {
+        _failedOperation = null;
+      }
+      rethrow;
+    }
+    _syncAutoAdvanceCard();
+  });
+
+  ReviewerCollectionActionSource _requireCollectionActionSource() =>
+      _collectionActionSource ??
+      (throw StateError('The active Reviewer scheduler cannot mutate cards.'));
 
   @override
   Future<String> toggleAutoAdvance({
@@ -856,7 +1030,8 @@ final class _CollectionReviewScheduler
         ReviewerAudioSource,
         ReviewerVideoMediaSource,
         AutoAdvanceSettingsAdapter<Int64>,
-        ReviewerCardBurySource {
+        ReviewerCardBurySource,
+        ReviewerCollectionActionSource {
   _CollectionReviewScheduler(
     this.collections,
     this.deckId, {
@@ -898,13 +1073,30 @@ final class _CollectionReviewScheduler
   CollectionReviewQueue? _queue;
   List<({Int64 id, ReviewQueueKind kind})> _cards = const [];
   int _nextIndex = 0;
+  Int64? _queueResumeCardId;
+  int? _queueResumeIndex;
+  Set<Int64>? _queuePresentedCardIds;
+  List<Int64> _queueResumeSuccessorIds = const [];
   ReviewerAnswerTimer? _cardTimer;
+  final Map<Int64, List<Int64>> _pendingReviewerSuspensions = {};
+  final Map<Int64, bool> _pendingReviewerMarkFlushes = {};
+  final Map<
+    Int64,
+    ({PreviewerFlag requested, bool toggle, PreviewerFlag target})
+  >
+  _pendingReviewerFlagFlushes = {};
   bool _stopTimerOnAnswer = false;
   bool _lifecyclePaused = false;
   ReviewerCardAudioContent? _questionAudio;
   ReviewerCardAudioContent? _answerAudio;
   bool _autoplayAudio = true;
   bool _replayQuestionOnAnswer = true;
+
+  void _clearPendingReviewerWriteRetries({bool clearSuspensions = true}) {
+    if (clearSuspensions) _pendingReviewerSuspensions.clear();
+    _pendingReviewerMarkFlushes.clear();
+    _pendingReviewerFlagFlushes.clear();
+  }
 
   @override
   bool get isPlayingAudio => _audioPlayback.isPlaying;
@@ -1249,12 +1441,325 @@ final class _CollectionReviewScheduler
     if (!committed) {
       return;
     }
+    _clearPendingReviewerWriteRetries();
+    _resetQueueAfterCurrentCard(cardId);
+    _lastState = null;
+  }
+
+  @override
+  Future<void> undoReviewerAction(Int64 currentCardId) async {
+    await _storage.undoLastCollectionOperation();
+    _clearPendingReviewerWriteRetries();
+    _resetQueueAfterHistoryChange(currentCardId);
+    _lastState = null;
+  }
+
+  @override
+  Future<void> redoReviewerAction(Int64 currentCardId) async {
+    await _storage.redoLastCollectionOperation();
+    _clearPendingReviewerWriteRetries();
+    _resetQueueAfterHistoryChange(currentCardId);
+    _lastState = null;
+  }
+
+  @override
+  Future<void> suspendReviewCard(Int64 cardId) =>
+      _suspendReviewerCards([cardId], currentCardId: cardId);
+
+  @override
+  Future<void> suspendReviewNoteForCard(Int64 cardId) async {
+    final storage = _storage;
+    final card = await storage.getCard(cardId);
+    if (card == null) {
+      throw StateError('review card no longer exists: $cardId');
+    }
+    final cardsByNote = await storage.cardsOfNotes([card.noteId]);
+    await _suspendReviewerCards(
+      (cardsByNote[card.noteId] ?? const <models.Card>[])
+          .map((candidate) => candidate.id)
+          .toList(growable: false),
+      currentCardId: cardId,
+    );
+  }
+
+  Future<void> _suspendReviewerCards(
+    List<Int64> cardIds, {
+    required Int64 currentCardId,
+  }) async {
+    final storage = _storage;
+    final pending = _pendingReviewerSuspensions[currentCardId];
+    List<Int64>? flushedPendingCardIds;
+    var queueResetForCurrentCard = _queueWasResetAfterCurrentCard(
+      currentCardId,
+    );
+    if (pending != null) {
+      await storage.flushPendingWrites();
+      _clearPendingReviewerWriteRetries();
+      flushedPendingCardIds = pending;
+      if (reviewerSuspensionRequestMatchesPending(
+        requestedCardIds: cardIds,
+        pendingCardIds: pending,
+      )) {
+        if (queueResetForCurrentCard) {
+          _queueResumeSuccessorIds = [
+            for (final successorId in _queueResumeSuccessorIds)
+              if (!pending.contains(successorId)) successorId,
+          ];
+        } else {
+          _resetQueueAfterCurrentCard(
+            currentCardId,
+            removedCardIds: pending.toSet(),
+          );
+        }
+        _lastState = null;
+        return;
+      }
+      if (!queueResetForCurrentCard) {
+        _resetQueueAfterCurrentCard(
+          currentCardId,
+          removedCardIds: pending.toSet(),
+        );
+        queueResetForCurrentCard = true;
+      }
+    }
+    final before = <models.Card>[];
+    final after = <models.Card>[];
+    var beforeMtime = Int64.ZERO;
+    var afterMtime = Int64.ZERO;
+    late final bool changed;
+    try {
+      changed = await storage.runUndoableCollectionOperation(
+        operation: CollectionUndoOperation.suspendCards,
+        prepare: () async {
+          final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+          for (final cardId in cardIds) {
+            final card = await storage.getCard(cardId);
+            if (card == null) {
+              throw StateError('review card no longer exists: $cardId');
+            }
+            if (card.queue == models.CardQueue.suspended) continue;
+            before.add(card);
+            after.add(
+              models.Card.fromProto(
+                card.toProto()
+                  ..queue = models.CardQueue.suspended.value
+                  ..usn = -1
+                  ..mtimeSecs = Int64(now ~/ 1000),
+              ),
+            );
+          }
+          if (after.isEmpty) return false;
+          beforeMtime = storage.collectionModifiedAt;
+          afterMtime = Int64(now);
+          return true;
+        },
+        apply: () async {
+          for (final card in after) {
+            await storage.updateCard(card);
+          }
+          await storage.updateCollectionModifiedAt(afterMtime);
+        },
+        undo: () async {
+          for (final card in before) {
+            await storage.updateCard(card);
+          }
+          storage.restoreCollectionModifiedAt(beforeMtime);
+        },
+        redo: () async {
+          for (final card in after) {
+            await storage.updateCard(card);
+          }
+          storage.restoreCollectionModifiedAt(afterMtime);
+        },
+      );
+      if (changed) _clearPendingReviewerWriteRetries();
+    } on Object catch (error, stackTrace) {
+      try {
+        if (after.isNotEmpty) {
+          final cards = await Future.wait(cardIds.map(storage.getCard));
+          if (cards.every(
+            (card) => card?.queue == models.CardQueue.suspended,
+          )) {
+            _pendingReviewerSuspensions[currentCardId] = cardIds;
+          }
+        }
+      } on Object {
+        // Preserve the original collection write/flush failure.
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+    if (queueResetForCurrentCard ||
+        reviewerSuspensionQueueNeedsRefresh(
+          operationChanged: changed,
+          pendingWriteFlushed: flushedPendingCardIds != null,
+        )) {
+      final removedCardIds = {...?flushedPendingCardIds, ...cardIds};
+      if (queueResetForCurrentCard) {
+        _queueResumeSuccessorIds = [
+          for (final successorId in _queueResumeSuccessorIds)
+            if (!removedCardIds.contains(successorId)) successorId,
+        ];
+      } else {
+        _resetQueueAfterCurrentCard(
+          currentCardId,
+          removedCardIds: removedCardIds,
+        );
+      }
+      _lastState = null;
+    }
+  }
+
+  void _resetQueueAfterCurrentCard(
+    Int64 cardId, {
+    Set<Int64> removedCardIds = const {},
+  }) {
+    final oldIndex = _cards.indexWhere((card) => card.id == cardId);
+    final fallback = oldIndex < 0
+        ? _nextIndex
+        : oldIndex -
+              _cards
+                  .take(oldIndex)
+                  .where((card) => removedCardIds.contains(card.id))
+                  .length;
+    _queueResumeSuccessorIds = oldIndex < 0
+        ? const []
+        : [
+            for (final card in _cards.skip(oldIndex + 1))
+              if (!removedCardIds.contains(card.id)) card.id,
+          ];
+    _queueResumeCardId = cardId;
+    _queueResumeIndex = fallback;
     _cardTimer?.stop();
     _cardTimer = null;
     _queue = null;
     _cards = const [];
     _nextIndex = 0;
-    _lastState = null;
+  }
+
+  bool _queueWasResetAfterCurrentCard(Int64 cardId) =>
+      _queue == null && _cards.isEmpty && _queueResumeCardId == cardId;
+
+  void _resetQueueAfterHistoryChange(Int64 currentCardId) {
+    final oldIndex = _cards.indexWhere((card) => card.id == currentCardId);
+    final previouslyPassedCount = oldIndex < 0 ? _nextIndex - 1 : oldIndex;
+    _queuePresentedCardIds = {
+      for (final card in _cards.take(previouslyPassedCount)) card.id,
+    };
+    _resetQueueAfterCurrentCard(currentCardId);
+    _queueResumeSuccessorIds = const [];
+    _queueResumeIndex = oldIndex < 0 ? _nextIndex : oldIndex;
+  }
+
+  @override
+  Future<void> toggleReviewMark(Int64 cardId) async {
+    final storage = _storage;
+    final pending = _pendingReviewerMarkFlushes[cardId];
+    if (pending != null) {
+      await storage.flushPendingWrites();
+      _clearPendingReviewerWriteRetries(clearSuspensions: false);
+      return;
+    }
+    final card = await storage.getCard(cardId);
+    if (card == null) {
+      throw StateError('review card no longer exists: $cardId');
+    }
+    final note = await storage.getNote(card.noteId);
+    if (note == null) throw StateError('review note no longer exists.');
+    final marked = note.tags.any((tag) => tag.toLowerCase() == 'marked');
+    final desiredMark = !marked;
+    if (marked) {
+      note.tags.removeWhere((tag) => tag.toLowerCase() == 'marked');
+    } else {
+      note.tags.add('marked');
+    }
+    try {
+      await storage.updateExistingNote(note);
+      _clearPendingReviewerWriteRetries(clearSuspensions: false);
+    } on Object catch (error, stackTrace) {
+      try {
+        final persistedNote = await storage.getNote(card.noteId);
+        final persistedMark =
+            persistedNote?.tags.any((tag) => tag.toLowerCase() == 'marked') ??
+            false;
+        if (persistedMark == desiredMark) {
+          _pendingReviewerMarkFlushes[cardId] = desiredMark;
+        }
+      } on Object {
+        // Preserve the original collection write/flush failure.
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+  }
+
+  @override
+  Future<void> setReviewFlag(Int64 cardId, PreviewerFlag flag) =>
+      _updateReviewerFlag(cardId, flag, toggle: false);
+
+  @override
+  Future<void> toggleReviewFlag(Int64 cardId, PreviewerFlag flag) =>
+      _updateReviewerFlag(cardId, flag, toggle: true);
+
+  Future<void> _updateReviewerFlag(
+    Int64 cardId,
+    PreviewerFlag requestedFlag, {
+    required bool toggle,
+  }) async {
+    final storage = _storage;
+    final pending = _pendingReviewerFlagFlushes[cardId];
+    if (pending != null) {
+      await storage.flushPendingWrites();
+      _clearPendingReviewerWriteRetries(clearSuspensions: false);
+      if (reviewerFlagRequestMatchesPending(
+        requestedFlag: requestedFlag,
+        toggle: toggle,
+        pendingRequestedFlag: pending.requested,
+        pendingToggle: pending.toggle,
+      )) {
+        return;
+      }
+    }
+    models.Card? updatedCard;
+    PreviewerFlag? targetFlag;
+    try {
+      final changed = await storage.runUndoableCollectionOperation(
+        operation: CollectionUndoOperation.custom,
+        label: 'Set Card Flag',
+        prepare: () async {
+          final card = await storage.getCard(cardId);
+          if (card == null) {
+            throw StateError('review card no longer exists: $cardId');
+          }
+          final currentFlag = PreviewerFlag.fromCode(card.flags);
+          targetFlag = toggle
+              ? reviewerFlagToggleTarget(currentFlag, requestedFlag)
+              : requestedFlag;
+          if (currentFlag == targetFlag) return false;
+          updatedCard = models.Card.fromProto(
+            card.toProto()..flags = targetFlag!.code,
+          );
+          return true;
+        },
+        apply: () async => storage.updateCard(updatedCard!),
+      );
+      if (changed) {
+        _clearPendingReviewerWriteRetries(clearSuspensions: false);
+      }
+    } on Object catch (error, stackTrace) {
+      try {
+        final desired = targetFlag;
+        if (desired != null &&
+            (await storage.getCard(cardId))?.flags == desired.code) {
+          _pendingReviewerFlagFlushes[cardId] = (
+            requested: requestedFlag,
+            toggle: toggle,
+            target: desired,
+          );
+        }
+      } on Object {
+        // Preserve the original collection write/flush failure.
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    }
   }
 
   @override
@@ -1277,6 +1782,7 @@ final class _CollectionReviewScheduler
       answerTiming: storage.answerTimingForNow(),
       loadBalancerContext: queue.loadBalancer,
     );
+    _clearPendingReviewerWriteRetries();
     _answersRecorded++;
     // Invalidate only after the transactional answer succeeds. The session
     // loads the rebuilt queue after this method returns, so a transient queue
@@ -1296,11 +1802,41 @@ final class _CollectionReviewScheduler
     if (storage.decks.getDeck(deckId) == null) {
       throw StateError('deck not found: $deckId');
     }
-    await storage.selectDeck(deckId);
+    if (storage.currentDeckId != deckId) await storage.selectDeck(deckId);
     final queue = await storage.buildReviewQueue(deckId: deckId);
     _queue = queue;
     _cards = reviewerQueueCards(queue);
+    final resumeCardId = _queueResumeCardId;
+    final resumeIndex = _queueResumeIndex;
+    if (resumeCardId != null) {
+      final presented = _queuePresentedCardIds;
+      _nextIndex = presented != null
+          ? reviewerQueueResumeIndexAfterHistoryChange(
+              queuedCardIds: _cards.map((card) => card.id).toList(),
+              presentedCardIds: presented,
+              currentCardId: resumeCardId,
+              fallbackIndex: resumeIndex ?? 0,
+            )
+          : _queueResumeSuccessorIds.isNotEmpty
+          ? reviewerQueueResumeIndexAfterRemoval(
+              rebuiltCardIds: _cards.map((card) => card.id).toList(),
+              successorCardIds: _queueResumeSuccessorIds,
+              fallbackIndex: resumeIndex ?? 0,
+            )
+          : _resumeIndexAfterCurrent(resumeCardId, resumeIndex);
+      _queueResumeCardId = null;
+      _queueResumeIndex = null;
+      _queuePresentedCardIds = null;
+      _queueResumeSuccessorIds = const [];
+    }
     return queue;
+  }
+
+  int _resumeIndexAfterCurrent(Int64 cardId, int? fallbackIndex) {
+    final currentIndex = _cards.indexWhere((card) => card.id == cardId);
+    return currentIndex >= 0
+        ? currentIndex + 1
+        : (fallbackIndex ?? 0).clamp(0, _cards.length);
   }
 
   static scheduler.CardAnswer_Rating _rating(ReviewRating rating) =>

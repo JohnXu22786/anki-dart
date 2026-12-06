@@ -4,7 +4,11 @@
  */
 
 import 'dart:async';
+import 'dart:io' as io;
 
+import 'package:anki_app/app_collection_callbacks.dart';
+import 'package:anki_app/collection_runtime.dart';
+import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/reviewer_screen.dart';
 import 'package:anki_app/reviewer_card_audio.dart';
@@ -22,6 +26,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:shared_preferences_platform_interface/types.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 void main() {
   setUp(() => _setAsyncPreferences({}));
@@ -33,6 +38,307 @@ void main() {
     expect(timer.elapsedMilliseconds, greaterThan(0));
     timer.stop();
   });
+
+  test(
+    'Reviewer mark and flag actions use the current card identity',
+    () async {
+      final scheduler = _FakeReviewScheduler([
+        _state(41, queue: ReviewQueueKind.review),
+        _state(42, queue: ReviewQueueKind.review),
+      ]);
+      final controller = ReviewSessionControllerAdapter(scheduler);
+      await controller.start();
+
+      await controller.toggleMark();
+      await controller.setFlag(PreviewerFlag.green);
+      await controller.toggleFlag(PreviewerFlag.blue);
+
+      expect(scheduler.markedCards, [Int64(41)]);
+      expect(scheduler.setFlags, [(Int64(41), PreviewerFlag.green)]);
+      expect(scheduler.toggledFlags, [(Int64(41), PreviewerFlag.blue)]);
+      expect(controller.current?.schedulingSnapshot, Int64(41));
+      expect(controller.phase, ReviewSessionPhase.question);
+      expect(
+        reviewerFlagRequestMatchesPending(
+          requestedFlag: PreviewerFlag.red,
+          toggle: true,
+          pendingRequestedFlag: PreviewerFlag.red,
+          pendingToggle: true,
+        ),
+        isTrue,
+      );
+      expect(
+        reviewerFlagRequestMatchesPending(
+          requestedFlag: PreviewerFlag.red,
+          toggle: true,
+          pendingRequestedFlag: PreviewerFlag.red,
+          pendingToggle: false,
+        ),
+        isFalse,
+      );
+      controller.dispose();
+    },
+  );
+
+  test(
+    'Reviewer suspend acts on the current card and advances only on success',
+    () async {
+      final scheduler = _FakeReviewScheduler([
+        _state(51, queue: ReviewQueueKind.review),
+        _state(52, queue: ReviewQueueKind.review),
+      ]);
+      final controller = ReviewSessionControllerAdapter(scheduler);
+      await controller.start();
+
+      await controller.suspendCard();
+
+      expect(scheduler.suspendedCards, [Int64(51)]);
+      expect(controller.current?.schedulingSnapshot, Int64(52));
+      expect(controller.error, isNull);
+      expect(
+        reviewerQueueResumeIndexAfterRemoval(
+          rebuiltCardIds: [Int64(53)],
+          successorCardIds: [Int64(53), Int64(54)],
+          fallbackIndex: 1,
+        ),
+        0,
+        reason: 'queue reconciliation must find the old successor after earlier cards disappear',
+      );
+      expect(
+        reviewerSuspensionRequestMatchesPending(
+          requestedCardIds: [Int64(51)],
+          pendingCardIds: [Int64(51)],
+        ),
+        isTrue,
+      );
+      expect(
+        reviewerSuspensionRequestMatchesPending(
+          requestedCardIds: [Int64(51), Int64(52)],
+          pendingCardIds: [Int64(51)],
+        ),
+        isFalse,
+        reason: 'a note suspension must still apply to sibling cards',
+      );
+      expect(
+        reviewerSuspensionQueueNeedsRefresh(
+          operationChanged: false,
+          pendingWriteFlushed: true,
+        ),
+        isTrue,
+        reason: 'a flushed sole-card or already-suspended note still removes the current card from the queue',
+      );
+      expect(
+        reviewerSuspensionQueueNeedsRefresh(
+          operationChanged: false,
+          pendingWriteFlushed: false,
+        ),
+        isFalse,
+      );
+      controller.dispose();
+    },
+  );
+
+  test(
+    'Reviewer undo and redo run against the active card before advancing',
+    () async {
+      final scheduler = _FakeReviewScheduler([
+        _state(56, queue: ReviewQueueKind.review),
+        _state(57, queue: ReviewQueueKind.review),
+        _state(58, queue: ReviewQueueKind.review),
+      ]);
+      final controller = ReviewSessionControllerAdapter(scheduler);
+      await controller.start();
+
+      await controller.undo();
+      await controller.redo();
+
+      expect(scheduler.undoneAtCards, [Int64(56)]);
+      expect(scheduler.redoneAtCards, [Int64(57)]);
+      expect(controller.current?.schedulingSnapshot, Int64(58));
+      expect(
+        reviewerQueueResumeIndexAfterHistoryChange(
+          queuedCardIds: [Int64(55), Int64(57), Int64(58), Int64(59)],
+          presentedCardIds: {Int64(57)},
+          currentCardId: Int64(57),
+          fallbackIndex: 1,
+        ),
+        0,
+        reason: 'undo must make a newly restored earlier card reachable',
+      );
+      expect(
+        reviewerQueueResumeIndexAfterHistoryChange(
+          queuedCardIds: [Int64(57), Int64(58), Int64(59)],
+          presentedCardIds: {Int64(57), Int64(58)},
+          currentCardId: Int64(58),
+          fallbackIndex: 1,
+        ),
+        2,
+        reason:
+            'already presented cards must stay skipped after reconciliation',
+      );
+      controller.dispose();
+    },
+  );
+
+  test('failed Reviewer state mutation keeps current card retryable', () async {
+    final scheduler = _FakeReviewScheduler([
+      _state(61, queue: ReviewQueueKind.review),
+      _state(62, queue: ReviewQueueKind.review),
+    ])..failNextFlagWrite = true;
+    final controller = ReviewSessionControllerAdapter(scheduler);
+    await controller.start();
+
+    await controller.setFlag(PreviewerFlag.red);
+
+    expect(controller.current?.schedulingSnapshot, Int64(61));
+    expect(controller.phase, ReviewSessionPhase.question);
+    expect(controller.error, isA<StateError>());
+    expect(controller.isBusy, isFalse);
+    await controller.setFlag(PreviewerFlag.red);
+    expect(scheduler.setFlags, [(Int64(61), PreviewerFlag.red)]);
+    expect(controller.current?.schedulingSnapshot, Int64(61));
+    controller.dispose();
+  });
+
+  test(
+    'successful Reviewer writes reconcile committed retry markers',
+    () async {
+      final directory = await io.Directory.systemTemp.createTemp(
+        'anki-reviewer-write-retry-',
+      );
+      var failNextFlush = false;
+      late sqlite.Database database;
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => '${directory.path}/collection.anki2',
+        createDriver: () async => CollectionSqliteDriver(
+          openDatabase: (location) => database = sqlite.sqlite3.open(location),
+          flush: () {
+            if (failNextFlush) {
+              failNextFlush = false;
+              throw StateError('flush failed');
+            }
+          },
+        ),
+      );
+      await runtime.openOrCreate(
+        ProfileId.defaultId,
+        callbacks: (storage) =>
+            appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+      );
+      final storage = runtime.storage!;
+      final notetypes = await storage.getNotetypesByIds(
+        await storage.getAllNotetypeIds(),
+      );
+      final basic = notetypes.firstWhere((value) => value.name == 'Basic');
+      final note = backend.Note.newNote(basic, randomU64: () => BigInt.one)
+        ..setField(0, 'Question')
+        ..setField(1, 'Answer');
+      note.prepareForUpdate(basic, normalizeText: false);
+      await storage.addNote(note);
+      final cardId = await storage.addCard(
+        backend.Card.newCard(
+          noteId: note.id,
+          templateIdx: 0,
+          deckId: Int64.ONE,
+          due: 0,
+        ),
+      );
+      final siblingCardId = await storage.addCard(
+        backend.Card.newCard(
+          noteId: note.id,
+          templateIdx: 0,
+          deckId: Int64.ONE,
+          due: 1,
+        ),
+      );
+      final otherNote =
+          backend.Note.newNote(basic, randomU64: () => BigInt.from(2))
+            ..setField(0, 'Other question')
+            ..setField(1, 'Other answer');
+      otherNote.prepareForUpdate(basic, normalizeText: false);
+      await storage.addNote(otherNote);
+      final successorCardId = await storage.addCard(
+        backend.Card.newCard(
+          noteId: otherNote.id,
+          templateIdx: 0,
+          deckId: Int64.ONE,
+          due: 2,
+        ),
+      );
+      final controller = CollectionReviewerSessionController(
+        runtime,
+        Int64.ONE,
+      );
+      addTearDown(() async {
+        controller.dispose();
+        await runtime.close();
+        await directory.delete(recursive: true);
+      });
+      await controller.start();
+      expect(controller.current?.schedulingSnapshot, cardId);
+
+      failNextFlush = true;
+      await controller.toggleMark();
+      expect(controller.error, isA<StateError>());
+      expect(
+        (await storage.getNote(note.id))!.tags,
+        contains('marked'),
+        reason: 'the first toggle committed before its flush failed',
+      );
+
+      await controller.setFlag(PreviewerFlag.red);
+      await controller.undo();
+      expect(controller.current?.schedulingSnapshot, cardId);
+      expect((await storage.getCard(cardId))!.flags, PreviewerFlag.none.code);
+      await controller.redo();
+      expect(controller.current?.schedulingSnapshot, cardId);
+      expect((await storage.getCard(cardId))!.flags, PreviewerFlag.red.code);
+      await controller.toggleMark();
+
+      expect((await storage.getNote(note.id))!.tags, isNot(contains('marked')));
+      expect((await storage.getCard(cardId))!.flags, PreviewerFlag.red.code);
+
+      failNextFlush = true;
+      await controller.suspendCard();
+      expect(controller.error, isA<StateError>());
+      expect(controller.current?.schedulingSnapshot, cardId);
+
+      await controller.setFlag(PreviewerFlag.blue);
+      database.execute('''
+        CREATE TRIGGER fail_sibling_suspend
+        BEFORE UPDATE ON cards
+        WHEN OLD.id = ${siblingCardId.toInt()}
+        BEGIN SELECT RAISE(ABORT, 'sibling suspend failed'); END
+      ''');
+      await controller.suspendNote();
+      expect(controller.error, isNotNull);
+      expect(controller.current?.schedulingSnapshot, cardId);
+      expect(
+        (await storage.getCard(cardId))!.queue,
+        backend.CardQueue.suspended,
+      );
+      expect(
+        (await storage.getCard(siblingCardId))!.queue,
+        isNot(backend.CardQueue.suspended),
+      );
+      database.execute('DROP TRIGGER fail_sibling_suspend');
+      await controller.suspendNote();
+
+      expect(
+        controller.current?.schedulingSnapshot,
+        successorCardId,
+        reason: 'a successful flag write must not discard suspension queue reconciliation',
+      );
+      expect(
+        (await storage.getCard(cardId))!.queue,
+        backend.CardQueue.suspended,
+      );
+      expect(
+        (await storage.getCard(siblingCardId))!.queue,
+        backend.CardQueue.suspended,
+      );
+    },
+  );
 
   test('answer timer formats elapsed time and excludes paused intervals', () {
     var now = 0;
@@ -432,6 +738,41 @@ void main() {
     expect(controller.phase, ReviewSessionPhase.question);
     expect(scheduler.replayVisibleSideCalls, 0);
   });
+
+  testWidgets(
+    'configured mark, flag, and suspend commands reach the collection',
+    (tester) async {
+      const codec = ReviewerBindingCodec();
+      _setAsyncPreferences({
+        'binding_MARK': codec.encode([ReviewerBindingValue.forKeyCode(29)]),
+        'binding_TOGGLE_FLAG_RED': codec.encode([
+          ReviewerBindingValue.forKeyCode(30),
+        ]),
+        'binding_SUSPEND_NOTE': codec.encode([
+          ReviewerBindingValue.forKeyCode(31),
+        ]),
+      });
+      final scheduler = _FakeReviewScheduler([
+        _state(43, queue: ReviewQueueKind.review),
+        _state(44, queue: ReviewQueueKind.review),
+      ]);
+      final controller = ReviewSessionControllerAdapter(scheduler);
+
+      await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.pumpAndSettle();
+
+      expect(scheduler.markedCards, [Int64(43)]);
+      expect(scheduler.toggledFlags, [(Int64(43), PreviewerFlag.red)]);
+      expect(scheduler.suspendedNotes, [Int64(43)]);
+      expect(controller.current?.schedulingSnapshot, Int64(44));
+    },
+  );
 
   testWidgets('configured Reviewer gesture binding dispatches from card HTML', (
     tester,
@@ -1232,12 +1573,21 @@ final class _FakeReviewScheduler extends ChangeNotifier
         ReviewerAnswerTimerSource,
         AutoAdvanceSettingsAdapter<Int64>,
         ReviewerCardBurySource,
+        ReviewerCollectionActionSource,
         ReviewerAudioSource {
   _FakeReviewScheduler(this.states);
 
   final List<ReviewQueueState<Int64>> states;
   final answers = <(Int64, ReviewRating)>[];
   final buriedCards = <Int64>[];
+  final suspendedCards = <Int64>[];
+  final suspendedNotes = <Int64>[];
+  final markedCards = <Int64>[];
+  final setFlags = <(Int64, PreviewerFlag)>[];
+  final toggledFlags = <(Int64, PreviewerFlag)>[];
+  final undoneAtCards = <Int64>[];
+  final redoneAtCards = <Int64>[];
+  bool failNextFlagWrite = false;
   final audioLinks = <String>[];
   int replayVisibleSideCalls = 0;
   int currentStateCalls = 0;
@@ -1288,6 +1638,45 @@ final class _FakeReviewScheduler extends ChangeNotifier
   @override
   Future<void> buryReviewCard(Int64 cardId) async {
     buriedCards.add(cardId);
+  }
+
+  @override
+  Future<void> suspendReviewCard(Int64 cardId) async {
+    suspendedCards.add(cardId);
+  }
+
+  @override
+  Future<void> suspendReviewNoteForCard(Int64 cardId) async {
+    suspendedNotes.add(cardId);
+  }
+
+  @override
+  Future<void> toggleReviewMark(Int64 cardId) async {
+    markedCards.add(cardId);
+  }
+
+  @override
+  Future<void> setReviewFlag(Int64 cardId, PreviewerFlag flag) async {
+    if (failNextFlagWrite) {
+      failNextFlagWrite = false;
+      throw StateError('flag write failed');
+    }
+    setFlags.add((cardId, flag));
+  }
+
+  @override
+  Future<void> toggleReviewFlag(Int64 cardId, PreviewerFlag flag) async {
+    toggledFlags.add((cardId, flag));
+  }
+
+  @override
+  Future<void> undoReviewerAction(Int64 currentCardId) async {
+    undoneAtCards.add(currentCardId);
+  }
+
+  @override
+  Future<void> redoReviewerAction(Int64 currentCardId) async {
+    redoneAtCards.add(currentCardId);
   }
 
   @override

@@ -1286,22 +1286,53 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     }
   }
 
-  void _previewSelected() {
+  Future<void> _previewSelected() async {
     final controller = widget.controller;
     if (controller is CardBrowserPreviewController) {
       final selectedRows = List<BrowserRowId>.unmodifiable(_selectedRows);
-      Navigator.of(context).push(
+      final previewActions = controller is CardBrowserPreviewActions
+          ? controller as CardBrowserPreviewActions
+          : null;
+      final editor = controller is CardBrowserNoteEditorController
+          ? controller as CardBrowserNoteEditorController
+          : null;
+      await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
           builder: (_) => CardBrowserPreviewScreen(
             controller: () => (controller as CardBrowserPreviewController)
                 .loadPreview(selectedRows: selectedRows),
+            actions: previewActions,
+            onEditCard: previewActions == null || editor == null
+                ? null
+                : (cardId) => _editPreviewCard(cardId, previewActions, editor),
           ),
         ),
       );
+      if (!mounted || editor == null) return;
+      await _runAction(() async {
+        final snapshot = await editor.refresh();
+        if (mounted) setState(() => _snapshot = snapshot);
+      });
+      _refreshNoteUpdateUndoStatus();
       return;
     }
     final id = _selectedRows.firstOrNull;
     if (id != null) _runAction(() => controller.preview(id));
+  }
+
+  Future<void> _editPreviewCard(
+    BigInt cardId,
+    CardBrowserPreviewActions actions,
+    CardBrowserNoteEditorController editor,
+  ) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => NoteEditorScreen(
+          resolveNoteId: () => actions.resolveNoteIdForPreviewCard(cardId),
+          port: editor,
+        ),
+      ),
+    );
   }
 
   void _editSelected() {

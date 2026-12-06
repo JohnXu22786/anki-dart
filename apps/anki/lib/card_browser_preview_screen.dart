@@ -6,16 +6,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_html/flutter_html.dart';
-import 'package:anki_dart/anki_dart.dart' show PreviewerNavigationModel;
+import 'package:anki_dart/anki_dart.dart'
+    show PreviewerFlag, PreviewerNavigationModel;
 
 import 'card_browser_preview.dart';
 import 'l10n/app_localizations.dart';
 
 /// Cross-platform Card Browser card preview with source-compatible navigation.
 final class CardBrowserPreviewScreen extends StatefulWidget {
-  const CardBrowserPreviewScreen({required this.controller, super.key});
+  const CardBrowserPreviewScreen({
+    required this.controller,
+    this.actions,
+    this.onEditCard,
+    super.key,
+  });
 
   final Future<CardBrowserPreviewSession> Function() controller;
+  final CardBrowserPreviewActions? actions;
+  final Future<void> Function(BigInt cardId)? onEditCard;
 
   @override
   State<CardBrowserPreviewScreen> createState() =>
@@ -26,6 +34,15 @@ final class _CardBrowserPreviewScreenState
     extends State<CardBrowserPreviewScreen> {
   late Future<CardBrowserPreviewSession> _load;
   PreviewerNavigationModel? _navigation;
+  BigInt? _actionCardId;
+  BigInt? _pendingActionCardId;
+  bool _actionLoading = false;
+  bool _actionStateFailed = false;
+  bool _isMarked = false;
+  PreviewerFlag _flag = PreviewerFlag.none;
+  BigInt? _pendingNavigationCardId;
+  bool _pendingBackSideOnly = false;
+  bool _pendingShowingAnswer = false;
 
   @override
   void initState() {
@@ -66,6 +83,110 @@ final class _CardBrowserPreviewScreenState
     final navigation = _navigation;
     if (navigation == null) return;
     setState(() => navigation.onSliderChange(position.round()));
+  }
+
+  Future<void> _loadActionState(
+    CardBrowserPreviewCard card, {
+    bool force = false,
+  }) async {
+    final actions = widget.actions;
+    if (actions == null || (_actionCardId == card.id && !force)) return;
+    if (_actionLoading) {
+      _pendingActionCardId = card.id;
+      return;
+    }
+    _actionCardId = card.id;
+    _actionLoading = true;
+    _actionStateFailed = false;
+    _isMarked = false;
+    _flag = PreviewerFlag.none;
+    try {
+      final marked = await actions.isMarked(card.id);
+      final flag = await actions.flagFor(card.id);
+      if (!mounted || _actionCardId != card.id) return;
+      setState(() {
+        _isMarked = marked;
+        _flag = flag;
+      });
+    } catch (_) {
+      _actionStateFailed = true;
+      _isMarked = false;
+      _flag = PreviewerFlag.none;
+      if (mounted) {
+        setState(() {});
+        _showActionFailure();
+      }
+    } finally {
+      _actionLoading = false;
+      if (mounted) {
+        if (_pendingActionCardId != null) {
+          _pendingActionCardId = null;
+          _actionCardId = null;
+        }
+        setState(() {});
+      }
+    }
+  }
+
+  Future<void> _toggleMark(CardBrowserPreviewCard card) async {
+    final actions = widget.actions;
+    if (actions == null || _actionLoading) return;
+    _actionLoading = true;
+    try {
+      await actions.toggleMark(card.id);
+      if (mounted) setState(() => _isMarked = !_isMarked);
+    } catch (_) {
+      if (mounted) _showActionFailure();
+    } finally {
+      _actionLoading = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _setFlag(CardBrowserPreviewCard card, PreviewerFlag flag) async {
+    final actions = widget.actions;
+    if (actions == null || _actionLoading) return;
+    _actionLoading = true;
+    try {
+      await actions.setFlag(card.id, flag);
+      if (mounted) setState(() => _flag = flag);
+    } catch (_) {
+      if (mounted) _showActionFailure();
+    } finally {
+      _actionLoading = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  void _showActionFailure() {
+    final strings = AppLocalizations.of(context)!;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(strings.browserPreviewActionFailed)),
+      );
+  }
+
+  Future<void> _editCard(CardBrowserPreviewCard card) async {
+    final onEditCard = widget.onEditCard;
+    if (onEditCard == null || _actionLoading) return;
+    try {
+      _pendingNavigationCardId = card.id;
+      _pendingBackSideOnly = _navigation?.backSideOnly ?? false;
+      _pendingShowingAnswer = _navigation?.showingAnswer ?? false;
+      await onEditCard(card.id);
+      if (!mounted) return;
+      setState(() {
+        _actionCardId = null;
+        _navigation = null;
+        _load = widget.controller();
+      });
+    } catch (_) {
+      _pendingNavigationCardId = null;
+      _pendingBackSideOnly = false;
+      _pendingShowingAnswer = false;
+      if (mounted) _showActionFailure();
+    }
   }
 
   @override
@@ -121,15 +242,75 @@ final class _CardBrowserPreviewScreenState
                 }
                 _navigation ??= PreviewerNavigationModel(
                   cardsCount: session.cards.length,
-                  initialIndex: session.currentIndex,
+                  initialIndex: _resumeNavigationIndex(session),
                 );
+                if (_pendingBackSideOnly) {
+                  _navigation!.toggleBackSideOnly();
+                }
+                if (_pendingShowingAnswer &&
+                    !_pendingBackSideOnly &&
+                    _navigation!.isNextButtonEnabled) {
+                  _navigation!.onNextButtonClick();
+                }
+                _pendingNavigationCardId = null;
+                _pendingBackSideOnly = false;
+                _pendingShowingAnswer = false;
                 final navigation = _navigation!;
                 final card = session.cards[navigation.currentIndex];
+                _loadActionState(card);
                 final html = navigation.showingAnswer
                     ? card.answerHtml
                     : card.questionHtml;
                 return Column(
                   children: [
+                    if (widget.actions != null)
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 8,
+                        children: [
+                          if (_actionStateFailed)
+                            IconButton(
+                              tooltip: strings.browserPreviewRetry,
+                              onPressed: _actionLoading
+                                  ? null
+                                  : () => _loadActionState(card, force: true),
+                              icon: const Icon(Icons.refresh),
+                            ),
+                          IconButton(
+                            tooltip: strings.browserPreviewMark,
+                            onPressed: _actionLoading || _actionStateFailed
+                                ? null
+                                : () => _toggleMark(card),
+                            icon: Icon(
+                              _isMarked
+                                  ? Icons.bookmark
+                                  : Icons.bookmark_border,
+                            ),
+                          ),
+                          PopupMenuButton<PreviewerFlag>(
+                            tooltip: strings.browserPreviewFlag,
+                            enabled: !_actionLoading && !_actionStateFailed,
+                            initialValue: _flag,
+                            onSelected: (flag) => _setFlag(card, flag),
+                            itemBuilder: (_) => [
+                              for (final flag in PreviewerFlag.values)
+                                PopupMenuItem(
+                                  value: flag,
+                                  child: Text(_flagLabel(strings, flag)),
+                                ),
+                            ],
+                            icon: const Icon(Icons.flag_outlined),
+                          ),
+                          if (widget.onEditCard != null)
+                            IconButton(
+                              tooltip: strings.browserPreviewEdit,
+                              onPressed: _actionLoading
+                                  ? null
+                                  : () => _editCard(card),
+                              icon: const Icon(Icons.edit_outlined),
+                            ),
+                        ],
+                      ),
                     if (session.cards.length > 1) ...[
                       Padding(
                         padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
@@ -210,6 +391,13 @@ final class _CardBrowserPreviewScreenState
       ),
     );
   }
+
+  int _resumeNavigationIndex(CardBrowserPreviewSession session) {
+    final pendingId = _pendingNavigationCardId;
+    if (pendingId == null) return session.currentIndex;
+    final index = session.cards.indexWhere((card) => card.id == pendingId);
+    return index < 0 ? session.currentIndex : index;
+  }
 }
 
 final class _PreviewError extends StatelessWidget {
@@ -246,3 +434,15 @@ final class _PreviewPreviousIntent extends Intent {
 final class _PreviewNextIntent extends Intent {
   const _PreviewNextIntent();
 }
+
+String _flagLabel(AppLocalizations strings, PreviewerFlag flag) =>
+    switch (flag) {
+      PreviewerFlag.none => strings.browserPreviewFlagNone,
+      PreviewerFlag.red => strings.browserPreviewFlagRed,
+      PreviewerFlag.orange => strings.browserPreviewFlagOrange,
+      PreviewerFlag.green => strings.browserPreviewFlagGreen,
+      PreviewerFlag.blue => strings.browserPreviewFlagBlue,
+      PreviewerFlag.pink => strings.browserPreviewFlagPink,
+      PreviewerFlag.turquoise => strings.browserPreviewFlagTurquoise,
+      PreviewerFlag.purple => strings.browserPreviewFlagPurple,
+    };

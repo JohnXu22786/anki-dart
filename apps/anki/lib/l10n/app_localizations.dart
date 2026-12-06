@@ -2509,6 +2509,78 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get browserPreviewRetry;
 
+  /// No description provided for @browserPreviewMark.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle mark'**
+  String get browserPreviewMark;
+
+  /// No description provided for @browserPreviewFlag.
+  ///
+  /// In en, this message translates to:
+  /// **'Set flag'**
+  String get browserPreviewFlag;
+
+  /// No description provided for @browserPreviewEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit note'**
+  String get browserPreviewEdit;
+
+  /// No description provided for @browserPreviewActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The preview action could not be completed.'**
+  String get browserPreviewActionFailed;
+
+  /// No description provided for @browserPreviewFlagNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No flag'**
+  String get browserPreviewFlagNone;
+
+  /// No description provided for @browserPreviewFlagRed.
+  ///
+  /// In en, this message translates to:
+  /// **'Red flag'**
+  String get browserPreviewFlagRed;
+
+  /// No description provided for @browserPreviewFlagOrange.
+  ///
+  /// In en, this message translates to:
+  /// **'Orange flag'**
+  String get browserPreviewFlagOrange;
+
+  /// No description provided for @browserPreviewFlagGreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Green flag'**
+  String get browserPreviewFlagGreen;
+
+  /// No description provided for @browserPreviewFlagBlue.
+  ///
+  /// In en, this message translates to:
+  /// **'Blue flag'**
+  String get browserPreviewFlagBlue;
+
+  /// No description provided for @browserPreviewFlagPink.
+  ///
+  /// In en, this message translates to:
+  /// **'Pink flag'**
+  String get browserPreviewFlagPink;
+
+  /// No description provided for @browserPreviewFlagTurquoise.
+  ///
+  /// In en, this message translates to:
+  /// **'Turquoise flag'**
+  String get browserPreviewFlagTurquoise;
+
+  /// No description provided for @browserPreviewFlagPurple.
+  ///
+  /// In en, this message translates to:
+  /// **'Purple flag'**
+  String get browserPreviewFlagPurple;
+
   /// No description provided for @browserPreviewPrevious.
   ///
   /// In en, this message translates to:

@@ -2549,8 +2549,8 @@ and bounds. FSRS mode hides these five modifiers, and unrelated saves preserve
 their stored values. All edits use the selected-preset draft, default reverts,
 validation, dirty/discard state, ordinary Save, Save-and-Optimize, and the
 existing undoable transaction; unrelated protobuf data and sibling presets are
-preserved. Scheduler calculations and excluded historical-retention and
-custom-scheduling controls remain unchanged.
+preserved. Scheduler calculations, the separate date-based history-exclusion
+control, and custom-scheduling controls remain unchanged.
 
 Targeted regression tests cover visibility in both scheduler modes, FSRS-mode
 ordinary-save and Save-and-Optimize preservation, and maximum interval updates.
@@ -2559,3 +2559,25 @@ Pinned Core source hashes and AGPL-3.0-or-later attribution are recorded in
 `apps/anki/NOTICE.md`, and `packages/anki_collection_sqlite/NOTICE.md`. Core is
 pinned at `e64c6b1aee3e8d668fb8bbe084beada8e070d985`; the Dart behavior and
 English UI copy are independently authored.
+
+### Unit 267 — FSRS historical retention
+
+The shared Deck Options editor now exposes the `historicalRetention` preset
+setting only when FSRS is enabled. It uses Core's “Historical retention” label,
+help text, 50–100% UI range, percentage presentation, and default/revert value
+of 90%. The value participates in the selected preset's draft, validation,
+ordinary Save, Save-and-Optimize, dirty/discard behavior, undo/redo, and
+optimizer rollback without changing scheduler calculations or other preset
+fields. Core's persisted-config validation remains distinct: values outside
+0.7–0.97, including NaN, are normalized to the 0.9 default when configs are
+loaded.
+
+The separate “ignore cards reviewed before” date control and warning/count
+behavior, custom scheduling, and CardStateCustomizer remain later migration
+gaps. Exact hashes for `AdvancedOptions.svelte`, `DeckOptionsPage.svelte`,
+`SpinBoxFloatRow.svelte`, `proto/anki/deck_config.proto`,
+`rslib/src/deckconfig/mod.rs`, and `ftl/core/deck-config.ftl` are recorded in
+`apps/anki/ANKI_CORE_SOURCE.sha256` and
+`packages/anki_collection_sqlite/SOURCE.sha256`. The label and tooltip text are
+copied from Anki Core's pinned AGPL-3.0-or-later Fluent resource; attribution
+is in `apps/anki/NOTICE.md` and `packages/anki_collection_sqlite/NOTICE.md`.

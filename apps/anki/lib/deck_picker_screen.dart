@@ -305,6 +305,7 @@ abstract interface class DeckPickerOptionsProvider {
     List<double>? fsrsParameters,
     String? fsrsParamSearch,
     double? desiredRetention,
+    double? historicalRetention,
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
@@ -404,6 +405,7 @@ abstract interface class DeckPickerFsrsOptimizationProvider {
     List<double>? fsrsParameters,
     String? fsrsParamSearch,
     double? desiredRetention,
+    double? historicalRetention,
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
@@ -1642,6 +1644,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           initialFsrsDesiredRetention: canComputeCurrentPresetFsrs
               ? limits.desiredRetention
               : null,
+          initialHistoricalRetention: limits.historicalRetention,
+          initialDefaultHistoricalRetention: limits.defaultHistoricalRetention,
           initialFsrsDeckDesiredRetention: canComputeCurrentPresetFsrs
               ? limits.deckDesiredRetention
               : null,
@@ -1746,6 +1750,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 fsrsParameters,
                 fsrsParamSearch,
                 desiredRetention,
+                historicalRetention,
                 updateDeckDesiredRetention = false,
                 deckDesiredRetention,
                 fsrsReschedule = false,
@@ -1784,6 +1789,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                     fsrsParameters: fsrsParameters,
                     fsrsParamSearch: fsrsParamSearch,
                     desiredRetention: desiredRetention,
+                    historicalRetention: historicalRetention,
                     updateDeckDesiredRetention:
                         updateDeckDesiredRetention == true,
                     deckDesiredRetention: deckDesiredRetention,
@@ -1829,6 +1835,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                   fsrsParameters,
                   fsrsParamSearch,
                   desiredRetention,
+                  historicalRetention,
                   updateDeckDesiredRetention = false,
                   deckDesiredRetention,
                   fsrsReschedule = false,
@@ -1872,6 +1879,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                           fsrsParameters: fsrsParameters,
                           fsrsParamSearch: fsrsParamSearch,
                           desiredRetention: desiredRetention,
+                          historicalRetention: historicalRetention,
                           updateDeckDesiredRetention:
                               updateDeckDesiredRetention == true,
                           deckDesiredRetention: deckDesiredRetention,

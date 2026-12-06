@@ -99,6 +99,47 @@ CREATE TABLE deck_config (
     expect(raw.historicalRetention, 1);
   });
 
+  test('historical retention uses Core persisted range and default', () {
+    for (final retention in [0.7, 0.97]) {
+      storage.addOrUpdateDeckConfigWithExistingId(
+        _config(
+          id: Int64(3),
+          name: 'Historical retention',
+          inner: proto.DeckConfig_Config(historicalRetention: retention),
+        ),
+      );
+      expect(
+        storage.allDeckConfigs().single.inner.historicalRetention,
+        closeTo(retention, 0.000001),
+      );
+    }
+
+    final defaults = DeckConfig.defaults().inner.historicalRetention;
+    for (final retention in [0.699, 0.971, double.nan, double.infinity]) {
+      storage.addOrUpdateDeckConfigWithExistingId(
+        _config(
+          id: Int64(3),
+          name: 'Historical retention',
+          inner: proto.DeckConfig_Config(historicalRetention: retention),
+        ),
+      );
+      expect(
+          storage.allDeckConfigs().single.inner.historicalRetention, defaults);
+      final raw = storage
+          .allDeckConfigsForSchema16Upgrade()
+          .single
+          .inner
+          .historicalRetention;
+      if (retention.isNaN) {
+        expect(raw.isNaN, isTrue);
+      } else if (!retention.isFinite) {
+        expect(raw, double.infinity);
+      } else {
+        expect(raw, closeTo(retention, 0.000001));
+      }
+    }
+  });
+
   test('add allocates a new ID after a collision and preserves input fields',
       () {
     storage.addOrUpdateDeckConfigWithExistingId(

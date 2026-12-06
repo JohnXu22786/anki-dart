@@ -776,6 +776,7 @@ void main() {
         waitForAudio: before.inner.waitForAudio,
         maximumReviewInterval: 12000,
         initialEase: 3.2,
+        historicalRetention: 0.88,
       ),
       throwsA(isA<Exception>()),
     );
@@ -1006,6 +1007,71 @@ void main() {
       expect(
         storage.deckConfigs.getDeckConfig(configId)!.inner.desiredRetention,
         (ByteData(4)..setFloat32(0, 0.99)).getFloat32(0),
+      );
+    },
+  );
+
+  test(
+    'deck options save historical retention on the selected preset',
+    () async {
+      final deckId = Int64.parseInt('9007199254740995');
+      final configId = storage.decks.getDeck(deckId)!.configId!;
+      final before = storage.deckConfigs.getDeckConfig(configId)!;
+      await storage.writeCollectionConfig('fsrs', true);
+      storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
+        DeckConfig(
+          id: before.id,
+          name: before.name,
+          inner: before.inner.deepCopy()
+            ..historicalRetention = 0.82
+            ..initialEase = 3.3,
+        ),
+      );
+      final selectedBefore = storage.deckConfigs.getDeckConfig(configId)!;
+      final other = DeckConfig(
+        id: Int64(901),
+        name: 'Other historical retention',
+        inner: DeckConfig.defaults().inner..historicalRetention = 0.82,
+      );
+      storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(other);
+      final otherBefore = storage.deckConfigs.getDeckConfig(other.id)!;
+
+      await storage.updateDeckOptions(
+        deckId,
+        newPerDay: before.inner.newPerDay,
+        reviewsPerDay: before.inner.reviewsPerDay,
+        questionActionCode: before.inner.questionAction.value,
+        answerActionCode: before.inner.answerAction.value,
+        secondsToShowQuestion: before.inner.secondsToShowQuestion,
+        secondsToShowAnswer: before.inner.secondsToShowAnswer,
+        waitForAudio: before.inner.waitForAudio,
+        historicalRetention: 0.83,
+      );
+      final saved = storage.deckConfigs.getDeckConfig(configId)!;
+      expect(
+        saved.inner.historicalRetention,
+        (ByteData(4)..setFloat32(0, 0.83)).getFloat32(0),
+      );
+      expect(saved.inner.newPerDay, selectedBefore.inner.newPerDay);
+      expect(
+        saved.inner.desiredRetention,
+        selectedBefore.inner.desiredRetention,
+      );
+      expect(saved.inner.initialEase, closeTo(3.3, 0.000001));
+      expect(
+        storage.deckConfigs.getDeckConfig(other.id)!.inner.writeToBuffer(),
+        otherBefore.inner.writeToBuffer(),
+      );
+
+      await storage.undoLastCollectionOperation();
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.inner.historicalRetention,
+        selectedBefore.inner.historicalRetention,
+      );
+      await storage.redoLastCollectionOperation();
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.inner.historicalRetention,
+        (ByteData(4)..setFloat32(0, 0.83)).getFloat32(0),
       );
     },
   );

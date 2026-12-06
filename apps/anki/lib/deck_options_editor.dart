@@ -43,6 +43,8 @@ final class DeckOptionsValues {
     this.fsrsParamSearchPlaceholder,
     this.fsrsLegacyEvaluateEnabled = false,
     this.desiredRetention,
+    this.historicalRetention = 0.9,
+    this.defaultHistoricalRetention = 0.9,
     this.deckDesiredRetention,
     this.fsrsSimulatorRequest,
     this.easyDaysPercentages = const [1, 1, 1, 1, 1, 1, 1],
@@ -111,6 +113,8 @@ final class DeckOptionsValues {
   final String? fsrsParamSearchPlaceholder;
   final bool fsrsLegacyEvaluateEnabled;
   final double? desiredRetention;
+  final double historicalRetention;
+  final double defaultHistoricalRetention;
   final double? deckDesiredRetention;
   final SimulateFsrsReviewRequest? fsrsSimulatorRequest;
   final List<double> easyDaysPercentages;
@@ -207,6 +211,7 @@ typedef DeckOptionsSaveAndOptimize = Future<void> Function(
   List<double>? fsrsParameters,
   String? fsrsParamSearch,
   double? desiredRetention,
+  double? historicalRetention,
   bool? updateDeckDesiredRetention,
   double? deckDesiredRetention,
   bool? fsrsReschedule,
@@ -277,6 +282,8 @@ final class DeckOptionsEditor extends StatefulWidget {
     this.initialDefaultNewMix = 0,
     this.initialDefaultInterdayLearningMix = 0,
     this.initialDefaultReviewOrder = 0,
+    this.initialHistoricalRetention = 0.9,
+    this.initialDefaultHistoricalRetention = 0.9,
     this.initialMaximumReviewInterval = 36500,
     this.initialDefaultMaximumReviewInterval = 36500,
     this.initialInitialEase = 2.5,
@@ -338,6 +345,7 @@ final class DeckOptionsEditor extends StatefulWidget {
     List<double>? fsrsParameters,
     String? fsrsParamSearch,
     double? desiredRetention,
+    double? historicalRetention,
     bool? updateDeckDesiredRetention,
     double? deckDesiredRetention,
     bool? fsrsReschedule,
@@ -412,6 +420,8 @@ final class DeckOptionsEditor extends StatefulWidget {
   final int initialDefaultNewMix;
   final int initialDefaultInterdayLearningMix;
   final int initialDefaultReviewOrder;
+  final double initialHistoricalRetention;
+  final double initialDefaultHistoricalRetention;
   final int initialMaximumReviewInterval;
   final int initialDefaultMaximumReviewInterval;
   final double initialInitialEase;
@@ -543,7 +553,13 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       TextEditingController(
         text: widget.initialMaximumReviewInterval.toString(),
       );
+  late final TextEditingController _historicalRetention = TextEditingController(
+    text: _renderHistoricalRetention(widget.initialHistoricalRetention),
+  );
   late int _savedMaximumReviewInterval = widget.initialMaximumReviewInterval;
+  late double _savedHistoricalRetention = _normalizeDesiredRetention(
+    widget.initialHistoricalRetention,
+  );
   late final TextEditingController _initialEase = TextEditingController(
     text: widget.initialInitialEase.toString(),
   );
@@ -678,6 +694,29 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       }
     }
     return percentage.toString();
+  }
+
+  static String _renderHistoricalRetention(double value) =>
+      _renderDesiredRetention(value);
+
+  double? get _historicalRetentionToSave {
+    final percentage = double.tryParse(_historicalRetention.text.trim());
+    if (percentage == null ||
+        !percentage.isFinite ||
+        percentage < 50 ||
+        percentage > 100) {
+      return null;
+    }
+    return _normalizeDesiredRetention(percentage / 100);
+  }
+
+  bool get _historicalRetentionChanged {
+    if (!widget.initialFsrsEnabled) return false;
+    final value = _historicalRetentionToSave;
+    return value == null
+        ? _historicalRetention.text !=
+              _renderHistoricalRetention(_savedHistoricalRetention)
+        : value != _savedHistoricalRetention;
   }
 
   double? get _desiredRetentionToSave {
@@ -869,6 +908,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       _hasChanges ||
       _autoAdvanceHasChanges ||
       _fsrsParamSearch.text != _savedFsrsParamSearch ||
+      _historicalRetentionChanged ||
       _presetDesiredRetentionChanged ||
       _deckDesiredRetentionChanged;
   bool get _fsrsParametersChanged =>
@@ -1126,6 +1166,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     _minimumLapseInterval.dispose();
     _leechThreshold.dispose();
     _maximumReviewInterval.dispose();
+    _historicalRetention.dispose();
     _initialEase.dispose();
     _easyMultiplier.dispose();
     _intervalMultiplier.dispose();
@@ -1211,9 +1252,19 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         _fsrsParamSearch.text != _savedFsrsParamSearch;
     final fsrsParametersToSave = _fsrsParametersToSave;
     final savingDesiredRetention = _presetDesiredRetentionChanged;
+    final savingHistoricalRetention = _historicalRetentionChanged;
     final savingDeckDesiredRetention = _deckDesiredRetentionChanged;
     final desiredRetentionToSave = _desiredRetentionToSave;
+    final historicalRetentionToSave = _historicalRetentionToSave;
     final deckDesiredRetentionToSave = _deckDesiredRetentionToSave;
+    if (savingHistoricalRetention && historicalRetentionToSave == null) {
+      setState(
+        () =>
+            _error = AppLocalizations.of(context)!
+                .deckOptionsHistoricalRetentionInvalid,
+      );
+      return;
+    }
     if ((savingDesiredRetention && desiredRetentionToSave == null) ||
         (savingDeckDesiredRetention && !_deckRetentionInputValid)) {
       setState(
@@ -1362,6 +1413,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           desiredRetention: savingDesiredRetention
               ? desiredRetentionToSave
               : null,
+          historicalRetention: savingHistoricalRetention
+              ? historicalRetentionToSave
+              : null,
           updateDeckDesiredRetention: savingDeckDesiredRetention,
           deckDesiredRetention: savingDeckDesiredRetention
               ? deckDesiredRetentionToSave
@@ -1469,6 +1523,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         fsrsParamSearch: savingFsrsParamSearch ? _fsrsParamSearch.text : null,
         desiredRetention: savingDesiredRetention
             ? desiredRetentionToSave
+            : null,
+        historicalRetention: savingHistoricalRetention
+            ? historicalRetentionToSave
             : null,
         updateDeckDesiredRetention: savingDeckDesiredRetention,
         deckDesiredRetention: savingDeckDesiredRetention
@@ -1615,6 +1672,12 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           }
           _savedLeechThreshold = leechThreshold!;
           _savedMaximumReviewInterval = maximumReviewInterval!;
+          if (savingHistoricalRetention) {
+            _savedHistoricalRetention = historicalRetentionToSave!;
+            _historicalRetention.text = _renderHistoricalRetention(
+              historicalRetentionToSave,
+            );
+          }
           if (!widget.initialFsrsEnabled) {
             _savedInitialEase = initialEase!;
             _savedEasyMultiplier = easyMultiplier!;
@@ -1693,6 +1756,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     required String defaultValue,
     required bool enabled,
     bool decimal = true,
+    String? suffix,
   }) => Row(
     children: [
       Expanded(
@@ -1701,7 +1765,11 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           controller: controller,
           enabled: enabled,
           keyboardType: TextInputType.numberWithOptions(decimal: decimal),
-          decoration: InputDecoration(labelText: label, helperText: help),
+          decoration: InputDecoration(
+            labelText: label,
+            helperText: help,
+            suffixText: suffix,
+          ),
           onChanged: (_) => setState(() => _error = null),
         ),
       ),
@@ -3226,6 +3294,19 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                     enabled: !_saving && !_optimizing,
                   ),
                 ],
+                if (widget.initialFsrsEnabled)
+                  _advancedNumberRow(
+                    controller: _historicalRetention,
+                    keyName: 'deck-options-historical-retention',
+                    label: strings.deckOptionsHistoricalRetention,
+                    help: strings.deckOptionsHistoricalRetentionDescription,
+                    revertLabel: strings.deckOptionsAdvancedRevert,
+                    defaultValue: _renderHistoricalRetention(
+                      widget.initialDefaultHistoricalRetention,
+                    ),
+                    enabled: !_saving && !_optimizing,
+                    suffix: '%',
+                  ),
                 Text(
                   strings.deckOptionsLapsesTitle,
                   style: Theme.of(context).textTheme.titleMedium,

@@ -387,6 +387,7 @@ void main() {
             waitForAudio: false,
             fsrsParamSearch: 'tag:combined-draft',
             desiredRetention: 0.91,
+            historicalRetention: 0.92,
             updateDeckDesiredRetention: true,
             deckDesiredRetention: 0.94,
             easyDaysPercentages: const [0, 0, 0.5, 0.5, 0.5, 0.5, 1],
@@ -419,6 +420,7 @@ void main() {
       expect(updated.inner.reviewsPerDay, 213);
       expect(updated.inner.paramSearch, 'tag:combined-draft');
       expect(updated.inner.desiredRetention, closeTo(0.91, 0.0001));
+      expect(updated.inner.historicalRetention, closeTo(0.92, 0.0001));
       expect(
         updated.inner.questionAction,
         config_proto
@@ -609,6 +611,7 @@ void main() {
         secondsToShowAnswer: before.inner.secondsToShowAnswer,
         waitForAudio: before.inner.waitForAudio,
         maximumReviewInterval: 12000,
+        historicalRetention: 0.86,
         now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
       ),
       throwsA(isA<Exception>()),

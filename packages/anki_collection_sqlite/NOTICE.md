@@ -524,3 +524,9 @@ bounds checked against `AdvancedOptions.svelte`, `DeckOptionsPage.svelte`, and
 Exact hashes are recorded in `SOURCE.sha256`. The selected-preset storage
 adaptation is independent; no upstream implementation is copied. Anki Core is
 AGPL-3.0-or-later and root `COPYING` remains unchanged.
+
+The FSRS ignore-revlogs-before count adapter follows Anki Core commit
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`, specifically the deck-config count
+service and `get_ignored_before_count.sql`. Exact source hashes are in
+`SOURCE.sha256`. Anki Core is licensed under AGPL-3.0-or-later. The Dart
+collection adapter is independently implemented.

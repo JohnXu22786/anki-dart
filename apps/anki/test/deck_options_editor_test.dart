@@ -39,6 +39,8 @@ void main() {
   testWidgets('advanced options show maximum interval for both schedulers', (
     tester,
   ) async {
+    final countRequests = <(String, String)>[];
+    final delayedCount = Completer<IgnoredBeforeCount>();
     Future<void> pumpEditor(bool fsrsEnabled) => tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: const [
@@ -55,6 +57,26 @@ void main() {
             initialReviewsPerDay: 200,
             initialAutoAdvance: _autoAdvance,
             initialFsrsEnabled: fsrsEnabled,
+            fsrsParamSearchPlaceholder: 'preset:"Advanced" -is:suspended',
+            onComputeFsrsParameters: ({
+              required onProgress,
+              required shouldAbort,
+            }) async => result(const [], items: 0),
+            onGetIgnoredBeforeCount: (date, search) async {
+              countRequests.add((date, search));
+              if (search == 'tag:slow') return delayedCount.future;
+              final included = date.endsWith('02')
+                  ? 50
+                  : date.endsWith('03')
+                  ? 100
+                  : search == 'tag:custom'
+                  ? 80
+                  : 5;
+              return IgnoredBeforeCount(
+                included: BigInt.from(included),
+                total: BigInt.from(100),
+              );
+            },
             onSave: (
               _,
               _,
@@ -91,6 +113,7 @@ void main() {
               minimumLapseInterval,
               leechThreshold,
               leechAction,
+              ignoreRevlogsBeforeDate,
             }) async {},
           ),
         ),
@@ -98,6 +121,10 @@ void main() {
     );
 
     await pumpEditor(false);
+    expect(
+      find.byKey(const ValueKey('deck-options-ignore-before-date')),
+      findsNothing,
+    );
     expect(
       find.byKey(const ValueKey('deck-options-maximum-review-interval')),
       findsOneWidget,
@@ -112,6 +139,77 @@ void main() {
     );
 
     await pumpEditor(true);
+    final ignoreBeforeDate = find.byKey(
+      const ValueKey('deck-options-ignore-before-date'),
+    );
+    expect(ignoreBeforeDate, findsOneWidget);
+    expect(
+      tester.widget<TextField>(ignoreBeforeDate).controller!.text,
+      '1970-01-01',
+    );
+    final dateController = tester
+        .widget<TextField>(ignoreBeforeDate)
+        .controller!;
+    dateController.text = '2020-01-01';
+    await tester.pump(const Duration(milliseconds: 999));
+    expect(countRequests, isEmpty);
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump();
+    expect(countRequests, [('2020-01-01', 'preset:"Advanced" -is:suspended')]);
+    final countWarning = find.byKey(
+      const ValueKey('deck-options-ignore-before-count'),
+    );
+    expect(
+      tester.widget<Text>(countWarning).data,
+      '(Approximately) 5/100 cards will be used to optimize the FSRS parameters.',
+    );
+    expect(
+      tester.widget<Text>(countWarning).style!.color,
+      Theme.of(tester.element(countWarning)).colorScheme.error,
+    );
+    dateController.text = '1970-01-01';
+    await tester.pump(const Duration(seconds: 1));
+    expect(countWarning, findsNothing);
+    dateController.text = '2020-01-01';
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(countRequests, hasLength(2));
+    final searchField = find.byKey(const ValueKey('deck-fsrs-param-search'));
+    final searchController = tester.widget<TextField>(searchField).controller!;
+    searchController.text = 'tag:slow';
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(countRequests.last, ('2020-01-01', 'tag:slow'));
+    searchController.text = 'tag:custom';
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(countRequests.last, ('2020-01-01', 'tag:custom'));
+    expect(
+      tester.widget<Text>(countWarning).data,
+      '(Approximately) 80/100 cards will be used to optimize the FSRS parameters.',
+    );
+    delayedCount.complete(
+      IgnoredBeforeCount(included: BigInt.one, total: BigInt.from(100)),
+    );
+    await tester.pump();
+    expect(
+      tester.widget<Text>(countWarning).data,
+      '(Approximately) 80/100 cards will be used to optimize the FSRS parameters.',
+    );
+    dateController.text = '2020-01-02';
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(
+      tester.widget<Text>(countWarning).style!.color,
+      Theme.of(tester.element(countWarning)).colorScheme.tertiary,
+    );
+    dateController.text = '2020-01-03';
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(
+      tester.widget<Text>(countWarning).style!.color,
+      Theme.of(tester.element(countWarning)).colorScheme.primary,
+    );
     expect(
       find.byKey(const ValueKey('deck-options-maximum-review-interval')),
       findsOneWidget,
@@ -186,6 +284,7 @@ void main() {
                   minimumLapseInterval,
                   leechThreshold,
                   leechAction,
+                  ignoreRevlogsBeforeDate,
                 }) async {
                   saveCalls++;
                   savedRetention = historicalRetention;
@@ -287,6 +386,7 @@ void main() {
               minimumLapseInterval,
               leechThreshold,
               leechAction,
+              ignoreRevlogsBeforeDate,
             }) async {},
           ),
         ),
@@ -359,6 +459,7 @@ void main() {
               minimumLapseInterval,
               leechThreshold,
               leechAction,
+              ignoreRevlogsBeforeDate,
             }) async {},
           ),
         ),
@@ -415,6 +516,7 @@ void main() {
     var savedNewLimit = 0;
     bool? savedBuryNew;
     double? savedHistoricalRetention;
+    String? savedIgnoreBeforeDate;
     var completionCalls = 0;
     await tester.pumpWidget(
       MaterialApp(
@@ -432,6 +534,7 @@ void main() {
             initialReviewsPerDay: 200,
             initialAutoAdvance: _autoAdvance,
             initialFsrsEnabled: true,
+            initialIgnoreRevlogsBeforeDate: '2010-01-01',
             onSave: (
               _,
               _,
@@ -468,6 +571,7 @@ void main() {
               minimumLapseInterval,
               leechThreshold,
               leechAction,
+              ignoreRevlogsBeforeDate,
             }) async {},
             onSaveAndOptimize:
                 (
@@ -508,11 +612,13 @@ void main() {
                   leechAction,
                   required onProgress,
                   required shouldAbort,
+                  ignoreRevlogsBeforeDate,
                 }) async {
                   combinedCalls++;
                   savedNewLimit = newPerDay;
                   savedBuryNew = buryNew;
                   savedHistoricalRetention = historicalRetention;
+                  savedIgnoreBeforeDate = ignoreRevlogsBeforeDate;
                 },
             onOptimize: ({required onProgress, required shouldAbort}) async {},
             onOptimized: () => completionCalls++,
@@ -529,6 +635,13 @@ void main() {
     );
     await tester.ensureVisible(historicalRetention);
     await tester.enterText(historicalRetention, '85');
+    final ignoreBefore = find.byKey(
+      const ValueKey('deck-options-ignore-before-date'),
+    );
+    await tester.ensureVisible(ignoreBefore);
+    await tester.tap(
+      find.descendant(of: ignoreBefore, matching: find.byType(IconButton)),
+    );
     final action = find.byKey(const ValueKey('deck-fsrs-save-optimize-all'));
     await tester.ensureVisible(action);
     await tester.tap(action);
@@ -538,6 +651,7 @@ void main() {
     expect(savedNewLimit, 47);
     expect(savedBuryNew, isTrue);
     expect(savedHistoricalRetention, closeTo(0.85, 0.000001));
+    expect(savedIgnoreBeforeDate, '');
     expect(completionCalls, 1);
   });
 
@@ -602,6 +716,7 @@ void main() {
                   minimumLapseInterval,
                   leechThreshold,
                   leechAction,
+                  ignoreRevlogsBeforeDate,
                 }) async {
                   savedGatherPriority = newCardGatherPriority;
                   savedSortOrder = newCardSortOrder;
@@ -765,6 +880,7 @@ void main() {
               minimumLapseInterval,
               leechThreshold,
               leechAction,
+              ignoreRevlogsBeforeDate,
             }) async {},
             onSaveAndOptimize:
                 (
@@ -805,6 +921,7 @@ void main() {
                   leechAction,
                   required onProgress,
                   required shouldAbort,
+                  ignoreRevlogsBeforeDate,
                 }) async {
                   combinedCalls++;
                 },
@@ -891,6 +1008,7 @@ void main() {
                     minimumLapseInterval,
                     leechThreshold,
                     leechAction,
+                    ignoreRevlogsBeforeDate,
                   }) async {
                     savedSearch = fsrsParamSearch;
                   },
@@ -993,6 +1111,7 @@ void main() {
                       minimumLapseInterval,
                       leechThreshold,
                       leechAction,
+                      ignoreRevlogsBeforeDate,
                     }) async {},
                     onOptimize:
                         ({required onProgress, required shouldAbort}) async {
@@ -1143,6 +1262,7 @@ void main() {
                   minimumLapseInterval,
                   leechThreshold,
                   leechAction,
+                  ignoreRevlogsBeforeDate,
                 }) async {
                   saveCalls++;
                 },
@@ -1226,6 +1346,7 @@ void main() {
                   minimumLapseInterval,
                   leechThreshold,
                   leechAction,
+                  ignoreRevlogsBeforeDate,
                 }) async {
                   saveCount++;
                 },
@@ -1318,6 +1439,7 @@ void main() {
                     minimumLapseInterval,
                     leechThreshold,
                     leechAction,
+                    ignoreRevlogsBeforeDate,
                   }) async {
                     savedRetention = desiredRetention;
                   },
@@ -1426,6 +1548,7 @@ void main() {
                     minimumLapseInterval,
                     leechThreshold,
                     leechAction,
+                    ignoreRevlogsBeforeDate,
                   }) async {
                     saveCalls++;
                   },
@@ -1520,6 +1643,7 @@ void main() {
                   minimumLapseInterval,
                   leechThreshold,
                   leechAction,
+                  ignoreRevlogsBeforeDate,
                 }) async {
                   saveCalls++;
                   savedSharedRetention = desiredRetention;
@@ -1621,6 +1745,7 @@ void main() {
                 minimumLapseInterval,
                 leechThreshold,
                 leechAction,
+                ignoreRevlogsBeforeDate,
               }) async {},
             ),
           ),
@@ -1700,6 +1825,7 @@ void main() {
               minimumLapseInterval,
               leechThreshold,
               leechAction,
+              ignoreRevlogsBeforeDate,
             }) async => saved = fsrsParameters,
             onComputeFsrsParameters: ({
               required onProgress,
@@ -1831,6 +1957,7 @@ void main() {
                 minimumLapseInterval,
                 leechThreshold,
                 leechAction,
+                ignoreRevlogsBeforeDate,
               }) async => saveCalls++,
               onComputeFsrsParameters: ({
                 required onProgress,
@@ -1932,6 +2059,7 @@ void main() {
               minimumLapseInterval,
               leechThreshold,
               leechAction,
+              ignoreRevlogsBeforeDate,
             }) async => saveCalls++,
             onFsrsHealthCheckChanged: (_) async => preferenceCalls++,
             onComputeFsrsParameters: ({
@@ -2021,6 +2149,7 @@ void main() {
                     minimumLapseInterval,
                     leechThreshold,
                     leechAction,
+                    ignoreRevlogsBeforeDate,
                   }) async {
                     deckOptionWrites++;
                   },
@@ -2122,6 +2251,7 @@ void main() {
                 minimumLapseInterval,
                 leechThreshold,
                 leechAction,
+                ignoreRevlogsBeforeDate,
               }) async {},
               onFsrsHealthCheckChanged: (_) => pendingWrite.future,
             ),
@@ -2210,6 +2340,7 @@ void main() {
                   minimumLapseInterval,
                   leechThreshold,
                   leechAction,
+                  ignoreRevlogsBeforeDate,
                 }) async {
                   saves++;
                   saved = autoAdvance;
@@ -2347,6 +2478,7 @@ void main() {
                         minimumLapseInterval,
                         leechThreshold,
                         leechAction,
+                        ignoreRevlogsBeforeDate,
                       }) async {
                         if (fail) throw StateError('write failed');
                         newLimit = newPerDay;
@@ -2502,6 +2634,7 @@ void main() {
                     minimumLapseInterval,
                     leechThreshold,
                     leechAction,
+                    ignoreRevlogsBeforeDate,
                   }) async {},
                   onOptimize:
                       ({required onProgress, required shouldAbort}) async {
@@ -2618,6 +2751,7 @@ void main() {
               minimumLapseInterval,
               leechThreshold,
               leechAction,
+              ignoreRevlogsBeforeDate,
             }) async {},
             onOptimize: ({required onProgress, required shouldAbort}) async {
               throw StateError('optimizer failed');
@@ -2707,6 +2841,7 @@ void main() {
                   minimumLapseInterval,
                   leechThreshold,
                   leechAction,
+                  ignoreRevlogsBeforeDate,
                 }) async {
                   saveCalls++;
                   persisted = fsrsParameters;
@@ -2860,6 +2995,7 @@ void main() {
               minimumLapseInterval,
               leechThreshold,
               leechAction,
+              ignoreRevlogsBeforeDate,
             }) async {},
             onComputeFsrsParameters:
                 ({required onProgress, required shouldAbort}) async {
@@ -2955,6 +3091,7 @@ void main() {
               minimumLapseInterval,
               leechThreshold,
               leechAction,
+              ignoreRevlogsBeforeDate,
             }) async {},
             onOptimize: ({required onProgress, required shouldAbort}) async {
               allPresetOptimizeCalls++;
@@ -3098,6 +3235,7 @@ void main() {
               minimumLapseInterval,
               leechThreshold,
               leechAction,
+              ignoreRevlogsBeforeDate,
             }) async => saveCalls++,
             onComputeFsrsParameters: ({
               required onProgress,
@@ -3183,6 +3321,7 @@ void main() {
               minimumLapseInterval,
               leechThreshold,
               leechAction,
+              ignoreRevlogsBeforeDate,
             }) async => saveCalls++,
             onSaved: () => savedCallbacks++,
             onComputeFsrsParameters: ({
@@ -3276,6 +3415,7 @@ void main() {
                     minimumLapseInterval,
                     leechThreshold,
                     leechAction,
+                    ignoreRevlogsBeforeDate,
                   }) async {
                     savedChoices.add(fsrsReschedule ?? false);
                     if (desiredRetention != null) retention = desiredRetention;
@@ -3377,6 +3517,7 @@ void main() {
                   leechThreshold,
                   leechAction,
                   fsrsReschedule,
+                  ignoreRevlogsBeforeDate,
                 }) async {
                   savedEasyDays = easyDaysPercentages;
                   expect(fsrsReschedule, isTrue);
@@ -3481,6 +3622,7 @@ void main() {
                   minimumLapseInterval,
                   leechThreshold,
                   leechAction,
+                  ignoreRevlogsBeforeDate,
                 }) async {
                   savedSteps = learnSteps;
                   savedOrder = newCardInsertOrder;
@@ -3567,6 +3709,7 @@ void main() {
                   minimumLapseInterval,
                   leechThreshold,
                   leechAction,
+                  ignoreRevlogsBeforeDate,
                 }) async {
                   savedOrder = newCardInsertOrder;
                 },
@@ -3651,6 +3794,7 @@ void main() {
                   minimumLapseInterval,
                   leechThreshold,
                   leechAction,
+                  ignoreRevlogsBeforeDate,
                 }) async {
                   savedOrder = newCardInsertOrder;
                 },
@@ -3693,6 +3837,7 @@ void main() {
                   leechAction,
                   required onProgress,
                   required shouldAbort,
+                  ignoreRevlogsBeforeDate,
                 }) async {
                   optimizedOrder = newCardInsertOrder;
                 },
@@ -3780,6 +3925,7 @@ void main() {
                   minimumLapseInterval,
                   leechThreshold,
                   leechAction,
+                  ignoreRevlogsBeforeDate,
                 }) async {
                   saveCalls++;
                 },
@@ -3855,6 +4001,7 @@ void main() {
             minimumLapseInterval,
             leechThreshold,
             leechAction,
+            ignoreRevlogsBeforeDate,
           }) async {},
         ),
       ),
@@ -3950,6 +4097,7 @@ void main() {
               leechThreshold,
               leechAction,
               fsrsReschedule,
+              ignoreRevlogsBeforeDate,
             }) async {},
           ),
         ),
@@ -4030,6 +4178,7 @@ void main() {
                   minimumLapseInterval,
                   leechThreshold,
                   leechAction,
+                  ignoreRevlogsBeforeDate,
                 }) async {
                   savedGood = graduatingIntervalGood;
                   savedEasy = graduatingIntervalEasy;
@@ -4176,6 +4325,7 @@ void main() {
               minimumLapseInterval,
               leechThreshold,
               leechAction,
+              ignoreRevlogsBeforeDate,
             }) async {},
           ),
         ),
@@ -4252,6 +4402,7 @@ void main() {
                   minimumLapseInterval,
                   leechThreshold,
                   leechAction,
+                  ignoreRevlogsBeforeDate,
                 }) async {
                   saveCalls++;
                 },
@@ -4350,6 +4501,7 @@ void main() {
                   minimumLapseInterval,
                   leechThreshold,
                   leechAction,
+                  ignoreRevlogsBeforeDate,
                 }) async {
                   savedGood = graduatingIntervalGood;
                   savedEasy = graduatingIntervalEasy;
@@ -4423,6 +4575,7 @@ void main() {
               minimumLapseInterval,
               leechThreshold,
               leechAction,
+              ignoreRevlogsBeforeDate,
             }) async {},
             onSaveAndOptimize:
                 (
@@ -4463,6 +4616,7 @@ void main() {
                   leechAction,
                   required onProgress,
                   required shouldAbort,
+                  ignoreRevlogsBeforeDate,
                 }) async {
                   savedGood = graduatingIntervalGood ?? -1;
                   savedEasy = graduatingIntervalEasy ?? -1;
@@ -4553,6 +4707,7 @@ void main() {
                   minimumLapseInterval,
                   leechThreshold,
                   leechAction,
+                  ignoreRevlogsBeforeDate,
                 }) async {
                   savedBuryNew = buryNew;
                   savedBuryReviews = buryReviews;
@@ -4671,6 +4826,7 @@ void main() {
               minimumLapseInterval,
               leechThreshold,
               leechAction,
+              ignoreRevlogsBeforeDate,
             }) async {},
           ),
         ),

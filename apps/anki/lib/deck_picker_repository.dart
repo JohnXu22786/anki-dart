@@ -94,6 +94,7 @@ final class CollectionDeckPickerRepository
         DeckPickerForgottenCardsProvider,
         DeckPickerPreviewNewCardsProvider,
         DeckPickerOptionsProvider,
+        DeckPickerIgnoredBeforeCountProvider,
         DeckPickerFsrsSimulationProvider,
         DeckPickerFsrsOptimalRetentionProvider,
         DeckPickerCurrentPresetFsrsParametersProvider,
@@ -585,6 +586,7 @@ final class CollectionDeckPickerRepository
       reviewsPerDay: config.inner.reviewsPerDay,
       fsrsParameters: config.fsrsParams,
       fsrsParamSearch: config.inner.paramSearch,
+      ignoreRevlogsBeforeDate: config.inner.ignoreRevlogsBeforeDate,
       fsrsParamSearchPlaceholder: 'preset:"$escapedPresetName" -is:suspended',
       fsrsLegacyEvaluateEnabled:
           _storage.readCollectionConfig('fsrsLegacyEvaluate') == true,
@@ -760,6 +762,20 @@ final class CollectionDeckPickerRepository
   }
 
   @override
+  Future<IgnoredBeforeCount> getIgnoredBeforeCount(
+    DeckPickerDeck deck,
+    String date,
+    String search,
+  ) async {
+    final result = await _storage.ignoredBeforeCardCountForDeck(
+      deck.exactId ?? Int64(deck.id),
+      date,
+      search: search,
+    );
+    return IgnoredBeforeCount(included: result.$1, total: result.$2);
+  }
+
+  @override
   Future<FsrsLegacyCollectionEvaluationResult>
   evaluateFsrsParametersLegacyForDeck(
     DeckPickerDeck deck, {
@@ -915,6 +931,7 @@ final class CollectionDeckPickerRepository
     required DeckAutoAdvanceOptions autoAdvance,
     List<double>? fsrsParameters,
     String? fsrsParamSearch,
+    String? ignoreRevlogsBeforeDate,
     double? desiredRetention,
     double? historicalRetention,
     bool updateDeckDesiredRetention = false,
@@ -965,6 +982,7 @@ final class CollectionDeckPickerRepository
       stopTimerOnAnswer: autoAdvance.timerOptions?.stopTimerOnAnswer,
       fsrsParameters: fsrsParameters,
       fsrsParamSearch: fsrsParamSearch,
+      ignoreRevlogsBeforeDate: ignoreRevlogsBeforeDate,
       desiredRetention: desiredRetention,
       historicalRetention: historicalRetention,
       updateDeckDesiredRetention: updateDeckDesiredRetention,
@@ -1008,6 +1026,7 @@ final class CollectionDeckPickerRepository
     required DeckAutoAdvanceOptions autoAdvance,
     List<double>? fsrsParameters,
     String? fsrsParamSearch,
+    String? ignoreRevlogsBeforeDate,
     double? desiredRetention,
     double? historicalRetention,
     bool updateDeckDesiredRetention = false,
@@ -1052,6 +1071,7 @@ final class CollectionDeckPickerRepository
     stopTimerOnAnswer: autoAdvance.timerOptions?.stopTimerOnAnswer,
     fsrsParameters: fsrsParameters,
     fsrsParamSearch: fsrsParamSearch,
+    ignoreRevlogsBeforeDate: ignoreRevlogsBeforeDate,
     desiredRetention: desiredRetention,
     historicalRetention: historicalRetention,
     updateDeckDesiredRetention: updateDeckDesiredRetention,

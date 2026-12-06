@@ -40,6 +40,7 @@ final class DeckOptionsValues {
     required this.autoAdvance,
     this.fsrsParameters = const [],
     this.fsrsParamSearch = '',
+    this.ignoreRevlogsBeforeDate = '',
     this.fsrsParamSearchPlaceholder,
     this.fsrsLegacyEvaluateEnabled = false,
     this.desiredRetention,
@@ -110,6 +111,7 @@ final class DeckOptionsValues {
   final DeckAutoAdvanceOptions autoAdvance;
   final List<double> fsrsParameters;
   final String fsrsParamSearch;
+  final String ignoreRevlogsBeforeDate;
   final String? fsrsParamSearchPlaceholder;
   final bool fsrsLegacyEvaluateEnabled;
   final double? desiredRetention;
@@ -210,6 +212,7 @@ typedef DeckOptionsSaveAndOptimize = Future<void> Function(
   DeckAutoAdvanceOptions autoAdvance, {
   List<double>? fsrsParameters,
   String? fsrsParamSearch,
+  String? ignoreRevlogsBeforeDate,
   double? desiredRetention,
   double? historicalRetention,
   bool? updateDeckDesiredRetention,
@@ -258,6 +261,8 @@ final class DeckOptionsEditor extends StatefulWidget {
     this.onOptimized,
     this.initialFsrsParameters = const [],
     this.initialFsrsParamSearch = '',
+    this.initialIgnoreRevlogsBeforeDate = '',
+    this.onGetIgnoredBeforeCount,
     this.fsrsParamSearchPlaceholder,
     this.enableFsrsLegacyEvaluate = false,
     this.onEvaluateFsrsParametersLegacy,
@@ -344,6 +349,7 @@ final class DeckOptionsEditor extends StatefulWidget {
     DeckAutoAdvanceOptions autoAdvance, {
     List<double>? fsrsParameters,
     String? fsrsParamSearch,
+    String? ignoreRevlogsBeforeDate,
     double? desiredRetention,
     double? historicalRetention,
     bool? updateDeckDesiredRetention,
@@ -386,6 +392,9 @@ final class DeckOptionsEditor extends StatefulWidget {
   final VoidCallback? onOptimized;
   final List<double> initialFsrsParameters;
   final String initialFsrsParamSearch;
+  final String initialIgnoreRevlogsBeforeDate;
+  final Future<IgnoredBeforeCount> Function(String date, String search)?
+  onGetIgnoredBeforeCount;
   final String? fsrsParamSearchPlaceholder;
   final bool enableFsrsLegacyEvaluate;
   final double? initialFsrsDesiredRetention;
@@ -472,6 +481,12 @@ final class DeckOptionsEditor extends StatefulWidget {
   State<DeckOptionsEditor> createState() => _DeckOptionsEditorState();
 }
 
+final class IgnoredBeforeCount {
+  const IgnoredBeforeCount({required this.included, required this.total});
+  final BigInt included;
+  final BigInt total;
+}
+
 final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   late final TextEditingController _newLimit = TextEditingController(
     text: widget.initialNewPerDay.toString(),
@@ -556,6 +571,18 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   late final TextEditingController _historicalRetention = TextEditingController(
     text: _renderHistoricalRetention(widget.initialHistoricalRetention),
   );
+  late final TextEditingController _ignoreBeforeDate = TextEditingController(
+    text: widget.initialIgnoreRevlogsBeforeDate.isEmpty
+        ? '1970-01-01'
+        : widget.initialIgnoreRevlogsBeforeDate,
+  );
+  late String _savedIgnoreBeforeDate =
+      widget.initialIgnoreRevlogsBeforeDate == '1970-01-01'
+      ? ''
+      : widget.initialIgnoreRevlogsBeforeDate;
+  Timer? _ignoreBeforeDebounce;
+  IgnoredBeforeCount? _ignoreBeforeCount;
+  String? _lastIgnoreBeforeRequestKey;
   late int _savedMaximumReviewInterval = widget.initialMaximumReviewInterval;
   late double _savedHistoricalRetention = _normalizeDesiredRetention(
     widget.initialHistoricalRetention,
@@ -908,6 +935,10 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       _hasChanges ||
       _autoAdvanceHasChanges ||
       _fsrsParamSearch.text != _savedFsrsParamSearch ||
+      (_ignoreBeforeDate.text.trim() == '1970-01-01'
+              ? ''
+              : _ignoreBeforeDate.text.trim()) !=
+          _savedIgnoreBeforeDate ||
       _historicalRetentionChanged ||
       _presetDesiredRetentionChanged ||
       _deckDesiredRetentionChanged;
@@ -976,7 +1007,13 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   void initState() {
     super.initState();
     _manualFsrsParameters.addListener(_manualFsrsInputChanged);
-    _fsrsParamSearch.addListener(_inputChanged);
+    _fsrsParamSearch.addListener(_ignoreBeforeSearchChanged);
+    _ignoreBeforeDate.addListener(_ignoreBeforeChanged);
+    if (widget.initialFsrsEnabled &&
+        widget.initialIgnoreRevlogsBeforeDate.isNotEmpty &&
+        widget.initialIgnoreRevlogsBeforeDate != '1970-01-01') {
+      _scheduleIgnoreBeforeCount();
+    }
     _newLimit.addListener(_inputChanged);
     _learningSteps.addListener(_inputChanged);
     _graduatingIntervalGood.addListener(_inputChanged);
@@ -992,6 +1029,48 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   }
 
   void _inputChanged() => setState(() => _error = null);
+
+  void _ignoreBeforeChanged() {
+    _inputChanged();
+    _scheduleIgnoreBeforeCount();
+  }
+
+  void _ignoreBeforeSearchChanged() {
+    _inputChanged();
+    _scheduleIgnoreBeforeCount();
+  }
+
+  String get _ignoreBeforeSearch => _fsrsParamSearch.text.trim().isEmpty
+      ? (widget.fsrsParamSearchPlaceholder ?? '')
+      : _fsrsParamSearch.text;
+
+  void _scheduleIgnoreBeforeCount() {
+    _ignoreBeforeDebounce?.cancel();
+    _ignoreBeforeDebounce = Timer(const Duration(milliseconds: 1000), () {
+      final date = _ignoreBeforeDate.text.trim();
+      if (date.isEmpty || date == '1970-01-01') {
+        setState(() => _ignoreBeforeCount = null);
+        _lastIgnoreBeforeRequestKey = null;
+        return;
+      }
+      final callback = widget.onGetIgnoredBeforeCount;
+      if (callback == null) return;
+      final search = _ignoreBeforeSearch;
+      final requestKey = '$date\u0000$search';
+      if (requestKey == _lastIgnoreBeforeRequestKey) return;
+      _lastIgnoreBeforeRequestKey = requestKey;
+      callback(date, search).then((count) {
+        if (mounted &&
+            _ignoreBeforeRequestKeyFor(_ignoreBeforeDate.text.trim()) ==
+                requestKey) {
+          setState(() => _ignoreBeforeCount = count);
+        }
+      });
+    });
+  }
+
+  String _ignoreBeforeRequestKeyFor(String date) =>
+      '$date\u0000$_ignoreBeforeSearch';
 
   Future<void> _computeFsrsParameters() async {
     final compute = widget.onComputeFsrsParameters;
@@ -1147,6 +1226,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
 
   @override
   void dispose() {
+    _ignoreBeforeDebounce?.cancel();
+    _ignoreBeforeDate.removeListener(_ignoreBeforeChanged);
+    _ignoreBeforeDate.dispose();
     _cancelLegacyEvaluationRequested = true;
     _newLimit.removeListener(_inputChanged);
     _learningSteps.removeListener(_inputChanged);
@@ -1250,6 +1332,10 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     final savingFsrsParameters = _hasFsrsParameterDraft;
     final savingFsrsParamSearch =
         _fsrsParamSearch.text != _savedFsrsParamSearch;
+    final ignoreBeforeDate = _ignoreBeforeDate.text.trim() == '1970-01-01'
+        ? ''
+        : _ignoreBeforeDate.text.trim();
+    final savingIgnoreBeforeDate = ignoreBeforeDate != _savedIgnoreBeforeDate;
     final fsrsParametersToSave = _fsrsParametersToSave;
     final savingDesiredRetention = _presetDesiredRetentionChanged;
     final savingHistoricalRetention = _historicalRetentionChanged;
@@ -1410,6 +1496,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           autoAdvance,
           fsrsParameters: savingFsrsParameters ? fsrsParametersToSave : null,
           fsrsParamSearch: savingFsrsParamSearch ? _fsrsParamSearch.text : null,
+          ignoreRevlogsBeforeDate: savingIgnoreBeforeDate
+              ? ignoreBeforeDate
+              : null,
           desiredRetention: savingDesiredRetention
               ? desiredRetentionToSave
               : null,
@@ -1521,6 +1610,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         autoAdvance,
         fsrsParameters: savingFsrsParameters ? fsrsParametersToSave : null,
         fsrsParamSearch: savingFsrsParamSearch ? _fsrsParamSearch.text : null,
+        ignoreRevlogsBeforeDate: savingIgnoreBeforeDate
+            ? ignoreBeforeDate
+            : null,
         desiredRetention: savingDesiredRetention
             ? desiredRetentionToSave
             : null,
@@ -1677,6 +1769,12 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
             _historicalRetention.text = _renderHistoricalRetention(
               historicalRetentionToSave,
             );
+          }
+          if (savingIgnoreBeforeDate) {
+            _savedIgnoreBeforeDate = ignoreBeforeDate;
+            _ignoreBeforeDate.text = ignoreBeforeDate.isEmpty
+                ? '1970-01-01'
+                : ignoreBeforeDate;
           }
           if (!widget.initialFsrsEnabled) {
             _savedInitialEase = initialEase!;
@@ -3243,6 +3341,60 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                       ),
                     ),
                   ),
+                if (widget.initialFsrsEnabled) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 14),
+                    child: TextField(
+                      key: const ValueKey('deck-options-ignore-before-date'),
+                      controller: _ignoreBeforeDate,
+                      enabled: !_saving && !_optimizing,
+                      readOnly: true,
+                      keyboardType: TextInputType.datetime,
+                      decoration: InputDecoration(
+                        labelText: 'Ignore cards reviewed before',
+                        helperText: 'If set, cards reviewed before the provided date will be ignored when optimizing FSRS parameters. This can be useful if you imported someone else\'s scheduling data, or have changed the way you use the answer buttons.',
+                        hintText: 'YYYY-MM-DD',
+                        suffixIcon: IconButton(
+                          tooltip: 'Clear date',
+                          icon: const Icon(Icons.clear),
+                          onPressed: _saving || _optimizing
+                              ? null
+                              : () => _ignoreBeforeDate.text = '1970-01-01',
+                        ),
+                      ),
+                      onTap: () async {
+                        final initial =
+                            DateTime.tryParse(_ignoreBeforeDate.text) ??
+                            DateTime(1970);
+                        final date = await showDatePicker(
+                          context: context,
+                          initialDate: initial,
+                          firstDate: DateTime(1),
+                          lastDate: DateTime(9999),
+                        );
+                        if (date != null) {
+                          _ignoreBeforeDate.text =
+                              '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+                        }
+                      },
+                    ),
+                  ),
+                  if (_ignoreBeforeCount case final count?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        '(Approximately) ${count.included}/${count.total} cards will be used to optimize the FSRS parameters.',
+                        key: const ValueKey('deck-options-ignore-before-count'),
+                        style: TextStyle(
+                          color: count.included * BigInt.from(10) < count.total
+                              ? Theme.of(context).colorScheme.error
+                              : count.included != count.total
+                              ? Theme.of(context).colorScheme.tertiary
+                              : Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                ],
                 if (!widget.initialFsrsEnabled) ...[
                   _advancedNumberRow(
                     controller: _initialEase,

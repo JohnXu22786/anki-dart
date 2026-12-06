@@ -50,6 +50,7 @@ DeckOptionsEditor _editor({
     DeckAutoAdvanceOptions, {
     List<double>? fsrsParameters,
     String? fsrsParamSearch,
+    String? ignoreRevlogsBeforeDate,
     double? desiredRetention,
     double? historicalRetention,
     bool? updateDeckDesiredRetention,
@@ -110,6 +111,7 @@ DeckOptionsEditor _editor({
         _, {
         fsrsParameters,
         fsrsParamSearch,
+        ignoreRevlogsBeforeDate,
         desiredRetention,
         historicalRetention,
         updateDeckDesiredRetention,
@@ -202,6 +204,7 @@ void main() {
                   minimumLapseInterval,
                   leechThreshold,
                   leechAction,
+                  ignoreRevlogsBeforeDate,
                 }) async {
                   savedCapAnswerTimeToSecs =
                       autoAdvance.timerOptions!.capAnswerTimeToSecs;
@@ -327,6 +330,7 @@ void main() {
                   minimumLapseInterval,
                   leechThreshold,
                   leechAction,
+                  ignoreRevlogsBeforeDate,
                 }) async {
                   savedDisableAutoplay = disableAutoplay;
                   savedSkipQuestion = skipQuestionWhenReplayingAnswer;
@@ -453,6 +457,7 @@ void main() {
                 minimumLapseInterval,
                 leechThreshold,
                 leechAction,
+                ignoreRevlogsBeforeDate,
               }) async {
                 savedMinimum = minimumLapseInterval;
               },
@@ -547,6 +552,7 @@ void main() {
                   minimumLapseInterval,
                   leechThreshold,
                   leechAction,
+                  ignoreRevlogsBeforeDate,
                 }) async {
                   savedMinimum = minimumLapseInterval;
                 },
@@ -615,6 +621,7 @@ void main() {
                 minimumLapseInterval,
                 leechThreshold,
                 leechAction,
+                ignoreRevlogsBeforeDate,
               }) async {
                 savedThreshold = leechThreshold;
                 savedAction = leechAction;
@@ -745,6 +752,7 @@ void main() {
             minimumLapseInterval,
             leechThreshold,
             leechAction,
+            ignoreRevlogsBeforeDate,
           }) async {},
           onSaveAndOptimize:
               (
@@ -785,6 +793,7 @@ void main() {
                 leechAction,
                 required onProgress,
                 required shouldAbort,
+                ignoreRevlogsBeforeDate,
               }) async {
                 savedSteps = relearnSteps;
                 savedThreshold = leechThreshold;

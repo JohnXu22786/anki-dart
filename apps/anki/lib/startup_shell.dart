@@ -26,7 +26,7 @@ final class StartupShell extends StatefulWidget {
 }
 
 final class _StartupShellState extends State<StartupShell>
-    with RestorationMixin {
+    with RestorationMixin, WidgetsBindingObserver {
   bool _loading = true;
   bool _firstRun = false;
   String? _error;
@@ -35,6 +35,8 @@ final class _StartupShellState extends State<StartupShell>
   final RestorableString _browserLaunchDeckId = RestorableString('');
   final RestorableString _browserLaunchRequest = RestorableString('');
   final RestorableBool _routeRequestSourceChecked = RestorableBool(false);
+  Future<void> _lifecycleQueue = Future<void>.value();
+  bool _lifecycleDisposed = false;
 
   static const _homeRoute = 'home';
   static const _profilesRoute = 'profiles';
@@ -127,7 +129,27 @@ final class _StartupShellState extends State<StartupShell>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initialize();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_lifecycleDisposed) return;
+    final delivery = _lifecycleQueue.then((_) async {
+      if (!mounted || _lifecycleDisposed) return;
+      await widget.services.lifecycleCoordinator.onLifecycleStateChanged(state);
+    });
+    _lifecycleQueue = delivery.catchError((Object error, StackTrace _) {
+      if (mounted && !_lifecycleDisposed) _showError(error.toString());
+    });
+  }
+
+  @override
+  void dispose() {
+    _lifecycleDisposed = true;
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   Future<void> _initialize() async {

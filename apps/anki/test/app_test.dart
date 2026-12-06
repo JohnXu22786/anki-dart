@@ -327,6 +327,88 @@ void main() {
     );
   });
 
+  testWidgets('app lifecycle events reach the coordinator in order', (
+    tester,
+  ) async {
+    final events = <AppLifecycleState>[];
+    await tester.pumpWidget(
+      AppRouter(
+        services: AppServices(
+          startup: _Startup(firstRun: true, events: <String>[]),
+          profiles: _Profiles(<String>[]),
+          lifecycleCoordinator: _RecordingLifecycleCoordinator(events),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(events, [
+      AppLifecycleState.inactive,
+      AppLifecycleState.paused,
+      AppLifecycleState.resumed,
+    ]);
+  });
+
+  testWidgets(
+    'lifecycle coordinator failures appear in the app error surface',
+    (tester) async {
+      final events = <AppLifecycleState>[];
+      await tester.pumpWidget(
+        AppRouter(
+          services: AppServices(
+            startup: _Startup(firstRun: true, events: <String>[]),
+            profiles: _Profiles(<String>[]),
+            lifecycleCoordinator: _RecordingLifecycleCoordinator(
+              events,
+              failOn: AppLifecycleState.paused,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(events, [AppLifecycleState.paused, AppLifecycleState.resumed]);
+      expect(find.text('Bad state: lifecycle failed'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'queued lifecycle notifications stop when the shell is disposed',
+    (tester) async {
+      final events = <AppLifecycleState>[];
+      final coordinator = _BlockingLifecycleCoordinator(events);
+      await tester.pumpWidget(
+        AppRouter(
+          services: AppServices(
+            startup: _Startup(firstRun: true, events: <String>[]),
+            profiles: _Profiles(<String>[]),
+            lifecycleCoordinator: coordinator,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(events, [AppLifecycleState.paused]);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      coordinator.pending.complete();
+      await tester.pump();
+      expect(events, [AppLifecycleState.paused]);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   test('Flutter UI keeps its dependency on the separate pure Dart package', () {
     final appManifest = File('pubspec.yaml').readAsStringSync();
     final domainManifest = File('../../pubspec.yaml').readAsStringSync();
@@ -345,6 +427,32 @@ final class _PendingStartup implements StartupService {
 
   @override
   Future<void> completeOnboarding() async {}
+}
+
+final class _RecordingLifecycleCoordinator implements AppLifecycleCoordinator {
+  _RecordingLifecycleCoordinator(this.events, {this.failOn});
+
+  final List<AppLifecycleState> events;
+  final AppLifecycleState? failOn;
+
+  @override
+  Future<void> onLifecycleStateChanged(AppLifecycleState state) async {
+    events.add(state);
+    if (state == failOn) throw StateError('lifecycle failed');
+  }
+}
+
+final class _BlockingLifecycleCoordinator implements AppLifecycleCoordinator {
+  _BlockingLifecycleCoordinator(this.events);
+
+  final List<AppLifecycleState> events;
+  final pending = Completer<void>();
+
+  @override
+  Future<void> onLifecycleStateChanged(AppLifecycleState state) {
+    events.add(state);
+    return pending.future;
+  }
 }
 
 final class _Startup implements StartupService {

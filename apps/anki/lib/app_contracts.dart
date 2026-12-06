@@ -16,6 +16,7 @@ import 'package:anki_dart/anki_dart.dart'
         browserLaunchOptionFromInput,
         browserLaunchOptionFromUriString;
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 
 /// One already-decoded request to open Card Browser from a platform host.
 ///
@@ -135,6 +136,18 @@ final class NoAppRouteRequestSource implements AppRouteRequestSource {
   @override
   Future<AppBrowserLaunchRequest?> takePendingBrowserLaunchRequest() async =>
       null;
+}
+
+/// Handles Flutter lifecycle notifications for app-owned resources.
+abstract interface class AppLifecycleCoordinator {
+  Future<void> onLifecycleStateChanged(AppLifecycleState state);
+}
+
+final class NoAppLifecycleCoordinator implements AppLifecycleCoordinator {
+  const NoAppLifecycleCoordinator();
+
+  @override
+  Future<void> onLifecycleStateChanged(AppLifecycleState state) async {}
 }
 
 abstract interface class StartupService {

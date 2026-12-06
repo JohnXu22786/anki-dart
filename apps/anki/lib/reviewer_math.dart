@@ -22,14 +22,20 @@ final class ReviewerMathJaxHtmlExtension extends HtmlExtension {
     final fallbackStyle = context.buildContext == null
         ? null
         : DefaultTextStyle.of(context.buildContext!).style;
+    final math = Math.tex(
+      expression,
+      mathStyle: isBlock ? MathStyle.display : MathStyle.text,
+      textStyle: fallbackStyle,
+      onErrorFallback: (_) => Text(expression, style: fallbackStyle),
+    );
     return WidgetSpan(
       alignment: PlaceholderAlignment.middle,
-      child: Math.tex(
-        expression,
-        mathStyle: isBlock ? MathStyle.display : MathStyle.text,
-        textStyle: fallbackStyle,
-        onErrorFallback: (_) => Text(expression, style: fallbackStyle),
-      ),
+      child: isBlock
+          ? SizedBox(
+              width: double.infinity,
+              child: Center(child: math),
+            )
+          : math,
     );
   }
 }

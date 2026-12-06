@@ -16,11 +16,15 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: Html(
-            data:
-                '<p>Inline <anki-mathjax>\\frac{a}{b}</anki-mathjax></p>'
-                '<anki-mathjax block>\\int_0^1 x dx</anki-mathjax>',
-            extensions: const [ReviewerMathJaxHtmlExtension()],
+          body: SizedBox(
+            width: 320,
+            child: Html(
+              data:
+                  '<p>Inline <anki-mathjax>\\frac{a}{b}</anki-mathjax></p>'
+                  '<p>Before <anki-mathjax block>\\int_0^1 x dx</anki-mathjax> '
+                  'after</p>',
+              extensions: const [ReviewerMathJaxHtmlExtension()],
+            ),
           ),
         ),
       ),
@@ -31,6 +35,17 @@ void main() {
     expect(math[0].mathStyle, MathStyle.text);
     expect(math[1].mathStyle, MathStyle.display);
     expect(math.every((widget) => widget.parseError == null), isTrue);
+    final blockLayout = find
+        .ancestor(
+          of: find.byType(Math).last,
+          matching: find.byWidgetPredicate(
+            (widget) => widget is SizedBox && widget.width == double.infinity,
+          ),
+        )
+        .first;
+    expect(tester.getSize(blockLayout).width, 304);
+    expect(find.textContaining('Before'), findsOneWidget);
+    expect(find.textContaining('after'), findsOneWidget);
   });
 
   testWidgets('shows the original expression when TeX cannot be parsed', (

@@ -2089,6 +2089,108 @@ abstract class AppLocalizations {
   /// **'Search cards'**
   String get browserSearchHint;
 
+  /// No description provided for @browserManageColumns.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage columns'**
+  String get browserManageColumns;
+
+  /// No description provided for @browserColumnOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Column options'**
+  String get browserColumnOptions;
+
+  /// No description provided for @browserColumnOptionsForColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Column options: {column}'**
+  String browserColumnOptionsForColumn(String column);
+
+  /// No description provided for @browserRemoveColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove column'**
+  String get browserRemoveColumn;
+
+  /// No description provided for @browserMoveColumnUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get browserMoveColumnUp;
+
+  /// No description provided for @browserMoveColumnDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move down'**
+  String get browserMoveColumnDown;
+
+  /// No description provided for @browserAdvancedFieldSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced field search'**
+  String get browserAdvancedFieldSearch;
+
+  /// No description provided for @browserAdvancedSearchType.
+  ///
+  /// In en, this message translates to:
+  /// **'Search type'**
+  String get browserAdvancedSearchType;
+
+  /// No description provided for @browserAdvancedSearchField.
+  ///
+  /// In en, this message translates to:
+  /// **'Field'**
+  String get browserAdvancedSearchField;
+
+  /// No description provided for @browserAdvancedSearchText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get browserAdvancedSearchText;
+
+  /// No description provided for @browserAdvancedSearchInsert.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert'**
+  String get browserAdvancedSearchInsert;
+
+  /// No description provided for @browserAdvancedSearchNamedField.
+  ///
+  /// In en, this message translates to:
+  /// **'Search a named field'**
+  String get browserAdvancedSearchNamedField;
+
+  /// No description provided for @browserAdvancedSearchExactField.
+  ///
+  /// In en, this message translates to:
+  /// **'Search a named field (exact text match)'**
+  String get browserAdvancedSearchExactField;
+
+  /// No description provided for @browserAdvancedSearchEmptyField.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes with an empty field'**
+  String get browserAdvancedSearchEmptyField;
+
+  /// No description provided for @browserAdvancedSearchNonEmptyField.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes with a non-empty field'**
+  String get browserAdvancedSearchNonEmptyField;
+
+  /// No description provided for @browserAdvancedSearchEitherEmptyField.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes with a field (empty or non-empty)'**
+  String get browserAdvancedSearchEitherEmptyField;
+
+  /// No description provided for @browserApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get browserApply;
+
   /// No description provided for @browserHistoryAllCards.
   ///
   /// In en, this message translates to:

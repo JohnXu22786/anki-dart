@@ -274,7 +274,10 @@ final class _CardBrowserPreviewScreenState
                               onPressed: _actionLoading
                                   ? null
                                   : () => _loadActionState(card, force: true),
-                              icon: const Icon(Icons.refresh),
+                              icon: Icon(
+                                Icons.refresh,
+                                semanticLabel: strings.browserPreviewRetry,
+                              ),
                             ),
                           IconButton(
                             tooltip: strings.browserPreviewMark,
@@ -285,6 +288,7 @@ final class _CardBrowserPreviewScreenState
                               _isMarked
                                   ? Icons.bookmark
                                   : Icons.bookmark_border,
+                              semanticLabel: strings.browserPreviewMark,
                             ),
                           ),
                           PopupMenuButton<PreviewerFlag>(
@@ -299,7 +303,10 @@ final class _CardBrowserPreviewScreenState
                                   child: Text(_flagLabel(strings, flag)),
                                 ),
                             ],
-                            icon: const Icon(Icons.flag_outlined),
+                            icon: Icon(
+                              Icons.flag_outlined,
+                              semanticLabel: strings.browserPreviewFlag,
+                            ),
                           ),
                           if (widget.onEditCard != null)
                             IconButton(
@@ -307,7 +314,10 @@ final class _CardBrowserPreviewScreenState
                               onPressed: _actionLoading
                                   ? null
                                   : () => _editCard(card),
-                              icon: const Icon(Icons.edit_outlined),
+                              icon: Icon(
+                                Icons.edit_outlined,
+                                semanticLabel: strings.browserPreviewEdit,
+                              ),
                             ),
                         ],
                       ),
@@ -359,7 +369,10 @@ final class _CardBrowserPreviewScreenState
                               onPressed: navigation.isBackButtonEnabled
                                   ? _previous
                                   : null,
-                              icon: const Icon(Icons.chevron_left),
+                              icon: Icon(
+                                Icons.chevron_left,
+                                semanticLabel: strings.browserPreviewPrevious,
+                              ),
                             ),
                             FilledButton.tonal(
                               onPressed: navigation.isNextButtonEnabled
@@ -376,7 +389,10 @@ final class _CardBrowserPreviewScreenState
                               onPressed: navigation.isNextButtonEnabled
                                   ? _next
                                   : null,
-                              icon: const Icon(Icons.chevron_right),
+                              icon: Icon(
+                                Icons.chevron_right,
+                                semanticLabel: strings.browserPreviewNext,
+                              ),
                             ),
                           ],
                         ),

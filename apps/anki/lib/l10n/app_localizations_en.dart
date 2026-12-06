@@ -1166,6 +1166,62 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browserSearchHint => 'Search cards';
 
   @override
+  String get browserManageColumns => 'Manage columns';
+
+  @override
+  String get browserColumnOptions => 'Column options';
+
+  @override
+  String browserColumnOptionsForColumn(String column) {
+    return 'Column options: $column';
+  }
+
+  @override
+  String get browserRemoveColumn => 'Remove column';
+
+  @override
+  String get browserMoveColumnUp => 'Move up';
+
+  @override
+  String get browserMoveColumnDown => 'Move down';
+
+  @override
+  String get browserAdvancedFieldSearch => 'Advanced field search';
+
+  @override
+  String get browserAdvancedSearchType => 'Search type';
+
+  @override
+  String get browserAdvancedSearchField => 'Field';
+
+  @override
+  String get browserAdvancedSearchText => 'Text';
+
+  @override
+  String get browserAdvancedSearchInsert => 'Insert';
+
+  @override
+  String get browserAdvancedSearchNamedField => 'Search a named field';
+
+  @override
+  String get browserAdvancedSearchExactField =>
+      'Search a named field (exact text match)';
+
+  @override
+  String get browserAdvancedSearchEmptyField => 'Notes with an empty field';
+
+  @override
+  String get browserAdvancedSearchNonEmptyField =>
+      'Notes with a non-empty field';
+
+  @override
+  String get browserAdvancedSearchEitherEmptyField =>
+      'Notes with a field (empty or non-empty)';
+
+  @override
+  String get browserApply => 'Apply';
+
+  @override
   String get browserHistoryAllCards => 'All cards';
 
   @override

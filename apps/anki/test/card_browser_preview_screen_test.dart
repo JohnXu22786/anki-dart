@@ -14,6 +14,43 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('preview icon controls expose screen-reader names', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final strings = await AppLocalizations.delegate.load(const Locale('en'));
+    await tester.pumpWidget(
+      _app(
+        () => _session([
+          CardBrowserPreviewCard(
+            id: BigInt.one,
+            questionHtml: 'Question',
+            answerHtml: 'Answer',
+          ),
+          CardBrowserPreviewCard(
+            id: BigInt.two,
+            questionHtml: 'Next question',
+            answerHtml: 'Next answer',
+          ),
+        ]),
+        actions: _FakePreviewActions(),
+        onEditCard: (_) async {},
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    for (final label in [
+      strings.browserPreviewMark,
+      strings.browserPreviewFlag,
+      strings.browserPreviewEdit,
+      strings.browserPreviewPrevious,
+      strings.browserPreviewNext,
+    ]) {
+      expect(tester.getSemantics(find.byTooltip(label)).label, label);
+    }
+    semantics.dispose();
+  });
+
   testWidgets('one-card preview renders HTML and hides progress controls', (
     tester,
   ) async {

@@ -435,6 +435,30 @@
   },
   "cardBrowserTitle": "Browse",
   "browserSearchHint": "Search cards",
+  "browserManageColumns": "Manage columns",
+  "browserColumnOptions": "Column options",
+  "browserColumnOptionsForColumn": "Column options: {column}",
+  "@browserColumnOptionsForColumn": {
+    "placeholders": {
+      "column": {
+        "type": "String"
+      }
+    }
+  },
+  "browserRemoveColumn": "Remove column",
+  "browserMoveColumnUp": "Move up",
+  "browserMoveColumnDown": "Move down",
+  "browserAdvancedFieldSearch": "Advanced field search",
+  "browserAdvancedSearchType": "Search type",
+  "browserAdvancedSearchField": "Field",
+  "browserAdvancedSearchText": "Text",
+  "browserAdvancedSearchInsert": "Insert",
+  "browserAdvancedSearchNamedField": "Search a named field",
+  "browserAdvancedSearchExactField": "Search a named field (exact text match)",
+  "browserAdvancedSearchEmptyField": "Notes with an empty field",
+  "browserAdvancedSearchNonEmptyField": "Notes with a non-empty field",
+  "browserAdvancedSearchEitherEmptyField": "Notes with a field (empty or non-empty)",
+  "browserApply": "Apply",
   "browserHistoryAllCards": "All cards",
   "browserHistoryFiltered": "Filtered search",
   "browserHistoryEdit": "Edit search",

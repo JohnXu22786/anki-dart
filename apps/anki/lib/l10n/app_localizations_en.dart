@@ -511,6 +511,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'Hide related cards in interday learning until the next day after studying a card.';
 
   @override
+  String get deckOptionsAudioTitle => 'Audio';
+
+  @override
+  String get deckOptionsAudioRevert => 'Restore default audio settings';
+
+  @override
+  String get deckOptionsDisableAutoplay => 'Don\'t play audio automatically';
+
+  @override
+  String get deckOptionsDisableAutoplayDescription =>
+      'When enabled, Anki will not play audio automatically. It can be played manually by clicking/tapping on an audio icon, or by using the Replay action.';
+
+  @override
+  String get deckOptionsSkipQuestionWhenReplaying =>
+      'Skip question when replaying answer';
+
+  @override
+  String get deckOptionsSkipQuestionWhenReplayingDescription =>
+      'Whether the question audio should be included when the Replay action is used while looking at the answer side of a card.';
+
+  @override
   String get deckOptionsGoodIntervalAboveEasy =>
       'The Good interval should not exceed the Easy interval.';
 

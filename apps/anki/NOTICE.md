@@ -200,3 +200,11 @@ in `ANKI_CORE_SOURCE.sha256` and `packages/anki_collection_sqlite/SOURCE.sha256`
 Anki Core is AGPL-3.0-or-later. The Flutter implementation, English UI copy,
 and storage adaptation are independently authored; root `COPYING` is
 unchanged.
+
+The shared Deck Options audio switches adapt `AudioOptions.svelte`,
+`DeckOptionsPage.svelte`, `proto/anki/deck_config.proto`, and
+`rslib/src/deckconfig/mod.rs` from Anki Core commit
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Exact source hashes are recorded
+in `ANKI_CORE_SOURCE.sha256` and `packages/anki_collection_sqlite/SOURCE.sha256`.
+Anki Core is AGPL-3.0-or-later. The Dart UI copy and storage adapter are
+independently authored; root `COPYING` is unchanged.

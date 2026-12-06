@@ -2498,3 +2498,22 @@ in `apps/anki/ANKI_CORE_SOURCE.sha256` and
 AGPL-3.0-or-later. Flutter UI copy and storage adaptations are independently
 authored and attributed in `apps/anki/NOTICE.md` and
 `packages/anki_collection_sqlite/NOTICE.md`.
+
+### Unit 264 — shared Deck Options audio settings
+
+The shared Deck Options editor now exposes `disableAutoplay` and
+`skipQuestionWhenReplayingAnswer` with Core's labels, help text, and false
+defaults. The switches restore their Core defaults and participate in dirty
+state, discard, ordinary Save, and Save-and-Optimize. Changed values flow only
+to the selected preset through the existing undoable transaction; unrelated
+fields and unknown protobuf data remain intact. Reviewer playback routing and
+audio behavior are unchanged.
+
+Focused tests cover UI defaults/revert/changed-only save callbacks, selected
+preset persistence with undo/redo, and Save-and-Optimize. The pinned Core
+`AudioOptions.svelte`, `DeckOptionsPage.svelte`, `deck_config.proto`,
+`rslib/src/deckconfig/mod.rs`, and English Fluent source hashes are recorded in
+`apps/anki/ANKI_CORE_SOURCE.sha256` and
+`packages/anki_collection_sqlite/SOURCE.sha256`. Anki Core is
+AGPL-3.0-or-later; attribution is in `apps/anki/NOTICE.md` and
+`packages/anki_collection_sqlite/NOTICE.md`.

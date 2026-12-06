@@ -667,6 +667,16 @@ final class CollectionDeckPickerRepository
       buryInterdayLearning: config.inner.hasBuryInterdayLearning()
           ? config.inner.buryInterdayLearning
           : defaults.buryInterdayLearning,
+      disableAutoplay: config.inner.hasDisableAutoplay()
+          ? config.inner.disableAutoplay
+          : defaults.disableAutoplay,
+      skipQuestionWhenReplayingAnswer:
+          config.inner.hasSkipQuestionWhenReplayingAnswer()
+          ? config.inner.skipQuestionWhenReplayingAnswer
+          : defaults.skipQuestionWhenReplayingAnswer,
+      defaultDisableAutoplay: defaults.disableAutoplay,
+      defaultSkipQuestionWhenReplayingAnswer:
+          defaults.skipQuestionWhenReplayingAnswer,
       defaultBuryNew: defaults.buryNew,
       defaultBuryReviews: defaults.buryReviews,
       defaultBuryInterdayLearning: defaults.buryInterdayLearning,
@@ -888,6 +898,8 @@ final class CollectionDeckPickerRepository
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,
+    bool? disableAutoplay,
+    bool? skipQuestionWhenReplayingAnswer,
     List<double>? relearnSteps,
     int? minimumLapseInterval,
     int? leechThreshold,
@@ -926,6 +938,8 @@ final class CollectionDeckPickerRepository
       buryNew: buryNew,
       buryReviews: buryReviews,
       buryInterdayLearning: buryInterdayLearning,
+      disableAutoplay: disableAutoplay,
+      skipQuestionWhenReplayingAnswer: skipQuestionWhenReplayingAnswer,
       relearnSteps: relearnSteps,
       minimumLapseInterval: minimumLapseInterval,
       leechThreshold: leechThreshold,
@@ -960,6 +974,8 @@ final class CollectionDeckPickerRepository
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,
+    bool? disableAutoplay,
+    bool? skipQuestionWhenReplayingAnswer,
     List<double>? relearnSteps,
     int? minimumLapseInterval,
     int? leechThreshold,
@@ -992,6 +1008,8 @@ final class CollectionDeckPickerRepository
     buryNew: buryNew,
     buryReviews: buryReviews,
     buryInterdayLearning: buryInterdayLearning,
+    disableAutoplay: disableAutoplay,
+    skipQuestionWhenReplayingAnswer: skipQuestionWhenReplayingAnswer,
     relearnSteps: relearnSteps,
     minimumLapseInterval: minimumLapseInterval,
     leechThreshold: leechThreshold,

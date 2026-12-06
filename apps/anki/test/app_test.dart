@@ -4,6 +4,7 @@
  */
 
 import 'dart:io';
+import 'dart:async';
 
 import 'package:anki_dart/profile_onboarding.dart';
 import 'package:anki_app/app.dart';
@@ -261,6 +262,38 @@ void main() {
     },
   );
 
+  testWidgets('deck route is restored after an app restart', (tester) async {
+    final events = <String>[];
+    final services = AppServices(
+      startup: _Startup(firstRun: false, events: events),
+      profiles: _Profiles(events),
+    );
+    await tester.pumpWidget(AppRouter(services: services));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open decks'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DeckPickerScreen), findsOneWidget);
+
+    await tester.restartAndRestore();
+    await tester.pumpAndSettle();
+    expect(find.byType(DeckPickerScreen), findsOneWidget);
+  });
+
+  testWidgets('startup completion after removal is safe', (tester) async {
+    final startup = _PendingStartup();
+    final events = <String>[];
+    await tester.pumpWidget(
+      AppRouter(
+        services: AppServices(startup: startup, profiles: _Profiles(events)),
+      ),
+    );
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox.shrink());
+    startup.firstRun.complete(true);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
   test('Flutter UI keeps its dependency on the separate pure Dart package', () {
     final appManifest = File('pubspec.yaml').readAsStringSync();
     final domainManifest = File('../../pubspec.yaml').readAsStringSync();
@@ -269,6 +302,16 @@ void main() {
     expect(appManifest, contains('path: ../..'));
     expect(domainManifest, isNot(contains('flutter:')));
   });
+}
+
+final class _PendingStartup implements StartupService {
+  final firstRun = Completer<bool>();
+
+  @override
+  Future<bool> isFirstRun() => firstRun.future;
+
+  @override
+  Future<void> completeOnboarding() async {}
 }
 
 final class _Startup implements StartupService {

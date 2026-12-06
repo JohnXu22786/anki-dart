@@ -10,6 +10,7 @@ import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_dart/anki_dart.dart' show BrowserSortCollectionOrdering;
 import 'package:anki_dart/profile_onboarding.dart'
     show ProfileId, ProfileName, ProfileNameValid;
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -110,6 +111,14 @@ void main() {
     expect(find.byType(CardBrowserScreen), findsOneWidget);
     expect(find.text('No cards found'), findsOneWidget);
     expect(find.byKey(const ValueKey('browser-row-1')), findsNothing);
+    await tester.restartAndRestore();
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<CardBrowserScreen>(find.byType(CardBrowserScreen))
+          .launchDeckId,
+      Int64.ONE,
+    );
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();
     expect(find.byType(DeckPickerScreen), findsOneWidget);

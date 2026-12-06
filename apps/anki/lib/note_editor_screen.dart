@@ -9,6 +9,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 
 import 'l10n/app_localizations.dart';
+import 'card_template_editor_screen.dart';
 
 /// The fields and tag choices shown for one existing collection note.
 final class NoteEditorContent {
@@ -358,6 +359,22 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                       '${_newNoteDraft!.notetypeId}-$_noteTypeSelectionRevision',
                     ),
                     initialValue: _newNoteDraft!.notetypeId,
+                    decoration: InputDecoration(
+                      suffixIcon: widget.port is CardTemplateEditorPort
+                          ? IconButton(
+                              key: const Key('note-editor-edit-card-templates'),
+                              tooltip: strings.editCardTemplates,
+                              visualDensity: VisualDensity.compact,
+                              onPressed:
+                                  _saving ||
+                                      _changingType ||
+                                      _committedRetryPending
+                                  ? null
+                                  : _openCardTemplateEditor,
+                              icon: const Icon(Icons.edit_note_outlined),
+                            )
+                          : null,
+                    ),
                     items: [
                       for (final type in _newNoteDraft!.noteTypes)
                         DropdownMenuItem(
@@ -543,6 +560,20 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         _saveError = AppLocalizations.of(context)!.noteEditorSaveError;
       });
     }
+  }
+
+  Future<void> _openCardTemplateEditor() async {
+    final port = widget.port;
+    if (port is! CardTemplateEditorPort || _newNoteDraft == null) return;
+    final templatePort = port as CardTemplateEditorPort;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => CardTemplateEditorScreen(
+          port: templatePort,
+          notetypeId: _newNoteDraft!.notetypeId,
+        ),
+      ),
+    );
   }
 }
 

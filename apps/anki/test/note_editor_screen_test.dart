@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/note_editor_screen.dart';
+import 'package:anki_app/card_template_editor_screen.dart';
 import 'package:anki_backend_models/anki_backend_models.dart' as models;
 import 'package:anki_dart/anki_dart.dart';
 import 'package:fixnum/fixnum.dart';
@@ -40,6 +41,35 @@ void main() {
           .text,
       isEmpty,
     );
+  });
+
+  testWidgets('new-note flow opens the selected note type template editor', (
+    tester,
+  ) async {
+    final port = _FakeNewNoteEditorPort();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: NoteEditorScreen.newNote(newNotePort: port)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('note-editor-edit-card-templates')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('card-template-editor-text')), findsOneWidget);
+    expect(
+      find.text('Saving templates is unavailable for this collection.'),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<TextButton>(find.byKey(const Key('card-template-save')))
+          .onPressed,
+      isNull,
+    );
+    expect(port.loadedTemplateNotetypeId, Int64(12));
   });
 
   testWidgets(
@@ -753,7 +783,8 @@ final class _FakeNoteEditorPort implements NoteEditorPort {
   }
 }
 
-final class _FakeNewNoteEditorPort implements NewNoteEditorPort {
+final class _FakeNewNoteEditorPort
+    implements NewNoteEditorPort, CardTemplateEditorPort {
   final _FakeNoteEditorPort _existing = _FakeNoteEditorPort();
   int loadedDrafts = 0;
   int validationCalls = 0;
@@ -777,6 +808,37 @@ final class _FakeNewNoteEditorPort implements NewNoteEditorPort {
   Int64? lastSavedDeckId;
   List<String>? lastFields;
   List<String>? lastTags;
+  Int64? loadedTemplateNotetypeId;
+
+  @override
+  bool get canSave => false;
+
+  @override
+  String? get saveUnavailableMessage =>
+      'Saving templates is unavailable for this collection.';
+
+  @override
+  Future<CardTemplateEditorDocument> loadNotetypeTemplates(
+    Int64 notetypeId,
+  ) async {
+    loadedTemplateNotetypeId = notetypeId;
+    return CardTemplateEditorDocument(
+      notetypeId: notetypeId,
+      notetypeName: 'Basic',
+      styling: '.card { color: black; }',
+      templates: const [
+        CardTemplateEditorTemplate(
+          name: 'Card 1',
+          question: '{{Front}}',
+          answer: '{{FrontSide}}<hr>{{Back}}',
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<void> saveNotetypeTemplates(CardTemplateEditorDocument edited) =>
+      Future.error(UnsupportedError('Saving templates is unavailable.'));
 
   @override
   Future<NewNoteEditorDraft> loadNewNote() async {

@@ -20,6 +20,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'browser_row_metadata.dart';
 import 'card_browser_screen.dart';
 import 'card_browser_preview.dart';
+import 'card_template_editor_screen.dart';
 import 'browser_row_values.dart';
 import 'collection_runtime.dart';
 import 'l10n/app_localizations_en.dart';
@@ -36,6 +37,7 @@ final class CollectionCardBrowserController
         CardBrowserController,
         CardBrowserNoteEditorController,
         CardBrowserNewNoteEditorController,
+        CardTemplateEditorPort,
         CardBrowserNoteUpdateUndoController,
         CardBrowserCollectionUndoController,
         CardBrowserModeController,
@@ -1203,6 +1205,47 @@ final class CollectionCardBrowserController
       ),
     );
   }
+
+  @override
+  Future<CardTemplateEditorDocument> loadNotetypeTemplates(
+    Int64 notetypeId,
+  ) async {
+    final notetypes = await _storage.getNotetypesByIds([
+      models.NotetypeId(notetypeId),
+    ]);
+    if (notetypes.isEmpty) {
+      throw StateError('Note type $notetypeId does not exist.');
+    }
+    final notetype = notetypes.single;
+    return CardTemplateEditorDocument(
+      notetypeId: notetype.id.value,
+      notetypeName: notetype.name,
+      styling: notetype.config.css,
+      templates: [
+        for (final template in notetype.templates)
+          CardTemplateEditorTemplate(
+            name: template.name,
+            question: template.config.qFormat,
+            answer: template.config.aFormat,
+          ),
+      ],
+    );
+  }
+
+  @override
+  bool get canSave => false;
+
+  @override
+  String? get saveUnavailableMessage => _l10n.cardTemplateSaveUnavailable;
+
+  @override
+  Future<void> saveNotetypeTemplates(CardTemplateEditorDocument edited) =>
+      Future.error(
+        UnsupportedError(
+          'CollectionSqliteStorage has no collection-backed notetype update '
+          'operation with transaction and undo handling.',
+        ),
+      );
 
   @override
   Future<NewNoteEditorDraft> changeNewNoteType({

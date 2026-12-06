@@ -133,6 +133,54 @@ class AppLocalizationsEn extends AppLocalizations {
   String get save => 'Save';
 
   @override
+  String get cardTemplateEditorTitle => 'Card templates';
+
+  @override
+  String get cardTemplate => 'Template';
+
+  @override
+  String get cardTemplateFrontTab => 'Question';
+
+  @override
+  String get cardTemplateBackTab => 'Answer';
+
+  @override
+  String get cardTemplateStylingTab => 'Styling';
+
+  @override
+  String get cardTemplateQuestion => 'Question template';
+
+  @override
+  String get cardTemplateAnswer => 'Answer template';
+
+  @override
+  String get cardTemplateCss => 'Template CSS';
+
+  @override
+  String get cardTemplateSaved => 'Card templates saved.';
+
+  @override
+  String get cardTemplateDiscardTitle => 'Discard unsaved changes?';
+
+  @override
+  String get cardTemplateDiscardBody =>
+      'Your card template edits have not been saved.';
+
+  @override
+  String get discardChanges => 'Discard changes';
+
+  @override
+  String get editCardTemplates => 'Edit card templates';
+
+  @override
+  String get cardTemplateSaveUnavailable =>
+      'Saving templates is unavailable for this collection.';
+
+  @override
+  String get cardTemplateTargetChangedMessage =>
+      'The selected note type changed while you had unsaved edits. Your current draft is kept; close the editor to switch.';
+
+  @override
   String get cancel => 'Cancel';
 
   @override

@@ -499,3 +499,10 @@ recorded in `SOURCE.sha256`. The selected-preset write is an independent
 adaptation inside the existing undoable transaction; no upstream
 implementation code is copied. Anki Core is AGPL-3.0-or-later; the package's
 existing attribution and root `COPYING` remain unchanged.
+
+The selected-preset audio option persistence adapts Anki Core's
+`AudioOptions.svelte`, `DeckOptionsPage.svelte`, `proto/anki/deck_config.proto`,
+and `rslib/src/deckconfig/mod.rs`, pinned to
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Exact source hashes are in
+`SOURCE.sha256`. Anki Core is AGPL-3.0-or-later; storage behavior is independently
+implemented and root `COPYING` remains unchanged.

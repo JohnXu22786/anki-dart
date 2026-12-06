@@ -744,6 +744,8 @@ final class _DeckOptionsOptimizationDraft {
     this.buryNew,
     this.buryReviews,
     this.buryInterdayLearning,
+    this.disableAutoplay,
+    this.skipQuestionWhenReplayingAnswer,
     this.relearnSteps,
     this.minimumLapseInterval,
     this.leechThreshold,
@@ -776,6 +778,8 @@ final class _DeckOptionsOptimizationDraft {
   final bool? buryNew;
   final bool? buryReviews;
   final bool? buryInterdayLearning;
+  final bool? disableAutoplay;
+  final bool? skipQuestionWhenReplayingAnswer;
   final List<double>? relearnSteps;
   final int? minimumLapseInterval;
   final int? leechThreshold;
@@ -3049,6 +3053,8 @@ GROUP BY deck_id
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,
+    bool? disableAutoplay,
+    bool? skipQuestionWhenReplayingAnswer,
     List<double>? relearnSteps,
     int? minimumLapseInterval,
     int? leechThreshold,
@@ -3089,6 +3095,8 @@ GROUP BY deck_id
         buryNew: buryNew,
         buryReviews: buryReviews,
         buryInterdayLearning: buryInterdayLearning,
+        disableAutoplay: disableAutoplay,
+        skipQuestionWhenReplayingAnswer: skipQuestionWhenReplayingAnswer,
         relearnSteps: relearnSteps,
         minimumLapseInterval: minimumLapseInterval,
         leechThreshold: leechThreshold,
@@ -3370,6 +3378,17 @@ GROUP BY deck_id
                           ? current.buryInterdayLearning
                           : defaults.buryInterdayLearning) !=
                       options.buryInterdayLearning);
+          final audioOptionsChanged =
+              (options.disableAutoplay != null &&
+                  (current.hasDisableAutoplay()
+                          ? current.disableAutoplay
+                          : defaults.disableAutoplay) !=
+                      options.disableAutoplay) ||
+              (options.skipQuestionWhenReplayingAnswer != null &&
+                  (current.hasSkipQuestionWhenReplayingAnswer()
+                          ? current.skipQuestionWhenReplayingAnswer
+                          : defaults.skipQuestionWhenReplayingAnswer) !=
+                      options.skipQuestionWhenReplayingAnswer);
           final lapseOptionsChanged =
               relearnStepsChanged ||
               (options.minimumLapseInterval != null &&
@@ -3414,6 +3433,7 @@ GROUP BY deck_id
               displayOrderChanged ||
               graduatingIntervalChanged ||
               buryOptionsChanged ||
+              audioOptionsChanged ||
               lapseOptionsChanged ||
               (storedRetention != null &&
                   current.desiredRetention != storedRetention) ||
@@ -3492,6 +3512,13 @@ GROUP BY deck_id
           }
           if (options.buryInterdayLearning != null) {
             updatedInner.buryInterdayLearning = options.buryInterdayLearning!;
+          }
+          if (options.disableAutoplay != null) {
+            updatedInner.disableAutoplay = options.disableAutoplay!;
+          }
+          if (options.skipQuestionWhenReplayingAnswer != null) {
+            updatedInner.skipQuestionWhenReplayingAnswer =
+                options.skipQuestionWhenReplayingAnswer!;
           }
           if (storedParameters != null) {
             updatedInner
@@ -6343,6 +6370,8 @@ GROUP BY did
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,
+    bool? disableAutoplay,
+    bool? skipQuestionWhenReplayingAnswer,
     List<double>? relearnSteps,
     int? minimumLapseInterval,
     int? leechThreshold,
@@ -6574,6 +6603,16 @@ GROUP BY did
                     ? current.buryInterdayLearning
                     : defaults.buryInterdayLearning) !=
                 buryInterdayLearning) ||
+        (disableAutoplay != null &&
+            (current.hasDisableAutoplay()
+                    ? current.disableAutoplay
+                    : defaults.disableAutoplay) !=
+                disableAutoplay) ||
+        (skipQuestionWhenReplayingAnswer != null &&
+            (current.hasSkipQuestionWhenReplayingAnswer()
+                    ? current.skipQuestionWhenReplayingAnswer
+                    : defaults.skipQuestionWhenReplayingAnswer) !=
+                skipQuestionWhenReplayingAnswer) ||
         (minimumLapseInterval != null &&
             current.minimumLapseInterval != minimumLapseInterval) ||
         (leechThreshold != null &&
@@ -6673,6 +6712,13 @@ GROUP BY did
     if (buryReviews != null) updatedInner.buryReviews = buryReviews;
     if (buryInterdayLearning != null) {
       updatedInner.buryInterdayLearning = buryInterdayLearning;
+    }
+    if (disableAutoplay != null) {
+      updatedInner.disableAutoplay = disableAutoplay;
+    }
+    if (skipQuestionWhenReplayingAnswer != null) {
+      updatedInner.skipQuestionWhenReplayingAnswer =
+          skipQuestionWhenReplayingAnswer;
     }
     if (storedFsrsParameters != null) {
       updatedInner

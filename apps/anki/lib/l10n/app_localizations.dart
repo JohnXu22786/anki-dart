@@ -973,6 +973,42 @@ abstract class AppLocalizations {
   /// **'Hide related cards in interday learning until the next day after studying a card.'**
   String get deckOptionsBuryInterdayLearningDescription;
 
+  /// No description provided for @deckOptionsAudioTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get deckOptionsAudioTitle;
+
+  /// No description provided for @deckOptionsAudioRevert.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore default audio settings'**
+  String get deckOptionsAudioRevert;
+
+  /// No description provided for @deckOptionsDisableAutoplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t play audio automatically'**
+  String get deckOptionsDisableAutoplay;
+
+  /// No description provided for @deckOptionsDisableAutoplayDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'When enabled, Anki will not play audio automatically. It can be played manually by clicking/tapping on an audio icon, or by using the Replay action.'**
+  String get deckOptionsDisableAutoplayDescription;
+
+  /// No description provided for @deckOptionsSkipQuestionWhenReplaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip question when replaying answer'**
+  String get deckOptionsSkipQuestionWhenReplaying;
+
+  /// No description provided for @deckOptionsSkipQuestionWhenReplayingDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Whether the question audio should be included when the Replay action is used while looking at the answer side of a card.'**
+  String get deckOptionsSkipQuestionWhenReplayingDescription;
+
   /// No description provided for @deckOptionsGoodIntervalAboveEasy.
   ///
   /// In en, this message translates to:

@@ -62,6 +62,10 @@ final class DeckOptionsValues {
     this.buryNew = false,
     this.buryReviews = false,
     this.buryInterdayLearning = false,
+    this.disableAutoplay = false,
+    this.skipQuestionWhenReplayingAnswer = false,
+    this.defaultDisableAutoplay = false,
+    this.defaultSkipQuestionWhenReplayingAnswer = false,
     this.defaultBuryNew = false,
     this.defaultBuryReviews = false,
     this.defaultBuryInterdayLearning = false,
@@ -108,6 +112,10 @@ final class DeckOptionsValues {
   final bool buryNew;
   final bool buryReviews;
   final bool buryInterdayLearning;
+  final bool disableAutoplay;
+  final bool skipQuestionWhenReplayingAnswer;
+  final bool defaultDisableAutoplay;
+  final bool defaultSkipQuestionWhenReplayingAnswer;
   final bool defaultBuryNew;
   final bool defaultBuryReviews;
   final bool defaultBuryInterdayLearning;
@@ -165,6 +173,8 @@ typedef DeckOptionsSaveAndOptimize = Future<void> Function(
   bool? buryNew,
   bool? buryReviews,
   bool? buryInterdayLearning,
+  bool? disableAutoplay,
+  bool? skipQuestionWhenReplayingAnswer,
   List<double>? relearnSteps,
   int? minimumLapseInterval,
   int? leechThreshold,
@@ -218,6 +228,10 @@ final class DeckOptionsEditor extends StatefulWidget {
     this.initialBuryNew = false,
     this.initialBuryReviews = false,
     this.initialBuryInterdayLearning = false,
+    this.initialDisableAutoplay = false,
+    this.initialDefaultDisableAutoplay = false,
+    this.initialSkipQuestionWhenReplayingAnswer = false,
+    this.initialDefaultSkipQuestionWhenReplayingAnswer = false,
     this.initialDefaultBuryNew = false,
     this.initialDefaultBuryReviews = false,
     this.initialDefaultBuryInterdayLearning = false,
@@ -266,6 +280,8 @@ final class DeckOptionsEditor extends StatefulWidget {
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,
+    bool? disableAutoplay,
+    bool? skipQuestionWhenReplayingAnswer,
     List<double>? relearnSteps,
     int? minimumLapseInterval,
     int? leechThreshold,
@@ -326,6 +342,10 @@ final class DeckOptionsEditor extends StatefulWidget {
   final bool initialDefaultBuryNew;
   final bool initialDefaultBuryReviews;
   final bool initialDefaultBuryInterdayLearning;
+  final bool initialDisableAutoplay;
+  final bool initialDefaultDisableAutoplay;
+  final bool initialSkipQuestionWhenReplayingAnswer;
+  final bool initialDefaultSkipQuestionWhenReplayingAnswer;
   final List<double> initialRelearnSteps;
   final List<double> initialDefaultRelearnSteps;
   final int initialMinimumLapseInterval;
@@ -394,6 +414,12 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   late bool _savedBuryNew = _buryNew;
   late bool _savedBuryReviews = _buryReviews;
   late bool _savedBuryInterdayLearning = _buryInterdayLearning;
+  late bool _disableAutoplay = widget.initialDisableAutoplay;
+  late bool _skipQuestionWhenReplayingAnswer =
+      widget.initialSkipQuestionWhenReplayingAnswer;
+  late bool _savedDisableAutoplay = _disableAutoplay;
+  late bool _savedSkipQuestionWhenReplayingAnswer =
+      _skipQuestionWhenReplayingAnswer;
   late final TextEditingController _relearningSteps = TextEditingController(
     text: stepsToString(widget.initialRelearnSteps),
   );
@@ -629,6 +655,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       _buryNew != _savedBuryNew ||
       _buryReviews != _savedBuryReviews ||
       _buryInterdayLearning != _savedBuryInterdayLearning ||
+      _disableAutoplay != _savedDisableAutoplay ||
+      _skipQuestionWhenReplayingAnswer !=
+          _savedSkipQuestionWhenReplayingAnswer ||
       _relearningSteps.text != _savedRelearningSteps ||
       (!widget.initialFsrsEnabled &&
           int.tryParse(_minimumLapseInterval.text) !=
@@ -1171,6 +1200,14 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
               _buryInterdayLearning != _savedBuryInterdayLearning
               ? _buryInterdayLearning
               : null,
+          disableAutoplay: _disableAutoplay != _savedDisableAutoplay
+              ? _disableAutoplay
+              : null,
+          skipQuestionWhenReplayingAnswer:
+              _skipQuestionWhenReplayingAnswer !=
+                  _savedSkipQuestionWhenReplayingAnswer
+              ? _skipQuestionWhenReplayingAnswer
+              : null,
           relearnSteps: _relearningSteps.text == _savedRelearningSteps
               ? null
               : stringToSteps(_relearningSteps.text),
@@ -1243,6 +1280,14 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
             _buryInterdayLearning != _savedBuryInterdayLearning
             ? _buryInterdayLearning
             : null,
+        disableAutoplay: _disableAutoplay != _savedDisableAutoplay
+            ? _disableAutoplay
+            : null,
+        skipQuestionWhenReplayingAnswer:
+            _skipQuestionWhenReplayingAnswer !=
+                _savedSkipQuestionWhenReplayingAnswer
+            ? _skipQuestionWhenReplayingAnswer
+            : null,
         relearnSteps: _relearningSteps.text == _savedRelearningSteps
             ? null
             : stringToSteps(_relearningSteps.text),
@@ -1299,6 +1344,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           _savedBuryNew = _buryNew;
           _savedBuryReviews = _buryReviews;
           _savedBuryInterdayLearning = _buryInterdayLearning;
+          _savedDisableAutoplay = _disableAutoplay;
+          _savedSkipQuestionWhenReplayingAnswer =
+              _skipQuestionWhenReplayingAnswer;
           _savedRelearningSteps = stepsToString(
             stringToSteps(_relearningSteps.text),
           );
@@ -2681,6 +2729,56 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                       ? null
                       : (value) =>
                             setState(() => _buryInterdayLearning = value),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        strings.deckOptionsAudioTitle,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('deck-audio-options-revert'),
+                      tooltip: strings.deckOptionsAudioRevert,
+                      onPressed: _saving || _optimizing
+                          ? null
+                          : () => setState(() {
+                              _disableAutoplay =
+                                  widget.initialDefaultDisableAutoplay;
+                              _skipQuestionWhenReplayingAnswer = widget
+                                  .initialDefaultSkipQuestionWhenReplayingAnswer;
+                            }),
+                      icon: const Icon(Icons.restart_alt),
+                    ),
+                  ],
+                ),
+                SwitchListTile(
+                  key: const ValueKey('deck-disable-autoplay'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(strings.deckOptionsDisableAutoplay),
+                  subtitle: Text(strings.deckOptionsDisableAutoplayDescription),
+                  value: _disableAutoplay,
+                  onChanged: _saving || _optimizing
+                      ? null
+                      : (value) => setState(() => _disableAutoplay = value),
+                ),
+                SwitchListTile(
+                  key: const ValueKey(
+                    'deck-skip-question-when-replaying-answer',
+                  ),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(strings.deckOptionsSkipQuestionWhenReplaying),
+                  subtitle: Text(
+                    strings.deckOptionsSkipQuestionWhenReplayingDescription,
+                  ),
+                  value: _skipQuestionWhenReplayingAnswer,
+                  onChanged: _saving || _optimizing
+                      ? null
+                      : (value) => setState(
+                          () => _skipQuestionWhenReplayingAnswer = value,
+                        ),
                 ),
                 const SizedBox(height: 16),
                 Text(

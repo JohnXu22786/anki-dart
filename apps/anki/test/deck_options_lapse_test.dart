@@ -29,6 +29,10 @@ Widget _app(Widget child) => MaterialApp(
 );
 
 DeckOptionsEditor _editor({
+  bool disableAutoplay = false,
+  bool defaultDisableAutoplay = false,
+  bool skipQuestionWhenReplayingAnswer = false,
+  bool defaultSkipQuestionWhenReplayingAnswer = false,
   bool fsrs = false,
   List<double> relearnSteps = const [10],
   List<double> defaultRelearnSteps = const [10],
@@ -63,6 +67,8 @@ DeckOptionsEditor _editor({
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,
+    bool? disableAutoplay,
+    bool? skipQuestionWhenReplayingAnswer,
     List<double>? relearnSteps,
     int? minimumLapseInterval,
     int? leechThreshold,
@@ -75,6 +81,11 @@ DeckOptionsEditor _editor({
   initialNewPerDay: 20,
   initialReviewsPerDay: 200,
   initialAutoAdvance: _autoAdvance,
+  initialDisableAutoplay: disableAutoplay,
+  initialDefaultDisableAutoplay: defaultDisableAutoplay,
+  initialSkipQuestionWhenReplayingAnswer: skipQuestionWhenReplayingAnswer,
+  initialDefaultSkipQuestionWhenReplayingAnswer:
+      defaultSkipQuestionWhenReplayingAnswer,
   initialFsrsEnabled: fsrs,
   initialRelearnSteps: relearnSteps,
   initialDefaultRelearnSteps: defaultRelearnSteps,
@@ -109,6 +120,8 @@ DeckOptionsEditor _editor({
         buryNew,
         buryReviews,
         buryInterdayLearning,
+        disableAutoplay,
+        skipQuestionWhenReplayingAnswer,
         relearnSteps,
         minimumLapseInterval,
         leechThreshold,
@@ -119,6 +132,89 @@ DeckOptionsEditor _editor({
 );
 
 void main() {
+  testWidgets(
+    'audio switches use Core defaults, revert, and save changed fields only',
+    (tester) async {
+      bool? savedDisableAutoplay;
+      bool? savedSkipQuestion;
+      await tester.pumpWidget(
+        _app(
+          DeckOptionsEditor(
+            deckName: 'Audio',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            initialDisableAutoplay: true,
+            initialDefaultDisableAutoplay: false,
+            initialSkipQuestionWhenReplayingAnswer: false,
+            initialDefaultSkipQuestionWhenReplayingAnswer: false,
+            onSave:
+                (
+                  _,
+                  _,
+                  _, {
+                  fsrsParameters,
+                  fsrsParamSearch,
+                  desiredRetention,
+                  updateDeckDesiredRetention,
+                  deckDesiredRetention,
+                  fsrsReschedule,
+                  easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
+                  newCardGatherPriority,
+                  newCardSortOrder,
+                  newMix,
+                  interdayLearningMix,
+                  reviewOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
+                  disableAutoplay,
+                  skipQuestionWhenReplayingAnswer,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
+                }) async {
+                  savedDisableAutoplay = disableAutoplay;
+                  savedSkipQuestion = skipQuestionWhenReplayingAnswer;
+                },
+          ),
+        ),
+      );
+      final autoplay = find.byKey(const ValueKey('deck-disable-autoplay'));
+      final replay = find.byKey(
+        const ValueKey('deck-skip-question-when-replaying-answer'),
+      );
+      expect(tester.widget<SwitchListTile>(autoplay).value, isTrue);
+      expect(tester.widget<SwitchListTile>(replay).value, isFalse);
+      expect(
+        find.text(
+          'When enabled, Anki will not play audio automatically. It can be played manually by clicking/tapping on an audio icon, or by using the Replay action.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Whether the question audio should be included when the Replay action is used while looking at the answer side of a card.',
+        ),
+        findsOneWidget,
+      );
+      final revert = find.byKey(const ValueKey('deck-audio-options-revert'));
+      await tester.ensureVisible(revert);
+      await tester.tap(revert);
+      await tester.pump();
+      expect(tester.widget<SwitchListTile>(autoplay).value, isFalse);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(savedDisableAutoplay, isFalse);
+      expect(savedSkipQuestion, isNull);
+    },
+  );
+
   testWidgets('relearning steps revert and warn at the FSRS one-day boundary', (
     tester,
   ) async {
@@ -195,6 +291,8 @@ void main() {
                 buryNew,
                 buryReviews,
                 buryInterdayLearning,
+                disableAutoplay,
+                skipQuestionWhenReplayingAnswer,
                 relearnSteps,
                 minimumLapseInterval,
                 leechThreshold,
@@ -280,6 +378,8 @@ void main() {
                   buryNew,
                   buryReviews,
                   buryInterdayLearning,
+                  disableAutoplay,
+                  skipQuestionWhenReplayingAnswer,
                   relearnSteps,
                   minimumLapseInterval,
                   leechThreshold,
@@ -339,6 +439,8 @@ void main() {
                 buryNew,
                 buryReviews,
                 buryInterdayLearning,
+                disableAutoplay,
+                skipQuestionWhenReplayingAnswer,
                 relearnSteps,
                 minimumLapseInterval,
                 leechThreshold,
@@ -431,9 +533,12 @@ void main() {
     List<double>? savedSteps;
     int? savedThreshold;
     int? savedMinimum;
+    bool? savedDisableAutoplay;
+    bool? savedSkipQuestion;
     await tester.pumpWidget(
       _app(
         _editor(
+          disableAutoplay: true,
           onSave: (
             _,
             _,
@@ -457,6 +562,8 @@ void main() {
             buryNew,
             buryReviews,
             buryInterdayLearning,
+            disableAutoplay,
+            skipQuestionWhenReplayingAnswer,
             relearnSteps,
             minimumLapseInterval,
             leechThreshold,
@@ -486,6 +593,8 @@ void main() {
                 buryNew,
                 buryReviews,
                 buryInterdayLearning,
+                disableAutoplay,
+                skipQuestionWhenReplayingAnswer,
                 relearnSteps,
                 minimumLapseInterval,
                 leechThreshold,
@@ -496,6 +605,8 @@ void main() {
                 savedSteps = relearnSteps;
                 savedThreshold = leechThreshold;
                 savedMinimum = minimumLapseInterval;
+                savedDisableAutoplay = disableAutoplay;
+                savedSkipQuestion = skipQuestionWhenReplayingAnswer;
               },
         ),
       ),
@@ -512,6 +623,9 @@ void main() {
       find.byKey(const ValueKey('deck-leech-threshold')),
       '9',
     );
+    final autoplay = find.byKey(const ValueKey('deck-disable-autoplay'));
+    await tester.ensureVisible(autoplay);
+    await tester.tap(autoplay);
     final optimize = find.byKey(const ValueKey('deck-fsrs-save-optimize-all'));
     await tester.ensureVisible(optimize);
     await tester.tap(optimize);
@@ -519,6 +633,8 @@ void main() {
     expect(savedSteps, [2, 20]);
     expect(savedThreshold, 9);
     expect(savedMinimum, 3);
+    expect(savedDisableAutoplay, isFalse);
+    expect(savedSkipQuestion, isNull);
   });
 
   testWidgets('relearning-step drafts participate in the discard guard', (
@@ -550,6 +666,43 @@ void main() {
       find.byKey(const ValueKey('deck-relearning-steps')),
       '2m',
     );
+    await tester.pump();
+    final close = find.text('Close');
+    await tester.ensureVisible(close);
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DeckOptionsEditor), findsNothing);
+  });
+
+  testWidgets('audio drafts participate in the discard guard', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: TextButton(
+            onPressed: () => showDialog<void>(
+              context: tester.element(find.byType(Scaffold)),
+              builder: (_) => _editor(disableAutoplay: true),
+            ),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final autoplay = find.byKey(const ValueKey('deck-disable-autoplay'));
+    await tester.ensureVisible(autoplay);
+    await tester.tap(autoplay);
     await tester.pump();
     final close = find.text('Close');
     await tester.ensureVisible(close);

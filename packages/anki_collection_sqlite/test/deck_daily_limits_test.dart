@@ -200,6 +200,58 @@ void main() {
     },
   );
 
+  test('audio options update only selected config and undo and redo', () async {
+    final deckId = Int64.parseInt('9007199254740995');
+    final configId = storage.decks.getDeck(deckId)!.configId!;
+    final before = storage.deckConfigs.getDeckConfig(configId)!;
+    final withUnknown = before.inner.deepCopy()
+      ..mergeFromBuffer([
+        0x90, 0x02, 99, // gather priority, field 34
+        0x80, 0x02, 99, // sort order, field 32
+      ]);
+    storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
+      DeckConfig(id: before.id, name: before.name, inner: withUnknown),
+    );
+    final unrelatedId = Int64(41);
+    storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
+      DeckConfig(
+        id: unrelatedId,
+        name: 'Unrelated audio preset',
+        inner: DeckConfig.defaults().inner,
+      ),
+    );
+    final unrelatedBefore = storage.deckConfigs.getDeckConfig(unrelatedId)!;
+    await storage.updateDeckOptions(
+      deckId,
+      newPerDay: before.inner.newPerDay,
+      reviewsPerDay: before.inner.reviewsPerDay,
+      questionActionCode: before.inner.questionAction.value,
+      answerActionCode: before.inner.answerAction.value,
+      secondsToShowQuestion: before.inner.secondsToShowQuestion,
+      secondsToShowAnswer: before.inner.secondsToShowAnswer,
+      waitForAudio: before.inner.waitForAudio,
+      disableAutoplay: true,
+      skipQuestionWhenReplayingAnswer: true,
+    );
+    var saved = storage.deckConfigs.getDeckConfig(configId)!;
+    expect(saved.inner.disableAutoplay, isTrue);
+    expect(saved.inner.skipQuestionWhenReplayingAnswer, isTrue);
+    expect(saved.inner.buryNew, before.inner.buryNew);
+    expect(saved.inner.unknownFields.getField(34)?.varints.single.toInt(), 99);
+    expect(saved.inner.unknownFields.getField(32)?.varints.single.toInt(), 99);
+    expect(
+      storage.deckConfigs.getDeckConfig(unrelatedId)!.toProto().writeToBuffer(),
+      unrelatedBefore.toProto().writeToBuffer(),
+    );
+    await storage.undoLastCollectionOperation();
+    saved = storage.deckConfigs.getDeckConfig(configId)!;
+    expect(saved.inner.writeToBuffer(), withUnknown.writeToBuffer());
+    await storage.redoLastCollectionOperation();
+    saved = storage.deckConfigs.getDeckConfig(configId)!;
+    expect(saved.inner.disableAutoplay, isTrue);
+    expect(saved.inner.skipQuestionWhenReplayingAnswer, isTrue);
+  });
+
   test(
     'learning steps and insertion order update only the selected preset and undo together',
     () async {

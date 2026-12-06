@@ -527,6 +527,8 @@ void main() {
         buryNew: true,
         buryReviews: true,
         buryInterdayLearning: true,
+        disableAutoplay: true,
+        skipQuestionWhenReplayingAnswer: true,
         now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
       );
 
@@ -534,6 +536,8 @@ void main() {
       expect(saved.inner.buryNew, isTrue);
       expect(saved.inner.buryReviews, isTrue);
       expect(saved.inner.buryInterdayLearning, isTrue);
+      expect(saved.inner.disableAutoplay, isTrue);
+      expect(saved.inner.skipQuestionWhenReplayingAnswer, isTrue);
       await storage.undoLastCollectionOperation();
       expect(
         storage.deckConfigs.getDeckConfig(selected.id)!.inner.writeToBuffer(),
@@ -669,7 +673,7 @@ void main() {
   );
 
   test(
-    'interrupted save-and-optimize rolls back the Deck Options draft',
+    'interrupted save-and-optimize rolls back Deck Options audio drafts',
     () async {
       final config = _addConfig(storage, 'Combined interrupted', [0.4, 0.5]);
       final deck = _addDeck(storage, 'Combined interrupted deck', config.id);
@@ -715,6 +719,8 @@ void main() {
           secondsToShowQuestion: 0,
           secondsToShowAnswer: 0,
           waitForAudio: true,
+          disableAutoplay: true,
+          skipQuestionWhenReplayingAnswer: true,
           now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
           onProgress: (_) {
             progressUpdates++;

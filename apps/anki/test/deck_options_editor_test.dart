@@ -237,6 +237,170 @@ void main() {
     );
   });
 
+  testWidgets('deck and today limit overrides are guarded drafts and save', (
+    tester,
+  ) async {
+    DeckDailyLimitOverrides? savedOverrides;
+    final savedOverridesHistory = <DeckDailyLimitOverrides?>[];
+    Completer<void>? saveGate;
+    var collectionDay = 10;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Limits',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            initialDeckDailyLimitOverrides: const DeckDailyLimitOverrides(
+              newLimit: 5,
+              reviewLimit: 50,
+              newLimitToday: 3,
+              reviewLimitToday: 30,
+              collectionDay: 10,
+            ),
+            currentCollectionDay: () => collectionDay,
+            onSave:
+                (
+                  _,
+                  _,
+                  autoAdvance, {
+                  fsrsParameters,
+                  fsrsParamSearch,
+                  ignoreRevlogsBeforeDate,
+                  desiredRetention,
+                  historicalRetention,
+                  updateDeckDesiredRetention,
+                  deckDesiredRetention,
+                  fsrsReschedule,
+                  easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
+                  newCardGatherPriority,
+                  newCardSortOrder,
+                  newMix,
+                  interdayLearningMix,
+                  reviewOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
+                  maximumReviewInterval,
+                  initialEase,
+                  easyMultiplier,
+                  intervalMultiplier,
+                  hardMultiplier,
+                  lapseMultiplier,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
+                  disableAutoplay,
+                  skipQuestionWhenReplayingAnswer,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
+                }) async {
+                  savedOverrides = autoAdvance.deckDailyLimitOverrides;
+                  savedOverridesHistory.add(savedOverrides);
+                  await saveGate?.future;
+                },
+          ),
+        ),
+      ),
+    );
+
+    final newOverride = find.byKey(const ValueKey('deck-new-limit-override'));
+    await tester.ensureVisible(newOverride);
+    await tester.enterText(newOverride, '12');
+    expect(tester.widget<TextField>(newOverride).controller!.text, '12');
+    await tester.pump();
+    final todayNewOverride = find.byKey(
+      const ValueKey('deck-new-limit-today-override'),
+    );
+    final todayReviewOverride = find.byKey(
+      const ValueKey('deck-review-limit-today-override'),
+    );
+    await tester.ensureVisible(todayNewOverride);
+    await tester.enterText(todayNewOverride, '2');
+    await tester.ensureVisible(todayReviewOverride);
+    await tester.enterText(todayReviewOverride, '20');
+    await tester.pump();
+    collectionDay = 11;
+    expect(
+      find.byKey(const ValueKey('deck-options-discard-dialog')),
+      findsNothing,
+    );
+    final save = find.widgetWithText(FilledButton, 'Save');
+    await tester.ensureVisible(save);
+    expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+    saveGate = Completer<void>();
+    await tester.tap(save);
+    await tester.pump();
+    collectionDay = 12;
+    saveGate.complete();
+    await tester.pumpAndSettle();
+
+    expect(
+      savedOverridesHistory.first,
+      const DeckDailyLimitOverrides(
+        newLimit: 12,
+        reviewLimit: 50,
+        collectionDay: 11,
+      ),
+    );
+    expect(
+      tester.widget<TextField>(todayNewOverride).controller!.text,
+      isEmpty,
+    );
+    expect(
+      tester.widget<TextField>(todayReviewOverride).controller!.text,
+      isEmpty,
+    );
+
+    await tester.ensureVisible(todayNewOverride);
+    await tester.enterText(todayNewOverride, '7');
+    await tester.ensureVisible(todayReviewOverride);
+    await tester.enterText(todayReviewOverride, '70');
+    await tester.pump();
+    saveGate = Completer<void>();
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pump();
+    collectionDay = 13;
+    saveGate.complete();
+    await tester.pumpAndSettle();
+    expect(
+      savedOverridesHistory.last,
+      const DeckDailyLimitOverrides(
+        newLimit: 12,
+        reviewLimit: 50,
+        newLimitToday: 7,
+        reviewLimitToday: 70,
+        collectionDay: 12,
+      ),
+    );
+    expect(
+      tester.widget<TextField>(todayNewOverride).controller!.text,
+      isEmpty,
+    );
+    expect(
+      tester.widget<TextField>(todayReviewOverride).controller!.text,
+      isEmpty,
+    );
+    final close = find.text('Close');
+    await tester.ensureVisible(close);
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsNothing);
+    expect(find.byType(DeckOptionsEditor), findsNothing);
+  });
+
   testWidgets('custom scheduling edits and reverts the exact raw script', (
     tester,
   ) async {
@@ -1986,7 +2150,9 @@ void main() {
     expect(tester.widget<TextButton>(compute).onPressed, isNull);
     expect(tester.widget<TextButton>(optimize).onPressed, isNull);
     expect(saved, isNull);
-    await tester.tap(find.byKey(const ValueKey('deck-fsrs-relock-editing')));
+    final relock = find.byKey(const ValueKey('deck-fsrs-relock-editing'));
+    await tester.ensureVisible(relock);
+    await tester.tap(relock);
     await tester.pump();
     expect(
       tester

@@ -2034,6 +2034,76 @@ UPDATE fields SET name = 'Text' WHERE ntid = ${cloze.id.value} AND ord = 0;
     },
   );
 
+  test('Deck Options loads and saves current-deck daily overrides', () async {
+    final storage = runtime.storage!;
+    final deckId = Int64(8302);
+    final today = storage.timingTodayForNow().daysElapsed.toInt();
+    final beforeNormal = deck_proto.Deck_Normal(
+      configId: Int64.ONE,
+      newLimit: 7,
+      reviewLimitToday: deck_proto.Deck_Normal_DayLimit(
+        limit: 20,
+        today: today,
+      ),
+      newLimitToday: deck_proto.Deck_Normal_DayLimit(
+        limit: 4,
+        today: today + 1,
+      ),
+    );
+    storage.decks.addOrUpdateDeckWithExistingId(
+      Deck(
+        id: deckId,
+        name: 'Override deck',
+        kind: NormalDeckKind(beforeNormal),
+      ),
+    );
+    final repository = CollectionDeckPickerRepository(runtime);
+    final target = DeckPickerDeck(
+      id: deckId.toInt(),
+      exactId: deckId,
+      name: 'Override deck',
+    );
+
+    final loaded = await repository.loadDeckOptions(target);
+    expect(
+      loaded.deckDailyLimitOverrides,
+      DeckDailyLimitOverrides(
+        newLimit: 7,
+        reviewLimitToday: 20,
+        collectionDay: today,
+      ),
+    );
+    await repository.saveDeckOptions(
+      target,
+      newPerDay: loaded.newPerDay,
+      reviewsPerDay: loaded.reviewsPerDay,
+      autoAdvance: DeckAutoAdvanceOptions(
+        questionAction: loaded.autoAdvance.questionAction,
+        answerAction: loaded.autoAdvance.answerAction,
+        secondsToShowQuestion: loaded.autoAdvance.secondsToShowQuestion,
+        secondsToShowAnswer: loaded.autoAdvance.secondsToShowAnswer,
+        waitForAudio: loaded.autoAdvance.waitForAudio,
+        deckDailyLimitOverrides: const DeckDailyLimitOverrides(
+          newLimit: 9,
+          newLimitToday: 6,
+          reviewLimitToday: 18,
+        ),
+      ),
+    );
+
+    var savedNormal =
+        (storage.decks.getDeck(deckId)!.kind as NormalDeckKind).value;
+    expect(savedNormal.newLimit, 9);
+    expect(savedNormal.hasReviewLimit(), isFalse);
+    expect(savedNormal.newLimitToday.limit, 6);
+    expect(savedNormal.newLimitToday.today, today);
+    expect(savedNormal.reviewLimitToday.limit, 18);
+    expect(savedNormal.reviewLimitToday.today, today);
+    await storage.undoLastCollectionOperation();
+    savedNormal = (storage.decks.getDeck(deckId)!.kind as NormalDeckKind).value;
+    expect(savedNormal.writeToBuffer(), beforeNormal.writeToBuffer());
+  });
+
   test('Deck Options projects legacy evaluation setting and evaluation is read only', () async {
     final storage = runtime.storage!;
     final configId = Int64(8101);

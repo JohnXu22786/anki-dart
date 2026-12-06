@@ -89,6 +89,7 @@ final class CollectionDeckPickerRepository
         DeckPickerUnburyProvider,
         DeckPickerEmptyFilteredDeckProvider,
         DeckPickerDescriptionProvider,
+        DeckPickerCollectionDayProvider,
         DeckPickerCustomStudyProvider,
         DeckPickerReviewAheadProvider,
         DeckPickerForgottenCardsProvider,
@@ -114,6 +115,10 @@ final class CollectionDeckPickerRepository
     DeckPickerExportDeckRequest request,
   )?
   exportDeckHandler;
+
+  @override
+  int get currentCollectionDay =>
+      _storage.timingTodayForNow().daysElapsed.toInt();
 
   @override
   Future<DatabaseCheckResult> checkDatabase({
@@ -552,6 +557,13 @@ final class CollectionDeckPickerRepository
       throw StateError('missing deck configuration: $configId');
     }
     final normal = (stored.kind as NormalDeckKind).value;
+    final today = currentCollectionDay;
+    int? activeTodayLimit(
+      bool present,
+      deck_proto.Deck_Normal_DayLimit limit,
+    ) => present && limit.hasLimit() && limit.hasToday() && limit.today == today
+        ? limit.limit
+        : null;
     final defaults = DeckConfig.defaults().inner;
     final storedEasyDaysPercentages = config.inner.easyDaysPercentages;
     final easyDaysPercentages =
@@ -585,6 +597,19 @@ final class CollectionDeckPickerRepository
     return DeckOptionsValues(
       newPerDay: config.inner.newPerDay,
       reviewsPerDay: config.inner.reviewsPerDay,
+      deckDailyLimitOverrides: DeckDailyLimitOverrides(
+        newLimit: normal.hasNewLimit() ? normal.newLimit : null,
+        reviewLimit: normal.hasReviewLimit() ? normal.reviewLimit : null,
+        newLimitToday: activeTodayLimit(
+          normal.hasNewLimitToday(),
+          normal.newLimitToday,
+        ),
+        reviewLimitToday: activeTodayLimit(
+          normal.hasReviewLimitToday(),
+          normal.reviewLimitToday,
+        ),
+        collectionDay: today,
+      ),
       fsrsParameters: config.fsrsParams,
       fsrsParamSearch: config.inner.paramSearch,
       ignoreRevlogsBeforeDate: config.inner.ignoreRevlogsBeforeDate,
@@ -983,6 +1008,14 @@ final class CollectionDeckPickerRepository
       capAnswerTimeToSecs: autoAdvance.timerOptions?.capAnswerTimeToSecs,
       showTimer: autoAdvance.timerOptions?.showTimer,
       stopTimerOnAnswer: autoAdvance.timerOptions?.stopTimerOnAnswer,
+      updateDeckDailyLimitOverrides:
+          autoAdvance.deckDailyLimitOverrides != null,
+      deckDailyLimitOverridesDay:
+          autoAdvance.deckDailyLimitOverrides?.collectionDay,
+      deckNewLimit: autoAdvance.deckDailyLimitOverrides?.newLimit,
+      deckReviewLimit: autoAdvance.deckDailyLimitOverrides?.reviewLimit,
+      todayNewLimit: autoAdvance.deckDailyLimitOverrides?.newLimitToday,
+      todayReviewLimit: autoAdvance.deckDailyLimitOverrides?.reviewLimitToday,
       fsrsParameters: fsrsParameters,
       fsrsParamSearch: fsrsParamSearch,
       ignoreRevlogsBeforeDate: ignoreRevlogsBeforeDate,
@@ -1074,6 +1107,13 @@ final class CollectionDeckPickerRepository
     capAnswerTimeToSecs: autoAdvance.timerOptions?.capAnswerTimeToSecs,
     showTimer: autoAdvance.timerOptions?.showTimer,
     stopTimerOnAnswer: autoAdvance.timerOptions?.stopTimerOnAnswer,
+    updateDeckDailyLimitOverrides: autoAdvance.deckDailyLimitOverrides != null,
+    deckDailyLimitOverridesDay:
+        autoAdvance.deckDailyLimitOverrides?.collectionDay,
+    deckNewLimit: autoAdvance.deckDailyLimitOverrides?.newLimit,
+    deckReviewLimit: autoAdvance.deckDailyLimitOverrides?.reviewLimit,
+    todayNewLimit: autoAdvance.deckDailyLimitOverrides?.newLimitToday,
+    todayReviewLimit: autoAdvance.deckDailyLimitOverrides?.reviewLimitToday,
     fsrsParameters: fsrsParameters,
     fsrsParamSearch: fsrsParamSearch,
     ignoreRevlogsBeforeDate: ignoreRevlogsBeforeDate,

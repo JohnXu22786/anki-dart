@@ -452,6 +452,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deckOptionsReviewLimit => 'Review cards per day';
 
   @override
+  String get deckOptionsDeckLimitOverrides => 'This deck\'s limit overrides';
+
+  @override
+  String get deckOptionsNewDeckLimit => 'New cards for this deck';
+
+  @override
+  String get deckOptionsReviewDeckLimit => 'Review cards for this deck';
+
+  @override
+  String get deckOptionsNewTodayLimit => 'New cards today';
+
+  @override
+  String get deckOptionsReviewTodayLimit => 'Review cards today';
+
+  @override
+  String get deckOptionsTodayLimitsNotSaved =>
+      "The collection day changed while saving, so today's limits were not applied.";
+
+  @override
   String get deckOptionsFsrsDesiredRetention => 'Desired retention';
 
   @override

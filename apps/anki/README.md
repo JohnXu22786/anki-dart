@@ -63,6 +63,20 @@ The source file hashes and exact AnkiDroid/Core references are in
 [`ANKIDROID_SOURCE.sha256`](ANKIDROID_SOURCE.sha256) and the root
 [`ANKIDROID_UPSTREAM.md`](../../ANKIDROID_UPSTREAM.md).
 
+Reviewer cards render Core-produced question and answer HTML in Flutter,
+including rendered fields, cloze markup, and authored HTML. The screen resolves
+local bitmap `<img>` references, `[sound:]` tags, and `<audio>` references
+through the active collection's media reader. Local audio becomes ordered
+playback links, while `<video>` tags use the video playback registry. Inline
+and block `<anki-mathjax>` fragments use the cross-platform TeX renderer.
+Remote media stays remote; missing local image/audio data leaves its source
+markup intact, and invalid TeX stays visible as its original expression.
+Audio and video playback use the app's Flutter media plugins, with player
+teardown owned by the Reviewer session. The pinned AnkiDroid audiovisual
+behavior mapping is in the Reviewer media row of the root
+`ANKIDROID_UPSTREAM.md`; this Flutter renderer does not depend on Android
+WebView. Unit 15 does not need a new media adapter for these paths.
+
 The Web SQLite binary is the `sqlite3.wasm` release artifact matching the
 locked `sqlite3` 3.9.1 package. Its SHA-256 and the bundled MIT license copy
 are recorded in `SOURCE.sha256`; license text is in `LICENSES/sqlite3-MIT.txt`.

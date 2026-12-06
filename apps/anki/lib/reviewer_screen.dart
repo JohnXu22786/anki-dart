@@ -35,6 +35,7 @@ import 'package:flutter_html/flutter_html.dart' show Html;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'l10n/app_localizations.dart';
+import 'reviewer_math.dart';
 import 'reviewer_session_controller.dart';
 import 'reviewer_video.dart';
 
@@ -579,6 +580,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
             child: Html(
               data: content,
               extensions: [
+                ReviewerMathJaxHtmlExtension(),
                 ReviewerVideoHtmlExtension(
                   readMedia: controller.readVideoMedia,
                   registry: controller.videoPlaybackRegistry,

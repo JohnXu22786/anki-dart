@@ -11,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_services.dart';
 import 'collection_runtime.dart';
+import 'review_reminder_notifications.dart';
+import 'review_reminder_service.dart';
 
 /// Minimal string storage boundary for the shared startup/profile runtime.
 ///
@@ -199,13 +201,16 @@ final class SharedProfileRuntime implements StartupService, ProfileRepository {
 
 /// Composes the shared persistent runtime used by all Flutter app targets.
 Future<AppServices> createDefaultAppServices() async {
-  final runtime = SharedProfileRuntime(
-    SharedPreferencesKeyValueStore(SharedPreferencesAsync()),
-  );
+  final store = SharedPreferencesKeyValueStore(SharedPreferencesAsync());
+  final runtime = SharedProfileRuntime(store);
   return AppServices(
     startup: runtime,
     profiles: runtime,
     collections: await createPlatformCollectionRuntime(),
+    reviewReminders: ReviewReminderService(
+      store,
+      LocalReviewReminderNotifications(),
+    ),
   );
 }
 

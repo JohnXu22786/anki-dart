@@ -207,7 +207,7 @@ final class CollectionDeckPickerRepository
   }
 
   @override
-  bool get scheduleRemindersEnabled => false;
+  bool get scheduleRemindersEnabled => true;
 
   @override
   FilteredDeckOptions get newFilteredDeckOptions {

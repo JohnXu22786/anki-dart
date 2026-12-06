@@ -12,13 +12,17 @@ Windows, macOS, and Linux. The root `anki_dart` package remains headless pure
 Dart; `apps/anki` depends on it through a local path dependency.
 
 `AppServices` injects storage/startup, profile, and deck picker repository
-boundaries. The Deck Picker renders host-projected deck trees, counts, and
-filtered-deck options; it delegates selection, study, deck operations, and
-filtered-deck building to the injected `DeckPickerRepository`. Default app
-services connect it to the active SQLite collection for deck hierarchy,
-official due-count projection, selection, collapse, and normal-deck creation.
-Reviewer navigation, filtered-deck operations, and remaining deck actions are
-still being ported and surface explicit unavailable errors.
+boundaries. The Deck Picker renders deck trees, counts, and filtered-deck
+options; it delegates selection, study, deck operations, and filtered-deck
+building to the injected `DeckPickerRepository`. Default app services connect
+it to the active SQLite collection for deck hierarchy, due-count projection,
+selection, collapse, normal-deck creation, and several collection-backed
+actions. The shared Card Browser and Reviewer screens also exist, but the
+remaining work is to connect and complete their full collection-backed flows
+and platform integrations. Some unconfigured services and unsupported actions
+still report explicit unavailable errors. See the
+[`AnkiDroid parity matrix`](../../docs/ANKIDROID_PARITY_MATRIX.md) for the
+current source-to-feature status and remaining feature queue.
 The shared Dart profile manager chooses the default profile, generates unique
 IDs, and runs ordered profile-switch safety checks. The default app services
 persist onboarding completion, ordered profile records, and active-profile
@@ -47,11 +51,14 @@ flushes and closes the prior connection without deleting its database. The
 Web IndexedDB driver is experimental and does not guarantee crash durability.
 Collection schema opening and first-create callbacks follow Anki Core's
 pinned `rslib/src/storage/sqlite.rs`; the app supplies localized default names
-and timezone/ID callbacks to the schema and SQLite packages. The source file
-hashes and exact AnkiDroid/Core references are in
+and timezone/ID callbacks to the schema and SQLite packages. The default
+`CollectionDeckPickerRepository` connects deck operations to that collection,
+and its `CollectionReviewerSessionController` builds a review queue and writes
+ratings through the collection answer transaction. Remaining picker actions,
+reviewer settings and session recovery still need their complete app flows.
+The source file hashes and exact AnkiDroid/Core references are in
 [`ANKIDROID_SOURCE.sha256`](ANKIDROID_SOURCE.sha256) and the root
-[`ANKIDROID_UPSTREAM.md`](../../ANKIDROID_UPSTREAM.md). A real Deck Picker
-repository, scheduler, and backend remain separate work.
+[`ANKIDROID_UPSTREAM.md`](../../ANKIDROID_UPSTREAM.md).
 
 The Web SQLite binary is the `sqlite3.wasm` release artifact matching the
 locked `sqlite3` 3.9.1 package. Its SHA-256 and the bundled MIT license copy

@@ -2243,97 +2243,27 @@ rolled back.
 
 ## Remaining coverage gaps
 
-Database integrity repair is implemented in the shared SQLite package, and the
-Flutter Deck Picker exposes its progress, localized result, and error flow on
-all Flutter targets. Async task supervision and native lifecycle integration
-remain host-side; English is the only app localization currently available.
-Progress/result projections are mapped here, and the implementation boundary
-is recorded in `docs/DATABASE_CHECK_PORTING_MAP.md`.
+The earlier gap notes in this section have been replaced by the current
+feature-level audit in [`docs/ANKIDROID_PARITY_MATRIX.md`](docs/ANKIDROID_PARITY_MATRIX.md).
+That matrix distinguishes implemented projections from connected Flutter flows,
+records Core/backend ownership, and maps remaining feature work to the approved
+17-unit plan. Feature-specific reports remain useful for their bounded slices.
 
-Card Template Editor state values and transitions are mapped above, but the host integration remains outside this Dart port: actual MutableStateFlow publication, Timber diagnostics, ReportableException construction/conversion, Android lifecycle, template loading/saving, rendering, and UI. No direct pinned ViewModel tests were found; the Dart tests are source-derived.
+At the baseline used by the matrix, the shared app has profile and collection
+startup, a responsive Deck Picker, Card Browser, and Reviewer screens. The
+largest remaining gaps are end-to-end collection/runtime wiring and platform
+integration across Reviewer, Browser, Note Editor, Card Template Editor, Deck
+Options, import/export/sync, ancillary tools, localization, accessibility and
+lifecycle. The old notes below this heading described point-in-time gaps and
+are intentionally not retained as a current inventory because subsequent
+commits added Flutter surfaces and collection-backed behavior.
 
-The `Card.timeLimit`, `shouldShowTimer`, `replayQuestionAudioOnAnswerSide`, and `autoplay` deck-config wrappers are mapped below. The host retains `Card`, Collection/deck lookup, and the backing deck-config JSON operations.
-
-Not yet ported: the Android app and platform lifecycle integration, Card Browser
-Intent/extras extraction and navigation for the mapped launch-option values,
-Android SharedPreferences IO and current-version persistence (typed fallbacks,
-source-order callback orchestration, URI search extraction, and launch-state
-patches are modeled), and search-history Android resource-key lookup. The shared
-Flutter Card Browser supplies the saved-search config access and UI plus the
-collection deck/note-type lookups used by its search-filter editor; those paths
-are documented in the cross-platform surface and Unit 24 sections below.
-Advanced field-search option metadata, field-node text projection, and wildcard
-placeholder handling are modeled; AdvancedSearchFragment and field-selection
-UI/localization remain host-side. Search-history preference callbacks and
-saved-search config callback orchestration are modeled; Android-specific
-resource lookup and native collection integration remain host-specific. The
-`SearchString` value wrapper is modeled. `Collection.buildSearchString()`,
-`groupSearches()`, and `joinSearches()` wrapper orchestration are modeled, while
-generated SearchNode/separator conversion and Rust backend query construction,
-parsing/validation, and execution remain host-side. Sync/reset callback
-application and flow bindings are modeled; Android storage/resource/UI and
-coroutine integration, including actual StateFlow/SavedStateHandle operations
-and coroutine scheduling, remain host-side. Native Android filter/search-text
-and history/saved-search availability flows, SavedStateHandle persistence and
-removal, and Basic/Advanced text widgets remain host-specific; shared Flutter
-search-history and filter UI/persistence are described in Unit 24. Persistent
-mode/config lookup and the source's
-AGPL-incorporated default-column constants, backend column labels/tooltips/
-samples/rows, BrowserColumnSelection dialog and RecyclerView click/drag lifecycle and
-notifications (row movement capability, adjacent-swap plans and click-toggle
-planning are modeled), Android sort preference/config IO, select-all
-toggle-state/async refresh delivery, and actual backend row sorting, previewer SavedStateHandle/IdsFile IO and
-collection-backed card loading (the selected-ID index handoff is modeled), WebView
-rendering and media, CardAppearance font resource installation and
-font-selection preference integration, theme selection/actual theme CSS and
-vertical-centering preference/style integration
-(the class-name projections are modeled), and WebView textZoom/lifecycle, previewer
-collection flag mutation and StateFlow
-publication (flag codes and ordered effects are modeled), Reviewer flag-flow reads,
-actual card/note/Collection lookup, NoteService mutation, undoable collection
-execution, StateFlow implementation/delivery, and host execution of selected
-Reviewer operations (action-to-operation selection is modeled by
-`reviewerViewActionRoute()`; Reviewer set/toggle and mark/flag-indicator refresh
-callback orchestration, plus mark-toggle callback ordering, are modeled while
-actual lookups and mutation remain outside), bulk-mark writes/undo (its target decision is modeled; Unit 44 implements
-collection-backed bulk suspend, bury, and delete with undo/redo), and note
-editing, Android card-template asset loading, full card content rendering,
-media-reference parsing/resolution and playback (resolved audio/video markup
-fragments are modeled),
-card/note-dependent TypeAnswer field lookup, rendered-question/Card.ord
-extraction and cloze-content invocation, answer comparison, Android type-answer input events and the
-JavaScript input bridge, collection storage, the Rust backend and
-scheduling algorithm, synchronization, answer-timer widget/tick rendering,
-localized timebox text, dialog and lifecycle presentation, Android study-count
-and answer-button widgets and layout, next-time visibility preference wiring, Auto Advance deck
-settings UI and actual collection-backed settings loader, host execution of
-selected reviewer actions (route selection is modeled by
-`reviewerViewActionRoute()`) and audio lifecycle integration, actual leech
-detection, localization,
-StateFlow delivery, scheduling, and card suspension, reviewer undo/redo,
-JavaScript card-state mutation and Android WebView gesture bridges, WebView state collection,
-Android-specific preference lookup, imports/exports, notifications,
-preferences, and the remaining AnkiDroid modules. Gesture parsing, serialized
-reviewer binding codec, parsed-gesture command routing, source command defaults,
-and the null-versus-configured preference choice are platform-independent
-models. The Flutter route reads its SharedPreferences and supplies the
-key-code mapping needed to resolve defaults. Android `KeyEvent` extraction,
-hardware/layout `getUnicodeChar()` calculation, Android display strings,
-MotionEvent extraction/device handling, and Android `BindingProcessor` wiring
-are not ported. Flutter connects its own key and card-HTML pointer events
-to the existing candidate dispatcher, action guard, ordered Reviewer binding
-map, and supported collection actions. Its logical-key/character projection is
-not equivalent to Android `KeyEvent` layout decoding. The source key-code names
-in command defaults require a numeric mapping, provided by the Flutter host.
-The resolver models using defaults only when no
-preference value is supplied; the host still reads preferences and passes the
-null or stored value to that resolver. Axis-button threshold, debounce and ordered
-dispatch behavior consume host-provided Float32 values. The Flutter Reviewer
-route now executes key and gesture registrations from `ReviewerBindingMap` in
-source order; Android MotionEvent/axis execution remains outside.
-The Android WebView integration is not ported.
-The Dart answer-timer model exposes pause/resume calls and an observable state
-stream but does not register a platform lifecycle observer or render timer ticks.
+The checked-in hash manifests pin audited source files; they do not enumerate
+all files, resources, routes, or Gradle modules in the upstream repository.
+Therefore, exact upstream items absent from those manifests remain unknown
+until an authorized complete source inventory is available. This parity pass
+makes no claim about unseen modules and does not reclassify them as complete or
+out of scope. See the matrix's evidence section for the precise limitation.
 
 ## Card template change tracking
 
@@ -4464,8 +4394,12 @@ load error path. The Core open/create order follows
 `e64c6b1aee3e8d668fb8bbe084beada8e070d985`; stock note-type ordering follows
 `rslib/src/notetype/stock.rs:21–49`. Exact source hashes are recorded in
 [`apps/anki/ANKIDROID_SOURCE.sha256`](apps/anki/ANKIDROID_SOURCE.sha256). No
-upstream source code or strings are copied. The Deck Picker repository and
-scheduler/backend remain unimplemented.
+upstream source code or strings are copied. Since this lifecycle slice was
+written, `CollectionDeckPickerRepository` and
+`CollectionReviewerSessionController` have connected deck operations, queue
+construction and card-rating writes to the active collection. Other picker
+actions and reviewer settings/session recovery remain incomplete; see the
+current [parity matrix](docs/ANKIDROID_PARITY_MATRIX.md).
 
 ## Flutter Deck Picker and filtered-deck UI
 
@@ -4474,8 +4408,12 @@ cross-platform Deck Picker and filtered-deck options surface from AnkiDroid
 2.25.3, pinned to `d9bf072f814a0c37d30a694192593b31ff2df875`. The shared Dart
 `DeckNode`, `DeckFilters`, and `DisplayDeckNode.filterAndFlattenDisplay()`
 contracts supply hierarchy, search, flattening, and counts. `DeckPickerRepository`
-is the typed injected collection/navigation boundary; the screen does not
-persist collection data or perform scheduler operations. The filtered-deck
+is the typed injected collection/navigation boundary; the screen delegates
+collection operations and review-session creation through that interface. The
+default `CollectionDeckPickerRepository` performs mapped deck actions and
+creates a `CollectionReviewerSessionController` for the collection-backed
+review queue and rating transaction. Full parity for remaining picker actions
+and reviewer effects is tracked in the matrix. The filtered-deck
 form is seeded from host-projected `FilteredDeckOptions`, including card-order
 labels and backend order enum numbers, and edited values are passed as a typed request so
 the host can use its existing options and operation plans. Source menu ordering and conditional

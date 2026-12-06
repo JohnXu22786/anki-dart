@@ -16,10 +16,10 @@ collection runtime. The complete license text is in `LICENSE`. This runtime
 uses the existing `anki_collection_sqlite` package, whose Anki Core source mappings and notices
 are documented in `../../packages/anki_collection_sqlite/NOTICE.md`.
 
-The shared import file picker uses `file_picker` 11.0.3, distributed under
+The shared import file picker uses `file_picker` 13.5.0, distributed under
 MIT (copyright © 2018 Miguel Ruivo). The resolved package includes its license.
-The app keeps platform paths inside a conditional file reader and passes
-immutable bytes to the injected collection import callback.
+The app uses the package's federated URI/file handle to read selected bytes and
+passes an immutable snapshot to the injected collection import callback.
 
 The app collection lifecycle in `lib/startup_shell.dart` and
 `lib/app_collection_callbacks.dart` follows AnkiDroid 2.25.3 startup and

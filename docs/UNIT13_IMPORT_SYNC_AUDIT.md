@@ -1,10 +1,11 @@
 # Unit 13 import, export, sync, and account audit
 
 The shared Deck Picker now has a platform file-selection route for APKG,
-COLPKG, CSV, and text files. `file_picker` supplies a single selected file;
-the app validates its extension/name, copies its bytes into an immutable
-`ImportFile`, and calls the optional `AppServices.importFile` callback. Picker
-cancellation is a no-op. File-read/backend failures are visible and can be
+COLPKG, CSV, and text files. `file_picker` supplies a selected file handle;
+the app validates its extension/name, reads bytes through the plugin's
+cross-platform handle, copies them into an immutable `ImportFile`, and calls
+the optional `AppServices.importFile` callback without retaining the URI/path.
+Picker cancellation is a no-op. File-read/backend failures are visible and can be
 retried; a successful callback reloads the active deck list and displays its
 summary. This route does not implement an importer: default `AppServices`
 leaves that callback unset and reports the existing unavailable state.

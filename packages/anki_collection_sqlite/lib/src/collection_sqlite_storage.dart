@@ -741,6 +741,12 @@ final class _DeckOptionsOptimizationDraft {
     this.reviewOrder,
     this.graduatingIntervalGood,
     this.graduatingIntervalEasy,
+    this.maximumReviewInterval,
+    this.initialEase,
+    this.easyMultiplier,
+    this.intervalMultiplier,
+    this.hardMultiplier,
+    this.lapseMultiplier,
     this.buryNew,
     this.buryReviews,
     this.buryInterdayLearning,
@@ -778,6 +784,12 @@ final class _DeckOptionsOptimizationDraft {
   final int? reviewOrder;
   final int? graduatingIntervalGood;
   final int? graduatingIntervalEasy;
+  final int? maximumReviewInterval;
+  final double? initialEase;
+  final double? easyMultiplier;
+  final double? intervalMultiplier;
+  final double? hardMultiplier;
+  final double? lapseMultiplier;
   final bool? buryNew;
   final bool? buryReviews;
   final bool? buryInterdayLearning;
@@ -3056,6 +3068,12 @@ GROUP BY deck_id
     int? reviewOrder,
     int? graduatingIntervalGood,
     int? graduatingIntervalEasy,
+    int? maximumReviewInterval,
+    double? initialEase,
+    double? easyMultiplier,
+    double? intervalMultiplier,
+    double? hardMultiplier,
+    double? lapseMultiplier,
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,
@@ -3101,6 +3119,12 @@ GROUP BY deck_id
         reviewOrder: reviewOrder,
         graduatingIntervalGood: graduatingIntervalGood,
         graduatingIntervalEasy: graduatingIntervalEasy,
+        maximumReviewInterval: maximumReviewInterval,
+        initialEase: initialEase,
+        easyMultiplier: easyMultiplier,
+        intervalMultiplier: intervalMultiplier,
+        hardMultiplier: hardMultiplier,
+        lapseMultiplier: lapseMultiplier,
         buryNew: buryNew,
         buryReviews: buryReviews,
         buryInterdayLearning: buryInterdayLearning,
@@ -3214,6 +3238,53 @@ GROUP BY deck_id
             growable: false,
           );
           final storedGraduatingGood = options.graduatingIntervalGood;
+          final storedMaximum = options.maximumReviewInterval;
+          final storedInitialEase = options.initialEase == null
+              ? null
+              : _toDeckConfigFloat(options.initialEase!);
+          final storedEasyMultiplier = options.easyMultiplier == null
+              ? null
+              : _toDeckConfigFloat(options.easyMultiplier!);
+          final storedIntervalMultiplier = options.intervalMultiplier == null
+              ? null
+              : _toDeckConfigFloat(options.intervalMultiplier!);
+          final storedHardMultiplier = options.hardMultiplier == null
+              ? null
+              : _toDeckConfigFloat(options.hardMultiplier!);
+          final storedLapseMultiplier = options.lapseMultiplier == null
+              ? null
+              : _toDeckConfigFloat(options.lapseMultiplier!);
+          if (storedMaximum != null &&
+              (storedMaximum < 1 || storedMaximum > 36500))
+            throw ArgumentError.value(storedMaximum, 'maximumReviewInterval');
+          if (storedInitialEase != null &&
+                  (!options.initialEase!.isFinite ||
+                      !storedInitialEase.isFinite ||
+                      options.initialEase! < 1.31 ||
+                      options.initialEase! > 5) ||
+              storedEasyMultiplier != null &&
+                  (!options.easyMultiplier!.isFinite ||
+                      !storedEasyMultiplier.isFinite ||
+                      options.easyMultiplier! < 1 ||
+                      options.easyMultiplier! > 5) ||
+              storedIntervalMultiplier != null &&
+                  (!options.intervalMultiplier!.isFinite ||
+                      !storedIntervalMultiplier.isFinite ||
+                      options.intervalMultiplier! < 0.5 ||
+                      options.intervalMultiplier! > 2) ||
+              storedHardMultiplier != null &&
+                  (!options.hardMultiplier!.isFinite ||
+                      !storedHardMultiplier.isFinite ||
+                      options.hardMultiplier! < 0.5 ||
+                      options.hardMultiplier! > 1.3) ||
+              storedLapseMultiplier != null &&
+                  (!options.lapseMultiplier!.isFinite ||
+                      !storedLapseMultiplier.isFinite ||
+                      options.lapseMultiplier! < 0 ||
+                      options.lapseMultiplier! > 1))
+            throw ArgumentError(
+              'SM-2 modifiers are outside their valid ranges',
+            );
           final storedGraduatingEasy = options.graduatingIntervalEasy;
           if ((storedGraduatingGood != null &&
                   (storedGraduatingGood < 0 || storedGraduatingGood > 9999)) ||
@@ -3384,6 +3455,35 @@ GROUP BY deck_id
                               ? current.graduatingIntervalEasy
                               : defaults.graduatingIntervalEasy) !=
                           storedGraduatingEasy));
+          final advancedOptionsChanged =
+              (storedMaximum != null &&
+                  current.maximumReviewInterval != storedMaximum) ||
+              (!fsrsEnabled &&
+                  ((storedInitialEase != null &&
+                          (current.hasInitialEase()
+                                  ? current.initialEase
+                                  : defaults.initialEase) !=
+                              storedInitialEase) ||
+                      (storedEasyMultiplier != null &&
+                          (current.hasEasyMultiplier()
+                                  ? current.easyMultiplier
+                                  : defaults.easyMultiplier) !=
+                              storedEasyMultiplier) ||
+                      (storedIntervalMultiplier != null &&
+                          (current.hasIntervalMultiplier()
+                                  ? current.intervalMultiplier
+                                  : defaults.intervalMultiplier) !=
+                              storedIntervalMultiplier) ||
+                      (storedHardMultiplier != null &&
+                          (current.hasHardMultiplier()
+                                  ? current.hardMultiplier
+                                  : defaults.hardMultiplier) !=
+                              storedHardMultiplier) ||
+                      (storedLapseMultiplier != null &&
+                          (current.hasLapseMultiplier()
+                                  ? current.lapseMultiplier
+                                  : defaults.lapseMultiplier) !=
+                              storedLapseMultiplier)));
           final buryOptionsChanged =
               (options.buryNew != null &&
                   (current.hasBuryNew() ? current.buryNew : defaults.buryNew) !=
@@ -3459,6 +3559,7 @@ GROUP BY deck_id
               insertOrderChanged ||
               displayOrderChanged ||
               graduatingIntervalChanged ||
+              advancedOptionsChanged ||
               buryOptionsChanged ||
               audioOptionsChanged ||
               timerOptionsChanged ||
@@ -3532,6 +3633,18 @@ GROUP BY deck_id
           if (!fsrsEnabled && storedGraduatingEasy != null) {
             updatedInner.graduatingIntervalEasy = storedGraduatingEasy;
           }
+          if (storedMaximum != null)
+            updatedInner.maximumReviewInterval = storedMaximum;
+          if (!fsrsEnabled && storedInitialEase != null)
+            updatedInner.initialEase = storedInitialEase;
+          if (!fsrsEnabled && storedEasyMultiplier != null)
+            updatedInner.easyMultiplier = storedEasyMultiplier;
+          if (!fsrsEnabled && storedIntervalMultiplier != null)
+            updatedInner.intervalMultiplier = storedIntervalMultiplier;
+          if (!fsrsEnabled && storedHardMultiplier != null)
+            updatedInner.hardMultiplier = storedHardMultiplier;
+          if (!fsrsEnabled && storedLapseMultiplier != null)
+            updatedInner.lapseMultiplier = storedLapseMultiplier;
           if (options.buryNew != null) {
             updatedInner.buryNew = options.buryNew!;
           }
@@ -6403,6 +6516,12 @@ GROUP BY did
     int? reviewOrder,
     int? graduatingIntervalGood,
     int? graduatingIntervalEasy,
+    int? maximumReviewInterval,
+    double? initialEase,
+    double? easyMultiplier,
+    double? intervalMultiplier,
+    double? hardMultiplier,
+    double? lapseMultiplier,
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,
@@ -6427,6 +6546,50 @@ GROUP BY did
     final storedDesiredRetention = desiredRetention == null
         ? null
         : _toDeckConfigFloat(desiredRetention);
+    final storedMaximum = maximumReviewInterval;
+    final storedInitialEase = initialEase == null
+        ? null
+        : _toDeckConfigFloat(initialEase);
+    final storedEasyMultiplier = easyMultiplier == null
+        ? null
+        : _toDeckConfigFloat(easyMultiplier);
+    final storedIntervalMultiplier = intervalMultiplier == null
+        ? null
+        : _toDeckConfigFloat(intervalMultiplier);
+    final storedHardMultiplier = hardMultiplier == null
+        ? null
+        : _toDeckConfigFloat(hardMultiplier);
+    final storedLapseMultiplier = lapseMultiplier == null
+        ? null
+        : _toDeckConfigFloat(lapseMultiplier);
+    if (storedMaximum != null && (storedMaximum < 1 || storedMaximum > 36500))
+      throw ArgumentError.value(storedMaximum, 'maximumReviewInterval');
+    if (storedInitialEase != null &&
+            (!initialEase!.isFinite ||
+                !storedInitialEase.isFinite ||
+                initialEase < 1.31 ||
+                initialEase > 5) ||
+        storedEasyMultiplier != null &&
+            (!easyMultiplier!.isFinite ||
+                !storedEasyMultiplier.isFinite ||
+                easyMultiplier < 1 ||
+                easyMultiplier > 5) ||
+        storedIntervalMultiplier != null &&
+            (!intervalMultiplier!.isFinite ||
+                !storedIntervalMultiplier.isFinite ||
+                intervalMultiplier < 0.5 ||
+                intervalMultiplier > 2) ||
+        storedHardMultiplier != null &&
+            (!hardMultiplier!.isFinite ||
+                !storedHardMultiplier.isFinite ||
+                hardMultiplier < 0.5 ||
+                hardMultiplier > 1.3) ||
+        storedLapseMultiplier != null &&
+            (!lapseMultiplier!.isFinite ||
+                !storedLapseMultiplier.isFinite ||
+                lapseMultiplier < 0 ||
+                lapseMultiplier > 1))
+      throw ArgumentError('SM-2 modifiers are outside their valid ranges');
     final storedEasyDays = easyDaysPercentages
         ?.map(_toDeckConfigFloat)
         .toList();
@@ -6622,6 +6785,34 @@ GROUP BY did
         relearnStepsChanged ||
         insertOrderChanged ||
         displayOrderChanged ||
+        (storedMaximum != null &&
+            current.maximumReviewInterval != storedMaximum) ||
+        (!fsrsEnabled &&
+            ((storedInitialEase != null &&
+                    (current.hasInitialEase()
+                            ? current.initialEase
+                            : defaults.initialEase) !=
+                        storedInitialEase) ||
+                (storedEasyMultiplier != null &&
+                    (current.hasEasyMultiplier()
+                            ? current.easyMultiplier
+                            : defaults.easyMultiplier) !=
+                        storedEasyMultiplier) ||
+                (storedIntervalMultiplier != null &&
+                    (current.hasIntervalMultiplier()
+                            ? current.intervalMultiplier
+                            : defaults.intervalMultiplier) !=
+                        storedIntervalMultiplier) ||
+                (storedHardMultiplier != null &&
+                    (current.hasHardMultiplier()
+                            ? current.hardMultiplier
+                            : defaults.hardMultiplier) !=
+                        storedHardMultiplier) ||
+                (storedLapseMultiplier != null &&
+                    (current.hasLapseMultiplier()
+                            ? current.lapseMultiplier
+                            : defaults.lapseMultiplier) !=
+                        storedLapseMultiplier))) ||
         (!fsrsEnabled &&
             ((graduatingIntervalGood != null &&
                     (current.hasGraduatingIntervalGood()
@@ -6756,6 +6947,18 @@ GROUP BY did
     if (!fsrsEnabled && graduatingIntervalEasy != null) {
       updatedInner.graduatingIntervalEasy = graduatingIntervalEasy;
     }
+    if (storedMaximum != null)
+      updatedInner.maximumReviewInterval = storedMaximum;
+    if (!fsrsEnabled && storedInitialEase != null)
+      updatedInner.initialEase = storedInitialEase;
+    if (!fsrsEnabled && storedEasyMultiplier != null)
+      updatedInner.easyMultiplier = storedEasyMultiplier;
+    if (!fsrsEnabled && storedIntervalMultiplier != null)
+      updatedInner.intervalMultiplier = storedIntervalMultiplier;
+    if (!fsrsEnabled && storedHardMultiplier != null)
+      updatedInner.hardMultiplier = storedHardMultiplier;
+    if (!fsrsEnabled && storedLapseMultiplier != null)
+      updatedInner.lapseMultiplier = storedLapseMultiplier;
     if (buryNew != null) updatedInner.buryNew = buryNew;
     if (buryReviews != null) updatedInner.buryReviews = buryReviews;
     if (buryInterdayLearning != null) {

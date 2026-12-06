@@ -515,6 +515,20 @@ void main() {
     () async {
       final selected = _addConfig(storage, 'Selected bury', [0.5, 0.6]);
       final deck = _addDeck(storage, 'Selected bury deck', selected.id);
+      storage.deckConfigs.updateDeckConfig(
+        DeckConfig(
+          id: selected.id,
+          name: selected.name,
+          mtimeSecs: selected.mtimeSecs,
+          usn: selected.usn,
+          inner: selected.inner.deepCopy()
+            ..initialEase = 3.3
+            ..easyMultiplier = 1.8
+            ..intervalMultiplier = 1.4
+            ..hardMultiplier = 1.1
+            ..lapseMultiplier = 0.4,
+        ),
+      );
       await storage.executeBatch(
         'CREATE TABLE notes (id INTEGER PRIMARY KEY, tags TEXT)',
       );
@@ -535,6 +549,12 @@ void main() {
         buryInterdayLearning: true,
         disableAutoplay: true,
         skipQuestionWhenReplayingAnswer: true,
+        initialEase: 4.2,
+        easyMultiplier: 2.5,
+        intervalMultiplier: 0.7,
+        hardMultiplier: 0.8,
+        lapseMultiplier: 0.9,
+        maximumReviewInterval: 12000,
         now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
       );
 
@@ -543,6 +563,12 @@ void main() {
       expect(saved.inner.buryReviews, isTrue);
       expect(saved.inner.buryInterdayLearning, isTrue);
       expect(saved.inner.disableAutoplay, isTrue);
+      expect(saved.inner.maximumReviewInterval, 12000);
+      expect(saved.inner.initialEase, closeTo(3.3, 0.000001));
+      expect(saved.inner.easyMultiplier, closeTo(1.8, 0.000001));
+      expect(saved.inner.intervalMultiplier, closeTo(1.4, 0.000001));
+      expect(saved.inner.hardMultiplier, closeTo(1.1, 0.000001));
+      expect(saved.inner.lapseMultiplier, closeTo(0.4, 0.000001));
       expect(saved.inner.skipQuestionWhenReplayingAnswer, isTrue);
       await storage.undoLastCollectionOperation();
       expect(
@@ -551,6 +577,50 @@ void main() {
       );
     },
   );
+
+  test('Save-and-Optimize rolls back failed advanced option writes', () async {
+    final selected = _addConfig(storage, 'Selected advanced rollback', [
+      0.5,
+      0.6,
+    ]);
+    final deck = _addDeck(
+      storage,
+      'Selected advanced rollback deck',
+      selected.id,
+    );
+    await storage.executeBatch(
+      'CREATE TABLE notes (id INTEGER PRIMARY KEY, tags TEXT)',
+    );
+    await storage.writeCollectionConfig('fsrs', true);
+    final before = storage.deckConfigs.getDeckConfig(selected.id)!;
+    await storage.executeBatch(
+      "CREATE TRIGGER fail_advanced_options BEFORE UPDATE ON deck_config "
+      "WHEN new.id = ${selected.id.toInt()} BEGIN SELECT RAISE(ABORT, 'blocked'); END",
+    );
+
+    await expectLater(
+      storage.saveDeckOptionsAndOptimizeFsrsParametersForDeck(
+        deck.id,
+        newPerDay: before.inner.newPerDay,
+        reviewsPerDay: before.inner.reviewsPerDay,
+        questionActionCode: before.inner.questionAction.value,
+        answerActionCode: before.inner.answerAction.value,
+        secondsToShowQuestion: before.inner.secondsToShowQuestion,
+        secondsToShowAnswer: before.inner.secondsToShowAnswer,
+        waitForAudio: before.inner.waitForAudio,
+        maximumReviewInterval: 12000,
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      ),
+      throwsA(isA<Exception>()),
+    );
+
+    await storage.executeBatch('DROP TRIGGER fail_advanced_options');
+    expect(
+      storage.deckConfigs.getDeckConfig(selected.id)!.toProto().writeToBuffer(),
+      before.toProto().writeToBuffer(),
+    );
+    expect(storage.canUndoCollectionOperation, isFalse);
+  });
 
   test(
     'combined optimization applies requested FSRS rescheduling in transaction',

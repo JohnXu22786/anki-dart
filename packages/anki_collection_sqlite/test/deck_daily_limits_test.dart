@@ -706,6 +706,89 @@ void main() {
   });
 
   test(
+    'FSRS option saves preserve hidden SM-2 modifiers and save max interval',
+    () async {
+      final deckId = Int64.parseInt('9007199254740995');
+      final configId = storage.decks.getDeck(deckId)!.configId!;
+      final original = storage.deckConfigs.getDeckConfig(configId)!;
+      storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
+        DeckConfig(
+          id: original.id,
+          name: original.name,
+          mtimeSecs: original.mtimeSecs,
+          usn: original.usn,
+          inner: original.inner.deepCopy()
+            ..initialEase = 3.3
+            ..easyMultiplier = 1.8
+            ..intervalMultiplier = 1.4
+            ..hardMultiplier = 1.1
+            ..lapseMultiplier = 0.4,
+        ),
+      );
+      final before = storage.deckConfigs.getDeckConfig(configId)!;
+      await storage.writeCollectionConfig('fsrs', true);
+
+      await storage.updateDeckOptions(
+        deckId,
+        newPerDay: before.inner.newPerDay + 1,
+        reviewsPerDay: before.inner.reviewsPerDay,
+        questionActionCode: before.inner.questionAction.value,
+        answerActionCode: before.inner.answerAction.value,
+        secondsToShowQuestion: before.inner.secondsToShowQuestion,
+        secondsToShowAnswer: before.inner.secondsToShowAnswer,
+        waitForAudio: before.inner.waitForAudio,
+        maximumReviewInterval: 12000,
+        initialEase: 4.2,
+        easyMultiplier: 2.5,
+        intervalMultiplier: 0.7,
+        hardMultiplier: 0.8,
+        lapseMultiplier: 0.9,
+      );
+
+      final saved = storage.deckConfigs.getDeckConfig(configId)!.inner;
+      expect(saved.maximumReviewInterval, 12000);
+      expect(saved.initialEase, closeTo(3.3, 0.000001));
+      expect(saved.easyMultiplier, closeTo(1.8, 0.000001));
+      expect(saved.intervalMultiplier, closeTo(1.4, 0.000001));
+      expect(saved.hardMultiplier, closeTo(1.1, 0.000001));
+      expect(saved.lapseMultiplier, closeTo(0.4, 0.000001));
+    },
+  );
+
+  test('advanced setting write failure rolls back the selected preset', () async {
+    final deckId = Int64.parseInt('9007199254740995');
+    final configId = storage.decks.getDeck(deckId)!.configId!;
+    final before = storage.deckConfigs.getDeckConfig(configId)!;
+    await storage.executeBatch(
+      "CREATE TRIGGER fail_advanced_options BEFORE UPDATE ON deck_config "
+      "WHEN new.id = ${configId.toInt()} BEGIN SELECT RAISE(ABORT, 'blocked'); END",
+    );
+
+    await expectLater(
+      storage.updateDeckOptions(
+        deckId,
+        newPerDay: before.inner.newPerDay,
+        reviewsPerDay: before.inner.reviewsPerDay,
+        questionActionCode: before.inner.questionAction.value,
+        answerActionCode: before.inner.answerAction.value,
+        secondsToShowQuestion: before.inner.secondsToShowQuestion,
+        secondsToShowAnswer: before.inner.secondsToShowAnswer,
+        waitForAudio: before.inner.waitForAudio,
+        maximumReviewInterval: 12000,
+        initialEase: 3.2,
+      ),
+      throwsA(isA<Exception>()),
+    );
+
+    await storage.executeBatch('DROP TRIGGER fail_advanced_options');
+    expect(
+      storage.deckConfigs.getDeckConfig(configId)!.toProto().writeToBuffer(),
+      before.toProto().writeToBuffer(),
+    );
+    expect(storage.canUndoCollectionOperation, isFalse);
+  });
+
+  test(
     'untouched unknown insertion-order values survive option saves',
     () async {
       final deckId = Int64.parseInt('9007199254740995');

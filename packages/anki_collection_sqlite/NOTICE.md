@@ -515,3 +515,12 @@ hashes are in `apps/anki/ANKI_CORE_SOURCE.sha256`; hashes for the pinned sources
 used in this package are also listed in `SOURCE.sha256`. Anki Core is
 AGPL-3.0-or-later; storage behavior is independently implemented and root
 `COPYING` remains unchanged.
+
+The selected-preset transaction persists Core's maximum review interval and
+five SM-2 interval modifiers from Anki Core's `proto/anki/deck_config.proto`
+and defaults in `rslib/src/deckconfig/mod.rs`, with option visibility and
+bounds checked against `AdvancedOptions.svelte`, `DeckOptionsPage.svelte`, and
+`SpinBoxRow.svelte`, pinned at `e64c6b1aee3e8d668fb8bbe084beada8e070d985`.
+Exact hashes are recorded in `SOURCE.sha256`. The selected-preset storage
+adaptation is independent; no upstream implementation is copied. Anki Core is
+AGPL-3.0-or-later and root `COPYING` remains unchanged.

@@ -649,6 +649,30 @@ final class CollectionDeckPickerRepository
       defaultNewMix: defaults.newMix.value,
       defaultInterdayLearningMix: defaults.interdayLearningMix.value,
       defaultReviewOrder: defaults.reviewOrder.value,
+      maximumReviewInterval: config.inner.hasMaximumReviewInterval()
+          ? config.inner.maximumReviewInterval
+          : defaults.maximumReviewInterval,
+      defaultMaximumReviewInterval: defaults.maximumReviewInterval,
+      initialEase: config.inner.hasInitialEase()
+          ? config.inner.initialEase
+          : defaults.initialEase,
+      defaultInitialEase: defaults.initialEase,
+      easyMultiplier: config.inner.hasEasyMultiplier()
+          ? config.inner.easyMultiplier
+          : defaults.easyMultiplier,
+      defaultEasyMultiplier: defaults.easyMultiplier,
+      intervalMultiplier: config.inner.hasIntervalMultiplier()
+          ? config.inner.intervalMultiplier
+          : defaults.intervalMultiplier,
+      defaultIntervalMultiplier: defaults.intervalMultiplier,
+      hardMultiplier: config.inner.hasHardMultiplier()
+          ? config.inner.hardMultiplier
+          : defaults.hardMultiplier,
+      defaultHardMultiplier: defaults.hardMultiplier,
+      lapseMultiplier: config.inner.hasLapseMultiplier()
+          ? config.inner.lapseMultiplier
+          : defaults.lapseMultiplier,
+      defaultLapseMultiplier: defaults.lapseMultiplier,
       defaultLearnSteps: List<double>.of(defaults.learnSteps),
       graduatingIntervalGood: config.inner.hasGraduatingIntervalGood()
           ? config.inner.graduatingIntervalGood.toDouble()
@@ -903,6 +927,12 @@ final class CollectionDeckPickerRepository
     int? reviewOrder,
     int? graduatingIntervalGood,
     int? graduatingIntervalEasy,
+    int? maximumReviewInterval,
+    double? initialEase,
+    double? easyMultiplier,
+    double? intervalMultiplier,
+    double? hardMultiplier,
+    double? lapseMultiplier,
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,
@@ -946,6 +976,12 @@ final class CollectionDeckPickerRepository
       reviewOrder: reviewOrder,
       graduatingIntervalGood: graduatingIntervalGood,
       graduatingIntervalEasy: graduatingIntervalEasy,
+      maximumReviewInterval: maximumReviewInterval,
+      initialEase: initialEase,
+      easyMultiplier: easyMultiplier,
+      intervalMultiplier: intervalMultiplier,
+      hardMultiplier: hardMultiplier,
+      lapseMultiplier: lapseMultiplier,
       buryNew: buryNew,
       buryReviews: buryReviews,
       buryInterdayLearning: buryInterdayLearning,
@@ -982,6 +1018,12 @@ final class CollectionDeckPickerRepository
     int? reviewOrder,
     int? graduatingIntervalGood,
     int? graduatingIntervalEasy,
+    int? maximumReviewInterval,
+    double? initialEase,
+    double? easyMultiplier,
+    double? intervalMultiplier,
+    double? hardMultiplier,
+    double? lapseMultiplier,
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,

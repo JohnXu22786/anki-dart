@@ -2050,4 +2050,56 @@ class AppLocalizationsEn extends AppLocalizations {
   String deckOptionsUnknownDisplayOrder(int value) {
     return 'Unknown value ($value)';
   }
+
+  @override
+  String get deckOptionsAdvancedTitle => 'Advanced';
+
+  @override
+  String get deckOptionsAdvancedRevert => 'Restore default advanced setting';
+
+  @override
+  String get deckOptionsMaximumInterval => 'Maximum interval';
+
+  @override
+  String get deckOptionsMaximumIntervalDescription =>
+      'The maximum number of days a review card will wait. When reviews have reached the limit, `Hard`, `Good` and `Easy` will all give the same delay. The shorter you set this, the greater your workload will be.';
+
+  @override
+  String get deckOptionsMaximumIntervalTooShort =>
+      'A maximum interval less than 6 months is not recommended.';
+
+  @override
+  String get deckOptionsStartingEase => 'Starting ease';
+
+  @override
+  String get deckOptionsStartingEaseDescription =>
+      'The ease multiplier new cards start with. By default, the `Good` button on a newly-learned card will delay the next review by 2.5x the previous delay.';
+
+  @override
+  String get deckOptionsEasyBonus => 'Easy bonus';
+
+  @override
+  String get deckOptionsEasyBonusDescription =>
+      'An extra multiplier that is applied to a review card\'s interval when you rate it `Easy`.';
+
+  @override
+  String get deckOptionsIntervalModifier => 'Interval modifier';
+
+  @override
+  String get deckOptionsIntervalModifierDescription =>
+      'This multiplier is applied to all reviews, and minor adjustments can be used to make Anki more conservative or aggressive in its scheduling. Please see the manual before changing this option.';
+
+  @override
+  String get deckOptionsHardInterval => 'Hard interval';
+
+  @override
+  String get deckOptionsHardIntervalDescription =>
+      'The multiplier applied to a review interval when answering `Hard`.';
+
+  @override
+  String get deckOptionsNewInterval => 'New interval';
+
+  @override
+  String get deckOptionsNewIntervalDescription =>
+      'The multiplier applied to a review interval when answering `Again`.';
 }

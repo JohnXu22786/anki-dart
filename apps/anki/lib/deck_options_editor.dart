@@ -89,6 +89,18 @@ final class DeckOptionsValues {
     this.defaultNewMix = 0,
     this.defaultInterdayLearningMix = 0,
     this.defaultReviewOrder = 0,
+    this.maximumReviewInterval = 36500,
+    this.defaultMaximumReviewInterval = 36500,
+    this.initialEase = 2.5,
+    this.defaultInitialEase = 2.5,
+    this.easyMultiplier = 1.3,
+    this.defaultEasyMultiplier = 1.3,
+    this.intervalMultiplier = 1,
+    this.defaultIntervalMultiplier = 1,
+    this.hardMultiplier = 1.2,
+    this.defaultHardMultiplier = 1.2,
+    this.lapseMultiplier = 0,
+    this.defaultLapseMultiplier = 0,
   });
 
   final int newPerDay;
@@ -144,6 +156,18 @@ final class DeckOptionsValues {
   final int defaultNewMix;
   final int defaultInterdayLearningMix;
   final int defaultReviewOrder;
+  final int maximumReviewInterval;
+  final int defaultMaximumReviewInterval;
+  final double initialEase;
+  final double defaultInitialEase;
+  final double easyMultiplier;
+  final double defaultEasyMultiplier;
+  final double intervalMultiplier;
+  final double defaultIntervalMultiplier;
+  final double hardMultiplier;
+  final double defaultHardMultiplier;
+  final double lapseMultiplier;
+  final double defaultLapseMultiplier;
 }
 
 final class DeckAutoAdvanceOptions {
@@ -196,6 +220,12 @@ typedef DeckOptionsSaveAndOptimize = Future<void> Function(
   int? reviewOrder,
   int? graduatingIntervalGood,
   int? graduatingIntervalEasy,
+  int? maximumReviewInterval,
+  double? initialEase,
+  double? easyMultiplier,
+  double? intervalMultiplier,
+  double? hardMultiplier,
+  double? lapseMultiplier,
   bool? buryNew,
   bool? buryReviews,
   bool? buryInterdayLearning,
@@ -247,6 +277,18 @@ final class DeckOptionsEditor extends StatefulWidget {
     this.initialDefaultNewMix = 0,
     this.initialDefaultInterdayLearningMix = 0,
     this.initialDefaultReviewOrder = 0,
+    this.initialMaximumReviewInterval = 36500,
+    this.initialDefaultMaximumReviewInterval = 36500,
+    this.initialInitialEase = 2.5,
+    this.initialDefaultInitialEase = 2.5,
+    this.initialEasyMultiplier = 1.3,
+    this.initialDefaultEasyMultiplier = 1.3,
+    this.initialIntervalMultiplier = 1,
+    this.initialDefaultIntervalMultiplier = 1,
+    this.initialHardMultiplier = 1.2,
+    this.initialDefaultHardMultiplier = 1.2,
+    this.initialLapseMultiplier = 0,
+    this.initialDefaultLapseMultiplier = 0,
     this.initialGraduatingIntervalGood = 1,
     this.initialGraduatingIntervalEasy = 4,
     this.initialDefaultGraduatingIntervalGood = 1,
@@ -309,6 +351,12 @@ final class DeckOptionsEditor extends StatefulWidget {
     int? reviewOrder,
     int? graduatingIntervalGood,
     int? graduatingIntervalEasy,
+    int? maximumReviewInterval,
+    double? initialEase,
+    double? easyMultiplier,
+    double? intervalMultiplier,
+    double? hardMultiplier,
+    double? lapseMultiplier,
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,
@@ -364,6 +412,18 @@ final class DeckOptionsEditor extends StatefulWidget {
   final int initialDefaultNewMix;
   final int initialDefaultInterdayLearningMix;
   final int initialDefaultReviewOrder;
+  final int initialMaximumReviewInterval;
+  final int initialDefaultMaximumReviewInterval;
+  final double initialInitialEase;
+  final double initialDefaultInitialEase;
+  final double initialEasyMultiplier;
+  final double initialDefaultEasyMultiplier;
+  final double initialIntervalMultiplier;
+  final double initialDefaultIntervalMultiplier;
+  final double initialHardMultiplier;
+  final double initialDefaultHardMultiplier;
+  final double initialLapseMultiplier;
+  final double initialDefaultLapseMultiplier;
   final double initialGraduatingIntervalGood;
   final double initialGraduatingIntervalEasy;
   final int initialDefaultGraduatingIntervalGood;
@@ -479,6 +539,31 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     text: widget.initialLeechThreshold.toString(),
   );
   late int _savedLeechThreshold = widget.initialLeechThreshold;
+  late final TextEditingController _maximumReviewInterval =
+      TextEditingController(
+        text: widget.initialMaximumReviewInterval.toString(),
+      );
+  late int _savedMaximumReviewInterval = widget.initialMaximumReviewInterval;
+  late final TextEditingController _initialEase = TextEditingController(
+    text: widget.initialInitialEase.toString(),
+  );
+  late double _savedInitialEase = widget.initialInitialEase;
+  late final TextEditingController _easyMultiplier = TextEditingController(
+    text: widget.initialEasyMultiplier.toString(),
+  );
+  late double _savedEasyMultiplier = widget.initialEasyMultiplier;
+  late final TextEditingController _intervalMultiplier = TextEditingController(
+    text: widget.initialIntervalMultiplier.toString(),
+  );
+  late double _savedIntervalMultiplier = widget.initialIntervalMultiplier;
+  late final TextEditingController _hardMultiplier = TextEditingController(
+    text: widget.initialHardMultiplier.toString(),
+  );
+  late double _savedHardMultiplier = widget.initialHardMultiplier;
+  late final TextEditingController _lapseMultiplier = TextEditingController(
+    text: widget.initialLapseMultiplier.toString(),
+  );
+  late double _savedLapseMultiplier = widget.initialLapseMultiplier;
   late DeckConfig_Config_LeechAction _leechAction = widget.initialLeechAction;
   late DeckConfig_Config_LeechAction _savedLeechAction = _leechAction;
   late final TextEditingController _questionSeconds = TextEditingController(
@@ -712,7 +797,16 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           int.tryParse(_minimumLapseInterval.text) !=
               _savedMinimumLapseInterval) ||
       int.tryParse(_leechThreshold.text) != _savedLeechThreshold ||
-      _leechAction != _savedLeechAction;
+      _leechAction != _savedLeechAction ||
+      int.tryParse(_maximumReviewInterval.text) !=
+          _savedMaximumReviewInterval ||
+      (!widget.initialFsrsEnabled &&
+          (double.tryParse(_initialEase.text) != _savedInitialEase ||
+              double.tryParse(_easyMultiplier.text) != _savedEasyMultiplier ||
+              double.tryParse(_intervalMultiplier.text) !=
+                  _savedIntervalMultiplier ||
+              double.tryParse(_hardMultiplier.text) != _savedHardMultiplier ||
+              double.tryParse(_lapseMultiplier.text) != _savedLapseMultiplier));
 
   double get _lastRelearningStepDays {
     final steps = stringToSteps(_relearningSteps.text);
@@ -1031,6 +1125,12 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     _relearningSteps.dispose();
     _minimumLapseInterval.dispose();
     _leechThreshold.dispose();
+    _maximumReviewInterval.dispose();
+    _initialEase.dispose();
+    _easyMultiplier.dispose();
+    _intervalMultiplier.dispose();
+    _hardMultiplier.dispose();
+    _lapseMultiplier.dispose();
     _reviewLimit.dispose();
     _questionSeconds.dispose();
     _answerSeconds.dispose();
@@ -1147,6 +1247,12 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     final graduatingIntervalEasy = int.tryParse(_graduatingIntervalEasy.text);
     final minimumLapseInterval = int.tryParse(_minimumLapseInterval.text);
     final leechThreshold = int.tryParse(_leechThreshold.text);
+    final maximumReviewInterval = int.tryParse(_maximumReviewInterval.text);
+    final initialEase = double.tryParse(_initialEase.text);
+    final easyMultiplier = double.tryParse(_easyMultiplier.text);
+    final intervalMultiplier = double.tryParse(_intervalMultiplier.text);
+    final hardMultiplier = double.tryParse(_hardMultiplier.text);
+    final lapseMultiplier = double.tryParse(_lapseMultiplier.text);
     final secondsToShowQuestion = double.tryParse(_questionSeconds.text);
     final secondsToShowAnswer = double.tryParse(_answerSeconds.text);
     final capAnswerTimeToSecs = int.tryParse(_capAnswerTimeToSecs.text);
@@ -1179,6 +1285,36 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                     (minimumLapseInterval == null ||
                         minimumLapseInterval < 1 ||
                         minimumLapseInterval > 9999)))) ||
+        (maximumReviewInterval != _savedMaximumReviewInterval &&
+            (maximumReviewInterval == null ||
+                maximumReviewInterval < 1 ||
+                maximumReviewInterval > 36500)) ||
+        (!widget.initialFsrsEnabled &&
+            ((initialEase != _savedInitialEase &&
+                    (initialEase == null ||
+                        !initialEase.isFinite ||
+                        initialEase < 1.31 ||
+                        initialEase > 5)) ||
+                (easyMultiplier != _savedEasyMultiplier &&
+                    (easyMultiplier == null ||
+                        !easyMultiplier.isFinite ||
+                        easyMultiplier < 1 ||
+                        easyMultiplier > 5)) ||
+                (intervalMultiplier != _savedIntervalMultiplier &&
+                    (intervalMultiplier == null ||
+                        !intervalMultiplier.isFinite ||
+                        intervalMultiplier < 0.5 ||
+                        intervalMultiplier > 2)) ||
+                (hardMultiplier != _savedHardMultiplier &&
+                    (hardMultiplier == null ||
+                        !hardMultiplier.isFinite ||
+                        hardMultiplier < 0.5 ||
+                        hardMultiplier > 1.3)) ||
+                (lapseMultiplier != _savedLapseMultiplier &&
+                    (lapseMultiplier == null ||
+                        !lapseMultiplier.isFinite ||
+                        lapseMultiplier < 0 ||
+                        lapseMultiplier > 1)))) ||
         (leechThreshold != _savedLeechThreshold &&
             (leechThreshold == null ||
                 leechThreshold < 1 ||
@@ -1260,6 +1396,34 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                   graduatingIntervalEasy != _savedGraduatingIntervalEasy
               ? graduatingIntervalEasy
               : null,
+          maximumReviewInterval:
+              maximumReviewInterval != _savedMaximumReviewInterval
+              ? maximumReviewInterval
+              : null,
+          initialEase:
+              !widget.initialFsrsEnabled && initialEase != _savedInitialEase
+              ? initialEase
+              : null,
+          easyMultiplier:
+              !widget.initialFsrsEnabled &&
+                  easyMultiplier != _savedEasyMultiplier
+              ? easyMultiplier
+              : null,
+          intervalMultiplier:
+              !widget.initialFsrsEnabled &&
+                  intervalMultiplier != _savedIntervalMultiplier
+              ? intervalMultiplier
+              : null,
+          hardMultiplier:
+              !widget.initialFsrsEnabled &&
+                  hardMultiplier != _savedHardMultiplier
+              ? hardMultiplier
+              : null,
+          lapseMultiplier:
+              !widget.initialFsrsEnabled &&
+                  lapseMultiplier != _savedLapseMultiplier
+              ? lapseMultiplier
+              : null,
           buryNew: _buryNew != _savedBuryNew ? _buryNew : null,
           buryReviews: _buryReviews != _savedBuryReviews ? _buryReviews : null,
           buryInterdayLearning:
@@ -1339,6 +1503,32 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
             !widget.initialFsrsEnabled &&
                 graduatingIntervalEasy != _savedGraduatingIntervalEasy
             ? graduatingIntervalEasy
+            : null,
+        maximumReviewInterval:
+            maximumReviewInterval != _savedMaximumReviewInterval
+            ? maximumReviewInterval
+            : null,
+        initialEase:
+            !widget.initialFsrsEnabled && initialEase != _savedInitialEase
+            ? initialEase
+            : null,
+        easyMultiplier:
+            !widget.initialFsrsEnabled && easyMultiplier != _savedEasyMultiplier
+            ? easyMultiplier
+            : null,
+        intervalMultiplier:
+            !widget.initialFsrsEnabled &&
+                intervalMultiplier != _savedIntervalMultiplier
+            ? intervalMultiplier
+            : null,
+        hardMultiplier:
+            !widget.initialFsrsEnabled && hardMultiplier != _savedHardMultiplier
+            ? hardMultiplier
+            : null,
+        lapseMultiplier:
+            !widget.initialFsrsEnabled &&
+                lapseMultiplier != _savedLapseMultiplier
+            ? lapseMultiplier
             : null,
         buryNew: _buryNew != _savedBuryNew ? _buryNew : null,
         buryReviews: _buryReviews != _savedBuryReviews ? _buryReviews : null,
@@ -1424,6 +1614,14 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
             _savedMinimumLapseInterval = minimumLapseInterval!;
           }
           _savedLeechThreshold = leechThreshold!;
+          _savedMaximumReviewInterval = maximumReviewInterval!;
+          if (!widget.initialFsrsEnabled) {
+            _savedInitialEase = initialEase!;
+            _savedEasyMultiplier = easyMultiplier!;
+            _savedIntervalMultiplier = intervalMultiplier!;
+            _savedHardMultiplier = hardMultiplier!;
+            _savedLapseMultiplier = lapseMultiplier!;
+          }
           _savedLeechAction = _leechAction;
           _savedAutoAdvance = autoAdvance;
           _fsrsReschedule = false;
@@ -1485,6 +1683,37 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       _manualFsrsUnlockTapCount = 0;
     });
   }
+
+  Widget _advancedNumberRow({
+    required TextEditingController controller,
+    required String keyName,
+    required String label,
+    required String help,
+    required String revertLabel,
+    required String defaultValue,
+    required bool enabled,
+    bool decimal = true,
+  }) => Row(
+    children: [
+      Expanded(
+        child: TextField(
+          key: ValueKey(keyName),
+          controller: controller,
+          enabled: enabled,
+          keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+          decoration: InputDecoration(labelText: label, helperText: help),
+          onChanged: (_) => setState(() => _error = null),
+        ),
+      ),
+      IconButton(
+        tooltip: revertLabel,
+        onPressed: enabled
+            ? () => setState(() => controller.text = defaultValue)
+            : null,
+        icon: const Icon(Icons.restart_alt),
+      ),
+    ],
+  );
 
   Widget _graduatingIntervalRow({
     required TextEditingController controller,
@@ -2917,6 +3146,86 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                       : (value) => setState(() => _stopTimerOnAnswer = value),
                 ),
                 const SizedBox(height: 16),
+                Text(
+                  strings.deckOptionsAdvancedTitle,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                _advancedNumberRow(
+                  controller: _maximumReviewInterval,
+                  keyName: 'deck-options-maximum-review-interval',
+                  label: strings.deckOptionsMaximumInterval,
+                  help: strings.deckOptionsMaximumIntervalDescription,
+                  revertLabel: strings.deckOptionsAdvancedRevert,
+                  defaultValue: widget.initialDefaultMaximumReviewInterval
+                      .toString(),
+                  enabled: !_saving && !_optimizing,
+                  decimal: false,
+                ),
+                if ((int.tryParse(_maximumReviewInterval.text) ?? 0) < 180)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      strings.deckOptionsMaximumIntervalTooShort,
+                      style: TextStyle(
+                        color:
+                            (int.tryParse(_maximumReviewInterval.text) ?? 0) <
+                                50
+                            ? Theme.of(context).colorScheme.error
+                            : Theme.of(context).colorScheme.tertiary,
+                      ),
+                    ),
+                  ),
+                if (!widget.initialFsrsEnabled) ...[
+                  _advancedNumberRow(
+                    controller: _initialEase,
+                    keyName: 'deck-options-initial-ease',
+                    label: strings.deckOptionsStartingEase,
+                    help: strings.deckOptionsStartingEaseDescription,
+                    revertLabel: strings.deckOptionsAdvancedRevert,
+                    defaultValue: widget.initialDefaultInitialEase.toString(),
+                    enabled: !_saving && !_optimizing,
+                  ),
+                  _advancedNumberRow(
+                    controller: _easyMultiplier,
+                    keyName: 'deck-options-easy-multiplier',
+                    label: strings.deckOptionsEasyBonus,
+                    help: strings.deckOptionsEasyBonusDescription,
+                    revertLabel: strings.deckOptionsAdvancedRevert,
+                    defaultValue: widget.initialDefaultEasyMultiplier
+                        .toString(),
+                    enabled: !_saving && !_optimizing,
+                  ),
+                  _advancedNumberRow(
+                    controller: _intervalMultiplier,
+                    keyName: 'deck-options-interval-multiplier',
+                    label: strings.deckOptionsIntervalModifier,
+                    help: strings.deckOptionsIntervalModifierDescription,
+                    revertLabel: strings.deckOptionsAdvancedRevert,
+                    defaultValue: widget.initialDefaultIntervalMultiplier
+                        .toString(),
+                    enabled: !_saving && !_optimizing,
+                  ),
+                  _advancedNumberRow(
+                    controller: _hardMultiplier,
+                    keyName: 'deck-options-hard-multiplier',
+                    label: strings.deckOptionsHardInterval,
+                    help: strings.deckOptionsHardIntervalDescription,
+                    revertLabel: strings.deckOptionsAdvancedRevert,
+                    defaultValue: widget.initialDefaultHardMultiplier
+                        .toString(),
+                    enabled: !_saving && !_optimizing,
+                  ),
+                  _advancedNumberRow(
+                    controller: _lapseMultiplier,
+                    keyName: 'deck-options-lapse-multiplier',
+                    label: strings.deckOptionsNewInterval,
+                    help: strings.deckOptionsNewIntervalDescription,
+                    revertLabel: strings.deckOptionsAdvancedRevert,
+                    defaultValue: widget.initialDefaultLapseMultiplier
+                        .toString(),
+                    enabled: !_saving && !_optimizing,
+                  ),
+                ],
                 Text(
                   strings.deckOptionsLapsesTitle,
                   style: Theme.of(context).textTheme.titleMedium,

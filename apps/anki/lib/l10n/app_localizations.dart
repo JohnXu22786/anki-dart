@@ -3708,6 +3708,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unknown value ({value})'**
   String deckOptionsUnknownDisplayOrder(int value);
+
+  /// No description provided for @deckOptionsAdvancedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get deckOptionsAdvancedTitle;
+
+  /// No description provided for @deckOptionsAdvancedRevert.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore default advanced setting'**
+  String get deckOptionsAdvancedRevert;
+
+  /// No description provided for @deckOptionsMaximumInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum interval'**
+  String get deckOptionsMaximumInterval;
+
+  /// No description provided for @deckOptionsMaximumIntervalDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'The maximum number of days a review card will wait. When reviews have reached the limit, `Hard`, `Good` and `Easy` will all give the same delay. The shorter you set this, the greater your workload will be.'**
+  String get deckOptionsMaximumIntervalDescription;
+
+  /// No description provided for @deckOptionsMaximumIntervalTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'A maximum interval less than 6 months is not recommended.'**
+  String get deckOptionsMaximumIntervalTooShort;
+
+  /// No description provided for @deckOptionsStartingEase.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting ease'**
+  String get deckOptionsStartingEase;
+
+  /// No description provided for @deckOptionsStartingEaseDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'The ease multiplier new cards start with. By default, the `Good` button on a newly-learned card will delay the next review by 2.5x the previous delay.'**
+  String get deckOptionsStartingEaseDescription;
+
+  /// No description provided for @deckOptionsEasyBonus.
+  ///
+  /// In en, this message translates to:
+  /// **'Easy bonus'**
+  String get deckOptionsEasyBonus;
+
+  /// No description provided for @deckOptionsEasyBonusDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'An extra multiplier that is applied to a review card\'s interval when you rate it `Easy`.'**
+  String get deckOptionsEasyBonusDescription;
+
+  /// No description provided for @deckOptionsIntervalModifier.
+  ///
+  /// In en, this message translates to:
+  /// **'Interval modifier'**
+  String get deckOptionsIntervalModifier;
+
+  /// No description provided for @deckOptionsIntervalModifierDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'This multiplier is applied to all reviews, and minor adjustments can be used to make Anki more conservative or aggressive in its scheduling. Please see the manual before changing this option.'**
+  String get deckOptionsIntervalModifierDescription;
+
+  /// No description provided for @deckOptionsHardInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Hard interval'**
+  String get deckOptionsHardInterval;
+
+  /// No description provided for @deckOptionsHardIntervalDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'The multiplier applied to a review interval when answering `Hard`.'**
+  String get deckOptionsHardIntervalDescription;
+
+  /// No description provided for @deckOptionsNewInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'New interval'**
+  String get deckOptionsNewInterval;
+
+  /// No description provided for @deckOptionsNewIntervalDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'The multiplier applied to a review interval when answering `Again`.'**
+  String get deckOptionsNewIntervalDescription;
 }
 
 class _AppLocalizationsDelegate

@@ -88,6 +88,29 @@ void main() {
     expect(repository.loadCalls, 2);
   });
 
+  testWidgets('Import action explains that the collection service is pending', (
+    tester,
+  ) async {
+    final repository = _DeckRepository([
+      const DeckPickerDeck(id: 1, name: 'Default'),
+    ]);
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Import is unavailable until the collection import service is connected.',
+      ),
+      findsOneWidget,
+    );
+    expect(repository.actions, isEmpty);
+  });
+
   testWidgets(
     'Deck Picker Add Card selects its deck and opens the shared editor',
     (tester) async {
@@ -2105,7 +2128,7 @@ void main() {
     expect(find.text('Deck action could not be completed'), findsOneWidget);
   });
 
-  testWidgets('browsing passes the selected deck without selecting it', (
+  testWidgets('browsing selects the deck before opening the Browser route', (
     tester,
   ) async {
     final repository = _DeckRepository([
@@ -2119,7 +2142,7 @@ void main() {
     await tester.tap(find.text('Browse cards'));
     await tester.pumpAndSettle();
 
-    expect(repository.selected, isEmpty);
+    expect(repository.selected, [8]);
     expect(repository.selectedExact, [Int64(8)]);
     expect(repository.actions, isEmpty);
     expect(browsed, [Int64(8)]);
@@ -2141,6 +2164,7 @@ void main() {
     await tester.tap(find.text('Browse cards'));
     await tester.pumpAndSettle();
 
+    expect(repository.selected, [placeholderId]);
     expect(repository.selectedExact, [exactId]);
     expect(browsed, [exactId]);
   });
@@ -2521,6 +2545,7 @@ class _DeckRepository
 
   @override
   Future<void> selectDeckForBrowse(DeckPickerDeck deck) async {
+    selected.add(deck.id);
     selectedExact.add(deck.exactId ?? Int64(deck.id));
   }
 

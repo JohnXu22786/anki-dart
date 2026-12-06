@@ -1053,6 +1053,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.end,
     children: [
+      _AddAction(label: s.importDeck, onPressed: _showImportUnavailable),
+      const SizedBox(height: 8),
       _AddAction(
         label: s.addSharedDeck,
         onPressed: () => _invoke(widget.repository.createSharedDeck),
@@ -2613,6 +2615,14 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       DeckPickerAction.scheduleReminders,
     DeckPickerAction.deleteDeck,
   ];
+
+  void _showImportUnavailable() {
+    setState(() => _showAddActions = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(AppLocalizations.of(context)!.importUnavailable)),
+    );
+  }
+
   String _actionLabel(DeckPickerAction a, AppLocalizations s) => switch (a) {
     DeckPickerAction.addCard => s.addCard,
     DeckPickerAction.browseCards => s.browseCards,
@@ -2693,13 +2703,18 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     setState(() => _showAddActions = false);
     final repository = widget.repository;
     if (repository is! DeckPickerExactStudyProvider) {
-      await _invoke(() => repository.study(deck.id));
+      await _invoke(() async {
+        await repository.selectDeck(deck.id);
+        await repository.study(deck.id);
+      });
       return;
     }
 
     final studyProvider = repository as DeckPickerExactStudyProvider;
     ReviewerSessionController? session;
     try {
+      await studyProvider.selectStudyDeck(deck);
+      if (!mounted) return;
       session = studyProvider.createReviewSession(deck);
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(

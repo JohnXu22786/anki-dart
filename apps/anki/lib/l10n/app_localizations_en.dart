@@ -963,6 +963,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exportUnsupported => 'This export format is not supported yet.';
 
   @override
+  String get importDeck => 'Import';
+
+  @override
+  String get importUnavailable =>
+      'Import is unavailable until the collection import service is connected.';
+
+  @override
   String get exportReadyTitle => 'Export ready';
 
   @override

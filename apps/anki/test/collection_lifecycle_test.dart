@@ -86,6 +86,32 @@ void main() {
     );
   });
 
+  testWidgets('Deck Picker study selection survives collection reopen', (
+    tester,
+  ) async {
+    var services = _services(directory, store);
+    await tester.pumpWidget(AppRouter(services: services));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Set up Anki'));
+    await tester.pumpAndSettle();
+
+    final storage = services.collections.storage!;
+    final deck = await storage.getOrCreateNormalDeck('Remembered study deck');
+    final repository = services.deckPicker as CollectionDeckPickerRepository;
+    await repository.selectStudyDeck(
+      DeckPickerDeck(id: deck.id.toInt(), exactId: deck.id, name: deck.name),
+    );
+    expect(storage.currentDeckId, deck.id);
+    await services.collections.close();
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    services = _services(directory, store);
+    await tester.pumpWidget(AppRouter(services: services));
+    await tester.pumpAndSettle();
+
+    expect(services.collections.storage!.currentDeckId, deck.id);
+  });
+
   testWidgets('Deck Picker browsing opens the shared Card Browser route', (
     tester,
   ) async {

@@ -567,7 +567,7 @@ void main() {
   );
 
   test(
-    'Deck Picker Browse Cards preserves exact ID without selecting it',
+    'Deck Picker Browse Cards selects and preserves the exact deck ID',
     () async {
       final storage = runtime.storage!;
       final wideDeckId = Int64(9007199254740995);
@@ -580,12 +580,11 @@ void main() {
       );
 
       final repository = CollectionDeckPickerRepository(runtime);
-      final currentDeckId = storage.currentDeckId;
       await repository.selectDeckForBrowse(
         DeckPickerDeck(id: 8, exactId: wideDeckId, name: 'Browser wide ID'),
       );
 
-      expect(storage.currentDeckId, currentDeckId);
+      expect(storage.currentDeckId, wideDeckId);
     },
   );
 

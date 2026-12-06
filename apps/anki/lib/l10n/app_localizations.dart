@@ -1717,6 +1717,18 @@ abstract class AppLocalizations {
   /// **'This export format is not supported yet.'**
   String get exportUnsupported;
 
+  /// No description provided for @importDeck.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get importDeck;
+
+  /// No description provided for @importUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Import is unavailable until the collection import service is connected.'**
+  String get importUnavailable;
+
   /// No description provided for @exportReadyTitle.
   ///
   /// In en, this message translates to:

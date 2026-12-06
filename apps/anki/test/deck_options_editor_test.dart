@@ -65,7 +65,9 @@ void main() {
             onGetIgnoredBeforeCount: (date, search) async {
               countRequests.add((date, search));
               if (search == 'tag:slow') return delayedCount.future;
-              final included = date.endsWith('02')
+              final included = date.endsWith('04')
+                  ? 0
+                  : date.endsWith('02')
                   ? 50
                   : date.endsWith('03')
                   ? 100
@@ -74,7 +76,7 @@ void main() {
                   : 5;
               return IgnoredBeforeCount(
                 included: BigInt.from(included),
-                total: BigInt.from(100),
+                total: BigInt.from(date.endsWith('04') ? 0 : 100),
               );
             },
             onSave: (
@@ -209,6 +211,17 @@ void main() {
     expect(
       tester.widget<Text>(countWarning).style!.color,
       Theme.of(tester.element(countWarning)).colorScheme.primary,
+    );
+    dateController.text = '2020-01-04';
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(
+      tester.widget<Text>(countWarning).data,
+      '(Approximately) 0/0 cards will be used to optimize the FSRS parameters.',
+    );
+    expect(
+      tester.widget<Text>(countWarning).style!.color,
+      Theme.of(tester.element(countWarning)).colorScheme.tertiary,
     );
     expect(
       find.byKey(const ValueKey('deck-options-maximum-review-interval')),

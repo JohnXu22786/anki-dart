@@ -3,7 +3,6 @@
 
 import 'package:anki_backend_models/anki_backend_models.dart';
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as deckProto;
-import 'package:anki_backend_protocol/anki/deck_config.pb.dart' as configProto;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:sqlite3/sqlite3.dart';

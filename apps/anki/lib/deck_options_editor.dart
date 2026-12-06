@@ -3388,7 +3388,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                         style: TextStyle(
                           color: count.included * BigInt.from(10) < count.total
                               ? Theme.of(context).colorScheme.error
-                              : count.included != count.total
+                              : count.included != count.total ||
+                                    count.total == BigInt.zero
                               ? Theme.of(context).colorScheme.tertiary
                               : Theme.of(context).colorScheme.primary,
                         ),

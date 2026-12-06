@@ -5,6 +5,8 @@
 
 import 'dart:async';
 
+import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
+    show DeckConfig_Config_LeechAction;
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
     show
         SimulateFsrsReviewRequest,
@@ -314,6 +316,10 @@ abstract interface class DeckPickerOptionsProvider {
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,
+    List<double>? relearnSteps,
+    int? minimumLapseInterval,
+    int? leechThreshold,
+    DeckConfig_Config_LeechAction? leechAction,
   });
 }
 
@@ -396,6 +402,10 @@ abstract interface class DeckPickerFsrsOptimizationProvider {
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,
+    List<double>? relearnSteps,
+    int? minimumLapseInterval,
+    int? leechThreshold,
+    DeckConfig_Config_LeechAction? leechAction,
     required void Function(FsrsTrainingProgress progress) onProgress,
     required bool Function() shouldAbort,
   });
@@ -1629,6 +1639,15 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           initialDefaultBuryReviews: limits.defaultBuryReviews,
           initialDefaultBuryInterdayLearning:
               limits.defaultBuryInterdayLearning,
+          initialRelearnSteps: limits.relearnSteps,
+          initialDefaultRelearnSteps: limits.defaultRelearnSteps,
+          initialMinimumLapseInterval: limits.minimumLapseInterval,
+          initialDefaultMinimumLapseInterval:
+              limits.defaultMinimumLapseInterval,
+          initialLeechThreshold: limits.leechThreshold,
+          initialDefaultLeechThreshold: limits.defaultLeechThreshold,
+          initialLeechAction: limits.leechAction,
+          initialDefaultLeechAction: limits.defaultLeechAction,
           initialFsrsEnabled: limits.fsrsEnabled,
           onSimulateFsrsReview:
               widget.repository is DeckPickerFsrsSimulationProvider
@@ -1676,6 +1695,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 buryNew,
                 buryReviews,
                 buryInterdayLearning,
+                relearnSteps,
+                minimumLapseInterval,
+                leechThreshold,
+                leechAction,
               }) async {
                 try {
                   await provider.saveDeckOptions(
@@ -1698,6 +1721,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                     buryNew: buryNew,
                     buryReviews: buryReviews,
                     buryInterdayLearning: buryInterdayLearning,
+                    relearnSteps: relearnSteps,
+                    minimumLapseInterval: minimumLapseInterval,
+                    leechThreshold: leechThreshold,
+                    leechAction: leechAction,
                   );
                 } on Object {
                   // Storage may commit before a platform flush fails.
@@ -1724,6 +1751,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                   buryNew,
                   buryReviews,
                   buryInterdayLearning,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
                   required onProgress,
                   required shouldAbort,
                 }) async {
@@ -1751,6 +1782,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                           buryNew: buryNew,
                           buryReviews: buryReviews,
                           buryInterdayLearning: buryInterdayLearning,
+                          relearnSteps: relearnSteps,
+                          minimumLapseInterval: minimumLapseInterval,
+                          leechThreshold: leechThreshold,
+                          leechAction: leechAction,
                           onProgress: onProgress,
                           shouldAbort: shouldAbort,
                         );

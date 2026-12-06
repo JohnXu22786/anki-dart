@@ -4,6 +4,8 @@
  */
 
 import 'package:anki_backend_protocol/anki/decks.pb.dart';
+import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
+    show DeckConfig_Config_LeechAction;
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
     show
         SimulateFsrsReviewRequest,
@@ -625,6 +627,20 @@ final class CollectionDeckPickerRepository
       defaultBuryNew: defaults.buryNew,
       defaultBuryReviews: defaults.buryReviews,
       defaultBuryInterdayLearning: defaults.buryInterdayLearning,
+      relearnSteps: List<double>.of(config.inner.relearnSteps),
+      defaultRelearnSteps: List<double>.of(defaults.relearnSteps),
+      minimumLapseInterval: config.inner.hasMinimumLapseInterval()
+          ? config.inner.minimumLapseInterval
+          : defaults.minimumLapseInterval,
+      defaultMinimumLapseInterval: defaults.minimumLapseInterval,
+      leechThreshold: config.inner.hasLeechThreshold()
+          ? config.inner.leechThreshold
+          : defaults.leechThreshold,
+      defaultLeechThreshold: defaults.leechThreshold,
+      leechAction: config.inner.hasLeechAction()
+          ? config.inner.leechAction
+          : defaults.leechAction,
+      defaultLeechAction: defaults.leechAction,
       deckDesiredRetention: normal.hasDesiredRetention()
           ? normal.desiredRetention
           : null,
@@ -824,6 +840,10 @@ final class CollectionDeckPickerRepository
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,
+    List<double>? relearnSteps,
+    int? minimumLapseInterval,
+    int? leechThreshold,
+    DeckConfig_Config_LeechAction? leechAction,
     required void Function(FsrsTrainingProgress progress) onProgress,
     required bool Function() shouldAbort,
   }) async {
@@ -853,6 +873,10 @@ final class CollectionDeckPickerRepository
       buryNew: buryNew,
       buryReviews: buryReviews,
       buryInterdayLearning: buryInterdayLearning,
+      relearnSteps: relearnSteps,
+      minimumLapseInterval: minimumLapseInterval,
+      leechThreshold: leechThreshold,
+      leechAction: leechAction,
       onProgress: onProgress,
       shouldAbort: shouldAbort,
     );
@@ -878,6 +902,10 @@ final class CollectionDeckPickerRepository
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,
+    List<double>? relearnSteps,
+    int? minimumLapseInterval,
+    int? leechThreshold,
+    DeckConfig_Config_LeechAction? leechAction,
   }) => _storage.updateDeckOptions(
     deck.exactId ?? Int64(deck.id),
     newPerDay: newPerDay,
@@ -901,6 +929,10 @@ final class CollectionDeckPickerRepository
     buryNew: buryNew,
     buryReviews: buryReviews,
     buryInterdayLearning: buryInterdayLearning,
+    relearnSteps: relearnSteps,
+    minimumLapseInterval: minimumLapseInterval,
+    leechThreshold: leechThreshold,
+    leechAction: leechAction,
   );
 
   @override

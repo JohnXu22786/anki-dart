@@ -739,6 +739,10 @@ final class _DeckOptionsOptimizationDraft {
     this.buryNew,
     this.buryReviews,
     this.buryInterdayLearning,
+    this.relearnSteps,
+    this.minimumLapseInterval,
+    this.leechThreshold,
+    this.leechAction,
   });
 
   final int newPerDay;
@@ -762,6 +766,10 @@ final class _DeckOptionsOptimizationDraft {
   final bool? buryNew;
   final bool? buryReviews;
   final bool? buryInterdayLearning;
+  final List<double>? relearnSteps;
+  final int? minimumLapseInterval;
+  final int? leechThreshold;
+  final protoConfig.DeckConfig_Config_LeechAction? leechAction;
 }
 
 final class CollectionSqliteStorage
@@ -3026,6 +3034,10 @@ GROUP BY deck_id
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,
+    List<double>? relearnSteps,
+    int? minimumLapseInterval,
+    int? leechThreshold,
+    protoConfig.DeckConfig_Config_LeechAction? leechAction,
     DateTime? now,
     FsrsTrainingAbortCallback? shouldAbort,
     FsrsTrainingProgressCallback? onProgress,
@@ -3057,6 +3069,10 @@ GROUP BY deck_id
         buryNew: buryNew,
         buryReviews: buryReviews,
         buryInterdayLearning: buryInterdayLearning,
+        relearnSteps: relearnSteps,
+        minimumLapseInterval: minimumLapseInterval,
+        leechThreshold: leechThreshold,
+        leechAction: leechAction,
       ),
     );
   }
@@ -3146,6 +3162,9 @@ GROUP BY deck_id
               ?.map(_toDeckConfigFloat)
               .toList(growable: false);
           final storedLearnSteps = options.learnSteps?.toList(growable: false);
+          final storedRelearnSteps = options.relearnSteps?.toList(
+            growable: false,
+          );
           final storedGraduatingGood = options.graduatingIntervalGood;
           final storedGraduatingEasy = options.graduatingIntervalEasy;
           if ((storedGraduatingGood != null &&
@@ -3159,6 +3178,26 @@ GROUP BY deck_id
           if (storedLearnSteps != null &&
               storedLearnSteps.any((step) => !step.isFinite || step < 0)) {
             throw ArgumentError.value(options.learnSteps, 'learnSteps');
+          }
+          if (storedRelearnSteps != null &&
+              storedRelearnSteps.any((step) => !step.isFinite || step < 0)) {
+            throw ArgumentError.value(options.relearnSteps, 'relearnSteps');
+          }
+          if ((options.minimumLapseInterval != null &&
+                  (options.minimumLapseInterval! < 1 ||
+                      options.minimumLapseInterval! > 9999)) ||
+              (options.leechThreshold != null &&
+                  (options.leechThreshold! < 1 ||
+                      options.leechThreshold! > 9999))) {
+            throw ArgumentError(
+              'lapse intervals and leech thresholds must be between 1 and 9999',
+            );
+          }
+          if (options.leechAction != null &&
+              !protoConfig.DeckConfig_Config_LeechAction.values.contains(
+                options.leechAction,
+              )) {
+            throw ArgumentError.value(options.leechAction, 'leechAction');
           }
           final storedInsertOrder = options.newCardInsertOrder == null
               ? null
@@ -3222,6 +3261,9 @@ GROUP BY deck_id
           final learnStepsChanged =
               storedLearnSteps != null &&
               !_sameDoubleList(current.learnSteps, storedLearnSteps);
+          final relearnStepsChanged =
+              storedRelearnSteps != null &&
+              !_sameDoubleList(current.relearnSteps, storedRelearnSteps);
           final insertOrderChanged =
               storedInsertOrder != null &&
               (current.newCardInsertOrder != storedInsertOrder ||
@@ -3253,6 +3295,21 @@ GROUP BY deck_id
                           ? current.buryInterdayLearning
                           : defaults.buryInterdayLearning) !=
                       options.buryInterdayLearning);
+          final lapseOptionsChanged =
+              relearnStepsChanged ||
+              (options.minimumLapseInterval != null &&
+                  current.minimumLapseInterval !=
+                      options.minimumLapseInterval) ||
+              (options.leechThreshold != null &&
+                  (current.hasLeechThreshold()
+                          ? current.leechThreshold
+                          : defaults.leechThreshold) !=
+                      options.leechThreshold) ||
+              (options.leechAction != null &&
+                  (current.hasLeechAction()
+                          ? current.leechAction
+                          : defaults.leechAction) !=
+                      options.leechAction);
           final currentQuestion = current.hasQuestionAction()
               ? current.questionAction
               : defaults.questionAction;
@@ -3281,6 +3338,7 @@ GROUP BY deck_id
               insertOrderChanged ||
               graduatingIntervalChanged ||
               buryOptionsChanged ||
+              lapseOptionsChanged ||
               (storedRetention != null &&
                   current.desiredRetention != storedRetention) ||
               (options.fsrsParamSearch != null &&
@@ -3305,6 +3363,20 @@ GROUP BY deck_id
             updatedInner.learnSteps
               ..clear()
               ..addAll(storedLearnSteps);
+          }
+          if (storedRelearnSteps != null) {
+            updatedInner.relearnSteps
+              ..clear()
+              ..addAll(storedRelearnSteps);
+          }
+          if (options.minimumLapseInterval != null) {
+            updatedInner.minimumLapseInterval = options.minimumLapseInterval!;
+          }
+          if (options.leechThreshold != null) {
+            updatedInner.leechThreshold = options.leechThreshold!;
+          }
+          if (options.leechAction != null) {
+            updatedInner.leechAction = options.leechAction!;
           }
           if (storedInsertOrder != null) {
             updatedInner.unknownFields.clearField(20);
@@ -6170,6 +6242,10 @@ GROUP BY did
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,
+    List<double>? relearnSteps,
+    int? minimumLapseInterval,
+    int? leechThreshold,
+    protoConfig.DeckConfig_Config_LeechAction? leechAction,
   }) async {
     _validateDailyLimit('newPerDay', newPerDay);
     _validateDailyLimit('reviewsPerDay', reviewsPerDay);
@@ -6182,6 +6258,7 @@ GROUP BY did
         ?.map(_toDeckConfigFloat)
         .toList();
     final storedLearnSteps = learnSteps?.toList(growable: false);
+    final storedRelearnSteps = relearnSteps?.toList(growable: false);
     if ((graduatingIntervalGood != null &&
             (graduatingIntervalGood < 0 || graduatingIntervalGood > 9999)) ||
         (graduatingIntervalEasy != null &&
@@ -6192,6 +6269,18 @@ GROUP BY did
         storedLearnSteps.any((step) => !step.isFinite || step < 0)) {
       throw ArgumentError.value(learnSteps, 'learnSteps');
     }
+    if (storedRelearnSteps != null &&
+        storedRelearnSteps.any((step) => !step.isFinite || step < 0)) {
+      throw ArgumentError.value(relearnSteps, 'relearnSteps');
+    }
+    if ((minimumLapseInterval != null &&
+            (minimumLapseInterval < 1 || minimumLapseInterval > 9999)) ||
+        (leechThreshold != null &&
+            (leechThreshold < 1 || leechThreshold > 9999))) {
+      throw ArgumentError(
+        'lapse intervals and leech thresholds must be between 1 and 9999',
+      );
+    }
     final storedInsertOrder = newCardInsertOrder == null
         ? null
         : protoConfig.DeckConfig_Config_NewCardInsertOrder.valueOf(
@@ -6199,6 +6288,12 @@ GROUP BY did
           );
     if (newCardInsertOrder != null && storedInsertOrder == null) {
       throw ArgumentError.value(newCardInsertOrder, 'newCardInsertOrder');
+    }
+    if (leechAction != null &&
+        !protoConfig.DeckConfig_Config_LeechAction.values.contains(
+          leechAction,
+        )) {
+      throw ArgumentError.value(leechAction, 'leechAction');
     }
     if (storedEasyDays != null &&
         (storedEasyDays.length != 7 ||
@@ -6263,6 +6358,9 @@ GROUP BY did
     final learnStepsChanged =
         storedLearnSteps != null &&
         !_sameDoubleList(current.learnSteps, storedLearnSteps);
+    final relearnStepsChanged =
+        storedRelearnSteps != null &&
+        !_sameDoubleList(current.relearnSteps, storedRelearnSteps);
     final insertOrderChanged =
         storedInsertOrder != null &&
         (current.newCardInsertOrder != storedInsertOrder ||
@@ -6302,6 +6400,7 @@ GROUP BY did
         currentWaitForAudio != waitForAudio ||
         easyDaysConfigChanged ||
         learnStepsChanged ||
+        relearnStepsChanged ||
         insertOrderChanged ||
         (!fsrsEnabled &&
             ((graduatingIntervalGood != null &&
@@ -6327,6 +6426,18 @@ GROUP BY did
                     ? current.buryInterdayLearning
                     : defaults.buryInterdayLearning) !=
                 buryInterdayLearning) ||
+        (minimumLapseInterval != null &&
+            current.minimumLapseInterval != minimumLapseInterval) ||
+        (leechThreshold != null &&
+            (current.hasLeechThreshold()
+                    ? current.leechThreshold
+                    : defaults.leechThreshold) !=
+                leechThreshold) ||
+        (leechAction != null &&
+            (current.hasLeechAction()
+                    ? current.leechAction
+                    : defaults.leechAction) !=
+                leechAction) ||
         (storedDesiredRetention != null &&
             current.desiredRetention != storedDesiredRetention) ||
         (fsrsParamSearch != null && current.paramSearch != fsrsParamSearch) ||
@@ -6370,6 +6481,16 @@ GROUP BY did
         ..clear()
         ..addAll(storedLearnSteps);
     }
+    if (storedRelearnSteps != null) {
+      updatedInner.relearnSteps
+        ..clear()
+        ..addAll(storedRelearnSteps);
+    }
+    if (minimumLapseInterval != null) {
+      updatedInner.minimumLapseInterval = minimumLapseInterval;
+    }
+    if (leechThreshold != null) updatedInner.leechThreshold = leechThreshold;
+    if (leechAction != null) updatedInner.leechAction = leechAction;
     if (storedInsertOrder != null) {
       updatedInner.unknownFields.clearField(20);
       updatedInner.newCardInsertOrder = storedInsertOrder;

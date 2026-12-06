@@ -78,6 +78,10 @@ void main() {
             buryNew,
             buryReviews,
             buryInterdayLearning,
+            relearnSteps,
+            minimumLapseInterval,
+            leechThreshold,
+            leechAction,
           }) async {},
           onEvaluateFsrsParametersLegacy: ({
             required search,
@@ -133,6 +137,10 @@ void main() {
               buryNew,
               buryReviews,
               buryInterdayLearning,
+              relearnSteps,
+              minimumLapseInterval,
+              leechThreshold,
+              leechAction,
             }) async {},
             onComputeFsrsParameters:
                 ({required onProgress, required shouldAbort}) async =>
@@ -235,6 +243,10 @@ void main() {
             buryNew,
             buryReviews,
             buryInterdayLearning,
+            relearnSteps,
+            minimumLapseInterval,
+            leechThreshold,
+            leechAction,
           }) async {},
           onEvaluateFsrsParametersLegacy:
               ({
@@ -289,6 +301,10 @@ void main() {
             buryNew,
             buryReviews,
             buryInterdayLearning,
+            relearnSteps,
+            minimumLapseInterval,
+            leechThreshold,
+            leechAction,
           }) async {},
           onEvaluateFsrsParametersLegacy:
               ({
@@ -354,6 +370,10 @@ void main() {
               buryNew,
               buryReviews,
               buryInterdayLearning,
+              relearnSteps,
+              minimumLapseInterval,
+              leechThreshold,
+              leechAction,
             }) async {},
             onEvaluateFsrsParametersLegacy:
                 ({

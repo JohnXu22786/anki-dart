@@ -519,6 +519,42 @@ class AppLocalizationsEn extends AppLocalizations {
       'With FSRS enabled, learning steps of one day or longer are not recommended.';
 
   @override
+  String get deckOptionsLapsesTitle => 'Lapses';
+
+  @override
+  String get deckOptionsRelearningSteps => 'Relearning steps';
+
+  @override
+  String get deckOptionsMinimumLapseInterval => 'Minimum interval';
+
+  @override
+  String get deckOptionsLeechThreshold => 'Leech threshold';
+
+  @override
+  String get deckOptionsLeechAction => 'Leech action';
+
+  @override
+  String get deckOptionsLeechSuspendCard => 'Suspend Card';
+
+  @override
+  String get deckOptionsLeechTagOnly => 'Tag Only';
+
+  @override
+  String get deckOptionsLapseSettingsRevert => 'Restore default lapse settings';
+
+  @override
+  String get deckOptionsRelearningStepsTooLargeForFsrs =>
+      'When FSRS is enabled, steps of 1 day or more are not recommended.';
+
+  @override
+  String get deckOptionsRelearningStepsInvalid =>
+      'Enter relearning steps as numbers with optional s, m, h, or d suffixes.';
+
+  @override
+  String get deckOptionsRelearningStepsAboveMinimumInterval =>
+      'The minimum lapse interval should be at least as long as your final relearning step.';
+
+  @override
   String get deckOptionsNewCardOrderTitle => 'New-card insertion order';
 
   @override

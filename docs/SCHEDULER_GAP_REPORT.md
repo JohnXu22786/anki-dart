@@ -2444,3 +2444,30 @@ and `packages/anki_collection_sqlite/SOURCE.sha256`. Anki Core is
 AGPL-3.0-or-later; attribution is recorded in `apps/anki/NOTICE.md` and
 `packages/anki_collection_sqlite/NOTICE.md`. The Flutter UI copy and storage
 adapter are independently authored.
+
+### Unit 262 — shared-preset lapse settings
+
+The shared Deck Options editor now edits relearning steps, the SM-2 minimum
+lapse interval, leech threshold, and leech action on the selected preset.
+Relearning steps use the existing Core-compatible step conversion and revert
+behavior; their FSRS one-day warning uses the inclusive boundary. The minimum
+interval is hidden under FSRS and remains untouched by unrelated saves. In
+SM-2 mode it uses the Core minimum of one and warns when the final relearning
+step exceeds it. Leech threshold uses the Core minimum of one and default of
+eight; leech actions provide Tag Only and Suspend Card.
+
+Changed lapse fields flow through ordinary Save and Save-and-Optimize into the
+existing atomic undoable selected-preset operation. Unrelated config settings
+and other presets are preserved. Dirty detection and discard guards include
+these drafts. Focused tests cover defaults/revert, warnings, validation, hidden
+FSRS preservation, selected-preset load/save, undo/redo, optimize, and rollback.
+
+Core behavior was audited at pinned commit
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Exact hashes for
+`LapseOptions.svelte`, `choices.ts`, `DeckOptionsPage.svelte`,
+`proto/anki/deck_config.proto`, and `rslib/src/deckconfig/mod.rs` are recorded
+in `apps/anki/ANKI_CORE_SOURCE.sha256` and
+`packages/anki_collection_sqlite/SOURCE.sha256`. Anki Core is
+AGPL-3.0-or-later; attribution is in `apps/anki/NOTICE.md` and
+`packages/anki_collection_sqlite/NOTICE.md`. Flutter UI copy and storage
+adaptations are independently authored.

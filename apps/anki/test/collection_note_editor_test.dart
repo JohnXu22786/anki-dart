@@ -17,6 +17,7 @@ import 'package:anki_app/deck_options_editor.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_backend_models/anki_backend_models.dart';
 import 'package:anki_backend_protocol/anki/notetypes.pb.dart' as notetype_proto;
+import 'package:anki_backend_protocol/anki/deck_config.pb.dart' as config_proto;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
 import 'package:anki_dart/anki_dart.dart';
@@ -1876,6 +1877,34 @@ UPDATE fields SET name = 'Text' WHERE ntid = ${cloze.id.value} AND ord = 0;
   );
 
   test(
+    'selected preset uses Core minimum lapse interval default when unset',
+    () async {
+      final storage = runtime.storage!;
+      final configId = Int64.parseInt('9007199254740998');
+      final deckId = Int64.parseInt('9007199254740999');
+      final config = DeckConfig.defaults()..inner.clearMinimumLapseInterval();
+      storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
+        DeckConfig(id: configId, name: 'Unset minimum', inner: config.inner),
+      );
+      storage.decks.addOrUpdateDeckWithExistingId(
+        Deck(
+          id: deckId,
+          name: 'Unset minimum deck',
+          kind: NormalDeckKind(deck_proto.Deck_Normal(configId: configId)),
+        ),
+      );
+
+      final loaded = await CollectionDeckPickerRepository(runtime)
+          .loadDeckOptions(
+            DeckPickerDeck(id: 7, exactId: deckId, name: 'Unset minimum deck'),
+          );
+
+      expect(loaded.minimumLapseInterval, 1);
+      expect(loaded.defaultMinimumLapseInterval, 1);
+    },
+  );
+
+  test(
     'selected preset sibling bury save preserves identity and supports undo',
     () async {
       final storage = runtime.storage!;
@@ -1883,6 +1912,12 @@ UPDATE fields SET name = 'Text' WHERE ntid = ${cloze.id.value} AND ord = 0;
       final configId = Int64.parseInt('9007199254740997');
       final config = DeckConfig.defaults()
         ..inner.buryNew = true
+        ..inner.relearnSteps.clear()
+        ..inner.relearnSteps.addAll([12])
+        ..inner.minimumLapseInterval = 17
+        ..inner.leechThreshold = 4
+        ..inner.leechAction =
+            config_proto.DeckConfig_Config_LeechAction.LEECH_ACTION_TAG_ONLY
         ..inner.paramSearch = 'tag:preserve'
         ..inner.clearGraduatingIntervalGood()
         ..inner.clearGraduatingIntervalEasy();
@@ -1916,6 +1951,20 @@ UPDATE fields SET name = 'Text' WHERE ntid = ${cloze.id.value} AND ord = 0;
       expect(loaded.buryNew, isTrue);
       expect(loaded.buryReviews, isFalse);
       expect(loaded.buryInterdayLearning, isFalse);
+      expect(loaded.relearnSteps, [12]);
+      expect(loaded.defaultRelearnSteps, [10]);
+      expect(loaded.minimumLapseInterval, 17);
+      expect(loaded.defaultMinimumLapseInterval, 1);
+      expect(loaded.leechThreshold, 4);
+      expect(loaded.defaultLeechThreshold, 8);
+      expect(
+        loaded.leechAction,
+        config_proto.DeckConfig_Config_LeechAction.LEECH_ACTION_TAG_ONLY,
+      );
+      expect(
+        loaded.defaultLeechAction,
+        config_proto.DeckConfig_Config_LeechAction.LEECH_ACTION_TAG_ONLY,
+      );
       final selectedPresetBefore = storage.deckConfigs
           .getDeckConfig(configId)!
           .inner
@@ -1936,6 +1985,11 @@ UPDATE fields SET name = 'Text' WHERE ntid = ${cloze.id.value} AND ord = 0;
         buryNew: false,
         buryReviews: true,
         buryInterdayLearning: true,
+        relearnSteps: const [5, 30],
+        minimumLapseInterval: 20,
+        leechThreshold: 9,
+        leechAction:
+            config_proto.DeckConfig_Config_LeechAction.LEECH_ACTION_SUSPEND,
       );
       final saved = storage.deckConfigs.getDeckConfig(configId)!;
       expect(saved.id, configId);
@@ -1952,6 +2006,13 @@ UPDATE fields SET name = 'Text' WHERE ntid = ${cloze.id.value} AND ord = 0;
       expect(saved.inner.buryNew, isFalse);
       expect(saved.inner.buryReviews, isTrue);
       expect(saved.inner.buryInterdayLearning, isTrue);
+      expect(saved.inner.relearnSteps, [5, 30]);
+      expect(saved.inner.minimumLapseInterval, 20);
+      expect(saved.inner.leechThreshold, 9);
+      expect(
+        saved.inner.leechAction,
+        config_proto.DeckConfig_Config_LeechAction.LEECH_ACTION_SUSPEND,
+      );
       expect(saved.inner.paramSearch, 'tag:preserve');
       await storage.undoLastCollectionOperation();
       expect(

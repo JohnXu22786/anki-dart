@@ -985,6 +985,72 @@ abstract class AppLocalizations {
   /// **'With FSRS enabled, learning steps of one day or longer are not recommended.'**
   String get deckOptionsLearningStepsTooLargeForFsrs;
 
+  /// No description provided for @deckOptionsLapsesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lapses'**
+  String get deckOptionsLapsesTitle;
+
+  /// No description provided for @deckOptionsRelearningSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Relearning steps'**
+  String get deckOptionsRelearningSteps;
+
+  /// No description provided for @deckOptionsMinimumLapseInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum interval'**
+  String get deckOptionsMinimumLapseInterval;
+
+  /// No description provided for @deckOptionsLeechThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'Leech threshold'**
+  String get deckOptionsLeechThreshold;
+
+  /// No description provided for @deckOptionsLeechAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Leech action'**
+  String get deckOptionsLeechAction;
+
+  /// No description provided for @deckOptionsLeechSuspendCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspend Card'**
+  String get deckOptionsLeechSuspendCard;
+
+  /// No description provided for @deckOptionsLeechTagOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag Only'**
+  String get deckOptionsLeechTagOnly;
+
+  /// No description provided for @deckOptionsLapseSettingsRevert.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore default lapse settings'**
+  String get deckOptionsLapseSettingsRevert;
+
+  /// No description provided for @deckOptionsRelearningStepsTooLargeForFsrs.
+  ///
+  /// In en, this message translates to:
+  /// **'When FSRS is enabled, steps of 1 day or more are not recommended.'**
+  String get deckOptionsRelearningStepsTooLargeForFsrs;
+
+  /// No description provided for @deckOptionsRelearningStepsInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter relearning steps as numbers with optional s, m, h, or d suffixes.'**
+  String get deckOptionsRelearningStepsInvalid;
+
+  /// No description provided for @deckOptionsRelearningStepsAboveMinimumInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'The minimum lapse interval should be at least as long as your final relearning step.'**
+  String get deckOptionsRelearningStepsAboveMinimumInterval;
+
   /// No description provided for @deckOptionsNewCardOrderTitle.
   ///
   /// In en, this message translates to:

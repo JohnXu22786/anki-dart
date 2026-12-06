@@ -8,6 +8,8 @@ import 'dart:async';
 import 'package:anki_dart/anki_dart.dart' show AnswerAction, QuestionAction;
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
     show SimulateFsrsReviewRequest;
+import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
+    show DeckConfig_Config_LeechAction;
 import 'package:anki_backend_models/anki_backend_models.dart'
     show
         FsrsEvaluationNotEnoughData,
@@ -52,6 +54,15 @@ final class DeckOptionsValues {
     this.defaultBuryNew = false,
     this.defaultBuryReviews = false,
     this.defaultBuryInterdayLearning = false,
+    this.relearnSteps = const [10],
+    this.defaultRelearnSteps = const [10],
+    this.minimumLapseInterval = 1,
+    this.defaultMinimumLapseInterval = 1,
+    this.leechThreshold = 8,
+    this.defaultLeechThreshold = 8,
+    this.leechAction = DeckConfig_Config_LeechAction.LEECH_ACTION_TAG_ONLY,
+    this.defaultLeechAction =
+        DeckConfig_Config_LeechAction.LEECH_ACTION_TAG_ONLY,
   });
 
   final int newPerDay;
@@ -79,6 +90,14 @@ final class DeckOptionsValues {
   final bool defaultBuryNew;
   final bool defaultBuryReviews;
   final bool defaultBuryInterdayLearning;
+  final List<double> relearnSteps;
+  final List<double> defaultRelearnSteps;
+  final int minimumLapseInterval;
+  final int defaultMinimumLapseInterval;
+  final int leechThreshold;
+  final int defaultLeechThreshold;
+  final DeckConfig_Config_LeechAction leechAction;
+  final DeckConfig_Config_LeechAction defaultLeechAction;
 }
 
 final class DeckAutoAdvanceOptions {
@@ -115,6 +134,10 @@ typedef DeckOptionsSaveAndOptimize = Future<void> Function(
   bool? buryNew,
   bool? buryReviews,
   bool? buryInterdayLearning,
+  List<double>? relearnSteps,
+  int? minimumLapseInterval,
+  int? leechThreshold,
+  DeckConfig_Config_LeechAction? leechAction,
   required void Function(FsrsTrainingProgress progress) onProgress,
   required bool Function() shouldAbort,
 });
@@ -157,6 +180,16 @@ final class DeckOptionsEditor extends StatefulWidget {
     this.initialDefaultBuryNew = false,
     this.initialDefaultBuryReviews = false,
     this.initialDefaultBuryInterdayLearning = false,
+    this.initialRelearnSteps = const [10],
+    this.initialDefaultRelearnSteps = const [10],
+    this.initialMinimumLapseInterval = 1,
+    this.initialDefaultMinimumLapseInterval = 1,
+    this.initialLeechThreshold = 8,
+    this.initialDefaultLeechThreshold = 8,
+    this.initialLeechAction =
+        DeckConfig_Config_LeechAction.LEECH_ACTION_TAG_ONLY,
+    this.initialDefaultLeechAction =
+        DeckConfig_Config_LeechAction.LEECH_ACTION_TAG_ONLY,
     this.onFsrsHealthCheckChanged,
     this.fsrsSimulatorRequest,
     this.onSimulateFsrsReview,
@@ -187,6 +220,10 @@ final class DeckOptionsEditor extends StatefulWidget {
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,
+    List<double>? relearnSteps,
+    int? minimumLapseInterval,
+    int? leechThreshold,
+    DeckConfig_Config_LeechAction? leechAction,
   })
   onSave;
   final DeckOptionsSaveAndOptimize? onSaveAndOptimize;
@@ -233,6 +270,14 @@ final class DeckOptionsEditor extends StatefulWidget {
   final bool initialDefaultBuryNew;
   final bool initialDefaultBuryReviews;
   final bool initialDefaultBuryInterdayLearning;
+  final List<double> initialRelearnSteps;
+  final List<double> initialDefaultRelearnSteps;
+  final int initialMinimumLapseInterval;
+  final int initialDefaultMinimumLapseInterval;
+  final int initialLeechThreshold;
+  final int initialDefaultLeechThreshold;
+  final DeckConfig_Config_LeechAction initialLeechAction;
+  final DeckConfig_Config_LeechAction initialDefaultLeechAction;
   final Future<void> Function(bool enabled)? onFsrsHealthCheckChanged;
   final SimulateFsrsReviewRequest? fsrsSimulatorRequest;
   final FsrsReviewSimulator? onSimulateFsrsReview;
@@ -274,6 +319,21 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   late bool _savedBuryNew = _buryNew;
   late bool _savedBuryReviews = _buryReviews;
   late bool _savedBuryInterdayLearning = _buryInterdayLearning;
+  late final TextEditingController _relearningSteps = TextEditingController(
+    text: stepsToString(widget.initialRelearnSteps),
+  );
+  late String _savedRelearningSteps = _relearningSteps.text;
+  late final TextEditingController _minimumLapseInterval =
+      TextEditingController(
+        text: widget.initialMinimumLapseInterval.toString(),
+      );
+  late int _savedMinimumLapseInterval = widget.initialMinimumLapseInterval;
+  late final TextEditingController _leechThreshold = TextEditingController(
+    text: widget.initialLeechThreshold.toString(),
+  );
+  late int _savedLeechThreshold = widget.initialLeechThreshold;
+  late DeckConfig_Config_LeechAction _leechAction = widget.initialLeechAction;
+  late DeckConfig_Config_LeechAction _savedLeechAction = _leechAction;
   late final TextEditingController _questionSeconds = TextEditingController(
     text: _formatSeconds(widget.initialAutoAdvance.secondsToShowQuestion),
   );
@@ -488,7 +548,27 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       _newCardInsertOrder != _savedNewCardInsertOrder ||
       _buryNew != _savedBuryNew ||
       _buryReviews != _savedBuryReviews ||
-      _buryInterdayLearning != _savedBuryInterdayLearning;
+      _buryInterdayLearning != _savedBuryInterdayLearning ||
+      _relearningSteps.text != _savedRelearningSteps ||
+      (!widget.initialFsrsEnabled &&
+          int.tryParse(_minimumLapseInterval.text) !=
+              _savedMinimumLapseInterval) ||
+      int.tryParse(_leechThreshold.text) != _savedLeechThreshold ||
+      _leechAction != _savedLeechAction;
+
+  double get _lastRelearningStepDays {
+    final steps = stringToSteps(_relearningSteps.text);
+    return steps.isEmpty ? 0 : steps.last / 60 / 24;
+  }
+
+  bool get _relearningStepsInputValid {
+    final value = _relearningSteps.text.trim();
+    return value.isEmpty ||
+        value
+            .split(' ')
+            .where((step) => step.isNotEmpty)
+            .every((step) => RegExp(r'^\d+[smhd]?$').hasMatch(step));
+  }
 
   static bool _sameEasyDays(List<double> a, List<double> b) =>
       a.length == b.length &&
@@ -609,6 +689,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     _learningSteps.addListener(_inputChanged);
     _graduatingIntervalGood.addListener(_inputChanged);
     _graduatingIntervalEasy.addListener(_inputChanged);
+    _relearningSteps.addListener(_inputChanged);
+    _minimumLapseInterval.addListener(_inputChanged);
+    _leechThreshold.addListener(_inputChanged);
     _reviewLimit.addListener(_inputChanged);
     _questionSeconds.addListener(_inputChanged);
     _answerSeconds.addListener(_inputChanged);
@@ -786,6 +869,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     _learningSteps.dispose();
     _graduatingIntervalGood.dispose();
     _graduatingIntervalEasy.dispose();
+    _relearningSteps.dispose();
+    _minimumLapseInterval.dispose();
+    _leechThreshold.dispose();
     _reviewLimit.dispose();
     _questionSeconds.dispose();
     _answerSeconds.dispose();
@@ -853,6 +939,14 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
 
   Future<void> _save({bool optimize = false}) async {
     if (_evaluatingLegacyParameters) return;
+    if (!_relearningStepsInputValid) {
+      setState(
+        () =>
+            _error = AppLocalizations.of(context)!
+                .deckOptionsRelearningStepsInvalid,
+      );
+      return;
+    }
     final savingFsrsParameters = _hasFsrsParameterDraft;
     final savingFsrsParamSearch =
         _fsrsParamSearch.text != _savedFsrsParamSearch;
@@ -892,6 +986,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     final reviewsPerDay = int.tryParse(_reviewLimit.text);
     final graduatingIntervalGood = int.tryParse(_graduatingIntervalGood.text);
     final graduatingIntervalEasy = int.tryParse(_graduatingIntervalEasy.text);
+    final minimumLapseInterval = int.tryParse(_minimumLapseInterval.text);
+    final leechThreshold = int.tryParse(_leechThreshold.text);
     final secondsToShowQuestion = double.tryParse(_questionSeconds.text);
     final secondsToShowAnswer = double.tryParse(_answerSeconds.text);
     if (newPerDay == null ||
@@ -908,7 +1004,15 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                 (graduatingIntervalEasy != _savedGraduatingIntervalEasy &&
                     (graduatingIntervalEasy == null ||
                         graduatingIntervalEasy < 0 ||
-                        graduatingIntervalEasy > 9999)))) ||
+                        graduatingIntervalEasy > 9999)) ||
+                (minimumLapseInterval != _savedMinimumLapseInterval &&
+                    (minimumLapseInterval == null ||
+                        minimumLapseInterval < 1 ||
+                        minimumLapseInterval > 9999)))) ||
+        (leechThreshold != _savedLeechThreshold &&
+            (leechThreshold == null ||
+                leechThreshold < 1 ||
+                leechThreshold > 9999)) ||
         secondsToShowQuestion == null ||
         !secondsToShowQuestion.isFinite ||
         !_normalizeSeconds(secondsToShowQuestion).isFinite ||
@@ -975,6 +1079,18 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
               _buryInterdayLearning != _savedBuryInterdayLearning
               ? _buryInterdayLearning
               : null,
+          relearnSteps: _relearningSteps.text == _savedRelearningSteps
+              ? null
+              : stringToSteps(_relearningSteps.text),
+          minimumLapseInterval:
+              !widget.initialFsrsEnabled &&
+                  minimumLapseInterval != _savedMinimumLapseInterval
+              ? minimumLapseInterval
+              : null,
+          leechThreshold: leechThreshold != _savedLeechThreshold
+              ? leechThreshold
+              : null,
+          leechAction: _leechAction != _savedLeechAction ? _leechAction : null,
           onProgress: (progress) {
             if (!mounted || _cancelOptimizationRequested) return;
             setState(() => _optimizationProgress = progress);
@@ -1023,6 +1139,18 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
             _buryInterdayLearning != _savedBuryInterdayLearning
             ? _buryInterdayLearning
             : null,
+        relearnSteps: _relearningSteps.text == _savedRelearningSteps
+            ? null
+            : stringToSteps(_relearningSteps.text),
+        minimumLapseInterval:
+            !widget.initialFsrsEnabled &&
+                minimumLapseInterval != _savedMinimumLapseInterval
+            ? minimumLapseInterval
+            : null,
+        leechThreshold: leechThreshold != _savedLeechThreshold
+            ? leechThreshold
+            : null,
+        leechAction: _leechAction != _savedLeechAction ? _leechAction : null,
       );
       List<double>? persistedFsrsParameters;
       var fsrsReloadFailed = false;
@@ -1062,6 +1190,15 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           _savedBuryNew = _buryNew;
           _savedBuryReviews = _buryReviews;
           _savedBuryInterdayLearning = _buryInterdayLearning;
+          _savedRelearningSteps = stepsToString(
+            stringToSteps(_relearningSteps.text),
+          );
+          _relearningSteps.text = _savedRelearningSteps;
+          if (!widget.initialFsrsEnabled) {
+            _savedMinimumLapseInterval = minimumLapseInterval!;
+          }
+          _savedLeechThreshold = leechThreshold!;
+          _savedLeechAction = _leechAction;
           _savedAutoAdvance = autoAdvance;
           _fsrsReschedule = false;
           if (savingFsrsParamSearch) {
@@ -1149,6 +1286,37 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           onPressed: enabled
               ? () => setState(() => controller.text = defaultValue.toString())
               : null,
+          icon: const Icon(Icons.restart_alt),
+        ),
+      ],
+    );
+  }
+
+  Widget _lapseIntegerRow({
+    required TextEditingController controller,
+    required String keyName,
+    required String revertKeyName,
+    required String label,
+    required int defaultValue,
+  }) {
+    final strings = AppLocalizations.of(context)!;
+    return Row(
+      children: [
+        Expanded(
+          child: TextField(
+            key: ValueKey(keyName),
+            controller: controller,
+            enabled: !_saving && !_optimizing,
+            keyboardType: const TextInputType.numberWithOptions(decimal: false),
+            decoration: InputDecoration(labelText: label),
+          ),
+        ),
+        IconButton(
+          key: ValueKey(revertKeyName),
+          tooltip: strings.deckOptionsLapseSettingsRevert,
+          onPressed: _saving || _optimizing
+              ? null
+              : () => setState(() => controller.text = defaultValue.toString()),
           icon: const Icon(Icons.restart_alt),
         ),
       ],
@@ -2029,6 +2197,106 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                       ? null
                       : (value) =>
                             setState(() => _buryInterdayLearning = value),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  strings.deckOptionsLapsesTitle,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey('deck-relearning-steps'),
+                        controller: _relearningSteps,
+                        enabled: !_saving && !_optimizing,
+                        decoration: InputDecoration(
+                          labelText: strings.deckOptionsRelearningSteps,
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('deck-relearning-steps-revert'),
+                      tooltip: strings.deckOptionsLapseSettingsRevert,
+                      onPressed: _saving || _optimizing
+                          ? null
+                          : () => setState(() {
+                              _relearningSteps.text = stepsToString(
+                                widget.initialDefaultRelearnSteps,
+                              );
+                            }),
+                      icon: const Icon(Icons.restart_alt),
+                    ),
+                  ],
+                ),
+                if (widget.initialFsrsEnabled && _lastRelearningStepDays >= 1)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      strings.deckOptionsRelearningStepsTooLargeForFsrs,
+                    ),
+                  ),
+                if (!widget.initialFsrsEnabled) ...[
+                  _lapseIntegerRow(
+                    controller: _minimumLapseInterval,
+                    keyName: 'deck-minimum-lapse-interval',
+                    revertKeyName: 'deck-minimum-lapse-interval-revert',
+                    label: strings.deckOptionsMinimumLapseInterval,
+                    defaultValue: widget.initialDefaultMinimumLapseInterval,
+                  ),
+                ],
+                if (!widget.initialFsrsEnabled &&
+                    _lastRelearningStepDays >
+                        (int.tryParse(_minimumLapseInterval.text) ??
+                            widget.initialMinimumLapseInterval))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      strings.deckOptionsRelearningStepsAboveMinimumInterval,
+                    ),
+                  ),
+                _lapseIntegerRow(
+                  controller: _leechThreshold,
+                  keyName: 'deck-leech-threshold',
+                  revertKeyName: 'deck-leech-threshold-revert',
+                  label: strings.deckOptionsLeechThreshold,
+                  defaultValue: widget.initialDefaultLeechThreshold,
+                ),
+                DropdownButtonFormField<DeckConfig_Config_LeechAction>(
+                  key: const ValueKey('deck-leech-action'),
+                  initialValue: _leechAction,
+                  decoration: InputDecoration(
+                    labelText: strings.deckOptionsLeechAction,
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: DeckConfig_Config_LeechAction.LEECH_ACTION_SUSPEND,
+                      child: Text(strings.deckOptionsLeechSuspendCard),
+                    ),
+                    DropdownMenuItem(
+                      value:
+                          DeckConfig_Config_LeechAction.LEECH_ACTION_TAG_ONLY,
+                      child: Text(strings.deckOptionsLeechTagOnly),
+                    ),
+                  ],
+                  onChanged: _saving || _optimizing
+                      ? null
+                      : (value) {
+                          if (value != null) {
+                            setState(() => _leechAction = value);
+                          }
+                        },
+                ),
+                IconButton(
+                  key: const ValueKey('deck-leech-action-revert'),
+                  tooltip: strings.deckOptionsLapseSettingsRevert,
+                  onPressed: _saving || _optimizing
+                      ? null
+                      : () => setState(
+                          () => _leechAction = widget.initialDefaultLeechAction,
+                        ),
+                  icon: const Icon(Icons.restart_alt),
                 ),
                 const SizedBox(height: 16),
                 Text(

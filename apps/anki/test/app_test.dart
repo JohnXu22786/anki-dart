@@ -4,9 +4,13 @@
  */
 
 import 'dart:io';
+import 'dart:async';
 
 import 'package:anki_dart/profile_onboarding.dart';
+import 'package:anki_dart/anki_dart.dart'
+    show BrowserLaunchDeepLink, BrowserLaunchScrollToCard;
 import 'package:anki_app/app.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -261,6 +265,150 @@ void main() {
     },
   );
 
+  testWidgets('deck route is restored after an app restart', (tester) async {
+    final events = <String>[];
+    final services = AppServices(
+      startup: _Startup(firstRun: false, events: events),
+      profiles: _Profiles(events),
+    );
+    await tester.pumpWidget(AppRouter(services: services));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open decks'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DeckPickerScreen), findsOneWidget);
+
+    await tester.restartAndRestore();
+    await tester.pumpAndSettle();
+    expect(find.byType(DeckPickerScreen), findsOneWidget);
+  });
+
+  testWidgets('startup completion after removal is safe', (tester) async {
+    final startup = _PendingStartup();
+    final events = <String>[];
+    await tester.pumpWidget(
+      AppRouter(
+        services: AppServices(startup: startup, profiles: _Profiles(events)),
+      ),
+    );
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox.shrink());
+    startup.firstRun.complete(true);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  test('app browser launch request keeps mapped source precedence', () {
+    final request = AppBrowserLaunchRequest.fromInput(
+      deepLinkUri: 'anki://browser?search=from-link',
+      searchQueryJs: 'from-js',
+      allDecks: true,
+      cardId: 41,
+      actionIsProcessText: true,
+      processTextSearch: 'from-text',
+      launchDeckId: Int64(7),
+    );
+
+    expect(request!.option, const BrowserLaunchDeepLink('from-link'));
+    expect(request.launchDeckId, Int64(7));
+    expect(
+      AppBrowserLaunchRequest.tryDeserialize(request.serialize())!.option,
+      const BrowserLaunchDeepLink('from-link'),
+    );
+  });
+
+  test('app browser launch request restores a card scroll target exactly', () {
+    final request = AppBrowserLaunchRequest.fromInput(
+      cardId: 9223372036854775807,
+    );
+
+    expect(
+      AppBrowserLaunchRequest.tryDeserialize(request!.serialize())!.option,
+      const BrowserLaunchScrollToCard(9223372036854775807),
+    );
+  });
+
+  testWidgets('app lifecycle events reach the coordinator in order', (
+    tester,
+  ) async {
+    final events = <AppLifecycleState>[];
+    await tester.pumpWidget(
+      AppRouter(
+        services: AppServices(
+          startup: _Startup(firstRun: true, events: <String>[]),
+          profiles: _Profiles(<String>[]),
+          lifecycleCoordinator: _RecordingLifecycleCoordinator(events),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(events, [
+      AppLifecycleState.inactive,
+      AppLifecycleState.paused,
+      AppLifecycleState.resumed,
+    ]);
+  });
+
+  testWidgets(
+    'lifecycle coordinator failures appear in the app error surface',
+    (tester) async {
+      final events = <AppLifecycleState>[];
+      await tester.pumpWidget(
+        AppRouter(
+          services: AppServices(
+            startup: _Startup(firstRun: true, events: <String>[]),
+            profiles: _Profiles(<String>[]),
+            lifecycleCoordinator: _RecordingLifecycleCoordinator(
+              events,
+              failOn: AppLifecycleState.paused,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(events, [AppLifecycleState.paused, AppLifecycleState.resumed]);
+      expect(find.text('Bad state: lifecycle failed'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'queued lifecycle notifications stop when the shell is disposed',
+    (tester) async {
+      final events = <AppLifecycleState>[];
+      final coordinator = _BlockingLifecycleCoordinator(events);
+      await tester.pumpWidget(
+        AppRouter(
+          services: AppServices(
+            startup: _Startup(firstRun: true, events: <String>[]),
+            profiles: _Profiles(<String>[]),
+            lifecycleCoordinator: coordinator,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(events, [AppLifecycleState.paused]);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      coordinator.pending.complete();
+      await tester.pump();
+      expect(events, [AppLifecycleState.paused]);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   test('Flutter UI keeps its dependency on the separate pure Dart package', () {
     final appManifest = File('pubspec.yaml').readAsStringSync();
     final domainManifest = File('../../pubspec.yaml').readAsStringSync();
@@ -269,6 +417,42 @@ void main() {
     expect(appManifest, contains('path: ../..'));
     expect(domainManifest, isNot(contains('flutter:')));
   });
+}
+
+final class _PendingStartup implements StartupService {
+  final firstRun = Completer<bool>();
+
+  @override
+  Future<bool> isFirstRun() => firstRun.future;
+
+  @override
+  Future<void> completeOnboarding() async {}
+}
+
+final class _RecordingLifecycleCoordinator implements AppLifecycleCoordinator {
+  _RecordingLifecycleCoordinator(this.events, {this.failOn});
+
+  final List<AppLifecycleState> events;
+  final AppLifecycleState? failOn;
+
+  @override
+  Future<void> onLifecycleStateChanged(AppLifecycleState state) async {
+    events.add(state);
+    if (state == failOn) throw StateError('lifecycle failed');
+  }
+}
+
+final class _BlockingLifecycleCoordinator implements AppLifecycleCoordinator {
+  _BlockingLifecycleCoordinator(this.events);
+
+  final List<AppLifecycleState> events;
+  final pending = Completer<void>();
+
+  @override
+  Future<void> onLifecycleStateChanged(AppLifecycleState state) {
+    events.add(state);
+    return pending.future;
+  }
 }
 
 final class _Startup implements StartupService {

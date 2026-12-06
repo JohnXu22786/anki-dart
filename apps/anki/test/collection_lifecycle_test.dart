@@ -10,6 +10,7 @@ import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_dart/anki_dart.dart' show BrowserSortCollectionOrdering;
 import 'package:anki_dart/profile_onboarding.dart'
     show ProfileId, ProfileName, ProfileNameValid;
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -110,9 +111,134 @@ void main() {
     expect(find.byType(CardBrowserScreen), findsOneWidget);
     expect(find.text('No cards found'), findsOneWidget);
     expect(find.byKey(const ValueKey('browser-row-1')), findsNothing);
+    await tester.restartAndRestore();
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<CardBrowserScreen>(find.byType(CardBrowserScreen))
+          .launchDeckId,
+      Int64.ONE,
+    );
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();
     expect(find.byType(DeckPickerScreen), findsOneWidget);
+  });
+
+  testWidgets(
+    'pending browser launch waits for collection readiness and restores once',
+    (tester) async {
+      late AppServices services;
+      final requestSource = _QueuedAppRouteRequests(
+        AppBrowserLaunchRequest.fromInput(
+          searchQueryJs: 'from-js',
+          allDecks: false,
+          launchDeckId: Int64.ONE,
+        )!,
+        isReady: () => services.collections.isInitialized,
+      );
+      services = _services(directory, store, routeRequests: requestSource);
+      await tester.pumpWidget(AppRouter(services: services));
+      await tester.pumpAndSettle();
+      expect(requestSource.takeCount, 0);
+      expect(find.text('Welcome to Anki'), findsOneWidget);
+
+      await tester.tap(find.text('Set up Anki'));
+      await tester.pumpAndSettle();
+      expect(requestSource.takeCount, 1);
+      expect(requestSource.readyWhenTaken, [true]);
+      expect(find.byType(CardBrowserScreen), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('browser-search')))
+            .controller!
+            .text,
+        'from-js',
+      );
+      expect(
+        await (services.cardBrowser as CardBrowserDeckSelectionController)
+            .loadSelectedBrowserDeck(),
+        Int64.ONE,
+      );
+
+      await tester.restartAndRestore();
+      await tester.pumpAndSettle();
+      expect(find.byType(CardBrowserScreen), findsOneWidget);
+      expect(requestSource.takeCount, 1);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('browser-search')))
+            .controller!
+            .text,
+        'from-js',
+      );
+    },
+  );
+
+  testWidgets(
+    'ready app routes card-scroll launch through browser controller',
+    (tester) async {
+      final profiles = SharedProfileRuntime(store);
+      await profiles.completeOnboarding();
+      late AppServices services;
+      final requestSource = _QueuedAppRouteRequests(
+        AppBrowserLaunchRequest.fromInput(cardId: 41, launchDeckId: Int64.ONE)!,
+        isReady: () => services.collections.isInitialized,
+      );
+      services = _services(directory, store, routeRequests: requestSource);
+
+      await tester.pumpWidget(AppRouter(services: services));
+      await tester.pumpAndSettle();
+      expect(find.byType(CardBrowserScreen), findsOneWidget);
+      expect(requestSource.takeCount, 1);
+      expect(requestSource.readyWhenTaken, [true]);
+      expect(
+        (services.cardBrowser as CardBrowserLaunchRequestController)
+            .launchCardIdToBeScrolledTo,
+        41,
+      );
+
+      await tester.restartAndRestore();
+      await tester.pumpAndSettle();
+      expect(requestSource.takeCount, 1);
+      expect(
+        (services.cardBrowser as CardBrowserLaunchRequestController)
+            .launchCardIdToBeScrolledTo,
+        41,
+      );
+    },
+  );
+
+  testWidgets('mapped all-decks launch overrides the requested deck', (
+    tester,
+  ) async {
+    final profiles = SharedProfileRuntime(store);
+    await profiles.completeOnboarding();
+    late AppServices services;
+    final requestSource = _QueuedAppRouteRequests(
+      AppBrowserLaunchRequest.fromInput(
+        searchQueryJs: 'all cards',
+        allDecks: true,
+        launchDeckId: Int64.ONE,
+      )!,
+      isReady: () => services.collections.isInitialized,
+    );
+    services = _services(directory, store, routeRequests: requestSource);
+
+    await tester.pumpWidget(AppRouter(services: services));
+    await tester.pumpAndSettle();
+    expect(find.byType(CardBrowserScreen), findsOneWidget);
+    expect(
+      await (services.cardBrowser as CardBrowserDeckSelectionController)
+          .loadSelectedBrowserDeck(),
+      isNull,
+    );
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('browser-search')))
+          .controller!
+          .text,
+      'all cards',
+    );
   });
 
   testWidgets(
@@ -234,11 +360,13 @@ AppServices _services(
   Directory directory,
   _MemoryStore store, {
   List<String>? events,
+  AppRouteRequestSource? routeRequests,
 }) {
   final profiles = SharedProfileRuntime(store);
   return AppServices(
     startup: profiles,
     profiles: profiles,
+    routeRequests: routeRequests,
     collections: CollectionRuntime(
       locationForProfile: (id) async {
         return '${directory.path}/${id.value}.anki2';
@@ -258,6 +386,22 @@ AppServices _services(
       },
     ),
   );
+}
+
+final class _QueuedAppRouteRequests implements AppRouteRequestSource {
+  _QueuedAppRouteRequests(this.request, {required this.isReady});
+
+  final AppBrowserLaunchRequest request;
+  final bool Function() isReady;
+  int takeCount = 0;
+  final readyWhenTaken = <bool>[];
+
+  @override
+  Future<AppBrowserLaunchRequest?> takePendingBrowserLaunchRequest() async {
+    takeCount++;
+    readyWhenTaken.add(isReady());
+    return takeCount == 1 ? request : null;
+  }
 }
 
 final class _MemoryStore implements AppKeyValueStore {

@@ -9,6 +9,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 
 import 'l10n/app_localizations.dart';
+import 'card_template_editor_screen.dart';
 
 /// The fields and tag choices shown for one existing collection note.
 final class NoteEditorContent {
@@ -373,6 +374,21 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                           },
                   ),
                 ),
+                if (widget.port is CardTemplateEditorPort) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const Key('note-editor-edit-card-templates'),
+                      onPressed:
+                          _saving || _changingType || _committedRetryPending
+                          ? null
+                          : _openCardTemplateEditor,
+                      icon: const Icon(Icons.edit_note_outlined),
+                      label: Text(strings.editCardTemplates),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 20),
               ],
               Text(
@@ -543,6 +559,20 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         _saveError = AppLocalizations.of(context)!.noteEditorSaveError;
       });
     }
+  }
+
+  Future<void> _openCardTemplateEditor() async {
+    final port = widget.port;
+    if (port is! CardTemplateEditorPort || _newNoteDraft == null) return;
+    final templatePort = port as CardTemplateEditorPort;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => CardTemplateEditorScreen(
+          port: templatePort,
+          notetypeId: _newNoteDraft!.notetypeId,
+        ),
+      ),
+    );
   }
 }
 

@@ -325,6 +325,96 @@ abstract class AppLocalizations {
   /// **'Save'**
   String get save;
 
+  /// No description provided for @cardTemplateEditorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Card templates'**
+  String get cardTemplateEditorTitle;
+
+  /// No description provided for @cardTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Template'**
+  String get cardTemplate;
+
+  /// No description provided for @cardTemplateFrontTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Question'**
+  String get cardTemplateFrontTab;
+
+  /// No description provided for @cardTemplateBackTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer'**
+  String get cardTemplateBackTab;
+
+  /// No description provided for @cardTemplateStylingTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Styling'**
+  String get cardTemplateStylingTab;
+
+  /// No description provided for @cardTemplateQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Question template'**
+  String get cardTemplateQuestion;
+
+  /// No description provided for @cardTemplateAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer template'**
+  String get cardTemplateAnswer;
+
+  /// No description provided for @cardTemplateCss.
+  ///
+  /// In en, this message translates to:
+  /// **'Template CSS'**
+  String get cardTemplateCss;
+
+  /// No description provided for @cardTemplateSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Card templates saved.'**
+  String get cardTemplateSaved;
+
+  /// No description provided for @cardTemplateDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard unsaved changes?'**
+  String get cardTemplateDiscardTitle;
+
+  /// No description provided for @cardTemplateDiscardBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your card template edits have not been saved.'**
+  String get cardTemplateDiscardBody;
+
+  /// No description provided for @discardChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes'**
+  String get discardChanges;
+
+  /// No description provided for @editCardTemplates.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit card templates'**
+  String get editCardTemplates;
+
+  /// No description provided for @cardTemplateSaveUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving templates is unavailable for this collection.'**
+  String get cardTemplateSaveUnavailable;
+
+  /// No description provided for @cardTemplateTargetChangedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected note type changed while you had unsaved edits. Your current draft is kept; close the editor to switch.'**
+  String get cardTemplateTargetChangedMessage;
+
   /// No description provided for @cancel.
   ///
   /// In en, this message translates to:

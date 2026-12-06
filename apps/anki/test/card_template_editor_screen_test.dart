@@ -10,9 +10,31 @@ import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_dart/anki_dart.dart' show CardTemplateEditorEditTab;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('back control exposes its localized name to semantics', (
+    tester,
+  ) async {
+    final port = _FakeCardTemplateEditorPort();
+    await tester.pumpWidget(_app(port));
+    await tester.pumpAndSettle();
+    final semantics = tester.ensureSemantics();
+
+    final back = tester
+        .getSemantics(find.byKey(const Key('card-template-editor-back')))
+        .getSemanticsData();
+    expect(
+      back.label,
+      AppLocalizations.of(
+        tester.element(find.byKey(const Key('card-template-editor-back'))),
+      )!.back,
+    );
+    expect(back.hasAction(SemanticsAction.tap), isTrue);
+    semantics.dispose();
+  });
+
   testWidgets('selection and view stay stable while editing a template', (
     tester,
   ) async {

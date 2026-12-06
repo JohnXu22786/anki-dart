@@ -2253,6 +2253,32 @@ void main() {
     expect(browsed, [exactId]);
   });
 
+  testWidgets('review reminder action routes the exact deck ID to the host', (
+    tester,
+  ) async {
+    final exactId = Int64(9007199254740995);
+    final repository = _DeckRepository([
+      DeckPickerDeck(id: 8, exactId: exactId, name: 'Wide'),
+    ])..scheduleRemindersEnabled = true;
+    final requests = <BigInt>[];
+    await tester.pumpWidget(
+      _app(repository, onScheduleReminders: requests.add),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('More actions for Wide'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Schedule review reminders'),
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Schedule review reminders'));
+    await tester.pumpAndSettle();
+
+    expect(requests, [BigInt.parse(exactId.toString())]);
+    expect(repository.actions, isEmpty);
+  });
+
   testWidgets('narrow viewport golden', (tester) async {
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1;
@@ -2325,6 +2351,7 @@ void main() {
 Widget _app(
   DeckPickerRepository repository, {
   ValueChanged<Int64>? onBrowseCards,
+  ValueChanged<BigInt>? onScheduleReminders,
   String? restorationScopeId,
   TextExportDelivery? exportDelivery,
   ImportFilePicker? importFilePicker,
@@ -2339,6 +2366,7 @@ Widget _app(
   home: DeckPickerScreen(
     repository: repository,
     onBrowseCards: onBrowseCards,
+    onScheduleReminders: onScheduleReminders,
     exportDelivery: exportDelivery ?? const PlatformTextExportDelivery(),
     importFilePicker: importFilePicker ?? const _CancelImportFilePicker(),
   ),
@@ -2445,7 +2473,7 @@ class _DeckRepository
   Object? exportError;
   NewNoteEditorPort? editorPort;
   @override
-  bool get scheduleRemindersEnabled => false;
+  bool scheduleRemindersEnabled = false;
   @override
   int? currentDeckId;
   @override

@@ -583,6 +583,7 @@ final class DeckPickerScreen extends StatefulWidget {
     this.importFilePicker = const PlatformImportFilePicker(),
     this.onClose,
     this.onBrowseCards,
+    this.onScheduleReminders,
     super.key,
   });
   final DeckPickerRepository repository;
@@ -590,6 +591,7 @@ final class DeckPickerScreen extends StatefulWidget {
   final ImportFilePicker importFilePicker;
   final VoidCallback? onClose;
   final ValueChanged<Int64>? onBrowseCards;
+  final ValueChanged<BigInt>? onScheduleReminders;
   @override
   State<DeckPickerScreen> createState() => _DeckPickerScreenState();
 }
@@ -1260,6 +1262,11 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       if (action == DeckPickerAction.browseCards &&
           widget.onBrowseCards != null) {
         await _browseCards(deck);
+      } else if (action == DeckPickerAction.scheduleReminders &&
+          widget.onScheduleReminders != null) {
+        widget.onScheduleReminders!(
+          BigInt.parse((deck.exactId ?? Int64(deck.id)).toString()),
+        );
       } else if (action == DeckPickerAction.exportDeck) {
         final repository = widget.repository;
         if (repository is DeckPickerExportDeckProvider) {

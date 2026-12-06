@@ -13,6 +13,7 @@ import 'app_services.dart';
 import 'card_browser_screen.dart';
 import 'deck_picker_screen.dart';
 import 'l10n/app_localizations.dart';
+import 'review_reminders_screen.dart';
 
 /// First-run setup, the active-profile home, and the shared profile manager.
 final class StartupShell extends StatefulWidget {
@@ -34,6 +35,7 @@ final class _StartupShellState extends State<StartupShell>
   final RestorableString _routeStack = RestorableString('home');
   final RestorableString _browserLaunchDeckId = RestorableString('');
   final RestorableString _browserLaunchRequest = RestorableString('');
+  final RestorableString _reminderDeckId = RestorableString('');
   final RestorableBool _routeRequestSourceChecked = RestorableBool(false);
   Future<void> _lifecycleQueue = Future<void>.value();
   bool _lifecycleDisposed = false;
@@ -42,11 +44,13 @@ final class _StartupShellState extends State<StartupShell>
   static const _profilesRoute = 'profiles';
   static const _decksRoute = 'decks';
   static const _browserRoute = 'browser';
+  static const _remindersRoute = 'reminders';
 
   List<String> get _routes => _routeStack.value.split(',');
   bool get _showProfiles => _routes.last == _profilesRoute;
   bool get _showDeckPicker => _routes.last == _decksRoute;
   bool get _showCardBrowser => _routes.last == _browserRoute;
+  bool get _showReminders => _routes.last == _remindersRoute;
   Int64? get _restoredBrowserLaunchDeckId {
     final value = _browserLaunchDeckId.value;
     return value.isEmpty ? null : Int64.parseInt(value);
@@ -65,6 +69,7 @@ final class _StartupShellState extends State<StartupShell>
     registerForRestoration(_routeStack, 'route-stack');
     registerForRestoration(_browserLaunchDeckId, 'browser-launch-deck-id');
     registerForRestoration(_browserLaunchRequest, 'browser-launch-request');
+    registerForRestoration(_reminderDeckId, 'reminder-deck-id');
     registerForRestoration(
       _routeRequestSourceChecked,
       'route-request-source-checked',
@@ -75,6 +80,7 @@ final class _StartupShellState extends State<StartupShell>
         _profilesRoute,
         _decksRoute,
         _browserRoute,
+        _remindersRoute,
       }.contains(route),
     );
     _setRoutes([
@@ -169,6 +175,7 @@ final class _StartupShellState extends State<StartupShell>
       return;
     }
 
+    Object? reminderFailure;
     if (!firstRun) {
       try {
         _snapshot = await widget.services.profileManager
@@ -181,6 +188,7 @@ final class _StartupShellState extends State<StartupShell>
         });
         return;
       }
+      reminderFailure = await _reconcileProfileReminders(_snapshot!);
       try {
         await _openActiveCollection(_snapshot!);
       } on Object {
@@ -197,6 +205,11 @@ final class _StartupShellState extends State<StartupShell>
       _firstRun = firstRun;
       _loading = false;
     });
+    if (reminderFailure != null) {
+      _showError(
+        'Profile loaded, but reminder notifications could not be restored: $reminderFailure',
+      );
+    }
     await _takePendingRouteRequestIfReady();
   }
 
@@ -229,6 +242,7 @@ final class _StartupShellState extends State<StartupShell>
       });
       return;
     }
+    final reminderFailure = await _reconcileProfileReminders(snapshot);
     try {
       await _openActiveCollection(snapshot);
       if (!mounted) return;
@@ -236,6 +250,11 @@ final class _StartupShellState extends State<StartupShell>
         _snapshot = snapshot;
         _loading = false;
       });
+      if (reminderFailure != null) {
+        _showError(
+          'Profile loaded, but reminder notifications could not be restored: $reminderFailure',
+        );
+      }
       await _takePendingRouteRequestIfReady();
     } on Object {
       if (!mounted) return;
@@ -252,6 +271,21 @@ final class _StartupShellState extends State<StartupShell>
       throw StateError('Profile load returned no active profile.');
     }
     if (mounted) setState(() => _snapshot = snapshot);
+  }
+
+  Future<Object?> _reconcileProfileReminders(ProfileSnapshot snapshot) async {
+    final service = widget.services.reviewReminders;
+    final activeProfile = snapshot.active?.id;
+    if (service == null || activeProfile == null) return null;
+    try {
+      await service.reconcileProfileChange(
+        previousProfile: null,
+        activeProfile: activeProfile,
+      );
+      return null;
+    } on Object catch (error) {
+      return error;
+    }
   }
 
   Future<void> _openActiveCollection(ProfileSnapshot snapshot) async {
@@ -349,6 +383,29 @@ final class _StartupShellState extends State<StartupShell>
         onClose: () => setState(_popRoute),
       );
     }
+    if (_showReminders) {
+      final active = _snapshot?.active;
+      final service = widget.services.reviewReminders;
+      final deckId = BigInt.tryParse(_reminderDeckId.value);
+      if (active == null || service == null || deckId == null) {
+        return Scaffold(
+          appBar: AppBar(title: const Text('Review reminders')),
+          body: Center(
+            child: Text(
+              service == null
+                  ? 'Reminder storage is not configured.'
+                  : 'The saved reminder destination is invalid.',
+            ),
+          ),
+        );
+      }
+      return ReviewRemindersScreen(
+        profileId: active.id,
+        deckId: deckId,
+        service: service,
+        onClose: () => setState(_popRoute),
+      );
+    }
     if (_showDeckPicker) {
       return DeckPickerScreen(
         repository: widget.services.deckPicker,
@@ -357,6 +414,10 @@ final class _StartupShellState extends State<StartupShell>
         onBrowseCards: (deckId) => setState(() {
           _browserLaunchDeckId.value = deckId.toString();
           _pushRoute(_browserRoute);
+        }),
+        onScheduleReminders: (deckId) => setState(() {
+          _reminderDeckId.value = deckId.toString();
+          _pushRoute(_remindersRoute);
         }),
       );
     }
@@ -482,6 +543,7 @@ final class _StartupShellState extends State<StartupShell>
       );
 
   Future<void> _switchProfile(ProfileId id) async {
+    final previousProfile = _snapshot?.active?.id;
     try {
       final result = await widget.services.profileManager.switchActiveProfile(
         id,
@@ -507,17 +569,40 @@ final class _StartupShellState extends State<StartupShell>
       _showProfileLoadError();
       return;
     }
+    Object? reminderFailure;
+    final reminderService = widget.services.reviewReminders;
+    if (reminderService != null && snapshot.active != null) {
+      try {
+        // The active profile is persisted before opening its collection. Keep
+        // OS alarms aligned even if collection setup fails after that switch.
+        await reminderService.reconcileProfileChange(
+          previousProfile: previousProfile,
+          activeProfile: snapshot.active!.id,
+        );
+      } on Object catch (error) {
+        reminderFailure = error;
+      }
+    }
     try {
       await _openActiveCollection(snapshot);
     } on Object {
       if (!mounted) return;
       setState(() {
-        _error = AppLocalizations.of(context)!.collectionOpenFailed;
+        _error = reminderFailure == null
+            ? AppLocalizations.of(context)!.collectionOpenFailed
+            : '${AppLocalizations.of(context)!.collectionOpenFailed} Reminder notifications could not be reconciled: $reminderFailure';
         _loading = false;
       });
       return;
     }
-    if (mounted) setState(() => _snapshot = snapshot);
+    if (mounted) {
+      setState(() => _snapshot = snapshot);
+      if (reminderFailure != null) {
+        _showError(
+          'Profile changed, but reminder notifications could not be reconciled: $reminderFailure',
+        );
+      }
+    }
   }
 
   Future<void> _editName({ProfileItem? profile}) async {

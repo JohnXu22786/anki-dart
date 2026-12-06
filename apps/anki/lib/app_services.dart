@@ -22,6 +22,7 @@ import 'collection_text_export.dart';
 import 'profile_manager.dart';
 import 'text_export_delivery.dart';
 import 'import_file.dart';
+import 'review_reminder_service.dart';
 
 export 'app_contracts.dart';
 export 'import_file.dart' show ImportFile, ImportFileKind, ImportProgress;
@@ -48,6 +49,7 @@ final class AppServices {
     AppRouteRequestSource? routeRequests,
     AppLifecycleCoordinator? lifecycleCoordinator,
     ProfileId Function()? generateProfileId,
+    this.reviewReminders,
   }) : collectionRuntimeConfigured = collections != null,
        collections = collections ?? _unconfiguredCollections,
        deckPicker =
@@ -88,6 +90,7 @@ final class AppServices {
   final CardBrowserController cardBrowser;
   final AppRouteRequestSource routeRequests;
   final AppLifecycleCoordinator lifecycleCoordinator;
+  final ReviewReminderService? reviewReminders;
   final ProfileManager profileManager;
 }
 

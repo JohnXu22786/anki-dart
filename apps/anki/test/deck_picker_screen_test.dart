@@ -88,6 +88,32 @@ void main() {
     expect(repository.loadCalls, 2);
   });
 
+  testWidgets('Deck Picker opens collection statistics', (tester) async {
+    final repository = _BasicDeckRepository(
+      const DeckPickerDeck(
+        id: 1,
+        name: 'Default',
+        newCount: 2,
+        learningCount: 1,
+        reviewCount: 3,
+      ),
+    );
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('deck-picker-statistics')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Statistics'), findsOneWidget);
+    expect(find.text('Decks'), findsOneWidget);
+    expect(find.text('1'), findsNWidgets(2));
+    expect(find.text('New'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('Learning'), findsOneWidget);
+    expect(find.text('Due'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+  });
+
   testWidgets('Import action explains that the collection service is pending', (
     tester,
   ) async {

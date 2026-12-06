@@ -289,6 +289,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loadingDecks => 'Loading decks…';
 
   @override
+  String get statistics => 'Statistics';
+
+  @override
+  String get statisticsDecks => 'Decks';
+
+  @override
   String get decksUnavailable =>
       'Decks are unavailable until a collection service is connected.';
 

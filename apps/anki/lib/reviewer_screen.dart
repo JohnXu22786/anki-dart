@@ -19,12 +19,14 @@ import 'package:anki_dart/anki_dart.dart'
         ReviewerViewAction,
         ReviewerViewActionAnswerArgument,
         ReviewerViewActionOperation,
+        ReviewerStatisticsDestination,
         ReviewRating,
         ReviewSessionPhase,
         TapGestureMode,
         ViewerCommand,
         dispatchReviewerKeyEvent,
         reviewerViewActionRoute,
+        reviewerStatisticsDestination,
         reviewTimeboxRoundedMinutes,
         shouldProcessReviewerAction;
 import 'package:flutter/material.dart';
@@ -38,10 +40,16 @@ import 'reviewer_video.dart';
 
 /// Shared cross-platform surface for a collection-backed study session.
 final class ReviewerScreen extends StatefulWidget {
-  const ReviewerScreen({required this.controller, this.onClose, super.key});
+  const ReviewerScreen({
+    required this.controller,
+    this.onClose,
+    this.onOpenStatistics,
+    super.key,
+  });
 
   final ReviewerSessionController controller;
   final VoidCallback? onClose;
+  final VoidCallback? onOpenStatistics;
 
   @override
   State<ReviewerScreen> createState() => _ReviewerScreenState();
@@ -189,6 +197,18 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
     }
   }
 
+  void _openStatistics() {
+    final route = reviewerViewActionRoute(
+      ReviewerViewAction.STATISTICS,
+      showingAnswer: widget.controller.phase == ReviewSessionPhase.answer,
+    );
+    if (route.operation == ReviewerViewActionOperation.openStatistics &&
+        reviewerStatisticsDestination() ==
+            ReviewerStatisticsDestination.openStatistics) {
+      widget.onOpenStatistics?.call();
+    }
+  }
+
   void _showTimeboxDialogIfNeeded(
     ReviewerSessionController controller,
     AppLocalizations strings,
@@ -286,6 +306,12 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
             appBar: AppBar(
               title: Text(strings.reviewerTitle),
               actions: [
+                if (widget.onOpenStatistics != null)
+                  IconButton(
+                    tooltip: strings.statistics,
+                    onPressed: _openStatistics,
+                    icon: const Icon(Icons.bar_chart),
+                  ),
                 IconButton(
                   tooltip: strings.reviewerAutoAdvance,
                   isSelected: controller.isAutoAdvanceEnabled,

@@ -565,6 +565,18 @@ abstract class AppLocalizations {
   /// **'Loading decks…'**
   String get loadingDecks;
 
+  /// No description provided for @statistics.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics'**
+  String get statistics;
+
+  /// No description provided for @statisticsDecks.
+  ///
+  /// In en, this message translates to:
+  /// **'Decks'**
+  String get statisticsDecks;
+
   /// No description provided for @decksUnavailable.
   ///
   /// In en, this message translates to:

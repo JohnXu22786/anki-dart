@@ -120,6 +120,8 @@
   "databaseCheckInvalidIdsFixed": "Repaired {count} invalid ID(s)",
   "databaseCheckNextPositionFixed": "Corrected the next new card position",
   "loadingDecks": "Loading decks…",
+  "statistics": "Statistics",
+  "statisticsDecks": "Decks",
   "decksUnavailable": "Decks are unavailable until a collection service is connected.",
   "browserDatabaseCheckRequired": "Please use the Check Database action, then try again.",
   "deckLoadFailed": "Decks could not be loaded",

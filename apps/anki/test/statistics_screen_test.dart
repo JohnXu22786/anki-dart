@@ -1,0 +1,86 @@
+/*
+ * Copyright (c) 2026 John Tsui <110079544+JohnXu22786@users.noreply.github.com>
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+import 'dart:async';
+
+import 'package:anki_app/deck_picker_screen.dart' show DeckPickerDeck;
+import 'package:anki_app/l10n/app_localizations.dart';
+import 'package:anki_app/statistics_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('shows loading then active collection deck and due totals', (
+    tester,
+  ) async {
+    final result = Completer<List<DeckPickerDeck>>();
+    await tester.pumpWidget(_app(() => result.future));
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    result.complete([
+      const DeckPickerDeck(
+        id: 1,
+        name: 'Languages',
+        newCount: 4,
+        learningCount: 2,
+        reviewCount: 7,
+        children: [DeckPickerDeck(id: 2, name: 'Languages::Spanish')],
+      ),
+      const DeckPickerDeck(id: 3, name: 'Science', newCount: 3),
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Statistics'), findsOneWidget);
+    expect(find.text('Decks'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('New'), findsOneWidget);
+    expect(find.text('7'), findsNWidgets(2));
+    expect(find.text('Learning'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('Due'), findsOneWidget);
+  });
+
+  testWidgets('offers retry after loading failure', (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(
+      _app(() async {
+        calls++;
+        if (calls == 1) throw StateError('collection read failed');
+        return const [DeckPickerDeck(id: 1, name: 'Default', newCount: 1)];
+      }),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Decks could not be loaded'), findsOneWidget);
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+
+    expect(calls, 2);
+    expect(find.text('New'), findsOneWidget);
+    expect(find.text('1'), findsNWidgets(2));
+  });
+
+  testWidgets('reports zero totals for an empty collection', (tester) async {
+    await tester.pumpWidget(_app(() async => const []));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Decks'), findsOneWidget);
+    expect(find.text('New'), findsOneWidget);
+    expect(find.text('Learning'), findsOneWidget);
+    expect(find.text('Due'), findsOneWidget);
+    expect(find.text('0'), findsNWidgets(4));
+  });
+}
+
+Widget _app(Future<List<DeckPickerDeck>> Function() loadDecks) => MaterialApp(
+  localizationsDelegates: const [
+    AppLocalizations.delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ],
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: StatisticsScreen(loadDecks: loadDecks),
+);

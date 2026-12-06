@@ -92,6 +92,13 @@ void main() {
       find.text('No cards are available to study in this deck.'),
       findsOneWidget,
     );
+    await tester.tap(find.byTooltip('Statistics'));
+    await tester.pumpAndSettle();
+    expect(find.text('Statistics'), findsOneWidget);
+    expect(find.text('Decks'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ReviewerScreen), findsOneWidget);
     await tester.tap(find.text('Back to decks'));
     await tester.pumpAndSettle();
     expect(find.byType(DeckPickerScreen), findsOneWidget);

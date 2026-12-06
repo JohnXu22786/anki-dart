@@ -413,6 +413,37 @@ void main() {
     },
   );
 
+  test(
+    'resolves local card images and preserves remote or missing sources',
+    () async {
+      final requested = <String>[];
+      final content = await prepareReviewerCardAudio(
+        '<p><img src="art/front image.png" alt="front">'
+        '<img src="https://cdn.example/back.jpg">'
+        '<img src="missing.png"><img src="broken.png"></p>',
+        cardIdentity: 'card-image',
+        side: ReviewerAudioSide.question,
+        readMedia: (filename) async {
+          requested.add(filename);
+          if (filename == 'art/front image.png') {
+            return Stream<List<int>>.value([0, 1, 2]);
+          }
+          if (filename == 'broken.png') {
+            throw StateError('media store unavailable');
+          }
+          return null;
+        },
+      );
+
+      expect(requested, ['art/front image.png', 'missing.png', 'broken.png']);
+      expect(content.html, contains('src="data:image/png;base64,AAEC"'));
+      expect(content.html, contains('alt="front"'));
+      expect(content.html, contains('src="https://cdn.example/back.jpg"'));
+      expect(content.html, contains('src="missing.png"'));
+      expect(content.html, contains('src="broken.png"'));
+    },
+  );
+
   test('missing and unavailable media keep the original card HTML', () async {
     final missing = await prepareReviewerCardAudio(
       '<p>[sound:missing.mp3]</p>',

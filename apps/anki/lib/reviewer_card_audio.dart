@@ -4,6 +4,7 @@
  */
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:audioplayers/audioplayers.dart' as audio;
 import 'package:flutter/foundation.dart';
@@ -195,6 +196,24 @@ Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
         }
       }
     }
+    if (node is html.Element && node.localName == 'img') {
+      final reference = node.attributes['src'];
+      if (reference != null && !_isRemoteMediaReference(reference)) {
+        try {
+          final stream = await readMedia(reference.trim());
+          final mimeType = _reviewerImageMimeType(reference);
+          if (stream != null && mimeType != null) {
+            final bytes = await stream.expand((chunk) => chunk).toList();
+            if (bytes.isNotEmpty) {
+              node.attributes['src'] =
+                  'data:$mimeType;base64,${base64Encode(bytes)}';
+            }
+          }
+        } on Object {
+          // A missing or unreadable image stays as authored in the card HTML.
+        }
+      }
+    }
     if (node is html.Element && node.localName == 'video') {
       final playId = '$cardIdentity:${side.sourceCode}:${mediaItems.length}';
       node.attributes['data-play'] = playId;
@@ -251,6 +270,22 @@ String reviewerAudioMimeType(String filename) =>
       'webm' => 'audio/webm',
       _ => 'application/octet-stream',
     };
+
+String? _reviewerImageMimeType(String filename) => switch (filename
+    .split('?')
+    .first
+    .split('#')
+    .first
+    .split('.')
+    .last
+    .toLowerCase()) {
+  'bmp' => 'image/bmp',
+  'gif' => 'image/gif',
+  'jpeg' || 'jpg' => 'image/jpeg',
+  'png' => 'image/png',
+  'webp' => 'image/webp',
+  _ => null,
+};
 
 List<ReviewerMediaItem> reviewerReplayMediaItems({
   required ReviewerCardAudioContent? question,

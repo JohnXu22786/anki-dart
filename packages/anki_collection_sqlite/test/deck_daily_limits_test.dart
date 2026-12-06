@@ -1373,6 +1373,41 @@ void main() {
   );
 
   test(
+    'Deck Options saves global custom scheduling as an undoable collection value',
+    () async {
+      final deckId = Int64.parseInt('9007199254740995');
+      final configId = storage.decks.getDeck(deckId)!.configId!;
+      final config = storage.deckConfigs.getDeckConfig(configId)!.inner;
+      final configBefore = config.writeToBuffer();
+      const script = 'if (card.reps > 2) {\n  return "again";\n}\n';
+
+      await storage.updateDeckOptions(
+        deckId,
+        newPerDay: config.newPerDay,
+        reviewsPerDay: config.reviewsPerDay,
+        questionActionCode: config.questionAction.value,
+        answerActionCode: config.answerAction.value,
+        secondsToShowQuestion: config.secondsToShowQuestion,
+        secondsToShowAnswer: config.secondsToShowAnswer,
+        waitForAudio: config.waitForAudio,
+        cardStateCustomizer: script,
+      );
+
+      expect(storage.readCollectionConfig('cardStateCustomizer'), script);
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.inner.writeToBuffer(),
+        configBefore,
+      );
+      final savedGeneration = storage.collectionUndoGeneration;
+      await storage.undoLastCollectionOperation();
+      expect(storage.readCollectionConfig('cardStateCustomizer'), isNull);
+      expect(storage.collectionUndoGeneration, greaterThan(savedGeneration));
+      await storage.redoLastCollectionOperation();
+      expect(storage.readCollectionConfig('cardStateCustomizer'), script);
+    },
+  );
+
+  test(
     'rejects invalid Auto Advance values and filtered decks without writing',
     () async {
       final deckId = Int64.parseInt('9007199254740995');

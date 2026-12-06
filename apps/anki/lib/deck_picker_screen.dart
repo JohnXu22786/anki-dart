@@ -310,6 +310,7 @@ abstract interface class DeckPickerOptionsProvider {
     List<double>? fsrsParameters,
     String? fsrsParamSearch,
     String? ignoreRevlogsBeforeDate,
+    String? cardStateCustomizer,
     double? desiredRetention,
     double? historicalRetention,
     bool updateDeckDesiredRetention = false,
@@ -419,6 +420,7 @@ abstract interface class DeckPickerFsrsOptimizationProvider {
     List<double>? fsrsParameters,
     String? fsrsParamSearch,
     String? ignoreRevlogsBeforeDate,
+    String? cardStateCustomizer,
     double? desiredRetention,
     double? historicalRetention,
     bool updateDeckDesiredRetention = false,
@@ -1617,6 +1619,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         ? widget.repository as DeckPickerCollectionUndoProvider
         : null;
     final undoGenerationBefore = undoHistory?.collectionUndoGeneration;
+    String? cardStateCustomizerToSave;
     var undoGenerationBeforeOptimization =
         undoHistory?.collectionUndoGeneration;
     try {
@@ -1637,6 +1640,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           initialFsrsParameters: limits.fsrsParameters,
           initialFsrsParamSearch: limits.fsrsParamSearch,
           initialIgnoreRevlogsBeforeDate: limits.ignoreRevlogsBeforeDate,
+          initialCardStateCustomizer: limits.cardStateCustomizer,
+          onCardStateCustomizerChanged: (value) {
+            cardStateCustomizerToSave = value;
+          },
           onGetIgnoredBeforeCount:
               provider is DeckPickerIgnoredBeforeCountProvider
               ? (date, search) =>
@@ -1812,6 +1819,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                     fsrsParameters: fsrsParameters,
                     fsrsParamSearch: fsrsParamSearch,
                     ignoreRevlogsBeforeDate: ignoreRevlogsBeforeDate,
+                    cardStateCustomizer: cardStateCustomizerToSave,
                     desiredRetention: desiredRetention,
                     historicalRetention: historicalRetention,
                     updateDeckDesiredRetention:
@@ -1904,6 +1912,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                           fsrsParameters: fsrsParameters,
                           fsrsParamSearch: fsrsParamSearch,
                           ignoreRevlogsBeforeDate: ignoreRevlogsBeforeDate,
+                          cardStateCustomizer: cardStateCustomizerToSave,
                           desiredRetention: desiredRetention,
                           historicalRetention: historicalRetention,
                           updateDeckDesiredRetention:

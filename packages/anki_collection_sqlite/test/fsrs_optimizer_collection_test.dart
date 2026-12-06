@@ -368,6 +368,7 @@ void main() {
       );
       final before = storage.deckConfigs.getDeckConfig(selected.id)!;
       final events = <FsrsTrainingProgress>[];
+      const customizer = 'return {\n  state: "review",\n};\n';
 
       final result = await storage
           .saveDeckOptionsAndOptimizeFsrsParametersForDeck(
@@ -409,6 +410,7 @@ void main() {
             leechThreshold: 5,
             leechAction:
                 config_proto.DeckConfig_Config_LeechAction.LEECH_ACTION_SUSPEND,
+            cardStateCustomizer: customizer,
             fsrsReschedule: true,
             now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
             onProgress: events.add,
@@ -451,6 +453,7 @@ void main() {
       expect(updated.inner.relearnSteps, [3, 25]);
       expect(updated.inner.minimumLapseInterval, 16);
       expect(updated.inner.leechThreshold, 5);
+      expect(storage.readCardStateCustomizer(), customizer);
       expect(
         updated.inner.leechAction,
         config_proto.DeckConfig_Config_LeechAction.LEECH_ACTION_SUSPEND,
@@ -467,6 +470,7 @@ void main() {
       expect(storage.canUndoCollectionOperation, isTrue);
 
       await storage.undoLastCollectionOperation();
+      expect(storage.readCardStateCustomizer(), isEmpty);
       expect(
         storage.deckConfigs.getDeckConfig(selected.id)!.inner.writeToBuffer(),
         before.inner.writeToBuffer(),
@@ -804,6 +808,7 @@ void main() {
           stopTimerOnAnswer: true,
           disableAutoplay: true,
           skipQuestionWhenReplayingAnswer: true,
+          cardStateCustomizer: 'cancelled script',
           now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
           onProgress: (_) {
             progressUpdates++;
@@ -821,6 +826,7 @@ void main() {
         before.toProto().writeToBuffer(),
       );
       expect(storage.canUndoCollectionOperation, isFalse);
+      expect(storage.readCardStateCustomizer(), isEmpty);
     },
   );
 

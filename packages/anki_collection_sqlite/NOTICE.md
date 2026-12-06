@@ -530,3 +530,12 @@ The FSRS ignore-revlogs-before count adapter follows Anki Core commit
 service and `get_ignored_before_count.sql`. Exact source hashes are in
 `SOURCE.sha256`. Anki Core is licensed under AGPL-3.0-or-later. The Dart
 collection adapter is independently implemented.
+
+The collection-wide Custom scheduling editor and persistence behavior follows
+Anki Core's `CardStateCustomizer.svelte`, `AdvancedOptions.svelte`,
+`DeckOptionsPage.svelte`, `lib.ts`, deck-config protobuf, deck-config update
+implementation, and English Fluent resource at
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Exact source hashes are recorded
+in `SOURCE.sha256`. The Dart storage transaction is independently implemented;
+no upstream implementation code is copied. Anki Core is AGPL-3.0-or-later and
+root `COPYING` remains unchanged.

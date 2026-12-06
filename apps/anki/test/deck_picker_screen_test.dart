@@ -333,7 +333,9 @@ void main() {
       exactId: Int64.parseInt('9007199254740995'),
       name: 'Languages::Spanish',
     );
-    final repository = _DeckRepository([deck])..fsrsEnabled = true;
+    final repository = _DeckRepository([deck])
+      ..fsrsEnabled = true
+      ..cardStateCustomizer = 'script at dialog open';
     await tester.pumpWidget(_app(repository));
     await tester.pumpAndSettle();
 
@@ -369,6 +371,7 @@ void main() {
     await tester.enterText(historicalRetention, '85');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
+    repository.cardStateCustomizer = 'concurrent script update';
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
@@ -379,6 +382,8 @@ void main() {
       (Int64.parseInt('9007199254740995'), 321, true, true),
     ]);
     expect(repository.historicalRetentionSaves, [closeTo(0.85, 0.000001)]);
+    expect(repository.cardStateCustomizerSaves, [isNull]);
+    expect(repository.cardStateCustomizer, 'concurrent script update');
     expect(repository.loadCalls, 2);
     expect(find.text('Deck options saved'), findsOneWidget);
     expect(find.text('Undo change deck options'), findsOneWidget);
@@ -2388,6 +2393,7 @@ class _DeckRepository
   final dailyLimitSaves = <(Int64, int, int)>[];
   final timerOptionSaves = <(Int64, int, bool, bool)>[];
   bool fsrsOptimizationAvailable = false;
+  String cardStateCustomizer = '';
   @override
   bool fsrsHealthCheckEnabled = true;
   final savedFsrsHealthCheckValues = <bool>[];
@@ -2416,6 +2422,7 @@ class _DeckRepository
   bool fsrsEnabled = false;
   double historicalRetention = 0.9;
   final historicalRetentionSaves = <double?>[];
+  final cardStateCustomizerSaves = <String?>[];
   final fsrsSaveOptimizeHistoricalRetention = <double?>[];
 
   @override
@@ -2588,6 +2595,7 @@ class _DeckRepository
     List<double>? fsrsParameters,
     String? fsrsParamSearch,
     String? ignoreRevlogsBeforeDate,
+    String? cardStateCustomizer,
     double? desiredRetention,
     double? historicalRetention,
     bool updateDeckDesiredRetention = false,
@@ -2700,6 +2708,7 @@ class _DeckRepository
       stopTimerOnAnswer: true,
       fsrsEnabled: fsrsEnabled,
       historicalRetention: historicalRetention,
+      cardStateCustomizer: cardStateCustomizer,
     );
   }
 
@@ -2712,6 +2721,7 @@ class _DeckRepository
     List<double>? fsrsParameters,
     String? fsrsParamSearch,
     String? ignoreRevlogsBeforeDate,
+    String? cardStateCustomizer,
     double? desiredRetention,
     double? historicalRetention,
     bool updateDeckDesiredRetention = false,
@@ -2743,6 +2753,10 @@ class _DeckRepository
     double? hardMultiplier,
     double? lapseMultiplier,
   }) async {
+    cardStateCustomizerSaves.add(cardStateCustomizer);
+    if (cardStateCustomizer != null) {
+      this.cardStateCustomizer = cardStateCustomizer;
+    }
     dailyLimitSaves.add((
       deck.exactId ?? Int64(deck.id),
       newPerDay,

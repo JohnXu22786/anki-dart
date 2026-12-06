@@ -237,6 +237,99 @@ void main() {
     );
   });
 
+  testWidgets('custom scheduling edits and reverts the exact raw script', (
+    tester,
+  ) async {
+    String? savedScript;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Default',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            initialCardStateCustomizer: 'old script',
+            onCardStateCustomizerChanged: (value) => savedScript = value,
+            onSave: (
+              _,
+              _,
+              _, {
+              fsrsParameters,
+              fsrsParamSearch,
+              ignoreRevlogsBeforeDate,
+              desiredRetention,
+              historicalRetention,
+              updateDeckDesiredRetention,
+              deckDesiredRetention,
+              fsrsReschedule,
+              easyDaysPercentages,
+              learnSteps,
+              newCardInsertOrder,
+              newCardGatherPriority,
+              newCardSortOrder,
+              newMix,
+              interdayLearningMix,
+              reviewOrder,
+              graduatingIntervalGood,
+              graduatingIntervalEasy,
+              maximumReviewInterval,
+              initialEase,
+              easyMultiplier,
+              intervalMultiplier,
+              hardMultiplier,
+              lapseMultiplier,
+              buryNew,
+              buryReviews,
+              buryInterdayLearning,
+              disableAutoplay,
+              skipQuestionWhenReplayingAnswer,
+              relearnSteps,
+              minimumLapseInterval,
+              leechThreshold,
+              leechAction,
+            }) async {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Custom scheduling'), findsOneWidget);
+    expect(
+      find.byTooltip('Affects the entire collection. Use at your own risk!'),
+      findsOneWidget,
+    );
+    final summary = find.text('Custom scheduling');
+    await tester.ensureVisible(summary);
+    await tester.tap(summary);
+    await tester.pumpAndSettle();
+    final editor = find.byKey(const ValueKey('deck-card-state-customizer'));
+    expect(editor, findsOneWidget);
+    const script = 'return {\n  state: "review",\n};\n';
+    await tester.enterText(editor, script);
+    final revert = find.byKey(
+      const ValueKey('deck-card-state-customizer-revert'),
+    );
+    await tester.ensureVisible(revert);
+    await tester.tap(revert);
+    await tester.pump();
+    expect(tester.widget<TextField>(editor).controller!.text, isEmpty);
+    await tester.enterText(editor, script);
+    final save = find.text('Save');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(savedScript, script);
+  });
+
   testWidgets('historical retention is an FSRS percentage draft', (
     tester,
   ) async {

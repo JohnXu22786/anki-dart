@@ -3721,6 +3721,18 @@ abstract class AppLocalizations {
   /// **'Restore default advanced setting'**
   String get deckOptionsAdvancedRevert;
 
+  /// No description provided for @deckOptionsCustomScheduling.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom scheduling'**
+  String get deckOptionsCustomScheduling;
+
+  /// No description provided for @deckOptionsCustomSchedulingTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Affects the entire collection. Use at your own risk!'**
+  String get deckOptionsCustomSchedulingTooltip;
+
   /// No description provided for @deckOptionsMaximumInterval.
   ///
   /// In en, this message translates to:

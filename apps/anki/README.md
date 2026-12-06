@@ -25,12 +25,13 @@ still report explicit unavailable errors. See the
 current source-to-feature status and remaining feature queue.
 
 The Deck Picker can select APKG, COLPKG, CSV, and text files through the
-cross-platform file picker and forwards immutable file bytes through the
-optional `AppServices.importFile` callback. The callback must be supplied by a
-host connected to the active collection's import backend; the default
-collection SQLite adapter does not implement package/CSV import. Canceling the
-picker leaves the collection unchanged; callback and file-read errors are
-shown with a retry action. Sync/account/reset backend gaps are documented in
+cross-platform file picker and forwards the selected file as a single-use byte
+stream through the optional `AppServices.importFile` callback. The callback
+must consume that stream once. A host connected to the active collection's
+import backend must supply the callback; the default collection SQLite adapter
+does not implement package/CSV import. Canceling the picker leaves the
+collection unchanged; callback and file-read errors are shown with a retry
+action. Sync/account/reset backend gaps are documented in
 [`UNIT13_IMPORT_SYNC_AUDIT.md`](../../docs/UNIT13_IMPORT_SYNC_AUDIT.md).
 The shared Dart profile manager chooses the default profile, generates unique
 IDs, and runs ordered profile-switch safety checks. The default app services

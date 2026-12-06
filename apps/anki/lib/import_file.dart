@@ -25,11 +25,13 @@ final class ImportProgress {
   double? get fraction => total == null ? null : completed / total!;
 }
 
-/// File-picker output copied into app-owned immutable bytes before crossing
-/// the backend boundary. It deliberately contains no platform path or URI.
+/// One selected import file with a single-use byte stream. It deliberately
+/// contains no platform path or URI.
 final class ImportFile {
   ImportFile.fromBytes({required this.name, required List<int> bytes})
-    : bytes = List<int>.unmodifiable(bytes),
+    : _snapshot = Uint8List.fromList(bytes),
+      _byteStream = null,
+      size = bytes.length,
       kind = _kindForName(name) {
     if (name.trim().isEmpty || name.contains('/') || name.contains('\\')) {
       throw ArgumentError.value(name, 'name', 'must be a file name');
@@ -37,11 +39,46 @@ final class ImportFile {
     if (bytes.isEmpty) throw ArgumentError.value(bytes, 'bytes', 'is empty');
   }
 
-  final String name;
-  final List<int> bytes;
-  final ImportFileKind kind;
+  ImportFile.fromByteStream({
+    required this.name,
+    required Stream<Uint8List> byteStream,
+    required this.size,
+  }) : _snapshot = null,
+       _byteStream = _requireNonEmpty(byteStream),
+       kind = _kindForName(name) {
+    if (name.trim().isEmpty || name.contains('/') || name.contains('\\')) {
+      throw ArgumentError.value(name, 'name', 'must be a file name');
+    }
+    if (size == 0) throw ArgumentError.value(size, 'size', 'is empty');
+  }
 
-  Uint8List get byteData => Uint8List.fromList(bytes);
+  final String name;
+  final int? size;
+  final ImportFileKind kind;
+  final Uint8List? _snapshot;
+  final Stream<Uint8List>? _byteStream;
+  bool _streamConsumed = false;
+
+  /// Opens the selected file's byte stream. Picker-backed streams are
+  /// single-use; the import callback must consume this once during the call.
+  Stream<Uint8List> openRead() {
+    final snapshot = _snapshot;
+    if (snapshot != null) return Stream.value(Uint8List.fromList(snapshot));
+    if (_streamConsumed) {
+      throw StateError('The selected import file stream was already consumed.');
+    }
+    _streamConsumed = true;
+    return _byteStream!;
+  }
+
+  static Stream<Uint8List> _requireNonEmpty(Stream<Uint8List> stream) async* {
+    var hasBytes = false;
+    await for (final chunk in stream) {
+      if (chunk.isNotEmpty) hasBytes = true;
+      yield chunk;
+    }
+    if (!hasBytes) throw ArgumentError('bytes is empty');
+  }
 
   static ImportFileKind _kindForName(String name) {
     final extension = name.split('.').last.toLowerCase();
@@ -58,9 +95,9 @@ abstract interface class ImportFilePicker {
   Future<ImportFile?> pickImportFile();
 }
 
-/// Native and Web file selection stays inside the platform plugin. The app
-/// reads the selection through the plugin's cross-platform URI adapter; the
-/// app does not retain or expose the selected URI.
+/// File selection stays inside the platform plugin. The app passes its
+/// cross-platform, single-use byte stream to the import callback and does not
+/// retain or expose the selected URI.
 final class PlatformImportFilePicker implements ImportFilePicker {
   const PlatformImportFilePicker();
 
@@ -71,7 +108,10 @@ final class PlatformImportFilePicker implements ImportFilePicker {
       allowedExtensions: const ['apkg', 'colpkg', 'csv', 'txt'],
     );
     if (file == null) return null;
-    final bytes = await file.readAsBytes();
-    return ImportFile.fromBytes(name: file.name, bytes: bytes);
+    return ImportFile.fromByteStream(
+      name: file.name,
+      size: file.lengthSync(),
+      byteStream: file.readAsByteStream(),
+    );
   }
 }

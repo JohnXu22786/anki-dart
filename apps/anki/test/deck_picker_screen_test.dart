@@ -5,6 +5,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:ui' show Tristate;
 
 import 'package:anki_app/deck_picker_screen.dart';
@@ -2730,7 +2731,11 @@ class _DeckRepository
     void Function(ImportProgress progress)? onProgress,
   }) async {
     importedFiles.add(file.name);
-    importedBytes.add(file.byteData);
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in file.openRead()) {
+      bytes.add(chunk);
+    }
+    importedBytes.add(bytes.takeBytes());
     onProgress?.call(ImportProgress(completed: 1, total: 1));
     if (failImportCount > 0) {
       failImportCount--;

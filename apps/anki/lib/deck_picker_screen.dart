@@ -345,6 +345,10 @@ abstract interface class DeckPickerOptionsProvider {
   });
 }
 
+abstract interface class DeckPickerCollectionDayProvider {
+  int get currentCollectionDay;
+}
+
 abstract interface class DeckPickerIgnoredBeforeCountProvider {
   Future<IgnoredBeforeCount> getIgnoredBeforeCount(
     DeckPickerDeck deck,
@@ -1652,6 +1656,11 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           initialNewPerDay: limits.newPerDay,
           initialReviewsPerDay: limits.reviewsPerDay,
           initialAutoAdvance: limits.autoAdvance,
+          initialDeckDailyLimitOverrides: limits.deckDailyLimitOverrides,
+          currentCollectionDay: provider is DeckPickerCollectionDayProvider
+              ? () => (provider as DeckPickerCollectionDayProvider)
+                    .currentCollectionDay
+              : null,
           initialFsrsParameters: limits.fsrsParameters,
           initialFsrsParamSearch: limits.fsrsParamSearch,
           initialIgnoreRevlogsBeforeDate: limits.ignoreRevlogsBeforeDate,

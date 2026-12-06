@@ -871,6 +871,42 @@ abstract class AppLocalizations {
   /// **'Review cards per day'**
   String get deckOptionsReviewLimit;
 
+  /// No description provided for @deckOptionsDeckLimitOverrides.
+  ///
+  /// In en, this message translates to:
+  /// **'This deck\'s limit overrides'**
+  String get deckOptionsDeckLimitOverrides;
+
+  /// No description provided for @deckOptionsNewDeckLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'New cards for this deck'**
+  String get deckOptionsNewDeckLimit;
+
+  /// No description provided for @deckOptionsReviewDeckLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Review cards for this deck'**
+  String get deckOptionsReviewDeckLimit;
+
+  /// No description provided for @deckOptionsNewTodayLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'New cards today'**
+  String get deckOptionsNewTodayLimit;
+
+  /// No description provided for @deckOptionsReviewTodayLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Review cards today'**
+  String get deckOptionsReviewTodayLimit;
+
+  /// No description provided for @deckOptionsTodayLimitsNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The collection day changed while saving, so today\'s limits were not applied.'**
+  String get deckOptionsTodayLimitsNotSaved;
+
   /// No description provided for @deckOptionsFsrsDesiredRetention.
   ///
   /// In en, this message translates to:

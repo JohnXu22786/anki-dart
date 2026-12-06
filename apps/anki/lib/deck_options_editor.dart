@@ -38,6 +38,7 @@ final class DeckOptionsValues {
     required this.newPerDay,
     required this.reviewsPerDay,
     required this.autoAdvance,
+    this.deckDailyLimitOverrides = const DeckDailyLimitOverrides(),
     this.fsrsParameters = const [],
     this.fsrsParamSearch = '',
     this.ignoreRevlogsBeforeDate = '',
@@ -110,6 +111,7 @@ final class DeckOptionsValues {
   final int newPerDay;
   final int reviewsPerDay;
   final DeckAutoAdvanceOptions autoAdvance;
+  final DeckDailyLimitOverrides deckDailyLimitOverrides;
   final List<double> fsrsParameters;
   final String fsrsParamSearch;
   final String ignoreRevlogsBeforeDate;
@@ -178,6 +180,42 @@ final class DeckOptionsValues {
   final double defaultLapseMultiplier;
 }
 
+/// Optional current-deck overrides for preset and current-day daily limits.
+/// A null value means that the corresponding override is absent.
+final class DeckDailyLimitOverrides {
+  const DeckDailyLimitOverrides({
+    this.newLimit,
+    this.reviewLimit,
+    this.newLimitToday,
+    this.reviewLimitToday,
+    this.collectionDay,
+  });
+
+  final int? newLimit;
+  final int? reviewLimit;
+  final int? newLimitToday;
+  final int? reviewLimitToday;
+  final int? collectionDay;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DeckDailyLimitOverrides &&
+      newLimit == other.newLimit &&
+      reviewLimit == other.reviewLimit &&
+      newLimitToday == other.newLimitToday &&
+      reviewLimitToday == other.reviewLimitToday &&
+      collectionDay == other.collectionDay;
+
+  @override
+  int get hashCode => Object.hash(
+    newLimit,
+    reviewLimit,
+    newLimitToday,
+    reviewLimitToday,
+    collectionDay,
+  );
+}
+
 final class DeckAutoAdvanceOptions {
   const DeckAutoAdvanceOptions({
     required this.questionAction,
@@ -186,6 +224,7 @@ final class DeckAutoAdvanceOptions {
     required this.secondsToShowAnswer,
     required this.waitForAudio,
     this.timerOptions,
+    this.deckDailyLimitOverrides,
   });
 
   final QuestionAction questionAction;
@@ -194,6 +233,7 @@ final class DeckAutoAdvanceOptions {
   final double secondsToShowAnswer;
   final bool waitForAudio;
   final DeckTimerOptions? timerOptions;
+  final DeckDailyLimitOverrides? deckDailyLimitOverrides;
 }
 
 final class DeckTimerOptions {
@@ -256,6 +296,8 @@ final class DeckOptionsEditor extends StatefulWidget {
     required this.initialNewPerDay,
     required this.initialReviewsPerDay,
     required this.initialAutoAdvance,
+    this.initialDeckDailyLimitOverrides = const DeckDailyLimitOverrides(),
+    this.currentCollectionDay,
     required this.onSave,
     this.onSaveAndOptimize,
     this.onSaved,
@@ -347,6 +389,8 @@ final class DeckOptionsEditor extends StatefulWidget {
   final int initialNewPerDay;
   final int initialReviewsPerDay;
   final DeckAutoAdvanceOptions initialAutoAdvance;
+  final DeckDailyLimitOverrides initialDeckDailyLimitOverrides;
+  final int? Function()? currentCollectionDay;
   final Future<void> Function(
     int newPerDay,
     int reviewsPerDay,
@@ -500,6 +544,24 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   late final TextEditingController _reviewLimit = TextEditingController(
     text: widget.initialReviewsPerDay.toString(),
   );
+  late final TextEditingController _deckNewLimit = TextEditingController(
+    text: widget.initialDeckDailyLimitOverrides.newLimit?.toString() ?? '',
+  );
+  late final TextEditingController _deckReviewLimit = TextEditingController(
+    text: widget.initialDeckDailyLimitOverrides.reviewLimit?.toString() ?? '',
+  );
+  late final TextEditingController _todayNewLimit = TextEditingController(
+    text: widget.initialDeckDailyLimitOverrides.newLimitToday?.toString() ?? '',
+  );
+  late final TextEditingController _todayReviewLimit = TextEditingController(
+    text:
+        widget.initialDeckDailyLimitOverrides.reviewLimitToday?.toString() ??
+        '',
+  );
+  late int? _todayNewLimitEditedOnDay =
+      widget.initialDeckDailyLimitOverrides.collectionDay;
+  late int? _todayReviewLimitEditedOnDay =
+      widget.initialDeckDailyLimitOverrides.collectionDay;
   late final TextEditingController _learningSteps = TextEditingController(
     text: stepsToString(widget.initialLearnSteps),
   );
@@ -678,6 +740,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   String? _error;
   late int _savedNewPerDay = widget.initialNewPerDay;
   late int _savedReviewsPerDay = widget.initialReviewsPerDay;
+  late DeckDailyLimitOverrides _savedDeckDailyLimitOverrides =
+      widget.initialDeckDailyLimitOverrides;
   late DeckAutoAdvanceOptions _savedAutoAdvance = widget.initialAutoAdvance;
   late List<double> _savedFsrsParameters = List<double>.of(
     widget.initialFsrsParameters,
@@ -844,9 +908,30 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     return steps.isEmpty ? 0 : steps.last / 60 / 24;
   }
 
+  static int? _parseOptionalDailyLimit(String text) {
+    final trimmed = text.trim();
+    return trimmed.isEmpty ? null : int.tryParse(trimmed);
+  }
+
+  static bool _validOptionalDailyLimit(String text, int? value) {
+    if (text.trim().isEmpty) return true;
+    return value != null && value >= 0 && value <= 9999;
+  }
+
+  bool get _deckDailyLimitOverridesChanged =>
+      _deckNewLimit.text !=
+          (_savedDeckDailyLimitOverrides.newLimit?.toString() ?? '') ||
+      _deckReviewLimit.text !=
+          (_savedDeckDailyLimitOverrides.reviewLimit?.toString() ?? '') ||
+      _todayNewLimit.text !=
+          (_savedDeckDailyLimitOverrides.newLimitToday?.toString() ?? '') ||
+      _todayReviewLimit.text !=
+          (_savedDeckDailyLimitOverrides.reviewLimitToday?.toString() ?? '');
+
   bool get _hasChanges =>
       int.tryParse(_newLimit.text) != _savedNewPerDay ||
       int.tryParse(_reviewLimit.text) != _savedReviewsPerDay ||
+      _deckDailyLimitOverridesChanged ||
       !_sameEasyDays(_easyDays, _savedEasyDays) ||
       _learningSteps.text != _savedLearningSteps ||
       int.tryParse(_graduatingIntervalGood.text) !=
@@ -1026,6 +1111,10 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       _scheduleIgnoreBeforeCount();
     }
     _newLimit.addListener(_inputChanged);
+    _deckNewLimit.addListener(_inputChanged);
+    _deckReviewLimit.addListener(_inputChanged);
+    _todayNewLimit.addListener(_todayNewLimitChanged);
+    _todayReviewLimit.addListener(_todayReviewLimitChanged);
     _learningSteps.addListener(_inputChanged);
     _graduatingIntervalGood.addListener(_inputChanged);
     _graduatingIntervalEasy.addListener(_inputChanged);
@@ -1040,6 +1129,20 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   }
 
   void _inputChanged() => setState(() => _error = null);
+
+  void _todayNewLimitChanged() {
+    _todayNewLimitEditedOnDay =
+        widget.currentCollectionDay?.call() ??
+        widget.initialDeckDailyLimitOverrides.collectionDay;
+    _inputChanged();
+  }
+
+  void _todayReviewLimitChanged() {
+    _todayReviewLimitEditedOnDay =
+        widget.currentCollectionDay?.call() ??
+        widget.initialDeckDailyLimitOverrides.collectionDay;
+    _inputChanged();
+  }
 
   void _ignoreBeforeChanged() {
     _inputChanged();
@@ -1245,6 +1348,10 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     _newLimit.removeListener(_inputChanged);
     _learningSteps.removeListener(_inputChanged);
     _reviewLimit.removeListener(_inputChanged);
+    _deckNewLimit.removeListener(_inputChanged);
+    _deckReviewLimit.removeListener(_inputChanged);
+    _todayNewLimit.removeListener(_todayNewLimitChanged);
+    _todayReviewLimit.removeListener(_todayReviewLimitChanged);
     _questionSeconds.removeListener(_inputChanged);
     _answerSeconds.removeListener(_inputChanged);
     _capAnswerTimeToSecs.dispose();
@@ -1267,6 +1374,10 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     _hardMultiplier.dispose();
     _lapseMultiplier.dispose();
     _reviewLimit.dispose();
+    _deckNewLimit.dispose();
+    _deckReviewLimit.dispose();
+    _todayNewLimit.dispose();
+    _todayReviewLimit.dispose();
     _questionSeconds.dispose();
     _answerSeconds.dispose();
     _manualFsrsParameters.dispose();
@@ -1333,6 +1444,19 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
 
   Future<void> _save({bool optimize = false}) async {
     if (_evaluatingLegacyParameters) return;
+    final loadedDailyLimits = _savedDeckDailyLimitOverrides;
+    final currentCollectionDay =
+        widget.currentCollectionDay?.call() ?? loadedDailyLimits.collectionDay;
+    if (loadedDailyLimits.collectionDay != null &&
+        currentCollectionDay != null &&
+        loadedDailyLimits.collectionDay != currentCollectionDay) {
+      if (_todayNewLimitEditedOnDay != currentCollectionDay) {
+        _todayNewLimit.clear();
+      }
+      if (_todayReviewLimitEditedOnDay != currentCollectionDay) {
+        _todayReviewLimit.clear();
+      }
+    }
     if (!_relearningStepsInputValid) {
       setState(
         () =>
@@ -1394,6 +1518,15 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     }
     final newPerDay = int.tryParse(_newLimit.text);
     final reviewsPerDay = int.tryParse(_reviewLimit.text);
+    final deckNewLimit = _parseOptionalDailyLimit(_deckNewLimit.text);
+    final deckReviewLimit = _parseOptionalDailyLimit(_deckReviewLimit.text);
+    final todayNewLimit = _parseOptionalDailyLimit(_todayNewLimit.text);
+    final todayReviewLimit = _parseOptionalDailyLimit(_todayReviewLimit.text);
+    final dailyOverridesValid =
+        _validOptionalDailyLimit(_deckNewLimit.text, deckNewLimit) &&
+        _validOptionalDailyLimit(_deckReviewLimit.text, deckReviewLimit) &&
+        _validOptionalDailyLimit(_todayNewLimit.text, todayNewLimit) &&
+        _validOptionalDailyLimit(_todayReviewLimit.text, todayReviewLimit);
     final graduatingIntervalGood = int.tryParse(_graduatingIntervalGood.text);
     final graduatingIntervalEasy = int.tryParse(_graduatingIntervalEasy.text);
     final minimumLapseInterval = int.tryParse(_minimumLapseInterval.text);
@@ -1423,6 +1556,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         newPerDay > 9999 ||
         reviewsPerDay < 0 ||
         reviewsPerDay > 9999 ||
+        !dailyOverridesValid ||
         (!widget.initialFsrsEnabled &&
             ((graduatingIntervalGood != _savedGraduatingIntervalGood &&
                     (graduatingIntervalGood == null ||
@@ -1509,6 +1643,15 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           showTimer: _showTimer,
           stopTimerOnAnswer: _stopTimerOnAnswer,
         ),
+        deckDailyLimitOverrides: _deckDailyLimitOverridesChanged
+            ? DeckDailyLimitOverrides(
+                newLimit: deckNewLimit,
+                reviewLimit: deckReviewLimit,
+                newLimitToday: todayNewLimit,
+                reviewLimitToday: todayReviewLimit,
+                collectionDay: currentCollectionDay,
+              )
+            : null,
       );
       if (optimize) {
         if (savingCardStateCustomizer) {
@@ -1623,6 +1766,21 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           },
           shouldAbort: () => _cancelOptimizationRequested,
         );
+        final optimizedCollectionDay =
+            widget.currentCollectionDay?.call() ?? currentCollectionDay;
+        if (mounted &&
+            currentCollectionDay != null &&
+            optimizedCollectionDay != null &&
+            currentCollectionDay != optimizedCollectionDay &&
+            (todayNewLimit != null || todayReviewLimit != null)) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                AppLocalizations.of(context)!.deckOptionsTodayLimitsNotSaved,
+              ),
+            ),
+          );
+        }
         if (!mounted) return;
         Navigator.of(context).pop();
         widget.onOptimized?.call();
@@ -1733,6 +1891,16 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
             : null,
         leechAction: _leechAction != _savedLeechAction ? _leechAction : null,
       );
+      final savedCollectionDay =
+          widget.currentCollectionDay?.call() ?? currentCollectionDay;
+      final todayLimitsWereDropped =
+          currentCollectionDay != null &&
+          savedCollectionDay != null &&
+          currentCollectionDay != savedCollectionDay;
+      final savedTodayNewLimit = todayLimitsWereDropped ? null : todayNewLimit;
+      final savedTodayReviewLimit = todayLimitsWereDropped
+          ? null
+          : todayReviewLimit;
       List<double>? persistedFsrsParameters;
       var fsrsReloadFailed = false;
       if (savingFsrsParameters) {
@@ -1758,6 +1926,19 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         setState(() {
           _savedNewPerDay = newPerDay;
           _savedReviewsPerDay = reviewsPerDay;
+          if (_deckDailyLimitOverridesChanged) {
+            _savedDeckDailyLimitOverrides = DeckDailyLimitOverrides(
+              newLimit: deckNewLimit,
+              reviewLimit: deckReviewLimit,
+              newLimitToday: savedTodayNewLimit,
+              reviewLimitToday: savedTodayReviewLimit,
+              collectionDay: savedCollectionDay,
+            );
+            _deckNewLimit.text = deckNewLimit?.toString() ?? '';
+            _deckReviewLimit.text = deckReviewLimit?.toString() ?? '';
+            _todayNewLimit.text = savedTodayNewLimit?.toString() ?? '';
+            _todayReviewLimit.text = savedTodayReviewLimit?.toString() ?? '';
+          }
           _savedEasyDays = List<double>.of(_easyDays);
           _savedLearningSteps = stepsToString(
             stringToSteps(_learningSteps.text),
@@ -2384,6 +2565,51 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: InputDecoration(
                     labelText: strings.deckOptionsReviewLimit,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(strings.deckOptionsDeckLimitOverrides),
+                ),
+                TextField(
+                  key: const ValueKey('deck-new-limit-override'),
+                  controller: _deckNewLimit,
+                  enabled: !_saving && !_optimizing && !_computingParameters,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: InputDecoration(
+                    labelText: strings.deckOptionsNewDeckLimit,
+                  ),
+                ),
+                TextField(
+                  key: const ValueKey('deck-review-limit-override'),
+                  controller: _deckReviewLimit,
+                  enabled: !_saving && !_optimizing && !_computingParameters,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: InputDecoration(
+                    labelText: strings.deckOptionsReviewDeckLimit,
+                  ),
+                ),
+                TextField(
+                  key: const ValueKey('deck-new-limit-today-override'),
+                  controller: _todayNewLimit,
+                  enabled: !_saving && !_optimizing && !_computingParameters,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: InputDecoration(
+                    labelText: strings.deckOptionsNewTodayLimit,
+                  ),
+                ),
+                TextField(
+                  key: const ValueKey('deck-review-limit-today-override'),
+                  controller: _todayReviewLimit,
+                  enabled: !_saving && !_optimizing && !_computingParameters,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: InputDecoration(
+                    labelText: strings.deckOptionsReviewTodayLimit,
                   ),
                 ),
                 if (widget.enableFsrsDesiredRetentionTabs) ...[

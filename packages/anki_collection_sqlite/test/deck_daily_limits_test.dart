@@ -143,6 +143,91 @@ void main() {
     },
   );
 
+  test('deck and today limit overrides save with undo and redo', () async {
+    final deckId = Int64.parseInt('9007199254740995');
+    final beforeDeck = storage.decks.getDeck(deckId)!;
+    final beforeNormal = (beforeDeck.kind as NormalDeckKind).value;
+    final config = storage.deckConfigs.getDeckConfig(beforeDeck.configId!)!;
+    final today = storage.timingTodayForNow().daysElapsed.toInt();
+
+    await storage.updateDeckOptions(
+      deckId,
+      newPerDay: config.inner.newPerDay,
+      reviewsPerDay: config.inner.reviewsPerDay,
+      questionActionCode: config.inner.questionAction.value,
+      answerActionCode: config.inner.answerAction.value,
+      secondsToShowQuestion: config.inner.secondsToShowQuestion,
+      secondsToShowAnswer: config.inner.secondsToShowAnswer,
+      waitForAudio: config.inner.waitForAudio,
+      updateDeckDailyLimitOverrides: true,
+      deckNewLimit: 11,
+      deckReviewLimit: null,
+      todayNewLimit: 4,
+      todayReviewLimit: 40,
+    );
+
+    var savedNormal =
+        (storage.decks.getDeck(deckId)!.kind as NormalDeckKind).value;
+    expect(savedNormal.newLimit, 11);
+    expect(savedNormal.hasReviewLimit(), isFalse);
+    expect(savedNormal.newLimitToday.limit, 4);
+    expect(savedNormal.newLimitToday.today, today);
+    expect(savedNormal.reviewLimitToday.limit, 40);
+    expect(savedNormal.reviewLimitToday.today, today);
+    expect(storage.deckConfigs.getDeckConfig(config.id)!.inner.buryNew, isTrue);
+
+    await storage.undoLastCollectionOperation();
+    savedNormal = (storage.decks.getDeck(deckId)!.kind as NormalDeckKind).value;
+    expect(savedNormal.writeToBuffer(), beforeNormal.writeToBuffer());
+    await storage.redoLastCollectionOperation();
+    savedNormal = (storage.decks.getDeck(deckId)!.kind as NormalDeckKind).value;
+    expect(savedNormal.newLimit, 11);
+    expect(savedNormal.newLimitToday.today, today);
+    expect(savedNormal.reviewLimitToday.limit, 40);
+
+    await storage.updateDeckOptions(
+      deckId,
+      newPerDay: config.inner.newPerDay,
+      reviewsPerDay: config.inner.reviewsPerDay,
+      questionActionCode: config.inner.questionAction.value,
+      answerActionCode: config.inner.answerAction.value,
+      secondsToShowQuestion: config.inner.secondsToShowQuestion,
+      secondsToShowAnswer: config.inner.secondsToShowAnswer,
+      waitForAudio: config.inner.waitForAudio,
+      updateDeckDailyLimitOverrides: true,
+      deckDailyLimitOverridesDay: today + 1,
+      deckNewLimit: 11,
+      todayNewLimit: 4,
+      todayReviewLimit: 40,
+    );
+    savedNormal = (storage.decks.getDeck(deckId)!.kind as NormalDeckKind).value;
+    expect(savedNormal.newLimit, 11);
+    expect(savedNormal.hasNewLimitToday(), isFalse);
+    expect(savedNormal.hasReviewLimitToday(), isFalse);
+
+    final savedDeck = storage.decks.getDeck(deckId)!;
+    await expectLater(
+      storage.updateDeckOptions(
+        deckId,
+        newPerDay: config.inner.newPerDay,
+        reviewsPerDay: config.inner.reviewsPerDay,
+        questionActionCode: config.inner.questionAction.value,
+        answerActionCode: config.inner.answerAction.value,
+        secondsToShowQuestion: config.inner.secondsToShowQuestion,
+        secondsToShowAnswer: config.inner.secondsToShowAnswer,
+        waitForAudio: config.inner.waitForAudio,
+        updateDeckDailyLimitOverrides: true,
+        deckNewLimit: 10000,
+      ),
+      throwsArgumentError,
+    );
+    expect(
+      (storage.decks.getDeck(deckId)!.kind as NormalDeckKind).value
+          .writeToBuffer(),
+      (savedDeck.kind as NormalDeckKind).value.writeToBuffer(),
+    );
+  });
+
   test(
     'unchanged daily limit retry flushes a committed write without another undo step',
     () async {

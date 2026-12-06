@@ -725,6 +725,12 @@ final class _DeckOptionsOptimizationDraft {
     required this.secondsToShowQuestion,
     required this.secondsToShowAnswer,
     required this.waitForAudio,
+    required this.updateDeckDailyLimitOverrides,
+    required this.deckDailyLimitOverridesDay,
+    required this.deckNewLimit,
+    required this.deckReviewLimit,
+    required this.todayNewLimit,
+    required this.todayReviewLimit,
     required this.fsrsParameters,
     required this.fsrsParamSearch,
     required this.ignoreRevlogsBeforeDate,
@@ -771,6 +777,12 @@ final class _DeckOptionsOptimizationDraft {
   final double secondsToShowQuestion;
   final double secondsToShowAnswer;
   final bool waitForAudio;
+  final bool updateDeckDailyLimitOverrides;
+  final int? deckDailyLimitOverridesDay;
+  final int? deckNewLimit;
+  final int? deckReviewLimit;
+  final int? todayNewLimit;
+  final int? todayReviewLimit;
   final List<double>? fsrsParameters;
   final String? fsrsParamSearch;
   final String? ignoreRevlogsBeforeDate;
@@ -3079,6 +3091,12 @@ GROUP BY deck_id
     required double secondsToShowQuestion,
     required double secondsToShowAnswer,
     required bool waitForAudio,
+    bool updateDeckDailyLimitOverrides = false,
+    int? deckDailyLimitOverridesDay,
+    int? deckNewLimit,
+    int? deckReviewLimit,
+    int? todayNewLimit,
+    int? todayReviewLimit,
     List<double>? fsrsParameters,
     String? fsrsParamSearch,
     String? ignoreRevlogsBeforeDate,
@@ -3133,6 +3151,12 @@ GROUP BY deck_id
         secondsToShowQuestion: secondsToShowQuestion,
         secondsToShowAnswer: secondsToShowAnswer,
         waitForAudio: waitForAudio,
+        updateDeckDailyLimitOverrides: updateDeckDailyLimitOverrides,
+        deckDailyLimitOverridesDay: deckDailyLimitOverridesDay,
+        deckNewLimit: deckNewLimit,
+        deckReviewLimit: deckReviewLimit,
+        todayNewLimit: todayNewLimit,
+        todayReviewLimit: todayReviewLimit,
         fsrsParameters: fsrsParameters,
         fsrsParamSearch: fsrsParamSearch,
         ignoreRevlogsBeforeDate: ignoreRevlogsBeforeDate,
@@ -3226,6 +3250,16 @@ GROUP BY deck_id
         if (options != null) {
           _validateDailyLimit('newPerDay', options.newPerDay);
           _validateDailyLimit('reviewsPerDay', options.reviewsPerDay);
+          if (options.updateDeckDailyLimitOverrides) {
+            for (final (name, value) in [
+              ('deckNewLimit', options.deckNewLimit),
+              ('deckReviewLimit', options.deckReviewLimit),
+              ('todayNewLimit', options.todayNewLimit),
+              ('todayReviewLimit', options.todayReviewLimit),
+            ]) {
+              if (value != null) _validateDailyLimit(name, value);
+            }
+          }
           if (options.capAnswerTimeToSecs != null &&
               (options.capAnswerTimeToSecs! < 1 ||
                   options.capAnswerTimeToSecs! > 7200)) {
@@ -3775,28 +3809,78 @@ GROUP BY deck_id
             usn: -1,
             inner: updatedInner,
           );
+          final normal = (deck.kind as NormalDeckKind).value;
+          final today = timing.daysElapsed.toInt();
+          final todayOverridesAreCurrent =
+              options.deckDailyLimitOverridesDay == null ||
+              options.deckDailyLimitOverridesDay == today;
+          final todayNewLimit = todayOverridesAreCurrent
+              ? options.todayNewLimit
+              : null;
+          final todayReviewLimit = todayOverridesAreCurrent
+              ? options.todayReviewLimit
+              : null;
           if (options.updateDeckDesiredRetention) {
-            final normal = (deck.kind as NormalDeckKind).value;
             selectedDeckRetentionChanged = storedDeckRetention == null
                 ? normal.hasDesiredRetention()
                 : !normal.hasDesiredRetention() ||
                       normal.desiredRetention != storedDeckRetention;
+          }
+          final selectedDeckDailyLimitsChanged =
+              options.updateDeckDailyLimitOverrides &&
+              _deckDailyLimitOverridesDiffer(
+                normal,
+                newLimit: options.deckNewLimit,
+                reviewLimit: options.deckReviewLimit,
+                newLimitToday: todayNewLimit,
+                reviewLimitToday: todayReviewLimit,
+                today: today,
+              );
+          if (selectedDeckRetentionChanged || selectedDeckDailyLimitsChanged) {
+            final updatedNormal = normal.deepCopy();
             if (selectedDeckRetentionChanged) {
-              final updatedNormal = normal.deepCopy();
               if (storedDeckRetention == null) {
                 updatedNormal.clearDesiredRetention();
               } else {
                 updatedNormal.desiredRetention = storedDeckRetention;
               }
-              editedDeck = Deck(
-                id: deck.id,
-                name: deck.name,
-                mtimeSecs: Int64(capturedNow.millisecondsSinceEpoch ~/ 1000),
-                usn: -1,
-                common: deck.common,
-                kind: NormalDeckKind(updatedNormal),
-              );
             }
+            if (selectedDeckDailyLimitsChanged) {
+              if (options.deckNewLimit == null) {
+                updatedNormal.clearNewLimit();
+              } else {
+                updatedNormal.newLimit = options.deckNewLimit!;
+              }
+              if (options.deckReviewLimit == null) {
+                updatedNormal.clearReviewLimit();
+              } else {
+                updatedNormal.reviewLimit = options.deckReviewLimit!;
+              }
+              if (todayNewLimit == null) {
+                updatedNormal.clearNewLimitToday();
+              } else {
+                updatedNormal.newLimitToday = protoDeck.Deck_Normal_DayLimit(
+                  limit: todayNewLimit,
+                  today: today,
+                );
+              }
+              if (todayReviewLimit == null) {
+                updatedNormal.clearReviewLimitToday();
+              } else {
+                updatedNormal.reviewLimitToday = protoDeck.Deck_Normal_DayLimit(
+                  limit: todayReviewLimit,
+                  today: today,
+                );
+              }
+            }
+            editedDeck = Deck(
+              id: deck.id,
+              name: deck.name,
+              mtimeSecs: Int64(capturedNow.millisecondsSinceEpoch ~/ 1000),
+              usn: -1,
+              common: deck.common,
+              kind: NormalDeckKind(updatedNormal),
+            );
           }
         }
         final configs = _deckConfigStorage
@@ -6636,6 +6720,12 @@ GROUP BY did
     required double secondsToShowQuestion,
     required double secondsToShowAnswer,
     required bool waitForAudio,
+    bool updateDeckDailyLimitOverrides = false,
+    int? deckDailyLimitOverridesDay,
+    int? deckNewLimit,
+    int? deckReviewLimit,
+    int? todayNewLimit,
+    int? todayReviewLimit,
     List<double>? fsrsParameters,
     String? fsrsParamSearch,
     String? ignoreRevlogsBeforeDate,
@@ -6676,6 +6766,16 @@ GROUP BY did
   }) async {
     _validateDailyLimit('newPerDay', newPerDay);
     _validateDailyLimit('reviewsPerDay', reviewsPerDay);
+    if (updateDeckDailyLimitOverrides) {
+      for (final (name, value) in [
+        ('deckNewLimit', deckNewLimit),
+        ('deckReviewLimit', deckReviewLimit),
+        ('todayNewLimit', todayNewLimit),
+        ('todayReviewLimit', todayReviewLimit),
+      ]) {
+        if (value != null) _validateDailyLimit(name, value);
+      }
+    }
     if (capAnswerTimeToSecs != null &&
         (capAnswerTimeToSecs < 1 || capAnswerTimeToSecs > 7200)) {
       throw ArgumentError.value(capAnswerTimeToSecs, 'capAnswerTimeToSecs');
@@ -7028,12 +7128,32 @@ GROUP BY did
                 (storedFsrsParameters.isEmpty &&
                     (before.inner.fsrsParams5.isNotEmpty ||
                         before.inner.fsrsParams4.isNotEmpty))));
+    final today = timingTodayForNow().daysElapsed.toInt();
+    final todayOverridesAreCurrent =
+        deckDailyLimitOverridesDay == null ||
+        deckDailyLimitOverridesDay == today;
+    final effectiveTodayNewLimit = todayOverridesAreCurrent
+        ? todayNewLimit
+        : null;
+    final effectiveTodayReviewLimit = todayOverridesAreCurrent
+        ? todayReviewLimit
+        : null;
     final deckDesiredRetentionChanged =
         updateDeckDesiredRetention &&
         (storedDeckDesiredRetention == null
             ? normalDeck.hasDesiredRetention()
             : !normalDeck.hasDesiredRetention() ||
                   normalDeck.desiredRetention != storedDeckDesiredRetention);
+    final deckDailyLimitsChanged =
+        updateDeckDailyLimitOverrides &&
+        _deckDailyLimitOverridesDiffer(
+          normalDeck,
+          newLimit: deckNewLimit,
+          reviewLimit: deckReviewLimit,
+          newLimitToday: effectiveTodayNewLimit,
+          reviewLimitToday: effectiveTodayReviewLimit,
+          today: today,
+        );
     final fsrsParametersChanged =
         storedFsrsParameters != null &&
         !_sameFsrsParameters(before.fsrsParams, storedFsrsParameters);
@@ -7047,6 +7167,7 @@ GROUP BY did
         cardStateCustomizer != (beforeCardStateCustomizer ?? '');
     if (!configChanged &&
         !deckDesiredRetentionChanged &&
+        !deckDailyLimitsChanged &&
         !cardStateCustomizerChanged) {
       // Retry a prior flush failure without adding another undo step.
       if (_database.autocommit) await _flush();
@@ -7188,12 +7309,42 @@ GROUP BY did
       inner: updatedInner,
     );
     Deck? afterDeck;
-    if (deckDesiredRetentionChanged) {
+    if (deckDesiredRetentionChanged || deckDailyLimitsChanged) {
       final updatedNormalDeck = normalDeck.deepCopy();
-      if (storedDeckDesiredRetention == null) {
-        updatedNormalDeck.clearDesiredRetention();
-      } else {
-        updatedNormalDeck.desiredRetention = storedDeckDesiredRetention;
+      if (deckDesiredRetentionChanged) {
+        if (storedDeckDesiredRetention == null) {
+          updatedNormalDeck.clearDesiredRetention();
+        } else {
+          updatedNormalDeck.desiredRetention = storedDeckDesiredRetention;
+        }
+      }
+      if (deckDailyLimitsChanged) {
+        if (deckNewLimit == null) {
+          updatedNormalDeck.clearNewLimit();
+        } else {
+          updatedNormalDeck.newLimit = deckNewLimit;
+        }
+        if (deckReviewLimit == null) {
+          updatedNormalDeck.clearReviewLimit();
+        } else {
+          updatedNormalDeck.reviewLimit = deckReviewLimit;
+        }
+        if (effectiveTodayNewLimit == null) {
+          updatedNormalDeck.clearNewLimitToday();
+        } else {
+          updatedNormalDeck.newLimitToday = protoDeck.Deck_Normal_DayLimit(
+            limit: effectiveTodayNewLimit,
+            today: today,
+          );
+        }
+        if (effectiveTodayReviewLimit == null) {
+          updatedNormalDeck.clearReviewLimitToday();
+        } else {
+          updatedNormalDeck.reviewLimitToday = protoDeck.Deck_Normal_DayLimit(
+            limit: effectiveTodayReviewLimit,
+            today: today,
+          );
+        }
       }
       afterDeck = Deck(
         id: deck.id,
@@ -7284,6 +7435,43 @@ GROUP BY did
     if (value < 0 || value > 9999) {
       throw ArgumentError.value(value, name, 'must be between 0 and 9999');
     }
+  }
+
+  static bool _deckDailyLimitOverridesDiffer(
+    protoDeck.Deck_Normal deck, {
+    required int? newLimit,
+    required int? reviewLimit,
+    required int? newLimitToday,
+    required int? reviewLimitToday,
+    required int today,
+  }) {
+    bool differs(bool present, int value, int? requested) =>
+        requested == null ? present : !present || value != requested;
+
+    bool todayDiffers(
+      bool present,
+      protoDeck.Deck_Normal_DayLimit value,
+      int? requested,
+    ) => requested == null
+        ? present
+        : !present ||
+              !value.hasLimit() ||
+              !value.hasToday() ||
+              value.today != today ||
+              value.limit != requested;
+
+    return differs(deck.hasNewLimit(), deck.newLimit, newLimit) ||
+        differs(deck.hasReviewLimit(), deck.reviewLimit, reviewLimit) ||
+        todayDiffers(
+          deck.hasNewLimitToday(),
+          deck.newLimitToday,
+          newLimitToday,
+        ) ||
+        todayDiffers(
+          deck.hasReviewLimitToday(),
+          deck.reviewLimitToday,
+          reviewLimitToday,
+        );
   }
 
   /// Returns whether [deckId] or any of its descendants contains buried cards.

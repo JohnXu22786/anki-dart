@@ -720,6 +720,24 @@ void main() {
     expect(scheduler.timerDisposed, isTrue);
   });
 
+  test(
+    'disposes a timer created by an in-flight start after route closure',
+    () async {
+      final scheduler = _FakeReviewScheduler([
+        _state(41, queue: ReviewQueueKind.newCards),
+      ])..enableTimer = true;
+      scheduler.queueStateGate = Completer<void>();
+      final controller = ReviewSessionControllerAdapter(scheduler);
+
+      final start = controller.start();
+      controller.dispose();
+      scheduler.queueStateGate!.complete();
+      await start;
+
+      expect(scheduler.timerDisposed, isTrue);
+    },
+  );
+
   testWidgets(
     'keeps a card loaded while paused from counting background time',
     (tester) async {

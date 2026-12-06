@@ -420,6 +420,7 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   @override
   Future<void> start() => _perform(() async {
     await _session.start();
+    if (_disposed) return;
     _syncAutoAdvanceCard();
     if (_session.phase == ReviewSessionPhase.question) {
       _audioSource?.onQuestionDisplayed();
@@ -433,6 +434,7 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
     if (failedRating != null) {
       return _perform(() async {
         await _session.answerCard(failedRating);
+        if (_disposed) return;
         _failedRating = null;
         _syncAutoAdvanceCard();
         if (_session.phase == ReviewSessionPhase.question) {
@@ -447,6 +449,7 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
     }
     return _perform(() async {
       await _session.retryCurrentQueueState();
+      if (_disposed) return;
       _syncAutoAdvanceCard();
       if (_session.phase == ReviewSessionPhase.question) {
         _audioSource?.onQuestionDisplayed();
@@ -676,6 +679,7 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   }
 
   bool _isAutoAdvanceLifecycleGenerationCurrent(int generation) =>
+      !_disposed &&
       _autoAdvanceLifecycleActive &&
       _autoAdvanceLifecycleGeneration == generation;
 
@@ -770,13 +774,20 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
     } finally {
       _busy = false;
       if (!_operationIdle.isCompleted) _operationIdle.complete();
-      if (!_disposed) notifyListeners();
+      if (_disposed) {
+        // A queue read may finish after the route closes and create its timer
+        // after dispose() already released the previous card's timer.
+        _timerSource?.disposeAnswerTimer();
+      } else {
+        notifyListeners();
+      }
     }
   }
 
   @override
   void dispose() {
     _disposed = true;
+    setAutoAdvanceLifecycleActive(false);
     _autoAdvance.cancelQuestionAndAnswerActionJobs();
     _audioSource?.removeListener(_onAudioChanged);
     _timerSource?.disposeAnswerTimer();

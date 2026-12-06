@@ -400,6 +400,9 @@ void main() {
             buryNew: true,
             buryReviews: true,
             buryInterdayLearning: true,
+            capAnswerTimeToSecs: 7200,
+            showTimer: true,
+            stopTimerOnAnswer: true,
             relearnSteps: const [3, 25],
             minimumLapseInterval: 16,
             leechThreshold: 5,
@@ -428,6 +431,9 @@ void main() {
       );
       expect(updated.inner.secondsToShowQuestion, 1.25);
       expect(updated.inner.secondsToShowAnswer, 2.5);
+      expect(updated.inner.capAnswerTimeToSecs, 7200);
+      expect(updated.inner.showTimer, isTrue);
+      expect(updated.inner.stopTimerOnAnswer, isTrue);
       expect(updated.inner.waitForAudio, isFalse);
       expect(updated.inner.easyDaysPercentages, [0, 0, 0.5, 0.5, 0.5, 0.5, 1]);
       expect(updated.inner.newCardGatherPriority.value, 4);
@@ -719,6 +725,9 @@ void main() {
           secondsToShowQuestion: 0,
           secondsToShowAnswer: 0,
           waitForAudio: true,
+          capAnswerTimeToSecs: 1200,
+          showTimer: true,
+          stopTimerOnAnswer: true,
           disableAutoplay: true,
           skipQuestionWhenReplayingAnswer: true,
           now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),

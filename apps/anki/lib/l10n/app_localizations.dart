@@ -1009,6 +1009,66 @@ abstract class AppLocalizations {
   /// **'Whether the question audio should be included when the Replay action is used while looking at the answer side of a card.'**
   String get deckOptionsSkipQuestionWhenReplayingDescription;
 
+  /// No description provided for @deckOptionsTimerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Timers'**
+  String get deckOptionsTimerTitle;
+
+  /// No description provided for @deckOptionsTimerRevert.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore default timer settings'**
+  String get deckOptionsTimerRevert;
+
+  /// No description provided for @deckOptionsMaximumAnswerSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum answer seconds'**
+  String get deckOptionsMaximumAnswerSeconds;
+
+  /// No description provided for @deckOptionsMaximumAnswerSecondsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'The maximum number of seconds to record for a single review. If an answer exceeds this time (because you stepped away from the screen for example), the time taken will be recorded as the limit you have set.'**
+  String get deckOptionsMaximumAnswerSecondsDescription;
+
+  /// No description provided for @deckOptionsMaximumAnswerSecondsInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a value between 1 and 7200 seconds.'**
+  String get deckOptionsMaximumAnswerSecondsInvalid;
+
+  /// No description provided for @deckOptionsMaximumAnswerSecondsWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Anki can schedule your reviews more efficiently when you keep each question short.'**
+  String get deckOptionsMaximumAnswerSecondsWarning;
+
+  /// No description provided for @deckOptionsShowAnswerTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Show on-screen timer'**
+  String get deckOptionsShowAnswerTimer;
+
+  /// No description provided for @deckOptionsShowAnswerTimerDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'On the Study screen, show a timer that counts the time you\'re taking to study each card.'**
+  String get deckOptionsShowAnswerTimerDescription;
+
+  /// No description provided for @deckOptionsStopTimerOnAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop on-screen timer on answer'**
+  String get deckOptionsStopTimerOnAnswer;
+
+  /// No description provided for @deckOptionsStopTimerOnAnswerDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Whether to stop the on-screen timer when the answer is revealed. This doesn\'t affect statistics.'**
+  String get deckOptionsStopTimerOnAnswerDescription;
+
   /// No description provided for @deckOptionsGoodIntervalAboveEasy.
   ///
   /// In en, this message translates to:

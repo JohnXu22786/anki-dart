@@ -208,3 +208,12 @@ The shared Deck Options audio switches adapt `AudioOptions.svelte`,
 in `ANKI_CORE_SOURCE.sha256` and `packages/anki_collection_sqlite/SOURCE.sha256`.
 Anki Core is AGPL-3.0-or-later. The Dart UI copy and storage adapter are
 independently authored; root `COPYING` is unchanged.
+
+The shared Deck Options timer controls follow Anki Core's `TimerOptions.svelte`
+and its selected-preset defaults/save behavior in `DeckOptionsPage.svelte`,
+`proto/anki/deck_config.proto`, and `rslib/src/deckconfig/mod.rs`, pinned at
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. English labels and warnings follow
+the pinned Core Fluent sources. Exact SHA-256 values are recorded in
+`ANKI_CORE_SOURCE.sha256` and `packages/anki_collection_sqlite/SOURCE.sha256`.
+Anki Core is AGPL-3.0-or-later. The Flutter implementation and English UI copy
+are independently authored; root `COPYING` is unchanged.

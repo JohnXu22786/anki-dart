@@ -2517,3 +2517,23 @@ preset persistence with undo/redo, and Save-and-Optimize. The pinned Core
 `packages/anki_collection_sqlite/SOURCE.sha256`. Anki Core is
 AGPL-3.0-or-later; attribution is in `apps/anki/NOTICE.md` and
 `packages/anki_collection_sqlite/NOTICE.md`.
+
+### Unit 265 — shared Deck Options timer settings
+
+The shared Flutter Deck Options form exposes Core's maximum answer time,
+visible on-screen timer, and stop-on-answer settings. It uses the Core default
+of 60 seconds and false timer switches, enforces the 1–7200 second range, and
+shows Core's recommendation when the cap exceeds 600 seconds. The settings
+participate in dirty/discard and default-revert behavior and flow through both
+ordinary Save and Save-and-Optimize into the selected preset's existing
+undoable transaction. Auto Advance and Reviewer timer lifecycle behavior are
+unchanged.
+
+Focused tests cover timer UI bounds/warning/default revert/save, selected-preset
+storage undo/redo, Save-and-Optimize, and optimizer rollback. The pinned Core
+`TimerOptions.svelte`, `DeckOptionsPage.svelte`, `deck_config.proto`,
+`rslib/src/deckconfig/mod.rs`, and timer Fluent strings are hash-recorded in
+`apps/anki/ANKI_CORE_SOURCE.sha256` and
+`packages/anki_collection_sqlite/SOURCE.sha256`. Anki Core is
+AGPL-3.0-or-later; attribution is in `apps/anki/NOTICE.md` and
+`packages/anki_collection_sqlite/NOTICE.md`.

@@ -1092,6 +1092,12 @@ final class _CollectionReviewScheduler
   bool _autoplayAudio = true;
   bool _replayQuestionOnAnswer = true;
 
+  void _clearPendingReviewerWriteRetries() {
+    _pendingReviewerSuspensions.clear();
+    _pendingReviewerMarkFlushes.clear();
+    _pendingReviewerFlagFlushes.clear();
+  }
+
   @override
   bool get isPlayingAudio => _audioPlayback.isPlaying;
 
@@ -1435,6 +1441,7 @@ final class _CollectionReviewScheduler
     if (!committed) {
       return;
     }
+    _clearPendingReviewerWriteRetries();
     _resetQueueAfterCurrentCard(cardId);
     _lastState = null;
   }
@@ -1442,6 +1449,7 @@ final class _CollectionReviewScheduler
   @override
   Future<void> undoReviewerAction(Int64 currentCardId) async {
     await _storage.undoLastCollectionOperation();
+    _clearPendingReviewerWriteRetries();
     _resetQueueAfterHistoryChange(currentCardId);
     _lastState = null;
   }
@@ -1449,6 +1457,7 @@ final class _CollectionReviewScheduler
   @override
   Future<void> redoReviewerAction(Int64 currentCardId) async {
     await _storage.redoLastCollectionOperation();
+    _clearPendingReviewerWriteRetries();
     _resetQueueAfterHistoryChange(currentCardId);
     _lastState = null;
   }
@@ -1482,7 +1491,7 @@ final class _CollectionReviewScheduler
     List<Int64>? flushedPendingCardIds;
     if (pending != null) {
       await storage.flushPendingWrites();
-      _pendingReviewerSuspensions.remove(currentCardId);
+      _clearPendingReviewerWriteRetries();
       flushedPendingCardIds = pending;
       if (reviewerSuspensionRequestMatchesPending(
         requestedCardIds: cardIds,
@@ -1546,6 +1555,7 @@ final class _CollectionReviewScheduler
           storage.restoreCollectionModifiedAt(afterMtime);
         },
       );
+      if (changed) _clearPendingReviewerWriteRetries();
     } on Object catch (error, stackTrace) {
       try {
         if (after.isNotEmpty) {
@@ -1616,7 +1626,7 @@ final class _CollectionReviewScheduler
     final pending = _pendingReviewerMarkFlushes[cardId];
     if (pending != null) {
       await storage.flushPendingWrites();
-      _pendingReviewerMarkFlushes.remove(cardId);
+      _clearPendingReviewerWriteRetries();
       return;
     }
     final card = await storage.getCard(cardId);
@@ -1634,6 +1644,7 @@ final class _CollectionReviewScheduler
     }
     try {
       await storage.updateExistingNote(note);
+      _clearPendingReviewerWriteRetries();
     } on Object catch (error, stackTrace) {
       try {
         final persistedNote = await storage.getNote(card.noteId);
@@ -1667,7 +1678,7 @@ final class _CollectionReviewScheduler
     final pending = _pendingReviewerFlagFlushes[cardId];
     if (pending != null) {
       await storage.flushPendingWrites();
-      _pendingReviewerFlagFlushes.remove(cardId);
+      _clearPendingReviewerWriteRetries();
       if (reviewerFlagRequestMatchesPending(
         requestedFlag: requestedFlag,
         toggle: toggle,
@@ -1680,7 +1691,7 @@ final class _CollectionReviewScheduler
     models.Card? updatedCard;
     PreviewerFlag? targetFlag;
     try {
-      await storage.runUndoableCollectionOperation(
+      final changed = await storage.runUndoableCollectionOperation(
         operation: CollectionUndoOperation.custom,
         label: 'Set Card Flag',
         prepare: () async {
@@ -1700,6 +1711,7 @@ final class _CollectionReviewScheduler
         },
         apply: () async => storage.updateCard(updatedCard!),
       );
+      if (changed) _clearPendingReviewerWriteRetries();
     } on Object catch (error, stackTrace) {
       try {
         final desired = targetFlag;
@@ -1738,6 +1750,7 @@ final class _CollectionReviewScheduler
       answerTiming: storage.answerTimingForNow(),
       loadBalancerContext: queue.loadBalancer,
     );
+    _clearPendingReviewerWriteRetries();
     _answersRecorded++;
     // Invalidate only after the transactional answer succeeds. The session
     // loads the rebuilt queue after this method returns, so a transient queue

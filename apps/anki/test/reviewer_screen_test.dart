@@ -4,7 +4,11 @@
  */
 
 import 'dart:async';
+import 'dart:io' as io;
 
+import 'package:anki_app/app_collection_callbacks.dart';
+import 'package:anki_app/collection_runtime.dart';
+import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/reviewer_screen.dart';
 import 'package:anki_app/reviewer_card_audio.dart';
@@ -22,6 +26,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:shared_preferences_platform_interface/types.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 void main() {
   setUp(() => _setAsyncPreferences({}));
@@ -194,6 +199,77 @@ void main() {
     expect(controller.current?.schedulingSnapshot, Int64(61));
     controller.dispose();
   });
+
+  test(
+    'a later successful Reviewer write clears a committed mark retry marker',
+    () async {
+      final directory = await io.Directory.systemTemp.createTemp(
+        'anki-reviewer-write-retry-',
+      );
+      var failNextFlush = false;
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => '${directory.path}/collection.anki2',
+        createDriver: () async => CollectionSqliteDriver(
+          openDatabase: (location) => sqlite.sqlite3.open(location),
+          flush: () {
+            if (failNextFlush) {
+              failNextFlush = false;
+              throw StateError('flush failed');
+            }
+          },
+        ),
+      );
+      await runtime.openOrCreate(
+        ProfileId.defaultId,
+        callbacks: (storage) =>
+            appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+      );
+      final storage = runtime.storage!;
+      final notetypes = await storage.getNotetypesByIds(
+        await storage.getAllNotetypeIds(),
+      );
+      final basic = notetypes.firstWhere((value) => value.name == 'Basic');
+      final note = backend.Note.newNote(basic, randomU64: () => BigInt.one)
+        ..setField(0, 'Question')
+        ..setField(1, 'Answer');
+      note.prepareForUpdate(basic, normalizeText: false);
+      await storage.addNote(note);
+      final cardId = await storage.addCard(
+        backend.Card.newCard(
+          noteId: note.id,
+          templateIdx: 0,
+          deckId: Int64.ONE,
+          due: 0,
+        ),
+      );
+      final controller = CollectionReviewerSessionController(
+        runtime,
+        Int64.ONE,
+      );
+      addTearDown(() async {
+        controller.dispose();
+        await runtime.close();
+        await directory.delete(recursive: true);
+      });
+      await controller.start();
+      expect(controller.current?.schedulingSnapshot, cardId);
+
+      failNextFlush = true;
+      await controller.toggleMark();
+      expect(controller.error, isA<StateError>());
+      expect(
+        (await storage.getNote(note.id))!.tags,
+        contains('marked'),
+        reason: 'the first toggle committed before its flush failed',
+      );
+
+      await controller.setFlag(PreviewerFlag.red);
+      await controller.toggleMark();
+
+      expect((await storage.getNote(note.id))!.tags, isNot(contains('marked')));
+      expect((await storage.getCard(cardId))!.flags, PreviewerFlag.red.code);
+    },
+  );
 
   test('answer timer formats elapsed time and excludes paused intervals', () {
     var now = 0;

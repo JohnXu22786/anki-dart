@@ -1092,8 +1092,8 @@ final class _CollectionReviewScheduler
   bool _autoplayAudio = true;
   bool _replayQuestionOnAnswer = true;
 
-  void _clearPendingReviewerWriteRetries() {
-    _pendingReviewerSuspensions.clear();
+  void _clearPendingReviewerWriteRetries({bool clearSuspensions = true}) {
+    if (clearSuspensions) _pendingReviewerSuspensions.clear();
     _pendingReviewerMarkFlushes.clear();
     _pendingReviewerFlagFlushes.clear();
   }
@@ -1626,7 +1626,7 @@ final class _CollectionReviewScheduler
     final pending = _pendingReviewerMarkFlushes[cardId];
     if (pending != null) {
       await storage.flushPendingWrites();
-      _clearPendingReviewerWriteRetries();
+      _clearPendingReviewerWriteRetries(clearSuspensions: false);
       return;
     }
     final card = await storage.getCard(cardId);
@@ -1644,7 +1644,7 @@ final class _CollectionReviewScheduler
     }
     try {
       await storage.updateExistingNote(note);
-      _clearPendingReviewerWriteRetries();
+      _clearPendingReviewerWriteRetries(clearSuspensions: false);
     } on Object catch (error, stackTrace) {
       try {
         final persistedNote = await storage.getNote(card.noteId);
@@ -1678,7 +1678,7 @@ final class _CollectionReviewScheduler
     final pending = _pendingReviewerFlagFlushes[cardId];
     if (pending != null) {
       await storage.flushPendingWrites();
-      _clearPendingReviewerWriteRetries();
+      _clearPendingReviewerWriteRetries(clearSuspensions: false);
       if (reviewerFlagRequestMatchesPending(
         requestedFlag: requestedFlag,
         toggle: toggle,
@@ -1711,7 +1711,9 @@ final class _CollectionReviewScheduler
         },
         apply: () async => storage.updateCard(updatedCard!),
       );
-      if (changed) _clearPendingReviewerWriteRetries();
+      if (changed) {
+        _clearPendingReviewerWriteRetries(clearSuspensions: false);
+      }
     } on Object catch (error, stackTrace) {
       try {
         final desired = targetFlag;

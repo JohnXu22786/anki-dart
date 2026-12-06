@@ -201,7 +201,7 @@ void main() {
   });
 
   test(
-    'a later successful Reviewer write clears a committed mark retry marker',
+    'successful Reviewer writes reconcile committed retry markers',
     () async {
       final directory = await io.Directory.systemTemp.createTemp(
         'anki-reviewer-write-retry-',
@@ -268,6 +268,24 @@ void main() {
 
       expect((await storage.getNote(note.id))!.tags, isNot(contains('marked')));
       expect((await storage.getCard(cardId))!.flags, PreviewerFlag.red.code);
+
+      failNextFlush = true;
+      await controller.suspendCard();
+      expect(controller.error, isA<StateError>());
+      expect(controller.current?.schedulingSnapshot, cardId);
+
+      await controller.setFlag(PreviewerFlag.blue);
+      await controller.suspendCard();
+
+      expect(
+        controller.current,
+        isNull,
+        reason: 'a successful flag write must not discard suspension queue reconciliation',
+      );
+      expect(
+        (await storage.getCard(cardId))!.queue,
+        backend.CardQueue.suspended,
+      );
     },
   );
 

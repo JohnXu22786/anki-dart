@@ -359,6 +359,22 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                       '${_newNoteDraft!.notetypeId}-$_noteTypeSelectionRevision',
                     ),
                     initialValue: _newNoteDraft!.notetypeId,
+                    decoration: InputDecoration(
+                      suffixIcon: widget.port is CardTemplateEditorPort
+                          ? IconButton(
+                              key: const Key('note-editor-edit-card-templates'),
+                              tooltip: strings.editCardTemplates,
+                              visualDensity: VisualDensity.compact,
+                              onPressed:
+                                  _saving ||
+                                      _changingType ||
+                                      _committedRetryPending
+                                  ? null
+                                  : _openCardTemplateEditor,
+                              icon: const Icon(Icons.edit_note_outlined),
+                            )
+                          : null,
+                    ),
                     items: [
                       for (final type in _newNoteDraft!.noteTypes)
                         DropdownMenuItem(
@@ -374,21 +390,6 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                           },
                   ),
                 ),
-                if (widget.port is CardTemplateEditorPort) ...[
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      key: const Key('note-editor-edit-card-templates'),
-                      onPressed:
-                          _saving || _changingType || _committedRetryPending
-                          ? null
-                          : _openCardTemplateEditor,
-                      icon: const Icon(Icons.edit_note_outlined),
-                      label: Text(strings.editCardTemplates),
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 20),
               ],
               Text(

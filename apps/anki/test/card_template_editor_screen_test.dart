@@ -249,6 +249,25 @@ void main() {
     expect(find.textContaining('Your current draft is kept'), findsOneWidget);
     expect(nextPort.loadCalls, 0);
   });
+
+  testWidgets('styling remains editable when the note type has no templates', (
+    tester,
+  ) async {
+    final port = _FakeCardTemplateEditorPort(
+      templates: const [],
+      styling: 'body { color: purple; }',
+    );
+    await tester.pumpWidget(_app(port));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('card-template-tab-styling')));
+    await tester.pumpAndSettle();
+
+    final editor = tester.widget<TextField>(
+      find.byKey(const Key('card-template-editor-text')),
+    );
+    expect(editor.controller!.text, 'body { color: purple; }');
+    expect(editor.enabled, isTrue);
+  });
 }
 
 Widget _app(_FakeCardTemplateEditorPort port, {VoidCallback? onClose}) =>
@@ -268,22 +287,24 @@ final class _FakeCardTemplateEditorPort implements CardTemplateEditorPort {
   _FakeCardTemplateEditorPort({
     Int64? notetypeId,
     String notetypeName = 'Basic',
+    String styling = '.card { color: black; }',
+    List<CardTemplateEditorTemplate> templates = const [
+      CardTemplateEditorTemplate(
+        name: 'First',
+        question: '{{Front}}',
+        answer: '{{FrontSide}}<hr>{{Back}}',
+      ),
+      CardTemplateEditorTemplate(
+        name: 'Second',
+        question: '{{Front}} 2',
+        answer: '{{Back}} 2',
+      ),
+    ],
   }) : document = CardTemplateEditorDocument(
          notetypeId: notetypeId ?? Int64(12),
          notetypeName: notetypeName,
-         styling: '.card { color: black; }',
-         templates: const [
-           CardTemplateEditorTemplate(
-             name: 'First',
-             question: '{{Front}}',
-             answer: '{{FrontSide}}<hr>{{Back}}',
-           ),
-           CardTemplateEditorTemplate(
-             name: 'Second',
-             question: '{{Front}} 2',
-             answer: '{{Back}} 2',
-           ),
-         ],
+         styling: styling,
+         templates: templates,
        );
   late CardTemplateEditorDocument document;
   bool failSave = false;

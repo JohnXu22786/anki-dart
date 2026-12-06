@@ -187,15 +187,17 @@ final class _CardTemplateEditorScreenState
   void _syncText() {
     final document = _edited;
     if (document == null) return;
-    final value = document.templates.isEmpty
-        ? ''
-        : switch (_view) {
-            CardTemplateEditorEditTab.FRONT =>
-              document.templates[_templateIndex].question,
-            CardTemplateEditorEditTab.BACK =>
-              document.templates[_templateIndex].answer,
-            CardTemplateEditorEditTab.STYLING => document.styling,
-          };
+    final value = switch (_view) {
+      CardTemplateEditorEditTab.FRONT =>
+        document.templates.isEmpty
+            ? ''
+            : document.templates[_templateIndex].question,
+      CardTemplateEditorEditTab.BACK =>
+        document.templates.isEmpty
+            ? ''
+            : document.templates[_templateIndex].answer,
+      CardTemplateEditorEditTab.STYLING => document.styling,
+    };
     _text.value = TextEditingValue(
       text: value,
       selection: TextSelection.collapsed(offset: value.length),

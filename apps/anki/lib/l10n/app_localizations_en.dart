@@ -2058,6 +2058,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deckOptionsAdvancedRevert => 'Restore default advanced setting';
 
   @override
+  String get deckOptionsCustomScheduling => 'Custom scheduling';
+
+  @override
+  String get deckOptionsCustomSchedulingTooltip =>
+      'Affects the entire collection. Use at your own risk!';
+
+  @override
   String get deckOptionsMaximumInterval => 'Maximum interval';
 
   @override

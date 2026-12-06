@@ -249,3 +249,12 @@ records are in `ANKI_CORE_SOURCE.sha256` and
 `packages/anki_collection_sqlite/SOURCE.sha256`. Anki Core is licensed under
 AGPL-3.0-or-later. The Flutter UI and collection adapter are independently
 implemented.
+
+The collection-wide Custom scheduling editor follows Anki Core's
+`CardStateCustomizer.svelte`, `AdvancedOptions.svelte`, `DeckOptionsPage.svelte`,
+`lib.ts`, and English Fluent resource at
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Exact source hashes are recorded in
+`ANKI_CORE_SOURCE.sha256` and
+`packages/anki_collection_sqlite/SOURCE.sha256`. Anki Core is licensed under
+AGPL-3.0-or-later; the Flutter UI, English copy, and storage adaptation are
+independently authored. Root `COPYING` is unchanged.

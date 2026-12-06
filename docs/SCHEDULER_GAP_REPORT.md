@@ -2606,3 +2606,23 @@ storage implementation, the count SQL, and the Fluent strings are recorded in
 sentence follow pinned Anki Core Fluent strings at
 `e64c6b1aee3e8d668fb8bbe084beada8e070d985`; AGPL-3.0-or-later attribution is in
 `apps/anki/NOTICE.md` and `packages/anki_collection_sqlite/NOTICE.md`.
+
+### Unit 269 — collection-wide Custom scheduling editor
+
+The shared Deck Options editor now exposes Core's collapsed Custom scheduling
+disclosure in every scheduler mode, with the exact Core label and collection
+wide risk tooltip, a revert-to-empty action, and a multiline monospace editor.
+The raw string lives only in collection config and participates in dirty and
+discard handling, ordinary Save, Save-and-Optimize, undo/redo, and optimizer
+rollback. Empty and multiline scripts persist unchanged; unchanged values avoid
+writes, and preset configs and sibling presets remain separate. The app stores
+and edits the script only; Dart scheduler execution remains out of scope.
+
+Focused coverage includes exact raw-string storage with undo/redo, editor
+editing and revert behavior, atomic Save-and-Optimize persistence, and
+interrupted optimizer rollback. Core source hashes and AGPL-3.0-or-later
+attribution are recorded in `apps/anki/ANKI_CORE_SOURCE.sha256`,
+`packages/anki_collection_sqlite/SOURCE.sha256`, `apps/anki/NOTICE.md`, and
+`packages/anki_collection_sqlite/NOTICE.md`. The Unit269 custom scheduling gap
+is closed; remaining scheduler gaps are tracked by their individual entries
+above and below.

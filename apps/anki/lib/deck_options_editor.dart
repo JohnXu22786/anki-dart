@@ -41,6 +41,7 @@ final class DeckOptionsValues {
     this.fsrsParameters = const [],
     this.fsrsParamSearch = '',
     this.ignoreRevlogsBeforeDate = '',
+    this.cardStateCustomizer = '',
     this.fsrsParamSearchPlaceholder,
     this.fsrsLegacyEvaluateEnabled = false,
     this.desiredRetention,
@@ -112,6 +113,7 @@ final class DeckOptionsValues {
   final List<double> fsrsParameters;
   final String fsrsParamSearch;
   final String ignoreRevlogsBeforeDate;
+  final String cardStateCustomizer;
   final String? fsrsParamSearchPlaceholder;
   final bool fsrsLegacyEvaluateEnabled;
   final double? desiredRetention;
@@ -257,11 +259,13 @@ final class DeckOptionsEditor extends StatefulWidget {
     required this.onSave,
     this.onSaveAndOptimize,
     this.onSaved,
+    this.onCardStateCustomizerChanged,
     this.onOptimize,
     this.onOptimized,
     this.initialFsrsParameters = const [],
     this.initialFsrsParamSearch = '',
     this.initialIgnoreRevlogsBeforeDate = '',
+    this.initialCardStateCustomizer = '',
     this.onGetIgnoredBeforeCount,
     this.fsrsParamSearchPlaceholder,
     this.enableFsrsLegacyEvaluate = false,
@@ -384,6 +388,7 @@ final class DeckOptionsEditor extends StatefulWidget {
   onSave;
   final DeckOptionsSaveAndOptimize? onSaveAndOptimize;
   final VoidCallback? onSaved;
+  final ValueChanged<String>? onCardStateCustomizerChanged;
   final Future<void> Function({
     required void Function(FsrsTrainingProgress progress) onProgress,
     required bool Function() shouldAbort,
@@ -393,6 +398,7 @@ final class DeckOptionsEditor extends StatefulWidget {
   final List<double> initialFsrsParameters;
   final String initialFsrsParamSearch;
   final String initialIgnoreRevlogsBeforeDate;
+  final String initialCardStateCustomizer;
   final Future<IgnoredBeforeCount> Function(String date, String search)?
   onGetIgnoredBeforeCount;
   final String? fsrsParamSearchPlaceholder;
@@ -576,10 +582,14 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         ? '1970-01-01'
         : widget.initialIgnoreRevlogsBeforeDate,
   );
+  late final TextEditingController _cardStateCustomizer = TextEditingController(
+    text: widget.initialCardStateCustomizer,
+  );
   late String _savedIgnoreBeforeDate =
       widget.initialIgnoreRevlogsBeforeDate == '1970-01-01'
       ? ''
       : widget.initialIgnoreRevlogsBeforeDate;
+  late String _savedCardStateCustomizer = widget.initialCardStateCustomizer;
   Timer? _ignoreBeforeDebounce;
   IgnoredBeforeCount? _ignoreBeforeCount;
   String? _lastIgnoreBeforeRequestKey;
@@ -866,6 +876,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       _leechAction != _savedLeechAction ||
       int.tryParse(_maximumReviewInterval.text) !=
           _savedMaximumReviewInterval ||
+      _cardStateCustomizer.text != _savedCardStateCustomizer ||
       (!widget.initialFsrsEnabled &&
           (double.tryParse(_initialEase.text) != _savedInitialEase ||
               double.tryParse(_easyMultiplier.text) != _savedEasyMultiplier ||
@@ -1229,6 +1240,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     _ignoreBeforeDebounce?.cancel();
     _ignoreBeforeDate.removeListener(_ignoreBeforeChanged);
     _ignoreBeforeDate.dispose();
+    _cardStateCustomizer.dispose();
     _cancelLegacyEvaluationRequested = true;
     _newLimit.removeListener(_inputChanged);
     _learningSteps.removeListener(_inputChanged);
@@ -1336,6 +1348,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         ? ''
         : _ignoreBeforeDate.text.trim();
     final savingIgnoreBeforeDate = ignoreBeforeDate != _savedIgnoreBeforeDate;
+    final savingCardStateCustomizer =
+        _cardStateCustomizer.text != _savedCardStateCustomizer;
     final fsrsParametersToSave = _fsrsParametersToSave;
     final savingDesiredRetention = _presetDesiredRetentionChanged;
     final savingHistoricalRetention = _historicalRetentionChanged;
@@ -1468,6 +1482,13 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       return;
     }
     if (optimize && widget.onSaveAndOptimize == null) return;
+    if (savingCardStateCustomizer &&
+        widget.onCardStateCustomizerChanged == null) {
+      setState(
+        () => _error = AppLocalizations.of(context)!.deckOptionsSaveFailed,
+      );
+      return;
+    }
     setState(() {
       _saving = !optimize;
       _optimizing = optimize;
@@ -1490,6 +1511,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         ),
       );
       if (optimize) {
+        if (savingCardStateCustomizer) {
+          widget.onCardStateCustomizerChanged?.call(_cardStateCustomizer.text);
+        }
         await widget.onSaveAndOptimize!(
           newPerDay,
           reviewsPerDay,
@@ -1603,6 +1627,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         Navigator.of(context).pop();
         widget.onOptimized?.call();
         return;
+      }
+      if (savingCardStateCustomizer) {
+        widget.onCardStateCustomizerChanged?.call(_cardStateCustomizer.text);
       }
       await widget.onSave(
         newPerDay,
@@ -1775,6 +1802,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
             _ignoreBeforeDate.text = ignoreBeforeDate.isEmpty
                 ? '1970-01-01'
                 : ignoreBeforeDate;
+          }
+          if (savingCardStateCustomizer) {
+            _savedCardStateCustomizer = _cardStateCustomizer.text;
           }
           if (!widget.initialFsrsEnabled) {
             _savedInitialEase = initialEase!;
@@ -3341,6 +3371,61 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                       ),
                     ),
                   ),
+                const SizedBox(height: 12),
+                ExpansionTile(
+                  key: const ValueKey('deck-card-state-customizer-disclosure'),
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: const EdgeInsets.only(bottom: 12),
+                  initiallyExpanded: false,
+                  title: Row(
+                    children: [
+                      Expanded(
+                        child: Text(strings.deckOptionsCustomScheduling),
+                      ),
+                      Tooltip(
+                        message: strings.deckOptionsCustomSchedulingTooltip,
+                        child: const Icon(Icons.info_outline, size: 20),
+                      ),
+                      IconButton(
+                        key: const ValueKey(
+                          'deck-card-state-customizer-revert',
+                        ),
+                        tooltip: strings.deckOptionsAdvancedRevert,
+                        onPressed: _saving || _optimizing
+                            ? null
+                            : () => setState(() {
+                                _cardStateCustomizer.clear();
+                                _error = null;
+                              }),
+                        icon: const Icon(Icons.restart_alt),
+                      ),
+                    ],
+                  ),
+                  children: [
+                    TextField(
+                      key: const ValueKey('deck-card-state-customizer'),
+                      controller: _cardStateCustomizer,
+                      enabled: !_saving && !_optimizing,
+                      keyboardType: TextInputType.multiline,
+                      textCapitalization: TextCapitalization.none,
+                      autocorrect: false,
+                      spellCheckConfiguration:
+                          const SpellCheckConfiguration.disabled(),
+                      minLines: 8,
+                      maxLines: 8,
+                      style: const TextStyle(fontFamily: 'monospace'),
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHighest,
+                        border: const OutlineInputBorder(),
+                        alignLabelWithHint: true,
+                      ),
+                      onChanged: (_) => setState(() => _error = null),
+                    ),
+                  ],
+                ),
                 if (widget.initialFsrsEnabled) ...[
                   Padding(
                     padding: const EdgeInsets.only(top: 14),

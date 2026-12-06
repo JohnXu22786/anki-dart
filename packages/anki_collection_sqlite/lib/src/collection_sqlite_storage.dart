@@ -761,6 +761,7 @@ final class _DeckOptionsOptimizationDraft {
     this.minimumLapseInterval,
     this.leechThreshold,
     this.leechAction,
+    this.cardStateCustomizer,
   });
 
   final int newPerDay;
@@ -806,11 +807,13 @@ final class _DeckOptionsOptimizationDraft {
   final int? minimumLapseInterval;
   final int? leechThreshold;
   final protoConfig.DeckConfig_Config_LeechAction? leechAction;
+  final String? cardStateCustomizer;
 }
 
 final class CollectionSqliteStorage
     implements CollectionOpenDatabase, CollectionSchemaMigrationDatabase {
   static const _validFsrsParameterCounts = {0, 17, 19, 21};
+  static const _cardStateCustomizerKey = 'cardStateCustomizer';
 
   CollectionSqliteStorage._(
     this._database,
@@ -1695,6 +1698,26 @@ final class CollectionSqliteStorage
     ]);
     if (rows.isEmpty) return null;
     return _decodeJsonValue(rows.single['val']);
+  }
+
+  /// Reads Anki Core's collection-wide custom scheduling script verbatim.
+  String readCardStateCustomizer() => _readStoredCardStateCustomizer() ?? '';
+
+  String? _readStoredCardStateCustomizer() {
+    final value = readCollectionConfig(_cardStateCustomizerKey);
+    if (value == null) return null;
+    if (value is String) return value;
+    throw const FormatException('Invalid cardStateCustomizer config value');
+  }
+
+  void _writeCardStateCustomizerSync(String? value) {
+    if (value == null) {
+      _database.execute('DELETE FROM config WHERE key = ?', [
+        _cardStateCustomizerKey,
+      ]);
+    } else {
+      _writeConfigValueSync(_cardStateCustomizerKey, jsonEncode(value));
+    }
   }
 
   Object? _readSimulatorConfigValue(String key) {
@@ -3092,6 +3115,7 @@ GROUP BY deck_id
     int? minimumLapseInterval,
     int? leechThreshold,
     protoConfig.DeckConfig_Config_LeechAction? leechAction,
+    String? cardStateCustomizer,
     DateTime? now,
     FsrsTrainingAbortCallback? shouldAbort,
     FsrsTrainingProgressCallback? onProgress,
@@ -3145,6 +3169,7 @@ GROUP BY deck_id
         minimumLapseInterval: minimumLapseInterval,
         leechThreshold: leechThreshold,
         leechAction: leechAction,
+        cardStateCustomizer: cardStateCustomizer,
       ),
     );
   }
@@ -3172,6 +3197,7 @@ GROUP BY deck_id
     Int64? selectedConfigId;
     var selectedDeckRetentionChanged = false;
     var selectedOptionsChanged = false;
+    var cardStateCustomizerChanged = false;
     var selectedEasyDaysChanged = false;
     var fsrsEnabled = false;
     await runUndoableCollectionOperation(
@@ -3194,6 +3220,9 @@ GROUP BY deck_id
         timing = timingTodayForNow(now: capturedNow);
         var selected = storedSelected;
         selectedConfigId = configId;
+        if (options?.cardStateCustomizer case final customizer?) {
+          cardStateCustomizerChanged = customizer != readCardStateCustomizer();
+        }
         if (options != null) {
           _validateDailyLimit('newPerDay', options.newPerDay);
           _validateDailyLimit('reviewsPerDay', options.reviewsPerDay);
@@ -4034,6 +4063,9 @@ GROUP BY deck_id
           'lastFsrsOptimize',
           jsonEncode(timing.daysElapsed),
         );
+        if (cardStateCustomizerChanged) {
+          _writeCardStateCustomizerSync(options!.cardStateCustomizer);
+        }
       },
     );
     return result;
@@ -6640,6 +6672,7 @@ GROUP BY did
     int? minimumLapseInterval,
     int? leechThreshold,
     protoConfig.DeckConfig_Config_LeechAction? leechAction,
+    String? cardStateCustomizer,
   }) async {
     _validateDailyLimit('newPerDay', newPerDay);
     _validateDailyLimit('reviewsPerDay', reviewsPerDay);
@@ -7008,7 +7041,13 @@ GROUP BY did
         storedDesiredRetention != null &&
         current.desiredRetention != storedDesiredRetention;
     final fsrsConfigChanged = fsrsParametersChanged || presetRetentionChanged;
-    if (!configChanged && !deckDesiredRetentionChanged) {
+    final beforeCardStateCustomizer = _readStoredCardStateCustomizer();
+    final cardStateCustomizerChanged =
+        cardStateCustomizer != null &&
+        cardStateCustomizer != (beforeCardStateCustomizer ?? '');
+    if (!configChanged &&
+        !deckDesiredRetentionChanged &&
+        !cardStateCustomizerChanged) {
       // Retry a prior flush failure without adding another undo step.
       if (_database.autocommit) await _flush();
       return;
@@ -7193,7 +7232,12 @@ GROUP BY did
           );
           return true;
         },
-        apply: () => _applyFsrsMemoryStateUpdate(memoryUpdate),
+        apply: () async {
+          await _applyFsrsMemoryStateUpdate(memoryUpdate);
+          if (cardStateCustomizerChanged) {
+            _writeCardStateCustomizerSync(cardStateCustomizer);
+          }
+        },
       );
       return;
     }
@@ -7203,14 +7247,23 @@ GROUP BY did
       apply: () async {
         if (configChanged) _deckConfigStorage.updateDeckConfig(after);
         if (afterDeck != null) _deckStorage.updateDeck(afterDeck);
+        if (cardStateCustomizerChanged) {
+          _writeCardStateCustomizerSync(cardStateCustomizer);
+        }
       },
       undo: () async {
         if (configChanged) _deckConfigStorage.updateDeckConfig(before);
         if (afterDeck != null) _deckStorage.updateDeck(deck);
+        if (cardStateCustomizerChanged) {
+          _writeCardStateCustomizerSync(beforeCardStateCustomizer);
+        }
       },
       redo: () async {
         if (configChanged) _deckConfigStorage.updateDeckConfig(after);
         if (afterDeck != null) _deckStorage.updateDeck(afterDeck);
+        if (cardStateCustomizerChanged) {
+          _writeCardStateCustomizerSync(cardStateCustomizer);
+        }
       },
     );
   }

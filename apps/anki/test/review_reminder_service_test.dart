@@ -1,3 +1,8 @@
+/*
+ * Copyright (c) 2026 John Tsui <110079544+JohnXu22786@users.noreply.github.com>
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 import 'dart:async';
 
 import 'package:anki_dart/anki_dart.dart';

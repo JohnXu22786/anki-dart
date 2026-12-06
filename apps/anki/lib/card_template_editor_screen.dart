@@ -327,8 +327,8 @@ final class _CardTemplateEditorScreenState
           leading: IconButton(
             key: const Key('card-template-editor-back'),
             onPressed: _requestClose,
-            icon: const Icon(Icons.arrow_back),
-            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+            icon: Icon(Icons.arrow_back, semanticLabel: strings.back),
+            tooltip: strings.back,
           ),
           title: Text(_edited?.notetypeName ?? strings.cardTemplateEditorTitle),
           actions: [

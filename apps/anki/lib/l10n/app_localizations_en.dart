@@ -1879,4 +1879,119 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fsrsReviewOrderRandom => 'Random';
+
+  @override
+  String get deckOptionsDisplayOrderTitle => 'Display order';
+
+  @override
+  String get deckOptionsNewGatherPriority => 'New card gather order';
+
+  @override
+  String get deckOptionsGatherDeck => 'Deck';
+
+  @override
+  String get deckOptionsGatherDeckThenRandomNotes => 'Deck, then random notes';
+
+  @override
+  String get deckOptionsGatherLowestPosition => 'Ascending position';
+
+  @override
+  String get deckOptionsGatherHighestPosition => 'Descending position';
+
+  @override
+  String get deckOptionsGatherRandomNotes => 'Random notes';
+
+  @override
+  String get deckOptionsGatherRandomCards => 'Random cards';
+
+  @override
+  String get deckOptionsNewCardSortOrder => 'New card sort order';
+
+  @override
+  String get deckOptionsSortTemplateThenGather =>
+      'Card type, then order gathered';
+
+  @override
+  String get deckOptionsSortGather => 'Order gathered';
+
+  @override
+  String get deckOptionsSortTemplateThenRandom => 'Card type, then random';
+
+  @override
+  String get deckOptionsSortRandomNoteThenTemplate =>
+      'Random note, then card type';
+
+  @override
+  String get deckOptionsSortRandom => 'Random';
+
+  @override
+  String get deckOptionsNewReviewMix => 'New/review order';
+
+  @override
+  String get deckOptionsInterdayLearningMix => 'Interday learning/review order';
+
+  @override
+  String get deckOptionsMixWithReviews => 'Mix with reviews';
+
+  @override
+  String get deckOptionsMixAfterReviews => 'Show after reviews';
+
+  @override
+  String get deckOptionsMixBeforeReviews => 'Show before reviews';
+
+  @override
+  String get deckOptionsReviewOrder => 'Review sort order';
+
+  @override
+  String get deckOptionsReviewDueDateThenRandom => 'Due date, then random';
+
+  @override
+  String get deckOptionsReviewDueDateThenDeck => 'Due date, then deck';
+
+  @override
+  String get deckOptionsReviewDeckThenDueDate => 'Deck, then due date';
+
+  @override
+  String get deckOptionsReviewIntervalsAscending => 'Ascending intervals';
+
+  @override
+  String get deckOptionsReviewIntervalsDescending => 'Descending intervals';
+
+  @override
+  String get deckOptionsReviewEaseAscending => 'Ascending ease';
+
+  @override
+  String get deckOptionsReviewEaseDescending => 'Descending ease';
+
+  @override
+  String get deckOptionsReviewDifficultyEasyFirst => 'Easy cards first';
+
+  @override
+  String get deckOptionsReviewDifficultyDifficultFirst =>
+      'Difficult cards first';
+
+  @override
+  String get deckOptionsReviewRetrievabilityAscending =>
+      'Ascending retrievability';
+
+  @override
+  String get deckOptionsReviewRetrievabilityDescending =>
+      'Descending retrievability';
+
+  @override
+  String get deckOptionsReviewRelativeOverdueness => 'Relative overdueness';
+
+  @override
+  String get deckOptionsReviewRandom => 'Random';
+
+  @override
+  String get deckOptionsReviewAdded => 'Order added';
+
+  @override
+  String get deckOptionsReviewReverseAdded => 'Latest added first';
+
+  @override
+  String deckOptionsUnknownDisplayOrder(int value) {
+    return 'Unknown value ($value)';
+  }
 }

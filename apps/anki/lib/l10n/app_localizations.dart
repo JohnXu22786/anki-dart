@@ -3396,6 +3396,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Random'**
   String get fsrsReviewOrderRandom;
+
+  /// No description provided for @deckOptionsDisplayOrderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Display order'**
+  String get deckOptionsDisplayOrderTitle;
+
+  /// No description provided for @deckOptionsNewGatherPriority.
+  ///
+  /// In en, this message translates to:
+  /// **'New card gather order'**
+  String get deckOptionsNewGatherPriority;
+
+  /// No description provided for @deckOptionsGatherDeck.
+  ///
+  /// In en, this message translates to:
+  /// **'Deck'**
+  String get deckOptionsGatherDeck;
+
+  /// No description provided for @deckOptionsGatherDeckThenRandomNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Deck, then random notes'**
+  String get deckOptionsGatherDeckThenRandomNotes;
+
+  /// No description provided for @deckOptionsGatherLowestPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Ascending position'**
+  String get deckOptionsGatherLowestPosition;
+
+  /// No description provided for @deckOptionsGatherHighestPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Descending position'**
+  String get deckOptionsGatherHighestPosition;
+
+  /// No description provided for @deckOptionsGatherRandomNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Random notes'**
+  String get deckOptionsGatherRandomNotes;
+
+  /// No description provided for @deckOptionsGatherRandomCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Random cards'**
+  String get deckOptionsGatherRandomCards;
+
+  /// No description provided for @deckOptionsNewCardSortOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'New card sort order'**
+  String get deckOptionsNewCardSortOrder;
+
+  /// No description provided for @deckOptionsSortTemplateThenGather.
+  ///
+  /// In en, this message translates to:
+  /// **'Card type, then order gathered'**
+  String get deckOptionsSortTemplateThenGather;
+
+  /// No description provided for @deckOptionsSortGather.
+  ///
+  /// In en, this message translates to:
+  /// **'Order gathered'**
+  String get deckOptionsSortGather;
+
+  /// No description provided for @deckOptionsSortTemplateThenRandom.
+  ///
+  /// In en, this message translates to:
+  /// **'Card type, then random'**
+  String get deckOptionsSortTemplateThenRandom;
+
+  /// No description provided for @deckOptionsSortRandomNoteThenTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Random note, then card type'**
+  String get deckOptionsSortRandomNoteThenTemplate;
+
+  /// No description provided for @deckOptionsSortRandom.
+  ///
+  /// In en, this message translates to:
+  /// **'Random'**
+  String get deckOptionsSortRandom;
+
+  /// No description provided for @deckOptionsNewReviewMix.
+  ///
+  /// In en, this message translates to:
+  /// **'New/review order'**
+  String get deckOptionsNewReviewMix;
+
+  /// No description provided for @deckOptionsInterdayLearningMix.
+  ///
+  /// In en, this message translates to:
+  /// **'Interday learning/review order'**
+  String get deckOptionsInterdayLearningMix;
+
+  /// No description provided for @deckOptionsMixWithReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Mix with reviews'**
+  String get deckOptionsMixWithReviews;
+
+  /// No description provided for @deckOptionsMixAfterReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Show after reviews'**
+  String get deckOptionsMixAfterReviews;
+
+  /// No description provided for @deckOptionsMixBeforeReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Show before reviews'**
+  String get deckOptionsMixBeforeReviews;
+
+  /// No description provided for @deckOptionsReviewOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Review sort order'**
+  String get deckOptionsReviewOrder;
+
+  /// No description provided for @deckOptionsReviewDueDateThenRandom.
+  ///
+  /// In en, this message translates to:
+  /// **'Due date, then random'**
+  String get deckOptionsReviewDueDateThenRandom;
+
+  /// No description provided for @deckOptionsReviewDueDateThenDeck.
+  ///
+  /// In en, this message translates to:
+  /// **'Due date, then deck'**
+  String get deckOptionsReviewDueDateThenDeck;
+
+  /// No description provided for @deckOptionsReviewDeckThenDueDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Deck, then due date'**
+  String get deckOptionsReviewDeckThenDueDate;
+
+  /// No description provided for @deckOptionsReviewIntervalsAscending.
+  ///
+  /// In en, this message translates to:
+  /// **'Ascending intervals'**
+  String get deckOptionsReviewIntervalsAscending;
+
+  /// No description provided for @deckOptionsReviewIntervalsDescending.
+  ///
+  /// In en, this message translates to:
+  /// **'Descending intervals'**
+  String get deckOptionsReviewIntervalsDescending;
+
+  /// No description provided for @deckOptionsReviewEaseAscending.
+  ///
+  /// In en, this message translates to:
+  /// **'Ascending ease'**
+  String get deckOptionsReviewEaseAscending;
+
+  /// No description provided for @deckOptionsReviewEaseDescending.
+  ///
+  /// In en, this message translates to:
+  /// **'Descending ease'**
+  String get deckOptionsReviewEaseDescending;
+
+  /// No description provided for @deckOptionsReviewDifficultyEasyFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Easy cards first'**
+  String get deckOptionsReviewDifficultyEasyFirst;
+
+  /// No description provided for @deckOptionsReviewDifficultyDifficultFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Difficult cards first'**
+  String get deckOptionsReviewDifficultyDifficultFirst;
+
+  /// No description provided for @deckOptionsReviewRetrievabilityAscending.
+  ///
+  /// In en, this message translates to:
+  /// **'Ascending retrievability'**
+  String get deckOptionsReviewRetrievabilityAscending;
+
+  /// No description provided for @deckOptionsReviewRetrievabilityDescending.
+  ///
+  /// In en, this message translates to:
+  /// **'Descending retrievability'**
+  String get deckOptionsReviewRetrievabilityDescending;
+
+  /// No description provided for @deckOptionsReviewRelativeOverdueness.
+  ///
+  /// In en, this message translates to:
+  /// **'Relative overdueness'**
+  String get deckOptionsReviewRelativeOverdueness;
+
+  /// No description provided for @deckOptionsReviewRandom.
+  ///
+  /// In en, this message translates to:
+  /// **'Random'**
+  String get deckOptionsReviewRandom;
+
+  /// No description provided for @deckOptionsReviewAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Order added'**
+  String get deckOptionsReviewAdded;
+
+  /// No description provided for @deckOptionsReviewReverseAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest added first'**
+  String get deckOptionsReviewReverseAdded;
+
+  /// No description provided for @deckOptionsUnknownDisplayOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown value ({value})'**
+  String deckOptionsUnknownDisplayOrder(int value);
 }
 
 class _AppLocalizationsDelegate

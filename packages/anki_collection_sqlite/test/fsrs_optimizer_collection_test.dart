@@ -390,6 +390,11 @@ void main() {
             updateDeckDesiredRetention: true,
             deckDesiredRetention: 0.94,
             easyDaysPercentages: const [0, 0, 0.5, 0.5, 0.5, 0.5, 1],
+            newCardGatherPriority: 4,
+            newCardSortOrder: 1,
+            newMix: 2,
+            interdayLearningMix: 1,
+            reviewOrder: 11,
             graduatingIntervalGood: 3,
             graduatingIntervalEasy: 7,
             buryNew: true,
@@ -425,6 +430,11 @@ void main() {
       expect(updated.inner.secondsToShowAnswer, 2.5);
       expect(updated.inner.waitForAudio, isFalse);
       expect(updated.inner.easyDaysPercentages, [0, 0, 0.5, 0.5, 0.5, 0.5, 1]);
+      expect(updated.inner.newCardGatherPriority.value, 4);
+      expect(updated.inner.newCardSortOrder.value, 1);
+      expect(updated.inner.newMix.value, 2);
+      expect(updated.inner.interdayLearningMix.value, 1);
+      expect(updated.inner.reviewOrder.value, 11);
       expect(updated.inner.graduatingIntervalGood, 3);
       expect(updated.inner.graduatingIntervalEasy, 7);
       expect(updated.inner.buryNew, isTrue);

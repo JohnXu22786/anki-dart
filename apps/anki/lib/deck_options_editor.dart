@@ -9,7 +9,12 @@ import 'package:anki_dart/anki_dart.dart' show AnswerAction, QuestionAction;
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
     show SimulateFsrsReviewRequest;
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
-    show DeckConfig_Config_LeechAction;
+    show
+        DeckConfig_Config_LeechAction,
+        DeckConfig_Config_NewCardGatherPriority,
+        DeckConfig_Config_NewCardSortOrder,
+        DeckConfig_Config_ReviewCardOrder,
+        DeckConfig_Config_ReviewMix;
 import 'package:anki_backend_models/anki_backend_models.dart'
     show
         FsrsEvaluationNotEnoughData,
@@ -26,6 +31,7 @@ import 'package:protobuf/protobuf.dart';
 import 'l10n/app_localizations.dart';
 import 'fsrs_simulator_dialog.dart';
 import 'learning_steps.dart';
+import 'deck_options_display_order.dart';
 
 final class DeckOptionsValues {
   const DeckOptionsValues({
@@ -43,6 +49,11 @@ final class DeckOptionsValues {
     this.fsrsEnabled = false,
     this.learnSteps = const [1, 10],
     this.newCardInsertOrder = 0,
+    this.newCardGatherPriority = 0,
+    this.newCardSortOrder = 0,
+    this.newMix = 0,
+    this.interdayLearningMix = 0,
+    this.reviewOrder = 0,
     this.defaultLearnSteps = const [1, 10],
     this.graduatingIntervalGood = 1,
     this.graduatingIntervalEasy = 4,
@@ -63,6 +74,11 @@ final class DeckOptionsValues {
     this.leechAction = DeckConfig_Config_LeechAction.LEECH_ACTION_TAG_ONLY,
     this.defaultLeechAction =
         DeckConfig_Config_LeechAction.LEECH_ACTION_TAG_ONLY,
+    this.defaultNewCardGatherPriority = 0,
+    this.defaultNewCardSortOrder = 0,
+    this.defaultNewMix = 0,
+    this.defaultInterdayLearningMix = 0,
+    this.defaultReviewOrder = 0,
   });
 
   final int newPerDay;
@@ -79,6 +95,11 @@ final class DeckOptionsValues {
   final bool fsrsEnabled;
   final List<double> learnSteps;
   final int newCardInsertOrder;
+  final int newCardGatherPriority;
+  final int newCardSortOrder;
+  final int newMix;
+  final int interdayLearningMix;
+  final int reviewOrder;
   final List<double> defaultLearnSteps;
   final double graduatingIntervalGood;
   final double graduatingIntervalEasy;
@@ -98,6 +119,11 @@ final class DeckOptionsValues {
   final int defaultLeechThreshold;
   final DeckConfig_Config_LeechAction leechAction;
   final DeckConfig_Config_LeechAction defaultLeechAction;
+  final int defaultNewCardGatherPriority;
+  final int defaultNewCardSortOrder;
+  final int defaultNewMix;
+  final int defaultInterdayLearningMix;
+  final int defaultReviewOrder;
 }
 
 final class DeckAutoAdvanceOptions {
@@ -129,6 +155,11 @@ typedef DeckOptionsSaveAndOptimize = Future<void> Function(
   List<double>? easyDaysPercentages,
   List<double>? learnSteps,
   int? newCardInsertOrder,
+  int? newCardGatherPriority,
+  int? newCardSortOrder,
+  int? newMix,
+  int? interdayLearningMix,
+  int? reviewOrder,
   int? graduatingIntervalGood,
   int? graduatingIntervalEasy,
   bool? buryNew,
@@ -170,6 +201,16 @@ final class DeckOptionsEditor extends StatefulWidget {
     this.initialLearnSteps = const [1, 10],
     this.initialDefaultLearnSteps = const [1, 10],
     this.initialNewCardInsertOrder = 0,
+    this.initialNewCardGatherPriority = 0,
+    this.initialNewCardSortOrder = 0,
+    this.initialNewMix = 0,
+    this.initialInterdayLearningMix = 0,
+    this.initialReviewOrder = 0,
+    this.initialDefaultNewCardGatherPriority = 0,
+    this.initialDefaultNewCardSortOrder = 0,
+    this.initialDefaultNewMix = 0,
+    this.initialDefaultInterdayLearningMix = 0,
+    this.initialDefaultReviewOrder = 0,
     this.initialGraduatingIntervalGood = 1,
     this.initialGraduatingIntervalEasy = 4,
     this.initialDefaultGraduatingIntervalGood = 1,
@@ -215,6 +256,11 @@ final class DeckOptionsEditor extends StatefulWidget {
     List<double>? easyDaysPercentages,
     List<double>? learnSteps,
     int? newCardInsertOrder,
+    int? newCardGatherPriority,
+    int? newCardSortOrder,
+    int? newMix,
+    int? interdayLearningMix,
+    int? reviewOrder,
     int? graduatingIntervalGood,
     int? graduatingIntervalEasy,
     bool? buryNew,
@@ -260,6 +306,16 @@ final class DeckOptionsEditor extends StatefulWidget {
   final List<double> initialLearnSteps;
   final List<double> initialDefaultLearnSteps;
   final int initialNewCardInsertOrder;
+  final int initialNewCardGatherPriority;
+  final int initialNewCardSortOrder;
+  final int initialNewMix;
+  final int initialInterdayLearningMix;
+  final int initialReviewOrder;
+  final int initialDefaultNewCardGatherPriority;
+  final int initialDefaultNewCardSortOrder;
+  final int initialDefaultNewMix;
+  final int initialDefaultInterdayLearningMix;
+  final int initialDefaultReviewOrder;
   final double initialGraduatingIntervalGood;
   final double initialGraduatingIntervalEasy;
   final int initialDefaultGraduatingIntervalGood;
@@ -313,6 +369,25 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       .toInt();
   late int _newCardInsertOrder = widget.initialNewCardInsertOrder;
   late int _savedNewCardInsertOrder = _newCardInsertOrder;
+  late int _newCardGatherPriority = widget.initialNewCardGatherPriority;
+  late int _newCardSortOrder =
+      DeckConfig_Config_NewCardSortOrder.valueOf(
+            widget.initialNewCardSortOrder,
+          ) ==
+          null
+      ? widget.initialNewCardSortOrder
+      : projectNewCardSortOrder(
+          widget.initialNewCardGatherPriority,
+          widget.initialNewCardSortOrder,
+        );
+  late int _newMix = widget.initialNewMix;
+  late int _interdayLearningMix = widget.initialInterdayLearningMix;
+  late int _reviewOrder = widget.initialReviewOrder;
+  late int _savedNewCardGatherPriority = _newCardGatherPriority;
+  late int _savedNewCardSortOrder = widget.initialNewCardSortOrder;
+  late int _savedNewMix = _newMix;
+  late int _savedInterdayLearningMix = _interdayLearningMix;
+  late int _savedReviewOrder = _reviewOrder;
   late bool _buryNew = widget.initialBuryNew;
   late bool _buryReviews = widget.initialBuryReviews;
   late bool _buryInterdayLearning = widget.initialBuryInterdayLearning;
@@ -546,6 +621,11 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       int.tryParse(_graduatingIntervalEasy.text) !=
           _savedGraduatingIntervalEasy ||
       _newCardInsertOrder != _savedNewCardInsertOrder ||
+      _newCardGatherPriority != _savedNewCardGatherPriority ||
+      _newCardSortOrder != _savedNewCardSortOrder ||
+      _newMix != _savedNewMix ||
+      _interdayLearningMix != _savedInterdayLearningMix ||
+      _reviewOrder != _savedReviewOrder ||
       _buryNew != _savedBuryNew ||
       _buryReviews != _savedBuryReviews ||
       _buryInterdayLearning != _savedBuryInterdayLearning ||
@@ -1063,6 +1143,18 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           newCardInsertOrder: _newCardInsertOrder == _savedNewCardInsertOrder
               ? null
               : _newCardInsertOrder,
+          newCardGatherPriority:
+              _newCardGatherPriority == _savedNewCardGatherPriority
+              ? null
+              : _newCardGatherPriority,
+          newCardSortOrder: _newCardSortOrder == _savedNewCardSortOrder
+              ? null
+              : _newCardSortOrder,
+          newMix: _newMix == _savedNewMix ? null : _newMix,
+          interdayLearningMix: _interdayLearningMix == _savedInterdayLearningMix
+              ? null
+              : _interdayLearningMix,
+          reviewOrder: _reviewOrder == _savedReviewOrder ? null : _reviewOrder,
           graduatingIntervalGood:
               !widget.initialFsrsEnabled &&
                   graduatingIntervalGood != _savedGraduatingIntervalGood
@@ -1123,6 +1215,18 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         newCardInsertOrder: _newCardInsertOrder == _savedNewCardInsertOrder
             ? null
             : _newCardInsertOrder,
+        newCardGatherPriority:
+            _newCardGatherPriority == _savedNewCardGatherPriority
+            ? null
+            : _newCardGatherPriority,
+        newCardSortOrder: _newCardSortOrder == _savedNewCardSortOrder
+            ? null
+            : _newCardSortOrder,
+        newMix: _newMix == _savedNewMix ? null : _newMix,
+        interdayLearningMix: _interdayLearningMix == _savedInterdayLearningMix
+            ? null
+            : _interdayLearningMix,
+        reviewOrder: _reviewOrder == _savedReviewOrder ? null : _reviewOrder,
         graduatingIntervalGood:
             !widget.initialFsrsEnabled &&
                 graduatingIntervalGood != _savedGraduatingIntervalGood
@@ -1187,6 +1291,11 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
             _savedGraduatingIntervalEasy = graduatingIntervalEasy!;
           }
           _savedNewCardInsertOrder = _newCardInsertOrder;
+          _savedNewCardGatherPriority = _newCardGatherPriority;
+          _savedNewCardSortOrder = _newCardSortOrder;
+          _savedNewMix = _newMix;
+          _savedInterdayLearningMix = _interdayLearningMix;
+          _savedReviewOrder = _reviewOrder;
           _savedBuryNew = _buryNew;
           _savedBuryReviews = _buryReviews;
           _savedBuryInterdayLearning = _buryInterdayLearning;
@@ -1321,6 +1430,106 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         ),
       ],
     );
+  }
+
+  Widget _displayOrderSelector({
+    required String keyName,
+    required String label,
+    required int value,
+    required int defaultValue,
+    required List<(int, String)> choices,
+    required ValueChanged<int> onChanged,
+    Set<int> disabledValues = const {},
+    String? unavailableLabel,
+  }) {
+    final strings = AppLocalizations.of(context)!;
+    final choiceValues = choices.map((choice) => choice.$1).toSet();
+    final items = <DropdownMenuItem<int>>[
+      if (!choiceValues.contains(value))
+        DropdownMenuItem(
+          value: value,
+          enabled: false,
+          child: Text(
+            unavailableLabel ?? strings.deckOptionsUnknownDisplayOrder(value),
+          ),
+        ),
+      ...choices.map(
+        (choice) => DropdownMenuItem(
+          value: choice.$1,
+          enabled: !disabledValues.contains(choice.$1),
+          child: Text(choice.$2),
+        ),
+      ),
+    ];
+    return Row(
+      key: ValueKey('$keyName:$value'),
+      children: [
+        Expanded(
+          child: DropdownButtonFormField<int>(
+            key: ValueKey(keyName),
+            initialValue: value,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: label),
+            items: items,
+            onChanged: _saving || _optimizing || _computingParameters
+                ? null
+                : (selected) {
+                    if (selected != null) onChanged(selected);
+                  },
+          ),
+        ),
+        IconButton(
+          key: ValueKey('$keyName-revert'),
+          tooltip: strings.deckOptionsLapseSettingsRevert,
+          onPressed: _saving || _optimizing || _computingParameters
+              ? null
+              : () => onChanged(defaultValue),
+          icon: const Icon(Icons.restart_alt),
+        ),
+      ],
+    );
+  }
+
+  String _reviewOrderLabel(int value) {
+    final strings = AppLocalizations.of(context)!;
+    final order = DeckConfig_Config_ReviewCardOrder.valueOf(value);
+    return switch (order) {
+      DeckConfig_Config_ReviewCardOrder.REVIEW_CARD_ORDER_DAY =>
+        strings.deckOptionsReviewDueDateThenRandom,
+      DeckConfig_Config_ReviewCardOrder.REVIEW_CARD_ORDER_DAY_THEN_DECK =>
+        strings.deckOptionsReviewDueDateThenDeck,
+      DeckConfig_Config_ReviewCardOrder.REVIEW_CARD_ORDER_DECK_THEN_DAY =>
+        strings.deckOptionsReviewDeckThenDueDate,
+      DeckConfig_Config_ReviewCardOrder.REVIEW_CARD_ORDER_INTERVALS_ASCENDING =>
+        strings.deckOptionsReviewIntervalsAscending,
+      DeckConfig_Config_ReviewCardOrder
+          .REVIEW_CARD_ORDER_INTERVALS_DESCENDING =>
+        strings.deckOptionsReviewIntervalsDescending,
+      DeckConfig_Config_ReviewCardOrder.REVIEW_CARD_ORDER_EASE_ASCENDING =>
+        widget.initialFsrsEnabled
+            ? strings.deckOptionsReviewDifficultyDifficultFirst
+            : strings.deckOptionsReviewEaseAscending,
+      DeckConfig_Config_ReviewCardOrder.REVIEW_CARD_ORDER_EASE_DESCENDING =>
+        widget.initialFsrsEnabled
+            ? strings.deckOptionsReviewDifficultyEasyFirst
+            : strings.deckOptionsReviewEaseDescending,
+      DeckConfig_Config_ReviewCardOrder
+          .REVIEW_CARD_ORDER_RETRIEVABILITY_ASCENDING =>
+        strings.deckOptionsReviewRetrievabilityAscending,
+      DeckConfig_Config_ReviewCardOrder
+          .REVIEW_CARD_ORDER_RETRIEVABILITY_DESCENDING =>
+        strings.deckOptionsReviewRetrievabilityDescending,
+      DeckConfig_Config_ReviewCardOrder
+          .REVIEW_CARD_ORDER_RELATIVE_OVERDUENESS =>
+        strings.deckOptionsReviewRelativeOverdueness,
+      DeckConfig_Config_ReviewCardOrder.REVIEW_CARD_ORDER_RANDOM =>
+        strings.deckOptionsReviewRandom,
+      DeckConfig_Config_ReviewCardOrder.REVIEW_CARD_ORDER_ADDED =>
+        strings.deckOptionsReviewAdded,
+      DeckConfig_Config_ReviewCardOrder.REVIEW_CARD_ORDER_REVERSE_ADDED =>
+        strings.deckOptionsReviewReverseAdded,
+      _ => strings.deckOptionsUnknownDisplayOrder(value),
+    };
   }
 
   void _setManualFsrsParameters(List<double> parameters) {
@@ -2140,6 +2349,281 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(strings.deckOptionsNewCardOrderRandomWarning),
                   ),
+                const SizedBox(height: 16),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    strings.deckOptionsDisplayOrderTitle,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _displayOrderSelector(
+                  keyName: 'deck-new-card-gather-priority',
+                  label: strings.deckOptionsNewGatherPriority,
+                  value: _newCardGatherPriority,
+                  defaultValue: widget.initialDefaultNewCardGatherPriority,
+                  choices: [
+                    (
+                      DeckConfig_Config_NewCardGatherPriority
+                          .NEW_CARD_GATHER_PRIORITY_DECK
+                          .value,
+                      strings.deckOptionsGatherDeck,
+                    ),
+                    (
+                      DeckConfig_Config_NewCardGatherPriority
+                          .NEW_CARD_GATHER_PRIORITY_DECK_THEN_RANDOM_NOTES
+                          .value,
+                      strings.deckOptionsGatherDeckThenRandomNotes,
+                    ),
+                    (
+                      DeckConfig_Config_NewCardGatherPriority
+                          .NEW_CARD_GATHER_PRIORITY_LOWEST_POSITION
+                          .value,
+                      strings.deckOptionsGatherLowestPosition,
+                    ),
+                    (
+                      DeckConfig_Config_NewCardGatherPriority
+                          .NEW_CARD_GATHER_PRIORITY_HIGHEST_POSITION
+                          .value,
+                      strings.deckOptionsGatherHighestPosition,
+                    ),
+                    (
+                      DeckConfig_Config_NewCardGatherPriority
+                          .NEW_CARD_GATHER_PRIORITY_RANDOM_NOTES
+                          .value,
+                      strings.deckOptionsGatherRandomNotes,
+                    ),
+                    (
+                      DeckConfig_Config_NewCardGatherPriority
+                          .NEW_CARD_GATHER_PRIORITY_RANDOM_CARDS
+                          .value,
+                      strings.deckOptionsGatherRandomCards,
+                    ),
+                  ],
+                  onChanged: (value) => setState(() {
+                    _newCardGatherPriority = value;
+                    _newCardSortOrder = projectNewCardSortOrder(
+                      value,
+                      _newCardSortOrder,
+                    );
+                    _error = null;
+                  }),
+                ),
+                _displayOrderSelector(
+                  keyName: 'deck-new-card-sort-order',
+                  label: strings.deckOptionsNewCardSortOrder,
+                  value: _newCardSortOrder,
+                  defaultValue: widget.initialDefaultNewCardSortOrder,
+                  choices: [
+                    (
+                      DeckConfig_Config_NewCardSortOrder
+                          .NEW_CARD_SORT_ORDER_TEMPLATE
+                          .value,
+                      strings.deckOptionsSortTemplateThenGather,
+                    ),
+                    (
+                      DeckConfig_Config_NewCardSortOrder
+                          .NEW_CARD_SORT_ORDER_NO_SORT
+                          .value,
+                      strings.deckOptionsSortGather,
+                    ),
+                    (
+                      DeckConfig_Config_NewCardSortOrder
+                          .NEW_CARD_SORT_ORDER_TEMPLATE_THEN_RANDOM
+                          .value,
+                      strings.deckOptionsSortTemplateThenRandom,
+                    ),
+                    (
+                      DeckConfig_Config_NewCardSortOrder
+                          .NEW_CARD_SORT_ORDER_RANDOM_NOTE_THEN_TEMPLATE
+                          .value,
+                      strings.deckOptionsSortRandomNoteThenTemplate,
+                    ),
+                    (
+                      DeckConfig_Config_NewCardSortOrder
+                          .NEW_CARD_SORT_ORDER_RANDOM_CARD
+                          .value,
+                      strings.deckOptionsSortRandom,
+                    ),
+                  ],
+                  disabledValues: disabledNewSortOrderValues(
+                    _newCardGatherPriority,
+                  ),
+                  onChanged: (value) => setState(() {
+                    _newCardSortOrder = projectNewCardSortOrder(
+                      _newCardGatherPriority,
+                      value,
+                    );
+                    _error = null;
+                  }),
+                ),
+                _displayOrderSelector(
+                  keyName: 'deck-new-review-mix',
+                  label: strings.deckOptionsNewReviewMix,
+                  value: _newMix,
+                  defaultValue: widget.initialDefaultNewMix,
+                  choices: [
+                    (
+                      DeckConfig_Config_ReviewMix
+                          .REVIEW_MIX_MIX_WITH_REVIEWS
+                          .value,
+                      strings.deckOptionsMixWithReviews,
+                    ),
+                    (
+                      DeckConfig_Config_ReviewMix
+                          .REVIEW_MIX_AFTER_REVIEWS
+                          .value,
+                      strings.deckOptionsMixAfterReviews,
+                    ),
+                    (
+                      DeckConfig_Config_ReviewMix
+                          .REVIEW_MIX_BEFORE_REVIEWS
+                          .value,
+                      strings.deckOptionsMixBeforeReviews,
+                    ),
+                  ],
+                  onChanged: (value) => setState(() {
+                    _newMix = value;
+                    _error = null;
+                  }),
+                ),
+                _displayOrderSelector(
+                  keyName: 'deck-interday-learning-mix',
+                  label: strings.deckOptionsInterdayLearningMix,
+                  value: _interdayLearningMix,
+                  defaultValue: widget.initialDefaultInterdayLearningMix,
+                  choices: [
+                    (
+                      DeckConfig_Config_ReviewMix
+                          .REVIEW_MIX_MIX_WITH_REVIEWS
+                          .value,
+                      strings.deckOptionsMixWithReviews,
+                    ),
+                    (
+                      DeckConfig_Config_ReviewMix
+                          .REVIEW_MIX_AFTER_REVIEWS
+                          .value,
+                      strings.deckOptionsMixAfterReviews,
+                    ),
+                    (
+                      DeckConfig_Config_ReviewMix
+                          .REVIEW_MIX_BEFORE_REVIEWS
+                          .value,
+                      strings.deckOptionsMixBeforeReviews,
+                    ),
+                  ],
+                  onChanged: (value) => setState(() {
+                    _interdayLearningMix = value;
+                    _error = null;
+                  }),
+                ),
+                _displayOrderSelector(
+                  keyName: 'deck-review-order',
+                  label: strings.deckOptionsReviewOrder,
+                  value: _reviewOrder,
+                  defaultValue: widget.initialDefaultReviewOrder,
+                  choices: [
+                    (
+                      DeckConfig_Config_ReviewCardOrder
+                          .REVIEW_CARD_ORDER_DAY
+                          .value,
+                      strings.deckOptionsReviewDueDateThenRandom,
+                    ),
+                    (
+                      DeckConfig_Config_ReviewCardOrder
+                          .REVIEW_CARD_ORDER_DAY_THEN_DECK
+                          .value,
+                      strings.deckOptionsReviewDueDateThenDeck,
+                    ),
+                    (
+                      DeckConfig_Config_ReviewCardOrder
+                          .REVIEW_CARD_ORDER_DECK_THEN_DAY
+                          .value,
+                      strings.deckOptionsReviewDeckThenDueDate,
+                    ),
+                    (
+                      DeckConfig_Config_ReviewCardOrder
+                          .REVIEW_CARD_ORDER_INTERVALS_ASCENDING
+                          .value,
+                      strings.deckOptionsReviewIntervalsAscending,
+                    ),
+                    (
+                      DeckConfig_Config_ReviewCardOrder
+                          .REVIEW_CARD_ORDER_INTERVALS_DESCENDING
+                          .value,
+                      strings.deckOptionsReviewIntervalsDescending,
+                    ),
+                    if (widget.initialFsrsEnabled) ...[
+                      (
+                        DeckConfig_Config_ReviewCardOrder
+                            .REVIEW_CARD_ORDER_EASE_DESCENDING
+                            .value,
+                        strings.deckOptionsReviewDifficultyEasyFirst,
+                      ),
+                      (
+                        DeckConfig_Config_ReviewCardOrder
+                            .REVIEW_CARD_ORDER_EASE_ASCENDING
+                            .value,
+                        strings.deckOptionsReviewDifficultyDifficultFirst,
+                      ),
+                      (
+                        DeckConfig_Config_ReviewCardOrder
+                            .REVIEW_CARD_ORDER_RETRIEVABILITY_ASCENDING
+                            .value,
+                        strings.deckOptionsReviewRetrievabilityAscending,
+                      ),
+                      (
+                        DeckConfig_Config_ReviewCardOrder
+                            .REVIEW_CARD_ORDER_RETRIEVABILITY_DESCENDING
+                            .value,
+                        strings.deckOptionsReviewRetrievabilityDescending,
+                      ),
+                    ] else ...[
+                      (
+                        DeckConfig_Config_ReviewCardOrder
+                            .REVIEW_CARD_ORDER_EASE_ASCENDING
+                            .value,
+                        strings.deckOptionsReviewEaseAscending,
+                      ),
+                      (
+                        DeckConfig_Config_ReviewCardOrder
+                            .REVIEW_CARD_ORDER_EASE_DESCENDING
+                            .value,
+                        strings.deckOptionsReviewEaseDescending,
+                      ),
+                    ],
+                    (
+                      DeckConfig_Config_ReviewCardOrder
+                          .REVIEW_CARD_ORDER_RELATIVE_OVERDUENESS
+                          .value,
+                      strings.deckOptionsReviewRelativeOverdueness,
+                    ),
+                    (
+                      DeckConfig_Config_ReviewCardOrder
+                          .REVIEW_CARD_ORDER_RANDOM
+                          .value,
+                      strings.deckOptionsReviewRandom,
+                    ),
+                    (
+                      DeckConfig_Config_ReviewCardOrder
+                          .REVIEW_CARD_ORDER_ADDED
+                          .value,
+                      strings.deckOptionsReviewAdded,
+                    ),
+                    (
+                      DeckConfig_Config_ReviewCardOrder
+                          .REVIEW_CARD_ORDER_REVERSE_ADDED
+                          .value,
+                      strings.deckOptionsReviewReverseAdded,
+                    ),
+                  ],
+                  unavailableLabel: _reviewOrderLabel(_reviewOrder),
+                  onChanged: (value) => setState(() {
+                    _reviewOrder = value;
+                    _error = null;
+                  }),
+                ),
                 const SizedBox(height: 16),
                 Row(
                   children: [

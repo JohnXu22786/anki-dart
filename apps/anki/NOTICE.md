@@ -189,3 +189,14 @@ the selected-preset undoable storage transaction. Anki Core is
 AGPL-3.0-or-later. Flutter behavior and English UI copy are independently
 authored; no upstream implementation or localized strings were copied. Root
 `COPYING` is unchanged.
+
+The shared Deck Options display-order controls and selected-preset persistence
+adapt the field definitions, choice mapping, defaults, and dynamic sort-order
+behavior in Anki Core's `DisplayOrder.svelte`, `choices.ts`,
+`DeckOptionsPage.svelte`, `proto/anki/deck_config.proto`, and
+`rslib/src/deckconfig/mod.rs`, pinned at
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Exact SHA-256 values are recorded
+in `ANKI_CORE_SOURCE.sha256` and `packages/anki_collection_sqlite/SOURCE.sha256`.
+Anki Core is AGPL-3.0-or-later. The Flutter implementation, English UI copy,
+and storage adaptation are independently authored; root `COPYING` is
+unchanged.

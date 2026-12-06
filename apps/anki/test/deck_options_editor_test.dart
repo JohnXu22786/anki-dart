@@ -72,6 +72,11 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              newCardGatherPriority,
+              newCardSortOrder,
+              newMix,
+              interdayLearningMix,
+              reviewOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
               buryNew,
@@ -96,6 +101,11 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  newCardGatherPriority,
+                  newCardSortOrder,
+                  newMix,
+                  interdayLearningMix,
+                  reviewOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
                   buryNew,
@@ -133,6 +143,166 @@ void main() {
     expect(completionCalls, 1);
   });
 
+  testWidgets('display order drafts normalize dynamically and save together', (
+    tester,
+  ) async {
+    int? savedGatherPriority;
+    int? savedSortOrder;
+    int? savedReviewOrder;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Ordering',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            initialFsrsEnabled: true,
+            initialNewCardGatherPriority: 3,
+            initialNewCardSortOrder: 2,
+            onSave:
+                (
+                  _,
+                  _,
+                  _, {
+                  fsrsParameters,
+                  fsrsParamSearch,
+                  desiredRetention,
+                  updateDeckDesiredRetention,
+                  deckDesiredRetention,
+                  fsrsReschedule,
+                  easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
+                  newCardGatherPriority,
+                  newCardSortOrder,
+                  newMix,
+                  interdayLearningMix,
+                  reviewOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
+                }) async {
+                  savedGatherPriority = newCardGatherPriority;
+                  savedSortOrder = newCardSortOrder;
+                  savedReviewOrder = reviewOrder;
+                },
+          ),
+        ),
+      ),
+    );
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('deck-new-card-gather-priority')),
+    );
+    expect(
+      tester
+          .widget<DropdownButton<int>>(
+            find.descendant(
+              of: find.byKey(const ValueKey('deck-new-card-sort-order')),
+              matching: find.byType(DropdownButton<int>),
+            ),
+          )
+          .value,
+      0,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('deck-new-card-gather-priority')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Deck').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('deck-new-card-sort-order')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Card type, then random').last);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('deck-new-card-gather-priority')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Random notes').last);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<DropdownButtonFormField<int>>(
+            find.byKey(const ValueKey('deck-new-card-sort-order')),
+          )
+          .initialValue,
+      0,
+    );
+    final sortDropdown = tester.widget<DropdownButton<int>>(
+      find.descendant(
+        of: find.byKey(const ValueKey('deck-new-card-sort-order')),
+        matching: find.byType(DropdownButton<int>),
+      ),
+    );
+    expect(
+      sortDropdown.items!.singleWhere((item) => item.value == 2).enabled,
+      isFalse,
+    );
+    expect(sortDropdown.value, 0);
+
+    await tester.tap(find.byKey(const ValueKey('deck-new-card-sort-order')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Order gathered').last);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<DropdownButton<int>>(
+            find.descendant(
+              of: find.byKey(const ValueKey('deck-new-card-sort-order')),
+              matching: find.byType(DropdownButton<int>),
+            ),
+          )
+          .value,
+      1,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('deck-new-card-sort-order-revert')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<DropdownButton<int>>(
+            find.descendant(
+              of: find.byKey(const ValueKey('deck-new-card-sort-order')),
+              matching: find.byType(DropdownButton<int>),
+            ),
+          )
+          .value,
+      0,
+    );
+
+    await tester.ensureVisible(find.byKey(const ValueKey('deck-review-order')));
+    final reviewOrderDropdown = tester.widget<DropdownButton<int>>(
+      find.descendant(
+        of: find.byKey(const ValueKey('deck-review-order')),
+        matching: find.byType(DropdownButton<int>),
+      ),
+    );
+    expect(reviewOrderDropdown.items!.map((item) => item.value), contains(7));
+    await tester.ensureVisible(find.text('Save').last);
+    await tester.tap(find.text('Save').last);
+    await tester.pumpAndSettle();
+
+    expect(savedGatherPriority, isNull);
+    expect(savedSortOrder, 0);
+    expect(savedReviewOrder, isNull);
+  });
+
   testWidgets('save and optimize rejects invalid drafts before storage', (
     tester,
   ) async {
@@ -165,6 +335,11 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              newCardGatherPriority,
+              newCardSortOrder,
+              newMix,
+              interdayLearningMix,
+              reviewOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
               buryNew,
@@ -189,6 +364,11 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  newCardGatherPriority,
+                  newCardSortOrder,
+                  newMix,
+                  interdayLearningMix,
+                  reviewOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
                   buryNew,
@@ -263,6 +443,11 @@ void main() {
                     easyDaysPercentages,
                     learnSteps,
                     newCardInsertOrder,
+                    newCardGatherPriority,
+                    newCardSortOrder,
+                    newMix,
+                    interdayLearningMix,
+                    reviewOrder,
                     graduatingIntervalGood,
                     graduatingIntervalEasy,
                     buryNew,
@@ -351,6 +536,11 @@ void main() {
                       easyDaysPercentages,
                       learnSteps,
                       newCardInsertOrder,
+                      newCardGatherPriority,
+                      newCardSortOrder,
+                      newMix,
+                      interdayLearningMix,
+                      reviewOrder,
                       graduatingIntervalGood,
                       graduatingIntervalEasy,
                       buryNew,
@@ -487,6 +677,11 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  newCardGatherPriority,
+                  newCardSortOrder,
+                  newMix,
+                  interdayLearningMix,
+                  reviewOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
                   buryNew,
@@ -556,6 +751,11 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  newCardGatherPriority,
+                  newCardSortOrder,
+                  newMix,
+                  interdayLearningMix,
+                  reviewOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
                   buryNew,
@@ -634,6 +834,11 @@ void main() {
                     easyDaysPercentages,
                     learnSteps,
                     newCardInsertOrder,
+                    newCardGatherPriority,
+                    newCardSortOrder,
+                    newMix,
+                    interdayLearningMix,
+                    reviewOrder,
                     graduatingIntervalGood,
                     graduatingIntervalEasy,
                     buryNew,
@@ -728,6 +933,11 @@ void main() {
                     easyDaysPercentages,
                     learnSteps,
                     newCardInsertOrder,
+                    newCardGatherPriority,
+                    newCardSortOrder,
+                    newMix,
+                    interdayLearningMix,
+                    reviewOrder,
                     graduatingIntervalGood,
                     graduatingIntervalEasy,
                     buryNew,
@@ -808,6 +1018,11 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  newCardGatherPriority,
+                  newCardSortOrder,
+                  newMix,
+                  interdayLearningMix,
+                  reviewOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
                   buryNew,
@@ -895,6 +1110,11 @@ void main() {
                 easyDaysPercentages,
                 learnSteps,
                 newCardInsertOrder,
+                newCardGatherPriority,
+                newCardSortOrder,
+                newMix,
+                interdayLearningMix,
+                reviewOrder,
                 graduatingIntervalGood,
                 graduatingIntervalEasy,
                 buryNew,
@@ -960,6 +1180,11 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              newCardGatherPriority,
+              newCardSortOrder,
+              newMix,
+              interdayLearningMix,
+              reviewOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
               buryNew,
@@ -1077,6 +1302,11 @@ void main() {
                 easyDaysPercentages,
                 learnSteps,
                 newCardInsertOrder,
+                newCardGatherPriority,
+                newCardSortOrder,
+                newMix,
+                interdayLearningMix,
+                reviewOrder,
                 graduatingIntervalGood,
                 graduatingIntervalEasy,
                 buryNew,
@@ -1164,6 +1394,11 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              newCardGatherPriority,
+              newCardSortOrder,
+              newMix,
+              interdayLearningMix,
+              reviewOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
               buryNew,
@@ -1239,6 +1474,11 @@ void main() {
                     easyDaysPercentages,
                     learnSteps,
                     newCardInsertOrder,
+                    newCardGatherPriority,
+                    newCardSortOrder,
+                    newMix,
+                    interdayLearningMix,
+                    reviewOrder,
                     graduatingIntervalGood,
                     graduatingIntervalEasy,
                     buryNew,
@@ -1326,6 +1566,11 @@ void main() {
                 easyDaysPercentages,
                 learnSteps,
                 newCardInsertOrder,
+                newCardGatherPriority,
+                newCardSortOrder,
+                newMix,
+                interdayLearningMix,
+                reviewOrder,
                 graduatingIntervalGood,
                 graduatingIntervalEasy,
                 buryNew,
@@ -1400,6 +1645,11 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  newCardGatherPriority,
+                  newCardSortOrder,
+                  newMix,
+                  interdayLearningMix,
+                  reviewOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
                   buryNew,
@@ -1523,6 +1773,11 @@ void main() {
                         easyDaysPercentages,
                         learnSteps,
                         newCardInsertOrder,
+                        newCardGatherPriority,
+                        newCardSortOrder,
+                        newMix,
+                        interdayLearningMix,
+                        reviewOrder,
                         graduatingIntervalGood,
                         graduatingIntervalEasy,
                         buryNew,
@@ -1664,6 +1919,11 @@ void main() {
                     easyDaysPercentages,
                     learnSteps,
                     newCardInsertOrder,
+                    newCardGatherPriority,
+                    newCardSortOrder,
+                    newMix,
+                    interdayLearningMix,
+                    reviewOrder,
                     graduatingIntervalGood,
                     graduatingIntervalEasy,
                     buryNew,
@@ -1766,6 +2026,11 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              newCardGatherPriority,
+              newCardSortOrder,
+              newMix,
+              interdayLearningMix,
+              reviewOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
               buryNew,
@@ -1841,6 +2106,11 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  newCardGatherPriority,
+                  newCardSortOrder,
+                  newMix,
+                  interdayLearningMix,
+                  reviewOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
                   buryNew,
@@ -1980,6 +2250,11 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              newCardGatherPriority,
+              newCardSortOrder,
+              newMix,
+              interdayLearningMix,
+              reviewOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
               buryNew,
@@ -2061,6 +2336,11 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              newCardGatherPriority,
+              newCardSortOrder,
+              newMix,
+              interdayLearningMix,
+              reviewOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
               buryNew,
@@ -2190,6 +2470,11 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              newCardGatherPriority,
+              newCardSortOrder,
+              newMix,
+              interdayLearningMix,
+              reviewOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
               buryNew,
@@ -2261,6 +2546,11 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              newCardGatherPriority,
+              newCardSortOrder,
+              newMix,
+              interdayLearningMix,
+              reviewOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
               buryNew,
@@ -2340,6 +2630,11 @@ void main() {
                     easyDaysPercentages,
                     learnSteps,
                     newCardInsertOrder,
+                    newCardGatherPriority,
+                    newCardSortOrder,
+                    newMix,
+                    interdayLearningMix,
+                    reviewOrder,
                     graduatingIntervalGood,
                     graduatingIntervalEasy,
                     buryNew,
@@ -2426,6 +2721,11 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  newCardGatherPriority,
+                  newCardSortOrder,
+                  newMix,
+                  interdayLearningMix,
+                  reviewOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
                   buryNew,
@@ -2517,6 +2817,11 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  newCardGatherPriority,
+                  newCardSortOrder,
+                  newMix,
+                  interdayLearningMix,
+                  reviewOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
                   buryNew,
@@ -2589,6 +2894,11 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  newCardGatherPriority,
+                  newCardSortOrder,
+                  newMix,
+                  interdayLearningMix,
+                  reviewOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
                   buryNew,
@@ -2659,6 +2969,11 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  newCardGatherPriority,
+                  newCardSortOrder,
+                  newMix,
+                  interdayLearningMix,
+                  reviewOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
                   buryNew,
@@ -2685,6 +3000,11 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  newCardGatherPriority,
+                  newCardSortOrder,
+                  newMix,
+                  interdayLearningMix,
+                  reviewOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
                   buryNew,
@@ -2760,6 +3080,11 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  newCardGatherPriority,
+                  newCardSortOrder,
+                  newMix,
+                  interdayLearningMix,
+                  reviewOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
                   buryNew,
@@ -2821,6 +3146,11 @@ void main() {
             easyDaysPercentages,
             learnSteps,
             newCardInsertOrder,
+            newCardGatherPriority,
+            newCardSortOrder,
+            newMix,
+            interdayLearningMix,
+            reviewOrder,
             graduatingIntervalGood,
             graduatingIntervalEasy,
             buryNew,
@@ -2901,6 +3231,11 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              newCardGatherPriority,
+              newCardSortOrder,
+              newMix,
+              interdayLearningMix,
+              reviewOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
               buryNew,
@@ -2968,6 +3303,11 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  newCardGatherPriority,
+                  newCardSortOrder,
+                  newMix,
+                  interdayLearningMix,
+                  reviewOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
                   buryNew,
@@ -3100,6 +3440,11 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              newCardGatherPriority,
+              newCardSortOrder,
+              newMix,
+              interdayLearningMix,
+              reviewOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
               buryNew,
@@ -3162,6 +3507,11 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  newCardGatherPriority,
+                  newCardSortOrder,
+                  newMix,
+                  interdayLearningMix,
+                  reviewOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
                   buryNew,
@@ -3246,6 +3596,11 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  newCardGatherPriority,
+                  newCardSortOrder,
+                  newMix,
+                  interdayLearningMix,
+                  reviewOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
                   buryNew,
@@ -3305,6 +3660,11 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              newCardGatherPriority,
+              newCardSortOrder,
+              newMix,
+              interdayLearningMix,
+              reviewOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
               buryNew,
@@ -3329,6 +3689,11 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  newCardGatherPriority,
+                  newCardSortOrder,
+                  newMix,
+                  interdayLearningMix,
+                  reviewOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
                   buryNew,
@@ -3407,6 +3772,11 @@ void main() {
                   easyDaysPercentages,
                   learnSteps,
                   newCardInsertOrder,
+                  newCardGatherPriority,
+                  newCardSortOrder,
+                  newMix,
+                  interdayLearningMix,
+                  reviewOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
                   buryNew,
@@ -3511,6 +3881,11 @@ void main() {
               easyDaysPercentages,
               learnSteps,
               newCardInsertOrder,
+              newCardGatherPriority,
+              newCardSortOrder,
+              newMix,
+              interdayLearningMix,
+              reviewOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
               buryNew,

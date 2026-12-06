@@ -2471,3 +2471,30 @@ in `apps/anki/ANKI_CORE_SOURCE.sha256` and
 AGPL-3.0-or-later; attribution is in `apps/anki/NOTICE.md` and
 `packages/anki_collection_sqlite/NOTICE.md`. Flutter UI copy and storage
 adaptations are independently authored.
+
+### Unit 263 — shared Deck Options display order
+
+The shared Deck Options editor now exposes Core's new-card gather priority,
+new-card sort order, new/review mix, interday learning mix, and review sort
+order. New sort choices disable the equivalent or inapplicable combinations
+for random gather modes; changing gather priority projects an invalid or newly
+disabled sort draft to Core's template default. Review sort choices follow the
+active FSRS setting, while a stored choice that is unavailable in the current
+mode remains untouched until the user edits it.
+
+Ordinary Save and Save-and-Optimize send only changed display-order values
+through the existing selected-preset undoable transaction. The transaction
+validates enum values, clears unknown enum bytes only for fields the user edits,
+and preserves unrelated settings. Default reverts and dirty navigation use the
+shared editor draft. Focused tests cover dynamic choices, unknown stored enum
+preservation, selected-preset undo/redo, and Save-and-Optimize persistence.
+
+Core behavior was audited at pinned commit
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Exact hashes for
+`DisplayOrder.svelte`, `choices.ts`, `DeckOptionsPage.svelte`,
+`proto/anki/deck_config.proto`, and `rslib/src/deckconfig/mod.rs` are recorded
+in `apps/anki/ANKI_CORE_SOURCE.sha256` and
+`packages/anki_collection_sqlite/SOURCE.sha256`. Anki Core is
+AGPL-3.0-or-later. Flutter UI copy and storage adaptations are independently
+authored and attributed in `apps/anki/NOTICE.md` and
+`packages/anki_collection_sqlite/NOTICE.md`.

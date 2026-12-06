@@ -569,6 +569,14 @@ final class CollectionDeckPickerRepository
         : insertionOrderUnknown != null && insertionOrderUnknown.isNotEmpty
         ? insertionOrderUnknown.last.toInt()
         : defaults.newCardInsertOrder.value;
+    int rawEnumValue(int tag, bool present, int value, int defaultValue) {
+      if (present) return value;
+      final unknown = config.inner.unknownFields.getField(tag)?.varints;
+      return unknown != null && unknown.isNotEmpty
+          ? unknown.last.toInt()
+          : defaultValue;
+    }
+
     final escapedPresetName = config.name
         .replaceAll(r'\', r'\\')
         .replaceAll('"', r'\"');
@@ -606,6 +614,41 @@ final class CollectionDeckPickerRepository
       fsrsEnabled: fsrsEnabled,
       learnSteps: List<double>.of(config.inner.learnSteps),
       newCardInsertOrder: newCardInsertOrder,
+      newCardGatherPriority: rawEnumValue(
+        34,
+        config.inner.hasNewCardGatherPriority(),
+        config.inner.newCardGatherPriority.value,
+        defaults.newCardGatherPriority.value,
+      ),
+      newCardSortOrder: rawEnumValue(
+        32,
+        config.inner.hasNewCardSortOrder(),
+        config.inner.newCardSortOrder.value,
+        defaults.newCardSortOrder.value,
+      ),
+      newMix: rawEnumValue(
+        30,
+        config.inner.hasNewMix(),
+        config.inner.newMix.value,
+        defaults.newMix.value,
+      ),
+      interdayLearningMix: rawEnumValue(
+        31,
+        config.inner.hasInterdayLearningMix(),
+        config.inner.interdayLearningMix.value,
+        defaults.interdayLearningMix.value,
+      ),
+      reviewOrder: rawEnumValue(
+        33,
+        config.inner.hasReviewOrder(),
+        config.inner.reviewOrder.value,
+        defaults.reviewOrder.value,
+      ),
+      defaultNewCardGatherPriority: defaults.newCardGatherPriority.value,
+      defaultNewCardSortOrder: defaults.newCardSortOrder.value,
+      defaultNewMix: defaults.newMix.value,
+      defaultInterdayLearningMix: defaults.interdayLearningMix.value,
+      defaultReviewOrder: defaults.reviewOrder.value,
       defaultLearnSteps: List<double>.of(defaults.learnSteps),
       graduatingIntervalGood: config.inner.hasGraduatingIntervalGood()
           ? config.inner.graduatingIntervalGood.toDouble()
@@ -835,6 +878,11 @@ final class CollectionDeckPickerRepository
     List<double>? easyDaysPercentages,
     List<double>? learnSteps,
     int? newCardInsertOrder,
+    int? newCardGatherPriority,
+    int? newCardSortOrder,
+    int? newMix,
+    int? interdayLearningMix,
+    int? reviewOrder,
     int? graduatingIntervalGood,
     int? graduatingIntervalEasy,
     bool? buryNew,
@@ -868,6 +916,11 @@ final class CollectionDeckPickerRepository
       easyDaysPercentages: easyDaysPercentages,
       learnSteps: learnSteps,
       newCardInsertOrder: newCardInsertOrder,
+      newCardGatherPriority: newCardGatherPriority,
+      newCardSortOrder: newCardSortOrder,
+      newMix: newMix,
+      interdayLearningMix: interdayLearningMix,
+      reviewOrder: reviewOrder,
       graduatingIntervalGood: graduatingIntervalGood,
       graduatingIntervalEasy: graduatingIntervalEasy,
       buryNew: buryNew,
@@ -897,6 +950,11 @@ final class CollectionDeckPickerRepository
     List<double>? easyDaysPercentages,
     List<double>? learnSteps,
     int? newCardInsertOrder,
+    int? newCardGatherPriority,
+    int? newCardSortOrder,
+    int? newMix,
+    int? interdayLearningMix,
+    int? reviewOrder,
     int? graduatingIntervalGood,
     int? graduatingIntervalEasy,
     bool? buryNew,
@@ -924,6 +982,11 @@ final class CollectionDeckPickerRepository
     easyDaysPercentages: easyDaysPercentages,
     learnSteps: learnSteps,
     newCardInsertOrder: newCardInsertOrder,
+    newCardGatherPriority: newCardGatherPriority,
+    newCardSortOrder: newCardSortOrder,
+    newMix: newMix,
+    interdayLearningMix: interdayLearningMix,
+    reviewOrder: reviewOrder,
     graduatingIntervalGood: graduatingIntervalGood,
     graduatingIntervalEasy: graduatingIntervalEasy,
     buryNew: buryNew,

@@ -40,6 +40,9 @@ final class _CardBrowserPreviewScreenState
   bool _actionStateFailed = false;
   bool _isMarked = false;
   PreviewerFlag _flag = PreviewerFlag.none;
+  BigInt? _pendingNavigationCardId;
+  bool _pendingBackSideOnly = false;
+  bool _pendingShowingAnswer = false;
 
   @override
   void initState() {
@@ -168,13 +171,20 @@ final class _CardBrowserPreviewScreenState
     final onEditCard = widget.onEditCard;
     if (onEditCard == null || _actionLoading) return;
     try {
+      _pendingNavigationCardId = card.id;
+      _pendingBackSideOnly = _navigation?.backSideOnly ?? false;
+      _pendingShowingAnswer = _navigation?.showingAnswer ?? false;
       await onEditCard(card.id);
       if (!mounted) return;
       setState(() {
         _actionCardId = null;
+        _navigation = null;
         _load = widget.controller();
       });
     } catch (_) {
+      _pendingNavigationCardId = null;
+      _pendingBackSideOnly = false;
+      _pendingShowingAnswer = false;
       if (mounted) _showActionFailure();
     }
   }
@@ -232,8 +242,17 @@ final class _CardBrowserPreviewScreenState
                 }
                 _navigation ??= PreviewerNavigationModel(
                   cardsCount: session.cards.length,
-                  initialIndex: session.currentIndex,
+                  initialIndex: _resumeNavigationIndex(session),
                 );
+                if (_pendingBackSideOnly) {
+                  _navigation!.toggleBackSideOnly();
+                }
+                if (_pendingShowingAnswer && _navigation!.isNextButtonEnabled) {
+                  _navigation!.onNextButtonClick();
+                }
+                _pendingNavigationCardId = null;
+                _pendingBackSideOnly = false;
+                _pendingShowingAnswer = false;
                 final navigation = _navigation!;
                 final card = session.cards[navigation.currentIndex];
                 _loadActionState(card);
@@ -369,6 +388,13 @@ final class _CardBrowserPreviewScreenState
         ),
       ),
     );
+  }
+
+  int _resumeNavigationIndex(CardBrowserPreviewSession session) {
+    final pendingId = _pendingNavigationCardId;
+    if (pendingId == null) return session.currentIndex;
+    final index = session.cards.indexWhere((card) => card.id == pendingId);
+    return index < 0 ? session.currentIndex : index;
   }
 }
 

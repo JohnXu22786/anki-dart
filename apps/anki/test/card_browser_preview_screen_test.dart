@@ -255,6 +255,12 @@ void main() {
             questionHtml: revision == 0 ? 'Before edit' : 'After edit',
             answerHtml: 'Answer',
           ),
+          if (revision > 0)
+            CardBrowserPreviewCard(
+              id: BigInt.from(9007199254740998),
+              questionHtml: 'New card',
+              answerHtml: 'New answer',
+            ),
         ]),
         actions: actions,
         onEditCard: (id) async {
@@ -270,6 +276,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(editedId, BigInt.parse('9007199254740997'));
     expect(find.text('After edit'), findsOneWidget);
+    expect(find.text('1 of 2'), findsOneWidget);
+    await tester.tap(find.text('Show answer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Next card').last);
+    await tester.pumpAndSettle();
+    expect(find.text('New card'), findsOneWidget);
   });
 }
 

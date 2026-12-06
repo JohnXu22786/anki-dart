@@ -408,6 +408,31 @@ void main() {
           .widget<Slider>(find.byKey(const ValueKey('deck-easy-day-0')))
           .onChanged!(0.5);
       await tester.pump();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('deck-new-card-gather-priority')),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('deck-new-card-gather-priority')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Random cards').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('deck-new-review-mix')),
+      );
+      await tester.tap(find.byKey(const ValueKey('deck-new-review-mix')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Show before reviews').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('deck-interday-learning-mix')),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('deck-interday-learning-mix')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Show after reviews').last);
+      await tester.pumpAndSettle();
       final action = find.byKey(const ValueKey('deck-fsrs-save-optimize-all'));
       await tester.ensureVisible(action);
       await tester.tap(action);
@@ -418,6 +443,11 @@ void main() {
       expect(repository.fsrsSaveOptimizeEasyDays, [
         [0.5, 1, 1, 1, 1, 1, 1],
       ]);
+      expect(repository.fsrsSaveOptimizeGatherPriorities, [4]);
+      expect(repository.fsrsSaveOptimizeSortOrders, [null]);
+      expect(repository.fsrsSaveOptimizeNewMixes, [2]);
+      expect(repository.fsrsSaveOptimizeInterdayMixes, [1]);
+      expect(repository.fsrsSaveOptimizeReviewOrders, [null]);
       expect(repository.fsrsSaveOptimizeGraduatingGood, [8]);
       expect(repository.fsrsSaveOptimizeGraduatingEasy, [9]);
       expect(repository.fsrsSaveOptimizeBuryNew, [true]);
@@ -2303,6 +2333,11 @@ class _DeckRepository
   final fsrsSaveOptimizeDeckIds = <Int64>[];
   final fsrsSaveOptimizeNewLimits = <int>[];
   final fsrsSaveOptimizeEasyDays = <List<double>?>[];
+  final fsrsSaveOptimizeGatherPriorities = <int?>[];
+  final fsrsSaveOptimizeSortOrders = <int?>[];
+  final fsrsSaveOptimizeNewMixes = <int?>[];
+  final fsrsSaveOptimizeInterdayMixes = <int?>[];
+  final fsrsSaveOptimizeReviewOrders = <int?>[];
   final fsrsSaveOptimizeGraduatingGood = <int?>[];
   final fsrsSaveOptimizeGraduatingEasy = <int?>[];
   final fsrsSaveOptimizeBuryNew = <bool?>[];
@@ -2490,6 +2525,11 @@ class _DeckRepository
     List<double>? easyDaysPercentages,
     List<double>? learnSteps,
     int? newCardInsertOrder,
+    int? newCardGatherPriority,
+    int? newCardSortOrder,
+    int? newMix,
+    int? interdayLearningMix,
+    int? reviewOrder,
     int? graduatingIntervalGood,
     int? graduatingIntervalEasy,
     bool? buryNew,
@@ -2505,6 +2545,11 @@ class _DeckRepository
     fsrsSaveOptimizeDeckIds.add(deck.exactId ?? Int64(deck.id));
     fsrsSaveOptimizeNewLimits.add(newPerDay);
     fsrsSaveOptimizeEasyDays.add(easyDaysPercentages);
+    fsrsSaveOptimizeGatherPriorities.add(newCardGatherPriority);
+    fsrsSaveOptimizeSortOrders.add(newCardSortOrder);
+    fsrsSaveOptimizeNewMixes.add(newMix);
+    fsrsSaveOptimizeInterdayMixes.add(interdayLearningMix);
+    fsrsSaveOptimizeReviewOrders.add(reviewOrder);
     fsrsSaveOptimizeGraduatingGood.add(graduatingIntervalGood);
     fsrsSaveOptimizeGraduatingEasy.add(graduatingIntervalEasy);
     fsrsSaveOptimizeBuryNew.add(buryNew);
@@ -2578,6 +2623,11 @@ class _DeckRepository
     List<double>? easyDaysPercentages,
     List<double>? learnSteps,
     int? newCardInsertOrder,
+    int? newCardGatherPriority,
+    int? newCardSortOrder,
+    int? newMix,
+    int? interdayLearningMix,
+    int? reviewOrder,
     int? graduatingIntervalGood,
     int? graduatingIntervalEasy,
     bool? buryNew,

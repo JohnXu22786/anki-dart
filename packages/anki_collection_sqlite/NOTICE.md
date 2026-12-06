@@ -489,3 +489,13 @@ defaults follow Anki Core's `proto/anki/deck_config.proto` and
 `SOURCE.sha256`. The storage adaptation is independently implemented and no
 upstream implementation code was copied. Anki Core is AGPL-3.0-or-later; root
 `COPYING` remains unchanged.
+
+The selected-preset display-order update follows the meanings, enum choices,
+and dynamic new-card sort behavior defined by Anki Core's
+`DisplayOrder.svelte`, `choices.ts`, `DeckOptionsPage.svelte`,
+`proto/anki/deck_config.proto`, and `rslib/src/deckconfig/mod.rs` at pinned
+commit `e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Exact source hashes are
+recorded in `SOURCE.sha256`. The selected-preset write is an independent
+adaptation inside the existing undoable transaction; no upstream
+implementation code is copied. Anki Core is AGPL-3.0-or-later; the package's
+existing attribution and root `COPYING` remain unchanged.

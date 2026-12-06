@@ -263,6 +263,109 @@ void main() {
   );
 
   test(
+    'display order fields update, undo, and redo as one preset transaction',
+    () async {
+      final deckId = Int64.parseInt('9007199254740995');
+      final configId = storage.decks.getDeck(deckId)!.configId!;
+      final before = storage.deckConfigs.getDeckConfig(configId)!;
+
+      await storage.updateDeckOptions(
+        deckId,
+        newPerDay: before.inner.newPerDay,
+        reviewsPerDay: before.inner.reviewsPerDay,
+        questionActionCode: before.inner.questionAction.value,
+        answerActionCode: before.inner.answerAction.value,
+        secondsToShowQuestion: before.inner.secondsToShowQuestion,
+        secondsToShowAnswer: before.inner.secondsToShowAnswer,
+        waitForAudio: before.inner.waitForAudio,
+        newCardGatherPriority: 3,
+        newCardSortOrder: 1,
+        newMix: 2,
+        interdayLearningMix: 1,
+        reviewOrder: 11,
+      );
+
+      var saved = storage.deckConfigs.getDeckConfig(configId)!;
+      expect(saved.inner.newCardGatherPriority.value, 3);
+      expect(saved.inner.newCardSortOrder.value, 1);
+      expect(saved.inner.newMix.value, 2);
+      expect(saved.inner.interdayLearningMix.value, 1);
+      expect(saved.inner.reviewOrder.value, 11);
+      await storage.undoLastCollectionOperation();
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.toProto().writeToBuffer(),
+        before.toProto().writeToBuffer(),
+      );
+      await storage.redoLastCollectionOperation();
+      saved = storage.deckConfigs.getDeckConfig(configId)!;
+      expect(saved.inner.newCardGatherPriority.value, 3);
+      expect(saved.inner.newCardSortOrder.value, 1);
+      expect(saved.inner.newMix.value, 2);
+      expect(saved.inner.interdayLearningMix.value, 1);
+      expect(saved.inner.reviewOrder.value, 11);
+    },
+  );
+
+  test(
+    'unknown display-order enums survive unrelated saves and clear only when edited',
+    () async {
+      final deckId = Int64.parseInt('9007199254740995');
+      final configId = storage.decks.getDeck(deckId)!.configId!;
+      final before = storage.deckConfigs.getDeckConfig(configId)!;
+      final unknown = before.inner.deepCopy()
+        ..mergeFromBuffer([
+          0x90, 0x02, 99, // gather priority, field 34
+          0x80, 0x02, 99, // sort order, field 32
+          0xf0, 0x01, 99, // new mix, field 30
+          0xf8, 0x01, 99, // interday mix, field 31
+          0x88, 0x02, 99, // review order, field 33
+        ]);
+      storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
+        DeckConfig(id: before.id, name: before.name, inner: unknown),
+      );
+      final withUnknown = storage.deckConfigs.getDeckConfig(configId)!;
+
+      await storage.updateDeckOptions(
+        deckId,
+        newPerDay: before.inner.newPerDay + 1,
+        reviewsPerDay: before.inner.reviewsPerDay,
+        questionActionCode: before.inner.questionAction.value,
+        answerActionCode: before.inner.answerAction.value,
+        secondsToShowQuestion: before.inner.secondsToShowQuestion,
+        secondsToShowAnswer: before.inner.secondsToShowAnswer,
+        waitForAudio: before.inner.waitForAudio,
+      );
+      var saved = storage.deckConfigs.getDeckConfig(configId)!.inner;
+      for (final tag in [30, 31, 32, 33, 34]) {
+        expect(saved.unknownFields.getField(tag)?.varints.single.toInt(), 99);
+      }
+
+      await storage.updateDeckOptions(
+        deckId,
+        newPerDay: before.inner.newPerDay + 1,
+        reviewsPerDay: before.inner.reviewsPerDay,
+        questionActionCode: before.inner.questionAction.value,
+        answerActionCode: before.inner.answerAction.value,
+        secondsToShowQuestion: before.inner.secondsToShowQuestion,
+        secondsToShowAnswer: before.inner.secondsToShowAnswer,
+        waitForAudio: before.inner.waitForAudio,
+        newCardGatherPriority: 3,
+      );
+      saved = storage.deckConfigs.getDeckConfig(configId)!.inner;
+      expect(saved.hasNewCardGatherPriority(), isTrue);
+      expect(saved.newCardGatherPriority.value, 3);
+      expect(saved.unknownFields.getField(34), isNull);
+      for (final tag in [30, 31, 32, 33]) {
+        expect(saved.unknownFields.getField(tag)?.varints.single.toInt(), 99);
+      }
+      expect(
+        withUnknown.inner.unknownFields.getField(34)?.varints.single.toInt(),
+        99,
+      );
+    },
+  );
+
+  test(
     'graduating intervals update only the selected preset and undo together',
     () async {
       final deckId = Int64.parseInt('9007199254740995');

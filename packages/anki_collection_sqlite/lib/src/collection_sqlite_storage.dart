@@ -734,6 +734,11 @@ final class _DeckOptionsOptimizationDraft {
     required this.easyDaysPercentages,
     this.learnSteps,
     this.newCardInsertOrder,
+    this.newCardGatherPriority,
+    this.newCardSortOrder,
+    this.newMix,
+    this.interdayLearningMix,
+    this.reviewOrder,
     this.graduatingIntervalGood,
     this.graduatingIntervalEasy,
     this.buryNew,
@@ -761,6 +766,11 @@ final class _DeckOptionsOptimizationDraft {
   final List<double>? easyDaysPercentages;
   final List<double>? learnSteps;
   final int? newCardInsertOrder;
+  final int? newCardGatherPriority;
+  final int? newCardSortOrder;
+  final int? newMix;
+  final int? interdayLearningMix;
+  final int? reviewOrder;
   final int? graduatingIntervalGood;
   final int? graduatingIntervalEasy;
   final bool? buryNew;
@@ -3029,6 +3039,11 @@ GROUP BY deck_id
     List<double>? easyDaysPercentages,
     List<double>? learnSteps,
     int? newCardInsertOrder,
+    int? newCardGatherPriority,
+    int? newCardSortOrder,
+    int? newMix,
+    int? interdayLearningMix,
+    int? reviewOrder,
     int? graduatingIntervalGood,
     int? graduatingIntervalEasy,
     bool? buryNew,
@@ -3064,6 +3079,11 @@ GROUP BY deck_id
         easyDaysPercentages: easyDaysPercentages,
         learnSteps: learnSteps,
         newCardInsertOrder: newCardInsertOrder,
+        newCardGatherPriority: newCardGatherPriority,
+        newCardSortOrder: newCardSortOrder,
+        newMix: newMix,
+        interdayLearningMix: interdayLearningMix,
+        reviewOrder: reviewOrder,
         graduatingIntervalGood: graduatingIntervalGood,
         graduatingIntervalEasy: graduatingIntervalEasy,
         buryNew: buryNew,
@@ -3210,6 +3230,40 @@ GROUP BY deck_id
               'newCardInsertOrder',
             );
           }
+          final storedGatherPriority = options.newCardGatherPriority == null
+              ? null
+              : protoConfig.DeckConfig_Config_NewCardGatherPriority.valueOf(
+                  options.newCardGatherPriority!,
+                );
+          final storedSortOrder = options.newCardSortOrder == null
+              ? null
+              : protoConfig.DeckConfig_Config_NewCardSortOrder.valueOf(
+                  options.newCardSortOrder!,
+                );
+          final storedNewMix = options.newMix == null
+              ? null
+              : protoConfig.DeckConfig_Config_ReviewMix.valueOf(
+                  options.newMix!,
+                );
+          final storedInterdayLearningMix = options.interdayLearningMix == null
+              ? null
+              : protoConfig.DeckConfig_Config_ReviewMix.valueOf(
+                  options.interdayLearningMix!,
+                );
+          final storedReviewOrder = options.reviewOrder == null
+              ? null
+              : protoConfig.DeckConfig_Config_ReviewCardOrder.valueOf(
+                  options.reviewOrder!,
+                );
+          if (options.newCardGatherPriority != null &&
+                  storedGatherPriority == null ||
+              options.newCardSortOrder != null && storedSortOrder == null ||
+              options.newMix != null && storedNewMix == null ||
+              options.interdayLearningMix != null &&
+                  storedInterdayLearningMix == null ||
+              options.reviewOrder != null && storedReviewOrder == null) {
+            throw ArgumentError('unsupported display-order enum value');
+          }
           if (storedEasyDays != null &&
               (storedEasyDays.length != 7 ||
                   storedEasyDays.any(
@@ -3269,6 +3323,27 @@ GROUP BY deck_id
               (current.newCardInsertOrder != storedInsertOrder ||
                   current.unknownFields.getField(20)?.varints.isNotEmpty ==
                       true);
+          final displayOrderChanged =
+              storedGatherPriority != null &&
+                  (current.newCardGatherPriority != storedGatherPriority ||
+                      current.unknownFields.getField(34)?.varints.isNotEmpty ==
+                          true) ||
+              storedSortOrder != null &&
+                  (current.newCardSortOrder != storedSortOrder ||
+                      current.unknownFields.getField(32)?.varints.isNotEmpty ==
+                          true) ||
+              storedNewMix != null &&
+                  (current.newMix != storedNewMix ||
+                      current.unknownFields.getField(30)?.varints.isNotEmpty ==
+                          true) ||
+              storedInterdayLearningMix != null &&
+                  (current.interdayLearningMix != storedInterdayLearningMix ||
+                      current.unknownFields.getField(31)?.varints.isNotEmpty ==
+                          true) ||
+              storedReviewOrder != null &&
+                  (current.reviewOrder != storedReviewOrder ||
+                      current.unknownFields.getField(33)?.varints.isNotEmpty ==
+                          true);
           final graduatingIntervalChanged =
               !fsrsEnabled &&
               ((storedGraduatingGood != null &&
@@ -3336,6 +3411,7 @@ GROUP BY deck_id
               easyDaysConfigChanged ||
               learnStepsChanged ||
               insertOrderChanged ||
+              displayOrderChanged ||
               graduatingIntervalChanged ||
               buryOptionsChanged ||
               lapseOptionsChanged ||
@@ -3381,6 +3457,26 @@ GROUP BY deck_id
           if (storedInsertOrder != null) {
             updatedInner.unknownFields.clearField(20);
             updatedInner.newCardInsertOrder = storedInsertOrder;
+          }
+          if (storedGatherPriority != null) {
+            updatedInner.unknownFields.clearField(34);
+            updatedInner.newCardGatherPriority = storedGatherPriority;
+          }
+          if (storedSortOrder != null) {
+            updatedInner.unknownFields.clearField(32);
+            updatedInner.newCardSortOrder = storedSortOrder;
+          }
+          if (storedNewMix != null) {
+            updatedInner.unknownFields.clearField(30);
+            updatedInner.newMix = storedNewMix;
+          }
+          if (storedInterdayLearningMix != null) {
+            updatedInner.unknownFields.clearField(31);
+            updatedInner.interdayLearningMix = storedInterdayLearningMix;
+          }
+          if (storedReviewOrder != null) {
+            updatedInner.unknownFields.clearField(33);
+            updatedInner.reviewOrder = storedReviewOrder;
           }
           if (!fsrsEnabled && storedGraduatingGood != null) {
             updatedInner.graduatingIntervalGood = storedGraduatingGood;
@@ -6237,6 +6333,11 @@ GROUP BY did
     List<double>? easyDaysPercentages,
     List<double>? learnSteps,
     int? newCardInsertOrder,
+    int? newCardGatherPriority,
+    int? newCardSortOrder,
+    int? newMix,
+    int? interdayLearningMix,
+    int? reviewOrder,
     int? graduatingIntervalGood,
     int? graduatingIntervalEasy,
     bool? buryNew,
@@ -6288,6 +6389,32 @@ GROUP BY did
           );
     if (newCardInsertOrder != null && storedInsertOrder == null) {
       throw ArgumentError.value(newCardInsertOrder, 'newCardInsertOrder');
+    }
+    final storedGatherPriority = newCardGatherPriority == null
+        ? null
+        : protoConfig.DeckConfig_Config_NewCardGatherPriority.valueOf(
+            newCardGatherPriority,
+          );
+    final storedSortOrder = newCardSortOrder == null
+        ? null
+        : protoConfig.DeckConfig_Config_NewCardSortOrder.valueOf(
+            newCardSortOrder,
+          );
+    final storedNewMix = newMix == null
+        ? null
+        : protoConfig.DeckConfig_Config_ReviewMix.valueOf(newMix);
+    final storedInterdayLearningMix = interdayLearningMix == null
+        ? null
+        : protoConfig.DeckConfig_Config_ReviewMix.valueOf(interdayLearningMix);
+    final storedReviewOrder = reviewOrder == null
+        ? null
+        : protoConfig.DeckConfig_Config_ReviewCardOrder.valueOf(reviewOrder);
+    if (newCardGatherPriority != null && storedGatherPriority == null ||
+        newCardSortOrder != null && storedSortOrder == null ||
+        newMix != null && storedNewMix == null ||
+        interdayLearningMix != null && storedInterdayLearningMix == null ||
+        reviewOrder != null && storedReviewOrder == null) {
+      throw ArgumentError('unsupported display-order enum value');
     }
     if (leechAction != null &&
         !protoConfig.DeckConfig_Config_LeechAction.values.contains(
@@ -6365,6 +6492,26 @@ GROUP BY did
         storedInsertOrder != null &&
         (current.newCardInsertOrder != storedInsertOrder ||
             current.unknownFields.getField(20)?.varints.isNotEmpty == true);
+    final displayOrderChanged =
+        storedGatherPriority != null &&
+            (current.newCardGatherPriority != storedGatherPriority ||
+                current.unknownFields.getField(34)?.varints.isNotEmpty ==
+                    true) ||
+        storedSortOrder != null &&
+            (current.newCardSortOrder != storedSortOrder ||
+                current.unknownFields.getField(32)?.varints.isNotEmpty ==
+                    true) ||
+        storedNewMix != null &&
+            (current.newMix != storedNewMix ||
+                current.unknownFields.getField(30)?.varints.isNotEmpty ==
+                    true) ||
+        storedInterdayLearningMix != null &&
+            (current.interdayLearningMix != storedInterdayLearningMix ||
+                current.unknownFields.getField(31)?.varints.isNotEmpty ==
+                    true) ||
+        storedReviewOrder != null &&
+            (current.reviewOrder != storedReviewOrder ||
+                current.unknownFields.getField(33)?.varints.isNotEmpty == true);
     final fsrsEnabled = readCollectionConfig('fsrs') == true;
     final normalDeck = (deck.kind as NormalDeckKind).value;
     final currentQuestion = current.hasQuestionAction()
@@ -6402,6 +6549,7 @@ GROUP BY did
         learnStepsChanged ||
         relearnStepsChanged ||
         insertOrderChanged ||
+        displayOrderChanged ||
         (!fsrsEnabled &&
             ((graduatingIntervalGood != null &&
                     (current.hasGraduatingIntervalGood()
@@ -6494,6 +6642,26 @@ GROUP BY did
     if (storedInsertOrder != null) {
       updatedInner.unknownFields.clearField(20);
       updatedInner.newCardInsertOrder = storedInsertOrder;
+    }
+    if (storedGatherPriority != null) {
+      updatedInner.unknownFields.clearField(34);
+      updatedInner.newCardGatherPriority = storedGatherPriority;
+    }
+    if (storedSortOrder != null) {
+      updatedInner.unknownFields.clearField(32);
+      updatedInner.newCardSortOrder = storedSortOrder;
+    }
+    if (storedNewMix != null) {
+      updatedInner.unknownFields.clearField(30);
+      updatedInner.newMix = storedNewMix;
+    }
+    if (storedInterdayLearningMix != null) {
+      updatedInner.unknownFields.clearField(31);
+      updatedInner.interdayLearningMix = storedInterdayLearningMix;
+    }
+    if (storedReviewOrder != null) {
+      updatedInner.unknownFields.clearField(33);
+      updatedInner.reviewOrder = storedReviewOrder;
     }
     if (!fsrsEnabled && graduatingIntervalGood != null) {
       updatedInner.graduatingIntervalGood = graduatingIntervalGood;

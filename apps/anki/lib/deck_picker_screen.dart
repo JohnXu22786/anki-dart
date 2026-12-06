@@ -44,6 +44,7 @@ import 'deck_options_editor.dart'
         IgnoredBeforeCount;
 import 'reviewer_screen.dart';
 import 'reviewer_session_controller.dart';
+import 'statistics_screen.dart';
 
 /// Deck tree and due counts projected by the collection host for display.
 final class DeckPickerDeck {
@@ -925,6 +926,12 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
               onPressed: _reload,
               icon: const Icon(Icons.refresh),
             ),
+            IconButton(
+              key: const ValueKey('deck-picker-statistics'),
+              tooltip: s.statistics,
+              onPressed: _openStatistics,
+              icon: const Icon(Icons.bar_chart),
+            ),
             if (widget.repository is DeckPickerDatabaseCheckProvider)
               PopupMenuButton<String>(
                 tooltip: s.checkDatabase,
@@ -1048,6 +1055,12 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       ),
     );
   }
+
+  Future<void> _openStatistics() => Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => StatisticsScreen(loadDecks: widget.repository.loadDecks),
+    ),
+  );
 
   Widget _addActions(AppLocalizations s) => Column(
     mainAxisSize: MainAxisSize.min,
@@ -2718,7 +2731,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       session = studyProvider.createReviewSession(deck);
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
-          builder: (_) => ReviewerScreen(controller: session!),
+          builder: (_) => ReviewerScreen(
+            controller: session!,
+            onOpenStatistics: _openStatistics,
+          ),
         ),
       );
       if (mounted) _reload();

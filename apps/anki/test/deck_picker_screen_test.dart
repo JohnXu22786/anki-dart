@@ -9,6 +9,7 @@ import 'dart:ui' show Tristate;
 
 import 'package:anki_app/deck_picker_screen.dart';
 import 'package:anki_app/text_export_delivery.dart';
+import 'package:anki_app/import_file.dart';
 import 'package:anki_app/deck_description_editor.dart';
 import 'package:anki_app/deck_options_editor.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
@@ -135,6 +136,62 @@ void main() {
       findsOneWidget,
     );
     expect(repository.actions, isEmpty);
+  });
+
+  testWidgets('Import picker cancellation is inert and success reloads decks', (
+    tester,
+  ) async {
+    final file = ImportFile.fromBytes(name: 'notes.csv', bytes: [65, 44, 66]);
+    final picker = _FakeImportFilePicker([null, file]);
+    final repository = _DeckRepository([
+      const DeckPickerDeck(id: 1, name: 'Default'),
+    ])..canImportFiles = true;
+    await tester.pumpWidget(_app(repository, importFilePicker: picker));
+    await tester.pumpAndSettle();
+
+    await _openImportAction(tester);
+    await tester.pumpAndSettle();
+    expect(repository.importedFiles, isEmpty);
+    expect(repository.loadCalls, 1);
+
+    await _openImportAction(tester);
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(repository.importedFiles, ['notes.csv']);
+    expect(repository.importedBytes.single, [65, 44, 66]);
+    expect(repository.loadCalls, 2);
+    expect(find.text('Import complete: 1 note added'), findsOneWidget);
+  });
+
+  testWidgets('Failed import offers retry and completes on a second attempt', (
+    tester,
+  ) async {
+    final file = ImportFile.fromBytes(name: 'notes.csv', bytes: [65, 44, 66]);
+    final picker = _FakeImportFilePicker([file, file]);
+    final repository =
+        _DeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
+          ..canImportFiles = true
+          ..failImportCount = 1;
+    await tester.pumpWidget(_app(repository, importFilePicker: picker));
+    await tester.pumpAndSettle();
+
+    await _openImportAction(tester);
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'The file could not be imported. Check the file and try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(repository.importedFiles, hasLength(1));
+
+    await tester.tap(find.text('Choose file again'));
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(repository.importedFiles, hasLength(2));
+    expect(find.text('Import complete: 1 note added'), findsOneWidget);
   });
 
   testWidgets(
@@ -2269,6 +2326,7 @@ Widget _app(
   ValueChanged<Int64>? onBrowseCards,
   String? restorationScopeId,
   TextExportDelivery? exportDelivery,
+  ImportFilePicker? importFilePicker,
 }) => MaterialApp(
   restorationScopeId: restorationScopeId,
   localizationsDelegates: const [
@@ -2281,8 +2339,31 @@ Widget _app(
     repository: repository,
     onBrowseCards: onBrowseCards,
     exportDelivery: exportDelivery ?? const PlatformTextExportDelivery(),
+    importFilePicker: importFilePicker ?? const _CancelImportFilePicker(),
   ),
 );
+
+Future<void> _openImportAction(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Import'));
+  await tester.pumpAndSettle();
+}
+
+final class _FakeImportFilePicker implements ImportFilePicker {
+  _FakeImportFilePicker(this.files);
+
+  final List<ImportFile?> files;
+  @override
+  Future<ImportFile?> pickImportFile() async => files.removeAt(0);
+}
+
+final class _CancelImportFilePicker implements ImportFilePicker {
+  const _CancelImportFilePicker();
+
+  @override
+  Future<ImportFile?> pickImportFile() async => null;
+}
 
 final class _RecordingExportDelivery implements TextExportDelivery {
   TextExportArtifact? saved;
@@ -2333,6 +2414,7 @@ final class _BasicDeckRepository implements DeckPickerRepository {
 class _DeckRepository
     implements
         DeckPickerRepository,
+        DeckPickerImportProvider,
         DeckPickerNewNotePortProvider,
         DeckPickerExactBrowseDeckProvider,
         DeckPickerExportDeckProvider,
@@ -2353,6 +2435,11 @@ class _DeckRepository
         DeckPickerFsrsOptimizationProvider,
         DeckPickerCollectionUndoProvider {
   _DeckRepository(this.decks);
+  @override
+  bool canImportFiles = false;
+  final importedFiles = <String>[];
+  final importedBytes = <List<int>>[];
+  int failImportCount = 0;
   final List<DeckPickerExportDeckRequest> exportRequests = [];
   Object? exportError;
   NewNoteEditorPort? editorPort;
@@ -2635,6 +2722,21 @@ class _DeckRepository
       text: 'export',
       bytes: Uint8List.fromList(utf8.encode('export')),
     );
+  }
+
+  @override
+  Future<String> importFile(
+    ImportFile file, {
+    void Function(ImportProgress progress)? onProgress,
+  }) async {
+    importedFiles.add(file.name);
+    importedBytes.add(file.byteData);
+    onProgress?.call(ImportProgress(completed: 1, total: 1));
+    if (failImportCount > 0) {
+      failImportCount--;
+      throw StateError('import failed');
+    }
+    return '1 note added';
   }
 
   @override

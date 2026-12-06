@@ -830,6 +830,21 @@
   ,"deckOptionsReviewAdded": "Order added"
   ,"deckOptionsReviewReverseAdded": "Latest added first"
   ,"deckOptionsUnknownDisplayOrder": "Unknown value ({value})"
-  ,"@deckOptionsUnknownDisplayOrder": {"placeholders": {"value": {"type": "int"}}}
+  ,"@deckOptionsUnknownDisplayOrder": {"placeholders": {"value": {"type": "int"}}},
 
+  "deckOptionsAdvancedTitle": "Advanced",
+  "deckOptionsAdvancedRevert": "Restore default advanced setting",
+  "deckOptionsMaximumInterval": "Maximum interval",
+  "deckOptionsMaximumIntervalDescription": "The maximum number of days a review card will wait. When reviews have reached the limit, `Hard`, `Good` and `Easy` will all give the same delay. The shorter you set this, the greater your workload will be.",
+  "deckOptionsMaximumIntervalTooShort": "A maximum interval less than 6 months is not recommended.",
+  "deckOptionsStartingEase": "Starting ease",
+  "deckOptionsStartingEaseDescription": "The ease multiplier new cards start with. By default, the `Good` button on a newly-learned card will delay the next review by 2.5x the previous delay.",
+  "deckOptionsEasyBonus": "Easy bonus",
+  "deckOptionsEasyBonusDescription": "An extra multiplier that is applied to a review card's interval when you rate it `Easy`.",
+  "deckOptionsIntervalModifier": "Interval modifier",
+  "deckOptionsIntervalModifierDescription": "This multiplier is applied to all reviews, and minor adjustments can be used to make Anki more conservative or aggressive in its scheduling. Please see the manual before changing this option.",
+  "deckOptionsHardInterval": "Hard interval",
+  "deckOptionsHardIntervalDescription": "The multiplier applied to a review interval when answering `Hard`.",
+  "deckOptionsNewInterval": "New interval",
+  "deckOptionsNewIntervalDescription": "The multiplier applied to a review interval when answering `Again`."
 }

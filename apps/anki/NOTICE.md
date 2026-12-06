@@ -217,3 +217,14 @@ the pinned Core Fluent sources. Exact SHA-256 values are recorded in
 `ANKI_CORE_SOURCE.sha256` and `packages/anki_collection_sqlite/SOURCE.sha256`.
 Anki Core is AGPL-3.0-or-later. The Flutter implementation and English UI copy
 are independently authored; root `COPYING` is unchanged.
+
+The shared Deck Options advanced settings adapt Core's maximum review interval
+and SM-2 interval modifiers (`initialEase`, `easyMultiplier`,
+`intervalMultiplier`, `hardMultiplier`, and `lapseMultiplier`) from
+`AdvancedOptions.svelte`, `DeckOptionsPage.svelte`, `SpinBoxRow.svelte`,
+`proto/anki/deck_config.proto`, and `rslib/src/deckconfig/mod.rs` at pinned
+commit `e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Labels, help text, and the
+maximum-interval warning follow Core's Fluent sources. Exact hashes are in
+`ANKI_CORE_SOURCE.sha256` and `packages/anki_collection_sqlite/SOURCE.sha256`.
+Anki Core is AGPL-3.0-or-later; this Flutter UI, English copy, and storage
+adaptation are independently authored. Root `COPYING` is unchanged.

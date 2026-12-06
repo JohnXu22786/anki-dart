@@ -2537,3 +2537,25 @@ storage undo/redo, Save-and-Optimize, and optimizer rollback. The pinned Core
 `packages/anki_collection_sqlite/SOURCE.sha256`. Anki Core is
 AGPL-3.0-or-later; attribution is in `apps/anki/NOTICE.md` and
 `packages/anki_collection_sqlite/NOTICE.md`.
+
+### Unit 266 — shared Deck Options maximum interval and SM-2 advanced options
+
+The shared Deck Options editor now exposes `maximumReviewInterval` in both
+scheduler modes, with Core's 36,500-day default, 1–36,500 range, and
+short-interval warning below 180 days (danger styling below 50 days). With
+FSRS disabled it also exposes Core's SM-2 starting ease, easy bonus, interval
+modifier, hard interval, and new interval fields with their pinned defaults
+and bounds. FSRS mode hides these five modifiers, and unrelated saves preserve
+their stored values. All edits use the selected-preset draft, default reverts,
+validation, dirty/discard state, ordinary Save, Save-and-Optimize, and the
+existing undoable transaction; unrelated protobuf data and sibling presets are
+preserved. Scheduler calculations and excluded historical-retention and
+custom-scheduling controls remain unchanged.
+
+Targeted regression tests cover visibility in both scheduler modes, FSRS-mode
+ordinary-save and Save-and-Optimize preservation, and maximum interval updates.
+Pinned Core source hashes and AGPL-3.0-or-later attribution are recorded in
+`apps/anki/ANKI_CORE_SOURCE.sha256`, `packages/anki_collection_sqlite/SOURCE.sha256`,
+`apps/anki/NOTICE.md`, and `packages/anki_collection_sqlite/NOTICE.md`. Core is
+pinned at `e64c6b1aee3e8d668fb8bbe084beada8e070d985`; the Dart behavior and
+English UI copy are independently authored.

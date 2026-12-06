@@ -2560,6 +2560,12 @@ class _DeckRepository
     int? minimumLapseInterval,
     int? leechThreshold,
     DeckConfig_Config_LeechAction? leechAction,
+    int? maximumReviewInterval,
+    double? initialEase,
+    double? easyMultiplier,
+    double? intervalMultiplier,
+    double? hardMultiplier,
+    double? lapseMultiplier,
     required void Function(FsrsTrainingProgress progress) onProgress,
     required bool Function() shouldAbort,
   }) async {
@@ -2673,6 +2679,12 @@ class _DeckRepository
     int? minimumLapseInterval,
     int? leechThreshold,
     DeckConfig_Config_LeechAction? leechAction,
+    int? maximumReviewInterval,
+    double? initialEase,
+    double? easyMultiplier,
+    double? intervalMultiplier,
+    double? hardMultiplier,
+    double? lapseMultiplier,
   }) async {
     dailyLimitSaves.add((
       deck.exactId ?? Int64(deck.id),

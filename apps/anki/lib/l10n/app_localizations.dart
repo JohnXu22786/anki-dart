@@ -493,6 +493,24 @@ abstract class AppLocalizations {
   /// **'Refresh decks'**
   String get refreshDecks;
 
+  /// No description provided for @editReminderAtTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit reminder at {time}'**
+  String editReminderAtTime(String time);
+
+  /// No description provided for @deleteReminderAtTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete reminder at {time}'**
+  String deleteReminderAtTime(String time);
+
+  /// No description provided for @enableReminderAtTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable reminder at {time}'**
+  String enableReminderAtTime(String time);
+
   /// No description provided for @checkDatabase.
   ///
   /// In en, this message translates to:

@@ -6,6 +6,7 @@
 import 'dart:async';
 
 import 'package:anki_dart/anki_dart.dart';
+import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/review_reminder_service.dart';
 import 'package:anki_app/review_reminder_notifications.dart'
     show LocalReviewReminderNotifications, nextReviewReminderTime;
@@ -19,6 +20,7 @@ import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
 import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart'
     show AndroidFlutterLocalNotificationsPlugin;
@@ -362,8 +364,8 @@ void main() {
   ) async {
     notifications.permission = ReminderPermission.denied;
     await tester.pumpWidget(
-      MaterialApp(
-        home: ReviewRemindersScreen(
+      _reminderApp(
+        ReviewRemindersScreen(
           profileId: profile,
           deckId: BigInt.from(4),
           service: service,
@@ -391,12 +393,45 @@ void main() {
     expect(find.text('Try notification permission again'), findsOneWidget);
   });
 
+  testWidgets('reminder edit and delete icons expose time-specific labels', (
+    tester,
+  ) async {
+    await service.save(
+      profile,
+      _reminder(profile, 41, DeckSpecificReminderScope(BigInt.from(4))),
+    );
+    await tester.pumpWidget(
+      _reminderApp(
+        ReviewRemindersScreen(
+          profileId: profile,
+          deckId: BigInt.from(4),
+          service: service,
+          onClose: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getSemantics(find.byIcon(Icons.arrow_back)).label,
+      'Back to decks',
+    );
+    expect(
+      tester.getSemantics(find.byTooltip('Edit reminder at 09:15')).label,
+      'Edit reminder at 09:15',
+    );
+    expect(
+      tester.getSemantics(find.byTooltip('Delete reminder at 09:15')).label,
+      'Delete reminder at 09:15',
+    );
+  });
+
   testWidgets('threshold dialog explains invalid due-card counts', (
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
-        home: ReviewRemindersScreen(
+      _reminderApp(
+        ReviewRemindersScreen(
           profileId: profile,
           deckId: BigInt.from(4),
           service: service,
@@ -435,8 +470,8 @@ void main() {
       final permissionCompleter = Completer<ReminderPermission>();
       notifications.permissionCompleter = permissionCompleter;
       await tester.pumpWidget(
-        MaterialApp(
-          home: ReviewRemindersScreen(
+        _reminderApp(
+          ReviewRemindersScreen(
             profileId: profile,
             deckId: BigInt.from(4),
             service: service,
@@ -749,6 +784,16 @@ ReviewReminder _reminder(
   scope: scope,
   latestNotifTime: BigInt.zero,
   profileID: profile.value,
+);
+
+Widget _reminderApp(Widget home) => MaterialApp(
+  localizationsDelegates: const [
+    AppLocalizations.delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ],
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: home,
 );
 
 final class _MemoryStore implements AppKeyValueStore {

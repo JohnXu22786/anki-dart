@@ -6,6 +6,7 @@
 import 'package:anki_dart/anki_dart.dart';
 import 'package:flutter/material.dart';
 
+import 'l10n/app_localizations.dart';
 import 'review_reminder_service.dart';
 
 /// Small profile-scoped management surface for global and deck reminders.
@@ -192,87 +193,119 @@ class _ReviewRemindersScreenState extends State<ReviewRemindersScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Review reminders'),
-      leading: IconButton(
-        tooltip: 'Back to decks',
-        onPressed: widget.onClose,
-        icon: const Icon(Icons.arrow_back),
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Review reminders'),
+        leading: MergeSemantics(
+          child: Semantics(
+            label: strings.backToDecks,
+            child: IconButton(
+              tooltip: strings.backToDecks,
+              onPressed: widget.onClose,
+              icon: const Icon(Icons.arrow_back),
+            ),
+          ),
+        ),
       ),
-    ),
-    body: FutureBuilder<List<ReviewReminder>>(
-      future: _load,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return const Center(child: Text('Could not load reminders.'));
-        }
-        if (!snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final reminders = snapshot.data!;
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(widget.service.availabilityMessage),
-            if (_status != null)
-              Semantics(liveRegion: true, child: Text(_status!)),
-            if (_canRetryPermission)
-              TextButton(
-                onPressed: _retryPermission,
-                child: const Text('Try notification permission again'),
-              ),
-            for (final reminder in reminders)
-              Card(
-                child: ListTile(
-                  title: Text(
-                    '${reminder.time.hour.toString().padLeft(2, '0')}:${reminder.time.minute.toString().padLeft(2, '0')}',
-                  ),
-                  subtitle: Text(
-                    reminder.scope is GlobalReminderScope
-                        ? 'All decks'
-                        : 'Deck ${((reminder.scope as DeckSpecificReminderScope).deckId)} · ${reminder.cardTriggerThreshold.threshold} due cards',
-                  ),
-                  leading: Semantics(
-                    label:
-                        'Enable reminder at ${reminder.time.hour}:${reminder.time.minute}',
-                    child: Switch(
-                      value: reminder.enabled,
-                      onChanged: (_) => _toggle(reminder),
+      body: FutureBuilder<List<ReviewReminder>>(
+        future: _load,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return const Center(child: Text('Could not load reminders.'));
+          }
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final reminders = snapshot.data!;
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(widget.service.availabilityMessage),
+              if (_status != null)
+                Semantics(liveRegion: true, child: Text(_status!)),
+              if (_canRetryPermission)
+                TextButton(
+                  onPressed: _retryPermission,
+                  child: const Text('Try notification permission again'),
+                ),
+              for (final reminder in reminders)
+                Card(
+                  child: ListTile(
+                    title: Text(
+                      '${reminder.time.hour.toString().padLeft(2, '0')}:${reminder.time.minute.toString().padLeft(2, '0')}',
+                    ),
+                    subtitle: Text(
+                      reminder.scope is GlobalReminderScope
+                          ? 'All decks'
+                          : 'Deck ${((reminder.scope as DeckSpecificReminderScope).deckId)} · ${reminder.cardTriggerThreshold.threshold} due cards',
+                    ),
+                    leading: MergeSemantics(
+                      child: Semantics(
+                        label: strings.enableReminderAtTime(
+                          _reminderTime(reminder),
+                        ),
+                        child: Switch(
+                          value: reminder.enabled,
+                          onChanged: (_) => _toggle(reminder),
+                        ),
+                      ),
+                    ),
+                    trailing: Wrap(
+                      children: [
+                        MergeSemantics(
+                          child: Semantics(
+                            label: strings.editReminderAtTime(
+                              _reminderTime(reminder),
+                            ),
+                            child: IconButton(
+                              tooltip: strings.editReminderAtTime(
+                                _reminderTime(reminder),
+                              ),
+                              onPressed: () => _addOrEdit(existing: reminder),
+                              icon: const Icon(Icons.edit),
+                            ),
+                          ),
+                        ),
+                        MergeSemantics(
+                          child: Semantics(
+                            label: strings.deleteReminderAtTime(
+                              _reminderTime(reminder),
+                            ),
+                            child: IconButton(
+                              tooltip: strings.deleteReminderAtTime(
+                                _reminderTime(reminder),
+                              ),
+                              onPressed: () => _delete(reminder),
+                              icon: const Icon(Icons.delete_outline),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  trailing: Wrap(
-                    children: [
-                      IconButton(
-                        tooltip: 'Edit reminder',
-                        onPressed: () => _addOrEdit(existing: reminder),
-                        icon: const Icon(Icons.edit),
-                      ),
-                      IconButton(
-                        tooltip: 'Delete reminder',
-                        onPressed: () => _delete(reminder),
-                        icon: const Icon(Icons.delete_outline),
-                      ),
-                    ],
-                  ),
                 ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: () => _addOrEdit(),
+                icon: const Icon(Icons.add_alarm),
+                label: const Text('Add deck reminder'),
               ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: () => _addOrEdit(),
-              icon: const Icon(Icons.add_alarm),
-              label: const Text('Add deck reminder'),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => _addOrEdit(global: true),
-              icon: const Icon(Icons.public),
-              label: const Text('Add all-decks reminder'),
-            ),
-          ],
-        );
-      },
-    ),
-  );
+              OutlinedButton.icon(
+                onPressed: () => _addOrEdit(global: true),
+                icon: const Icon(Icons.public),
+                label: const Text('Add all-decks reminder'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  String _reminderTime(ReviewReminder reminder) =>
+      '${reminder.time.hour.toString().padLeft(2, '0')}:${reminder.time.minute.toString().padLeft(2, '0')}';
 }
 
 final class _ReminderThresholdDialog extends StatefulWidget {

@@ -116,9 +116,30 @@ void main() {
     expect(find.text('3'), findsOneWidget);
   });
 
-  testWidgets('unavailable collection actions are not offered', (
+  testWidgets('Deck Picker icon actions expose explicit semantic labels', (
     tester,
   ) async {
+    final repository = _BasicDeckRepository(
+      const DeckPickerDeck(id: 1, name: 'Grammar'),
+    );
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getSemantics(find.byTooltip('Refresh decks')).label,
+      'Refresh decks',
+    );
+    expect(
+      tester.getSemantics(find.byTooltip('Study Grammar')).label,
+      'Study Grammar',
+    );
+    expect(
+      tester.getSemantics(find.byTooltip('More actions for Grammar')).label,
+      'More actions for Grammar',
+    );
+  });
+
+  testWidgets('unavailable collection actions are not offered', (tester) async {
     final repository = _DeckRepository([
       const DeckPickerDeck(id: 1, name: 'Default'),
     ]);

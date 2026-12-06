@@ -62,6 +62,7 @@ void main() {
               fsrsParameters,
               fsrsParamSearch,
               desiredRetention,
+              historicalRetention,
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
@@ -125,6 +126,185 @@ void main() {
     );
   });
 
+  testWidgets('historical retention is an FSRS percentage draft', (
+    tester,
+  ) async {
+    double? savedRetention;
+    var saveCalls = 0;
+    Future<void> pumpEditor(bool fsrsEnabled) => tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Advanced',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            initialFsrsEnabled: fsrsEnabled,
+            initialHistoricalRetention: 0.9,
+            initialDefaultHistoricalRetention: 0.9,
+            onSave:
+                (
+                  _,
+                  _,
+                  _, {
+                  fsrsParameters,
+                  fsrsParamSearch,
+                  desiredRetention,
+                  historicalRetention,
+                  updateDeckDesiredRetention,
+                  deckDesiredRetention,
+                  fsrsReschedule,
+                  easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
+                  newCardGatherPriority,
+                  newCardSortOrder,
+                  newMix,
+                  interdayLearningMix,
+                  reviewOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
+                  maximumReviewInterval,
+                  initialEase,
+                  easyMultiplier,
+                  intervalMultiplier,
+                  hardMultiplier,
+                  lapseMultiplier,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
+                  disableAutoplay,
+                  skipQuestionWhenReplayingAnswer,
+                  relearnSteps,
+                  minimumLapseInterval,
+                  leechThreshold,
+                  leechAction,
+                }) async {
+                  saveCalls++;
+                  savedRetention = historicalRetention;
+                },
+          ),
+        ),
+      ),
+    );
+
+    await pumpEditor(false);
+    expect(
+      find.byKey(const ValueKey('deck-options-historical-retention')),
+      findsNothing,
+    );
+    await pumpEditor(true);
+    final field = find.byKey(
+      const ValueKey('deck-options-historical-retention'),
+    );
+    await tester.ensureVisible(field);
+    expect(find.text('Historical retention'), findsOneWidget);
+    expect(tester.widget<TextField>(field).controller!.text, '90');
+    expect(tester.widget<TextField>(field).decoration!.suffixText, '%');
+
+    await tester.enterText(field, '49');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(saveCalls, 0);
+    await tester.enterText(field, '50');
+    await tester.pump();
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNotNull,
+    );
+    await tester.tap(find.byTooltip('Restore default advanced setting').last);
+    await tester.pump();
+    expect(tester.widget<TextField>(field).controller!.text, '90');
+    await tester.enterText(field, '100');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(saveCalls, 1);
+    expect(savedRetention, 1.0);
+  });
+
+  testWidgets('historical retention drafts trigger dirty discard guard', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Advanced',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            initialFsrsEnabled: true,
+            initialHistoricalRetention: 0.9,
+            onSave: (
+              _,
+              _,
+              _, {
+              fsrsParameters,
+              fsrsParamSearch,
+              desiredRetention,
+              historicalRetention,
+              updateDeckDesiredRetention,
+              deckDesiredRetention,
+              fsrsReschedule,
+              easyDaysPercentages,
+              learnSteps,
+              newCardInsertOrder,
+              newCardGatherPriority,
+              newCardSortOrder,
+              newMix,
+              interdayLearningMix,
+              reviewOrder,
+              graduatingIntervalGood,
+              graduatingIntervalEasy,
+              maximumReviewInterval,
+              initialEase,
+              easyMultiplier,
+              intervalMultiplier,
+              hardMultiplier,
+              lapseMultiplier,
+              buryNew,
+              buryReviews,
+              buryInterdayLearning,
+              disableAutoplay,
+              skipQuestionWhenReplayingAnswer,
+              relearnSteps,
+              minimumLapseInterval,
+              leechThreshold,
+              leechAction,
+            }) async {},
+          ),
+        ),
+      ),
+    );
+    final field = find.byKey(
+      const ValueKey('deck-options-historical-retention'),
+    );
+    await tester.enterText(field, '55');
+    await tester.pump();
+    await Navigator.of(tester.element(field)).maybePop();
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DeckOptionsEditor), findsNothing);
+  });
+
   testWidgets('maximum interval warning boundaries, revert, and discard', (
     tester,
   ) async {
@@ -150,6 +330,7 @@ void main() {
               fsrsParameters,
               fsrsParamSearch,
               desiredRetention,
+              historicalRetention,
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
@@ -233,6 +414,7 @@ void main() {
     var combinedCalls = 0;
     var savedNewLimit = 0;
     bool? savedBuryNew;
+    double? savedHistoricalRetention;
     var completionCalls = 0;
     await tester.pumpWidget(
       MaterialApp(
@@ -257,6 +439,7 @@ void main() {
               fsrsParameters,
               fsrsParamSearch,
               desiredRetention,
+              historicalRetention,
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
@@ -294,6 +477,7 @@ void main() {
                   fsrsParameters,
                   fsrsParamSearch,
                   desiredRetention,
+                  historicalRetention,
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   fsrsReschedule,
@@ -328,6 +512,7 @@ void main() {
                   combinedCalls++;
                   savedNewLimit = newPerDay;
                   savedBuryNew = buryNew;
+                  savedHistoricalRetention = historicalRetention;
                 },
             onOptimize: ({required onProgress, required shouldAbort}) async {},
             onOptimized: () => completionCalls++,
@@ -339,6 +524,11 @@ void main() {
     final buryNew = find.byKey(const ValueKey('deck-bury-new'));
     await tester.ensureVisible(buryNew);
     await tester.tap(buryNew);
+    final historicalRetention = find.byKey(
+      const ValueKey('deck-options-historical-retention'),
+    );
+    await tester.ensureVisible(historicalRetention);
+    await tester.enterText(historicalRetention, '85');
     final action = find.byKey(const ValueKey('deck-fsrs-save-optimize-all'));
     await tester.ensureVisible(action);
     await tester.tap(action);
@@ -347,6 +537,7 @@ void main() {
     expect(combinedCalls, 1);
     expect(savedNewLimit, 47);
     expect(savedBuryNew, isTrue);
+    expect(savedHistoricalRetention, closeTo(0.85, 0.000001));
     expect(completionCalls, 1);
   });
 
@@ -382,6 +573,7 @@ void main() {
                   fsrsParameters,
                   fsrsParamSearch,
                   desiredRetention,
+                  historicalRetention,
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   fsrsReschedule,
@@ -544,6 +736,7 @@ void main() {
               fsrsParameters,
               fsrsParamSearch,
               desiredRetention,
+              historicalRetention,
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
@@ -581,6 +774,7 @@ void main() {
                   fsrsParameters,
                   fsrsParamSearch,
                   desiredRetention,
+                  historicalRetention,
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   fsrsReschedule,
@@ -668,6 +862,7 @@ void main() {
                     fsrsParamSearch,
                     fsrsParameters,
                     desiredRetention,
+                    historicalRetention,
                     updateDeckDesiredRetention,
                     deckDesiredRetention,
                     fsrsReschedule,
@@ -769,6 +964,7 @@ void main() {
                       fsrsParamSearch,
                       fsrsParameters,
                       desiredRetention,
+                      historicalRetention,
                       updateDeckDesiredRetention,
                       deckDesiredRetention,
                       fsrsReschedule,
@@ -918,6 +1114,7 @@ void main() {
                   fsrsParamSearch,
                   fsrsParameters,
                   desiredRetention,
+                  historicalRetention,
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   fsrsReschedule,
@@ -1000,6 +1197,7 @@ void main() {
                   fsrsParamSearch,
                   fsrsParameters,
                   desiredRetention,
+                  historicalRetention,
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   fsrsReschedule,
@@ -1091,6 +1289,7 @@ void main() {
                     fsrsParamSearch,
                     fsrsParameters,
                     desiredRetention,
+                    historicalRetention,
                     updateDeckDesiredRetention,
                     deckDesiredRetention,
                     fsrsReschedule,
@@ -1198,6 +1397,7 @@ void main() {
                     fsrsParamSearch,
                     fsrsParameters,
                     desiredRetention,
+                    historicalRetention,
                     updateDeckDesiredRetention,
                     deckDesiredRetention,
                     fsrsReschedule,
@@ -1291,6 +1491,7 @@ void main() {
                   fsrsParamSearch,
                   fsrsParameters,
                   desiredRetention,
+                  historicalRetention,
                   updateDeckDesiredRetention = false,
                   deckDesiredRetention,
                   fsrsReschedule,
@@ -1391,6 +1592,7 @@ void main() {
                 fsrsParamSearch,
                 fsrsParameters,
                 desiredRetention,
+                historicalRetention,
                 updateDeckDesiredRetention,
                 deckDesiredRetention,
                 fsrsReschedule,
@@ -1469,6 +1671,7 @@ void main() {
               fsrsParamSearch,
               fsrsParameters,
               desiredRetention,
+              historicalRetention,
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
@@ -1599,6 +1802,7 @@ void main() {
                 fsrsParamSearch,
                 fsrsParameters,
                 desiredRetention,
+                historicalRetention,
                 updateDeckDesiredRetention,
                 deckDesiredRetention,
                 fsrsReschedule,
@@ -1699,6 +1903,7 @@ void main() {
               fsrsParamSearch,
               fsrsParameters,
               desiredRetention,
+              historicalRetention,
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
@@ -1787,6 +1992,7 @@ void main() {
                     fsrsParamSearch,
                     fsrsParameters,
                     desiredRetention,
+                    historicalRetention,
                     updateDeckDesiredRetention,
                     deckDesiredRetention,
                     fsrsReschedule,
@@ -1887,6 +2093,7 @@ void main() {
                 fsrsParamSearch,
                 fsrsParameters,
                 desiredRetention,
+                historicalRetention,
                 updateDeckDesiredRetention,
                 deckDesiredRetention,
                 fsrsReschedule,
@@ -1974,6 +2181,7 @@ void main() {
                   fsrsParamSearch,
                   fsrsParameters,
                   desiredRetention,
+                  historicalRetention,
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   fsrsReschedule,
@@ -2110,6 +2318,7 @@ void main() {
                         fsrsParamSearch,
                         fsrsParameters,
                         desiredRetention,
+                        historicalRetention,
                         updateDeckDesiredRetention,
                         deckDesiredRetention,
                         fsrsReschedule,
@@ -2264,6 +2473,7 @@ void main() {
                     fsrsParamSearch,
                     fsrsParameters,
                     desiredRetention,
+                    historicalRetention,
                     updateDeckDesiredRetention,
                     deckDesiredRetention,
                     fsrsReschedule,
@@ -2379,6 +2589,7 @@ void main() {
               fsrsParamSearch,
               fsrsParameters,
               desiredRetention,
+              historicalRetention,
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
@@ -2467,6 +2678,7 @@ void main() {
                   fsrsParamSearch,
                   fsrsParameters,
                   desiredRetention,
+                  historicalRetention,
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   fsrsReschedule,
@@ -2619,6 +2831,7 @@ void main() {
               fsrsParamSearch,
               fsrsParameters,
               desiredRetention,
+              historicalRetention,
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
@@ -2713,6 +2926,7 @@ void main() {
               fsrsParamSearch,
               fsrsParameters,
               desiredRetention,
+              historicalRetention,
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
@@ -2855,6 +3069,7 @@ void main() {
               fsrsParamSearch,
               fsrsParameters,
               desiredRetention,
+              historicalRetention,
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
@@ -2939,6 +3154,7 @@ void main() {
               fsrsParamSearch,
               fsrsParameters,
               desiredRetention,
+              historicalRetention,
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
@@ -3031,6 +3247,7 @@ void main() {
                     fsrsParameters,
                     fsrsParamSearch,
                     desiredRetention,
+                    historicalRetention,
                     updateDeckDesiredRetention,
                     deckDesiredRetention,
                     fsrsReschedule,
@@ -3131,6 +3348,7 @@ void main() {
                   fsrsParameters,
                   fsrsParamSearch,
                   desiredRetention,
+                  historicalRetention,
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   easyDaysPercentages,
@@ -3234,6 +3452,7 @@ void main() {
                   fsrsParameters,
                   fsrsParamSearch,
                   desiredRetention,
+                  historicalRetention,
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   fsrsReschedule,
@@ -3319,6 +3538,7 @@ void main() {
                   fsrsParameters,
                   fsrsParamSearch,
                   desiredRetention,
+                  historicalRetention,
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   fsrsReschedule,
@@ -3402,6 +3622,7 @@ void main() {
                   fsrsParameters,
                   fsrsParamSearch,
                   desiredRetention,
+                  historicalRetention,
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   fsrsReschedule,
@@ -3441,6 +3662,7 @@ void main() {
                   fsrsParameters,
                   fsrsParamSearch,
                   desiredRetention,
+                  historicalRetention,
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   fsrsReschedule,
@@ -3529,6 +3751,7 @@ void main() {
                   fsrsParameters,
                   fsrsParamSearch,
                   desiredRetention,
+                  historicalRetention,
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   fsrsReschedule,
@@ -3603,6 +3826,7 @@ void main() {
             fsrsParameters,
             fsrsParamSearch,
             desiredRetention,
+            historicalRetention,
             updateDeckDesiredRetention,
             deckDesiredRetention,
             fsrsReschedule,
@@ -3697,6 +3921,7 @@ void main() {
               fsrsParameters,
               fsrsParamSearch,
               desiredRetention,
+              historicalRetention,
               updateDeckDesiredRetention,
               deckDesiredRetention,
               easyDaysPercentages,
@@ -3776,6 +4001,7 @@ void main() {
                   fsrsParameters,
                   fsrsParamSearch,
                   desiredRetention,
+                  historicalRetention,
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   fsrsReschedule,
@@ -3921,6 +4147,7 @@ void main() {
               fsrsParameters,
               fsrsParamSearch,
               desiredRetention,
+              historicalRetention,
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
@@ -3996,6 +4223,7 @@ void main() {
                   fsrsParameters,
                   fsrsParamSearch,
                   desiredRetention,
+                  historicalRetention,
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   fsrsReschedule,
@@ -4093,6 +4321,7 @@ void main() {
                   fsrsParameters,
                   fsrsParamSearch,
                   desiredRetention,
+                  historicalRetention,
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   fsrsReschedule,
@@ -4165,6 +4394,7 @@ void main() {
               fsrsParameters,
               fsrsParamSearch,
               desiredRetention,
+              historicalRetention,
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,
@@ -4202,6 +4432,7 @@ void main() {
                   fsrsParameters,
                   fsrsParamSearch,
                   desiredRetention,
+                  historicalRetention,
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   fsrsReschedule,
@@ -4293,6 +4524,7 @@ void main() {
                   fsrsParameters,
                   fsrsParamSearch,
                   desiredRetention,
+                  historicalRetention,
                   updateDeckDesiredRetention,
                   deckDesiredRetention,
                   fsrsReschedule,
@@ -4410,6 +4642,7 @@ void main() {
               fsrsParameters,
               fsrsParamSearch,
               desiredRetention,
+              historicalRetention,
               updateDeckDesiredRetention,
               deckDesiredRetention,
               fsrsReschedule,

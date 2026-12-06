@@ -201,6 +201,17 @@ Anki Core is AGPL-3.0-or-later. The Flutter implementation, English UI copy,
 and storage adaptation are independently authored; root `COPYING` is
 unchanged.
 
+The shared Deck Options historical-retention control adapts Anki Core's
+`AdvancedOptions.svelte`, `DeckOptionsPage.svelte`, and
+`SpinBoxFloatRow.svelte`; its default, UI range, storage validation, config
+field, label, and tooltip follow `rslib/src/deckconfig/mod.rs`,
+`proto/anki/deck_config.proto`, and `ftl/core/deck-config.ftl`, pinned at
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Exact SHA-256 hashes are recorded
+in `ANKI_CORE_SOURCE.sha256` and `packages/anki_collection_sqlite/SOURCE.sha256`.
+The English label “Historical retention” and its help text are copied from the
+pinned Fluent resource. Anki Core is AGPL-3.0-or-later; the Flutter control and
+storage adapter are independently authored. Root `COPYING` is unchanged.
+
 The shared Deck Options audio switches adapt `AudioOptions.svelte`,
 `DeckOptionsPage.svelte`, `proto/anki/deck_config.proto`, and
 `rslib/src/deckconfig/mod.rs` from Anki Core commit

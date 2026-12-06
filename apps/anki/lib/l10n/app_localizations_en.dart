@@ -2061,6 +2061,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deckOptionsMaximumInterval => 'Maximum interval';
 
   @override
+  String get deckOptionsHistoricalRetention => 'Historical retention';
+
+  @override
+  String get deckOptionsHistoricalRetentionDescription =>
+      'When some of your review history is missing, FSRS needs to fill in the gaps. By default, it will assume that when you did those old reviews, you remembered 90% of the material. If your old retention was appreciably higher or lower than 90%, adjusting this option will allow FSRS to better approximate the missing reviews.\n\nYour review history may be incomplete for two reasons:\n1. Because you\'re using the \'ignore cards reviewed before\' option.\n2. Because you previously deleted review logs to free up space, or imported material from a different SRS program.';
+
+  @override
+  String get deckOptionsHistoricalRetentionInvalid =>
+      'Enter a historical retention between 50% and 100%.';
+
+  @override
   String get deckOptionsMaximumIntervalDescription =>
       'The maximum number of days a review card will wait. When reviews have reached the limit, `Hard`, `Good` and `Easy` will all give the same delay. The shorter you set this, the greater your workload will be.';
 

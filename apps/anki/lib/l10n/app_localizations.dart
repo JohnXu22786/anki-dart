@@ -3727,6 +3727,24 @@ abstract class AppLocalizations {
   /// **'Maximum interval'**
   String get deckOptionsMaximumInterval;
 
+  /// No description provided for @deckOptionsHistoricalRetention.
+  ///
+  /// In en, this message translates to:
+  /// **'Historical retention'**
+  String get deckOptionsHistoricalRetention;
+
+  /// No description provided for @deckOptionsHistoricalRetentionDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'When some of your review history is missing, FSRS needs to fill in the gaps. By default, it will assume that when you did those old reviews, you remembered 90% of the material. If your old retention was appreciably higher or lower than 90%, adjusting this option will allow FSRS to better approximate the missing reviews.\n\nYour review history may be incomplete for two reasons:\n1. Because you\'re using the \'ignore cards reviewed before\' option.\n2. Because you previously deleted review logs to free up space, or imported material from a different SRS program.'**
+  String get deckOptionsHistoricalRetentionDescription;
+
+  /// No description provided for @deckOptionsHistoricalRetentionInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a historical retention between 50% and 100%.'**
+  String get deckOptionsHistoricalRetentionInvalid;
+
   /// No description provided for @deckOptionsMaximumIntervalDescription.
   ///
   /// In en, this message translates to:

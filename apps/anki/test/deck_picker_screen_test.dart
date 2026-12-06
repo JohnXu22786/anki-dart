@@ -333,7 +333,7 @@ void main() {
       exactId: Int64.parseInt('9007199254740995'),
       name: 'Languages::Spanish',
     );
-    final repository = _DeckRepository([deck]);
+    final repository = _DeckRepository([deck])..fsrsEnabled = true;
     await tester.pumpWidget(_app(repository));
     await tester.pumpAndSettle();
 
@@ -362,6 +362,11 @@ void main() {
     final showTimer = find.byKey(const ValueKey('deck-show-timer'));
     await tester.ensureVisible(showTimer);
     await tester.tap(showTimer);
+    final historicalRetention = find.byKey(
+      const ValueKey('deck-options-historical-retention'),
+    );
+    await tester.ensureVisible(historicalRetention);
+    await tester.enterText(historicalRetention, '85');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
@@ -373,6 +378,7 @@ void main() {
     expect(repository.timerOptionSaves, [
       (Int64.parseInt('9007199254740995'), 321, true, true),
     ]);
+    expect(repository.historicalRetentionSaves, [closeTo(0.85, 0.000001)]);
     expect(repository.loadCalls, 2);
     expect(find.text('Deck options saved'), findsOneWidget);
     expect(find.text('Undo change deck options'), findsOneWidget);
@@ -471,6 +477,46 @@ void main() {
       expect(repository.fsrsSaveOptimizeBuryReviews, [null]);
       expect(repository.fsrsSaveOptimizeBuryInterdayLearning, [null]);
       expect(find.byType(DeckOptionsEditor), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Deck Options sends historical retention through save and optimize',
+    (tester) async {
+      final exactId = Int64.parseInt('9007199254740995');
+      final repository =
+          _DeckRepository([
+              DeckPickerDeck(
+                id: 8,
+                exactId: exactId,
+                name: 'Languages::Spanish',
+              ),
+            ])
+            ..fsrsOptimizationAvailable = true
+            ..fsrsEnabled = true;
+      await tester.pumpWidget(_app(repository));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('More actions for Spanish'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Deck options'));
+      await tester.pumpAndSettle();
+      final historicalRetention = find.byKey(
+        const ValueKey('deck-options-historical-retention'),
+      );
+      await tester.ensureVisible(historicalRetention);
+      await tester.enterText(historicalRetention, '88');
+      final action = find.byKey(const ValueKey('deck-fsrs-save-optimize-all'));
+      await tester.ensureVisible(action);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+
+      expect(repository.fsrsSaveOptimizeDeckIds, [exactId]);
+      expect(repository.fsrsSaveOptimizeHistoricalRetention, [
+        closeTo(0.88, 0.000001),
+      ]);
     },
   );
 
@@ -2367,6 +2413,10 @@ class _DeckRepository
   final fsrsSaveOptimizeLeechThreshold = <int?>[];
   int newLimit = 34;
   int reviewLimit = 187;
+  bool fsrsEnabled = false;
+  double historicalRetention = 0.9;
+  final historicalRetentionSaves = <double?>[];
+  final fsrsSaveOptimizeHistoricalRetention = <double?>[];
 
   @override
   bool get currentPresetFsrsHealthCheckEnabled => fsrsHealthCheckEnabled;
@@ -2538,6 +2588,7 @@ class _DeckRepository
     List<double>? fsrsParameters,
     String? fsrsParamSearch,
     double? desiredRetention,
+    double? historicalRetention,
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
@@ -2576,6 +2627,7 @@ class _DeckRepository
       autoAdvance.timerOptions!.stopTimerOnAnswer,
     ));
     fsrsSaveOptimizeNewLimits.add(newPerDay);
+    fsrsSaveOptimizeHistoricalRetention.add(historicalRetention);
     fsrsSaveOptimizeEasyDays.add(easyDaysPercentages);
     fsrsSaveOptimizeGatherPriorities.add(newCardGatherPriority);
     fsrsSaveOptimizeSortOrders.add(newCardSortOrder);
@@ -2645,6 +2697,8 @@ class _DeckRepository
       capAnswerTimeToSecs: 120,
       showTimer: false,
       stopTimerOnAnswer: true,
+      fsrsEnabled: fsrsEnabled,
+      historicalRetention: historicalRetention,
     );
   }
 
@@ -2657,6 +2711,7 @@ class _DeckRepository
     List<double>? fsrsParameters,
     String? fsrsParamSearch,
     double? desiredRetention,
+    double? historicalRetention,
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
@@ -2691,6 +2746,10 @@ class _DeckRepository
       newPerDay,
       reviewsPerDay,
     ));
+    historicalRetentionSaves.add(historicalRetention);
+    if (historicalRetention != null) {
+      this.historicalRetention = historicalRetention;
+    }
     timerOptionSaves.add((
       deck.exactId ?? Int64(deck.id),
       autoAdvance.timerOptions!.capAnswerTimeToSecs,

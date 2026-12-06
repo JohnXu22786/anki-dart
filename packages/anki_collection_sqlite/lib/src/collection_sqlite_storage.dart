@@ -728,6 +728,7 @@ final class _DeckOptionsOptimizationDraft {
     required this.fsrsParameters,
     required this.fsrsParamSearch,
     required this.desiredRetention,
+    required this.historicalRetention,
     required this.updateDeckDesiredRetention,
     required this.deckDesiredRetention,
     required this.fsrsReschedule,
@@ -771,6 +772,7 @@ final class _DeckOptionsOptimizationDraft {
   final List<double>? fsrsParameters;
   final String? fsrsParamSearch;
   final double? desiredRetention;
+  final double? historicalRetention;
   final bool updateDeckDesiredRetention;
   final double? deckDesiredRetention;
   final bool fsrsReschedule;
@@ -3055,6 +3057,7 @@ GROUP BY deck_id
     List<double>? fsrsParameters,
     String? fsrsParamSearch,
     double? desiredRetention,
+    double? historicalRetention,
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
@@ -3106,6 +3109,7 @@ GROUP BY deck_id
         fsrsParameters: fsrsParameters,
         fsrsParamSearch: fsrsParamSearch,
         desiredRetention: desiredRetention,
+        historicalRetention: historicalRetention,
         updateDeckDesiredRetention: updateDeckDesiredRetention,
         deckDesiredRetention: deckDesiredRetention,
         fsrsReschedule: fsrsReschedule,
@@ -3376,6 +3380,19 @@ GROUP BY deck_id
           final storedRetention = options.desiredRetention == null
               ? null
               : _toDeckConfigFloat(options.desiredRetention!);
+          final storedHistoricalRetention = options.historicalRetention == null
+              ? null
+              : _toDeckConfigFloat(options.historicalRetention!);
+          if (storedHistoricalRetention != null &&
+              (!options.historicalRetention!.isFinite ||
+                  options.historicalRetention! < 0.5 ||
+                  options.historicalRetention! > 1.0 ||
+                  !storedHistoricalRetention.isFinite)) {
+            throw ArgumentError.value(
+              options.historicalRetention,
+              'historicalRetention',
+            );
+          }
           if (storedRetention != null &&
               (!options.desiredRetention!.isFinite ||
                   options.desiredRetention! < 0.7 ||
@@ -3566,6 +3583,8 @@ GROUP BY deck_id
               lapseOptionsChanged ||
               (storedRetention != null &&
                   current.desiredRetention != storedRetention) ||
+              (storedHistoricalRetention != null &&
+                  current.historicalRetention != storedHistoricalRetention) ||
               (options.fsrsParamSearch != null &&
                   current.paramSearch != options.fsrsParamSearch) ||
               (storedParameters != null &&
@@ -3682,6 +3701,9 @@ GROUP BY deck_id
           }
           if (storedRetention != null) {
             updatedInner.desiredRetention = storedRetention;
+          }
+          if (storedHistoricalRetention != null) {
+            updatedInner.historicalRetention = storedHistoricalRetention;
           }
           if (options.fsrsParamSearch != null) {
             updatedInner.paramSearch = options.fsrsParamSearch!;
@@ -6503,6 +6525,7 @@ GROUP BY did
     List<double>? fsrsParameters,
     String? fsrsParamSearch,
     double? desiredRetention,
+    double? historicalRetention,
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
@@ -6546,6 +6569,9 @@ GROUP BY did
     final storedDesiredRetention = desiredRetention == null
         ? null
         : _toDeckConfigFloat(desiredRetention);
+    final storedHistoricalRetention = historicalRetention == null
+        ? null
+        : _toDeckConfigFloat(historicalRetention);
     final storedMaximum = maximumReviewInterval;
     final storedInitialEase = initialEase == null
         ? null
@@ -6670,6 +6696,13 @@ GROUP BY did
             desiredRetention > 0.99 ||
             !storedDesiredRetention.isFinite)) {
       throw ArgumentError.value(desiredRetention, 'desiredRetention');
+    }
+    if (storedHistoricalRetention != null &&
+        (!historicalRetention!.isFinite ||
+            historicalRetention < 0.5 ||
+            historicalRetention > 1.0 ||
+            !storedHistoricalRetention.isFinite)) {
+      throw ArgumentError.value(historicalRetention, 'historicalRetention');
     }
     final storedDeckDesiredRetention = deckDesiredRetention == null
         ? null
@@ -6866,6 +6899,8 @@ GROUP BY did
                 leechAction) ||
         (storedDesiredRetention != null &&
             current.desiredRetention != storedDesiredRetention) ||
+        (storedHistoricalRetention != null &&
+            current.historicalRetention != storedHistoricalRetention) ||
         (fsrsParamSearch != null && current.paramSearch != fsrsParamSearch) ||
         (storedFsrsParameters != null &&
             (!_sameFsrsParameters(
@@ -6991,6 +7026,9 @@ GROUP BY did
     }
     if (storedDesiredRetention != null) {
       updatedInner.desiredRetention = storedDesiredRetention;
+    }
+    if (storedHistoricalRetention != null) {
+      updatedInner.historicalRetention = storedHistoricalRetention;
     }
     if (fsrsParamSearch != null) {
       updatedInner.paramSearch = fsrsParamSearch;

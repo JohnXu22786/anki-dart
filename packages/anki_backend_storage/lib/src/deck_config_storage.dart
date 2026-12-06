@@ -247,8 +247,8 @@ class DeckConfigStorage {
     _ensureDouble(
       config.historicalRetention,
       defaults.historicalRetention,
-      0.7,
-      0.97,
+      _float32(0.7),
+      _float32(0.97),
       (value) => config.historicalRetention = value,
     );
   }

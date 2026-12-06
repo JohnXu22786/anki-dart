@@ -399,6 +399,9 @@ void main() {
         find.byKey(const ValueKey('deck-graduating-interval-easy')),
         '9',
       );
+      final buryNew = find.byKey(const ValueKey('deck-bury-new'));
+      await tester.ensureVisible(buryNew);
+      await tester.tap(buryNew);
       tester
           .widget<Slider>(find.byKey(const ValueKey('deck-easy-day-0')))
           .onChanged!(0.5);
@@ -415,6 +418,9 @@ void main() {
       ]);
       expect(repository.fsrsSaveOptimizeGraduatingGood, [8]);
       expect(repository.fsrsSaveOptimizeGraduatingEasy, [9]);
+      expect(repository.fsrsSaveOptimizeBuryNew, [true]);
+      expect(repository.fsrsSaveOptimizeBuryReviews, [null]);
+      expect(repository.fsrsSaveOptimizeBuryInterdayLearning, [null]);
       expect(find.byType(DeckOptionsEditor), findsNothing);
     },
   );
@@ -2297,6 +2303,9 @@ class _DeckRepository
   final fsrsSaveOptimizeEasyDays = <List<double>?>[];
   final fsrsSaveOptimizeGraduatingGood = <int?>[];
   final fsrsSaveOptimizeGraduatingEasy = <int?>[];
+  final fsrsSaveOptimizeBuryNew = <bool?>[];
+  final fsrsSaveOptimizeBuryReviews = <bool?>[];
+  final fsrsSaveOptimizeBuryInterdayLearning = <bool?>[];
   int newLimit = 34;
   int reviewLimit = 187;
 
@@ -2478,6 +2487,9 @@ class _DeckRepository
     int? newCardInsertOrder,
     int? graduatingIntervalGood,
     int? graduatingIntervalEasy,
+    bool? buryNew,
+    bool? buryReviews,
+    bool? buryInterdayLearning,
     required void Function(FsrsTrainingProgress progress) onProgress,
     required bool Function() shouldAbort,
   }) async {
@@ -2486,6 +2498,9 @@ class _DeckRepository
     fsrsSaveOptimizeEasyDays.add(easyDaysPercentages);
     fsrsSaveOptimizeGraduatingGood.add(graduatingIntervalGood);
     fsrsSaveOptimizeGraduatingEasy.add(graduatingIntervalEasy);
+    fsrsSaveOptimizeBuryNew.add(buryNew);
+    fsrsSaveOptimizeBuryReviews.add(buryReviews);
+    fsrsSaveOptimizeBuryInterdayLearning.add(buryInterdayLearning);
   }
 
   @override
@@ -2553,6 +2568,9 @@ class _DeckRepository
     int? newCardInsertOrder,
     int? graduatingIntervalGood,
     int? graduatingIntervalEasy,
+    bool? buryNew,
+    bool? buryReviews,
+    bool? buryInterdayLearning,
   }) async {
     dailyLimitSaves.add((
       deck.exactId ?? Int64(deck.id),

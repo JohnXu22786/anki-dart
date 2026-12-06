@@ -41,6 +41,7 @@ void main() {
   ) async {
     var combinedCalls = 0;
     var savedNewLimit = 0;
+    bool? savedBuryNew;
     var completionCalls = 0;
     await tester.pumpWidget(
       MaterialApp(
@@ -57,6 +58,7 @@ void main() {
             initialNewPerDay: 20,
             initialReviewsPerDay: 200,
             initialAutoAdvance: _autoAdvance,
+            initialFsrsEnabled: true,
             onSave: (
               _,
               _,
@@ -72,6 +74,9 @@ void main() {
               newCardInsertOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
+              buryNew,
+              buryReviews,
+              buryInterdayLearning,
             }) async {},
             onSaveAndOptimize:
                 (
@@ -89,11 +94,15 @@ void main() {
                   newCardInsertOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
                   required onProgress,
                   required shouldAbort,
                 }) async {
                   combinedCalls++;
                   savedNewLimit = newPerDay;
+                  savedBuryNew = buryNew;
                 },
             onOptimize: ({required onProgress, required shouldAbort}) async {},
             onOptimized: () => completionCalls++,
@@ -102,6 +111,9 @@ void main() {
       ),
     );
     await tester.enterText(find.byKey(const ValueKey('deck-new-limit')), '47');
+    final buryNew = find.byKey(const ValueKey('deck-bury-new'));
+    await tester.ensureVisible(buryNew);
+    await tester.tap(buryNew);
     final action = find.byKey(const ValueKey('deck-fsrs-save-optimize-all'));
     await tester.ensureVisible(action);
     await tester.tap(action);
@@ -109,6 +121,7 @@ void main() {
 
     expect(combinedCalls, 1);
     expect(savedNewLimit, 47);
+    expect(savedBuryNew, isTrue);
     expect(completionCalls, 1);
   });
 
@@ -146,6 +159,9 @@ void main() {
               newCardInsertOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
+              buryNew,
+              buryReviews,
+              buryInterdayLearning,
             }) async {},
             onSaveAndOptimize:
                 (
@@ -163,6 +179,9 @@ void main() {
                   newCardInsertOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
                   required onProgress,
                   required shouldAbort,
                 }) async {
@@ -230,6 +249,9 @@ void main() {
                     newCardInsertOrder,
                     graduatingIntervalGood,
                     graduatingIntervalEasy,
+                    buryNew,
+                    buryReviews,
+                    buryInterdayLearning,
                   }) async {
                     savedSearch = fsrsParamSearch;
                   },
@@ -311,6 +333,9 @@ void main() {
                       newCardInsertOrder,
                       graduatingIntervalGood,
                       graduatingIntervalEasy,
+                      buryNew,
+                      buryReviews,
+                      buryInterdayLearning,
                     }) async {},
                     onOptimize:
                         ({required onProgress, required shouldAbort}) async {
@@ -440,6 +465,9 @@ void main() {
                   newCardInsertOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
                 }) async {
                   saveCalls++;
                 },
@@ -502,6 +530,9 @@ void main() {
                   newCardInsertOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
                 }) async {
                   saveCount++;
                 },
@@ -573,6 +604,9 @@ void main() {
                     newCardInsertOrder,
                     graduatingIntervalGood,
                     graduatingIntervalEasy,
+                    buryNew,
+                    buryReviews,
+                    buryInterdayLearning,
                   }) async {
                     savedRetention = desiredRetention;
                   },
@@ -660,6 +694,9 @@ void main() {
                     newCardInsertOrder,
                     graduatingIntervalGood,
                     graduatingIntervalEasy,
+                    buryNew,
+                    buryReviews,
+                    buryInterdayLearning,
                   }) async {
                     saveCalls++;
                   },
@@ -733,6 +770,9 @@ void main() {
                   newCardInsertOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
                 }) async {
                   saveCalls++;
                   savedSharedRetention = desiredRetention;
@@ -813,6 +853,9 @@ void main() {
                 newCardInsertOrder,
                 graduatingIntervalGood,
                 graduatingIntervalEasy,
+                buryNew,
+                buryReviews,
+                buryInterdayLearning,
               }) async {},
             ),
           ),
@@ -871,6 +914,9 @@ void main() {
               newCardInsertOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
+              buryNew,
+              buryReviews,
+              buryInterdayLearning,
             }) async => saved = fsrsParameters,
             onComputeFsrsParameters: ({
               required onProgress,
@@ -981,6 +1027,9 @@ void main() {
                 newCardInsertOrder,
                 graduatingIntervalGood,
                 graduatingIntervalEasy,
+                buryNew,
+                buryReviews,
+                buryInterdayLearning,
               }) async => saveCalls++,
               onComputeFsrsParameters: ({
                 required onProgress,
@@ -1061,6 +1110,9 @@ void main() {
               newCardInsertOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
+              buryNew,
+              buryReviews,
+              buryInterdayLearning,
             }) async => saveCalls++,
             onFsrsHealthCheckChanged: (_) async => preferenceCalls++,
             onComputeFsrsParameters: ({
@@ -1128,6 +1180,9 @@ void main() {
                     newCardInsertOrder,
                     graduatingIntervalGood,
                     graduatingIntervalEasy,
+                    buryNew,
+                    buryReviews,
+                    buryInterdayLearning,
                   }) async {
                     deckOptionWrites++;
                   },
@@ -1208,6 +1263,9 @@ void main() {
                 newCardInsertOrder,
                 graduatingIntervalGood,
                 graduatingIntervalEasy,
+                buryNew,
+                buryReviews,
+                buryInterdayLearning,
               }) async {},
               onFsrsHealthCheckChanged: (_) => pendingWrite.future,
             ),
@@ -1275,6 +1333,9 @@ void main() {
                   newCardInsertOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
                 }) async {
                   saves++;
                   saved = autoAdvance;
@@ -1387,6 +1448,9 @@ void main() {
                         newCardInsertOrder,
                         graduatingIntervalGood,
                         graduatingIntervalEasy,
+                        buryNew,
+                        buryReviews,
+                        buryInterdayLearning,
                       }) async {
                         if (fail) throw StateError('write failed');
                         newLimit = newPerDay;
@@ -1521,6 +1585,9 @@ void main() {
                     newCardInsertOrder,
                     graduatingIntervalGood,
                     graduatingIntervalEasy,
+                    buryNew,
+                    buryReviews,
+                    buryInterdayLearning,
                   }) async {},
                   onOptimize:
                       ({required onProgress, required shouldAbort}) async {
@@ -1616,6 +1683,9 @@ void main() {
               newCardInsertOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
+              buryNew,
+              buryReviews,
+              buryInterdayLearning,
             }) async {},
             onOptimize: ({required onProgress, required shouldAbort}) async {
               throw StateError('optimizer failed');
@@ -1684,6 +1754,9 @@ void main() {
                   newCardInsertOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
                 }) async {
                   saveCalls++;
                   persisted = fsrsParameters;
@@ -1802,6 +1875,9 @@ void main() {
               newCardInsertOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
+              buryNew,
+              buryReviews,
+              buryInterdayLearning,
             }) async {},
             onComputeFsrsParameters:
                 ({required onProgress, required shouldAbort}) async {
@@ -1876,6 +1952,9 @@ void main() {
               newCardInsertOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
+              buryNew,
+              buryReviews,
+              buryInterdayLearning,
             }) async {},
             onOptimize: ({required onProgress, required shouldAbort}) async {
               allPresetOptimizeCalls++;
@@ -1998,6 +2077,9 @@ void main() {
               newCardInsertOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
+              buryNew,
+              buryReviews,
+              buryInterdayLearning,
             }) async => saveCalls++,
             onComputeFsrsParameters: ({
               required onProgress,
@@ -2062,6 +2144,9 @@ void main() {
               newCardInsertOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
+              buryNew,
+              buryReviews,
+              buryInterdayLearning,
             }) async => saveCalls++,
             onSaved: () => savedCallbacks++,
             onComputeFsrsParameters: ({
@@ -2134,6 +2219,9 @@ void main() {
                     newCardInsertOrder,
                     graduatingIntervalGood,
                     graduatingIntervalEasy,
+                    buryNew,
+                    buryReviews,
+                    buryInterdayLearning,
                   }) async {
                     savedChoices.add(fsrsReschedule ?? false);
                     if (desiredRetention != null) retention = desiredRetention;
@@ -2213,6 +2301,9 @@ void main() {
                   newCardInsertOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
                   fsrsReschedule,
                 }) async {
                   savedEasyDays = easyDaysPercentages;
@@ -2297,6 +2388,9 @@ void main() {
                   newCardInsertOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
                 }) async {
                   savedSteps = learnSteps;
                   savedOrder = newCardInsertOrder;
@@ -2362,6 +2456,9 @@ void main() {
                   newCardInsertOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
                 }) async {
                   savedOrder = newCardInsertOrder;
                 },
@@ -2425,6 +2522,9 @@ void main() {
                   newCardInsertOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
                 }) async {
                   savedOrder = newCardInsertOrder;
                 },
@@ -2444,6 +2544,9 @@ void main() {
                   newCardInsertOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
                   required onProgress,
                   required shouldAbort,
                 }) async {
@@ -2512,6 +2615,9 @@ void main() {
                   newCardInsertOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
                 }) async {
                   saveCalls++;
                 },
@@ -2566,6 +2672,9 @@ void main() {
             newCardInsertOrder,
             graduatingIntervalGood,
             graduatingIntervalEasy,
+            buryNew,
+            buryReviews,
+            buryInterdayLearning,
           }) async {},
         ),
       ),
@@ -2639,6 +2748,9 @@ void main() {
               newCardInsertOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
+              buryNew,
+              buryReviews,
+              buryInterdayLearning,
               fsrsReschedule,
             }) async {},
           ),
@@ -2699,6 +2811,9 @@ void main() {
                   newCardInsertOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
                 }) async {
                   savedGood = graduatingIntervalGood;
                   savedEasy = graduatingIntervalEasy;
@@ -2824,6 +2939,9 @@ void main() {
               newCardInsertOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
+              buryNew,
+              buryReviews,
+              buryInterdayLearning,
             }) async {},
           ),
         ),
@@ -2879,6 +2997,9 @@ void main() {
                   newCardInsertOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
                 }) async {
                   saveCalls++;
                 },
@@ -2956,6 +3077,9 @@ void main() {
                   newCardInsertOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
                 }) async {
                   savedGood = graduatingIntervalGood;
                   savedEasy = graduatingIntervalEasy;
@@ -3008,6 +3132,9 @@ void main() {
               newCardInsertOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
+              buryNew,
+              buryReviews,
+              buryInterdayLearning,
             }) async {},
             onSaveAndOptimize:
                 (
@@ -3025,6 +3152,9 @@ void main() {
                   newCardInsertOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
                   required onProgress,
                   required shouldAbort,
                 }) async {
@@ -3053,5 +3183,168 @@ void main() {
     await tester.pumpAndSettle();
     expect(savedGood, -1);
     expect(savedEasy, -1);
+  });
+
+  testWidgets('sibling bury drafts default and save even with FSRS enabled', (
+    tester,
+  ) async {
+    bool? savedBuryNew;
+    bool? savedBuryReviews;
+    bool? savedBuryInterdayLearning;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Sibling bury',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            initialFsrsEnabled: true,
+            initialBuryNew: true,
+            initialBuryReviews: true,
+            initialBuryInterdayLearning: true,
+            onSave:
+                (
+                  _,
+                  _,
+                  _, {
+                  fsrsParameters,
+                  fsrsParamSearch,
+                  desiredRetention,
+                  updateDeckDesiredRetention,
+                  deckDesiredRetention,
+                  fsrsReschedule,
+                  easyDaysPercentages,
+                  learnSteps,
+                  newCardInsertOrder,
+                  graduatingIntervalGood,
+                  graduatingIntervalEasy,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
+                }) async {
+                  savedBuryNew = buryNew;
+                  savedBuryReviews = buryReviews;
+                  savedBuryInterdayLearning = buryInterdayLearning;
+                },
+          ),
+        ),
+      ),
+    );
+
+    for (final key in [
+      'deck-bury-new',
+      'deck-bury-reviews',
+      'deck-bury-interday-learning',
+    ]) {
+      expect(find.byKey(ValueKey(key)), findsOneWidget);
+      expect(
+        tester.widget<SwitchListTile>(find.byKey(ValueKey(key))).value,
+        isTrue,
+      );
+    }
+    expect(find.text('Bury new siblings'), findsOneWidget);
+    expect(find.text('Bury review siblings'), findsOneWidget);
+    expect(find.text('Bury interday learning siblings'), findsOneWidget);
+    expect(
+      find.text(
+        'Hide related new cards until the next day after studying a card.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Hide related review cards until the next day after studying a card.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Hide related cards in interday learning until the next day after studying a card.',
+      ),
+      findsOneWidget,
+    );
+
+    final revert = find.byKey(const ValueKey('deck-bury-options-revert'));
+    await tester.ensureVisible(revert);
+    await tester.tap(revert);
+    await tester.pump();
+    for (final key in [
+      'deck-bury-new',
+      'deck-bury-reviews',
+      'deck-bury-interday-learning',
+    ]) {
+      expect(
+        tester.widget<SwitchListTile>(find.byKey(ValueKey(key))).value,
+        isFalse,
+      );
+    }
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(savedBuryNew, isFalse);
+    expect(savedBuryReviews, isFalse);
+    expect(savedBuryInterdayLearning, isFalse);
+  });
+
+  testWidgets('sibling bury changes participate in dirty discard guard', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Sibling bury',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            onSave: (
+              _,
+              _,
+              _, {
+              fsrsParameters,
+              fsrsParamSearch,
+              desiredRetention,
+              updateDeckDesiredRetention,
+              deckDesiredRetention,
+              fsrsReschedule,
+              easyDaysPercentages,
+              learnSteps,
+              newCardInsertOrder,
+              graduatingIntervalGood,
+              graduatingIntervalEasy,
+              buryNew,
+              buryReviews,
+              buryInterdayLearning,
+            }) async {},
+          ),
+        ),
+      ),
+    );
+    final buryNew = find.byKey(const ValueKey('deck-bury-new'));
+    await tester.ensureVisible(buryNew);
+    await tester.tap(buryNew);
+    await tester.pump();
+    final close = find.text('Close');
+    await tester.ensureVisible(close);
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DeckOptionsEditor), findsNothing);
   });
 }

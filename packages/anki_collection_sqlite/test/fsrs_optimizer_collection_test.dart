@@ -392,6 +392,9 @@ void main() {
             easyDaysPercentages: const [0, 0, 0.5, 0.5, 0.5, 0.5, 1],
             graduatingIntervalGood: 3,
             graduatingIntervalEasy: 7,
+            buryNew: true,
+            buryReviews: true,
+            buryInterdayLearning: true,
             fsrsReschedule: true,
             now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
             onProgress: events.add,
@@ -419,6 +422,9 @@ void main() {
       expect(updated.inner.easyDaysPercentages, [0, 0, 0.5, 0.5, 0.5, 0.5, 1]);
       expect(updated.inner.graduatingIntervalGood, 3);
       expect(updated.inner.graduatingIntervalEasy, 7);
+      expect(updated.inner.buryNew, isTrue);
+      expect(updated.inner.buryReviews, isTrue);
+      expect(updated.inner.buryInterdayLearning, isTrue);
       expect(
         (storage.decks.getDeck(deck.id)!.kind as NormalDeckKind)
             .value
@@ -431,6 +437,10 @@ void main() {
       expect(storage.canUndoCollectionOperation, isTrue);
 
       await storage.undoLastCollectionOperation();
+      expect(
+        storage.deckConfigs.getDeckConfig(selected.id)!.inner.writeToBuffer(),
+        before.inner.writeToBuffer(),
+      );
       expect(
         storage.deckConfigs.getDeckConfig(selected.id)!.inner.newPerDay,
         before.inner.newPerDay,
@@ -469,6 +479,44 @@ void main() {
       expect(noEditEvents, isEmpty);
       expect(noEdit.progress.currentPreset, 2);
       expect(noEdit.progress.totalPresets, 2);
+    },
+  );
+
+  test(
+    'save and optimize retains sibling bury settings with FSRS enabled',
+    () async {
+      final selected = _addConfig(storage, 'Selected bury', [0.5, 0.6]);
+      final deck = _addDeck(storage, 'Selected bury deck', selected.id);
+      await storage.executeBatch(
+        'CREATE TABLE notes (id INTEGER PRIMARY KEY, tags TEXT)',
+      );
+      await storage.writeCollectionConfig('fsrs', true);
+      final before = storage.deckConfigs.getDeckConfig(selected.id)!;
+
+      await storage.saveDeckOptionsAndOptimizeFsrsParametersForDeck(
+        deck.id,
+        newPerDay: before.inner.newPerDay,
+        reviewsPerDay: before.inner.reviewsPerDay,
+        questionActionCode: before.inner.questionAction.value,
+        answerActionCode: before.inner.answerAction.value,
+        secondsToShowQuestion: before.inner.secondsToShowQuestion,
+        secondsToShowAnswer: before.inner.secondsToShowAnswer,
+        waitForAudio: before.inner.waitForAudio,
+        buryNew: true,
+        buryReviews: true,
+        buryInterdayLearning: true,
+        now: DateTime.fromMillisecondsSinceEpoch(_now, isUtc: true),
+      );
+
+      final saved = storage.deckConfigs.getDeckConfig(selected.id)!;
+      expect(saved.inner.buryNew, isTrue);
+      expect(saved.inner.buryReviews, isTrue);
+      expect(saved.inner.buryInterdayLearning, isTrue);
+      await storage.undoLastCollectionOperation();
+      expect(
+        storage.deckConfigs.getDeckConfig(selected.id)!.inner.writeToBuffer(),
+        before.inner.writeToBuffer(),
+      );
     },
   );
 

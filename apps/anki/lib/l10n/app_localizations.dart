@@ -919,6 +919,60 @@ abstract class AppLocalizations {
   /// **'Restore default interval'**
   String get deckOptionsGraduatingIntervalRevert;
 
+  /// No description provided for @deckOptionsBurySiblingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bury related cards'**
+  String get deckOptionsBurySiblingsTitle;
+
+  /// No description provided for @deckOptionsBurySiblingsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'When you study a card, related cards of these types can be hidden until the next day.'**
+  String get deckOptionsBurySiblingsDescription;
+
+  /// No description provided for @deckOptionsBurySiblingsRevert.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore default bury settings'**
+  String get deckOptionsBurySiblingsRevert;
+
+  /// No description provided for @deckOptionsBuryNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Bury new siblings'**
+  String get deckOptionsBuryNew;
+
+  /// No description provided for @deckOptionsBuryNewDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide related new cards until the next day after studying a card.'**
+  String get deckOptionsBuryNewDescription;
+
+  /// No description provided for @deckOptionsBuryReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Bury review siblings'**
+  String get deckOptionsBuryReviews;
+
+  /// No description provided for @deckOptionsBuryReviewsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide related review cards until the next day after studying a card.'**
+  String get deckOptionsBuryReviewsDescription;
+
+  /// No description provided for @deckOptionsBuryInterdayLearning.
+  ///
+  /// In en, this message translates to:
+  /// **'Bury interday learning siblings'**
+  String get deckOptionsBuryInterdayLearning;
+
+  /// No description provided for @deckOptionsBuryInterdayLearningDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide related cards in interday learning until the next day after studying a card.'**
+  String get deckOptionsBuryInterdayLearningDescription;
+
   /// No description provided for @deckOptionsGoodIntervalAboveEasy.
   ///
   /// In en, this message translates to:

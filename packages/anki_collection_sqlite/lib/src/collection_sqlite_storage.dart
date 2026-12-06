@@ -736,6 +736,9 @@ final class _DeckOptionsOptimizationDraft {
     this.newCardInsertOrder,
     this.graduatingIntervalGood,
     this.graduatingIntervalEasy,
+    this.buryNew,
+    this.buryReviews,
+    this.buryInterdayLearning,
   });
 
   final int newPerDay;
@@ -756,6 +759,9 @@ final class _DeckOptionsOptimizationDraft {
   final int? newCardInsertOrder;
   final int? graduatingIntervalGood;
   final int? graduatingIntervalEasy;
+  final bool? buryNew;
+  final bool? buryReviews;
+  final bool? buryInterdayLearning;
 }
 
 final class CollectionSqliteStorage
@@ -3017,6 +3023,9 @@ GROUP BY deck_id
     int? newCardInsertOrder,
     int? graduatingIntervalGood,
     int? graduatingIntervalEasy,
+    bool? buryNew,
+    bool? buryReviews,
+    bool? buryInterdayLearning,
     DateTime? now,
     FsrsTrainingAbortCallback? shouldAbort,
     FsrsTrainingProgressCallback? onProgress,
@@ -3045,6 +3054,9 @@ GROUP BY deck_id
         newCardInsertOrder: newCardInsertOrder,
         graduatingIntervalGood: graduatingIntervalGood,
         graduatingIntervalEasy: graduatingIntervalEasy,
+        buryNew: buryNew,
+        buryReviews: buryReviews,
+        buryInterdayLearning: buryInterdayLearning,
       ),
     );
   }
@@ -3227,6 +3239,20 @@ GROUP BY deck_id
                               ? current.graduatingIntervalEasy
                               : defaults.graduatingIntervalEasy) !=
                           storedGraduatingEasy));
+          final buryOptionsChanged =
+              (options.buryNew != null &&
+                  (current.hasBuryNew() ? current.buryNew : defaults.buryNew) !=
+                      options.buryNew) ||
+              (options.buryReviews != null &&
+                  (current.hasBuryReviews()
+                          ? current.buryReviews
+                          : defaults.buryReviews) !=
+                      options.buryReviews) ||
+              (options.buryInterdayLearning != null &&
+                  (current.hasBuryInterdayLearning()
+                          ? current.buryInterdayLearning
+                          : defaults.buryInterdayLearning) !=
+                      options.buryInterdayLearning);
           final currentQuestion = current.hasQuestionAction()
               ? current.questionAction
               : defaults.questionAction;
@@ -3254,6 +3280,7 @@ GROUP BY deck_id
               learnStepsChanged ||
               insertOrderChanged ||
               graduatingIntervalChanged ||
+              buryOptionsChanged ||
               (storedRetention != null &&
                   current.desiredRetention != storedRetention) ||
               (options.fsrsParamSearch != null &&
@@ -3288,6 +3315,15 @@ GROUP BY deck_id
           }
           if (!fsrsEnabled && storedGraduatingEasy != null) {
             updatedInner.graduatingIntervalEasy = storedGraduatingEasy;
+          }
+          if (options.buryNew != null) {
+            updatedInner.buryNew = options.buryNew!;
+          }
+          if (options.buryReviews != null) {
+            updatedInner.buryReviews = options.buryReviews!;
+          }
+          if (options.buryInterdayLearning != null) {
+            updatedInner.buryInterdayLearning = options.buryInterdayLearning!;
           }
           if (storedParameters != null) {
             updatedInner
@@ -6131,6 +6167,9 @@ GROUP BY did
     int? newCardInsertOrder,
     int? graduatingIntervalGood,
     int? graduatingIntervalEasy,
+    bool? buryNew,
+    bool? buryReviews,
+    bool? buryInterdayLearning,
   }) async {
     _validateDailyLimit('newPerDay', newPerDay);
     _validateDailyLimit('reviewsPerDay', reviewsPerDay);
@@ -6275,6 +6314,19 @@ GROUP BY did
                             ? current.graduatingIntervalEasy
                             : defaults.graduatingIntervalEasy) !=
                         graduatingIntervalEasy))) ||
+        (buryNew != null &&
+            (current.hasBuryNew() ? current.buryNew : defaults.buryNew) !=
+                buryNew) ||
+        (buryReviews != null &&
+            (current.hasBuryReviews()
+                    ? current.buryReviews
+                    : defaults.buryReviews) !=
+                buryReviews) ||
+        (buryInterdayLearning != null &&
+            (current.hasBuryInterdayLearning()
+                    ? current.buryInterdayLearning
+                    : defaults.buryInterdayLearning) !=
+                buryInterdayLearning) ||
         (storedDesiredRetention != null &&
             current.desiredRetention != storedDesiredRetention) ||
         (fsrsParamSearch != null && current.paramSearch != fsrsParamSearch) ||
@@ -6327,6 +6379,11 @@ GROUP BY did
     }
     if (!fsrsEnabled && graduatingIntervalEasy != null) {
       updatedInner.graduatingIntervalEasy = graduatingIntervalEasy;
+    }
+    if (buryNew != null) updatedInner.buryNew = buryNew;
+    if (buryReviews != null) updatedInner.buryReviews = buryReviews;
+    if (buryInterdayLearning != null) {
+      updatedInner.buryInterdayLearning = buryInterdayLearning;
     }
     if (storedFsrsParameters != null) {
       updatedInner

@@ -311,6 +311,9 @@ abstract interface class DeckPickerOptionsProvider {
     int? newCardInsertOrder,
     int? graduatingIntervalGood,
     int? graduatingIntervalEasy,
+    bool? buryNew,
+    bool? buryReviews,
+    bool? buryInterdayLearning,
   });
 }
 
@@ -390,6 +393,9 @@ abstract interface class DeckPickerFsrsOptimizationProvider {
     int? newCardInsertOrder,
     int? graduatingIntervalGood,
     int? graduatingIntervalEasy,
+    bool? buryNew,
+    bool? buryReviews,
+    bool? buryInterdayLearning,
     required void Function(FsrsTrainingProgress progress) onProgress,
     required bool Function() shouldAbort,
   });
@@ -1616,6 +1622,13 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
               limits.defaultGraduatingIntervalGood,
           initialDefaultGraduatingIntervalEasy:
               limits.defaultGraduatingIntervalEasy,
+          initialBuryNew: limits.buryNew,
+          initialBuryReviews: limits.buryReviews,
+          initialBuryInterdayLearning: limits.buryInterdayLearning,
+          initialDefaultBuryNew: limits.defaultBuryNew,
+          initialDefaultBuryReviews: limits.defaultBuryReviews,
+          initialDefaultBuryInterdayLearning:
+              limits.defaultBuryInterdayLearning,
           initialFsrsEnabled: limits.fsrsEnabled,
           onSimulateFsrsReview:
               widget.repository is DeckPickerFsrsSimulationProvider
@@ -1660,6 +1673,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 newCardInsertOrder,
                 graduatingIntervalGood,
                 graduatingIntervalEasy,
+                buryNew,
+                buryReviews,
+                buryInterdayLearning,
               }) async {
                 try {
                   await provider.saveDeckOptions(
@@ -1679,6 +1695,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                     newCardInsertOrder: newCardInsertOrder,
                     graduatingIntervalGood: graduatingIntervalGood,
                     graduatingIntervalEasy: graduatingIntervalEasy,
+                    buryNew: buryNew,
+                    buryReviews: buryReviews,
+                    buryInterdayLearning: buryInterdayLearning,
                   );
                 } on Object {
                   // Storage may commit before a platform flush fails.
@@ -1702,6 +1721,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                   newCardInsertOrder,
                   graduatingIntervalGood,
                   graduatingIntervalEasy,
+                  buryNew,
+                  buryReviews,
+                  buryInterdayLearning,
                   required onProgress,
                   required shouldAbort,
                 }) async {
@@ -1726,6 +1748,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                           newCardInsertOrder: newCardInsertOrder,
                           graduatingIntervalGood: graduatingIntervalGood,
                           graduatingIntervalEasy: graduatingIntervalEasy,
+                          buryNew: buryNew,
+                          buryReviews: buryReviews,
+                          buryInterdayLearning: buryInterdayLearning,
                           onProgress: onProgress,
                           shouldAbort: shouldAbort,
                         );

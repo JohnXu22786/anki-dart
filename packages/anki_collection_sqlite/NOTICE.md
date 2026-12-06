@@ -470,3 +470,12 @@ commit `e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Its exact SHA-256 is recorded
 in `SOURCE.sha256`. The Dart collection transaction is independently
 implemented and does not copy upstream code. The package's existing
 `AGPL-3.0-or-later` attribution and root `COPYING` remain unchanged.
+
+The selected-preset bury setting update follows the field meanings and Core
+defaults in `proto/anki/deck_config.proto` and
+`rslib/src/deckconfig/mod.rs`, pinned to
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Exact hashes are in
+`SOURCE.sha256`. The Dart write remains an independent adaptation within the
+existing undoable Deck Options transaction; no upstream implementation code is
+copied. Anki Core is AGPL-3.0-or-later; the package's existing attribution and
+root `COPYING` remain unchanged.

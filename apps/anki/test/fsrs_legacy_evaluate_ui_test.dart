@@ -75,6 +75,9 @@ void main() {
             newCardInsertOrder,
             graduatingIntervalGood,
             graduatingIntervalEasy,
+            buryNew,
+            buryReviews,
+            buryInterdayLearning,
           }) async {},
           onEvaluateFsrsParametersLegacy: ({
             required search,
@@ -127,6 +130,9 @@ void main() {
               newCardInsertOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
+              buryNew,
+              buryReviews,
+              buryInterdayLearning,
             }) async {},
             onComputeFsrsParameters:
                 ({required onProgress, required shouldAbort}) async =>
@@ -226,6 +232,9 @@ void main() {
             newCardInsertOrder,
             graduatingIntervalGood,
             graduatingIntervalEasy,
+            buryNew,
+            buryReviews,
+            buryInterdayLearning,
           }) async {},
           onEvaluateFsrsParametersLegacy:
               ({
@@ -277,6 +286,9 @@ void main() {
             newCardInsertOrder,
             graduatingIntervalGood,
             graduatingIntervalEasy,
+            buryNew,
+            buryReviews,
+            buryInterdayLearning,
           }) async {},
           onEvaluateFsrsParametersLegacy:
               ({
@@ -339,6 +351,9 @@ void main() {
               newCardInsertOrder,
               graduatingIntervalGood,
               graduatingIntervalEasy,
+              buryNew,
+              buryReviews,
+              buryInterdayLearning,
             }) async {},
             onEvaluateFsrsParametersLegacy:
                 ({

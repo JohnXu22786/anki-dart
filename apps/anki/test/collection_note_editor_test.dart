@@ -1875,68 +1875,104 @@ UPDATE fields SET name = 'Text' WHERE ntid = ${cloze.id.value} AND ord = 0;
     },
   );
 
-  test('daily limits repository preserves exact deck and preset IDs', () async {
-    final storage = runtime.storage!;
-    final deckId = Int64.parseInt('9007199254740995');
-    final configId = Int64.parseInt('9007199254740997');
-    final config = DeckConfig.defaults()
-      ..inner.buryNew = true
-      ..inner.clearGraduatingIntervalGood()
-      ..inner.clearGraduatingIntervalEasy();
-    storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
-      DeckConfig(
-        id: configId,
-        name: 'Wide preset',
-        inner: config.inner
-          ..newPerDay = 37
-          ..reviewsPerDay = 241,
-      ),
-    );
-    storage.decks.addOrUpdateDeckWithExistingId(
-      Deck(
-        id: deckId,
-        name: 'Wide deck',
-        kind: NormalDeckKind(deck_proto.Deck_Normal(configId: configId)),
-      ),
-    );
-    final repository = CollectionDeckPickerRepository(runtime);
-    final target = DeckPickerDeck(id: 5, exactId: deckId, name: 'Wide deck');
+  test(
+    'selected preset sibling bury save preserves identity and supports undo',
+    () async {
+      final storage = runtime.storage!;
+      final deckId = Int64.parseInt('9007199254740995');
+      final configId = Int64.parseInt('9007199254740997');
+      final config = DeckConfig.defaults()
+        ..inner.buryNew = true
+        ..inner.paramSearch = 'tag:preserve'
+        ..inner.clearGraduatingIntervalGood()
+        ..inner.clearGraduatingIntervalEasy();
+      storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
+        DeckConfig(
+          id: configId,
+          name: 'Wide preset',
+          inner: config.inner
+            ..newPerDay = 37
+            ..reviewsPerDay = 241,
+        ),
+      );
+      storage.decks.addOrUpdateDeckWithExistingId(
+        Deck(
+          id: deckId,
+          name: 'Wide deck',
+          kind: NormalDeckKind(deck_proto.Deck_Normal(configId: configId)),
+        ),
+      );
+      final repository = CollectionDeckPickerRepository(runtime);
+      final target = DeckPickerDeck(id: 5, exactId: deckId, name: 'Wide deck');
 
-    final loaded = await repository.loadDeckOptions(target);
-    expect(loaded.newPerDay, 37);
-    expect(loaded.reviewsPerDay, 241);
-    expect(loaded.autoAdvance.questionAction, QuestionAction.showAnswer);
-    expect(loaded.autoAdvance.answerAction, AnswerAction.buryCard);
-    expect(loaded.autoAdvance.waitForAudio, isTrue);
-    expect(loaded.graduatingIntervalGood, 1);
-    expect(loaded.graduatingIntervalEasy, 4);
-    await repository.saveDeckOptions(
-      target,
-      newPerDay: 0,
-      reviewsPerDay: 9999,
-      autoAdvance: const DeckAutoAdvanceOptions(
-        questionAction: QuestionAction.showReminder,
-        answerAction: AnswerAction.answerHard,
-        secondsToShowQuestion: 1.5,
-        secondsToShowAnswer: 3.25,
-        waitForAudio: false,
-      ),
-      graduatingIntervalGood: 0,
-      graduatingIntervalEasy: 9999,
-    );
-    final saved = storage.deckConfigs.getDeckConfig(configId)!;
-    expect(saved.id, configId);
-    expect(saved.inner.newPerDay, 0);
-    expect(saved.inner.reviewsPerDay, 9999);
-    expect(saved.inner.buryNew, isTrue);
-    expect(saved.inner.questionAction.value, 1);
-    expect(saved.inner.answerAction.value, 3);
-    expect(saved.inner.secondsToShowQuestion, 1.5);
-    expect(saved.inner.secondsToShowAnswer, 3.25);
-    expect(saved.inner.waitForAudio, isFalse);
-    expect(saved.inner.graduatingIntervalGood, 0);
-    expect(saved.inner.graduatingIntervalEasy, 9999);
-  });
+      final loaded = await repository.loadDeckOptions(target);
+      expect(loaded.newPerDay, 37);
+      expect(loaded.reviewsPerDay, 241);
+      expect(loaded.autoAdvance.questionAction, QuestionAction.showAnswer);
+      expect(loaded.autoAdvance.answerAction, AnswerAction.buryCard);
+      expect(loaded.autoAdvance.waitForAudio, isTrue);
+      expect(loaded.graduatingIntervalGood, 1);
+      expect(loaded.graduatingIntervalEasy, 4);
+      expect(loaded.buryNew, isTrue);
+      expect(loaded.buryReviews, isFalse);
+      expect(loaded.buryInterdayLearning, isFalse);
+      final selectedPresetBefore = storage.deckConfigs
+          .getDeckConfig(configId)!
+          .inner
+          .writeToBuffer();
+      await repository.saveDeckOptions(
+        target,
+        newPerDay: 0,
+        reviewsPerDay: 9999,
+        autoAdvance: const DeckAutoAdvanceOptions(
+          questionAction: QuestionAction.showReminder,
+          answerAction: AnswerAction.answerHard,
+          secondsToShowQuestion: 1.5,
+          secondsToShowAnswer: 3.25,
+          waitForAudio: false,
+        ),
+        graduatingIntervalGood: 0,
+        graduatingIntervalEasy: 9999,
+        buryNew: false,
+        buryReviews: true,
+        buryInterdayLearning: true,
+      );
+      final saved = storage.deckConfigs.getDeckConfig(configId)!;
+      expect(saved.id, configId);
+      expect(storage.decks.getDeck(deckId)!.configId, configId);
+      expect(saved.inner.newPerDay, 0);
+      expect(saved.inner.reviewsPerDay, 9999);
+      expect(saved.inner.questionAction.value, 1);
+      expect(saved.inner.answerAction.value, 3);
+      expect(saved.inner.secondsToShowQuestion, 1.5);
+      expect(saved.inner.secondsToShowAnswer, 3.25);
+      expect(saved.inner.waitForAudio, isFalse);
+      expect(saved.inner.graduatingIntervalGood, 0);
+      expect(saved.inner.graduatingIntervalEasy, 9999);
+      expect(saved.inner.buryNew, isFalse);
+      expect(saved.inner.buryReviews, isTrue);
+      expect(saved.inner.buryInterdayLearning, isTrue);
+      expect(saved.inner.paramSearch, 'tag:preserve');
+      await storage.undoLastCollectionOperation();
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.inner.writeToBuffer(),
+        selectedPresetBefore,
+      );
+      await storage.redoLastCollectionOperation();
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.inner.buryNew,
+        isFalse,
+      );
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.inner.buryReviews,
+        isTrue,
+      );
+      expect(
+        storage.deckConfigs.getDeckConfig(configId)!.inner.buryInterdayLearning,
+        isTrue,
+      );
+    },
+  );
 
   test('Deck Options projects legacy evaluation setting and evaluation is read only', () async {
     final storage = runtime.storage!;

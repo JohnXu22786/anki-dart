@@ -479,6 +479,38 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deckOptionsGraduatingIntervalRevert => 'Restore default interval';
 
   @override
+  String get deckOptionsBurySiblingsTitle => 'Bury related cards';
+
+  @override
+  String get deckOptionsBurySiblingsDescription =>
+      'When you study a card, related cards of these types can be hidden until the next day.';
+
+  @override
+  String get deckOptionsBurySiblingsRevert => 'Restore default bury settings';
+
+  @override
+  String get deckOptionsBuryNew => 'Bury new siblings';
+
+  @override
+  String get deckOptionsBuryNewDescription =>
+      'Hide related new cards until the next day after studying a card.';
+
+  @override
+  String get deckOptionsBuryReviews => 'Bury review siblings';
+
+  @override
+  String get deckOptionsBuryReviewsDescription =>
+      'Hide related review cards until the next day after studying a card.';
+
+  @override
+  String get deckOptionsBuryInterdayLearning =>
+      'Bury interday learning siblings';
+
+  @override
+  String get deckOptionsBuryInterdayLearningDescription =>
+      'Hide related cards in interday learning until the next day after studying a card.';
+
+  @override
   String get deckOptionsGoodIntervalAboveEasy =>
       'The Good interval should not exceed the Easy interval.';
 

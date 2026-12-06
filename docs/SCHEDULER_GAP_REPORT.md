@@ -2422,3 +2422,25 @@ the Good-above-Easy warning updates with both drafts. Save and Save-and-Optimize
 include changed intervals in their selected-preset undoable config operation;
 FSRS mode retains stored intervals. Other Core New Cards settings and
 follow-up panes remain open.
+
+### Unit 261 — selected-preset sibling bury settings
+
+The shared Deck Options form exposes the selected preset's `buryNew`,
+`buryReviews`, and `buryInterdayLearning` switches with English labels and
+accessible explanations. Each draft initializes from the selected preset and
+uses Core's `false` default when absent; the shared revert action restores
+those defaults. The controls remain available in FSRS mode. Ordinary Save and
+Save-and-Optimize forward edited values into the existing selected-preset
+undoable config transaction, which preserves unrelated preset fields and
+identity. Tests cover FSRS visibility, save callbacks, revert, dirty discard,
+selected-preset persistence, field preservation, and undo/redo. Scheduler
+queue-admission behavior was already present and was not changed.
+
+Core behavior was audited at pinned commit
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Exact hashes for
+`BuryOptions.svelte`, `DeckOptionsPage.svelte`, `deck_config.proto`, and
+`rslib/src/deckconfig/mod.rs` are recorded in `apps/anki/ANKI_CORE_SOURCE.sha256`
+and `packages/anki_collection_sqlite/SOURCE.sha256`. Anki Core is
+AGPL-3.0-or-later; attribution is recorded in `apps/anki/NOTICE.md` and
+`packages/anki_collection_sqlite/NOTICE.md`. The Flutter UI copy and storage
+adapter are independently authored.

@@ -272,16 +272,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Before edit'), findsOneWidget);
 
+    await tester.tap(find.text('Show answers only'));
+    await tester.pumpAndSettle();
+    expect(find.text('Answer'), findsOneWidget);
     await tester.tap(find.byTooltip('Edit note'));
     await tester.pumpAndSettle();
     expect(editedId, BigInt.parse('9007199254740997'));
-    expect(find.text('After edit'), findsOneWidget);
+    expect(find.text('Answer'), findsOneWidget);
     expect(find.text('1 of 2'), findsOneWidget);
-    await tester.tap(find.text('Show answer'));
-    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Next card').last);
     await tester.pumpAndSettle();
-    expect(find.text('New card'), findsOneWidget);
+    expect(find.text('2 of 2'), findsOneWidget);
+    expect(find.text('New answer'), findsOneWidget);
   });
 }
 

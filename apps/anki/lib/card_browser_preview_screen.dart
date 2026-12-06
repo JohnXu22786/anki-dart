@@ -247,7 +247,9 @@ final class _CardBrowserPreviewScreenState
                 if (_pendingBackSideOnly) {
                   _navigation!.toggleBackSideOnly();
                 }
-                if (_pendingShowingAnswer && _navigation!.isNextButtonEnabled) {
+                if (_pendingShowingAnswer &&
+                    !_pendingBackSideOnly &&
+                    _navigation!.isNextButtonEnabled) {
                   _navigation!.onNextButtonClick();
                 }
                 _pendingNavigationCardId = null;

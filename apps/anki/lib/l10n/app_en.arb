@@ -358,6 +358,8 @@
   "exportCards": "Cards in plain text (.txt)",
   "export": "Export",
   "exportUnsupported": "This export format is not supported yet.",
+  "importDeck": "Import",
+  "importUnavailable": "Import is unavailable until the collection import service is connected.",
   "exportReadyTitle": "Export ready",
   "exportSave": "Save",
   "exportShare": "Share",

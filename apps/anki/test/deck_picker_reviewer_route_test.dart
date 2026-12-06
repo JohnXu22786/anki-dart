@@ -5,6 +5,7 @@
 
 import 'package:anki_app/deck_picker_screen.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
+import 'package:anki_app/reviewer_screen.dart';
 import 'package:anki_app/reviewer_session_controller.dart';
 import 'package:anki_app/text_export_delivery.dart';
 import 'package:anki_dart/anki_dart.dart';
@@ -14,6 +15,50 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets(
+    'starting review selects the exact deck before creating session',
+    (tester) async {
+      final exactDeckId = Int64.parseInt('9007199254740995');
+      final repository = _StudyRepository([
+        DeckPickerDeck(
+          id: 9,
+          exactId: exactDeckId,
+          name: 'Selected by study action',
+        ),
+      ], initialExactId: Int64.ONE);
+      await tester.pumpWidget(_app(repository));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('deck-study-9')));
+      await tester.pumpAndSettle();
+
+      expect(repository.events, [
+        'select:$exactDeckId',
+        'session:$exactDeckId',
+      ]);
+      expect(repository.currentStudyDeckId, exactDeckId);
+      expect(find.byType(ReviewerScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets('failed study selection reports an error and does not navigate', (
+    tester,
+  ) async {
+    final exactDeckId = Int64.parseInt('9007199254740995');
+    final repository = _StudyRepository([
+      DeckPickerDeck(id: 9, exactId: exactDeckId, name: 'Unavailable'),
+    ], initialExactId: Int64.ONE)..failSelection = true;
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('deck-study-9')));
+    await tester.pumpAndSettle();
+
+    expect(repository.events, ['select:$exactDeckId']);
+    expect(find.byType(ReviewerScreen), findsNothing);
+    expect(find.text('Deck action could not be completed'), findsOneWidget);
+  });
+
   testWidgets('opens Reviewer with the exact selected deck ID and returns', (
     tester,
   ) async {
@@ -75,6 +120,8 @@ final class _StudyRepository
   Int64? studiedDeckId;
   Int64? selectedExactDeckId;
   bool? studiedFilteredDeck;
+  final events = <String>[];
+  bool failSelection = false;
 
   @override
   int? get currentDeckId => currentStudyDeckId?.toInt();
@@ -83,6 +130,8 @@ final class _StudyRepository
   @override
   Future<void> selectStudyDeck(DeckPickerDeck selectedDeck) async {
     selectedExactDeckId = selectedDeck.exactId ?? Int64(selectedDeck.id);
+    events.add('select:$selectedExactDeckId');
+    if (failSelection) throw StateError('selection failed');
   }
 
   @override
@@ -101,6 +150,7 @@ final class _StudyRepository
   ReviewerSessionController createReviewSession(DeckPickerDeck deck) {
     studiedDeckId = deck.exactId;
     studiedFilteredDeck = deck.filtered;
+    events.add('session:$studiedDeckId');
     return ReviewSessionControllerAdapter(_EmptyScheduler());
   }
 

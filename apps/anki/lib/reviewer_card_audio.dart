@@ -400,13 +400,52 @@ bool _isRemoteMediaReference(String reference) {
 
 Map<String, String> _parseTtsOptions(String source) {
   final options = <String, String>{};
-  for (final token in source.trim().split(RegExp(r'\s+'))) {
-    final equals = token.indexOf('=');
-    if (equals <= 0) continue;
-    final key = token.substring(0, equals);
-    final value = token
-        .substring(equals + 1)
-        .replaceAll(RegExp(r'''^(["'])(.*)\1$'''), r'$2');
+  var cursor = 0;
+  bool isWhitespace(int codeUnit) =>
+      codeUnit == 0x20 || (codeUnit >= 0x09 && codeUnit <= 0x0d);
+
+  while (cursor < source.length) {
+    while (cursor < source.length && isWhitespace(source.codeUnitAt(cursor))) {
+      cursor++;
+    }
+    if (cursor == source.length) break;
+
+    final keyStart = cursor;
+    while (cursor < source.length &&
+        !isWhitespace(source.codeUnitAt(cursor)) &&
+        source[cursor] != '=') {
+      cursor++;
+    }
+    if (cursor == keyStart ||
+        cursor == source.length ||
+        source[cursor] != '=') {
+      while (cursor < source.length &&
+          !isWhitespace(source.codeUnitAt(cursor))) {
+        cursor++;
+      }
+      continue;
+    }
+
+    final key = source.substring(keyStart, cursor);
+    cursor++;
+    late final String value;
+    if (cursor < source.length &&
+        (source[cursor] == '"' || source[cursor] == "'")) {
+      final quote = source[cursor++];
+      final valueStart = cursor;
+      while (cursor < source.length && source[cursor] != quote) {
+        cursor++;
+      }
+      value = source.substring(valueStart, cursor);
+      if (cursor < source.length) cursor++;
+    } else {
+      final valueStart = cursor;
+      while (cursor < source.length &&
+          !isWhitespace(source.codeUnitAt(cursor))) {
+        cursor++;
+      }
+      value = source.substring(valueStart, cursor);
+    }
     options[key] = value;
   }
   return options;
@@ -495,22 +534,6 @@ List<ReviewerMediaItem> _explicitReplayItems(
     else
       item,
 ];
-
-List<ReviewerSpeechClip> reviewerVoiceClips({
-  required ReviewerCardAudioContent? question,
-  required ReviewerCardAudioContent? answer,
-  required bool showingAnswer,
-  required bool replayQuestionOnAnswer,
-}) {
-  final visible = showingAnswer ? answer : question;
-  if (visible?.speechClips.isNotEmpty == true) return visible!.speechClips;
-  if (showingAnswer && replayQuestionOnAnswer) {
-    final questionClips = question?.speechClips ?? const [];
-    if (questionClips.isNotEmpty) return questionClips;
-  }
-  final fallback = visible?.voiceFallback;
-  return fallback == null || fallback.text.isEmpty ? const [] : [fallback];
-}
 
 List<ReviewerSpeechClip> reviewerReplaySpeechClips({
   required ReviewerCardAudioContent? question,
@@ -662,11 +685,9 @@ final class ReviewerAudioPlayback extends ChangeNotifier {
   bool _speechActive = false;
   bool _speechUsed = false;
   Object? _error;
-  bool _errorWasSpeech = false;
 
   bool get isPlaying => _isPlaying;
   Object? get error => _error;
-  bool get errorWasSpeech => _errorWasSpeech;
   Future<void> get playbackComplete => _playbackComplete;
 
   Future<void> playTracks(Iterable<ReviewerAudioTrack> tracks) async {
@@ -696,7 +717,6 @@ final class ReviewerAudioPlayback extends ChangeNotifier {
     _activeCompletion = completion;
     _playbackComplete = completion.future;
     _error = null;
-    _errorWasSpeech = false;
     _isPlaying = queue.isNotEmpty || (_isPlaying && previousCompletion != null);
     notifyListeners();
     var stopFailed = false;
@@ -711,10 +731,7 @@ final class ReviewerAudioPlayback extends ChangeNotifier {
         try {
           await _speechPlayer.stop();
         } on Object catch (error) {
-          if (_error == null) {
-            _error = error;
-            _errorWasSpeech = true;
-          }
+          _error ??= error;
           stopFailed = true;
         }
       }
@@ -752,10 +769,7 @@ final class ReviewerAudioPlayback extends ChangeNotifier {
             if (!ended || generation != _generation) break;
           }
         } on Object catch (error) {
-          if (_error == null) {
-            _error = error;
-            _errorWasSpeech = item is ReviewerSpeechMediaItem;
-          }
+          _error ??= error;
         }
       }
     } finally {
@@ -780,19 +794,13 @@ final class ReviewerAudioPlayback extends ChangeNotifier {
         try {
           await _player.stop();
         } on Object catch (error) {
-          if (_error == null) {
-            _error = error;
-            _errorWasSpeech = false;
-          }
+          _error ??= error;
         }
         if (_speechActive) {
           try {
             await _speechPlayer.stop();
           } on Object catch (error) {
-            if (_error == null) {
-              _error = error;
-              _errorWasSpeech = true;
-            }
+            _error ??= error;
           }
         }
       } finally {
@@ -810,7 +818,6 @@ final class ReviewerAudioPlayback extends ChangeNotifier {
   void clearError() {
     if (_error == null || _disposed) return;
     _error = null;
-    _errorWasSpeech = false;
     notifyListeners();
   }
 

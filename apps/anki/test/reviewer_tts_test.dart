@@ -283,7 +283,38 @@ void main() {
       );
 
       expect(playback.error, same(failure));
-      expect(playback.errorWasSpeech, isTrue);
+      await playback.dispose();
+    },
+  );
+
+  test(
+    'parsed TTS stays connected to the card-side autoplay media queue',
+    () async {
+      final content = await prepareReviewerCardAudio(
+        '[anki:tts lang=en_US speed=0.8]hello[/anki:tts]',
+        cardIdentity: 'card-1',
+        side: ReviewerAudioSide.question,
+        readMedia: (_) async => null,
+      );
+      final speech = _BlockingSpeechPlayer();
+      final playback = ReviewerAudioPlayback(
+        _NoopAudioPlayer(),
+        speechPlayer: speech,
+      );
+
+      final autoplay = playback.playMediaItems(
+        content.mediaItems,
+        content.tracks,
+        speechClips: content.speechClips,
+      );
+      await speech.started.future;
+
+      expect(content.mediaItems, const [ReviewerSpeechMediaItem(0)]);
+      expect(speech.played, const [
+        ReviewerSpeechClip(text: 'hello', locale: 'en_US', speed: 0.8),
+      ]);
+      await playback.stop();
+      await autoplay;
       await playback.dispose();
     },
   );

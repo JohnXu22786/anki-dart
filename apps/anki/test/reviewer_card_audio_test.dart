@@ -268,6 +268,20 @@ void main() {
     },
   );
 
+  test('preserves spaces in quoted requested voice names', () async {
+    final content = await prepareReviewerCardAudio(
+      '[anki:tts lang=en_US voices="Voice One,Voice Two"]hello[/anki:tts]',
+      cardIdentity: 'quoted-voices',
+      side: ReviewerAudioSide.question,
+      readMedia: (_) async => null,
+    );
+
+    expect(content.speechClips.single.requestedVoices, [
+      'Voice One',
+      'Voice Two',
+    ]);
+  });
+
   test(
     'TTS extraction spaces adjacent inline text and reads cloze answers',
     () async {

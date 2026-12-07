@@ -4,11 +4,11 @@
  */
 
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'app_config.dart';
 import 'app_services.dart';
 import 'l10n/app_localizations.dart';
+import 'l10n/app_localization_delegates.dart';
 import 'startup_shell.dart';
 
 /// Application routes shared by all Flutter targets.
@@ -26,11 +26,7 @@ final class AppRouter extends StatelessWidget {
     return MaterialApp(
       restorationScopeId: 'anki-app',
       title: config.appName,
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ],
+      localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: StartupShell(
         config: config,

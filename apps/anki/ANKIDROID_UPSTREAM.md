@@ -225,8 +225,9 @@ The Flutter locale IDs retain source language and region distinctions where
 provided (including Spanish, Portuguese, and Chinese variants); Android aliases
 are normalized to Flutter IDs (`ind` → `id`, `heb` → `he`, and `tgl` → `fil`).
 Missing source translations are omitted from the locale ARBs and resolve through
-Flutter's English fallback. This is Deck Picker string coverage only, not a full
-app translation catalog. Exact source resource hashes are recorded in
+Flutter's English fallback. Framework widgets use English labels if Flutter has no
+framework locale for the selected source locale. This is Deck Picker string
+coverage only, not a full app translation catalog. Exact source resource hashes are recorded in
 `apps/anki/ANKIDROID_SOURCE.sha256`. AnkiDroid translations are
 GPL-3.0-or-later; this app's localization resources retain the app's existing
 license. Root `COPYING` is unchanged.

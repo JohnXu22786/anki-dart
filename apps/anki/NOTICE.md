@@ -273,7 +273,8 @@ The Flutter Deck Picker exposes source translations for six exact string matches
 `AnkiDroid/src/main/res/values*/01-core.xml`, `02-strings.xml`, and
 `03-dialogs.xml` resources at commit
 `d9bf072f814a0c37d30a694192593b31ff2df875`. Locale-specific values not
-present in the pinned source fall back to English. Resource hashes are listed in
+present in the pinned source fall back to English; Flutter framework widgets also
+use English framework labels when no matching framework locale exists. Resource hashes are listed in
 `ANKIDROID_SOURCE.sha256`; AnkiDroid source translations are GPL-3.0-or-later,
 and the Flutter adaptation remains under its declared license. Root `COPYING`
 is unchanged.

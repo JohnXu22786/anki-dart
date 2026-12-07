@@ -13,4 +13,5 @@ export 'deck_picker_repository.dart';
 export 'profile_manager.dart';
 export 'shared_profile_runtime.dart';
 export 'l10n/app_localizations.dart';
+export 'l10n/app_localization_delegates.dart';
 export 'startup_shell.dart';

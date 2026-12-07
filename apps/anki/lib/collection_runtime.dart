@@ -126,7 +126,15 @@ final class CollectionRuntime {
     await _closeActive();
     final location = await _locationForProfile(profileId);
     final driver = await _createDriver(profileId);
-    final coreBackend = await _createCoreBackend?.call(profileId);
+    CoreBackendTransport? coreBackend;
+    try {
+      coreBackend = await _createCoreBackend?.call(profileId);
+    } catch (_) {
+      try {
+        await driver.mediaStorage?.close();
+      } catch (_) {}
+      rethrow;
+    }
     late final CollectionSqliteStorage storage;
     try {
       storage = await CollectionSqliteStorage.open(

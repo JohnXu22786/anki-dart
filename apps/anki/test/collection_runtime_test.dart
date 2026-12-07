@@ -242,6 +242,29 @@ void main() {
   });
 
   test(
+    'failed Core backend creation releases its profile media handle',
+    () async {
+      final media = _TrackedMedia();
+      final creationError = StateError('Core backend initialization failed');
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => 'failed-core-open.anki2',
+        createDriverForProfile: (_) async => CollectionSqliteDriver(
+          openDatabase: (_) => sqlite3.openInMemory(),
+          mediaStorage: media,
+        ),
+        createCoreBackend: (_) async => throw creationError,
+      );
+
+      await expectLater(
+        runtime.open(ProfileId.defaultId),
+        throwsA(same(creationError)),
+      );
+      expect(media.closeCount, 1);
+      expect(runtime.storage, isNull);
+    },
+  );
+
+  test(
     'native media directory is stable, isolated, and retained on reopen',
     () async {
       final root = await Directory.systemTemp.createTemp('anki-profile-media-');

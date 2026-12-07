@@ -44,6 +44,7 @@ import 'l10n/app_localizations.dart';
 import 'reviewer_math.dart';
 import 'reviewer_session_controller.dart';
 import 'reviewer_video.dart';
+import 'reviewer_voice_recording.dart';
 
 /// Shared cross-platform surface for a collection-backed study session.
 final class ReviewerScreen extends StatefulWidget {
@@ -87,6 +88,9 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   String _typedAnswer = '';
   Object? _typedAnswerCard;
   int _typedAnswerEpoch = 0;
+  final ReviewerVoiceRecording _voiceRecording = ReviewerVoiceRecording();
+  Object? _voiceRecordingCard;
+  bool _voiceSessionHadNoCard = true;
 
   @override
   void initState() {
@@ -110,6 +114,28 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
         preferences,
         widget.controller,
         strings: AppLocalizations.of(context)!,
+        handleVoiceCommand: (command) {
+          final phase = widget.controller.phase;
+          if (widget.controller.current?.card == null ||
+              (phase != ReviewSessionPhase.question &&
+                  phase != ReviewSessionPhase.answer)) {
+            return false;
+          }
+          final strings = AppLocalizations.of(context)!;
+          switch (reviewerVoiceCommandOperation(command)) {
+            case ReviewerVoiceCommandOperation.record:
+              unawaited(_toggleReviewerVoice(strings));
+              return true;
+            case ReviewerVoiceCommandOperation.save:
+              unawaited(_saveReviewerVoice(strings));
+              return true;
+            case ReviewerVoiceCommandOperation.replay:
+              unawaited(_toggleReviewerVoicePlayback(strings));
+              return true;
+            case null:
+              return false;
+          }
+        },
         showFeedback: (message) {
           if (!mounted || message.isEmpty) return;
           ScaffoldMessenger.of(context)
@@ -178,6 +204,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
       widget.controller.resumeAnswerTimer();
       widget.controller.setAutoAdvanceLifecycleActive(true);
     } else {
+      unawaited(_voiceRecording.reset());
       widget.controller.pauseAnswerTimer();
       widget.controller.setAutoAdvanceLifecycleActive(false);
     }
@@ -287,6 +314,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
     _inputBindings?.gestureParser.dispose();
     _reviewScrollController.dispose();
     widget.controller.stopAutoAdvance();
+    unawaited(_voiceRecording.close());
     widget.controller.dispose();
     super.dispose();
   }
@@ -298,6 +326,25 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
       animation: widget.controller,
       builder: (context, _) {
         final controller = widget.controller;
+        final currentCard = controller.current?.card;
+        final shouldResetVoice = reviewerVoiceSessionRequiresReset(
+          finished: controller.phase == ReviewSessionPhase.finished,
+          previousCard: _voiceRecordingCard,
+          currentCard: currentCard,
+          previousSessionHadNoCard: _voiceSessionHadNoCard,
+        );
+        if (shouldResetVoice) {
+          if (_voiceRecordingCard != null ||
+              _voiceRecording.state != ReviewerVoiceState.idle) {
+            unawaited(_voiceRecording.reset());
+          }
+        }
+        _voiceRecordingCard = controller.phase == ReviewSessionPhase.finished
+            ? null
+            : currentCard;
+        _voiceSessionHadNoCard =
+            currentCard == null ||
+            controller.phase == ReviewSessionPhase.finished;
         controller.setAutoAdvanceReminderMessages(
           questionReminder: strings.reviewerQuestionReminder,
           answerReminder: strings.reviewerAnswerReminder,
@@ -402,6 +449,10 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
 
     final content = controller.visibleContent;
     if (content == null) return const SizedBox.shrink();
+    final voiceControlsAvailable =
+        controller.current?.card != null &&
+        (controller.phase == ReviewSessionPhase.question ||
+            controller.phase == ReviewSessionPhase.answer);
     return Column(
       children: [
         if (controller.hasVisibleAnswerTimer)
@@ -455,6 +506,59 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
             ),
           ),
         Expanded(child: _reviewContent(content, controller)),
+        ValueListenableBuilder<ReviewerVoiceState>(
+          valueListenable: _voiceRecording.stateListenable,
+          builder: (context, voiceState, _) => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              children: [
+                // Keep controls inert until asynchronous card cleanup completes.
+                IconButton(
+                  tooltip: voiceState == ReviewerVoiceState.recording
+                      ? strings.reviewerStopVoiceRecording
+                      : strings.reviewerRecordVoice,
+                  onPressed:
+                      voiceControlsAvailable &&
+                          voiceState != ReviewerVoiceState.resetting &&
+                          voiceState != ReviewerVoiceState.saving
+                      ? () => unawaited(_toggleReviewerVoice(strings))
+                      : null,
+                  icon: Icon(
+                    voiceState == ReviewerVoiceState.recording
+                        ? Icons.stop_circle_outlined
+                        : Icons.mic,
+                  ),
+                ),
+                IconButton(
+                  tooltip: strings.reviewerSaveVoice,
+                  onPressed:
+                      voiceControlsAvailable &&
+                          voiceState == ReviewerVoiceState.recording
+                      ? () => unawaited(_saveReviewerVoice(strings))
+                      : null,
+                  icon: const Icon(Icons.save_outlined),
+                ),
+                IconButton(
+                  tooltip: voiceState == ReviewerVoiceState.playing
+                      ? strings.reviewerStopVoicePlayback
+                      : strings.reviewerReplayVoice,
+                  onPressed:
+                      voiceControlsAvailable &&
+                          (voiceState == ReviewerVoiceState.saved ||
+                              voiceState == ReviewerVoiceState.playing)
+                      ? () => unawaited(_toggleReviewerVoicePlayback(strings))
+                      : null,
+                  icon: Icon(
+                    voiceState == ReviewerVoiceState.playing
+                        ? Icons.stop
+                        : Icons.play_arrow,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
         SafeArea(
           top: false,
           child: Padding(
@@ -659,6 +763,49 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
         ),
     ],
   );
+
+  Future<void> _toggleReviewerVoice(AppLocalizations strings) async {
+    try {
+      final result = await _voiceRecording.toggleRecording();
+      if (mounted) setState(() {});
+      if (result == ReviewerVoiceStartResult.permissionDenied) {
+        _showVoiceFeedback(strings.reviewerVoicePermissionDenied);
+      }
+    } on Object {
+      _showVoiceFeedback(strings.reviewerVoiceUnavailable);
+    }
+  }
+
+  Future<void> _saveReviewerVoice(AppLocalizations strings) async {
+    try {
+      final result = await _voiceRecording.save();
+      if (!mounted) return;
+      setState(() {});
+      if (result == ReviewerVoiceSaveResult.saved) {
+        _showVoiceFeedback(strings.reviewerVoiceSaved);
+      } else if (result == ReviewerVoiceSaveResult.failed) {
+        _showVoiceFeedback(strings.reviewerVoiceSaveFailed);
+      }
+    } on Object {
+      _showVoiceFeedback(strings.reviewerVoiceUnavailable);
+    }
+  }
+
+  Future<void> _toggleReviewerVoicePlayback(AppLocalizations strings) async {
+    try {
+      await _voiceRecording.togglePlayback();
+      if (mounted) setState(() {});
+    } on Object {
+      _showVoiceFeedback(strings.reviewerVoiceUnavailable);
+    }
+  }
+
+  void _showVoiceFeedback(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
 }
 
 /// Turns the source-mapped Reviewer type-answer input marker into a native
@@ -723,6 +870,7 @@ final class _ReviewerInputBindings {
     required this.controller,
     required this.strings,
     required this.showFeedback,
+    required this.handleVoiceCommand,
   });
 
   final ReviewerBindingMap bindingMap;
@@ -730,6 +878,7 @@ final class _ReviewerInputBindings {
   final ReviewerSessionController controller;
   final AppLocalizations strings;
   final void Function(String message) showFeedback;
+  final bool Function(ViewerCommand command) handleVoiceCommand;
 
   static final _androidKeyCodes = <String, int>{
     'KEYCODE_BUTTON_A': 96,
@@ -760,6 +909,7 @@ final class _ReviewerInputBindings {
     ReviewerSessionController controller, {
     required AppLocalizations strings,
     required void Function(String message) showFeedback,
+    required bool Function(ViewerCommand command) handleVoiceCommand,
   }) async {
     final preferenceValues = await preferences.getAll(
       allowList: {
@@ -804,6 +954,7 @@ final class _ReviewerInputBindings {
       controller: controller,
       strings: strings,
       showFeedback: showFeedback,
+      handleVoiceCommand: handleVoiceCommand,
     );
   }
 
@@ -891,6 +1042,7 @@ final class _ReviewerInputBindings {
     ReviewerSessionController controller,
   ) {
     if (controller.isBusy) return false;
+    if (handleVoiceCommand(command)) return true;
     final flagOperation = reviewerFlagCommandOperation(command);
     if (flagOperation case ReviewerSetFlagCommand(:final flag)) {
       unawaited(controller.setFlag(flag));

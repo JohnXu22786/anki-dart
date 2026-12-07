@@ -643,6 +643,7 @@ final class _StartupShellState extends State<StartupShell>
     if (_showDeckPicker) {
       return DeckPickerScreen(
         repository: widget.services.deckPicker,
+        shortcutHost: widget.services.deckShortcuts,
         initialReviewDeckId: int.tryParse(_shortcutReviewDeckId.value),
         reviewLaunchGeneration: _shortcutReviewLaunchGeneration.value,
         exportDelivery: widget.services.exportDelivery,

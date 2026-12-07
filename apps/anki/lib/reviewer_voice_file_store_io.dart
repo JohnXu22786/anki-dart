@@ -1,3 +1,8 @@
+/*
+ * Copyright (c) 2026 John Tsui <110079544+JohnXu22786@users.noreply.github.com>
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
 import 'dart:io';
 
 import 'package:path/path.dart' as p;

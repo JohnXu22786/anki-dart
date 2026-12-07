@@ -43,6 +43,12 @@ bool reviewerVoiceSessionRequiresReset({
     previousSessionHadNoCard ||
     (previousCard != null && !identical(previousCard, currentCard));
 
+bool shouldResetReviewerVoiceForLifecycle({
+  required bool isResumed,
+  required bool isInactive,
+  required bool microphonePermissionPending,
+}) => !isResumed && !(isInactive && microphonePermissionPending);
+
 abstract interface class ReviewerVoiceMediaAdapter {
   Future<bool> hasMicrophonePermission();
   Future<void> start(String path);
@@ -100,13 +106,13 @@ final class ReviewerVoiceRecording {
   ReviewerVoiceRecording({
     ReviewerVoiceMediaAdapter? media,
     Future<String> Function(int generation)? recordingTarget,
+    Future<bool> Function(String path)? recordingExists,
   }) : _media = media ?? PluginReviewerVoiceMediaAdapter() {
     _recordingTarget =
         recordingTarget ??
-        (generation) => reviewerVoiceRecordingTarget(
-          generation,
-          sessionId: _sessionId,
-        );
+        (generation) =>
+            reviewerVoiceRecordingTarget(generation, sessionId: _sessionId);
+    _recordingExists = recordingExists ?? reviewerVoiceRecordingExists;
     _initialize();
   }
 
@@ -121,16 +127,19 @@ final class ReviewerVoiceRecording {
   final ReviewerVoiceMediaAdapter _media;
   final String _sessionId = newReviewerVoiceSessionId();
   late final Future<String> Function(int generation) _recordingTarget;
+  late final Future<bool> Function(String path) _recordingExists;
   late final StreamSubscription<void> _completionSubscription;
   final ValueNotifier<ReviewerVoiceState> stateListenable = ValueNotifier(
     ReviewerVoiceState.idle,
   );
   ReviewerVoiceState get state => stateListenable.value;
   set state(ReviewerVoiceState value) => stateListenable.value = value;
+  bool get isRequestingMicrophonePermission => _requestingMicrophonePermission;
   String? _path;
   int _generation = 0;
   bool _closed = false;
   bool _saving = false;
+  bool _requestingMicrophonePermission = false;
   Completer<void>? _starting;
   Future<void>? _resetOperation;
   Completer<void>? _savingCompleter;
@@ -151,7 +160,13 @@ final class ReviewerVoiceRecording {
     _starting = starting;
     String? attemptedPath;
     try {
-      final hasPermission = await _media.hasMicrophonePermission();
+      _requestingMicrophonePermission = true;
+      late final bool hasPermission;
+      try {
+        hasPermission = await _media.hasMicrophonePermission();
+      } finally {
+        _requestingMicrophonePermission = false;
+      }
       if (_closed || requestGeneration != _generation) {
         return ReviewerVoiceStartResult.ignored;
       }
@@ -216,7 +231,12 @@ final class ReviewerVoiceRecording {
         if (result != null) await deleteReviewerVoiceRecording(result);
         return ReviewerVoiceSaveResult.ignored;
       }
-      if (result == null || !await reviewerVoiceRecordingExists(result)) {
+      final resultExists = result != null && await _recordingExists(result);
+      if (_closed || generation != _generation) {
+        if (result != null) await deleteReviewerVoiceRecording(result);
+        return ReviewerVoiceSaveResult.ignored;
+      }
+      if (result == null || !resultExists) {
         if (recordingPath != null) {
           await deleteReviewerVoiceRecording(recordingPath);
         }

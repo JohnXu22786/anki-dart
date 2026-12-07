@@ -1,3 +1,8 @@
+/*
+ * Copyright (c) 2026 John Tsui <110079544+JohnXu22786@users.noreply.github.com>
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
 import 'dart:async';
 import 'dart:io';
 
@@ -43,9 +48,12 @@ void main() {
       expect(reviewerVoiceEncoder(isWeb: false), AudioEncoder.aacLc);
     });
 
-    test('each Reviewer recording session gets a unique temporary namespace', () {
-      expect(newReviewerVoiceSessionId(), isNot(newReviewerVoiceSessionId()));
-    });
+    test(
+      'each Reviewer recording session gets a unique temporary namespace',
+      () {
+        expect(newReviewerVoiceSessionId(), isNot(newReviewerVoiceSessionId()));
+      },
+    );
 
     test('record and playback stop tooltips are localized strings', () {
       final strings = AppLocalizationsEn();
@@ -76,6 +84,37 @@ void main() {
           ),
           isTrue,
         );
+      },
+    );
+
+    test(
+      'permission prompt inactivity does not cancel the pending recording',
+      () async {
+        media.permissionGate = Completer<bool>();
+        final starting = voice.toggleRecording();
+        await Future<void>.delayed(Duration.zero);
+
+        expect(voice.isRequestingMicrophonePermission, isTrue);
+        expect(
+          shouldResetReviewerVoiceForLifecycle(
+            isResumed: false,
+            isInactive: true,
+            microphonePermissionPending: voice.isRequestingMicrophonePermission,
+          ),
+          isFalse,
+        );
+        expect(
+          shouldResetReviewerVoiceForLifecycle(
+            isResumed: false,
+            isInactive: false,
+            microphonePermissionPending: voice.isRequestingMicrophonePermission,
+          ),
+          isTrue,
+        );
+
+        media.permissionGate!.complete(true);
+        expect(await starting, ReviewerVoiceStartResult.started);
+        expect(voice.isRequestingMicrophonePermission, isFalse);
       },
     );
 
@@ -145,6 +184,37 @@ void main() {
         media.stopGate!.complete();
         expect(await saving, ReviewerVoiceSaveResult.saved);
         expect(voice.state, ReviewerVoiceState.saved);
+      },
+    );
+
+    test(
+      'save finishing after reset removes the stale returned recording',
+      () async {
+        await voice.close();
+        media = _FakeMedia();
+        final existsGate = Completer<bool>();
+        final existsStarted = Completer<void>();
+        voice = ReviewerVoiceRecording(
+          media: media,
+          recordingTarget: (generation) async =>
+              '${temp.path}/voice-$generation.m4a',
+          recordingExists: (path) {
+            existsStarted.complete();
+            return existsGate.future;
+          },
+        );
+        await voice.toggleRecording();
+        final path = media.lastPath!;
+
+        final saving = voice.save();
+        await existsStarted.future;
+        final resetting = voice.reset();
+        existsGate.complete(true);
+
+        expect(await saving, ReviewerVoiceSaveResult.ignored);
+        await resetting;
+        expect(voice.state, ReviewerVoiceState.idle);
+        expect(File(path).existsSync(), isFalse);
       },
     );
 

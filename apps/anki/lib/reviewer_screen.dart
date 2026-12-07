@@ -200,11 +200,18 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (shouldResetReviewerVoiceForLifecycle(
+      isResumed: state == AppLifecycleState.resumed,
+      isInactive: state == AppLifecycleState.inactive,
+      microphonePermissionPending:
+          _voiceRecording.isRequestingMicrophonePermission,
+    )) {
+      unawaited(_voiceRecording.reset());
+    }
     if (state == AppLifecycleState.resumed) {
       widget.controller.resumeAnswerTimer();
       widget.controller.setAutoAdvanceLifecycleActive(true);
     } else {
-      unawaited(_voiceRecording.reset());
       widget.controller.pauseAnswerTimer();
       widget.controller.setAutoAdvanceLifecycleActive(false);
     }

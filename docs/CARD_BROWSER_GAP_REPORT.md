@@ -128,10 +128,11 @@ platform adapters provide storage and presentation.
   flutter_html 3.0.0 uses an internal selector API removed in 0.15.7. Static
   HTML uses the shared Flutter surface on Android, iOS, Web, Windows, macOS,
   and Linux.
-- Mark/flag/edit actions, reviewer actions, audio playback, and full
-  JavaScript/media parity remain follow-up work. Source hashes, attribution,
-  and source mappings are in `apps/anki/ANKIDROID_SOURCE.sha256`,
-  `ANKIDROID_UPSTREAM.md`, and `NOTICE.md`.
+- Mark/flag/edit actions, reviewer actions, and full JavaScript/media parity
+  remain follow-up work. Local preview audio playback was added in the
+  collection-backed preview screen in `b0f5f142e1bc410678b215e39bfb0a0ca56cbe41`.
+  Source hashes, attribution, and source mappings are in
+  `apps/anki/ANKIDROID_SOURCE.sha256`, `ANKIDROID_UPSTREAM.md`, and `NOTICE.md`.
 
 ## Unit 26 — mode-aware sort choices
 
@@ -221,9 +222,9 @@ platform adapters provide storage and presentation.
 
 - Exercise black/e-ink palette and focused-pane rendering in a host once those
   theme modes and pane-current state are exposed by the Flutter app.
-- Preview now covers collection-backed static question/answer content;
-  reviewer actions, audio playback, full JavaScript/media rendering parity,
-  and bulk actions remain open.
+- Preview now covers collection-backed static question/answer content and
+  local audio playback; reviewer actions, full JavaScript/media rendering
+  parity, and bulk actions remain open.
 - Migrate and track unresolved upstream Card Browser TODO coverage.
 - Verify each platform's storage and presentation adapters in its native
   runtime; the shared Flutter implementation has no platform-specific browser

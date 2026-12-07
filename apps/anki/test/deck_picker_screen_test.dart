@@ -1411,10 +1411,10 @@ void main() {
           ?.text,
       'tag:biology',
     );
-    expect(find.text('Host alternate order'), findsOneWidget);
+    expect(find.text('Intervals descending'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('filtered-order-1')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Host order').last);
+    await tester.tap(find.text('Intervals ascending').last);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Build'));
     await tester.tap(find.text('Build'));

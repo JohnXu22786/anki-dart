@@ -6,6 +6,7 @@
 import 'dart:convert';
 
 import 'package:anki_dart/profile_onboarding.dart';
+import 'package:anki_dart/anki_dart.dart' show ReviewDeckExternalLaunch;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 
@@ -39,6 +40,8 @@ final class _StartupShellState extends State<StartupShell>
   final RestorableString _browserLaunchDeckId = RestorableString('');
   final RestorableString _browserLaunchRequest = RestorableString('');
   final RestorableString _reminderDeckId = RestorableString('');
+  final RestorableString _shortcutReviewDeckId = RestorableString('');
+  final RestorableInt _shortcutReviewLaunchGeneration = RestorableInt(0);
   final RestorableString _pendingReminderTap = RestorableString('');
   final RestorableString _queuedReminderTaps = RestorableString('[]');
   final RestorableBool _hasPendingReminderTap = RestorableBool(false);
@@ -80,6 +83,11 @@ final class _StartupShellState extends State<StartupShell>
     registerForRestoration(_browserLaunchDeckId, 'browser-launch-deck-id');
     registerForRestoration(_browserLaunchRequest, 'browser-launch-request');
     registerForRestoration(_reminderDeckId, 'reminder-deck-id');
+    registerForRestoration(_shortcutReviewDeckId, 'shortcut-review-deck-id');
+    registerForRestoration(
+      _shortcutReviewLaunchGeneration,
+      'shortcut-review-launch-generation',
+    );
     registerForRestoration(_pendingReminderTap, 'pending-reminder-tap');
     registerForRestoration(_queuedReminderTaps, 'queued-reminder-taps');
     registerForRestoration(_hasPendingReminderTap, 'has-pending-reminder-tap');
@@ -127,27 +135,57 @@ final class _StartupShellState extends State<StartupShell>
 
   Future<void> _takePendingRouteRequestIfReady() async {
     final services = widget.services;
-    if (_routeRequestSourceChecked.value ||
-        !services.collectionRuntimeConfigured ||
+    if (!services.collectionRuntimeConfigured ||
         !services.collections.isInitialized) {
       return;
     }
-    _routeRequestSourceChecked.value = true;
-    final AppBrowserLaunchRequest? request;
-    try {
-      request = await services.routeRequests.takePendingBrowserLaunchRequest();
-    } on Object catch (error) {
+    if (!_routeRequestSourceChecked.value) {
+      _routeRequestSourceChecked.value = true;
+      final AppBrowserLaunchRequest? request;
+      try {
+        request = await services.routeRequests
+            .takePendingBrowserLaunchRequest();
+      } on Object catch (error) {
+        if (!mounted) return;
+        _routeRequestSourceChecked.value = false;
+        _showError(error.toString());
+        await _takePendingShortcutReviewLaunchIfReady();
+        return;
+      }
       if (!mounted) return;
-      _routeRequestSourceChecked.value = false;
-      _showError(error.toString());
+      if (request != null) {
+        final launchRequest = request;
+        setState(() {
+          _browserLaunchRequest.value = launchRequest.serialize();
+          _browserLaunchDeckId.value =
+              launchRequest.launchDeckId?.toString() ?? '';
+          if (!_showCardBrowser) _pushRoute(_browserRoute);
+        });
+      }
+    }
+    await _takePendingShortcutReviewLaunchIfReady();
+  }
+
+  Future<void> _takePendingShortcutReviewLaunchIfReady() async {
+    if (!widget.services.collectionRuntimeConfigured ||
+        !widget.services.collections.isInitialized) {
       return;
     }
-    if (!mounted || request == null) return;
-    final launchRequest = request;
+    try {
+      final destination = await widget.services.deckShortcuts
+          .takePendingReviewDeckLaunch();
+      if (destination != null) _onShortcutReviewLaunch(destination);
+    } on Object catch (error) {
+      if (mounted) _showError(error.toString());
+    }
+  }
+
+  void _onShortcutReviewLaunch(ReviewDeckExternalLaunch destination) {
+    if (!mounted) return;
     setState(() {
-      _browserLaunchRequest.value = launchRequest.serialize();
-      _browserLaunchDeckId.value = launchRequest.launchDeckId?.toString() ?? '';
-      if (!_showCardBrowser) _pushRoute(_browserRoute);
+      _shortcutReviewDeckId.value = destination.deckId.toString();
+      _shortcutReviewLaunchGeneration.value++;
+      if (!_showDeckPicker) _pushRoute(_decksRoute);
     });
   }
 
@@ -325,6 +363,9 @@ final class _StartupShellState extends State<StartupShell>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.services.reminderTaps.setOnReminderTap(_onReminderTap);
+    widget.services.deckShortcuts.setOnReviewDeckLaunch(
+      _onShortcutReviewLaunch,
+    );
     _initialize();
   }
 
@@ -345,6 +386,7 @@ final class _StartupShellState extends State<StartupShell>
     _lifecycleDisposed = true;
     WidgetsBinding.instance.removeObserver(this);
     widget.services.reminderTaps.setOnReminderTap(null);
+    widget.services.deckShortcuts.setOnReviewDeckLaunch(null);
     super.dispose();
   }
 
@@ -601,6 +643,8 @@ final class _StartupShellState extends State<StartupShell>
     if (_showDeckPicker) {
       return DeckPickerScreen(
         repository: widget.services.deckPicker,
+        initialReviewDeckId: int.tryParse(_shortcutReviewDeckId.value),
+        reviewLaunchGeneration: _shortcutReviewLaunchGeneration.value,
         exportDelivery: widget.services.exportDelivery,
         cardInfoLoader:
             widget.services.cardBrowser is CardBrowserCardInfoController
@@ -618,7 +662,11 @@ final class _StartupShellState extends State<StartupShell>
           _pushRoute(_remindersRoute);
         }),
         onReviewerRouteChanged: (active) {
-          if (mounted) setState(() => _deckPickerReviewerActive = active);
+          if (!mounted) return;
+          setState(() {
+            _deckPickerReviewerActive = active;
+            if (!active) _shortcutReviewDeckId.value = '';
+          });
         },
       );
     }

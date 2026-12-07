@@ -14,6 +14,8 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
   testWidgets(
@@ -103,6 +105,71 @@ void main() {
     await tester.tap(find.text('Back to decks'));
     await tester.pumpAndSettle();
     expect(find.byType(DeckPickerScreen), findsOneWidget);
+  });
+
+  testWidgets('new shortcut destination starts on the question side', (
+    tester,
+  ) async {
+    final previousPreferences = SharedPreferencesAsyncPlatform.instance;
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    addTearDown(
+      () => SharedPreferencesAsyncPlatform.instance = previousPreferences,
+    );
+    final repository = _StudyRepository(
+      const [
+        DeckPickerDeck(id: 9, name: 'First deck'),
+        DeckPickerDeck(id: 10, name: 'Second deck'),
+      ],
+      initialExactId: Int64.ONE,
+      hasStudyCard: true,
+    );
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('deck-study-9')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show answer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Answer content'), findsOneWidget);
+
+    await tester.pumpWidget(_app(repository, initialReviewDeckId: 10));
+    await tester.pumpAndSettle();
+
+    expect(repository.selectedExactDeckId, Int64(10));
+    expect(find.byType(ReviewerScreen), findsOneWidget);
+    expect(find.text('Show answer'), findsOneWidget);
+  });
+
+  testWidgets('repeated shortcut launch resets the same deck to question', (
+    tester,
+  ) async {
+    final previousPreferences = SharedPreferencesAsyncPlatform.instance;
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    addTearDown(
+      () => SharedPreferencesAsyncPlatform.instance = previousPreferences,
+    );
+    final repository = _StudyRepository(
+      const [DeckPickerDeck(id: 9, name: 'First deck')],
+      initialExactId: Int64.ONE,
+      hasStudyCard: true,
+    );
+    await tester.pumpWidget(
+      _app(repository, initialReviewDeckId: 9, reviewLaunchGeneration: 1),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show answer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Answer content'), findsOneWidget);
+
+    await tester.pumpWidget(
+      _app(repository, initialReviewDeckId: 9, reviewLaunchGeneration: 2),
+    );
+    await tester.pumpAndSettle();
+
+    expect(repository.selectedExactDeckId, Int64(9));
+    expect(find.byType(ReviewerScreen), findsOneWidget);
+    expect(find.text('Show answer'), findsOneWidget);
   });
 
   testWidgets('opens Card Info above Reviewer and returns to its active card', (
@@ -241,6 +308,8 @@ Widget _app(
   _StudyRepository repository, {
   String? restorationScopeId,
   CardInfoLoader? cardInfoLoader,
+  int? initialReviewDeckId,
+  int reviewLaunchGeneration = 0,
 }) => MaterialApp(
   restorationScopeId: restorationScopeId,
   localizationsDelegates: const [
@@ -251,6 +320,8 @@ Widget _app(
   supportedLocales: AppLocalizations.supportedLocales,
   home: DeckPickerScreen(
     repository: repository,
+    initialReviewDeckId: initialReviewDeckId,
+    reviewLaunchGeneration: reviewLaunchGeneration,
     exportDelivery: const PlatformTextExportDelivery(),
     cardInfoLoader: cardInfoLoader,
   ),

@@ -7,12 +7,14 @@ import 'dart:io';
 
 import 'package:anki_app/app.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
-import 'package:anki_dart/anki_dart.dart' show BrowserSortCollectionOrdering;
+import 'package:anki_dart/anki_dart.dart'
+    show BrowserSortCollectionOrdering, ReviewDeckExternalLaunch, ShortcutData;
 import 'package:anki_dart/profile_onboarding.dart'
     show ProfileId, ProfileName, ProfileNameValid;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:anki_app/reviewer_screen.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
@@ -84,6 +86,41 @@ void main() {
       ),
       6,
     );
+  });
+
+  testWidgets(
+    'cold shortcut launch selects its deck in the active profile Reviewer',
+    (tester) async {
+      final shortcuts = _DeckShortcutFake(pending: ReviewDeckExternalLaunch(1));
+      final services = _services(directory, store, deckShortcuts: shortcuts);
+      await tester.pumpWidget(AppRouter(services: services));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Set up Anki'));
+      await tester.pumpAndSettle();
+
+      expect(services.collections.storage!.currentDeckId, Int64.ONE);
+      expect(find.byType(DeckPickerScreen), findsOneWidget);
+      expect(find.byType(ReviewerScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets('restored app drains a shortcut launch after browser check', (
+    tester,
+  ) async {
+    final shortcuts = _DeckShortcutFake();
+    final services = _services(directory, store, deckShortcuts: shortcuts);
+    await tester.pumpWidget(AppRouter(services: services));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Set up Anki'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReviewerScreen), findsNothing);
+
+    shortcuts.pending = ReviewDeckExternalLaunch(1);
+    await tester.restartAndRestore();
+    await tester.pumpAndSettle();
+
+    expect(services.collections.storage!.currentDeckId, Int64.ONE);
+    expect(find.byType(ReviewerScreen), findsOneWidget);
   });
 
   testWidgets('Deck Picker study selection survives collection reopen', (
@@ -417,6 +454,7 @@ AppServices _services(
   _MemoryStore store, {
   List<String>? events,
   AppRouteRequestSource? routeRequests,
+  DeckShortcutHost? deckShortcuts,
   Object? Function()? flushFailure,
 }) {
   final profiles = SharedProfileRuntime(store);
@@ -424,6 +462,7 @@ AppServices _services(
     startup: profiles,
     profiles: profiles,
     routeRequests: routeRequests,
+    deckShortcuts: deckShortcuts,
     collections: CollectionRuntime(
       locationForProfile: (id) async {
         return '${directory.path}/${id.value}.anki2';
@@ -445,6 +484,45 @@ AppServices _services(
       },
     ),
   );
+}
+
+final class _DeckShortcutFake implements DeckShortcutHost {
+  _DeckShortcutFake({this.pending});
+
+  ReviewDeckExternalLaunch? pending;
+  void Function(ReviewDeckExternalLaunch destination)? callback;
+
+  void deliver(ReviewDeckExternalLaunch destination) {
+    final currentCallback = callback;
+    if (currentCallback == null) {
+      pending = destination;
+    } else {
+      currentCallback(destination);
+    }
+  }
+
+  @override
+  Future<bool> get isSupported async => true;
+
+  @override
+  Future<DeckShortcutPinResult> requestPin(
+    ShortcutData shortcut, {
+    required bool isNormalDeck,
+  }) async => const DeckShortcutPinResult(DeckShortcutPinStatus.requested);
+
+  @override
+  void setOnReviewDeckLaunch(
+    void Function(ReviewDeckExternalLaunch destination)? callback,
+  ) {
+    this.callback = callback;
+  }
+
+  @override
+  Future<ReviewDeckExternalLaunch?> takePendingReviewDeckLaunch() async {
+    final launch = pending;
+    pending = null;
+    return launch;
+  }
 }
 
 final class _QueuedAppRouteRequests implements AppRouteRequestSource {

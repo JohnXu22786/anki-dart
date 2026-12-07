@@ -1834,6 +1834,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collectionUndoLabelRenameDeck => 'rename deck';
 
   @override
+  String get collectionUndoLabelSetCardFlag => 'set card flag';
+
+  @override
   String browserCollectionOperationCompleted(String action) {
     return '$action completed';
   }

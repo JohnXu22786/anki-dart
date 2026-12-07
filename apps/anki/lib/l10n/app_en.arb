@@ -750,6 +750,7 @@
   "collectionUndoLabelCreateDeck": "create deck",
   "collectionUndoLabelDeleteDeck": "delete deck",
   "collectionUndoLabelRenameDeck": "rename deck",
+  "collectionUndoLabelSetCardFlag": "set card flag",
   "browserCollectionOperationCompleted": "{action} completed",
   "@browserCollectionOperationCompleted": {"placeholders": {"action": {"type": "String"}}},
   "browserCollectionOperationUndone": "{action} undone",

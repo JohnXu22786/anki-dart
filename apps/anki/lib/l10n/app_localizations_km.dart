@@ -136,7 +136,7 @@ class AppLocalizationsKm extends AppLocalizations {
   String get save => 'Save';
 
   @override
-  String get cardTemplateEditorTitle => 'Card templates';
+  String get cardTemplateEditorTitle => 'ប្រភេទកាត';
 
   @override
   String get cardTemplate => 'Template';
@@ -173,7 +173,7 @@ class AppLocalizationsKm extends AppLocalizations {
   String get discardChanges => 'Discard changes';
 
   @override
-  String get editCardTemplates => 'Edit card templates';
+  String get editCardTemplates => 'Edit cards';
 
   @override
   String get cardTemplateSaveUnavailable =>

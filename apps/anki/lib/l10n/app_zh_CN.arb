@@ -1,5 +1,7 @@
 {
   "@@locale": "zh_CN",
+  "cardTemplateEditorTitle": "卡片类型",
+  "editCardTemplates": "编辑卡片",
   "searchDecks": "搜索牌组",
   "createFilteredDeck": "创建筛选牌组",
   "createSubdeck": "创建子牌组",

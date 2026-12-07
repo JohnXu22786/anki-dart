@@ -1,5 +1,7 @@
 {
   "@@locale": "fa",
+  "cardTemplateEditorTitle": "انواع کارت",
+  "editCardTemplates": "ویرایش کارتها",
   "searchDecks": "جستجو در تمام دسته‌ها",
   "createFilteredDeck": "ایجاد دسته فیلتر شده",
   "createSubdeck": "ایجاد زیردسته",

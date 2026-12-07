@@ -1,5 +1,6 @@
 {
   "@@locale": "eu",
+  "cardTemplateEditorTitle": "Txartel motak",
   "createFilteredDeck": "Sortu iragazitako sorta",
   "deckPickerAdd": "Gehitu",
   "deckPickerCancel": "Utzi",

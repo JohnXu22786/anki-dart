@@ -1,5 +1,7 @@
 {
   "@@locale": "mr",
+  "cardTemplateEditorTitle": "कार्ड प्रकार",
+  "editCardTemplates": "कार्ड संपादित करा",
   "searchDecks": "शोध डेक",
   "createFilteredDeck": "फिल्टर केलेले डेक तयार करा",
   "createSubdeck": "सबडेक तयार करा",

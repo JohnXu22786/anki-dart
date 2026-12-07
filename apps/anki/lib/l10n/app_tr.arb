@@ -1,5 +1,7 @@
 {
   "@@locale": "tr",
+  "cardTemplateEditorTitle": "Kart türleri",
+  "editCardTemplates": "Kartları düzenle",
   "searchDecks": "Deste ara",
   "createFilteredDeck": "Filtreli deste oluştur",
   "createSubdeck": "Altdeste oluştur",

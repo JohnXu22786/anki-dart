@@ -1,5 +1,7 @@
 {
   "@@locale": "cs",
+  "cardTemplateEditorTitle": "Typ karet",
+  "editCardTemplates": "Upravit karty",
   "searchDecks": "Hledat balíčky",
   "createFilteredDeck": "Vytvořit filtrovaný balíček",
   "createSubdeck": "Vytvořit podřízený balíček",

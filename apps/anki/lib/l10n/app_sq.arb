@@ -1,5 +1,6 @@
 {
   "@@locale": "sq",
+  "cardTemplateEditorTitle": "Llojet e kartave",
   "createFilteredDeck": "Krijo kuvertë të filtruar",
   "createSubdeck": "Krijoni nëndeck",
   "deckPickerAdd": "Shto",

@@ -1,5 +1,7 @@
 {
   "@@locale": "uz",
+  "cardTemplateEditorTitle": "Karta turlari",
+  "editCardTemplates": "Kartalarni tahrirlash",
   "searchDecks": "Dastalarni qidirish",
   "createFilteredDeck": "Filtrlangan dasta yaratish",
   "createSubdeck": "Ichki dasta yaratish",

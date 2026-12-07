@@ -1,5 +1,7 @@
 {
   "@@locale": "de",
+  "cardTemplateEditorTitle": "Kartentypen",
+  "editCardTemplates": "Karten bearbeiten",
   "searchDecks": "Stapel durchsuchen",
   "createFilteredDeck": "Gefilterten Stapel erstellen",
   "createSubdeck": "Unterstapel erstellen",

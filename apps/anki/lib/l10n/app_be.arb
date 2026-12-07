@@ -1,5 +1,7 @@
 {
   "@@locale": "be",
+  "cardTemplateEditorTitle": "Тыпы картак",
+  "editCardTemplates": "Змяніць карткі",
   "searchDecks": "Пошук калод",
   "createFilteredDeck": "Стварыць фільтраваную калоду",
   "createSubdeck": "Стварыць падкалоду",

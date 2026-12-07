@@ -1,5 +1,7 @@
 {
   "@@locale": "sr",
+  "cardTemplateEditorTitle": "Типови картица",
+  "editCardTemplates": "Уреди картице",
   "createFilteredDeck": "Направи филтриран шпил",
   "createSubdeck": "Креирај подсет",
   "deckPickerAdd": "Додај",

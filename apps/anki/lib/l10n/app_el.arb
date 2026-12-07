@@ -1,5 +1,7 @@
 {
   "@@locale": "el",
+  "cardTemplateEditorTitle": "Τύποι κάρτας",
+  "editCardTemplates": "Επεξεργασία καρτών",
   "searchDecks": "Αναζήτηση τραπουλών",
   "createFilteredDeck": "Δημιουργία φιλτραρισμένης τράπουλας",
   "createSubdeck": "Δημιουργία υποτράπουλας",

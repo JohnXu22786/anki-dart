@@ -1,5 +1,7 @@
 {
   "@@locale": "ja",
+  "cardTemplateEditorTitle": "カードタイプ",
+  "editCardTemplates": "カードを編集",
   "searchDecks": "デッキ名を検索",
   "createFilteredDeck": "フィルターデッキを作成",
   "createSubdeck": "サブデッキを作成",

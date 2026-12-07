@@ -1,5 +1,7 @@
 {
   "@@locale": "ml",
+  "cardTemplateEditorTitle": "കാർഡ് തരങ്ങൾ",
+  "editCardTemplates": "കാർഡുകൾ എഡിറ്റ് ചെയ്യുക",
   "searchDecks": "തിരയൽ ഡെക്കുകൾ",
   "createFilteredDeck": "ഫിൽട്ടർ ചെയ്ത ഡെക്ക് സൃഷ്ടിക്കുക",
   "createSubdeck": "സബ്ഡെക്ക് സൃഷ്ടിക്കുക",

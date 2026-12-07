@@ -1,5 +1,7 @@
 {
   "@@locale": "or",
+  "cardTemplateEditorTitle": "ପତ୍ର ପ୍ରକାର",
+  "editCardTemplates": "ପତ୍ରଗୁଡ଼ିକୁ ସମ୍ପାଦନ କରନ୍ତୁ",
   "searchDecks": "କେରୀ ସନ୍ଧାନ କରିବା",
   "createFilteredDeck": "ଶୋଧିତ କେରୀ ସୃଷ୍ଟି କରିବା",
   "createSubdeck": "ଉପ-କେରୀ ସୃଷ୍ଟି କରିବା",

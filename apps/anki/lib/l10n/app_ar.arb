@@ -1,5 +1,7 @@
 {
   "@@locale": "ar",
+  "cardTemplateEditorTitle": "أنواع البطاقات",
+  "editCardTemplates": "تحرير البطاقات",
   "searchDecks": "بحث في الرزم",
   "createFilteredDeck": "إنشاء رِزمة مفروزة",
   "createSubdeck": "إنشاء رِزمة فرعية",

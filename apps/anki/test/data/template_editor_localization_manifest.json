@@ -1,0 +1,2128 @@
+{
+  "source": "AnkiDroid 2.25.3",
+  "commit": "d9bf072f814a0c37d30a694192593b31ff2df875",
+  "resourceMappings": {
+    "editCardTemplates": {
+      "file": "17-model-manager.xml",
+      "name": "model_browser_template"
+    },
+    "cardTemplateEditorTitle": {
+      "file": "01-core.xml",
+      "name": "title_activity_template_editor"
+    }
+  },
+  "englishSourceValues": {
+    "editCardTemplates": "Edit cards",
+    "cardTemplateEditorTitle": "Card types"
+  },
+  "locales": [
+    {
+      "locale": "af",
+      "arb": "app_af.arb",
+      "sourceQualifier": "values-af",
+      "sourceValues": {
+        "editCardTemplates": "Edit cards",
+        "cardTemplateEditorTitle": "Kaarttipes"
+      },
+      "values": {
+        "cardTemplateEditorTitle": "Kaarttipes"
+      },
+      "fallbacks": [
+        {
+          "key": "editCardTemplates",
+          "reason": "pinned resource value is the English fallback"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-af/01-core.xml",
+          "sha256": "cb43f8d8a3174ec07bacb2f24b558d855af208996305260245e8fe65bb4ba430"
+        },
+        "17-model-manager.xml": {
+          "path": "values-af/17-model-manager.xml",
+          "sha256": "75bd351faa8a2d1f44368a58db0f4fc2d4d5707b2aea799c935a3e8e75f25736"
+        }
+      }
+    },
+    {
+      "locale": "am",
+      "arb": "app_am.arb",
+      "sourceQualifier": "values-am",
+      "sourceValues": {
+        "editCardTemplates": "Edit cards",
+        "cardTemplateEditorTitle": "Card types"
+      },
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "editCardTemplates",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "cardTemplateEditorTitle",
+          "reason": "pinned resource value is the English fallback"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-am/01-core.xml",
+          "sha256": "0864a219cd75ed7d7312a064ee6092c2de8bdbebef050d46305dabcb4d417bd6"
+        },
+        "17-model-manager.xml": {
+          "path": "values-am/17-model-manager.xml",
+          "sha256": "08d49733ecbd94766f343fdc7fc8b57d991bcfd779d480a6af48e5f0b3f778af"
+        }
+      }
+    },
+    {
+      "locale": "ar",
+      "arb": "app_ar.arb",
+      "sourceQualifier": "values-ar",
+      "sourceValues": {
+        "editCardTemplates": "تحرير البطاقات",
+        "cardTemplateEditorTitle": "أنواع البطاقات"
+      },
+      "values": {
+        "editCardTemplates": "تحرير البطاقات",
+        "cardTemplateEditorTitle": "أنواع البطاقات"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ar/01-core.xml",
+          "sha256": "422a11fd1460a4b8459dbc193c627b8c95f2b4ba5846873966fe5817f2943a90"
+        },
+        "17-model-manager.xml": {
+          "path": "values-ar/17-model-manager.xml",
+          "sha256": "9550f0735dc8187513264194a0b5f7789c2cfab7d3c37158acdf6b20d50cbd91"
+        }
+      }
+    },
+    {
+      "locale": "az",
+      "arb": "app_az.arb",
+      "sourceQualifier": "values-az",
+      "sourceValues": {
+        "editCardTemplates": "Kartlara düzəliş et",
+        "cardTemplateEditorTitle": "Kart növləri"
+      },
+      "values": {
+        "editCardTemplates": "Kartlara düzəliş et",
+        "cardTemplateEditorTitle": "Kart növləri"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-az/01-core.xml",
+          "sha256": "8149b7973403b0449c1c94c8321242294a6b5eda641b5e1eb1314e3000a03665"
+        },
+        "17-model-manager.xml": {
+          "path": "values-az/17-model-manager.xml",
+          "sha256": "3f14e97bfc82f3c4bd646ccf8451787877db1e52df73c51ba9cbb5898c68f51b"
+        }
+      }
+    },
+    {
+      "locale": "be",
+      "arb": "app_be.arb",
+      "sourceQualifier": "values-be",
+      "sourceValues": {
+        "editCardTemplates": "Змяніць карткі",
+        "cardTemplateEditorTitle": "Тыпы картак"
+      },
+      "values": {
+        "editCardTemplates": "Змяніць карткі",
+        "cardTemplateEditorTitle": "Тыпы картак"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-be/01-core.xml",
+          "sha256": "d1e75cc39e9378bac170b7196208b648150a91d6f9b18b5024fc870e31554dd8"
+        },
+        "17-model-manager.xml": {
+          "path": "values-be/17-model-manager.xml",
+          "sha256": "884aafc50ba0c816336e771f4d25174b04e1fb20a20ee1b50b42256243e4a0f4"
+        }
+      }
+    },
+    {
+      "locale": "bg",
+      "arb": "app_bg.arb",
+      "sourceQualifier": "values-bg",
+      "sourceValues": {
+        "editCardTemplates": "Редактиране на карти",
+        "cardTemplateEditorTitle": "Видове карта"
+      },
+      "values": {
+        "editCardTemplates": "Редактиране на карти",
+        "cardTemplateEditorTitle": "Видове карта"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-bg/01-core.xml",
+          "sha256": "462d222916efe98a397b099119dfb01d3dc89d112d7b620459ead61bfb035b82"
+        },
+        "17-model-manager.xml": {
+          "path": "values-bg/17-model-manager.xml",
+          "sha256": "768179ec8603dd93c3edc490742b1381e0ab6b7c6344d77a0f8455267d217574"
+        }
+      }
+    },
+    {
+      "locale": "bn",
+      "arb": "app_bn.arb",
+      "sourceQualifier": "values-bn",
+      "sourceValues": {
+        "editCardTemplates": "কার্ডটি সম্পাদনা করুন",
+        "cardTemplateEditorTitle": "কার্ডের ধরন"
+      },
+      "values": {
+        "editCardTemplates": "কার্ডটি সম্পাদনা করুন",
+        "cardTemplateEditorTitle": "কার্ডের ধরন"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-bn/01-core.xml",
+          "sha256": "6ee6555de638d59c088683cec315f105d3199e9da43583776b05ce4267dae9ec"
+        },
+        "17-model-manager.xml": {
+          "path": "values-bn/17-model-manager.xml",
+          "sha256": "3a37ae4c232ca48463bc42a739db359bac91294f42e5eae455d80760fa9cd2d4"
+        }
+      }
+    },
+    {
+      "locale": "ca",
+      "arb": "app_ca.arb",
+      "sourceQualifier": "values-ca",
+      "sourceValues": {
+        "editCardTemplates": "Edita les targetes",
+        "cardTemplateEditorTitle": "Tipus de cartes"
+      },
+      "values": {
+        "editCardTemplates": "Edita les targetes",
+        "cardTemplateEditorTitle": "Tipus de cartes"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ca/01-core.xml",
+          "sha256": "3023a9d07a94422f484152d4ab18ccf64425a599f87900f690320a0c244a8f55"
+        },
+        "17-model-manager.xml": {
+          "path": "values-ca/17-model-manager.xml",
+          "sha256": "7be78fa2bc96ecc5fb60f695d0693e72c6af6d72a8bc98d1ed6338d719bdf5b2"
+        }
+      }
+    },
+    {
+      "locale": "ckb",
+      "arb": "app_ckb.arb",
+      "sourceQualifier": "values-ckb",
+      "sourceValues": {
+        "editCardTemplates": "دەستکاریکردنی کارتەکان",
+        "cardTemplateEditorTitle": "جۆرەکانی کارت"
+      },
+      "values": {
+        "editCardTemplates": "دەستکاریکردنی کارتەکان",
+        "cardTemplateEditorTitle": "جۆرەکانی کارت"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ckb/01-core.xml",
+          "sha256": "f45357d912ac22b8d58801b079d2da74dd5facbe4496b04a61f3d14e223f0f21"
+        },
+        "17-model-manager.xml": {
+          "path": "values-ckb/17-model-manager.xml",
+          "sha256": "f5152350c18252e72254a0f885778df6e46c5f6c379e1283fdd7f53ec5fbcba2"
+        }
+      }
+    },
+    {
+      "locale": "cs",
+      "arb": "app_cs.arb",
+      "sourceQualifier": "values-cs",
+      "sourceValues": {
+        "editCardTemplates": "Upravit karty",
+        "cardTemplateEditorTitle": "Typ karet"
+      },
+      "values": {
+        "editCardTemplates": "Upravit karty",
+        "cardTemplateEditorTitle": "Typ karet"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-cs/01-core.xml",
+          "sha256": "beafda0cf6d49e7fbba970fea52c5131cd1312a5985065c03d8083168fd071d3"
+        },
+        "17-model-manager.xml": {
+          "path": "values-cs/17-model-manager.xml",
+          "sha256": "e85a4388d7d8e2cd62d81fae4dbfcea8f144816e14b24c844e613bd2bb2eb06a"
+        }
+      }
+    },
+    {
+      "locale": "da",
+      "arb": "app_da.arb",
+      "sourceQualifier": "values-da",
+      "sourceValues": {
+        "editCardTemplates": "Edit cards",
+        "cardTemplateEditorTitle": "Korttyper"
+      },
+      "values": {
+        "cardTemplateEditorTitle": "Korttyper"
+      },
+      "fallbacks": [
+        {
+          "key": "editCardTemplates",
+          "reason": "pinned resource value is the English fallback"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-da/01-core.xml",
+          "sha256": "f6b93ade0ba0140335e9f12f3832d81143cc0a885469936e68e0d93429466fe5"
+        },
+        "17-model-manager.xml": {
+          "path": "values-da/17-model-manager.xml",
+          "sha256": "9c737a55e8028200adccb47cfe07462e01cb52bac0228b051edc3df3449545e5"
+        }
+      }
+    },
+    {
+      "locale": "de",
+      "arb": "app_de.arb",
+      "sourceQualifier": "values-de",
+      "sourceValues": {
+        "editCardTemplates": "Karten bearbeiten",
+        "cardTemplateEditorTitle": "Kartentypen"
+      },
+      "values": {
+        "editCardTemplates": "Karten bearbeiten",
+        "cardTemplateEditorTitle": "Kartentypen"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-de/01-core.xml",
+          "sha256": "e936ebdd4a032e075c9e86e5bd2b3ba5411664e573935c7bf4d49841e9d051e8"
+        },
+        "17-model-manager.xml": {
+          "path": "values-de/17-model-manager.xml",
+          "sha256": "69981a3fe2dd92678b3188a24c7c1ebbbabb7eda0d4a1dffc167557b1e35ed31"
+        }
+      }
+    },
+    {
+      "locale": "el",
+      "arb": "app_el.arb",
+      "sourceQualifier": "values-el",
+      "sourceValues": {
+        "editCardTemplates": "Επεξεργασία καρτών",
+        "cardTemplateEditorTitle": "Τύποι κάρτας"
+      },
+      "values": {
+        "editCardTemplates": "Επεξεργασία καρτών",
+        "cardTemplateEditorTitle": "Τύποι κάρτας"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-el/01-core.xml",
+          "sha256": "ecef7f66be9282757b8296170feb514ddea8003fcaf6f0efef53a2eb539a2026"
+        },
+        "17-model-manager.xml": {
+          "path": "values-el/17-model-manager.xml",
+          "sha256": "ab1c56afa5717fab9618ac832f658fa5fc8c7869f738e6f81c2a2ff5aa8d53e9"
+        }
+      }
+    },
+    {
+      "locale": "en",
+      "arb": "app_en.arb",
+      "sourceQualifier": "values",
+      "sourceValues": {
+        "editCardTemplates": "Edit cards",
+        "cardTemplateEditorTitle": "Card types"
+      },
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "editCardTemplates",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "cardTemplateEditorTitle",
+          "reason": "pinned resource value is the English fallback"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values/01-core.xml",
+          "sha256": "ee67e906f3c47802e9c2dea0c7878651053a028e607eea123527fd9ca39f36de"
+        },
+        "17-model-manager.xml": {
+          "path": "values/17-model-manager.xml",
+          "sha256": "e95dbef9342684ee5fb6f645990e26abca0ab9e8fc8173665dd91880e07cd7d3"
+        }
+      }
+    },
+    {
+      "locale": "eo",
+      "arb": "app_eo.arb",
+      "sourceQualifier": "values-eo",
+      "sourceValues": {
+        "editCardTemplates": "Redakti kartojn",
+        "cardTemplateEditorTitle": "Kartotipoj"
+      },
+      "values": {
+        "editCardTemplates": "Redakti kartojn",
+        "cardTemplateEditorTitle": "Kartotipoj"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-eo/01-core.xml",
+          "sha256": "126ec3043fe38917840b24c9819d0d07fa8df377855560bae72a306c93177d4a"
+        },
+        "17-model-manager.xml": {
+          "path": "values-eo/17-model-manager.xml",
+          "sha256": "85e9e1a8e45d8297184c7093fcbc15e71982d579ebcb46d43d36a9990ffecf6f"
+        }
+      }
+    },
+    {
+      "locale": "es",
+      "arb": "app_es.arb",
+      "sourceQualifier": null,
+      "sourceValues": {},
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "editCardTemplates",
+          "reason": "pinned source has no exact locale resource; regional or related translations are not substituted"
+        },
+        {
+          "key": "cardTemplateEditorTitle",
+          "reason": "pinned source has no exact locale resource; regional or related translations are not substituted"
+        }
+      ],
+      "sourceFiles": {}
+    },
+    {
+      "locale": "es_AR",
+      "arb": "app_es_AR.arb",
+      "sourceQualifier": "values-es-rAR",
+      "sourceValues": {
+        "editCardTemplates": "Editar tarjetas",
+        "cardTemplateEditorTitle": "Tipos de tarjeta"
+      },
+      "values": {
+        "editCardTemplates": "Editar tarjetas",
+        "cardTemplateEditorTitle": "Tipos de tarjeta"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-es-rAR/01-core.xml",
+          "sha256": "662dad5e330c7e018aba5bf367087426c00ac69b2c7230ee45932f03f315c3cd"
+        },
+        "17-model-manager.xml": {
+          "path": "values-es-rAR/17-model-manager.xml",
+          "sha256": "7f4c261a7ac9aeef022fa130e678d1e17a7197b8a2bfff8456a849273ed8efeb"
+        }
+      }
+    },
+    {
+      "locale": "es_ES",
+      "arb": "app_es_ES.arb",
+      "sourceQualifier": "values-es-rES",
+      "sourceValues": {
+        "editCardTemplates": "Editar tarjetas",
+        "cardTemplateEditorTitle": "Tipos de tarjeta"
+      },
+      "values": {
+        "editCardTemplates": "Editar tarjetas",
+        "cardTemplateEditorTitle": "Tipos de tarjeta"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-es-rES/01-core.xml",
+          "sha256": "cbf4a9dfdd95557c9266cfffaae0cb72811bae0fd9b0965a540e81b00ddeae79"
+        },
+        "17-model-manager.xml": {
+          "path": "values-es-rES/17-model-manager.xml",
+          "sha256": "3dc9b59c8fea5161dfb22ecf56f082f1d7b5adacfa68d382523473718e98e4fe"
+        }
+      }
+    },
+    {
+      "locale": "et",
+      "arb": "app_et.arb",
+      "sourceQualifier": "values-et",
+      "sourceValues": {
+        "editCardTemplates": "Muuda kaarte",
+        "cardTemplateEditorTitle": "Kaarditüübid"
+      },
+      "values": {
+        "editCardTemplates": "Muuda kaarte",
+        "cardTemplateEditorTitle": "Kaarditüübid"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-et/01-core.xml",
+          "sha256": "e3975f60d7c190c50862d98287b9ac52ba137a13f023b09efb6bd82a373fc151"
+        },
+        "17-model-manager.xml": {
+          "path": "values-et/17-model-manager.xml",
+          "sha256": "a5d7d011fe794f530c5298e89829e2b72d72f7e397416daf30ffbed22a5b35d6"
+        }
+      }
+    },
+    {
+      "locale": "eu",
+      "arb": "app_eu.arb",
+      "sourceQualifier": "values-eu",
+      "sourceValues": {
+        "editCardTemplates": "Edit cards",
+        "cardTemplateEditorTitle": "Txartel motak"
+      },
+      "values": {
+        "cardTemplateEditorTitle": "Txartel motak"
+      },
+      "fallbacks": [
+        {
+          "key": "editCardTemplates",
+          "reason": "pinned resource value is the English fallback"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-eu/01-core.xml",
+          "sha256": "0850b8ade33f9a533793f18ee299d59d4cdaccf840b0dea54bc4c72e7ee743a1"
+        },
+        "17-model-manager.xml": {
+          "path": "values-eu/17-model-manager.xml",
+          "sha256": "85cf6d276ee6310fa693cf79f24801f34c3d7ea98a23c43605de460070938976"
+        }
+      }
+    },
+    {
+      "locale": "fa",
+      "arb": "app_fa.arb",
+      "sourceQualifier": "values-fa",
+      "sourceValues": {
+        "editCardTemplates": "ویرایش کارتها",
+        "cardTemplateEditorTitle": "انواع کارت"
+      },
+      "values": {
+        "editCardTemplates": "ویرایش کارتها",
+        "cardTemplateEditorTitle": "انواع کارت"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-fa/01-core.xml",
+          "sha256": "6ed5669483b57e67eab62d1eab9ba7f1115002420df952b2d926de12df75dcb3"
+        },
+        "17-model-manager.xml": {
+          "path": "values-fa/17-model-manager.xml",
+          "sha256": "9f9fd62d8c24f4bc653bfc5ca95f3197630a87f4e5c860258df2fdf48be14b0e"
+        }
+      }
+    },
+    {
+      "locale": "fi",
+      "arb": "app_fi.arb",
+      "sourceQualifier": "values-fi",
+      "sourceValues": {
+        "editCardTemplates": "Muokkaa kortteja",
+        "cardTemplateEditorTitle": "Korttityyppi"
+      },
+      "values": {
+        "editCardTemplates": "Muokkaa kortteja",
+        "cardTemplateEditorTitle": "Korttityyppi"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-fi/01-core.xml",
+          "sha256": "55bf41e2397aae640a5cf7a7e2ba9a9e2f1f6cb95ce45674fb2cb1b48d68b49c"
+        },
+        "17-model-manager.xml": {
+          "path": "values-fi/17-model-manager.xml",
+          "sha256": "41e92a0417e7f5713ce532b4e6601761f88478481d2bef37176785c1848a8820"
+        }
+      }
+    },
+    {
+      "locale": "fil",
+      "arb": "app_fil.arb",
+      "sourceQualifier": "values-fil",
+      "sourceValues": {
+        "editCardTemplates": "I-edit ang mga card",
+        "cardTemplateEditorTitle": "Uri ng mga kard"
+      },
+      "values": {
+        "editCardTemplates": "I-edit ang mga card",
+        "cardTemplateEditorTitle": "Uri ng mga kard"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-fil/01-core.xml",
+          "sha256": "26ef5044444410266747831181ea5166b26d9139de5c50ebf469d9ec3db950e5"
+        },
+        "17-model-manager.xml": {
+          "path": "values-fil/17-model-manager.xml",
+          "sha256": "062272251b27edcbdf64929786613e9b87309958cef6b750faec65e71ed50807"
+        }
+      }
+    },
+    {
+      "locale": "fr",
+      "arb": "app_fr.arb",
+      "sourceQualifier": "values-fr",
+      "sourceValues": {
+        "editCardTemplates": "Modifier les cartes",
+        "cardTemplateEditorTitle": "Types de cartes"
+      },
+      "values": {
+        "editCardTemplates": "Modifier les cartes",
+        "cardTemplateEditorTitle": "Types de cartes"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-fr/01-core.xml",
+          "sha256": "613c7a3d59905321057bc0ac4499afb129a1680564b3b9c96911fa53bc60b70f"
+        },
+        "17-model-manager.xml": {
+          "path": "values-fr/17-model-manager.xml",
+          "sha256": "51c1f64333c74a8c70f7c8368627b124608d1a32046b8894a5ef74ca32da6c0e"
+        }
+      }
+    },
+    {
+      "locale": "fy",
+      "arb": "app_fy.arb",
+      "sourceQualifier": "values-fy",
+      "sourceValues": {
+        "editCardTemplates": "Edit cards",
+        "cardTemplateEditorTitle": "Card types"
+      },
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "editCardTemplates",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "cardTemplateEditorTitle",
+          "reason": "pinned resource value is the English fallback"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-fy/01-core.xml",
+          "sha256": "abd50748da2cf0c7f8ff0bd900a9e4a766743a61741f693ecd9c1ff99d6a98fc"
+        },
+        "17-model-manager.xml": {
+          "path": "values-fy/17-model-manager.xml",
+          "sha256": "dd5a7cf5d6e299c6ce4dcb2f9f730b55da0d857fa48c504e273430601b4a63bd"
+        }
+      }
+    },
+    {
+      "locale": "ga",
+      "arb": "app_ga.arb",
+      "sourceQualifier": "values-ga",
+      "sourceValues": {
+        "editCardTemplates": "Edit cards",
+        "cardTemplateEditorTitle": "Card types"
+      },
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "editCardTemplates",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "cardTemplateEditorTitle",
+          "reason": "pinned resource value is the English fallback"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ga/01-core.xml",
+          "sha256": "13d10e52482986fffec00770c0d0beaa60a7c1b8987b562c313a4666c05681b0"
+        },
+        "17-model-manager.xml": {
+          "path": "values-ga/17-model-manager.xml",
+          "sha256": "b7a18931535e496970b6a0e6b274d305a430c413d700b4f941090d9e3392d065"
+        }
+      }
+    },
+    {
+      "locale": "gl",
+      "arb": "app_gl.arb",
+      "sourceQualifier": "values-gl",
+      "sourceValues": {
+        "editCardTemplates": "Editar tarxetas",
+        "cardTemplateEditorTitle": "Tipos de tarxetas"
+      },
+      "values": {
+        "editCardTemplates": "Editar tarxetas",
+        "cardTemplateEditorTitle": "Tipos de tarxetas"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-gl/01-core.xml",
+          "sha256": "6fda7ae01f41a60db15b47a147b47f9868143afd5f830bfa7a26625874181b9b"
+        },
+        "17-model-manager.xml": {
+          "path": "values-gl/17-model-manager.xml",
+          "sha256": "a717c8ebda9c460a89651551101fe491e1cdc0b41a29b6100611e5dec5fb1073"
+        }
+      }
+    },
+    {
+      "locale": "got",
+      "arb": "app_got.arb",
+      "sourceQualifier": "values-got",
+      "sourceValues": {
+        "editCardTemplates": "𐌺𐌰𐍂𐍄𐍉𐍃 𐌹𐌽𐌼𐌰𐌹𐌳𐌾𐌰𐌽",
+        "cardTemplateEditorTitle": "𐌺𐌰𐍂𐍄𐌰𐌷𐌰𐌹𐌳𐌾𐌿𐍃"
+      },
+      "values": {
+        "editCardTemplates": "𐌺𐌰𐍂𐍄𐍉𐍃 𐌹𐌽𐌼𐌰𐌹𐌳𐌾𐌰𐌽",
+        "cardTemplateEditorTitle": "𐌺𐌰𐍂𐍄𐌰𐌷𐌰𐌹𐌳𐌾𐌿𐍃"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-got/01-core.xml",
+          "sha256": "39d200be12ef4aa9a835dfc164801aafc2beb42f4253603435ad45f1bcd87a69"
+        },
+        "17-model-manager.xml": {
+          "path": "values-got/17-model-manager.xml",
+          "sha256": "df6d80c78d3b32498bbba40cec91f8afb177fa6be2c6dc397c11806abdec27ce"
+        }
+      }
+    },
+    {
+      "locale": "gu",
+      "arb": "app_gu.arb",
+      "sourceQualifier": "values-gu",
+      "sourceValues": {
+        "editCardTemplates": "કાર્ડ સંપાદિત કરો",
+        "cardTemplateEditorTitle": "કાર્ડ પ્રકારો"
+      },
+      "values": {
+        "editCardTemplates": "કાર્ડ સંપાદિત કરો",
+        "cardTemplateEditorTitle": "કાર્ડ પ્રકારો"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-gu/01-core.xml",
+          "sha256": "3c092bc970881ed28e2bb97882034c456afc0ecf35f56c8e58d023c2b7c2a209"
+        },
+        "17-model-manager.xml": {
+          "path": "values-gu/17-model-manager.xml",
+          "sha256": "4d11e7ead659c7ee662d877b6178c30c1ddfac3d0d87272310a5d02e09361135"
+        }
+      }
+    },
+    {
+      "locale": "he",
+      "arb": "app_he.arb",
+      "sourceQualifier": "values-iw",
+      "sourceValues": {
+        "editCardTemplates": "עריכת קלפים",
+        "cardTemplateEditorTitle": "סוגי כרטיסים"
+      },
+      "values": {
+        "editCardTemplates": "עריכת קלפים",
+        "cardTemplateEditorTitle": "סוגי כרטיסים"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-iw/01-core.xml",
+          "sha256": "d0e9aa5e5025c436c399db969b8a52a5b09d8563a8c5ff0c874676170cc445b6"
+        },
+        "17-model-manager.xml": {
+          "path": "values-iw/17-model-manager.xml",
+          "sha256": "e557ee77e7f49cc9fe40c20d8bd6092b3a1b7e1849fc6f2d10e91baf6cbd6a6b"
+        }
+      }
+    },
+    {
+      "locale": "hi",
+      "arb": "app_hi.arb",
+      "sourceQualifier": "values-hi",
+      "sourceValues": {
+        "editCardTemplates": "पत्ते संपादित करें",
+        "cardTemplateEditorTitle": "कार्ड के प्रकार"
+      },
+      "values": {
+        "editCardTemplates": "पत्ते संपादित करें",
+        "cardTemplateEditorTitle": "कार्ड के प्रकार"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-hi/01-core.xml",
+          "sha256": "18e001bc53df60bfc5d7163a0bea98b95751d86b9b37c2f810343a94de79033d"
+        },
+        "17-model-manager.xml": {
+          "path": "values-hi/17-model-manager.xml",
+          "sha256": "32740bf8dedf0adaba86c73bdff557f8e9de8eebc1e496e16e881acafda36556"
+        }
+      }
+    },
+    {
+      "locale": "hr",
+      "arb": "app_hr.arb",
+      "sourceQualifier": "values-hr",
+      "sourceValues": {
+        "editCardTemplates": "Uredi kartice",
+        "cardTemplateEditorTitle": "Vrste kartica"
+      },
+      "values": {
+        "editCardTemplates": "Uredi kartice",
+        "cardTemplateEditorTitle": "Vrste kartica"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-hr/01-core.xml",
+          "sha256": "6aa3936e430b359363a345e77a58aebeb191c177690fec53aaf4890ff3b76c40"
+        },
+        "17-model-manager.xml": {
+          "path": "values-hr/17-model-manager.xml",
+          "sha256": "971038df77c74a5de9b02992cb2b5063f9552335243527e222b65017c076f485"
+        }
+      }
+    },
+    {
+      "locale": "hu",
+      "arb": "app_hu.arb",
+      "sourceQualifier": "values-hu",
+      "sourceValues": {
+        "editCardTemplates": "Kártya szerkesztése",
+        "cardTemplateEditorTitle": "Kártyatípusok"
+      },
+      "values": {
+        "editCardTemplates": "Kártya szerkesztése",
+        "cardTemplateEditorTitle": "Kártyatípusok"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-hu/01-core.xml",
+          "sha256": "0cb12a540ffea396b2cdd458e04efc22ab446767a60469653310a1290ca385db"
+        },
+        "17-model-manager.xml": {
+          "path": "values-hu/17-model-manager.xml",
+          "sha256": "1e6c4be1784370f37c5c8a005027de5cabae7a7d99c8969b945c68b510489334"
+        }
+      }
+    },
+    {
+      "locale": "hy",
+      "arb": "app_hy.arb",
+      "sourceQualifier": "values-hy",
+      "sourceValues": {
+        "editCardTemplates": "Խմբագրել քարտերը",
+        "cardTemplateEditorTitle": "Քարտերի տեսակներ"
+      },
+      "values": {
+        "editCardTemplates": "Խմբագրել քարտերը",
+        "cardTemplateEditorTitle": "Քարտերի տեսակներ"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-hy/01-core.xml",
+          "sha256": "31b52dcba3e51b55f6300aca926f6a3790344e30bc4ca4d2608ba691b511ecd1"
+        },
+        "17-model-manager.xml": {
+          "path": "values-hy/17-model-manager.xml",
+          "sha256": "0222f8fe445ffe1cc56b9952f856504d85b0bdf9f3e9fc8b4033310296ccc806"
+        }
+      }
+    },
+    {
+      "locale": "id",
+      "arb": "app_id.arb",
+      "sourceQualifier": "values-ind",
+      "sourceValues": {
+        "editCardTemplates": "Edit kartu",
+        "cardTemplateEditorTitle": "Tipe kartu"
+      },
+      "values": {
+        "editCardTemplates": "Edit kartu",
+        "cardTemplateEditorTitle": "Tipe kartu"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ind/01-core.xml",
+          "sha256": "fee2b111c981bfc2adf35038f54105fbcf6500e51f7e3c4dc4c7eab58590aa5d"
+        },
+        "17-model-manager.xml": {
+          "path": "values-ind/17-model-manager.xml",
+          "sha256": "9dc75ff3fb74730b4971560730c68ccecc48e257d1c6a5ca85d5523785f0cad4"
+        }
+      }
+    },
+    {
+      "locale": "it",
+      "arb": "app_it.arb",
+      "sourceQualifier": "values-it",
+      "sourceValues": {
+        "editCardTemplates": "Modifica le carte",
+        "cardTemplateEditorTitle": "Tipi di carte"
+      },
+      "values": {
+        "editCardTemplates": "Modifica le carte",
+        "cardTemplateEditorTitle": "Tipi di carte"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-it/01-core.xml",
+          "sha256": "730dcd262285cda57a4aedc1fb6590351ffe42c89432b0c1f7c063baaa348429"
+        },
+        "17-model-manager.xml": {
+          "path": "values-it/17-model-manager.xml",
+          "sha256": "e8a8202c33fb9f478fb006e376f404ce47d8e946052a236287ab472b7c170641"
+        }
+      }
+    },
+    {
+      "locale": "ja",
+      "arb": "app_ja.arb",
+      "sourceQualifier": "values-ja",
+      "sourceValues": {
+        "editCardTemplates": "カードを編集",
+        "cardTemplateEditorTitle": "カードタイプ"
+      },
+      "values": {
+        "editCardTemplates": "カードを編集",
+        "cardTemplateEditorTitle": "カードタイプ"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ja/01-core.xml",
+          "sha256": "66fa3819e4d43b14a144e57f052b8f5732abf5551af11f1c0e28a9a3c118abd4"
+        },
+        "17-model-manager.xml": {
+          "path": "values-ja/17-model-manager.xml",
+          "sha256": "f29aacd73520f5fce9f9bbdf1f83008ea3efb9fc6da3ba0b4c43fa5da7a3a2d2"
+        }
+      }
+    },
+    {
+      "locale": "ka",
+      "arb": "app_ka.arb",
+      "sourceQualifier": "values-ka",
+      "sourceValues": {
+        "editCardTemplates": "ბარათების რედაქტირება",
+        "cardTemplateEditorTitle": "ბარათის ტიპები"
+      },
+      "values": {
+        "editCardTemplates": "ბარათების რედაქტირება",
+        "cardTemplateEditorTitle": "ბარათის ტიპები"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ka/01-core.xml",
+          "sha256": "bf71cab1519bb41c3f371deb2e329f044dd8d13a7fc995715406da60e246cbdf"
+        },
+        "17-model-manager.xml": {
+          "path": "values-ka/17-model-manager.xml",
+          "sha256": "90fd93519135752cf4353e2b7d8fdf7f48a0f2708667aa036bc2735637a2318e"
+        }
+      }
+    },
+    {
+      "locale": "kk",
+      "arb": "app_kk.arb",
+      "sourceQualifier": "values-kk",
+      "sourceValues": {
+        "editCardTemplates": "Edit cards",
+        "cardTemplateEditorTitle": "Card types"
+      },
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "editCardTemplates",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "cardTemplateEditorTitle",
+          "reason": "pinned resource value is the English fallback"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-kk/01-core.xml",
+          "sha256": "3cbf2efa3dcd59a352cdee79a580f846bf70719ef47dc0bb3bbbd6c5b6e90f3d"
+        },
+        "17-model-manager.xml": {
+          "path": "values-kk/17-model-manager.xml",
+          "sha256": "dd5a7cf5d6e299c6ce4dcb2f9f730b55da0d857fa48c504e273430601b4a63bd"
+        }
+      }
+    },
+    {
+      "locale": "km",
+      "arb": "app_km.arb",
+      "sourceQualifier": "values-km",
+      "sourceValues": {
+        "editCardTemplates": "Edit cards",
+        "cardTemplateEditorTitle": "ប្រភេទកាត"
+      },
+      "values": {
+        "cardTemplateEditorTitle": "ប្រភេទកាត"
+      },
+      "fallbacks": [
+        {
+          "key": "editCardTemplates",
+          "reason": "pinned resource value is the English fallback"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-km/01-core.xml",
+          "sha256": "821878c4e00c579b85316b2acbf4ec31c87ca2ed97c2e12d698319c4f490e8cb"
+        },
+        "17-model-manager.xml": {
+          "path": "values-km/17-model-manager.xml",
+          "sha256": "47c820401b772def20da8081258e05119997d88bf4d8d9536e2d10a41675aba9"
+        }
+      }
+    },
+    {
+      "locale": "kn",
+      "arb": "app_kn.arb",
+      "sourceQualifier": "values-kn",
+      "sourceValues": {
+        "editCardTemplates": "ಕಾರ್ಡ್‌ಗಳನ್ನು ಸಂಪಾದಿಸಿ",
+        "cardTemplateEditorTitle": "ಕಾರ್ಡ್ ಪ್ರಕಾರಗಳು"
+      },
+      "values": {
+        "editCardTemplates": "ಕಾರ್ಡ್‌ಗಳನ್ನು ಸಂಪಾದಿಸಿ",
+        "cardTemplateEditorTitle": "ಕಾರ್ಡ್ ಪ್ರಕಾರಗಳು"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-kn/01-core.xml",
+          "sha256": "3a568aae1f35378f3d2570c00599acbc32173bd27134db46943b781a42a99a75"
+        },
+        "17-model-manager.xml": {
+          "path": "values-kn/17-model-manager.xml",
+          "sha256": "2e7c7476adbd6deecde57c5d796d5602284f5b50379a2f994bf0f09784bea64a"
+        }
+      }
+    },
+    {
+      "locale": "ko",
+      "arb": "app_ko.arb",
+      "sourceQualifier": "values-ko",
+      "sourceValues": {
+        "editCardTemplates": "카드 편집",
+        "cardTemplateEditorTitle": "카드 유형"
+      },
+      "values": {
+        "editCardTemplates": "카드 편집",
+        "cardTemplateEditorTitle": "카드 유형"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ko/01-core.xml",
+          "sha256": "95aa64233fcb9c8b63eba94cbfb5084e4c53c392d904837d8fb05faaf2efae0c"
+        },
+        "17-model-manager.xml": {
+          "path": "values-ko/17-model-manager.xml",
+          "sha256": "0d423fb0593f2f170ad107d9b9932bf300c8c775e64405e17a20fb06f226ff22"
+        }
+      }
+    },
+    {
+      "locale": "ku",
+      "arb": "app_ku.arb",
+      "sourceQualifier": "values-ku",
+      "sourceValues": {
+        "editCardTemplates": "دەستکاریکردنی کارتەکان",
+        "cardTemplateEditorTitle": "جۆرەکانی کارت"
+      },
+      "values": {
+        "editCardTemplates": "دەستکاریکردنی کارتەکان",
+        "cardTemplateEditorTitle": "جۆرەکانی کارت"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ku/01-core.xml",
+          "sha256": "24873b42c43c28e1781d6ec59522dedff485bcce155242d804900d11a38cc16c"
+        },
+        "17-model-manager.xml": {
+          "path": "values-ku/17-model-manager.xml",
+          "sha256": "f5152350c18252e72254a0f885778df6e46c5f6c379e1283fdd7f53ec5fbcba2"
+        }
+      }
+    },
+    {
+      "locale": "ky",
+      "arb": "app_ky.arb",
+      "sourceQualifier": "values-ky",
+      "sourceValues": {
+        "editCardTemplates": "Edit cards",
+        "cardTemplateEditorTitle": "Card types"
+      },
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "editCardTemplates",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "cardTemplateEditorTitle",
+          "reason": "pinned resource value is the English fallback"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ky/01-core.xml",
+          "sha256": "a03ddd726432207529bfc8eb9fcb15a1884a757f7a38b5234f8fdfc17dc98c5f"
+        },
+        "17-model-manager.xml": {
+          "path": "values-ky/17-model-manager.xml",
+          "sha256": "dd5a7cf5d6e299c6ce4dcb2f9f730b55da0d857fa48c504e273430601b4a63bd"
+        }
+      }
+    },
+    {
+      "locale": "lt",
+      "arb": "app_lt.arb",
+      "sourceQualifier": "values-lt",
+      "sourceValues": {
+        "editCardTemplates": "Redaguoti korteles",
+        "cardTemplateEditorTitle": "Kortelių tipai"
+      },
+      "values": {
+        "editCardTemplates": "Redaguoti korteles",
+        "cardTemplateEditorTitle": "Kortelių tipai"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-lt/01-core.xml",
+          "sha256": "a3bfbd9480d9123f5543a833754ab7b76757be8aa7d7892ec6e919f843f01e9e"
+        },
+        "17-model-manager.xml": {
+          "path": "values-lt/17-model-manager.xml",
+          "sha256": "537337302327d254e184fcb176e4d2781f664dab88a09732893a59eec5eb5fed"
+        }
+      }
+    },
+    {
+      "locale": "lv",
+      "arb": "app_lv.arb",
+      "sourceQualifier": "values-lv",
+      "sourceValues": {
+        "editCardTemplates": "Labot kartītes",
+        "cardTemplateEditorTitle": "Kartīšu veidi"
+      },
+      "values": {
+        "editCardTemplates": "Labot kartītes",
+        "cardTemplateEditorTitle": "Kartīšu veidi"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-lv/01-core.xml",
+          "sha256": "751e2233bafd452a2e6467ec65d424c840e471acf6872eeb9821ced603f221c7"
+        },
+        "17-model-manager.xml": {
+          "path": "values-lv/17-model-manager.xml",
+          "sha256": "f17328b8af8f7177048a58bf24932829c456b7012feafe41b077d5332220b533"
+        }
+      }
+    },
+    {
+      "locale": "mk",
+      "arb": "app_mk.arb",
+      "sourceQualifier": "values-mk",
+      "sourceValues": {
+        "editCardTemplates": "Edit cards",
+        "cardTemplateEditorTitle": "Типови на картички"
+      },
+      "values": {
+        "cardTemplateEditorTitle": "Типови на картички"
+      },
+      "fallbacks": [
+        {
+          "key": "editCardTemplates",
+          "reason": "pinned resource value is the English fallback"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-mk/01-core.xml",
+          "sha256": "43ab339a95fba4c0323b3a875e8b38c4a8567434d156ae6811bd63ce64176cc7"
+        },
+        "17-model-manager.xml": {
+          "path": "values-mk/17-model-manager.xml",
+          "sha256": "a1b21eff025785accb4934b8426b8105a32216cf3596cb4a1e0b6ce94e2b795b"
+        }
+      }
+    },
+    {
+      "locale": "ml",
+      "arb": "app_ml.arb",
+      "sourceQualifier": "values-ml",
+      "sourceValues": {
+        "editCardTemplates": "കാർഡുകൾ എഡിറ്റ് ചെയ്യുക",
+        "cardTemplateEditorTitle": "കാർഡ് തരങ്ങൾ"
+      },
+      "values": {
+        "editCardTemplates": "കാർഡുകൾ എഡിറ്റ് ചെയ്യുക",
+        "cardTemplateEditorTitle": "കാർഡ് തരങ്ങൾ"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ml/01-core.xml",
+          "sha256": "fa8154aa79fddaa5860570b80a37d22c5a51ce5968f40cce3ae8991b1d65bf04"
+        },
+        "17-model-manager.xml": {
+          "path": "values-ml/17-model-manager.xml",
+          "sha256": "0b86a353783e0b8adb758ca06b8d30b04d4fc5e1fda3575d0f0c713a0731a048"
+        }
+      }
+    },
+    {
+      "locale": "mn",
+      "arb": "app_mn.arb",
+      "sourceQualifier": "values-mn",
+      "sourceValues": {
+        "editCardTemplates": "Edit cards",
+        "cardTemplateEditorTitle": "Картын төрлүүд"
+      },
+      "values": {
+        "cardTemplateEditorTitle": "Картын төрлүүд"
+      },
+      "fallbacks": [
+        {
+          "key": "editCardTemplates",
+          "reason": "pinned resource value is the English fallback"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-mn/01-core.xml",
+          "sha256": "d3a7b006e9a68e2167c7466afdbac75c0b29778e8eefdf951b9f2fe65057473d"
+        },
+        "17-model-manager.xml": {
+          "path": "values-mn/17-model-manager.xml",
+          "sha256": "dd5a7cf5d6e299c6ce4dcb2f9f730b55da0d857fa48c504e273430601b4a63bd"
+        }
+      }
+    },
+    {
+      "locale": "mr",
+      "arb": "app_mr.arb",
+      "sourceQualifier": "values-mr",
+      "sourceValues": {
+        "editCardTemplates": "कार्ड संपादित करा",
+        "cardTemplateEditorTitle": "कार्ड प्रकार"
+      },
+      "values": {
+        "editCardTemplates": "कार्ड संपादित करा",
+        "cardTemplateEditorTitle": "कार्ड प्रकार"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-mr/01-core.xml",
+          "sha256": "87c52b2ebded6e1335e991f77bc584fa450c2d7e3e960431490076f8f80d00ea"
+        },
+        "17-model-manager.xml": {
+          "path": "values-mr/17-model-manager.xml",
+          "sha256": "ac20b34e601a2f0cfacd288c79619aead4ee2c3108bdb3a10ee11b84dd5bcfc3"
+        }
+      }
+    },
+    {
+      "locale": "ms",
+      "arb": "app_ms.arb",
+      "sourceQualifier": "values-ms",
+      "sourceValues": {
+        "editCardTemplates": "Sunting kad",
+        "cardTemplateEditorTitle": "Jenis kad"
+      },
+      "values": {
+        "editCardTemplates": "Sunting kad",
+        "cardTemplateEditorTitle": "Jenis kad"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ms/01-core.xml",
+          "sha256": "cb070ad2912727b4db04fc7f76c5adda14284732afa7bfead9142b50d12353b1"
+        },
+        "17-model-manager.xml": {
+          "path": "values-ms/17-model-manager.xml",
+          "sha256": "4ca02c69abb19450aee3f1daa50e335d314aebe6e0933c23d91953282c90e2cf"
+        }
+      }
+    },
+    {
+      "locale": "my",
+      "arb": "app_my.arb",
+      "sourceQualifier": "values-my",
+      "sourceValues": {
+        "editCardTemplates": "Edit cards",
+        "cardTemplateEditorTitle": "Card types"
+      },
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "editCardTemplates",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "cardTemplateEditorTitle",
+          "reason": "pinned resource value is the English fallback"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-my/01-core.xml",
+          "sha256": "dce2f4495b5fb349ad57de9596b35ec06675c52b1f0fa5b2a903b44d70b5ae76"
+        },
+        "17-model-manager.xml": {
+          "path": "values-my/17-model-manager.xml",
+          "sha256": "47c820401b772def20da8081258e05119997d88bf4d8d9536e2d10a41675aba9"
+        }
+      }
+    },
+    {
+      "locale": "nl",
+      "arb": "app_nl.arb",
+      "sourceQualifier": "values-nl",
+      "sourceValues": {
+        "editCardTemplates": "Bewerk kaarten",
+        "cardTemplateEditorTitle": "Kaarttypes"
+      },
+      "values": {
+        "editCardTemplates": "Bewerk kaarten",
+        "cardTemplateEditorTitle": "Kaarttypes"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-nl/01-core.xml",
+          "sha256": "6bf4275b2f6f7aeb9df997a7dfcf144ec1b4515067c063bd2cba511c13fe3460"
+        },
+        "17-model-manager.xml": {
+          "path": "values-nl/17-model-manager.xml",
+          "sha256": "f958d389161a0f2ebd8a2c682c12051b309bf4f703b9a063525de783d3084d59"
+        }
+      }
+    },
+    {
+      "locale": "nn",
+      "arb": "app_nn.arb",
+      "sourceQualifier": "values-nn",
+      "sourceValues": {
+        "editCardTemplates": "Rediger kort",
+        "cardTemplateEditorTitle": "Kortslag"
+      },
+      "values": {
+        "editCardTemplates": "Rediger kort",
+        "cardTemplateEditorTitle": "Kortslag"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-nn/01-core.xml",
+          "sha256": "289671e2fa3fea5eca78e0b4c7691e36ea361f03c3de872742ba0e00eaf0cf48"
+        },
+        "17-model-manager.xml": {
+          "path": "values-nn/17-model-manager.xml",
+          "sha256": "21b3ed1fc507538c681f21828d951a22ad7af782c452c3c1ded97dbc80904d9a"
+        }
+      }
+    },
+    {
+      "locale": "no",
+      "arb": "app_no.arb",
+      "sourceQualifier": "values-no",
+      "sourceValues": {
+        "editCardTemplates": "Rediger kort",
+        "cardTemplateEditorTitle": "Korttyper"
+      },
+      "values": {
+        "editCardTemplates": "Rediger kort",
+        "cardTemplateEditorTitle": "Korttyper"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-no/01-core.xml",
+          "sha256": "7b3de3605147edf6abc0f854d950dab783e855fa15d5929bf3c7cb6309811386"
+        },
+        "17-model-manager.xml": {
+          "path": "values-no/17-model-manager.xml",
+          "sha256": "c73f88e508139ce4eae0ade67ff834116227302af94a199a6d9fa0d1b0f955cc"
+        }
+      }
+    },
+    {
+      "locale": "or",
+      "arb": "app_or.arb",
+      "sourceQualifier": "values-or",
+      "sourceValues": {
+        "editCardTemplates": "ପତ୍ରଗୁଡ଼ିକୁ ସମ୍ପାଦନ କରନ୍ତୁ",
+        "cardTemplateEditorTitle": "ପତ୍ର ପ୍ରକାର"
+      },
+      "values": {
+        "editCardTemplates": "ପତ୍ରଗୁଡ଼ିକୁ ସମ୍ପାଦନ କରନ୍ତୁ",
+        "cardTemplateEditorTitle": "ପତ୍ର ପ୍ରକାର"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-or/01-core.xml",
+          "sha256": "d299c951b7a6926a4f286302d3c84757cdf775ead247c79a02acb1b82cef533d"
+        },
+        "17-model-manager.xml": {
+          "path": "values-or/17-model-manager.xml",
+          "sha256": "aba05b40e2fb04b48a3fa805a853200dc8b2fa606551cebf63040f44aaf09897"
+        }
+      }
+    },
+    {
+      "locale": "pa",
+      "arb": "app_pa.arb",
+      "sourceQualifier": "values-pa",
+      "sourceValues": {
+        "editCardTemplates": "ਕਾਰਡ ਨੂੰ ਸੋਧੋ",
+        "cardTemplateEditorTitle": "ਕਾਰਡ ਦੀਆਂ ਕਿਸਮਾਂ"
+      },
+      "values": {
+        "editCardTemplates": "ਕਾਰਡ ਨੂੰ ਸੋਧੋ",
+        "cardTemplateEditorTitle": "ਕਾਰਡ ਦੀਆਂ ਕਿਸਮਾਂ"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-pa/01-core.xml",
+          "sha256": "d6340e6211ab9aa0905975e39b4ba1588c7f57f8a43871398166729b8468f859"
+        },
+        "17-model-manager.xml": {
+          "path": "values-pa/17-model-manager.xml",
+          "sha256": "73957f759ef7eb5c6abe8b3732d4f86d813d0ef0cd0956771d1324a2d4507864"
+        }
+      }
+    },
+    {
+      "locale": "pl",
+      "arb": "app_pl.arb",
+      "sourceQualifier": "values-pl",
+      "sourceValues": {
+        "editCardTemplates": "Edytuj karty",
+        "cardTemplateEditorTitle": "Typ karty"
+      },
+      "values": {
+        "editCardTemplates": "Edytuj karty",
+        "cardTemplateEditorTitle": "Typ karty"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-pl/01-core.xml",
+          "sha256": "c1d8f2fd60d39d5870f16ce0ad0a84db9df68ae587eb335565603c3d407cac39"
+        },
+        "17-model-manager.xml": {
+          "path": "values-pl/17-model-manager.xml",
+          "sha256": "238b740c71e2f261a21c14854fe05c78cb3410da59c581ac92e671fa09027c44"
+        }
+      }
+    },
+    {
+      "locale": "pt",
+      "arb": "app_pt.arb",
+      "sourceQualifier": null,
+      "sourceValues": {},
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "editCardTemplates",
+          "reason": "pinned source has no exact locale resource; regional or related translations are not substituted"
+        },
+        {
+          "key": "cardTemplateEditorTitle",
+          "reason": "pinned source has no exact locale resource; regional or related translations are not substituted"
+        }
+      ],
+      "sourceFiles": {}
+    },
+    {
+      "locale": "pt_BR",
+      "arb": "app_pt_BR.arb",
+      "sourceQualifier": "values-pt-rBR",
+      "sourceValues": {
+        "editCardTemplates": "Editar cartões",
+        "cardTemplateEditorTitle": "Tipos de cartões"
+      },
+      "values": {
+        "editCardTemplates": "Editar cartões",
+        "cardTemplateEditorTitle": "Tipos de cartões"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-pt-rBR/01-core.xml",
+          "sha256": "0c5e95656655ab416b588bd51260afe128199bafd134effecc44b67ddcc2d829"
+        },
+        "17-model-manager.xml": {
+          "path": "values-pt-rBR/17-model-manager.xml",
+          "sha256": "4d21f64954af1b89d5fef449c22c470352ba5df7fca60854fa8e3cdbfcb06831"
+        }
+      }
+    },
+    {
+      "locale": "pt_PT",
+      "arb": "app_pt_PT.arb",
+      "sourceQualifier": "values-pt-rPT",
+      "sourceValues": {
+        "editCardTemplates": "Editar fichas",
+        "cardTemplateEditorTitle": "Tipos de ficha"
+      },
+      "values": {
+        "editCardTemplates": "Editar fichas",
+        "cardTemplateEditorTitle": "Tipos de ficha"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-pt-rPT/01-core.xml",
+          "sha256": "9ee6d72e1b5e698f25457b04a15b0a1412ba945620911a6a58ca8075499ccb9e"
+        },
+        "17-model-manager.xml": {
+          "path": "values-pt-rPT/17-model-manager.xml",
+          "sha256": "962bb623d533f8dfeffbe7fd3264ee4e7712c92597022520673b1098f1553d6d"
+        }
+      }
+    },
+    {
+      "locale": "ro",
+      "arb": "app_ro.arb",
+      "sourceQualifier": "values-ro",
+      "sourceValues": {
+        "editCardTemplates": "Edit cards",
+        "cardTemplateEditorTitle": "Tipuri de cartonașe"
+      },
+      "values": {
+        "cardTemplateEditorTitle": "Tipuri de cartonașe"
+      },
+      "fallbacks": [
+        {
+          "key": "editCardTemplates",
+          "reason": "pinned resource value is the English fallback"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ro/01-core.xml",
+          "sha256": "90ca3124412d9664a0618b64c242bd16d142460d9cc8387070c0529b9404778e"
+        },
+        "17-model-manager.xml": {
+          "path": "values-ro/17-model-manager.xml",
+          "sha256": "4ffc76141dd6b350a676b6579aa877bd6df55c1cf0913f75ca1a42e23d0105cb"
+        }
+      }
+    },
+    {
+      "locale": "ru",
+      "arb": "app_ru.arb",
+      "sourceQualifier": "values-ru",
+      "sourceValues": {
+        "editCardTemplates": "Править карточки",
+        "cardTemplateEditorTitle": "Типы карточек"
+      },
+      "values": {
+        "editCardTemplates": "Править карточки",
+        "cardTemplateEditorTitle": "Типы карточек"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ru/01-core.xml",
+          "sha256": "9622a8c4629a32d826404829c444717842e487b41283a614c1abc197341f6f30"
+        },
+        "17-model-manager.xml": {
+          "path": "values-ru/17-model-manager.xml",
+          "sha256": "cdc41db5b1def838e64966e3daa251e18e26ab99f65cb866e1aef321f56177d8"
+        }
+      }
+    },
+    {
+      "locale": "sat",
+      "arb": "app_sat.arb",
+      "sourceQualifier": "values-sat",
+      "sourceValues": {
+        "editCardTemplates": "ᱠᱟᱰ ᱠᱚ ᱥᱟᱯᱰᱟᱣ",
+        "cardTemplateEditorTitle": "ᱠᱟᱰ ᱨᱮᱭᱟᱜ ᱯᱨᱚᱠᱟᱨ"
+      },
+      "values": {
+        "editCardTemplates": "ᱠᱟᱰ ᱠᱚ ᱥᱟᱯᱰᱟᱣ",
+        "cardTemplateEditorTitle": "ᱠᱟᱰ ᱨᱮᱭᱟᱜ ᱯᱨᱚᱠᱟᱨ"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-sat/01-core.xml",
+          "sha256": "6d3486547a78ef96dd16d013a467d1b0d00b72b2628750525657bbf0fdc4c0b1"
+        },
+        "17-model-manager.xml": {
+          "path": "values-sat/17-model-manager.xml",
+          "sha256": "adc4e0f137fbc9f8361aa19b49ac0fbe993d0ced613f9994db00af4737a38103"
+        }
+      }
+    },
+    {
+      "locale": "sc",
+      "arb": "app_sc.arb",
+      "sourceQualifier": "values-sc",
+      "sourceValues": {
+        "editCardTemplates": "Modìfica sas cartas",
+        "cardTemplateEditorTitle": "Castas de cartas"
+      },
+      "values": {
+        "editCardTemplates": "Modìfica sas cartas",
+        "cardTemplateEditorTitle": "Castas de cartas"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-sc/01-core.xml",
+          "sha256": "eca7cb02136a96f240987f373ffda88e6db7d500c659e681f5566edfe45477a9"
+        },
+        "17-model-manager.xml": {
+          "path": "values-sc/17-model-manager.xml",
+          "sha256": "5e9fad59ad66aff6cb790abd7b648012334979da78836cf445b5405e4b2ad2b8"
+        }
+      }
+    },
+    {
+      "locale": "sk",
+      "arb": "app_sk.arb",
+      "sourceQualifier": "values-sk",
+      "sourceValues": {
+        "editCardTemplates": "Upraviť kartičky",
+        "cardTemplateEditorTitle": "Typy kartičiek"
+      },
+      "values": {
+        "editCardTemplates": "Upraviť kartičky",
+        "cardTemplateEditorTitle": "Typy kartičiek"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-sk/01-core.xml",
+          "sha256": "22c6d1c1b285454c36bd7a9d9ef3886097a532f1945905622fb5774870059a16"
+        },
+        "17-model-manager.xml": {
+          "path": "values-sk/17-model-manager.xml",
+          "sha256": "7597de3daf71b1a498eab3611f1adf83ae00fd44bd34899f915ea058553c197e"
+        }
+      }
+    },
+    {
+      "locale": "sl",
+      "arb": "app_sl.arb",
+      "sourceQualifier": "values-sl",
+      "sourceValues": {
+        "editCardTemplates": "Uredi kartice",
+        "cardTemplateEditorTitle": "Vrste kartice"
+      },
+      "values": {
+        "editCardTemplates": "Uredi kartice",
+        "cardTemplateEditorTitle": "Vrste kartice"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-sl/01-core.xml",
+          "sha256": "f9b93eeece056142bca242dfa3ae0e0ea8a3970d2516293a0cf719a700854f1c"
+        },
+        "17-model-manager.xml": {
+          "path": "values-sl/17-model-manager.xml",
+          "sha256": "ecf22887aea2f8a4c54e91915929e219505f86334dee341408136d1ae637891c"
+        }
+      }
+    },
+    {
+      "locale": "sq",
+      "arb": "app_sq.arb",
+      "sourceQualifier": "values-sq",
+      "sourceValues": {
+        "editCardTemplates": "Edit cards",
+        "cardTemplateEditorTitle": "Llojet e kartave"
+      },
+      "values": {
+        "cardTemplateEditorTitle": "Llojet e kartave"
+      },
+      "fallbacks": [
+        {
+          "key": "editCardTemplates",
+          "reason": "pinned resource value is the English fallback"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-sq/01-core.xml",
+          "sha256": "60a80439a3ee5660daa353ef08715e1a12c7eb506a31876515c7f515a4cc7352"
+        },
+        "17-model-manager.xml": {
+          "path": "values-sq/17-model-manager.xml",
+          "sha256": "02c6df7bddf492bac3732706ce86b3ad905f2436f3bd7e4bb2c29266f47c575b"
+        }
+      }
+    },
+    {
+      "locale": "sr",
+      "arb": "app_sr.arb",
+      "sourceQualifier": "values-sr",
+      "sourceValues": {
+        "editCardTemplates": "Уреди картице",
+        "cardTemplateEditorTitle": "Типови картица"
+      },
+      "values": {
+        "editCardTemplates": "Уреди картице",
+        "cardTemplateEditorTitle": "Типови картица"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-sr/01-core.xml",
+          "sha256": "f63ca0a85407902f900395895173ba131646dc2398372431613788d278d8e64e"
+        },
+        "17-model-manager.xml": {
+          "path": "values-sr/17-model-manager.xml",
+          "sha256": "e2c7e2190701d5320f585c62e291f653f8687e725838665392eba03b27dfd81c"
+        }
+      }
+    },
+    {
+      "locale": "sv",
+      "arb": "app_sv.arb",
+      "sourceQualifier": "values-sv",
+      "sourceValues": {
+        "editCardTemplates": "Redigera kort",
+        "cardTemplateEditorTitle": "Korttyper"
+      },
+      "values": {
+        "editCardTemplates": "Redigera kort",
+        "cardTemplateEditorTitle": "Korttyper"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-sv/01-core.xml",
+          "sha256": "e5992c13381819ae4defa11a428b888991933be393c2b4dc52f77489cae539f8"
+        },
+        "17-model-manager.xml": {
+          "path": "values-sv/17-model-manager.xml",
+          "sha256": "024361a225c07104d12b18c2bf42e9a476ecb9f7af0762335f46a68ea290523e"
+        }
+      }
+    },
+    {
+      "locale": "ta",
+      "arb": "app_ta.arb",
+      "sourceQualifier": "values-ta",
+      "sourceValues": {
+        "editCardTemplates": "அட்டைகளைத் திருத்தவும்",
+        "cardTemplateEditorTitle": "அட்டை வகைகள்"
+      },
+      "values": {
+        "editCardTemplates": "அட்டைகளைத் திருத்தவும்",
+        "cardTemplateEditorTitle": "அட்டை வகைகள்"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ta/01-core.xml",
+          "sha256": "a0af7ac03625cf5faca2ba0279b5fbaf00b83b1d7c8ad0f146a10a98bbac5392"
+        },
+        "17-model-manager.xml": {
+          "path": "values-ta/17-model-manager.xml",
+          "sha256": "126b69304bd2cd068ca26cf4ae943aeada2eda297ebc2ee52791a4de88b47c22"
+        }
+      }
+    },
+    {
+      "locale": "te",
+      "arb": "app_te.arb",
+      "sourceQualifier": "values-te",
+      "sourceValues": {
+        "editCardTemplates": "కార్డ్లను సవరించండి",
+        "cardTemplateEditorTitle": "కార్డ్ రకాలు"
+      },
+      "values": {
+        "editCardTemplates": "కార్డ్లను సవరించండి",
+        "cardTemplateEditorTitle": "కార్డ్ రకాలు"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-te/01-core.xml",
+          "sha256": "06c924d01edbc823ea1dd9ac7483e88d225436851181fad45575b942c70fb2cb"
+        },
+        "17-model-manager.xml": {
+          "path": "values-te/17-model-manager.xml",
+          "sha256": "9e082825f028cf9b3529fbc32549f6caa1220eea64d0eea92cb0312a5b205d2d"
+        }
+      }
+    },
+    {
+      "locale": "th",
+      "arb": "app_th.arb",
+      "sourceQualifier": "values-th",
+      "sourceValues": {
+        "editCardTemplates": "เเก้ไขการ์ด",
+        "cardTemplateEditorTitle": "ชนิดบัตรคำ"
+      },
+      "values": {
+        "editCardTemplates": "เเก้ไขการ์ด",
+        "cardTemplateEditorTitle": "ชนิดบัตรคำ"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-th/01-core.xml",
+          "sha256": "ef6eb5c193626181a175f4d909431b4c249b976943191bcc46f97cc181935c71"
+        },
+        "17-model-manager.xml": {
+          "path": "values-th/17-model-manager.xml",
+          "sha256": "46284a5fe1bbd3064703521cda35f35e43bdeb3a82f47b1b0bf171a12a99f223"
+        }
+      }
+    },
+    {
+      "locale": "ti",
+      "arb": "app_ti.arb",
+      "sourceQualifier": "values-ti",
+      "sourceValues": {
+        "editCardTemplates": "Edit cards",
+        "cardTemplateEditorTitle": "ዓይነት ካርድ"
+      },
+      "values": {
+        "cardTemplateEditorTitle": "ዓይነት ካርድ"
+      },
+      "fallbacks": [
+        {
+          "key": "editCardTemplates",
+          "reason": "pinned resource value is the English fallback"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ti/01-core.xml",
+          "sha256": "46e7e2814b9b1a2175fcf65618ca89228441d204e7689136b583d28f0ee128a8"
+        },
+        "17-model-manager.xml": {
+          "path": "values-ti/17-model-manager.xml",
+          "sha256": "dd5a7cf5d6e299c6ce4dcb2f9f730b55da0d857fa48c504e273430601b4a63bd"
+        }
+      }
+    },
+    {
+      "locale": "tl",
+      "arb": "app_tl.arb",
+      "sourceQualifier": "values-tgl",
+      "sourceValues": {
+        "editCardTemplates": "Edit cards",
+        "cardTemplateEditorTitle": "Mga uri ng baraha"
+      },
+      "values": {
+        "cardTemplateEditorTitle": "Mga uri ng baraha"
+      },
+      "fallbacks": [
+        {
+          "key": "editCardTemplates",
+          "reason": "pinned resource value is the English fallback"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-tgl/01-core.xml",
+          "sha256": "f934239104dded04b6d1c1c54f7124276c3e9d976f85114f50aa85a551bc6c25"
+        },
+        "17-model-manager.xml": {
+          "path": "values-tgl/17-model-manager.xml",
+          "sha256": "dd5a7cf5d6e299c6ce4dcb2f9f730b55da0d857fa48c504e273430601b4a63bd"
+        }
+      }
+    },
+    {
+      "locale": "tr",
+      "arb": "app_tr.arb",
+      "sourceQualifier": "values-tr",
+      "sourceValues": {
+        "editCardTemplates": "Kartları düzenle",
+        "cardTemplateEditorTitle": "Kart türleri"
+      },
+      "values": {
+        "editCardTemplates": "Kartları düzenle",
+        "cardTemplateEditorTitle": "Kart türleri"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-tr/01-core.xml",
+          "sha256": "bd693c4126ebb875c0af0c2cfeda6b3d6a8bc5849d6ffb50582f71488061233d"
+        },
+        "17-model-manager.xml": {
+          "path": "values-tr/17-model-manager.xml",
+          "sha256": "12ae01474efc76e767474aeb387a9165115d1ea15cbc2c10549878f9357f6f8b"
+        }
+      }
+    },
+    {
+      "locale": "tt",
+      "arb": "app_tt.arb",
+      "sourceQualifier": "values-tt",
+      "sourceValues": {
+        "editCardTemplates": "Edit cards",
+        "cardTemplateEditorTitle": "Кәрт төрләре"
+      },
+      "values": {
+        "cardTemplateEditorTitle": "Кәрт төрләре"
+      },
+      "fallbacks": [
+        {
+          "key": "editCardTemplates",
+          "reason": "pinned resource value is the English fallback"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-tt/01-core.xml",
+          "sha256": "58215ee9cb6156f9ef8281a755e39f1bd1c2ffa9c8dde6ef10f68ee166935ef6"
+        },
+        "17-model-manager.xml": {
+          "path": "values-tt/17-model-manager.xml",
+          "sha256": "47c820401b772def20da8081258e05119997d88bf4d8d9536e2d10a41675aba9"
+        }
+      }
+    },
+    {
+      "locale": "ug",
+      "arb": "app_ug.arb",
+      "sourceQualifier": "values-ug",
+      "sourceValues": {
+        "editCardTemplates": "كارتا تەھرىر",
+        "cardTemplateEditorTitle": "كارتا تۈرى"
+      },
+      "values": {
+        "editCardTemplates": "كارتا تەھرىر",
+        "cardTemplateEditorTitle": "كارتا تۈرى"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ug/01-core.xml",
+          "sha256": "1e6b3160f145f813d3300fb6b4839bac1f530e21121eb9abbb23e2403dd9335c"
+        },
+        "17-model-manager.xml": {
+          "path": "values-ug/17-model-manager.xml",
+          "sha256": "99ab60dc82a8099ecb4ef30bec9f978c167948db294693da0625122d841c00f5"
+        }
+      }
+    },
+    {
+      "locale": "uk",
+      "arb": "app_uk.arb",
+      "sourceQualifier": "values-uk",
+      "sourceValues": {
+        "editCardTemplates": "Редагувати картки",
+        "cardTemplateEditorTitle": "Типи карток"
+      },
+      "values": {
+        "editCardTemplates": "Редагувати картки",
+        "cardTemplateEditorTitle": "Типи карток"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-uk/01-core.xml",
+          "sha256": "4b018e784787762dc5930cf08b7594aa370695da2be4a4dd99215614855ffaf8"
+        },
+        "17-model-manager.xml": {
+          "path": "values-uk/17-model-manager.xml",
+          "sha256": "66e1daedf308087ec8597d7139b9f1fc8040e54540e11f04d75c1548902033df"
+        }
+      }
+    },
+    {
+      "locale": "ur",
+      "arb": "app_ur.arb",
+      "sourceQualifier": "values-ur",
+      "sourceValues": {
+        "editCardTemplates": "کارڈز میں ترمیم کریں",
+        "cardTemplateEditorTitle": "کارڈ کی اقسام"
+      },
+      "values": {
+        "editCardTemplates": "کارڈز میں ترمیم کریں",
+        "cardTemplateEditorTitle": "کارڈ کی اقسام"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ur/01-core.xml",
+          "sha256": "ec706af38aaa6e6f78e8a2e0c21f666f00f45113dbb2d76b851788c8c3275ac9"
+        },
+        "17-model-manager.xml": {
+          "path": "values-ur/17-model-manager.xml",
+          "sha256": "866f6d3082344076d8b09b91f7ee6ee17c8bd14df783b88eb254b6f7fd1a4b8c"
+        }
+      }
+    },
+    {
+      "locale": "uz",
+      "arb": "app_uz.arb",
+      "sourceQualifier": "values-uz",
+      "sourceValues": {
+        "editCardTemplates": "Kartalarni tahrirlash",
+        "cardTemplateEditorTitle": "Karta turlari"
+      },
+      "values": {
+        "editCardTemplates": "Kartalarni tahrirlash",
+        "cardTemplateEditorTitle": "Karta turlari"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-uz/01-core.xml",
+          "sha256": "ccc09ebc6e7b3e37ab60465cfe2592e3b512673001ed39a06f02ca9304fb1a1d"
+        },
+        "17-model-manager.xml": {
+          "path": "values-uz/17-model-manager.xml",
+          "sha256": "560f09a021344dc6dec5b9ee5ec25455ce248d83f92e7be39718cdf8265142f6"
+        }
+      }
+    },
+    {
+      "locale": "vi",
+      "arb": "app_vi.arb",
+      "sourceQualifier": "values-vi",
+      "sourceValues": {
+        "editCardTemplates": "Chỉnh sửa thẻ",
+        "cardTemplateEditorTitle": "Các loại thẻ"
+      },
+      "values": {
+        "editCardTemplates": "Chỉnh sửa thẻ",
+        "cardTemplateEditorTitle": "Các loại thẻ"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-vi/01-core.xml",
+          "sha256": "1b2819983efed649ce9cc679f67a5c3b3322c58effd90391e9a1fd6e0c84b114"
+        },
+        "17-model-manager.xml": {
+          "path": "values-vi/17-model-manager.xml",
+          "sha256": "995d630f7421abce6d17948162f043790029dd06681bfff4c382fcd2891d7c3f"
+        }
+      }
+    },
+    {
+      "locale": "zh",
+      "arb": "app_zh.arb",
+      "sourceQualifier": null,
+      "sourceValues": {},
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "editCardTemplates",
+          "reason": "pinned source has no exact locale resource; regional or related translations are not substituted"
+        },
+        {
+          "key": "cardTemplateEditorTitle",
+          "reason": "pinned source has no exact locale resource; regional or related translations are not substituted"
+        }
+      ],
+      "sourceFiles": {}
+    },
+    {
+      "locale": "zh_CN",
+      "arb": "app_zh_CN.arb",
+      "sourceQualifier": "values-zh-rCN",
+      "sourceValues": {
+        "editCardTemplates": "编辑卡片",
+        "cardTemplateEditorTitle": "卡片类型"
+      },
+      "values": {
+        "editCardTemplates": "编辑卡片",
+        "cardTemplateEditorTitle": "卡片类型"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-zh-rCN/01-core.xml",
+          "sha256": "7cdc6dbc23c51ff60923ce6819ee8c5beb83f195a6ef4da7e333d7ca98fed5b7"
+        },
+        "17-model-manager.xml": {
+          "path": "values-zh-rCN/17-model-manager.xml",
+          "sha256": "9412854b9d33a4b39ba27bb4d5715f38e150215dceabb2eecd9367bbbe821483"
+        }
+      }
+    },
+    {
+      "locale": "zh_TW",
+      "arb": "app_zh_TW.arb",
+      "sourceQualifier": "values-zh-rTW",
+      "sourceValues": {
+        "editCardTemplates": "編輯卡片",
+        "cardTemplateEditorTitle": "卡片種類"
+      },
+      "values": {
+        "editCardTemplates": "編輯卡片",
+        "cardTemplateEditorTitle": "卡片種類"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-zh-rTW/01-core.xml",
+          "sha256": "a98646fb21ee7ea698e1fbeb5a333680941652dd14ee9cdbd57d56315d2adeb6"
+        },
+        "17-model-manager.xml": {
+          "path": "values-zh-rTW/17-model-manager.xml",
+          "sha256": "4e72c5b93f91a7eb8d680e783faeea1cb08cfb8302a5008e8c970e0b653f0286"
+        }
+      }
+    }
+  ]
+}

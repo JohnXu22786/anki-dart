@@ -1,5 +1,7 @@
 {
   "@@locale": "ku",
+  "cardTemplateEditorTitle": "جۆرەکانی کارت",
+  "editCardTemplates": "دەستکاریکردنی کارتەکان",
   "deckPickerAdd": "Lê zêde bike",
   "deckPickerCancel": "Betal bike",
   "deckPickerOk": "Baş e",

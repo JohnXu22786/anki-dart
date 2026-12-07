@@ -495,10 +495,10 @@ abstract class AppLocalizations {
   /// **'Save'**
   String get save;
 
-  /// No description provided for @cardTemplateEditorTitle.
+  /// AnkiDroid 2.25.3 title_activity_template_editor from 01-core.xml.
   ///
   /// In en, this message translates to:
-  /// **'Card templates'**
+  /// **'Card types'**
   String get cardTemplateEditorTitle;
 
   /// No description provided for @cardTemplate.
@@ -567,10 +567,10 @@ abstract class AppLocalizations {
   /// **'Discard changes'**
   String get discardChanges;
 
-  /// No description provided for @editCardTemplates.
+  /// AnkiDroid 2.25.3 model_browser_template from 17-model-manager.xml.
   ///
   /// In en, this message translates to:
-  /// **'Edit card templates'**
+  /// **'Edit cards'**
   String get editCardTemplates;
 
   /// No description provided for @cardTemplateSaveUnavailable.

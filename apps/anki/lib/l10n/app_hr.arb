@@ -1,5 +1,7 @@
 {
   "@@locale": "hr",
+  "cardTemplateEditorTitle": "Vrste kartica",
+  "editCardTemplates": "Uredi kartice",
   "searchDecks": "Pretraži špilove",
   "createFilteredDeck": "Stvori filtriranu skupinu",
   "createSubdeck": "Stvori podšpil",

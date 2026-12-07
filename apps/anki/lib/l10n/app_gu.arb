@@ -1,5 +1,7 @@
 {
   "@@locale": "gu",
+  "cardTemplateEditorTitle": "કાર્ડ પ્રકારો",
+  "editCardTemplates": "કાર્ડ સંપાદિત કરો",
   "searchDecks": "તૂતક શોધો",
   "createFilteredDeck": "ફિલ્ટર કરેલ ડેક બનાવો",
   "createSubdeck": "સબડેક બનાવો",

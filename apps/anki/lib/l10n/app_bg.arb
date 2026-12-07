@@ -1,5 +1,7 @@
 {
   "@@locale": "bg",
+  "cardTemplateEditorTitle": "Видове карта",
+  "editCardTemplates": "Редактиране на карти",
   "searchDecks": "Потърси тесте",
   "createFilteredDeck": "Създайте филтрирано тесте",
   "createSubdeck": "Създай подтесте",

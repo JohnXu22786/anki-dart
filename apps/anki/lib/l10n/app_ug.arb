@@ -1,5 +1,7 @@
 {
   "@@locale": "ug",
+  "cardTemplateEditorTitle": "كارتا تۈرى",
+  "editCardTemplates": "كارتا تەھرىر",
   "searchDecks": "دەستە ئىزدە",
   "createFilteredDeck": "سۈزۈلگەن دەستە قۇر",
   "createSubdeck": "تارماق دەستە قۇر",

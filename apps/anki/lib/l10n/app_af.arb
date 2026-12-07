@@ -1,5 +1,6 @@
 {
   "@@locale": "af",
+  "cardTemplateEditorTitle": "Kaarttipes",
   "searchDecks": "Soek pakke",
   "createFilteredDeck": "Skep gefiltreerde kaartpak",
   "createSubdeck": "Skep subpak",

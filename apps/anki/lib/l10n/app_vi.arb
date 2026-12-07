@@ -1,5 +1,7 @@
 {
   "@@locale": "vi",
+  "cardTemplateEditorTitle": "Các loại thẻ",
+  "editCardTemplates": "Chỉnh sửa thẻ",
   "searchDecks": "Tìm kiếm bộ thẻ",
   "createFilteredDeck": "Tạo bộ thẻ đã lọc",
   "createSubdeck": "Tạo bộ thẻ phụ",

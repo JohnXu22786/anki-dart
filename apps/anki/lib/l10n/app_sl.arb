@@ -1,5 +1,7 @@
 {
   "@@locale": "sl",
+  "cardTemplateEditorTitle": "Vrste kartice",
+  "editCardTemplates": "Uredi kartice",
   "createFilteredDeck": "Ustvari filtriran komplet",
   "deckPickerAdd": "Dodaj",
   "deckPickerCancel": "Prekliči",

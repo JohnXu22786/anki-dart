@@ -1,5 +1,7 @@
 {
   "@@locale": "hy",
+  "cardTemplateEditorTitle": "Քարտերի տեսակներ",
+  "editCardTemplates": "Խմբագրել քարտերը",
   "createFilteredDeck": "Ստեղծել զտված կապուկ",
   "createSubdeck": "Ստեղծել ենթակապուկ",
   "deckPickerAdd": "Ավելացնել",

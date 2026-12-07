@@ -1,5 +1,7 @@
 {
   "@@locale": "kn",
+  "cardTemplateEditorTitle": "ಕಾರ್ಡ್ ಪ್ರಕಾರಗಳು",
+  "editCardTemplates": "ಕಾರ್ಡ್‌ಗಳನ್ನು ಸಂಪಾದಿಸಿ",
   "searchDecks": "ಹುಡುಕಾಟ ಡೆಕ್‌ಗಳು",
   "createFilteredDeck": "ಫಿಲ್ಟರ್ ಮಾಡಿದ ಸಂಗ್ರಹ ರಚಿಸಿ",
   "createSubdeck": "ಉಪ ಸಂಗ್ರಹವನ್ನು ರಚಿಸಿ",

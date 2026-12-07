@@ -1,5 +1,7 @@
 {
   "@@locale": "es_ES",
+  "cardTemplateEditorTitle": "Tipos de tarjeta",
+  "editCardTemplates": "Editar tarjetas",
   "searchDecks": "Buscar mazos",
   "createFilteredDeck": "Crear mazo filtrado",
   "createSubdeck": "Crear submazo",

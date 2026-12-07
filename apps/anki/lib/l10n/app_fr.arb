@@ -1,5 +1,7 @@
 {
   "@@locale": "fr",
+  "cardTemplateEditorTitle": "Types de cartes",
+  "editCardTemplates": "Modifier les cartes",
   "searchDecks": "Rechercher dans les paquets",
   "createFilteredDeck": "Créer un paquet filtré",
   "createSubdeck": "Créer un sous-paquet",

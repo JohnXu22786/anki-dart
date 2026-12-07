@@ -1491,6 +1491,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browserNoCards => 'No cards found';
 
   @override
+  String get browserColumnQuestion => 'Question';
+
+  @override
+  String get browserColumnAnswer => 'Answer';
+
+  @override
+  String get browserColumnSortField => 'Sort field';
+
+  @override
+  String get browserColumnDeck => 'Deck';
+
+  @override
+  String get browserColumnTags => 'Tags';
+
+  @override
+  String get browserColumnCards => 'Cards';
+
+  @override
+  String get browserColumnCardType => 'Card type';
+
+  @override
+  String get browserColumnNoteType => 'Note type';
+
+  @override
   String get browserColumnDue => 'Due';
 
   @override

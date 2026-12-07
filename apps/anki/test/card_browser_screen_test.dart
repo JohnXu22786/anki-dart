@@ -1419,6 +1419,91 @@ void main() {
     },
   );
 
+  testWidgets('sort and column manager use localized column labels', (
+    tester,
+  ) async {
+    final strings = await AppLocalizations.delegate.load(const Locale('en'));
+    final controller = _Controller(
+      CardBrowserSnapshot(columns: const [], rows: const []),
+    );
+    await tester.pumpWidget(_app(controller, const Size(1000, 800)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('browser-sort-menu')));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.browserColumnQuestion), findsOneWidget);
+    expect(find.text(strings.browserColumnAnswer), findsOneWidget);
+    expect(find.text(strings.browserColumnSortField), findsOneWidget);
+    expect(find.text(strings.browserColumnDeck), findsOneWidget);
+    expect(find.text(strings.browserColumnTags), findsOneWidget);
+    expect(find.text(strings.browserColumnCardType), findsOneWidget);
+    expect(find.text(strings.browserColumnNoteType), findsOneWidget);
+    expect(find.text('sortField'), findsNothing);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('browser-manage-columns')));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.browserColumnQuestion), findsOneWidget);
+    expect(find.text(strings.browserColumnAnswer), findsOneWidget);
+    expect(find.text(strings.browserColumnSortField), findsOneWidget);
+    expect(find.text(strings.browserColumnDeck), findsOneWidget);
+    expect(find.text(strings.browserColumnTags), findsOneWidget);
+    expect(find.text(strings.browserColumnCardType), findsOneWidget);
+    expect(find.text(strings.browserColumnNoteType), findsOneWidget);
+    expect(find.text('sortField'), findsNothing);
+    await tester.tap(find.text(strings.cancel));
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(
+      _app(
+        _Controller(
+          CardBrowserSnapshot(
+            columns: const [],
+            rows: const [],
+            mode: BrowserColumnMode.notes,
+          ),
+        ),
+        const Size(1000, 800),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('browser-manage-columns')));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.browserColumnCards), findsOneWidget);
+    expect(find.text(strings.browserColumnCardType), findsNothing);
+  });
+
+  testWidgets('column options title uses localized mode-aware labels', (
+    tester,
+  ) async {
+    final strings = await AppLocalizations.delegate.load(const Locale('en'));
+    await tester.pumpWidget(
+      _app(
+        _Controller(
+          CardBrowserSnapshot(
+            columns: const [
+              CardBrowserColumn(type: BrowserColumn.cardType, label: 'ignored'),
+            ],
+            rows: [
+              CardBrowserRow(
+                id: const BrowserRowId(1),
+                cells: const {'template': 'Basic'},
+              ),
+            ],
+            mode: BrowserColumnMode.notes,
+          ),
+        ),
+        const Size(1000, 800),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('browser-heading-template')));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.browserColumnCards), findsOneWidget);
+    expect(find.text('cardType'), findsNothing);
+  });
+
   testWidgets('successful bulk operation exposes collection undo', (
     tester,
   ) async {

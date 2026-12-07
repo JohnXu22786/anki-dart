@@ -930,14 +930,15 @@ final class CollectionCardBrowserController
 
   String _columnLabel(BrowserColumn column, BrowserColumnMode mode) =>
       switch (column) {
-        BrowserColumn.question => 'Question',
-        BrowserColumn.answer => 'Answer',
-        BrowserColumn.sortField => 'Sort field',
-        BrowserColumn.deck => 'Deck',
-        BrowserColumn.tags => 'Tags',
-        BrowserColumn.cardType when mode == BrowserColumnMode.notes => 'Cards',
-        BrowserColumn.cardType => 'Card type',
-        BrowserColumn.noteType => 'Note type',
+        BrowserColumn.question => _l10n.browserColumnQuestion,
+        BrowserColumn.answer => _l10n.browserColumnAnswer,
+        BrowserColumn.sortField => _l10n.browserColumnSortField,
+        BrowserColumn.deck => _l10n.browserColumnDeck,
+        BrowserColumn.tags => _l10n.browserColumnTags,
+        BrowserColumn.cardType when mode == BrowserColumnMode.notes =>
+          _l10n.browserColumnCards,
+        BrowserColumn.cardType => _l10n.browserColumnCardType,
+        BrowserColumn.noteType => _l10n.browserColumnNoteType,
         BrowserColumn.due => _l10n.browserColumnDue,
         BrowserColumn.ease =>
           mode == BrowserColumnMode.notes

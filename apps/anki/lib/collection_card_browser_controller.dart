@@ -1066,6 +1066,10 @@ final class CollectionCardBrowserController
   }
 
   @override
+  Future<Stream<List<int>>?> readPreviewMedia(String filename) =>
+      _storage.readMedia(filename);
+
+  @override
   Future<Int64> resolveNoteIdForPreviewCard(BigInt cardId) async {
     final card = await _storage.getCard(Int64.parseInt(cardId.toString()));
     if (card == null || await _storage.getNote(card.noteId) == null) {

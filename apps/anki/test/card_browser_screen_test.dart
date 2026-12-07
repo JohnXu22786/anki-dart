@@ -500,6 +500,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('browser-row-41')));
     await tester.pumpAndSettle();
     expect(find.text('Edit note'), findsOneWidget);
+    expect(controller.edited, [const BrowserRowId(41)]);
     expect(controller.resolvedRows, [const BrowserRowId(41)]);
 
     await tester.tap(find.text('Cancel'));

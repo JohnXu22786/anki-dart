@@ -1058,6 +1058,7 @@ void main() {
         preferences: preferences,
       );
       await controller.load();
+      await controller.edit(BrowserRowId.bigInt(BigInt.parse('$cardId')));
       expect(
         await controller.resolveNoteIdForRow(
           BrowserRowId.bigInt(BigInt.parse('$cardId')),

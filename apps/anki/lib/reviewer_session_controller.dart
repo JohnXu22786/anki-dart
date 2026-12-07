@@ -307,6 +307,7 @@ abstract interface class ReviewerAnswerTimerSource {
 abstract interface class ReviewerAudioSource implements Listenable {
   bool get isPlayingAudio;
   Object? get audioError;
+  bool get audioErrorWasSpeech;
   Future<void> get audioPlaybackComplete;
   bool hasAudioOnSide({required bool showingAnswer});
 
@@ -319,6 +320,7 @@ abstract interface class ReviewerAudioSource implements Listenable {
   void onQuestionDisplayed();
   void onAnswerDisplayed();
   Future<void> replayVisibleSide({required bool showingAnswer});
+  Future<void> replayVoice({required bool showingAnswer});
   Future<void> playAudioLink(String url);
   void clearAudioError();
   Future<void> disposeAudio();
@@ -360,6 +362,7 @@ abstract interface class ReviewerSessionController implements Listenable {
   bool get hasAudioOnVisibleSide;
   bool get isPlayingAudio;
   Object? get audioError;
+  bool get audioErrorWasSpeech;
   Future<void> get audioPlaybackComplete;
 
   Future<void> start();
@@ -386,6 +389,7 @@ abstract interface class ReviewerSessionController implements Listenable {
   void stopAutoAdvance();
   void setAutoAdvanceLifecycleActive(bool isActive);
   Future<void> replayAudio();
+  Future<void> replayVoice();
   Future<List<int>?> readVideoMedia(String filename);
   ReviewerVideoPlaybackRegistry get videoPlaybackRegistry;
   Future<void> playAudioLink(String url);
@@ -495,6 +499,9 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
 
   @override
   Object? get audioError => _audioSource?.audioError;
+
+  @override
+  bool get audioErrorWasSpeech => _audioSource?.audioErrorWasSpeech ?? false;
 
   @override
   Future<void> get audioPlaybackComplete =>
@@ -744,6 +751,13 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   @override
   Future<void> replayAudio() =>
       _audioSource?.replayVisibleSide(
+        showingAnswer: _session.phase == ReviewSessionPhase.answer,
+      ) ??
+      Future<void>.value();
+
+  @override
+  Future<void> replayVoice() =>
+      _audioSource?.replayVoice(
         showingAnswer: _session.phase == ReviewSessionPhase.answer,
       ) ??
       Future<void>.value();
@@ -1119,6 +1133,9 @@ final class _CollectionReviewScheduler
   Object? get audioError => _audioPlayback.error;
 
   @override
+  bool get audioErrorWasSpeech => _audioPlayback.errorWasSpeech;
+
+  @override
   Future<void> get audioPlaybackComplete => _audioPlayback.playbackComplete;
 
   @override
@@ -1148,6 +1165,7 @@ final class _CollectionReviewScheduler
       _audioPlayback.playMediaItems(
         _autoplayAudio ? _questionAudio?.mediaItems ?? const [] : const [],
         _questionAudio?.tracks ?? const [],
+        speechClips: _questionAudio?.speechClips ?? const [],
         playVideo: _videoRegistry?.play,
       ),
     );
@@ -1159,6 +1177,7 @@ final class _CollectionReviewScheduler
       _audioPlayback.playMediaItems(
         _autoplayAudio ? _answerAudio?.mediaItems ?? const [] : const [],
         _answerAudio?.tracks ?? const [],
+        speechClips: _answerAudio?.speechClips ?? const [],
         playVideo: _videoRegistry?.play,
       ),
     );
@@ -1179,8 +1198,32 @@ final class _CollectionReviewScheduler
           showingAnswer: showingAnswer,
           replayQuestionOnAnswer: _replayQuestionOnAnswer,
         ),
+        speechClips: reviewerReplaySpeechClips(
+          question: _questionAudio,
+          answer: _answerAudio,
+          showingAnswer: showingAnswer,
+          replayQuestionOnAnswer: _replayQuestionOnAnswer,
+        ),
         playVideo: _videoRegistry?.play,
       );
+
+  @override
+  Future<void> replayVoice({required bool showingAnswer}) {
+    final clips = reviewerVoiceClips(
+      question: _questionAudio,
+      answer: _answerAudio,
+      showingAnswer: showingAnswer,
+      replayQuestionOnAnswer: _replayQuestionOnAnswer,
+    );
+    return _audioPlayback.playMediaItems(
+      [
+        for (var index = 0; index < clips.length; index++)
+          ReviewerSpeechMediaItem(index),
+      ],
+      const [],
+      speechClips: clips,
+    );
+  }
 
   @override
   Future<void> playAudioLink(String url) {
@@ -1310,6 +1353,7 @@ final class _CollectionReviewScheduler
       card: card,
       notetype: notetype,
       deckName: storage.decks.getDeck(homeDeckId)?.name ?? '(Deck)',
+      prettifyAv: false,
     );
     if (!sides.isAvailable) {
       throw StateError('The card template could not be rendered.');
@@ -1319,12 +1363,14 @@ final class _CollectionReviewScheduler
       cardIdentity: selected.id.toString(),
       side: ReviewerAudioSide.question,
       readMedia: storage.readMedia,
+      clozeReplacement: reviewerClozeReplacementFromHtml(sides.questionHtml!),
     );
     final answerAudio = await prepareReviewerCardAudio(
       sides.answerHtml!,
       cardIdentity: selected.id.toString(),
       side: ReviewerAudioSide.answer,
       readMedia: storage.readMedia,
+      clozeReplacement: reviewerClozeReplacementFromHtml(sides.answerHtml!),
     );
     final homeDeckConfig = storage.deckConfigs
         .getDeckConfig(

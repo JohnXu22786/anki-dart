@@ -236,6 +236,93 @@ void main() {
   );
 
   test(
+    'extracts source ordered TTS markup and preserves its voice locale',
+    () async {
+      final content = await prepareReviewerCardAudio(
+        '<p>[sound:first.mp3] [anki:tts lang=ja_JP speed=0.8 '
+        'voices=voice-one,voice-two]語<b>字</b>[...]'
+        '[/anki:tts] [anki:tts lang=en_GB]hello[/anki:tts]</p>',
+        cardIdentity: 'tts-card',
+        side: ReviewerAudioSide.question,
+        clozeReplacement: 'shown',
+        readMedia: (_) async => Stream<List<int>>.value([1]),
+      );
+
+      expect(
+        content.speechClips.map((clip) => (clip.text, clip.locale, clip.speed)),
+        [('語 字 shown', 'ja_JP', 0.8), ('hello', 'en_GB', 1.0)],
+      );
+      expect(content.speechClips.first.requestedVoices, [
+        'voice-one',
+        'voice-two',
+      ]);
+      expect(content.speechClips.first.voice, 'ja_JP');
+      expect(content.speechClips.first.speed, 0.8);
+      expect(content.mediaItems, const [
+        ReviewerAudioMediaItem(0),
+        ReviewerSpeechMediaItem(0),
+        ReviewerSpeechMediaItem(1),
+      ]);
+      expect(content.html, contains('語<b>字</b>[...]'));
+      expect(content.html, isNot(contains('<tts')));
+    },
+  );
+
+  test(
+    'TTS extraction spaces adjacent inline text and reads cloze answers',
+    () async {
+      final content = await prepareReviewerCardAudio(
+        '<tts service="android" voice="en_GB">hello<b>there</b> [...].</tts>',
+        cardIdentity: 'inline-tts',
+        side: ReviewerAudioSide.question,
+        clozeReplacement: 'hidden word',
+        readMedia: (_) async => null,
+      );
+
+      expect(content.speechClips.single.text, 'hello there hidden word.');
+      expect(
+        reviewerClozeReplacementFromHtml(
+          '<span class="cloze" data-cloze="answer">[...]</span>',
+        ),
+        'answer',
+      );
+    },
+  );
+
+  test(
+    'voice fallback omits script, style, and raw media references',
+    () async {
+      final content = await prepareReviewerCardAudio(
+        '<p>hello [sound:secret.mp3] <audio src="clip.ogg"></audio> there</p>'
+        '<script>secret javascript</script><style>secret css</style>',
+        cardIdentity: 'voice-fallback',
+        side: ReviewerAudioSide.question,
+        readMedia: (_) async => null,
+      );
+
+      expect(content.speechClips, isEmpty);
+      expect(content.voiceFallback?.text, 'hello there');
+    },
+  );
+
+  test(
+    'matched parent TTS markup suppresses nested speech extraction',
+    () async {
+      final content = await prepareReviewerCardAudio(
+        '<tts service="android" voice="en_GB">outer '
+        '<tts service="android" voice="fr_FR">inner</tts></tts>',
+        cardIdentity: 'nested-tts',
+        side: ReviewerAudioSide.question,
+        readMedia: (_) async => null,
+      );
+
+      expect(content.speechClips.map((clip) => clip.text), ['outer inner']);
+      expect(content.speechClips, hasLength(1));
+      expect(content.html, contains('outer inner'));
+    },
+  );
+
+  test(
     'keeps source video and audio in AV order without routing video as audio',
     () async {
       final content = await prepareReviewerCardAudio(

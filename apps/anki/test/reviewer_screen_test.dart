@@ -716,7 +716,7 @@ void main() {
     expect(scheduler.answers, [(Int64(41), ReviewRating.good)]);
   });
 
-  testWidgets('configured Replay Voice binding stays unhandled', (
+  testWidgets('configured Replay Voice binding reaches the TTS flow', (
     tester,
   ) async {
     const codec = ReviewerBindingCodec();
@@ -736,7 +736,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(controller.phase, ReviewSessionPhase.question);
-    expect(scheduler.replayVisibleSideCalls, 0);
+    expect(scheduler.replayVoiceCalls, 1);
   });
 
   testWidgets(
@@ -1590,6 +1590,7 @@ final class _FakeReviewScheduler extends ChangeNotifier
   bool failNextFlagWrite = false;
   final audioLinks = <String>[];
   int replayVisibleSideCalls = 0;
+  int replayVoiceCalls = 0;
   int currentStateCalls = 0;
   int _index = 0;
   bool failAnswer = false;
@@ -1686,6 +1687,9 @@ final class _FakeReviewScheduler extends ChangeNotifier
   Object? get audioError => null;
 
   @override
+  bool get audioErrorWasSpeech => false;
+
+  @override
   Future<void> get audioPlaybackComplete {
     if (_failAudioCompletionRead) {
       _failAudioCompletionRead = false;
@@ -1717,6 +1721,11 @@ final class _FakeReviewScheduler extends ChangeNotifier
   @override
   Future<void> replayVisibleSide({required bool showingAnswer}) async {
     replayVisibleSideCalls++;
+  }
+
+  @override
+  Future<void> replayVoice({required bool showingAnswer}) async {
+    replayVoiceCalls++;
   }
 
   @override

@@ -6,6 +6,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   audioplayers_windows
   file_saver
   flutter_timezone
+  flutter_tts
   media_kit_libs_windows_video
   media_kit_video
   share_plus

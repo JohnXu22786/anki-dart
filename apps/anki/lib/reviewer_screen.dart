@@ -436,8 +436,13 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                 onPressed: controller.isPlayingAudio
                     ? null
                     : () {
+                        final replayVoice = controller.audioErrorWasSpeech;
                         controller.clearAudioError();
-                        controller.replayAudio();
+                        if (replayVoice) {
+                          controller.replayVoice();
+                        } else {
+                          controller.replayAudio();
+                        }
                       },
                 child: Text(strings.tryAgain),
               ),
@@ -947,8 +952,7 @@ final class _ReviewerInputBindings {
           (route.argument! as ReviewerViewActionFlagArgument).flag,
         ),
       ReviewerViewActionOperation.replayMedia => controller.replayAudio,
-      // This screen has visible-side media playback but no voice replay flow.
-      ReviewerViewActionOperation.replayVoice => null,
+      ReviewerViewActionOperation.replayVoice => controller.replayVoice,
       ReviewerViewActionOperation.toggleAutoAdvance => () async {
         final message = await controller.toggleAutoAdvance(
           activatedMessage: strings.reviewerAutoAdvanceActivated,

@@ -7,12 +7,15 @@ import 'dart:convert';
 
 import 'package:anki_dart/anki_dart.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as timezone_data;
 import 'package:timezone/timezone.dart' as timezone;
 
 import 'app_contracts.dart';
+import 'l10n/app_localizations.dart';
+import 'review_reminder_localizations.dart';
 import 'review_reminder_service.dart';
 
 /// Returns the next local occurrence, preserving wall-clock time across DST.
@@ -50,16 +53,25 @@ final class LocalReviewReminderNotifications
   LocalReviewReminderNotifications({
     FlutterLocalNotificationsPlugin? plugin,
     @visibleForTesting Future<void> Function()? initializePlugin,
+    @visibleForTesting
+    AppLocalizations Function(Locale locale)? localizationsForLocale,
   }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin(),
-       _initializePluginOverride = initializePlugin;
+       _initializePluginOverride = initializePlugin,
+       _localizationsForLocale =
+           localizationsForLocale ?? lookupAppLocalizations;
 
   final FlutterLocalNotificationsPlugin _plugin;
   final Future<void> Function()? _initializePluginOverride;
+  final AppLocalizations Function(Locale locale) _localizationsForLocale;
   Future<void>? _initializing;
   void Function(String? payload)? _onTap;
   String? _pendingTapPayload;
   bool _hasPendingTap = false;
   bool _launchDetailsChecked = false;
+
+  AppLocalizations get _strings => _localizationsForLocale(
+    resolveReviewReminderLocale(PlatformDispatcher.instance.locale),
+  );
 
   @override
   void setOnReminderTap(void Function(String? payload)? callback) {
@@ -110,15 +122,16 @@ final class LocalReviewReminderNotifications
       };
 
   @override
-  String get availabilityMessage => _supported
-      ? 'Daily notifications are supported on Android, iOS, and macOS for reminders without due-count or review-state conditions. This host cannot evaluate collection state in the background.'
-      : kIsWeb
-      ? 'Web reminders are saved, but browser background scheduling is not configured.'
-      : switch (defaultTargetPlatform) {
-          TargetPlatform.linux => 'Linux reminders are saved, but scheduled notifications are unavailable because the desktop notification service has no scheduler API.',
-          TargetPlatform.windows => 'Windows reminders are saved, but this notification plugin cannot repeat daily notifications.',
-          _ => 'Scheduled reminders are unavailable on this target.',
-        };
+  String get availabilityMessage {
+    final strings = _strings;
+    if (_supported) return strings.reviewReminderAvailable;
+    if (kIsWeb) return strings.reviewReminderWebUnavailable;
+    return switch (defaultTargetPlatform) {
+      TargetPlatform.linux => strings.reviewReminderLinuxUnavailable,
+      TargetPlatform.windows => strings.reviewReminderWindowsUnavailable,
+      _ => strings.reviewReminderUnavailable,
+    };
+  }
 
   Future<void> _initialize() async {
     final current = _initializing;
@@ -195,23 +208,22 @@ final class LocalReviewReminderNotifications
     }
     if (reminder.cardTriggerThreshold.threshold > 0 ||
         reminder.onlyNotifyIfNoReviews) {
-      throw UnsupportedError(
-        'This target cannot evaluate due-card thresholds in the background; the reminder was saved but not scheduled.',
-      );
+      throw UnsupportedError(_strings.reviewReminderUnsupportedThreshold);
     }
+    final strings = _strings;
     await _initialize();
     final now = timezone.TZDateTime.now(timezone.local);
     final scheduled = nextReviewReminderTime(now: now, time: reminder.time);
     await _plugin.zonedSchedule(
       _notificationId(profileId, reminder.id),
-      'Review time',
-      'Open Anki to review your cards.',
+      strings.reviewReminderNotificationTitle,
+      strings.reviewReminderNotificationBody,
       scheduled,
-      const NotificationDetails(
+      NotificationDetails(
         android: AndroidNotificationDetails(
           'review_reminders',
-          'Review reminders',
-          channelDescription: 'Daily reminders to review cards.',
+          strings.reviewReminderChannelName,
+          channelDescription: strings.reviewReminderChannelDescription,
           importance: Importance.defaultImportance,
           priority: Priority.defaultPriority,
         ),

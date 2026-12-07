@@ -5,6 +5,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:anki_app/app.dart';
 import 'package:anki_app/collection_runtime_platform_native.dart';
@@ -133,6 +134,29 @@ void main() {
     expect(flushCount, 2);
   });
 
+  test('profile runtime owns and closes its Core backend handle', () async {
+    final backends = <ProfileId, _FakeCoreBackend>{};
+    final runtime = CollectionRuntime(
+      locationForProfile: (profile) async => '${profile.value}.anki2',
+      createDriver: () async =>
+          CollectionSqliteDriver(openDatabase: (_) => sqlite3.openInMemory()),
+      createCoreBackend: (profile) async =>
+          backends[profile] = _FakeCoreBackend(),
+    );
+    const first = ProfileId('first');
+    const second = ProfileId('second');
+
+    await runtime.open(first);
+    expect(runtime.coreBackend, same(backends[first]));
+    await runtime.switchProfile(second, () async {});
+    expect(backends[first]!.closeCount, 1);
+    await runtime.open(second);
+    expect(runtime.coreBackend, same(backends[second]));
+    await runtime.close();
+    expect(backends[second]!.closeCount, 1);
+    expect(runtime.coreBackend, isNull);
+  });
+
   test(
     'profile media drivers are stable, isolated, and released on switch',
     () async {
@@ -216,6 +240,29 @@ void main() {
     expect(media.closeCount, 1);
     expect(runtime.storage, isNull);
   });
+
+  test(
+    'failed Core backend creation releases its profile media handle',
+    () async {
+      final media = _TrackedMedia();
+      final creationError = StateError('Core backend initialization failed');
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => 'failed-core-open.anki2',
+        createDriverForProfile: (_) async => CollectionSqliteDriver(
+          openDatabase: (_) => sqlite3.openInMemory(),
+          mediaStorage: media,
+        ),
+        createCoreBackend: (_) async => throw creationError,
+      );
+
+      await expectLater(
+        runtime.open(ProfileId.defaultId),
+        throwsA(same(creationError)),
+      );
+      expect(media.closeCount, 1);
+      expect(runtime.storage, isNull);
+    },
+  );
 
   test(
     'native media directory is stable, isolated, and retained on reopen',
@@ -365,4 +412,32 @@ final class _TrackedMedia implements CollectionMediaStorage {
 
   @override
   Future<Stream<List<int>>?> read(String filename) async => null;
+}
+
+final class _FakeCoreBackend implements CoreBackendTransport {
+  int closeCount = 0;
+
+  @override
+  Future<void> openCollection({
+    required String collectionPath,
+    required String mediaFolderPath,
+    required String mediaDbPath,
+  }) async {}
+
+  @override
+  Future<void> closeCollection() async {}
+
+  @override
+  Future<Uint8List> runDbCommand(Uint8List jsonRequest) async => Uint8List(0);
+
+  @override
+  Future<Uint8List> runServiceMethod(
+    int serviceId,
+    int methodId,
+    Uint8List protobufRequest, {
+    bool allowConcurrent = false,
+  }) async => Uint8List(0);
+
+  @override
+  Future<void> close() async => closeCount++;
 }

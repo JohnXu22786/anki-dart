@@ -35,6 +35,14 @@ from `rslib/src/notetype/stock.rs:21–49`. SHA-256 values are recorded in
 `ANKIDROID_SOURCE.sha256`; the app supplies localized strings and invokes the
 already-mapped schema/SQLite packages rather than copying upstream source.
 
+The host transport in `rust/anki_core_bridge` links the official Anki Core
+backend at `e64c6b1aee3e8d668fb8bbe084beada8e070d985`; the generated descriptor
+set, lockfile, and bridge source hashes are recorded in
+`rust/anki_core_bridge/SOURCE.sha256`. The bridge retains the upstream
+AGPL-3.0-or-later license and copyright header. It does not copy Core algorithms
+or modify protocol schemas. See its README for native packaging and Web support
+boundaries.
+
 The Card Browser note type, card template, and note sort-field projections in
 `lib/collection_card_browser_controller.dart` follow Anki Core
 `rslib/src/browser_table.rs`, `rslib/src/notetype/mod.rs`, and `rslib/src/text.rs` at

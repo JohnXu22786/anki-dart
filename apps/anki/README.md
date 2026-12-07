@@ -87,6 +87,19 @@ behavior mapping is in the Reviewer media row of the root
 `ANKIDROID_UPSTREAM.md`; this Flutter renderer does not depend on Android
 WebView. Unit 15 does not need a new media adapter for these paths.
 
+Reviewer voice answers use the `record` plugin on Android, iOS, macOS, Linux,
+Windows, and Web. Recordings stay in the platform temporary directory and are
+deleted when the card changes, the app becomes inactive, or the Reviewer closes.
+Web uses WAV output to cover the MediaRecorder formats available across Safari,
+Chrome, and Firefox. Android and Apple builds declare microphone permission at
+the point of use.
+Linux builds require GStreamer development headers (`libgstreamer1.0-dev` and
+`libgstreamer-plugins-base1.0-dev` on Debian/Ubuntu) for the existing Linux
+audio player. Recording also requires the PulseAudio utilities `parecord`,
+`pactl`, and `ffmpeg` on `PATH` at runtime, with PulseAudio or PipeWire providing
+a microphone source. Web requires browser microphone permission and a secure
+context. Desktop systems must have a usable microphone input device.
+
 The Web SQLite binary is the `sqlite3.wasm` release artifact matching the
 locked `sqlite3` 3.9.1 package. Its SHA-256 and the bundled MIT license copy
 are recorded in `SOURCE.sha256`; license text is in `LICENSES/sqlite3-MIT.txt`.

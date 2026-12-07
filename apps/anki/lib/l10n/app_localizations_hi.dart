@@ -1760,6 +1760,35 @@ class AppLocalizationsHi extends AppLocalizations {
   String get reviewerReplayAudio => 'Replay audio';
 
   @override
+  String get reviewerRecordVoice => 'Record voice answer';
+
+  @override
+  String get reviewerStopVoiceRecording => 'Stop voice recording';
+
+  @override
+  String get reviewerSaveVoice => 'Save voice recording';
+
+  @override
+  String get reviewerReplayVoice => 'Replay voice recording';
+
+  @override
+  String get reviewerStopVoicePlayback => 'Stop voice playback';
+
+  @override
+  String get reviewerVoiceSaved => 'Voice recording saved for this card.';
+
+  @override
+  String get reviewerVoiceSaveFailed => 'Voice recording could not be saved.';
+
+  @override
+  String get reviewerVoicePermissionDenied =>
+      'Microphone permission is required to record a voice answer.';
+
+  @override
+  String get reviewerVoiceUnavailable =>
+      'Voice recording is unavailable on this device.';
+
+  @override
   String get reviewerAudioPlay => 'Play audio';
 
   @override

@@ -3288,6 +3288,33 @@ abstract class AppLocalizations {
   /// **'Replay audio'**
   String get reviewerReplayAudio;
 
+  /// **'Record voice answer'**
+  String get reviewerRecordVoice;
+
+  /// **'Stop voice recording'**
+  String get reviewerStopVoiceRecording;
+
+  /// **'Save voice recording'**
+  String get reviewerSaveVoice;
+
+  /// **'Replay voice recording'**
+  String get reviewerReplayVoice;
+
+  /// **'Stop voice playback'**
+  String get reviewerStopVoicePlayback;
+
+  /// **'Voice recording saved for this card.'**
+  String get reviewerVoiceSaved;
+
+  /// **'Voice recording could not be saved.'**
+  String get reviewerVoiceSaveFailed;
+
+  /// **'Microphone permission is required to record a voice answer.'**
+  String get reviewerVoicePermissionDenied;
+
+  /// **'Voice recording is unavailable on this device.'**
+  String get reviewerVoiceUnavailable;
+
   /// No description provided for @reviewerAudioPlay.
   ///
   /// In en, this message translates to:

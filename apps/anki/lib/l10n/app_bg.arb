@@ -1,5 +1,7 @@
 {
   "@@locale": "bg",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "Видове карта",
   "editCardTemplates": "Редактиране на карти",
   "searchDecks": "Потърси тесте",

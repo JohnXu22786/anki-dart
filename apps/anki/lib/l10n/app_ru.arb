@@ -1,5 +1,7 @@
 {
   "@@locale": "ru",
+  "tryAgain": "Попробовать снова",
+  "reviewerBack": "Назад",
   "cardTemplateEditorTitle": "Типы карточек",
   "editCardTemplates": "Править карточки",
   "searchDecks": "Найти колоду",

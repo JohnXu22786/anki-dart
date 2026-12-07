@@ -1,5 +1,7 @@
 {
   "@@locale": "ko",
+  "tryAgain": "Try again",
+  "reviewerBack": "뒤로가기",
   "cardTemplateEditorTitle": "카드 유형",
   "editCardTemplates": "카드 편집",
   "searchDecks": "덱 검색하기",

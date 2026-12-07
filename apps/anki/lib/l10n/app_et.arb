@@ -1,5 +1,7 @@
 {
   "@@locale": "et",
+  "tryAgain": "Try again",
+  "reviewerBack": "Tagasi",
   "cardTemplateEditorTitle": "Kaarditüübid",
   "editCardTemplates": "Muuda kaarte",
   "searchDecks": "Otsi kaardipakke",

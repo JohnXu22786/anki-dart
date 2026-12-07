@@ -1,5 +1,7 @@
 {
   "@@locale": "ca",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "Tipus de cartes",
   "editCardTemplates": "Edita les targetes",
   "searchDecks": "Cerca de paquets",

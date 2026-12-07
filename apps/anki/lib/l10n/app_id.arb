@@ -1,5 +1,7 @@
 {
   "@@locale": "id",
+  "tryAgain": "Try again",
+  "reviewerBack": "Kembali",
   "cardTemplateEditorTitle": "Tipe kartu",
   "editCardTemplates": "Edit kartu",
   "searchDecks": "Cari dek",

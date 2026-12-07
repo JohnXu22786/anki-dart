@@ -1,5 +1,7 @@
 {
   "@@locale": "ar",
+  "tryAgain": "إعادة المحاولة",
+  "reviewerBack": "السابق",
   "cardTemplateEditorTitle": "أنواع البطاقات",
   "editCardTemplates": "تحرير البطاقات",
   "searchDecks": "بحث في الرزم",

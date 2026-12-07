@@ -1,5 +1,7 @@
 {
   "@@locale": "tt",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "Кәрт төрләре",
   "createFilteredDeck": "Фильтрлы колода ясау",
   "createSubdeck": "Колода эчендә колода ясау",

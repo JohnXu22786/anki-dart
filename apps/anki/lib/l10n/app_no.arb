@@ -1,5 +1,7 @@
 {
   "@@locale": "no",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "Korttyper",
   "editCardTemplates": "Rediger kort",
   "createFilteredDeck": "Lag en filtrert kortstokk",

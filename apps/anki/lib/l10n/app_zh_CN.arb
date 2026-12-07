@@ -1,5 +1,7 @@
 {
   "@@locale": "zh_CN",
+  "tryAgain": "请重试",
+  "reviewerBack": "返回",
   "cardTemplateEditorTitle": "卡片类型",
   "editCardTemplates": "编辑卡片",
   "searchDecks": "搜索牌组",

@@ -1,5 +1,7 @@
 {
   "@@locale": "sv",
+  "tryAgain": "Try again",
+  "reviewerBack": "Tillbaka",
   "cardTemplateEditorTitle": "Korttyper",
   "editCardTemplates": "Redigera kort",
   "searchDecks": "Sök kortlekar",

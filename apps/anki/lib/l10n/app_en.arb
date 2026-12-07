@@ -1,5 +1,6 @@
 {
   "@@locale": "en",
+  "reviewerBack": "Back",
   "welcomeTitle": "Welcome to Anki",
   "welcomeBody": "Set up storage to create your first profile and begin using Anki.",
   "setupAnki": "Set up Anki",

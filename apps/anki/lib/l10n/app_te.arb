@@ -1,5 +1,7 @@
 {
   "@@locale": "te",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "కార్డ్ రకాలు",
   "editCardTemplates": "కార్డ్లను సవరించండి",
   "searchDecks": "సెర్చ్ డెక్స్",

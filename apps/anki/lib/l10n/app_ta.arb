@@ -1,5 +1,7 @@
 {
   "@@locale": "ta",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "அட்டை வகைகள்",
   "editCardTemplates": "அட்டைகளைத் திருத்தவும்",
   "searchDecks": "தேடல் தளங்கள்",

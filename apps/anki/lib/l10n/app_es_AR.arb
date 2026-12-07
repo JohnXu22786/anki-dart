@@ -1,5 +1,7 @@
 {
   "@@locale": "es_AR",
+  "tryAgain": "Try again",
+  "reviewerBack": "Anterior",
   "cardTemplateEditorTitle": "Tipos de tarjeta",
   "editCardTemplates": "Editar tarjetas",
   "searchDecks": "Buscar mazos",

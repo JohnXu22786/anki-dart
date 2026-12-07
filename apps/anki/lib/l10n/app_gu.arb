@@ -1,5 +1,7 @@
 {
   "@@locale": "gu",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "કાર્ડ પ્રકારો",
   "editCardTemplates": "કાર્ડ સંપાદિત કરો",
   "searchDecks": "તૂતક શોધો",

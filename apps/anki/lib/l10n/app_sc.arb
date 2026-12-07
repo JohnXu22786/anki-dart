@@ -1,5 +1,7 @@
 {
   "@@locale": "sc",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "Castas de cartas",
   "editCardTemplates": "Modìfica sas cartas",
   "searchDecks": "Chirca matzos",

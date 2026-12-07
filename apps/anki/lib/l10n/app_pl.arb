@@ -1,5 +1,7 @@
 {
   "@@locale": "pl",
+  "tryAgain": "Spróbuj ponownie",
+  "reviewerBack": "Wstecz",
   "cardTemplateEditorTitle": "Typ karty",
   "editCardTemplates": "Edytuj karty",
   "searchDecks": "Szukaj talii",

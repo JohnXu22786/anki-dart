@@ -1,5 +1,7 @@
 {
   "@@locale": "el",
+  "tryAgain": "Try again",
+  "reviewerBack": "Πίσω",
   "cardTemplateEditorTitle": "Τύποι κάρτας",
   "editCardTemplates": "Επεξεργασία καρτών",
   "searchDecks": "Αναζήτηση τραπουλών",

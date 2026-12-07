@@ -810,18 +810,21 @@ void main() {
     ]);
     final controller = ReviewSessionControllerAdapter(scheduler);
 
-    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpWidget(
+      _app(ReviewerScreen(controller: controller), locale: const Locale('ar')),
+    );
     await tester.pumpAndSettle();
     expect(
       find.text('The review action could not be completed.'),
       findsOneWidget,
     );
-    expect(find.text('Try again'), findsOneWidget);
+    expect(find.text('إعادة المحاولة'), findsOneWidget);
+    expect(find.byTooltip('السابق'), findsOneWidget);
 
     preferences.failReads = false;
-    await tester.tap(find.text('Try again'));
+    await tester.tap(find.text('إعادة المحاولة'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Show answer'));
+    await tester.tap(find.text('أظهر الإجابة'));
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
     await tester.pumpAndSettle();
@@ -1675,11 +1678,11 @@ final class _MemoryPreferences extends SharedPreferencesAsyncPlatform {
   }
 }
 
-Widget _app(Widget home) => MaterialApp(
+Widget _app(Widget home, {Locale? locale}) => MaterialApp(
+  locale: locale,
   localizationsDelegates: const [
     AppLocalizations.delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
+    ...GlobalMaterialLocalizations.delegates,
   ],
   supportedLocales: AppLocalizations.supportedLocales,
   home: home,

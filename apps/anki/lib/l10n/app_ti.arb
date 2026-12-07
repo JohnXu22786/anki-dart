@@ -1,5 +1,7 @@
 {
   "@@locale": "ti",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "ዓይነት ካርድ",
   "createFilteredDeck": "ዝፍለ ባይታ ፍጠር",
   "deckPickerAdd": "ደምር",

@@ -1,5 +1,7 @@
 {
   "@@locale": "mn",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "Картын төрлүүд",
   "createFilteredDeck": "Ангилсан багц бүтээх",
   "createSubdeck": "Дэд багц үүсгэх",

@@ -1,5 +1,7 @@
 {
   "@@locale": "hu",
+  "tryAgain": "Try again",
+  "reviewerBack": "Előző",
   "cardTemplateEditorTitle": "Kártyatípusok",
   "editCardTemplates": "Kártya szerkesztése",
   "searchDecks": "Keresés a paklikban",

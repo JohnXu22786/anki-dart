@@ -1,5 +1,7 @@
 {
   "@@locale": "nl",
+  "tryAgain": "Probeer opnieuw",
+  "reviewerBack": "Terug",
   "cardTemplateEditorTitle": "Kaarttypes",
   "editCardTemplates": "Bewerk kaarten",
   "searchDecks": "Sets doorzoeken",

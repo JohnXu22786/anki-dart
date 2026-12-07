@@ -1,5 +1,7 @@
 {
   "@@locale": "got",
+  "tryAgain": "Try again",
+  "reviewerBack": "𐌲𐌰𐍅𐌰𐌽𐌳𐌾𐌰𐌽 𐌸𐌿𐌺",
   "cardTemplateEditorTitle": "𐌺𐌰𐍂𐍄𐌰𐌷𐌰𐌹𐌳𐌾𐌿𐍃",
   "editCardTemplates": "𐌺𐌰𐍂𐍄𐍉𐍃 𐌹𐌽𐌼𐌰𐌹𐌳𐌾𐌰𐌽",
   "searchDecks": "𐌺𐌰𐍂𐍄𐌰𐌷𐌿𐌶𐌳𐌰 𐍃𐍉𐌺𐌾𐌰𐌽",

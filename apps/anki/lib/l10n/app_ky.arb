@@ -1,5 +1,7 @@
 {
   "@@locale": "ky",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "deckPickerAdd": "Кошуу",
   "reviewerTitle": "Окуу",
   "reviewerShowAnswer": "Show answer",

@@ -1,5 +1,7 @@
 {
   "@@locale": "mr",
+  "tryAgain": "Try again",
+  "reviewerBack": "पाठीमागे",
   "cardTemplateEditorTitle": "कार्ड प्रकार",
   "editCardTemplates": "कार्ड संपादित करा",
   "searchDecks": "शोध डेक",

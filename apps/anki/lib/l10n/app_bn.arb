@@ -1,5 +1,7 @@
 {
   "@@locale": "bn",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "কার্ডের ধরন",
   "editCardTemplates": "কার্ডটি সম্পাদনা করুন",
   "searchDecks": "অনুসন্ধান ডেক",

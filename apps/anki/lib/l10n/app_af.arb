@@ -1,5 +1,7 @@
 {
   "@@locale": "af",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "Kaarttipes",
   "searchDecks": "Soek pakke",
   "createFilteredDeck": "Skep gefiltreerde kaartpak",

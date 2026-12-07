@@ -1,5 +1,7 @@
 {
   "@@locale": "sr",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "Типови картица",
   "editCardTemplates": "Уреди картице",
   "createFilteredDeck": "Направи филтриран шпил",

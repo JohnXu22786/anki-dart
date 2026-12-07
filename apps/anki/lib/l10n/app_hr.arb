@@ -1,5 +1,7 @@
 {
   "@@locale": "hr",
+  "tryAgain": "Try again",
+  "reviewerBack": "Nazad",
   "cardTemplateEditorTitle": "Vrste kartica",
   "editCardTemplates": "Uredi kartice",
   "searchDecks": "Pretraži špilove",

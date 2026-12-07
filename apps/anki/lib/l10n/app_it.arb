@@ -1,5 +1,7 @@
 {
   "@@locale": "it",
+  "tryAgain": "Try again",
+  "reviewerBack": "Indietro",
   "cardTemplateEditorTitle": "Tipi di carte",
   "editCardTemplates": "Modifica le carte",
   "searchDecks": "Cerca mazzi",

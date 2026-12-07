@@ -1,0 +1,2650 @@
+// Copyright (c) 2026 John Tsui <110079544+JohnXu22786@users.noreply.github.com>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Serbian (`sr`).
+class AppLocalizationsSr extends AppLocalizations {
+  AppLocalizationsSr([String locale = 'sr']) : super(locale);
+
+  @override
+  String get welcomeTitle => 'Welcome to Anki';
+
+  @override
+  String get welcomeBody =>
+      'Set up storage to create your first profile and begin using Anki.';
+
+  @override
+  String get setupAnki => 'Set up Anki';
+
+  @override
+  String get tryAgain => 'Try again';
+
+  @override
+  String get storageSetupFailed => 'Storage setup failed';
+
+  @override
+  String get collectionOpenFailed => 'Collection could not be opened';
+
+  @override
+  String get collectionDefaultDeck => 'Default';
+
+  @override
+  String get collectionBasic => 'Basic';
+
+  @override
+  String get collectionBasicTyping => 'Basic (type answer)';
+
+  @override
+  String get collectionBasicReversed => 'Basic (and reversed card)';
+
+  @override
+  String get collectionBasicOptionalReversed =>
+      'Basic (optional reversed card)';
+
+  @override
+  String get collectionCloze => 'Cloze';
+
+  @override
+  String get collectionFront => 'Front';
+
+  @override
+  String get collectionBack => 'Back';
+
+  @override
+  String get collectionAddReverse => 'Add Reverse';
+
+  @override
+  String get collectionText => 'Text';
+
+  @override
+  String get collectionBackExtra => 'Back Extra';
+
+  @override
+  String get collectionComments => 'Comments';
+
+  @override
+  String get collectionCardOne => 'Card 1';
+
+  @override
+  String get collectionCardTwo => 'Card 2';
+
+  @override
+  String get collectionImageOcclusion => 'Image Occlusion';
+
+  @override
+  String get collectionOcclusions => 'Occlusions';
+
+  @override
+  String get collectionImage => 'Image';
+
+  @override
+  String get collectionHeader => 'Header';
+
+  @override
+  String get collectionToggleMasks => 'Toggle Masks';
+
+  @override
+  String get collectionImageOcclusionError => 'Error loading Image Occlusion';
+
+  @override
+  String get startupCheckFailed => 'Startup setup status could not be checked';
+
+  @override
+  String get profileLoadFailed => 'Profiles could not be loaded';
+
+  @override
+  String get homeTitle => 'Anki';
+
+  @override
+  String activeProfile(String name) {
+    return 'Active profile: $name';
+  }
+
+  @override
+  String get profiles => 'Profiles';
+
+  @override
+  String get switchProfileTitle => 'Switch profile';
+
+  @override
+  String get addProfile => 'Add profile';
+
+  @override
+  String get profileName => 'Profile name';
+
+  @override
+  String get profileNameEmptyError => 'Profile name can’t be empty';
+
+  @override
+  String profileNameTooLongError(int limit) {
+    return 'Profile name must be $limit characters or fewer';
+  }
+
+  @override
+  String get add => 'Add';
+
+  @override
+  String get deckPickerAdd => 'Додај';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get cardTemplateEditorTitle => 'Card templates';
+
+  @override
+  String get cardTemplate => 'Template';
+
+  @override
+  String get cardTemplateFrontTab => 'Question';
+
+  @override
+  String get cardTemplateBackTab => 'Answer';
+
+  @override
+  String get cardTemplateStylingTab => 'Styling';
+
+  @override
+  String get cardTemplateQuestion => 'Question template';
+
+  @override
+  String get cardTemplateAnswer => 'Answer template';
+
+  @override
+  String get cardTemplateCss => 'Template CSS';
+
+  @override
+  String get cardTemplateSaved => 'Card templates saved.';
+
+  @override
+  String get cardTemplateDiscardTitle => 'Discard unsaved changes?';
+
+  @override
+  String get cardTemplateDiscardBody =>
+      'Your card template edits have not been saved.';
+
+  @override
+  String get discardChanges => 'Discard changes';
+
+  @override
+  String get editCardTemplates => 'Edit card templates';
+
+  @override
+  String get cardTemplateSaveUnavailable =>
+      'Saving templates is unavailable for this collection.';
+
+  @override
+  String get cardTemplateTargetChangedMessage =>
+      'The selected note type changed while you had unsaved edits. Your current draft is kept; close the editor to switch.';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get deckPickerCancel => 'Откажи';
+
+  @override
+  String get rename => 'Rename';
+
+  @override
+  String editProfile(String name) {
+    return 'Edit profile $name';
+  }
+
+  @override
+  String get profileOperationFailed => 'Profile could not be saved';
+
+  @override
+  String get profileSwitchFailed => 'Profile could not be switched';
+
+  @override
+  String get profileSwitchBlocked =>
+      'Profile switching is unavailable while Anki is busy';
+
+  @override
+  String get invalidReminderNotification => 'Invalid reminder notification.';
+
+  @override
+  String get reminderProfileUnavailable =>
+      'The reminder profile is no longer available.';
+
+  @override
+  String reminderTapReadFailed(String error) {
+    return 'Could not read reminder notification: $error';
+  }
+
+  @override
+  String reminderProfileOpenFailed(String error) {
+    return 'Could not open reminder profile: $error';
+  }
+
+  @override
+  String reminderProfileOpenedRestoreFailed(String error) {
+    return 'Profile opened, but reminder notifications could not be restored: $error';
+  }
+
+  @override
+  String get close => 'Close';
+
+  @override
+  String get deckPickerTitle => 'Decks';
+
+  @override
+  String get openDecks => 'Open decks';
+
+  @override
+  String get searchDecks => 'Search decks';
+
+  @override
+  String get clearSearch => 'Clear search';
+
+  @override
+  String get closeSearch => 'Close search';
+
+  @override
+  String get refreshDecks => 'Refresh decks';
+
+  @override
+  String editReminderAtTime(String time) {
+    return 'Edit reminder at $time';
+  }
+
+  @override
+  String deleteReminderAtTime(String time) {
+    return 'Delete reminder at $time';
+  }
+
+  @override
+  String enableReminderAtTime(String time) {
+    return 'Enable reminder at $time';
+  }
+
+  @override
+  String get reviewRemindersTitle => 'Review reminders';
+
+  @override
+  String get reminderTimePickerHelp => 'Choose reminder time';
+
+  @override
+  String get addReminder => 'Add reminder';
+
+  @override
+  String get editReminder => 'Edit reminder';
+
+  @override
+  String get minimumDueCards => 'Minimum due cards';
+
+  @override
+  String get reminderThresholdHelp => '0 reminds regardless of due card count';
+
+  @override
+  String get reminderThresholdInvalid =>
+      'Enter a whole number of zero or more.';
+
+  @override
+  String get retryNotificationPermission => 'Try notification permission again';
+
+  @override
+  String get reviewRemindersLoadFailed => 'Could not load reminders.';
+
+  @override
+  String get allDecksScope => 'All decks';
+
+  @override
+  String deckReminderScope(String deckId, int dueCount) {
+    return 'Deck $deckId · $dueCount due cards';
+  }
+
+  @override
+  String get addDeckReminder => 'Add deck reminder';
+
+  @override
+  String get addAllDecksReminder => 'Add all-decks reminder';
+
+  @override
+  String get reminderSavedScheduled => 'Reminder saved and scheduled.';
+
+  @override
+  String get reminderSavedPermissionDenied =>
+      'Reminder saved. Notification permission was denied; enable notifications in system settings, then retry.';
+
+  @override
+  String reminderSavedUnsupported(String availability) {
+    return 'Reminder saved. $availability';
+  }
+
+  @override
+  String get reminderSavedDisabled => 'Reminder saved and disabled.';
+
+  @override
+  String reminderSchedulingFailed(String error) {
+    return 'Reminder saved, but scheduling failed: $error';
+  }
+
+  @override
+  String reminderPersistenceFailed(String error) {
+    return 'Reminder may not have been saved: $error';
+  }
+
+  @override
+  String reminderSaveFailed(String error) {
+    return 'Could not save reminder: $error';
+  }
+
+  @override
+  String get reminderDeleted => 'Reminder deleted.';
+
+  @override
+  String reminderDeleteSchedulingFailed(String error) {
+    return 'Reminder was retained because cancellation failed. Retry the delete: $error';
+  }
+
+  @override
+  String reminderDeletePersistenceFailed(String error) {
+    return 'Reminder could not be deleted: $error';
+  }
+
+  @override
+  String get reminderTogglePermissionDenied =>
+      'Reminder saved, but notification permission was denied.';
+
+  @override
+  String reminderUpdateFailed(String error) {
+    return 'Could not update reminder: $error';
+  }
+
+  @override
+  String get reminderPermissionGranted =>
+      'Notification permission granted. Enable or save a reminder to schedule it.';
+
+  @override
+  String get reminderPermissionDenied =>
+      'Permission is still denied. Enable notifications in system settings.';
+
+  @override
+  String reminderPermissionUnsupported(String availability) {
+    return '$availability';
+  }
+
+  @override
+  String get reviewReminderNotificationTitle => 'Review time';
+
+  @override
+  String get reviewReminderNotificationBody =>
+      'Open Anki to review your cards.';
+
+  @override
+  String get reviewReminderChannelName => 'Review reminders';
+
+  @override
+  String get reviewReminderChannelDescription =>
+      'Daily reminders to review cards.';
+
+  @override
+  String get reviewReminderAvailable =>
+      'Daily notifications are supported on Android, iOS, and macOS for reminders without due-count or review-state conditions. This host cannot evaluate collection state in the background.';
+
+  @override
+  String get reviewReminderWebUnavailable =>
+      'Web reminders are saved, but browser background scheduling is not configured.';
+
+  @override
+  String get reviewReminderLinuxUnavailable =>
+      'Linux reminders are saved, but scheduled notifications are unavailable because the desktop notification service has no scheduler API.';
+
+  @override
+  String get reviewReminderWindowsUnavailable =>
+      'Windows reminders are saved, but this notification plugin cannot repeat daily notifications.';
+
+  @override
+  String get reviewReminderUnavailable =>
+      'Scheduled reminders are unavailable on this target.';
+
+  @override
+  String get reviewReminderUnsupportedThreshold =>
+      'This target cannot evaluate due-card thresholds in the background; the reminder was saved but not scheduled.';
+
+  @override
+  String get reviewReminderNotificationUnavailable =>
+      'Notification scheduling is unavailable on this target. Reminders are saved but will not alert.';
+
+  @override
+  String get reviewReminderSchedulingUnavailable =>
+      'Scheduled notifications are unavailable.';
+
+  @override
+  String retryNotificationPermissionFailed(String error) {
+    return 'Could not request notification permission. Retry: $error';
+  }
+
+  @override
+  String get checkDatabase => 'Check Database';
+
+  @override
+  String get databaseCheckProgressTitle => 'Checking database';
+
+  @override
+  String get databaseCheckStageIntegrity => 'Checking database integrity';
+
+  @override
+  String get databaseCheckStageOptimize => 'Optimizing database';
+
+  @override
+  String get databaseCheckStageCards => 'Checking cards';
+
+  @override
+  String get databaseCheckStageNotes => 'Checking notes';
+
+  @override
+  String get databaseCheckStageHistory => 'Checking review history';
+
+  @override
+  String databaseCheckNotesProgress(Object current, Object total) {
+    return 'Processing notes $current of $total';
+  }
+
+  @override
+  String get databaseCheckRebuilt => 'Database rebuilt';
+
+  @override
+  String get databaseCheckCorrupt => 'The collection database is corrupt.';
+
+  @override
+  String databaseCheckFailed(Object error) {
+    return 'Database check failed: $error';
+  }
+
+  @override
+  String databaseCheckNotetypesRecovered(Object count) {
+    return 'Recovered $count missing note type(s)';
+  }
+
+  @override
+  String databaseCheckNewCardsFixed(Object count) {
+    return 'Corrected due positions for $count new card(s)';
+  }
+
+  @override
+  String databaseCheckCardPropertiesFixed(Object count) {
+    return 'Repaired $count card property value(s)';
+  }
+
+  @override
+  String databaseCheckLastReviewTimeFixed(Object count) {
+    return 'Restored last review time on $count card(s)';
+  }
+
+  @override
+  String databaseCheckOrphanCardsRemoved(Object count) {
+    return 'Removed $count card(s) with missing notes';
+  }
+
+  @override
+  String databaseCheckDecksRecovered(Object count) {
+    return 'Recovered $count missing deck(s)';
+  }
+
+  @override
+  String databaseCheckNoteFieldCountsFixed(int count) {
+    return 'Repaired field counts on $count note(s)';
+  }
+
+  @override
+  String databaseCheckNoteTagsFixed(int count) {
+    return 'Normalized tags on $count note(s)';
+  }
+
+  @override
+  String databaseCheckFutureNoteModificationTimesFixed(int count) {
+    return 'Corrected future modification times on $count note(s)';
+  }
+
+  @override
+  String databaseCheckDuplicateCardsRemoved(Object count) {
+    return 'Removed $count duplicate card(s)';
+  }
+
+  @override
+  String databaseCheckCardsWithoutTemplateRemoved(Object count) {
+    return 'Removed $count card(s) without templates';
+  }
+
+  @override
+  String databaseCheckRevlogFixed(Object count) {
+    return 'Repaired $count review log row(s)';
+  }
+
+  @override
+  String databaseCheckInvalidUtf8Fixed(Object count) {
+    return 'Replaced invalid UTF-8 in $count note(s)';
+  }
+
+  @override
+  String databaseCheckInvalidIdsFixed(Object count) {
+    return 'Repaired $count invalid ID(s)';
+  }
+
+  @override
+  String get databaseCheckNextPositionFixed =>
+      'Corrected the next new card position';
+
+  @override
+  String get loadingDecks => 'Loading decks…';
+
+  @override
+  String get statistics => 'Statistics';
+
+  @override
+  String get statisticsDecks => 'Decks';
+
+  @override
+  String get decksUnavailable =>
+      'Decks are unavailable until a collection service is connected.';
+
+  @override
+  String get browserDatabaseCheckRequired =>
+      'Please use the Check Database action, then try again.';
+
+  @override
+  String get deckLoadFailed => 'Decks could not be loaded';
+
+  @override
+  String get noDecks => 'No decks yet';
+
+  @override
+  String get noDeckMatches => 'No decks match this search';
+
+  @override
+  String get study => 'Study';
+
+  @override
+  String studyDeck(String name) {
+    return 'Study $name';
+  }
+
+  @override
+  String databaseCheckMissingCardsRegenerated(int count) {
+    return 'Regenerated $count missing card(s)';
+  }
+
+  @override
+  String deckCounts(int newCount, int learningCount, int reviewCount) {
+    return '$newCount new • $learningCount learning • $reviewCount due';
+  }
+
+  @override
+  String get newCards => 'New';
+
+  @override
+  String get learningCards => 'Learning';
+
+  @override
+  String get reviewCards => 'Due';
+
+  @override
+  String deckActions(String name) {
+    return 'More actions for $name';
+  }
+
+  @override
+  String get addSharedDeck => 'Add shared deck';
+
+  @override
+  String get createDeck => 'Create deck';
+
+  @override
+  String get createFilteredDeck => 'Направи филтриран шпил';
+
+  @override
+  String get create => 'Create';
+
+  @override
+  String get deckName => 'Deck name';
+
+  @override
+  String get newDeckName => 'New name';
+
+  @override
+  String get deckNameExists => 'A deck with this name already exists';
+
+  @override
+  String get deckActionFailed => 'Deck action could not be completed';
+
+  @override
+  String get filteredDeckOptions => 'Filtered deck options';
+
+  @override
+  String get filteredDeckOrderOldestReviewedFirst => 'Oldest reviewed first';
+
+  @override
+  String get filteredDeckOrderRandom => 'Random';
+
+  @override
+  String get filteredDeckOrderIntervalsAscending => 'Intervals ascending';
+
+  @override
+  String get filteredDeckOrderIntervalsDescending => 'Intervals descending';
+
+  @override
+  String get filteredDeckOrderLapses => 'Lapses';
+
+  @override
+  String get filteredDeckOrderAdded => 'Added';
+
+  @override
+  String get filteredDeckOrderDue => 'Due';
+
+  @override
+  String get filteredDeckOrderReverseAdded => 'Reverse added';
+
+  @override
+  String get filteredDeckOrderRetrievabilityAscending =>
+      'Retrievability ascending';
+
+  @override
+  String get filteredDeckOrderRetrievabilityDescending =>
+      'Retrievability descending';
+
+  @override
+  String get filteredDeckOrderRelativeOverdueness => 'Relative overdueness';
+
+  @override
+  String get filter => 'Filter';
+
+  @override
+  String get search => 'Search';
+
+  @override
+  String get limitTo => 'Limit to';
+
+  @override
+  String get cardsSelectedBy => 'Cards selected by';
+
+  @override
+  String get orderAdded => 'Order added';
+
+  @override
+  String get orderDue => 'Order due';
+
+  @override
+  String get orderRandom => 'Random order';
+
+  @override
+  String get enableSecondFilter => 'Enable second filter';
+
+  @override
+  String get secondSearch => 'Second search';
+
+  @override
+  String get secondLimit => 'Second limit';
+
+  @override
+  String get options => 'Options';
+
+  @override
+  String get rescheduleCards => 'Reschedule cards based on answers';
+
+  @override
+  String get delayAgain => 'Delay for again (seconds)';
+
+  @override
+  String get delayHard => 'Delay for hard (seconds)';
+
+  @override
+  String get delayGood => 'Delay for good (seconds)';
+
+  @override
+  String get createEvenIfEmpty => 'Create this deck even if empty';
+
+  @override
+  String get build => 'Build';
+
+  @override
+  String get filteredDeckBuildFailed => 'Filtered deck could not be built';
+
+  @override
+  String get addCard => 'Add card';
+
+  @override
+  String get browseCards => 'Browse cards';
+
+  @override
+  String get rebuildFilteredDeck => 'Rebuild filtered deck';
+
+  @override
+  String get emptyFilteredDeck => 'Empty filtered deck';
+
+  @override
+  String get renameDeck => 'Rename deck';
+
+  @override
+  String get createSubdeck => 'Креирај подсет';
+
+  @override
+  String get deckOptions => 'Deck options';
+
+  @override
+  String get deckOptionsNewLimit => 'New cards per day';
+
+  @override
+  String get deckOptionsReviewLimit => 'Review cards per day';
+
+  @override
+  String get deckOptionsDeckLimitOverrides => 'This deck\'s limit overrides';
+
+  @override
+  String get deckOptionsNewDeckLimit => 'New cards for this deck';
+
+  @override
+  String get deckOptionsReviewDeckLimit => 'Review cards for this deck';
+
+  @override
+  String get deckOptionsNewTodayLimit => 'New cards today';
+
+  @override
+  String get deckOptionsReviewTodayLimit => 'Review cards today';
+
+  @override
+  String get deckOptionsTodayLimitsNotSaved =>
+      'The collection day changed while saving, so today\'s limits were not applied.';
+
+  @override
+  String get deckOptionsFsrsDesiredRetention => 'Desired retention';
+
+  @override
+  String get deckOptionsIgnoreBeforeDate => 'Ignore cards reviewed before';
+
+  @override
+  String get deckOptionsIgnoreBeforeDateDescription =>
+      'If set, cards reviewed before the provided date will be ignored when optimizing FSRS parameters. This can be useful if you imported someone else\'s scheduling data, or have changed the way you use the answer buttons.';
+
+  @override
+  String get deckOptionsIgnoreBeforeDateHint => 'YYYY-MM-DD';
+
+  @override
+  String get deckOptionsClearIgnoreBeforeDate => 'Clear date';
+
+  @override
+  String get deckOptionsFsrsRescheduleOnChange => 'Reschedule cards on change';
+
+  @override
+  String get deckOptionsFsrsRescheduleWarning =>
+      'Rescheduling adds a review entry to each affected card and may make many cards due. Use sparingly.';
+
+  @override
+  String get deckOptionsLearningStepsTitle => 'Learning steps';
+
+  @override
+  String get deckOptionsLearningStepsDescription =>
+      'Set the wait times for new cards while they are being learned. Use s for seconds, m for minutes, h for hours, and d for days.';
+
+  @override
+  String get deckOptionsLearningStepsRevert => 'Restore default learning steps';
+
+  @override
+  String get deckOptionsLearningStepsAboveGraduating =>
+      'The graduating interval should be longer than the final learning step.';
+
+  @override
+  String get deckOptionsGraduatingIntervalGood => 'Graduating interval (Good)';
+
+  @override
+  String get deckOptionsGraduatingIntervalEasy => 'Graduating interval (Easy)';
+
+  @override
+  String get deckOptionsGraduatingIntervalRevert => 'Restore default interval';
+
+  @override
+  String get deckOptionsBurySiblingsTitle => 'Bury related cards';
+
+  @override
+  String get deckOptionsBurySiblingsDescription =>
+      'When you study a card, related cards of these types can be hidden until the next day.';
+
+  @override
+  String get deckOptionsBurySiblingsRevert => 'Restore default bury settings';
+
+  @override
+  String get deckOptionsBuryNew => 'Bury new siblings';
+
+  @override
+  String get deckOptionsBuryNewDescription =>
+      'Hide related new cards until the next day after studying a card.';
+
+  @override
+  String get deckOptionsBuryReviews => 'Bury review siblings';
+
+  @override
+  String get deckOptionsBuryReviewsDescription =>
+      'Hide related review cards until the next day after studying a card.';
+
+  @override
+  String get deckOptionsBuryInterdayLearning =>
+      'Bury interday learning siblings';
+
+  @override
+  String get deckOptionsBuryInterdayLearningDescription =>
+      'Hide related cards in interday learning until the next day after studying a card.';
+
+  @override
+  String get deckOptionsAudioTitle => 'Audio';
+
+  @override
+  String get deckOptionsAudioRevert => 'Restore default audio settings';
+
+  @override
+  String get deckOptionsDisableAutoplay => 'Don\'t play audio automatically';
+
+  @override
+  String get deckOptionsDisableAutoplayDescription =>
+      'When enabled, Anki will not play audio automatically. It can be played manually by clicking/tapping on an audio icon, or by using the Replay action.';
+
+  @override
+  String get deckOptionsSkipQuestionWhenReplaying =>
+      'Skip question when replaying answer';
+
+  @override
+  String get deckOptionsSkipQuestionWhenReplayingDescription =>
+      'Whether the question audio should be included when the Replay action is used while looking at the answer side of a card.';
+
+  @override
+  String get deckOptionsTimerTitle => 'Timers';
+
+  @override
+  String get deckOptionsTimerRevert => 'Restore default timer settings';
+
+  @override
+  String get deckOptionsMaximumAnswerSeconds => 'Maximum answer seconds';
+
+  @override
+  String get deckOptionsMaximumAnswerSecondsDescription =>
+      'The maximum number of seconds to record for a single review. If an answer exceeds this time (because you stepped away from the screen for example), the time taken will be recorded as the limit you have set.';
+
+  @override
+  String get deckOptionsMaximumAnswerSecondsInvalid =>
+      'Enter a value between 1 and 7200 seconds.';
+
+  @override
+  String get deckOptionsMaximumAnswerSecondsWarning =>
+      'Anki can schedule your reviews more efficiently when you keep each question short.';
+
+  @override
+  String get deckOptionsShowAnswerTimer => 'Show on-screen timer';
+
+  @override
+  String get deckOptionsShowAnswerTimerDescription =>
+      'On the Study screen, show a timer that counts the time you\'re taking to study each card.';
+
+  @override
+  String get deckOptionsStopTimerOnAnswer => 'Stop on-screen timer on answer';
+
+  @override
+  String get deckOptionsStopTimerOnAnswerDescription =>
+      'Whether to stop the on-screen timer when the answer is revealed. This doesn\'t affect statistics.';
+
+  @override
+  String get deckOptionsGoodIntervalAboveEasy =>
+      'The Good interval should not exceed the Easy interval.';
+
+  @override
+  String get deckOptionsLearningStepsTooLargeForFsrs =>
+      'With FSRS enabled, learning steps of one day or longer are not recommended.';
+
+  @override
+  String get deckOptionsLapsesTitle => 'Lapses';
+
+  @override
+  String get deckOptionsRelearningSteps => 'Relearning steps';
+
+  @override
+  String get deckOptionsMinimumLapseInterval => 'Minimum interval';
+
+  @override
+  String get deckOptionsLeechThreshold => 'Leech threshold';
+
+  @override
+  String get deckOptionsLeechAction => 'Leech action';
+
+  @override
+  String get deckOptionsLeechSuspendCard => 'Suspend Card';
+
+  @override
+  String get deckOptionsLeechTagOnly => 'Tag Only';
+
+  @override
+  String get deckOptionsLapseSettingsRevert => 'Restore default lapse settings';
+
+  @override
+  String get deckOptionsRelearningStepsTooLargeForFsrs =>
+      'When FSRS is enabled, steps of 1 day or more are not recommended.';
+
+  @override
+  String get deckOptionsRelearningStepsInvalid =>
+      'Enter relearning steps as numbers with optional s, m, h, or d suffixes.';
+
+  @override
+  String get deckOptionsRelearningStepsAboveMinimumInterval =>
+      'The minimum lapse interval should be at least as long as your final relearning step.';
+
+  @override
+  String get deckOptionsNewCardOrderTitle => 'New-card insertion order';
+
+  @override
+  String get deckOptionsNewCardOrderDue => 'Sequential (oldest cards first)';
+
+  @override
+  String get deckOptionsNewCardOrderRandom => 'Random';
+
+  @override
+  String get deckOptionsNewCardOrderRandomWarning =>
+      'Random insertion can conflict with the v3 scheduler. Sequential order is recommended.';
+
+  @override
+  String deckOptionsNewCardOrderUnknown(int code) {
+    return 'Unrecognized saved order ($code); it will be kept until changed.';
+  }
+
+  @override
+  String get deckOptionsEasyDaysTitle => 'Easy Days';
+
+  @override
+  String get deckOptionsEasyDaysDescription =>
+      'Choose how often cards are scheduled on each day of the week.';
+
+  @override
+  String get deckOptionsEasyDayMonday => 'Monday';
+
+  @override
+  String get deckOptionsEasyDayTuesday => 'Tuesday';
+
+  @override
+  String get deckOptionsEasyDayWednesday => 'Wednesday';
+
+  @override
+  String get deckOptionsEasyDayThursday => 'Thursday';
+
+  @override
+  String get deckOptionsEasyDayFriday => 'Friday';
+
+  @override
+  String get deckOptionsEasyDaySaturday => 'Saturday';
+
+  @override
+  String get deckOptionsEasyDaySunday => 'Sunday';
+
+  @override
+  String get deckOptionsEasyDayMinimum => 'Minimum';
+
+  @override
+  String get deckOptionsEasyDayReduced => 'Reduced';
+
+  @override
+  String get deckOptionsEasyDayNormal => 'Normal';
+
+  @override
+  String get deckOptionsEasyDaysNoNormalWarning =>
+      'Set at least one day to Normal so reviews can be scheduled.';
+
+  @override
+  String get deckOptionsEasyDaysRescheduleWarning =>
+      'Changing Easy Days can affect existing review schedules. To update them now, enable FSRS rescheduling before you save.';
+
+  @override
+  String get deckOptionsFsrsParamSearch => 'Parameter search';
+
+  @override
+  String get deckOptionsFsrsDesiredRetentionInvalid =>
+      'Enter a desired retention between 70% and 99%.';
+
+  @override
+  String get deckOptionsFsrsPresetTab => 'Preset';
+
+  @override
+  String get deckOptionsFsrsThisDeckTab => 'This deck';
+
+  @override
+  String get deckOptionsSaved => 'Deck options saved';
+
+  @override
+  String get deckOptionsSaveFailed => 'Could not save deck options.';
+
+  @override
+  String get deckOptionsFsrsOptimizeAll =>
+      'Optimize FSRS parameters for all presets';
+
+  @override
+  String get deckOptionsFsrsSaveAndOptimizeAll => 'Save and optimize all';
+
+  @override
+  String get deckOptionsFsrsOptimizeFailed =>
+      'Could not optimize FSRS parameters.';
+
+  @override
+  String get deckOptionsFsrsOptimized =>
+      'FSRS parameters optimized for all presets.';
+
+  @override
+  String get deckOptionsFsrsUndoLabel => 'optimize FSRS parameters';
+
+  @override
+  String get deckOptionsFsrsOptimizationCancelled =>
+      'FSRS optimization cancelled.';
+
+  @override
+  String get deckOptionsFsrsOptimizationCancelling =>
+      'Cancelling FSRS optimization…';
+
+  @override
+  String get deckOptionsFsrsOptimizationProgressLabel =>
+      'FSRS optimization progress';
+
+  @override
+  String deckOptionsFsrsProgressReviews(String percent, int reviews) {
+    String _temp0 = intl.Intl.pluralLogic(
+      reviews,
+      locale: localeName,
+      other: '$reviews reviews',
+      one: '$reviews review',
+    );
+    return '$percent% of $_temp0';
+  }
+
+  @override
+  String deckOptionsFsrsCheckingImprovement(int reviews) {
+    String _temp0 = intl.Intl.pluralLogic(
+      reviews,
+      locale: localeName,
+      other: '$reviews reviews',
+      one: '$reviews review',
+    );
+    return 'Checking for improvement · $_temp0';
+  }
+
+  @override
+  String deckOptionsFsrsPresetProgress(int current, int total) {
+    return 'Preset $current of $total';
+  }
+
+  @override
+  String deckOptionsFsrsReviewCount(int reviews) {
+    String _temp0 = intl.Intl.pluralLogic(
+      reviews,
+      locale: localeName,
+      other: '$reviews reviews',
+      one: '$reviews review',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deckOptionsFsrsComputeCurrent =>
+      'Compute FSRS parameters for this preset';
+
+  @override
+  String get deckOptionsFsrsParameters => 'FSRS parameters';
+
+  @override
+  String get deckOptionsFsrsParametersHint =>
+      'Comma-separated values (0, 17, 19, or 21 values)';
+
+  @override
+  String get deckOptionsFsrsUnlockParameters =>
+      'Unlock manual editing (activate 3 times quickly)';
+
+  @override
+  String get deckOptionsFsrsManualEditWarning =>
+      'Manual FSRS parameter editing is unlocked. Changing these values can affect scheduling. Save applies them to this preset; closing the form locks editing again.';
+
+  @override
+  String get deckOptionsFsrsRelockParameters => 'Relock manual editing';
+
+  @override
+  String get deckOptionsFsrsInvalidLength =>
+      'Enter 0, 17, 19, or 21 comma-separated FSRS parameters.';
+
+  @override
+  String get deckOptionsFsrsInvalidValues =>
+      'FSRS parameters must be finite numbers that fit in Float32.';
+
+  @override
+  String get deckOptionsFsrsComputeFailed =>
+      'Could not compute FSRS parameters.';
+
+  @override
+  String get deckOptionsFsrsHealthCheck =>
+      'Check health when computing current-preset parameters';
+
+  @override
+  String get deckOptionsFsrsHealthCheckCollectionWide =>
+      'Shared across this collection; only current-preset computation runs the health check.';
+
+  @override
+  String get deckOptionsFsrsHealthCheckSaveFailed =>
+      'Could not save the FSRS health-check setting.';
+
+  @override
+  String get deckOptionsFsrsHealthCheckRetry => 'Retry';
+
+  @override
+  String get deckOptionsFsrsComputeCancelled =>
+      'FSRS parameter computation cancelled.';
+
+  @override
+  String get deckOptionsFsrsComputeCancelling =>
+      'Cancelling FSRS parameter computation…';
+
+  @override
+  String get deckOptionsFsrsComputeProgressLabel =>
+      'FSRS parameter computation progress';
+
+  @override
+  String get deckOptionsFsrsParamsOptimal =>
+      'FSRS parameters are already optimal.';
+
+  @override
+  String get deckOptionsFsrsNoReviews =>
+      'No review history is available for FSRS computation.';
+
+  @override
+  String get deckOptionsFsrsGoodFit => 'The FSRS health check passed.';
+
+  @override
+  String get deckOptionsFsrsBadFit =>
+      'The FSRS health check suggests a poor fit.';
+
+  @override
+  String get deckOptionsFsrsParametersUnsaved =>
+      'Computed FSRS parameters, unsaved';
+
+  @override
+  String get deckOptionsFsrsLegacyEvaluate => 'Evaluate legacy FSRS parameters';
+
+  @override
+  String get deckOptionsFsrsLegacyCancel => 'Cancel legacy FSRS evaluation';
+
+  @override
+  String get deckOptionsFsrsLegacyCancelling =>
+      'Cancelling legacy FSRS evaluation…';
+
+  @override
+  String get deckOptionsFsrsLegacyCancelled =>
+      'Legacy FSRS evaluation cancelled.';
+
+  @override
+  String get deckOptionsFsrsLegacyProgressLabel =>
+      'Legacy FSRS evaluation progress';
+
+  @override
+  String get deckOptionsFsrsLegacyNoReviews =>
+      'No review history is available for legacy FSRS evaluation.';
+
+  @override
+  String get deckOptionsFsrsLegacyNotEnoughData =>
+      'There is not enough review data to evaluate these FSRS parameters.';
+
+  @override
+  String get deckOptionsFsrsLegacyFailed =>
+      'Could not evaluate legacy FSRS parameters.';
+
+  @override
+  String deckOptionsFsrsLegacyResult(String logLoss, String rmse) {
+    return 'Log loss: $logLoss, RMSE (bins): $rmse%. Smaller is better.';
+  }
+
+  @override
+  String get deckOptionsSavedButFsrsReloadFailed =>
+      'Deck options were saved, but FSRS parameters could not be reloaded.';
+
+  @override
+  String get deckOptionsInvalid =>
+      'Enter whole numbers between 0 and 9999 and non-negative seconds.';
+
+  @override
+  String get deckQuestionAction => 'Question action';
+
+  @override
+  String get deckAnswerAction => 'Answer action';
+
+  @override
+  String get deckSecondsToShowQuestion => 'Seconds to show question';
+
+  @override
+  String get deckSecondsToShowAnswer => 'Seconds to show answer';
+
+  @override
+  String get deckWaitForAudio => 'Wait for audio';
+
+  @override
+  String get deckAutoAdvanceShowAnswer => 'Show answer';
+
+  @override
+  String get deckAutoAdvanceShowReminder => 'Show reminder';
+
+  @override
+  String get deckAutoAdvanceBuryCard => 'Bury card';
+
+  @override
+  String get deckAutoAdvanceAnswerAgain => 'Answer Again';
+
+  @override
+  String get deckAutoAdvanceAnswerGood => 'Answer Good';
+
+  @override
+  String get deckAutoAdvanceAnswerHard => 'Answer Hard';
+
+  @override
+  String get deckOptionsDiscardTitle => 'Discard changes?';
+
+  @override
+  String get deckOptionsDiscardMessage =>
+      'Your deck option changes have not been saved.';
+
+  @override
+  String get deckOptionsDiscard => 'Discard';
+
+  @override
+  String get customStudy => 'Custom study';
+
+  @override
+  String get exportDeck => 'Export deck';
+
+  @override
+  String get exportDialogTitle => 'Export deck';
+
+  @override
+  String get exportFormat => 'Export format';
+
+  @override
+  String get exportScope => 'Decks';
+
+  @override
+  String get allDecks => 'All decks';
+
+  @override
+  String get exportCollection => 'Anki collection package (.colpkg)';
+
+  @override
+  String get exportApkg => 'Anki deck package (.apkg)';
+
+  @override
+  String get exportNotes => 'Notes in plain text (.txt)';
+
+  @override
+  String get exportCards => 'Cards in plain text (.txt)';
+
+  @override
+  String get export => 'Export';
+
+  @override
+  String get exportUnsupported => 'This export format is not supported yet.';
+
+  @override
+  String get importDeck => 'Import';
+
+  @override
+  String get importUnavailable =>
+      'Import is unavailable until the collection import service is connected.';
+
+  @override
+  String get importInProgress => 'Importing file…';
+
+  @override
+  String importComplete(String summary) {
+    return 'Import complete: $summary';
+  }
+
+  @override
+  String get importFailed =>
+      'The file could not be imported. Check the file and try again.';
+
+  @override
+  String get importRetry => 'Choose file again';
+
+  @override
+  String get exportReadyTitle => 'Export ready';
+
+  @override
+  String get exportSave => 'Save';
+
+  @override
+  String get exportShare => 'Share';
+
+  @override
+  String get exportDeliveryFailed => 'Could not deliver the export. Try again.';
+
+  @override
+  String get exportTooLarge =>
+      'This export is too large to keep ready. Try a smaller deck.';
+
+  @override
+  String get exportPendingStoreFull =>
+      'Too many exports are waiting. Finish or close a pending export and try again.';
+
+  @override
+  String get exportShareTooLarge =>
+      'This export is too large to share from Linux. Use Save instead.';
+
+  @override
+  String get exportBinaryShareUnsupported =>
+      'File sharing is unavailable on Linux for this export. Use Save instead.';
+
+  @override
+  String get includeScheduling => 'Include scheduling information';
+
+  @override
+  String get includeDeckConfigs => 'Include deck configurations';
+
+  @override
+  String get includeMedia => 'Include media';
+
+  @override
+  String get includeLegacy => 'Support older Anki versions';
+
+  @override
+  String get includeHtml => 'Include HTML and media references';
+
+  @override
+  String get includeTags => 'Include tags';
+
+  @override
+  String get includeDeckName => 'Include deck';
+
+  @override
+  String get includeNotetypeName => 'Include note type';
+
+  @override
+  String get includeGuid => 'Include GUID';
+
+  @override
+  String get unbury => 'Unbury cards';
+
+  @override
+  String get createShortcut => 'Create shortcut';
+
+  @override
+  String get editDeckDescription => 'Edit deck description';
+
+  @override
+  String get deckDescriptionLabel => 'Description';
+
+  @override
+  String get deckDescriptionMarkdown => 'Format as Markdown';
+
+  @override
+  String get deckDescriptionSaved => 'Deck description saved';
+
+  @override
+  String get deckDescriptionDiscardTitle => 'Discard changes?';
+
+  @override
+  String get deckDescriptionDiscardMessage =>
+      'Your unsaved description changes will be lost.';
+
+  @override
+  String get deckDescriptionDiscard => 'Discard';
+
+  @override
+  String get deckDescriptionSaveFailed => 'Deck description could not be saved';
+
+  @override
+  String get scheduleReminders => 'Schedule review reminders';
+
+  @override
+  String get deleteDeck => 'Delete deck';
+
+  @override
+  String expandDeck(String name) {
+    return 'Expand $name';
+  }
+
+  @override
+  String collapseDeck(String name) {
+    return 'Collapse $name';
+  }
+
+  @override
+  String get cardBrowserTitle => 'Browse';
+
+  @override
+  String get browserSearchHint => 'Search cards';
+
+  @override
+  String get browserManageColumns => 'Manage columns';
+
+  @override
+  String get browserColumnOptions => 'Column options';
+
+  @override
+  String browserColumnOptionsForColumn(String column) {
+    return 'Column options: $column';
+  }
+
+  @override
+  String get browserRemoveColumn => 'Remove column';
+
+  @override
+  String get browserMoveColumnUp => 'Move up';
+
+  @override
+  String get browserMoveColumnDown => 'Move down';
+
+  @override
+  String get browserAdvancedFieldSearch => 'Advanced field search';
+
+  @override
+  String get browserAdvancedSearchType => 'Search type';
+
+  @override
+  String get browserAdvancedSearchField => 'Field';
+
+  @override
+  String get browserAdvancedSearchText => 'Text';
+
+  @override
+  String get browserAdvancedSearchInsert => 'Insert';
+
+  @override
+  String get browserAdvancedSearchNamedField => 'Search a named field';
+
+  @override
+  String get browserAdvancedSearchExactField =>
+      'Search a named field (exact text match)';
+
+  @override
+  String get browserAdvancedSearchEmptyField => 'Notes with an empty field';
+
+  @override
+  String get browserAdvancedSearchNonEmptyField =>
+      'Notes with a non-empty field';
+
+  @override
+  String get browserAdvancedSearchEitherEmptyField =>
+      'Notes with a field (empty or non-empty)';
+
+  @override
+  String get browserApply => 'Apply';
+
+  @override
+  String get browserHistoryAllCards => 'All cards';
+
+  @override
+  String get browserHistoryFiltered => 'Filtered search';
+
+  @override
+  String get browserHistoryEdit => 'Edit search';
+
+  @override
+  String get browserHistoryRemove => 'Remove from history';
+
+  @override
+  String get browserHistoryShowMore => 'Show more';
+
+  @override
+  String get browserHistoryShowLess => 'Show less';
+
+  @override
+  String get browserHistoryClear => 'Clear history';
+
+  @override
+  String get browserFilters => 'Filters';
+
+  @override
+  String get browserAllDecks => 'All decks';
+
+  @override
+  String browserSelectedDeck(String name) {
+    return 'Deck: $name';
+  }
+
+  @override
+  String get browserFilterDecks => 'Decks';
+
+  @override
+  String get browserFilterNoteTypes => 'Note types';
+
+  @override
+  String get browserFilterTags => 'Tags';
+
+  @override
+  String get browserFilterFlags => 'Flags';
+
+  @override
+  String get browserFilterCardStates => 'Card states';
+
+  @override
+  String get browserFilterFlagNone => 'None';
+
+  @override
+  String get browserFilterFlagRed => 'Red';
+
+  @override
+  String get browserFilterFlagOrange => 'Orange';
+
+  @override
+  String get browserFilterFlagGreen => 'Green';
+
+  @override
+  String get browserFilterFlagBlue => 'Blue';
+
+  @override
+  String get browserFilterFlagPink => 'Pink';
+
+  @override
+  String get browserFilterFlagTurquoise => 'Turquoise';
+
+  @override
+  String get browserFilterFlagPurple => 'Purple';
+
+  @override
+  String get browserFilterCardStateNew => 'New';
+
+  @override
+  String get browserFilterCardStateLearning => 'Learning';
+
+  @override
+  String get browserFilterCardStateReview => 'Review';
+
+  @override
+  String get browserFilterCardStateBuried => 'Buried';
+
+  @override
+  String get browserFilterCardStateSuspended => 'Suspended';
+
+  @override
+  String get browserSaveSearch => 'Save search';
+
+  @override
+  String get browserSavedSearches => 'Saved searches';
+
+  @override
+  String get browserSavedSearchName => 'Search name';
+
+  @override
+  String get browserSavedSearchDuplicate =>
+      'A saved search already has that name';
+
+  @override
+  String get browserNoSavedSearches => 'No saved searches';
+
+  @override
+  String get browserSubmitSavedSearch => 'Search with this query';
+
+  @override
+  String get browserApplySavedSearch => 'Apply query for editing';
+
+  @override
+  String get browserNoCards => 'No cards found';
+
+  @override
+  String get browserColumnQuestion => 'Question';
+
+  @override
+  String get browserColumnAnswer => 'Answer';
+
+  @override
+  String get browserColumnSortField => 'Sort field';
+
+  @override
+  String get browserColumnDeck => 'Deck';
+
+  @override
+  String get browserColumnTags => 'Tags';
+
+  @override
+  String get browserColumnCards => 'Cards';
+
+  @override
+  String get browserColumnCardType => 'Card type';
+
+  @override
+  String get browserColumnNoteType => 'Note type';
+
+  @override
+  String get browserColumnDue => 'Due';
+
+  @override
+  String get browserColumnEase => 'Ease';
+
+  @override
+  String get browserColumnAverageEase => 'Average ease';
+
+  @override
+  String get browserColumnCardModified => 'Card modified';
+
+  @override
+  String get browserColumnCreated => 'Created';
+
+  @override
+  String get browserColumnNoteModified => 'Note modified';
+
+  @override
+  String get browserColumnInterval => 'Interval';
+
+  @override
+  String get browserColumnAverageInterval => 'Average interval';
+
+  @override
+  String get browserColumnLapses => 'Lapses';
+
+  @override
+  String get browserColumnReviews => 'Reviews';
+
+  @override
+  String get browserColumnFsrsDifficulty => 'FSRS difficulty';
+
+  @override
+  String get browserColumnFsrsRetrievability => 'FSRS retrievability';
+
+  @override
+  String get browserColumnFsrsStability => 'FSRS stability';
+
+  @override
+  String get browserColumnOriginalPosition => 'New card position';
+
+  @override
+  String get browserDueFiltered => 'Filtered';
+
+  @override
+  String get browserNew => 'New';
+
+  @override
+  String browserDueNew(int count) {
+    return 'New $count';
+  }
+
+  @override
+  String get browserLearning => 'Learning';
+
+  @override
+  String get browserTimespanSecond => '1 second';
+
+  @override
+  String browserTimespanSeconds(String amount) {
+    return '$amount seconds';
+  }
+
+  @override
+  String get browserTimespanMinute => '1 minute';
+
+  @override
+  String browserTimespanMinutes(String amount) {
+    return '$amount minutes';
+  }
+
+  @override
+  String get browserTimespanHour => '1 hour';
+
+  @override
+  String browserTimespanHours(String amount) {
+    return '$amount hours';
+  }
+
+  @override
+  String get browserTimespanDay => '1 day';
+
+  @override
+  String browserTimespanDays(String amount) {
+    return '$amount days';
+  }
+
+  @override
+  String get browserTimespanMonth => '1 month';
+
+  @override
+  String browserTimespanMonths(String amount) {
+    return '$amount months';
+  }
+
+  @override
+  String get browserTimespanYear => '1 year';
+
+  @override
+  String browserTimespanYears(String amount) {
+    return '$amount years';
+  }
+
+  @override
+  String get browserNoNotes => 'No notes found';
+
+  @override
+  String get browserMode => 'Browser mode';
+
+  @override
+  String get browserModeCards => 'Cards';
+
+  @override
+  String get browserModeNotes => 'Notes';
+
+  @override
+  String get browserLoadFailed => 'Could not load cards';
+
+  @override
+  String get browserActionFailed => 'The browser action could not be completed';
+
+  @override
+  String get browserPreviewTitle => 'Card Preview';
+
+  @override
+  String get reviewerTitle => 'Review';
+
+  @override
+  String get reviewerAutoAdvance => 'Auto advance';
+
+  @override
+  String get reviewerAutoAdvanceActivated => 'Auto advance activated';
+
+  @override
+  String get reviewerAutoAdvanceDeactivated => 'Auto advance deactivated';
+
+  @override
+  String get reviewerQuestionReminder => 'Question time elapsed';
+
+  @override
+  String get reviewerAnswerReminder => 'Answer time elapsed';
+
+  @override
+  String reviewerAnswerTimerSemantics(String time) {
+    return 'Time elapsed: $time';
+  }
+
+  @override
+  String get reviewerShowAnswer => 'Show answer';
+
+  @override
+  String get reviewerReplayAudio => 'Replay audio';
+
+  @override
+  String get reviewerAudioPlay => 'Play audio';
+
+  @override
+  String get reviewerAudioStop => 'Stop audio';
+
+  @override
+  String get reviewerVideoPlay => 'Play video';
+
+  @override
+  String get reviewerVideoPause => 'Pause video';
+
+  @override
+  String get reviewerVideoMute => 'Mute video';
+
+  @override
+  String get reviewerVideoUnmute => 'Unmute video';
+
+  @override
+  String get reviewerVideoUnavailable => 'Video unavailable';
+
+  @override
+  String get reviewerAgain => 'Again';
+
+  @override
+  String get reviewerHard => 'Hard';
+
+  @override
+  String get reviewerGood => 'Good';
+
+  @override
+  String get reviewerEasy => 'Easy';
+
+  @override
+  String get reviewerNoCards => 'No cards are available to study in this deck.';
+
+  @override
+  String get reviewerActionFailed =>
+      'The review action could not be completed.';
+
+  @override
+  String get reviewerTimeboxTitle => 'Timebox reached';
+
+  @override
+  String reviewerTimeboxBody(int reps, int minutes, String minuteUnit) {
+    return 'You have studied $reps cards in $minutes $minuteUnit.';
+  }
+
+  @override
+  String get reviewerTimeboxMinute => 'minute';
+
+  @override
+  String get reviewerTimeboxMinutes => 'minutes';
+
+  @override
+  String get reviewerTimeboxContinue => 'Continue';
+
+  @override
+  String get reviewerTimeboxFinish => 'Finish';
+
+  @override
+  String get backToDecks => 'Back to decks';
+
+  @override
+  String get back => 'Back';
+
+  @override
+  String get browserPreviewLoadFailed =>
+      'This preview could not be loaded. The card or collection may have changed.';
+
+  @override
+  String get browserPreviewRetry => 'Try again';
+
+  @override
+  String get browserPreviewMark => 'Toggle mark';
+
+  @override
+  String get browserPreviewFlag => 'Set flag';
+
+  @override
+  String get browserPreviewEdit => 'Edit note';
+
+  @override
+  String get browserPreviewActionFailed =>
+      'The preview action could not be completed.';
+
+  @override
+  String get browserPreviewFlagNone => 'No flag';
+
+  @override
+  String get browserPreviewFlagRed => 'Red flag';
+
+  @override
+  String get browserPreviewFlagOrange => 'Orange flag';
+
+  @override
+  String get browserPreviewFlagGreen => 'Green flag';
+
+  @override
+  String get browserPreviewFlagBlue => 'Blue flag';
+
+  @override
+  String get browserPreviewFlagPink => 'Pink flag';
+
+  @override
+  String get browserPreviewFlagTurquoise => 'Turquoise flag';
+
+  @override
+  String get browserPreviewFlagPurple => 'Purple flag';
+
+  @override
+  String get browserPreviewPrevious => 'Previous card';
+
+  @override
+  String get browserPreviewNext => 'Next card';
+
+  @override
+  String get browserPreviewShowAnswer => 'Show answer';
+
+  @override
+  String get browserPreviewBackSideOnly => 'Show answers only';
+
+  @override
+  String browserPreviewProgress(int current, int total) {
+    return '$current of $total';
+  }
+
+  @override
+  String get browserPreview => 'Preview';
+
+  @override
+  String get browserEdit => 'Edit selected';
+
+  @override
+  String get browserBulkActions => 'Actions for selected cards';
+
+  @override
+  String get browserBulkActionCompleted => 'Browser action completed';
+
+  @override
+  String get browserBulkActionUndone => 'Browser action undone';
+
+  @override
+  String get browserCollectionAction => 'collection action';
+
+  @override
+  String get collectionUndoLabelEditNote => 'edit note';
+
+  @override
+  String get collectionUndoLabelSuspendCards => 'suspend cards';
+
+  @override
+  String get collectionUndoLabelBuryCards => 'bury cards';
+
+  @override
+  String get collectionUndoLabelDeleteCards => 'delete cards';
+
+  @override
+  String get collectionUndoLabelUnburyCards => 'unbury cards';
+
+  @override
+  String get collectionUndoLabelEmptyFilteredDeck => 'empty filtered deck';
+
+  @override
+  String get collectionUndoLabelBuildFilteredDeck => 'build filtered deck';
+
+  @override
+  String get collectionUndoLabelExtendStudyLimits =>
+      'extend today\'s study limits';
+
+  @override
+  String get collectionUndoLabelChangeDeckDescription =>
+      'change deck description';
+
+  @override
+  String get collectionUndoLabelChangeDeckLimits => 'change deck limits';
+
+  @override
+  String get collectionUndoLabelChangeDeckOptions => 'change deck options';
+
+  @override
+  String get collectionUndoLabelCreateDeck => 'create deck';
+
+  @override
+  String get collectionUndoLabelDeleteDeck => 'delete deck';
+
+  @override
+  String get collectionUndoLabelRenameDeck => 'rename deck';
+
+  @override
+  String get collectionUndoLabelSetCardFlag => 'set card flag';
+
+  @override
+  String browserCollectionOperationCompleted(String action) {
+    return '$action completed';
+  }
+
+  @override
+  String browserCollectionOperationUndone(String action) {
+    return '$action undone';
+  }
+
+  @override
+  String browserCollectionOperationUndo(String action) {
+    return 'Undo $action';
+  }
+
+  @override
+  String browserCollectionOperationRedo(String action) {
+    return 'Redo $action';
+  }
+
+  @override
+  String collectionOperationCompleted(String action) {
+    return '$action completed';
+  }
+
+  @override
+  String collectionOperationUndone(String action) {
+    return '$action undone';
+  }
+
+  @override
+  String collectionOperationUndo(String action) {
+    return 'Undo $action';
+  }
+
+  @override
+  String collectionOperationRedo(String action) {
+    return 'Redo $action';
+  }
+
+  @override
+  String collectionUndoCustomOperation(String operation) {
+    return 'Custom: $operation';
+  }
+
+  @override
+  String get browserUndoBulkAction => 'Undo';
+
+  @override
+  String get browserRedoBulkAction => 'Redo';
+
+  @override
+  String get browserSuspend => 'Suspend';
+
+  @override
+  String get browserBury => 'Bury';
+
+  @override
+  String get browserDelete => 'Delete';
+
+  @override
+  String browserSelectRow(String name) {
+    return 'Select $name';
+  }
+
+  @override
+  String get browserLoading => 'Loading cards…';
+
+  @override
+  String get browserSort => 'Sort cards';
+
+  @override
+  String get browserSortNoOrdering => 'No sorting';
+
+  @override
+  String get browserSortActiveSection => 'Active columns';
+
+  @override
+  String get browserSortOtherSection => 'Other sortable columns';
+
+  @override
+  String get browserSortUnavailableSection => 'Unavailable';
+
+  @override
+  String get browserSortUseField => 'Use Sort Field instead';
+
+  @override
+  String get browserSortCardsOnly => 'Available in Cards mode only';
+
+  @override
+  String get browserSortTextAscending => 'A to Z';
+
+  @override
+  String get browserSortTextDescending => 'Z to A';
+
+  @override
+  String get browserSortNumericAscending => 'Low to high';
+
+  @override
+  String get browserSortNumericDescending => 'High to low';
+
+  @override
+  String get browserSortDateAscending => 'Oldest first';
+
+  @override
+  String get browserSortDateDescending => 'Newest first';
+
+  @override
+  String get noteEditorTitle => 'Edit note';
+
+  @override
+  String get noteEditorAddTitle => 'Add note';
+
+  @override
+  String get noteEditorLoadError =>
+      'This note could not be loaded from the active collection.';
+
+  @override
+  String get noteEditorSaveError => 'Changes could not be saved. Try again.';
+
+  @override
+  String get noteEditorCommittedRetryError =>
+      'The note was added, but saving it to storage failed. Retry Save before leaving.';
+
+  @override
+  String get noteEditorSaving => 'Saving…';
+
+  @override
+  String get noteEditorSaved => 'Saved';
+
+  @override
+  String get noteEditorTags => 'Tags';
+
+  @override
+  String get noteEditorEditTags => 'Edit tags';
+
+  @override
+  String get noteEditorAddTag => 'Add tag';
+
+  @override
+  String get noteEditorTagName => 'Tag name';
+
+  @override
+  String get noteEditorDuplicateTag => 'This tag already exists';
+
+  @override
+  String get noteEditorEmptyTag => 'Enter a tag name';
+
+  @override
+  String get noteEditorFilterTags => 'Filter tags';
+
+  @override
+  String get noteEditorDeck => 'Deck';
+
+  @override
+  String get noteEditorNoteType => 'Note type';
+
+  @override
+  String get noteEditorChooseDeck => 'Choose deck';
+
+  @override
+  String get noteEditorFilterDecks => 'Filter decks';
+
+  @override
+  String get noteEditorDeckLoadError => 'Decks could not be loaded.';
+
+  @override
+  String get noteEditorNoDecks => 'No selectable decks are available.';
+
+  @override
+  String get noteEditorNoDeckMatches => 'No decks match your search.';
+
+  @override
+  String get noteEditorValidationError => 'The note fields are invalid.';
+
+  @override
+  String get noteEditorFirstFieldEmpty => 'The first field is empty.';
+
+  @override
+  String get noteEditorImageOcclusionEmpty =>
+      'Unable to add. Either you have not added any occlusions, or the first field is empty.';
+
+  @override
+  String get noteEditorMissingCloze => 'A cloze deletion is required.';
+
+  @override
+  String get noteEditorNoteTypeNotCloze =>
+      'Cloze deletions require a Cloze note type.';
+
+  @override
+  String get noteEditorFieldNotCloze =>
+      'Cloze deletions must be in a Cloze field.';
+
+  @override
+  String noteEditorAddedCards(int count) {
+    return 'Added note. Cards created: $count';
+  }
+
+  @override
+  String get done => 'Done';
+
+  @override
+  String get browserUndoNoteEdit => 'Undo note edit';
+
+  @override
+  String get deletingDeck => 'Deleting deck…';
+
+  @override
+  String deckDeletionResult(int cardsDeleted, String deckName) {
+    return 'Cards deleted from $deckName: $cardsDeleted';
+  }
+
+  @override
+  String get deckDeletionUndone => 'Deck deletion undone';
+
+  @override
+  String get deckDeletionRedone => 'Deck deletion redone';
+
+  @override
+  String get deckDeletionFlushWarning => 'Storage could not be synced.';
+
+  @override
+  String get undoDeckDeletion => 'Undo';
+
+  @override
+  String get redoDeckDeletion => 'Redo';
+
+  @override
+  String get unburyingDeck => 'Unburying cards…';
+
+  @override
+  String deckUnburiedResult(int cardsUnburied, String deckName) {
+    return 'Cards unburied from $deckName: $cardsUnburied';
+  }
+
+  @override
+  String get deckUnburyUndone => 'Deck unbury undone';
+
+  @override
+  String get deckUnburyRedone => 'Deck unbury redone';
+
+  @override
+  String get undoDeckUnbury => 'Undo';
+
+  @override
+  String get redoDeckUnbury => 'Redo';
+
+  @override
+  String get customStudyCardStateOrTag => 'Study by card state or tag';
+
+  @override
+  String get customStudyNewCardsOnly => 'New cards only';
+
+  @override
+  String get customStudyDueCardsOnly => 'Due cards only';
+
+  @override
+  String get customStudyReviewCardsRandom => 'All review cards in random order';
+
+  @override
+  String get customStudyAllCardsRandom => 'All cards in random order';
+
+  @override
+  String get customStudyCardsToStudy => 'Cards to study';
+
+  @override
+  String customStudyIncludeTag(Object tag) {
+    return 'Include $tag';
+  }
+
+  @override
+  String customStudyExcludeTag(Object tag) {
+    return 'Exclude $tag';
+  }
+
+  @override
+  String get customStudyTooManyTags => 'Select no more than 100 tags.';
+
+  @override
+  String get customStudyPositiveCount => 'Enter a positive card count.';
+
+  @override
+  String get customStudyInclude => 'Include';
+
+  @override
+  String get customStudyExclude => 'Exclude';
+
+  @override
+  String get reviewAhead => 'Review ahead';
+
+  @override
+  String get reviewAheadDays => 'Days to review ahead';
+
+  @override
+  String get reviewAheadMinimumDays => 'Enter at least 1 day.';
+
+  @override
+  String get forgottenCards => 'Review forgotten cards';
+
+  @override
+  String get forgottenCardsDays => 'Days to look back';
+
+  @override
+  String get previewNewCards => 'Preview new cards';
+
+  @override
+  String get previewNewCardsDays => 'Days since added';
+
+  @override
+  String get increaseTodaysNewLimit => 'Increase today\'s new card limit';
+
+  @override
+  String get increaseTodaysReviewLimit => 'Increase today\'s review card limit';
+
+  @override
+  String get availableNewCards => 'Available new cards';
+
+  @override
+  String get availableReviewCards => 'Available review cards';
+
+  @override
+  String get inSubdecks => 'in subdecks';
+
+  @override
+  String get ok => 'OK';
+
+  @override
+  String get deckPickerOk => 'У реду';
+
+  @override
+  String get customStudyNoCards =>
+      'No cards matched the criteria you provided.';
+
+  @override
+  String get day => 'day';
+
+  @override
+  String get days => 'days';
+
+  @override
+  String get fsrsSimulatorTitle => 'FSRS simulator';
+
+  @override
+  String get fsrsSimulatorWorkloadTitle => 'Compare desired retention workload';
+
+  @override
+  String get fsrsSimulatorOpen => 'Simulate retention';
+
+  @override
+  String get fsrsSimulatorCompare => 'Compare workload';
+
+  @override
+  String get fsrsSimulatorSingleMode => 'Single retention';
+
+  @override
+  String get fsrsSimulatorWorkloadMode => 'Workload comparison';
+
+  @override
+  String get fsrsSimulatorDays => 'Simulation days';
+
+  @override
+  String get fsrsSimulatorExtraCards => 'Additional new cards';
+
+  @override
+  String get fsrsSimulatorDesiredRetention => 'Desired retention (%)';
+
+  @override
+  String get fsrsSimulatorAdvanced => 'Advanced settings';
+
+  @override
+  String get fsrsSimulatorMaxInterval => 'Maximum interval (days)';
+
+  @override
+  String get fsrsSimulatorIgnoreReviewLimit => 'New cards ignore review limit';
+
+  @override
+  String get fsrsSimulatorSuspendLeeches => 'Suspend leeches';
+
+  @override
+  String get fsrsSimulatorLeechThreshold => 'Leech threshold';
+
+  @override
+  String get fsrsSimulatorSmooth => 'Smooth graph';
+
+  @override
+  String get fsrsSimulatorEasyDays => 'Easy day percentages';
+
+  @override
+  String get fsrsSimulatorDay => 'Day';
+
+  @override
+  String get fsrsSimulatorRun => 'Simulate';
+
+  @override
+  String get fsrsSimulatorClearLast => 'Clear last run';
+
+  @override
+  String get fsrsSimulatorRunning => 'Simulation in progress…';
+
+  @override
+  String get fsrsSimulatorFailed => 'Could not run the FSRS simulation.';
+
+  @override
+  String get fsrsSimulatorRetentionError =>
+      'Enter a desired retention from 70% to 99%.';
+
+  @override
+  String get fsrsSimulatorReviews => 'Reviews and new cards';
+
+  @override
+  String get fsrsSimulatorTime => 'Time cost';
+
+  @override
+  String get fsrsSimulatorMemorized => 'Accumulated knowledge';
+
+  @override
+  String get fsrsSimulatorEfficiency => 'Efficiency';
+
+  @override
+  String get fsrsSimulatorChartDescription =>
+      'Simulation result graph. Values are also listed in the results table.';
+
+  @override
+  String get fsrsSimulatorResults => 'Simulation results';
+
+  @override
+  String get fsrsSimulatorRetentionAxis => 'Retention';
+
+  @override
+  String get fsrsSimulatorBaseline => 'Reviewless retention baseline';
+
+  @override
+  String get fsrsSimulatorUnsavedTitle => 'Unsaved FSRS parameters';
+
+  @override
+  String get fsrsSimulatorUnsavedMessage =>
+      'The simulator uses the saved preset parameters. Save or continue with the saved values.';
+
+  @override
+  String get fsrsSimulatorContinue => 'Continue with saved values';
+
+  @override
+  String get fsrsSimulatorUseOptions => 'Use these options in Deck Options';
+
+  @override
+  String get fsrsSimulatorWorkloadReviewLimitInfo =>
+      'Workload comparisons simulate with a high review limit.';
+
+  @override
+  String get fsrsSimulatorReviewOrder => 'Review order';
+
+  @override
+  String get fsrsSimulatorOptimalRetention => 'Compute optimal retention';
+
+  @override
+  String get fsrsSimulatorComputeOptimalRetention => 'Compute recommendation';
+
+  @override
+  String fsrsSimulatorRetentionIterations(int count) {
+    return 'Iterations: $count';
+  }
+
+  @override
+  String fsrsSimulatorRecommendedRetention(String retention) {
+    return 'Recommended desired retention: $retention%';
+  }
+
+  @override
+  String fsrsSimulatorCurrentRetention(String retention) {
+    return 'Current desired retention: $retention%';
+  }
+
+  @override
+  String get fsrsSimulatorRetentionBelowRecommendation =>
+      'The selected deck\'s current desired retention is below the recommendation.';
+
+  @override
+  String get fsrsSimulatorRetentionFailed =>
+      'Could not compute optimal retention.';
+
+  @override
+  String get fsrsReviewOrderDay => 'Due date';
+
+  @override
+  String get fsrsReviewOrderDayThenDeck => 'Due date, then deck';
+
+  @override
+  String get fsrsReviewOrderDeckThenDay => 'Deck, then due date';
+
+  @override
+  String get fsrsReviewOrderIntervalsAscending => 'Interval, shortest first';
+
+  @override
+  String get fsrsReviewOrderIntervalsDescending => 'Interval, longest first';
+
+  @override
+  String get fsrsReviewOrderEaseAscending => 'Ease, lowest first';
+
+  @override
+  String get fsrsReviewOrderEaseDescending => 'Ease, highest first';
+
+  @override
+  String get fsrsReviewOrderRetrievabilityAscending =>
+      'Retrievability, lowest first';
+
+  @override
+  String get fsrsReviewOrderRetrievabilityDescending =>
+      'Retrievability, highest first';
+
+  @override
+  String get fsrsReviewOrderRandom => 'Random';
+
+  @override
+  String get deckOptionsDisplayOrderTitle => 'Display order';
+
+  @override
+  String get deckOptionsNewGatherPriority => 'New card gather order';
+
+  @override
+  String get deckOptionsGatherDeck => 'Deck';
+
+  @override
+  String get deckOptionsGatherDeckThenRandomNotes => 'Deck, then random notes';
+
+  @override
+  String get deckOptionsGatherLowestPosition => 'Ascending position';
+
+  @override
+  String get deckOptionsGatherHighestPosition => 'Descending position';
+
+  @override
+  String get deckOptionsGatherRandomNotes => 'Random notes';
+
+  @override
+  String get deckOptionsGatherRandomCards => 'Random cards';
+
+  @override
+  String get deckOptionsNewCardSortOrder => 'New card sort order';
+
+  @override
+  String get deckOptionsSortTemplateThenGather =>
+      'Card type, then order gathered';
+
+  @override
+  String get deckOptionsSortGather => 'Order gathered';
+
+  @override
+  String get deckOptionsSortTemplateThenRandom => 'Card type, then random';
+
+  @override
+  String get deckOptionsSortRandomNoteThenTemplate =>
+      'Random note, then card type';
+
+  @override
+  String get deckOptionsSortRandom => 'Random';
+
+  @override
+  String get deckOptionsNewReviewMix => 'New/review order';
+
+  @override
+  String get deckOptionsInterdayLearningMix => 'Interday learning/review order';
+
+  @override
+  String get deckOptionsMixWithReviews => 'Mix with reviews';
+
+  @override
+  String get deckOptionsMixAfterReviews => 'Show after reviews';
+
+  @override
+  String get deckOptionsMixBeforeReviews => 'Show before reviews';
+
+  @override
+  String get deckOptionsReviewOrder => 'Review sort order';
+
+  @override
+  String get deckOptionsReviewDueDateThenRandom => 'Due date, then random';
+
+  @override
+  String get deckOptionsReviewDueDateThenDeck => 'Due date, then deck';
+
+  @override
+  String get deckOptionsReviewDeckThenDueDate => 'Deck, then due date';
+
+  @override
+  String get deckOptionsReviewIntervalsAscending => 'Ascending intervals';
+
+  @override
+  String get deckOptionsReviewIntervalsDescending => 'Descending intervals';
+
+  @override
+  String get deckOptionsReviewEaseAscending => 'Ascending ease';
+
+  @override
+  String get deckOptionsReviewEaseDescending => 'Descending ease';
+
+  @override
+  String get deckOptionsReviewDifficultyEasyFirst => 'Easy cards first';
+
+  @override
+  String get deckOptionsReviewDifficultyDifficultFirst =>
+      'Difficult cards first';
+
+  @override
+  String get deckOptionsReviewRetrievabilityAscending =>
+      'Ascending retrievability';
+
+  @override
+  String get deckOptionsReviewRetrievabilityDescending =>
+      'Descending retrievability';
+
+  @override
+  String get deckOptionsReviewRelativeOverdueness => 'Relative overdueness';
+
+  @override
+  String get deckOptionsReviewRandom => 'Random';
+
+  @override
+  String get deckOptionsReviewAdded => 'Order added';
+
+  @override
+  String get deckOptionsReviewReverseAdded => 'Latest added first';
+
+  @override
+  String deckOptionsUnknownDisplayOrder(int value) {
+    return 'Unknown value ($value)';
+  }
+
+  @override
+  String get deckOptionsAdvancedTitle => 'Advanced';
+
+  @override
+  String get deckOptionsAdvancedRevert => 'Restore default advanced setting';
+
+  @override
+  String get deckOptionsCustomScheduling => 'Custom scheduling';
+
+  @override
+  String get deckOptionsCustomSchedulingTooltip =>
+      'Affects the entire collection. Use at your own risk!';
+
+  @override
+  String get deckOptionsMaximumInterval => 'Maximum interval';
+
+  @override
+  String get deckOptionsHistoricalRetention => 'Historical retention';
+
+  @override
+  String get deckOptionsHistoricalRetentionDescription =>
+      'When some of your review history is missing, FSRS needs to fill in the gaps. By default, it will assume that when you did those old reviews, you remembered 90% of the material. If your old retention was appreciably higher or lower than 90%, adjusting this option will allow FSRS to better approximate the missing reviews.\n\nYour review history may be incomplete for two reasons:\n1. Because you\'re using the \'ignore cards reviewed before\' option.\n2. Because you previously deleted review logs to free up space, or imported material from a different SRS program.';
+
+  @override
+  String get deckOptionsHistoricalRetentionInvalid =>
+      'Enter a historical retention between 50% and 100%.';
+
+  @override
+  String get deckOptionsMaximumIntervalDescription =>
+      'The maximum number of days a review card will wait. When reviews have reached the limit, `Hard`, `Good` and `Easy` will all give the same delay. The shorter you set this, the greater your workload will be.';
+
+  @override
+  String get deckOptionsMaximumIntervalTooShort =>
+      'A maximum interval less than 6 months is not recommended.';
+
+  @override
+  String get deckOptionsStartingEase => 'Starting ease';
+
+  @override
+  String get deckOptionsStartingEaseDescription =>
+      'The ease multiplier new cards start with. By default, the `Good` button on a newly-learned card will delay the next review by 2.5x the previous delay.';
+
+  @override
+  String get deckOptionsEasyBonus => 'Easy bonus';
+
+  @override
+  String get deckOptionsEasyBonusDescription =>
+      'An extra multiplier that is applied to a review card\'s interval when you rate it `Easy`.';
+
+  @override
+  String get deckOptionsIntervalModifier => 'Interval modifier';
+
+  @override
+  String get deckOptionsIntervalModifierDescription =>
+      'This multiplier is applied to all reviews, and minor adjustments can be used to make Anki more conservative or aggressive in its scheduling. Please see the manual before changing this option.';
+
+  @override
+  String get deckOptionsHardInterval => 'Hard interval';
+
+  @override
+  String get deckOptionsHardIntervalDescription =>
+      'The multiplier applied to a review interval when answering `Hard`.';
+
+  @override
+  String get deckOptionsNewInterval => 'New interval';
+
+  @override
+  String get deckOptionsNewIntervalDescription =>
+      'The multiplier applied to a review interval when answering `Again`.';
+}

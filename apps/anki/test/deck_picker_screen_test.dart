@@ -14,6 +14,7 @@ import 'package:anki_app/import_file.dart';
 import 'package:anki_app/deck_description_editor.dart';
 import 'package:anki_app/deck_options_editor.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
+import 'package:anki_app/l10n/app_localization_delegates.dart';
 import 'package:anki_app/note_editor_screen.dart';
 import 'package:anki_backend_models/anki_backend_models.dart'
     show FsrsTrainingProgress, FsrsTrainingSplitProgress, normalizeDeckName;
@@ -114,6 +115,34 @@ void main() {
     expect(find.text('Learning'), findsOneWidget);
     expect(find.text('Due'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
+  });
+
+  testWidgets('Deck Picker uses source locale copy and English fallback', (
+    tester,
+  ) async {
+    final repository = _DeckRepository([
+      for (var id = 1; id <= 10; id++) DeckPickerDeck(id: id, name: 'Deck $id'),
+    ]);
+    await tester.pumpWidget(_app(repository, locale: const Locale('es', 'ES')));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Buscar mazos'), findsOneWidget);
+    expect(find.byTooltip('Añadir'), findsOneWidget);
+    expect(find.text('Decks'), findsOneWidget);
+  });
+
+  testWidgets('Deck Picker works when source locale has no Material strings', (
+    tester,
+  ) async {
+    final repository = _DeckRepository([
+      for (var id = 1; id <= 10; id++) DeckPickerDeck(id: id, name: 'Deck $id'),
+    ]);
+    await tester.pumpWidget(_app(repository, locale: const Locale('ckb')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('deck-picker-search')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TextField), findsOneWidget);
   });
 
   testWidgets('Deck Picker icon actions expose explicit semantic labels', (
@@ -2502,13 +2531,11 @@ Widget _app(
   String? restorationScopeId,
   TextExportDelivery? exportDelivery,
   ImportFilePicker? importFilePicker,
+  Locale? locale,
 }) => MaterialApp(
+  locale: locale,
   restorationScopeId: restorationScopeId,
-  localizationsDelegates: const [
-    AppLocalizations.delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ],
+  localizationsDelegates: appLocalizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   home: DeckPickerScreen(
     repository: repository,

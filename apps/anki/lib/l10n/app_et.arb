@@ -1,0 +1,8 @@
+{
+  "@@locale": "et",
+  "searchDecks": "Otsi kaardipakke",
+  "createFilteredDeck": "Loo filtritud kaardipakk",
+  "createSubdeck": "Loo alakaardipakk",
+  "deckPickerAdd": "Lisa",
+  "deckPickerCancel": "Loobu"
+}

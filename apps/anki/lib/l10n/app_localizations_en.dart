@@ -130,6 +130,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get add => 'Add';
 
   @override
+  String get deckPickerAdd => 'Add';
+
+  @override
   String get save => 'Save';
 
   @override
@@ -182,6 +185,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cancel => 'Cancel';
+
+  @override
+  String get deckPickerCancel => 'Cancel';
 
   @override
   String get rename => 'Rename';
@@ -2270,6 +2276,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ok => 'OK';
+
+  @override
+  String get deckPickerOk => 'OK';
 
   @override
   String get customStudyNoCards =>

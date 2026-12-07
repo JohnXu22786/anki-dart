@@ -1,0 +1,8 @@
+{
+  "@@locale": "hu",
+  "searchDecks": "Keresés a paklikban",
+  "createFilteredDeck": "Szűrt pakli létrehozása",
+  "createSubdeck": "Alcsoportok létrehozása",
+  "deckPickerAdd": "Hozzáadás",
+  "deckPickerCancel": "Mégsem"
+}

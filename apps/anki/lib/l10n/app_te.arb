@@ -1,0 +1,9 @@
+{
+  "@@locale": "te",
+  "searchDecks": "సెర్చ్ డెక్స్",
+  "createFilteredDeck": "ఫిల్టర్ డెక్ను సృష్టించండి",
+  "createSubdeck": "సబ్‌డెక్‌ను సృష్టించండి",
+  "deckPickerAdd": "చేర్చు",
+  "deckPickerCancel": "రద్దు చేయు",
+  "deckPickerOk": "సరే"
+}

@@ -1,0 +1,8 @@
+{
+  "@@locale": "pt_BR",
+  "searchDecks": "Pesquisar baralhos",
+  "createFilteredDeck": "Criar baralho com filtros",
+  "createSubdeck": "Criar sub-baralho",
+  "deckPickerAdd": "Adicionar",
+  "deckPickerCancel": "Cancelar"
+}

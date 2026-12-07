@@ -1,0 +1,9 @@
+{
+  "@@locale": "tr",
+  "searchDecks": "Deste ara",
+  "createFilteredDeck": "Filtreli deste oluştur",
+  "createSubdeck": "Altdeste oluştur",
+  "deckPickerAdd": "Ekle",
+  "deckPickerCancel": "İptal",
+  "deckPickerOk": "Tamam"
+}

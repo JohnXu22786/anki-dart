@@ -1,0 +1,9 @@
+{
+  "@@locale": "ka",
+  "searchDecks": "დასტების მოძიება",
+  "createFilteredDeck": "ფილტრირებული დასტის შექმნა",
+  "createSubdeck": "ქვედასტის შექმნა",
+  "deckPickerAdd": "დამატება",
+  "deckPickerCancel": "გაუქმება",
+  "deckPickerOk": "კარგი"
+}

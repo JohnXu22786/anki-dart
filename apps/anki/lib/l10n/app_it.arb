@@ -1,0 +1,8 @@
+{
+  "@@locale": "it",
+  "searchDecks": "Cerca mazzi",
+  "createFilteredDeck": "Crea mazzo filtrato",
+  "createSubdeck": "Crea sottomazzo",
+  "deckPickerAdd": "Aggiungi",
+  "deckPickerCancel": "Annulla"
+}

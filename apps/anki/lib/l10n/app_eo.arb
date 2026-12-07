@@ -1,0 +1,9 @@
+{
+  "@@locale": "eo",
+  "searchDecks": "Serĉi en kartaroj",
+  "createFilteredDeck": "Krei filtritan kartaron",
+  "createSubdeck": "Krei subkartaron",
+  "deckPickerAdd": "Aldoni",
+  "deckPickerCancel": "Nuligi",
+  "deckPickerOk": "Bone"
+}

@@ -1,0 +1,8 @@
+{
+  "@@locale": "vi",
+  "searchDecks": "Tìm kiếm bộ thẻ",
+  "createFilteredDeck": "Tạo bộ thẻ đã lọc",
+  "createSubdeck": "Tạo bộ thẻ phụ",
+  "deckPickerAdd": "Thêm",
+  "deckPickerCancel": "Huỷ"
+}

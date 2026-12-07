@@ -1,0 +1,9 @@
+{
+  "@@locale": "ko",
+  "searchDecks": "덱 검색하기",
+  "createFilteredDeck": "필터링된 덱 만들기",
+  "createSubdeck": "하위 덱 만들기",
+  "deckPickerAdd": "추가",
+  "deckPickerCancel": "취소",
+  "deckPickerOk": "확인"
+}

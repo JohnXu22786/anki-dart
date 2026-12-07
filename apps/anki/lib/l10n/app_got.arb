@@ -1,0 +1,9 @@
+{
+  "@@locale": "got",
+  "searchDecks": "𐌺𐌰𐍂𐍄𐌰𐌷𐌿𐌶𐌳𐌰 𐍃𐍉𐌺𐌾𐌰𐌽",
+  "createFilteredDeck": "𐌺𐌰𐍂𐍄𐌰𐌷𐌿𐌶𐌳 𐌼𐌹𐌸 𐍆𐌹𐌻𐍄𐍂𐌰 𐍃𐌺𐌰𐍀𐌾𐌰𐌽",
+  "createSubdeck": "𐌿𐍆𐌺𐌰𐍂𐍄𐌰𐌷𐌿𐌶𐌳 𐍃𐌺𐌰𐍀𐌾𐌰𐌽",
+  "deckPickerAdd": "𐌱𐌹𐌰𐌹𐌺𐌰𐌽",
+  "deckPickerCancel": "𐌱𐌹𐍅𐌰𐌽𐌳𐌾𐌰𐌽",
+  "deckPickerOk": "𐌾𐌰𐌹"
+}

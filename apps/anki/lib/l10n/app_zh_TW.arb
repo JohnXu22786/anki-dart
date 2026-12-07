@@ -1,0 +1,9 @@
+{
+  "@@locale": "zh_TW",
+  "searchDecks": "搜尋牌組",
+  "createFilteredDeck": "新增篩選牌組",
+  "createSubdeck": "建立子牌組",
+  "deckPickerAdd": "新增",
+  "deckPickerCancel": "取消",
+  "deckPickerOk": "確定"
+}

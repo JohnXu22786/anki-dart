@@ -1,0 +1,9 @@
+{
+  "@@locale": "sk",
+  "searchDecks": "Prehľadať balíčky",
+  "createFilteredDeck": "Vytvoriť filtrovaný balíček",
+  "createSubdeck": "Vytvoriť podbalíček",
+  "deckPickerAdd": "Pridať",
+  "deckPickerCancel": "Zrušiť",
+  "deckPickerOk": "Ok"
+}

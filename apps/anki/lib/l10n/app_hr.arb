@@ -1,0 +1,9 @@
+{
+  "@@locale": "hr",
+  "searchDecks": "Pretraži špilove",
+  "createFilteredDeck": "Stvori filtriranu skupinu",
+  "createSubdeck": "Stvori podšpil",
+  "deckPickerAdd": "Dodaj",
+  "deckPickerCancel": "Otkaži",
+  "deckPickerOk": "U redu"
+}

@@ -1,0 +1,8 @@
+{
+  "@@locale": "nl",
+  "searchDecks": "Sets doorzoeken",
+  "createFilteredDeck": "Gefilterde set maken",
+  "createSubdeck": "Maak subleerset",
+  "deckPickerAdd": "Toevoegen",
+  "deckPickerCancel": "Annuleren"
+}

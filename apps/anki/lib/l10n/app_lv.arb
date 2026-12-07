@@ -1,0 +1,9 @@
+{
+  "@@locale": "lv",
+  "searchDecks": "Meklēt kavas",
+  "createFilteredDeck": "Izveidot pielāgotu kavu",
+  "createSubdeck": "Izveidot apakškavu",
+  "deckPickerAdd": "Pievienot",
+  "deckPickerCancel": "Atcelt",
+  "deckPickerOk": "Labi"
+}

@@ -1,0 +1,9 @@
+{
+  "@@locale": "lt",
+  "searchDecks": "kortelių rinkinių paieška",
+  "createFilteredDeck": "Kurti rinktinį rinkinį",
+  "createSubdeck": "Kurkite vidinį rinkinį",
+  "deckPickerAdd": "Pridėti",
+  "deckPickerCancel": "Atšaukti",
+  "deckPickerOk": "Gerai"
+}

@@ -64,8 +64,9 @@ ignores row font, per-cell RTL, and elision metadata. Core source is
 AGPL-3.0-or-later; AnkiDroid source is GPL-3.0-or-later. No upstream code or
 Android resource is copied. The app-level implementation and new English strings remain
 AGPL-3.0-or-later; root `COPYING` is unchanged. Exact source hashes are in
-`ANKIDROID_SOURCE.sha256`. App English timespan resources are sourced from
-Core's English semantics; non-English catalogs are not part of this app yet.
+`ANKIDROID_SOURCE.sha256`. App English timespan resources are sourced from Core's English semantics.
+Deck Picker localization copies only the six matching AnkiDroid message resources
+documented below; untranslated messages continue to use English.
 
 The semantic Card Browser row color mapping in `lib/card_browser_row_colors.dart`
 and its tests adapt AnkiDroid 2.25.3 `BrowserMultiColumnAdapter.kt`, `Flag.kt`,
@@ -264,3 +265,16 @@ The collection-wide Custom scheduling editor follows Anki Core's
 `packages/anki_collection_sqlite/SOURCE.sha256`. Anki Core is licensed under
 AGPL-3.0-or-later; the Flutter UI, English copy, and storage adaptation are
 independently authored. Root `COPYING` is unchanged.
+
+
+The Flutter Deck Picker exposes source translations for six exact string matches:
+`search_decks`, `menu_add`, `new_dynamic_deck`, `create_subdeck`,
+`dialog_cancel`, and `dialog_ok`. Values come from the locale-specific
+`AnkiDroid/src/main/res/values*/01-core.xml`, `02-strings.xml`, and
+`03-dialogs.xml` resources at commit
+`d9bf072f814a0c37d30a694192593b31ff2df875`. Locale-specific values not
+present in the pinned source fall back to English; Flutter framework widgets also
+use English framework labels when no matching framework locale exists. Resource hashes are listed in
+`ANKIDROID_SOURCE.sha256`; AnkiDroid source translations are GPL-3.0-or-later,
+and the Flutter adaptation remains under its declared license. Root `COPYING`
+is unchanged.

@@ -1,0 +1,9 @@
+{
+  "@@locale": "bg",
+  "searchDecks": "Потърси тесте",
+  "createFilteredDeck": "Създайте филтрирано тесте",
+  "createSubdeck": "Създай подтесте",
+  "deckPickerAdd": "Добавяне",
+  "deckPickerCancel": "Отказ",
+  "deckPickerOk": "Да"
+}

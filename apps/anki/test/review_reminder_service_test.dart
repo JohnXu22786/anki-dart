@@ -422,7 +422,7 @@ void main() {
   );
 
   test('unsupported device locale falls back to the app catalog', () {
-    const unsupportedLocale = Locale('fr');
+    const unsupportedLocale = Locale('zz');
 
     expect(
       resolveReviewReminderLocale(unsupportedLocale),

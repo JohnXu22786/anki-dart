@@ -1,0 +1,8 @@
+{
+  "@@locale": "sv",
+  "searchDecks": "Sök kortlekar",
+  "createFilteredDeck": "Skapa filtrerad kortlek",
+  "createSubdeck": "Skapa underkortlek",
+  "deckPickerAdd": "Lägg till",
+  "deckPickerCancel": "Avbryt"
+}

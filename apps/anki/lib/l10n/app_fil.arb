@@ -1,0 +1,8 @@
+{
+  "@@locale": "fil",
+  "searchDecks": "Maghanap ng mga deck",
+  "createFilteredDeck": "Gumawa ng na-filter na deck",
+  "createSubdeck": "Gumawa ng subdeck",
+  "deckPickerAdd": "Magdagdag",
+  "deckPickerCancel": "Kanselahin"
+}

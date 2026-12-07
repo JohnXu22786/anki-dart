@@ -1,0 +1,9 @@
+{
+  "@@locale": "ta",
+  "searchDecks": "தேடல் தளங்கள்",
+  "createFilteredDeck": "வடிகட்டப்பட்ட டெக் உருவாக்கவும்",
+  "createSubdeck": "துணைத் தளத்தை உருவாக்கவும்",
+  "deckPickerAdd": "கூட்டு",
+  "deckPickerCancel": "ரத்து செய்",
+  "deckPickerOk": "சரி"
+}

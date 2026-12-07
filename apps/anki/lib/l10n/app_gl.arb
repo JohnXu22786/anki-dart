@@ -1,0 +1,9 @@
+{
+  "@@locale": "gl",
+  "searchDecks": "Buscar barallas",
+  "createFilteredDeck": "Crear baralla filtrada",
+  "createSubdeck": "Crear baralla secundaria",
+  "deckPickerAdd": "Engadir",
+  "deckPickerCancel": "Cancelar",
+  "deckPickerOk": "Aceptar"
+}

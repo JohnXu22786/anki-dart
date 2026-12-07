@@ -716,7 +716,7 @@ void main() {
     expect(scheduler.answers, [(Int64(41), ReviewRating.good)]);
   });
 
-  testWidgets('configured Replay Voice binding stays unhandled', (
+  testWidgets('configured Replay Voice binding stays unsupported', (
     tester,
   ) async {
     const codec = ReviewerBindingCodec();
@@ -737,6 +737,27 @@ void main() {
 
     expect(controller.phase, ReviewSessionPhase.question);
     expect(scheduler.replayVisibleSideCalls, 0);
+  });
+
+  testWidgets('audio error retry replays the visible media side', (
+    tester,
+  ) async {
+    final scheduler = _FakeReviewScheduler([
+      _state(41, queue: ReviewQueueKind.newCards),
+    ])..audioFailure = StateError('TTS playback failed');
+    final controller = ReviewSessionControllerAdapter(scheduler);
+
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('The review action could not be completed.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+
+    expect(scheduler.replayVisibleSideCalls, 1);
+    expect(scheduler.audioError, isNull);
   });
 
   testWidgets(
@@ -1603,6 +1624,7 @@ final class _FakeReviewScheduler extends ChangeNotifier
   bool timerDisposed = false;
   bool autoPlayQuestionAudio = false;
   bool _playingAudio = false;
+  Object? audioFailure;
   bool _failAudioCompletionRead = false;
   Completer<void> _audioComplete = Completer<void>()..complete();
   AutoAdvanceSettings autoAdvanceSettings = const AutoAdvanceSettings(
@@ -1683,8 +1705,9 @@ final class _FakeReviewScheduler extends ChangeNotifier
   bool get isPlayingAudio => _playingAudio;
 
   @override
-  Object? get audioError => null;
+  Object? get audioError => audioFailure;
 
+  @override
   @override
   Future<void> get audioPlaybackComplete {
     if (_failAudioCompletionRead) {
@@ -1723,7 +1746,10 @@ final class _FakeReviewScheduler extends ChangeNotifier
   Future<void> playAudioLink(String url) async => audioLinks.add(url);
 
   @override
-  void clearAudioError() {}
+  void clearAudioError() {
+    audioFailure = null;
+    notifyListeners();
+  }
 
   @override
   Future<void> disposeAudio() async {

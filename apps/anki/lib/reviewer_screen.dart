@@ -947,7 +947,6 @@ final class _ReviewerInputBindings {
           (route.argument! as ReviewerViewActionFlagArgument).flag,
         ),
       ReviewerViewActionOperation.replayMedia => controller.replayAudio,
-      // This screen has visible-side media playback but no voice replay flow.
       ReviewerViewActionOperation.replayVoice => null,
       ReviewerViewActionOperation.toggleAutoAdvance => () async {
         final message = await controller.toggleAutoAdvance(

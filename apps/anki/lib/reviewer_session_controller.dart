@@ -1148,6 +1148,7 @@ final class _CollectionReviewScheduler
       _audioPlayback.playMediaItems(
         _autoplayAudio ? _questionAudio?.mediaItems ?? const [] : const [],
         _questionAudio?.tracks ?? const [],
+        speechClips: _questionAudio?.speechClips ?? const [],
         playVideo: _videoRegistry?.play,
       ),
     );
@@ -1159,6 +1160,7 @@ final class _CollectionReviewScheduler
       _audioPlayback.playMediaItems(
         _autoplayAudio ? _answerAudio?.mediaItems ?? const [] : const [],
         _answerAudio?.tracks ?? const [],
+        speechClips: _answerAudio?.speechClips ?? const [],
         playVideo: _videoRegistry?.play,
       ),
     );
@@ -1176,6 +1178,12 @@ final class _CollectionReviewScheduler
         reviewerReplayAudioTracks(
           question: _questionAudio?.tracks ?? const [],
           answer: _answerAudio?.tracks ?? const [],
+          showingAnswer: showingAnswer,
+          replayQuestionOnAnswer: _replayQuestionOnAnswer,
+        ),
+        speechClips: reviewerReplaySpeechClips(
+          question: _questionAudio,
+          answer: _answerAudio,
           showingAnswer: showingAnswer,
           replayQuestionOnAnswer: _replayQuestionOnAnswer,
         ),
@@ -1310,6 +1318,7 @@ final class _CollectionReviewScheduler
       card: card,
       notetype: notetype,
       deckName: storage.decks.getDeck(homeDeckId)?.name ?? '(Deck)',
+      prettifyAv: false,
     );
     if (!sides.isAvailable) {
       throw StateError('The card template could not be rendered.');
@@ -1319,12 +1328,14 @@ final class _CollectionReviewScheduler
       cardIdentity: selected.id.toString(),
       side: ReviewerAudioSide.question,
       readMedia: storage.readMedia,
+      clozeReplacement: reviewerClozeReplacementFromHtml(sides.questionHtml!),
     );
     final answerAudio = await prepareReviewerCardAudio(
       sides.answerHtml!,
       cardIdentity: selected.id.toString(),
       side: ReviewerAudioSide.answer,
       readMedia: storage.readMedia,
+      clozeReplacement: reviewerClozeReplacementFromHtml(sides.answerHtml!),
     );
     final homeDeckConfig = storage.deckConfigs
         .getDeckConfig(

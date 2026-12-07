@@ -10,6 +10,9 @@ import 'package:audioplayers/audioplayers.dart' as audio;
 import 'package:flutter/foundation.dart';
 import 'package:html/dom.dart' as html;
 import 'package:html/parser.dart' as html_parser;
+import 'package:anki_dart/anki_dart.dart' show TtsDomNode, selectTtsText;
+
+import 'reviewer_tts.dart';
 
 import 'reviewer_video.dart' show reviewerIsVideoReference;
 
@@ -32,11 +35,15 @@ final class ReviewerCardAudioContent {
   const ReviewerCardAudioContent({
     required this.html,
     required this.tracks,
+    this.speechClips = const [],
+    this.voiceFallback,
     this.mediaItems = const [],
   });
 
   final String html;
   final List<ReviewerAudioTrack> tracks;
+  final List<ReviewerSpeechClip> speechClips;
+  final ReviewerSpeechClip? voiceFallback;
   final List<ReviewerMediaItem> mediaItems;
 }
 
@@ -69,6 +76,18 @@ final class ReviewerVideoMediaItem extends ReviewerMediaItem {
 
   @override
   int get hashCode => Object.hash(playId, autoplay);
+}
+
+final class ReviewerSpeechMediaItem extends ReviewerMediaItem {
+  const ReviewerSpeechMediaItem(this.clipIndex);
+  final int clipIndex;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ReviewerSpeechMediaItem && other.clipIndex == clipIndex;
+
+  @override
+  int get hashCode => clipIndex.hashCode;
 }
 
 bool reviewerHasAudioOnSide({
@@ -106,10 +125,100 @@ Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
   required String cardIdentity,
   required ReviewerAudioSide side,
   required ReviewerMediaReader readMedia,
+  String clozeReplacement = '',
 }) async {
-  final fragment = html_parser.parseFragment(sourceHtml);
+  final expandedTtsMarkup = sourceHtml.replaceAllMapped(
+    RegExp(r'\[anki:tts(?=\s|\])([^\]]*)\](.*?)\[/anki:tts\]', dotAll: true),
+    (match) {
+      final options = _parseTtsOptions(match.group(1)!);
+      final attributes = StringBuffer(' service="android" voice="')
+        ..write(_escapeMarkupAttribute(options['lang'] ?? ''))
+        ..write('"');
+      if (options['speed'] case final speed?) {
+        attributes
+          ..write(' data-speed="')
+          ..write(_escapeMarkupAttribute(speed))
+          ..write('"');
+      }
+      if (options['voices'] case final voices?) {
+        attributes
+          ..write(' data-voices="')
+          ..write(_escapeMarkupAttribute(voices))
+          ..write('"');
+      }
+      return '<tts$attributes>${match.group(2)}</tts>';
+    },
+  );
+  final fragment = html_parser.parseFragment(expandedTtsMarkup);
   final tracks = <ReviewerAudioTrack>[];
+  final speechClips = <ReviewerSpeechClip>[];
   final mediaItems = <ReviewerMediaItem>[];
+
+  String textOf(html.Node node) {
+    final text = StringBuffer();
+    void append(html.Node current) {
+      if (current is html.Text) {
+        text.write(current.data);
+        return;
+      }
+      if (current is html.Element && text.length > 0) text.write(' ');
+      for (final child in current.nodes) {
+        append(child);
+      }
+      if (current is html.Element) text.write(' ');
+    }
+
+    append(node);
+    return text.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
+  String fallbackTextOf(html.Node node) {
+    final text = StringBuffer();
+    void append(html.Node current) {
+      if (current is html.Text) {
+        text.write(current.data.replaceAll(RegExp(r'\[sound:[^\]]+\]'), ' '));
+        return;
+      }
+      if (current is html.Element &&
+          const {
+            'audio',
+            'script',
+            'style',
+            'video',
+          }.contains(current.localName)) {
+        return;
+      }
+      if (current is html.Element && text.length > 0) text.write(' ');
+      for (final child in current.nodes) {
+        append(child);
+      }
+      if (current is html.Element) text.write(' ');
+    }
+
+    append(node);
+    return text.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
+  TtsDomNode ttsNode(html.Node node) {
+    if (node is! html.Element) {
+      return const TtsDomNode(tagName: '', children: []);
+    }
+    return TtsDomNode(
+      tagName: node.localName ?? '',
+      service: node.attributes['service'] ?? '',
+      voice: node.attributes['voice'] ?? '',
+      text: textOf(node),
+      children: [
+        for (final child in node.nodes)
+          if (child is html.Element) ttsNode(child),
+      ],
+    );
+  }
+
+  final voiceFallback = ReviewerSpeechClip(
+    text: fallbackTextOf(fragment).replaceAll('[...]', clozeReplacement),
+    locale: '',
+  );
 
   Future<int?> addTrack(String reference) async {
     final filename = reference.trim();
@@ -150,7 +259,7 @@ Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
     parent.nodes.insertAll(index, replacements);
   }
 
-  Future<void> processNode(html.Node node) async {
+  Future<void> processNode(html.Node node, {bool allowSpeech = true}) async {
     if (node is html.Text) {
       final matches = RegExp(r'\[sound:([^\]]+)\]').allMatches(node.data);
       if (matches.isEmpty) return;
@@ -231,6 +340,35 @@ Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
       );
       return;
     }
+    if (node is html.Element && node.localName == 'tts') {
+      final isAndroidTts =
+          (node.attributes['service'] ?? '').toLowerCase() == 'android';
+      if (isAndroidTts && allowSpeech) {
+        final selected = selectTtsText(
+          root: ttsNode(node),
+          bodyText: '',
+          clozeReplacement: clozeReplacement,
+        ).single;
+        speechClips.add(
+          ReviewerSpeechClip(
+            text: selected.text,
+            locale: selected.locale,
+            speed: double.tryParse(node.attributes['data-speed'] ?? '') ?? 1.0,
+            requestedVoices: (node.attributes['data-voices'] ?? '')
+                .split(',')
+                .where((voice) => voice.isNotEmpty)
+                .toList(growable: false),
+          ),
+        );
+        mediaItems.add(ReviewerSpeechMediaItem(speechClips.length - 1));
+      }
+      // The speech item is played by the host engine; its text remains visible.
+      for (final child in node.nodes.toList()) {
+        await processNode(child, allowSpeech: allowSpeech && !isAndroidTts);
+      }
+      replaceNode(node, node.nodes.toList());
+      return;
+    }
     if (node is html.Element &&
         (node.localName == 'script' || node.localName == 'style')) {
       return;
@@ -247,6 +385,8 @@ Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
   return ReviewerCardAudioContent(
     html: fragment.outerHtml,
     tracks: tracks,
+    speechClips: List.unmodifiable(speechClips),
+    voiceFallback: voiceFallback,
     mediaItems: mediaItems,
   );
 }
@@ -256,6 +396,71 @@ bool _isRemoteMediaReference(String reference) {
   if (normalized.startsWith('//') || normalized.startsWith('/')) return true;
   final uri = Uri.tryParse(normalized);
   return uri?.hasScheme ?? false;
+}
+
+Map<String, String> _parseTtsOptions(String source) {
+  final options = <String, String>{};
+  var cursor = 0;
+  bool isWhitespace(int codeUnit) =>
+      codeUnit == 0x20 || (codeUnit >= 0x09 && codeUnit <= 0x0d);
+
+  while (cursor < source.length) {
+    while (cursor < source.length && isWhitespace(source.codeUnitAt(cursor))) {
+      cursor++;
+    }
+    if (cursor == source.length) break;
+
+    final keyStart = cursor;
+    while (cursor < source.length &&
+        !isWhitespace(source.codeUnitAt(cursor)) &&
+        source[cursor] != '=') {
+      cursor++;
+    }
+    if (cursor == keyStart ||
+        cursor == source.length ||
+        source[cursor] != '=') {
+      while (cursor < source.length &&
+          !isWhitespace(source.codeUnitAt(cursor))) {
+        cursor++;
+      }
+      continue;
+    }
+
+    final key = source.substring(keyStart, cursor);
+    cursor++;
+    late final String value;
+    if (cursor < source.length &&
+        (source[cursor] == '"' || source[cursor] == "'")) {
+      final quote = source[cursor++];
+      final valueStart = cursor;
+      while (cursor < source.length && source[cursor] != quote) {
+        cursor++;
+      }
+      value = source.substring(valueStart, cursor);
+      if (cursor < source.length) cursor++;
+    } else {
+      final valueStart = cursor;
+      while (cursor < source.length &&
+          !isWhitespace(source.codeUnitAt(cursor))) {
+        cursor++;
+      }
+      value = source.substring(valueStart, cursor);
+    }
+    options[key] = value;
+  }
+  return options;
+}
+
+String _escapeMarkupAttribute(String value) => value
+    .replaceAll('&', '&amp;')
+    .replaceAll('"', '&quot;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+
+/// Reads the current cloze answer carried by the Reviewer renderer.
+String reviewerClozeReplacementFromHtml(String sourceHtml) {
+  final fragment = html_parser.parseFragment(sourceHtml);
+  return fragment.querySelector('[data-cloze]')?.attributes['data-cloze'] ?? '';
 }
 
 String reviewerAudioMimeType(String filename) =>
@@ -303,11 +508,16 @@ List<ReviewerMediaItem> reviewerReplayMediaItems({
   final answerOffset = replayQuestionOnAnswer
       ? question?.tracks.length ?? 0
       : 0;
+  final questionSpeechOffset = replayQuestionOnAnswer
+      ? question?.speechClips.length ?? 0
+      : 0;
   return _explicitReplayItems([
     ...questionItems,
     for (final item in answerItems)
       if (item case ReviewerAudioMediaItem(:final trackIndex))
         ReviewerAudioMediaItem(trackIndex + answerOffset)
+      else if (item case ReviewerSpeechMediaItem(:final clipIndex))
+        ReviewerSpeechMediaItem(clipIndex + questionSpeechOffset)
       else
         item,
   ]);
@@ -319,9 +529,23 @@ List<ReviewerMediaItem> _explicitReplayItems(
   for (final item in items)
     if (item case ReviewerVideoMediaItem(:final playId))
       ReviewerVideoMediaItem(playId)
+    else if (item case ReviewerSpeechMediaItem(:final clipIndex))
+      ReviewerSpeechMediaItem(clipIndex)
     else
       item,
 ];
+
+List<ReviewerSpeechClip> reviewerReplaySpeechClips({
+  required ReviewerCardAudioContent? question,
+  required ReviewerCardAudioContent? answer,
+  required bool showingAnswer,
+  required bool replayQuestionOnAnswer,
+}) => showingAnswer
+    ? [
+        if (replayQuestionOnAnswer) ...?question?.speechClips,
+        ...?answer?.speechClips,
+      ]
+    : question?.speechClips ?? const [];
 
 abstract interface class ReviewerAudioPlayer {
   /// Completes after playback finishes, or after [stop] interrupts it.
@@ -447,15 +671,19 @@ final class AudioplayersReviewerAudioPlayer implements ReviewerAudioPlayer {
 
 /// Owns ordered playback and publishes a completion future for Auto Advance.
 final class ReviewerAudioPlayback extends ChangeNotifier {
-  ReviewerAudioPlayback(this._player);
+  ReviewerAudioPlayback(this._player, {ReviewerSpeechPlayer? speechPlayer})
+    : _speechPlayer = speechPlayer ?? FlutterTtsReviewerSpeechPlayer();
 
   final ReviewerAudioPlayer _player;
+  final ReviewerSpeechPlayer _speechPlayer;
   Future<void> _playbackComplete = Future<void>.value();
   Completer<void>? _activeCompletion;
   int _generation = 0;
   Completer<void>? _cancelCurrentTrack;
   bool _isPlaying = false;
   bool _disposed = false;
+  bool _speechActive = false;
+  bool _speechUsed = false;
   Object? _error;
 
   bool get isPlaying => _isPlaying;
@@ -474,11 +702,13 @@ final class ReviewerAudioPlayback extends ChangeNotifier {
   Future<void> playMediaItems(
     Iterable<ReviewerMediaItem> items,
     Iterable<ReviewerAudioTrack> tracks, {
+    Iterable<ReviewerSpeechClip> speechClips = const [],
     Future<bool> Function(String playId, Future<void> cancel)? playVideo,
   }) async {
     if (_disposed) return;
     final queue = items.toList(growable: false);
     final audioTracks = tracks.toList(growable: false);
+    final speechQueue = speechClips.toList(growable: false);
     final previousCompletion = _activeCompletion;
     _generation++;
     final generation = _generation;
@@ -496,10 +726,17 @@ final class ReviewerAudioPlayback extends ChangeNotifier {
       } on Object catch (error) {
         _error = error;
         stopFailed = true;
-      } finally {
-        if (previousCompletion != null && !previousCompletion.isCompleted) {
-          previousCompletion.complete();
+      }
+      if (_speechActive) {
+        try {
+          await _speechPlayer.stop();
+        } on Object catch (error) {
+          _error ??= error;
+          stopFailed = true;
         }
+      }
+      if (previousCompletion != null && !previousCompletion.isCompleted) {
+        previousCompletion.complete();
       }
       if (stopFailed) return;
       for (final item in queue) {
@@ -508,6 +745,14 @@ final class ReviewerAudioPlayback extends ChangeNotifier {
           if (item is ReviewerAudioMediaItem) {
             final track = audioTracks[item.trackIndex];
             await _player.play(track.bytes, track.mimeType);
+          } else if (item is ReviewerSpeechMediaItem) {
+            _speechActive = true;
+            _speechUsed = true;
+            try {
+              await _speechPlayer.play(speechQueue[item.clipIndex]);
+            } finally {
+              _speechActive = false;
+            }
           } else if (item is ReviewerVideoMediaItem &&
               item.autoplay &&
               playVideo != null) {
@@ -546,9 +791,18 @@ final class ReviewerAudioPlayback extends ChangeNotifier {
       _cancelCurrentTrack?.complete();
       _cancelCurrentTrack = null;
       try {
-        await _player.stop();
-      } on Object catch (error) {
-        _error ??= error;
+        try {
+          await _player.stop();
+        } on Object catch (error) {
+          _error ??= error;
+        }
+        if (_speechActive) {
+          try {
+            await _speechPlayer.stop();
+          } on Object catch (error) {
+            _error ??= error;
+          }
+        }
       } finally {
         if (completion != null && !completion.isCompleted) {
           completion.complete();
@@ -576,6 +830,13 @@ final class ReviewerAudioPlayback extends ChangeNotifier {
       await _player.dispose();
     } on Object {
       // A platform can already have released its audio handle during teardown.
+    }
+    if (_speechUsed) {
+      try {
+        await _speechPlayer.dispose();
+      } on Object {
+        // Speech engines can already have released their platform handle.
+      }
     }
     super.dispose();
   }

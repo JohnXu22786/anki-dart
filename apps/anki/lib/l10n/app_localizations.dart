@@ -2571,6 +2571,30 @@ abstract class AppLocalizations {
   /// **'Create shortcut'**
   String get createShortcut;
 
+  /// The Android host accepted a pinned-shortcut request; the user may still need to confirm it.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortcut request sent. Complete the confirmation on your launcher to add it.'**
+  String get deckShortcutRequestSent;
+
+  /// The shortcut host reports that pinned shortcuts are unsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned shortcuts are not supported on this device.'**
+  String get deckShortcutUnsupported;
+
+  /// A pinned-shortcut request failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortcut could not be requested: {error}'**
+  String deckShortcutRequestFailed(String error);
+
+  /// Checking whether pinned shortcuts are supported failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortcut support could not be checked: {error}'**
+  String deckShortcutSupportFailed(String error);
+
   /// No description provided for @editDeckDescription.
   ///
   /// In en, this message translates to:

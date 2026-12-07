@@ -1371,6 +1371,24 @@ class AppLocalizationsPt extends AppLocalizations {
   String get createShortcut => 'Create shortcut';
 
   @override
+  String get deckShortcutRequestSent =>
+      'Shortcut request sent. Complete the confirmation on your launcher to add it.';
+
+  @override
+  String get deckShortcutUnsupported =>
+      'Pinned shortcuts are not supported on this device.';
+
+  @override
+  String deckShortcutRequestFailed(String error) {
+    return 'Shortcut could not be requested: $error';
+  }
+
+  @override
+  String deckShortcutSupportFailed(String error) {
+    return 'Shortcut support could not be checked: $error';
+  }
+
+  @override
   String get editDeckDescription => 'Edit deck description';
 
   @override

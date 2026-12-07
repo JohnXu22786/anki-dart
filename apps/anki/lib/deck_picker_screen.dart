@@ -24,13 +24,14 @@ import 'package:anki_backend_models/anki_backend_models.dart'
     show FsrsComputeRetentionProgress, FsrsTrainingProgress;
 import 'package:anki_dart/deck_picker.dart';
 import 'package:anki_dart/anki_dart.dart'
-    show CustomStudyCardState, CustomStudySavedState;
+    show CustomStudyCardState, CustomStudySavedState, ShortcutData;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'l10n/app_localizations.dart';
+import 'deck_shortcut_host.dart';
 import 'deck_picker_export_dialog.dart';
 import 'text_export_delivery.dart';
 import 'import_file.dart';
@@ -584,6 +585,7 @@ final class DeckPickerScreen extends StatefulWidget {
     required this.repository,
     this.exportDelivery = const PlatformTextExportDelivery(),
     this.importFilePicker = const PlatformImportFilePicker(),
+    this.shortcutHost,
     this.onClose,
     this.onBrowseCards,
     this.onScheduleReminders,
@@ -596,6 +598,7 @@ final class DeckPickerScreen extends StatefulWidget {
   final DeckPickerRepository repository;
   final TextExportDelivery exportDelivery;
   final ImportFilePicker importFilePicker;
+  final DeckShortcutHost? shortcutHost;
   final VoidCallback? onClose;
   final ValueChanged<Int64>? onBrowseCards;
   final ValueChanged<BigInt>? onScheduleReminders;
@@ -627,6 +630,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   bool _showFilter = false, _showAddActions = false;
   bool _hasSearchableDeckList = false;
   int _loadGeneration = 0;
+  int _deckActionGeneration = 0;
   int _selectionGeneration = 0;
   bool _showingPendingTextExport = false;
   bool _checkingDatabase = false;
@@ -1462,6 +1466,26 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   }
 
   Future<void> _showDeckActions(DeckPickerDeck deck, AppLocalizations s) async {
+    final generation = ++_deckActionGeneration;
+    var canCreateShortcut = false;
+    final shortcutHost = widget.shortcutHost;
+    if (!deck.filtered && shortcutHost != null) {
+      try {
+        canCreateShortcut = await shortcutHost.isSupported;
+      } on Object catch (error) {
+        if (mounted &&
+            generation == _deckActionGeneration &&
+            _isCurrentNormalDeck(deck)) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(s.deckShortcutSupportFailed(error.toString())),
+            ),
+          );
+        }
+      }
+    }
+    if (!mounted || generation != _deckActionGeneration) return;
+    if (!_isCurrentNormalDeck(deck) && !deck.filtered) return;
     final action = await showModalBottomSheet<DeckPickerAction>(
       context: context,
       builder: (context) => SafeArea(
@@ -1475,7 +1499,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 style: Theme.of(context).textTheme.titleLarge,
               ),
             ),
-            for (final option in _actionsFor(deck))
+            for (final option in _actionsFor(
+              deck,
+              includeCreateShortcut: canCreateShortcut,
+            ))
               ListTile(
                 leading: Icon(_actionIcon(option)),
                 title: Text(_actionLabel(option, s)),
@@ -1486,7 +1513,11 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       ),
     );
     if (action != null) {
-      if (!mounted) return;
+      if (!mounted || generation != _deckActionGeneration) return;
+      if (action == DeckPickerAction.createShortcut) {
+        await _createDeckShortcut(deck, s, generation);
+        return;
+      }
       if (action == DeckPickerAction.browseCards &&
           widget.onBrowseCards != null) {
         await _browseCards(deck);
@@ -1553,6 +1584,52 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       } else {
         await _invoke(() => widget.repository.performAction(action, deck.id));
       }
+    }
+  }
+
+  bool _isCurrentNormalDeck(DeckPickerDeck deck) {
+    final exactId = deck.exactId ?? Int64(deck.id);
+    final current = _findDeck(_loadedDecks, exactId);
+    return current != null && !current.filtered && current.name == deck.name;
+  }
+
+  Future<void> _createDeckShortcut(
+    DeckPickerDeck deck,
+    AppLocalizations s,
+    int actionGeneration,
+  ) async {
+    final shortcutHost = widget.shortcutHost;
+    if (shortcutHost == null || deck.filtered || !_isCurrentNormalDeck(deck)) {
+      return;
+    }
+    try {
+      final result = await shortcutHost.requestPin(
+        ShortcutData(deck.exactId?.toInt() ?? deck.id, deck.name),
+        isNormalDeck: true,
+      );
+      if (!mounted ||
+          actionGeneration != _deckActionGeneration ||
+          !_isCurrentNormalDeck(deck)) {
+        return;
+      }
+      final message = switch (result.status) {
+        DeckShortcutPinStatus.requested => s.deckShortcutRequestSent,
+        DeckShortcutPinStatus.unsupported => s.deckShortcutUnsupported,
+        DeckShortcutPinStatus.failed => s.deckShortcutRequestFailed(
+          result.error ?? s.deckActionFailed,
+        ),
+      };
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    } on Object catch (error) {
+      if (!mounted ||
+          actionGeneration != _deckActionGeneration ||
+          !_isCurrentNormalDeck(deck)) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(s.deckShortcutRequestFailed(error.toString()))),
+      );
     }
   }
 
@@ -2867,7 +2944,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     widget.onBrowseCards?.call(deck.exactId ?? Int64(deck.id));
   }
 
-  List<DeckPickerAction> _actionsFor(DeckPickerDeck d) => [
+  List<DeckPickerAction> _actionsFor(
+    DeckPickerDeck d, {
+    bool includeCreateShortcut = false,
+  }) => [
     DeckPickerAction.addCard,
     DeckPickerAction.browseCards,
     if (d.filtered) ...[
@@ -2881,6 +2961,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     DeckPickerAction.exportDeck,
     if (d.hasBuried) DeckPickerAction.unbury,
     if (!d.filtered) DeckPickerAction.editDescription,
+    if (!d.filtered && includeCreateShortcut) DeckPickerAction.createShortcut,
     if (widget.repository.scheduleRemindersEnabled)
       DeckPickerAction.scheduleReminders,
     DeckPickerAction.deleteDeck,

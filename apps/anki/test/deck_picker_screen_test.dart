@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'dart:ui' show Tristate;
 
 import 'package:anki_app/deck_picker_screen.dart';
+import 'package:anki_app/deck_shortcut_host.dart';
 import 'package:anki_app/text_export_delivery.dart';
 import 'package:anki_app/import_file.dart';
 import 'package:anki_app/deck_description_editor.dart';
@@ -115,6 +116,172 @@ void main() {
     expect(find.text('Learning'), findsOneWidget);
     expect(find.text('Due'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
+  });
+
+  testWidgets('Create shortcut is offered only for supported normal decks', (
+    tester,
+  ) async {
+    final host = _FakeDeckShortcutHost(isSupported: true);
+    await tester.pumpWidget(
+      _app(
+        _DeckRepository([
+          DeckPickerDeck(id: 7, name: 'Languages::Spanish'),
+          DeckPickerDeck(id: 8, name: 'Filtered', filtered: true),
+        ]),
+        shortcutHost: host,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _openDeckActions(tester, 'Languages::Spanish');
+    expect(find.text('Create shortcut'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    await _openDeckActions(tester, 'Filtered');
+    expect(find.text('Create shortcut'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    host._supports = false;
+    await _openDeckActions(tester, 'Languages::Spanish');
+    expect(find.text('Create shortcut'), findsNothing);
+  });
+
+  testWidgets(
+    'shortcut request sends exact deck payload and is not called pinned',
+    (tester) async {
+      final host = _FakeDeckShortcutHost(
+        isSupported: true,
+        result: const DeckShortcutPinResult(DeckShortcutPinStatus.requested),
+      );
+      await tester.pumpWidget(
+        _app(
+          _DeckRepository([
+            DeckPickerDeck(
+              id: 42,
+              exactId: Int64(42),
+              name: 'Languages::English::Verbs',
+            ),
+          ]),
+          shortcutHost: host,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await _openDeckActions(tester, 'Languages::English::Verbs');
+      await tester.tap(find.text('Create shortcut'));
+      await tester.pumpAndSettle();
+
+      expect(host.requests, hasLength(1));
+      expect(host.requests.single.$1.deckId, 42);
+      expect(host.requests.single.$1.shortLabel, 'Verbs');
+      expect(host.requests.single.$1.longLabel, 'Languages::English::Verbs');
+      expect(host.requests.single.$2, isTrue);
+      expect(
+        find.text(
+          'Shortcut request sent. Complete the confirmation on your launcher to add it.',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('shortcut unsupported and failed results are reported', (
+    tester,
+  ) async {
+    final host = _FakeDeckShortcutHost(
+      isSupported: true,
+      result: const DeckShortcutPinResult(DeckShortcutPinStatus.unsupported),
+    );
+    await tester.pumpWidget(
+      _app(
+        _DeckRepository(const [DeckPickerDeck(id: 1, name: 'Default')]),
+        shortcutHost: host,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _openDeckActions(tester, 'Default');
+    await tester.tap(find.text('Create shortcut'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Pinned shortcuts are not supported on this device.'),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    host.result = const DeckShortcutPinResult(
+      DeckShortcutPinStatus.failed,
+      error: 'permission denied',
+    );
+    await _openDeckActions(tester, 'Default');
+    await tester.tap(find.text('Create shortcut'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Shortcut could not be requested: permission denied'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('shortcut support probe errors are visible and hide the action', (
+    tester,
+  ) async {
+    final host = _FakeDeckShortcutHost(
+      supportError: StateError('host unavailable'),
+    );
+    await tester.pumpWidget(
+      _app(
+        _DeckRepository(const [DeckPickerDeck(id: 1, name: 'Default')]),
+        shortcutHost: host,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _openDeckActions(tester, 'Default');
+    expect(find.text('Create shortcut'), findsNothing);
+    expect(
+      find.text(
+        'Shortcut support could not be checked: Bad state: host unavailable',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('obsolete shortcut support probe errors are discarded', (
+    tester,
+  ) async {
+    final firstProbe = Completer<bool>();
+    final secondProbe = Completer<bool>();
+    final host = _FakeDeckShortcutHost(
+      supportProbeResults: [firstProbe, secondProbe],
+    );
+    await tester.pumpWidget(
+      _app(
+        _DeckRepository([
+          DeckPickerDeck(id: 1, name: 'First'),
+          DeckPickerDeck(id: 2, name: 'Second'),
+        ]),
+        shortcutHost: host,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('More actions for First'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('More actions for Second'));
+    await tester.pump();
+
+    secondProbe.complete(true);
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).last, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    expect(find.text('Create shortcut'), findsOneWidget);
+
+    firstProbe.completeError(StateError('stale host failure'));
+    await tester.pump();
+    expect(find.textContaining('stale host failure'), findsNothing);
   });
 
   testWidgets('Deck Picker uses source locale copy and English fallback', (
@@ -2547,6 +2714,7 @@ Widget _app(
   String? restorationScopeId,
   TextExportDelivery? exportDelivery,
   ImportFilePicker? importFilePicker,
+  DeckShortcutHost? shortcutHost,
   Locale? locale,
 }) => MaterialApp(
   locale: locale,
@@ -2555,12 +2723,21 @@ Widget _app(
   supportedLocales: AppLocalizations.supportedLocales,
   home: DeckPickerScreen(
     repository: repository,
+    shortcutHost: shortcutHost,
     onBrowseCards: onBrowseCards,
     onScheduleReminders: onScheduleReminders,
     exportDelivery: exportDelivery ?? const PlatformTextExportDelivery(),
     importFilePicker: importFilePicker ?? const _CancelImportFilePicker(),
   ),
 );
+
+Future<void> _openDeckActions(WidgetTester tester, String deckName) async {
+  final shortName = deckName.split('::').last;
+  await tester.tap(find.byTooltip('More actions for $shortName'));
+  await tester.pumpAndSettle();
+  await tester.drag(find.byType(ListView).last, const Offset(0, -600));
+  await tester.pumpAndSettle();
+}
 
 Future<void> _openImportAction(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
@@ -2582,6 +2759,46 @@ final class _CancelImportFilePicker implements ImportFilePicker {
 
   @override
   Future<ImportFile?> pickImportFile() async => null;
+}
+
+final class _FakeDeckShortcutHost implements DeckShortcutHost {
+  _FakeDeckShortcutHost({
+    bool isSupported = false,
+    this.result = const DeckShortcutPinResult(DeckShortcutPinStatus.requested),
+    this.supportError,
+    this.supportProbeResults,
+  }) : _supports = isSupported;
+
+  bool _supports;
+  final Object? supportError;
+  final List<Completer<bool>>? supportProbeResults;
+  DeckShortcutPinResult result;
+  final List<(ShortcutData, bool)> requests = [];
+
+  @override
+  Future<bool> get isSupported async {
+    if (supportError case final error?) throw error;
+    final probes = supportProbeResults;
+    if (probes != null && probes.isNotEmpty) return probes.removeAt(0).future;
+    return _supports;
+  }
+
+  @override
+  Future<DeckShortcutPinResult> requestPin(
+    ShortcutData shortcut, {
+    required bool isNormalDeck,
+  }) async {
+    requests.add((shortcut, isNormalDeck));
+    return result;
+  }
+
+  @override
+  void setOnReviewDeckLaunch(
+    void Function(ReviewDeckExternalLaunch destination)? callback,
+  ) {}
+
+  @override
+  Future<ReviewDeckExternalLaunch?> takePendingReviewDeckLaunch() async => null;
 }
 
 final class _RecordingExportDelivery implements TextExportDelivery {

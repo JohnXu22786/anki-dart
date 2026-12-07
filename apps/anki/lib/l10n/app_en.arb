@@ -655,6 +655,32 @@
   "includeGuid": "Include GUID",
   "unbury": "Unbury cards",
   "createShortcut": "Create shortcut",
+  "deckShortcutRequestSent": "Shortcut request sent. Complete the confirmation on your launcher to add it.",
+  "@deckShortcutRequestSent": {
+    "description": "The Android host accepted a pinned-shortcut request; the user may still need to confirm it."
+  },
+  "deckShortcutUnsupported": "Pinned shortcuts are not supported on this device.",
+  "@deckShortcutUnsupported": {
+    "description": "The shortcut host reports that pinned shortcuts are unsupported."
+  },
+  "deckShortcutRequestFailed": "Shortcut could not be requested: {error}",
+  "@deckShortcutRequestFailed": {
+    "description": "A pinned-shortcut request failed.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "deckShortcutSupportFailed": "Shortcut support could not be checked: {error}",
+  "@deckShortcutSupportFailed": {
+    "description": "Checking whether pinned shortcuts are supported failed.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "editDeckDescription": "Edit deck description",
   "deckDescriptionLabel": "Description",
   "deckDescriptionMarkdown": "Format as Markdown",

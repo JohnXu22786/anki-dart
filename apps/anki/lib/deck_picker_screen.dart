@@ -733,7 +733,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         if (mounted && generation == _loadGeneration) {
           setState(() {
             _hasSearchableDeckList = false;
-            if (_reviewerDeckId.value != null) {
+            if (_reviewerDeckId.value != null && _reviewerSession == null) {
               _reviewerRestoreError = 'deck-unavailable';
             }
           });

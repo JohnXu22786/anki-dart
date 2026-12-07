@@ -172,6 +172,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(DeckPickerScreen), findsOneWidget);
   });
+
+  testWidgets('deck refresh failure does not close an active Reviewer', (
+    tester,
+  ) async {
+    final exactDeckId = Int64.parseInt('9007199254740995');
+    final repository = _StudyRepository(
+      [DeckPickerDeck(id: 9, exactId: exactDeckId, name: 'Wide deck')],
+      initialExactId: Int64.ONE,
+      failLoadOnCall: 2,
+    );
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('deck-study-9')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ReviewerScreen), findsOneWidget);
+    expect(find.text('Deck action could not be completed'), findsNothing);
+  });
 }
 
 Widget _app(_StudyRepository repository, {String? restorationScopeId}) =>
@@ -196,12 +214,15 @@ final class _StudyRepository
     required this.initialExactId,
     this.hasStudyCard = false,
     this.failRestoredQueueLoad = false,
+    this.failLoadOnCall,
   });
 
   final List<DeckPickerDeck> decks;
   final Int64 initialExactId;
   final bool hasStudyCard;
   final bool failRestoredQueueLoad;
+  final int? failLoadOnCall;
+  int loadCalls = 0;
   final schedulers = <_EmptyScheduler>[];
   final controllers = <ReviewSessionControllerAdapter>[];
   Int64? studiedDeckId;
@@ -228,7 +249,14 @@ final class _StudyRepository
   @override
   List<FilteredDeckOrderOption> get filteredDeckOrderOptions => const [];
   @override
-  Future<List<DeckPickerDeck>> loadDecks() async => decks;
+  Future<List<DeckPickerDeck>> loadDecks() async {
+    loadCalls++;
+    if (loadCalls == failLoadOnCall) {
+      throw StateError('temporary deck-list refresh failure');
+    }
+    return decks;
+  }
+
   @override
   Future<void> selectDeck(int deckId) async {}
   @override

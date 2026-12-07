@@ -157,7 +157,11 @@ final class _StartupShellState extends State<StartupShell>
       payload = await widget.services.reminderTaps.takePendingReminderTap();
     } on Object catch (error) {
       if (!mounted) return;
-      setState(() => _error = 'Could not read reminder notification: $error');
+      setState(
+        () =>
+            _error = AppLocalizations.of(context)!
+                .reminderTapReadFailed(error.toString()),
+      );
       return;
     }
     if (payload != null) {
@@ -231,9 +235,10 @@ final class _StartupShellState extends State<StartupShell>
       return;
     }
     final payload = _pendingReminderTap.value;
+    final strings = AppLocalizations.of(context)!;
     if (payload.isEmpty) {
       _discardPendingReminderTap();
-      _showError('Invalid reminder notification.');
+      _showError(strings.invalidReminderNotification);
       _processPendingReminderTap();
       return;
     }
@@ -251,7 +256,7 @@ final class _StartupShellState extends State<StartupShell>
         reminderId < -2147483648 ||
         reminderId > 2147483647) {
       _discardPendingReminderTap();
-      _showError('Invalid reminder notification.');
+      _showError(strings.invalidReminderNotification);
       _processPendingReminderTap();
       return;
     }
@@ -264,7 +269,7 @@ final class _StartupShellState extends State<StartupShell>
           .firstOrNull;
       if (target == null) {
         _discardPendingReminderTap();
-        _showError('The reminder profile is no longer available.');
+        _showError(strings.reminderProfileUnavailable);
         return;
       }
       if (snapshot.active?.id != target.id) {
@@ -293,12 +298,16 @@ final class _StartupShellState extends State<StartupShell>
       });
       if (reminderFailure != null) {
         _showError(
-          'Profile opened, but reminder notifications could not be restored: $reminderFailure',
+          strings.reminderProfileOpenedRestoreFailed(
+            reminderFailure.toString(),
+          ),
         );
       }
     } on Object catch (error) {
       if (!mounted) return;
-      setState(() => _error = 'Could not open reminder profile: $error');
+      setState(
+        () => _error = strings.reminderProfileOpenFailed(error.toString()),
+      );
     } finally {
       _processingReminderTap = false;
       if (mounted &&

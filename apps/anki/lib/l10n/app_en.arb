@@ -80,6 +80,32 @@
   "profileOperationFailed": "Profile could not be saved",
   "profileSwitchFailed": "Profile could not be switched",
   "profileSwitchBlocked": "Profile switching is unavailable while Anki is busy",
+  "invalidReminderNotification": "Invalid reminder notification.",
+  "reminderProfileUnavailable": "The reminder profile is no longer available.",
+  "reminderTapReadFailed": "Could not read reminder notification: {error}",
+  "@reminderTapReadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderProfileOpenFailed": "Could not open reminder profile: {error}",
+  "@reminderProfileOpenFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderProfileOpenedRestoreFailed": "Profile opened, but reminder notifications could not be restored: {error}",
+  "@reminderProfileOpenedRestoreFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "close": "Close",
   "deckPickerTitle": "Decks",
   "openDecks": "Open decks",

@@ -202,6 +202,28 @@ class AppLocalizationsEn extends AppLocalizations {
       'Profile switching is unavailable while Anki is busy';
 
   @override
+  String get invalidReminderNotification => 'Invalid reminder notification.';
+
+  @override
+  String get reminderProfileUnavailable =>
+      'The reminder profile is no longer available.';
+
+  @override
+  String reminderTapReadFailed(String error) {
+    return 'Could not read reminder notification: $error';
+  }
+
+  @override
+  String reminderProfileOpenFailed(String error) {
+    return 'Could not open reminder profile: $error';
+  }
+
+  @override
+  String reminderProfileOpenedRestoreFailed(String error) {
+    return 'Profile opened, but reminder notifications could not be restored: $error';
+  }
+
+  @override
   String get close => 'Close';
 
   @override

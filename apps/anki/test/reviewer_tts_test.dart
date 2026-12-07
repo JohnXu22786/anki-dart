@@ -4,9 +4,13 @@
  */
 
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:anki_app/reviewer_card_audio.dart';
 import 'package:anki_app/reviewer_tts.dart';
+import 'package:anki_app/reviewer_tts_linux_io.dart'
+    show LinuxReviewerSpeechPlayer;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -318,6 +322,295 @@ void main() {
       await playback.dispose();
     },
   );
+
+  test(
+    'espeak arguments preserve locale and map speed to words per minute',
+    () {
+      expect(reviewerEspeakArguments(locale: 'en_US', speed: 0.8), [
+        '-v',
+        'en-US',
+        '-s',
+        '140',
+        '--stdout',
+        '--stdin',
+      ]);
+      expect(reviewerEspeakArguments(locale: 'en_US', speed: 0.4)[3], '80');
+      expect(reviewerEspeakArguments(locale: 'en_US', speed: 3.0)[3], '450');
+      expect(
+        reviewerEspeakArguments(locale: 'en_US', speed: double.maxFinite)[3],
+        '450',
+      );
+    },
+  );
+
+  test(
+    'Linux speech uses configured voice and completes after WAV playback',
+    () async {
+      final runner = _FakeLinuxRunner();
+      final output = _BlockingSpeechOutput();
+      final player = createLinuxReviewerSpeechPlayer(
+        processRunner: runner,
+        audioOutput: output,
+      );
+
+      var completed = false;
+      final play = player
+          .play(
+            const ReviewerSpeechClip(
+              text: 'hello',
+              locale: 'en_US',
+              speed: 0.8,
+              requestedVoices: ['English_(America)'],
+            ),
+          )
+          .then((_) => completed = true);
+      await output.started.future;
+
+      expect(runner.runArguments, [
+        ['--voices=en-US'],
+      ]);
+      expect(runner.startArguments, [
+        ['-v', 'en-us', '-s', '140', '--stdout', '--stdin'],
+      ]);
+      expect(runner.process.input, utf8.encode('hello'));
+      expect(completed, isFalse);
+
+      output.finish();
+      await play;
+      expect(completed, isTrue);
+      await player.dispose();
+    },
+  );
+
+  test('unavailable Linux voice falls back to the locale voice', () async {
+    final runner = _FakeLinuxRunner();
+    final output = _BlockingSpeechOutput();
+    final player = createLinuxReviewerSpeechPlayer(
+      processRunner: runner,
+      audioOutput: output,
+    );
+    final play = player.play(
+      const ReviewerSpeechClip(
+        text: 'hello',
+        locale: 'en_US',
+        requestedVoices: ['Microsoft_Unknown'],
+      ),
+    );
+    await output.started.future;
+
+    expect(runner.startArguments.single[1], 'en-us');
+    output.finish();
+    await play;
+    await player.dispose();
+  });
+
+  test(
+    'missing espeak-ng reports an actionable Linux install message',
+    () async {
+      final runner = _FakeLinuxRunner()
+        ..runFailure = ProcessException('espeak-ng', const [], 'not found', 2);
+      final player = createLinuxReviewerSpeechPlayer(
+        processRunner: runner,
+        audioOutput: _BlockingSpeechOutput(),
+      );
+
+      await expectLater(
+        player.play(const ReviewerSpeechClip(text: 'hello', locale: 'en_US')),
+        throwsA(
+          isA<UnsupportedError>().having(
+            (error) => error.message,
+            'message',
+            contains('sudo apt install espeak-ng'),
+          ),
+        ),
+      );
+      await player.dispose();
+    },
+  );
+
+  test(
+    'Linux stop kills its process and cancels only its audio output',
+    () async {
+      final runner = _FakeLinuxRunner();
+      final output = _BlockingSpeechOutput();
+      final player = createLinuxReviewerSpeechPlayer(
+        processRunner: runner,
+        audioOutput: output,
+      );
+      final play = player.play(
+        const ReviewerSpeechClip(text: 'hello', locale: 'en_US'),
+      );
+      await output.started.future;
+
+      await player.stop();
+      await play;
+      expect(runner.process.killed, isTrue);
+      expect(output.stopCount, 1);
+      await player.dispose();
+    },
+  );
+
+  test(
+    'stop during process startup kills the late child before text is sent',
+    () async {
+      final startGate = Completer<void>();
+      final runner = _FakeLinuxRunner()..startGate = startGate;
+      final output = _BlockingSpeechOutput();
+      final player = createLinuxReviewerSpeechPlayer(
+        processRunner: runner,
+        audioOutput: output,
+      );
+      final play = player.play(
+        const ReviewerSpeechClip(text: 'long utterance', locale: 'en_US'),
+      );
+      await runner.startStarted.future;
+
+      await player.stop();
+      startGate.complete();
+      await play;
+
+      expect(runner.process.killed, isTrue);
+      expect(runner.process.input, isEmpty);
+      expect(output.started.isCompleted, isFalse);
+      await player.dispose();
+    },
+  );
+
+  test('Linux dispose stops speech and rejects future playback', () async {
+    final runner = _FakeLinuxRunner();
+    final output = _BlockingSpeechOutput();
+    final player = createLinuxReviewerSpeechPlayer(
+      processRunner: runner,
+      audioOutput: output,
+    );
+    final play = player.play(
+      const ReviewerSpeechClip(text: 'hello', locale: 'en_US'),
+    );
+    await output.started.future;
+
+    await player.dispose();
+    await play;
+    expect(runner.process.killed, isTrue);
+    expect(output.stopCount, 1);
+    expect(output.disposeCount, 1);
+    await expectLater(
+      player.play(const ReviewerSpeechClip(text: 'again', locale: 'en_US')),
+      throwsA(isA<StateError>()),
+    );
+  });
+
+  test('default speech adapter selects Linux only for native Linux', () {
+    expect(
+      createDefaultReviewerSpeechPlayer(
+        isWeb: false,
+        platform: TargetPlatform.linux,
+        processRunner: _FakeLinuxRunner(),
+        audioOutput: _BlockingSpeechOutput(),
+      ),
+      isA<LinuxReviewerSpeechPlayer>(),
+    );
+    expect(
+      createDefaultReviewerSpeechPlayer(
+        isWeb: true,
+        platform: TargetPlatform.linux,
+      ),
+      isA<FlutterTtsReviewerSpeechPlayer>(),
+    );
+    expect(
+      createDefaultReviewerSpeechPlayer(
+        isWeb: false,
+        platform: TargetPlatform.android,
+      ),
+      isA<FlutterTtsReviewerSpeechPlayer>(),
+    );
+  });
+}
+
+final class _FakeLinuxRunner implements ReviewerLinuxProcessRunner {
+  final runArguments = <List<String>>[];
+  final startArguments = <List<String>>[];
+  final process = _FakeLinuxProcess();
+  Completer<void>? startGate;
+  final startStarted = Completer<void>();
+  Object? runFailure;
+
+  @override
+  Future<ReviewerLinuxProcessResult> run(List<String> arguments) async {
+    runArguments.add(arguments);
+    final failure = runFailure;
+    if (failure != null) throw failure;
+    return ReviewerLinuxProcessResult(
+      Uint8List.fromList(
+        utf8.encode(
+          'Pty Language Age/Gender VoiceName File Other Languages\n'
+          '5 en-us -- English_(America) en-us \n'
+          '5 en -- English en \n',
+        ),
+      ),
+      0,
+    );
+  }
+
+  @override
+  Future<ReviewerLinuxProcess> start(List<String> arguments) async {
+    startArguments.add(arguments);
+    if (!startStarted.isCompleted) startStarted.complete();
+    await startGate?.future;
+    return process;
+  }
+}
+
+final class _FakeLinuxProcess implements ReviewerLinuxProcess {
+  final input = <int>[];
+  bool killed = false;
+  @override
+  Future<Uint8List> get stdout async => Uint8List.fromList([1, 2, 3]);
+  @override
+  Future<int> get exitCode async => 0;
+  @override
+  ReviewerLinuxInput get stdin => _FakeLinuxInput(input);
+  @override
+  bool kill() {
+    killed = true;
+    return true;
+  }
+}
+
+final class _FakeLinuxInput implements ReviewerLinuxInput {
+  _FakeLinuxInput(this.bytes);
+  final List<int> bytes;
+  @override
+  void add(List<int> incoming) => bytes.addAll(incoming);
+  @override
+  Future<void> close() async {}
+}
+
+final class _BlockingSpeechOutput implements ReviewerSpeechAudioOutput {
+  final started = Completer<void>();
+  final _done = Completer<void>();
+  int stopCount = 0;
+  int disposeCount = 0;
+  @override
+  Future<void> play(Uint8List wavBytes) async {
+    if (!started.isCompleted) started.complete();
+    await _done.future;
+  }
+
+  void finish() {
+    if (!_done.isCompleted) _done.complete();
+  }
+
+  @override
+  Future<void> stop() async {
+    stopCount++;
+    finish();
+  }
+
+  @override
+  Future<void> dispose() async {
+    disposeCount++;
+    finish();
+  }
 }
 
 final class _FakeFlutterTts extends FlutterTts {

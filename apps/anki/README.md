@@ -95,9 +95,15 @@ Chrome, and Firefox. Android and Apple builds declare microphone permission at
 the point of use.
 Linux builds require GStreamer development headers (`libgstreamer1.0-dev` and
 `libgstreamer-plugins-base1.0-dev` on Debian/Ubuntu) for the existing Linux
-audio player. Recording also requires the PulseAudio utilities `parecord`,
-`pactl`, and `ffmpeg` on `PATH` at runtime, with PulseAudio or PipeWire providing
-a microphone source. Web requires browser microphone permission and a secure
+audio player. Reviewer text-to-speech uses the system `espeak-ng` executable at
+runtime; install it separately (for example, `sudo apt install espeak-ng` on
+Debian/Ubuntu). The app remains installable without it, and Reviewer speech
+reports an install hint when the executable is missing. Linux uses an exact
+configured voice when espeak-ng lists it for the selected locale; otherwise it
+uses the locale's first listed voice, matching AnkiDroid's locale fallback.
+Recording also requires the PulseAudio utilities `parecord`, `pactl`, and
+`ffmpeg` on `PATH` at runtime, with PulseAudio or PipeWire providing a
+microphone source. Web requires browser microphone permission and a secure
 context. Desktop systems must have a usable microphone input device.
 
 The Web SQLite binary is the `sqlite3.wasm` release artifact matching the

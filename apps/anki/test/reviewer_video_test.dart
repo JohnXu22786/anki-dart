@@ -5,6 +5,7 @@
 
 import 'dart:async';
 
+import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/reviewer_card_audio.dart';
 import 'package:anki_app/reviewer_video.dart';
 import 'package:flutter/material.dart';
@@ -128,6 +129,7 @@ void main() {
     testWidgets('user stop in audio-only fallback stops the AV sequence', (
       tester,
     ) async {
+      final semantics = tester.ensureSemantics();
       final oldPlatform = VideoPlayerPlatform.instance;
       final platform = _FakeVideoPlayerPlatform()..videoSize = Size.zero;
       final registry = ReviewerVideoPlaybackRegistry();
@@ -138,7 +140,7 @@ void main() {
       final playback = ReviewerAudioPlayback(queuePlayer);
       try {
         await tester.pumpWidget(
-          MaterialApp(
+          _localizedVideoApp(
             home: ReviewerVideoWidget(
               element: reviewerVideoElement(
                 html_parser
@@ -158,7 +160,6 @@ void main() {
           () => Future<void>.delayed(const Duration(milliseconds: 20)),
         );
         await tester.pump();
-
         final run = playback.playMediaItems(
           const [ReviewerVideoMediaItem('card:q:0'), ReviewerAudioMediaItem(0)],
           [
@@ -172,19 +173,137 @@ void main() {
         await tester.pump();
         expect(fallbackPlayer.playCount, 1);
         expect(find.byTooltip('Stop audio'), findsOneWidget);
+        expect(
+          tester
+              .getSemantics(find.byTooltip('Stop audio'))
+              .getSemanticsData()
+              .tooltip,
+          'Stop audio',
+        );
 
         await tester.tap(find.byTooltip('Stop audio'));
         await tester.pump();
         await tester.runAsync(() => run);
+        await tester.pump();
 
         expect(fallbackPlayer.stopCount, 1);
         expect(queuePlayer.played, isEmpty);
+        expect(find.byTooltip('Play audio'), findsOneWidget);
+        expect(
+          tester
+              .getSemantics(find.byTooltip('Play audio'))
+              .getSemanticsData()
+              .tooltip,
+          'Play audio',
+        );
       } finally {
         await playback.dispose();
         await tester.pumpWidget(const SizedBox.shrink());
         registry.dispose();
         VideoPlayerPlatform.instance = oldPlatform;
         await platform.events.close();
+        semantics.dispose();
+      }
+    });
+
+    testWidgets('video control names follow playback and volume state', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final oldPlatform = VideoPlayerPlatform.instance;
+      final platform = _FakeVideoPlayerPlatform();
+      final registry = ReviewerVideoPlaybackRegistry();
+      VideoPlayerPlatform.instance = platform;
+      try {
+        await tester.pumpWidget(
+          _localizedVideoApp(
+            home: ReviewerVideoWidget(
+              element: reviewerVideoElement(
+                html_parser
+                    .parseFragment('<video src="clip.mp4" controls></video>')
+                    .querySelector('video')!,
+              ),
+              readMedia: (_) async => [1, 2, 3],
+              registry: registry,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byTooltip('Play video'), findsOneWidget);
+        expect(
+          tester
+              .getSemantics(find.byTooltip('Play video'))
+              .getSemanticsData()
+              .tooltip,
+          'Play video',
+        );
+        expect(find.byTooltip('Mute video'), findsOneWidget);
+        expect(
+          tester
+              .getSemantics(find.byTooltip('Mute video'))
+              .getSemanticsData()
+              .tooltip,
+          'Mute video',
+        );
+
+        await tester.tap(find.byTooltip('Play video'));
+        await tester.pump();
+        await tester.pump();
+        expect(platform.playCount, 1);
+        expect(find.byTooltip('Pause video'), findsOneWidget);
+        expect(
+          tester
+              .getSemantics(find.byTooltip('Pause video'))
+              .getSemanticsData()
+              .tooltip,
+          'Pause video',
+        );
+
+        final pauseCountBefore = platform.pauseCount;
+        await tester.tap(find.byTooltip('Pause video'));
+        await tester.pump();
+        await tester.pump();
+        expect(platform.pauseCount, greaterThan(pauseCountBefore));
+        expect(find.byTooltip('Play video'), findsOneWidget);
+        expect(
+          tester
+              .getSemantics(find.byTooltip('Play video'))
+              .getSemanticsData()
+              .tooltip,
+          'Play video',
+        );
+
+        await tester.tap(find.byTooltip('Mute video'));
+        await tester.pump();
+        expect(find.byTooltip('Unmute video'), findsOneWidget);
+        expect(
+          tester
+              .getSemantics(find.byTooltip('Unmute video'))
+              .getSemanticsData()
+              .tooltip,
+          'Unmute video',
+        );
+
+        await tester.tap(find.byTooltip('Unmute video'));
+        await tester.pump();
+        expect(find.byTooltip('Mute video'), findsOneWidget);
+        expect(
+          tester
+              .getSemantics(find.byTooltip('Mute video'))
+              .getSemanticsData()
+              .tooltip,
+          'Mute video',
+        );
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        registry.dispose();
+        VideoPlayerPlatform.instance = oldPlatform;
+        await platform.events.close();
+        semantics.dispose();
       }
     });
 
@@ -197,7 +316,7 @@ void main() {
       VideoPlayerPlatform.instance = platform;
       try {
         await tester.pumpWidget(
-          MaterialApp(
+          _localizedVideoApp(
             home: ReviewerVideoWidget(
               element: reviewerVideoElement(
                 html_parser
@@ -288,7 +407,7 @@ void main() {
       VideoPlayerPlatform.instance = platform;
       try {
         await tester.pumpWidget(
-          MaterialApp(
+          _localizedVideoApp(
             home: ReviewerVideoWidget(
               element: reviewerVideoElement(
                 html_parser
@@ -380,7 +499,7 @@ void main() {
       final registry = ReviewerVideoPlaybackRegistry();
       try {
         await tester.pumpWidget(
-          MaterialApp(
+          _localizedVideoApp(
             home: Scaffold(
               body: Html(
                 data: '<p>Card text</p><video src="clip.mp4" controls></video>',
@@ -434,7 +553,7 @@ void main() {
       VideoPlayerPlatform.instance = platform;
       try {
         await tester.pumpWidget(
-          MaterialApp(
+          _localizedVideoApp(
             home: Center(
               child: SizedBox(
                 width: 200,
@@ -487,7 +606,7 @@ void main() {
           '<video src="$source" controls data-play="question:0"></video>';
       try {
         await tester.pumpWidget(
-          MaterialApp(
+          _localizedVideoApp(
             home: Scaffold(
               body: Html(
                 data: card('first.mp4'),
@@ -506,7 +625,7 @@ void main() {
         expect(platform.sourceUris, [startsWith('data:video/mp4;base64,AQ==')]);
 
         await tester.pumpWidget(
-          MaterialApp(
+          _localizedVideoApp(
             home: Scaffold(
               body: Html(
                 data: card('second.mp4'),
@@ -557,7 +676,7 @@ void main() {
       VideoPlayerPlatform.instance = platform;
       try {
         await tester.pumpWidget(
-          MaterialApp(
+          _localizedVideoApp(
             home: ReviewerVideoWidget(
               element: reviewerVideoElement(
                 html_parser
@@ -661,7 +780,7 @@ void main() {
     ) async {
       final registry = ReviewerVideoPlaybackRegistry();
       await tester.pumpWidget(
-        MaterialApp(
+        _localizedVideoApp(
           home: ReviewerVideoWidget(
             element: reviewerVideoElement(
               html_parser
@@ -904,6 +1023,12 @@ final class _FakeVideoPlayerPlatform extends VideoPlayerPlatform {
   @override
   Widget buildView(int playerId) => const ColoredBox(color: Colors.black);
 }
+
+Widget _localizedVideoApp({required Widget home}) => MaterialApp(
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: home,
+);
 
 final class _FakeReviewerVideoAudioPlayer implements ReviewerAudioPlayer {
   int playCount = 0;

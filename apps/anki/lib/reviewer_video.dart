@@ -12,6 +12,7 @@ import 'package:flutter_html/flutter_html.dart';
 import 'package:html/dom.dart' as html;
 import 'package:video_player/video_player.dart';
 
+import 'l10n/app_localizations.dart';
 import 'reviewer_card_audio.dart'
     show
         AudioplayersReviewerAudioPlayer,
@@ -761,7 +762,7 @@ final class _ReviewerVideoWidgetState extends State<ReviewerVideoWidget> {
           ? width / height
           : (controller?.value.aspectRatio ?? 16 / 9);
       final player = _audioOnly
-          ? _audioOnlyControls()
+          ? _audioOnlyControls(context)
           : _error != null ||
                 controller == null ||
                 !controller.value.isInitialized
@@ -791,28 +792,33 @@ final class _ReviewerVideoWidgetState extends State<ReviewerVideoWidget> {
   double? _resolvePercentage(double? percentage, double available) =>
       percentage != null && available.isFinite ? percentage * available : null;
 
-  Widget _audioOnlyControls() => ColoredBox(
-    color: Colors.black,
-    child: Center(
-      child: IconButton(
-        tooltip: _audioPlaying ? 'Stop audio' : 'Play audio',
-        color: Colors.white,
-        onPressed: () {
-          if (_audioPlaying) {
-            final userStop = _audioOnlyGroupUserStop;
-            if (userStop != null && !userStop.isCompleted) {
-              userStop.complete();
+  Widget _audioOnlyControls(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
+    return ColoredBox(
+      color: Colors.black,
+      child: Center(
+        child: IconButton(
+          tooltip: _audioPlaying
+              ? strings.reviewerAudioStop
+              : strings.reviewerAudioPlay,
+          color: Colors.white,
+          onPressed: () {
+            if (_audioPlaying) {
+              final userStop = _audioOnlyGroupUserStop;
+              if (userStop != null && !userStop.isCompleted) {
+                userStop.complete();
+              } else {
+                unawaited(_audioPlayer?.stop());
+              }
             } else {
-              unawaited(_audioPlayer?.stop());
+              unawaited(_playAudioOnly());
             }
-          } else {
-            unawaited(_playAudioOnly());
-          }
-        },
-        icon: Icon(_audioPlaying ? Icons.stop : Icons.play_arrow),
+          },
+          icon: Icon(_audioPlaying ? Icons.stop : Icons.play_arrow),
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Future<void> _playAudioOnly() async {
     final bytes = _localVideoBytes;
@@ -884,40 +890,47 @@ final class _ReviewerVideoWidgetState extends State<ReviewerVideoWidget> {
   Widget _controls(VideoPlayerController controller) =>
       ValueListenableBuilder<VideoPlayerValue>(
         valueListenable: controller,
-        builder: (context, value, _) => ColoredBox(
-          color: const Color(0x99000000),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: value.isPlaying ? 'Pause video' : 'Play video',
-                color: Colors.white,
-                onPressed: () =>
-                    value.isPlaying ? controller.pause() : controller.play(),
-                icon: Icon(value.isPlaying ? Icons.pause : Icons.play_arrow),
-              ),
-              Expanded(
-                child: VideoProgressIndicator(
-                  controller,
-                  allowScrubbing: true,
-                  colors: const VideoProgressColors(
-                    playedColor: Colors.white,
-                    bufferedColor: Color(0x99FFFFFF),
-                    backgroundColor: Color(0x55FFFFFF),
-                  ),
-                ),
-              ),
-              if (!widget.element.muted)
+        builder: (context, value, _) {
+          final strings = AppLocalizations.of(context)!;
+          return ColoredBox(
+            color: const Color(0x99000000),
+            child: Row(
+              children: [
                 IconButton(
-                  tooltip: 'Mute video',
+                  tooltip: value.isPlaying
+                      ? strings.reviewerVideoPause
+                      : strings.reviewerVideoPlay,
                   color: Colors.white,
                   onPressed: () =>
-                      controller.setVolume(value.volume == 0 ? 1 : 0),
-                  icon: Icon(
-                    value.volume == 0 ? Icons.volume_off : Icons.volume_up,
+                      value.isPlaying ? controller.pause() : controller.play(),
+                  icon: Icon(value.isPlaying ? Icons.pause : Icons.play_arrow),
+                ),
+                Expanded(
+                  child: VideoProgressIndicator(
+                    controller,
+                    allowScrubbing: true,
+                    colors: const VideoProgressColors(
+                      playedColor: Colors.white,
+                      bufferedColor: Color(0x99FFFFFF),
+                      backgroundColor: Color(0x55FFFFFF),
+                    ),
                   ),
                 ),
-            ],
-          ),
-        ),
+                if (!widget.element.muted)
+                  IconButton(
+                    tooltip: value.volume == 0
+                        ? strings.reviewerVideoUnmute
+                        : strings.reviewerVideoMute,
+                    color: Colors.white,
+                    onPressed: () =>
+                        controller.setVolume(value.volume == 0 ? 1 : 0),
+                    icon: Icon(
+                      value.volume == 0 ? Icons.volume_off : Icons.volume_up,
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
       );
 }

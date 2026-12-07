@@ -2653,6 +2653,42 @@ abstract class AppLocalizations {
   /// **'Replay audio'**
   String get reviewerReplayAudio;
 
+  /// No description provided for @reviewerAudioPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play audio'**
+  String get reviewerAudioPlay;
+
+  /// No description provided for @reviewerAudioStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop audio'**
+  String get reviewerAudioStop;
+
+  /// No description provided for @reviewerVideoPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play video'**
+  String get reviewerVideoPlay;
+
+  /// No description provided for @reviewerVideoPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause video'**
+  String get reviewerVideoPause;
+
+  /// No description provided for @reviewerVideoMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute video'**
+  String get reviewerVideoMute;
+
+  /// No description provided for @reviewerVideoUnmute.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute video'**
+  String get reviewerVideoUnmute;
+
   /// No description provided for @reviewerAgain.
   ///
   /// In en, this message translates to:

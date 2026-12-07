@@ -5,7 +5,6 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   audioplayers_windows
   file_saver
-  flutter_inappwebview_windows
   flutter_timezone
   flutter_tts
   media_kit_libs_windows_video
@@ -13,6 +12,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   record_windows
   share_plus
   url_launcher_windows
+  webview_all_windows
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST

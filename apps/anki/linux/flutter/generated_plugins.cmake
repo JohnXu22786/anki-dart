@@ -5,12 +5,12 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   audioplayers_linux
   file_saver
-  flutter_inappwebview_linux
   flutter_timezone
   media_kit_libs_linux
   media_kit_video
   record_linux
   url_launcher_linux
+  webview_all_linux
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST

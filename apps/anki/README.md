@@ -87,8 +87,8 @@ behavior mapping is in the Reviewer media row of the root
 `ANKIDROID_UPSTREAM.md`; the Reviewer renderer does not depend on Android
 WebView. Unit 15 does not need a new media adapter for these paths.
 
-Card Browser previews use `flutter_inappwebview` for card sides containing
-scripts. The Previewer bridge permits only `signal:show_answer`,
+Card Browser previews use the `webview_all` platform adapter for card sides
+containing scripts. The Previewer bridge permits only `signal:show_answer`,
 `ankidroid://show-answer`, and existing `playsound:q:<index>` /
 `playsound:a:<index>` audio links. Hints and ordinary DOM changes run inside
 the isolated card document. The AnkiDroid `AnkiDroidJS`
@@ -97,11 +97,10 @@ flag changes, TTS/STT, answer ratings, bury/suspend/reset/set-due, note tag
 changes, and Reviewer UI actions are unavailable. `pycmd`, reviewer answer
 ease, type-answer focus/input, reload-card, and Android intent commands are
 also unavailable; none are forwarded to the Reviewer or simulated. The
-renderer is pinned to `flutter_inappwebview` 6.2.0-beta.3 to use its federated
-Linux implementation. Linux builds require WPE WebKit plus either its
-WPEPlatform or WPEBackend-FDO backend; this runtime prerequisite is separate
-from the existing GTK and GStreamer dependencies. Windows script previews use
-the system Microsoft Edge WebView2 runtime. Script cards containing
+renderer is pinned to `webview_all` 1.5.5. Linux builds use WebKitGTK 4.1 and
+require `libwebkit2gtk-4.1-dev` to build; the matching WebKitGTK runtime library
+is required to run. Windows script previews use the system Microsoft Edge
+WebView2 runtime. Script cards containing
 `<anki-mathjax>` use the bundled MathJax 3.2.2 TeX-to-SVG renderer so formulas
 remain available offline.
 

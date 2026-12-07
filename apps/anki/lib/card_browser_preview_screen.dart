@@ -340,7 +340,10 @@ final class _CardBrowserPreviewScreenState
   void _retryAudioPreparation(String audioKey) {
     if (_visibleAudioKey != audioKey) return;
     _audioContent.remove(audioKey);
-    setState(() {});
+    setState(() {
+      _scriptEpoch++;
+      _currentScriptDocument = null;
+    });
   }
 
   String _audioKey(
@@ -761,23 +764,51 @@ final class _CardBrowserPreviewScreenState
                                 child: CircularProgressIndicator(),
                               );
                             }
-                            return PreviewerScriptView(
-                              key: ValueKey(scriptDocumentId),
-                              documentToken:
-                                  '${scriptDocumentId.cardId}-${scriptDocumentId.side}-${scriptDocumentId.epoch}',
-                              document: buildPreviewerScriptDocument(
-                                cardHtml: audio.html,
-                                documentToken:
-                                    '${scriptDocumentId.cardId}-${scriptDocumentId.side}-${scriptDocumentId.epoch}',
-                                mathJaxScriptBase64:
-                                    candidate?.mathJaxScriptBase64,
-                              ),
-                              onCommand: (url) => _onScriptUrl(
-                                url,
-                                scriptDocumentId,
-                                audio,
-                                audioKey,
-                              ),
+                            return Column(
+                              children: [
+                                Expanded(
+                                  child: PreviewerScriptView(
+                                    key: ValueKey(scriptDocumentId),
+                                    documentToken:
+                                        '${scriptDocumentId.cardId}-${scriptDocumentId.side}-${scriptDocumentId.epoch}',
+                                    document: buildPreviewerScriptDocument(
+                                      cardHtml: audio.html,
+                                      documentToken:
+                                          '${scriptDocumentId.cardId}-${scriptDocumentId.side}-${scriptDocumentId.epoch}',
+                                      mathJaxScriptBase64:
+                                          candidate?.mathJaxScriptBase64,
+                                    ),
+                                    onCommand: (url) => _onScriptUrl(
+                                      url,
+                                      scriptDocumentId,
+                                      audio,
+                                      audioKey,
+                                    ),
+                                  ),
+                                ),
+                                if (prepared?.mediaReadFailed ?? false)
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 8,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            strings.browserPreviewActionFailed,
+                                          ),
+                                        ),
+                                        TextButton(
+                                          onPressed: () =>
+                                              _retryAudioPreparation(audioKey),
+                                          child: Text(
+                                            strings.browserPreviewRetry,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
                             );
                           }
                           return SingleChildScrollView(

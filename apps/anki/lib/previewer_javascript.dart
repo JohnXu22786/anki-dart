@@ -3,9 +3,17 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:webview_all/webview_all.dart';
+import 'package:webview_all_wkwebview/webview_all_wkwebview.dart'
+    show
+        PlaybackMediaTypes,
+        WebKitWebViewControllerCreationParams,
+        WebKitWebViewPlatform;
 
 import 'previewer_script_web_view_stub.dart'
     if (dart.library.js_interop) 'previewer_script_web_view_web.dart'
@@ -101,12 +109,13 @@ String buildPreviewerScriptDocument({
       }, '*');
       '''
       : '''
-      var bridge = window.flutter_inappwebview;
-      if (bridge && typeof bridge.callHandler === 'function') {
-        return bridge.callHandler('ankiPreviewCommand', url, '$safeToken');
+      var bridge = window.ankiPreviewCommand;
+      if (bridge && typeof bridge.postMessage === 'function') {
+        bridge.postMessage(JSON.stringify({url: url, token: '$safeToken'}));
+        return null;
       }
       window.__ankiPreviewQueue.push(url);
-      return Promise.resolve(null);
+      return null;
       ''';
   final onLoad =
       '''
@@ -171,10 +180,10 @@ String buildPreviewerScriptDocument({
     $mathJaxReady
     ${kIsWeb ? '' : '''
     window.__ankiPreviewFlush = function () {
-      var bridge = window.flutter_inappwebview;
-      if (!bridge || typeof bridge.callHandler !== 'function') return;
+      var bridge = window.ankiPreviewCommand;
+      if (!bridge || typeof bridge.postMessage !== 'function') return;
       while (window.__ankiPreviewQueue.length > 0) {
-        bridge.callHandler('ankiPreviewCommand', window.__ankiPreviewQueue.shift(), '$safeToken');
+        bridge.postMessage(JSON.stringify({url: window.__ankiPreviewQueue.shift(), token: '$safeToken'}));
       }
     };
     '''}
@@ -219,59 +228,138 @@ final class PreviewerScriptView extends StatelessWidget {
         onCommand: onCommand,
       );
     }
-    return InAppWebView(
-      onWebViewCreated: (controller) {
-        controller.addJavaScriptHandler(
-          handlerName: 'ankiPreviewCommand',
-          callback: (arguments) {
-            if (arguments.length != 2 || arguments[1] != documentToken) {
-              return null;
-            }
-            final url = arguments[0];
-            if (url is String && previewerScriptCommandForUrl(url) != null) {
-              onCommand(url);
-            }
-            return null;
+    return _NativePreviewerScriptView(
+      document: document,
+      documentToken: documentToken,
+      onCommand: onCommand,
+    );
+  }
+}
+
+final class _NativePreviewerScriptView extends StatefulWidget {
+  const _NativePreviewerScriptView({
+    required this.document,
+    required this.documentToken,
+    required this.onCommand,
+  });
+
+  final String document;
+  final String documentToken;
+  final ValueChanged<String> onCommand;
+
+  @override
+  State<_NativePreviewerScriptView> createState() =>
+      _NativePreviewerScriptViewState();
+}
+
+final class _NativePreviewerScriptViewState
+    extends State<_NativePreviewerScriptView> {
+  WebViewController? _controller;
+  bool _loaded = false;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_configureAndLoad());
+  }
+
+  Future<void> _configureAndLoad() async {
+    try {
+      final controller = _createWebViewController();
+      _controller = controller;
+      await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+      await controller.setBackgroundColor(Colors.transparent);
+      await controller.addJavaScriptChannel(
+        'ankiPreviewCommand',
+        onMessageReceived: _onJavaScriptMessage,
+      );
+      await controller.setNavigationDelegate(
+        NavigationDelegate(
+          onPageFinished: (_) {
+            controller.runJavaScript(
+              'window.__ankiPreviewFlush && window.__ankiPreviewFlush();',
+            );
           },
-        );
-      },
-      initialData: InAppWebViewInitialData(
-        data: document,
-        mimeType: 'text/html',
-        encoding: 'utf-8',
-      ),
-      initialSettings: InAppWebViewSettings(
-        javaScriptEnabled: true,
-        javaScriptCanOpenWindowsAutomatically: false,
-        mediaPlaybackRequiresUserGesture: false,
-        allowsInlineMediaPlayback: true,
-        transparentBackground: true,
-        useShouldOverrideUrlLoading: true,
-      ),
-      onLoadStop: (controller, url) {
-        controller.evaluateJavascript(
-          source: 'window.__ankiPreviewFlush && window.__ankiPreviewFlush();',
-        );
-      },
-      shouldOverrideUrlLoading: (controller, action) async {
-        final url = action.request.url?.toString();
-        if (url == null) return NavigationActionPolicy.CANCEL;
-        final command = previewerScriptCommandForUrl(url);
-        if (command != null) {
-          onCommand(url);
-          return NavigationActionPolicy.CANCEL;
-        }
-        final uri = Uri.tryParse(url);
-        if (previewerScriptIsInPageAnchor(url)) {
-          return NavigationActionPolicy.ALLOW;
-        }
-        // The Flutter-rendered card surface does not open external links. Keep
-        // scripts in the isolated card document and prevent arbitrary navigation.
-        if (uri?.scheme == 'data' || uri?.scheme == 'blob') {
-          return NavigationActionPolicy.ALLOW;
-        }
-        return NavigationActionPolicy.CANCEL;
-      },
+          onNavigationRequest: _onNavigationRequest,
+        ),
+      );
+      await controller.loadHtmlString(widget.document, baseUrl: 'about:blank');
+      if (mounted) setState(() => _loaded = true);
+    } on Object {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  WebViewController _createWebViewController() {
+    const params = PlatformWebViewControllerCreationParams(
+      mediaPlaybackPolicy: WebViewMediaPlaybackPolicy.allowWithoutUserGesture,
+    );
+    final platform = WebViewPlatform.instance;
+    final creationParams = platform is WebKitWebViewPlatform
+        ? WebKitWebViewControllerCreationParams.fromPlatformWebViewControllerCreationParams(
+            params,
+            allowsInlineMediaPlayback: true,
+            mediaTypesRequiringUserAction: const <PlaybackMediaTypes>{},
+          )
+        : params;
+    return WebViewController.fromPlatformCreationParams(creationParams);
+  }
+
+  void _onJavaScriptMessage(JavaScriptMessage message) {
+    try {
+      final payload = jsonDecode(message.message);
+      if (payload is! Map<String, dynamic> ||
+          payload['token'] != widget.documentToken) {
+        return;
+      }
+      final url = payload['url'];
+      if (url is String && previewerScriptCommandForUrl(url) != null) {
+        widget.onCommand(url);
+      }
+    } on FormatException {
+      // Ignore malformed messages from card JavaScript.
+    }
+  }
+
+  NavigationDecision _onNavigationRequest(NavigationRequest request) {
+    final url = request.url;
+    final command = previewerScriptCommandForUrl(url);
+    if (command != null) {
+      widget.onCommand(url);
+      return NavigationDecision.prevent;
+    }
+    if (previewerScriptIsInPageAnchor(url)) {
+      return NavigationDecision.navigate;
+    }
+    final uri = Uri.tryParse(url);
+    if (uri?.scheme == 'data' || uri?.scheme == 'blob') {
+      return NavigationDecision.navigate;
+    }
+    return NavigationDecision.prevent;
+  }
+
+  @override
+  void dispose() {
+    final controller = _controller;
+    if (controller != null) unawaited(controller.stopLoading());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_failed) {
+      return const Center(child: Text('Card preview could not be loaded.'));
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (_loaded) WebViewWidget(controller: _controller!),
+        if (!_loaded)
+          const Center(child: CircularProgressIndicator())
+        else
+          const SizedBox.shrink(),
+      ],
     );
   }
 }

@@ -52,6 +52,7 @@ final class ReviewerScreen extends StatefulWidget {
     required this.controller,
     this.onClose,
     this.onOpenStatistics,
+    this.onOpenCardInfo,
     this.restoreAnswerSide = false,
     this.onShowingAnswerChanged,
     super.key,
@@ -60,6 +61,7 @@ final class ReviewerScreen extends StatefulWidget {
   final ReviewerSessionController controller;
   final VoidCallback? onClose;
   final VoidCallback? onOpenStatistics;
+  final ValueChanged<BigInt>? onOpenCardInfo;
   final bool restoreAnswerSide;
   final ValueChanged<bool>? onShowingAnswerChanged;
 
@@ -197,6 +199,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
             ..hideCurrentSnackBar()
             ..showSnackBar(SnackBar(content: Text(message)));
         },
+        openCardInfoAction: _executeCardInfoAction,
       );
       if (!mounted) return;
       setState(() => _inputBindings = bindings);
@@ -295,6 +298,34 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
     } else {
       Navigator.of(context).maybePop();
     }
+  }
+
+  void _executeCardInfoAction(ReviewerViewAction action) {
+    final route = reviewerViewActionRoute(
+      action,
+      showingAnswer: widget.controller.phase == ReviewSessionPhase.answer,
+    );
+    final cardId = switch (route.operation) {
+      ReviewerViewActionOperation.openCardInfo =>
+        widget.controller.current?.schedulingSnapshot,
+      ReviewerViewActionOperation.openPreviousCardInfo =>
+        widget.controller.previousAnsweredCardId,
+      _ => null,
+    };
+    if (cardId == null) {
+      if (route.operation == ReviewerViewActionOperation.openPreviousCardInfo) {
+        final strings = AppLocalizations.of(context)!;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(strings.reviewerPreviousCardInfoUnavailable),
+            ),
+          );
+      }
+      return;
+    }
+    widget.onOpenCardInfo?.call(BigInt.parse(cardId.toString()));
   }
 
   void _openStatistics() {
@@ -430,6 +461,26 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                     tooltip: strings.statistics,
                     onPressed: _openStatistics,
                     icon: const Icon(Icons.bar_chart),
+                  ),
+                if (widget.onOpenCardInfo != null &&
+                    (controller.phase == ReviewSessionPhase.question ||
+                        controller.phase == ReviewSessionPhase.answer))
+                  PopupMenuButton<ReviewerViewAction>(
+                    key: const ValueKey('reviewer-card-info-menu'),
+                    tooltip: strings.reviewerCardInfoActions,
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: ReviewerViewAction.CARD_INFO,
+                        child: Text(strings.cardInfoTitle),
+                      ),
+                      PopupMenuItem(
+                        value: ReviewerViewAction.PREVIOUS_CARD_INFO,
+                        enabled: controller.previousAnsweredCardId != null,
+                        child: Text(strings.reviewerPreviousCardInfo),
+                      ),
+                    ],
+                    onSelected: _executeCardInfoAction,
+                    icon: const Icon(Icons.info_outline),
                   ),
                 IconButton(
                   tooltip: strings.reviewerAutoAdvance,
@@ -931,6 +982,7 @@ final class _ReviewerInputBindings {
     required this.controller,
     required this.strings,
     required this.showFeedback,
+    required this.openCardInfoAction,
     required this.handleVoiceCommand,
   });
 
@@ -939,6 +991,7 @@ final class _ReviewerInputBindings {
   final ReviewerSessionController controller;
   final AppLocalizations strings;
   final void Function(String message) showFeedback;
+  final ValueChanged<ReviewerViewAction> openCardInfoAction;
   final bool Function(ViewerCommand command) handleVoiceCommand;
 
   static final _androidKeyCodes = <String, int>{
@@ -970,6 +1023,7 @@ final class _ReviewerInputBindings {
     ReviewerSessionController controller, {
     required AppLocalizations strings,
     required void Function(String message) showFeedback,
+    required ValueChanged<ReviewerViewAction> openCardInfoAction,
     required bool Function(ViewerCommand command) handleVoiceCommand,
   }) async {
     final preferenceValues = await preferences.getAll(
@@ -1015,6 +1069,7 @@ final class _ReviewerInputBindings {
       controller: controller,
       strings: strings,
       showFeedback: showFeedback,
+      openCardInfoAction: openCardInfoAction,
       handleVoiceCommand: handleVoiceCommand,
     );
   }
@@ -1129,6 +1184,8 @@ final class _ReviewerInputBindings {
       ViewerCommand.REPLAY_VOICE => ReviewerViewAction.REPLAY_VOICE,
       ViewerCommand.TOGGLE_AUTO_ADVANCE =>
         ReviewerViewAction.TOGGLE_AUTO_ADVANCE,
+      ViewerCommand.CARD_INFO => ReviewerViewAction.CARD_INFO,
+      ViewerCommand.PREVIOUS_CARD_INFO => ReviewerViewAction.PREVIOUS_CARD_INFO,
       _ => null,
     };
     if (viewAction == null) return false;
@@ -1161,6 +1218,9 @@ final class _ReviewerInputBindings {
         ),
       ReviewerViewActionOperation.replayMedia => controller.replayAudio,
       ReviewerViewActionOperation.replayVoice => null,
+      ReviewerViewActionOperation.openCardInfo ||
+      ReviewerViewActionOperation.openPreviousCardInfo =>
+        () async => openCardInfoAction(viewAction),
       ReviewerViewActionOperation.toggleAutoAdvance => () async {
         final message = await controller.toggleAutoAdvance(
           activatedMessage: strings.reviewerAutoAdvanceActivated,

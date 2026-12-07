@@ -898,6 +898,9 @@
     "description": "AnkiDroid 2.25.3 ease_button_easy from 01-core.xml."
   },
   "reviewerNoCards": "No cards are available to study in this deck.",
+  "reviewerCardInfoActions": "Card information actions",
+  "reviewerPreviousCardInfo": "Previous card info",
+  "reviewerPreviousCardInfoUnavailable": "No previous card is available.",
   "reviewerActionFailed": "The review action could not be completed.",
   "reviewerTimeboxTitle": "Timebox reached",
   "@reviewerTimeboxTitle": {

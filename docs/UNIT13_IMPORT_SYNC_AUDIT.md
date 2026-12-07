@@ -18,19 +18,27 @@ leaves that callback unset and reports the existing unavailable state.
   and original path to a host subscriber. `Import.kt` owns the Android content
   URI/file adapter, and its import execution remains host-side.
 - `packages/anki_backend_protocol/proto/anki/import_export.proto` defines
-  Core `ImportExportService` and `BackendImportExportService` requests. The
-  checked-in package contains generated protobuf messages and generic client
-  stubs, not a Core backend implementation or concrete RPC transport that can
-  invoke them.
+  Core `ImportExportService` and `BackendImportExportService` requests. Main
+  now also includes a pinned Anki Core native host bridge
+  (`apps/anki/rust/anki_core_bridge`) and Dart FFI transport
+  (`apps/anki/lib/core_backend_transport.dart`) that can invoke descriptor
+  indexed protobuf methods. This is a transport foundation, not an import
+  integration: the default platform runtime does not create the transport,
+  `CollectionRuntime` does not open Core on the active collection, and SQLite
+  remains the collection writer. The bridge README documents Linux as the
+  currently built and executed CI target; Android, iOS, macOS, and Windows
+  packaging still need their native libraries, while Web explicitly has no
+  Core transport.
 - `packages/anki_collection_sqlite` implements detached APKG export and text
   export. It has no APKG/COLPKG/CSV importer, collection-package export, or
   reset API. `apps/anki/lib/app_services.dart` already connects APKG and
   note/card text export to those existing operations; collection-package
   export is still rejected as unsupported.
 - `packages/anki_backend_protocol/proto/anki/sync.proto` defines login,
-  status, sync, full upload/download, abort, and media RPC contracts. The app
-  has no backend RPC transport/client, sync host service, secure credential
-  store, or async progress/abort bridge. `CollectionSqliteStorage` cannot
+  status, sync, full upload/download, abort, and media RPC contracts. The
+  native transport can call these services, and the bridge supports concurrent
+  progress/abort calls, but the app has no sync host service, secure credential
+  store, or typed progress/error/retry UI. `CollectionSqliteStorage` cannot
   execute these RPCs.
 - Profile switching exists, but neither `ProfileRepository` nor
   `CollectionRuntime` offers collection reset/deletion semantics. Reusing
@@ -39,10 +47,16 @@ leaves that callback unset and reports the existing unavailable state.
 
 ## Required host integration to finish Unit 13
 
-The host must provide a Core backend/runtime handle bound to the initialized
-active collection, implement the generated package import/export and sync
-service contracts, bridge progress and abort events, and store sync auth in a
-platform secure store. It should expose a reset operation that closes/flushed
-the current collection and returns the resulting open/reset state. The shared
-app can then bind the injected import callback and add typed sync/reset flows
-without moving Core algorithms or generated protocol logic into Flutter.
+The host integration must connect a Core backend to the active collection
+without allowing simultaneous SQLite and Core connections, and make the
+transport available in the platform runtime. Import/export requests use file
+paths, whereas the shared picker currently exposes a single-use byte stream;
+the host must safely materialize that stream for the duration of Core's call
+and remove the temporary file on success, failure, or cancellation. Export
+requests likewise need host-owned output-file delivery. The host must then
+implement the generated import/export and sync service contracts, bridge
+progress and abort events, and store sync auth in a platform secure store. No
+checked-in reset service contract or app reset operation exists; reset needs a
+Core-owned close/reset/reopen lifecycle contract before a safe route can be
+added. These gaps must be filled before enabling default import, sync, or reset
+success paths; no operation should claim success before its Core call completes.

@@ -84,8 +84,26 @@ markup intact, and invalid TeX stays visible as its original expression.
 Audio and video playback use the app's Flutter media plugins, with player
 teardown owned by the Reviewer session. The pinned AnkiDroid audiovisual
 behavior mapping is in the Reviewer media row of the root
-`ANKIDROID_UPSTREAM.md`; this Flutter renderer does not depend on Android
+`ANKIDROID_UPSTREAM.md`; the Reviewer renderer does not depend on Android
 WebView. Unit 15 does not need a new media adapter for these paths.
+
+Card Browser previews use `flutter_inappwebview` for card sides containing
+scripts. The Previewer bridge permits only `signal:show_answer`,
+`ankidroid://show-answer`, and existing `playsound:q:<index>` /
+`playsound:a:<index>` audio links. Hints and ordinary DOM changes run inside
+the isolated card document. The AnkiDroid `AnkiDroidJS`
+API is not installed in this Previewer: card/deck metadata queries, mark and
+flag changes, TTS/STT, answer ratings, bury/suspend/reset/set-due, note tag
+changes, and Reviewer UI actions are unavailable. `pycmd`, reviewer answer
+ease, type-answer focus/input, reload-card, and Android intent commands are
+also unavailable; none are forwarded to the Reviewer or simulated. The
+renderer is pinned to `flutter_inappwebview` 6.2.0-beta.3 to use its federated
+Linux implementation. Linux builds require WPE WebKit plus either its
+WPEPlatform or WPEBackend-FDO backend; this runtime prerequisite is separate
+from the existing GTK and GStreamer dependencies. Windows script previews use
+the system Microsoft Edge WebView2 runtime. Script cards containing
+`<anki-mathjax>` use the bundled MathJax 3.2.2 TeX-to-SVG renderer so formulas
+remain available offline.
 
 Reviewer voice answers use the `record` plugin on Android, iOS, macOS, Linux,
 Windows, and Web. Recordings stay in the platform temporary directory and are
@@ -145,3 +163,10 @@ Android, Xcode on macOS for iOS and macOS, GTK 3 development libraries plus
 Clang/CMake/Ninja for Linux, and Visual Studio with the Desktop development
 with C++ workload for Windows. GitHub Actions uses matching hosted runners;
 Linux installs its GTK and build dependencies in the workflow.
+
+To exercise the sandboxed Web card-script renderer in Chromium, start
+`flutter run -d web-server --target tool/previewer_js_smoke.dart --web-port 8787`
+and run `node tool/previewer_js_smoke.cjs` from another terminal. The smoke
+checks that card JavaScript changes its DOM and that the isolated frame can
+request the Previewer show-answer action. Set `CHROMIUM_EXECUTABLE_PATH` when
+Chromium is not on Playwright's default path.

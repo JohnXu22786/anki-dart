@@ -78,6 +78,13 @@ final class CollectionRuntime {
   /// Flushes and closes the active collection connection, preserving its file.
   Future<void> close() => _serializeOperation(_closeActive);
 
+  /// Flushes committed writes without racing a profile switch or close.
+  Future<void> flushPendingWrites() => _serializeOperation(() async {
+    final storage = _storage;
+    if (storage == null) return;
+    await storage.flushPendingWrites();
+  });
+
   /// Closes the old collection, persists the selection, and blocks stale
   /// profile opens as one serialized lifecycle operation.
   Future<void> switchProfile(

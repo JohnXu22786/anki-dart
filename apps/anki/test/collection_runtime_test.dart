@@ -106,6 +106,33 @@ void main() {
     expect(() => openingDatabase.select('SELECT 1'), throwsA(anything));
   });
 
+  test('lifecycle flush waits for serialized collection close', () async {
+    final media = _TrackedMedia()
+      ..closeGate = Completer<void>()
+      ..closeStarted = Completer<void>();
+    var flushCount = 0;
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => 'lifecycle-race.anki2',
+      createDriverForProfile: (_) async => CollectionSqliteDriver(
+        openDatabase: (_) => sqlite3.openInMemory(),
+        flush: () => flushCount++,
+        mediaStorage: media,
+      ),
+    );
+    await runtime.open(ProfileId.defaultId);
+
+    final close = runtime.close();
+    await media.closeStarted!.future;
+    final lifecycleFlush = runtime.flushPendingWrites();
+    expect(flushCount, 2);
+
+    media.closeGate!.complete();
+    await close;
+    await lifecycleFlush;
+    expect(runtime.storage, isNull);
+    expect(flushCount, 2);
+  });
+
   test(
     'profile media drivers are stable, isolated, and released on switch',
     () async {
@@ -318,11 +345,15 @@ final class _MemoryStore implements AppKeyValueStore {
 final class _TrackedMedia implements CollectionMediaStorage {
   int closeCount = 0;
   bool failNextClose = false;
+  Completer<void>? closeGate;
+  Completer<void>? closeStarted;
   final closeError = StateError('media close failed');
 
   @override
   Future<void> close() async {
     closeCount++;
+    closeStarted?.complete();
+    await closeGate?.future;
     if (failNextClose) {
       failNextClose = false;
       throw closeError;

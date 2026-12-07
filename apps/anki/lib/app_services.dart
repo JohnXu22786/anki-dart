@@ -199,10 +199,9 @@ final class CollectionAppLifecycleCoordinator
       AppLifecycleState.resumed => _flushPending,
     };
     if (!shouldFlush) return;
-    final storage = _collections.storage;
-    if (storage == null || !_collections.isInitialized) return;
+    if (_collections.storage == null || !_collections.isInitialized) return;
     try {
-      await storage.flushPendingWrites();
+      await _collections.flushPendingWrites();
       _flushPending = false;
     } catch (_) {
       _flushPending = true;

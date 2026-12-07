@@ -66,6 +66,15 @@ if(TARGET flutter_local_notifications_windows)
   )
 endif()
 
+# webview_all_windows 1.5.5 reaches the deprecated MSVC experimental coroutine
+# header through Windows SDK headers. Keep the compatibility define scoped to
+# that plugin, whose sources don't use the deprecated coroutine APIs.
+if(TARGET webview_all_windows_plugin)
+  target_compile_definitions(webview_all_windows_plugin PRIVATE
+    _SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS
+  )
+endif()
+
 
 # === Installation ===
 # Support files are copied into place next to the executable, so that it can

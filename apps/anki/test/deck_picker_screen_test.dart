@@ -131,6 +131,22 @@ void main() {
     expect(find.text('Decks'), findsOneWidget);
   });
 
+  testWidgets('Deck Picker uses Portuguese copy for the generic locale', (
+    tester,
+  ) async {
+    final repository = _DeckRepository([
+      for (var id = 1; id <= 10; id++) DeckPickerDeck(id: id, name: 'Deck $id'),
+    ]);
+    await tester.pumpWidget(_app(repository, locale: const Locale('pt')));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Adicionar'), findsOneWidget);
+    await tester.tap(find.byTooltip('More actions for Deck 1'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Criar sub-baralho'), findsOneWidget);
+  });
+
   testWidgets('Deck Picker works when source locale has no Material strings', (
     tester,
   ) async {

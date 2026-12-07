@@ -1,4 +1,6 @@
 {
   "@@locale": "pt",
+  "createSubdeck": "Criar sub-baralho",
+  "deckPickerAdd": "Adicionar",
   "deckPickerCancel": "Cancelar"
 }

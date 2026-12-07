@@ -1,5 +1,7 @@
 {
   "@@locale": "pl",
+  "cardTemplateEditorTitle": "Typ karty",
+  "editCardTemplates": "Edytuj karty",
   "searchDecks": "Szukaj talii",
   "createFilteredDeck": "Stwórz talię filtrowaną",
   "createSubdeck": "Utwórz talię podrzedną",

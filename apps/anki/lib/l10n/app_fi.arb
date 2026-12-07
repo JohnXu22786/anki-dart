@@ -1,5 +1,7 @@
 {
   "@@locale": "fi",
+  "cardTemplateEditorTitle": "Korttityyppi",
+  "editCardTemplates": "Muokkaa kortteja",
   "searchDecks": "Etsi pakkoja",
   "createFilteredDeck": "Uusi suodatettu pakka",
   "createSubdeck": "Luo johdannais pakka",

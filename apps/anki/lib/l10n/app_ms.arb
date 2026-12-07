@@ -1,5 +1,7 @@
 {
   "@@locale": "ms",
+  "cardTemplateEditorTitle": "Jenis kad",
+  "editCardTemplates": "Sunting kad",
   "searchDecks": "Cari dek",
   "createFilteredDeck": "Cipta dek tapisan",
   "createSubdeck": "Cipta subdek",

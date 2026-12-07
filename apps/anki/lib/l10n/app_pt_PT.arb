@@ -1,5 +1,7 @@
 {
   "@@locale": "pt_PT",
+  "cardTemplateEditorTitle": "Tipos de ficha",
+  "editCardTemplates": "Editar fichas",
   "searchDecks": "Procurar baralhos",
   "createFilteredDeck": "Criar baralho filtrado",
   "createSubdeck": "Criar sub-baralho",

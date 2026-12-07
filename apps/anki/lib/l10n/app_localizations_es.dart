@@ -136,7 +136,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get save => 'Save';
 
   @override
-  String get cardTemplateEditorTitle => 'Card templates';
+  String get cardTemplateEditorTitle => 'Card types';
 
   @override
   String get cardTemplate => 'Template';
@@ -173,7 +173,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get discardChanges => 'Discard changes';
 
   @override
-  String get editCardTemplates => 'Edit card templates';
+  String get editCardTemplates => 'Edit cards';
 
   @override
   String get cardTemplateSaveUnavailable =>
@@ -2710,6 +2710,12 @@ class AppLocalizationsEsAr extends AppLocalizationsEs {
   String get deckPickerAdd => 'Añadir';
 
   @override
+  String get cardTemplateEditorTitle => 'Tipos de tarjeta';
+
+  @override
+  String get editCardTemplates => 'Editar tarjetas';
+
+  @override
   String get deckPickerCancel => 'Cancelar';
 
   @override
@@ -2826,6 +2832,12 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get deckPickerAdd => 'Añadir';
+
+  @override
+  String get cardTemplateEditorTitle => 'Tipos de tarjeta';
+
+  @override
+  String get editCardTemplates => 'Editar tarjetas';
 
   @override
   String get deckPickerCancel => 'Cancelar';

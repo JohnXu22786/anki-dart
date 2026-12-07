@@ -1,5 +1,7 @@
 {
   "@@locale": "az",
+  "cardTemplateEditorTitle": "Kart növləri",
+  "editCardTemplates": "Kartlara düzəliş et",
   "createFilteredDeck": "Filtrli dəstə yarat",
   "createSubdeck": "Alt dəstə yarat",
   "deckPickerAdd": "Əlavə et",

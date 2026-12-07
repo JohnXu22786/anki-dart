@@ -1,5 +1,6 @@
 {
   "@@locale": "da",
+  "cardTemplateEditorTitle": "Korttyper",
   "searchDecks": "Søg efter dæk",
   "createFilteredDeck": "Opret filtreret stak",
   "createSubdeck": "Opret understak",

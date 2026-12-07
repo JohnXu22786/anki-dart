@@ -1,5 +1,7 @@
 {
   "@@locale": "sv",
+  "cardTemplateEditorTitle": "Korttyper",
+  "editCardTemplates": "Redigera kort",
   "searchDecks": "Sök kortlekar",
   "createFilteredDeck": "Skapa filtrerad kortlek",
   "createSubdeck": "Skapa underkortlek",

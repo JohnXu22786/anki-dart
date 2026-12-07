@@ -136,7 +136,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get save => 'Save';
 
   @override
-  String get cardTemplateEditorTitle => 'Card templates';
+  String get cardTemplateEditorTitle => 'Card types';
 
   @override
   String get cardTemplate => 'Template';
@@ -173,7 +173,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get discardChanges => 'Discard changes';
 
   @override
-  String get editCardTemplates => 'Edit card templates';
+  String get editCardTemplates => 'Edit cards';
 
   @override
   String get cardTemplateSaveUnavailable =>
@@ -2710,6 +2710,12 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get deckPickerAdd => '添加';
 
   @override
+  String get cardTemplateEditorTitle => '卡片类型';
+
+  @override
+  String get editCardTemplates => '编辑卡片';
+
+  @override
   String get deckPickerCancel => '取消';
 
   @override
@@ -2832,6 +2838,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get deckPickerAdd => '新增';
+
+  @override
+  String get cardTemplateEditorTitle => '卡片種類';
+
+  @override
+  String get editCardTemplates => '編輯卡片';
 
   @override
   String get deckPickerCancel => '取消';

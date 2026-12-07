@@ -1,5 +1,7 @@
 {
   "@@locale": "sk",
+  "cardTemplateEditorTitle": "Typy kartičiek",
+  "editCardTemplates": "Upraviť kartičky",
   "searchDecks": "Prehľadať balíčky",
   "createFilteredDeck": "Vytvoriť filtrovaný balíček",
   "createSubdeck": "Vytvoriť podbalíček",

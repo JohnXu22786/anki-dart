@@ -1,5 +1,7 @@
 {
   "@@locale": "gl",
+  "cardTemplateEditorTitle": "Tipos de tarxetas",
+  "editCardTemplates": "Editar tarxetas",
   "searchDecks": "Buscar barallas",
   "createFilteredDeck": "Crear baralla filtrada",
   "createSubdeck": "Crear baralla secundaria",

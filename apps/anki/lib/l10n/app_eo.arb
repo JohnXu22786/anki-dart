@@ -1,5 +1,7 @@
 {
   "@@locale": "eo",
+  "cardTemplateEditorTitle": "Kartotipoj",
+  "editCardTemplates": "Redakti kartojn",
   "searchDecks": "Serĉi en kartaroj",
   "createFilteredDeck": "Krei filtritan kartaron",
   "createSubdeck": "Krei subkartaron",

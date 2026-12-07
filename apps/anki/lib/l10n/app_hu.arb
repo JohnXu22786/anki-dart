@@ -1,5 +1,7 @@
 {
   "@@locale": "hu",
+  "cardTemplateEditorTitle": "Kártyatípusok",
+  "editCardTemplates": "Kártya szerkesztése",
   "searchDecks": "Keresés a paklikban",
   "createFilteredDeck": "Szűrt pakli létrehozása",
   "createSubdeck": "Alcsoportok létrehozása",

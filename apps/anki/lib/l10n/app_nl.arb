@@ -1,5 +1,7 @@
 {
   "@@locale": "nl",
+  "cardTemplateEditorTitle": "Kaarttypes",
+  "editCardTemplates": "Bewerk kaarten",
   "searchDecks": "Sets doorzoeken",
   "createFilteredDeck": "Gefilterde set maken",
   "createSubdeck": "Maak subleerset",

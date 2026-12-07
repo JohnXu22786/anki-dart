@@ -1,5 +1,7 @@
 {
   "@@locale": "he",
+  "cardTemplateEditorTitle": "סוגי כרטיסים",
+  "editCardTemplates": "עריכת קלפים",
   "searchDecks": "חיפוש בחפיסות",
   "createFilteredDeck": "יצירת חפיסה מסוננת",
   "createSubdeck": "צור חפיסת משנה",

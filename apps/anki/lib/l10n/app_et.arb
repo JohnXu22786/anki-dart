@@ -1,5 +1,7 @@
 {
   "@@locale": "et",
+  "cardTemplateEditorTitle": "Kaarditüübid",
+  "editCardTemplates": "Muuda kaarte",
   "searchDecks": "Otsi kaardipakke",
   "createFilteredDeck": "Loo filtritud kaardipakk",
   "createSubdeck": "Loo alakaardipakk",

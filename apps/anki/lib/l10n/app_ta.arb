@@ -1,5 +1,7 @@
 {
   "@@locale": "ta",
+  "cardTemplateEditorTitle": "அட்டை வகைகள்",
+  "editCardTemplates": "அட்டைகளைத் திருத்தவும்",
   "searchDecks": "தேடல் தளங்கள்",
   "createFilteredDeck": "வடிகட்டப்பட்ட டெக் உருவாக்கவும்",
   "createSubdeck": "துணைத் தளத்தை உருவாக்கவும்",

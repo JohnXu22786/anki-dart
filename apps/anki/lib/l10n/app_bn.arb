@@ -1,5 +1,7 @@
 {
   "@@locale": "bn",
+  "cardTemplateEditorTitle": "কার্ডের ধরন",
+  "editCardTemplates": "কার্ডটি সম্পাদনা করুন",
   "searchDecks": "অনুসন্ধান ডেক",
   "createFilteredDeck": "ফিল্টার করা ডেক তৈরি করুন",
   "createSubdeck": "সাব ডেক বানাও",

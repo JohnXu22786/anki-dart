@@ -157,6 +157,58 @@ void main() {
   });
 
   testWidgets(
+    'template editor entry and title use exact source locales with fallback',
+    (tester) async {
+      for (final localeCase in [
+        (
+          locale: const Locale('es', 'ES'),
+          entry: 'Editar tarjetas',
+          title: 'Tipos de tarjeta',
+        ),
+        (locale: const Locale('es'), entry: 'Edit cards', title: 'Card types'),
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: localeCase.locale,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: NoteEditorScreen.newNote(
+                newNotePort: _FakeNewNoteEditorPort(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          tester
+              .widget<IconButton>(
+                find.byKey(const Key('note-editor-edit-card-templates')),
+              )
+              .tooltip,
+          localeCase.entry,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: localeCase.locale,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: CardTemplateEditorScreen(
+              port: _PendingCardTemplateEditorPort(),
+              notetypeId: Int64(12),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text(localeCase.title), findsOneWidget);
+      }
+    },
+  );
+
+  testWidgets(
     'new-note type selection refreshes labels and values with exact ID',
     (tester) async {
       final port = _FakeNewNoteEditorPort();
@@ -1026,6 +1078,23 @@ final class _FakeNewNoteEditorPort
   @override
   Future<void> saveNote(Int64 noteId, List<String> fields, List<String> tags) =>
       _existing.saveNote(noteId, fields, tags);
+}
+
+final class _PendingCardTemplateEditorPort implements CardTemplateEditorPort {
+  final Completer<CardTemplateEditorDocument> _load = Completer();
+
+  @override
+  bool get canSave => false;
+
+  @override
+  String? get saveUnavailableMessage => null;
+
+  @override
+  Future<CardTemplateEditorDocument> loadNotetypeTemplates(Int64 notetypeId) =>
+      _load.future;
+
+  @override
+  Future<void> saveNotetypeTemplates(CardTemplateEditorDocument edited) async {}
 }
 
 Future<void> _scrollToEditorSave(WidgetTester tester) async {

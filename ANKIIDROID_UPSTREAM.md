@@ -1581,3 +1581,24 @@ No exact resource match exists for the no-cards or action-failed messages,
 auto-advance label/feedback, question/answer timer descriptions, or the Timebox
 Finish action; those retain English fallback. The pinned localization strings
 are GPL-3.0-or-later; only translated resource text was adapted, not source code.
+
+## Template editor entry and title localization (Unit16)
+
+At AnkiDroid 2.25.3 commit `d9bf072f814a0c37d30a694192593b31ff2df875`, the
+new-note template action maps `model_browser_template` in
+`17-model-manager.xml` to `editCardTemplates`, and the template editor screen
+title maps `title_activity_template_editor` in `01-core.xml` to
+`cardTemplateEditorTitle`. Locale ARBs use only an exact source-locale match.
+The `fil`/`tl`, `id`, `he`, and regional Spanish, Portuguese, and Chinese IDs
+follow the established resource aliases in the localization manifests; generic
+`es`, `pt`, and `zh` retain English fallback because the pinned source only has
+regional variants. Other source values equal to the English string also retain
+the ARB fallback. Exact source values, locale mapping, fallback reasons, and
+source hashes are checked by
+`apps/anki/test/template_editor_source_localization_test.dart`; the corresponding
+locale resource hashes are recorded under “Template editor localization” in
+`apps/anki/ANKIDROID_SOURCE.sha256`.
+
+This slice localizes only the existing entry action and editor title. Template
+saving remains unsupported by `CollectionSqliteStorage`; the copy change does
+not make template editing persist.

@@ -1,5 +1,7 @@
 {
   "@@locale": "ka",
+  "cardTemplateEditorTitle": "ბარათის ტიპები",
+  "editCardTemplates": "ბარათების რედაქტირება",
   "searchDecks": "დასტების მოძიება",
   "createFilteredDeck": "ფილტრირებული დასტის შექმნა",
   "createSubdeck": "ქვედასტის შექმნა",

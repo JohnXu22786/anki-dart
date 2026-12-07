@@ -1,5 +1,7 @@
 {
   "@@locale": "ur",
+  "cardTemplateEditorTitle": "کارڈ کی اقسام",
+  "editCardTemplates": "کارڈز میں ترمیم کریں",
   "searchDecks": "ڈیکس تلاش کریں",
   "createFilteredDeck": "فلٹر شدہ ڈیک بنائیں",
   "createSubdeck": "سب ڈیک بنائیں",

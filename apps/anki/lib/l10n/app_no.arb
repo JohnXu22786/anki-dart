@@ -1,5 +1,7 @@
 {
   "@@locale": "no",
+  "cardTemplateEditorTitle": "Korttyper",
+  "editCardTemplates": "Rediger kort",
   "createFilteredDeck": "Lag en filtrert kortstokk",
   "createSubdeck": "Lag kortstokk",
   "deckPickerAdd": "Legg til",

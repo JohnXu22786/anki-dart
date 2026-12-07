@@ -1,5 +1,7 @@
 {
   "@@locale": "sat",
+  "cardTemplateEditorTitle": "ᱠᱟᱰ ᱨᱮᱭᱟᱜ ᱯᱨᱚᱠᱟᱨ",
+  "editCardTemplates": "ᱠᱟᱰ ᱠᱚ ᱥᱟᱯᱰᱟᱣ",
   "searchDecks": "ᱰᱮᱠ ᱠᱚ ᱥᱮᱸᱫᱽᱨᱟ",
   "createFilteredDeck": "ᱯᱷᱤᱞᱴᱚᱨ ᱰᱮᱠ ᱛᱮᱭᱟᱨ ᱢᱮ",
   "createSubdeck": "ᱥᱚᱵᱰᱮᱠ ᱛᱮᱭᱟᱨ ᱢᱮ",

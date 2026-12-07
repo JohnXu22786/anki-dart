@@ -1,5 +1,6 @@
 {
   "@@locale": "ro",
+  "cardTemplateEditorTitle": "Tipuri de cartonașe",
   "createFilteredDeck": "Crează punte filtrată",
   "createSubdeck": "Creați sub-pachet",
   "deckPickerAdd": "Adaugă",

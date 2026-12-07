@@ -1,5 +1,7 @@
 {
   "@@locale": "sc",
+  "cardTemplateEditorTitle": "Castas de cartas",
+  "editCardTemplates": "Modìfica sas cartas",
   "searchDecks": "Chirca matzos",
   "createFilteredDeck": "Crea unu matzu filtradu",
   "createSubdeck": "Crea unu suta-matzu",

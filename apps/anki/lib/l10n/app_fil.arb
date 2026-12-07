@@ -1,5 +1,7 @@
 {
   "@@locale": "fil",
+  "cardTemplateEditorTitle": "Uri ng mga kard",
+  "editCardTemplates": "I-edit ang mga card",
   "searchDecks": "Maghanap ng mga deck",
   "createFilteredDeck": "Gumawa ng na-filter na deck",
   "createSubdeck": "Gumawa ng subdeck",

@@ -1,5 +1,7 @@
 {
   "@@locale": "ko",
+  "cardTemplateEditorTitle": "카드 유형",
+  "editCardTemplates": "카드 편집",
   "searchDecks": "덱 검색하기",
   "createFilteredDeck": "필터링된 덱 만들기",
   "createSubdeck": "하위 덱 만들기",

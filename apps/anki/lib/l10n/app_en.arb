@@ -56,7 +56,10 @@
     "description": "AnkiDroid 2.25.3 resource menu_add from 01-core.xml."
   },
   "save": "Save",
-  "cardTemplateEditorTitle": "Card templates",
+  "cardTemplateEditorTitle": "Card types",
+  "@cardTemplateEditorTitle": {
+    "description": "AnkiDroid 2.25.3 title_activity_template_editor from 01-core.xml."
+  },
   "cardTemplate": "Template",
   "cardTemplateFrontTab": "Question",
   "cardTemplateBackTab": "Answer",
@@ -68,7 +71,10 @@
   "cardTemplateDiscardTitle": "Discard unsaved changes?",
   "cardTemplateDiscardBody": "Your card template edits have not been saved.",
   "discardChanges": "Discard changes",
-  "editCardTemplates": "Edit card templates",
+  "editCardTemplates": "Edit cards",
+  "@editCardTemplates": {
+    "description": "AnkiDroid 2.25.3 model_browser_template from 17-model-manager.xml."
+  },
   "cardTemplateSaveUnavailable": "Saving templates is unavailable for this collection.",
   "cardTemplateTargetChangedMessage": "The selected note type changed while you had unsaved edits. Your current draft is kept; close the editor to switch.",
   "cancel": "Cancel",

@@ -1,5 +1,7 @@
 {
   "@@locale": "lt",
+  "cardTemplateEditorTitle": "Kortelių tipai",
+  "editCardTemplates": "Redaguoti korteles",
   "searchDecks": "kortelių rinkinių paieška",
   "createFilteredDeck": "Kurti rinktinį rinkinį",
   "createSubdeck": "Kurkite vidinį rinkinį",

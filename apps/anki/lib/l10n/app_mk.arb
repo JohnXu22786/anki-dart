@@ -1,5 +1,6 @@
 {
   "@@locale": "mk",
+  "cardTemplateEditorTitle": "Типови на картички",
   "createFilteredDeck": "Креирајте филтер на deck",
   "createSubdeck": "Направи подшпил",
   "deckPickerAdd": "Додави",

@@ -1,5 +1,7 @@
 {
   "@@locale": "id",
+  "cardTemplateEditorTitle": "Tipe kartu",
+  "editCardTemplates": "Edit kartu",
   "searchDecks": "Cari dek",
   "createFilteredDeck": "Buat dek terfilter",
   "createSubdeck": "Buat subdek",

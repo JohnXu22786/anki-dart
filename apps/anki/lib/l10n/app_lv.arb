@@ -1,5 +1,7 @@
 {
   "@@locale": "lv",
+  "cardTemplateEditorTitle": "Kartīšu veidi",
+  "editCardTemplates": "Labot kartītes",
   "searchDecks": "Meklēt kavas",
   "createFilteredDeck": "Izveidot pielāgotu kavu",
   "createSubdeck": "Izveidot apakškavu",

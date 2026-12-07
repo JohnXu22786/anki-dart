@@ -580,7 +580,7 @@ final class _StartupShellState extends State<StartupShell>
       final deckId = BigInt.tryParse(_reminderDeckId.value);
       if (active == null || service == null || deckId == null) {
         return Scaffold(
-          appBar: AppBar(title: const Text('Review reminders')),
+          appBar: AppBar(title: Text(strings.reviewRemindersTitle)),
           body: Center(
             child: Text(
               service == null

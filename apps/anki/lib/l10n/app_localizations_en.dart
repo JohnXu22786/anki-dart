@@ -1503,6 +1503,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewerVideoUnmute => 'Unmute video';
 
   @override
+  String get reviewerVideoUnavailable => 'Video unavailable';
+
+  @override
   String get reviewerAgain => 'Again';
 
   @override

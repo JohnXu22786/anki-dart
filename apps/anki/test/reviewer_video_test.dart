@@ -778,6 +778,7 @@ void main() {
     testWidgets('missing video media renders a nonblocking failure state', (
       tester,
     ) async {
+      final strings = await AppLocalizations.delegate.load(const Locale('en'));
       final registry = ReviewerVideoPlaybackRegistry();
       await tester.pumpWidget(
         _localizedVideoApp(
@@ -794,7 +795,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.bySemanticsLabel('Video unavailable'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(strings.reviewerVideoUnavailable),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
       registry.dispose();
     });

@@ -629,6 +629,7 @@
   "reviewerVideoPause": "Pause video",
   "reviewerVideoMute": "Mute video",
   "reviewerVideoUnmute": "Unmute video",
+  "reviewerVideoUnavailable": "Video unavailable",
   "reviewerAgain": "Again",
   "reviewerHard": "Hard",
   "reviewerGood": "Good",

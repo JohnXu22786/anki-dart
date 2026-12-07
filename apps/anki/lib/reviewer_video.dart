@@ -878,7 +878,7 @@ final class _ReviewerVideoWidgetState extends State<ReviewerVideoWidget> {
   Widget _failedOrLoading(BuildContext context) {
     if (_error == null) return const SizedBox.shrink();
     return Semantics(
-      label: 'Video unavailable',
+      label: AppLocalizations.of(context)!.reviewerVideoUnavailable,
       child: Container(
         color: Colors.black,
         alignment: Alignment.center,

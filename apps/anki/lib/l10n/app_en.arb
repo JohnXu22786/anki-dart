@@ -1332,5 +1332,32 @@
   "noteEditorSave": "Save",
   "noteEditorCancel": "Cancel",
   "noteEditorAdd": "Add",
-  "noteEditorDone": "Confirm"
+  "noteEditorDone": "Confirm",
+  "cardInfoTitle": "Card info",
+  "cardInfoLoadFailed": "Could not load card information",
+  "cardInfoNotFound": "Card not found",
+  "cardInfoCardSection": "Card",
+  "cardInfoCardId": "Card ID",
+  "cardInfoNoteId": "Note ID",
+  "cardInfoDeck": "Deck",
+  "cardInfoTemplate": "Template index",
+  "cardInfoType": "Card type code",
+  "cardInfoQueue": "Queue code",
+  "cardInfoDue": "Due value",
+  "cardInfoInterval": "Interval value",
+  "cardInfoReviews": "Reviews",
+  "cardInfoLapses": "Lapses",
+  "cardInfoNoteSection": "Note fields",
+  "cardInfoField": "Field {number}",
+  "@cardInfoField": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "cardInfoTags": "Tags",
+  "cardInfoReviewHistory": "Review history",
+  "cardInfoNoReviewHistory": "No review history",
+  "cardInfoRating": "Rating"
 }

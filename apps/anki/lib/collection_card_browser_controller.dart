@@ -19,6 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'browser_row_metadata.dart';
 import 'card_browser_screen.dart';
+import 'card_info_screen.dart';
 import 'card_browser_preview.dart';
 import 'card_template_editor_screen.dart';
 import 'browser_row_values.dart';
@@ -35,6 +36,7 @@ import 'note_editor_screen.dart';
 final class CollectionCardBrowserController
     implements
         CardBrowserController,
+        CardBrowserCardInfoController,
         CardBrowserNoteEditorController,
         CardBrowserNewNoteEditorController,
         CardTemplateEditorPort,
@@ -116,6 +118,21 @@ final class CollectionCardBrowserController
       throw StateError('The active profile collection is not open.');
     }
     return storage;
+  }
+
+  @override
+  Future<CardInfoData?> loadCardInfo(BigInt cardId) async {
+    final storage = _storage;
+    final card = await storage.getCard(Int64.parseInt(cardId.toString()));
+    if (card == null) return null;
+    final note = await storage.getNote(card.noteId);
+    if (note == null) return null;
+    return CardInfoData(
+      card: card,
+      note: note,
+      deckName: storage.decks.getDeck(card.deckId)?.name,
+      reviewLogs: storage.revlog.getRevlogEntriesForCard(card.id),
+    );
   }
 
   @override

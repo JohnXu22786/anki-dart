@@ -2700,4 +2700,66 @@ class AppLocalizationsMk extends AppLocalizations {
 
   @override
   String get noteEditorDone => 'Confirm';
+
+  @override
+  String get cardInfoTitle => 'Card info';
+
+  @override
+  String get cardInfoLoadFailed => 'Could not load card information';
+
+  @override
+  String get cardInfoNotFound => 'Card not found';
+
+  @override
+  String get cardInfoCardSection => 'Card';
+
+  @override
+  String get cardInfoCardId => 'Card ID';
+
+  @override
+  String get cardInfoNoteId => 'Note ID';
+
+  @override
+  String get cardInfoDeck => 'Deck';
+
+  @override
+  String get cardInfoTemplate => 'Template index';
+
+  @override
+  String get cardInfoType => 'Card type code';
+
+  @override
+  String get cardInfoQueue => 'Queue code';
+
+  @override
+  String get cardInfoDue => 'Due value';
+
+  @override
+  String get cardInfoInterval => 'Interval value';
+
+  @override
+  String get cardInfoReviews => 'Reviews';
+
+  @override
+  String get cardInfoLapses => 'Lapses';
+
+  @override
+  String get cardInfoNoteSection => 'Note fields';
+
+  @override
+  String cardInfoField(int number) {
+    return 'Field $number';
+  }
+
+  @override
+  String get cardInfoTags => 'Tags';
+
+  @override
+  String get cardInfoReviewHistory => 'Review history';
+
+  @override
+  String get cardInfoNoReviewHistory => 'No review history';
+
+  @override
+  String get cardInfoRating => 'Rating';
 }

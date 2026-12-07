@@ -1,0 +1,108 @@
+/*
+ * Copyright (c) 2026 John Tsui <110079544+JohnXu22786@users.noreply.github.com>
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+import 'dart:async';
+
+import 'package:anki_app/card_info_screen.dart';
+import 'package:anki_app/l10n/app_localizations.dart';
+import 'package:anki_app/l10n/app_localization_delegates.dart';
+import 'package:anki_backend_models/anki_backend_models.dart' as models;
+import 'package:fixnum/fixnum.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('shows stored facts and revlog rows for the exact card ID', (
+    tester,
+  ) async {
+    const cardId = 1234567890123456789;
+    final requestedIds = <BigInt>[];
+    await tester.pumpWidget(
+      _app(
+        CardInfoScreen(
+          cardId: BigInt.from(cardId),
+          controller: (id) async {
+            requestedIds.add(id);
+            return _info(cardId);
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(requestedIds, [BigInt.from(cardId)]);
+    final facts = tester
+        .widgetList<SelectableText>(find.byType(SelectableText))
+        .map((widget) => widget.data)
+        .toList();
+    expect(facts, contains('Card ID: 1234567890123456789'));
+    expect(facts, contains('Field 1: Stored question'));
+    expect(facts, contains('Field 2: Stored answer'));
+    expect(find.text('Review history'), findsOneWidget);
+    expect(find.text('24000'), findsOneWidget);
+  });
+
+  testWidgets('shows loading, error with retry, and not-found states', (
+    tester,
+  ) async {
+    final result = Completer<CardInfoData?>();
+    var attempts = 0;
+    await tester.pumpWidget(
+      _app(
+        CardInfoScreen(
+          cardId: BigInt.from(8),
+          controller: (_) {
+            attempts++;
+            if (attempts == 1) return result.future;
+            return Future.value(null);
+          },
+        ),
+      ),
+    );
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    result.completeError(StateError('first read error'));
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.text('Could not load card information'), findsOneWidget);
+
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Card not found'), findsOneWidget);
+  });
+}
+
+Widget _app(Widget child) => MaterialApp(
+  localizationsDelegates: appLocalizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: child,
+);
+
+CardInfoData _info(int cardId) => CardInfoData(
+  card: models.Card(
+    id: Int64(cardId),
+    noteId: Int64(9),
+    deckId: Int64(1),
+    templateIdx: 0,
+    due: 4,
+    interval: 3,
+    reps: 2,
+    lapses: 1,
+  ),
+  note: models.Note(
+    id: Int64(9),
+    fields: const ['Stored question', 'Stored answer'],
+    tags: const ['alpha'],
+  ),
+  deckName: 'Default',
+  reviewLogs: [
+    models.RevlogEntry(
+      id: models.RevlogId(Int64(24000)),
+      cardId: Int64(cardId),
+      buttonChosen: 3,
+      interval: 3,
+    ),
+  ],
+);

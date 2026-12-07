@@ -1,7 +1,7 @@
 {
   "@@locale": "tt",
-  "add": "Кушу",
   "createFilteredDeck": "Фильтрлы колода ясау",
   "createSubdeck": "Колода эчендә колода ясау",
-  "cancel": "Баш тарту"
+  "deckPickerAdd": "Кушу",
+  "deckPickerCancel": "Баш тарту"
 }

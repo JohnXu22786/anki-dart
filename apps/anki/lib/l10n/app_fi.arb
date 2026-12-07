@@ -1,8 +1,8 @@
 {
   "@@locale": "fi",
   "searchDecks": "Etsi pakkoja",
-  "add": "Lisää",
   "createFilteredDeck": "Uusi suodatettu pakka",
   "createSubdeck": "Luo johdannais pakka",
-  "cancel": "Peruuta"
+  "deckPickerAdd": "Lisää",
+  "deckPickerCancel": "Peruuta"
 }

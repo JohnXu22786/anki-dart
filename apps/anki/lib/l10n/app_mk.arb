@@ -1,8 +1,8 @@
 {
   "@@locale": "mk",
-  "add": "Додави",
   "createFilteredDeck": "Креирајте филтер на deck",
   "createSubdeck": "Направи подшпил",
-  "cancel": "Откажи",
-  "ok": "ОК"
+  "deckPickerAdd": "Додави",
+  "deckPickerCancel": "Откажи",
+  "deckPickerOk": "ОК"
 }

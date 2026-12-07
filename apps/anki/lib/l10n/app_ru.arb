@@ -1,8 +1,8 @@
 {
   "@@locale": "ru",
   "searchDecks": "Найти колоду",
-  "add": "Добавить",
   "createFilteredDeck": "Создать фильтрованную колоду",
   "createSubdeck": "Создать подколоду",
-  "cancel": "Отменить"
+  "deckPickerAdd": "Добавить",
+  "deckPickerCancel": "Отменить"
 }

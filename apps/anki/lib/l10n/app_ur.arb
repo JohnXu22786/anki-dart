@@ -1,9 +1,9 @@
 {
   "@@locale": "ur",
   "searchDecks": "ڈیکس تلاش کریں",
-  "add": "شامل کریں",
   "createFilteredDeck": "فلٹر شدہ ڈیک بنائیں",
   "createSubdeck": "سب ڈیک بنائیں",
-  "cancel": "منسوخ کریں",
-  "ok": "ٹھیک ہے"
+  "deckPickerAdd": "شامل کریں",
+  "deckPickerCancel": "منسوخ کریں",
+  "deckPickerOk": "ٹھیک ہے"
 }

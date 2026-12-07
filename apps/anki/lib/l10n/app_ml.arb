@@ -1,9 +1,9 @@
 {
   "@@locale": "ml",
   "searchDecks": "തിരയൽ ഡെക്കുകൾ",
-  "add": "ചേർക്കുക",
   "createFilteredDeck": "ഫിൽട്ടർ ചെയ്ത ഡെക്ക് സൃഷ്ടിക്കുക",
   "createSubdeck": "സബ്ഡെക്ക് സൃഷ്ടിക്കുക",
-  "cancel": "റദ്ദാക്കുക",
-  "ok": "ശരി"
+  "deckPickerAdd": "ചേർക്കുക",
+  "deckPickerCancel": "റദ്ദാക്കുക",
+  "deckPickerOk": "ശരി"
 }

@@ -1,9 +1,9 @@
 {
   "@@locale": "pa",
   "searchDecks": "ਖੋਜ ਡੈੱਕ",
-  "add": "پایو",
   "createFilteredDeck": "ਨੋਟ ਤੋਂ ਨਿਸ਼ਾਨ ਹਟਾਓ",
   "createSubdeck": "ਇੱਕ ਸਬਡੇਕ ਬਣਾਓ",
-  "cancel": "ਰੱਦ ਕਰੋ",
-  "ok": "ٹھیک اے"
+  "deckPickerAdd": "پایو",
+  "deckPickerCancel": "ਰੱਦ ਕਰੋ",
+  "deckPickerOk": "ٹھیک اے"
 }

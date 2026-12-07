@@ -1099,11 +1099,11 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
             ? _addActions(s)
             : MergeSemantics(
                 child: Semantics(
-                  label: s.add,
+                  label: s.deckPickerAdd,
                   child: FloatingActionButton(
                     key: const ValueKey('deck-picker-add'),
                     heroTag: 'deck-picker-add',
-                    tooltip: s.add,
+                    tooltip: s.deckPickerAdd,
                     onPressed: () => setState(() => _showAddActions = true),
                     child: const Icon(Icons.add),
                   ),
@@ -1499,7 +1499,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: Text(AppLocalizations.of(context)!.cancel),
+                  child: Text(AppLocalizations.of(context)!.deckPickerCancel),
                 ),
               ],
             ),
@@ -2555,7 +2555,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: Text(s.cancel),
+                child: Text(s.deckPickerCancel),
               ),
               FilledButton(
                 onPressed: value.trim().isEmpty || !available
@@ -2604,7 +2604,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: Text(s.cancel),
+                child: Text(s.deckPickerCancel),
               ),
               FilledButton(
                 onPressed: value.isEmpty || !available
@@ -3259,7 +3259,7 @@ final class _CreateDeckDialogState extends State<_CreateDeckDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: Text(AppLocalizations.of(context)!.cancel),
+        child: Text(AppLocalizations.of(context)!.deckPickerCancel),
       ),
       FilledButton(
         onPressed: () => Navigator.pop(context, _controller.text),
@@ -3729,7 +3729,7 @@ class _ExtendTodayLimitDialogState extends State<_ExtendTodayLimitDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: Text(AppLocalizations.of(context)!.cancel),
+        child: Text(AppLocalizations.of(context)!.deckPickerCancel),
       ),
       ValueListenableBuilder<TextEditingValue>(
         valueListenable: _controller,
@@ -3746,7 +3746,7 @@ class _ExtendTodayLimitDialogState extends State<_ExtendTodayLimitDialog> {
             child: child!,
           );
         },
-        child: Text(AppLocalizations.of(context)!.ok),
+        child: Text(AppLocalizations.of(context)!.deckPickerOk),
       ),
     ],
   );
@@ -3834,7 +3834,7 @@ final class _PreviewNewCardsDialogState extends State<_PreviewNewCardsDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text(s.cancel),
+          child: Text(s.deckPickerCancel),
         ),
         FilledButton(
           onPressed: _validInput
@@ -3926,7 +3926,7 @@ final class _ReviewAheadDialogState extends State<_ReviewAheadDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text(s.cancel),
+          child: Text(s.deckPickerCancel),
         ),
         FilledButton(
           onPressed: !_validInput || !_hasCards || _checking
@@ -4088,7 +4088,7 @@ final class _CustomStudyTagsDialogState extends State<_CustomStudyTagsDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text(s.cancel),
+          child: Text(s.deckPickerCancel),
         ),
         FilledButton(
           onPressed: () {

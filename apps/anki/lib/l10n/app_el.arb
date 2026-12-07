@@ -1,8 +1,8 @@
 {
   "@@locale": "el",
   "searchDecks": "Αναζήτηση τραπουλών",
-  "add": "Προσθήκη",
   "createFilteredDeck": "Δημιουργία φιλτραρισμένης τράπουλας",
   "createSubdeck": "Δημιουργία υποτράπουλας",
-  "cancel": "Ακύρωση"
+  "deckPickerAdd": "Προσθήκη",
+  "deckPickerCancel": "Ακύρωση"
 }

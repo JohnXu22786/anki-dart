@@ -127,6 +127,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byTooltip('Buscar mazos'), findsOneWidget);
+    expect(find.byTooltip('Añadir'), findsOneWidget);
     expect(find.text('Decks'), findsOneWidget);
   });
 

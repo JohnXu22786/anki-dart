@@ -130,6 +130,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get add => 'Add';
 
   @override
+  String get deckPickerAdd => 'Add';
+
+  @override
   String get save => 'Save';
 
   @override
@@ -181,7 +184,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'The selected note type changed while you had unsaved edits. Your current draft is kept; close the editor to switch.';
 
   @override
-  String get cancel => 'Cancelar';
+  String get cancel => 'Cancel';
+
+  @override
+  String get deckPickerCancel => 'Cancelar';
 
   @override
   String get rename => 'Rename';
@@ -2272,6 +2278,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get ok => 'OK';
 
   @override
+  String get deckPickerOk => 'OK';
+
+  @override
   String get customStudyNoCards =>
       'No cards matched the criteria you provided.';
 
@@ -2645,10 +2654,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   AppLocalizationsPtBr() : super('pt_BR');
 
   @override
-  String get add => 'Adicionar';
+  String get deckPickerAdd => 'Adicionar';
 
   @override
-  String get cancel => 'Cancelar';
+  String get deckPickerCancel => 'Cancelar';
 
   @override
   String get searchDecks => 'Pesquisar baralhos';
@@ -2665,10 +2674,10 @@ class AppLocalizationsPtPt extends AppLocalizationsPt {
   AppLocalizationsPtPt() : super('pt_PT');
 
   @override
-  String get add => 'Adicionar';
+  String get deckPickerAdd => 'Adicionar';
 
   @override
-  String get cancel => 'Cancelar';
+  String get deckPickerCancel => 'Cancelar';
 
   @override
   String get searchDecks => 'Procurar baralhos';
@@ -2680,5 +2689,5 @@ class AppLocalizationsPtPt extends AppLocalizationsPt {
   String get createSubdeck => 'Criar sub-baralho';
 
   @override
-  String get ok => 'ACEITAR';
+  String get deckPickerOk => 'ACEITAR';
 }

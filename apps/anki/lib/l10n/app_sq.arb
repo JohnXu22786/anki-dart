@@ -1,8 +1,8 @@
 {
   "@@locale": "sq",
-  "add": "Shto",
   "createFilteredDeck": "Krijo kuvertë të filtruar",
   "createSubdeck": "Krijoni nëndeck",
-  "cancel": "Anulo",
-  "ok": "Ne rregull"
+  "deckPickerAdd": "Shto",
+  "deckPickerCancel": "Anulo",
+  "deckPickerOk": "Ne rregull"
 }

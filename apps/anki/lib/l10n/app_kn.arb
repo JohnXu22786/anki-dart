@@ -1,9 +1,9 @@
 {
   "@@locale": "kn",
   "searchDecks": "ಹುಡುಕಾಟ ಡೆಕ್‌ಗಳು",
-  "add": "ಸೇರಿಸಿ",
   "createFilteredDeck": "ಫಿಲ್ಟರ್ ಮಾಡಿದ ಸಂಗ್ರಹ ರಚಿಸಿ",
   "createSubdeck": "ಉಪ ಸಂಗ್ರಹವನ್ನು ರಚಿಸಿ",
-  "cancel": "ರದ್ದುಮಾಡು",
-  "ok": "ಸರಿ"
+  "deckPickerAdd": "ಸೇರಿಸಿ",
+  "deckPickerCancel": "ರದ್ದುಮಾಡು",
+  "deckPickerOk": "ಸರಿ"
 }

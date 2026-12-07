@@ -1,9 +1,9 @@
 {
   "@@locale": "cs",
   "searchDecks": "Hledat balíčky",
-  "add": "Přidat",
   "createFilteredDeck": "Vytvořit filtrovaný balíček",
   "createSubdeck": "Vytvořit podřízený balíček",
-  "cancel": "Zrušit",
-  "ok": "Ok"
+  "deckPickerAdd": "Přidat",
+  "deckPickerCancel": "Zrušit",
+  "deckPickerOk": "Ok"
 }

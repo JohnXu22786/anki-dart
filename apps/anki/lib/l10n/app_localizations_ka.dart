@@ -127,7 +127,10 @@ class AppLocalizationsKa extends AppLocalizations {
   }
 
   @override
-  String get add => 'დამატება';
+  String get add => 'Add';
+
+  @override
+  String get deckPickerAdd => 'დამატება';
 
   @override
   String get save => 'Save';
@@ -181,7 +184,10 @@ class AppLocalizationsKa extends AppLocalizations {
       'The selected note type changed while you had unsaved edits. Your current draft is kept; close the editor to switch.';
 
   @override
-  String get cancel => 'გაუქმება';
+  String get cancel => 'Cancel';
+
+  @override
+  String get deckPickerCancel => 'გაუქმება';
 
   @override
   String get rename => 'Rename';
@@ -2269,7 +2275,10 @@ class AppLocalizationsKa extends AppLocalizations {
   String get inSubdecks => 'in subdecks';
 
   @override
-  String get ok => 'კარგი';
+  String get ok => 'OK';
+
+  @override
+  String get deckPickerOk => 'კარგი';
 
   @override
   String get customStudyNoCards =>

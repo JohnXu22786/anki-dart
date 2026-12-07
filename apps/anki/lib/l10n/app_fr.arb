@@ -1,8 +1,8 @@
 {
   "@@locale": "fr",
   "searchDecks": "Rechercher dans les paquets",
-  "add": "Ajouter",
   "createFilteredDeck": "Créer un paquet filtré",
   "createSubdeck": "Créer un sous-paquet",
-  "cancel": "Annuler"
+  "deckPickerAdd": "Ajouter",
+  "deckPickerCancel": "Annuler"
 }

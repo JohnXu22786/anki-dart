@@ -70,7 +70,7 @@ final class _DeckDescriptionEditorState extends State<DeckDescriptionEditor> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text(strings.cancel),
+            child: Text(strings.deckPickerCancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),

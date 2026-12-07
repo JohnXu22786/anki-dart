@@ -81,7 +81,7 @@ final class _TextExportReadyDialogState extends State<TextExportReadyDialog> {
       actions: [
         TextButton(
           onPressed: _busy ? null : () => Navigator.pop(context, false),
-          child: Text(strings.cancel),
+          child: Text(strings.deckPickerCancel),
         ),
         TextButton(
           onPressed: _busy

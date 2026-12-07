@@ -130,6 +130,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get add => 'Add';
 
   @override
+  String get deckPickerAdd => 'Add';
+
+  @override
   String get save => 'Save';
 
   @override
@@ -181,7 +184,10 @@ class AppLocalizationsZh extends AppLocalizations {
       'The selected note type changed while you had unsaved edits. Your current draft is kept; close the editor to switch.';
 
   @override
-  String get cancel => '取消';
+  String get cancel => 'Cancel';
+
+  @override
+  String get deckPickerCancel => '取消';
 
   @override
   String get rename => 'Rename';
@@ -2272,6 +2278,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ok => 'OK';
 
   @override
+  String get deckPickerOk => 'OK';
+
+  @override
   String get customStudyNoCards =>
       'No cards matched the criteria you provided.';
 
@@ -2645,10 +2654,10 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   AppLocalizationsZhCn() : super('zh_CN');
 
   @override
-  String get add => '添加';
+  String get deckPickerAdd => '添加';
 
   @override
-  String get cancel => '取消';
+  String get deckPickerCancel => '取消';
 
   @override
   String get searchDecks => '搜索牌组';
@@ -2660,7 +2669,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get createSubdeck => '创建子牌组';
 
   @override
-  String get ok => '确定';
+  String get deckPickerOk => '确定';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -2668,10 +2677,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   AppLocalizationsZhTw() : super('zh_TW');
 
   @override
-  String get add => '新增';
+  String get deckPickerAdd => '新增';
 
   @override
-  String get cancel => '取消';
+  String get deckPickerCancel => '取消';
 
   @override
   String get searchDecks => '搜尋牌組';
@@ -2683,5 +2692,5 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get createSubdeck => '建立子牌組';
 
   @override
-  String get ok => '確定';
+  String get deckPickerOk => '確定';
 }

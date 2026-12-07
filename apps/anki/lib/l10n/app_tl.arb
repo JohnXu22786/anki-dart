@@ -1,6 +1,6 @@
 {
   "@@locale": "tl",
-  "cancel": "Kansel",
-  "add": "Idagdag",
-  "createFilteredDeck": "Gumawa ng salang deck"
+  "createFilteredDeck": "Gumawa ng salang deck",
+  "deckPickerAdd": "Idagdag",
+  "deckPickerCancel": "Kansel"
 }

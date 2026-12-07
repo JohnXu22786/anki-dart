@@ -1,8 +1,8 @@
 {
   "@@locale": "pl",
   "searchDecks": "Szukaj talii",
-  "add": "Dodaj",
   "createFilteredDeck": "Stwórz talię filtrowaną",
   "createSubdeck": "Utwórz talię podrzedną",
-  "cancel": "Anuluj"
+  "deckPickerAdd": "Dodaj",
+  "deckPickerCancel": "Anuluj"
 }

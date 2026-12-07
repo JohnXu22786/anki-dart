@@ -1,5 +1,5 @@
 {
   "@@locale": "km",
-  "add": "បន្ថែម",
-  "cancel": "បោះបង់"
+  "deckPickerAdd": "បន្ថែម",
+  "deckPickerCancel": "បោះបង់"
 }

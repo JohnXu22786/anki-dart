@@ -1,9 +1,9 @@
 {
   "@@locale": "bn",
   "searchDecks": "অনুসন্ধান ডেক",
-  "add": "যোগ করুন",
   "createFilteredDeck": "ফিল্টার করা ডেক তৈরি করুন",
   "createSubdeck": "সাব ডেক বানাও",
-  "cancel": "বাতিল",
-  "ok": "ঠিক আছে"
+  "deckPickerAdd": "যোগ করুন",
+  "deckPickerCancel": "বাতিল",
+  "deckPickerOk": "ঠিক আছে"
 }

@@ -1,9 +1,9 @@
 {
   "@@locale": "be",
   "searchDecks": "Пошук калод",
-  "add": "Дадаць",
   "createFilteredDeck": "Стварыць фільтраваную калоду",
   "createSubdeck": "Стварыць падкалоду",
-  "cancel": "Скасаваць",
-  "ok": "Добра"
+  "deckPickerAdd": "Дадаць",
+  "deckPickerCancel": "Скасаваць",
+  "deckPickerOk": "Добра"
 }

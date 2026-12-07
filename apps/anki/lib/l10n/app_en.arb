@@ -51,7 +51,8 @@
     }
   },
   "add": "Add",
-  "@add": {"description": "AnkiDroid 2.25.3 resource menu_add from 01-core.xml."},
+  "deckPickerAdd": "Add",
+  "@deckPickerAdd": {"description": "AnkiDroid 2.25.3 resource menu_add from 01-core.xml."},
   "save": "Save",
   "cardTemplateEditorTitle": "Card templates",
   "cardTemplate": "Template",
@@ -69,7 +70,8 @@
   "cardTemplateSaveUnavailable": "Saving templates is unavailable for this collection.",
   "cardTemplateTargetChangedMessage": "The selected note type changed while you had unsaved edits. Your current draft is kept; close the editor to switch.",
   "cancel": "Cancel",
-  "@cancel": {"description": "AnkiDroid 2.25.3 resource dialog_cancel from 03-dialogs.xml."},
+  "deckPickerCancel": "Cancel",
+  "@deckPickerCancel": {"description": "AnkiDroid 2.25.3 resource dialog_cancel from 03-dialogs.xml."},
   "rename": "Rename",
   "editProfile": "Edit profile {name}",
   "@editProfile": {
@@ -939,7 +941,8 @@
   "availableReviewCards": "Available review cards",
   "inSubdecks": "in subdecks",
   "ok": "OK",
-  "@ok": {"description": "AnkiDroid 2.25.3 resource dialog_ok from 03-dialogs.xml."},
+  "deckPickerOk": "OK",
+  "@deckPickerOk": {"description": "AnkiDroid 2.25.3 resource dialog_ok from 03-dialogs.xml."},
   "customStudyNoCards": "No cards matched the criteria you provided.",
   "day": "day",
   "days": "days"  ,"fsrsSimulatorTitle": "FSRS simulator"

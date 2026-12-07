@@ -216,9 +216,11 @@ upstream implementation was copied.
 ## Deck Picker source localization coverage
 
 The Flutter Deck Picker uses AnkiDroid 2.25.3 locale resources for six exact
-message mappings: `search_decks` → `searchDecks`, `menu_add` → `add`,
+message mappings: `search_decks` → `searchDecks`, `menu_add` → `deckPickerAdd`,
 `new_dynamic_deck` → `createFilteredDeck`, `create_subdeck` → `createSubdeck`,
-`dialog_cancel` → `cancel`, and `dialog_ok` → `ok`. These resources are in
+`dialog_cancel` → `deckPickerCancel`, and `dialog_ok` → `deckPickerOk`. The
+`menu_add` translation uses the Deck Picker-specific `deckPickerAdd` key so
+other screens keep their existing app-wide Add copy. These resources are in
 `AnkiDroid/src/main/res/values*/01-core.xml`, `02-strings.xml`, and
 `03-dialogs.xml` at commit `d9bf072f814a0c37d30a694192593b31ff2df875`.
 The Flutter locale IDs retain source language and region distinctions where

@@ -1,9 +1,9 @@
 {
   "@@locale": "uk",
   "searchDecks": "Шукати колоди",
-  "add": "Додати",
   "createFilteredDeck": "Створити фільтровану колоду",
   "createSubdeck": "Створити підколоду",
-  "cancel": "Скасувати",
-  "ok": "Ок"
+  "deckPickerAdd": "Додати",
+  "deckPickerCancel": "Скасувати",
+  "deckPickerOk": "Ок"
 }

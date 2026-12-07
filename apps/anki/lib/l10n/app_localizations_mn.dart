@@ -127,7 +127,10 @@ class AppLocalizationsMn extends AppLocalizations {
   }
 
   @override
-  String get add => 'Нэмэх';
+  String get add => 'Add';
+
+  @override
+  String get deckPickerAdd => 'Нэмэх';
 
   @override
   String get save => 'Save';
@@ -182,6 +185,9 @@ class AppLocalizationsMn extends AppLocalizations {
 
   @override
   String get cancel => 'Cancel';
+
+  @override
+  String get deckPickerCancel => 'Cancel';
 
   @override
   String get rename => 'Rename';
@@ -2270,6 +2276,9 @@ class AppLocalizationsMn extends AppLocalizations {
 
   @override
   String get ok => 'OK';
+
+  @override
+  String get deckPickerOk => 'OK';
 
   @override
   String get customStudyNoCards =>

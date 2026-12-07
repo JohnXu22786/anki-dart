@@ -1,7 +1,7 @@
 {
   "@@locale": "no",
-  "add": "Legg til",
   "createFilteredDeck": "Lag en filtrert kortstokk",
   "createSubdeck": "Lag kortstokk",
-  "cancel": "Avbryt"
+  "deckPickerAdd": "Legg til",
+  "deckPickerCancel": "Avbryt"
 }

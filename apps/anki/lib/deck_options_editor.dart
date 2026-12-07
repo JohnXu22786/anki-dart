@@ -1403,7 +1403,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text(strings.cancel),
+            child: Text(strings.deckPickerCancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
@@ -2336,7 +2336,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: Text(strings.cancel),
+              child: Text(strings.deckPickerCancel),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
@@ -3989,7 +3989,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                             strings.deckOptionsFsrsOptimizationCancelling;
                       }
                     }),
-              child: Text(strings.cancel),
+              child: Text(strings.deckPickerCancel),
             )
           else
             TextButton(

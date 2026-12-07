@@ -1,8 +1,8 @@
 {
   "@@locale": "id",
   "searchDecks": "Cari dek",
-  "add": "Tambah",
   "createFilteredDeck": "Buat dek terfilter",
   "createSubdeck": "Buat subdek",
-  "cancel": "Batal"
+  "deckPickerAdd": "Tambah",
+  "deckPickerCancel": "Batal"
 }

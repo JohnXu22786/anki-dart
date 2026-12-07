@@ -1,8 +1,8 @@
 {
   "@@locale": "hy",
-  "add": "Ավելացնել",
   "createFilteredDeck": "Ստեղծել զտված կապուկ",
   "createSubdeck": "Ստեղծել ենթակապուկ",
-  "cancel": "Չեղարկել",
-  "ok": "Լավ"
+  "deckPickerAdd": "Ավելացնել",
+  "deckPickerCancel": "Չեղարկել",
+  "deckPickerOk": "Լավ"
 }

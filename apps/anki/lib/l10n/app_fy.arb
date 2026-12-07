@@ -1,6 +1,6 @@
 {
   "@@locale": "fy",
-  "add": "Tafoegje",
   "createFilteredDeck": "Gefilterde set meitsjen",
-  "cancel": "Annulearje"
+  "deckPickerAdd": "Tafoegje",
+  "deckPickerCancel": "Annulearje"
 }

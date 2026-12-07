@@ -1,9 +1,9 @@
 {
   "@@locale": "ca",
   "searchDecks": "Cerca de paquets",
-  "add": "Afegeix",
   "createFilteredDeck": "Crear un paquet filtrat",
   "createSubdeck": "Crea un paquet",
-  "cancel": "Cancel·la",
-  "ok": "D'acord"
+  "deckPickerAdd": "Afegeix",
+  "deckPickerCancel": "Cancel·la",
+  "deckPickerOk": "D'acord"
 }

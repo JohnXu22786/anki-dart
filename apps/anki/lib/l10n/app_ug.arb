@@ -1,9 +1,9 @@
 {
   "@@locale": "ug",
   "searchDecks": "دەستە ئىزدە",
-  "add": "قوش",
   "createFilteredDeck": "سۈزۈلگەن دەستە قۇر",
   "createSubdeck": "تارماق دەستە قۇر",
-  "cancel": "ۋاز كەچ",
-  "ok": "جەزملە"
+  "deckPickerAdd": "قوش",
+  "deckPickerCancel": "ۋاز كەچ",
+  "deckPickerOk": "جەزملە"
 }

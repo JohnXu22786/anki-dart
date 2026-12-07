@@ -117,7 +117,7 @@ final class _DeckPickerExportDialogState extends State<DeckPickerExportDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text(strings.cancel),
+          child: Text(strings.deckPickerCancel),
         ),
         FilledButton(
           onPressed: () {

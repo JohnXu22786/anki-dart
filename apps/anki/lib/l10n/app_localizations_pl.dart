@@ -127,7 +127,10 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get add => 'Dodaj';
+  String get add => 'Add';
+
+  @override
+  String get deckPickerAdd => 'Dodaj';
 
   @override
   String get save => 'Save';
@@ -181,7 +184,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'The selected note type changed while you had unsaved edits. Your current draft is kept; close the editor to switch.';
 
   @override
-  String get cancel => 'Anuluj';
+  String get cancel => 'Cancel';
+
+  @override
+  String get deckPickerCancel => 'Anuluj';
 
   @override
   String get rename => 'Rename';
@@ -2270,6 +2276,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get ok => 'OK';
+
+  @override
+  String get deckPickerOk => 'OK';
 
   @override
   String get customStudyNoCards =>

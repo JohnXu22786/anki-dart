@@ -477,11 +477,17 @@ abstract class AppLocalizations {
   /// **'Profile name must be {limit} characters or fewer'**
   String profileNameTooLongError(int limit);
 
-  /// AnkiDroid 2.25.3 resource menu_add from 01-core.xml.
+  /// No description provided for @add.
   ///
   /// In en, this message translates to:
   /// **'Add'**
   String get add;
+
+  /// AnkiDroid 2.25.3 resource menu_add from 01-core.xml.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get deckPickerAdd;
 
   /// No description provided for @save.
   ///
@@ -579,11 +585,17 @@ abstract class AppLocalizations {
   /// **'The selected note type changed while you had unsaved edits. Your current draft is kept; close the editor to switch.'**
   String get cardTemplateTargetChangedMessage;
 
-  /// AnkiDroid 2.25.3 resource dialog_cancel from 03-dialogs.xml.
+  /// No description provided for @cancel.
   ///
   /// In en, this message translates to:
   /// **'Cancel'**
   String get cancel;
+
+  /// AnkiDroid 2.25.3 resource dialog_cancel from 03-dialogs.xml.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get deckPickerCancel;
 
   /// No description provided for @rename.
   ///
@@ -4221,11 +4233,17 @@ abstract class AppLocalizations {
   /// **'in subdecks'**
   String get inSubdecks;
 
-  /// AnkiDroid 2.25.3 resource dialog_ok from 03-dialogs.xml.
+  /// No description provided for @ok.
   ///
   /// In en, this message translates to:
   /// **'OK'**
   String get ok;
+
+  /// AnkiDroid 2.25.3 resource dialog_ok from 03-dialogs.xml.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get deckPickerOk;
 
   /// No description provided for @customStudyNoCards.
   ///

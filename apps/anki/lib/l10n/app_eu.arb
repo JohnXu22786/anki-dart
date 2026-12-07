@@ -1,7 +1,7 @@
 {
   "@@locale": "eu",
-  "add": "Gehitu",
   "createFilteredDeck": "Sortu iragazitako sorta",
-  "cancel": "Utzi",
-  "ok": "Ados"
+  "deckPickerAdd": "Gehitu",
+  "deckPickerCancel": "Utzi",
+  "deckPickerOk": "Ados"
 }

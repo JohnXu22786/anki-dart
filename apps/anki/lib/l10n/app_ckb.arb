@@ -1,6 +1,6 @@
 {
   "@@locale": "ckb",
-  "add": "زیادکردن",
-  "cancel": "Betal bike",
-  "ok": "Baş e"
+  "deckPickerAdd": "زیادکردن",
+  "deckPickerCancel": "Betal bike",
+  "deckPickerOk": "Baş e"
 }

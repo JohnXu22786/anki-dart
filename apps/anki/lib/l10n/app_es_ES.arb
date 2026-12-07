@@ -1,9 +1,9 @@
 {
   "@@locale": "es_ES",
   "searchDecks": "Buscar mazos",
-  "add": "Añadir",
   "createFilteredDeck": "Crear mazo filtrado",
   "createSubdeck": "Crear submazo",
-  "cancel": "Cancelar",
-  "ok": "Aceptar"
+  "deckPickerAdd": "Añadir",
+  "deckPickerCancel": "Cancelar",
+  "deckPickerOk": "Aceptar"
 }

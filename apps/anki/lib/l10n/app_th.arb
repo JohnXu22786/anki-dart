@@ -1,6 +1,6 @@
 {
   "@@locale": "th",
-  "add": "เพิ่ม",
   "createFilteredDeck": "สร้าง สำรับแบบกรอง",
-  "createSubdeck": "สร้างสำรับย่อย"
+  "createSubdeck": "สร้างสำรับย่อย",
+  "deckPickerAdd": "เพิ่ม"
 }

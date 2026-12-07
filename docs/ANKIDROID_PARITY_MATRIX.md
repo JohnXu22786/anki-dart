@@ -3,7 +3,7 @@
 ## Baseline and how to read this ledger
 
 This ledger compares the repository at `origin/main` commit
-`b0f5f142e1bc410678b215e39bfb0a0ca56cbe41` with the pinned AnkiDroid 2.25.3
+`4c527fcf9e47adf47681f173768a060f16d3d22a` with the pinned AnkiDroid 2.25.3
 source commit `d9bf072f814a0c37d30a694192593b31ff2df875` and Anki Core commit
 `e64c6b1aee3e8d668fb8bbe084beada8e070d985`. The app source hashes are recorded
 in [`apps/anki/ANKIDROID_SOURCE.sha256`](../apps/anki/ANKIDROID_SOURCE.sha256);

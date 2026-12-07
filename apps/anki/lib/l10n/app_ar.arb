@@ -19,5 +19,20 @@
   "reviewerTimeboxTitle": "انتهت مهلة التأطير الزمني",
   "reviewerTimeboxContinue": "استمرار",
   "reviewerTimeboxBody": "{reps, plural, zero{درست {reps} بطاقة خلال {duration}} one{درست {reps} بطاقة خلال {duration}} two{درست {reps} بطاقة خلال {duration}} few{درست {reps} بطاقات خلال {duration}} many{درست {reps} بطاقة خلال {duration}} other{درست {reps} بطاقة خلال {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, zero{{minutes} دقيقة} one{{minutes} دقيقة} two{{minutes} دقيقة} few{{minutes} دقائق} many{{minutes} دقيقة} other{{minutes} دقيقة}}"
+  "reviewerTimeboxDuration": "{minutes, plural, zero{{minutes} دقيقة} one{{minutes} دقيقة} two{{minutes} دقيقة} few{{minutes} دقائق} many{{minutes} دقيقة} other{{minutes} دقيقة}}",
+  "noteEditorTitle": "تحرير الملحوظة",
+  "noteEditorAddTitle": "إضافة ملحوظة",
+  "noteEditorSaving": "يتم حِفظ الملحوظة",
+  "noteEditorSaved": "تم حفظ الملحوظة",
+  "noteEditorTags": "وسوم",
+  "noteEditorEditTags": "تعديل الوسوم",
+  "noteEditorAddTag": "إضافة وسم",
+  "noteEditorDuplicateTag": "الوسم موجود",
+  "noteEditorFilterTags": "فرز الوسوم",
+  "noteEditorFilterDecks": "بحث في الرزم",
+  "noteEditorSave": "حفظ",
+  "noteEditorCancel": "إلغاء",
+  "noteEditorAdd": "إضافة",
+  "noteEditorDone": "تأكيد",
+  "noteEditorNoteTypeNotCloze": "لا تعمل الفراغات إلا إذا كانت الملحوظة من نوع ملءَ الفراغات"
 }

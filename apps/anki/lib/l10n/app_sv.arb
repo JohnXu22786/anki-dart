@@ -17,5 +17,20 @@
   "reviewerTimeboxTitle": "Tidsruta har uppnåtts",
   "reviewerTimeboxContinue": "Fortsätt",
   "reviewerTimeboxBody": "{reps, plural, one{Studera {reps} kort i {duration}} other{{reps} kort studerade på {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minut} other{{minutes} minuter}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minut} other{{minutes} minuter}}",
+  "noteEditorTitle": "Redigera not",
+  "noteEditorAddTitle": "Lägg till not",
+  "noteEditorSaving": "Sparar not",
+  "noteEditorSaved": "Anteckning sparad!",
+  "noteEditorTags": "Etiketter",
+  "noteEditorEditTags": "Redigera taggar",
+  "noteEditorAddTag": "Lägg till etikett",
+  "noteEditorDuplicateTag": "Taggen finns redan",
+  "noteEditorFilterTags": "Filtrera etiketter",
+  "noteEditorFilterDecks": "Sök kortlekar",
+  "noteEditorSave": "Spara",
+  "noteEditorCancel": "Avbryt",
+  "noteEditorAdd": "Lägg till",
+  "noteEditorDone": "Bekräfta",
+  "noteEditorNoteTypeNotCloze": "Textluckor fungerar bara för nottypen Lucktext"
 }

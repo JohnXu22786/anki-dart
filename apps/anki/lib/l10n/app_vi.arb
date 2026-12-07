@@ -17,5 +17,20 @@
   "reviewerTimeboxTitle": "Đã đạt đến giới hạn thời gian",
   "reviewerTimeboxContinue": "Tiếp tục",
   "reviewerTimeboxBody": "{reps, plural, other{Đã học {reps} thẻ trong {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} phút}}"
+  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} phút}}",
+  "noteEditorTitle": "Sửa ghi chú",
+  "noteEditorAddTitle": "Thêm ghi chú",
+  "noteEditorSaving": "Đang lưu ghi chú",
+  "noteEditorSaved": "Ghi chú đã được lưu",
+  "noteEditorTags": "Thẻ",
+  "noteEditorEditTags": "Sửa tag",
+  "noteEditorAddTag": "Thêm đuôi",
+  "noteEditorDuplicateTag": "Tag đã tồn tại",
+  "noteEditorFilterTags": "Lọc các đuôi",
+  "noteEditorFilterDecks": "Tìm kiếm bộ thẻ",
+  "noteEditorSave": "Lưu",
+  "noteEditorCancel": "Huỷ",
+  "noteEditorAdd": "Thêm",
+  "noteEditorDone": "Xác nhận",
+  "noteEditorNoteTypeNotCloze": "Đánh dấu Cloze sẽ chỉ hoạt động trên loại ghi chú Cloze"
 }

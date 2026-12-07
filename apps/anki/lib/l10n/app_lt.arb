@@ -18,5 +18,17 @@
   "reviewerTimeboxTitle": "Pasiektas tvarkaraštis",
   "reviewerTimeboxContinue": "Tęsti",
   "reviewerTimeboxBody": "{reps, plural, one{Per {duration} išmokote {reps} kortelę} few{Per {duration} išmokote {reps} korteles} many{Per {duration} išmokote {reps} kortelių} other{Per {duration} išmokote {reps} kort.}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minutę} few{{minutes} minutes} many{{minutes} minučių} other{{minutes} min.}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minutę} few{{minutes} minutes} many{{minutes} minučių} other{{minutes} min.}}",
+  "noteEditorTitle": "Keisti užrašą",
+  "noteEditorAddTitle": "Pridėti užrašą",
+  "noteEditorSaving": "Užrašas įrašomas",
+  "noteEditorTags": "Žymos",
+  "noteEditorEditTags": "Redaguoti žymes",
+  "noteEditorAddTag": "Pridėti žymę",
+  "noteEditorFilterTags": "Filtruoti žymes",
+  "noteEditorFilterDecks": "kortelių rinkinių paieška",
+  "noteEditorSave": "Išsaugoti",
+  "noteEditorCancel": "Atšaukti",
+  "noteEditorDone": "Patvirtinkite",
+  "noteEditorNoteTypeNotCloze": "Cloze ištrynimai veikia tik Cloze tipo užrašuose."
 }

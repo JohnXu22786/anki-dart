@@ -13,5 +13,14 @@
   "reviewerTimeboxTitle": "Timebox reached",
   "reviewerTimeboxContinue": "Continue",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} cartonaș studiat în {duration}} few{{reps} cards studied in {duration}} other{{reps} cartonașe studiate în {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minut} few{{minutes} minutes} other{{minutes} minute}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minut} few{{minutes} minutes} other{{minutes} minute}}",
+  "noteEditorTitle": "Editare notă",
+  "noteEditorAddTitle": "Adaugă nota",
+  "noteEditorSaving": "Salvare notă",
+  "noteEditorSaved": "Notiță salvată",
+  "noteEditorEditTags": "Editează etichete",
+  "noteEditorAddTag": "Adăugare etichetă",
+  "noteEditorFilterTags": "Filtrare etichete",
+  "noteEditorSave": "Salvează",
+  "noteEditorCancel": "Anulează"
 }

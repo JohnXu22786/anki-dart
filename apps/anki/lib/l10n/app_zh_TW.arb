@@ -18,5 +18,19 @@
   "reviewerTimeboxTitle": "達到計時器限制！",
   "reviewerTimeboxContinue": "繼續",
   "reviewerTimeboxBody": "{reps, plural, other{使用 {duration} 學習共 {reps} 張卡片}}",
-  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} 分鐘}}"
+  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} 分鐘}}",
+  "noteEditorTitle": "編輯筆記",
+  "noteEditorAddTitle": "增加筆記",
+  "noteEditorSaving": "儲存筆記中",
+  "noteEditorSaved": "筆記已儲存",
+  "noteEditorTags": "標籤",
+  "noteEditorEditTags": "編輯標籤",
+  "noteEditorAddTag": "新增標籤",
+  "noteEditorFilterTags": "篩選標籤",
+  "noteEditorFilterDecks": "搜尋牌組",
+  "noteEditorSave": "存儲",
+  "noteEditorCancel": "取消",
+  "noteEditorAdd": "新增",
+  "noteEditorDone": "確認",
+  "noteEditorNoteTypeNotCloze": "克漏字測驗僅工作於克漏字筆記類型"
 }

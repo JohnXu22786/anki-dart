@@ -2097,10 +2097,10 @@ class AppLocalizationsTh extends AppLocalizations {
   String get browserSortDateDescending => 'Newest first';
 
   @override
-  String get noteEditorTitle => 'Edit note';
+  String get noteEditorTitle => 'แก้ไขโน้ต';
 
   @override
-  String get noteEditorAddTitle => 'Add note';
+  String get noteEditorAddTitle => 'เพิ่มโน้ต';
 
   @override
   String get noteEditorLoadError =>
@@ -2114,19 +2114,19 @@ class AppLocalizationsTh extends AppLocalizations {
       'The note was added, but saving it to storage failed. Retry Save before leaving.';
 
   @override
-  String get noteEditorSaving => 'Saving…';
+  String get noteEditorSaving => 'กำลังบันทึกโน้ต';
 
   @override
-  String get noteEditorSaved => 'Saved';
+  String get noteEditorSaved => 'บันทึกโน้ตเรียบร้อยแล้ว';
 
   @override
   String get noteEditorTags => 'Tags';
 
   @override
-  String get noteEditorEditTags => 'Edit tags';
+  String get noteEditorEditTags => 'แก้ไขแท็ก';
 
   @override
-  String get noteEditorAddTag => 'Add tag';
+  String get noteEditorAddTag => 'เพิ่มเเท็ก';
 
   @override
   String get noteEditorTagName => 'Tag name';
@@ -2138,7 +2138,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get noteEditorEmptyTag => 'Enter a tag name';
 
   @override
-  String get noteEditorFilterTags => 'Filter tags';
+  String get noteEditorFilterTags => 'กรองป้ายกำกับ';
 
   @override
   String get noteEditorDeck => 'Deck';
@@ -2172,15 +2172,16 @@ class AppLocalizationsTh extends AppLocalizations {
       'Unable to add. Either you have not added any occlusions, or the first field is empty.';
 
   @override
-  String get noteEditorMissingCloze => 'A cloze deletion is required.';
+  String get noteEditorMissingCloze =>
+      'You have a cloze note type but have not made any cloze deletions.';
 
   @override
   String get noteEditorNoteTypeNotCloze =>
-      'Cloze deletions require a Cloze note type.';
+      'การเติมคำในช่องว่าง (Cloze) จะใช้ได้กับชนิดโน้ตแบบ Cloze เท่านั้น';
 
   @override
   String get noteEditorFieldNotCloze =>
-      'Cloze deletions must be in a Cloze field.';
+      'Cloze deletion can only be used in fields which use the \'cloze:\' filter. This is typically the first field.';
 
   @override
   String noteEditorAddedCards(int count) {
@@ -2685,4 +2686,16 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get deckOptionsNewIntervalDescription =>
       'The multiplier applied to a review interval when answering `Again`.';
+
+  @override
+  String get noteEditorSave => 'บันทึก';
+
+  @override
+  String get noteEditorCancel => 'Cancel';
+
+  @override
+  String get noteEditorAdd => 'Add';
+
+  @override
+  String get noteEditorDone => 'Confirm';
 }

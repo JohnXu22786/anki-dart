@@ -18,5 +18,17 @@
   "reviewerTimeboxTitle": "Dosiahol sa limit pre časový box",
   "reviewerTimeboxContinue": "Pokračovať",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} preštudovaná kartička za {duration}} few{{reps} preštudované kartičky za {duration}} many{{reps} preštudovaných kartičiek za {duration}} other{{reps} preštudovaných kartičiek za {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minúta} few{{minutes} minúty} many{{minutes} minút} other{{minutes} minút}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minúta} few{{minutes} minúty} many{{minutes} minút} other{{minutes} minút}}",
+  "noteEditorTitle": "Upraviť poznámku",
+  "noteEditorAddTitle": "Pridať poznámku",
+  "noteEditorSaving": "Poznámka sa ukladá",
+  "noteEditorTags": "Štítky",
+  "noteEditorEditTags": "Upraviť štítky",
+  "noteEditorAddTag": "Pridať štítok",
+  "noteEditorFilterTags": "Filtrovať štítky",
+  "noteEditorFilterDecks": "Prehľadať balíčky",
+  "noteEditorSave": "Uložiť",
+  "noteEditorCancel": "Zrušiť",
+  "noteEditorDone": "Potvrdiť",
+  "noteEditorNoteTypeNotCloze": "Doplňovačka bude fungovať iba na poznámkach typu doplňovačka"
 }

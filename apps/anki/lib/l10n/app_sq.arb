@@ -14,5 +14,11 @@
   "reviewerTimeboxTitle": "Timebox reached",
   "reviewerTimeboxContinue": "Vazhdo",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} card studied in {duration}} other{{reps} cards studied in {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}",
+  "noteEditorAddTitle": "Shto shënim",
+  "noteEditorEditTags": "Redakto etiketat",
+  "noteEditorAddTag": "Shto etiketë",
+  "noteEditorFilterTags": "Filtro etiketat",
+  "noteEditorCancel": "Anulo",
+  "noteEditorDone": "Konfirmo"
 }

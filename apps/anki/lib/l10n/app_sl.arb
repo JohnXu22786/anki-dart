@@ -13,5 +13,13 @@
   "reviewerTimeboxTitle": "Timebox reached",
   "reviewerTimeboxContinue": "Nadaljuj",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} kartica preučena v {duration}} two{{reps} kartici preučeni v {duration}} few{{reps} kartice preučene v {duration}} other{{reps} kartic preučenih v {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} two{{minutes} minutes} few{{minutes} minutes} other{{minutes} minutes}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} two{{minutes} minutes} few{{minutes} minutes} other{{minutes} minutes}}",
+  "noteEditorTitle": "Uredi zapisek",
+  "noteEditorAddTitle": "Dodaj zapisek",
+  "noteEditorSaving": "Shranjevanje zapiska",
+  "noteEditorTags": "Oznake",
+  "noteEditorAddTag": "Dodaj oznako",
+  "noteEditorFilterTags": "Filtriraj oznake",
+  "noteEditorSave": "Shrani",
+  "noteEditorCancel": "Prekliči"
 }

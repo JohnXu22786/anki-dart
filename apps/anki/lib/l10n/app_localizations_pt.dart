@@ -2174,15 +2174,16 @@ class AppLocalizationsPt extends AppLocalizations {
       'Unable to add. Either you have not added any occlusions, or the first field is empty.';
 
   @override
-  String get noteEditorMissingCloze => 'A cloze deletion is required.';
+  String get noteEditorMissingCloze =>
+      'You have a cloze note type but have not made any cloze deletions.';
 
   @override
   String get noteEditorNoteTypeNotCloze =>
-      'Cloze deletions require a Cloze note type.';
+      'Cloze deletions will only work on a Cloze note type';
 
   @override
   String get noteEditorFieldNotCloze =>
-      'Cloze deletions must be in a Cloze field.';
+      'Cloze deletion can only be used in fields which use the \'cloze:\' filter. This is typically the first field.';
 
   @override
   String noteEditorAddedCards(int count) {
@@ -2687,6 +2688,18 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get deckOptionsNewIntervalDescription =>
       'The multiplier applied to a review interval when answering `Again`.';
+
+  @override
+  String get noteEditorSave => 'Save';
+
+  @override
+  String get noteEditorCancel => 'Cancel';
+
+  @override
+  String get noteEditorAdd => 'Add';
+
+  @override
+  String get noteEditorDone => 'Confirm';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -2762,6 +2775,49 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get reviewerTimeboxContinue => 'Continuar';
+
+  @override
+  String get noteEditorTitle => 'Editar nota';
+
+  @override
+  String get noteEditorAddTitle => 'Adicionar nota';
+
+  @override
+  String get noteEditorSaving => 'Salvando nota';
+
+  @override
+  String get noteEditorSaved => 'Nota salva';
+
+  @override
+  String get noteEditorEditTags => 'Editar etiquetas';
+
+  @override
+  String get noteEditorAddTag => 'Adicionar tag';
+
+  @override
+  String get noteEditorDuplicateTag => 'Tag já existente';
+
+  @override
+  String get noteEditorFilterTags => 'Filtrar tags';
+
+  @override
+  String get noteEditorFilterDecks => 'Pesquisar baralhos';
+
+  @override
+  String get noteEditorNoteTypeNotCloze =>
+      'Omissões podem apenas ser usadas no tipo de nota \"Omissão de palavras\".';
+
+  @override
+  String get noteEditorSave => 'Salvar';
+
+  @override
+  String get noteEditorCancel => 'Cancelar';
+
+  @override
+  String get noteEditorAdd => 'Adicionar';
+
+  @override
+  String get noteEditorDone => 'Confirmar';
 }
 
 /// The translations for Portuguese, as used in Portugal (`pt_PT`).
@@ -2839,5 +2895,42 @@ class AppLocalizationsPtPt extends AppLocalizationsPt {
   String get reviewerTimeboxContinue => 'Continuar';
 
   @override
+  String get noteEditorTitle => 'Editar nota';
+
+  @override
+  String get noteEditorAddTitle => 'Adicionar nota';
+
+  @override
+  String get noteEditorSaving => 'A guardar nota';
+
+  @override
+  String get noteEditorTags => 'Etiquetas';
+
+  @override
+  String get noteEditorEditTags => 'Editar etiquetas';
+
+  @override
+  String get noteEditorAddTag => 'Adicionar etiqueta';
+
+  @override
+  String get noteEditorFilterTags => 'Filtrar etiquetas';
+
+  @override
+  String get noteEditorFilterDecks => 'Procurar baralhos';
+
+  @override
+  String get noteEditorNoteTypeNotCloze =>
+      'Omissões só funcionam em notas do tipo Omissão';
+
+  @override
   String get deckPickerOk => 'ACEITAR';
+
+  @override
+  String get noteEditorSave => 'Guardar';
+
+  @override
+  String get noteEditorCancel => 'Cancelar';
+
+  @override
+  String get noteEditorDone => 'Confirmar';
 }

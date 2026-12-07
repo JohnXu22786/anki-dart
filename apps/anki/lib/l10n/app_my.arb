@@ -12,5 +12,7 @@
   "reviewerTimeboxTitle": "Timebox reached",
   "reviewerTimeboxContinue": "Continue",
   "reviewerTimeboxBody": "{reps, plural, other{{reps} cards studied in {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} minutes}}"
+  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} minutes}}",
+  "noteEditorAddTitle": "မှတ်ချက်ထည့်ပါ",
+  "noteEditorEditTags": "ကတ်ပြားပြင်ဆင်"
 }

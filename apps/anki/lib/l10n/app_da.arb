@@ -14,5 +14,15 @@
   "reviewerTimeboxTitle": "Timebox reached",
   "reviewerTimeboxContinue": "Fortsæt",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} card studied in {duration}} other{{reps} kort gennemgået på {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minut} other{{minutes} minutter}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minut} other{{minutes} minutter}}",
+  "noteEditorTitle": "Rediger Note",
+  "noteEditorAddTitle": "Tilføj note",
+  "noteEditorSaving": "Gemmer Note",
+  "noteEditorEditTags": "Redigér tags",
+  "noteEditorAddTag": "Tilføj tag",
+  "noteEditorFilterTags": "Filtrér tags",
+  "noteEditorFilterDecks": "Søg efter dæk",
+  "noteEditorSave": "Gem",
+  "noteEditorCancel": "Annullér",
+  "noteEditorDone": "Bekræft"
 }

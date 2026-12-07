@@ -18,5 +18,17 @@
   "reviewerTimeboxTitle": "Límit de temps assolit",
   "reviewerTimeboxContinue": "Continuar",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} carta estudiada en {duration}} other{{reps} cartes estudiades en {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minut} other{{minutes} minuts}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minut} other{{minutes} minuts}}",
+  "noteEditorTitle": "Edita la nota",
+  "noteEditorAddTitle": "Afegeix una nota",
+  "noteEditorSaving": "S'està desant la nota",
+  "noteEditorTags": "Etiquetes",
+  "noteEditorEditTags": "Edita etiquetes",
+  "noteEditorAddTag": "Afegir etiqueta",
+  "noteEditorFilterTags": "Filtrar etiquetes",
+  "noteEditorFilterDecks": "Cerca de paquets",
+  "noteEditorSave": "Desa",
+  "noteEditorCancel": "Cancel·la",
+  "noteEditorDone": "Confirmeu-ho",
+  "noteEditorNoteTypeNotCloze": "Les supressions parcials només funcionen en una nota de tipus parcial"
 }

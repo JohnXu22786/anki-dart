@@ -19,5 +19,20 @@
   "reviewerTimeboxTitle": "Дасягнутыя абмежаванні па часе",
   "reviewerTimeboxContinue": "Працягнуць",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} картка вывучана за {duration}} few{{reps} карткі вывучаныя за {duration}} many{{reps} картак вывучаныя за {duration}} other{{reps} картак вывучаныя за {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} хвіліну} few{{minutes} хвіліны} many{{minutes} хвілін} other{{minutes} хвілін}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} хвіліну} few{{minutes} хвіліны} many{{minutes} хвілін} other{{minutes} хвілін}}",
+  "noteEditorTitle": "Рэдагаваць нататку",
+  "noteEditorAddTitle": "Дадаць нататку",
+  "noteEditorSaving": "Захаванне нататкі",
+  "noteEditorSaved": "Нататка захавана",
+  "noteEditorTags": "Меткі",
+  "noteEditorEditTags": "Адрэдагаваць меткі",
+  "noteEditorAddTag": "Дадаць метку",
+  "noteEditorDuplicateTag": "Метка ўжо існуе",
+  "noteEditorFilterTags": "Фільтраваць меткі",
+  "noteEditorFilterDecks": "Пошук калод",
+  "noteEditorSave": "Захаваць",
+  "noteEditorCancel": "Скасаваць",
+  "noteEditorAdd": "Дадаць",
+  "noteEditorDone": "Пацвердзіць",
+  "noteEditorNoteTypeNotCloze": "Заданні з пропускамі будуць працаваць толькі ў тыпе нататкі з пропускамі"
 }

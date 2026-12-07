@@ -17,5 +17,20 @@
   "reviewerTimeboxTitle": "Oʻrganish muddati tugadi",
   "reviewerTimeboxContinue": "Davom etish",
   "reviewerTimeboxBody": "{reps, plural, one{{duration} {reps} ta karta oʻrganildi} other{{duration} {reps} ta karta oʻrganildi}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} daqiqada} other{{minutes} daqiqada}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} daqiqada} other{{minutes} daqiqada}}",
+  "noteEditorTitle": "Qaydni tahrirlash",
+  "noteEditorAddTitle": "Qayd qoʻshish",
+  "noteEditorSaving": "Qayd saqlanmoqda",
+  "noteEditorSaved": "Qayt saqlandi",
+  "noteEditorTags": "Teglar",
+  "noteEditorEditTags": "Teglarni tahrirlash",
+  "noteEditorAddTag": "Teg qoʻshish",
+  "noteEditorDuplicateTag": "Teg allaqachon mavjud",
+  "noteEditorFilterTags": "Teglarni filtrlash",
+  "noteEditorFilterDecks": "Dastalarni qidirish",
+  "noteEditorSave": "Saqlash",
+  "noteEditorCancel": "Bekor qilish",
+  "noteEditorAdd": "Qoʻshish",
+  "noteEditorDone": "Tasdiqlash",
+  "noteEditorNoteTypeNotCloze": "Boʻshliqlarni toʻldirish faqat boʻshliqli qayd turlarida ishlaydi"
 }

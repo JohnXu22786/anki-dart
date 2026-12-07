@@ -14,5 +14,14 @@
   "reviewerTimeboxTitle": "Timebox reached",
   "reviewerTimeboxContinue": "បន្ត",
   "reviewerTimeboxBody": "{reps, plural, other{{reps} cards studied in {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} minutes}}"
+  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} minutes}}",
+  "noteEditorTitle": "កែសម្រួលកំណត់ត្រា",
+  "noteEditorAddTitle": "បន្ថែមកំណត់ត្រា",
+  "noteEditorSaving": "កំពុងរក្សាទុកកំណត់ត្រា",
+  "noteEditorTags": "ស្លាក",
+  "noteEditorEditTags": "កែសម្រួលស្លាក",
+  "noteEditorAddTag": "បន្ថែមស្លាក",
+  "noteEditorSave": "រក្សាទុក",
+  "noteEditorCancel": "បោះបង់",
+  "noteEditorDone": "បញ្ជាក់"
 }

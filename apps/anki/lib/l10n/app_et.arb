@@ -17,5 +17,16 @@
   "reviewerTimeboxTitle": "Timebox reached",
   "reviewerTimeboxContinue": "Jätka",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} card studied in {duration}} other{{reps} cards studied in {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minut} other{{minutes} minutit}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minut} other{{minutes} minutit}}",
+  "noteEditorTitle": "Muuda märkust",
+  "noteEditorAddTitle": "Lisa märge",
+  "noteEditorSaving": "Märge salvestatakse",
+  "noteEditorTags": "Sildid",
+  "noteEditorEditTags": "Muuda silte",
+  "noteEditorAddTag": "Lisa silt",
+  "noteEditorFilterTags": "Filtri silte",
+  "noteEditorFilterDecks": "Otsi kaardipakke",
+  "noteEditorSave": "Salvesta",
+  "noteEditorCancel": "Loobu",
+  "noteEditorDone": "Kinnita"
 }

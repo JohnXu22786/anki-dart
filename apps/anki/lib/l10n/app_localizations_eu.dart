@@ -2099,10 +2099,10 @@ class AppLocalizationsEu extends AppLocalizations {
   String get browserSortDateDescending => 'Newest first';
 
   @override
-  String get noteEditorTitle => 'Edit note';
+  String get noteEditorTitle => 'Aldatu oharra';
 
   @override
-  String get noteEditorAddTitle => 'Add note';
+  String get noteEditorAddTitle => 'Gehitu oharra';
 
   @override
   String get noteEditorLoadError =>
@@ -2116,19 +2116,19 @@ class AppLocalizationsEu extends AppLocalizations {
       'The note was added, but saving it to storage failed. Retry Save before leaving.';
 
   @override
-  String get noteEditorSaving => 'Saving…';
+  String get noteEditorSaving => 'Oharra gordetzen';
 
   @override
   String get noteEditorSaved => 'Saved';
 
   @override
-  String get noteEditorTags => 'Tags';
+  String get noteEditorTags => 'Etiketak';
 
   @override
   String get noteEditorEditTags => 'Edit tags';
 
   @override
-  String get noteEditorAddTag => 'Add tag';
+  String get noteEditorAddTag => 'Etiketa gehitu';
 
   @override
   String get noteEditorTagName => 'Tag name';
@@ -2140,7 +2140,7 @@ class AppLocalizationsEu extends AppLocalizations {
   String get noteEditorEmptyTag => 'Enter a tag name';
 
   @override
-  String get noteEditorFilterTags => 'Filter tags';
+  String get noteEditorFilterTags => 'Iragazi etiketak';
 
   @override
   String get noteEditorDeck => 'Deck';
@@ -2174,15 +2174,16 @@ class AppLocalizationsEu extends AppLocalizations {
       'Unable to add. Either you have not added any occlusions, or the first field is empty.';
 
   @override
-  String get noteEditorMissingCloze => 'A cloze deletion is required.';
+  String get noteEditorMissingCloze =>
+      'You have a cloze note type but have not made any cloze deletions.';
 
   @override
   String get noteEditorNoteTypeNotCloze =>
-      'Cloze deletions require a Cloze note type.';
+      'Cloze deletions will only work on a Cloze note type';
 
   @override
   String get noteEditorFieldNotCloze =>
-      'Cloze deletions must be in a Cloze field.';
+      'Cloze deletion can only be used in fields which use the \'cloze:\' filter. This is typically the first field.';
 
   @override
   String noteEditorAddedCards(int count) {
@@ -2687,4 +2688,16 @@ class AppLocalizationsEu extends AppLocalizations {
   @override
   String get deckOptionsNewIntervalDescription =>
       'The multiplier applied to a review interval when answering `Again`.';
+
+  @override
+  String get noteEditorSave => 'Gorde';
+
+  @override
+  String get noteEditorCancel => 'Utzi';
+
+  @override
+  String get noteEditorAdd => 'Add';
+
+  @override
+  String get noteEditorDone => 'Confirm';
 }

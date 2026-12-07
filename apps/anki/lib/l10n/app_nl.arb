@@ -18,5 +18,20 @@
   "reviewerTimeboxTitle": "Timebox bereikt",
   "reviewerTimeboxContinue": "Doorgaan",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} kaart geoefend in {duration}} other{{reps} kaarten geoefend in {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuut} other{{minutes} minuten}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuut} other{{minutes} minuten}}",
+  "noteEditorTitle": "Kaart bewerken",
+  "noteEditorAddTitle": "Memo toevoegen",
+  "noteEditorSaving": "Kaart opslaan",
+  "noteEditorSaved": "Notitie opgeslagen",
+  "noteEditorTags": "Labels",
+  "noteEditorEditTags": "Tags bewerken",
+  "noteEditorAddTag": "Label toevoegen",
+  "noteEditorDuplicateTag": "De tag bestaat al",
+  "noteEditorFilterTags": "Op labels filteren",
+  "noteEditorFilterDecks": "Sets doorzoeken",
+  "noteEditorSave": "Opslaan",
+  "noteEditorCancel": "Annuleren",
+  "noteEditorAdd": "Toevoegen",
+  "noteEditorDone": "Bevestigen",
+  "noteEditorNoteTypeNotCloze": "Invuloefeningen werken slechts bij een memo van het type Cloze"
 }

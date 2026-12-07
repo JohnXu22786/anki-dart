@@ -19,5 +19,20 @@
   "reviewerTimeboxTitle": "مۆھلەتكە يەتتى",
   "reviewerTimeboxContinue": "داۋاملاشتۇر",
   "reviewerTimeboxBody": "{reps, plural, one{‏‎{reps} كارتا {duration} تا ئۆگىنىلدى} other{‏‎{reps} كارتا {duration} تا ئۆگىنىلدى}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} مىنۇت} other{{minutes} مىنۇت}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} مىنۇت} other{{minutes} مىنۇت}}",
+  "noteEditorTitle": "خاتىرە تەھرىر",
+  "noteEditorAddTitle": "خاتىرە قوش",
+  "noteEditorSaving": "خاتىرە ساقلاش",
+  "noteEditorSaved": "خاتىرە ساقلاندى",
+  "noteEditorTags": "بەلگە",
+  "noteEditorEditTags": "بەلگە تەھرىر",
+  "noteEditorAddTag": "بەلگە قوش",
+  "noteEditorDuplicateTag": "بەلگە مەۋجۇت",
+  "noteEditorFilterTags": "بەلگە سۈزگۈچ",
+  "noteEditorFilterDecks": "دەستە ئىزدە",
+  "noteEditorSave": "ساقلا",
+  "noteEditorCancel": "ۋاز كەچ",
+  "noteEditorAdd": "قوش",
+  "noteEditorDone": "جەزملە",
+  "noteEditorNoteTypeNotCloze": "بوش ئورۇننى تولدۇرۇش پەقەت بوش ئورۇننى تولدۇرۇش خاتىرە تۈرىدىلا ئىشلەيدۇ"
 }

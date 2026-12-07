@@ -12,5 +12,11 @@
   "reviewerTimeboxTitle": "Timebox reached",
   "reviewerTimeboxContinue": "Bidomîne",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} کارتت خوێندووە لە {duration} دا} other{{reps} کارتت خوێندووە لە {duration} دا}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} خولەک}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} خولەک}}",
+  "noteEditorTitle": "Nîşeyê biguherîne",
+  "noteEditorAddTitle": "زیادکردنی یاداشت",
+  "noteEditorTags": "تاگەکان",
+  "noteEditorFilterTags": "Nîşanan fîlître bike",
+  "noteEditorSave": "پاشەکەوتکردن",
+  "noteEditorCancel": "Betal bike"
 }

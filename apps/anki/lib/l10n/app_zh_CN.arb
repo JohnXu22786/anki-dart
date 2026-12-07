@@ -19,5 +19,20 @@
   "reviewerTimeboxTitle": "已到达指定时间",
   "reviewerTimeboxContinue": "继续",
   "reviewerTimeboxBody": "{reps, plural, other{在 {duration} 内学习了 {reps} 张卡片}}",
-  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} 分钟}}"
+  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} 分钟}}",
+  "noteEditorTitle": "编辑笔记",
+  "noteEditorAddTitle": "添加笔记",
+  "noteEditorSaving": "保存笔记",
+  "noteEditorSaved": "已保存附注",
+  "noteEditorTags": "标签",
+  "noteEditorEditTags": "编辑标签​​​​​",
+  "noteEditorAddTag": "添加标签",
+  "noteEditorDuplicateTag": "标签已经存在",
+  "noteEditorFilterTags": "过滤标签",
+  "noteEditorFilterDecks": "搜索牌组",
+  "noteEditorSave": "保存",
+  "noteEditorCancel": "取消",
+  "noteEditorAdd": "添加",
+  "noteEditorDone": "确认",
+  "noteEditorNoteTypeNotCloze": "填空题只能在填空题笔记模板上使用"
 }

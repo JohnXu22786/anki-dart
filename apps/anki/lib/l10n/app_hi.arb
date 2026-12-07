@@ -18,5 +18,18 @@
   "reviewerTimeboxTitle": "टाइमबॉक्स पहुँच गया",
   "reviewerTimeboxContinue": "जारी रखें",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} कार्ड में अध्ययन किया {duration}} other{{reps} कार्ड में अध्ययन किया {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} मिनट} other{मिनट {minutes}}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} मिनट} other{मिनट {minutes}}}",
+  "noteEditorTitle": "नोट संपादित करें",
+  "noteEditorAddTitle": "नोट जोड़ें",
+  "noteEditorSaving": "नोट सहेजने",
+  "noteEditorSaved": "टिप्पणी सुरक्षित",
+  "noteEditorTags": "टैग",
+  "noteEditorEditTags": "टैग संपादित करें",
+  "noteEditorAddTag": "टैग जोड़ें",
+  "noteEditorFilterTags": "टैग छानें",
+  "noteEditorFilterDecks": "खोज डेक",
+  "noteEditorSave": "सेव",
+  "noteEditorCancel": "रद्द करें",
+  "noteEditorDone": "पुष्टि करें",
+  "noteEditorNoteTypeNotCloze": "क्लोज डिलीट केवल क्लोज नोट टाइप पर काम करेगा"
 }

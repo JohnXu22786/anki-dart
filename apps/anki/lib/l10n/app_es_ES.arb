@@ -18,5 +18,19 @@
   "reviewerTimeboxTitle": "Límite de tiempo alcanzado",
   "reviewerTimeboxContinue": "Continuar",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} tarjeta estudiada en {duration}} other{{reps} tarjetas estudiadas en {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}",
+  "noteEditorTitle": "Editar nota",
+  "noteEditorAddTitle": "Añadir nota",
+  "noteEditorSaving": "Guardando nota",
+  "noteEditorSaved": "Nota guardada",
+  "noteEditorTags": "Etiquetas",
+  "noteEditorEditTags": "Editar etiquetas",
+  "noteEditorAddTag": "Añadir etiqueta",
+  "noteEditorFilterTags": "Filtrar etiquetas",
+  "noteEditorFilterDecks": "Buscar mazos",
+  "noteEditorSave": "Guardar",
+  "noteEditorCancel": "Cancelar",
+  "noteEditorAdd": "Añadir",
+  "noteEditorDone": "Confirmar",
+  "noteEditorNoteTypeNotCloze": "Las preguntas anidadas sólo funcionarán en un tipo de nota de Pregunta anidada (Cloze)"
 }

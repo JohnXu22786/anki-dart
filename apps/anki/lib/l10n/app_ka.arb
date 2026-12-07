@@ -18,5 +18,17 @@
   "reviewerTimeboxTitle": "დროის ლიმიტი ამოიწურა",
   "reviewerTimeboxContinue": "გაგრძელება",
   "reviewerTimeboxBody": "{reps, plural, one{ნასწავლია {reps} ბარათი {duration}ში} other{ნასწავლია {reps} ბარათი {duration}ში}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} წუთში} other{{minutes} წუთში}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} წუთში} other{{minutes} წუთში}}",
+  "noteEditorTitle": "შენიშვნის რედაქტირება",
+  "noteEditorAddTitle": "დაამატე შენიშვნა",
+  "noteEditorSaving": "შენიშვნის შენახვა",
+  "noteEditorTags": "იარლიყები",
+  "noteEditorEditTags": "იარლიყის რედაქტირება",
+  "noteEditorAddTag": "იარლიყის დამატება",
+  "noteEditorFilterTags": "იარლიყების გაფილტვრა",
+  "noteEditorFilterDecks": "დასტების მოძიება",
+  "noteEditorSave": "შენახვა",
+  "noteEditorCancel": "გაუქმება",
+  "noteEditorDone": "დადასტურება",
+  "noteEditorNoteTypeNotCloze": "გამოტოვებული ადგილები მხოლოდ გამოტოვებული ადგილებიანი ტიპის შენიშვნებში იმუშავებს"
 }

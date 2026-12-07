@@ -18,5 +18,16 @@
   "reviewerTimeboxTitle": "ਟਾਈਮਬਾਕਸ ਪਹੁੰਚ ਗਿਆ",
   "reviewerTimeboxContinue": "ਜਾਰੀ ਰੱਖੋ",
   "reviewerTimeboxBody": "{reps, plural, one{{duration} ਵਿੱਚ {reps} ਕਾਰਡ ਦਾ ਅਧਿਐਨ ਕੀਤਾ ਗਿਆ} other{{duration} ਵਿੱਚ {reps} ਕਾਰਡਾਂ ਦਾ ਅਧਿਐਨ ਕੀਤਾ ਗਿਆ}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} ਮਿੰਟ} other{{minutes} ਮਿੰਟ}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} ਮਿੰਟ} other{{minutes} ਮਿੰਟ}}",
+  "noteEditorTitle": "ਨੋਟਸ ਦਾ ਸੰਪਾਦਨ ਕਰੋ",
+  "noteEditorAddTitle": "ਨੋਟਸ ਸ਼ਾਮਲ ਕਰੋ",
+  "noteEditorSaving": "ਨੋਟ ਸੰਭਾਲ ਰਿਹਾ ਹੈ",
+  "noteEditorTags": "ਟੈਗਸ",
+  "noteEditorEditTags": "ਟੈਗਾਂ ਦਾ ਸੰਪਾਦਨ ਕਰੋ",
+  "noteEditorAddTag": "ਟੈਗ ਸ਼ਾਮਲ ਕਰੋ",
+  "noteEditorFilterTags": "ਫਿਲਟਰ ਟੈਗ",
+  "noteEditorFilterDecks": "ਖੋਜ ਡੈੱਕ",
+  "noteEditorSave": "ਬਚਾਓ",
+  "noteEditorCancel": "ਰੱਦ ਕਰੋ",
+  "noteEditorDone": "ਪੁਸ਼ਟੀ ਕਰੋ"
 }

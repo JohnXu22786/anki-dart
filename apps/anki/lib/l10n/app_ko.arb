@@ -18,5 +18,20 @@
   "reviewerTimeboxTitle": "시간 상자에 도달했습니다",
   "reviewerTimeboxContinue": "계속하기",
   "reviewerTimeboxBody": "{reps, plural, other{{reps} 카드가 {duration}에 학습됨}}",
-  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes}분}}"
+  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes}분}}",
+  "noteEditorTitle": "노트 편집하기",
+  "noteEditorAddTitle": "노트 추가",
+  "noteEditorSaving": "노트 저장 중",
+  "noteEditorSaved": "노트가 저장되었습니다.",
+  "noteEditorTags": "태그",
+  "noteEditorEditTags": "태그 수정",
+  "noteEditorAddTag": "태그 추가",
+  "noteEditorDuplicateTag": "태그가 이미 존재합니다",
+  "noteEditorFilterTags": "태그 필터링",
+  "noteEditorFilterDecks": "덱 검색하기",
+  "noteEditorSave": "저장",
+  "noteEditorCancel": "취소",
+  "noteEditorAdd": "추가",
+  "noteEditorDone": "확인",
+  "noteEditorNoteTypeNotCloze": "빈칸 뚫기는 오직 빈칸 노트 유형(Cloze)에서만 작동합니다."
 }

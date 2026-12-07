@@ -305,7 +305,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                 : strings.noteEditorTitle,
           ),
           leading: IconButton(
-            tooltip: strings.cancel,
+            tooltip: strings.noteEditorCancel,
             onPressed: _saving || _committedRetryPending ? null : _cancel,
             icon: const Icon(Icons.arrow_back),
           ),
@@ -466,7 +466,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
               children: [
                 TextButton(
                   onPressed: _saving || _committedRetryPending ? null : _cancel,
-                  child: Text(strings.cancel),
+                  child: Text(strings.noteEditorCancel),
                 ),
                 FilledButton.icon(
                   key: const Key('note-editor-save'),
@@ -478,7 +478,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                         )
                       : const Icon(Icons.save),
                   label: Text(
-                    _saving ? strings.noteEditorSaving : strings.save,
+                    _saving ? strings.noteEditorSaving : strings.noteEditorSave,
                   ),
                 ),
               ],
@@ -674,7 +674,7 @@ final class _NewNoteDeckDialogState extends State<_NewNoteDeckDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text(strings.cancel),
+          child: Text(strings.noteEditorCancel),
         ),
       ],
     );
@@ -731,11 +731,11 @@ final class _NoteTagsDialogState extends State<_NoteTagsDialog> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(strings.cancel),
+            child: Text(strings.noteEditorCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, input),
-            child: Text(strings.add),
+            child: Text(strings.noteEditorAdd),
           ),
         ],
       ),
@@ -844,14 +844,14 @@ final class _NoteTagsDialogState extends State<_NoteTagsDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text(strings.cancel),
+          child: Text(strings.noteEditorCancel),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(
             context,
             TagsList(_allTags, _selected).copyOfCheckedTagList(),
           ),
-          child: Text(strings.done),
+          child: Text(strings.noteEditorDone),
         ),
       ],
     );

@@ -17,5 +17,20 @@
   "reviewerTimeboxTitle": "タイムボックスの時間です",
   "reviewerTimeboxContinue": "続行",
   "reviewerTimeboxBody": "{reps, plural, other{{duration}で{reps}枚のカードを学習しました}}",
-  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes}分}}"
+  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes}分}}",
+  "noteEditorTitle": "ノートを編集",
+  "noteEditorAddTitle": "ノートを追加",
+  "noteEditorSaving": "ノートを保存しています",
+  "noteEditorSaved": "ノートを保存しました",
+  "noteEditorTags": "タグ",
+  "noteEditorEditTags": "タグを編集",
+  "noteEditorAddTag": "タグを追加",
+  "noteEditorDuplicateTag": "この名前のタグがすでに存在します",
+  "noteEditorFilterTags": "タグを検索",
+  "noteEditorFilterDecks": "デッキ名を検索",
+  "noteEditorSave": "保存",
+  "noteEditorCancel": "キャンセル",
+  "noteEditorAdd": "追加",
+  "noteEditorDone": "確認",
+  "noteEditorNoteTypeNotCloze": "穴埋め問題箇所を示す文字列は、穴埋め問題型のノートタイプでのみ機能します"
 }

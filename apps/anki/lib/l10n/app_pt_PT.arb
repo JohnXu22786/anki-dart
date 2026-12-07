@@ -18,5 +18,17 @@
   "reviewerTimeboxTitle": "Limite de Tempo Atingido",
   "reviewerTimeboxContinue": "Continuar",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} ficha estudada em {duration}} other{{reps} fichas estudadas em {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}",
+  "noteEditorTitle": "Editar nota",
+  "noteEditorAddTitle": "Adicionar nota",
+  "noteEditorSaving": "A guardar nota",
+  "noteEditorTags": "Etiquetas",
+  "noteEditorEditTags": "Editar etiquetas",
+  "noteEditorAddTag": "Adicionar etiqueta",
+  "noteEditorFilterTags": "Filtrar etiquetas",
+  "noteEditorFilterDecks": "Procurar baralhos",
+  "noteEditorSave": "Guardar",
+  "noteEditorCancel": "Cancelar",
+  "noteEditorDone": "Confirmar",
+  "noteEditorNoteTypeNotCloze": "Omissões só funcionam em notas do tipo Omissão"
 }

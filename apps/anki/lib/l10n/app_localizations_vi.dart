@@ -2097,10 +2097,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get browserSortDateDescending => 'Newest first';
 
   @override
-  String get noteEditorTitle => 'Edit note';
+  String get noteEditorTitle => 'Sửa ghi chú';
 
   @override
-  String get noteEditorAddTitle => 'Add note';
+  String get noteEditorAddTitle => 'Thêm ghi chú';
 
   @override
   String get noteEditorLoadError =>
@@ -2114,31 +2114,31 @@ class AppLocalizationsVi extends AppLocalizations {
       'The note was added, but saving it to storage failed. Retry Save before leaving.';
 
   @override
-  String get noteEditorSaving => 'Saving…';
+  String get noteEditorSaving => 'Đang lưu ghi chú';
 
   @override
-  String get noteEditorSaved => 'Saved';
+  String get noteEditorSaved => 'Ghi chú đã được lưu';
 
   @override
-  String get noteEditorTags => 'Tags';
+  String get noteEditorTags => 'Thẻ';
 
   @override
-  String get noteEditorEditTags => 'Edit tags';
+  String get noteEditorEditTags => 'Sửa tag';
 
   @override
-  String get noteEditorAddTag => 'Add tag';
+  String get noteEditorAddTag => 'Thêm đuôi';
 
   @override
   String get noteEditorTagName => 'Tag name';
 
   @override
-  String get noteEditorDuplicateTag => 'This tag already exists';
+  String get noteEditorDuplicateTag => 'Tag đã tồn tại';
 
   @override
   String get noteEditorEmptyTag => 'Enter a tag name';
 
   @override
-  String get noteEditorFilterTags => 'Filter tags';
+  String get noteEditorFilterTags => 'Lọc các đuôi';
 
   @override
   String get noteEditorDeck => 'Deck';
@@ -2150,7 +2150,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get noteEditorChooseDeck => 'Choose deck';
 
   @override
-  String get noteEditorFilterDecks => 'Filter decks';
+  String get noteEditorFilterDecks => 'Tìm kiếm bộ thẻ';
 
   @override
   String get noteEditorDeckLoadError => 'Decks could not be loaded.';
@@ -2172,15 +2172,16 @@ class AppLocalizationsVi extends AppLocalizations {
       'Unable to add. Either you have not added any occlusions, or the first field is empty.';
 
   @override
-  String get noteEditorMissingCloze => 'A cloze deletion is required.';
+  String get noteEditorMissingCloze =>
+      'You have a cloze note type but have not made any cloze deletions.';
 
   @override
   String get noteEditorNoteTypeNotCloze =>
-      'Cloze deletions require a Cloze note type.';
+      'Đánh dấu Cloze sẽ chỉ hoạt động trên loại ghi chú Cloze';
 
   @override
   String get noteEditorFieldNotCloze =>
-      'Cloze deletions must be in a Cloze field.';
+      'Cloze deletion can only be used in fields which use the \'cloze:\' filter. This is typically the first field.';
 
   @override
   String noteEditorAddedCards(int count) {
@@ -2685,4 +2686,16 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get deckOptionsNewIntervalDescription =>
       'The multiplier applied to a review interval when answering `Again`.';
+
+  @override
+  String get noteEditorSave => 'Lưu';
+
+  @override
+  String get noteEditorCancel => 'Huỷ';
+
+  @override
+  String get noteEditorAdd => 'Thêm';
+
+  @override
+  String get noteEditorDone => 'Xác nhận';
 }

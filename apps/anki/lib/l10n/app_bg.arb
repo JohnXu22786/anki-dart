@@ -16,5 +16,18 @@
   "reviewerTimeboxTitle": "Лимит на време е достигнат",
   "reviewerTimeboxContinue": "Продължи",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} карта изучена за {duration}} other{{reps} карти изучени за {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} минута} other{{minutes} минути}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} минута} other{{minutes} минути}}",
+  "noteEditorTitle": "Промяна на бележка",
+  "noteEditorAddTitle": "Добави бележка",
+  "noteEditorSaving": "Записване на бележка",
+  "noteEditorSaved": "Запазена бележка",
+  "noteEditorTags": "Таговете",
+  "noteEditorEditTags": "Редакция на етикети",
+  "noteEditorAddTag": "Нов етикет",
+  "noteEditorFilterTags": "Филтър на етикети",
+  "noteEditorFilterDecks": "Потърси тесте",
+  "noteEditorSave": "Запис",
+  "noteEditorCancel": "Отказ",
+  "noteEditorDone": "Потвърждаване",
+  "noteEditorNoteTypeNotCloze": "Задача с пропуските работи само в тип на бележка с пропуските"
 }

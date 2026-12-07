@@ -15,6 +15,90 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('Note Editor copy renders in Latin, RTL, and CJK locales', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    for (final locale in [
+      const Locale('fr'),
+      const Locale('ar'),
+      const Locale('zh', 'TW'),
+    ]) {
+      final strings = await AppLocalizations.delegate.load(locale);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: NoteEditorScreen.newNote(
+              newNotePort: _FakeNewNoteEditorPort(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(strings.noteEditorAddTitle), findsOneWidget);
+      expect(find.text(strings.noteEditorNoteType), findsOneWidget);
+      expect(find.text(strings.noteEditorDeck), findsOneWidget);
+      expect(find.text(strings.noteEditorTags), findsOneWidget);
+      expect(find.text(strings.noteEditorEditTags), findsWidgets);
+      await tester.tap(find.byKey(const Key('note-editor-tags')));
+      await tester.pumpAndSettle();
+      expect(find.text(strings.noteEditorFilterTags), findsOneWidget);
+      expect(find.text(strings.noteEditorDone), findsOneWidget);
+      await tester.tap(find.text(strings.noteEditorDone));
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('Android XML punctuation renders without resource escapes', (
+    tester,
+  ) async {
+    for (final locale in [
+      const Locale('af'),
+      const Locale('ca'),
+      const Locale('he'),
+      const Locale('pl'),
+      const Locale('pt', 'BR'),
+    ]) {
+      final strings = await AppLocalizations.delegate.load(locale);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: Colors.blue,
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => Directionality(
+            textDirection: TextDirection.ltr,
+            child: Column(
+              children: [
+                Text(strings.noteEditorSaving),
+                Text(strings.noteEditorNoteTypeNotCloze),
+                Text(strings.noteEditorAddTag),
+                Text(strings.noteEditorMissingCloze),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(strings.noteEditorSaving), findsOneWidget);
+      expect(find.text(strings.noteEditorNoteTypeNotCloze), findsOneWidget);
+      expect(find.text(strings.noteEditorAddTag), findsOneWidget);
+      expect(find.text(strings.noteEditorMissingCloze), findsOneWidget);
+      expect(strings.noteEditorSaving, isNot(contains(r"\'")));
+      expect(strings.noteEditorNoteTypeNotCloze, isNot(contains(r'\"')));
+      expect(strings.noteEditorAddTag, isNot(contains(r"\'")));
+      expect(strings.noteEditorMissingCloze, isNot(contains('Proceed?')));
+    }
+  });
+
   testWidgets('new note loads the selected type, deck, empty fields and tags', (
     tester,
   ) async {
@@ -91,7 +175,7 @@ void main() {
       await tester.tap(find.byKey(const Key('note-editor-tags')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('tag-select-Science::Chemistry')));
-      await tester.tap(find.text('Done'));
+      await tester.tap(find.text('Confirm'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('note-editor-select-note-type')));
       await tester.pumpAndSettle();
@@ -154,7 +238,7 @@ void main() {
     await tester.tap(find.byKey(const Key('note-editor-tags')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('tag-select-Science::Chemistry')));
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('note-editor-select-deck')));
     await tester.pumpAndSettle();
@@ -259,7 +343,7 @@ void main() {
     await tester.tap(find.byKey(const Key('note-editor-tags')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('tag-select-Science::Chemistry')));
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
     port.validation = const NoteFieldsCheckSuccess(); // NORMAL or DUPLICATE.
     await _scrollToEditorSave(tester);
@@ -544,7 +628,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('new-tag-name')), 'New::Child');
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
 
     expect(find.text('Science::Chemistry'), findsOneWidget);
@@ -601,7 +685,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('note-editor-tags')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('note-editor-save')));
     await tester.pumpAndSettle();

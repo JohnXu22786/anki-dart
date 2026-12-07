@@ -235,6 +235,36 @@ coverage only, not a full app translation catalog. Exact source resource hashes 
 GPL-3.0-or-later; this app's localization resources retain the app's existing
 license. Root `COPYING` is unchanged.
 
+## Note Editor source localization coverage
+
+The Note Editor's own titles, tag controls, deck search, Save/Cancel/Add/Confirm
+actions, and saving/saved status use source-matched AnkiDroid 2.25.3 resource
+strings. Mappings and per-locale extracted values are checked in at
+`test/data/note_editor_localization_manifest.json`; each copied Android value
+records its exact `values-*` resource path and that file's SHA-256. The pinned
+AnkiDroid source commit is `d9bf072f814a0c37d30a694192593b31ff2df875`; mapped
+resource files are `01-core.xml`, `02-strings.xml`, `03-dialogs.xml`, and
+`07-cardbrowser.xml`.
+
+Locale qualifiers preserve source distinctions: `id` uses `values-ind`, `he`
+uses `values-iw`, Filipino `fil` uses `values-fil` while Tagalog `tl` uses
+`values-tgl`, and Spanish, Portuguese, and Chinese region variants use their
+matching Android qualifiers. The generic Chinese locale only uses generic
+source resources. The Note Editor validation call site also uses Anki Core's
+`ftl/core/adding.ftl` and `ftl/core/notetypes.ftl` messages, pinned to
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. The manifest records those source
+IDs and SHA-256 hashes. That pinned checkout contains only English FTL
+resources, so those validation messages use English for all locales. The
+missing-cloze validation drops the source question "Proceed?" because the
+current editor maps that result to a blocking failure and has no confirmation
+action. Where an Android locale resource inherits English or
+the Note Editor copy has no corresponding pinned source resource, the app keeps
+its English fallback. The manifest enumerates every Note Editor string and
+documents those gaps; it does not use another language's translation as a
+substitute. AnkiDroid translations are GPL-3.0-or-later and Anki Core source is
+AGPL-3.0-or-later; this app's ARBs retain their existing license. No upstream
+implementation code was copied.
+
 
 ## Reviewer voice localization
 

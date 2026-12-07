@@ -18,5 +18,17 @@
   "reviewerTimeboxTitle": "ടൈംബോക്സ് എത്തി",
   "reviewerTimeboxContinue": "തുടരുക",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} കാർഡ്{duration} ൽ പഠിച്ചു} other{{reps} കാർഡുകൾ {duration} ൽ പഠിച്ചു}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} മിനിറ്റ്} other{{minutes} മിനിറ്റുകൾ}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} മിനിറ്റ്} other{{minutes} മിനിറ്റുകൾ}}",
+  "noteEditorTitle": "കുറിപ്പ് എഡിറ്റുചെയ്യുക",
+  "noteEditorAddTitle": "കുറിപ്പ് ചേർക്കുക",
+  "noteEditorSaving": "കുറിപ്പ് സംരക്ഷിക്കുന്നു",
+  "noteEditorTags": "ടാഗുകൾ",
+  "noteEditorEditTags": "ടാഗുകൾ എഡിറ്റുചെയ്യുക",
+  "noteEditorAddTag": "ടാഗ് ചേർക്കുക",
+  "noteEditorFilterTags": "ടാഗുകൾ ഫിൽട്ടർ ചെയ്യുക",
+  "noteEditorFilterDecks": "തിരയൽ ഡെക്കുകൾ",
+  "noteEditorSave": "രക്ഷിക്കും",
+  "noteEditorCancel": "റദ്ദാക്കുക",
+  "noteEditorDone": "സ്ഥിരീകരിക്കുക",
+  "noteEditorNoteTypeNotCloze": "ക്ലോസ് ഇല്ലാതാക്കലുകൾ ഒരു ക്ലോസ് കുറിപ്പ് തരത്തിൽ മാത്രമേ പ്രവർത്തിക്കൂ"
 }

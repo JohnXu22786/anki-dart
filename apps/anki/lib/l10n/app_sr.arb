@@ -14,5 +14,13 @@
   "reviewerTimeboxTitle": "Timebox reached",
   "reviewerTimeboxContinue": "Настави",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} карта проучена у {duration}} few{{reps} карата проучено у {duration}} other{{reps} cards studied in {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} few{{minutes} minutes} other{{minutes} minutes}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} few{{minutes} minutes} other{{minutes} minutes}}",
+  "noteEditorTitle": "Уреди белешку",
+  "noteEditorAddTitle": "Додај белешку",
+  "noteEditorSaving": "Сачуване белешке",
+  "noteEditorTags": "Ознаке",
+  "noteEditorEditTags": "Уреди ознаке",
+  "noteEditorAddTag": "Додај ознаку",
+  "noteEditorFilterTags": "Филтрирај ознаке",
+  "noteEditorCancel": "Откажи"
 }

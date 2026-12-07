@@ -18,5 +18,17 @@
   "reviewerTimeboxTitle": "Lìmite de tempus barigadu",
   "reviewerTimeboxContinue": "Sighi",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} carta istudiada in {duration}} other{{reps} cartas istudiadas in {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minutu} other{{minutes} minutos}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minutu} other{{minutes} minutos}}",
+  "noteEditorTitle": "Modìfica sa nota",
+  "noteEditorAddTitle": "Annanghe una nota",
+  "noteEditorSaving": "Sarvende sa nota",
+  "noteEditorTags": "Etichetas",
+  "noteEditorEditTags": "Modìfica sas etichetas",
+  "noteEditorAddTag": "Annanghe un'eticheta",
+  "noteEditorFilterTags": "Filtra sas etichetas",
+  "noteEditorFilterDecks": "Chirca matzos",
+  "noteEditorSave": "Sarva",
+  "noteEditorCancel": "Annulla",
+  "noteEditorDone": "Cunfirma",
+  "noteEditorNoteTypeNotCloze": "Sos iscantzellamentos partziales de paràulas ant a funtzionare petzi in sas castas de notas de omissione de paràulas"
 }

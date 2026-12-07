@@ -19,5 +19,20 @@
   "reviewerTimeboxTitle": "Zaman sınırına ulaşıldı",
   "reviewerTimeboxContinue": "Devam Et",
   "reviewerTimeboxBody": "{reps, plural, one{{duration} {reps} kart çalışıldı} other{{duration} {reps} kart çalışıldı}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} dakikada} other{{minutes} dakikada}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} dakikada} other{{minutes} dakikada}}",
+  "noteEditorTitle": "Notu düzenle",
+  "noteEditorAddTitle": "Not ekle",
+  "noteEditorSaving": "Not kaydediliyor",
+  "noteEditorSaved": "Not kaydedildi",
+  "noteEditorTags": "Etiketler",
+  "noteEditorEditTags": "Etiketleri düzenle",
+  "noteEditorAddTag": "Etiket ekle",
+  "noteEditorDuplicateTag": "Etiket hâlihazırda var",
+  "noteEditorFilterTags": "Etiket filtrele",
+  "noteEditorFilterDecks": "Deste ara",
+  "noteEditorSave": "Kaydet",
+  "noteEditorCancel": "İptal",
+  "noteEditorAdd": "Ekle",
+  "noteEditorDone": "Onayla",
+  "noteEditorNoteTypeNotCloze": "Boşluk doldurma sadece Boşluklu not türünde çalışır"
 }

@@ -18,5 +18,20 @@
   "reviewerTimeboxTitle": "Časové omezení dosaženo",
   "reviewerTimeboxContinue": "Pokračovat",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} karta studována za {duration}} few{{reps} karty studovány za {duration}} many{{reps} karty studováno za {duration}} other{{reps} karet studováno za {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuta} few{{minutes} minuty} many{{minutes} minuty} other{{minutes} minut}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuta} few{{minutes} minuty} many{{minutes} minuty} other{{minutes} minut}}",
+  "noteEditorTitle": "Upravit poznámku",
+  "noteEditorAddTitle": "Přidat poznámku",
+  "noteEditorSaving": "Ukládání poznámky",
+  "noteEditorSaved": "Poznámka uložena",
+  "noteEditorTags": "Štítky",
+  "noteEditorEditTags": "Upravit štítky",
+  "noteEditorAddTag": "Přidat štítek",
+  "noteEditorDuplicateTag": "Štítek již existuje",
+  "noteEditorFilterTags": "Filtrovat štítky",
+  "noteEditorFilterDecks": "Hledat balíčky",
+  "noteEditorSave": "Uložit",
+  "noteEditorCancel": "Zrušit",
+  "noteEditorAdd": "Přidat",
+  "noteEditorDone": "Potvrdit",
+  "noteEditorNoteTypeNotCloze": "Doplňovačky budou fungovat pouze na typu poznámky Doplňovačka"
 }

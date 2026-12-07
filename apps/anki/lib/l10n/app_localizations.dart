@@ -2689,6 +2689,12 @@ abstract class AppLocalizations {
   /// **'Unmute video'**
   String get reviewerVideoUnmute;
 
+  /// No description provided for @reviewerVideoUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Video unavailable'**
+  String get reviewerVideoUnavailable;
+
   /// No description provided for @reviewerAgain.
   ///
   /// In en, this message translates to:

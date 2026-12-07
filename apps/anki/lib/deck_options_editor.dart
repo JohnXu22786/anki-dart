@@ -3662,11 +3662,12 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                       readOnly: true,
                       keyboardType: TextInputType.datetime,
                       decoration: InputDecoration(
-                        labelText: 'Ignore cards reviewed before',
-                        helperText: 'If set, cards reviewed before the provided date will be ignored when optimizing FSRS parameters. This can be useful if you imported someone else\'s scheduling data, or have changed the way you use the answer buttons.',
-                        hintText: 'YYYY-MM-DD',
+                        labelText: strings.deckOptionsIgnoreBeforeDate,
+                        helperText:
+                            strings.deckOptionsIgnoreBeforeDateDescription,
+                        hintText: strings.deckOptionsIgnoreBeforeDateHint,
                         suffixIcon: IconButton(
-                          tooltip: 'Clear date',
+                          tooltip: strings.deckOptionsClearIgnoreBeforeDate,
                           icon: const Icon(Icons.clear),
                           onPressed: _saving || _optimizing
                               ? null

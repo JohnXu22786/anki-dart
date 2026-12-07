@@ -671,6 +671,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deckOptionsFsrsDesiredRetention => 'Desired retention';
 
   @override
+  String get deckOptionsIgnoreBeforeDate => 'Ignore cards reviewed before';
+
+  @override
+  String get deckOptionsIgnoreBeforeDateDescription =>
+      'If set, cards reviewed before the provided date will be ignored when optimizing FSRS parameters. This can be useful if you imported someone else\'s scheduling data, or have changed the way you use the answer buttons.';
+
+  @override
+  String get deckOptionsIgnoreBeforeDateHint => 'YYYY-MM-DD';
+
+  @override
+  String get deckOptionsClearIgnoreBeforeDate => 'Clear date';
+
+  @override
   String get deckOptionsFsrsRescheduleOnChange => 'Reschedule cards on change';
 
   @override

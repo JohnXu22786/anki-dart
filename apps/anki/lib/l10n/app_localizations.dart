@@ -78,6 +78,7 @@ import 'app_localizations_ta.dart';
 import 'app_localizations_te.dart';
 import 'app_localizations_th.dart';
 import 'app_localizations_ti.dart';
+import 'app_localizations_tl.dart';
 import 'app_localizations_tr.dart';
 import 'app_localizations_tt.dart';
 import 'app_localizations_ug.dart';
@@ -247,6 +248,7 @@ abstract class AppLocalizations {
     Locale('te'),
     Locale('th'),
     Locale('ti'),
+    Locale('tl'),
     Locale('tr'),
     Locale('tt'),
     Locale('ug'),
@@ -4979,6 +4981,7 @@ class _AppLocalizationsDelegate
     'te',
     'th',
     'ti',
+    'tl',
     'tr',
     'tt',
     'ug',
@@ -5170,6 +5173,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
       return AppLocalizationsTh();
     case 'ti':
       return AppLocalizationsTi();
+    case 'tl':
+      return AppLocalizationsTl();
     case 'tr':
       return AppLocalizationsTr();
     case 'tt':

@@ -222,8 +222,9 @@ message mappings: `search_decks` → `searchDecks`, `menu_add` → `add`,
 `AnkiDroid/src/main/res/values*/01-core.xml`, `02-strings.xml`, and
 `03-dialogs.xml` at commit `d9bf072f814a0c37d30a694192593b31ff2df875`.
 The Flutter locale IDs retain source language and region distinctions where
-provided (including Spanish, Portuguese, and Chinese variants); Android aliases
-are normalized to Flutter IDs (`ind` → `id`, `heb` → `he`, and `tgl` → `fil`).
+provided (including Spanish, Portuguese, and Chinese variants); Android locale IDs are mapped to Flutter IDs (`ind` → `id`; Hebrew `heb`/`iw`
+→ `he`). Filipino (`fil`) and Tagalog (`tgl`) source catalogs remain separate
+Flutter locales (`values-tgl` uses the BCP 47 `tl` code).
 Missing source translations are omitted from the locale ARBs and resolve through
 Flutter's English fallback. Framework widgets use English labels if Flutter has no
 framework locale for the selected source locale. This is Deck Picker string

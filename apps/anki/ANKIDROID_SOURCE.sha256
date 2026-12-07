@@ -377,3 +377,5 @@ e13d149c98505a9b031ba6c298d1a4c52ca7d8dffc782fcf2a037faeb7df6c05  AnkiDroid/src/
 ee67e906f3c47802e9c2dea0c7878651053a028e607eea123527fd9ca39f36de  AnkiDroid/src/main/res/values/01-core.xml
 c5aee972f67614a4eb9d6b652897e86b7b4b0baa24b0e5f70777595a029a65af  AnkiDroid/src/main/res/values/02-strings.xml
 361ecc348e40ca6a53560781367ac7a4d0dd2d57f55f50479af06d9aa24d5ed2  AnkiDroid/src/main/res/values/03-dialogs.xml
+f934239104dded04b6d1c1c54f7124276c3e9d976f85114f50aa85a551bc6c25  AnkiDroid/src/main/res/values-tgl/01-core.xml
+deda1568977153d1ce69e4cca8d711e8d1fe0eaecbce2a760525155cd38002f7  AnkiDroid/src/main/res/values-tgl/03-dialogs.xml

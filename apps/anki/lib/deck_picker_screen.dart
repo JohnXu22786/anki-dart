@@ -966,7 +966,12 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       final content = _reviewerRestoreError != null
           ? Scaffold(
               appBar: AppBar(
-                leading: BackButton(onPressed: _closeReviewer),
+                leading: MergeSemantics(
+                  child: Semantics(
+                    label: s.backToDecks,
+                    child: BackButton(onPressed: _closeReviewer),
+                  ),
+                ),
                 title: Text(s.reviewerTitle),
               ),
               body: Center(

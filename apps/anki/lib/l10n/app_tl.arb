@@ -2,5 +2,15 @@
   "@@locale": "tl",
   "createFilteredDeck": "Gumawa ng salang deck",
   "deckPickerAdd": "Idagdag",
-  "deckPickerCancel": "Kansel"
+  "deckPickerCancel": "Kansel",
+  "reviewerTitle": "Pagaralan",
+  "reviewerShowAnswer": "Ipakita ang sagot",
+  "reviewerAgain": "Ulitin",
+  "reviewerHard": "Mahirap",
+  "reviewerGood": "Magaling",
+  "reviewerEasy": "Madali",
+  "reviewerTimeboxTitle": "Timebox reached",
+  "reviewerTimeboxContinue": "Magpatuloy",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} napagaralang baraha sa {duration}} other{{reps} napagaralang mga baraha sa {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}"
 }

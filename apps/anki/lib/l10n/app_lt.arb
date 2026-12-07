@@ -8,5 +8,15 @@
   "deckPickerOk": "Gerai",
   "reviewerRecordVoice": "Įrašas",
   "reviewerStopVoiceRecording": "Sustabdyti",
-  "reviewerReplayVoice": "Paleisti"
+  "reviewerReplayVoice": "Paleisti",
+  "reviewerTitle": "Mokytis",
+  "reviewerShowAnswer": "Rodyti atsakymą",
+  "reviewerAgain": "Pakartoti",
+  "reviewerHard": "Sunku",
+  "reviewerGood": "Lengva",
+  "reviewerEasy": "L. lengva",
+  "reviewerTimeboxTitle": "Pasiektas tvarkaraštis",
+  "reviewerTimeboxContinue": "Tęsti",
+  "reviewerTimeboxBody": "{reps, plural, one{Per {duration} išmokote {reps} kortelę} few{Per {duration} išmokote {reps} korteles} many{Per {duration} išmokote {reps} kortelių} other{Per {duration} išmokote {reps} kort.}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minutę} few{{minutes} minutes} many{{minutes} minučių} other{{minutes} min.}}"
 }

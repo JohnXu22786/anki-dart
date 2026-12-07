@@ -1306,7 +1306,7 @@ void main() {
     expect(find.text('Answer 51'), findsOneWidget);
     expect(find.text('Question 52'), findsNothing);
     expect(find.text('Timebox reached'), findsOneWidget);
-    expect(find.text('You have studied 4 cards in 2 minutes.'), findsOneWidget);
+    expect(find.text('4 cards studied in 2 minutes'), findsOneWidget);
     expect(find.text('Continue'), findsOneWidget);
     expect(find.text('Finish'), findsOneWidget);
 

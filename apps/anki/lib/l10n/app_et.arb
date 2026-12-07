@@ -7,5 +7,15 @@
   "deckPickerCancel": "Loobu",
   "reviewerRecordVoice": "Salvesta",
   "reviewerStopVoiceRecording": "Peata",
-  "reviewerReplayVoice": "Esita"
+  "reviewerReplayVoice": "Esita",
+  "reviewerTitle": "Õpi",
+  "reviewerShowAnswer": "Kuva vastus",
+  "reviewerAgain": "Uuesti",
+  "reviewerHard": "Raske",
+  "reviewerGood": "Hea",
+  "reviewerEasy": "Lihtne",
+  "reviewerTimeboxTitle": "Timebox reached",
+  "reviewerTimeboxContinue": "Jätka",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} card studied in {duration}} other{{reps} cards studied in {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minut} other{{minutes} minutit}}"
 }

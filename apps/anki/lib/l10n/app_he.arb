@@ -8,5 +8,15 @@
   "deckPickerOk": "אישור",
   "reviewerRecordVoice": "הקלטה",
   "reviewerStopVoiceRecording": "עצור",
-  "reviewerReplayVoice": "השמע"
+  "reviewerReplayVoice": "השמע",
+  "reviewerTitle": "לימוד",
+  "reviewerShowAnswer": "הצגת תשובה",
+  "reviewerAgain": "שוב",
+  "reviewerHard": "קשה",
+  "reviewerGood": "טוב",
+  "reviewerEasy": "קל",
+  "reviewerTimeboxTitle": "קופסת הזמן הגיעה",
+  "reviewerTimeboxContinue": "המשך",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} כרטסיה נלמדו ב{duration}} two{{reps} כרטסיות נלמדו ב{duration}} other{{reps} כרטסיות נלמדו ב{duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{דקה אחת} two{{minutes} דקות} other{{minutes} דקות}}"
 }

@@ -5,5 +5,15 @@
   "deckPickerAdd": "Legg til",
   "deckPickerCancel": "Avbryt",
   "reviewerStopVoiceRecording": "Stopp",
-  "reviewerReplayVoice": "Spel av"
+  "reviewerReplayVoice": "Spel av",
+  "reviewerTitle": "Gransk",
+  "reviewerShowAnswer": "Vis svaret",
+  "reviewerAgain": "Igjen",
+  "reviewerHard": "Tungt",
+  "reviewerGood": "Greitt",
+  "reviewerEasy": "Lett",
+  "reviewerTimeboxTitle": "Timebox reached",
+  "reviewerTimeboxContinue": "Fortsett",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} kort studert i {duration}} other{{reps} kort studert i {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minutt} other{{minutes} minutter}}"
 }

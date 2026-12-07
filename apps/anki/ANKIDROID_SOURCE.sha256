@@ -487,3 +487,35 @@ ccc09ebc6e7b3e37ab60465cfe2592e3b512673001ed39a06f02ca9304fb1a1d  AnkiDroid/src/
 9dc604f6e384b85babc7c72ae17a2210f86c42700d7b8352924c726d9c4b3b2a  AnkiDroid/src/main/res/values-zh-rCN/03-dialogs.xml
 a98646fb21ee7ea698e1fbeb5a333680941652dd14ee9cdbd57d56315d2adeb6  AnkiDroid/src/main/res/values-zh-rTW/01-core.xml
 ced2546b51caeb151e467b3eacd316b1f0a5326aa04c8f359ddf53db16986659  AnkiDroid/src/main/res/values-zh-rTW/02-strings.xml
+
+# AnkiDroid 2.25.3 Reviewer study controls localization, d9bf072f814a0c37d30a694192593b31ff2df875
+9d94196678ea7e4f5f97e6f02579bf8262798818beffef7f8bbebe2e9846a690  AnkiDroid/src/main/res/values-ky/02-strings.xml
+3bc166746d37326f8853c4b388a68164f1e314ebfb1e7eab3856e8d6fed15cc4  AnkiDroid/src/main/res/values-ky/03-dialogs.xml
+9d94196678ea7e4f5f97e6f02579bf8262798818beffef7f8bbebe2e9846a690  AnkiDroid/src/main/res/values-kk/02-strings.xml
+579c980e3fb6a09d5c17d21d4e2309f80854011c3f666bfa03b352b2eef20973  AnkiDroid/src/main/res/values-kk/03-dialogs.xml
+d180e10bbebfa2212ab6be62c4aca4dacf304219b7abe531632bcd9f6bbfb14d  AnkiDroid/src/main/res/values-fy/02-strings.xml
+f947ced97b02a3a8085b7bf726bbbc4d0cfe44368a190c52b8ed669c6cb8a21b  AnkiDroid/src/main/res/values-eu/02-strings.xml
+31ea26b4a34b493903780a12fd2e4ff3bcaff559d520317346068cbe98462086  AnkiDroid/src/main/res/values-ckb/02-strings.xml
+13ae49fecf5420e0c9ae6a652482fd133851f0f4b457b20aee4986a1c790d6ec  AnkiDroid/src/main/res/values-hy/02-strings.xml
+ea9ad5f223a8f665ee8d089590ea0b3373a670c24f010c2ad1e8cdb4ed9c43e9  AnkiDroid/src/main/res/values-my/02-strings.xml
+aab54245301e1b65545f5a8c1d00e224e77c44dfed20c50287b4496e1fc5e947  AnkiDroid/src/main/res/values-my/03-dialogs.xml
+9d94196678ea7e4f5f97e6f02579bf8262798818beffef7f8bbebe2e9846a690  AnkiDroid/src/main/res/values-ti/02-strings.xml
+d3402e14ae8cd6e73caedaa971876c4ee33f4d9a8db0b8eed695823f9cca8b08  AnkiDroid/src/main/res/values-ti/03-dialogs.xml
+af346f5984c94a2cc06b217a70d4dcb164e8adc76aba17943702b8bb6d51f0ac  AnkiDroid/src/main/res/values-iw/03-dialogs.xml
+3e189e1555418b60c78d8708f38fba85fcff6b85f80a614947d485415dc0f7ba  AnkiDroid/src/main/res/values-mn/02-strings.xml
+d3402e14ae8cd6e73caedaa971876c4ee33f4d9a8db0b8eed695823f9cca8b08  AnkiDroid/src/main/res/values-mn/03-dialogs.xml
+9d94196678ea7e4f5f97e6f02579bf8262798818beffef7f8bbebe2e9846a690  AnkiDroid/src/main/res/values-am/02-strings.xml
+7ae03e2418474934f93d379ade74954ede143fb6449c1a30cdc9f46b95784a0a  AnkiDroid/src/main/res/values-am/03-dialogs.xml
+26355495eccdb4df92e1353a8d6fadcbb25a19531a6447225f71918b373f2ba2  AnkiDroid/src/main/res/values-ga/02-strings.xml
+8c696ba6c06eb7547d21c2918f16792708051d5a0cb4f820c248b8c65368f0f8  AnkiDroid/src/main/res/values-ga/03-dialogs.xml
+bc730c4a6483434313c91221469a474f6bd7c461347c15b8a15f0da1fdb3135a  AnkiDroid/src/main/res/values-sr/02-strings.xml
+c99a5eafc2eb80126cc3a39a502488e387e14b0f146a6107fcccd01f925049a9  AnkiDroid/src/main/res/values-sl/02-strings.xml
+056a00855a3d6abdac804af25f8e743e2c03abca52d0d9366b6b311abed92a27  AnkiDroid/src/main/res/values-mk/02-strings.xml
+852eebe3c16fb9eeb27962d33a9cadf99a51063fee2b0435d9f53ab49a358921  AnkiDroid/src/main/res/values-sq/02-strings.xml
+b68bbc53e76d9c958c3eaad5a6870e9e7e42ed8c234f345fc289a5d324f18776  AnkiDroid/src/main/res/values-th/02-strings.xml
+a3198f439b0ab9cd1b76d915139c0ee20342ac0888cc8d7ebfc8baf0943b8edb  AnkiDroid/src/main/res/values-th/03-dialogs.xml
+eb6ba1ddd746b0cc059ab5ad2f9ed52ab6c50de1421004532e6bfa84e82bcf61  AnkiDroid/src/main/res/values-no/02-strings.xml
+7cf30c2b2f979a844f49fb62f2c38ad8fecd52bd85551ccde37702001bb61c90  AnkiDroid/src/main/res/values-ku/02-strings.xml
+1b898594a1c8d108354ac187a3594c554a848fb714475918ba7b73c00587041c  AnkiDroid/src/main/res/values-ro/02-strings.xml
+a740dd0d2a2b3efa446206e8aea3875f3b60c0c683263caf84bf8b239caf06c8  AnkiDroid/src/main/res/values-az/02-strings.xml
+5c1d6cd8bff0560603389ceabf9a848313d19363a46e4326d0f801752b113d79  AnkiDroid/src/main/res/values-tgl/02-strings.xml

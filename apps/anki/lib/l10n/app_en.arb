@@ -706,7 +706,8 @@
   "browserLoadFailed": "Could not load cards",
   "browserActionFailed": "The browser action could not be completed",
   "browserPreviewTitle": "Card Preview",
-  "reviewerTitle": "Review",
+  "reviewerTitle": "Study",
+  "@reviewerTitle": { "description": "AnkiDroid 2.25.3 studyoptions_start from 01-core.xml; its comment identifies it as the Reviewer activity title and launch button." },
   "reviewerAutoAdvance": "Auto advance",
   "reviewerAutoAdvanceActivated": "Auto advance activated",
   "reviewerAutoAdvanceDeactivated": "Auto advance deactivated",
@@ -721,6 +722,7 @@
     }
   },
   "reviewerShowAnswer": "Show answer",
+  "@reviewerShowAnswer": { "description": "AnkiDroid 2.25.3 show_answer from 01-core.xml." },
   "reviewerReplayAudio": "Replay audio",
   "reviewerRecordVoice": "Record voice answer",
   "reviewerStopVoiceRecording": "Stop voice recording",
@@ -739,23 +741,34 @@
   "reviewerVideoUnmute": "Unmute video",
   "reviewerVideoUnavailable": "Video unavailable",
   "reviewerAgain": "Again",
+  "@reviewerAgain": { "description": "AnkiDroid 2.25.3 ease_button_again from 01-core.xml." },
   "reviewerHard": "Hard",
+  "@reviewerHard": { "description": "AnkiDroid 2.25.3 ease_button_hard from 01-core.xml." },
   "reviewerGood": "Good",
+  "@reviewerGood": { "description": "AnkiDroid 2.25.3 ease_button_good from 01-core.xml." },
   "reviewerEasy": "Easy",
+  "@reviewerEasy": { "description": "AnkiDroid 2.25.3 ease_button_easy from 01-core.xml." },
   "reviewerNoCards": "No cards are available to study in this deck.",
   "reviewerActionFailed": "The review action could not be completed.",
   "reviewerTimeboxTitle": "Timebox reached",
-  "reviewerTimeboxBody": "You have studied {reps} cards in {minutes} {minuteUnit}.",
+  "@reviewerTimeboxTitle": { "description": "AnkiDroid 2.25.3 timebox_reached_title from 02-strings.xml." },
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} card studied in {duration}} other{{reps} cards studied in {duration}}}",
   "@reviewerTimeboxBody": {
+    "description": "AnkiDroid 2.25.3 timebox_reached plural from 02-strings.xml. duration is the localized in_minutes plural.",
     "placeholders": {
       "reps": { "type": "int" },
-      "minutes": { "type": "int" },
-      "minuteUnit": { "type": "String" }
+      "duration": { "type": "String" }
     }
   },
-  "reviewerTimeboxMinute": "minute",
-  "reviewerTimeboxMinutes": "minutes",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}",
+  "@reviewerTimeboxDuration": {
+    "description": "AnkiDroid 2.25.3 in_minutes plural from 02-strings.xml.",
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
   "reviewerTimeboxContinue": "Continue",
+  "@reviewerTimeboxContinue": { "description": "AnkiDroid 2.25.3 dialog_continue from 03-dialogs.xml, used as the Timebox continue action." },
   "reviewerTimeboxFinish": "Finish",
   "backToDecks": "Back to decks",
   "back": "Back",

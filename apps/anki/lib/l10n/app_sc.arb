@@ -8,5 +8,15 @@
   "deckPickerOk": "AB",
   "reviewerRecordVoice": "Registra",
   "reviewerStopVoiceRecording": "Firma",
-  "reviewerReplayVoice": "Riprodui"
+  "reviewerReplayVoice": "Riprodui",
+  "reviewerTitle": "Istùdia",
+  "reviewerShowAnswer": "Ammustra sa risposta",
+  "reviewerAgain": "Torra",
+  "reviewerHard": "Difìtzile",
+  "reviewerGood": "Bonu",
+  "reviewerEasy": "Fàtzile",
+  "reviewerTimeboxTitle": "Lìmite de tempus barigadu",
+  "reviewerTimeboxContinue": "Sighi",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} carta istudiada in {duration}} other{{reps} cartas istudiadas in {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minutu} other{{minutes} minutos}}"
 }

@@ -4,5 +4,15 @@
   "createSubdeck": "Креирај подсет",
   "deckPickerAdd": "Додај",
   "deckPickerCancel": "Откажи",
-  "deckPickerOk": "У реду"
+  "deckPickerOk": "У реду",
+  "reviewerTitle": "Започни учење",
+  "reviewerShowAnswer": "Прикажи одговор",
+  "reviewerAgain": "Поново",
+  "reviewerHard": "Тешко",
+  "reviewerGood": "Добро",
+  "reviewerEasy": "Лако",
+  "reviewerTimeboxTitle": "Timebox reached",
+  "reviewerTimeboxContinue": "Настави",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} карта проучена у {duration}} few{{reps} карата проучено у {duration}} other{{reps} cards studied in {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} few{{minutes} minutes} other{{minutes} minutes}}"
 }

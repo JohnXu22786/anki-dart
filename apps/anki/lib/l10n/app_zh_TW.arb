@@ -8,5 +8,15 @@
   "deckPickerOk": "確定",
   "reviewerRecordVoice": "錄製",
   "reviewerStopVoiceRecording": "停止",
-  "reviewerReplayVoice": "播放"
+  "reviewerReplayVoice": "播放",
+  "reviewerTitle": "開始學習",
+  "reviewerShowAnswer": "顯示答案",
+  "reviewerAgain": "再次",
+  "reviewerHard": "難",
+  "reviewerGood": "還行",
+  "reviewerEasy": "簡單",
+  "reviewerTimeboxTitle": "達到計時器限制！",
+  "reviewerTimeboxContinue": "繼續",
+  "reviewerTimeboxBody": "{reps, plural, other{使用 {duration} 學習共 {reps} 張卡片}}",
+  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} 分鐘}}"
 }

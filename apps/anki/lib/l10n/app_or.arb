@@ -6,5 +6,15 @@
   "deckPickerAdd": "ଯୋଡ଼ିବା",
   "deckPickerCancel": "ବାତିଲ୍ କରିବା",
   "deckPickerOk": "ଠିକ୍ ଅଛି",
-  "reviewerReplayVoice": "ଚାଳନ କରିବା"
+  "reviewerReplayVoice": "ଚାଳନ କରିବା",
+  "reviewerTitle": "ଅଧ୍ୟୟନ",
+  "reviewerShowAnswer": "ଉତ୍ତର ଦେଖାଅ",
+  "reviewerAgain": "ପୁଣି",
+  "reviewerHard": "କଠିନ",
+  "reviewerGood": "ଭଲ",
+  "reviewerEasy": "ସହଜ",
+  "reviewerTimeboxTitle": "ସମୟବାକ୍ସ ପହଞ୍ଚିଛି",
+  "reviewerTimeboxContinue": "ଜାରି ରଖନ୍ତୁ",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps}ଟିଏ ପତ୍ର {duration}‌ରେ ଅଧ୍ୟୟନ କଲେ} other{{reps}ଟି ପତ୍ର {duration}‌ରେ ଅଧ୍ୟୟନ କଲେ}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} ମିନିଟ୍} other{{minutes} ମିନିଟ୍}}"
 }

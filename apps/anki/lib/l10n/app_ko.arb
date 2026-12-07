@@ -8,5 +8,15 @@
   "deckPickerOk": "확인",
   "reviewerRecordVoice": "녹음",
   "reviewerStopVoiceRecording": "중지",
-  "reviewerReplayVoice": "재생"
+  "reviewerReplayVoice": "재생",
+  "reviewerTitle": "학습",
+  "reviewerShowAnswer": "정답 보기",
+  "reviewerAgain": "다시",
+  "reviewerHard": "어려움",
+  "reviewerGood": "알맞음",
+  "reviewerEasy": "쉬움",
+  "reviewerTimeboxTitle": "시간 상자에 도달했습니다",
+  "reviewerTimeboxContinue": "계속하기",
+  "reviewerTimeboxBody": "{reps, plural, other{{reps} 카드가 {duration}에 학습됨}}",
+  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes}분}}"
 }

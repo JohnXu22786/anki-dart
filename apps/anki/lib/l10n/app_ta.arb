@@ -8,5 +8,15 @@
   "deckPickerOk": "சரி",
   "reviewerRecordVoice": "பதிவு",
   "reviewerStopVoiceRecording": "நிறுத்து",
-  "reviewerReplayVoice": "ஓட்டுக"
+  "reviewerReplayVoice": "ஓட்டுக",
+  "reviewerTitle": "படி",
+  "reviewerShowAnswer": "பதில் காட்டவும்",
+  "reviewerAgain": "மீண்டும்",
+  "reviewerHard": "கடின",
+  "reviewerGood": "நல்ல",
+  "reviewerEasy": "எளிதாக",
+  "reviewerTimeboxTitle": "டைம்பாக்ஸை அடைந்தது",
+  "reviewerTimeboxContinue": "தொடரவும்",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} கார்டு {duration} இல் படித்தது} other{{reps} கார்டுகள் {duration} இல் ஆய்வு செய்யப்பட்டன}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} நிமிடம்} other{{minutes} நிமிடங்கள்}}"
 }

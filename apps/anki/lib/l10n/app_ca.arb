@@ -8,5 +8,15 @@
   "deckPickerOk": "D'acord",
   "reviewerRecordVoice": "Enregistra",
   "reviewerStopVoiceRecording": "Atura",
-  "reviewerReplayVoice": "Reprodueix"
+  "reviewerReplayVoice": "Reprodueix",
+  "reviewerTitle": "Estudiar",
+  "reviewerShowAnswer": "Mostra la resposta",
+  "reviewerAgain": "De nou",
+  "reviewerHard": "Difícil",
+  "reviewerGood": "Correcte",
+  "reviewerEasy": "Fàcil",
+  "reviewerTimeboxTitle": "Límit de temps assolit",
+  "reviewerTimeboxContinue": "Continuar",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} carta estudiada en {duration}} other{{reps} cartes estudiades en {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minut} other{{minutes} minuts}}"
 }

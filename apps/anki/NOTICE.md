@@ -292,3 +292,30 @@ describe temporary review voice recording and omit the separate card-audio
 feature. Other locales retain the English purpose fallback. The app's
 localization resources retain their existing app license. No upstream code was
 copied, and no recordings are stored in note fields.
+
+### Reviewer study controls localization
+
+Reviewer title, Show answer, Again/Hard/Good/Easy, and Timebox copy use the
+matching AnkiDroid 2.25.3 `studyoptions_start`, `show_answer`, `ease_button_*`,
+`timebox_reached_title`, `timebox_reached`, `in_minutes`, and
+`dialog_continue` resources. The localized resources are read from the pinned
+`values*` folders in `01-core.xml`, `02-strings.xml`, and `03-dialogs.xml`;
+their exact SHA-256 values are in `ANKIDROID_SOURCE.sha256`. Timebox card and
+minute counts use ICU plurals with the source locale's categories and preserve
+the source placeholder roles. The pinned Santali `timebox_reached` text uses
+`1$d` where its plural semantics identify the card-count placeholder; the ARB
+restores `{reps}` so the count is rendered. Bengali, Turkish, and Uzbek source
+messages redundantly repeat the minute unit when combined with `in_minutes`;
+their ICU duration branches carry the correctly inflected unit once. The
+Macedonian `other` source body repeats the same sentence, so its ARB keeps one
+copy. Resource locale aliases are
+retained only when they identify the same language (`iw`/Hebrew, `ind`/Indonesian,
+`tgl`/Tagalog). Filipino (`fil`) uses its matching `values-fil` resources;
+Tagalog (`tl`) uses the legacy `values-tgl` resources. Regional resources are
+not substituted for generic Portuguese or Chinese ARBs.
+
+No semantically exact source resource was found for the no-cards state, action
+failure, auto-advance label or feedback, question/answer timer reminders or
+timer description, or the Timebox Finish action. These values keep their
+English fallback. The translated app ARBs retain their existing app license;
+no upstream implementation code was copied.

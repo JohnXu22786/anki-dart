@@ -1,4 +1,14 @@
 {
   "@@locale": "kk",
-  "deckPickerAdd": "Қосу"
+  "deckPickerAdd": "Қосу",
+  "reviewerTitle": "Оқу",
+  "reviewerShowAnswer": "Жауапты көрсету",
+  "reviewerAgain": "Қайта",
+  "reviewerHard": "Қиын",
+  "reviewerGood": "Жақсы",
+  "reviewerEasy": "Оңай",
+  "reviewerTimeboxTitle": "Timebox reached",
+  "reviewerTimeboxContinue": "Continue",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} card studied in {duration}} other{{reps} cards studied in {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}"
 }

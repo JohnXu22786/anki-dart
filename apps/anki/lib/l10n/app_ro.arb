@@ -3,5 +3,15 @@
   "createFilteredDeck": "Crează punte filtrată",
   "createSubdeck": "Creați sub-pachet",
   "deckPickerAdd": "Adaugă",
-  "deckPickerCancel": "Anulează"
+  "deckPickerCancel": "Anulează",
+  "reviewerTitle": "Studiază Acum",
+  "reviewerShowAnswer": "Arată răspuns",
+  "reviewerAgain": "Din nou",
+  "reviewerHard": "Greu",
+  "reviewerGood": "Bine",
+  "reviewerEasy": "Ușor",
+  "reviewerTimeboxTitle": "Timebox reached",
+  "reviewerTimeboxContinue": "Continue",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} cartonaș studiat în {duration}} few{{reps} cards studied in {duration}} other{{reps} cartonașe studiate în {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minut} few{{minutes} minutes} other{{minutes} minute}}"
 }

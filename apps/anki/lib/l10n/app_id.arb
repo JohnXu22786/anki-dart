@@ -7,5 +7,15 @@
   "deckPickerCancel": "Batal",
   "reviewerRecordVoice": "Mulai rekam",
   "reviewerStopVoiceRecording": "Selesai rekam",
-  "reviewerReplayVoice": "Mainkan"
+  "reviewerReplayVoice": "Mainkan",
+  "reviewerTitle": "Belajar",
+  "reviewerShowAnswer": "Tampilkan jawaban",
+  "reviewerAgain": "Ulang",
+  "reviewerHard": "Sulit",
+  "reviewerGood": "Baik",
+  "reviewerEasy": "Mudah",
+  "reviewerTimeboxTitle": "Batas waktu telah tercapai",
+  "reviewerTimeboxContinue": "Lanjut",
+  "reviewerTimeboxBody": "{reps, plural, other{{reps} kartu dipelajari dalam {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} menit}}"
 }

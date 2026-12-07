@@ -3,5 +3,15 @@
   "createFilteredDeck": "Sortu iragazitako sorta",
   "deckPickerAdd": "Gehitu",
   "deckPickerCancel": "Utzi",
-  "deckPickerOk": "Ados"
+  "deckPickerOk": "Ados",
+  "reviewerTitle": "Ikasi",
+  "reviewerShowAnswer": "Erakutsi erantzuna",
+  "reviewerAgain": "Berriro",
+  "reviewerHard": "Zaila",
+  "reviewerGood": "Ona",
+  "reviewerEasy": "Erraza",
+  "reviewerTimeboxTitle": "Timebox reached",
+  "reviewerTimeboxContinue": "Jarraitu",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} card studied in {duration}} other{{reps} cards studied in {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}"
 }

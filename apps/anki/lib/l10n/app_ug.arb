@@ -9,5 +9,15 @@
   "reviewerRecordVoice": "خاتىرىلە",
   "reviewerStopVoiceRecording": "توختا",
   "reviewerReplayVoice": "قوي",
-  "reviewerVoicePermissionDenied": "مىكروفون ئىجازىتى رەت قىلىندى. ئەپ تەڭشىكىدە ئىجازەت بېرىڭ."
+  "reviewerVoicePermissionDenied": "مىكروفون ئىجازىتى رەت قىلىندى. ئەپ تەڭشىكىدە ئىجازەت بېرىڭ.",
+  "reviewerTitle": "ئۆگىنىش",
+  "reviewerShowAnswer": "جاۋابنى كۆرسەت",
+  "reviewerAgain": "تەكرار",
+  "reviewerHard": "تەس",
+  "reviewerGood": "ياخشى",
+  "reviewerEasy": "ئاسان",
+  "reviewerTimeboxTitle": "مۆھلەتكە يەتتى",
+  "reviewerTimeboxContinue": "داۋاملاشتۇر",
+  "reviewerTimeboxBody": "{reps, plural, one{‏‎{reps} كارتا {duration} تا ئۆگىنىلدى} other{‏‎{reps} كارتا {duration} تا ئۆگىنىلدى}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} مىنۇت} other{{minutes} مىنۇت}}"
 }

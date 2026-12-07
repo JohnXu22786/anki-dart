@@ -8,5 +8,15 @@
   "deckPickerOk": "ठीक आहे",
   "reviewerRecordVoice": "रेकॉर्ड",
   "reviewerStopVoiceRecording": "थांबा",
-  "reviewerReplayVoice": "खेळा"
+  "reviewerReplayVoice": "खेळा",
+  "reviewerTitle": "अभ्यास सुरू करा",
+  "reviewerShowAnswer": "उत्तर दाखवा",
+  "reviewerAgain": "पुन्हा",
+  "reviewerHard": "कठीण",
+  "reviewerGood": "चांगले",
+  "reviewerEasy": "सोपे",
+  "reviewerTimeboxTitle": "टाइमबॉक्स गाठला",
+  "reviewerTimeboxContinue": "सुरू",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} Madhyē abhyāsa kēlēlā kārḍa {duration}} other{{reps} Madhyē abhyāsa kēlēlā kārḍa {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} मिनिटे} other{{minutes} मिनिटे}}"
 }

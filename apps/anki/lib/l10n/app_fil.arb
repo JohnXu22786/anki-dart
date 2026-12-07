@@ -7,5 +7,15 @@
   "deckPickerCancel": "Kanselahin",
   "reviewerRecordVoice": "I-rekord",
   "reviewerStopVoiceRecording": "Ihinto",
-  "reviewerReplayVoice": "I-play"
+  "reviewerReplayVoice": "I-play",
+  "reviewerTitle": "Pag-aaral",
+  "reviewerShowAnswer": "Ipakita ang sagot",
+  "reviewerAgain": "Muli",
+  "reviewerHard": "Mahirap",
+  "reviewerGood": "Mabuti",
+  "reviewerEasy": "Madali",
+  "reviewerTimeboxTitle": "Naabot ang Timebox",
+  "reviewerTimeboxContinue": "Magpatuloy",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} ang kard na sinuri sa {duration}} other{{reps} ang kard na sinuri sa {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuto} other{{minutes} minuto}}"
 }

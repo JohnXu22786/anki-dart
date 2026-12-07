@@ -4,5 +4,15 @@
   "createSubdeck": "Krijoni nëndeck",
   "deckPickerAdd": "Shto",
   "deckPickerCancel": "Anulo",
-  "deckPickerOk": "Ne rregull"
+  "deckPickerOk": "Ne rregull",
+  "reviewerTitle": "Mësim",
+  "reviewerShowAnswer": "Trego përgjigjen",
+  "reviewerAgain": "Përsëri",
+  "reviewerHard": "Vështirë",
+  "reviewerGood": "Mirë",
+  "reviewerEasy": "Lehtë",
+  "reviewerTimeboxTitle": "Timebox reached",
+  "reviewerTimeboxContinue": "Vazhdo",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} card studied in {duration}} other{{reps} cards studied in {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}"
 }

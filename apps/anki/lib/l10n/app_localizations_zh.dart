@@ -1731,7 +1731,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get browserPreviewTitle => 'Card Preview';
 
   @override
-  String get reviewerTitle => 'Review';
+  String get reviewerTitle => 'Study';
 
   @override
   String get reviewerAutoAdvance => 'Auto advance';
@@ -1832,15 +1832,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reviewerTimeboxTitle => 'Timebox reached';
 
   @override
-  String reviewerTimeboxBody(int reps, int minutes, String minuteUnit) {
-    return 'You have studied $reps cards in $minutes $minuteUnit.';
+  String reviewerTimeboxBody(int reps, String duration) {
+    String _temp0 = intl.Intl.pluralLogic(
+      reps,
+      locale: localeName,
+      other: '$reps cards studied in $duration',
+      one: '$reps card studied in $duration',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get reviewerTimeboxMinute => 'minute';
-
-  @override
-  String get reviewerTimeboxMinutes => 'minutes';
+  String reviewerTimeboxDuration(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes minutes',
+      one: '$minutes minute',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get reviewerTimeboxContinue => 'Continue';
@@ -2698,6 +2709,12 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get createSubdeck => '创建子牌组';
 
   @override
+  String get reviewerTitle => '开始学习';
+
+  @override
+  String get reviewerShowAnswer => '显示答案';
+
+  @override
   String get reviewerRecordVoice => '录制';
 
   @override
@@ -2708,6 +2725,44 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get reviewerVoicePermissionDenied => '麦克风权限被拒绝。请在应用设置中授予权限。';
+
+  @override
+  String get reviewerAgain => '重来';
+
+  @override
+  String get reviewerHard => '困难';
+
+  @override
+  String get reviewerGood => '良好';
+
+  @override
+  String get reviewerEasy => '简单';
+
+  @override
+  String get reviewerTimeboxTitle => '已到达指定时间';
+
+  @override
+  String reviewerTimeboxBody(int reps, String duration) {
+    String _temp0 = intl.Intl.pluralLogic(
+      reps,
+      locale: localeName,
+      other: '在 $duration 内学习了 $reps 张卡片',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reviewerTimeboxDuration(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes 分钟',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reviewerTimeboxContinue => '继续';
 
   @override
   String get deckPickerOk => '确定';
@@ -2733,6 +2788,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get createSubdeck => '建立子牌組';
 
   @override
+  String get reviewerTitle => '開始學習';
+
+  @override
+  String get reviewerShowAnswer => '顯示答案';
+
+  @override
   String get reviewerRecordVoice => '錄製';
 
   @override
@@ -2740,6 +2801,44 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get reviewerReplayVoice => '播放';
+
+  @override
+  String get reviewerAgain => '再次';
+
+  @override
+  String get reviewerHard => '難';
+
+  @override
+  String get reviewerGood => '還行';
+
+  @override
+  String get reviewerEasy => '簡單';
+
+  @override
+  String get reviewerTimeboxTitle => '達到計時器限制！';
+
+  @override
+  String reviewerTimeboxBody(int reps, String duration) {
+    String _temp0 = intl.Intl.pluralLogic(
+      reps,
+      locale: localeName,
+      other: '使用 $duration 學習共 $reps 張卡片',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reviewerTimeboxDuration(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes 分鐘',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reviewerTimeboxContinue => '繼續';
 
   @override
   String get deckPickerOk => '確定';

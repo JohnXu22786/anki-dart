@@ -7,5 +7,15 @@
   "deckPickerCancel": "Anuluj",
   "reviewerRecordVoice": "Nagraj",
   "reviewerStopVoiceRecording": "Zatrzymaj",
-  "reviewerReplayVoice": "Odtwórz"
+  "reviewerReplayVoice": "Odtwórz",
+  "reviewerTitle": "Ucz się teraz",
+  "reviewerShowAnswer": "Pokaż odpowiedź",
+  "reviewerAgain": "Powtórz",
+  "reviewerHard": "Trudna",
+  "reviewerGood": "Dobra",
+  "reviewerEasy": "Łatwa",
+  "reviewerTimeboxTitle": "Osiągnięto limit czasu",
+  "reviewerTimeboxContinue": "Kontynuuj",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} karta przejrzana w {duration}} few{{reps} karty przejrzane w {duration}} many{{reps} kart przejrzanych w {duration}} other{{reps} kart przejrzanych w {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minutę} few{{minutes} minuty} many{{minutes} minut} other{{minutes} minut}}"
 }

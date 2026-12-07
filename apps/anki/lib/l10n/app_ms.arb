@@ -4,5 +4,15 @@
   "createFilteredDeck": "Cipta dek tapisan",
   "createSubdeck": "Cipta subdek",
   "deckPickerAdd": "Tambah",
-  "deckPickerCancel": "Batal"
+  "deckPickerCancel": "Batal",
+  "reviewerTitle": "Ulang kaji",
+  "reviewerShowAnswer": "Tunjuk jawapan",
+  "reviewerAgain": "Ulang",
+  "reviewerHard": "Susah",
+  "reviewerGood": "Baik",
+  "reviewerEasy": "Senang",
+  "reviewerTimeboxTitle": "Kotak masa tercapai",
+  "reviewerTimeboxContinue": "Teruskan",
+  "reviewerTimeboxBody": "{reps, plural, other{{reps} kad dipelajari dalam {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} minit}}"
 }

@@ -9,5 +9,15 @@
   "reviewerRecordVoice": "تسجيل",
   "reviewerStopVoiceRecording": "إيقاف",
   "reviewerReplayVoice": "تشغيل",
-  "reviewerVoicePermissionDenied": "رُفض إذن الميكروفون. رجاءًا امنحه من إعدادات التطبيق."
+  "reviewerVoicePermissionDenied": "رُفض إذن الميكروفون. رجاءًا امنحه من إعدادات التطبيق.",
+  "reviewerTitle": "دراسة",
+  "reviewerShowAnswer": "أظهر الإجابة",
+  "reviewerAgain": "مجددًا",
+  "reviewerHard": "صعب",
+  "reviewerGood": "جيد",
+  "reviewerEasy": "سهل",
+  "reviewerTimeboxTitle": "انتهت مهلة التأطير الزمني",
+  "reviewerTimeboxContinue": "استمرار",
+  "reviewerTimeboxBody": "{reps, plural, zero{درست {reps} بطاقة خلال {duration}} one{درست {reps} بطاقة خلال {duration}} two{درست {reps} بطاقة خلال {duration}} few{درست {reps} بطاقات خلال {duration}} many{درست {reps} بطاقة خلال {duration}} other{درست {reps} بطاقة خلال {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, zero{{minutes} دقيقة} one{{minutes} دقيقة} two{{minutes} دقيقة} few{{minutes} دقائق} many{{minutes} دقيقة} other{{minutes} دقيقة}}"
 }

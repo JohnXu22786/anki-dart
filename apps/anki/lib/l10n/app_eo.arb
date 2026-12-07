@@ -8,5 +8,15 @@
   "deckPickerOk": "Bone",
   "reviewerRecordVoice": "Registri",
   "reviewerStopVoiceRecording": "Haltigi",
-  "reviewerReplayVoice": "Ludi"
+  "reviewerReplayVoice": "Ludi",
+  "reviewerTitle": "Lerni",
+  "reviewerShowAnswer": "Montri la respondon",
+  "reviewerAgain": "Denove",
+  "reviewerHard": "Malfacila",
+  "reviewerGood": "Bona",
+  "reviewerEasy": "Facila",
+  "reviewerTimeboxTitle": "Limigo de lernada tempo atingita",
+  "reviewerTimeboxContinue": "Pluigi",
+  "reviewerTimeboxBody": "{reps, plural, one{Lernis {reps} karton dum {duration}} other{Lernis {reps} kartojn dum {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuto} other{{minutes} minutoj}}"
 }

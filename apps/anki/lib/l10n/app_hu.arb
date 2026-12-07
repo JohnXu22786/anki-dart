@@ -6,5 +6,15 @@
   "deckPickerAdd": "Hozzáadás",
   "deckPickerCancel": "Mégsem",
   "reviewerRecordVoice": "Felvétel indítása",
-  "reviewerReplayVoice": "Indítás"
+  "reviewerReplayVoice": "Indítás",
+  "reviewerTitle": "Gyakorlás",
+  "reviewerShowAnswer": "Válasz mutatása",
+  "reviewerAgain": "Újra",
+  "reviewerHard": "Nehéz",
+  "reviewerGood": "Jó",
+  "reviewerEasy": "Könnyű",
+  "reviewerTimeboxTitle": "A rendelkezésre álló időt elhasználtuk",
+  "reviewerTimeboxContinue": "Folytatás",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} kártyát tanultál {duration} alatt} other{{reps} kártyát tanultál {duration} alatt}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} perc} other{{minutes} perc}}"
 }

@@ -1731,7 +1731,7 @@ class AppLocalizationsMy extends AppLocalizations {
   String get browserPreviewTitle => 'Card Preview';
 
   @override
-  String get reviewerTitle => 'Review';
+  String get reviewerTitle => 'လေ့လာ';
 
   @override
   String get reviewerAutoAdvance => 'Auto advance';
@@ -1754,7 +1754,7 @@ class AppLocalizationsMy extends AppLocalizations {
   }
 
   @override
-  String get reviewerShowAnswer => 'Show answer';
+  String get reviewerShowAnswer => '‌အဖြေပြပါ';
 
   @override
   String get reviewerReplayAudio => 'Replay audio';
@@ -1810,16 +1810,16 @@ class AppLocalizationsMy extends AppLocalizations {
   String get reviewerVideoUnavailable => 'Video unavailable';
 
   @override
-  String get reviewerAgain => 'Again';
+  String get reviewerAgain => 'ထပ်လုပ်';
 
   @override
-  String get reviewerHard => 'Hard';
+  String get reviewerHard => 'ခက်ခဲ';
 
   @override
-  String get reviewerGood => 'Good';
+  String get reviewerGood => 'ကောင်းတယ်';
 
   @override
-  String get reviewerEasy => 'Easy';
+  String get reviewerEasy => 'လွယ်တယ်';
 
   @override
   String get reviewerNoCards => 'No cards are available to study in this deck.';
@@ -1832,15 +1832,24 @@ class AppLocalizationsMy extends AppLocalizations {
   String get reviewerTimeboxTitle => 'Timebox reached';
 
   @override
-  String reviewerTimeboxBody(int reps, int minutes, String minuteUnit) {
-    return 'You have studied $reps cards in $minutes $minuteUnit.';
+  String reviewerTimeboxBody(int reps, String duration) {
+    String _temp0 = intl.Intl.pluralLogic(
+      reps,
+      locale: localeName,
+      other: '$reps cards studied in $duration',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get reviewerTimeboxMinute => 'minute';
-
-  @override
-  String get reviewerTimeboxMinutes => 'minutes';
+  String reviewerTimeboxDuration(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes minutes',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get reviewerTimeboxContinue => 'Continue';

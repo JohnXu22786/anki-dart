@@ -2,5 +2,15 @@
   "@@locale": "ckb",
   "deckPickerAdd": "زیادکردن",
   "deckPickerCancel": "Betal bike",
-  "deckPickerOk": "Baş e"
+  "deckPickerOk": "Baş e",
+  "reviewerTitle": "بخوێنە",
+  "reviewerShowAnswer": "Bersivê nîşan bide",
+  "reviewerAgain": "دووبارە",
+  "reviewerHard": "سەخت",
+  "reviewerGood": "باش",
+  "reviewerEasy": "ئاسان",
+  "reviewerTimeboxTitle": "Timebox reached",
+  "reviewerTimeboxContinue": "Bidomîne",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} کارتت خوێندووە لە {duration} دا} other{{reps} کارتت خوێندووە لە {duration} دا}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} خولەک}}"
 }

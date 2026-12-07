@@ -1731,7 +1731,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get browserPreviewTitle => 'Card Preview';
 
   @override
-  String get reviewerTitle => 'Review';
+  String get reviewerTitle => 'Study';
 
   @override
   String get reviewerAutoAdvance => 'Auto advance';
@@ -1832,15 +1832,26 @@ class AppLocalizationsEs extends AppLocalizations {
   String get reviewerTimeboxTitle => 'Timebox reached';
 
   @override
-  String reviewerTimeboxBody(int reps, int minutes, String minuteUnit) {
-    return 'You have studied $reps cards in $minutes $minuteUnit.';
+  String reviewerTimeboxBody(int reps, String duration) {
+    String _temp0 = intl.Intl.pluralLogic(
+      reps,
+      locale: localeName,
+      other: '$reps cards studied in $duration',
+      one: '$reps card studied in $duration',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get reviewerTimeboxMinute => 'minute';
-
-  @override
-  String get reviewerTimeboxMinutes => 'minutes';
+  String reviewerTimeboxDuration(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes minutes',
+      one: '$minutes minute',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get reviewerTimeboxContinue => 'Continue';
@@ -2698,6 +2709,12 @@ class AppLocalizationsEsAr extends AppLocalizationsEs {
   String get createSubdeck => 'Crear submazo';
 
   @override
+  String get reviewerTitle => 'Estudiar';
+
+  @override
+  String get reviewerShowAnswer => 'Mostrar respuesta';
+
+  @override
   String get reviewerRecordVoice => 'Grabar';
 
   @override
@@ -2705,6 +2722,46 @@ class AppLocalizationsEsAr extends AppLocalizationsEs {
 
   @override
   String get reviewerReplayVoice => 'Reproducir';
+
+  @override
+  String get reviewerAgain => 'Otra vez';
+
+  @override
+  String get reviewerHard => 'Difícil';
+
+  @override
+  String get reviewerGood => 'Bien';
+
+  @override
+  String get reviewerEasy => 'Fácil';
+
+  @override
+  String get reviewerTimeboxTitle => 'Límite de tiempo alcanzado';
+
+  @override
+  String reviewerTimeboxBody(int reps, String duration) {
+    String _temp0 = intl.Intl.pluralLogic(
+      reps,
+      locale: localeName,
+      other: '$reps tarjetas estudiadas en $duration',
+      one: '$reps tarjeta estudiada en $duration',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reviewerTimeboxDuration(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes minutos',
+      one: '$minutes minuto',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reviewerTimeboxContinue => 'Continuar';
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -2727,6 +2784,12 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String get createSubdeck => 'Crear submazo';
 
   @override
+  String get reviewerTitle => 'Estudiar';
+
+  @override
+  String get reviewerShowAnswer => 'Mostrar respuesta';
+
+  @override
   String get reviewerRecordVoice => 'Grabar';
 
   @override
@@ -2734,6 +2797,46 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get reviewerReplayVoice => 'Reproducir';
+
+  @override
+  String get reviewerAgain => 'Otra vez';
+
+  @override
+  String get reviewerHard => 'Difícil';
+
+  @override
+  String get reviewerGood => 'Bien';
+
+  @override
+  String get reviewerEasy => 'Fácil';
+
+  @override
+  String get reviewerTimeboxTitle => 'Límite de tiempo alcanzado';
+
+  @override
+  String reviewerTimeboxBody(int reps, String duration) {
+    String _temp0 = intl.Intl.pluralLogic(
+      reps,
+      locale: localeName,
+      other: '$reps tarjetas estudiadas en $duration',
+      one: '$reps tarjeta estudiada en $duration',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reviewerTimeboxDuration(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes minutos',
+      one: '$minutes minuto',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reviewerTimeboxContinue => 'Continuar';
 
   @override
   String get deckPickerOk => 'Aceptar';

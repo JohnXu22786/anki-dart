@@ -8,5 +8,15 @@
   "deckPickerOk": "Ok",
   "reviewerRecordVoice": "Nahrát",
   "reviewerStopVoiceRecording": "Zastavit",
-  "reviewerReplayVoice": "Přehrát"
+  "reviewerReplayVoice": "Přehrát",
+  "reviewerTitle": "Studovat",
+  "reviewerShowAnswer": "Zobrazit odpověď",
+  "reviewerAgain": "Znovu",
+  "reviewerHard": "Těžké",
+  "reviewerGood": "Dobré",
+  "reviewerEasy": "Snadné",
+  "reviewerTimeboxTitle": "Časové omezení dosaženo",
+  "reviewerTimeboxContinue": "Pokračovat",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} karta studována za {duration}} few{{reps} karty studovány za {duration}} many{{reps} karty studováno za {duration}} other{{reps} karet studováno za {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuta} few{{minutes} minuty} many{{minutes} minuty} other{{minutes} minut}}"
 }

@@ -8,5 +8,15 @@
   "deckPickerOk": "კარგი",
   "reviewerRecordVoice": "ჩაწერა",
   "reviewerStopVoiceRecording": "გაჩერება",
-  "reviewerReplayVoice": "დაკვრა"
+  "reviewerReplayVoice": "დაკვრა",
+  "reviewerTitle": "სწავლა",
+  "reviewerShowAnswer": "პასუხის ჩვენება",
+  "reviewerAgain": "თავიდან",
+  "reviewerHard": "რთული",
+  "reviewerGood": "კარგი",
+  "reviewerEasy": "მარტივი",
+  "reviewerTimeboxTitle": "დროის ლიმიტი ამოიწურა",
+  "reviewerTimeboxContinue": "გაგრძელება",
+  "reviewerTimeboxBody": "{reps, plural, one{ნასწავლია {reps} ბარათი {duration}ში} other{ნასწავლია {reps} ბარათი {duration}ში}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} წუთში} other{{minutes} წუთში}}"
 }

@@ -8,5 +8,15 @@
   "deckPickerOk": "ACEITAR",
   "reviewerRecordVoice": "Gravar",
   "reviewerStopVoiceRecording": "Interromper",
-  "reviewerReplayVoice": "Reproduzir"
+  "reviewerReplayVoice": "Reproduzir",
+  "reviewerTitle": "Estudar",
+  "reviewerShowAnswer": "Mostrar resposta",
+  "reviewerAgain": "Novamente",
+  "reviewerHard": "Difícil",
+  "reviewerGood": "Bom",
+  "reviewerEasy": "Fácil",
+  "reviewerTimeboxTitle": "Limite de Tempo Atingido",
+  "reviewerTimeboxContinue": "Continuar",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} ficha estudada em {duration}} other{{reps} fichas estudadas em {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}"
 }

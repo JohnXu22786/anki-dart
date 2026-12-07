@@ -7,5 +7,15 @@
   "deckPickerCancel": "キャンセル",
   "reviewerRecordVoice": "録音",
   "reviewerStopVoiceRecording": "停止",
-  "reviewerReplayVoice": "再生"
+  "reviewerReplayVoice": "再生",
+  "reviewerTitle": "学習開始",
+  "reviewerShowAnswer": "解答を表示",
+  "reviewerAgain": "もう一度",
+  "reviewerHard": "難しい",
+  "reviewerGood": "正解",
+  "reviewerEasy": "簡単",
+  "reviewerTimeboxTitle": "タイムボックスの時間です",
+  "reviewerTimeboxContinue": "続行",
+  "reviewerTimeboxBody": "{reps, plural, other{{duration}で{reps}枚のカードを学習しました}}",
+  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes}分}}"
 }

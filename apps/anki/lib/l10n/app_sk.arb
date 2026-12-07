@@ -8,5 +8,15 @@
   "deckPickerOk": "Ok",
   "reviewerRecordVoice": "Nahrávať",
   "reviewerStopVoiceRecording": "Zastaviť",
-  "reviewerReplayVoice": "Prehrať"
+  "reviewerReplayVoice": "Prehrať",
+  "reviewerTitle": "Študovať teraz",
+  "reviewerShowAnswer": "Zobraziť odpoveď",
+  "reviewerAgain": "Znovu",
+  "reviewerHard": "Ťažké",
+  "reviewerGood": "Dobré",
+  "reviewerEasy": "Ľahké",
+  "reviewerTimeboxTitle": "Dosiahol sa limit pre časový box",
+  "reviewerTimeboxContinue": "Pokračovať",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} preštudovaná kartička za {duration}} few{{reps} preštudované kartičky za {duration}} many{{reps} preštudovaných kartičiek za {duration}} other{{reps} preštudovaných kartičiek za {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minúta} few{{minutes} minúty} many{{minutes} minút} other{{minutes} minút}}"
 }

@@ -3237,10 +3237,10 @@ abstract class AppLocalizations {
   /// **'Card Preview'**
   String get browserPreviewTitle;
 
-  /// No description provided for @reviewerTitle.
+  /// AnkiDroid 2.25.3 studyoptions_start from 01-core.xml; its comment identifies it as the Reviewer activity title and launch button.
   ///
   /// In en, this message translates to:
-  /// **'Review'**
+  /// **'Study'**
   String get reviewerTitle;
 
   /// No description provided for @reviewerAutoAdvance.
@@ -3279,7 +3279,7 @@ abstract class AppLocalizations {
   /// **'Time elapsed: {time}'**
   String reviewerAnswerTimerSemantics(String time);
 
-  /// No description provided for @reviewerShowAnswer.
+  /// AnkiDroid 2.25.3 show_answer from 01-core.xml.
   ///
   /// In en, this message translates to:
   /// **'Show answer'**
@@ -3387,25 +3387,25 @@ abstract class AppLocalizations {
   /// **'Video unavailable'**
   String get reviewerVideoUnavailable;
 
-  /// No description provided for @reviewerAgain.
+  /// AnkiDroid 2.25.3 ease_button_again from 01-core.xml.
   ///
   /// In en, this message translates to:
   /// **'Again'**
   String get reviewerAgain;
 
-  /// No description provided for @reviewerHard.
+  /// AnkiDroid 2.25.3 ease_button_hard from 01-core.xml.
   ///
   /// In en, this message translates to:
   /// **'Hard'**
   String get reviewerHard;
 
-  /// No description provided for @reviewerGood.
+  /// AnkiDroid 2.25.3 ease_button_good from 01-core.xml.
   ///
   /// In en, this message translates to:
   /// **'Good'**
   String get reviewerGood;
 
-  /// No description provided for @reviewerEasy.
+  /// AnkiDroid 2.25.3 ease_button_easy from 01-core.xml.
   ///
   /// In en, this message translates to:
   /// **'Easy'**
@@ -3423,31 +3423,25 @@ abstract class AppLocalizations {
   /// **'The review action could not be completed.'**
   String get reviewerActionFailed;
 
-  /// No description provided for @reviewerTimeboxTitle.
+  /// AnkiDroid 2.25.3 timebox_reached_title from 02-strings.xml.
   ///
   /// In en, this message translates to:
   /// **'Timebox reached'**
   String get reviewerTimeboxTitle;
 
-  /// No description provided for @reviewerTimeboxBody.
+  /// AnkiDroid 2.25.3 timebox_reached plural from 02-strings.xml. duration is the localized in_minutes plural.
   ///
   /// In en, this message translates to:
-  /// **'You have studied {reps} cards in {minutes} {minuteUnit}.'**
-  String reviewerTimeboxBody(int reps, int minutes, String minuteUnit);
+  /// **'{reps, plural, one{{reps} card studied in {duration}} other{{reps} cards studied in {duration}}}'**
+  String reviewerTimeboxBody(int reps, String duration);
 
-  /// No description provided for @reviewerTimeboxMinute.
+  /// AnkiDroid 2.25.3 in_minutes plural from 02-strings.xml.
   ///
   /// In en, this message translates to:
-  /// **'minute'**
-  String get reviewerTimeboxMinute;
+  /// **'{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}'**
+  String reviewerTimeboxDuration(int minutes);
 
-  /// No description provided for @reviewerTimeboxMinutes.
-  ///
-  /// In en, this message translates to:
-  /// **'minutes'**
-  String get reviewerTimeboxMinutes;
-
-  /// No description provided for @reviewerTimeboxContinue.
+  /// AnkiDroid 2.25.3 dialog_continue from 03-dialogs.xml, used as the Timebox continue action.
   ///
   /// In en, this message translates to:
   /// **'Continue'**

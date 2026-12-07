@@ -1731,7 +1731,7 @@ class AppLocalizationsMl extends AppLocalizations {
   String get browserPreviewTitle => 'Card Preview';
 
   @override
-  String get reviewerTitle => 'Review';
+  String get reviewerTitle => 'പഠനം';
 
   @override
   String get reviewerAutoAdvance => 'Auto advance';
@@ -1754,7 +1754,7 @@ class AppLocalizationsMl extends AppLocalizations {
   }
 
   @override
-  String get reviewerShowAnswer => 'Show answer';
+  String get reviewerShowAnswer => 'ഉത്തരം കാണിക്കുക';
 
   @override
   String get reviewerReplayAudio => 'Replay audio';
@@ -1810,16 +1810,16 @@ class AppLocalizationsMl extends AppLocalizations {
   String get reviewerVideoUnavailable => 'Video unavailable';
 
   @override
-  String get reviewerAgain => 'Again';
+  String get reviewerAgain => 'വീണ്ടും';
 
   @override
-  String get reviewerHard => 'Hard';
+  String get reviewerHard => 'കഠിനമാണ്';
 
   @override
-  String get reviewerGood => 'Good';
+  String get reviewerGood => 'നല്ലതാണ്';
 
   @override
-  String get reviewerEasy => 'Easy';
+  String get reviewerEasy => 'എളുപ്പമാണ്';
 
   @override
   String get reviewerNoCards => 'No cards are available to study in this deck.';
@@ -1829,21 +1829,32 @@ class AppLocalizationsMl extends AppLocalizations {
       'The review action could not be completed.';
 
   @override
-  String get reviewerTimeboxTitle => 'Timebox reached';
+  String get reviewerTimeboxTitle => 'ടൈംബോക്സ് എത്തി';
 
   @override
-  String reviewerTimeboxBody(int reps, int minutes, String minuteUnit) {
-    return 'You have studied $reps cards in $minutes $minuteUnit.';
+  String reviewerTimeboxBody(int reps, String duration) {
+    String _temp0 = intl.Intl.pluralLogic(
+      reps,
+      locale: localeName,
+      other: '$reps കാർഡുകൾ $duration ൽ പഠിച്ചു',
+      one: '$reps കാർഡ്$duration ൽ പഠിച്ചു',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get reviewerTimeboxMinute => 'minute';
+  String reviewerTimeboxDuration(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes മിനിറ്റുകൾ',
+      one: '$minutes മിനിറ്റ്',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get reviewerTimeboxMinutes => 'minutes';
-
-  @override
-  String get reviewerTimeboxContinue => 'Continue';
+  String get reviewerTimeboxContinue => 'തുടരുക';
 
   @override
   String get reviewerTimeboxFinish => 'Finish';

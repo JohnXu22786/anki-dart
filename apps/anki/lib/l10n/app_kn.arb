@@ -8,5 +8,15 @@
   "deckPickerOk": "ಸರಿ",
   "reviewerRecordVoice": "ರೆಕಾರ್ಡ್ ಮಾಡಿ",
   "reviewerStopVoiceRecording": "ನಿಲ್ಲಿಸು",
-  "reviewerReplayVoice": "ಪ್ಲೇ ಮಾಡಿ"
+  "reviewerReplayVoice": "ಪ್ಲೇ ಮಾಡಿ",
+  "reviewerTitle": "ಅಧ್ಯಯನ",
+  "reviewerShowAnswer": "ಉತ್ತರ ತೋರಿಸು",
+  "reviewerAgain": "ಮತ್ತೆ",
+  "reviewerHard": "ಕಠಿಣ",
+  "reviewerGood": "ಒಳ್ಳೆಯದು",
+  "reviewerEasy": "ಸುಲಭ",
+  "reviewerTimeboxTitle": "ಟೈಮ್‌ಬಾಕ್ಸ್ ತಲುಪಿದೆ",
+  "reviewerTimeboxContinue": "ಮುಂದುವರಿಸಿ",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} ಕಾರ್ಡ್ ಅನ್ನು{duration} ನಲ್ಲಿ ಅಧ್ಯಯನ ಮಾಡಲಾಗಿದೆ} other{{reps} ಕಾರ್ಡ್‌ಗಳನ್ನು{duration} ನಲ್ಲಿ ಅಧ್ಯಯನ ಮಾಡಲಾಗಿದೆ}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} ನಿಮಿಷ} other{{minutes} ನಿಮಿಷಗಳು}}"
 }

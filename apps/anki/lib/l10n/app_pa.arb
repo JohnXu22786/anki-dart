@@ -8,5 +8,15 @@
   "deckPickerOk": "ٹھیک اے",
   "reviewerRecordVoice": "ਰਿਕਾਰਡ",
   "reviewerStopVoiceRecording": "ਪਕੜਨਾ",
-  "reviewerReplayVoice": "ਖੇਡੋ"
+  "reviewerReplayVoice": "ਖੇਡੋ",
+  "reviewerTitle": "ਪੜ੍ਹਾਈ",
+  "reviewerShowAnswer": "ਜਵਾਬ ਦਿਖਾਓ",
+  "reviewerAgain": "ਦੁਬਾਰਾ",
+  "reviewerHard": "ਸਖ਼ਤ",
+  "reviewerGood": "ਚੰਗਾ",
+  "reviewerEasy": "ਆਸਾਨ",
+  "reviewerTimeboxTitle": "ਟਾਈਮਬਾਕਸ ਪਹੁੰਚ ਗਿਆ",
+  "reviewerTimeboxContinue": "ਜਾਰੀ ਰੱਖੋ",
+  "reviewerTimeboxBody": "{reps, plural, one{{duration} ਵਿੱਚ {reps} ਕਾਰਡ ਦਾ ਅਧਿਐਨ ਕੀਤਾ ਗਿਆ} other{{duration} ਵਿੱਚ {reps} ਕਾਰਡਾਂ ਦਾ ਅਧਿਐਨ ਕੀਤਾ ਗਿਆ}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} ਮਿੰਟ} other{{minutes} ਮਿੰਟ}}"
 }

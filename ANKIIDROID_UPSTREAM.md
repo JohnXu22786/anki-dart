@@ -1552,3 +1552,32 @@ not call `selectDeck`, so `curDeck` remains independent. Controller/storage
 tests cover regular and wide IDs, invalid fallbacks, Deck Picker routing,
 explicit precedence, and unchanged `curDeck`; pinned upstream hashes were
 checked locally. No Android implementation was changed or copied.
+
+## Reviewer study controls localization (Unit16)
+
+At AnkiDroid 2.25.3 commit `d9bf072f814a0c37d30a694192593b31ff2df875`,
+`studyoptions_start` (01-core.xml) supplies the Reviewer title, `show_answer`
+and `ease_button_again/hard/good/easy` supply answer and rating controls, and
+`timebox_reached_title`, `timebox_reached`, and `in_minutes` (02-strings.xml)
+supply the Timebox title and count messages. `dialog_continue` (03-dialogs.xml)
+supplies its Continue action. Flutter ICU plural branches follow each source
+resource's quantity categories; `{reps}` remains the card count, `{minutes}`
+the duration count, and the duration is inserted into the source Timebox body.
+The pinned Santali `timebox_reached` resource contains `1$d` instead of a valid
+formatted argument; its count placeholder is restored as `{reps}` in the ARB
+so the Timebox displays the actual card count.
+Bengali, Turkish, and Uzbek `timebox_reached` resources repeat the minute unit
+or postposition when composed with `in_minutes`; their adapted duration plurals
+carry the locale-inflected unit once. Macedonian's `other` source body repeats
+the same sentence, so the ARB retains a single copy.
+The corresponding source locale resource hashes are recorded under
+“Reviewer study controls localization” in `apps/anki/ANKIDROID_SOURCE.sha256`.
+
+Locale ARBs receive values only from matching pinned resource locales, including
+the source's `iw`/`ind`/`tgl` aliases for Hebrew/Indonesian/Tagalog. Filipino
+(`fil`) uses `values-fil`, and Tagalog (`tl`) uses `values-tgl`. Regional
+Portuguese and Chinese resources are not used for generic locale ARBs.
+No exact resource match exists for the no-cards or action-failed messages,
+auto-advance label/feedback, question/answer timer descriptions, or the Timebox
+Finish action; those retain English fallback. The pinned localization strings
+are GPL-3.0-or-later; only translated resource text was adapted, not source code.

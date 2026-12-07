@@ -167,6 +167,27 @@ void main() {
   );
 
   test(
+    'script preview inlines local srcset media and keeps descriptors',
+    () async {
+      final reads = <String>[];
+      final html = await inlinePreviewerLocalMedia(
+        '<img srcset="small.png 1x, large.png 2x, '
+        'https://example.com/remote.png 3x, data:image/png;base64,AAAA 4x">',
+        (filename) async {
+          reads.add(filename);
+          return Stream<List<int>>.value(filename == 'small.png' ? [1] : [2]);
+        },
+      );
+
+      expect(reads, ['small.png', 'large.png']);
+      expect(html, contains('data:image/png;base64,${base64Encode([1])} 1x'));
+      expect(html, contains('data:image/png;base64,${base64Encode([2])} 2x'));
+      expect(html, contains('https://example.com/remote.png 3x'));
+      expect(html, contains('data:image/png;base64,AAAA 4x'));
+    },
+  );
+
+  test(
     'failed local media reads do not abort script-card preparation',
     () async {
       final html = await inlinePreviewerLocalMedia(

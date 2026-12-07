@@ -978,7 +978,84 @@ Future<String> inlinePreviewerLocalMedia(
           : 'data:${_previewMediaMimeType(path)};base64,${base64Encode(bytes)}';
     }
   }
+  for (final node in fragment.querySelectorAll('img[srcset], source[srcset]')) {
+    final candidates = _parsePreviewerSrcset(node.attributes['srcset']!);
+    for (var index = 0; index < candidates.length; index++) {
+      final candidate = candidates[index];
+      final uri = Uri.tryParse(candidate.url);
+      if (uri?.hasScheme == true || candidate.url.startsWith('//')) continue;
+      final path = _decodePreviewerPath(uri?.path ?? candidate.url);
+      final bytes = await _readPreviewerMedia(path, readMedia);
+      if (bytes == null || bytes.isEmpty) continue;
+      candidates[index] = candidate.copyWith(
+        url:
+            'data:${_previewMediaMimeType(path)};base64,${base64Encode(bytes)}',
+      );
+    }
+    node.attributes['srcset'] = candidates
+        .map(
+          (candidate) => candidate.descriptor.isEmpty
+              ? candidate.url
+              : '${candidate.url} ${candidate.descriptor}',
+        )
+        .join(', ');
+  }
   return fragment.outerHtml;
+}
+
+final class _PreviewerSrcsetCandidate {
+  const _PreviewerSrcsetCandidate({
+    required this.url,
+    required this.descriptor,
+  });
+
+  final String url;
+  final String descriptor;
+
+  _PreviewerSrcsetCandidate copyWith({String? url}) =>
+      _PreviewerSrcsetCandidate(url: url ?? this.url, descriptor: descriptor);
+}
+
+List<_PreviewerSrcsetCandidate> _parsePreviewerSrcset(String value) {
+  final candidates = <_PreviewerSrcsetCandidate>[];
+  var cursor = 0;
+  while (cursor < value.length) {
+    while (cursor < value.length &&
+        (value.codeUnitAt(cursor) <= 0x20 || value[cursor] == ',')) {
+      cursor++;
+    }
+    if (cursor >= value.length) break;
+
+    final urlStart = cursor;
+    while (cursor < value.length && value.codeUnitAt(cursor) > 0x20) {
+      cursor++;
+    }
+    var url = value.substring(urlStart, cursor);
+    final hadTrailingComma = url.endsWith(',');
+    if (hadTrailingComma) {
+      url = url.replaceFirst(RegExp(r',+$'), '');
+    }
+    if (url.isEmpty) continue;
+
+    var descriptor = '';
+    if (!hadTrailingComma) {
+      while (cursor < value.length &&
+          (value.codeUnitAt(cursor) <= 0x20 || value[cursor] == ',')) {
+        if (value[cursor] == ',') break;
+        cursor++;
+      }
+      if (cursor < value.length && value[cursor] != ',') {
+        final descriptorStart = cursor;
+        while (cursor < value.length && value[cursor] != ',') {
+          cursor++;
+        }
+        descriptor = value.substring(descriptorStart, cursor).trim();
+      }
+    }
+    candidates.add(_PreviewerSrcsetCandidate(url: url, descriptor: descriptor));
+    if (cursor < value.length && value[cursor] == ',') cursor++;
+  }
+  return candidates;
 }
 
 Future<List<int>?> _readPreviewerMedia(

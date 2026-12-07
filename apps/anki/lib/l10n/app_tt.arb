@@ -16,5 +16,16 @@
   "reviewerTimeboxTitle": "Timebox reached",
   "reviewerTimeboxContinue": "Дәвам итү",
   "reviewerTimeboxBody": "{reps, plural, other{{duration} эчендә {reps} кәрт өйрәнелде}}",
-  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} минут}}"
+  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} минут}}",
+  "noteEditorTitle": "Язуны үзгәртү",
+  "noteEditorAddTitle": "Язу кушу",
+  "noteEditorSaving": "Язу саклана",
+  "noteEditorTags": "Тамгалар",
+  "noteEditorEditTags": "Тегларны үзгәртү",
+  "noteEditorAddTag": "Тамга кушу",
+  "noteEditorFilterTags": "Тамгаларны фильтрлау",
+  "noteEditorSave": "Саклау",
+  "noteEditorCancel": "Баш тарту",
+  "noteEditorDone": "Раслау",
+  "noteEditorNoteTypeNotCloze": "Буш юллар белән күнегүләр буш юллар белән язулар төрендә генә эшләячәк"
 }

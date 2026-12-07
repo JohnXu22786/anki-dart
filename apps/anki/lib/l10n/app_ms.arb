@@ -14,5 +14,17 @@
   "reviewerTimeboxTitle": "Kotak masa tercapai",
   "reviewerTimeboxContinue": "Teruskan",
   "reviewerTimeboxBody": "{reps, plural, other{{reps} kad dipelajari dalam {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} minit}}"
+  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} minit}}",
+  "noteEditorTitle": "Sunting nota",
+  "noteEditorAddTitle": "Tambah nota",
+  "noteEditorSaving": "Menyimpan nota",
+  "noteEditorTags": "Tag",
+  "noteEditorEditTags": "Sunting tag",
+  "noteEditorAddTag": "Tambah tag",
+  "noteEditorFilterTags": "Tapis tag",
+  "noteEditorFilterDecks": "Cari dek",
+  "noteEditorSave": "Simpan",
+  "noteEditorCancel": "Batal",
+  "noteEditorDone": "Pasti",
+  "noteEditorNoteTypeNotCloze": "Penghapusan kloz hanya akan berhasil dalam jenis nota Cloze."
 }

@@ -18,5 +18,20 @@
   "reviewerTimeboxTitle": "Досягнуто часу",
   "reviewerTimeboxContinue": "Продовжити",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} картка переглянута за {duration}} few{{reps} картки переглянуті за {duration}} many{{reps} карток переглянуто за {duration}} other{{reps} картки переглянуті за {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} хвилина} few{{minutes} хвилини} many{{minutes} хвилин} other{{minutes} хвилин}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} хвилина} few{{minutes} хвилини} many{{minutes} хвилин} other{{minutes} хвилин}}",
+  "noteEditorTitle": "Редагувати запис",
+  "noteEditorAddTitle": "Додати запис",
+  "noteEditorSaving": "Зберегти запис",
+  "noteEditorSaved": "Запис збережено",
+  "noteEditorTags": "Теги",
+  "noteEditorEditTags": "Редагувати теги",
+  "noteEditorAddTag": "Додати позначку",
+  "noteEditorDuplicateTag": "Тег уже існує",
+  "noteEditorFilterTags": "Пошук тегів",
+  "noteEditorFilterDecks": "Шукати колоди",
+  "noteEditorSave": "Зберегти",
+  "noteEditorCancel": "Скасувати",
+  "noteEditorAdd": "Додати",
+  "noteEditorDone": "Підтвердити",
+  "noteEditorNoteTypeNotCloze": "Завдання з пропусками працюватиме лише у типі запису з завданнями з пропуском"
 }

@@ -18,5 +18,17 @@
   "reviewerTimeboxTitle": "ಟೈಮ್‌ಬಾಕ್ಸ್ ತಲುಪಿದೆ",
   "reviewerTimeboxContinue": "ಮುಂದುವರಿಸಿ",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} ಕಾರ್ಡ್ ಅನ್ನು{duration} ನಲ್ಲಿ ಅಧ್ಯಯನ ಮಾಡಲಾಗಿದೆ} other{{reps} ಕಾರ್ಡ್‌ಗಳನ್ನು{duration} ನಲ್ಲಿ ಅಧ್ಯಯನ ಮಾಡಲಾಗಿದೆ}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} ನಿಮಿಷ} other{{minutes} ನಿಮಿಷಗಳು}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} ನಿಮಿಷ} other{{minutes} ನಿಮಿಷಗಳು}}",
+  "noteEditorTitle": "ಟಿಪ್ಪಣಿಯನ್ನು ಮಾರ್ಪಡಿಸಿ",
+  "noteEditorAddTitle": "ಟಿಪ್ಪಣಿ ಸೇರಿಸಿ",
+  "noteEditorSaving": "ಟಿಪ್ಪಣಿ ಉಳಿಸಲಾಗುತ್ತಿದೆ",
+  "noteEditorTags": "ಟ್ಯಾಗ್ಗಳು",
+  "noteEditorEditTags": "ಟ್ಯಾಗ್‌ಗಳನ್ನು ಸಂಪಾದಿಸಿ",
+  "noteEditorAddTag": "ಟ್ಯಾಗ್ ಸೇರಿಸಿ",
+  "noteEditorFilterTags": "ಟ್ಯಾಗ್‌ಗಳನ್ನು ಫಿಲ್ಟರ್ ಮಾಡಿ",
+  "noteEditorFilterDecks": "ಹುಡುಕಾಟ ಡೆಕ್‌ಗಳು",
+  "noteEditorSave": "ಉಳಿಸಿ",
+  "noteEditorCancel": "ರದ್ದುಮಾಡು",
+  "noteEditorDone": "ದೃಢೀಕರಿಸಿ",
+  "noteEditorNoteTypeNotCloze": "ಕ್ಲೋಜ್ ಅಳಿಸುವಿಕೆಗಳು ಕ್ಲೋಜ್ ಟಿಪ್ಪಣಿ ಪ್ರಕಾರದಲ್ಲಿ ಮಾತ್ರ ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತವೆ"
 }

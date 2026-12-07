@@ -12,5 +12,14 @@
   "reviewerTimeboxTitle": "Timebox reached",
   "reviewerTimeboxContinue": "Magpatuloy",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} napagaralang baraha sa {duration}} other{{reps} napagaralang mga baraha sa {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}",
+  "noteEditorTitle": "I-edit ang paalala",
+  "noteEditorAddTitle": "Magdagdag ng paalala",
+  "noteEditorSaving": "Isina-save ang paalala",
+  "noteEditorTags": "Mga tag",
+  "noteEditorEditTags": "Palitan ang tag",
+  "noteEditorAddTag": "Magdagdag ng tag",
+  "noteEditorFilterTags": "Salain ang mga tag",
+  "noteEditorSave": "I-save",
+  "noteEditorCancel": "Kansel"
 }

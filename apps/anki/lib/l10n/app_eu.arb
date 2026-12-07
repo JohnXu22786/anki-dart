@@ -13,5 +13,13 @@
   "reviewerTimeboxTitle": "Timebox reached",
   "reviewerTimeboxContinue": "Jarraitu",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} card studied in {duration}} other{{reps} cards studied in {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}",
+  "noteEditorTitle": "Aldatu oharra",
+  "noteEditorAddTitle": "Gehitu oharra",
+  "noteEditorSaving": "Oharra gordetzen",
+  "noteEditorTags": "Etiketak",
+  "noteEditorAddTag": "Etiketa gehitu",
+  "noteEditorFilterTags": "Iragazi etiketak",
+  "noteEditorSave": "Gorde",
+  "noteEditorCancel": "Utzi"
 }

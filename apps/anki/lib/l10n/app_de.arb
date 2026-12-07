@@ -16,5 +16,20 @@
   "reviewerTimeboxTitle": "Zeitlimit erreicht",
   "reviewerTimeboxContinue": "Weiter",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} Karte gelernt in {duration}} other{{reps} Karten gelernt in {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} Minute} other{{minutes} Minuten}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} Minute} other{{minutes} Minuten}}",
+  "noteEditorTitle": "Notiz bearbeiten",
+  "noteEditorAddTitle": "Notiz hinzufügen",
+  "noteEditorSaving": "Notiz speichern",
+  "noteEditorSaved": "Notiz gespeichert",
+  "noteEditorTags": "Schlagwörter",
+  "noteEditorEditTags": "Schlagwörter bearbeiten",
+  "noteEditorAddTag": "Schlagwort hinzufügen",
+  "noteEditorDuplicateTag": "Tag existiert bereits",
+  "noteEditorFilterTags": "Schlagwörter filtern",
+  "noteEditorFilterDecks": "Stapel durchsuchen",
+  "noteEditorSave": "Speichern",
+  "noteEditorCancel": "Abbrechen",
+  "noteEditorAdd": "Hinzufügen",
+  "noteEditorDone": "Bestätigen",
+  "noteEditorNoteTypeNotCloze": "Auslassungen funktionieren nur beim Notiztyp »Lückentext«"
 }

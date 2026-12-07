@@ -17,5 +17,18 @@
   "reviewerTimeboxTitle": "Aikaikkuna saavutettu",
   "reviewerTimeboxContinue": "Jatka",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} korttia opiskeltu ajassa {duration}} other{{reps} korttia opiskeltu ajassa {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuutissa} other{{minutes} minuutissa}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuutissa} other{{minutes} minuutissa}}",
+  "noteEditorTitle": "Muokkaa muistiinpanoa",
+  "noteEditorAddTitle": "Lisää merkintä",
+  "noteEditorSaving": "Tallennetaan muistiinpanoa",
+  "noteEditorSaved": "Merkintä tallennettu",
+  "noteEditorTags": "Tunnisteet",
+  "noteEditorEditTags": "Muokkaa tageja",
+  "noteEditorAddTag": "Lisää tunniste",
+  "noteEditorFilterTags": "Suodata tunnisteita",
+  "noteEditorFilterDecks": "Etsi pakkoja",
+  "noteEditorSave": "Tallenna",
+  "noteEditorCancel": "Peruuta",
+  "noteEditorDone": "Vahvista",
+  "noteEditorNoteTypeNotCloze": "Aukkotehtävät toimivat vain aukkotehtävätyyppisissä muistiinpanoissa"
 }

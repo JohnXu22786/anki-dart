@@ -17,5 +17,19 @@
   "reviewerTimeboxTitle": "Caixa do tempo alcançada",
   "reviewerTimeboxContinue": "Continuar",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} card estudado em {duration}} other{{reps} cards estudados em {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}",
+  "noteEditorTitle": "Editar nota",
+  "noteEditorAddTitle": "Adicionar nota",
+  "noteEditorSaving": "Salvando nota",
+  "noteEditorSaved": "Nota salva",
+  "noteEditorEditTags": "Editar etiquetas",
+  "noteEditorAddTag": "Adicionar tag",
+  "noteEditorDuplicateTag": "Tag já existente",
+  "noteEditorFilterTags": "Filtrar tags",
+  "noteEditorFilterDecks": "Pesquisar baralhos",
+  "noteEditorSave": "Salvar",
+  "noteEditorCancel": "Cancelar",
+  "noteEditorAdd": "Adicionar",
+  "noteEditorDone": "Confirmar",
+  "noteEditorNoteTypeNotCloze": "Omissões podem apenas ser usadas no tipo de nota \"Omissão de palavras\"."
 }

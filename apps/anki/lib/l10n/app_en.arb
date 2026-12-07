@@ -52,7 +52,9 @@
   },
   "add": "Add",
   "deckPickerAdd": "Add",
-  "@deckPickerAdd": {"description": "AnkiDroid 2.25.3 resource menu_add from 01-core.xml."},
+  "@deckPickerAdd": {
+    "description": "AnkiDroid 2.25.3 resource menu_add from 01-core.xml."
+  },
   "save": "Save",
   "cardTemplateEditorTitle": "Card templates",
   "cardTemplate": "Template",
@@ -71,7 +73,9 @@
   "cardTemplateTargetChangedMessage": "The selected note type changed while you had unsaved edits. Your current draft is kept; close the editor to switch.",
   "cancel": "Cancel",
   "deckPickerCancel": "Cancel",
-  "@deckPickerCancel": {"description": "AnkiDroid 2.25.3 resource dialog_cancel from 03-dialogs.xml."},
+  "@deckPickerCancel": {
+    "description": "AnkiDroid 2.25.3 resource dialog_cancel from 03-dialogs.xml."
+  },
   "rename": "Rename",
   "editProfile": "Edit profile {name}",
   "@editProfile": {
@@ -114,16 +118,36 @@
   "deckPickerTitle": "Decks",
   "openDecks": "Open decks",
   "searchDecks": "Search decks",
-  "@searchDecks": {"description": "AnkiDroid 2.25.3 resource search_decks from 02-strings.xml."},
+  "@searchDecks": {
+    "description": "AnkiDroid 2.25.3 resource search_decks from 02-strings.xml."
+  },
   "clearSearch": "Clear search",
   "closeSearch": "Close search",
   "refreshDecks": "Refresh decks",
   "editReminderAtTime": "Edit reminder at {time}",
-  "@editReminderAtTime": {"placeholders": {"time": {"type": "String"}}},
+  "@editReminderAtTime": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "deleteReminderAtTime": "Delete reminder at {time}",
-  "@deleteReminderAtTime": {"placeholders": {"time": {"type": "String"}}},
+  "@deleteReminderAtTime": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "enableReminderAtTime": "Enable reminder at {time}",
-  "@enableReminderAtTime": {"placeholders": {"time": {"type": "String"}}},
+  "@enableReminderAtTime": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "reviewRemindersTitle": "Review reminders",
   "reminderTimePickerHelp": "Choose reminder time",
   "addReminder": "Add reminder",
@@ -137,8 +161,12 @@
   "deckReminderScope": "Deck {deckId} · {dueCount} due cards",
   "@deckReminderScope": {
     "placeholders": {
-      "deckId": {"type": "String"},
-      "dueCount": {"type": "int"}
+      "deckId": {
+        "type": "String"
+      },
+      "dueCount": {
+        "type": "int"
+      }
     }
   },
   "addDeckReminder": "Add deck reminder",
@@ -146,26 +174,74 @@
   "reminderSavedScheduled": "Reminder saved and scheduled.",
   "reminderSavedPermissionDenied": "Reminder saved. Notification permission was denied; enable notifications in system settings, then retry.",
   "reminderSavedUnsupported": "Reminder saved. {availability}",
-  "@reminderSavedUnsupported": {"placeholders": {"availability": {"type": "String"}}},
+  "@reminderSavedUnsupported": {
+    "placeholders": {
+      "availability": {
+        "type": "String"
+      }
+    }
+  },
   "reminderSavedDisabled": "Reminder saved and disabled.",
   "reminderSchedulingFailed": "Reminder saved, but scheduling failed: {error}",
-  "@reminderSchedulingFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@reminderSchedulingFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "reminderPersistenceFailed": "Reminder may not have been saved: {error}",
-  "@reminderPersistenceFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@reminderPersistenceFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "reminderSaveFailed": "Could not save reminder: {error}",
-  "@reminderSaveFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@reminderSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "reminderDeleted": "Reminder deleted.",
   "reminderDeleteSchedulingFailed": "Reminder was retained because cancellation failed. Retry the delete: {error}",
-  "@reminderDeleteSchedulingFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@reminderDeleteSchedulingFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "reminderDeletePersistenceFailed": "Reminder could not be deleted: {error}",
-  "@reminderDeletePersistenceFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@reminderDeletePersistenceFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "reminderTogglePermissionDenied": "Reminder saved, but notification permission was denied.",
   "reminderUpdateFailed": "Could not update reminder: {error}",
-  "@reminderUpdateFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@reminderUpdateFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "reminderPermissionGranted": "Notification permission granted. Enable or save a reminder to schedule it.",
   "reminderPermissionDenied": "Permission is still denied. Enable notifications in system settings.",
   "reminderPermissionUnsupported": "{availability}",
-  "@reminderPermissionUnsupported": {"placeholders": {"availability": {"type": "String"}}},
+  "@reminderPermissionUnsupported": {
+    "placeholders": {
+      "availability": {
+        "type": "String"
+      }
+    }
+  },
   "reviewReminderNotificationTitle": "Review time",
   "reviewReminderNotificationBody": "Open Anki to review your cards.",
   "reviewReminderChannelName": "Review reminders",
@@ -179,7 +255,13 @@
   "reviewReminderNotificationUnavailable": "Notification scheduling is unavailable on this target. Reminders are saved but will not alert.",
   "reviewReminderSchedulingUnavailable": "Scheduled notifications are unavailable.",
   "retryNotificationPermissionFailed": "Could not request notification permission. Retry: {error}",
-  "@retryNotificationPermissionFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@retryNotificationPermissionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "checkDatabase": "Check Database",
   "databaseCheckProgressTitle": "Checking database",
   "databaseCheckStageIntegrity": "Checking database integrity",
@@ -280,7 +362,9 @@
   "addSharedDeck": "Add shared deck",
   "createDeck": "Create deck",
   "createFilteredDeck": "Create filtered deck",
-  "@createFilteredDeck": {"description": "AnkiDroid 2.25.3 resource new_dynamic_deck from 01-core.xml."},
+  "@createFilteredDeck": {
+    "description": "AnkiDroid 2.25.3 resource new_dynamic_deck from 01-core.xml."
+  },
   "create": "Create",
   "deckName": "Deck name",
   "newDeckName": "New name",
@@ -322,7 +406,9 @@
   "emptyFilteredDeck": "Empty filtered deck",
   "renameDeck": "Rename deck",
   "createSubdeck": "Create subdeck",
-  "@createSubdeck": {"description": "AnkiDroid 2.25.3 resource create_subdeck from 01-core.xml."},
+  "@createSubdeck": {
+    "description": "AnkiDroid 2.25.3 resource create_subdeck from 01-core.xml."
+  },
   "deckOptions": "Deck options",
   "deckOptionsNewLimit": "New cards per day",
   "deckOptionsReviewLimit": "Review cards per day",
@@ -425,13 +511,43 @@
   "deckOptionsFsrsOptimizationCancelling": "Cancelling FSRS optimization…",
   "deckOptionsFsrsOptimizationProgressLabel": "FSRS optimization progress",
   "deckOptionsFsrsProgressReviews": "{percent}% of {reviews, plural, one{{reviews} review} other{{reviews} reviews}}",
-  "@deckOptionsFsrsProgressReviews": { "placeholders": { "percent": { "type": "String" }, "reviews": { "type": "int" } } },
+  "@deckOptionsFsrsProgressReviews": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      },
+      "reviews": {
+        "type": "int"
+      }
+    }
+  },
   "deckOptionsFsrsCheckingImprovement": "Checking for improvement · {reviews, plural, one{{reviews} review} other{{reviews} reviews}}",
-  "@deckOptionsFsrsCheckingImprovement": { "placeholders": { "reviews": { "type": "int" } } },
+  "@deckOptionsFsrsCheckingImprovement": {
+    "placeholders": {
+      "reviews": {
+        "type": "int"
+      }
+    }
+  },
   "deckOptionsFsrsPresetProgress": "Preset {current} of {total}",
-  "@deckOptionsFsrsPresetProgress": { "placeholders": { "current": { "type": "int" }, "total": { "type": "int" } } },
+  "@deckOptionsFsrsPresetProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "deckOptionsFsrsReviewCount": "{reviews, plural, one{{reviews} review} other{{reviews} reviews}}",
-  "@deckOptionsFsrsReviewCount": { "placeholders": { "reviews": { "type": "int" } } },
+  "@deckOptionsFsrsReviewCount": {
+    "placeholders": {
+      "reviews": {
+        "type": "int"
+      }
+    }
+  },
   "deckOptionsFsrsComputeCurrent": "Compute FSRS parameters for this preset",
   "deckOptionsFsrsParameters": "FSRS parameters",
   "deckOptionsFsrsParametersHint": "Comma-separated values (0, 17, 19, or 21 values)",
@@ -462,7 +578,16 @@
   "deckOptionsFsrsLegacyNotEnoughData": "There is not enough review data to evaluate these FSRS parameters.",
   "deckOptionsFsrsLegacyFailed": "Could not evaluate legacy FSRS parameters.",
   "deckOptionsFsrsLegacyResult": "Log loss: {logLoss}, RMSE (bins): {rmse}%. Smaller is better.",
-  "@deckOptionsFsrsLegacyResult": { "placeholders": { "logLoss": { "type": "String" }, "rmse": { "type": "String" } } },
+  "@deckOptionsFsrsLegacyResult": {
+    "placeholders": {
+      "logLoss": {
+        "type": "String"
+      },
+      "rmse": {
+        "type": "String"
+      }
+    }
+  },
   "deckOptionsSavedButFsrsReloadFailed": "Deck options were saved, but FSRS parameters could not be reloaded.",
   "deckOptionsInvalid": "Enter whole numbers between 0 and 9999 and non-negative seconds.",
   "deckQuestionAction": "Question action",
@@ -495,7 +620,13 @@
   "importUnavailable": "Import is unavailable until the collection import service is connected.",
   "importInProgress": "Importing file…",
   "importComplete": "Import complete: {summary}",
-  "@importComplete": { "placeholders": { "summary": { "type": "String" } } },
+  "@importComplete": {
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
   "importFailed": "The file could not be imported. Check the file and try again.",
   "importRetry": "Choose file again",
   "exportReadyTitle": "Export ready",
@@ -707,7 +838,9 @@
   "browserActionFailed": "The browser action could not be completed",
   "browserPreviewTitle": "Card Preview",
   "reviewerTitle": "Study",
-  "@reviewerTitle": { "description": "AnkiDroid 2.25.3 studyoptions_start from 01-core.xml; its comment identifies it as the Reviewer activity title and launch button." },
+  "@reviewerTitle": {
+    "description": "AnkiDroid 2.25.3 studyoptions_start from 01-core.xml; its comment identifies it as the Reviewer activity title and launch button."
+  },
   "reviewerAutoAdvance": "Auto advance",
   "reviewerAutoAdvanceActivated": "Auto advance activated",
   "reviewerAutoAdvanceDeactivated": "Auto advance deactivated",
@@ -722,7 +855,9 @@
     }
   },
   "reviewerShowAnswer": "Show answer",
-  "@reviewerShowAnswer": { "description": "AnkiDroid 2.25.3 show_answer from 01-core.xml." },
+  "@reviewerShowAnswer": {
+    "description": "AnkiDroid 2.25.3 show_answer from 01-core.xml."
+  },
   "reviewerReplayAudio": "Replay audio",
   "reviewerRecordVoice": "Record voice answer",
   "reviewerStopVoiceRecording": "Stop voice recording",
@@ -741,34 +876,52 @@
   "reviewerVideoUnmute": "Unmute video",
   "reviewerVideoUnavailable": "Video unavailable",
   "reviewerAgain": "Again",
-  "@reviewerAgain": { "description": "AnkiDroid 2.25.3 ease_button_again from 01-core.xml." },
+  "@reviewerAgain": {
+    "description": "AnkiDroid 2.25.3 ease_button_again from 01-core.xml."
+  },
   "reviewerHard": "Hard",
-  "@reviewerHard": { "description": "AnkiDroid 2.25.3 ease_button_hard from 01-core.xml." },
+  "@reviewerHard": {
+    "description": "AnkiDroid 2.25.3 ease_button_hard from 01-core.xml."
+  },
   "reviewerGood": "Good",
-  "@reviewerGood": { "description": "AnkiDroid 2.25.3 ease_button_good from 01-core.xml." },
+  "@reviewerGood": {
+    "description": "AnkiDroid 2.25.3 ease_button_good from 01-core.xml."
+  },
   "reviewerEasy": "Easy",
-  "@reviewerEasy": { "description": "AnkiDroid 2.25.3 ease_button_easy from 01-core.xml." },
+  "@reviewerEasy": {
+    "description": "AnkiDroid 2.25.3 ease_button_easy from 01-core.xml."
+  },
   "reviewerNoCards": "No cards are available to study in this deck.",
   "reviewerActionFailed": "The review action could not be completed.",
   "reviewerTimeboxTitle": "Timebox reached",
-  "@reviewerTimeboxTitle": { "description": "AnkiDroid 2.25.3 timebox_reached_title from 02-strings.xml." },
+  "@reviewerTimeboxTitle": {
+    "description": "AnkiDroid 2.25.3 timebox_reached_title from 02-strings.xml."
+  },
   "reviewerTimeboxBody": "{reps, plural, one{{reps} card studied in {duration}} other{{reps} cards studied in {duration}}}",
   "@reviewerTimeboxBody": {
     "description": "AnkiDroid 2.25.3 timebox_reached plural from 02-strings.xml. duration is the localized in_minutes plural.",
     "placeholders": {
-      "reps": { "type": "int" },
-      "duration": { "type": "String" }
+      "reps": {
+        "type": "int"
+      },
+      "duration": {
+        "type": "String"
+      }
     }
   },
   "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}",
   "@reviewerTimeboxDuration": {
     "description": "AnkiDroid 2.25.3 in_minutes plural from 02-strings.xml.",
     "placeholders": {
-      "minutes": { "type": "int" }
+      "minutes": {
+        "type": "int"
+      }
     }
   },
   "reviewerTimeboxContinue": "Continue",
-  "@reviewerTimeboxContinue": { "description": "AnkiDroid 2.25.3 dialog_continue from 03-dialogs.xml, used as the Timebox continue action." },
+  "@reviewerTimeboxContinue": {
+    "description": "AnkiDroid 2.25.3 dialog_continue from 03-dialogs.xml, used as the Timebox continue action."
+  },
   "reviewerTimeboxFinish": "Finish",
   "backToDecks": "Back to decks",
   "back": "Back",
@@ -791,7 +944,16 @@
   "browserPreviewShowAnswer": "Show answer",
   "browserPreviewBackSideOnly": "Show answers only",
   "browserPreviewProgress": "{current} of {total}",
-  "@browserPreviewProgress": { "placeholders": { "current": { "type": "int" }, "total": { "type": "int" } } },
+  "@browserPreviewProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "browserPreview": "Preview",
   "browserEdit": "Edit selected",
   "browserBulkActions": "Actions for selected cards",
@@ -814,23 +976,77 @@
   "collectionUndoLabelRenameDeck": "rename deck",
   "collectionUndoLabelSetCardFlag": "set card flag",
   "browserCollectionOperationCompleted": "{action} completed",
-  "@browserCollectionOperationCompleted": {"placeholders": {"action": {"type": "String"}}},
+  "@browserCollectionOperationCompleted": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
   "browserCollectionOperationUndone": "{action} undone",
-  "@browserCollectionOperationUndone": {"placeholders": {"action": {"type": "String"}}},
+  "@browserCollectionOperationUndone": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
   "browserCollectionOperationUndo": "Undo {action}",
-  "@browserCollectionOperationUndo": {"placeholders": {"action": {"type": "String"}}},
+  "@browserCollectionOperationUndo": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
   "browserCollectionOperationRedo": "Redo {action}",
-  "@browserCollectionOperationRedo": {"placeholders": {"action": {"type": "String"}}},
+  "@browserCollectionOperationRedo": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
   "collectionOperationCompleted": "{action} completed",
-  "@collectionOperationCompleted": {"placeholders": {"action": {"type": "String"}}},
+  "@collectionOperationCompleted": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
   "collectionOperationUndone": "{action} undone",
-  "@collectionOperationUndone": {"placeholders": {"action": {"type": "String"}}},
+  "@collectionOperationUndone": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
   "collectionOperationUndo": "Undo {action}",
-  "@collectionOperationUndo": {"placeholders": {"action": {"type": "String"}}},
+  "@collectionOperationUndo": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
   "collectionOperationRedo": "Redo {action}",
-  "@collectionOperationRedo": {"placeholders": {"action": {"type": "String"}}},
+  "@collectionOperationRedo": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
   "collectionUndoCustomOperation": "Custom: {operation}",
-  "@collectionUndoCustomOperation": {"placeholders": {"operation": {"type": "String"}}},
+  "@collectionUndoCustomOperation": {
+    "placeholders": {
+      "operation": {
+        "type": "String"
+      }
+    }
+  },
   "browserUndoBulkAction": "Undo",
   "browserRedoBulkAction": "Redo",
   "browserSuspend": "Suspend",
@@ -882,9 +1098,9 @@
   "noteEditorValidationError": "The note fields are invalid.",
   "noteEditorFirstFieldEmpty": "The first field is empty.",
   "noteEditorImageOcclusionEmpty": "Unable to add. Either you have not added any occlusions, or the first field is empty.",
-  "noteEditorMissingCloze": "A cloze deletion is required.",
-  "noteEditorNoteTypeNotCloze": "Cloze deletions require a Cloze note type.",
-  "noteEditorFieldNotCloze": "Cloze deletions must be in a Cloze field.",
+  "noteEditorMissingCloze": "You have a cloze note type but have not made any cloze deletions.",
+  "noteEditorNoteTypeNotCloze": "Cloze deletions will only work on a Cloze note type",
+  "noteEditorFieldNotCloze": "Cloze deletion can only be used in fields which use the 'cloze:' filter. This is typically the first field.",
   "noteEditorAddedCards": "Added note. Cards created: {count}",
   "@noteEditorAddedCards": {
     "placeholders": {
@@ -964,103 +1180,129 @@
   "inSubdecks": "in subdecks",
   "ok": "OK",
   "deckPickerOk": "OK",
-  "@deckPickerOk": {"description": "AnkiDroid 2.25.3 resource dialog_ok from 03-dialogs.xml."},
+  "@deckPickerOk": {
+    "description": "AnkiDroid 2.25.3 resource dialog_ok from 03-dialogs.xml."
+  },
   "customStudyNoCards": "No cards matched the criteria you provided.",
   "day": "day",
-  "days": "days"  ,"fsrsSimulatorTitle": "FSRS simulator"
-  ,"fsrsSimulatorWorkloadTitle": "Compare desired retention workload"
-  ,"fsrsSimulatorOpen": "Simulate retention"
-  ,"fsrsSimulatorCompare": "Compare workload"
-  ,"fsrsSimulatorSingleMode": "Single retention"
-  ,"fsrsSimulatorWorkloadMode": "Workload comparison"
-  ,"fsrsSimulatorDays": "Simulation days"
-  ,"fsrsSimulatorExtraCards": "Additional new cards"
-  ,"fsrsSimulatorDesiredRetention": "Desired retention (%)"
-  ,"fsrsSimulatorAdvanced": "Advanced settings"
-  ,"fsrsSimulatorMaxInterval": "Maximum interval (days)"
-  ,"fsrsSimulatorIgnoreReviewLimit": "New cards ignore review limit"
-  ,"fsrsSimulatorSuspendLeeches": "Suspend leeches"
-  ,"fsrsSimulatorLeechThreshold": "Leech threshold"
-  ,"fsrsSimulatorSmooth": "Smooth graph"
-  ,"fsrsSimulatorEasyDays": "Easy day percentages"
-  ,"fsrsSimulatorDay": "Day"
-  ,"fsrsSimulatorRun": "Simulate"
-  ,"fsrsSimulatorClearLast": "Clear last run"
-  ,"fsrsSimulatorRunning": "Simulation in progress…"
-  ,"fsrsSimulatorFailed": "Could not run the FSRS simulation."
-  ,"fsrsSimulatorRetentionError": "Enter a desired retention from 70% to 99%."
-  ,"fsrsSimulatorReviews": "Reviews and new cards"
-  ,"fsrsSimulatorTime": "Time cost"
-  ,"fsrsSimulatorMemorized": "Accumulated knowledge"
-  ,"fsrsSimulatorEfficiency": "Efficiency"
-  ,"fsrsSimulatorChartDescription": "Simulation result graph. Values are also listed in the results table."
-  ,"fsrsSimulatorResults": "Simulation results"
-  ,"fsrsSimulatorRetentionAxis": "Retention"
-  ,"fsrsSimulatorBaseline": "Reviewless retention baseline"
-  ,"fsrsSimulatorUnsavedTitle": "Unsaved FSRS parameters"
-  ,"fsrsSimulatorUnsavedMessage": "The simulator uses the saved preset parameters. Save or continue with the saved values."
-  ,"fsrsSimulatorContinue": "Continue with saved values"
-  ,"fsrsSimulatorUseOptions": "Use these options in Deck Options"
-  ,"fsrsSimulatorWorkloadReviewLimitInfo": "Workload comparisons simulate with a high review limit."
-  ,"fsrsSimulatorReviewOrder": "Review order"
-  ,"fsrsSimulatorOptimalRetention": "Compute optimal retention"
-  ,"fsrsSimulatorComputeOptimalRetention": "Compute recommendation"
-  ,"fsrsSimulatorRetentionIterations": "Iterations: {count}"
-  ,"@fsrsSimulatorRetentionIterations": {"placeholders": {"count": {"type": "int"}}}
-  ,"fsrsSimulatorRecommendedRetention": "Recommended desired retention: {retention}%"
-  ,"@fsrsSimulatorRecommendedRetention": {"placeholders": {"retention": {"type": "String"}}}
-  ,"fsrsSimulatorCurrentRetention": "Current desired retention: {retention}%"
-  ,"@fsrsSimulatorCurrentRetention": {"placeholders": {"retention": {"type": "String"}}}
-  ,"fsrsSimulatorRetentionBelowRecommendation": "The selected deck's current desired retention is below the recommendation."
-  ,"fsrsSimulatorRetentionFailed": "Could not compute optimal retention."
-  ,"fsrsReviewOrderDay": "Due date"
-  ,"fsrsReviewOrderDayThenDeck": "Due date, then deck"
-  ,"fsrsReviewOrderDeckThenDay": "Deck, then due date"
-  ,"fsrsReviewOrderIntervalsAscending": "Interval, shortest first"
-  ,"fsrsReviewOrderIntervalsDescending": "Interval, longest first"
-  ,"fsrsReviewOrderEaseAscending": "Ease, lowest first"
-  ,"fsrsReviewOrderEaseDescending": "Ease, highest first"
-  ,"fsrsReviewOrderRetrievabilityAscending": "Retrievability, lowest first"
-  ,"fsrsReviewOrderRetrievabilityDescending": "Retrievability, highest first"
-  ,"fsrsReviewOrderRandom": "Random"
-  ,"deckOptionsDisplayOrderTitle": "Display order"
-  ,"deckOptionsNewGatherPriority": "New card gather order"
-  ,"deckOptionsGatherDeck": "Deck"
-  ,"deckOptionsGatherDeckThenRandomNotes": "Deck, then random notes"
-  ,"deckOptionsGatherLowestPosition": "Ascending position"
-  ,"deckOptionsGatherHighestPosition": "Descending position"
-  ,"deckOptionsGatherRandomNotes": "Random notes"
-  ,"deckOptionsGatherRandomCards": "Random cards"
-  ,"deckOptionsNewCardSortOrder": "New card sort order"
-  ,"deckOptionsSortTemplateThenGather": "Card type, then order gathered"
-  ,"deckOptionsSortGather": "Order gathered"
-  ,"deckOptionsSortTemplateThenRandom": "Card type, then random"
-  ,"deckOptionsSortRandomNoteThenTemplate": "Random note, then card type"
-  ,"deckOptionsSortRandom": "Random"
-  ,"deckOptionsNewReviewMix": "New/review order"
-  ,"deckOptionsInterdayLearningMix": "Interday learning/review order"
-  ,"deckOptionsMixWithReviews": "Mix with reviews"
-  ,"deckOptionsMixAfterReviews": "Show after reviews"
-  ,"deckOptionsMixBeforeReviews": "Show before reviews"
-  ,"deckOptionsReviewOrder": "Review sort order"
-  ,"deckOptionsReviewDueDateThenRandom": "Due date, then random"
-  ,"deckOptionsReviewDueDateThenDeck": "Due date, then deck"
-  ,"deckOptionsReviewDeckThenDueDate": "Deck, then due date"
-  ,"deckOptionsReviewIntervalsAscending": "Ascending intervals"
-  ,"deckOptionsReviewIntervalsDescending": "Descending intervals"
-  ,"deckOptionsReviewEaseAscending": "Ascending ease"
-  ,"deckOptionsReviewEaseDescending": "Descending ease"
-  ,"deckOptionsReviewDifficultyEasyFirst": "Easy cards first"
-  ,"deckOptionsReviewDifficultyDifficultFirst": "Difficult cards first"
-  ,"deckOptionsReviewRetrievabilityAscending": "Ascending retrievability"
-  ,"deckOptionsReviewRetrievabilityDescending": "Descending retrievability"
-  ,"deckOptionsReviewRelativeOverdueness": "Relative overdueness"
-  ,"deckOptionsReviewRandom": "Random"
-  ,"deckOptionsReviewAdded": "Order added"
-  ,"deckOptionsReviewReverseAdded": "Latest added first"
-  ,"deckOptionsUnknownDisplayOrder": "Unknown value ({value})"
-  ,"@deckOptionsUnknownDisplayOrder": {"placeholders": {"value": {"type": "int"}}},
-
+  "days": "days",
+  "fsrsSimulatorTitle": "FSRS simulator",
+  "fsrsSimulatorWorkloadTitle": "Compare desired retention workload",
+  "fsrsSimulatorOpen": "Simulate retention",
+  "fsrsSimulatorCompare": "Compare workload",
+  "fsrsSimulatorSingleMode": "Single retention",
+  "fsrsSimulatorWorkloadMode": "Workload comparison",
+  "fsrsSimulatorDays": "Simulation days",
+  "fsrsSimulatorExtraCards": "Additional new cards",
+  "fsrsSimulatorDesiredRetention": "Desired retention (%)",
+  "fsrsSimulatorAdvanced": "Advanced settings",
+  "fsrsSimulatorMaxInterval": "Maximum interval (days)",
+  "fsrsSimulatorIgnoreReviewLimit": "New cards ignore review limit",
+  "fsrsSimulatorSuspendLeeches": "Suspend leeches",
+  "fsrsSimulatorLeechThreshold": "Leech threshold",
+  "fsrsSimulatorSmooth": "Smooth graph",
+  "fsrsSimulatorEasyDays": "Easy day percentages",
+  "fsrsSimulatorDay": "Day",
+  "fsrsSimulatorRun": "Simulate",
+  "fsrsSimulatorClearLast": "Clear last run",
+  "fsrsSimulatorRunning": "Simulation in progress…",
+  "fsrsSimulatorFailed": "Could not run the FSRS simulation.",
+  "fsrsSimulatorRetentionError": "Enter a desired retention from 70% to 99%.",
+  "fsrsSimulatorReviews": "Reviews and new cards",
+  "fsrsSimulatorTime": "Time cost",
+  "fsrsSimulatorMemorized": "Accumulated knowledge",
+  "fsrsSimulatorEfficiency": "Efficiency",
+  "fsrsSimulatorChartDescription": "Simulation result graph. Values are also listed in the results table.",
+  "fsrsSimulatorResults": "Simulation results",
+  "fsrsSimulatorRetentionAxis": "Retention",
+  "fsrsSimulatorBaseline": "Reviewless retention baseline",
+  "fsrsSimulatorUnsavedTitle": "Unsaved FSRS parameters",
+  "fsrsSimulatorUnsavedMessage": "The simulator uses the saved preset parameters. Save or continue with the saved values.",
+  "fsrsSimulatorContinue": "Continue with saved values",
+  "fsrsSimulatorUseOptions": "Use these options in Deck Options",
+  "fsrsSimulatorWorkloadReviewLimitInfo": "Workload comparisons simulate with a high review limit.",
+  "fsrsSimulatorReviewOrder": "Review order",
+  "fsrsSimulatorOptimalRetention": "Compute optimal retention",
+  "fsrsSimulatorComputeOptimalRetention": "Compute recommendation",
+  "fsrsSimulatorRetentionIterations": "Iterations: {count}",
+  "@fsrsSimulatorRetentionIterations": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fsrsSimulatorRecommendedRetention": "Recommended desired retention: {retention}%",
+  "@fsrsSimulatorRecommendedRetention": {
+    "placeholders": {
+      "retention": {
+        "type": "String"
+      }
+    }
+  },
+  "fsrsSimulatorCurrentRetention": "Current desired retention: {retention}%",
+  "@fsrsSimulatorCurrentRetention": {
+    "placeholders": {
+      "retention": {
+        "type": "String"
+      }
+    }
+  },
+  "fsrsSimulatorRetentionBelowRecommendation": "The selected deck's current desired retention is below the recommendation.",
+  "fsrsSimulatorRetentionFailed": "Could not compute optimal retention.",
+  "fsrsReviewOrderDay": "Due date",
+  "fsrsReviewOrderDayThenDeck": "Due date, then deck",
+  "fsrsReviewOrderDeckThenDay": "Deck, then due date",
+  "fsrsReviewOrderIntervalsAscending": "Interval, shortest first",
+  "fsrsReviewOrderIntervalsDescending": "Interval, longest first",
+  "fsrsReviewOrderEaseAscending": "Ease, lowest first",
+  "fsrsReviewOrderEaseDescending": "Ease, highest first",
+  "fsrsReviewOrderRetrievabilityAscending": "Retrievability, lowest first",
+  "fsrsReviewOrderRetrievabilityDescending": "Retrievability, highest first",
+  "fsrsReviewOrderRandom": "Random",
+  "deckOptionsDisplayOrderTitle": "Display order",
+  "deckOptionsNewGatherPriority": "New card gather order",
+  "deckOptionsGatherDeck": "Deck",
+  "deckOptionsGatherDeckThenRandomNotes": "Deck, then random notes",
+  "deckOptionsGatherLowestPosition": "Ascending position",
+  "deckOptionsGatherHighestPosition": "Descending position",
+  "deckOptionsGatherRandomNotes": "Random notes",
+  "deckOptionsGatherRandomCards": "Random cards",
+  "deckOptionsNewCardSortOrder": "New card sort order",
+  "deckOptionsSortTemplateThenGather": "Card type, then order gathered",
+  "deckOptionsSortGather": "Order gathered",
+  "deckOptionsSortTemplateThenRandom": "Card type, then random",
+  "deckOptionsSortRandomNoteThenTemplate": "Random note, then card type",
+  "deckOptionsSortRandom": "Random",
+  "deckOptionsNewReviewMix": "New/review order",
+  "deckOptionsInterdayLearningMix": "Interday learning/review order",
+  "deckOptionsMixWithReviews": "Mix with reviews",
+  "deckOptionsMixAfterReviews": "Show after reviews",
+  "deckOptionsMixBeforeReviews": "Show before reviews",
+  "deckOptionsReviewOrder": "Review sort order",
+  "deckOptionsReviewDueDateThenRandom": "Due date, then random",
+  "deckOptionsReviewDueDateThenDeck": "Due date, then deck",
+  "deckOptionsReviewDeckThenDueDate": "Deck, then due date",
+  "deckOptionsReviewIntervalsAscending": "Ascending intervals",
+  "deckOptionsReviewIntervalsDescending": "Descending intervals",
+  "deckOptionsReviewEaseAscending": "Ascending ease",
+  "deckOptionsReviewEaseDescending": "Descending ease",
+  "deckOptionsReviewDifficultyEasyFirst": "Easy cards first",
+  "deckOptionsReviewDifficultyDifficultFirst": "Difficult cards first",
+  "deckOptionsReviewRetrievabilityAscending": "Ascending retrievability",
+  "deckOptionsReviewRetrievabilityDescending": "Descending retrievability",
+  "deckOptionsReviewRelativeOverdueness": "Relative overdueness",
+  "deckOptionsReviewRandom": "Random",
+  "deckOptionsReviewAdded": "Order added",
+  "deckOptionsReviewReverseAdded": "Latest added first",
+  "deckOptionsUnknownDisplayOrder": "Unknown value ({value})",
+  "@deckOptionsUnknownDisplayOrder": {
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
   "deckOptionsAdvancedTitle": "Advanced",
   "deckOptionsAdvancedRevert": "Restore default advanced setting",
   "deckOptionsCustomScheduling": "Custom scheduling",
@@ -1080,5 +1322,9 @@
   "deckOptionsHardInterval": "Hard interval",
   "deckOptionsHardIntervalDescription": "The multiplier applied to a review interval when answering `Hard`.",
   "deckOptionsNewInterval": "New interval",
-  "deckOptionsNewIntervalDescription": "The multiplier applied to a review interval when answering `Again`."
+  "deckOptionsNewIntervalDescription": "The multiplier applied to a review interval when answering `Again`.",
+  "noteEditorSave": "Save",
+  "noteEditorCancel": "Cancel",
+  "noteEditorAdd": "Add",
+  "noteEditorDone": "Confirm"
 }

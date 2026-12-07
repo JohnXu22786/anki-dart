@@ -18,5 +18,18 @@
   "reviewerTimeboxTitle": "Timebox reached",
   "reviewerTimeboxContinue": "Nastavi",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} kartica učena u {duration}} few{{reps} kartice učene u {duration}} other{{reps} kartica učeno u {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuti} few{{minutes} minute} other{{minutes} minuta}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuti} few{{minutes} minute} other{{minutes} minuta}}",
+  "noteEditorTitle": "Uredi bilješku",
+  "noteEditorAddTitle": "Dodaj bilješku",
+  "noteEditorSaving": "Spremanje bilješke",
+  "noteEditorSaved": "Bilješka spremljena",
+  "noteEditorTags": "Oznake",
+  "noteEditorEditTags": "Uredi oznake",
+  "noteEditorAddTag": "Dodaj oznaku",
+  "noteEditorFilterTags": "Filtriraj oznake",
+  "noteEditorFilterDecks": "Pretraži špilove",
+  "noteEditorSave": "Spremi",
+  "noteEditorCancel": "Otkaži",
+  "noteEditorDone": "Potvrdi",
+  "noteEditorNoteTypeNotCloze": "Nadopunjavanja funkcioniraju samo na tipu bilješke na nadopunjavanje"
 }

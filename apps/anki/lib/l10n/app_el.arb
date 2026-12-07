@@ -17,5 +17,16 @@
   "reviewerTimeboxTitle": "Χρονικό όριο ξεπεράστηκε",
   "reviewerTimeboxContinue": "Συνέχεια",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} κάρτα διαβάστηκε σε {duration}} other{{reps} κάρτες διαβάστηκαν σε {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} λεπτό} other{{minutes} λεπτά}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} λεπτό} other{{minutes} λεπτά}}",
+  "noteEditorTitle": "Σύνταξη Σημείωσης",
+  "noteEditorAddTitle": "Προσθήκη σημείωσης",
+  "noteEditorSaving": "Αποθήκευση σημείωσης",
+  "noteEditorTags": "Ετικέτες",
+  "noteEditorEditTags": "Επεξεργασία ετικετών",
+  "noteEditorAddTag": "Προσθήκη ετικέτας",
+  "noteEditorFilterTags": "Φιλτράρισμα ετικετών",
+  "noteEditorFilterDecks": "Αναζήτηση τραπουλών",
+  "noteEditorSave": "Αποθήκευση",
+  "noteEditorCancel": "Ακύρωση",
+  "noteEditorDone": "Επιβεβαίωση"
 }

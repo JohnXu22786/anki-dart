@@ -2099,10 +2099,10 @@ class AppLocalizationsFil extends AppLocalizations {
   String get browserSortDateDescending => 'Newest first';
 
   @override
-  String get noteEditorTitle => 'Edit note';
+  String get noteEditorTitle => 'I-edit ang tala';
 
   @override
-  String get noteEditorAddTitle => 'Add note';
+  String get noteEditorAddTitle => 'Magdagdag ng tala';
 
   @override
   String get noteEditorLoadError =>
@@ -2116,7 +2116,7 @@ class AppLocalizationsFil extends AppLocalizations {
       'The note was added, but saving it to storage failed. Retry Save before leaving.';
 
   @override
-  String get noteEditorSaving => 'Saving…';
+  String get noteEditorSaving => 'Pag-save ng tala';
 
   @override
   String get noteEditorSaved => 'Saved';
@@ -2125,10 +2125,10 @@ class AppLocalizationsFil extends AppLocalizations {
   String get noteEditorTags => 'Tags';
 
   @override
-  String get noteEditorEditTags => 'Edit tags';
+  String get noteEditorEditTags => 'Baguhin ang mga tag';
 
   @override
-  String get noteEditorAddTag => 'Add tag';
+  String get noteEditorAddTag => 'Magdagdag ng tag';
 
   @override
   String get noteEditorTagName => 'Tag name';
@@ -2140,7 +2140,7 @@ class AppLocalizationsFil extends AppLocalizations {
   String get noteEditorEmptyTag => 'Enter a tag name';
 
   @override
-  String get noteEditorFilterTags => 'Filter tags';
+  String get noteEditorFilterTags => 'I-filter ang mga tag';
 
   @override
   String get noteEditorDeck => 'Deck';
@@ -2152,7 +2152,7 @@ class AppLocalizationsFil extends AppLocalizations {
   String get noteEditorChooseDeck => 'Choose deck';
 
   @override
-  String get noteEditorFilterDecks => 'Filter decks';
+  String get noteEditorFilterDecks => 'Maghanap ng mga deck';
 
   @override
   String get noteEditorDeckLoadError => 'Decks could not be loaded.';
@@ -2174,15 +2174,16 @@ class AppLocalizationsFil extends AppLocalizations {
       'Unable to add. Either you have not added any occlusions, or the first field is empty.';
 
   @override
-  String get noteEditorMissingCloze => 'A cloze deletion is required.';
+  String get noteEditorMissingCloze =>
+      'You have a cloze note type but have not made any cloze deletions.';
 
   @override
   String get noteEditorNoteTypeNotCloze =>
-      'Cloze deletions require a Cloze note type.';
+      'Gagana lamang ang mga Cloze deletion sa mga Cloze na uri ng tala.';
 
   @override
   String get noteEditorFieldNotCloze =>
-      'Cloze deletions must be in a Cloze field.';
+      'Cloze deletion can only be used in fields which use the \'cloze:\' filter. This is typically the first field.';
 
   @override
   String noteEditorAddedCards(int count) {
@@ -2687,4 +2688,16 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get deckOptionsNewIntervalDescription =>
       'The multiplier applied to a review interval when answering `Again`.';
+
+  @override
+  String get noteEditorSave => 'Save';
+
+  @override
+  String get noteEditorCancel => 'Kanselahin';
+
+  @override
+  String get noteEditorAdd => 'Add';
+
+  @override
+  String get noteEditorDone => 'Kumpirmahin';
 }

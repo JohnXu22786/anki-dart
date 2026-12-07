@@ -17,5 +17,19 @@
   "reviewerTimeboxTitle": "Batas waktu telah tercapai",
   "reviewerTimeboxContinue": "Lanjut",
   "reviewerTimeboxBody": "{reps, plural, other{{reps} kartu dipelajari dalam {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} menit}}"
+  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} menit}}",
+  "noteEditorTitle": "Edit catatan",
+  "noteEditorAddTitle": "Tambah catatan",
+  "noteEditorSaving": "Menyimpan catatan",
+  "noteEditorSaved": "Catatan Disimpan",
+  "noteEditorTags": "Tag",
+  "noteEditorEditTags": "Edit tag",
+  "noteEditorAddTag": "Tambah tag",
+  "noteEditorFilterTags": "Filter tag",
+  "noteEditorFilterDecks": "Cari dek",
+  "noteEditorSave": "Simpan",
+  "noteEditorCancel": "Batal",
+  "noteEditorAdd": "Tambahkan",
+  "noteEditorDone": "Konfirmasi",
+  "noteEditorNoteTypeNotCloze": "Kosongan Kloza hanya bekerja pada tipe catatan Kloza"
 }

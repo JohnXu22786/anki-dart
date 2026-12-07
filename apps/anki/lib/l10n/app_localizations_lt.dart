@@ -2103,10 +2103,10 @@ class AppLocalizationsLt extends AppLocalizations {
   String get browserSortDateDescending => 'Newest first';
 
   @override
-  String get noteEditorTitle => 'Edit note';
+  String get noteEditorTitle => 'Keisti užrašą';
 
   @override
-  String get noteEditorAddTitle => 'Add note';
+  String get noteEditorAddTitle => 'Pridėti užrašą';
 
   @override
   String get noteEditorLoadError =>
@@ -2120,19 +2120,19 @@ class AppLocalizationsLt extends AppLocalizations {
       'The note was added, but saving it to storage failed. Retry Save before leaving.';
 
   @override
-  String get noteEditorSaving => 'Saving…';
+  String get noteEditorSaving => 'Užrašas įrašomas';
 
   @override
   String get noteEditorSaved => 'Saved';
 
   @override
-  String get noteEditorTags => 'Tags';
+  String get noteEditorTags => 'Žymos';
 
   @override
-  String get noteEditorEditTags => 'Edit tags';
+  String get noteEditorEditTags => 'Redaguoti žymes';
 
   @override
-  String get noteEditorAddTag => 'Add tag';
+  String get noteEditorAddTag => 'Pridėti žymę';
 
   @override
   String get noteEditorTagName => 'Tag name';
@@ -2144,7 +2144,7 @@ class AppLocalizationsLt extends AppLocalizations {
   String get noteEditorEmptyTag => 'Enter a tag name';
 
   @override
-  String get noteEditorFilterTags => 'Filter tags';
+  String get noteEditorFilterTags => 'Filtruoti žymes';
 
   @override
   String get noteEditorDeck => 'Deck';
@@ -2156,7 +2156,7 @@ class AppLocalizationsLt extends AppLocalizations {
   String get noteEditorChooseDeck => 'Choose deck';
 
   @override
-  String get noteEditorFilterDecks => 'Filter decks';
+  String get noteEditorFilterDecks => 'kortelių rinkinių paieška';
 
   @override
   String get noteEditorDeckLoadError => 'Decks could not be loaded.';
@@ -2178,15 +2178,16 @@ class AppLocalizationsLt extends AppLocalizations {
       'Unable to add. Either you have not added any occlusions, or the first field is empty.';
 
   @override
-  String get noteEditorMissingCloze => 'A cloze deletion is required.';
+  String get noteEditorMissingCloze =>
+      'You have a cloze note type but have not made any cloze deletions.';
 
   @override
   String get noteEditorNoteTypeNotCloze =>
-      'Cloze deletions require a Cloze note type.';
+      'Cloze ištrynimai veikia tik Cloze tipo užrašuose.';
 
   @override
   String get noteEditorFieldNotCloze =>
-      'Cloze deletions must be in a Cloze field.';
+      'Cloze deletion can only be used in fields which use the \'cloze:\' filter. This is typically the first field.';
 
   @override
   String noteEditorAddedCards(int count) {
@@ -2691,4 +2692,16 @@ class AppLocalizationsLt extends AppLocalizations {
   @override
   String get deckOptionsNewIntervalDescription =>
       'The multiplier applied to a review interval when answering `Again`.';
+
+  @override
+  String get noteEditorSave => 'Išsaugoti';
+
+  @override
+  String get noteEditorCancel => 'Atšaukti';
+
+  @override
+  String get noteEditorAdd => 'Add';
+
+  @override
+  String get noteEditorDone => 'Patvirtinkite';
 }

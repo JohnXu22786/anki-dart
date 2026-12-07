@@ -18,5 +18,17 @@
   "reviewerTimeboxTitle": "टाइमबॉक्स गाठला",
   "reviewerTimeboxContinue": "सुरू",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} Madhyē abhyāsa kēlēlā kārḍa {duration}} other{{reps} Madhyē abhyāsa kēlēlā kārḍa {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} मिनिटे} other{{minutes} मिनिटे}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} मिनिटे} other{{minutes} मिनिटे}}",
+  "noteEditorTitle": "Ṭīpa sampādita karā",
+  "noteEditorAddTitle": "नोंदी जोडा",
+  "noteEditorSaving": "Ṭīpa jatana karīta āhē",
+  "noteEditorTags": "टॅग्ज",
+  "noteEditorEditTags": "टॅग संपादित करा",
+  "noteEditorAddTag": "Ṭĕga jōḍā",
+  "noteEditorFilterTags": "Ṭĕga philṭara karā",
+  "noteEditorFilterDecks": "शोध डेक",
+  "noteEditorSave": "Jatana karā",
+  "noteEditorCancel": "रद्द करा",
+  "noteEditorDone": "पुष्टी",
+  "noteEditorNoteTypeNotCloze": "क्लोझ हटविणे केवळ क्लोज नोट प्रकारावरच कार्य करेल"
 }

@@ -14,5 +14,15 @@
   "reviewerTimeboxTitle": "Timebox reached",
   "reviewerTimeboxContinue": "Davam et",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} card studied in {duration}} other{{reps} cards studied in {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}",
+  "noteEditorTitle": "Qeydi redakte et",
+  "noteEditorAddTitle": "Qeyd əlavə et",
+  "noteEditorSaving": "Qeyd yadda saxlanılır",
+  "noteEditorSaved": "Qeyd yadda saxlanıldı",
+  "noteEditorEditTags": "Etiketlərə düzəliş et",
+  "noteEditorAddTag": "Etiket əlavə et",
+  "noteEditorFilterTags": "Etiketləri filtrlə",
+  "noteEditorSave": "Yadda saxla",
+  "noteEditorCancel": "Ləğv etmək",
+  "noteEditorDone": "Təsdiqlə"
 }

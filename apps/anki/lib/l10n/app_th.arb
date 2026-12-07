@@ -12,5 +12,14 @@
   "reviewerTimeboxTitle": "Timebox reached",
   "reviewerTimeboxContinue": "Continue",
   "reviewerTimeboxBody": "{reps, plural, other{{reps} cards studied in {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} minutes}}"
+  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} minutes}}",
+  "noteEditorTitle": "แก้ไขโน้ต",
+  "noteEditorAddTitle": "เพิ่มโน้ต",
+  "noteEditorSaving": "กำลังบันทึกโน้ต",
+  "noteEditorSaved": "บันทึกโน้ตเรียบร้อยแล้ว",
+  "noteEditorEditTags": "แก้ไขแท็ก",
+  "noteEditorAddTag": "เพิ่มเเท็ก",
+  "noteEditorFilterTags": "กรองป้ายกำกับ",
+  "noteEditorSave": "บันทึก",
+  "noteEditorNoteTypeNotCloze": "การเติมคำในช่องว่าง (Cloze) จะใช้ได้กับชนิดโน้ตแบบ Cloze เท่านั้น"
 }

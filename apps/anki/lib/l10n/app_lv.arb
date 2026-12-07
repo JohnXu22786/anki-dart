@@ -18,5 +18,18 @@
   "reviewerTimeboxTitle": "Sasniegts laika logs",
   "reviewerTimeboxContinue": "Turpināt",
   "reviewerTimeboxBody": "{reps, plural, zero{{reps} kartīšu apgūtas {duration}} one{{reps} kartīte apgūta {duration}} other{{reps} kartītes apgūtas {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, zero{{minutes} minūtes} one{{minutes} minūti} other{{minutes} minūtes}}"
+  "reviewerTimeboxDuration": "{minutes, plural, zero{{minutes} minūtes} one{{minutes} minūti} other{{minutes} minūtes}}",
+  "noteEditorTitle": "Labot piezīmi",
+  "noteEditorAddTitle": "Pievienot piezīmi",
+  "noteEditorSaving": "Saglabā piezīmi",
+  "noteEditorTags": "Birkas",
+  "noteEditorEditTags": "Labot birkas",
+  "noteEditorAddTag": "Pievienot birku",
+  "noteEditorFilterTags": "Atlasīt birkas",
+  "noteEditorFilterDecks": "Meklēt kavas",
+  "noteEditorSave": "Saglabāt",
+  "noteEditorCancel": "Atcelt",
+  "noteEditorAdd": "Pievienot",
+  "noteEditorDone": "Apstiprināt",
+  "noteEditorNoteTypeNotCloze": "Satura paslēpšana darbojas tikai satura paslēpšanas piezīmju veidā"
 }

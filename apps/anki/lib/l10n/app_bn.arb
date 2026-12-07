@@ -17,5 +17,17 @@
   "reviewerTimeboxTitle": "সময়সীমা অতিক্রান্ত হয়েছে",
   "reviewerTimeboxContinue": "চালিয়ে যান",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} টি কার্ড অধ্যয়িত হয়েছে {duration}} other{{reps} টি কার্ড অধ্যয়িত হয়েছে {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} মিনিটে} other{{minutes} মিনিটে}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} মিনিটে} other{{minutes} মিনিটে}}",
+  "noteEditorTitle": "নোট সম্পাদন",
+  "noteEditorAddTitle": "নোট যোগ করুন",
+  "noteEditorSaving": "নোট সংরক্ষিত হচ্ছে",
+  "noteEditorTags": "ট্যাগসমূহ",
+  "noteEditorEditTags": "এডিট ফ্ল্যাগ",
+  "noteEditorAddTag": "ট্যাগ যোগ করুন",
+  "noteEditorFilterTags": "ট্যাগ ফিল্টার করুন",
+  "noteEditorFilterDecks": "অনুসন্ধান ডেক",
+  "noteEditorSave": "সংরক্ষন কর",
+  "noteEditorCancel": "বাতিল",
+  "noteEditorDone": "নিশ্চিত করুন",
+  "noteEditorNoteTypeNotCloze": "ক্লোজ ডিলিশন শুধু ক্লোজ নোটটাইপ এ-ই কাজ করে"
 }

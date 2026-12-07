@@ -15,5 +15,17 @@
   "reviewerTimeboxTitle": "Timebox reached",
   "reviewerTimeboxContinue": "Fortsett",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} kort studert i {duration}} other{{reps} kort studert i {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minutt} other{{minutes} minutter}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minutt} other{{minutes} minutter}}",
+  "noteEditorTitle": "Rediger notat",
+  "noteEditorAddTitle": "Legg tl notat",
+  "noteEditorSaving": "Lagrer notat",
+  "noteEditorSaved": "Notat lagret",
+  "noteEditorTags": "Emneord",
+  "noteEditorEditTags": "Rediger taggar",
+  "noteEditorAddTag": "Legg til etikett",
+  "noteEditorFilterTags": "Filtrer etiketter",
+  "noteEditorSave": "Lagre",
+  "noteEditorCancel": "Avbryt",
+  "noteEditorDone": "Bekreft",
+  "noteEditorNoteTypeNotCloze": "Fylling av hulltekst fungerer ikke i en hulltekstnotat."
 }

@@ -1854,7 +1854,7 @@ UPDATE fields SET name = 'Text' WHERE ntid = ${cloze.id.value} AND ord = 0;
       ]);
       expect(
         (outsideCloze as NoteFieldsCheckFailure).localizedMessage,
-        'Cloze deletions require a Cloze note type.',
+        'Cloze deletions will only work on a Cloze note type',
       );
       final missingCloze = await controller.validateNewNote(cloze.id.value, [
         'text',
@@ -1862,7 +1862,7 @@ UPDATE fields SET name = 'Text' WHERE ntid = ${cloze.id.value} AND ord = 0;
       ]);
       expect(
         (missingCloze as NoteFieldsCheckFailure).localizedMessage,
-        'A cloze deletion is required.',
+        'You have a cloze note type but have not made any cloze deletions.',
       );
       final wrongClozeField = await controller.validateNewNote(cloze.id.value, [
         '',
@@ -1870,7 +1870,7 @@ UPDATE fields SET name = 'Text' WHERE ntid = ${cloze.id.value} AND ord = 0;
       ]);
       expect(
         (wrongClozeField as NoteFieldsCheckFailure).localizedMessage,
-        'Cloze deletions must be in a Cloze field.',
+        "Cloze deletion can only be used in fields which use the 'cloze:' filter. This is typically the first field.",
       );
     },
   );

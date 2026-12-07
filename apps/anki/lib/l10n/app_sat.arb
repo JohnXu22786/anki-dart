@@ -18,5 +18,17 @@
   "reviewerTimeboxTitle": "ᱚᱠᱛᱚᱵᱚᱠᱥᱟ ᱥᱮᱴᱮᱨᱟ ᱠᱟᱱᱟ",
   "reviewerTimeboxContinue": "ᱞᱮᱛᱟᱲ",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} ᱠᱟᱲ {duration} ᱨᱮ ᱯᱟᱲᱦᱟᱣ ᱠᱮᱜᱟᱢ} other{{reps} ᱠᱟᱲᱥ {duration} ᱨᱮ ᱯᱟᱲᱦᱟᱣ ᱠᱮᱜᱟᱢ}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} ᱴᱤᱯᱤᱡ} other{{minutes} ᱴᱤᱯᱤᱡ}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} ᱴᱤᱯᱤᱡ} other{{minutes} ᱴᱤᱯᱤᱡ}}",
+  "noteEditorTitle": "ᱠᱷᱟᱴᱚ ᱵᱤᱪᱟᱹᱨ ᱥᱟᱯᱲᱟᱣ",
+  "noteEditorAddTitle": "ᱠᱷᱟᱴᱚ ᱵᱤᱪᱟᱹᱨ ᱥᱮᱞᱮᱫ ᱢᱮ",
+  "noteEditorSaving": "ᱠᱷᱟᱴᱚ ᱵᱤᱪᱟᱹᱨ ᱥᱚᱱᱪᱟᱣ ᱢᱮ",
+  "noteEditorTags": "ᱴᱮᱜᱥ",
+  "noteEditorEditTags": "ᱴᱮᱜᱥ ᱥᱟᱯᱲᱟᱣ",
+  "noteEditorAddTag": "ᱴᱮᱜ ᱥᱮᱞᱮᱫ ᱢᱮ",
+  "noteEditorFilterTags": "ᱴᱮᱜ ᱯᱷᱤᱞᱴᱚᱨ ᱢᱮ",
+  "noteEditorFilterDecks": "ᱰᱮᱠ ᱠᱚ ᱥᱮᱸᱫᱽᱨᱟ",
+  "noteEditorSave": "ᱥᱟᱝᱪᱚᱣ",
+  "noteEditorCancel": "ᱵᱟᱰᱨᱟ",
+  "noteEditorDone": "ᱴᱷᱟᱹᱣᱠᱟᱹ",
+  "noteEditorNoteTypeNotCloze": "ᱠᱞᱚᱡ ᱢᱮᱴᱟᱹᱣ ᱫᱚ ᱠᱞᱚᱡ ᱱᱚᱴ ᱯᱨᱚᱠᱟᱨ ᱴᱷᱮᱱ ᱮ ᱠᱟᱹᱢᱤ ᱟ"
 }

@@ -16,5 +16,17 @@
   "reviewerTimeboxTitle": "Tydkas bereik",
   "reviewerTimeboxContinue": "Gaan voort",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} kaart gestudeer in {duration}} other{{reps} kaarte gestudeer in {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuut} other{{minutes} minute}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuut} other{{minutes} minute}}",
+  "noteEditorTitle": "Wysig nota",
+  "noteEditorAddTitle": "Voeg nota by",
+  "noteEditorSaving": "Stoor nota",
+  "noteEditorTags": "Etikette",
+  "noteEditorEditTags": "Bewerk hegplaatjie",
+  "noteEditorAddTag": "Voeg etiket by",
+  "noteEditorFilterTags": "Filter etikette",
+  "noteEditorFilterDecks": "Soek pakke",
+  "noteEditorSave": "Stoor",
+  "noteEditorCancel": "Kanselleer",
+  "noteEditorDone": "Bevestig",
+  "noteEditorNoteTypeNotCloze": "Cloze-verwydering sal slegs op 'n cloze-nota-tipe werk"
 }

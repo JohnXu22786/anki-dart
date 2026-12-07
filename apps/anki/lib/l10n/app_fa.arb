@@ -18,5 +18,20 @@
   "reviewerTimeboxTitle": "جعبه زمان رسیده",
   "reviewerTimeboxContinue": "ادامه",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} کارت در {duration} مطالعه شد} other{{reps} تا از کارت‌ها در {duration} مطالعه شد}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} دقیقه} other{{minutes} دقیقه}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} دقیقه} other{{minutes} دقیقه}}",
+  "noteEditorTitle": "ویرایش یادداشت",
+  "noteEditorAddTitle": "افزودن یادداشت",
+  "noteEditorSaving": "ذخیره یادداشت",
+  "noteEditorSaved": "یادداشت ذخیره شد",
+  "noteEditorTags": "برچسب ها",
+  "noteEditorEditTags": "ویرایش برچسب‌ها",
+  "noteEditorAddTag": "اضافه نمودن برچسب",
+  "noteEditorDuplicateTag": "این برچسب از قبل وجود دارد",
+  "noteEditorFilterTags": "فیلترکردن برچسب ها",
+  "noteEditorFilterDecks": "جستجو در تمام دسته‌ها",
+  "noteEditorSave": "ذخیره",
+  "noteEditorCancel": "لغو",
+  "noteEditorAdd": "افزودن",
+  "noteEditorDone": "تایید",
+  "noteEditorNoteTypeNotCloze": "حذف نوع کلوز فقط برای یادداشت های نوع کلوز عمل می‌کند"
 }

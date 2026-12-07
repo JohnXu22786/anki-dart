@@ -18,5 +18,18 @@
   "reviewerTimeboxTitle": "ٹائم باکس پہنچ گیا۔",
   "reviewerTimeboxContinue": "جاری رکھیں",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} کارڈ کا مطالعہ {duration} میں ہوا۔} other{{duration} میں {reps} کارڈز کا مطالعہ کیا گیا۔}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} منٹ} other{{minutes} منٹ}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} منٹ} other{{minutes} منٹ}}",
+  "noteEditorTitle": "نوٹ میں ترمیم کریں",
+  "noteEditorAddTitle": "نوٹ شامل کریں",
+  "noteEditorSaving": "نوٹ محفوظ کرنا",
+  "noteEditorTags": "ٹیگز",
+  "noteEditorEditTags": "کارڈز میں ترمیم کریں",
+  "noteEditorAddTag": "ٹیگ شامل کریں",
+  "noteEditorFilterTags": "ٹیگز کو فلٹر کریں",
+  "noteEditorFilterDecks": "ڈیکس تلاش کریں",
+  "noteEditorSave": "محفوظ کریں",
+  "noteEditorCancel": "منسوخ کریں",
+  "noteEditorAdd": "شامل کریں",
+  "noteEditorDone": "تصدیق کریں",
+  "noteEditorNoteTypeNotCloze": "کلوز کو حذف کرنا صرف کلوز نوٹ کی قسم پر کام کرے گا۔"
 }

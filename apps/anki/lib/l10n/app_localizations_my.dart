@@ -2100,7 +2100,7 @@ class AppLocalizationsMy extends AppLocalizations {
   String get noteEditorTitle => 'Edit note';
 
   @override
-  String get noteEditorAddTitle => 'Add note';
+  String get noteEditorAddTitle => 'မှတ်ချက်ထည့်ပါ';
 
   @override
   String get noteEditorLoadError =>
@@ -2123,7 +2123,7 @@ class AppLocalizationsMy extends AppLocalizations {
   String get noteEditorTags => 'Tags';
 
   @override
-  String get noteEditorEditTags => 'Edit tags';
+  String get noteEditorEditTags => 'ကတ်ပြားပြင်ဆင်';
 
   @override
   String get noteEditorAddTag => 'Add tag';
@@ -2172,15 +2172,16 @@ class AppLocalizationsMy extends AppLocalizations {
       'Unable to add. Either you have not added any occlusions, or the first field is empty.';
 
   @override
-  String get noteEditorMissingCloze => 'A cloze deletion is required.';
+  String get noteEditorMissingCloze =>
+      'You have a cloze note type but have not made any cloze deletions.';
 
   @override
   String get noteEditorNoteTypeNotCloze =>
-      'Cloze deletions require a Cloze note type.';
+      'Cloze deletions will only work on a Cloze note type';
 
   @override
   String get noteEditorFieldNotCloze =>
-      'Cloze deletions must be in a Cloze field.';
+      'Cloze deletion can only be used in fields which use the \'cloze:\' filter. This is typically the first field.';
 
   @override
   String noteEditorAddedCards(int count) {
@@ -2685,4 +2686,16 @@ class AppLocalizationsMy extends AppLocalizations {
   @override
   String get deckOptionsNewIntervalDescription =>
       'The multiplier applied to a review interval when answering `Again`.';
+
+  @override
+  String get noteEditorSave => 'Save';
+
+  @override
+  String get noteEditorCancel => 'Cancel';
+
+  @override
+  String get noteEditorAdd => 'Add';
+
+  @override
+  String get noteEditorDone => 'Confirm';
 }

@@ -19,5 +19,20 @@
   "reviewerTimeboxTitle": "Límite de tempo acadado",
   "reviewerTimeboxContinue": "Continuar",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} tarxeta estudada en {duration}} other{{reps} cartóns estudados en {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}",
+  "noteEditorTitle": "Editar nota",
+  "noteEditorAddTitle": "Engadir nota",
+  "noteEditorSaving": "Gardando a nota",
+  "noteEditorSaved": "Nota gardada",
+  "noteEditorTags": "Etiquetas",
+  "noteEditorEditTags": "Editar etiquetas",
+  "noteEditorAddTag": "Engadir etiqueta",
+  "noteEditorDuplicateTag": "Esta etiqueta xa existe",
+  "noteEditorFilterTags": "Filtrar etiquetas",
+  "noteEditorFilterDecks": "Buscar barallas",
+  "noteEditorSave": "Gardar",
+  "noteEditorCancel": "Cancelar",
+  "noteEditorAdd": "Engadir",
+  "noteEditorDone": "Confirmar",
+  "noteEditorNoteTypeNotCloze": "Os ocos só funcionan en notas de tipo ocos"
 }

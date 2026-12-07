@@ -279,6 +279,22 @@ use English framework labels when no matching framework locale exists. Resource 
 and the Flutter adaptation remains under its declared license. Root `COPYING`
 is unchanged.
 
+### Note Editor source localization
+
+The Note Editor's localized titles, tag controls, deck search, editor actions,
+and save status use translated AnkiDroid 2.25.3 resource values from
+`01-core.xml`, `02-strings.xml`, `03-dialogs.xml`, and `07-cardbrowser.xml`,
+pinned to `d9bf072f814a0c37d30a694192593b31ff2df875`. The checked-in extraction
+manifest at `test/data/note_editor_localization_manifest.json` records the
+source paths and SHA-256 hashes for each locale's copied values, plus source
+English fallbacks. Four validation messages also map to Anki Core's
+`ftl/core/adding.ftl` and `ftl/core/notetypes.ftl`, pinned to
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`; that checkout provides only the
+English FTL resources. AnkiDroid translations are GPL-3.0-or-later and Anki
+Core source is AGPL-3.0-or-later. The app's ARB catalog retains its existing
+license. No upstream implementation code was copied, and root `COPYING` is
+unchanged.
+
 
 ### Reviewer voice localization
 

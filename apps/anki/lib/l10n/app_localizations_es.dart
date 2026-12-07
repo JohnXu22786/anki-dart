@@ -2174,15 +2174,16 @@ class AppLocalizationsEs extends AppLocalizations {
       'Unable to add. Either you have not added any occlusions, or the first field is empty.';
 
   @override
-  String get noteEditorMissingCloze => 'A cloze deletion is required.';
+  String get noteEditorMissingCloze =>
+      'You have a cloze note type but have not made any cloze deletions.';
 
   @override
   String get noteEditorNoteTypeNotCloze =>
-      'Cloze deletions require a Cloze note type.';
+      'Cloze deletions will only work on a Cloze note type';
 
   @override
   String get noteEditorFieldNotCloze =>
-      'Cloze deletions must be in a Cloze field.';
+      'Cloze deletion can only be used in fields which use the \'cloze:\' filter. This is typically the first field.';
 
   @override
   String noteEditorAddedCards(int count) {
@@ -2687,6 +2688,18 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get deckOptionsNewIntervalDescription =>
       'The multiplier applied to a review interval when answering `Again`.';
+
+  @override
+  String get noteEditorSave => 'Save';
+
+  @override
+  String get noteEditorCancel => 'Cancel';
+
+  @override
+  String get noteEditorAdd => 'Add';
+
+  @override
+  String get noteEditorDone => 'Confirm';
 }
 
 /// The translations for Spanish Castilian, as used in Argentina (`es_AR`).
@@ -2762,6 +2775,49 @@ class AppLocalizationsEsAr extends AppLocalizationsEs {
 
   @override
   String get reviewerTimeboxContinue => 'Continuar';
+
+  @override
+  String get noteEditorTitle => 'Editar nota';
+
+  @override
+  String get noteEditorAddTitle => 'Añadir nota';
+
+  @override
+  String get noteEditorSaving => 'Guardando nota';
+
+  @override
+  String get noteEditorSaved => 'Nota guardada';
+
+  @override
+  String get noteEditorTags => 'Etiquetas';
+
+  @override
+  String get noteEditorEditTags => 'Editar etiquetas';
+
+  @override
+  String get noteEditorAddTag => 'Añadir etiqueta';
+
+  @override
+  String get noteEditorFilterTags => 'Filtrar etiquetas';
+
+  @override
+  String get noteEditorFilterDecks => 'Buscar mazos';
+
+  @override
+  String get noteEditorNoteTypeNotCloze =>
+      'Las preguntas anidadas sólo funcionarán en un tipo de nota de Pregunta anidada (Cloze)';
+
+  @override
+  String get noteEditorSave => 'Guardar';
+
+  @override
+  String get noteEditorCancel => 'Cancelar';
+
+  @override
+  String get noteEditorAdd => 'Añadir';
+
+  @override
+  String get noteEditorDone => 'Confirmar';
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -2839,5 +2895,48 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String get reviewerTimeboxContinue => 'Continuar';
 
   @override
+  String get noteEditorTitle => 'Editar nota';
+
+  @override
+  String get noteEditorAddTitle => 'Añadir nota';
+
+  @override
+  String get noteEditorSaving => 'Guardando nota';
+
+  @override
+  String get noteEditorSaved => 'Nota guardada';
+
+  @override
+  String get noteEditorTags => 'Etiquetas';
+
+  @override
+  String get noteEditorEditTags => 'Editar etiquetas';
+
+  @override
+  String get noteEditorAddTag => 'Añadir etiqueta';
+
+  @override
+  String get noteEditorFilterTags => 'Filtrar etiquetas';
+
+  @override
+  String get noteEditorFilterDecks => 'Buscar mazos';
+
+  @override
+  String get noteEditorNoteTypeNotCloze =>
+      'Las preguntas anidadas sólo funcionarán en un tipo de nota de Pregunta anidada (Cloze)';
+
+  @override
   String get deckPickerOk => 'Aceptar';
+
+  @override
+  String get noteEditorSave => 'Guardar';
+
+  @override
+  String get noteEditorCancel => 'Cancelar';
+
+  @override
+  String get noteEditorAdd => 'Añadir';
+
+  @override
+  String get noteEditorDone => 'Confirmar';
 }

@@ -2099,10 +2099,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get browserSortDateDescending => 'Newest first';
 
   @override
-  String get noteEditorTitle => 'Edit note';
+  String get noteEditorTitle => 'Modifier la note';
 
   @override
-  String get noteEditorAddTitle => 'Add note';
+  String get noteEditorAddTitle => 'Ajouter une note';
 
   @override
   String get noteEditorLoadError =>
@@ -2116,31 +2116,31 @@ class AppLocalizationsFr extends AppLocalizations {
       'The note was added, but saving it to storage failed. Retry Save before leaving.';
 
   @override
-  String get noteEditorSaving => 'Saving…';
+  String get noteEditorSaving => 'Enregistrer la note';
 
   @override
-  String get noteEditorSaved => 'Saved';
+  String get noteEditorSaved => 'Note sauvegardée';
 
   @override
-  String get noteEditorTags => 'Tags';
+  String get noteEditorTags => 'Étiquettes';
 
   @override
-  String get noteEditorEditTags => 'Edit tags';
+  String get noteEditorEditTags => 'Modifier les étiquettes';
 
   @override
-  String get noteEditorAddTag => 'Add tag';
+  String get noteEditorAddTag => 'Ajouter une étiquette';
 
   @override
   String get noteEditorTagName => 'Tag name';
 
   @override
-  String get noteEditorDuplicateTag => 'This tag already exists';
+  String get noteEditorDuplicateTag => 'Le mot-clé existe déjà';
 
   @override
   String get noteEditorEmptyTag => 'Enter a tag name';
 
   @override
-  String get noteEditorFilterTags => 'Filter tags';
+  String get noteEditorFilterTags => 'Filtrer les étiquettes';
 
   @override
   String get noteEditorDeck => 'Deck';
@@ -2152,7 +2152,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get noteEditorChooseDeck => 'Choose deck';
 
   @override
-  String get noteEditorFilterDecks => 'Filter decks';
+  String get noteEditorFilterDecks => 'Rechercher dans les paquets';
 
   @override
   String get noteEditorDeckLoadError => 'Decks could not be loaded.';
@@ -2174,15 +2174,16 @@ class AppLocalizationsFr extends AppLocalizations {
       'Unable to add. Either you have not added any occlusions, or the first field is empty.';
 
   @override
-  String get noteEditorMissingCloze => 'A cloze deletion is required.';
+  String get noteEditorMissingCloze =>
+      'You have a cloze note type but have not made any cloze deletions.';
 
   @override
   String get noteEditorNoteTypeNotCloze =>
-      'Cloze deletions require a Cloze note type.';
+      'Les textes à trous ne fonctionneront que sur une carte de type Cloze';
 
   @override
   String get noteEditorFieldNotCloze =>
-      'Cloze deletions must be in a Cloze field.';
+      'Cloze deletion can only be used in fields which use the \'cloze:\' filter. This is typically the first field.';
 
   @override
   String noteEditorAddedCards(int count) {
@@ -2687,4 +2688,16 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get deckOptionsNewIntervalDescription =>
       'The multiplier applied to a review interval when answering `Again`.';
+
+  @override
+  String get noteEditorSave => 'Enregistrer';
+
+  @override
+  String get noteEditorCancel => 'Annuler';
+
+  @override
+  String get noteEditorAdd => 'Ajouter';
+
+  @override
+  String get noteEditorDone => 'Confirmer';
 }

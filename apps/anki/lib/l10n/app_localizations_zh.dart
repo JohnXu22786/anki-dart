@@ -2174,15 +2174,16 @@ class AppLocalizationsZh extends AppLocalizations {
       'Unable to add. Either you have not added any occlusions, or the first field is empty.';
 
   @override
-  String get noteEditorMissingCloze => 'A cloze deletion is required.';
+  String get noteEditorMissingCloze =>
+      'You have a cloze note type but have not made any cloze deletions.';
 
   @override
   String get noteEditorNoteTypeNotCloze =>
-      'Cloze deletions require a Cloze note type.';
+      'Cloze deletions will only work on a Cloze note type';
 
   @override
   String get noteEditorFieldNotCloze =>
-      'Cloze deletions must be in a Cloze field.';
+      'Cloze deletion can only be used in fields which use the \'cloze:\' filter. This is typically the first field.';
 
   @override
   String noteEditorAddedCards(int count) {
@@ -2687,6 +2688,18 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get deckOptionsNewIntervalDescription =>
       'The multiplier applied to a review interval when answering `Again`.';
+
+  @override
+  String get noteEditorSave => 'Save';
+
+  @override
+  String get noteEditorCancel => 'Cancel';
+
+  @override
+  String get noteEditorAdd => 'Add';
+
+  @override
+  String get noteEditorDone => 'Confirm';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -2765,7 +2778,52 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get reviewerTimeboxContinue => '继续';
 
   @override
+  String get noteEditorTitle => '编辑笔记';
+
+  @override
+  String get noteEditorAddTitle => '添加笔记';
+
+  @override
+  String get noteEditorSaving => '保存笔记';
+
+  @override
+  String get noteEditorSaved => '已保存附注';
+
+  @override
+  String get noteEditorTags => '标签';
+
+  @override
+  String get noteEditorEditTags => '编辑标签​​​​​';
+
+  @override
+  String get noteEditorAddTag => '添加标签';
+
+  @override
+  String get noteEditorDuplicateTag => '标签已经存在';
+
+  @override
+  String get noteEditorFilterTags => '过滤标签';
+
+  @override
+  String get noteEditorFilterDecks => '搜索牌组';
+
+  @override
+  String get noteEditorNoteTypeNotCloze => '填空题只能在填空题笔记模板上使用';
+
+  @override
   String get deckPickerOk => '确定';
+
+  @override
+  String get noteEditorSave => '保存';
+
+  @override
+  String get noteEditorCancel => '取消';
+
+  @override
+  String get noteEditorAdd => '添加';
+
+  @override
+  String get noteEditorDone => '确认';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -2841,5 +2899,47 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get reviewerTimeboxContinue => '繼續';
 
   @override
+  String get noteEditorTitle => '編輯筆記';
+
+  @override
+  String get noteEditorAddTitle => '增加筆記';
+
+  @override
+  String get noteEditorSaving => '儲存筆記中';
+
+  @override
+  String get noteEditorSaved => '筆記已儲存';
+
+  @override
+  String get noteEditorTags => '標籤';
+
+  @override
+  String get noteEditorEditTags => '編輯標籤';
+
+  @override
+  String get noteEditorAddTag => '新增標籤';
+
+  @override
+  String get noteEditorFilterTags => '篩選標籤';
+
+  @override
+  String get noteEditorFilterDecks => '搜尋牌組';
+
+  @override
+  String get noteEditorNoteTypeNotCloze => '克漏字測驗僅工作於克漏字筆記類型';
+
+  @override
   String get deckPickerOk => '確定';
+
+  @override
+  String get noteEditorSave => '存儲';
+
+  @override
+  String get noteEditorCancel => '取消';
+
+  @override
+  String get noteEditorAdd => '新增';
+
+  @override
+  String get noteEditorDone => '確認';
 }

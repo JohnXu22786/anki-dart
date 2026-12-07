@@ -17,5 +17,20 @@
   "reviewerTimeboxTitle": "Osiągnięto limit czasu",
   "reviewerTimeboxContinue": "Kontynuuj",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} karta przejrzana w {duration}} few{{reps} karty przejrzane w {duration}} many{{reps} kart przejrzanych w {duration}} other{{reps} kart przejrzanych w {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minutę} few{{minutes} minuty} many{{minutes} minut} other{{minutes} minut}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minutę} few{{minutes} minuty} many{{minutes} minut} other{{minutes} minut}}",
+  "noteEditorTitle": "Edytuj notatkę",
+  "noteEditorAddTitle": "Dodaj notatkę",
+  "noteEditorSaving": "Zapisywanie notatki",
+  "noteEditorSaved": "Zapisano notatkę",
+  "noteEditorTags": "Tagi",
+  "noteEditorEditTags": "Edytuj tagi",
+  "noteEditorAddTag": "Dodaj tag",
+  "noteEditorDuplicateTag": "Znacznik już istnieje",
+  "noteEditorFilterTags": "Filtruj tagi",
+  "noteEditorFilterDecks": "Szukaj talii",
+  "noteEditorSave": "Zapisz",
+  "noteEditorCancel": "Anuluj",
+  "noteEditorAdd": "Dodaj",
+  "noteEditorDone": "Potwierdź",
+  "noteEditorNoteTypeNotCloze": "Luki do wypełnienia będą działały tylko w notatce typu \"Luka\""
 }

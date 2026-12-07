@@ -18,5 +18,20 @@
   "reviewerTimeboxTitle": "Le temps imparti est écoulé",
   "reviewerTimeboxContinue": "Continuer",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} carte étudiée en {duration}} other{{reps} cartes étudiées en {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}",
+  "noteEditorTitle": "Modifier la note",
+  "noteEditorAddTitle": "Ajouter une note",
+  "noteEditorSaving": "Enregistrer la note",
+  "noteEditorSaved": "Note sauvegardée",
+  "noteEditorTags": "Étiquettes",
+  "noteEditorEditTags": "Modifier les étiquettes",
+  "noteEditorAddTag": "Ajouter une étiquette",
+  "noteEditorDuplicateTag": "Le mot-clé existe déjà",
+  "noteEditorFilterTags": "Filtrer les étiquettes",
+  "noteEditorFilterDecks": "Rechercher dans les paquets",
+  "noteEditorSave": "Enregistrer",
+  "noteEditorCancel": "Annuler",
+  "noteEditorAdd": "Ajouter",
+  "noteEditorDone": "Confirmer",
+  "noteEditorNoteTypeNotCloze": "Les textes à trous ne fonctionneront que sur une carte de type Cloze"
 }

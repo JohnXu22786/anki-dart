@@ -18,5 +18,17 @@
   "reviewerTimeboxTitle": "டைம்பாக்ஸை அடைந்தது",
   "reviewerTimeboxContinue": "தொடரவும்",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} கார்டு {duration} இல் படித்தது} other{{reps} கார்டுகள் {duration} இல் ஆய்வு செய்யப்பட்டன}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} நிமிடம்} other{{minutes} நிமிடங்கள்}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} நிமிடம்} other{{minutes} நிமிடங்கள்}}",
+  "noteEditorTitle": "குறிப்பைத் திருத்தவும்",
+  "noteEditorAddTitle": "குறிப்பு சேர்க்க",
+  "noteEditorSaving": "குறிப்பைச் சேமிக்கிறது",
+  "noteEditorTags": "குறிச்சொற்கள்",
+  "noteEditorEditTags": "Tags-ஐ திருத்து",
+  "noteEditorAddTag": "குறியைச் சேர்க்கவும்",
+  "noteEditorFilterTags": "குறிச்சொற்களை வடிகட்டி",
+  "noteEditorFilterDecks": "தேடல் தளங்கள்",
+  "noteEditorSave": "சேமிக்கவும்",
+  "noteEditorCancel": "ரத்து செய்",
+  "noteEditorDone": "உறுதிப்படுத்தவும்",
+  "noteEditorNoteTypeNotCloze": "Cloze நீக்குதல்கள் Cloze குறிப்பு வகைகளில் மட்டுமே செயல்படும்"
 }

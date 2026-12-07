@@ -16,5 +16,17 @@
   "reviewerTimeboxTitle": "ସମୟବାକ୍ସ ପହଞ୍ଚିଛି",
   "reviewerTimeboxContinue": "ଜାରି ରଖନ୍ତୁ",
   "reviewerTimeboxBody": "{reps, plural, one{{reps}ଟିଏ ପତ୍ର {duration}‌ରେ ଅଧ୍ୟୟନ କଲେ} other{{reps}ଟି ପତ୍ର {duration}‌ରେ ଅଧ୍ୟୟନ କଲେ}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} ମିନିଟ୍} other{{minutes} ମିନିଟ୍}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} ମିନିଟ୍} other{{minutes} ମିନିଟ୍}}",
+  "noteEditorTitle": "ନୋଟ୍ ସମ୍ପାଦନା",
+  "noteEditorAddTitle": "ନୋଟ୍ ଯୋଡ଼ିବା",
+  "noteEditorSaving": "ନୋଟ୍ ସଂରକ୍ଷିତ କରାଯାଉଛି",
+  "noteEditorTags": "ଟ୍ୟାଗ୍",
+  "noteEditorEditTags": "ଟ୍ୟାଗ୍ ସମ୍ପାଦନା",
+  "noteEditorAddTag": "ଟ୍ୟାଗ୍ ଯୋଡ଼ିବା",
+  "noteEditorFilterTags": "ଟ୍ୟାଗ୍ ଶୋଧନ",
+  "noteEditorFilterDecks": "କେରୀ ସନ୍ଧାନ କରିବା",
+  "noteEditorSave": "ସଞ୍ଚୟ",
+  "noteEditorCancel": "ବାତିଲ୍ କରିବା",
+  "noteEditorDone": "ନିଶ୍ଚିତ କରିବା",
+  "noteEditorNoteTypeNotCloze": "କ୍ଲୋଜ ବିଲୋପ କେବଳ କ୍ଲୋଜ ନୋଟ ପ୍ରକାରରେ ହିଁ କାମ କରେ"
 }

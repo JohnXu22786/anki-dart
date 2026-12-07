@@ -14,5 +14,16 @@
   "reviewerTimeboxTitle": "Timebox reached",
   "reviewerTimeboxContinue": "Շարունակել",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} քարտ սովորեցիք {duration}} other{{reps} քարտ սովորեցիք {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} րոպեում} other{{minutes} րոպեում}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} րոպեում} other{{minutes} րոպեում}}",
+  "noteEditorTitle": "Խմբագրել գրառումը",
+  "noteEditorAddTitle": "Ավելացնել գրառում",
+  "noteEditorSaving": "Գրառման պահում",
+  "noteEditorSaved": "Պահպանված չէ",
+  "noteEditorTags": "Պիտակներ",
+  "noteEditorEditTags": "Խմբագրել պիտակները",
+  "noteEditorAddTag": "Ավելացնել պիտակ",
+  "noteEditorFilterTags": "Զտել պիտակները",
+  "noteEditorSave": "Պահել",
+  "noteEditorCancel": "Չեղարկել",
+  "noteEditorDone": "Հաստատել"
 }

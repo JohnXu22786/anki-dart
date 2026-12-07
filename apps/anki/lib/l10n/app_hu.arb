@@ -16,5 +16,18 @@
   "reviewerTimeboxTitle": "A rendelkezésre álló időt elhasználtuk",
   "reviewerTimeboxContinue": "Folytatás",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} kártyát tanultál {duration} alatt} other{{reps} kártyát tanultál {duration} alatt}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} perc} other{{minutes} perc}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} perc} other{{minutes} perc}}",
+  "noteEditorTitle": "Jegyzet szerkesztése",
+  "noteEditorAddTitle": "Megjegyzés hozzáadása",
+  "noteEditorSaving": "Jegyzet mentése",
+  "noteEditorSaved": "Jegyzet elmentve",
+  "noteEditorTags": "Címkék",
+  "noteEditorEditTags": "Címkék szerkesztése",
+  "noteEditorAddTag": "Címke hozzáadása",
+  "noteEditorFilterTags": "Címkék szűrése",
+  "noteEditorFilterDecks": "Keresés a paklikban",
+  "noteEditorSave": "Mentés",
+  "noteEditorCancel": "Mégsem",
+  "noteEditorDone": "Megerősít",
+  "noteEditorNoteTypeNotCloze": "A kitöltő törlések csak a kitöltő jegyzet típuson működnek"
 }

@@ -17,5 +17,15 @@
   "reviewerTimeboxTitle": "Naabot ang Timebox",
   "reviewerTimeboxContinue": "Magpatuloy",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} ang kard na sinuri sa {duration}} other{{reps} ang kard na sinuri sa {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuto} other{{minutes} minuto}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuto} other{{minutes} minuto}}",
+  "noteEditorTitle": "I-edit ang tala",
+  "noteEditorAddTitle": "Magdagdag ng tala",
+  "noteEditorSaving": "Pag-save ng tala",
+  "noteEditorEditTags": "Baguhin ang mga tag",
+  "noteEditorAddTag": "Magdagdag ng tag",
+  "noteEditorFilterTags": "I-filter ang mga tag",
+  "noteEditorFilterDecks": "Maghanap ng mga deck",
+  "noteEditorCancel": "Kanselahin",
+  "noteEditorDone": "Kumpirmahin",
+  "noteEditorNoteTypeNotCloze": "Gagana lamang ang mga Cloze deletion sa mga Cloze na uri ng tala."
 }

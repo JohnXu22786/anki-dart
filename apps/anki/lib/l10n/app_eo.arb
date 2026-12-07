@@ -18,5 +18,19 @@
   "reviewerTimeboxTitle": "Limigo de lernada tempo atingita",
   "reviewerTimeboxContinue": "Pluigi",
   "reviewerTimeboxBody": "{reps, plural, one{Lernis {reps} karton dum {duration}} other{Lernis {reps} kartojn dum {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuto} other{{minutes} minutoj}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuto} other{{minutes} minutoj}}",
+  "noteEditorTitle": "Redakti noton",
+  "noteEditorAddTitle": "Aldoni noton",
+  "noteEditorSaving": "Konservado de noto",
+  "noteEditorSaved": "Noto konservita",
+  "noteEditorTags": "Etikedoj",
+  "noteEditorEditTags": "Redakti etikedojn",
+  "noteEditorAddTag": "Aldoni etikedon",
+  "noteEditorDuplicateTag": "Etikedo jam ekzistas",
+  "noteEditorFilterTags": "Filtri etikedojn",
+  "noteEditorFilterDecks": "Serĉi en kartaroj",
+  "noteEditorSave": "Konservi",
+  "noteEditorCancel": "Nuligi",
+  "noteEditorDone": "Konfirmi",
+  "noteEditorNoteTypeNotCloze": "Trutekstaj malplenoj nur funkcias kun la nototipo “truteksto”"
 }

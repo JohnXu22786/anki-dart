@@ -18,5 +18,20 @@
   "reviewerTimeboxTitle": "קופסת הזמן הגיעה",
   "reviewerTimeboxContinue": "המשך",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} כרטסיה נלמדו ב{duration}} two{{reps} כרטסיות נלמדו ב{duration}} other{{reps} כרטסיות נלמדו ב{duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{דקה אחת} two{{minutes} דקות} other{{minutes} דקות}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{דקה אחת} two{{minutes} דקות} other{{minutes} דקות}}",
+  "noteEditorTitle": "ערוך רשומה",
+  "noteEditorAddTitle": "הוספת רשומה",
+  "noteEditorSaving": "שומר רשומה",
+  "noteEditorSaved": "הרשומה נשמרה",
+  "noteEditorTags": "תגיות",
+  "noteEditorEditTags": "ערוך תגיות",
+  "noteEditorAddTag": "הוסף תגית",
+  "noteEditorDuplicateTag": "התגית כבר קיימת",
+  "noteEditorFilterTags": "סנן תגיות",
+  "noteEditorFilterDecks": "חיפוש בחפיסות",
+  "noteEditorSave": "שמירה",
+  "noteEditorCancel": "ביטול",
+  "noteEditorAdd": "להוסיף",
+  "noteEditorDone": "אשר",
+  "noteEditorNoteTypeNotCloze": "השלמת החסר פועלת רק בכרטיסים מסוג 'השלם את החסר'"
 }

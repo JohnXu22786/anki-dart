@@ -4026,19 +4026,19 @@ abstract class AppLocalizations {
   /// No description provided for @noteEditorMissingCloze.
   ///
   /// In en, this message translates to:
-  /// **'A cloze deletion is required.'**
+  /// **'You have a cloze note type but have not made any cloze deletions.'**
   String get noteEditorMissingCloze;
 
   /// No description provided for @noteEditorNoteTypeNotCloze.
   ///
   /// In en, this message translates to:
-  /// **'Cloze deletions require a Cloze note type.'**
+  /// **'Cloze deletions will only work on a Cloze note type'**
   String get noteEditorNoteTypeNotCloze;
 
   /// No description provided for @noteEditorFieldNotCloze.
   ///
   /// In en, this message translates to:
-  /// **'Cloze deletions must be in a Cloze field.'**
+  /// **'Cloze deletion can only be used in fields which use the \'cloze:\' filter. This is typically the first field.'**
   String get noteEditorFieldNotCloze;
 
   /// No description provided for @noteEditorAddedCards.
@@ -4964,6 +4964,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The multiplier applied to a review interval when answering `Again`.'**
   String get deckOptionsNewIntervalDescription;
+
+  /// No description provided for @noteEditorSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get noteEditorSave;
+
+  /// No description provided for @noteEditorCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get noteEditorCancel;
+
+  /// No description provided for @noteEditorAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get noteEditorAdd;
+
+  /// No description provided for @noteEditorDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get noteEditorDone;
 }
 
 class _AppLocalizationsDelegate

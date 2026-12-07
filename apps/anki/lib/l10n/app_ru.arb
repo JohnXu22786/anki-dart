@@ -17,5 +17,20 @@
   "reviewerTimeboxTitle": "Достигнут лимит учебного блока",
   "reviewerTimeboxContinue": "Продолжить",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} карточка изучена за {duration}} few{{reps} карточки изучены за {duration}} many{{reps} карточек изучено за {duration}} other{{reps} карточек изучено за {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} минуту} few{{minutes} минуты} many{{minutes} минут} other{{minutes} минут}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} минуту} few{{minutes} минуты} many{{minutes} минут} other{{minutes} минут}}",
+  "noteEditorTitle": "Править запись",
+  "noteEditorAddTitle": "Добавить запись",
+  "noteEditorSaving": "Запись сохраняется",
+  "noteEditorSaved": "Запись сохранена",
+  "noteEditorTags": "Метки",
+  "noteEditorEditTags": "Редактировать метки",
+  "noteEditorAddTag": "Добавить метку",
+  "noteEditorDuplicateTag": "Метка уже существует",
+  "noteEditorFilterTags": "Отобрать по меткам",
+  "noteEditorFilterDecks": "Найти колоду",
+  "noteEditorSave": "Сохранить",
+  "noteEditorCancel": "Отменить",
+  "noteEditorAdd": "Добавить",
+  "noteEditorDone": "Подтвердить",
+  "noteEditorNoteTypeNotCloze": "Задание с пропусками работают только в типе записи с пропусками"
 }

@@ -16,5 +16,20 @@
   "reviewerTimeboxTitle": "Limite di tempo raggiunto",
   "reviewerTimeboxContinue": "Continua",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} carta studiata in {duration}} other{{reps} carte studiate in {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuto} other{{minutes} minuti}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuto} other{{minutes} minuti}}",
+  "noteEditorTitle": "Modifica nota",
+  "noteEditorAddTitle": "Aggiungi nota",
+  "noteEditorSaving": "Salvataggio nota",
+  "noteEditorSaved": "Nota salvata",
+  "noteEditorTags": "Etichette",
+  "noteEditorEditTags": "Modifica etichette",
+  "noteEditorAddTag": "Aggiungi etichetta",
+  "noteEditorDuplicateTag": "Tag già esistente",
+  "noteEditorFilterTags": "Filtra etichette",
+  "noteEditorFilterDecks": "Cerca mazzi",
+  "noteEditorSave": "Salva",
+  "noteEditorCancel": "Annulla",
+  "noteEditorAdd": "Aggiungi",
+  "noteEditorDone": "Conferma",
+  "noteEditorNoteTypeNotCloze": "I cloze deletions funzionano solo sui tipi di nota Cloze"
 }

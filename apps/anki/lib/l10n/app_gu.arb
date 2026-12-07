@@ -18,5 +18,17 @@
   "reviewerTimeboxTitle": "ટાઈમબોક્સ પહોંચી ગયું",
   "reviewerTimeboxContinue": "ચાલુ રાખો",
   "reviewerTimeboxBody": "{reps, plural, one{{duration} માં {reps} કાર્ડનો અભ્યાસ કર્યો} other{{duration} માં {reps} કાર્ડ્સનો અભ્યાસ કર્યો}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} મિનિટ} other{{minutes} મિનિટ}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} મિનિટ} other{{minutes} મિનિટ}}",
+  "noteEditorTitle": "નોંધ સંપાદિત કરો",
+  "noteEditorAddTitle": "નોંધ ઉમેરો",
+  "noteEditorSaving": "નોંધ સાચવી રહ્યા છીએ",
+  "noteEditorTags": "ટૅગ્સ",
+  "noteEditorEditTags": "ચિહ્નો બદલો",
+  "noteEditorAddTag": "ટેગ ઉમેરો",
+  "noteEditorFilterTags": "ફિલ્ટર ટૅગ્સ",
+  "noteEditorFilterDecks": "તૂતક શોધો",
+  "noteEditorSave": "સેવ કરો",
+  "noteEditorCancel": "રદ કરો",
+  "noteEditorDone": "પુષ્ટિ કરો",
+  "noteEditorNoteTypeNotCloze": "ક્લોઝ ડિલીટ માત્ર ક્લોઝ નોટ પ્રકાર પર જ કામ કરશે"
 }

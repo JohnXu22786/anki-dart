@@ -1485,6 +1485,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewerReplayAudio => 'Replay audio';
 
   @override
+  String get reviewerAudioPlay => 'Play audio';
+
+  @override
+  String get reviewerAudioStop => 'Stop audio';
+
+  @override
+  String get reviewerVideoPlay => 'Play video';
+
+  @override
+  String get reviewerVideoPause => 'Pause video';
+
+  @override
+  String get reviewerVideoMute => 'Mute video';
+
+  @override
+  String get reviewerVideoUnmute => 'Unmute video';
+
+  @override
   String get reviewerAgain => 'Again';
 
   @override

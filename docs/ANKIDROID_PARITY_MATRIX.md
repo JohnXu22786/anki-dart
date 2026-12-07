@@ -3,7 +3,7 @@
 ## Baseline and how to read this ledger
 
 This ledger compares the repository at `origin/main` commit
-`da592f0ee137f43ccd7df81b2428defb5357f3c6` with the pinned AnkiDroid 2.25.3
+`b0f5f142e1bc410678b215e39bfb0a0ca56cbe41` with the pinned AnkiDroid 2.25.3
 source commit `d9bf072f814a0c37d30a694192593b31ff2df875` and Anki Core commit
 `e64c6b1aee3e8d668fb8bbe084beada8e070d985`. The app source hashes are recorded
 in [`apps/anki/ANKIDROID_SOURCE.sha256`](../apps/anki/ANKIDROID_SOURCE.sha256);
@@ -12,18 +12,15 @@ the Core hashes are recorded in that manifest and the relevant package
 [`ANKIDROID_UPSTREAM.md`](../ANKIDROID_UPSTREAM.md), while feature-specific
 gap reports are linked below.
 
-The available source inventory is a curated set of pinned files used by the
-existing parity mappings. It is not a full AnkiDroid checkout or a generated
-inventory of every Gradle module, resource, and app route. Consequently, this
-ledger classifies every product area in the approved migration plan and every
-AnkiDroid source family represented in the checked-in hash manifest, but it
-cannot claim exhaustive coverage of source files absent from that inventory.
-Those absent files are an explicit external prerequisite for a final
-source-exhaustiveness claim. The manifests also contain only a subset of file
-hashes for their pinned source commits: a source path cited in the map is
-commit-pinned, but its individual SHA-256 is verified by this repository only
-when that path has a manifest entry. No upstream source was fetched or inferred
-for this audit.
+The complete official AnkiDroid checkout at tag `v2.25.3` was inspected at the
+pinned source commit above. The reproducible module, manifest component,
+navigation, app package, resource-family, and Flutter route/localization
+inventory is in [`UNIT1_FULL_SOURCE_INVENTORY.md`](UNIT1_FULL_SOURCE_INVENTORY.md).
+That audit supplements (rather than replaces) the curated per-file hash
+manifests: source paths are pinned to the commit, while only listed files have
+individual SHA-256 entries. The inventory distinguishes Android host
+mechanics, developer/test/infra surfaces, Core/backend protocol, third-party
+content, and shared user-facing app flows.
 
 **Statuses** describe the app/module flow as a whole, not whether some Dart
 projection exists: **done** means the in-scope user flow is connected and
@@ -42,7 +39,7 @@ of the shared product target. Mixed rows list each ownership boundary.
 | Deck Picker and deck operations: `DeckPicker.kt`, `DeckPickerViewModel.kt`, custom-study, deck-option and export source families cited in the existing source map | `apps/anki/lib/deck_picker_screen.dart`, `deck_picker_repository.dart`, `deck_options_editor.dart`, `custom_study_*`; root map documents deck CRUD, tree/counts, custom study, filtered-deck build, description and export option slices | **partial** | Retain the connected normal review and filtered-deck option/build flows; complete remaining picker actions, last-deck persistence, import/export delivery, progress and error recovery | Flutter owns shared UI and orchestration; scheduling algorithms, generated requests and Rust operations remain backend-owned |
 | Reviewer queue/session: `ReviewerViewModel.kt`, `ReviewerFragment.kt`, `AutoAdvance.kt`, `Scheduler.kt` | `apps/anki/lib/reviewer_screen.dart` and `reviewer_session_controller.dart` create a collection-backed session from Deck Picker, load the scheduler queue/cards, render the card and persist ratings through the collection answer transaction; see the detailed queue and answer mappings in the root [source map](../ANKIDROID_UPSTREAM.md) | **partial** | Complete undo/redo, session suspend/restore, lifecycle-safe navigation, and remaining reviewer settings/effects; the mapped queue-and-rating loop is already connected | Flutter owns session UI/state; Core scheduler and generated protocol behavior stay behind backend boundary |
 | Reviewer rendering/media/input: Reviewer, `CardMediaPlayer.kt`, `CardSoundConfig.kt`, `VideoPlayer.kt`, `SoundUtils.kt`, binding/gesture sources in the hash manifest | `apps/anki/lib/reviewer_card_audio.dart`, `reviewer_video.dart`, `reviewer_screen.dart`; corresponding source mappings in `ANKIDROID_UPSTREAM.md` | **partial** | Finish collection-backed rendering and media paths, answer/type-answer bridge, button/input wiring, localization and native lifecycle/media adapters; projections alone do not complete these flows | Flutter-compatible rendering and narrow platform adapters; Android WebView/KeyEvent/MotionEvent are host-specific; scheduler answer algorithm is Core/backend-owned |
-| Card Browser and Previewer: `CardBrowserFragment.kt`, `CardBrowserViewModel.kt`, search sources, `PreviewerFragment.kt`/`PreviewerViewModel.kt` | `apps/anki/lib/card_browser_screen.dart`, `collection_card_browser_controller.dart`, `card_browser_preview*.dart`; `docs/CARD_BROWSER_GAP_REPORT.md`; mapped search, history, rows, operations and preferences in root map | **partial** | Complete launch arguments/navigation, persisted platform settings, advanced-field UI, column configuration and row refresh/sorting; add preview mark/flag/edit and reviewer actions, audio playback and full JavaScript/media parity | Flutter owns shared Browser UI; Android resource/Intent details use adapters; query parsing/execution and collection data operations remain backend-owned |
+| Card Browser and Previewer: `CardBrowserFragment.kt`, `CardBrowserViewModel.kt`, search sources, `PreviewerFragment.kt`/`PreviewerViewModel.kt` | `apps/anki/lib/card_browser_screen.dart`, `collection_card_browser_controller.dart`, `card_browser_preview*.dart`; `docs/CARD_BROWSER_GAP_REPORT.md`; mapped search, history, rows, operations and preferences in root map | **partial** | Complete launch arguments/navigation, persisted platform settings, advanced-field UI, column configuration and row refresh/sorting; add preview mark/flag/edit and reviewer actions, and full JavaScript/media parity | Flutter owns shared Browser UI; Android resource/Intent details use adapters; query parsing/execution and collection data operations remain backend-owned |
 | Note Editor and note types: `NoteEditorFragment.kt`, `NoteEditorDestination.kt`, `NoteFieldsCheckResult.kt`; matching source hashes | `apps/anki/lib/note_editor_screen.dart`; `docs/NOTE_ADD_GAP_REPORT.md`, `docs/NOTE_UPDATE_GAP_REPORT.md`; root map covers note validation/add/update/tag slices | **partial** | Connect complete create/edit routes and note-type operations, field/tag/media UI, change-note-type, duplicate handling and collection undo/redo | Flutter owns editor flow; Core owns note normalization and backend models; collection operations remain storage/backend calls |
 | Card Template Editor: `CardTemplateEditor.kt`, `CardTemplateNotetype.kt` and related tests cited in the existing source map at the pinned commit | Root `lib/src/card_template_*` contains many state, callback, ordering and result projections; root map documents these individually | **partial** | Build and connect the actual editor, template load/save, preview/render, add/remove/reorder, stock restore, field insertion, lifecycle and errors | Flutter owns shared editor; template generation/collection persistence use Core/backend contracts |
 | Deck Options and scheduler configuration: `DeckOptions.kt`, `DeckOptionsDestination.kt`, `FilteredDeckOptions*`, `DeckConfig.kt` | `apps/anki/lib/deck_options_editor.dart`; root map documents daily limits and filtered-deck option projections; scheduler work through Unit 269 is on the baseline | **partial** | Compare every 2.25.3 option and finish remaining settings UI, defaults, validation, persistence, advanced controls and rescheduling effects | UI and orchestration in Flutter; scheduling algorithms/config protocol owned by Core/backend |
@@ -63,7 +60,7 @@ does not establish an end-to-end app flow.
 
 | Unit | Feature work still required | Matrix areas | Dependency / observable completion |
 | --- | --- | --- | --- |
-| 1 | Freeze this full parity ledger | All rows | Complete with a source-linked baseline and explicit inventory limitation |
+| 1 | Freeze this full parity ledger | All rows | Complete with source-linked inventory of pinned Gradle modules, app components/routes, package groups and locale resource families |
 | 2 | App shell, navigation, lifecycle | Startup; Android lifecycle | All migrated routes reachable and lifecycle-safe on supported targets |
 | 3 | Profiles, collection runtime, global preferences | Startup; collection/Core | Existing profile/preferences/data survive restart, upgrade, reset and switch |
 | 4 | Deck Picker completion | Deck Picker | The existing normal review route remains connected; every other in-scope picker action has a collection-backed Flutter flow |
@@ -71,7 +68,7 @@ does not establish an end-to-end app flow.
 | 6 | Reviewer rendering and media | Reviewer rendering/media | Representative text, cloze, HTML, image, audio, video and supported math work end-to-end |
 | 7 | Reviewer answer and input flows | Reviewer session; rendering/input | Complete study-answer loop persists source-compatible card answer and scheduling data |
 | 8 | Reviewer settings and session effects | Reviewer session; preferences | Timer, auto advance, audio/voice, flags, leeches, bury/suspend and counts act on session state |
-| 9 | Card Browser completion | Card Browser | Finish launch/state/settings and advanced-field/column parity; add preview mark/flag/edit and reviewer actions, audio, and full JavaScript/media support while retaining the existing collection-backed static question/answer preview |
+| 9 | Card Browser completion | Card Browser | Finish launch/state/settings and advanced-field/column parity; add preview mark/flag/edit and reviewer actions, complete JavaScript/media parity, and retain the connected collection-backed question/answer preview with local audio playback |
 | 10 | Note editing and note-type management | Note Editor | Add/edit/convert/manage notes and note types with compatible fields, tags and undo |
 | 11 | Card Template Editor | Template Editor | Mapped template operations available from Flutter with compatible persisted notetype JSON |
 | 12 | Deck Options and collection settings | Deck Options; Core/backend | No supported source option missing from shared editor; config saves and effects are correct |
@@ -84,7 +81,7 @@ does not establish an end-to-end app flow.
 Units 2–17 retain the approved plan's dependencies and architecture decisions
 in the Batch requirements record. Any unsupported platform or new product
 boundary discovered during execution requires a primary-reviewed plan delta;
-the source-inventory limitation above is an audit prerequisite, not permission
+the completed source inventory provides evidence for that gate, not permission
 to silently narrow the target.
 
 ## Evidence and known unknowns
@@ -102,8 +99,6 @@ to silently narrow the target.
   inventory.
 - `apps/anki/README.md` documents the current shell, profile and collection
   flows, supported Flutter targets, and explicitly unconnected app behavior.
-- Exact remaining upstream modules, routes, resource catalogs, and flows that
-  do not appear in the checked-in pinned inventory are **unknown pending an
-  authorized source inventory**. This task did not clone or fetch another
-  repository and does not label such unseen modules complete, excluded, or
-  out of scope.
+- The linked inventory records the full checkout’s observed surfaces, counts,
+  module classifications, and concrete Flutter gaps. It audits this pinned
+  release only; later upstream versions need a new source comparison.

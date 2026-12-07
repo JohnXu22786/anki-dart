@@ -1,0 +1,8 @@
+{
+  "@@locale": "de",
+  "searchDecks": "Stapel durchsuchen",
+  "add": "Hinzufügen",
+  "createFilteredDeck": "Gefilterten Stapel erstellen",
+  "createSubdeck": "Unterstapel erstellen",
+  "cancel": "Abbrechen"
+}

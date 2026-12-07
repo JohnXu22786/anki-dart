@@ -1,0 +1,9 @@
+{
+  "@@locale": "zh_CN",
+  "searchDecks": "搜索牌组",
+  "add": "添加",
+  "createFilteredDeck": "创建筛选牌组",
+  "createSubdeck": "创建子牌组",
+  "cancel": "取消",
+  "ok": "确定"
+}

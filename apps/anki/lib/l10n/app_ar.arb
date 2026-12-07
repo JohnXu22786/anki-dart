@@ -1,0 +1,9 @@
+{
+  "@@locale": "ar",
+  "searchDecks": "بحث في الرزم",
+  "add": "إضافة",
+  "createFilteredDeck": "إنشاء رِزمة مفروزة",
+  "createSubdeck": "إنشاء رِزمة فرعية",
+  "cancel": "إلغاء",
+  "ok": "حسنًا"
+}

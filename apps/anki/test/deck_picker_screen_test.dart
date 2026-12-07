@@ -116,6 +116,19 @@ void main() {
     expect(find.text('3'), findsOneWidget);
   });
 
+  testWidgets('Deck Picker uses source locale copy and English fallback', (
+    tester,
+  ) async {
+    final repository = _DeckRepository([
+      for (var id = 1; id <= 10; id++) DeckPickerDeck(id: id, name: 'Deck $id'),
+    ]);
+    await tester.pumpWidget(_app(repository, locale: const Locale('es', 'ES')));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Buscar mazos'), findsOneWidget);
+    expect(find.text('Decks'), findsOneWidget);
+  });
+
   testWidgets('Deck Picker icon actions expose explicit semantic labels', (
     tester,
   ) async {
@@ -2502,12 +2515,13 @@ Widget _app(
   String? restorationScopeId,
   TextExportDelivery? exportDelivery,
   ImportFilePicker? importFilePicker,
+  Locale? locale,
 }) => MaterialApp(
+  locale: locale,
   restorationScopeId: restorationScopeId,
   localizationsDelegates: const [
     AppLocalizations.delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
+    ...GlobalMaterialLocalizations.delegates,
   ],
   supportedLocales: AppLocalizations.supportedLocales,
   home: DeckPickerScreen(

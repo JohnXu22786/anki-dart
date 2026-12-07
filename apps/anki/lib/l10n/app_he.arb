@@ -1,0 +1,9 @@
+{
+  "@@locale": "he",
+  "searchDecks": "חיפוש בחפיסות",
+  "add": "הוספה",
+  "createFilteredDeck": "יצירת חפיסה מסוננת",
+  "createSubdeck": "צור חפיסת משנה",
+  "cancel": "ביטול",
+  "ok": "אישור"
+}

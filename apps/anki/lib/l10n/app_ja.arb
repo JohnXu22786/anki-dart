@@ -1,0 +1,8 @@
+{
+  "@@locale": "ja",
+  "searchDecks": "デッキ名を検索",
+  "add": "追加",
+  "createFilteredDeck": "フィルターデッキを作成",
+  "createSubdeck": "サブデッキを作成",
+  "cancel": "キャンセル"
+}

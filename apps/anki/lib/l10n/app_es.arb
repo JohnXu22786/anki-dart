@@ -1,0 +1,8 @@
+{
+  "@@locale": "es",
+  "searchDecks": "Buscar mazos",
+  "add": "Añadir",
+  "createFilteredDeck": "Crear mazo filtrado",
+  "createSubdeck": "Crear submazo",
+  "cancel": "Cancelar"
+}

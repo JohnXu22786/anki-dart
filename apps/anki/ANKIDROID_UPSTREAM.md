@@ -211,3 +211,22 @@ the Reviewer. The source hashes are recorded in `ANKIDROID_SOURCE.sha256`.
 
 The Flutter implementation remains original AGPL-3.0-or-later code; no
 upstream implementation was copied.
+
+
+## Deck Picker source localization coverage
+
+The Flutter Deck Picker uses AnkiDroid 2.25.3 locale resources for six exact
+message mappings: `search_decks` → `searchDecks`, `menu_add` → `add`,
+`new_dynamic_deck` → `createFilteredDeck`, `create_subdeck` → `createSubdeck`,
+`dialog_cancel` → `cancel`, and `dialog_ok` → `ok`. These resources are in
+`AnkiDroid/src/main/res/values*/01-core.xml`, `02-strings.xml`, and
+`03-dialogs.xml` at commit `d9bf072f814a0c37d30a694192593b31ff2df875`.
+The Flutter locale IDs retain source language and region distinctions where
+provided (including Spanish, Portuguese, and Chinese variants); Android aliases
+are normalized to Flutter IDs (`ind` → `id`, `heb` → `he`, and `tgl` → `fil`).
+Missing source translations are omitted from the locale ARBs and resolve through
+Flutter's English fallback. This is Deck Picker string coverage only, not a full
+app translation catalog. Exact source resource hashes are recorded in
+`apps/anki/ANKIDROID_SOURCE.sha256`. AnkiDroid translations are
+GPL-3.0-or-later; this app's localization resources retain the app's existing
+license. Root `COPYING` is unchanged.

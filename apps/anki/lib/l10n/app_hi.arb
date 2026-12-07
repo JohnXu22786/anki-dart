@@ -1,0 +1,9 @@
+{
+  "@@locale": "hi",
+  "searchDecks": "खोज डेक",
+  "add": "जोड़ें",
+  "createFilteredDeck": "फ़िल्टर्ड डेक बनाएं",
+  "createSubdeck": "सबडेक बनाऐं",
+  "cancel": "रद्द करें",
+  "ok": "ठीक है"
+}

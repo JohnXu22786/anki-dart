@@ -1,0 +1,9 @@
+{
+  "@@locale": "fa",
+  "searchDecks": "جستجو در تمام دسته‌ها",
+  "add": "افزودن",
+  "createFilteredDeck": "ایجاد دسته فیلتر شده",
+  "createSubdeck": "ایجاد زیردسته",
+  "cancel": "لغو",
+  "ok": "تایید"
+}

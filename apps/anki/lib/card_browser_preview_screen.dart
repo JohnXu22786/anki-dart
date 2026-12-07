@@ -3,14 +3,26 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_html/flutter_html.dart';
+import 'package:html/dom.dart' as html_dom;
+import 'package:html/parser.dart' as html_parser;
 import 'package:anki_dart/anki_dart.dart'
     show PreviewerFlag, PreviewerNavigationModel;
 
 import 'card_browser_preview.dart';
 import 'l10n/app_localizations.dart';
+import 'reviewer_card_audio.dart'
+    show
+        AudioplayersReviewerAudioPlayer,
+        ReviewerAudioPlayer,
+        ReviewerAudioSide,
+        ReviewerCardAudioContent,
+        prepareReviewerCardAudio;
+import 'reviewer_video.dart' show reviewerIsVideoReference;
 
 /// Cross-platform Card Browser card preview with source-compatible navigation.
 final class CardBrowserPreviewScreen extends StatefulWidget {
@@ -18,12 +30,14 @@ final class CardBrowserPreviewScreen extends StatefulWidget {
     required this.controller,
     this.actions,
     this.onEditCard,
+    this.audioPlayerFactory,
     super.key,
   });
 
   final Future<CardBrowserPreviewSession> Function() controller;
   final CardBrowserPreviewActions? actions;
   final Future<void> Function(BigInt cardId)? onEditCard;
+  final ReviewerAudioPlayer Function()? audioPlayerFactory;
 
   @override
   State<CardBrowserPreviewScreen> createState() =>
@@ -38,51 +52,315 @@ final class _CardBrowserPreviewScreenState
   BigInt? _pendingActionCardId;
   bool _actionLoading = false;
   bool _actionStateFailed = false;
+  bool _editPending = false;
   bool _isMarked = false;
   PreviewerFlag _flag = PreviewerFlag.none;
   BigInt? _pendingNavigationCardId;
   bool _pendingBackSideOnly = false;
   bool _pendingShowingAnswer = false;
+  late final ReviewerAudioPlayer _audioPlayer;
+  final Map<String, Future<_PreparedPreviewAudio>> _audioContent = {};
+  int _audioEpoch = 0;
+  String? _visibleAudioKey;
+  bool _navigationPending = false;
+  bool _navigationAttemptPending = false;
+  VoidCallback? _stopFailureRetry;
 
   @override
   void initState() {
     super.initState();
     _load = widget.controller();
+    _audioPlayer =
+        widget.audioPlayerFactory?.call() ?? AudioplayersReviewerAudioPlayer();
   }
 
-  void _retry() => setState(() {
-    _navigation = null;
-    _load = widget.controller();
-  });
+  @override
+  void dispose() {
+    unawaited(_disposeAudio());
+    super.dispose();
+  }
 
-  void _next() {
-    final navigation = _navigation;
-    if (navigation == null || !navigation.isNextButtonEnabled) return;
+  Future<void> _disposeAudio() async {
+    _audioEpoch++;
+    try {
+      await _audioPlayer.stop();
+    } on Object {
+      // Disposal must still release the player after a stop failure.
+    }
+    try {
+      await _audioPlayer.dispose();
+    } on Object {
+      // The route has already closed; ignore platform cleanup failures.
+    }
+  }
+
+  Future<bool> _stopPlayback() async {
+    _audioEpoch++;
+    _visibleAudioKey = null;
+    try {
+      await _audioPlayer.stop();
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
+  void _showStopFailure(VoidCallback retry) {
+    if (!mounted) return;
+    final strings = AppLocalizations.of(context)!;
+    setState(() => _stopFailureRetry = retry);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(strings.browserPreviewActionFailed),
+          action: SnackBarAction(
+            label: strings.browserPreviewRetry,
+            onPressed: _retryAfterStopFailure,
+          ),
+        ),
+      );
+  }
+
+  void _retryAfterStopFailure() {
+    final retry = _stopFailureRetry;
+    if (retry != null) retry();
+  }
+
+  Future<void> _retry() => _retryAfterStop();
+
+  Future<void> _retryAfterStop() async {
+    if (!await _stopPlayback()) {
+      _showStopFailure(() => unawaited(_retryAfterStop()));
+      return;
+    }
+    if (!mounted) return;
+    _audioContent.clear();
     setState(() {
-      navigation.onNextButtonClick();
+      _stopFailureRetry = null;
+      _navigation = null;
+      _load = widget.controller();
     });
   }
 
-  void _previous() {
+  Future<void> _navigate(VoidCallback transition) async {
+    if (_navigationPending) return;
+    _navigationPending = true;
+    await _attemptNavigationStop(transition);
+  }
+
+  Future<void> _attemptNavigationStop(VoidCallback transition) async {
+    if (_navigationAttemptPending) return;
+    _navigationAttemptPending = true;
+    try {
+      if (!await _stopPlayback()) {
+        _showStopFailure(() => unawaited(_attemptNavigationStop(transition)));
+        return;
+      }
+      if (!mounted) {
+        _navigationPending = false;
+        return;
+      }
+      _audioContent.clear();
+      setState(() {
+        _stopFailureRetry = null;
+        transition();
+      });
+      _navigationPending = false;
+    } finally {
+      _navigationAttemptPending = false;
+    }
+  }
+
+  Future<void> _next() async {
     final navigation = _navigation;
-    if (navigation == null || !navigation.isBackButtonEnabled) return;
-    setState(() {
-      navigation.onPreviousButtonClick();
+    if (_navigationPending ||
+        navigation == null ||
+        !navigation.isNextButtonEnabled) {
+      return;
+    }
+    await _navigate(navigation.onNextButtonClick);
+  }
+
+  Future<void> _previous() async {
+    final navigation = _navigation;
+    if (_navigationPending ||
+        navigation == null ||
+        !navigation.isBackButtonEnabled) {
+      return;
+    }
+    await _navigate(navigation.onPreviousButtonClick);
+  }
+
+  Future<void> _toggleBackSideOnly(bool value) async {
+    final navigation = _navigation;
+    if (_navigationPending ||
+        navigation == null ||
+        navigation.backSideOnly == value) {
+      return;
+    }
+    await _navigate(navigation.toggleBackSideOnly);
+  }
+
+  Future<void> _selectIndex(double position) async {
+    final navigation = _navigation;
+    if (_navigationPending || navigation == null) return;
+    await _navigate(() => navigation.onSliderChange(position.round()));
+  }
+
+  Future<_PreparedPreviewAudio> _prepareAudio(
+    CardBrowserPreviewCard card,
+    ReviewerAudioSide side,
+    String html,
+  ) {
+    final key = _audioKey(card, side, html);
+    return _audioContent.putIfAbsent(key, () {
+      final actions = widget.actions;
+      var readFailed = false;
+      Stream<List<int>> guardedMedia(Stream<List<int>> source) async* {
+        var hasBytes = false;
+        try {
+          await for (final chunk in source) {
+            if (chunk.isNotEmpty) hasBytes = true;
+            yield chunk;
+          }
+        } on Object {
+          readFailed = true;
+          rethrow;
+        }
+        if (!hasBytes) readFailed = true;
+      }
+
+      Future<Stream<List<int>>?> readMedia(String filename) async {
+        if (actions == null) return null;
+        try {
+          final source = await actions.readPreviewMedia(filename);
+          if (source == null) {
+            readFailed = true;
+            return null;
+          }
+          return guardedMedia(source);
+        } on Object {
+          readFailed = true;
+          return null;
+        }
+      }
+
+      final preservedMarkup = <String, String>{};
+      var placeholderIndex = 0;
+      String preserve(String markup) {
+        final placeholder = '__anki_preview_preserved_${placeholderIndex++}__';
+        preservedMarkup[placeholder] = markup;
+        return placeholder;
+      }
+
+      final fragment = html_parser.parseFragment(html);
+      void maskNonAudioNode(html_dom.Node node) {
+        if (node is html_dom.Text) {
+          node.data = node.data.replaceAllMapped(
+            RegExp(r'\[sound:([^\]]+)\]'),
+            (match) => reviewerIsVideoReference(match.group(1)!.trim())
+                ? preserve(match.group(0)!)
+                : match.group(0)!,
+          );
+          return;
+        }
+        if (node is html_dom.Element &&
+            (node.localName == 'img' || node.localName == 'audio')) {
+          final parent = node.parentNode;
+          if (parent != null) {
+            final index = parent.nodes.indexOf(node);
+            parent.nodes[index] = html_dom.Text(preserve(node.outerHtml));
+          }
+          return;
+        }
+        for (final child in node.nodes.toList()) {
+          maskNonAudioNode(child);
+        }
+      }
+
+      for (final child in fragment.nodes.toList()) {
+        maskNonAudioNode(child);
+      }
+      return prepareReviewerCardAudio(
+        fragment.outerHtml,
+        cardIdentity: card.id.toString(),
+        side: side,
+        readMedia: readMedia,
+      ).then((content) {
+        var renderHtml = content.html;
+        for (final entry in preservedMarkup.entries) {
+          renderHtml = renderHtml.replaceAll(entry.key, entry.value);
+        }
+        return _PreparedPreviewAudio(
+          content: ReviewerCardAudioContent(
+            html: renderHtml,
+            tracks: content.tracks,
+            mediaItems: content.mediaItems,
+          ),
+          mediaReadFailed: readFailed,
+          audioKey: key,
+        );
+      });
     });
   }
 
-  void _toggleBackSideOnly(bool value) {
-    final navigation = _navigation;
-    if (navigation == null || navigation.backSideOnly == value) return;
-    setState(() {
-      navigation.toggleBackSideOnly();
-    });
+  void _retryAudioPreparation(String audioKey) {
+    if (_visibleAudioKey != audioKey) return;
+    _audioContent.remove(audioKey);
+    setState(() {});
   }
 
-  void _selectIndex(double position) {
-    final navigation = _navigation;
-    if (navigation == null) return;
-    setState(() => navigation.onSliderChange(position.round()));
+  String _audioKey(
+    CardBrowserPreviewCard card,
+    ReviewerAudioSide side,
+    String html,
+  ) => '${card.id}:${side.name}:${html.hashCode}';
+
+  Future<void> _playAudioLink(
+    String url,
+    ReviewerCardAudioContent content,
+    String audioKey,
+  ) async {
+    final match = RegExp(r'^playsound:[qa]:(\d+)$').firstMatch(url);
+    final index = int.tryParse(match?.group(1) ?? '');
+    if (index == null ||
+        index >= content.tracks.length ||
+        audioKey != _visibleAudioKey) {
+      return;
+    }
+    final epoch = ++_audioEpoch;
+    try {
+      await _audioPlayer.stop();
+      if (!mounted || epoch != _audioEpoch || audioKey != _visibleAudioKey) {
+        return;
+      }
+      final track = content.tracks[index];
+      await _audioPlayer.play(track.bytes, track.mimeType);
+    } on Object {
+      if (mounted && epoch == _audioEpoch && audioKey == _visibleAudioKey) {
+        _showAudioFailure(url, content, audioKey);
+      }
+    }
+  }
+
+  void _showAudioFailure(
+    String url,
+    ReviewerCardAudioContent content,
+    String audioKey,
+  ) {
+    final strings = AppLocalizations.of(context)!;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(strings.browserPreviewActionFailed),
+          action: SnackBarAction(
+            label: strings.browserPreviewRetry,
+            onPressed: () => unawaited(_playAudioLink(url, content, audioKey)),
+          ),
+        ),
+      );
   }
 
   Future<void> _loadActionState(
@@ -169,23 +447,59 @@ final class _CardBrowserPreviewScreenState
 
   Future<void> _editCard(CardBrowserPreviewCard card) async {
     final onEditCard = widget.onEditCard;
-    if (onEditCard == null || _actionLoading) return;
+    if (onEditCard == null ||
+        _editPending ||
+        _actionLoading ||
+        _navigationPending) {
+      return;
+    }
+    _editPending = true;
+    _actionLoading = true;
+    setState(() {});
     try {
+      if (!await _stopPlayback()) {
+        _editPending = false;
+        _actionLoading = false;
+        _showStopFailure(() => unawaited(_editCard(card)));
+        return;
+      }
+      if (!mounted) return;
+      if (_stopFailureRetry != null) {
+        setState(() => _stopFailureRetry = null);
+      }
       _pendingNavigationCardId = card.id;
       _pendingBackSideOnly = _navigation?.backSideOnly ?? false;
       _pendingShowingAnswer = _navigation?.showingAnswer ?? false;
       await onEditCard(card.id);
       if (!mounted) return;
       setState(() {
+        _editPending = false;
+        _actionLoading = false;
         _actionCardId = null;
         _navigation = null;
+        _audioContent.clear();
         _load = widget.controller();
       });
     } catch (_) {
+      _editPending = false;
+      _actionLoading = false;
       _pendingNavigationCardId = null;
       _pendingBackSideOnly = false;
       _pendingShowingAnswer = false;
-      if (mounted) _showActionFailure();
+      if (mounted) {
+        final navigation = _navigation;
+        if (navigation != null) {
+          final side = navigation.showingAnswer
+              ? ReviewerAudioSide.answer
+              : ReviewerAudioSide.question;
+          final html = navigation.showingAnswer
+              ? card.answerHtml
+              : card.questionHtml;
+          _visibleAudioKey = _audioKey(card, side, html);
+        }
+        setState(() {});
+        _showActionFailure();
+      }
     }
   }
 
@@ -202,13 +516,13 @@ final class _CardBrowserPreviewScreenState
         actions: {
           _PreviewPreviousIntent: CallbackAction<_PreviewPreviousIntent>(
             onInvoke: (_) {
-              _previous();
+              unawaited(_previous());
               return null;
             },
           ),
           _PreviewNextIntent: CallbackAction<_PreviewNextIntent>(
             onInvoke: (_) {
-              _next();
+              unawaited(_next());
               return null;
             },
           ),
@@ -261,6 +575,11 @@ final class _CardBrowserPreviewScreenState
                 final html = navigation.showingAnswer
                     ? card.answerHtml
                     : card.questionHtml;
+                final side = navigation.showingAnswer
+                    ? ReviewerAudioSide.answer
+                    : ReviewerAudioSide.question;
+                final audioKey = _audioKey(card, side, html);
+                _visibleAudioKey = audioKey;
                 return Column(
                   children: [
                     if (widget.actions != null)
@@ -311,7 +630,7 @@ final class _CardBrowserPreviewScreenState
                           if (widget.onEditCard != null)
                             IconButton(
                               tooltip: strings.browserPreviewEdit,
-                              onPressed: _actionLoading
+                              onPressed: _actionLoading || _navigationPending
                                   ? null
                                   : () => _editCard(card),
                               icon: Icon(
@@ -320,6 +639,22 @@ final class _CardBrowserPreviewScreenState
                               ),
                             ),
                         ],
+                      ),
+                    if (_stopFailureRetry != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(strings.browserPreviewActionFailed),
+                            ),
+                            TextButton(
+                              key: const ValueKey('browser-preview-stop-retry'),
+                              onPressed: _retryAfterStopFailure,
+                              child: Text(strings.browserPreviewRetry),
+                            ),
+                          ],
+                        ),
                       ),
                     if (session.cards.length > 1) ...[
                       Padding(
@@ -349,7 +684,56 @@ final class _CardBrowserPreviewScreenState
                     Expanded(
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.all(24),
-                        child: Html(data: html),
+                        child: FutureBuilder<_PreparedPreviewAudio>(
+                          future: _prepareAudio(card, side, html),
+                          builder: (context, audioSnapshot) {
+                            final candidate = audioSnapshot.data;
+                            final prepared = candidate?.audioKey == audioKey
+                                ? candidate
+                                : null;
+                            final audio = prepared?.content;
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Html(
+                                  data: audio?.html ?? html,
+                                  onLinkTap: (url, _, _) {
+                                    if (url?.startsWith('playsound:') ??
+                                        false) {
+                                      if (audio != null) {
+                                        unawaited(
+                                          _playAudioLink(url!, audio, audioKey),
+                                        );
+                                      }
+                                    }
+                                  },
+                                ),
+                                if (prepared?.mediaReadFailed ?? false)
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 8,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            strings.browserPreviewActionFailed,
+                                          ),
+                                        ),
+                                        TextButton(
+                                          onPressed: () =>
+                                              _retryAudioPreparation(audioKey),
+                                          child: Text(
+                                            strings.browserPreviewRetry,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
+                        ),
                       ),
                     ),
                     SwitchListTile(
@@ -441,6 +825,18 @@ final class _PreviewError extends StatelessWidget {
       ),
     ),
   );
+}
+
+final class _PreparedPreviewAudio {
+  const _PreparedPreviewAudio({
+    required this.content,
+    required this.mediaReadFailed,
+    required this.audioKey,
+  });
+
+  final ReviewerCardAudioContent content;
+  final bool mediaReadFailed;
+  final String audioKey;
 }
 
 final class _PreviewPreviousIntent extends Intent {

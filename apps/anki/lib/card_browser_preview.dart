@@ -44,6 +44,7 @@ abstract interface class CardBrowserPreviewActions {
   Future<void> toggleMark(BigInt cardId);
   Future<void> setFlag(BigInt cardId, PreviewerFlag flag);
   Future<Int64> resolveNoteIdForPreviewCard(BigInt cardId);
+  Future<Stream<List<int>>?> readPreviewMedia(String filename);
 }
 
 /// Injectable loader used by [CardBrowserPreviewController] implementations.

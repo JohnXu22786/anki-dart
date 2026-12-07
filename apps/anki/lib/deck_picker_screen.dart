@@ -683,6 +683,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   void didUpdateWidget(covariant DeckPickerScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.repository != widget.repository) {
+      _deckActionGeneration++;
+      _loadedDecks = const [];
       _selectionGeneration++;
       _selectionTail = Future<void>.value();
       _selectedExactId = _currentStudyDeckId();
@@ -690,6 +692,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     }
     if (oldWidget.initialReviewDeckId != widget.initialReviewDeckId ||
         oldWidget.reviewLaunchGeneration != widget.reviewLaunchGeneration) {
+      _deckActionGeneration++;
       _reviewerDeckId.value = widget.initialReviewDeckId?.toString();
       _reviewerSession = null;
       _reviewerRestoreError = null;

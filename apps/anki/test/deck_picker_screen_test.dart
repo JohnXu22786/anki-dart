@@ -284,6 +284,40 @@ void main() {
     expect(find.textContaining('stale host failure'), findsNothing);
   });
 
+  testWidgets('shortcut probe is invalidated when the repository changes', (
+    tester,
+  ) async {
+    final supportProbe = Completer<bool>();
+    final oldHost = _FakeDeckShortcutHost(supportProbeResults: [supportProbe]);
+    final newHost = _FakeDeckShortcutHost(isSupported: true);
+    await tester.pumpWidget(
+      _app(
+        _DeckRepository([DeckPickerDeck(id: 1, name: 'Old deck')]),
+        shortcutHost: oldHost,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('More actions for Old deck'));
+    await tester.pump();
+    await tester.pumpWidget(
+      _app(
+        _DeckRepository([DeckPickerDeck(id: 1, name: 'New deck')])
+          ..pendingLoad = true,
+        shortcutHost: newHost,
+      ),
+    );
+    await tester.pump();
+
+    supportProbe.complete(true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('Old deck'), findsNothing);
+    expect(find.text('Create shortcut'), findsNothing);
+    expect(newHost.requests, isEmpty);
+  });
+
   testWidgets('Deck Picker uses source locale copy and English fallback', (
     tester,
   ) async {

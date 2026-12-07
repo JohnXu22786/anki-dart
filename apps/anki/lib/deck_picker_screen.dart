@@ -522,7 +522,9 @@ String _localizedDeckPickerUndoLabel(
 }) => key == 'Optimize FSRS parameters'
     ? strings.deckOptionsFsrsUndoLabel
     : isCustom
-    ? strings.collectionUndoCustomOperation(key ?? '')
+    ? key == 'Set Card Flag'
+          ? strings.collectionUndoLabelSetCardFlag
+          : strings.collectionUndoCustomOperation(key ?? '')
     : switch (key) {
         'updateNote' => strings.collectionUndoLabelEditNote,
         'suspendCards' => strings.collectionUndoLabelSuspendCards,

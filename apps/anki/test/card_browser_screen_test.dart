@@ -1485,6 +1485,33 @@ void main() {
     expect(find.text('Undo Custom: Review batch'), findsOneWidget);
   });
 
+  testWidgets('Set Card Flag undo and redo labels use app localization', (
+    tester,
+  ) async {
+    final controller = _UndoBulkController(_sample())
+      ..operationLabel = 'Set Card Flag'
+      ..customUndo = true;
+    await tester.pumpWidget(_app(controller, const Size(1000, 800)));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.byKey(const ValueKey('browser-row-41')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Actions for selected cards'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('browser-bulk-suspend')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('set card flag completed'), findsOneWidget);
+    expect(find.text('Undo set card flag'), findsOneWidget);
+    await tester.tap(find.text('Undo set card flag'));
+    await tester.pumpAndSettle();
+    expect(find.text('set card flag undone'), findsOneWidget);
+    expect(find.text('Redo set card flag'), findsOneWidget);
+    await tester.tap(find.text('Redo set card flag'));
+    await tester.pumpAndSettle();
+    expect(find.text('set card flag completed'), findsOneWidget);
+    expect(find.text('Undo set card flag'), findsOneWidget);
+  });
+
   testWidgets('unknown undo labels use localized generic feedback', (
     tester,
   ) async {
@@ -2147,6 +2174,7 @@ final class _UndoBulkController extends _Controller
   Future<void> undoLastCollectionOperation() async {
     if (failUndo) throw StateError('injected undo failure');
     undoCalls++;
+    customRedo = customUndo;
     canUndo = false;
     hasCurrentEntry = false;
     canRedo = true;
@@ -2160,6 +2188,7 @@ final class _UndoBulkController extends _Controller
   Future<void> redoLastCollectionOperation() async {
     if (failRedo) throw StateError('injected redo failure');
     redoCalls++;
+    customUndo = customRedo;
     canUndo = true;
     hasCurrentEntry = true;
     canRedo = false;

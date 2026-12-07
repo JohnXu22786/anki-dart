@@ -137,7 +137,9 @@ String _localizedCollectionUndoLabel(
   String label, {
   bool isCustom = false,
 }) => isCustom
-    ? strings.collectionUndoCustomOperation(label)
+    ? label == 'Set Card Flag'
+          ? strings.collectionUndoLabelSetCardFlag
+          : strings.collectionUndoCustomOperation(label)
     : switch (label) {
         'updateNote' => strings.collectionUndoLabelEditNote,
         'suspendCards' => strings.collectionUndoLabelSuspendCards,

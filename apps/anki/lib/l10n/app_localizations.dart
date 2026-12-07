@@ -3277,6 +3277,12 @@ abstract class AppLocalizations {
   /// **'rename deck'**
   String get collectionUndoLabelRenameDeck;
 
+  /// No description provided for @collectionUndoLabelSetCardFlag.
+  ///
+  /// In en, this message translates to:
+  /// **'set card flag'**
+  String get collectionUndoLabelSetCardFlag;
+
   /// No description provided for @browserCollectionOperationCompleted.
   ///
   /// In en, this message translates to:

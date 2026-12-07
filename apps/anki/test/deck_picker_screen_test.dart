@@ -976,6 +976,34 @@ void main() {
     expect(find.text('Undo Custom: Review batch'), findsOneWidget);
   });
 
+  testWidgets('Set Card Flag undo and redo labels use app localization', (
+    tester,
+  ) async {
+    final repository = _DeckRepository(const [])
+      ..customCreateDeck = true
+      ..customCreateDeckOperationLabel = 'Set Card Flag';
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create deck'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('deck-name')), 'Created');
+    await tester.tap(find.widgetWithText(FilledButton, 'Create'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('set card flag completed'), findsOneWidget);
+    expect(find.text('Undo set card flag'), findsOneWidget);
+    await tester.tap(find.text('Undo set card flag'));
+    await tester.pumpAndSettle();
+    expect(find.text('set card flag undone'), findsOneWidget);
+    expect(find.text('Redo set card flag'), findsOneWidget);
+    await tester.tap(find.text('Redo set card flag'));
+    await tester.pumpAndSettle();
+    expect(find.text('set card flag completed'), findsOneWidget);
+    expect(find.text('Undo set card flag'), findsOneWidget);
+  });
+
   testWidgets('delete uses the exact deck ID, progress, result and undo', (
     tester,
   ) async {
@@ -2620,6 +2648,7 @@ class _DeckRepository
   bool failRenameAfterUpdate = false;
   bool noOpCreateDeck = false;
   bool customCreateDeck = false;
+  String? customCreateDeckOperationLabel;
   bool failDelete = false;
   bool failUnbury = false;
   bool failDescriptionLoad = false;
@@ -3161,7 +3190,9 @@ class _DeckRepository
     canUndoCollectionOperation = false;
     canRedoCollectionOperation = true;
     collectionRedoLabel = collectionUndoLabel;
+    collectionRedoIsCustom = collectionUndoIsCustom;
     collectionUndoLabel = null;
+    collectionUndoIsCustom = false;
     collectionUndoGeneration++;
   }
 
@@ -3173,7 +3204,9 @@ class _DeckRepository
     canUndoCollectionOperation = true;
     canRedoCollectionOperation = false;
     collectionUndoLabel = collectionRedoLabel;
+    collectionUndoIsCustom = collectionRedoIsCustom;
     collectionRedoLabel = null;
+    collectionRedoIsCustom = false;
     collectionUndoGeneration++;
   }
 
@@ -3259,7 +3292,9 @@ class _DeckRepository
     }
     canUndoCollectionOperation = true;
     canRedoCollectionOperation = false;
-    collectionUndoLabel = customCreateDeck ? 'Review batch' : 'createDeck';
+    collectionUndoLabel = customCreateDeck
+        ? customCreateDeckOperationLabel ?? 'Review batch'
+        : 'createDeck';
     collectionUndoIsCustom = customCreateDeck;
     collectionRedoLabel = null;
     collectionUndoGeneration++;

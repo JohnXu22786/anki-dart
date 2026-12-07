@@ -130,7 +130,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get add => 'Add';
 
   @override
-  String get deckPickerAdd => 'Add';
+  String get deckPickerAdd => 'Adicionar';
 
   @override
   String get save => 'Save';
@@ -724,7 +724,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get renameDeck => 'Rename deck';
 
   @override
-  String get createSubdeck => 'Create subdeck';
+  String get createSubdeck => 'Criar sub-baralho';
 
   @override
   String get deckOptions => 'Deck options';

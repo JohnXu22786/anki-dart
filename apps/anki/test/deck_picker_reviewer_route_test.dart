@@ -209,6 +209,10 @@ void main() {
 
     expect(repository.events.where((e) => e.startsWith('session:')).length, 1);
     expect(find.text('Deck action could not be completed'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.byIcon(Icons.arrow_back)).label,
+      'Back to decks',
+    );
     await tester.tap(find.text('Back to decks'));
     await tester.pumpAndSettle();
     expect(find.byType(DeckPickerScreen), findsOneWidget);

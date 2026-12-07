@@ -31,6 +31,8 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   flutter_html: ^3.0.0
+  webview_all: ^1.5.5
+  webview_all_wkwebview: ^1.5.5
   # flutter_html 3.0.0 uses html's internal selector API, removed in 0.15.7.
   html: 0.15.5
   intl: ^0.20.3
@@ -65,3 +67,5 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true
+  assets:
+    - assets/mathjax/tex-svg-full.js

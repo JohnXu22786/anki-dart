@@ -4,6 +4,7 @@
  */
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -23,6 +24,16 @@ import 'reviewer_card_audio.dart'
         ReviewerCardAudioContent,
         prepareReviewerCardAudio;
 import 'reviewer_video.dart' show reviewerIsVideoReference;
+import 'previewer_javascript.dart'
+    show
+        PreviewerScriptCommand,
+        PreviewerScriptDocumentId,
+        PreviewerScriptView,
+        buildPreviewerScriptDocument,
+        previewerScriptCallbackIsCurrent,
+        previewerHtmlHasScripts,
+        previewerScriptAudioIndexForUrl,
+        previewerScriptCommandForUrl;
 
 /// Cross-platform Card Browser card preview with source-compatible navigation.
 final class CardBrowserPreviewScreen extends StatefulWidget {
@@ -65,6 +76,8 @@ final class _CardBrowserPreviewScreenState
   bool _navigationPending = false;
   bool _navigationAttemptPending = false;
   VoidCallback? _stopFailureRetry;
+  int _scriptEpoch = 0;
+  PreviewerScriptDocumentId? _currentScriptDocument;
 
   @override
   void initState() {
@@ -76,6 +89,7 @@ final class _CardBrowserPreviewScreenState
 
   @override
   void dispose() {
+    _currentScriptDocument = null;
     unawaited(_disposeAudio());
     super.dispose();
   }
@@ -93,6 +107,12 @@ final class _CardBrowserPreviewScreenState
       // The route has already closed; ignore platform cleanup failures.
     }
   }
+
+  Future<String>? _mathJaxScriptBase64;
+
+  Future<String> _loadMathJaxScript() => _mathJaxScriptBase64 ??= rootBundle
+      .load('assets/mathjax/tex-svg-full.js')
+      .then((data) => base64Encode(data.buffer.asUint8List()));
 
   Future<bool> _stopPlayback() async {
     _audioEpoch++;
@@ -138,6 +158,8 @@ final class _CardBrowserPreviewScreenState
     _audioContent.clear();
     setState(() {
       _stopFailureRetry = null;
+      _scriptEpoch++;
+      _currentScriptDocument = null;
       _navigation = null;
       _load = widget.controller();
     });
@@ -164,6 +186,8 @@ final class _CardBrowserPreviewScreenState
       _audioContent.clear();
       setState(() {
         _stopFailureRetry = null;
+        _scriptEpoch++;
+        _currentScriptDocument = null;
         transition();
       });
       _navigationPending = false;
@@ -287,19 +311,27 @@ final class _CardBrowserPreviewScreenState
         cardIdentity: card.id.toString(),
         side: side,
         readMedia: readMedia,
-      ).then((content) {
+      ).then((content) async {
         var renderHtml = content.html;
         for (final entry in preservedMarkup.entries) {
           renderHtml = renderHtml.replaceAll(entry.key, entry.value);
         }
+        final mediaHtml = previewerHtmlHasScripts(renderHtml)
+            ? await inlinePreviewerLocalMedia(renderHtml, readMedia)
+            : renderHtml;
+        final mathJaxScriptBase64 =
+            RegExp(r'<anki-mathjax\b', caseSensitive: false).hasMatch(mediaHtml)
+            ? await _loadMathJaxScript()
+            : null;
         return _PreparedPreviewAudio(
           content: ReviewerCardAudioContent(
-            html: renderHtml,
+            html: mediaHtml,
             tracks: content.tracks,
             mediaItems: content.mediaItems,
           ),
           mediaReadFailed: readFailed,
           audioKey: key,
+          mathJaxScriptBase64: mathJaxScriptBase64,
         );
       });
     });
@@ -308,7 +340,10 @@ final class _CardBrowserPreviewScreenState
   void _retryAudioPreparation(String audioKey) {
     if (_visibleAudioKey != audioKey) return;
     _audioContent.remove(audioKey);
-    setState(() {});
+    setState(() {
+      _scriptEpoch++;
+      _currentScriptDocument = null;
+    });
   }
 
   String _audioKey(
@@ -341,6 +376,31 @@ final class _CardBrowserPreviewScreenState
       if (mounted && epoch == _audioEpoch && audioKey == _visibleAudioKey) {
         _showAudioFailure(url, content, audioKey);
       }
+    }
+  }
+
+  void _onScriptUrl(
+    String url,
+    PreviewerScriptDocumentId documentId,
+    ReviewerCardAudioContent content,
+    String audioKey,
+  ) {
+    if (!mounted ||
+        !previewerScriptCallbackIsCurrent(documentId, _currentScriptDocument) ||
+        _navigationPending ||
+        _editPending) {
+      return;
+    }
+    final command = previewerScriptCommandForUrl(url);
+    switch (command) {
+      case PreviewerScriptCommand.showAnswer:
+        if (_navigation?.showingAnswer != true) unawaited(_next());
+      case PreviewerScriptCommand.playAudio:
+        if (previewerScriptAudioIndexForUrl(url) != null) {
+          unawaited(_playAudioLink(url, content, audioKey));
+        }
+      case null:
+        break;
     }
   }
 
@@ -477,6 +537,8 @@ final class _CardBrowserPreviewScreenState
         _actionLoading = false;
         _actionCardId = null;
         _navigation = null;
+        _scriptEpoch++;
+        _currentScriptDocument = null;
         _audioContent.clear();
         _load = widget.controller();
       });
@@ -580,6 +642,12 @@ final class _CardBrowserPreviewScreenState
                     : ReviewerAudioSide.question;
                 final audioKey = _audioKey(card, side, html);
                 _visibleAudioKey = audioKey;
+                final scriptDocumentId = PreviewerScriptDocumentId(
+                  cardId: card.id.toString(),
+                  side: side.name,
+                  epoch: _scriptEpoch,
+                );
+                _currentScriptDocument = scriptDocumentId;
                 return Column(
                   children: [
                     if (widget.actions != null)
@@ -682,17 +750,70 @@ final class _CardBrowserPreviewScreenState
                       ),
                     ],
                     Expanded(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(24),
-                        child: FutureBuilder<_PreparedPreviewAudio>(
-                          future: _prepareAudio(card, side, html),
-                          builder: (context, audioSnapshot) {
-                            final candidate = audioSnapshot.data;
-                            final prepared = candidate?.audioKey == audioKey
-                                ? candidate
-                                : null;
-                            final audio = prepared?.content;
+                      child: FutureBuilder<_PreparedPreviewAudio>(
+                        future: _prepareAudio(card, side, html),
+                        builder: (context, audioSnapshot) {
+                          final candidate = audioSnapshot.data;
+                          final prepared = candidate?.audioKey == audioKey
+                              ? candidate
+                              : null;
+                          final audio = prepared?.content;
+                          if (previewerHtmlHasScripts(audio?.html ?? html)) {
+                            if (audio == null) {
+                              return const Center(
+                                child: CircularProgressIndicator(),
+                              );
+                            }
                             return Column(
+                              children: [
+                                Expanded(
+                                  child: PreviewerScriptView(
+                                    key: ValueKey(scriptDocumentId),
+                                    documentToken:
+                                        '${scriptDocumentId.cardId}-${scriptDocumentId.side}-${scriptDocumentId.epoch}',
+                                    document: buildPreviewerScriptDocument(
+                                      cardHtml: audio.html,
+                                      documentToken:
+                                          '${scriptDocumentId.cardId}-${scriptDocumentId.side}-${scriptDocumentId.epoch}',
+                                      mathJaxScriptBase64:
+                                          candidate?.mathJaxScriptBase64,
+                                    ),
+                                    onCommand: (url) => _onScriptUrl(
+                                      url,
+                                      scriptDocumentId,
+                                      audio,
+                                      audioKey,
+                                    ),
+                                  ),
+                                ),
+                                if (prepared?.mediaReadFailed ?? false)
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 8,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            strings.browserPreviewActionFailed,
+                                          ),
+                                        ),
+                                        TextButton(
+                                          onPressed: () =>
+                                              _retryAudioPreparation(audioKey),
+                                          child: Text(
+                                            strings.browserPreviewRetry,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            );
+                          }
+                          return SingleChildScrollView(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 Html(
@@ -731,9 +852,9 @@ final class _CardBrowserPreviewScreenState
                                     ),
                                   ),
                               ],
-                            );
-                          },
-                        ),
+                            ),
+                          );
+                        },
                       ),
                     ),
                     SwitchListTile(
@@ -800,6 +921,275 @@ final class _CardBrowserPreviewScreenState
   }
 }
 
+Future<String> inlinePreviewerLocalMedia(
+  String sourceHtml,
+  Future<Stream<List<int>>?> Function(String filename) readMedia,
+) async {
+  final fragment = html_parser.parseFragment(sourceHtml);
+  final inlinedStylesheets = <String, String>{};
+  for (final link in fragment.querySelectorAll('link[href]')) {
+    final rel = link.attributes['rel']?.toLowerCase().split(RegExp(r'\s+'));
+    if (rel == null || !rel.contains('stylesheet')) continue;
+    final reference = link.attributes['href'];
+    if (reference == null || reference.isEmpty) continue;
+    final uri = Uri.tryParse(reference);
+    if (uri?.hasScheme == true || reference.startsWith('//')) continue;
+    final path = _decodePreviewerPath(uri?.path ?? reference);
+    final css = await _readPreviewerMedia(path, readMedia);
+    if (css == null) continue;
+    final inlineCss = await _inlinePreviewerCss(
+      utf8.decode(css, allowMalformed: true),
+      path,
+      readMedia,
+      inlinedStylesheets,
+    );
+    link.replaceWith(html_dom.Element.tag('style')..text = inlineCss);
+  }
+  for (final style in fragment.querySelectorAll('style')) {
+    style.text = await _inlinePreviewerCss(
+      style.text,
+      '',
+      readMedia,
+      inlinedStylesheets,
+    );
+  }
+  for (final node in fragment.querySelectorAll('[style]')) {
+    node.attributes['style'] = await _inlinePreviewerCss(
+      node.attributes['style']!,
+      '',
+      readMedia,
+      inlinedStylesheets,
+    );
+  }
+  for (final node in fragment.querySelectorAll(
+    'img, audio, video, source, script[src]',
+  )) {
+    final isScript = node.localName == 'script';
+    for (final attribute in ['src', if (node.localName == 'video') 'poster']) {
+      final reference = node.attributes[attribute];
+      if (reference == null || reference.isEmpty) continue;
+      final uri = Uri.tryParse(reference);
+      if (uri?.hasScheme == true || reference.startsWith('//')) continue;
+      final path = _decodePreviewerPath(uri?.path ?? reference);
+      final bytes = await _readPreviewerMedia(path, readMedia);
+      if (bytes == null || bytes.isEmpty) continue;
+      node.attributes[attribute] = isScript
+          ? 'data:application/javascript;base64,${base64Encode(bytes)}'
+          : 'data:${_previewMediaMimeType(path)};base64,${base64Encode(bytes)}';
+    }
+  }
+  for (final node in fragment.querySelectorAll('img[srcset], source[srcset]')) {
+    final candidates = _parsePreviewerSrcset(node.attributes['srcset']!);
+    for (var index = 0; index < candidates.length; index++) {
+      final candidate = candidates[index];
+      final uri = Uri.tryParse(candidate.url);
+      if (uri?.hasScheme == true || candidate.url.startsWith('//')) continue;
+      final path = _decodePreviewerPath(uri?.path ?? candidate.url);
+      final bytes = await _readPreviewerMedia(path, readMedia);
+      if (bytes == null || bytes.isEmpty) continue;
+      candidates[index] = candidate.copyWith(
+        url:
+            'data:${_previewMediaMimeType(path)};base64,${base64Encode(bytes)}',
+      );
+    }
+    node.attributes['srcset'] = candidates
+        .map(
+          (candidate) => candidate.descriptor.isEmpty
+              ? candidate.url
+              : '${candidate.url} ${candidate.descriptor}',
+        )
+        .join(', ');
+  }
+  return fragment.outerHtml;
+}
+
+final class _PreviewerSrcsetCandidate {
+  const _PreviewerSrcsetCandidate({
+    required this.url,
+    required this.descriptor,
+  });
+
+  final String url;
+  final String descriptor;
+
+  _PreviewerSrcsetCandidate copyWith({String? url}) =>
+      _PreviewerSrcsetCandidate(url: url ?? this.url, descriptor: descriptor);
+}
+
+List<_PreviewerSrcsetCandidate> _parsePreviewerSrcset(String value) {
+  final candidates = <_PreviewerSrcsetCandidate>[];
+  var cursor = 0;
+  while (cursor < value.length) {
+    while (cursor < value.length &&
+        (value.codeUnitAt(cursor) <= 0x20 || value[cursor] == ',')) {
+      cursor++;
+    }
+    if (cursor >= value.length) break;
+
+    final urlStart = cursor;
+    while (cursor < value.length && value.codeUnitAt(cursor) > 0x20) {
+      cursor++;
+    }
+    var url = value.substring(urlStart, cursor);
+    final hadTrailingComma = url.endsWith(',');
+    if (hadTrailingComma) {
+      url = url.replaceFirst(RegExp(r',+$'), '');
+    }
+    if (url.isEmpty) continue;
+
+    var descriptor = '';
+    if (!hadTrailingComma) {
+      while (cursor < value.length &&
+          (value.codeUnitAt(cursor) <= 0x20 || value[cursor] == ',')) {
+        if (value[cursor] == ',') break;
+        cursor++;
+      }
+      if (cursor < value.length && value[cursor] != ',') {
+        final descriptorStart = cursor;
+        while (cursor < value.length && value[cursor] != ',') {
+          cursor++;
+        }
+        descriptor = value.substring(descriptorStart, cursor).trim();
+      }
+    }
+    candidates.add(_PreviewerSrcsetCandidate(url: url, descriptor: descriptor));
+    if (cursor < value.length && value[cursor] == ',') cursor++;
+  }
+  return candidates;
+}
+
+Future<List<int>?> _readPreviewerMedia(
+  String filename,
+  Future<Stream<List<int>>?> Function(String filename) readMedia,
+) async {
+  try {
+    final stream = await readMedia(filename);
+    if (stream == null) return null;
+    return await stream.expand((chunk) => chunk).toList();
+  } on Object {
+    // Keep an unresolved local reference when its collection media is missing.
+    return null;
+  }
+}
+
+Future<String> _inlinePreviewerCss(
+  String css,
+  String cssPath,
+  Future<Stream<List<int>>?> Function(String filename) readMedia,
+  Map<String, String> stylesheetCache,
+) async {
+  final pattern = RegExp(
+    r'''url\(\s*(['"]?)(.*?)\1\s*\)|@import\s+(['"])(.*?)\3([^;]*;?)''',
+    caseSensitive: false,
+  );
+  final output = StringBuffer();
+  var cursor = 0;
+  for (final match in pattern.allMatches(css)) {
+    output.write(css.substring(cursor, match.start));
+    final reference = match.group(2) ?? match.group(4) ?? '';
+    final uri = Uri.tryParse(reference);
+    if (reference.isEmpty ||
+        uri?.hasScheme == true ||
+        reference.startsWith('//') ||
+        reference.startsWith('#')) {
+      output.write(match.group(0));
+      cursor = match.end;
+      continue;
+    }
+    Uri resolved;
+    try {
+      resolved = Uri(
+        scheme: 'https',
+        host: 'anki.local',
+        path: '/$cssPath',
+      ).resolve(reference);
+    } on FormatException {
+      output.write(match.group(0));
+      cursor = match.end;
+      continue;
+    }
+    final filename = _decodePreviewerPath(resolved.path.replaceFirst('/', ''));
+    if (filename.toLowerCase().endsWith('.css')) {
+      final cached = stylesheetCache[filename];
+      if (cached != null) {
+        output.write(
+          match.group(4) != null
+              ? _previewerCssImport(cached, match.group(5))
+              : 'url("$cached")',
+        );
+      } else {
+        stylesheetCache[filename] = '';
+        final bytes = await _readPreviewerMedia(filename, readMedia);
+        if (bytes == null || bytes.isEmpty) {
+          output.write(match.group(0));
+        } else {
+          final nested = await _inlinePreviewerCss(
+            utf8.decode(bytes, allowMalformed: true),
+            filename,
+            readMedia,
+            stylesheetCache,
+          );
+          final dataUrl =
+              'data:text/css;base64,${base64Encode(utf8.encode(nested))}';
+          stylesheetCache[filename] = dataUrl;
+          output.write(
+            match.group(4) != null
+                ? _previewerCssImport(dataUrl, match.group(5))
+                : 'url("$dataUrl")',
+          );
+        }
+      }
+    } else {
+      final bytes = await _readPreviewerMedia(filename, readMedia);
+      if (bytes == null || bytes.isEmpty) {
+        output.write(match.group(0));
+      } else {
+        final dataUrl =
+            'data:${_previewMediaMimeType(filename)};base64,${base64Encode(bytes)}';
+        output.write('url("$dataUrl")');
+      }
+    }
+    cursor = match.end;
+  }
+  output.write(css.substring(cursor));
+  return output.toString();
+}
+
+String _previewerCssImport(String url, String? mediaCondition) {
+  final suffix = mediaCondition ?? '';
+  return '@import url("$url")${suffix.trim().isEmpty ? ';' : suffix}';
+}
+
+String _decodePreviewerPath(String path) {
+  try {
+    return Uri.decodeComponent(path);
+  } on FormatException {
+    return path;
+  }
+}
+
+String _previewMediaMimeType(String filename) {
+  final extension = filename.split('.').last.toLowerCase();
+  return switch (extension) {
+    'avif' => 'image/avif',
+    'bmp' => 'image/bmp',
+    'gif' => 'image/gif',
+    'jpeg' || 'jpg' => 'image/jpeg',
+    'png' => 'image/png',
+    'svg' => 'image/svg+xml',
+    'webp' => 'image/webp',
+    'm4v' => 'video/mp4',
+    'mov' => 'video/quicktime',
+    'mp4' => 'video/mp4',
+    'ogv' => 'video/ogg',
+    'webm' => 'video/webm',
+    'mp3' => 'audio/mpeg',
+    'ogg' || 'oga' => 'audio/ogg',
+    'wav' => 'audio/wav',
+    _ => 'application/octet-stream',
+  };
+}
+
 final class _PreviewError extends StatelessWidget {
   const _PreviewError({
     required this.message,
@@ -832,11 +1222,13 @@ final class _PreparedPreviewAudio {
     required this.content,
     required this.mediaReadFailed,
     required this.audioKey,
+    required this.mathJaxScriptBase64,
   });
 
   final ReviewerCardAudioContent content;
   final bool mediaReadFailed;
   final String audioKey;
+  final String? mathJaxScriptBase64;
 }
 
 final class _PreviewPreviousIntent extends Intent {

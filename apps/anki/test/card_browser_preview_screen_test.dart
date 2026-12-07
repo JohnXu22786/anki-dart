@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:anki_app/card_browser_preview.dart';
 import 'package:anki_app/card_browser_preview_screen.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
+import 'package:anki_app/previewer_javascript.dart' show PreviewerScriptView;
 import 'package:anki_dart/anki_dart.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
@@ -635,6 +636,47 @@ void main() {
     await _tapPlayLink(tester);
     await tester.pump();
     expect(player.playedMimeTypes, ['audio/mpeg']);
+  });
+
+  testWidgets('script previews expose retry after a media read failure', (
+    tester,
+  ) async {
+    final actions = _FakePreviewActions()..failMediaReadCount = 1;
+    await tester.pumpWidget(
+      _app(
+        () => _session([
+          CardBrowserPreviewCard(
+            id: BigInt.one,
+            questionHtml:
+                '<script>window.previewReady = true;</script>'
+                '<audio src="read-error.mp3"></audio>',
+            answerHtml: 'A',
+          ),
+        ]),
+        actions: actions,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final previousScriptViewKey = tester
+        .widget<PreviewerScriptView>(find.byType(PreviewerScriptView))
+        .key;
+    expect(
+      find.text('The preview action could not be completed.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+
+    final retriedScriptViewKey = tester
+        .widget<PreviewerScriptView>(find.byType(PreviewerScriptView))
+        .key;
+    expect(retriedScriptViewKey, isNot(previousScriptViewKey));
+    expect(actions.mediaReads, ['read-error.mp3', 'read-error.mp3']);
+    expect(
+      find.text('The preview action could not be completed.'),
+      findsNothing,
+    );
   });
 
   testWidgets('missing and empty local media show retry without hiding HTML', (

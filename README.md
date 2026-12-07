@@ -3379,6 +3379,22 @@ license notice is retained in
 `Utils.checksum()` uses `crypto` version 3.0.7 for SHA-1. Its BSD 3-Clause
 license is reproduced in [`LICENSES/crypto-BSD-3-Clause.txt`](LICENSES/crypto-BSD-3-Clause.txt).
 
+Card Browser previews containing JavaScript use `webview_all` 1.5.5. Its MIT
+license and the licenses for its platform implementations are retained in
+[`apps/anki/LICENSES/webview_all-MIT.txt`](apps/anki/LICENSES/webview_all-MIT.txt),
+[`apps/anki/LICENSES/webview_all_android-BSD-3-Clause.txt`](apps/anki/LICENSES/webview_all_android-BSD-3-Clause.txt),
+[`apps/anki/LICENSES/webview_all_linux-MIT.txt`](apps/anki/LICENSES/webview_all_linux-MIT.txt),
+[`apps/anki/LICENSES/webview_all_windows-MIT.txt`](apps/anki/LICENSES/webview_all_windows-MIT.txt),
+[`apps/anki/LICENSES/webview_all_web-MIT.txt`](apps/anki/LICENSES/webview_all_web-MIT.txt),
+and
+[`apps/anki/LICENSES/webview_all_wkwebview-BSD-3-Clause.txt`](apps/anki/LICENSES/webview_all_wkwebview-BSD-3-Clause.txt).
+Linux uses WebKitGTK 4.1 and requires `libwebkit2gtk-4.1-dev` to build and the
+matching WebKitGTK runtime library to run. Windows script previews use the
+system Microsoft Edge WebView2 runtime.
+Script-card `<anki-mathjax>` markup uses the bundled MathJax 3.2.2 TeX-to-SVG
+renderer under Apache License 2.0; its license is retained in
+[`apps/anki/LICENSES/mathjax-Apache-2.0.txt`](apps/anki/LICENSES/mathjax-Apache-2.0.txt).
+
 AnkiDroid's repository also identifies separately licensed components,
 including the AnkiDroid API under LGPL-3.0 and parts of the Anki backend under
 AGPL-3.0. Those components are not included in the current Dart port. If they

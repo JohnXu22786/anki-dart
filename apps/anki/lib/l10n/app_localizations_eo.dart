@@ -13,6 +13,9 @@ class AppLocalizationsEo extends AppLocalizations {
   AppLocalizationsEo([String locale = 'eo']) : super(locale);
 
   @override
+  String get reviewerBack => 'Antaŭa';
+
+  @override
   String get welcomeTitle => 'Welcome to Anki';
 
   @override
@@ -1831,8 +1834,7 @@ class AppLocalizationsEo extends AppLocalizations {
   String get reviewerPreviousCardInfo => 'Previous card info';
 
   @override
-  String get reviewerPreviousCardInfoUnavailable =>
-      'No card to display';
+  String get reviewerPreviousCardInfoUnavailable => 'No card to display';
 
   @override
   String get reviewerActionFailed =>

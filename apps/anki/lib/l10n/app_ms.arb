@@ -1,5 +1,7 @@
 {
   "@@locale": "ms",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "Jenis kad",
   "editCardTemplates": "Sunting kad",
   "searchDecks": "Cari dek",

@@ -1,5 +1,7 @@
 {
   "@@locale": "pt_PT",
+  "tryAgain": "Try again",
+  "reviewerBack": "Anterior",
   "cardTemplateEditorTitle": "Tipos de ficha",
   "editCardTemplates": "Editar fichas",
   "searchDecks": "Procurar baralhos",

@@ -1,5 +1,7 @@
 {
   "@@locale": "fi",
+  "tryAgain": "Try again",
+  "reviewerBack": "Takaisin",
   "cardTemplateEditorTitle": "Korttityyppi",
   "editCardTemplates": "Muokkaa kortteja",
   "searchDecks": "Etsi pakkoja",

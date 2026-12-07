@@ -1,5 +1,7 @@
 {
   "@@locale": "ml",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "കാർഡ് തരങ്ങൾ",
   "editCardTemplates": "കാർഡുകൾ എഡിറ്റ് ചെയ്യുക",
   "searchDecks": "തിരയൽ ഡെക്കുകൾ",

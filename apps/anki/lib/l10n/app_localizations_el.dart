@@ -13,6 +13,9 @@ class AppLocalizationsEl extends AppLocalizations {
   AppLocalizationsEl([String locale = 'el']) : super(locale);
 
   @override
+  String get reviewerBack => 'Πίσω';
+
+  @override
   String get welcomeTitle => 'Welcome to Anki';
 
   @override
@@ -1831,8 +1834,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get reviewerPreviousCardInfo => 'Previous card info';
 
   @override
-  String get reviewerPreviousCardInfoUnavailable =>
-      'No card to display';
+  String get reviewerPreviousCardInfoUnavailable => 'No card to display';
 
   @override
   String get reviewerActionFailed =>

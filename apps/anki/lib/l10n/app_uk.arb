@@ -1,5 +1,7 @@
 {
   "@@locale": "uk",
+  "tryAgain": "Спробуйте знову",
+  "reviewerBack": "Назад",
   "cardTemplateEditorTitle": "Типи карток",
   "editCardTemplates": "Редагувати картки",
   "searchDecks": "Шукати колоди",

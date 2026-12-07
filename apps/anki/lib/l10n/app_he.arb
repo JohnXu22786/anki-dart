@@ -1,5 +1,7 @@
 {
   "@@locale": "he",
+  "tryAgain": "Try again",
+  "reviewerBack": "הקודם",
   "cardTemplateEditorTitle": "סוגי כרטיסים",
   "editCardTemplates": "עריכת קלפים",
   "searchDecks": "חיפוש בחפיסות",

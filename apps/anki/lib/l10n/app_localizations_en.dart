@@ -13,6 +13,9 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get reviewerBack => 'Back';
+
+  @override
   String get welcomeTitle => 'Welcome to Anki';
 
   @override

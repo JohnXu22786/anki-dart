@@ -1,5 +1,7 @@
 {
   "@@locale": "hy",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "Քարտերի տեսակներ",
   "editCardTemplates": "Խմբագրել քարտերը",
   "createFilteredDeck": "Ստեղծել զտված կապուկ",

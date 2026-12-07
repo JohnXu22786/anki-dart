@@ -1,5 +1,7 @@
 {
   "@@locale": "fa",
+  "tryAgain": "تلاش دوباره",
+  "reviewerBack": "بازگشت",
   "cardTemplateEditorTitle": "انواع کارت",
   "editCardTemplates": "ویرایش کارتها",
   "searchDecks": "جستجو در تمام دسته‌ها",

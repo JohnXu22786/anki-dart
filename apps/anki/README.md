@@ -142,6 +142,25 @@ The Web SQLite binary is the `sqlite3.wasm` release artifact matching the
 locked `sqlite3` 3.9.1 package. Its SHA-256 and the bundled MIT license copy
 are recorded in `SOURCE.sha256`; license text is in `LICENSES/sqlite3-MIT.txt`.
 
+## Localization
+
+Use the app's custom delegates when configuring a `MaterialApp`:
+
+```dart
+import 'package:anki_app/l10n/app_localization_delegates.dart';
+import 'package:anki_app/l10n/app_localizations.dart';
+
+MaterialApp(
+  localizationsDelegates: appLocalizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+)
+```
+
+`AppLocalizations.localizationsDelegates` contains Flutter's standard
+localization delegates. The app-specific `appLocalizationsDelegates` also
+falls back to English framework strings for locales Flutter does not support.
+The app router uses this custom list.
+
 ## Development
 
 Use Flutter **3.47.9** with its bundled Dart **3.13.7**. From the repository

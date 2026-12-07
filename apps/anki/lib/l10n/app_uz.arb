@@ -1,5 +1,7 @@
 {
   "@@locale": "uz",
+  "tryAgain": "Qayta urinib koʻrish",
+  "reviewerBack": "Orqaga",
   "cardTemplateEditorTitle": "Karta turlari",
   "editCardTemplates": "Kartalarni tahrirlash",
   "searchDecks": "Dastalarni qidirish",

@@ -1,5 +1,7 @@
 {
   "@@locale": "ckb",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "جۆرەکانی کارت",
   "editCardTemplates": "دەستکاریکردنی کارتەکان",
   "deckPickerAdd": "زیادکردن",

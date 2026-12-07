@@ -1,5 +1,7 @@
 {
   "@@locale": "ka",
+  "tryAgain": "Try again",
+  "reviewerBack": "უკან",
   "cardTemplateEditorTitle": "ბარათის ტიპები",
   "editCardTemplates": "ბარათების რედაქტირება",
   "searchDecks": "დასტების მოძიება",

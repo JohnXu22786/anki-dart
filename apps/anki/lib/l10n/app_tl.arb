@@ -1,5 +1,7 @@
 {
   "@@locale": "tl",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "Mga uri ng baraha",
   "createFilteredDeck": "Gumawa ng salang deck",
   "deckPickerAdd": "Idagdag",

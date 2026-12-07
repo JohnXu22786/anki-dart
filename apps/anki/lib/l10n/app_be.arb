@@ -1,5 +1,7 @@
 {
   "@@locale": "be",
+  "tryAgain": "Паспрабуйце яшчэ раз",
+  "reviewerBack": "Назад",
   "cardTemplateEditorTitle": "Тыпы картак",
   "editCardTemplates": "Змяніць карткі",
   "searchDecks": "Пошук калод",

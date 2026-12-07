@@ -1,5 +1,7 @@
 {
   "@@locale": "de",
+  "tryAgain": "Versuche es noch einmal",
+  "reviewerBack": "Zurück",
   "cardTemplateEditorTitle": "Kartentypen",
   "editCardTemplates": "Karten bearbeiten",
   "searchDecks": "Stapel durchsuchen",

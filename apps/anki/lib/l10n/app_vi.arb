@@ -1,5 +1,7 @@
 {
   "@@locale": "vi",
+  "tryAgain": "Thử lại",
+  "reviewerBack": "Trở lại",
   "cardTemplateEditorTitle": "Các loại thẻ",
   "editCardTemplates": "Chỉnh sửa thẻ",
   "searchDecks": "Tìm kiếm bộ thẻ",

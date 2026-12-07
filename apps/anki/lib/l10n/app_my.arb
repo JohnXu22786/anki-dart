@@ -1,5 +1,7 @@
 {
   "@@locale": "my",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "createFilteredDeck": "ထပ်ဆင့်လုပ်ငန်းဖန်းတီး",
   "createSubdeck": "လုပ်ငန်းအသစ်ဖန်တီး",
   "deckPickerAdd": "ထည့်ပါ",

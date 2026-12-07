@@ -1,5 +1,7 @@
 {
   "@@locale": "lv",
+  "tryAgain": "Try again",
+  "reviewerBack": "Atpakaļ",
   "cardTemplateEditorTitle": "Kartīšu veidi",
   "editCardTemplates": "Labot kartītes",
   "searchDecks": "Meklēt kavas",

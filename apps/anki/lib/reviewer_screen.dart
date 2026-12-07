@@ -503,7 +503,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                 ),
               ],
               leading: IconButton(
-                tooltip: strings.back,
+                tooltip: strings.reviewerBack,
                 onPressed: _close,
                 icon: const Icon(Icons.arrow_back),
               ),

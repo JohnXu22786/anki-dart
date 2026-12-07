@@ -1,5 +1,7 @@
 {
   "@@locale": "tr",
+  "tryAgain": "Yeniden dene",
+  "reviewerBack": "Önceki",
   "cardTemplateEditorTitle": "Kart türleri",
   "editCardTemplates": "Kartları düzenle",
   "searchDecks": "Deste ara",

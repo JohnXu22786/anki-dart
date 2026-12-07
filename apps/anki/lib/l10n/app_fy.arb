@@ -1,5 +1,7 @@
 {
   "@@locale": "fy",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "createFilteredDeck": "Gefilterde set meitsjen",
   "deckPickerAdd": "Tafoegje",
   "deckPickerCancel": "Annulearje",

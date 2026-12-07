@@ -13,6 +13,9 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get reviewerBack => 'Назад';
+
+  @override
   String get welcomeTitle => 'Welcome to Anki';
 
   @override
@@ -23,7 +26,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get setupAnki => 'Set up Anki';
 
   @override
-  String get tryAgain => 'Try again';
+  String get tryAgain => 'Попробовать снова';
 
   @override
   String get storageSetupFailed => 'Storage setup failed';
@@ -1831,8 +1834,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get reviewerPreviousCardInfo => 'Previous card info';
 
   @override
-  String get reviewerPreviousCardInfoUnavailable =>
-      'No card to display';
+  String get reviewerPreviousCardInfoUnavailable => 'No card to display';
 
   @override
   String get reviewerActionFailed =>

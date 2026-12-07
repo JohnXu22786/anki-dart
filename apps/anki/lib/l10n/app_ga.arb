@@ -1,5 +1,7 @@
 {
   "@@locale": "ga",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "deckPickerAdd": "Cuir leis",
   "reviewerTitle": "Staidéar",
   "reviewerShowAnswer": "Taispeáin freagra",

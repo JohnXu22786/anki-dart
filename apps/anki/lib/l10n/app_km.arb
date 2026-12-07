@@ -1,5 +1,7 @@
 {
   "@@locale": "km",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "ប្រភេទកាត",
   "deckPickerAdd": "បន្ថែម",
   "deckPickerCancel": "បោះបង់",

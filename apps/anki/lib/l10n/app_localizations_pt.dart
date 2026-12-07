@@ -13,6 +13,9 @@ class AppLocalizationsPt extends AppLocalizations {
   AppLocalizationsPt([String locale = 'pt']) : super(locale);
 
   @override
+  String get reviewerBack => 'Back';
+
+  @override
   String get welcomeTitle => 'Welcome to Anki';
 
   @override
@@ -1831,8 +1834,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get reviewerPreviousCardInfo => 'Previous card info';
 
   @override
-  String get reviewerPreviousCardInfoUnavailable =>
-      'No card to display';
+  String get reviewerPreviousCardInfoUnavailable => 'No card to display';
 
   @override
   String get reviewerActionFailed =>
@@ -2779,6 +2781,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   AppLocalizationsPtBr() : super('pt_BR');
 
   @override
+  String get reviewerBack => 'Anterior';
+
+  @override
+  String get tryAgain => 'Try again';
+
+  @override
   String get deckPickerAdd => 'Adicionar';
 
   @override
@@ -2901,6 +2909,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 /// The translations for Portuguese, as used in Portugal (`pt_PT`).
 class AppLocalizationsPtPt extends AppLocalizationsPt {
   AppLocalizationsPtPt() : super('pt_PT');
+
+  @override
+  String get reviewerBack => 'Anterior';
+
+  @override
+  String get tryAgain => 'Try again';
 
   @override
   String get deckPickerAdd => 'Adicionar';

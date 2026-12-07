@@ -13,6 +13,9 @@ class AppLocalizationsFy extends AppLocalizations {
   AppLocalizationsFy([String locale = 'fy']) : super(locale);
 
   @override
+  String get reviewerBack => 'Back';
+
+  @override
   String get welcomeTitle => 'Welcome to Anki';
 
   @override
@@ -1831,8 +1834,7 @@ class AppLocalizationsFy extends AppLocalizations {
   String get reviewerPreviousCardInfo => 'Previous card info';
 
   @override
-  String get reviewerPreviousCardInfoUnavailable =>
-      'No card to display';
+  String get reviewerPreviousCardInfoUnavailable => 'No card to display';
 
   @override
   String get reviewerActionFailed =>

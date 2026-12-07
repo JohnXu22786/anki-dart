@@ -1,5 +1,7 @@
 {
   "@@locale": "sl",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "Vrste kartice",
   "editCardTemplates": "Uredi kartice",
   "createFilteredDeck": "Ustvari filtriran komplet",

@@ -1,5 +1,7 @@
 {
   "@@locale": "am",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "deckPickerAdd": "ጨምር",
   "reviewerTitle": "ጥናት ይጀምሩ",
   "reviewerShowAnswer": "መልሱን አሳይ",

@@ -13,6 +13,9 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get reviewerBack => 'Back';
+
+  @override
   String get welcomeTitle => 'Welcome to Anki';
 
   @override
@@ -1831,8 +1834,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get reviewerPreviousCardInfo => 'Previous card info';
 
   @override
-  String get reviewerPreviousCardInfoUnavailable =>
-      'No card to display';
+  String get reviewerPreviousCardInfoUnavailable => 'No card to display';
 
   @override
   String get reviewerActionFailed =>
@@ -2779,6 +2781,12 @@ class AppLocalizationsEsAr extends AppLocalizationsEs {
   AppLocalizationsEsAr() : super('es_AR');
 
   @override
+  String get reviewerBack => 'Anterior';
+
+  @override
+  String get tryAgain => 'Try again';
+
+  @override
   String get deckPickerAdd => 'Añadir';
 
   @override
@@ -2901,6 +2909,12 @@ class AppLocalizationsEsAr extends AppLocalizationsEs {
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
 class AppLocalizationsEsEs extends AppLocalizationsEs {
   AppLocalizationsEsEs() : super('es_ES');
+
+  @override
+  String get reviewerBack => 'Anterior';
+
+  @override
+  String get tryAgain => 'Try again';
 
   @override
   String get deckPickerAdd => 'Añadir';

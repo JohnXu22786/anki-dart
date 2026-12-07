@@ -1,5 +1,7 @@
 {
   "@@locale": "mk",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "Типови на картички",
   "createFilteredDeck": "Креирајте филтер на deck",
   "createSubdeck": "Направи подшпил",

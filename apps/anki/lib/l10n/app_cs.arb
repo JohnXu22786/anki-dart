@@ -1,5 +1,7 @@
 {
   "@@locale": "cs",
+  "tryAgain": "Zkusit znovu",
+  "reviewerBack": "Zpět",
   "cardTemplateEditorTitle": "Typ karet",
   "editCardTemplates": "Upravit karty",
   "searchDecks": "Hledat balíčky",

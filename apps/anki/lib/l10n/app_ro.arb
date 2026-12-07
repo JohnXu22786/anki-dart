@@ -1,5 +1,7 @@
 {
   "@@locale": "ro",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "Tipuri de cartonașe",
   "createFilteredDeck": "Crează punte filtrată",
   "createSubdeck": "Creați sub-pachet",

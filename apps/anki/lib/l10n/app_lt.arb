@@ -1,5 +1,7 @@
 {
   "@@locale": "lt",
+  "tryAgain": "Try again",
+  "reviewerBack": "Atgal",
   "cardTemplateEditorTitle": "Kortelių tipai",
   "editCardTemplates": "Redaguoti korteles",
   "searchDecks": "kortelių rinkinių paieška",

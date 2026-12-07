@@ -1,5 +1,7 @@
 {
   "@@locale": "th",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "ชนิดบัตรคำ",
   "editCardTemplates": "เเก้ไขการ์ด",
   "createFilteredDeck": "สร้าง สำรับแบบกรอง",

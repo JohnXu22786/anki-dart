@@ -1,5 +1,7 @@
 {
   "@@locale": "kk",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "deckPickerAdd": "Қосу",
   "reviewerTitle": "Оқу",
   "reviewerShowAnswer": "Жауапты көрсету",

@@ -1,5 +1,7 @@
 {
   "@@locale": "gl",
+  "tryAgain": "Téntao de novo",
+  "reviewerBack": "Reverso",
   "cardTemplateEditorTitle": "Tipos de tarxetas",
   "editCardTemplates": "Editar tarxetas",
   "searchDecks": "Buscar barallas",

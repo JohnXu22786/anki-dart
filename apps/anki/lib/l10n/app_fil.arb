@@ -1,5 +1,7 @@
 {
   "@@locale": "fil",
+  "tryAgain": "Try again",
+  "reviewerBack": "Bumalik",
   "cardTemplateEditorTitle": "Uri ng mga kard",
   "editCardTemplates": "I-edit ang mga card",
   "searchDecks": "Maghanap ng mga deck",

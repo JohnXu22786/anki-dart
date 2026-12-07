@@ -1,5 +1,7 @@
 {
   "@@locale": "ja",
+  "tryAgain": "Try again",
+  "reviewerBack": "前へ",
   "cardTemplateEditorTitle": "カードタイプ",
   "editCardTemplates": "カードを編集",
   "searchDecks": "デッキ名を検索",

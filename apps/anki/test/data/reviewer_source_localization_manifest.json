@@ -1,0 +1,3479 @@
+{
+  "englishSourceFiles": {
+    "01-core.xml": {
+      "path": "values/01-core.xml",
+      "sha256": "ee67e906f3c47802e9c2dea0c7878651053a028e607eea123527fd9ca39f36de"
+    },
+    "02-strings.xml": {
+      "path": "values/02-strings.xml",
+      "sha256": "c5aee972f67614a4eb9d6b652897e86b7b4b0baa24b0e5f70777595a029a65af"
+    },
+    "03-dialogs.xml": {
+      "path": "values/03-dialogs.xml",
+      "sha256": "361ecc348e40ca6a53560781367ac7a4d0dd2d57f55f50479af06d9aa24d5ed2"
+    }
+  },
+  "source": "AnkiDroid 2.25.3",
+  "commit": "d9bf072f814a0c37d30a694192593b31ff2df875",
+  "resourceMappings": {
+    "reviewerTitle": {
+      "project": "AnkiDroid 2.25.3",
+      "file": "01-core.xml",
+      "name": "studyoptions_start",
+      "englishValue": "Study",
+      "coverage": "reviewer_study_controls_localization_test.dart"
+    },
+    "reviewerShowAnswer": {
+      "project": "AnkiDroid 2.25.3",
+      "file": "01-core.xml",
+      "name": "show_answer",
+      "englishValue": "Show answer",
+      "coverage": "reviewer_study_controls_localization_test.dart"
+    },
+    "reviewerAgain": {
+      "project": "AnkiDroid 2.25.3",
+      "file": "01-core.xml",
+      "name": "ease_button_again",
+      "englishValue": "Again",
+      "coverage": "reviewer_study_controls_localization_test.dart"
+    },
+    "reviewerHard": {
+      "project": "AnkiDroid 2.25.3",
+      "file": "01-core.xml",
+      "name": "ease_button_hard",
+      "englishValue": "Hard",
+      "coverage": "reviewer_study_controls_localization_test.dart"
+    },
+    "reviewerGood": {
+      "project": "AnkiDroid 2.25.3",
+      "file": "01-core.xml",
+      "name": "ease_button_good",
+      "englishValue": "Good",
+      "coverage": "reviewer_study_controls_localization_test.dart"
+    },
+    "reviewerEasy": {
+      "project": "AnkiDroid 2.25.3",
+      "file": "01-core.xml",
+      "name": "ease_button_easy",
+      "englishValue": "Easy",
+      "coverage": "reviewer_study_controls_localization_test.dart"
+    },
+    "reviewerTimeboxTitle": {
+      "project": "AnkiDroid 2.25.3",
+      "file": "02-strings.xml",
+      "name": "timebox_reached_title",
+      "englishValue": "Timebox reached",
+      "coverage": "reviewer_study_controls_localization_test.dart"
+    },
+    "reviewerTimeboxBody": {
+      "project": "AnkiDroid 2.25.3",
+      "file": "02-strings.xml",
+      "name": "timebox_reached",
+      "englishValue": "%1$d card studied in %2$s\n        %1$d cards studied in %2$s",
+      "coverage": "reviewer_study_controls_localization_test.dart"
+    },
+    "reviewerTimeboxDuration": {
+      "project": "AnkiDroid 2.25.3",
+      "file": "02-strings.xml",
+      "name": "in_minutes",
+      "englishValue": "%1$d minute\n        %1$d minutes",
+      "coverage": "reviewer_study_controls_localization_test.dart"
+    },
+    "reviewerTimeboxContinue": {
+      "project": "AnkiDroid 2.25.3",
+      "file": "03-dialogs.xml",
+      "name": "dialog_continue",
+      "englishValue": "Continue",
+      "coverage": "reviewer_study_controls_localization_test.dart"
+    },
+    "reviewerRecordVoice": {
+      "project": "AnkiDroid 2.25.3",
+      "file": "02-strings.xml",
+      "name": "start_recording",
+      "englishValue": "Record",
+      "coverage": "reviewer_voice_localization_test.dart"
+    },
+    "reviewerStopVoiceRecording": {
+      "project": "AnkiDroid 2.25.3",
+      "file": "02-strings.xml",
+      "name": "stop_recording",
+      "englishValue": "Stop",
+      "coverage": "reviewer_voice_localization_test.dart"
+    },
+    "reviewerReplayVoice": {
+      "project": "AnkiDroid 2.25.3",
+      "file": "02-strings.xml",
+      "name": "play_recording",
+      "englishValue": "Play",
+      "coverage": "reviewer_voice_localization_test.dart"
+    },
+    "reviewerVoicePermissionDenied": {
+      "project": "AnkiDroid 2.25.3",
+      "file": "03-dialogs.xml",
+      "name": "multimedia_editor_audio_permission_denied",
+      "englishValue": "Audio recording permission denied",
+      "coverage": "reviewer_voice_localization_test.dart"
+    },
+    "tryAgain": {
+      "project": "AnkiDroid 2.25.3",
+      "file": "02-strings.xml",
+      "name": "try_again",
+      "englishValue": "Try again",
+      "coverage": "reviewer_source_localization_test.dart"
+    },
+    "reviewerBack": {
+      "project": "AnkiDroid 2.25.3",
+      "file": "02-strings.xml",
+      "name": "previewer_back",
+      "englishValue": "Back",
+      "coverage": "reviewer_source_localization_test.dart"
+    },
+    "reviewerAutoAdvance": {
+      "project": "Flutter-owned",
+      "reason": "Flutter Reviewer control; AnkiDroid toggle wording does not match the state label or feedback copy."
+    },
+    "reviewerAutoAdvanceActivated": {
+      "project": "Flutter-owned",
+      "reason": "Flutter Reviewer state feedback; no matching source confirmation message."
+    },
+    "reviewerAutoAdvanceDeactivated": {
+      "project": "Flutter-owned",
+      "reason": "Flutter Reviewer state feedback; no matching source confirmation message."
+    },
+    "reviewerQuestionReminder": {
+      "project": "Flutter-owned",
+      "reason": "Flutter-owned timer announcement; no source string equivalent."
+    },
+    "reviewerAnswerReminder": {
+      "project": "Flutter-owned",
+      "reason": "Flutter-owned timer announcement; no source string equivalent."
+    },
+    "reviewerAnswerTimerSemantics": {
+      "project": "Flutter-owned",
+      "reason": "Flutter-owned accessible timer announcement."
+    },
+    "reviewerReplayAudio": {
+      "project": "Flutter-owned",
+      "reason": "Flutter-owned audio-only accessible action; the source action replays media generally."
+    },
+    "reviewerSaveVoice": {
+      "project": "Flutter-owned",
+      "reason": "Flutter-owned voice-save action; no source equivalent."
+    },
+    "reviewerStopVoicePlayback": {
+      "project": "Flutter-owned",
+      "reason": "Flutter-owned voice-playback control; no source equivalent."
+    },
+    "reviewerVoiceSaved": {
+      "project": "Flutter-owned",
+      "reason": "Flutter-owned persistence feedback."
+    },
+    "reviewerVoiceSaveFailed": {
+      "project": "Flutter-owned",
+      "reason": "Flutter-owned persistence error."
+    },
+    "reviewerVoiceUnavailable": {
+      "project": "Flutter-owned",
+      "reason": "Flutter-owned device capability message."
+    },
+    "reviewerAudioPlay": {
+      "project": "Flutter-owned",
+      "reason": "Flutter-owned media player control."
+    },
+    "reviewerAudioStop": {
+      "project": "Flutter-owned",
+      "reason": "Flutter-owned media player control."
+    },
+    "reviewerVideoPlay": {
+      "project": "Flutter-owned",
+      "reason": "Flutter-owned media player control."
+    },
+    "reviewerVideoPause": {
+      "project": "Flutter-owned",
+      "reason": "Flutter-owned media player control."
+    },
+    "reviewerVideoMute": {
+      "project": "Flutter-owned",
+      "reason": "Flutter-owned media player control."
+    },
+    "reviewerVideoUnmute": {
+      "project": "Flutter-owned",
+      "reason": "Flutter-owned media player control."
+    },
+    "reviewerVideoUnavailable": {
+      "project": "Flutter-owned",
+      "reason": "Flutter-owned media player error."
+    },
+    "reviewerNoCards": {
+      "project": "Flutter-owned",
+      "reason": "Flutter-owned empty-deck state copy."
+    },
+    "reviewerCardInfoActions": {
+      "project": "Flutter-owned",
+      "reason": "Flutter-owned accessibility label."
+    },
+    "reviewerPreviousCardInfo": {
+      "project": "Flutter-owned",
+      "reason": "Flutter-owned Reviewer menu item; no exact source value."
+    },
+    "reviewerPreviousCardInfoUnavailable": {
+      "project": "Flutter-owned",
+      "reason": "Flutter-owned Reviewer empty state."
+    },
+    "reviewerActionFailed": {
+      "project": "Flutter-owned",
+      "reason": "Flutter-owned generic action failure."
+    },
+    "reviewerTimeboxFinish": {
+      "project": "Flutter-owned",
+      "reason": "Flutter-owned Timebox action; no exact source equivalent."
+    },
+    "backToDecks": {
+      "project": "Flutter-owned",
+      "reason": "Flutter-owned Reviewer navigation action."
+    },
+    "statistics": {
+      "project": "Flutter-owned",
+      "reason": "Shared app action label; kept outside Reviewer-specific source parity."
+    },
+    "cardInfoTitle": {
+      "project": "Flutter-owned",
+      "reason": "Shared app card-info title; no exact source string in pinned resources."
+    }
+  },
+  "englishSourceValues": {
+    "reviewerTitle": "Study",
+    "reviewerShowAnswer": "Show answer",
+    "reviewerAgain": "Again",
+    "reviewerHard": "Hard",
+    "reviewerGood": "Good",
+    "reviewerEasy": "Easy",
+    "reviewerTimeboxTitle": "Timebox reached",
+    "reviewerTimeboxContinue": "Continue",
+    "reviewerRecordVoice": "Record",
+    "reviewerStopVoiceRecording": "Stop",
+    "reviewerReplayVoice": "Play",
+    "reviewerVoicePermissionDenied": "Audio recording permission denied",
+    "tryAgain": "Try again",
+    "reviewerBack": "Back"
+  },
+  "screenKeys": [
+    "reviewerTitle",
+    "reviewerShowAnswer",
+    "reviewerAgain",
+    "reviewerHard",
+    "reviewerGood",
+    "reviewerEasy",
+    "reviewerTimeboxTitle",
+    "reviewerTimeboxBody",
+    "reviewerTimeboxDuration",
+    "reviewerTimeboxContinue",
+    "reviewerRecordVoice",
+    "reviewerStopVoiceRecording",
+    "reviewerReplayVoice",
+    "reviewerVoicePermissionDenied",
+    "tryAgain",
+    "reviewerBack",
+    "reviewerAutoAdvance",
+    "reviewerAutoAdvanceActivated",
+    "reviewerAutoAdvanceDeactivated",
+    "reviewerQuestionReminder",
+    "reviewerAnswerReminder",
+    "reviewerAnswerTimerSemantics",
+    "reviewerReplayAudio",
+    "reviewerSaveVoice",
+    "reviewerStopVoicePlayback",
+    "reviewerVoiceSaved",
+    "reviewerVoiceSaveFailed",
+    "reviewerVoiceUnavailable",
+    "reviewerAudioPlay",
+    "reviewerAudioStop",
+    "reviewerVideoPlay",
+    "reviewerVideoPause",
+    "reviewerVideoMute",
+    "reviewerVideoUnmute",
+    "reviewerVideoUnavailable",
+    "reviewerNoCards",
+    "reviewerCardInfoActions",
+    "reviewerPreviousCardInfo",
+    "reviewerPreviousCardInfoUnavailable",
+    "reviewerActionFailed",
+    "reviewerTimeboxFinish",
+    "backToDecks",
+    "statistics",
+    "cardInfoTitle"
+  ],
+  "locales": [
+    {
+      "locale": "af",
+      "arb": "app_af.arb",
+      "sourceQualifier": "values-af",
+      "values": {
+        "reviewerTitle": "Studeer",
+        "reviewerShowAnswer": "Wys antwoord",
+        "reviewerAgain": "Weer",
+        "reviewerHard": "Moeilik",
+        "reviewerGood": "Goed",
+        "reviewerEasy": "Maklik",
+        "reviewerTimeboxTitle": "Tydkas bereik",
+        "reviewerTimeboxContinue": "Gaan voort",
+        "reviewerRecordVoice": "Opname",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Speel",
+        "reviewerVoicePermissionDenied": "Toestemming vir klankopname geweier",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-af/01-core.xml",
+          "sha256": "cb43f8d8a3174ec07bacb2f24b558d855af208996305260245e8fe65bb4ba430"
+        },
+        "02-strings.xml": {
+          "path": "values-af/02-strings.xml",
+          "sha256": "40d43f986f8f8d696b3f5c2f82f1d50dd5ae1ec113d87e2a232de78b07762297"
+        },
+        "03-dialogs.xml": {
+          "path": "values-af/03-dialogs.xml",
+          "sha256": "19c49fb232c9062640ec74620b982c8e84e2478e71693cfa8414540904a88788"
+        }
+      }
+    },
+    {
+      "locale": "am",
+      "arb": "app_am.arb",
+      "sourceQualifier": "values-am",
+      "values": {
+        "reviewerTitle": "ጥናት ይጀምሩ",
+        "reviewerShowAnswer": "መልሱን አሳይ",
+        "reviewerAgain": "ይደገም",
+        "reviewerHard": "ከባድ",
+        "reviewerGood": "ጥሩ",
+        "reviewerEasy": "ቀላል",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Continue",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-am/01-core.xml",
+          "sha256": "0864a219cd75ed7d7312a064ee6092c2de8bdbebef050d46305dabcb4d417bd6"
+        },
+        "02-strings.xml": {
+          "path": "values-am/02-strings.xml",
+          "sha256": "9d94196678ea7e4f5f97e6f02579bf8262798818beffef7f8bbebe2e9846a690"
+        },
+        "03-dialogs.xml": {
+          "path": "values-am/03-dialogs.xml",
+          "sha256": "7ae03e2418474934f93d379ade74954ede143fb6449c1a30cdc9f46b95784a0a"
+        }
+      }
+    },
+    {
+      "locale": "ar",
+      "arb": "app_ar.arb",
+      "sourceQualifier": "values-ar",
+      "values": {
+        "reviewerTitle": "دراسة",
+        "reviewerShowAnswer": "أظهر الإجابة",
+        "reviewerAgain": "مجددًا",
+        "reviewerHard": "صعب",
+        "reviewerGood": "جيد",
+        "reviewerEasy": "سهل",
+        "reviewerTimeboxTitle": "انتهت مهلة التأطير الزمني",
+        "reviewerTimeboxContinue": "استمرار",
+        "reviewerRecordVoice": "تسجيل",
+        "reviewerStopVoiceRecording": "إيقاف",
+        "reviewerReplayVoice": "تشغيل",
+        "reviewerVoicePermissionDenied": "رُفِض إذن تسجيل الصوت",
+        "tryAgain": "إعادة المحاولة",
+        "reviewerBack": "السابق"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ar/01-core.xml",
+          "sha256": "422a11fd1460a4b8459dbc193c627b8c95f2b4ba5846873966fe5817f2943a90"
+        },
+        "02-strings.xml": {
+          "path": "values-ar/02-strings.xml",
+          "sha256": "62268db442aa90812cf2c6f55c240b06a67a2b1b6d592042a4fdb94923892104"
+        },
+        "03-dialogs.xml": {
+          "path": "values-ar/03-dialogs.xml",
+          "sha256": "2db1364e2483b18694dacd5b37b36150a248d0826c6364bf9c2a155597044dae"
+        }
+      }
+    },
+    {
+      "locale": "az",
+      "arb": "app_az.arb",
+      "sourceQualifier": "values-az",
+      "values": {
+        "reviewerTitle": "Öyrənməyə başla",
+        "reviewerShowAnswer": "Cavabı göstər",
+        "reviewerAgain": "Təkrar",
+        "reviewerHard": "Çətin",
+        "reviewerGood": "Yaxşı",
+        "reviewerEasy": "Asan",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Davam et",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Səs yazma icazəsi rədd edildi",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-az/01-core.xml",
+          "sha256": "8149b7973403b0449c1c94c8321242294a6b5eda641b5e1eb1314e3000a03665"
+        },
+        "02-strings.xml": {
+          "path": "values-az/02-strings.xml",
+          "sha256": "a740dd0d2a2b3efa446206e8aea3875f3b60c0c683263caf84bf8b239caf06c8"
+        },
+        "03-dialogs.xml": {
+          "path": "values-az/03-dialogs.xml",
+          "sha256": "3761ac8137b7becb3f8ab906d4c8970f6c23572606901d3de878caea87413382"
+        }
+      }
+    },
+    {
+      "locale": "be",
+      "arb": "app_be.arb",
+      "sourceQualifier": "values-be",
+      "values": {
+        "reviewerTitle": "Вучыць",
+        "reviewerShowAnswer": "Паказаць адказ",
+        "reviewerAgain": "Зноў",
+        "reviewerHard": "Цяжка",
+        "reviewerGood": "Добра",
+        "reviewerEasy": "Лёгка",
+        "reviewerTimeboxTitle": "Дасягнутыя абмежаванні па часе",
+        "reviewerTimeboxContinue": "Працягнуць",
+        "reviewerRecordVoice": "Запіс",
+        "reviewerStopVoiceRecording": "Стоп",
+        "reviewerReplayVoice": "Прайграць",
+        "reviewerVoicePermissionDenied": "Адхілены доступ да запісу гуку",
+        "tryAgain": "Паспрабуйце яшчэ раз",
+        "reviewerBack": "Назад"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-be/01-core.xml",
+          "sha256": "d1e75cc39e9378bac170b7196208b648150a91d6f9b18b5024fc870e31554dd8"
+        },
+        "02-strings.xml": {
+          "path": "values-be/02-strings.xml",
+          "sha256": "ad8e51aeea7a9b593717fabeacece98b5b9430ccef30fd0301081237e0f974a1"
+        },
+        "03-dialogs.xml": {
+          "path": "values-be/03-dialogs.xml",
+          "sha256": "8cc1f630bd83053bc2e9b6bc4862ad3ac88e91fafc5ed92565dc643becaea2ed"
+        }
+      }
+    },
+    {
+      "locale": "bg",
+      "arb": "app_bg.arb",
+      "sourceQualifier": "values-bg",
+      "values": {
+        "reviewerTitle": "Учене",
+        "reviewerShowAnswer": "Покажи отговора",
+        "reviewerAgain": "Отново",
+        "reviewerHard": "Трудно",
+        "reviewerGood": "Добре",
+        "reviewerEasy": "Лесно",
+        "reviewerTimeboxTitle": "Лимит на време е достигнат",
+        "reviewerTimeboxContinue": "Продължи",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Възпроизвеждане",
+        "reviewerVoicePermissionDenied": "Разрешението за аудиозапис е отменено",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-bg/01-core.xml",
+          "sha256": "462d222916efe98a397b099119dfb01d3dc89d112d7b620459ead61bfb035b82"
+        },
+        "02-strings.xml": {
+          "path": "values-bg/02-strings.xml",
+          "sha256": "d49d1c519d0ed1a7ee3b3264c2861182f6cd0c2ea000a76af7503033359da503"
+        },
+        "03-dialogs.xml": {
+          "path": "values-bg/03-dialogs.xml",
+          "sha256": "221499daeab5a7a85281eaa32fd01fbfb584f63fe644b85ad8622afe3dd717c0"
+        }
+      }
+    },
+    {
+      "locale": "bn",
+      "arb": "app_bn.arb",
+      "sourceQualifier": "values-bn",
+      "values": {
+        "reviewerTitle": "অধ্যয়ন",
+        "reviewerShowAnswer": "উত্তর দেখান",
+        "reviewerAgain": "আবার",
+        "reviewerHard": "কঠিন",
+        "reviewerGood": "ভালো",
+        "reviewerEasy": "সহজ",
+        "reviewerTimeboxTitle": "সময়সীমা অতিক্রান্ত হয়েছে",
+        "reviewerTimeboxContinue": "চালিয়ে যান",
+        "reviewerRecordVoice": "রেকর্ড",
+        "reviewerStopVoiceRecording": "রেকর্ড",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "অডিও রেকর্ডিং অনুমতি অস্বীকার করা হয়েছে",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-bn/01-core.xml",
+          "sha256": "6ee6555de638d59c088683cec315f105d3199e9da43583776b05ce4267dae9ec"
+        },
+        "02-strings.xml": {
+          "path": "values-bn/02-strings.xml",
+          "sha256": "06f44168397ac5c747bb58ccb0620d9559f16f9655c4dcdcc5e9885afd9418bd"
+        },
+        "03-dialogs.xml": {
+          "path": "values-bn/03-dialogs.xml",
+          "sha256": "d5308daf090a1fd66fa3c7e77fb507b9bc37531c7ef51e22ff92872989b2e564"
+        }
+      }
+    },
+    {
+      "locale": "ca",
+      "arb": "app_ca.arb",
+      "sourceQualifier": "values-ca",
+      "values": {
+        "reviewerTitle": "Estudiar",
+        "reviewerShowAnswer": "Mostra la resposta",
+        "reviewerAgain": "De nou",
+        "reviewerHard": "Difícil",
+        "reviewerGood": "Correcte",
+        "reviewerEasy": "Fàcil",
+        "reviewerTimeboxTitle": "Límit de temps assolit",
+        "reviewerTimeboxContinue": "Continuar",
+        "reviewerRecordVoice": "Enregistra",
+        "reviewerStopVoiceRecording": "Atura",
+        "reviewerReplayVoice": "Reprodueix",
+        "reviewerVoicePermissionDenied": "S\\'ha denegat el permís de gravació d\\'àudio",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ca/01-core.xml",
+          "sha256": "3023a9d07a94422f484152d4ab18ccf64425a599f87900f690320a0c244a8f55"
+        },
+        "02-strings.xml": {
+          "path": "values-ca/02-strings.xml",
+          "sha256": "18dcd6959b608a3efd0cc4b29f56022447eefe6a265b662fc809a476f4230523"
+        },
+        "03-dialogs.xml": {
+          "path": "values-ca/03-dialogs.xml",
+          "sha256": "d42235c4e67759cecdf4687d93cec85ba46700739f5d4d8cf0bb26df748d7957"
+        }
+      }
+    },
+    {
+      "locale": "ckb",
+      "arb": "app_ckb.arb",
+      "sourceQualifier": "values-ckb",
+      "values": {
+        "reviewerTitle": "بخوێنە",
+        "reviewerShowAnswer": "Bersivê nîşan bide",
+        "reviewerAgain": "دووبارە",
+        "reviewerHard": "سەخت",
+        "reviewerGood": "باش",
+        "reviewerEasy": "ئاسان",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Bidomîne",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ckb/01-core.xml",
+          "sha256": "f45357d912ac22b8d58801b079d2da74dd5facbe4496b04a61f3d14e223f0f21"
+        },
+        "02-strings.xml": {
+          "path": "values-ckb/02-strings.xml",
+          "sha256": "31ea26b4a34b493903780a12fd2e4ff3bcaff559d520317346068cbe98462086"
+        },
+        "03-dialogs.xml": {
+          "path": "values-ckb/03-dialogs.xml",
+          "sha256": "330c9756b45b491855985b6264d48bad3bab0fef9374c4448af7e2f09ba10fb4"
+        }
+      }
+    },
+    {
+      "locale": "cs",
+      "arb": "app_cs.arb",
+      "sourceQualifier": "values-cs",
+      "values": {
+        "reviewerTitle": "Studovat",
+        "reviewerShowAnswer": "Zobrazit odpověď",
+        "reviewerAgain": "Znovu",
+        "reviewerHard": "Těžké",
+        "reviewerGood": "Dobré",
+        "reviewerEasy": "Snadné",
+        "reviewerTimeboxTitle": "Časové omezení dosaženo",
+        "reviewerTimeboxContinue": "Pokračovat",
+        "reviewerRecordVoice": "Nahrát",
+        "reviewerStopVoiceRecording": "Zastavit",
+        "reviewerReplayVoice": "Přehrát",
+        "reviewerVoicePermissionDenied": "Oprávnění k nahrávání zvuku bylo odepřeno",
+        "tryAgain": "Zkusit znovu",
+        "reviewerBack": "Zpět"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-cs/01-core.xml",
+          "sha256": "beafda0cf6d49e7fbba970fea52c5131cd1312a5985065c03d8083168fd071d3"
+        },
+        "02-strings.xml": {
+          "path": "values-cs/02-strings.xml",
+          "sha256": "fcfa8562d62d52852c0da80ff0d6c65498b25b432dc3ebb8f0102fe21e34bc62"
+        },
+        "03-dialogs.xml": {
+          "path": "values-cs/03-dialogs.xml",
+          "sha256": "11a8248ac0b5a26bff591eded990521efecac7d358939ee5da33e61fa37f06b7"
+        }
+      }
+    },
+    {
+      "locale": "da",
+      "arb": "app_da.arb",
+      "sourceQualifier": "values-da",
+      "values": {
+        "reviewerTitle": "Studér",
+        "reviewerShowAnswer": "Vis svar",
+        "reviewerAgain": "Igen",
+        "reviewerHard": "Svær",
+        "reviewerGood": "God",
+        "reviewerEasy": "Let",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Fortsæt",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-da/01-core.xml",
+          "sha256": "f6b93ade0ba0140335e9f12f3832d81143cc0a885469936e68e0d93429466fe5"
+        },
+        "02-strings.xml": {
+          "path": "values-da/02-strings.xml",
+          "sha256": "f94530c67f91a0e62e168d65916b741cdce021b21130b1b801dfd8adfd623070"
+        },
+        "03-dialogs.xml": {
+          "path": "values-da/03-dialogs.xml",
+          "sha256": "46e4cfa0e2b9fd4eabf74cdce358bb230bd697d813f3cc21948b04792377e19d"
+        }
+      }
+    },
+    {
+      "locale": "de",
+      "arb": "app_de.arb",
+      "sourceQualifier": "values-de",
+      "values": {
+        "reviewerTitle": "Lernen",
+        "reviewerShowAnswer": "Antwort anzeigen",
+        "reviewerAgain": "Nochmal",
+        "reviewerHard": "Schwer",
+        "reviewerGood": "Gut",
+        "reviewerEasy": "Einfach",
+        "reviewerTimeboxTitle": "Zeitlimit erreicht",
+        "reviewerTimeboxContinue": "Weiter",
+        "reviewerRecordVoice": "Datensatz",
+        "reviewerStopVoiceRecording": "Stopp",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Berechtigung für Audioaufnahme verweigert",
+        "tryAgain": "Versuche es noch einmal",
+        "reviewerBack": "Zurück"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-de/01-core.xml",
+          "sha256": "e936ebdd4a032e075c9e86e5bd2b3ba5411664e573935c7bf4d49841e9d051e8"
+        },
+        "02-strings.xml": {
+          "path": "values-de/02-strings.xml",
+          "sha256": "f86779880fd735e36a5d64d83ed478d740af0d0a60d153af66999d0aaa78466b"
+        },
+        "03-dialogs.xml": {
+          "path": "values-de/03-dialogs.xml",
+          "sha256": "1bdd42009f40b9e88e9b68b1f76a82ff7b2515d6b5b7606e85baa1b1972c570f"
+        }
+      }
+    },
+    {
+      "locale": "el",
+      "arb": "app_el.arb",
+      "sourceQualifier": "values-el",
+      "values": {
+        "reviewerTitle": "Μελέτη",
+        "reviewerShowAnswer": "Εμφάνιση Απάντησης",
+        "reviewerAgain": "Ξανά",
+        "reviewerHard": "Δύσκολη",
+        "reviewerGood": "Καλή",
+        "reviewerEasy": "Εύκολη",
+        "reviewerTimeboxTitle": "Χρονικό όριο ξεπεράστηκε",
+        "reviewerTimeboxContinue": "Συνέχεια",
+        "reviewerRecordVoice": "Ηχογράφηση",
+        "reviewerStopVoiceRecording": "Διακοπή",
+        "reviewerReplayVoice": "Αναπαραγωγή",
+        "reviewerVoicePermissionDenied": "Απόρριψη άδειας ηχογράφησης",
+        "tryAgain": "Try again",
+        "reviewerBack": "Πίσω"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-el/01-core.xml",
+          "sha256": "ecef7f66be9282757b8296170feb514ddea8003fcaf6f0efef53a2eb539a2026"
+        },
+        "02-strings.xml": {
+          "path": "values-el/02-strings.xml",
+          "sha256": "d012af429d53b1a63ccc3a7ae5301482a37f5b013b03b1a986c5731c9028bd0a"
+        },
+        "03-dialogs.xml": {
+          "path": "values-el/03-dialogs.xml",
+          "sha256": "69db347dfaff6e3aeecdfb7f283e7ec260e4195b6b07425bf5db15b5e86bb6be"
+        }
+      }
+    },
+    {
+      "locale": "en",
+      "arb": "app_en.arb",
+      "sourceQualifier": "values",
+      "values": {
+        "reviewerTitle": "Study",
+        "reviewerShowAnswer": "Show answer",
+        "reviewerAgain": "Again",
+        "reviewerHard": "Hard",
+        "reviewerGood": "Good",
+        "reviewerEasy": "Easy",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Continue",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values/01-core.xml",
+          "sha256": "ee67e906f3c47802e9c2dea0c7878651053a028e607eea123527fd9ca39f36de"
+        },
+        "02-strings.xml": {
+          "path": "values/02-strings.xml",
+          "sha256": "c5aee972f67614a4eb9d6b652897e86b7b4b0baa24b0e5f70777595a029a65af"
+        },
+        "03-dialogs.xml": {
+          "path": "values/03-dialogs.xml",
+          "sha256": "361ecc348e40ca6a53560781367ac7a4d0dd2d57f55f50479af06d9aa24d5ed2"
+        }
+      }
+    },
+    {
+      "locale": "eo",
+      "arb": "app_eo.arb",
+      "sourceQualifier": "values-eo",
+      "values": {
+        "reviewerTitle": "Lerni",
+        "reviewerShowAnswer": "Montri la respondon",
+        "reviewerAgain": "Denove",
+        "reviewerHard": "Malfacila",
+        "reviewerGood": "Bona",
+        "reviewerEasy": "Facila",
+        "reviewerTimeboxTitle": "Limigo de lernada tempo atingita",
+        "reviewerTimeboxContinue": "Pluigi",
+        "reviewerRecordVoice": "Registri",
+        "reviewerStopVoiceRecording": "Haltigi",
+        "reviewerReplayVoice": "Ludi",
+        "reviewerVoicePermissionDenied": "Permeso al registri sonon rifuzita",
+        "tryAgain": "Try again",
+        "reviewerBack": "Antaŭa"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-eo/01-core.xml",
+          "sha256": "126ec3043fe38917840b24c9819d0d07fa8df377855560bae72a306c93177d4a"
+        },
+        "02-strings.xml": {
+          "path": "values-eo/02-strings.xml",
+          "sha256": "bffc55e0f4a7c32719b17770495dad2b0a0f14e1867e0b2bee7223147cb07f77"
+        },
+        "03-dialogs.xml": {
+          "path": "values-eo/03-dialogs.xml",
+          "sha256": "50c2f47bb4f25848c28c69061f4c0997713403f6cbb79647fefee40dba785288"
+        }
+      }
+    },
+    {
+      "locale": "es",
+      "arb": "app_es.arb",
+      "sourceQualifier": "values-es",
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "reviewerTitle",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerShowAnswer",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerAgain",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerHard",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerGood",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerEasy",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerTimeboxTitle",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerTimeboxBody",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerTimeboxDuration",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerTimeboxContinue",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerRecordVoice",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerStopVoiceRecording",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerReplayVoice",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerVoicePermissionDenied",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "tryAgain",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerBack",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        }
+      ],
+      "sourceFiles": {}
+    },
+    {
+      "locale": "es_AR",
+      "arb": "app_es_AR.arb",
+      "sourceQualifier": "values-es-rAR",
+      "values": {
+        "reviewerTitle": "Estudiar",
+        "reviewerShowAnswer": "Mostrar respuesta",
+        "reviewerAgain": "Otra vez",
+        "reviewerHard": "Difícil",
+        "reviewerGood": "Bien",
+        "reviewerEasy": "Fácil",
+        "reviewerTimeboxTitle": "Límite de tiempo alcanzado",
+        "reviewerTimeboxContinue": "Continuar",
+        "reviewerRecordVoice": "Grabar",
+        "reviewerStopVoiceRecording": "Detener",
+        "reviewerReplayVoice": "Reproducir",
+        "reviewerVoicePermissionDenied": "Permiso de grabación de audio denegado",
+        "tryAgain": "Try again",
+        "reviewerBack": "Anterior"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-es-rAR/01-core.xml",
+          "sha256": "662dad5e330c7e018aba5bf367087426c00ac69b2c7230ee45932f03f315c3cd"
+        },
+        "02-strings.xml": {
+          "path": "values-es-rAR/02-strings.xml",
+          "sha256": "7e1d4274dc5ad3fbe1181db6f212e619f24992228a29ab502c14cc85cf6904f8"
+        },
+        "03-dialogs.xml": {
+          "path": "values-es-rAR/03-dialogs.xml",
+          "sha256": "a4858b7ee3af72d2c21d8897da67843b80f43477637ef334c0fb7ea83c7bb1dc"
+        }
+      }
+    },
+    {
+      "locale": "es_ES",
+      "arb": "app_es_ES.arb",
+      "sourceQualifier": "values-es-rES",
+      "values": {
+        "reviewerTitle": "Estudiar",
+        "reviewerShowAnswer": "Mostrar respuesta",
+        "reviewerAgain": "Otra vez",
+        "reviewerHard": "Difícil",
+        "reviewerGood": "Bien",
+        "reviewerEasy": "Fácil",
+        "reviewerTimeboxTitle": "Límite de tiempo alcanzado",
+        "reviewerTimeboxContinue": "Continuar",
+        "reviewerRecordVoice": "Grabar",
+        "reviewerStopVoiceRecording": "Detener",
+        "reviewerReplayVoice": "Reproducir",
+        "reviewerVoicePermissionDenied": "Permiso de grabación de audio denegado",
+        "tryAgain": "Try again",
+        "reviewerBack": "Anterior"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-es-rES/01-core.xml",
+          "sha256": "cbf4a9dfdd95557c9266cfffaae0cb72811bae0fd9b0965a540e81b00ddeae79"
+        },
+        "02-strings.xml": {
+          "path": "values-es-rES/02-strings.xml",
+          "sha256": "b75a4f064f699979580ebd3b6bb34c2254bb7246e3a99a7007b0a164ce010575"
+        },
+        "03-dialogs.xml": {
+          "path": "values-es-rES/03-dialogs.xml",
+          "sha256": "23b787d552ef112659274e2e344f8bb5fbe475bea756ce6fbea47f75cfb77bcc"
+        }
+      }
+    },
+    {
+      "locale": "et",
+      "arb": "app_et.arb",
+      "sourceQualifier": "values-et",
+      "values": {
+        "reviewerTitle": "Õpi",
+        "reviewerShowAnswer": "Kuva vastus",
+        "reviewerAgain": "Uuesti",
+        "reviewerHard": "Raske",
+        "reviewerGood": "Hea",
+        "reviewerEasy": "Lihtne",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Jätka",
+        "reviewerRecordVoice": "Salvesta",
+        "reviewerStopVoiceRecording": "Peata",
+        "reviewerReplayVoice": "Esita",
+        "reviewerVoicePermissionDenied": "Heli salvestamise õiguseid pole antud",
+        "tryAgain": "Try again",
+        "reviewerBack": "Tagasi"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-et/01-core.xml",
+          "sha256": "e3975f60d7c190c50862d98287b9ac52ba137a13f023b09efb6bd82a373fc151"
+        },
+        "02-strings.xml": {
+          "path": "values-et/02-strings.xml",
+          "sha256": "b6e66d46c2f1805450e056343bf1862aad09f9b8d8a3cc60bba944415921fcb8"
+        },
+        "03-dialogs.xml": {
+          "path": "values-et/03-dialogs.xml",
+          "sha256": "a54f4655914a3b3f8f44d495a6fedc6a53b96feed4a8cd28ef5a7d8436e04bef"
+        }
+      }
+    },
+    {
+      "locale": "eu",
+      "arb": "app_eu.arb",
+      "sourceQualifier": "values-eu",
+      "values": {
+        "reviewerTitle": "Ikasi",
+        "reviewerShowAnswer": "Erakutsi erantzuna",
+        "reviewerAgain": "Berriro",
+        "reviewerHard": "Zaila",
+        "reviewerGood": "Ona",
+        "reviewerEasy": "Erraza",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Jarraitu",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-eu/01-core.xml",
+          "sha256": "0850b8ade33f9a533793f18ee299d59d4cdaccf840b0dea54bc4c72e7ee743a1"
+        },
+        "02-strings.xml": {
+          "path": "values-eu/02-strings.xml",
+          "sha256": "f947ced97b02a3a8085b7bf726bbbc4d0cfe44368a190c52b8ed669c6cb8a21b"
+        },
+        "03-dialogs.xml": {
+          "path": "values-eu/03-dialogs.xml",
+          "sha256": "caf8feb372b0ac3bc2db9ad91107c3ef7ad8964cd34fa63bf0f3fdd258ed044d"
+        }
+      }
+    },
+    {
+      "locale": "fa",
+      "arb": "app_fa.arb",
+      "sourceQualifier": "values-fa",
+      "values": {
+        "reviewerTitle": "مرور کردن",
+        "reviewerShowAnswer": "نمایش پاسخ",
+        "reviewerAgain": "دوباره",
+        "reviewerHard": "سخت",
+        "reviewerGood": "خوب",
+        "reviewerEasy": "آسان",
+        "reviewerTimeboxTitle": "جعبه زمان رسیده",
+        "reviewerTimeboxContinue": "ادامه",
+        "reviewerRecordVoice": "ضبط",
+        "reviewerStopVoiceRecording": "توقف",
+        "reviewerReplayVoice": "پخش",
+        "reviewerVoicePermissionDenied": "دسترسی به ضبط صدا به آنکی‌دروید داده نشد",
+        "tryAgain": "تلاش دوباره",
+        "reviewerBack": "بازگشت"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-fa/01-core.xml",
+          "sha256": "6ed5669483b57e67eab62d1eab9ba7f1115002420df952b2d926de12df75dcb3"
+        },
+        "02-strings.xml": {
+          "path": "values-fa/02-strings.xml",
+          "sha256": "163793857c23aa85df696e3962d3e6fba62674c10a6899804caf26621de2911a"
+        },
+        "03-dialogs.xml": {
+          "path": "values-fa/03-dialogs.xml",
+          "sha256": "3cd8edbe612fdbf9ec800e30ed703fe678c3d41726471f05c22052549cb9b27d"
+        }
+      }
+    },
+    {
+      "locale": "fi",
+      "arb": "app_fi.arb",
+      "sourceQualifier": "values-fi",
+      "values": {
+        "reviewerTitle": "Opiskele nyt",
+        "reviewerShowAnswer": "Näytä vastaus",
+        "reviewerAgain": "Uudestaan",
+        "reviewerHard": "Vaikea",
+        "reviewerGood": "Hyvä",
+        "reviewerEasy": "Helppo",
+        "reviewerTimeboxTitle": "Aikaikkuna saavutettu",
+        "reviewerTimeboxContinue": "Jatka",
+        "reviewerRecordVoice": "Äänitä",
+        "reviewerStopVoiceRecording": "Pysäytä",
+        "reviewerReplayVoice": "Toista",
+        "reviewerVoicePermissionDenied": "Äänen tallentamisen käyttöoikeus evättiin",
+        "tryAgain": "Try again",
+        "reviewerBack": "Takaisin"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-fi/01-core.xml",
+          "sha256": "55bf41e2397aae640a5cf7a7e2ba9a9e2f1f6cb95ce45674fb2cb1b48d68b49c"
+        },
+        "02-strings.xml": {
+          "path": "values-fi/02-strings.xml",
+          "sha256": "5899dae8faa5225ebc3965a6be6e05f8a92c7e35714f1875d5c5868b220a4003"
+        },
+        "03-dialogs.xml": {
+          "path": "values-fi/03-dialogs.xml",
+          "sha256": "39c71913917ef284bf51c5fb60764db8def1f22bf8b23bf9cb5feee176df5a98"
+        }
+      }
+    },
+    {
+      "locale": "fil",
+      "arb": "app_fil.arb",
+      "sourceQualifier": "values-fil",
+      "values": {
+        "reviewerTitle": "Pag-aaral",
+        "reviewerShowAnswer": "Ipakita ang sagot",
+        "reviewerAgain": "Muli",
+        "reviewerHard": "Mahirap",
+        "reviewerGood": "Mabuti",
+        "reviewerEasy": "Madali",
+        "reviewerTimeboxTitle": "Naabot ang Timebox",
+        "reviewerTimeboxContinue": "Magpatuloy",
+        "reviewerRecordVoice": "I-rekord",
+        "reviewerStopVoiceRecording": "Ihinto",
+        "reviewerReplayVoice": "I-play",
+        "reviewerVoicePermissionDenied": "Hindi binigyang permiso na mag-record ng audio",
+        "tryAgain": "Try again",
+        "reviewerBack": "Bumalik"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-fil/01-core.xml",
+          "sha256": "26ef5044444410266747831181ea5166b26d9139de5c50ebf469d9ec3db950e5"
+        },
+        "02-strings.xml": {
+          "path": "values-fil/02-strings.xml",
+          "sha256": "8b5bd2913476c97538995cce78ff2cf7714ca5795582a73e08b9cb4e79ba81e0"
+        },
+        "03-dialogs.xml": {
+          "path": "values-fil/03-dialogs.xml",
+          "sha256": "1a76dfcaa5eac5a96cc400dc072a770ab6d767029b99f1bdf9c1f4d8deeb7140"
+        }
+      }
+    },
+    {
+      "locale": "fr",
+      "arb": "app_fr.arb",
+      "sourceQualifier": "values-fr",
+      "values": {
+        "reviewerTitle": "Réviser",
+        "reviewerShowAnswer": "Afficher la réponse",
+        "reviewerAgain": "Encore",
+        "reviewerHard": "Difficile",
+        "reviewerGood": "Correct",
+        "reviewerEasy": "Facile",
+        "reviewerTimeboxTitle": "Le temps imparti est écoulé",
+        "reviewerTimeboxContinue": "Continuer",
+        "reviewerRecordVoice": "Enregistrer",
+        "reviewerStopVoiceRecording": "Arrêter",
+        "reviewerReplayVoice": "Lecture",
+        "reviewerVoicePermissionDenied": "Permission d\\'enregistrement audio refusée",
+        "tryAgain": "Essayez à nouveau",
+        "reviewerBack": "Précédent"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-fr/01-core.xml",
+          "sha256": "613c7a3d59905321057bc0ac4499afb129a1680564b3b9c96911fa53bc60b70f"
+        },
+        "02-strings.xml": {
+          "path": "values-fr/02-strings.xml",
+          "sha256": "7d89a2d4afa45109fcd6e8f55ddc5f914a00a3a9de32302a8c96481c136ccfd8"
+        },
+        "03-dialogs.xml": {
+          "path": "values-fr/03-dialogs.xml",
+          "sha256": "d673cb7697306608e58fe0daee5a683fe1a22a892a6e8c6fd8066584c12b4b22"
+        }
+      }
+    },
+    {
+      "locale": "fy",
+      "arb": "app_fy.arb",
+      "sourceQualifier": "values-fy",
+      "values": {
+        "reviewerTitle": "Stúdzje",
+        "reviewerShowAnswer": "Toan antwurd",
+        "reviewerAgain": "Opnij",
+        "reviewerHard": "Muoilik",
+        "reviewerGood": "Goed",
+        "reviewerEasy": "Maklik",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Continue",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-fy/01-core.xml",
+          "sha256": "abd50748da2cf0c7f8ff0bd900a9e4a766743a61741f693ecd9c1ff99d6a98fc"
+        },
+        "02-strings.xml": {
+          "path": "values-fy/02-strings.xml",
+          "sha256": "d180e10bbebfa2212ab6be62c4aca4dacf304219b7abe531632bcd9f6bbfb14d"
+        },
+        "03-dialogs.xml": {
+          "path": "values-fy/03-dialogs.xml",
+          "sha256": "d78a8652a2d5f7ada221afd22077b622994de8259ed6f2bea9eee19a61645da5"
+        }
+      }
+    },
+    {
+      "locale": "ga",
+      "arb": "app_ga.arb",
+      "sourceQualifier": "values-ga",
+      "values": {
+        "reviewerTitle": "Staidéar",
+        "reviewerShowAnswer": "Taispeáin freagra",
+        "reviewerAgain": "Arís",
+        "reviewerHard": "Deacair",
+        "reviewerGood": "Maith",
+        "reviewerEasy": "Éasca",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Continue",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ga/01-core.xml",
+          "sha256": "13d10e52482986fffec00770c0d0beaa60a7c1b8987b562c313a4666c05681b0"
+        },
+        "02-strings.xml": {
+          "path": "values-ga/02-strings.xml",
+          "sha256": "26355495eccdb4df92e1353a8d6fadcbb25a19531a6447225f71918b373f2ba2"
+        },
+        "03-dialogs.xml": {
+          "path": "values-ga/03-dialogs.xml",
+          "sha256": "8c696ba6c06eb7547d21c2918f16792708051d5a0cb4f820c248b8c65368f0f8"
+        }
+      }
+    },
+    {
+      "locale": "gl",
+      "arb": "app_gl.arb",
+      "sourceQualifier": "values-gl",
+      "values": {
+        "reviewerTitle": "Estudar",
+        "reviewerShowAnswer": "Amosar resposta",
+        "reviewerAgain": "De novo",
+        "reviewerHard": "Difícil",
+        "reviewerGood": "Ben",
+        "reviewerEasy": "Doado",
+        "reviewerTimeboxTitle": "Límite de tempo acadado",
+        "reviewerTimeboxContinue": "Continuar",
+        "reviewerRecordVoice": "Gravar",
+        "reviewerStopVoiceRecording": "Deter",
+        "reviewerReplayVoice": "Reproducir",
+        "reviewerVoicePermissionDenied": "Denegouse o permiso para gravar son",
+        "tryAgain": "Téntao de novo",
+        "reviewerBack": "Reverso"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-gl/01-core.xml",
+          "sha256": "6fda7ae01f41a60db15b47a147b47f9868143afd5f830bfa7a26625874181b9b"
+        },
+        "02-strings.xml": {
+          "path": "values-gl/02-strings.xml",
+          "sha256": "e7c91bb9436580c5f158fd861bf35e5026ef8a3e04846e3e47d91aa0be729b10"
+        },
+        "03-dialogs.xml": {
+          "path": "values-gl/03-dialogs.xml",
+          "sha256": "6ea82cfe6b1d2d74cf4a80bc8274fb34482bf6422e7bbe0070e4b9416475cb60"
+        }
+      }
+    },
+    {
+      "locale": "got",
+      "arb": "app_got.arb",
+      "sourceQualifier": "values-got",
+      "values": {
+        "reviewerTitle": "𐌻𐌰𐌹𐍃𐌾𐌰𐌽 𐌸𐌿𐌺",
+        "reviewerShowAnswer": "𐌰𐌽𐌳𐌰𐌷𐌰𐍆𐍄 𐌱𐌰𐌽𐌳𐍅𐌾𐌰𐌽",
+        "reviewerAgain": "𐌰𐍆𐍄𐍂𐌰",
+        "reviewerHard": "𐌿𐌽𐌰𐌶𐌴𐍄",
+        "reviewerGood": "𐍅𐌰𐌹𐌻𐌰",
+        "reviewerEasy": "𐌰𐌶𐌴𐍄",
+        "reviewerTimeboxTitle": "𐌸𐌴𐌹𐌷𐍃𐌰𐌰𐍂𐌺𐌰 𐌰𐌽𐌰𐌵𐌰𐌼",
+        "reviewerTimeboxContinue": "𐌸𐌰𐌹𐍂𐌷𐍅𐌹𐍃𐌰𐌽",
+        "reviewerRecordVoice": "𐍃𐌹𐌲𐌹𐍃 𐌰𐌿𐌷𐌿𐌼𐌹𐍃𐍄",
+        "reviewerStopVoiceRecording": "𐍃𐍅𐌴𐌹𐌱𐌰𐌽",
+        "reviewerReplayVoice": "𐍃𐍀𐌹𐌻𐍉𐌽",
+        "reviewerVoicePermissionDenied": "𐌰𐌽𐌳𐌻𐌴𐍄 𐌲𐌰𐌼𐌰𐌿𐌳𐌴𐌹𐌽𐌰𐌹𐍃 𐌰𐍅𐌳𐌾𐍉𐌽𐍃 𐌲𐌹𐌱𐌰𐌽 𐌽𐌹𐍃𐍄",
+        "tryAgain": "Try again",
+        "reviewerBack": "𐌲𐌰𐍅𐌰𐌽𐌳𐌾𐌰𐌽 𐌸𐌿𐌺"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-got/01-core.xml",
+          "sha256": "39d200be12ef4aa9a835dfc164801aafc2beb42f4253603435ad45f1bcd87a69"
+        },
+        "02-strings.xml": {
+          "path": "values-got/02-strings.xml",
+          "sha256": "c3f2b0f95d0314f4c3db5d435ba4831821a7730ee506da2c3e9071fa1da84063"
+        },
+        "03-dialogs.xml": {
+          "path": "values-got/03-dialogs.xml",
+          "sha256": "4f90f2b28c07168a084b91ca117f9f54915eac63103dc1671c6f56a738fa14d6"
+        }
+      }
+    },
+    {
+      "locale": "gu",
+      "arb": "app_gu.arb",
+      "sourceQualifier": "values-gu",
+      "values": {
+        "reviewerTitle": "શરૂ કરો",
+        "reviewerShowAnswer": "ઉત્તર બતાવો",
+        "reviewerAgain": "ફરીથી",
+        "reviewerHard": "અઘરૂ",
+        "reviewerGood": "સારુ",
+        "reviewerEasy": "સરળ",
+        "reviewerTimeboxTitle": "ટાઈમબોક્સ પહોંચી ગયું",
+        "reviewerTimeboxContinue": "ચાલુ રાખો",
+        "reviewerRecordVoice": "રેકોર્ડ કરો",
+        "reviewerStopVoiceRecording": "બંધ",
+        "reviewerReplayVoice": "પ્લે",
+        "reviewerVoicePermissionDenied": "ઑડિયો રેકોર્ડિંગની પરવાનગી નકારી",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-gu/01-core.xml",
+          "sha256": "3c092bc970881ed28e2bb97882034c456afc0ecf35f56c8e58d023c2b7c2a209"
+        },
+        "02-strings.xml": {
+          "path": "values-gu/02-strings.xml",
+          "sha256": "3117a93e6c8173a653b73f736652882e4a7c9014a2669c4f59db4198527ed4e3"
+        },
+        "03-dialogs.xml": {
+          "path": "values-gu/03-dialogs.xml",
+          "sha256": "d358f635a44afb68c040817f0a258ad16f1580571c9a12033b8144fcd8fb1e31"
+        }
+      }
+    },
+    {
+      "locale": "he",
+      "arb": "app_he.arb",
+      "sourceQualifier": "values-iw",
+      "values": {
+        "reviewerTitle": "לימוד",
+        "reviewerShowAnswer": "הצגת תשובה",
+        "reviewerAgain": "שוב",
+        "reviewerHard": "קשה",
+        "reviewerGood": "טוב",
+        "reviewerEasy": "קל",
+        "reviewerTimeboxTitle": "קופסת הזמן הגיעה",
+        "reviewerTimeboxContinue": "המשך",
+        "reviewerRecordVoice": "הקלטה",
+        "reviewerStopVoiceRecording": "עצור",
+        "reviewerReplayVoice": "השמע",
+        "reviewerVoicePermissionDenied": "הרשאת הקלטת שמע נדחתה",
+        "tryAgain": "Try again",
+        "reviewerBack": "הקודם"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-iw/01-core.xml",
+          "sha256": "d0e9aa5e5025c436c399db969b8a52a5b09d8563a8c5ff0c874676170cc445b6"
+        },
+        "02-strings.xml": {
+          "path": "values-iw/02-strings.xml",
+          "sha256": "fb026fe44e9fdd43bdbc9361bcc145e9ddfe94897b875c3fc2121a8c10ce4a11"
+        },
+        "03-dialogs.xml": {
+          "path": "values-iw/03-dialogs.xml",
+          "sha256": "af346f5984c94a2cc06b217a70d4dcb164e8adc76aba17943702b8bb6d51f0ac"
+        }
+      }
+    },
+    {
+      "locale": "hi",
+      "arb": "app_hi.arb",
+      "sourceQualifier": "values-hi",
+      "values": {
+        "reviewerTitle": "पढ़ाई करें",
+        "reviewerShowAnswer": "उत्तर देखें",
+        "reviewerAgain": "फिर से",
+        "reviewerHard": "कठिन",
+        "reviewerGood": "अच्छा",
+        "reviewerEasy": "आसान",
+        "reviewerTimeboxTitle": "टाइमबॉक्स पहुँच गया",
+        "reviewerTimeboxContinue": "जारी रखें",
+        "reviewerRecordVoice": "अभिलेख",
+        "reviewerStopVoiceRecording": "रुकना",
+        "reviewerReplayVoice": "खेल",
+        "reviewerVoicePermissionDenied": "ऑडियो रिकॉर्डिंग की अनुमति से इनकार किया",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-hi/01-core.xml",
+          "sha256": "18e001bc53df60bfc5d7163a0bea98b95751d86b9b37c2f810343a94de79033d"
+        },
+        "02-strings.xml": {
+          "path": "values-hi/02-strings.xml",
+          "sha256": "4cc68adb9b9a4c75bcbd4f37777640afd40fc8c3800984a8abe4a9af372f3f1c"
+        },
+        "03-dialogs.xml": {
+          "path": "values-hi/03-dialogs.xml",
+          "sha256": "8f85628d8df0ac377cabc107c468927d9622ee99598570683411bf9fffa10a5c"
+        }
+      }
+    },
+    {
+      "locale": "hr",
+      "arb": "app_hr.arb",
+      "sourceQualifier": "values-hr",
+      "values": {
+        "reviewerTitle": "Uči",
+        "reviewerShowAnswer": "Prikaži odgovor",
+        "reviewerAgain": "Ponovo",
+        "reviewerHard": "Teško",
+        "reviewerGood": "U redu",
+        "reviewerEasy": "Jednostavno",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Nastavi",
+        "reviewerRecordVoice": "Snimi",
+        "reviewerStopVoiceRecording": "Zaustavi",
+        "reviewerReplayVoice": "Reproduciraj",
+        "reviewerVoicePermissionDenied": "Dopuštenje za snimanje zvuka je odbijeno",
+        "tryAgain": "Try again",
+        "reviewerBack": "Nazad"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-hr/01-core.xml",
+          "sha256": "6aa3936e430b359363a345e77a58aebeb191c177690fec53aaf4890ff3b76c40"
+        },
+        "02-strings.xml": {
+          "path": "values-hr/02-strings.xml",
+          "sha256": "846e228851c0552a74c92d599e47457a5d99c0e0ecf6d2b9979b0dd08e9b29e6"
+        },
+        "03-dialogs.xml": {
+          "path": "values-hr/03-dialogs.xml",
+          "sha256": "d41e8329a834755b4d0947c485b8a8f6ada2f4578931b60ac850bb39920ca3c8"
+        }
+      }
+    },
+    {
+      "locale": "hu",
+      "arb": "app_hu.arb",
+      "sourceQualifier": "values-hu",
+      "values": {
+        "reviewerTitle": "Gyakorlás",
+        "reviewerShowAnswer": "Válasz mutatása",
+        "reviewerAgain": "Újra",
+        "reviewerHard": "Nehéz",
+        "reviewerGood": "Jó",
+        "reviewerEasy": "Könnyű",
+        "reviewerTimeboxTitle": "A rendelkezésre álló időt elhasználtuk",
+        "reviewerTimeboxContinue": "Folytatás",
+        "reviewerRecordVoice": "Felvétel indítása",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Indítás",
+        "reviewerVoicePermissionDenied": "Audió felvétel engedély megtagadva",
+        "tryAgain": "Try again",
+        "reviewerBack": "Előző"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-hu/01-core.xml",
+          "sha256": "0cb12a540ffea396b2cdd458e04efc22ab446767a60469653310a1290ca385db"
+        },
+        "02-strings.xml": {
+          "path": "values-hu/02-strings.xml",
+          "sha256": "50040d32ff6eb69550168ce2dff64047de215237be982eeda7b5ed151cb55f82"
+        },
+        "03-dialogs.xml": {
+          "path": "values-hu/03-dialogs.xml",
+          "sha256": "9ea62503c4072901d24ae69f6f3f901be91ba037d5ba1351e0d30b71894591ff"
+        }
+      }
+    },
+    {
+      "locale": "hy",
+      "arb": "app_hy.arb",
+      "sourceQualifier": "values-hy",
+      "values": {
+        "reviewerTitle": "Սովորել",
+        "reviewerShowAnswer": "Ցուցադրել պատասխանը",
+        "reviewerAgain": "Չեմ հիշում",
+        "reviewerHard": "Դժվար է",
+        "reviewerGood": "Լավ է",
+        "reviewerEasy": "Հեշտ է",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Շարունակել",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-hy/01-core.xml",
+          "sha256": "31b52dcba3e51b55f6300aca926f6a3790344e30bc4ca4d2608ba691b511ecd1"
+        },
+        "02-strings.xml": {
+          "path": "values-hy/02-strings.xml",
+          "sha256": "13ae49fecf5420e0c9ae6a652482fd133851f0f4b457b20aee4986a1c790d6ec"
+        },
+        "03-dialogs.xml": {
+          "path": "values-hy/03-dialogs.xml",
+          "sha256": "c2221da016fb3d851aaa7357f20c69c66eaf7ee7448d22af51896a98f7328bf4"
+        }
+      }
+    },
+    {
+      "locale": "id",
+      "arb": "app_id.arb",
+      "sourceQualifier": "values-ind",
+      "values": {
+        "reviewerTitle": "Belajar",
+        "reviewerShowAnswer": "Tampilkan jawaban",
+        "reviewerAgain": "Ulang",
+        "reviewerHard": "Sulit",
+        "reviewerGood": "Baik",
+        "reviewerEasy": "Mudah",
+        "reviewerTimeboxTitle": "Batas waktu telah tercapai",
+        "reviewerTimeboxContinue": "Lanjut",
+        "reviewerRecordVoice": "Mulai rekam",
+        "reviewerStopVoiceRecording": "Selesai rekam",
+        "reviewerReplayVoice": "Mainkan",
+        "reviewerVoicePermissionDenied": "Izin merekam audio ditolak",
+        "tryAgain": "Try again",
+        "reviewerBack": "Kembali"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ind/01-core.xml",
+          "sha256": "fee2b111c981bfc2adf35038f54105fbcf6500e51f7e3c4dc4c7eab58590aa5d"
+        },
+        "02-strings.xml": {
+          "path": "values-ind/02-strings.xml",
+          "sha256": "178e2af405e6907963f752c550a94e6a67c08237d0465f611063207916c815cf"
+        },
+        "03-dialogs.xml": {
+          "path": "values-ind/03-dialogs.xml",
+          "sha256": "4905d491d46cd4122d2f3df6b9beb938c28301126b087408e4cef2bf61c50d88"
+        }
+      }
+    },
+    {
+      "locale": "it",
+      "arb": "app_it.arb",
+      "sourceQualifier": "values-it",
+      "values": {
+        "reviewerTitle": "Studia ora",
+        "reviewerShowAnswer": "Mostra la risposta",
+        "reviewerAgain": "Ripeti",
+        "reviewerHard": "Difficile",
+        "reviewerGood": "Normale",
+        "reviewerEasy": "Facile",
+        "reviewerTimeboxTitle": "Limite di tempo raggiunto",
+        "reviewerTimeboxContinue": "Continua",
+        "reviewerRecordVoice": "Registra",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Riproduci",
+        "reviewerVoicePermissionDenied": "Permesso registrazione audio negato",
+        "tryAgain": "Try again",
+        "reviewerBack": "Indietro"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-it/01-core.xml",
+          "sha256": "730dcd262285cda57a4aedc1fb6590351ffe42c89432b0c1f7c063baaa348429"
+        },
+        "02-strings.xml": {
+          "path": "values-it/02-strings.xml",
+          "sha256": "563efd09165bb69894b8ebeba746091c9b72584d60e76fdaae65e876ca0a75e0"
+        },
+        "03-dialogs.xml": {
+          "path": "values-it/03-dialogs.xml",
+          "sha256": "3c2c2a6eb98ed4cfe99b986749f10f482f991849cc8a1043dc6859e8fde6c242"
+        }
+      }
+    },
+    {
+      "locale": "ja",
+      "arb": "app_ja.arb",
+      "sourceQualifier": "values-ja",
+      "values": {
+        "reviewerTitle": "学習開始",
+        "reviewerShowAnswer": "解答を表示",
+        "reviewerAgain": "もう一度",
+        "reviewerHard": "難しい",
+        "reviewerGood": "正解",
+        "reviewerEasy": "簡単",
+        "reviewerTimeboxTitle": "タイムボックスの時間です",
+        "reviewerTimeboxContinue": "続行",
+        "reviewerRecordVoice": "録音",
+        "reviewerStopVoiceRecording": "停止",
+        "reviewerReplayVoice": "再生",
+        "reviewerVoicePermissionDenied": "音声録音の権限が付与されませんでした",
+        "tryAgain": "Try again",
+        "reviewerBack": "前へ"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ja/01-core.xml",
+          "sha256": "66fa3819e4d43b14a144e57f052b8f5732abf5551af11f1c0e28a9a3c118abd4"
+        },
+        "02-strings.xml": {
+          "path": "values-ja/02-strings.xml",
+          "sha256": "65c900df42abafdf5376cc5235afb3df939b34887c26f4565042775dc4270a93"
+        },
+        "03-dialogs.xml": {
+          "path": "values-ja/03-dialogs.xml",
+          "sha256": "28a174cdcbd1ddb6c0467d00aaa20f1bd0b07994a0d9fc9f132a955a270cfa05"
+        }
+      }
+    },
+    {
+      "locale": "ka",
+      "arb": "app_ka.arb",
+      "sourceQualifier": "values-ka",
+      "values": {
+        "reviewerTitle": "სწავლა",
+        "reviewerShowAnswer": "პასუხის ჩვენება",
+        "reviewerAgain": "თავიდან",
+        "reviewerHard": "რთული",
+        "reviewerGood": "კარგი",
+        "reviewerEasy": "მარტივი",
+        "reviewerTimeboxTitle": "დროის ლიმიტი ამოიწურა",
+        "reviewerTimeboxContinue": "გაგრძელება",
+        "reviewerRecordVoice": "ჩაწერა",
+        "reviewerStopVoiceRecording": "გაჩერება",
+        "reviewerReplayVoice": "დაკვრა",
+        "reviewerVoicePermissionDenied": "აუდიოფაილის ჩაწერის უფლება უარყოფილია",
+        "tryAgain": "Try again",
+        "reviewerBack": "უკან"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ka/01-core.xml",
+          "sha256": "bf71cab1519bb41c3f371deb2e329f044dd8d13a7fc995715406da60e246cbdf"
+        },
+        "02-strings.xml": {
+          "path": "values-ka/02-strings.xml",
+          "sha256": "c1b9cf90a7839412e983292f77ddf0e7ae2fa5404405243cb1d80e2770e8cb09"
+        },
+        "03-dialogs.xml": {
+          "path": "values-ka/03-dialogs.xml",
+          "sha256": "31b2758fc9b7cdb55fa80da9edbf1acbe4b7f17d164b597b4afa273def2059b1"
+        }
+      }
+    },
+    {
+      "locale": "kk",
+      "arb": "app_kk.arb",
+      "sourceQualifier": "values-kk",
+      "values": {
+        "reviewerTitle": "Оқу",
+        "reviewerShowAnswer": "Жауапты көрсету",
+        "reviewerAgain": "Қайта",
+        "reviewerHard": "Қиын",
+        "reviewerGood": "Жақсы",
+        "reviewerEasy": "Оңай",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Continue",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-kk/01-core.xml",
+          "sha256": "3cbf2efa3dcd59a352cdee79a580f846bf70719ef47dc0bb3bbbd6c5b6e90f3d"
+        },
+        "02-strings.xml": {
+          "path": "values-kk/02-strings.xml",
+          "sha256": "9d94196678ea7e4f5f97e6f02579bf8262798818beffef7f8bbebe2e9846a690"
+        },
+        "03-dialogs.xml": {
+          "path": "values-kk/03-dialogs.xml",
+          "sha256": "579c980e3fb6a09d5c17d21d4e2309f80854011c3f666bfa03b352b2eef20973"
+        }
+      }
+    },
+    {
+      "locale": "km",
+      "arb": "app_km.arb",
+      "sourceQualifier": "values-km",
+      "values": {
+        "reviewerTitle": "សិក្សា",
+        "reviewerShowAnswer": "បង្ហាញចម្លើយ",
+        "reviewerAgain": "ម្ដងទៀត",
+        "reviewerHard": "ពិបាក",
+        "reviewerGood": "ល្អ",
+        "reviewerEasy": "ស្រួល",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "បន្ត",
+        "reviewerRecordVoice": "ថត",
+        "reviewerStopVoiceRecording": "ឈប់",
+        "reviewerReplayVoice": "លេង",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-km/01-core.xml",
+          "sha256": "821878c4e00c579b85316b2acbf4ec31c87ca2ed97c2e12d698319c4f490e8cb"
+        },
+        "02-strings.xml": {
+          "path": "values-km/02-strings.xml",
+          "sha256": "72ad420a635219d1c7d17f242e6587223672e14f0a66688f0ace29c729175733"
+        },
+        "03-dialogs.xml": {
+          "path": "values-km/03-dialogs.xml",
+          "sha256": "e9abeaf2c42be76be12fbd8afd35350ca8077d739c40532de5894ee52573da17"
+        }
+      }
+    },
+    {
+      "locale": "kn",
+      "arb": "app_kn.arb",
+      "sourceQualifier": "values-kn",
+      "values": {
+        "reviewerTitle": "ಅಧ್ಯಯನ",
+        "reviewerShowAnswer": "ಉತ್ತರ ತೋರಿಸು",
+        "reviewerAgain": "ಮತ್ತೆ",
+        "reviewerHard": "ಕಠಿಣ",
+        "reviewerGood": "ಒಳ್ಳೆಯದು",
+        "reviewerEasy": "ಸುಲಭ",
+        "reviewerTimeboxTitle": "ಟೈಮ್‌ಬಾಕ್ಸ್ ತಲುಪಿದೆ",
+        "reviewerTimeboxContinue": "ಮುಂದುವರಿಸಿ",
+        "reviewerRecordVoice": "ರೆಕಾರ್ಡ್ ಮಾಡಿ",
+        "reviewerStopVoiceRecording": "ನಿಲ್ಲಿಸು",
+        "reviewerReplayVoice": "ಪ್ಲೇ ಮಾಡಿ",
+        "reviewerVoicePermissionDenied": "ಆಡಿಯೋ ರೆಕಾರ್ಡಿಂಗ್ ಅನುಮತಿಯನ್ನು ನಿರಾಕರಿಸಲಾಗಿದೆ",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-kn/01-core.xml",
+          "sha256": "3a568aae1f35378f3d2570c00599acbc32173bd27134db46943b781a42a99a75"
+        },
+        "02-strings.xml": {
+          "path": "values-kn/02-strings.xml",
+          "sha256": "715c8ccaebce20075f75f867da33a44aea7bc962ad343286d6cde371185b4d08"
+        },
+        "03-dialogs.xml": {
+          "path": "values-kn/03-dialogs.xml",
+          "sha256": "33caba620dbc31d3aaac850195e2a556cdc50682615160f153a5004240b5d803"
+        }
+      }
+    },
+    {
+      "locale": "ko",
+      "arb": "app_ko.arb",
+      "sourceQualifier": "values-ko",
+      "values": {
+        "reviewerTitle": "학습",
+        "reviewerShowAnswer": "정답 보기",
+        "reviewerAgain": "다시",
+        "reviewerHard": "어려움",
+        "reviewerGood": "알맞음",
+        "reviewerEasy": "쉬움",
+        "reviewerTimeboxTitle": "시간 상자에 도달했습니다",
+        "reviewerTimeboxContinue": "계속하기",
+        "reviewerRecordVoice": "녹음",
+        "reviewerStopVoiceRecording": "중지",
+        "reviewerReplayVoice": "재생",
+        "reviewerVoicePermissionDenied": "오디오 녹음 권한이 거부됨",
+        "tryAgain": "Try again",
+        "reviewerBack": "뒤로가기"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ko/01-core.xml",
+          "sha256": "95aa64233fcb9c8b63eba94cbfb5084e4c53c392d904837d8fb05faaf2efae0c"
+        },
+        "02-strings.xml": {
+          "path": "values-ko/02-strings.xml",
+          "sha256": "1c300ec682b4c39f53b6d00be2ff3ae2be1bb31baa373f7c594d7f9fdbab5f5d"
+        },
+        "03-dialogs.xml": {
+          "path": "values-ko/03-dialogs.xml",
+          "sha256": "bf7457faa11d6e4fe2e9eb2367be4ca64ec2309f22f3115e03a14964ad3bc41c"
+        }
+      }
+    },
+    {
+      "locale": "ku",
+      "arb": "app_ku.arb",
+      "sourceQualifier": "values-ku",
+      "values": {
+        "reviewerTitle": "Niha fêr bibe",
+        "reviewerShowAnswer": "Bersivê nîşan bide",
+        "reviewerAgain": "دووبارە",
+        "reviewerHard": "دژوار",
+        "reviewerGood": "باش",
+        "reviewerEasy": "ئاسان",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Bidomîne",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ku/01-core.xml",
+          "sha256": "24873b42c43c28e1781d6ec59522dedff485bcce155242d804900d11a38cc16c"
+        },
+        "02-strings.xml": {
+          "path": "values-ku/02-strings.xml",
+          "sha256": "7cf30c2b2f979a844f49fb62f2c38ad8fecd52bd85551ccde37702001bb61c90"
+        },
+        "03-dialogs.xml": {
+          "path": "values-ku/03-dialogs.xml",
+          "sha256": "330c9756b45b491855985b6264d48bad3bab0fef9374c4448af7e2f09ba10fb4"
+        }
+      }
+    },
+    {
+      "locale": "ky",
+      "arb": "app_ky.arb",
+      "sourceQualifier": "values-ky",
+      "values": {
+        "reviewerTitle": "Окуу",
+        "reviewerShowAnswer": "Show answer",
+        "reviewerAgain": "Again",
+        "reviewerHard": "Hard",
+        "reviewerGood": "Good",
+        "reviewerEasy": "Easy",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Continue",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ky/01-core.xml",
+          "sha256": "a03ddd726432207529bfc8eb9fcb15a1884a757f7a38b5234f8fdfc17dc98c5f"
+        },
+        "02-strings.xml": {
+          "path": "values-ky/02-strings.xml",
+          "sha256": "9d94196678ea7e4f5f97e6f02579bf8262798818beffef7f8bbebe2e9846a690"
+        },
+        "03-dialogs.xml": {
+          "path": "values-ky/03-dialogs.xml",
+          "sha256": "3bc166746d37326f8853c4b388a68164f1e314ebfb1e7eab3856e8d6fed15cc4"
+        }
+      }
+    },
+    {
+      "locale": "lt",
+      "arb": "app_lt.arb",
+      "sourceQualifier": "values-lt",
+      "values": {
+        "reviewerTitle": "Mokytis",
+        "reviewerShowAnswer": "Rodyti atsakymą",
+        "reviewerAgain": "Pakartoti",
+        "reviewerHard": "Sunku",
+        "reviewerGood": "Lengva",
+        "reviewerEasy": "L. lengva",
+        "reviewerTimeboxTitle": "Pasiektas tvarkaraštis",
+        "reviewerTimeboxContinue": "Tęsti",
+        "reviewerRecordVoice": "Įrašas",
+        "reviewerStopVoiceRecording": "Sustabdyti",
+        "reviewerReplayVoice": "Paleisti",
+        "reviewerVoicePermissionDenied": "Atsisakyta išduoti leidimą įrašyti garsą",
+        "tryAgain": "Try again",
+        "reviewerBack": "Atgal"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-lt/01-core.xml",
+          "sha256": "a3bfbd9480d9123f5543a833754ab7b76757be8aa7d7892ec6e919f843f01e9e"
+        },
+        "02-strings.xml": {
+          "path": "values-lt/02-strings.xml",
+          "sha256": "f33f87edf96f735cdb40dbe3838193b37df334110786de6016267ba9c18911fa"
+        },
+        "03-dialogs.xml": {
+          "path": "values-lt/03-dialogs.xml",
+          "sha256": "e409770dac62d2c7c2f8d9d3c85e16468a3b3f7feefdac9fd26b2a7f50037da0"
+        }
+      }
+    },
+    {
+      "locale": "lv",
+      "arb": "app_lv.arb",
+      "sourceQualifier": "values-lv",
+      "values": {
+        "reviewerTitle": "Mācīties",
+        "reviewerShowAnswer": "Parādīt atbildi",
+        "reviewerAgain": "Vēlreiz",
+        "reviewerHard": "Grūti",
+        "reviewerGood": "Labi",
+        "reviewerEasy": "Viegli",
+        "reviewerTimeboxTitle": "Sasniegts laika logs",
+        "reviewerTimeboxContinue": "Turpināt",
+        "reviewerRecordVoice": "Ierakstīt",
+        "reviewerStopVoiceRecording": "Apturēt",
+        "reviewerReplayVoice": "Atskaņot",
+        "reviewerVoicePermissionDenied": "Noraidīta skaņas ierakstīšanas atļauja",
+        "tryAgain": "Try again",
+        "reviewerBack": "Atpakaļ"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-lv/01-core.xml",
+          "sha256": "751e2233bafd452a2e6467ec65d424c840e471acf6872eeb9821ced603f221c7"
+        },
+        "02-strings.xml": {
+          "path": "values-lv/02-strings.xml",
+          "sha256": "6c77ffd6ec36f4d9841f1ed6c8cc587db588e058dabe4946f5fbdb15aa4d81e4"
+        },
+        "03-dialogs.xml": {
+          "path": "values-lv/03-dialogs.xml",
+          "sha256": "f2e140d88000f95ce450804620f6b744e8bb7d3bb083e486471b9cbdd6e69fcc"
+        }
+      }
+    },
+    {
+      "locale": "mk",
+      "arb": "app_mk.arb",
+      "sourceQualifier": "values-mk",
+      "values": {
+        "reviewerTitle": "Учи",
+        "reviewerShowAnswer": "Покажи одговор",
+        "reviewerAgain": "Пак",
+        "reviewerHard": "Тешко",
+        "reviewerGood": "Добро",
+        "reviewerEasy": "Лесно",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Продолжи",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-mk/01-core.xml",
+          "sha256": "43ab339a95fba4c0323b3a875e8b38c4a8567434d156ae6811bd63ce64176cc7"
+        },
+        "02-strings.xml": {
+          "path": "values-mk/02-strings.xml",
+          "sha256": "056a00855a3d6abdac804af25f8e743e2c03abca52d0d9366b6b311abed92a27"
+        },
+        "03-dialogs.xml": {
+          "path": "values-mk/03-dialogs.xml",
+          "sha256": "5c595d5b05b7e2a7b459344d49ec8b5714c7a04c9284a213c41c02bbdd046704"
+        }
+      }
+    },
+    {
+      "locale": "ml",
+      "arb": "app_ml.arb",
+      "sourceQualifier": "values-ml",
+      "values": {
+        "reviewerTitle": "പഠനം",
+        "reviewerShowAnswer": "ഉത്തരം കാണിക്കുക",
+        "reviewerAgain": "വീണ്ടും",
+        "reviewerHard": "കഠിനമാണ്",
+        "reviewerGood": "നല്ലതാണ്",
+        "reviewerEasy": "എളുപ്പമാണ്",
+        "reviewerTimeboxTitle": "ടൈംബോക്സ് എത്തി",
+        "reviewerTimeboxContinue": "തുടരുക",
+        "reviewerRecordVoice": "അത് രേഖപ്പെടുത്തുക",
+        "reviewerStopVoiceRecording": "നിർത്തുക",
+        "reviewerReplayVoice": "കളിക്കുക",
+        "reviewerVoicePermissionDenied": "ഓഡിയോ റെക്കോർഡിംഗ് അനുമതി നിരസിച്ചു",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ml/01-core.xml",
+          "sha256": "fa8154aa79fddaa5860570b80a37d22c5a51ce5968f40cce3ae8991b1d65bf04"
+        },
+        "02-strings.xml": {
+          "path": "values-ml/02-strings.xml",
+          "sha256": "c9afa8310beb53ef1ed7618f7f99679582882ddb070883971f20952e7148df1f"
+        },
+        "03-dialogs.xml": {
+          "path": "values-ml/03-dialogs.xml",
+          "sha256": "7a68fd6ee85d4cf3d743fb88bca23e62817f1e32be1457ec3cc70e696c12bbb3"
+        }
+      }
+    },
+    {
+      "locale": "mn",
+      "arb": "app_mn.arb",
+      "sourceQualifier": "values-mn",
+      "values": {
+        "reviewerTitle": "Эхлэх",
+        "reviewerShowAnswer": "Хариултыг харуулах",
+        "reviewerAgain": "Дахиад",
+        "reviewerHard": "Хэцүү",
+        "reviewerGood": "Гайгүй",
+        "reviewerEasy": "Амархан",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Continue",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-mn/01-core.xml",
+          "sha256": "d3a7b006e9a68e2167c7466afdbac75c0b29778e8eefdf951b9f2fe65057473d"
+        },
+        "02-strings.xml": {
+          "path": "values-mn/02-strings.xml",
+          "sha256": "3e189e1555418b60c78d8708f38fba85fcff6b85f80a614947d485415dc0f7ba"
+        },
+        "03-dialogs.xml": {
+          "path": "values-mn/03-dialogs.xml",
+          "sha256": "d3402e14ae8cd6e73caedaa971876c4ee33f4d9a8db0b8eed695823f9cca8b08"
+        }
+      }
+    },
+    {
+      "locale": "mr",
+      "arb": "app_mr.arb",
+      "sourceQualifier": "values-mr",
+      "values": {
+        "reviewerTitle": "अभ्यास सुरू करा",
+        "reviewerShowAnswer": "उत्तर दाखवा",
+        "reviewerAgain": "पुन्हा",
+        "reviewerHard": "कठीण",
+        "reviewerGood": "चांगले",
+        "reviewerEasy": "सोपे",
+        "reviewerTimeboxTitle": "टाइमबॉक्स गाठला",
+        "reviewerTimeboxContinue": "सुरू",
+        "reviewerRecordVoice": "रेकॉर्ड",
+        "reviewerStopVoiceRecording": "थांबा",
+        "reviewerReplayVoice": "खेळा",
+        "reviewerVoicePermissionDenied": "ऑडिओ रेकॉर्डिंग परवानगी नाकारली",
+        "tryAgain": "Try again",
+        "reviewerBack": "पाठीमागे"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-mr/01-core.xml",
+          "sha256": "87c52b2ebded6e1335e991f77bc584fa450c2d7e3e960431490076f8f80d00ea"
+        },
+        "02-strings.xml": {
+          "path": "values-mr/02-strings.xml",
+          "sha256": "ef61a46f30a26b74b161fc1648f2a0e95d7b98129532f2bec4dba160622352ce"
+        },
+        "03-dialogs.xml": {
+          "path": "values-mr/03-dialogs.xml",
+          "sha256": "844aa0d5e7901dcaf9cf483d2546b7d771ffb68a8416523094521fc95ad741f9"
+        }
+      }
+    },
+    {
+      "locale": "ms",
+      "arb": "app_ms.arb",
+      "sourceQualifier": "values-ms",
+      "values": {
+        "reviewerTitle": "Ulang kaji",
+        "reviewerShowAnswer": "Tunjuk jawapan",
+        "reviewerAgain": "Ulang",
+        "reviewerHard": "Susah",
+        "reviewerGood": "Baik",
+        "reviewerEasy": "Senang",
+        "reviewerTimeboxTitle": "Kotak masa tercapai",
+        "reviewerTimeboxContinue": "Teruskan",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Kebenaran rakam audio ditolak",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ms/01-core.xml",
+          "sha256": "cb070ad2912727b4db04fc7f76c5adda14284732afa7bfead9142b50d12353b1"
+        },
+        "02-strings.xml": {
+          "path": "values-ms/02-strings.xml",
+          "sha256": "29f9d9e64186905ae438294ea25bfebec4bda5e9f7ea65c75b5c790f6da8809a"
+        },
+        "03-dialogs.xml": {
+          "path": "values-ms/03-dialogs.xml",
+          "sha256": "97a531d9a1b794ab1dbdbce365672ba2700f53cb1ad7bb847e62550dca7a83a8"
+        }
+      }
+    },
+    {
+      "locale": "my",
+      "arb": "app_my.arb",
+      "sourceQualifier": "values-my",
+      "values": {
+        "reviewerTitle": "လေ့လာ",
+        "reviewerShowAnswer": "‌အဖြေပြပါ",
+        "reviewerAgain": "ထပ်လုပ်",
+        "reviewerHard": "ခက်ခဲ",
+        "reviewerGood": "ကောင်းတယ်",
+        "reviewerEasy": "လွယ်တယ်",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Continue",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-my/01-core.xml",
+          "sha256": "dce2f4495b5fb349ad57de9596b35ec06675c52b1f0fa5b2a903b44d70b5ae76"
+        },
+        "02-strings.xml": {
+          "path": "values-my/02-strings.xml",
+          "sha256": "ea9ad5f223a8f665ee8d089590ea0b3373a670c24f010c2ad1e8cdb4ed9c43e9"
+        },
+        "03-dialogs.xml": {
+          "path": "values-my/03-dialogs.xml",
+          "sha256": "aab54245301e1b65545f5a8c1d00e224e77c44dfed20c50287b4496e1fc5e947"
+        }
+      }
+    },
+    {
+      "locale": "nl",
+      "arb": "app_nl.arb",
+      "sourceQualifier": "values-nl",
+      "values": {
+        "reviewerTitle": "Studeer nu",
+        "reviewerShowAnswer": "Toon antwoord",
+        "reviewerAgain": "Opnieuw",
+        "reviewerHard": "Moeilijk",
+        "reviewerGood": "Goed",
+        "reviewerEasy": "Makkelijk",
+        "reviewerTimeboxTitle": "Timebox bereikt",
+        "reviewerTimeboxContinue": "Doorgaan",
+        "reviewerRecordVoice": "Opnemen",
+        "reviewerStopVoiceRecording": "Stoppen",
+        "reviewerReplayVoice": "Afspelen",
+        "reviewerVoicePermissionDenied": "Toestemming voor audio-opname geweigerd",
+        "tryAgain": "Probeer opnieuw",
+        "reviewerBack": "Terug"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-nl/01-core.xml",
+          "sha256": "6bf4275b2f6f7aeb9df997a7dfcf144ec1b4515067c063bd2cba511c13fe3460"
+        },
+        "02-strings.xml": {
+          "path": "values-nl/02-strings.xml",
+          "sha256": "3543ba9edafa02ef3e75504c54c2d29af24f7fbee501a4bb739bf3206b2faca1"
+        },
+        "03-dialogs.xml": {
+          "path": "values-nl/03-dialogs.xml",
+          "sha256": "88f376b97365495915a626ce991ec532a322c70a42279d68daca087e9ed78056"
+        }
+      }
+    },
+    {
+      "locale": "nn",
+      "arb": "app_nn.arb",
+      "sourceQualifier": "values-nn",
+      "values": {
+        "reviewerTitle": "Gransk",
+        "reviewerShowAnswer": "Vis svaret",
+        "reviewerAgain": "Igjen",
+        "reviewerHard": "Tungt",
+        "reviewerGood": "Greitt",
+        "reviewerEasy": "Lett",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Fortsett",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stopp",
+        "reviewerReplayVoice": "Spel av",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-nn/01-core.xml",
+          "sha256": "289671e2fa3fea5eca78e0b4c7691e36ea361f03c3de872742ba0e00eaf0cf48"
+        },
+        "02-strings.xml": {
+          "path": "values-nn/02-strings.xml",
+          "sha256": "cff4199b00a8cbbb57dd48eeeb2deeecd6dd32e5e3061039cbbcb24e673474d9"
+        },
+        "03-dialogs.xml": {
+          "path": "values-nn/03-dialogs.xml",
+          "sha256": "373b4c45d642cbe67de2e58437a4caa05e4dfd3c4c74d5e794cc13ac324a3cbc"
+        }
+      }
+    },
+    {
+      "locale": "no",
+      "arb": "app_no.arb",
+      "sourceQualifier": "values-no",
+      "values": {
+        "reviewerTitle": "Studer nå",
+        "reviewerShowAnswer": "Vis svaret",
+        "reviewerAgain": "Igjen",
+        "reviewerHard": "Vanskelig",
+        "reviewerGood": "Bra",
+        "reviewerEasy": "Lett",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Fortsett",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-no/01-core.xml",
+          "sha256": "7b3de3605147edf6abc0f854d950dab783e855fa15d5929bf3c7cb6309811386"
+        },
+        "02-strings.xml": {
+          "path": "values-no/02-strings.xml",
+          "sha256": "eb6ba1ddd746b0cc059ab5ad2f9ed52ab6c50de1421004532e6bfa84e82bcf61"
+        },
+        "03-dialogs.xml": {
+          "path": "values-no/03-dialogs.xml",
+          "sha256": "22b542a7d8fa1fc2ffaec1875ecdf9a5072d05d4cd4e8bf6b284000cb15c6f5b"
+        }
+      }
+    },
+    {
+      "locale": "or",
+      "arb": "app_or.arb",
+      "sourceQualifier": "values-or",
+      "values": {
+        "reviewerTitle": "ଅଧ୍ୟୟନ",
+        "reviewerShowAnswer": "ଉତ୍ତର ଦେଖାଅ",
+        "reviewerAgain": "ପୁଣି",
+        "reviewerHard": "କଠିନ",
+        "reviewerGood": "ଭଲ",
+        "reviewerEasy": "ସହଜ",
+        "reviewerTimeboxTitle": "ସମୟବାକ୍ସ ପହଞ୍ଚିଛି",
+        "reviewerTimeboxContinue": "ଜାରି ରଖନ୍ତୁ",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "ଚାଳନ କରିବା",
+        "reviewerVoicePermissionDenied": "ଅଡ଼ିଓ ରେକର୍ଡିଂ ଅନୁମତି ପ୍ରତ୍ୟାଖାନ ହେଲା",
+        "tryAgain": "Try again",
+        "reviewerBack": "ପଛ"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-or/01-core.xml",
+          "sha256": "d299c951b7a6926a4f286302d3c84757cdf775ead247c79a02acb1b82cef533d"
+        },
+        "02-strings.xml": {
+          "path": "values-or/02-strings.xml",
+          "sha256": "9afe548e46264382b8454fc8403b6c93602dd071e803c90feb5a4c189656c423"
+        },
+        "03-dialogs.xml": {
+          "path": "values-or/03-dialogs.xml",
+          "sha256": "8a492bd6a0d1fbeeba1e212e596527db93eaa5ec1086268dc8e7f943044f4020"
+        }
+      }
+    },
+    {
+      "locale": "pa",
+      "arb": "app_pa.arb",
+      "sourceQualifier": "values-pa",
+      "values": {
+        "reviewerTitle": "ਪੜ੍ਹਾਈ",
+        "reviewerShowAnswer": "ਜਵਾਬ ਦਿਖਾਓ",
+        "reviewerAgain": "ਦੁਬਾਰਾ",
+        "reviewerHard": "ਸਖ਼ਤ",
+        "reviewerGood": "ਚੰਗਾ",
+        "reviewerEasy": "ਆਸਾਨ",
+        "reviewerTimeboxTitle": "ਟਾਈਮਬਾਕਸ ਪਹੁੰਚ ਗਿਆ",
+        "reviewerTimeboxContinue": "ਜਾਰੀ ਰੱਖੋ",
+        "reviewerRecordVoice": "ਰਿਕਾਰਡ",
+        "reviewerStopVoiceRecording": "ਪਕੜਨਾ",
+        "reviewerReplayVoice": "ਖੇਡੋ",
+        "reviewerVoicePermissionDenied": "ਆਡੀਓ ਰਿਕਾਰਡਿੰਗ ਦੀ ਇਜਾਜ਼ਤ ਅਸਵੀਕਾਰ ਕੀਤੀ ਗਈ",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-pa/01-core.xml",
+          "sha256": "d6340e6211ab9aa0905975e39b4ba1588c7f57f8a43871398166729b8468f859"
+        },
+        "02-strings.xml": {
+          "path": "values-pa/02-strings.xml",
+          "sha256": "71b529643f0ca06e4bc0de7325d446a1ba77ad438532847110436d44e300ff38"
+        },
+        "03-dialogs.xml": {
+          "path": "values-pa/03-dialogs.xml",
+          "sha256": "b9ea2cac2c63cb78c06d458fc818d616bfd2d2f07fda7969b95ec788850fe892"
+        }
+      }
+    },
+    {
+      "locale": "pl",
+      "arb": "app_pl.arb",
+      "sourceQualifier": "values-pl",
+      "values": {
+        "reviewerTitle": "Ucz się teraz",
+        "reviewerShowAnswer": "Pokaż odpowiedź",
+        "reviewerAgain": "Powtórz",
+        "reviewerHard": "Trudna",
+        "reviewerGood": "Dobra",
+        "reviewerEasy": "Łatwa",
+        "reviewerTimeboxTitle": "Osiągnięto limit czasu",
+        "reviewerTimeboxContinue": "Kontynuuj",
+        "reviewerRecordVoice": "Nagraj",
+        "reviewerStopVoiceRecording": "Zatrzymaj",
+        "reviewerReplayVoice": "Odtwórz",
+        "reviewerVoicePermissionDenied": "Nie uzyskano uprawnienia do nagrywania dźwięków",
+        "tryAgain": "Spróbuj ponownie",
+        "reviewerBack": "Wstecz"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-pl/01-core.xml",
+          "sha256": "c1d8f2fd60d39d5870f16ce0ad0a84db9df68ae587eb335565603c3d407cac39"
+        },
+        "02-strings.xml": {
+          "path": "values-pl/02-strings.xml",
+          "sha256": "e45692cd4275d9202e4b0f6d4b8d4086ca0e5960fa3a0c1e5176a5e50ed12e86"
+        },
+        "03-dialogs.xml": {
+          "path": "values-pl/03-dialogs.xml",
+          "sha256": "3268005804a2adbc22859088aaedfe4b0046b949cae20d258f2b400b9e498481"
+        }
+      }
+    },
+    {
+      "locale": "pt",
+      "arb": "app_pt.arb",
+      "sourceQualifier": "values-pt",
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "reviewerTitle",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerShowAnswer",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerAgain",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerHard",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerGood",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerEasy",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerTimeboxTitle",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerTimeboxBody",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerTimeboxDuration",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerTimeboxContinue",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerRecordVoice",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerStopVoiceRecording",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerReplayVoice",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerVoicePermissionDenied",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "tryAgain",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerBack",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        }
+      ],
+      "sourceFiles": {}
+    },
+    {
+      "locale": "pt_BR",
+      "arb": "app_pt_BR.arb",
+      "sourceQualifier": "values-pt-rBR",
+      "values": {
+        "reviewerTitle": "Estudar",
+        "reviewerShowAnswer": "Mostrar resposta",
+        "reviewerAgain": "Novamente",
+        "reviewerHard": "Difícil",
+        "reviewerGood": "Bom",
+        "reviewerEasy": "Fácil",
+        "reviewerTimeboxTitle": "Caixa do tempo alcançada",
+        "reviewerTimeboxContinue": "Continuar",
+        "reviewerRecordVoice": "Gravar",
+        "reviewerStopVoiceRecording": "Parar",
+        "reviewerReplayVoice": "Reproduzir",
+        "reviewerVoicePermissionDenied": "Permissão de gravação de áudio negada",
+        "tryAgain": "Try again",
+        "reviewerBack": "Anterior"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-pt-rBR/01-core.xml",
+          "sha256": "0c5e95656655ab416b588bd51260afe128199bafd134effecc44b67ddcc2d829"
+        },
+        "02-strings.xml": {
+          "path": "values-pt-rBR/02-strings.xml",
+          "sha256": "70e1004065c27644f3d72501a4e6dafdc0c2a1ae03f28f4f1fa6c0c207d48f0a"
+        },
+        "03-dialogs.xml": {
+          "path": "values-pt-rBR/03-dialogs.xml",
+          "sha256": "1e0556cac8e43660f9bb2a40f6fedc05a79c4a251b9ac41b2b7ac113a33baffb"
+        }
+      }
+    },
+    {
+      "locale": "pt_PT",
+      "arb": "app_pt_PT.arb",
+      "sourceQualifier": "values-pt-rPT",
+      "values": {
+        "reviewerTitle": "Estudar",
+        "reviewerShowAnswer": "Mostrar resposta",
+        "reviewerAgain": "Novamente",
+        "reviewerHard": "Difícil",
+        "reviewerGood": "Bom",
+        "reviewerEasy": "Fácil",
+        "reviewerTimeboxTitle": "Limite de Tempo Atingido",
+        "reviewerTimeboxContinue": "Continuar",
+        "reviewerRecordVoice": "Gravar",
+        "reviewerStopVoiceRecording": "Interromper",
+        "reviewerReplayVoice": "Reproduzir",
+        "reviewerVoicePermissionDenied": "Permissão para gravar áudio recusada",
+        "tryAgain": "Try again",
+        "reviewerBack": "Anterior"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-pt-rPT/01-core.xml",
+          "sha256": "9ee6d72e1b5e698f25457b04a15b0a1412ba945620911a6a58ca8075499ccb9e"
+        },
+        "02-strings.xml": {
+          "path": "values-pt-rPT/02-strings.xml",
+          "sha256": "3959a1b5af0313c851d5e197387f8c56fdcd6f8eff8f81781dd5db14691c907d"
+        },
+        "03-dialogs.xml": {
+          "path": "values-pt-rPT/03-dialogs.xml",
+          "sha256": "d37487330b91a4255a777ffb44841c34f441d9224dcf49dedee0ef37ad37d8c5"
+        }
+      }
+    },
+    {
+      "locale": "ro",
+      "arb": "app_ro.arb",
+      "sourceQualifier": "values-ro",
+      "values": {
+        "reviewerTitle": "Studiază Acum",
+        "reviewerShowAnswer": "Arată răspuns",
+        "reviewerAgain": "Din nou",
+        "reviewerHard": "Greu",
+        "reviewerGood": "Bine",
+        "reviewerEasy": "Ușor",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Continue",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ro/01-core.xml",
+          "sha256": "90ca3124412d9664a0618b64c242bd16d142460d9cc8387070c0529b9404778e"
+        },
+        "02-strings.xml": {
+          "path": "values-ro/02-strings.xml",
+          "sha256": "1b898594a1c8d108354ac187a3594c554a848fb714475918ba7b73c00587041c"
+        },
+        "03-dialogs.xml": {
+          "path": "values-ro/03-dialogs.xml",
+          "sha256": "0a57f8c0ec90a4eab373ec162099b92311067724ca1c56564fa6b919ccbe4d4d"
+        }
+      }
+    },
+    {
+      "locale": "ru",
+      "arb": "app_ru.arb",
+      "sourceQualifier": "values-ru",
+      "values": {
+        "reviewerTitle": "Учить",
+        "reviewerShowAnswer": "Показать ответ",
+        "reviewerAgain": "Снова",
+        "reviewerHard": "Трудно",
+        "reviewerGood": "Хорошо",
+        "reviewerEasy": "Легко",
+        "reviewerTimeboxTitle": "Достигнут лимит учебного блока",
+        "reviewerTimeboxContinue": "Продолжить",
+        "reviewerRecordVoice": "Записать",
+        "reviewerStopVoiceRecording": "Стоп",
+        "reviewerReplayVoice": "Играть",
+        "reviewerVoicePermissionDenied": "Не удалось получить разрешение на запись звука",
+        "tryAgain": "Попробовать снова",
+        "reviewerBack": "Назад"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ru/01-core.xml",
+          "sha256": "9622a8c4629a32d826404829c444717842e487b41283a614c1abc197341f6f30"
+        },
+        "02-strings.xml": {
+          "path": "values-ru/02-strings.xml",
+          "sha256": "a629e5c8aa901e5a964ebe53dd39f6a7eaa92dfeac29e83bb5422429a1b7345c"
+        },
+        "03-dialogs.xml": {
+          "path": "values-ru/03-dialogs.xml",
+          "sha256": "44cb21de19bc09ade3aa3ce019c3d8d046c13f36e6f6e71a53c6e929f3473503"
+        }
+      }
+    },
+    {
+      "locale": "sat",
+      "arb": "app_sat.arb",
+      "sourceQualifier": "values-sat",
+      "values": {
+        "reviewerTitle": "ᱯᱟᱲᱦᱟᱣ",
+        "reviewerShowAnswer": "ᱛᱮᱞᱟ ᱫᱮᱠᱷᱟᱣᱢᱮ",
+        "reviewerAgain": "ᱟᱨᱦᱚᱸ",
+        "reviewerHard": "ᱠᱚᱰᱟ",
+        "reviewerGood": "ᱵᱮᱥ",
+        "reviewerEasy": "ᱥᱚᱦᱚᱡ",
+        "reviewerTimeboxTitle": "ᱚᱠᱛᱚᱵᱚᱠᱥᱟ ᱥᱮᱴᱮᱨᱟ ᱠᱟᱱᱟ",
+        "reviewerTimeboxContinue": "ᱞᱮᱛᱟᱲ",
+        "reviewerRecordVoice": "ᱨᱮᱠᱳᱨᱰ",
+        "reviewerStopVoiceRecording": "ᱛᱷᱟᱯᱚᱱ",
+        "reviewerReplayVoice": "ᱯᱞᱮ",
+        "reviewerVoicePermissionDenied": "ᱟᱧᱡᱚᱢ ᱨᱮᱠᱚᱰᱤᱝ ᱪᱷᱟᱰ ᱵᱟᱰ",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-sat/01-core.xml",
+          "sha256": "6d3486547a78ef96dd16d013a467d1b0d00b72b2628750525657bbf0fdc4c0b1"
+        },
+        "02-strings.xml": {
+          "path": "values-sat/02-strings.xml",
+          "sha256": "946c7ef9913561c686ccbc1cfb37614ccebc9fc09992a583600be88205bedd80"
+        },
+        "03-dialogs.xml": {
+          "path": "values-sat/03-dialogs.xml",
+          "sha256": "64c7f3bc004d5cfdee16288549a96d3a8d8b672a007974e137c9472ec002621c"
+        }
+      }
+    },
+    {
+      "locale": "sc",
+      "arb": "app_sc.arb",
+      "sourceQualifier": "values-sc",
+      "values": {
+        "reviewerTitle": "Istùdia",
+        "reviewerShowAnswer": "Ammustra sa risposta",
+        "reviewerAgain": "Torra",
+        "reviewerHard": "Difìtzile",
+        "reviewerGood": "Bonu",
+        "reviewerEasy": "Fàtzile",
+        "reviewerTimeboxTitle": "Lìmite de tempus barigadu",
+        "reviewerTimeboxContinue": "Sighi",
+        "reviewerRecordVoice": "Registra",
+        "reviewerStopVoiceRecording": "Firma",
+        "reviewerReplayVoice": "Riprodui",
+        "reviewerVoicePermissionDenied": "Permissu de registratzione àudio negadu",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-sc/01-core.xml",
+          "sha256": "eca7cb02136a96f240987f373ffda88e6db7d500c659e681f5566edfe45477a9"
+        },
+        "02-strings.xml": {
+          "path": "values-sc/02-strings.xml",
+          "sha256": "22942abdae509ee31a8217a1866bcfe2a0f814ab3f39408f8dadce697fae1c2c"
+        },
+        "03-dialogs.xml": {
+          "path": "values-sc/03-dialogs.xml",
+          "sha256": "2773bb2fe23f614fd1383faa7157a951f7db5b6959df38e24ae4d9938b32040b"
+        }
+      }
+    },
+    {
+      "locale": "sk",
+      "arb": "app_sk.arb",
+      "sourceQualifier": "values-sk",
+      "values": {
+        "reviewerTitle": "Študovať teraz",
+        "reviewerShowAnswer": "Zobraziť odpoveď",
+        "reviewerAgain": "Znovu",
+        "reviewerHard": "Ťažké",
+        "reviewerGood": "Dobré",
+        "reviewerEasy": "Ľahké",
+        "reviewerTimeboxTitle": "Dosiahol sa limit pre časový box",
+        "reviewerTimeboxContinue": "Pokračovať",
+        "reviewerRecordVoice": "Nahrávať",
+        "reviewerStopVoiceRecording": "Zastaviť",
+        "reviewerReplayVoice": "Prehrať",
+        "reviewerVoicePermissionDenied": "Povolenie pre audio nahrávanie bolo zamietnuté",
+        "tryAgain": "Try again",
+        "reviewerBack": "Späť"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-sk/01-core.xml",
+          "sha256": "22c6d1c1b285454c36bd7a9d9ef3886097a532f1945905622fb5774870059a16"
+        },
+        "02-strings.xml": {
+          "path": "values-sk/02-strings.xml",
+          "sha256": "1800b883cd1973fe8db725de5edd92209ea0f8ace7f0ef425ad9f43dd6b3fe71"
+        },
+        "03-dialogs.xml": {
+          "path": "values-sk/03-dialogs.xml",
+          "sha256": "304e15424d5708b732430cd033f06eeae37fb9f8006b0c5a2f098feeea875c3f"
+        }
+      }
+    },
+    {
+      "locale": "sl",
+      "arb": "app_sl.arb",
+      "sourceQualifier": "values-sl",
+      "values": {
+        "reviewerTitle": "Preuči",
+        "reviewerShowAnswer": "Prikaži odgovor",
+        "reviewerAgain": "Ponovno",
+        "reviewerHard": "Težko",
+        "reviewerGood": "Dobro",
+        "reviewerEasy": "Lahko",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Nadaljuj",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-sl/01-core.xml",
+          "sha256": "f9b93eeece056142bca242dfa3ae0e0ea8a3970d2516293a0cf719a700854f1c"
+        },
+        "02-strings.xml": {
+          "path": "values-sl/02-strings.xml",
+          "sha256": "c99a5eafc2eb80126cc3a39a502488e387e14b0f146a6107fcccd01f925049a9"
+        },
+        "03-dialogs.xml": {
+          "path": "values-sl/03-dialogs.xml",
+          "sha256": "2e9f53114a46ddb140c1a32d4d27e4e95594dac08d5c4fc67c3fc9a0c9734f2e"
+        }
+      }
+    },
+    {
+      "locale": "sq",
+      "arb": "app_sq.arb",
+      "sourceQualifier": "values-sq",
+      "values": {
+        "reviewerTitle": "Mësim",
+        "reviewerShowAnswer": "Trego përgjigjen",
+        "reviewerAgain": "Përsëri",
+        "reviewerHard": "Vështirë",
+        "reviewerGood": "Mirë",
+        "reviewerEasy": "Lehtë",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Vazhdo",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Leja për regjistrim audio u refuzua",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-sq/01-core.xml",
+          "sha256": "60a80439a3ee5660daa353ef08715e1a12c7eb506a31876515c7f515a4cc7352"
+        },
+        "02-strings.xml": {
+          "path": "values-sq/02-strings.xml",
+          "sha256": "852eebe3c16fb9eeb27962d33a9cadf99a51063fee2b0435d9f53ab49a358921"
+        },
+        "03-dialogs.xml": {
+          "path": "values-sq/03-dialogs.xml",
+          "sha256": "1333127d70c5b376e6c800b323673a35bf30333f831ae9c46c803ac109166ede"
+        }
+      }
+    },
+    {
+      "locale": "sr",
+      "arb": "app_sr.arb",
+      "sourceQualifier": "values-sr",
+      "values": {
+        "reviewerTitle": "Започни учење",
+        "reviewerShowAnswer": "Прикажи одговор",
+        "reviewerAgain": "Поново",
+        "reviewerHard": "Тешко",
+        "reviewerGood": "Добро",
+        "reviewerEasy": "Лако",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Настави",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-sr/01-core.xml",
+          "sha256": "f63ca0a85407902f900395895173ba131646dc2398372431613788d278d8e64e"
+        },
+        "02-strings.xml": {
+          "path": "values-sr/02-strings.xml",
+          "sha256": "bc730c4a6483434313c91221469a474f6bd7c461347c15b8a15f0da1fdb3135a"
+        },
+        "03-dialogs.xml": {
+          "path": "values-sr/03-dialogs.xml",
+          "sha256": "f66cf43d9b9b434719f6766d3b659e6d840fdd3517a2b0e1d9a37b4722c096d5"
+        }
+      }
+    },
+    {
+      "locale": "sv",
+      "arb": "app_sv.arb",
+      "sourceQualifier": "values-sv",
+      "values": {
+        "reviewerTitle": "Plugga nu",
+        "reviewerShowAnswer": "Visa svar",
+        "reviewerAgain": "Igen",
+        "reviewerHard": "Svår",
+        "reviewerGood": "Bra",
+        "reviewerEasy": "Lätt",
+        "reviewerTimeboxTitle": "Tidsruta har uppnåtts",
+        "reviewerTimeboxContinue": "Fortsätt",
+        "reviewerRecordVoice": "Spela in",
+        "reviewerStopVoiceRecording": "Stoppa",
+        "reviewerReplayVoice": "Spela upp",
+        "reviewerVoicePermissionDenied": "Behörighet för ljudinspelning nekad",
+        "tryAgain": "Try again",
+        "reviewerBack": "Tillbaka"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-sv/01-core.xml",
+          "sha256": "e5992c13381819ae4defa11a428b888991933be393c2b4dc52f77489cae539f8"
+        },
+        "02-strings.xml": {
+          "path": "values-sv/02-strings.xml",
+          "sha256": "839a35f01a9a7697d21a3ca1d3d042c76df6fd66cf7d4890162ca5a8d8287632"
+        },
+        "03-dialogs.xml": {
+          "path": "values-sv/03-dialogs.xml",
+          "sha256": "01479469c612e0c08a78b6c5cfb03da82ff221f0363137b7ca5e3e55f52d2bad"
+        }
+      }
+    },
+    {
+      "locale": "ta",
+      "arb": "app_ta.arb",
+      "sourceQualifier": "values-ta",
+      "values": {
+        "reviewerTitle": "படி",
+        "reviewerShowAnswer": "பதில் காட்டவும்",
+        "reviewerAgain": "மீண்டும்",
+        "reviewerHard": "கடின",
+        "reviewerGood": "நல்ல",
+        "reviewerEasy": "எளிதாக",
+        "reviewerTimeboxTitle": "டைம்பாக்ஸை அடைந்தது",
+        "reviewerTimeboxContinue": "தொடரவும்",
+        "reviewerRecordVoice": "பதிவு",
+        "reviewerStopVoiceRecording": "நிறுத்து",
+        "reviewerReplayVoice": "ஓட்டுக",
+        "reviewerVoicePermissionDenied": "ஆடியோ பதிவு அனுமதி மறுக்கப்பட்டது",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ta/01-core.xml",
+          "sha256": "a0af7ac03625cf5faca2ba0279b5fbaf00b83b1d7c8ad0f146a10a98bbac5392"
+        },
+        "02-strings.xml": {
+          "path": "values-ta/02-strings.xml",
+          "sha256": "b217183aa44a98a482992a6291b273769dd752ae7c853d5871dec8957d34753e"
+        },
+        "03-dialogs.xml": {
+          "path": "values-ta/03-dialogs.xml",
+          "sha256": "5a8f03055d8cd391b5e5a101fddef4713e729b4f6c056b5940d07eeb39625652"
+        }
+      }
+    },
+    {
+      "locale": "te",
+      "arb": "app_te.arb",
+      "sourceQualifier": "values-te",
+      "values": {
+        "reviewerTitle": "చదువు",
+        "reviewerShowAnswer": "సమాధానం చూపించు",
+        "reviewerAgain": "మళ్ళీ",
+        "reviewerHard": "కష్టం",
+        "reviewerGood": "బాగుంది",
+        "reviewerEasy": "సులువు",
+        "reviewerTimeboxTitle": "టైంబాక్స్ వచ్చింది",
+        "reviewerTimeboxContinue": "కొనసాగండి",
+        "reviewerRecordVoice": "దానిని రికార్డ్ చేయండి",
+        "reviewerStopVoiceRecording": "ఆపు దాన్ని",
+        "reviewerReplayVoice": "ఆడండి",
+        "reviewerVoicePermissionDenied": "ఆడియో రికార్డింగ్ అనుమతి నిరాకరించబడింది",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-te/01-core.xml",
+          "sha256": "06c924d01edbc823ea1dd9ac7483e88d225436851181fad45575b942c70fb2cb"
+        },
+        "02-strings.xml": {
+          "path": "values-te/02-strings.xml",
+          "sha256": "247ea0eaab06a7022344b1cc236795f2b418e3be6eacc2af1b649a5f1558bf7e"
+        },
+        "03-dialogs.xml": {
+          "path": "values-te/03-dialogs.xml",
+          "sha256": "f9be0461db4fd9d9d6c10741713fdb8af341f4b8c2bed6b37c40cb59e92ab1e2"
+        }
+      }
+    },
+    {
+      "locale": "th",
+      "arb": "app_th.arb",
+      "sourceQualifier": "values-th",
+      "values": {
+        "reviewerTitle": "เริ่มเรียน",
+        "reviewerShowAnswer": "แสดงคำตอบ",
+        "reviewerAgain": "อีกครั้ง",
+        "reviewerHard": "ยาก",
+        "reviewerGood": "ดี",
+        "reviewerEasy": "ง่าย",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Continue",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-th/01-core.xml",
+          "sha256": "ef6eb5c193626181a175f4d909431b4c249b976943191bcc46f97cc181935c71"
+        },
+        "02-strings.xml": {
+          "path": "values-th/02-strings.xml",
+          "sha256": "b68bbc53e76d9c958c3eaad5a6870e9e7e42ed8c234f345fc289a5d324f18776"
+        },
+        "03-dialogs.xml": {
+          "path": "values-th/03-dialogs.xml",
+          "sha256": "a3198f439b0ab9cd1b76d915139c0ee20342ac0888cc8d7ebfc8baf0943b8edb"
+        }
+      }
+    },
+    {
+      "locale": "ti",
+      "arb": "app_ti.arb",
+      "sourceQualifier": "values-ti",
+      "values": {
+        "reviewerTitle": "መጽናዕቲ",
+        "reviewerShowAnswer": "መልሲ ርአ",
+        "reviewerAgain": "ድገም",
+        "reviewerHard": "ከቢድ",
+        "reviewerGood": "ጽቡቕ",
+        "reviewerEasy": "ቀሊል",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Continue",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ti/01-core.xml",
+          "sha256": "46e7e2814b9b1a2175fcf65618ca89228441d204e7689136b583d28f0ee128a8"
+        },
+        "02-strings.xml": {
+          "path": "values-ti/02-strings.xml",
+          "sha256": "9d94196678ea7e4f5f97e6f02579bf8262798818beffef7f8bbebe2e9846a690"
+        },
+        "03-dialogs.xml": {
+          "path": "values-ti/03-dialogs.xml",
+          "sha256": "d3402e14ae8cd6e73caedaa971876c4ee33f4d9a8db0b8eed695823f9cca8b08"
+        }
+      }
+    },
+    {
+      "locale": "tl",
+      "arb": "app_tl.arb",
+      "sourceQualifier": "values-tgl",
+      "values": {
+        "reviewerTitle": "Pagaralan",
+        "reviewerShowAnswer": "Ipakita ang sagot",
+        "reviewerAgain": "Ulitin",
+        "reviewerHard": "Mahirap",
+        "reviewerGood": "Magaling",
+        "reviewerEasy": "Madali",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Magpatuloy",
+        "reviewerRecordVoice": "Record",
+        "reviewerStopVoiceRecording": "Stop",
+        "reviewerReplayVoice": "Play",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-tgl/01-core.xml",
+          "sha256": "f934239104dded04b6d1c1c54f7124276c3e9d976f85114f50aa85a551bc6c25"
+        },
+        "02-strings.xml": {
+          "path": "values-tgl/02-strings.xml",
+          "sha256": "5c1d6cd8bff0560603389ceabf9a848313d19363a46e4326d0f801752b113d79"
+        },
+        "03-dialogs.xml": {
+          "path": "values-tgl/03-dialogs.xml",
+          "sha256": "deda1568977153d1ce69e4cca8d711e8d1fe0eaecbce2a760525155cd38002f7"
+        }
+      }
+    },
+    {
+      "locale": "tr",
+      "arb": "app_tr.arb",
+      "sourceQualifier": "values-tr",
+      "values": {
+        "reviewerTitle": "Çalışmaya Başla",
+        "reviewerShowAnswer": "Cevabı göster",
+        "reviewerAgain": "Yeniden",
+        "reviewerHard": "Zor",
+        "reviewerGood": "İyi",
+        "reviewerEasy": "Kolay",
+        "reviewerTimeboxTitle": "Zaman sınırına ulaşıldı",
+        "reviewerTimeboxContinue": "Devam Et",
+        "reviewerRecordVoice": "Kayda başla",
+        "reviewerStopVoiceRecording": "Durdur",
+        "reviewerReplayVoice": "Oynat",
+        "reviewerVoicePermissionDenied": "Ses kayıt izni reddedildi",
+        "tryAgain": "Yeniden dene",
+        "reviewerBack": "Önceki"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-tr/01-core.xml",
+          "sha256": "bd693c4126ebb875c0af0c2cfeda6b3d6a8bc5849d6ffb50582f71488061233d"
+        },
+        "02-strings.xml": {
+          "path": "values-tr/02-strings.xml",
+          "sha256": "0ad85c190f65deb1b9a654ae0d9c6eb08d125acc22a8145512c839a814458063"
+        },
+        "03-dialogs.xml": {
+          "path": "values-tr/03-dialogs.xml",
+          "sha256": "495f2f72e6d15ae3089f47865326d1bc05c9ee9a0e7fcd1e3b36c97988821477"
+        }
+      }
+    },
+    {
+      "locale": "tt",
+      "arb": "app_tt.arb",
+      "sourceQualifier": "values-tt",
+      "values": {
+        "reviewerTitle": "Өйрәнергә",
+        "reviewerShowAnswer": "Җәвап күрсәтергә",
+        "reviewerAgain": "Яңадан",
+        "reviewerHard": "Авыр",
+        "reviewerGood": "Яхшы",
+        "reviewerEasy": "Җиңел",
+        "reviewerTimeboxTitle": "Timebox reached",
+        "reviewerTimeboxContinue": "Дәвам итү",
+        "reviewerRecordVoice": "Яздыру",
+        "reviewerStopVoiceRecording": "Туктату",
+        "reviewerReplayVoice": "Уйнату",
+        "reviewerVoicePermissionDenied": "Audio recording permission denied",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-tt/01-core.xml",
+          "sha256": "58215ee9cb6156f9ef8281a755e39f1bd1c2ffa9c8dde6ef10f68ee166935ef6"
+        },
+        "02-strings.xml": {
+          "path": "values-tt/02-strings.xml",
+          "sha256": "f268abfb9a34bf82a8f6dc4c29275378aeb303885874d26d4f0ad4c26c3c60b6"
+        },
+        "03-dialogs.xml": {
+          "path": "values-tt/03-dialogs.xml",
+          "sha256": "19a6c10c3bc52cba819f27a03d66f9f26934bfbc47375b51dec935a59620a25b"
+        }
+      }
+    },
+    {
+      "locale": "ug",
+      "arb": "app_ug.arb",
+      "sourceQualifier": "values-ug",
+      "values": {
+        "reviewerTitle": "ئۆگىنىش",
+        "reviewerShowAnswer": "جاۋابنى كۆرسەت",
+        "reviewerAgain": "تەكرار",
+        "reviewerHard": "تەس",
+        "reviewerGood": "ياخشى",
+        "reviewerEasy": "ئاسان",
+        "reviewerTimeboxTitle": "مۆھلەتكە يەتتى",
+        "reviewerTimeboxContinue": "داۋاملاشتۇر",
+        "reviewerRecordVoice": "خاتىرىلە",
+        "reviewerStopVoiceRecording": "توختا",
+        "reviewerReplayVoice": "قوي",
+        "reviewerVoicePermissionDenied": "ئاۋاز خاتىرىلەش ئىجازىتى رەت قىلىندى",
+        "tryAgain": "قايتا سىنا",
+        "reviewerBack": "قايت"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ug/01-core.xml",
+          "sha256": "1e6b3160f145f813d3300fb6b4839bac1f530e21121eb9abbb23e2403dd9335c"
+        },
+        "02-strings.xml": {
+          "path": "values-ug/02-strings.xml",
+          "sha256": "acbd014781fa42f468161003de8cfa3fc290545b9f5790c0827d5c6c01355018"
+        },
+        "03-dialogs.xml": {
+          "path": "values-ug/03-dialogs.xml",
+          "sha256": "09aa472178971c7bd259553c261c2c4281227ade620863a2042c633d0296c6cc"
+        }
+      }
+    },
+    {
+      "locale": "uk",
+      "arb": "app_uk.arb",
+      "sourceQualifier": "values-uk",
+      "values": {
+        "reviewerTitle": "Вивчати",
+        "reviewerShowAnswer": "Показати відповідь",
+        "reviewerAgain": "Знову",
+        "reviewerHard": "Важко",
+        "reviewerGood": "Добре",
+        "reviewerEasy": "Легко",
+        "reviewerTimeboxTitle": "Досягнуто часу",
+        "reviewerTimeboxContinue": "Продовжити",
+        "reviewerRecordVoice": "Запис",
+        "reviewerStopVoiceRecording": "Зупинити",
+        "reviewerReplayVoice": "Відтворити",
+        "reviewerVoicePermissionDenied": "Відхилено доступ до запису звуку",
+        "tryAgain": "Спробуйте знову",
+        "reviewerBack": "Назад"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-uk/01-core.xml",
+          "sha256": "4b018e784787762dc5930cf08b7594aa370695da2be4a4dd99215614855ffaf8"
+        },
+        "02-strings.xml": {
+          "path": "values-uk/02-strings.xml",
+          "sha256": "1d3c9da4198291f33caf1c7cba262571db4bd0c10d34a2bdcf1a18b51fdb581a"
+        },
+        "03-dialogs.xml": {
+          "path": "values-uk/03-dialogs.xml",
+          "sha256": "92f78c14c498b0fa82d31c0c239b21c3ca5cd690393bda44ced300914971269a"
+        }
+      }
+    },
+    {
+      "locale": "ur",
+      "arb": "app_ur.arb",
+      "sourceQualifier": "values-ur",
+      "values": {
+        "reviewerTitle": "مطالعہ",
+        "reviewerShowAnswer": "جواب دکھائیے",
+        "reviewerAgain": "دوبارہ",
+        "reviewerHard": "مشکل",
+        "reviewerGood": "عمدہ",
+        "reviewerEasy": "آسان",
+        "reviewerTimeboxTitle": "ٹائم باکس پہنچ گیا۔",
+        "reviewerTimeboxContinue": "جاری رکھیں",
+        "reviewerRecordVoice": "ریکارڈ کریں",
+        "reviewerStopVoiceRecording": "بند کریں",
+        "reviewerReplayVoice": "چلائیں",
+        "reviewerVoicePermissionDenied": "آڈیو ریکارڈنگ کی اجازت مسترد کر دی گئی",
+        "tryAgain": "Try again",
+        "reviewerBack": "Back"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ur/01-core.xml",
+          "sha256": "ec706af38aaa6e6f78e8a2e0c21f666f00f45113dbb2d76b851788c8c3275ac9"
+        },
+        "02-strings.xml": {
+          "path": "values-ur/02-strings.xml",
+          "sha256": "03ef87178ca9cd19932cbb4fe865f6bf96ef5e1f022fe364f7ff86768ee29fb7"
+        },
+        "03-dialogs.xml": {
+          "path": "values-ur/03-dialogs.xml",
+          "sha256": "5aa728299c62e0a5d722a55ffb564595667bc49bb6b8692c85fb52d72751c4c1"
+        }
+      }
+    },
+    {
+      "locale": "uz",
+      "arb": "app_uz.arb",
+      "sourceQualifier": "values-uz",
+      "values": {
+        "reviewerTitle": "O\\'rganish",
+        "reviewerShowAnswer": "Javobini koʻrish",
+        "reviewerAgain": "Qaytadan",
+        "reviewerHard": "Qiyin",
+        "reviewerGood": "Yaxshi",
+        "reviewerEasy": "Oson",
+        "reviewerTimeboxTitle": "Oʻrganish muddati tugadi",
+        "reviewerTimeboxContinue": "Davom etish",
+        "reviewerRecordVoice": "Ovoz yozish",
+        "reviewerStopVoiceRecording": "Toʻxtatish",
+        "reviewerReplayVoice": "Ijro etish",
+        "reviewerVoicePermissionDenied": "Audio yozuvga ruxsat olib boʻlmadi",
+        "tryAgain": "Qayta urinib koʻrish",
+        "reviewerBack": "Orqaga"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-uz/01-core.xml",
+          "sha256": "ccc09ebc6e7b3e37ab60465cfe2592e3b512673001ed39a06f02ca9304fb1a1d"
+        },
+        "02-strings.xml": {
+          "path": "values-uz/02-strings.xml",
+          "sha256": "7b0516726809a63777ebe413489cacb1c0f3b34e635f1eaa7164a40ebbe50153"
+        },
+        "03-dialogs.xml": {
+          "path": "values-uz/03-dialogs.xml",
+          "sha256": "2ce622d6c490b10be7d88cac6a35f53041acaa69f273fddba4847261d46e1a26"
+        }
+      }
+    },
+    {
+      "locale": "vi",
+      "arb": "app_vi.arb",
+      "sourceQualifier": "values-vi",
+      "values": {
+        "reviewerTitle": "Bắt đầu học",
+        "reviewerShowAnswer": "Hiện đáp án",
+        "reviewerAgain": "Học lại",
+        "reviewerHard": "Khó",
+        "reviewerGood": "Tốt",
+        "reviewerEasy": "Dễ",
+        "reviewerTimeboxTitle": "Đã đạt đến giới hạn thời gian",
+        "reviewerTimeboxContinue": "Tiếp tục",
+        "reviewerRecordVoice": "Ghi âm",
+        "reviewerStopVoiceRecording": "Dừng",
+        "reviewerReplayVoice": "Phát",
+        "reviewerVoicePermissionDenied": "Quyền ghi âm bị từ chối",
+        "tryAgain": "Thử lại",
+        "reviewerBack": "Trở lại"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-vi/01-core.xml",
+          "sha256": "1b2819983efed649ce9cc679f67a5c3b3322c58effd90391e9a1fd6e0c84b114"
+        },
+        "02-strings.xml": {
+          "path": "values-vi/02-strings.xml",
+          "sha256": "9522d489ad84e7940db885d788a2c3c65c26dab8eb73db95785c16e28a8b0149"
+        },
+        "03-dialogs.xml": {
+          "path": "values-vi/03-dialogs.xml",
+          "sha256": "611456c52d74b392047f21d46860ff8da0223e3c3bec1a4c35bf22907d14b996"
+        }
+      }
+    },
+    {
+      "locale": "zh",
+      "arb": "app_zh.arb",
+      "sourceQualifier": "values-zh",
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "reviewerTitle",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerShowAnswer",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerAgain",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerHard",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerGood",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerEasy",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerTimeboxTitle",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerTimeboxBody",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerTimeboxDuration",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerTimeboxContinue",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerRecordVoice",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerStopVoiceRecording",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerReplayVoice",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerVoicePermissionDenied",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "tryAgain",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        },
+        {
+          "key": "reviewerBack",
+          "reason": "no exact AnkiDroid locale resource directory; English source resource used"
+        }
+      ],
+      "sourceFiles": {}
+    },
+    {
+      "locale": "zh_CN",
+      "arb": "app_zh_CN.arb",
+      "sourceQualifier": "values-zh-rCN",
+      "values": {
+        "reviewerTitle": "开始学习",
+        "reviewerShowAnswer": "显示答案",
+        "reviewerAgain": "重来",
+        "reviewerHard": "困难",
+        "reviewerGood": "良好",
+        "reviewerEasy": "简单",
+        "reviewerTimeboxTitle": "已到达指定时间",
+        "reviewerTimeboxContinue": "继续",
+        "reviewerRecordVoice": "录制",
+        "reviewerStopVoiceRecording": "停止",
+        "reviewerReplayVoice": "播放",
+        "reviewerVoicePermissionDenied": "录音权限被拒绝",
+        "tryAgain": "请重试",
+        "reviewerBack": "返回"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-zh-rCN/01-core.xml",
+          "sha256": "7cdc6dbc23c51ff60923ce6819ee8c5beb83f195a6ef4da7e333d7ca98fed5b7"
+        },
+        "02-strings.xml": {
+          "path": "values-zh-rCN/02-strings.xml",
+          "sha256": "714dbfb6ced4359facc8c0653e8a23292b4e8c26362e13dc9cc431ad39eab696"
+        },
+        "03-dialogs.xml": {
+          "path": "values-zh-rCN/03-dialogs.xml",
+          "sha256": "9dc604f6e384b85babc7c72ae17a2210f86c42700d7b8352924c726d9c4b3b2a"
+        }
+      }
+    },
+    {
+      "locale": "zh_TW",
+      "arb": "app_zh_TW.arb",
+      "sourceQualifier": "values-zh-rTW",
+      "values": {
+        "reviewerTitle": "開始學習",
+        "reviewerShowAnswer": "顯示答案",
+        "reviewerAgain": "再次",
+        "reviewerHard": "難",
+        "reviewerGood": "還行",
+        "reviewerEasy": "簡單",
+        "reviewerTimeboxTitle": "達到計時器限制！",
+        "reviewerTimeboxContinue": "繼續",
+        "reviewerRecordVoice": "錄製",
+        "reviewerStopVoiceRecording": "停止",
+        "reviewerReplayVoice": "播放",
+        "reviewerVoicePermissionDenied": "音訊錄製權限被拒絕",
+        "tryAgain": "Try again",
+        "reviewerBack": "上一個"
+      },
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-zh-rTW/01-core.xml",
+          "sha256": "a98646fb21ee7ea698e1fbeb5a333680941652dd14ee9cdbd57d56315d2adeb6"
+        },
+        "02-strings.xml": {
+          "path": "values-zh-rTW/02-strings.xml",
+          "sha256": "ced2546b51caeb151e467b3eacd316b1f0a5326aa04c8f359ddf53db16986659"
+        },
+        "03-dialogs.xml": {
+          "path": "values-zh-rTW/03-dialogs.xml",
+          "sha256": "e13d149c98505a9b031ba6c298d1a4c52ca7d8dffc782fcf2a037faeb7df6c05"
+        }
+      }
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 {
   "@@locale": "sq",
+  "tryAgain": "Try again",
+  "reviewerBack": "Back",
   "cardTemplateEditorTitle": "Llojet e kartave",
   "createFilteredDeck": "Krijo kuvertë të filtruar",
   "createSubdeck": "Krijoni nëndeck",

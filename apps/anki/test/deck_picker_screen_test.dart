@@ -141,6 +141,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byTooltip('Adicionar'), findsOneWidget);
+    await tester.tap(find.byTooltip('More actions for Deck 1'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Criar sub-baralho'), findsOneWidget);
   });
 
   testWidgets('Deck Picker works when source locale has no Material strings', (

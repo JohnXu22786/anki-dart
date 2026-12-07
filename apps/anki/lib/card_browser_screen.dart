@@ -1414,6 +1414,16 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
       return;
     }
     final editorController = controller as CardBrowserNoteEditorController;
+    try {
+      // Ask the active collection controller to resolve the row before
+      // presenting the editor. This keeps stale rows and closed collections
+      // on the browser error path instead of opening an unusable editor.
+      await controller.edit(rowId);
+    } catch (error) {
+      if (mounted) _showActionError(error);
+      return;
+    }
+    if (!mounted) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => NoteEditorScreen(

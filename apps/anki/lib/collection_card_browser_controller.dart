@@ -1096,8 +1096,13 @@ final class CollectionCardBrowserController
   }
 
   @override
-  Future<void> edit(BrowserRowId rowId) =>
-      Future.error(UnsupportedError('The Note Editor is not implemented.'));
+  Future<void> edit(BrowserRowId rowId) async {
+    // The shared Card Browser screen owns Flutter navigation and opens
+    // NoteEditorScreen through CardBrowserNoteEditorController. Keep this
+    // controller action safe for direct callers by resolving the selected row
+    // against the active collection instead of exposing a stale placeholder.
+    await resolveNoteIdForRow(rowId);
+  }
 
   @override
   Future<Int64> resolveNoteIdForRow(BrowserRowId rowId) async {

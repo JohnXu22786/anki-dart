@@ -5,6 +5,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:anki_app/core_backend_transport_native.dart';
@@ -36,6 +37,35 @@ void main() {
           mediaFolderPath: '${secondPath.path}/media',
           mediaDbPath: '${secondPath.path}/media.db',
         );
+
+        var queryCompleted = false;
+        var eventLoopRespondedBeforeQuery = false;
+        final eventLoopTick = Completer<void>();
+        Timer(const Duration(milliseconds: 1), () {
+          eventLoopRespondedBeforeQuery = !queryCompleted;
+          eventLoopTick.complete();
+        });
+        final slowQuery = first.runDbCommand(
+          Uint8List.fromList(
+            utf8.encode(
+              '{"kind":"query","sql":"with recursive seq(n) as (select 1 union all select n + 1 from seq where n < 10000000) select sum(n) from seq","args":[],"first_row_only":true}',
+            ),
+          ),
+        );
+        slowQuery.then((_) => queryCompleted = true);
+        await eventLoopTick.future;
+        expect(eventLoopRespondedBeforeQuery, isTrue);
+        await expectLater(
+          first.runServiceMethod(
+            0xffffffff,
+            0,
+            Uint8List(0),
+            allowConcurrent: true,
+          ),
+          throwsA(isA<CoreBackendException>()),
+        );
+        expect(queryCompleted, isFalse);
+        await slowQuery;
 
         final before = await _countTags(first);
         final mutableQuery = Uint8List.fromList(

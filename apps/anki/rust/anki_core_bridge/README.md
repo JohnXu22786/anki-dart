@@ -8,7 +8,10 @@ generated service and DB commands remain Core's encoded `BackendError`; ABI
 argument and panic failures have a separate nonzero status.
 Service and method IDs are the indexes generated from Core's descriptor set.
 Callers can invoke Core's `LatestProgress` and `SetWantsAbort` methods through
-the same byte API to poll or abort work where Core exposes them.
+the same byte API to poll or abort work where Core exposes them. Native calls
+run on worker isolates so synchronous Core work does not block the app isolate.
+Pass `allowConcurrent: true` for those progress and abort methods so they can
+be dispatched while another backend call is running.
 
 The dependency is the official Anki repository at
 `e64c6b1aee3e8d668fb8bbe084beada8e070d985`. `Cargo.lock` was initialized from

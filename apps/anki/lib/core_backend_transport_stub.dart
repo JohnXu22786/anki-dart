@@ -7,11 +7,16 @@ import 'dart:typed_data';
 
 /// Transport to the pinned Anki Core runtime.
 abstract interface class CoreBackendTransport {
+  /// Runs a protobuf service call on a worker isolate.
+  ///
+  /// Set [allowConcurrent] for Core progress or abort calls that must be
+  /// dispatched while another backend operation is running.
   Future<Uint8List> runServiceMethod(
     int serviceId,
     int methodId,
-    Uint8List protobufRequest,
-  );
+    Uint8List protobufRequest, {
+    bool allowConcurrent = false,
+  });
 
   Future<Uint8List> runDbCommand(Uint8List jsonRequest);
 

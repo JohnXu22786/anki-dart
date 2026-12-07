@@ -4,8 +4,9 @@
  */
 
 import 'dart:ffi';
-import 'dart:io';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
@@ -98,26 +99,15 @@ typedef _FreeBytesDart = void Function(Pointer<Uint8>, int);
 typedef _DropNative = Void Function(Pointer<Void>);
 typedef _DropDart = void Function(Pointer<Void>);
 
-/// Owns one Anki Core Backend and serializes access to its collection.
+/// Owns one Anki Core Backend and runs its blocking calls off the caller's
+/// isolate. Calls are serialized except explicitly concurrent control calls.
 final class NativeCoreBackendTransport implements CoreBackendTransport {
-  NativeCoreBackendTransport._(
-    this._backend,
-    this._runService,
-    this._runDb,
-    this._openCollection,
-    this._closeCollection,
-    this._freeBytes,
-    this._drop,
-  );
+  NativeCoreBackendTransport._(this._backendAddress, this._libraryName);
 
-  final Pointer<Void> _backend;
-  final _ServiceDart _runService;
-  final _DbDart _runDb;
-  final _OpenCollectionDart _openCollection;
-  final _CloseCollectionDart _closeCollection;
-  final _FreeBytesDart _freeBytes;
-  final _DropDart _drop;
+  final int _backendAddress;
+  final String _libraryName;
   Future<void> _tail = Future<void>.value();
+  final Set<Future<void>> _concurrentCalls = {};
   bool _closed = false;
   bool _closing = false;
   bool _collectionOpen = false;
@@ -126,102 +116,58 @@ final class NativeCoreBackendTransport implements CoreBackendTransport {
   static Future<NativeCoreBackendTransport> open({
     required Uint8List initRequest,
   }) async {
-    final library = _openLibrary();
-    final create = library.lookupFunction<_CreateNative, _CreateDart>(
-      'anki_core_backend_create',
+    final libraryName = _libraryNameForPlatform();
+    final result = await Isolate.run(
+      () => _createBackend(libraryName, Uint8List.fromList(initRequest)),
     );
-    final runService = library.lookupFunction<_ServiceNative, _ServiceDart>(
-      'anki_core_run_service_method',
-    );
-    final runDb = library.lookupFunction<_DbNative, _DbDart>(
-      'anki_core_run_db_command',
-    );
-    final openCollection = library
-        .lookupFunction<_OpenCollectionNative, _OpenCollectionDart>(
-          'anki_core_backend_open_collection',
-        );
-    final closeCollection = library
-        .lookupFunction<_CloseCollectionNative, _CloseCollectionDart>(
-          'anki_core_backend_close_collection',
-        );
-    final freeBytes = library.lookupFunction<_FreeBytesNative, _FreeBytesDart>(
-      'anki_core_bytes_free',
-    );
-    final drop = library.lookupFunction<_DropNative, _DropDart>(
-      'anki_core_backend_drop',
-    );
-    final input = _copyToNative(initRequest);
-    final backendOut = calloc<Pointer<Void>>();
-    final errorOut = calloc<Pointer<Uint8>>();
-    final errorLength = calloc<IntPtr>();
-    try {
-      final status = create(
-        input,
-        initRequest.length,
-        backendOut,
-        errorOut,
-        errorLength,
-      );
-      if (status != 0) {
-        final bytes = _copyFromNative(errorOut.value, errorLength.value);
-        if (errorOut.value != nullptr) {
-          freeBytes(errorOut.value, errorLength.value);
-        }
-        throw CoreBackendException(status, bytes);
-      }
-      return NativeCoreBackendTransport._(
-        backendOut.value,
-        runService,
-        runDb,
-        openCollection,
-        closeCollection,
-        freeBytes,
-        drop,
-      );
-    } finally {
-      calloc.free(input);
-      calloc.free(backendOut);
-      calloc.free(errorOut);
-      calloc.free(errorLength);
-    }
+    final (status, backendAddress, bytes) = result;
+    if (status != 0) throw CoreBackendException(status, bytes);
+    return NativeCoreBackendTransport._(backendAddress, libraryName);
   }
 
   @override
   Future<Uint8List> runServiceMethod(
     int serviceId,
     int methodId,
-    Uint8List protobufRequest,
-  ) {
+    Uint8List protobufRequest, {
+    bool allowConcurrent = false,
+  }) {
     final request = Uint8List.fromList(protobufRequest);
-    return _serialize(
-      () => _invoke(request, (input, out, length) {
-        if (serviceId < 0 || serviceId > 0xffffffff) {
-          throw RangeError.range(serviceId, 0, 0xffffffff, 'serviceId');
-        }
-        if (methodId < 0 || methodId > 0xffffffff) {
-          throw RangeError.range(methodId, 0, 0xffffffff, 'methodId');
-        }
-        return _runService(
-          _backend,
-          serviceId,
-          methodId,
-          input,
-          request.length,
-          out,
-          length,
-        );
-      }),
-    );
+    Future<Uint8List> operation() async {
+      if (serviceId < 0 || serviceId > 0xffffffff) {
+        throw RangeError.range(serviceId, 0, 0xffffffff, 'serviceId');
+      }
+      if (methodId < 0 || methodId > 0xffffffff) {
+        throw RangeError.range(methodId, 0, 0xffffffff, 'methodId');
+      }
+      final (status, bytes) = await _runServiceMethodInIsolate(
+        _libraryName,
+        _backendAddress,
+        serviceId,
+        methodId,
+        request,
+      );
+      if (status != 0) throw CoreBackendException(status, bytes);
+      return bytes;
+    }
+
+    return allowConcurrent
+        ? _runConcurrently(operation)
+        : _serialize(operation);
   }
 
   @override
   Future<Uint8List> runDbCommand(Uint8List jsonRequest) {
     final request = Uint8List.fromList(jsonRequest);
-    return _serialize(
-      () => _invoke(request, (input, out, length) {
-        return _runDb(_backend, input, request.length, out, length);
-      }),
-    );
+    return _serialize(() async {
+      final (status, bytes) = await _runDbCommandInIsolate(
+        _libraryName,
+        _backendAddress,
+        request,
+      );
+      if (status != 0) throw CoreBackendException(status, bytes);
+      return bytes;
+    });
   }
 
   @override
@@ -233,54 +179,26 @@ final class NativeCoreBackendTransport implements CoreBackendTransport {
     if (_collectionOpen) {
       throw StateError('Anki Core already has an open collection.');
     }
-    final collectionBytes = utf8.encode(collectionPath);
-    final mediaBytes = utf8.encode(mediaFolderPath);
-    final mediaDbBytes = utf8.encode(mediaDbPath);
-    final collection = _copyToNative(Uint8List.fromList(collectionBytes));
-    final media = _copyToNative(Uint8List.fromList(mediaBytes));
-    final mediaDb = _copyToNative(Uint8List.fromList(mediaDbBytes));
-    final output = calloc<Pointer<Uint8>>();
-    final outputLength = calloc<IntPtr>();
-    try {
-      final status = _openCollection(
-        _backend,
-        collection,
-        collectionBytes.length,
-        media,
-        mediaBytes.length,
-        mediaDb,
-        mediaDbBytes.length,
-        output,
-        outputLength,
-      );
-      final error = _copyFromNative(output.value, outputLength.value);
-      if (status != 0) throw CoreBackendException(status, error);
-      _collectionOpen = true;
-    } finally {
-      if (output.value != nullptr) _freeBytes(output.value, outputLength.value);
-      calloc.free(collection);
-      calloc.free(media);
-      calloc.free(mediaDb);
-      calloc.free(output);
-      calloc.free(outputLength);
-    }
+    final (status, bytes) = await _openCoreCollectionInIsolate(
+      _libraryName,
+      _backendAddress,
+      collectionPath,
+      mediaFolderPath,
+      mediaDbPath,
+    );
+    if (status != 0) throw CoreBackendException(status, bytes);
+    _collectionOpen = true;
   });
 
   @override
   Future<void> closeCollection() => _serialize(() async {
     if (!_collectionOpen) return;
-    final output = calloc<Pointer<Uint8>>();
-    final outputLength = calloc<IntPtr>();
-    try {
-      final status = _closeCollection(_backend, output, outputLength);
-      final error = _copyFromNative(output.value, outputLength.value);
-      if (status != 0) throw CoreBackendException(status, error);
-      _collectionOpen = false;
-    } finally {
-      if (output.value != nullptr) _freeBytes(output.value, outputLength.value);
-      calloc.free(output);
-      calloc.free(outputLength);
-    }
+    final (status, bytes) = await _closeCoreCollectionInIsolate(
+      _libraryName,
+      _backendAddress,
+    );
+    if (status != 0) throw CoreBackendException(status, bytes);
+    _collectionOpen = false;
   });
 
   Future<T> _serialize<T>(Future<T> Function() operation) {
@@ -295,24 +213,18 @@ final class NativeCoreBackendTransport implements CoreBackendTransport {
     return result;
   }
 
-  Future<Uint8List> _invoke(
-    Uint8List request,
-    int Function(Pointer<Uint8>, Pointer<Pointer<Uint8>>, Pointer<IntPtr>) call,
-  ) async {
-    final input = _copyToNative(request);
-    final output = calloc<Pointer<Uint8>>();
-    final outputLength = calloc<IntPtr>();
-    try {
-      final status = call(input, output, outputLength);
-      final bytes = _copyFromNative(output.value, outputLength.value);
-      if (status != 0) throw CoreBackendException(status, bytes);
-      return bytes;
-    } finally {
-      if (output.value != nullptr) _freeBytes(output.value, outputLength.value);
-      calloc.free(input);
-      calloc.free(output);
-      calloc.free(outputLength);
+  Future<T> _runConcurrently<T>(Future<T> Function() operation) {
+    if (_closed || _closing) {
+      return Future<T>.error(StateError('Anki Core backend is closed.'));
     }
+    final result = operation();
+    final settled = result.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    _concurrentCalls.add(settled);
+    settled.then((_) => _concurrentCalls.remove(settled));
+    return result;
   }
 
   @override
@@ -321,11 +233,15 @@ final class NativeCoreBackendTransport implements CoreBackendTransport {
     if (pendingClose != null) return pendingClose;
     if (_closed) return Future<void>.value();
     _closing = true;
-    final closeFuture = _tail.then((_) {
-      _drop(_backend);
+    final closeFuture = () async {
+      await _tail;
+      while (_concurrentCalls.isNotEmpty) {
+        await Future.wait(_concurrentCalls.toList());
+      }
+      await _dropBackendInIsolate(_libraryName, _backendAddress);
       _collectionOpen = false;
       _closed = true;
-    });
+    }();
     _tail = closeFuture.then<void>(
       (_) {},
       onError: (Object _, StackTrace _) {},
@@ -335,22 +251,239 @@ final class NativeCoreBackendTransport implements CoreBackendTransport {
   }
 }
 
+String _libraryNameForPlatform() {
+  final override = Platform.environment['ANKI_CORE_BRIDGE_LIBRARY'];
+  if (override != null && override.isNotEmpty) return override;
+  if (Platform.isIOS) return '';
+  if (Platform.isAndroid || Platform.isLinux) return 'libanki_core_bridge.so';
+  if (Platform.isMacOS) return 'libanki_core_bridge.dylib';
+  if (Platform.isWindows) return 'anki_core_bridge.dll';
+  throw UnsupportedError('Anki Core host is unsupported on this platform.');
+}
+
+DynamicLibrary _openLibrary(String name) =>
+    name.isEmpty ? DynamicLibrary.process() : DynamicLibrary.open(name);
+
+(int, int, Uint8List) _createBackend(String name, Uint8List initRequest) {
+  final library = _openLibrary(name);
+  final create = library.lookupFunction<_CreateNative, _CreateDart>(
+    'anki_core_backend_create',
+  );
+  final freeBytes = library.lookupFunction<_FreeBytesNative, _FreeBytesDart>(
+    'anki_core_bytes_free',
+  );
+  final input = _copyToNative(initRequest);
+  final backendOut = calloc<Pointer<Void>>();
+  final errorOut = calloc<Pointer<Uint8>>();
+  final errorLength = calloc<IntPtr>();
+  try {
+    final status = create(
+      input,
+      initRequest.length,
+      backendOut,
+      errorOut,
+      errorLength,
+    );
+    final bytes = _copyFromNative(errorOut.value, errorLength.value);
+    if (errorOut.value != nullptr) freeBytes(errorOut.value, errorLength.value);
+    return (status, backendOut.value.address, bytes);
+  } finally {
+    calloc.free(input);
+    calloc.free(backendOut);
+    calloc.free(errorOut);
+    calloc.free(errorLength);
+  }
+}
+
+Future<(int, Uint8List)> _runServiceMethodInIsolate(
+  String name,
+  int backendAddress,
+  int serviceId,
+  int methodId,
+  Uint8List request,
+) => Isolate.run(
+  () => _runServiceMethod(name, backendAddress, serviceId, methodId, request),
+);
+
+(int, Uint8List) _runServiceMethod(
+  String name,
+  int backendAddress,
+  int serviceId,
+  int methodId,
+  Uint8List request,
+) {
+  final library = _openLibrary(name);
+  final run = library.lookupFunction<_ServiceNative, _ServiceDart>(
+    'anki_core_run_service_method',
+  );
+  return _runBytesCall(library, request, (input, output, length) {
+    return run(
+      Pointer<Void>.fromAddress(backendAddress),
+      serviceId,
+      methodId,
+      input,
+      request.length,
+      output,
+      length,
+    );
+  });
+}
+
+Future<(int, Uint8List)> _runDbCommandInIsolate(
+  String name,
+  int backendAddress,
+  Uint8List request,
+) => Isolate.run(() => _runDbCommand(name, backendAddress, request));
+
+(int, Uint8List) _runDbCommand(
+  String name,
+  int backendAddress,
+  Uint8List request,
+) {
+  final library = _openLibrary(name);
+  final run = library.lookupFunction<_DbNative, _DbDart>(
+    'anki_core_run_db_command',
+  );
+  return _runBytesCall(library, request, (input, output, length) {
+    return run(
+      Pointer<Void>.fromAddress(backendAddress),
+      input,
+      request.length,
+      output,
+      length,
+    );
+  });
+}
+
+(int, Uint8List) _runBytesCall(
+  DynamicLibrary library,
+  Uint8List request,
+  int Function(Pointer<Uint8>, Pointer<Pointer<Uint8>>, Pointer<IntPtr>) call,
+) {
+  final freeBytes = library.lookupFunction<_FreeBytesNative, _FreeBytesDart>(
+    'anki_core_bytes_free',
+  );
+  final input = _copyToNative(request);
+  final output = calloc<Pointer<Uint8>>();
+  final outputLength = calloc<IntPtr>();
+  try {
+    final status = call(input, output, outputLength);
+    final bytes = _copyFromNative(output.value, outputLength.value);
+    if (output.value != nullptr) freeBytes(output.value, outputLength.value);
+    return (status, bytes);
+  } finally {
+    calloc.free(input);
+    calloc.free(output);
+    calloc.free(outputLength);
+  }
+}
+
+Future<(int, Uint8List)> _openCoreCollectionInIsolate(
+  String name,
+  int backendAddress,
+  String collectionPath,
+  String mediaFolderPath,
+  String mediaDbPath,
+) => Isolate.run(
+  () => _openCoreCollection(
+    name,
+    backendAddress,
+    collectionPath,
+    mediaFolderPath,
+    mediaDbPath,
+  ),
+);
+
+(int, Uint8List) _openCoreCollection(
+  String name,
+  int backendAddress,
+  String collectionPath,
+  String mediaFolderPath,
+  String mediaDbPath,
+) {
+  final library = _openLibrary(name);
+  final open = library
+      .lookupFunction<_OpenCollectionNative, _OpenCollectionDart>(
+        'anki_core_backend_open_collection',
+      );
+  final freeBytes = library.lookupFunction<_FreeBytesNative, _FreeBytesDart>(
+    'anki_core_bytes_free',
+  );
+  final collectionBytes = utf8.encode(collectionPath);
+  final mediaBytes = utf8.encode(mediaFolderPath);
+  final mediaDbBytes = utf8.encode(mediaDbPath);
+  final collection = _copyToNative(Uint8List.fromList(collectionBytes));
+  final media = _copyToNative(Uint8List.fromList(mediaBytes));
+  final mediaDb = _copyToNative(Uint8List.fromList(mediaDbBytes));
+  final output = calloc<Pointer<Uint8>>();
+  final outputLength = calloc<IntPtr>();
+  try {
+    final status = open(
+      Pointer<Void>.fromAddress(backendAddress),
+      collection,
+      collectionBytes.length,
+      media,
+      mediaBytes.length,
+      mediaDb,
+      mediaDbBytes.length,
+      output,
+      outputLength,
+    );
+    final bytes = _copyFromNative(output.value, outputLength.value);
+    if (output.value != nullptr) freeBytes(output.value, outputLength.value);
+    return (status, bytes);
+  } finally {
+    calloc.free(collection);
+    calloc.free(media);
+    calloc.free(mediaDb);
+    calloc.free(output);
+    calloc.free(outputLength);
+  }
+}
+
+Future<(int, Uint8List)> _closeCoreCollectionInIsolate(
+  String name,
+  int backendAddress,
+) => Isolate.run(() => _closeCoreCollection(name, backendAddress));
+
+(int, Uint8List) _closeCoreCollection(String name, int backendAddress) {
+  final library = _openLibrary(name);
+  final close = library
+      .lookupFunction<_CloseCollectionNative, _CloseCollectionDart>(
+        'anki_core_backend_close_collection',
+      );
+  final freeBytes = library.lookupFunction<_FreeBytesNative, _FreeBytesDart>(
+    'anki_core_bytes_free',
+  );
+  final output = calloc<Pointer<Uint8>>();
+  final outputLength = calloc<IntPtr>();
+  try {
+    final status = close(
+      Pointer<Void>.fromAddress(backendAddress),
+      output,
+      outputLength,
+    );
+    final bytes = _copyFromNative(output.value, outputLength.value);
+    if (output.value != nullptr) freeBytes(output.value, outputLength.value);
+    return (status, bytes);
+  } finally {
+    calloc.free(output);
+    calloc.free(outputLength);
+  }
+}
+
+void _dropBackend(String name, int backendAddress) {
+  final drop = _openLibrary(name)
+      .lookupFunction<_DropNative, _DropDart>('anki_core_backend_drop');
+  drop(Pointer<Void>.fromAddress(backendAddress));
+}
+
+Future<void> _dropBackendInIsolate(String name, int backendAddress) =>
+    Isolate.run(() => _dropBackend(name, backendAddress));
+
 Future<CoreBackendTransport> createCoreBackendTransport({
   required Uint8List initRequest,
 }) => NativeCoreBackendTransport.open(initRequest: initRequest);
-
-DynamicLibrary _openLibrary() {
-  final override = Platform.environment['ANKI_CORE_BRIDGE_LIBRARY'];
-  if (override != null && override.isNotEmpty) {
-    return DynamicLibrary.open(override);
-  }
-  if (Platform.isIOS) return DynamicLibrary.process();
-  if (Platform.isAndroid) return DynamicLibrary.open('libanki_core_bridge.so');
-  if (Platform.isMacOS) return DynamicLibrary.open('libanki_core_bridge.dylib');
-  if (Platform.isWindows) return DynamicLibrary.open('anki_core_bridge.dll');
-  if (Platform.isLinux) return DynamicLibrary.open('libanki_core_bridge.so');
-  throw UnsupportedError('Anki Core host is unsupported on this platform.');
-}
 
 Pointer<Uint8> _copyToNative(Uint8List bytes) {
   final pointer = calloc<Uint8>(bytes.isEmpty ? 1 : bytes.length);

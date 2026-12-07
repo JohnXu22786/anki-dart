@@ -434,8 +434,9 @@ final class _FakeCoreBackend implements CoreBackendTransport {
   Future<Uint8List> runServiceMethod(
     int serviceId,
     int methodId,
-    Uint8List protobufRequest,
-  ) async => Uint8List(0);
+    Uint8List protobufRequest, {
+    bool allowConcurrent = false,
+  }) async => Uint8List(0);
 
   @override
   Future<void> close() async => closeCount++;

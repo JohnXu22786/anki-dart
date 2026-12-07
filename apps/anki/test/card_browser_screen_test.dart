@@ -9,6 +9,7 @@ import 'dart:ui' show Tristate;
 import 'package:anki_app/card_browser_screen.dart';
 import 'package:anki_app/card_browser_preview.dart';
 import 'package:anki_app/card_browser_preview_screen.dart';
+import 'package:anki_app/card_info_screen.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/note_editor_screen.dart';
 import 'package:anki_dart/anki_dart.dart';
@@ -18,6 +19,33 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('opens Card Info for one selected card with the exact ID', (
+    tester,
+  ) async {
+    final cardId = BigInt.parse('1234567890123456789');
+    final snapshot = CardBrowserSnapshot(
+      columns: _sample().columns,
+      rows: [
+        CardBrowserRow(
+          id: BrowserRowId.bigInt(cardId),
+          cells: {'noteTags': 'biology', 'question': 'What is a cell?'},
+        ),
+      ],
+    );
+    final controller = _CardInfoController(snapshot);
+    await tester.pumpWidget(_app(controller, const Size(400, 800)));
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.byKey(ValueKey('browser-row-$cardId')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('browser-card-info')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('browser-card-info')));
+    await tester.pumpAndSettle();
+
+    expect(controller.requestedCardIds, [cardId]);
+    expect(find.text('Card not found'), findsOneWidget);
+  });
+
   testWidgets('browser column controls expose localized accessible names', (
     tester,
   ) async {
@@ -2215,6 +2243,19 @@ class _Controller
     List<BrowserRowId> rows,
   ) async {
     bulkActions.add((action, List.of(rows)));
+  }
+}
+
+final class _CardInfoController extends _Controller
+    implements CardBrowserCardInfoController {
+  _CardInfoController(super.snapshot);
+
+  final requestedCardIds = <BigInt>[];
+
+  @override
+  Future<CardInfoData?> loadCardInfo(BigInt cardId) async {
+    requestedCardIds.add(cardId);
+    return null;
   }
 }
 

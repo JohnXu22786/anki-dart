@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'card_browser_row_colors.dart';
 import 'card_browser_preview.dart';
 import 'card_browser_preview_screen.dart';
+import 'card_info_screen.dart';
 import 'l10n/app_localizations.dart';
 import 'note_editor_screen.dart';
 
@@ -110,6 +111,11 @@ abstract interface class CardBrowserNoteEditorController
 
 abstract interface class CardBrowserNewNoteEditorController
     implements CardBrowserNoteEditorController, NewNoteEditorPort {}
+
+/// Read-only Card Info capability for a selected card in the active collection.
+abstract interface class CardBrowserCardInfoController {
+  Future<CardInfoData?> loadCardInfo(BigInt cardId);
+}
 
 /// Note-update-only collection undo exposed on source-matched browser surfaces.
 abstract interface class CardBrowserNoteUpdateUndoController {
@@ -1385,6 +1391,22 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     if (id != null) _editRow(id);
   }
 
+  Future<void> _openCardInfo() async {
+    if (_selectedRows.length != 1 ||
+        _snapshot?.mode != BrowserColumnMode.cards ||
+        widget.controller is! CardBrowserCardInfoController) {
+      return;
+    }
+    final cardId = _selectedRows.single.bigValue;
+    final controller = widget.controller as CardBrowserCardInfoController;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            CardInfoScreen(cardId: cardId, controller: controller.loadCardInfo),
+      ),
+    );
+  }
+
   Future<void> _editRow(BrowserRowId rowId) async {
     final controller = widget.controller;
     if (controller is! CardBrowserNoteEditorController) {
@@ -1921,6 +1943,15 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
               ),
             ),
           if (_selectedRows.isNotEmpty) ...[
+            if (_selectedRows.length == 1 &&
+                _snapshot?.mode == BrowserColumnMode.cards &&
+                widget.controller is CardBrowserCardInfoController)
+              IconButton(
+                key: const ValueKey('browser-card-info'),
+                tooltip: s.cardInfoTitle,
+                onPressed: _openCardInfo,
+                icon: const Icon(Icons.info_outline),
+              ),
             IconButton(
               key: const ValueKey('browser-edit'),
               tooltip: s.browserEdit,

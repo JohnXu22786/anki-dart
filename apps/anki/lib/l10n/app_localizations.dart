@@ -4988,6 +4988,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Confirm'**
   String get noteEditorDone;
+
+  /// No description provided for @cardInfoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Card info'**
+  String get cardInfoTitle;
+
+  /// No description provided for @cardInfoLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load card information'**
+  String get cardInfoLoadFailed;
+
+  /// No description provided for @cardInfoNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Card not found'**
+  String get cardInfoNotFound;
+
+  /// No description provided for @cardInfoCardSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Card'**
+  String get cardInfoCardSection;
+
+  /// No description provided for @cardInfoCardId.
+  ///
+  /// In en, this message translates to:
+  /// **'Card ID'**
+  String get cardInfoCardId;
+
+  /// No description provided for @cardInfoNoteId.
+  ///
+  /// In en, this message translates to:
+  /// **'Note ID'**
+  String get cardInfoNoteId;
+
+  /// No description provided for @cardInfoDeck.
+  ///
+  /// In en, this message translates to:
+  /// **'Deck'**
+  String get cardInfoDeck;
+
+  /// No description provided for @cardInfoTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Template index'**
+  String get cardInfoTemplate;
+
+  /// No description provided for @cardInfoType.
+  ///
+  /// In en, this message translates to:
+  /// **'Card type code'**
+  String get cardInfoType;
+
+  /// No description provided for @cardInfoQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue code'**
+  String get cardInfoQueue;
+
+  /// No description provided for @cardInfoDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Due value'**
+  String get cardInfoDue;
+
+  /// No description provided for @cardInfoInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Interval value'**
+  String get cardInfoInterval;
+
+  /// No description provided for @cardInfoReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviews'**
+  String get cardInfoReviews;
+
+  /// No description provided for @cardInfoLapses.
+  ///
+  /// In en, this message translates to:
+  /// **'Lapses'**
+  String get cardInfoLapses;
+
+  /// No description provided for @cardInfoNoteSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Note fields'**
+  String get cardInfoNoteSection;
+
+  /// No description provided for @cardInfoField.
+  ///
+  /// In en, this message translates to:
+  /// **'Field {number}'**
+  String cardInfoField(int number);
+
+  /// No description provided for @cardInfoTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get cardInfoTags;
+
+  /// No description provided for @cardInfoReviewHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Review history'**
+  String get cardInfoReviewHistory;
+
+  /// No description provided for @cardInfoNoReviewHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'No review history'**
+  String get cardInfoNoReviewHistory;
+
+  /// No description provided for @cardInfoRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating'**
+  String get cardInfoRating;
 }
 
 class _AppLocalizationsDelegate

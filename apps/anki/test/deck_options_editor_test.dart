@@ -145,6 +145,22 @@ void main() {
       const ValueKey('deck-options-ignore-before-date'),
     );
     expect(ignoreBeforeDate, findsOneWidget);
+    final strings = AppLocalizations.of(tester.element(ignoreBeforeDate))!;
+    final dateDecoration = tester
+        .widget<TextField>(ignoreBeforeDate)
+        .decoration!;
+    expect(dateDecoration.labelText, strings.deckOptionsIgnoreBeforeDate);
+    expect(
+      dateDecoration.helperText,
+      strings.deckOptionsIgnoreBeforeDateDescription,
+    );
+    expect(dateDecoration.hintText, strings.deckOptionsIgnoreBeforeDateHint);
+    final clearDate = find.byTooltip(strings.deckOptionsClearIgnoreBeforeDate);
+    expect(clearDate, findsOneWidget);
+    expect(
+      tester.getSemantics(clearDate).tooltip,
+      strings.deckOptionsClearIgnoreBeforeDate,
+    );
     expect(
       tester.widget<TextField>(ignoreBeforeDate).controller!.text,
       '1970-01-01',

@@ -1225,6 +1225,30 @@ abstract class AppLocalizations {
   /// **'Desired retention'**
   String get deckOptionsFsrsDesiredRetention;
 
+  /// No description provided for @deckOptionsIgnoreBeforeDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore cards reviewed before'**
+  String get deckOptionsIgnoreBeforeDate;
+
+  /// No description provided for @deckOptionsIgnoreBeforeDateDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'If set, cards reviewed before the provided date will be ignored when optimizing FSRS parameters. This can be useful if you imported someone else\'s scheduling data, or have changed the way you use the answer buttons.'**
+  String get deckOptionsIgnoreBeforeDateDescription;
+
+  /// No description provided for @deckOptionsIgnoreBeforeDateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'YYYY-MM-DD'**
+  String get deckOptionsIgnoreBeforeDateHint;
+
+  /// No description provided for @deckOptionsClearIgnoreBeforeDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear date'**
+  String get deckOptionsClearIgnoreBeforeDate;
+
   /// No description provided for @deckOptionsFsrsRescheduleOnChange.
   ///
   /// In en, this message translates to:

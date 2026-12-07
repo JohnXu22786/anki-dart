@@ -32,6 +32,7 @@ final class _StartupShellState extends State<StartupShell>
     with RestorationMixin, WidgetsBindingObserver {
   bool _loading = true;
   bool _firstRun = false;
+  bool _deckPickerReviewerActive = false;
   String? _error;
   ProfileSnapshot? _snapshot;
   final RestorableString _routeStack = RestorableString('home');
@@ -508,7 +509,7 @@ final class _StartupShellState extends State<StartupShell>
     return PopScope<Object?>(
       canPop: _routes.length == 1,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) setState(_popRoute);
+        if (!didPop && !_deckPickerReviewerActive) setState(_popRoute);
       },
       child: _buildContent(context),
     );
@@ -610,6 +611,9 @@ final class _StartupShellState extends State<StartupShell>
           _reminderDeckId.value = deckId.toString();
           _pushRoute(_remindersRoute);
         }),
+        onReviewerRouteChanged: (active) {
+          if (mounted) setState(() => _deckPickerReviewerActive = active);
+        },
       );
     }
     return Scaffold(

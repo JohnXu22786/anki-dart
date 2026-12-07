@@ -103,27 +103,128 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(DeckPickerScreen), findsOneWidget);
   });
+
+  testWidgets('restores the exact deck route and answer side once', (
+    tester,
+  ) async {
+    final exactDeckId = Int64.parseInt('9007199254740995');
+    final repository = _StudyRepository(
+      [DeckPickerDeck(id: 9, exactId: exactDeckId, name: 'Wide deck')],
+      initialExactId: Int64.ONE,
+      hasStudyCard: true,
+      failRestoredQueueLoad: true,
+    );
+    await tester.pumpWidget(_app(repository, restorationScopeId: 'reviewer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('deck-study-9')));
+    await tester.pumpAndSettle();
+    expect(
+      repository.controllers.single.phase,
+      ReviewSessionPhase.question,
+      reason: '${repository.controllers.single.error}',
+    );
+    tester
+        .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+        .hideCurrentSnackBar();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show answer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Answer content'), findsOneWidget);
+    expect(repository.schedulers.single.stateMutationWaits, 1);
+
+    await tester.restartAndRestore();
+    await tester.pumpAndSettle();
+    expect(repository.controllers.last.phase, ReviewSessionPhase.loading);
+    expect(find.text('Answer content'), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, 'Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Answer content'), findsOneWidget);
+
+    expect(repository.events.where((e) => e.startsWith('session:')), [
+      'session:$exactDeckId',
+      'session:$exactDeckId',
+    ]);
+    expect(find.text('Answer content'), findsOneWidget);
+    expect(repository.schedulers.last.stateMutationWaits, 1);
+    expect(repository.schedulers.last.answerCalls, 0);
+    expect(repository.controllers.last.phase, ReviewSessionPhase.answer);
+  });
+
+  testWidgets('restored deleted deck has a recoverable Deck Picker exit', (
+    tester,
+  ) async {
+    final exactDeckId = Int64.parseInt('9007199254740995');
+    final repository = _StudyRepository([
+      DeckPickerDeck(id: 9, exactId: exactDeckId, name: 'Removed deck'),
+    ], initialExactId: Int64.ONE);
+    await tester.pumpWidget(_app(repository, restorationScopeId: 'missing'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('deck-study-9')));
+    await tester.pumpAndSettle();
+    repository.decks.clear();
+
+    await tester.restartAndRestore();
+    await tester.pumpAndSettle();
+
+    expect(repository.events.where((e) => e.startsWith('session:')).length, 1);
+    expect(find.text('Deck action could not be completed'), findsOneWidget);
+    await tester.tap(find.text('Back to decks'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DeckPickerScreen), findsOneWidget);
+  });
+
+  testWidgets('deck refresh failure does not close an active Reviewer', (
+    tester,
+  ) async {
+    final exactDeckId = Int64.parseInt('9007199254740995');
+    final repository = _StudyRepository(
+      [DeckPickerDeck(id: 9, exactId: exactDeckId, name: 'Wide deck')],
+      initialExactId: Int64.ONE,
+      failLoadOnCall: 2,
+    );
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('deck-study-9')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ReviewerScreen), findsOneWidget);
+    expect(find.text('Deck action could not be completed'), findsNothing);
+  });
 }
 
-Widget _app(_StudyRepository repository) => MaterialApp(
-  localizationsDelegates: const [
-    AppLocalizations.delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ],
-  supportedLocales: AppLocalizations.supportedLocales,
-  home: DeckPickerScreen(
-    repository: repository,
-    exportDelivery: const PlatformTextExportDelivery(),
-  ),
-);
+Widget _app(_StudyRepository repository, {String? restorationScopeId}) =>
+    MaterialApp(
+      restorationScopeId: restorationScopeId,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: DeckPickerScreen(
+        repository: repository,
+        exportDelivery: const PlatformTextExportDelivery(),
+      ),
+    );
 
 final class _StudyRepository
     implements DeckPickerRepository, DeckPickerExactStudyProvider {
-  _StudyRepository(this.decks, {required this.initialExactId});
+  _StudyRepository(
+    this.decks, {
+    required this.initialExactId,
+    this.hasStudyCard = false,
+    this.failRestoredQueueLoad = false,
+    this.failLoadOnCall,
+  });
 
   final List<DeckPickerDeck> decks;
   final Int64 initialExactId;
+  final bool hasStudyCard;
+  final bool failRestoredQueueLoad;
+  final int? failLoadOnCall;
+  int loadCalls = 0;
+  final schedulers = <_EmptyScheduler>[];
+  final controllers = <ReviewSessionControllerAdapter>[];
   Int64? studiedDeckId;
   Int64? selectedExactDeckId;
   bool? studiedFilteredDeck;
@@ -148,7 +249,14 @@ final class _StudyRepository
   @override
   List<FilteredDeckOrderOption> get filteredDeckOrderOptions => const [];
   @override
-  Future<List<DeckPickerDeck>> loadDecks() async => decks;
+  Future<List<DeckPickerDeck>> loadDecks() async {
+    loadCalls++;
+    if (loadCalls == failLoadOnCall) {
+      throw StateError('temporary deck-list refresh failure');
+    }
+    return decks;
+  }
+
   @override
   Future<void> selectDeck(int deckId) async {}
   @override
@@ -158,7 +266,14 @@ final class _StudyRepository
     studiedDeckId = deck.exactId;
     studiedFilteredDeck = deck.filtered;
     events.add('session:$studiedDeckId');
-    return ReviewSessionControllerAdapter(_EmptyScheduler());
+    final scheduler = _EmptyScheduler(
+      hasCard: hasStudyCard,
+      failFirstQueueLoad: failRestoredQueueLoad && schedulers.isNotEmpty,
+    );
+    final controller = ReviewSessionControllerAdapter(scheduler);
+    schedulers.add(scheduler);
+    controllers.add(controller);
+    return controller;
   }
 
   @override
@@ -173,17 +288,61 @@ final class _StudyRepository
   Future<void> buildFilteredDeck(FilteredDeckRequest request) async {}
 }
 
-final class _EmptyScheduler implements ReviewScheduler<Int64> {
-  @override
-  Future<ReviewQueueState<Int64>?> currentQueueState() async => null;
+final class _EmptyScheduler
+    implements ReviewScheduler<Int64>, AutoAdvanceSettingsAdapter<Int64> {
+  _EmptyScheduler({this.hasCard = false, this.failFirstQueueLoad = false});
+
+  final bool hasCard;
+  final bool failFirstQueueLoad;
+  int queueLoads = 0;
+  int stateMutationWaits = 0;
+  int answerCalls = 0;
 
   @override
-  Future<ReviewQueueState<Int64>?> waitForCurrentCardStateMutation() async =>
-      null;
+  Future<ReviewQueueState<Int64>?> currentQueueState() async {
+    queueLoads++;
+    if (failFirstQueueLoad && queueLoads == 1) {
+      throw StateError('temporary queue load failure');
+    }
+    return hasCard
+        ? const ReviewQueueState(
+            card: ReviewCard(
+              id: 1,
+              questionHtml: '<p>Question content</p>',
+              answerHtml: '<p>Answer content</p>',
+            ),
+            schedulingSnapshot: Int64.ONE,
+            counts: ReviewQueueCounts(
+              newCount: 1,
+              learnCount: 0,
+              reviewCount: 0,
+            ),
+            activeQueue: ReviewQueueKind.newCards,
+          )
+        : null;
+  }
+
+  @override
+  Future<ReviewQueueState<Int64>?> waitForCurrentCardStateMutation() async {
+    stateMutationWaits++;
+    return currentQueueState();
+  }
 
   @override
   Future<void> answerCard(
     ReviewQueueState<Int64> state,
     ReviewRating rating,
-  ) async {}
+  ) async {
+    answerCalls++;
+  }
+
+  @override
+  Future<AutoAdvanceSettings> loadForCard(Int64 card) async =>
+      const AutoAdvanceSettings(
+        questionAction: QuestionAction.showAnswer,
+        answerAction: AnswerAction.buryCard,
+        durationToShowQuestionFor: Duration(days: 1),
+        durationToShowAnswerFor: Duration(days: 1),
+        waitForAudio: false,
+      );
 }

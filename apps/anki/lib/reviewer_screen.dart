@@ -52,12 +52,16 @@ final class ReviewerScreen extends StatefulWidget {
     required this.controller,
     this.onClose,
     this.onOpenStatistics,
+    this.restoreAnswerSide = false,
+    this.onShowingAnswerChanged,
     super.key,
   });
 
   final ReviewerSessionController controller;
   final VoidCallback? onClose;
   final VoidCallback? onOpenStatistics;
+  final bool restoreAnswerSide;
+  final ValueChanged<bool>? onShowingAnswerChanged;
 
   @override
   State<ReviewerScreen> createState() => _ReviewerScreenState();
@@ -91,12 +95,63 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   final ReviewerVoiceRecording _voiceRecording = ReviewerVoiceRecording();
   Object? _voiceRecordingCard;
   bool _voiceSessionHadNoCard = true;
+  bool _restoringAnswerSide = false;
+  bool _restoreAnswerPending = false;
+  ReviewSessionPhase? _lastReportedPhase;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    widget.controller.start();
+    _restoreAnswerPending = widget.restoreAnswerSide;
+    _restoringAnswerSide = widget.restoreAnswerSide;
+    _lastReportedPhase = widget.controller.phase;
+    widget.controller.addListener(_onControllerChanged);
+    _startSession();
+  }
+
+  Future<void> _startSession() async {
+    await widget.controller.start();
+    if (!mounted) return;
+    _restoreAnswerIfReady();
+    _reportShowingAnswer();
+  }
+
+  void _onControllerChanged() {
+    _restoreAnswerIfReady();
+    _reportShowingAnswer();
+  }
+
+  void _restoreAnswerIfReady() {
+    if (!_restoreAnswerPending ||
+        widget.controller.isBusy ||
+        widget.controller.phase != ReviewSessionPhase.question) {
+      return;
+    }
+    _restoreAnswerPending = false;
+    unawaited(_showRestoredAnswer());
+  }
+
+  Future<void> _showRestoredAnswer() async {
+    try {
+      await widget.controller.showAnswer();
+    } finally {
+      if (mounted) {
+        _restoringAnswerSide = false;
+        _reportShowingAnswer();
+      }
+    }
+  }
+
+  void _reportShowingAnswer() {
+    if (_restoringAnswerSide) return;
+    final phase = widget.controller.phase;
+    if (_lastReportedPhase == phase) return;
+    _lastReportedPhase = phase;
+    if (phase == ReviewSessionPhase.question ||
+        phase == ReviewSessionPhase.answer) {
+      widget.onShowingAnswerChanged?.call(phase == ReviewSessionPhase.answer);
+    }
   }
 
   @override
@@ -314,6 +369,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.controller.removeListener(_onControllerChanged);
     _answerTimerTicker?.cancel();
     _inputBindings?.gestureParser.dispose();
     _reviewScrollController.dispose();
@@ -330,6 +386,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
       animation: widget.controller,
       builder: (context, _) {
         final controller = widget.controller;
+        _reportShowingAnswer();
         final currentCard = controller.current?.card;
         final shouldResetVoice = reviewerVoiceSessionRequiresReset(
           finished: controller.phase == ReviewSessionPhase.finished,

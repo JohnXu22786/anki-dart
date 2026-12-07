@@ -7,7 +7,9 @@ import 'dart:async';
 
 import 'package:anki_dart/anki_dart.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
+import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_app/review_reminder_service.dart';
+import 'package:anki_app/review_reminder_localizations.dart';
 import 'package:anki_app/review_reminder_notifications.dart'
     show LocalReviewReminderNotifications, nextReviewReminderTime;
 import 'package:anki_app/review_reminders_screen.dart';
@@ -359,6 +361,128 @@ void main() {
     },
   );
 
+  test(
+    'notification adapter localizes platform availability and errors',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final seenLocales = <Locale>[];
+      final adapter = LocalReviewReminderNotifications(
+        initializePlugin: () async {},
+        localizationsForLocale: (locale) {
+          seenLocales.add(locale);
+          return _LocalizedReminderStrings();
+        },
+      );
+      final strings = _LocalizedReminderStrings();
+
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      expect(adapter.availabilityMessage, strings.reviewReminderAvailable);
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      expect(
+        adapter.availabilityMessage,
+        strings.reviewReminderLinuxUnavailable,
+      );
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      expect(
+        adapter.availabilityMessage,
+        strings.reviewReminderWindowsUnavailable,
+      );
+      debugDefaultTargetPlatformOverride = TargetPlatform.fuchsia;
+      expect(adapter.availabilityMessage, strings.reviewReminderUnavailable);
+      debugDefaultTargetPlatformOverride = null;
+      expect(seenLocales, isNotEmpty);
+      expect(
+        seenLocales,
+        everyElement(
+          resolveReviewReminderLocale(
+            WidgetsBinding.instance.platformDispatcher.locale,
+          ),
+        ),
+      );
+
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final reminder = _reminder(
+        profile,
+        90,
+        const GlobalReminderScope(),
+        threshold: 1,
+      );
+      await expectLater(
+        adapter.schedule(profile.value, reminder),
+        throwsA(
+          isA<UnsupportedError>().having(
+            (error) => error.message,
+            'message',
+            strings.reviewReminderUnsupportedThreshold,
+          ),
+        ),
+      );
+      debugDefaultTargetPlatformOverride = null;
+    },
+  );
+
+  test('unsupported device locale falls back to the app catalog', () {
+    const unsupportedLocale = Locale('fr');
+
+    expect(
+      resolveReviewReminderLocale(unsupportedLocale),
+      AppLocalizations.supportedLocales.first,
+    );
+    expect(
+      reviewReminderLocalizationsFor(unsupportedLocale).localeName,
+      AppLocalizations.supportedLocales.first.languageCode,
+    );
+  });
+
+  test(
+    'scheduled notification copy uses localized title body and channel',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      AndroidFlutterLocalNotificationsPlugin.registerWith();
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      timezone_data.initializeTimeZones();
+      timezone.setLocalLocation(timezone.getLocation('UTC'));
+      const channel = MethodChannel(
+        'dexterous.com/flutter/local_notifications',
+      );
+      final calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            calls.add(call);
+            return true;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null),
+      );
+      final strings = _LocalizedReminderStrings();
+      final adapter = LocalReviewReminderNotifications(
+        initializePlugin: () async {},
+        localizationsForLocale: (_) => strings,
+      );
+
+      await adapter.schedule(
+        profile.value,
+        _reminder(profile, 91, const GlobalReminderScope()),
+      );
+
+      final call = calls.singleWhere((call) => call.method == 'zonedSchedule');
+      final arguments = Map<Object?, Object?>.from(call.arguments as Map);
+      expect(arguments['title'], strings.reviewReminderNotificationTitle);
+      expect(arguments['body'], strings.reviewReminderNotificationBody);
+      expect(arguments['payload'], '${profile.value}:91');
+      final android = Map<Object?, Object?>.from(
+        arguments['platformSpecifics'] as Map,
+      );
+      expect(android['channelName'], strings.reviewReminderChannelName);
+      expect(
+        android['channelDescription'],
+        strings.reviewReminderChannelDescription,
+      );
+    },
+  );
+
   testWidgets('permission retry errors keep an actionable retry state', (
     tester,
   ) async {
@@ -571,6 +695,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final strings = _screenStrings(tester);
+    expect(find.text(notifications.availabilityMessage), findsOneWidget);
     await tester.tap(find.text(strings.addDeckReminder));
     await tester.pumpAndSettle();
     await tester.tap(find.text('OK'));
@@ -1024,4 +1149,35 @@ final class _FakeNotifications implements ReviewReminderNotifications {
     cancelledProfiles.add(profileId);
     events.add('cancel:${id.value}');
   }
+}
+
+final class _LocalizedReminderStrings extends AppLocalizationsEn {
+  @override
+  String get reviewReminderNotificationTitle => 'Localized title';
+
+  @override
+  String get reviewReminderNotificationBody => 'Localized body';
+
+  @override
+  String get reviewReminderChannelName => 'Localized channel';
+
+  @override
+  String get reviewReminderChannelDescription => 'Localized description';
+
+  @override
+  String get reviewReminderAvailable => 'Localized availability';
+
+  @override
+  String get reviewReminderLinuxUnavailable => 'Localized Linux explanation';
+
+  @override
+  String get reviewReminderWindowsUnavailable =>
+      'Localized Windows explanation';
+
+  @override
+  String get reviewReminderUnavailable => 'Localized target explanation';
+
+  @override
+  String get reviewReminderUnsupportedThreshold =>
+      'Localized threshold explanation';
 }

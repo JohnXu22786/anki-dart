@@ -367,6 +367,52 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get reviewReminderNotificationTitle => 'Review time';
+
+  @override
+  String get reviewReminderNotificationBody =>
+      'Open Anki to review your cards.';
+
+  @override
+  String get reviewReminderChannelName => 'Review reminders';
+
+  @override
+  String get reviewReminderChannelDescription =>
+      'Daily reminders to review cards.';
+
+  @override
+  String get reviewReminderAvailable =>
+      'Daily notifications are supported on Android, iOS, and macOS for reminders without due-count or review-state conditions. This host cannot evaluate collection state in the background.';
+
+  @override
+  String get reviewReminderWebUnavailable =>
+      'Web reminders are saved, but browser background scheduling is not configured.';
+
+  @override
+  String get reviewReminderLinuxUnavailable =>
+      'Linux reminders are saved, but scheduled notifications are unavailable because the desktop notification service has no scheduler API.';
+
+  @override
+  String get reviewReminderWindowsUnavailable =>
+      'Windows reminders are saved, but this notification plugin cannot repeat daily notifications.';
+
+  @override
+  String get reviewReminderUnavailable =>
+      'Scheduled reminders are unavailable on this target.';
+
+  @override
+  String get reviewReminderUnsupportedThreshold =>
+      'This target cannot evaluate due-card thresholds in the background; the reminder was saved but not scheduled.';
+
+  @override
+  String get reviewReminderNotificationUnavailable =>
+      'Notification scheduling is unavailable on this target. Reminders are saved but will not alert.';
+
+  @override
+  String get reviewReminderSchedulingUnavailable =>
+      'Scheduled notifications are unavailable.';
+
+  @override
   String retryNotificationPermissionFailed(String error) {
     return 'Could not request notification permission. Retry: $error';
   }

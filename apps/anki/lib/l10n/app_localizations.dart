@@ -709,6 +709,78 @@ abstract class AppLocalizations {
   /// **'{availability}'**
   String reminderPermissionUnsupported(String availability);
 
+  /// No description provided for @reviewReminderNotificationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review time'**
+  String get reviewReminderNotificationTitle;
+
+  /// No description provided for @reviewReminderNotificationBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Anki to review your cards.'**
+  String get reviewReminderNotificationBody;
+
+  /// No description provided for @reviewReminderChannelName.
+  ///
+  /// In en, this message translates to:
+  /// **'Review reminders'**
+  String get reviewReminderChannelName;
+
+  /// No description provided for @reviewReminderChannelDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily reminders to review cards.'**
+  String get reviewReminderChannelDescription;
+
+  /// No description provided for @reviewReminderAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily notifications are supported on Android, iOS, and macOS for reminders without due-count or review-state conditions. This host cannot evaluate collection state in the background.'**
+  String get reviewReminderAvailable;
+
+  /// No description provided for @reviewReminderWebUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Web reminders are saved, but browser background scheduling is not configured.'**
+  String get reviewReminderWebUnavailable;
+
+  /// No description provided for @reviewReminderLinuxUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Linux reminders are saved, but scheduled notifications are unavailable because the desktop notification service has no scheduler API.'**
+  String get reviewReminderLinuxUnavailable;
+
+  /// No description provided for @reviewReminderWindowsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows reminders are saved, but this notification plugin cannot repeat daily notifications.'**
+  String get reviewReminderWindowsUnavailable;
+
+  /// No description provided for @reviewReminderUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled reminders are unavailable on this target.'**
+  String get reviewReminderUnavailable;
+
+  /// No description provided for @reviewReminderUnsupportedThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'This target cannot evaluate due-card thresholds in the background; the reminder was saved but not scheduled.'**
+  String get reviewReminderUnsupportedThreshold;
+
+  /// No description provided for @reviewReminderNotificationUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification scheduling is unavailable on this target. Reminders are saved but will not alert.'**
+  String get reviewReminderNotificationUnavailable;
+
+  /// No description provided for @reviewReminderSchedulingUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled notifications are unavailable.'**
+  String get reviewReminderSchedulingUnavailable;
+
   /// No description provided for @retryNotificationPermissionFailed.
   ///
   /// In en, this message translates to:

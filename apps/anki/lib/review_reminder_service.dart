@@ -4,7 +4,9 @@
  */
 
 import 'package:anki_dart/anki_dart.dart';
+import 'package:flutter/foundation.dart' show PlatformDispatcher;
 
+import 'review_reminder_localizations.dart';
 import 'shared_profile_runtime.dart';
 
 enum ReminderPermission { granted, denied, unsupported }
@@ -38,7 +40,8 @@ final class UnavailableReviewReminderNotifications
 
   @override
   String get availabilityMessage =>
-      'Notification scheduling is unavailable on this target. Reminders are saved but will not alert.';
+      reviewReminderLocalizationsFor(PlatformDispatcher.instance.locale)
+          .reviewReminderNotificationUnavailable;
 
   @override
   Future<ReminderPermission> requestPermission() async =>
@@ -47,7 +50,10 @@ final class UnavailableReviewReminderNotifications
   @override
   Future<void> schedule(String profileId, ReviewReminder reminder) =>
       Future.error(
-        UnsupportedError('Scheduled notifications are unavailable.'),
+        UnsupportedError(
+          reviewReminderLocalizationsFor(PlatformDispatcher.instance.locale)
+              .reviewReminderSchedulingUnavailable,
+        ),
       );
 
   @override

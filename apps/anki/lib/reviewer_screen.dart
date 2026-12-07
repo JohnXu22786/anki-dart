@@ -52,12 +52,16 @@ final class ReviewerScreen extends StatefulWidget {
     required this.controller,
     this.onClose,
     this.onOpenStatistics,
+    this.restoreAnswerSide = false,
+    this.onShowingAnswerChanged,
     super.key,
   });
 
   final ReviewerSessionController controller;
   final VoidCallback? onClose;
   final VoidCallback? onOpenStatistics;
+  final bool restoreAnswerSide;
+  final ValueChanged<bool>? onShowingAnswerChanged;
 
   @override
   State<ReviewerScreen> createState() => _ReviewerScreenState();
@@ -91,12 +95,43 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   final ReviewerVoiceRecording _voiceRecording = ReviewerVoiceRecording();
   Object? _voiceRecordingCard;
   bool _voiceSessionHadNoCard = true;
+  bool _restoringAnswerSide = false;
+  ReviewSessionPhase? _lastReportedPhase;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    widget.controller.start();
+    _restoringAnswerSide = widget.restoreAnswerSide;
+    _lastReportedPhase = widget.controller.phase;
+    _startSession();
+  }
+
+  Future<void> _startSession() async {
+    try {
+      await widget.controller.start();
+      if (!mounted) return;
+      if (widget.restoreAnswerSide &&
+          widget.controller.phase == ReviewSessionPhase.question) {
+        await widget.controller.showAnswer();
+      }
+    } finally {
+      if (mounted) {
+        _restoringAnswerSide = false;
+        _reportShowingAnswer();
+      }
+    }
+  }
+
+  void _reportShowingAnswer() {
+    if (_restoringAnswerSide) return;
+    final phase = widget.controller.phase;
+    if (_lastReportedPhase == phase) return;
+    _lastReportedPhase = phase;
+    if (phase == ReviewSessionPhase.question ||
+        phase == ReviewSessionPhase.answer) {
+      widget.onShowingAnswerChanged?.call(phase == ReviewSessionPhase.answer);
+    }
   }
 
   @override
@@ -330,6 +365,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
       animation: widget.controller,
       builder: (context, _) {
         final controller = widget.controller;
+        _reportShowingAnswer();
         final currentCard = controller.current?.card;
         final shouldResetVoice = reviewerVoiceSessionRequiresReset(
           finished: controller.phase == ReviewSessionPhase.finished,

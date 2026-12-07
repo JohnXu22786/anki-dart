@@ -41,25 +41,28 @@ class _ReviewRemindersScreenState extends State<ReviewRemindersScreen> {
 
   Future<void> _reload() async {
     if (!mounted) return;
-    setState(() => _load = widget.service.load(widget.profileId));
+    setState(() {
+      _load = widget.service.load(widget.profileId);
+    });
   }
 
   Future<void> _addOrEdit({
     ReviewReminder? existing,
     bool global = false,
   }) async {
+    final strings = AppLocalizations.of(context)!;
     final time = await showTimePicker(
       context: context,
       initialTime: existing == null
           ? const TimeOfDay(hour: 9, minute: 0)
           : TimeOfDay(hour: existing.time.hour, minute: existing.time.minute),
-      helpText: 'Choose reminder time',
+      helpText: strings.reminderTimePickerHelp,
     );
     if (time == null || !mounted) return;
     final selectedThreshold = await showDialog<int>(
       context: context,
       builder: (_) => _ReminderThresholdDialog(
-        title: existing == null ? 'Add reminder' : 'Edit reminder',
+        title: existing == null ? strings.addReminder : strings.editReminder,
         initialValue: existing?.cardTriggerThreshold.threshold ?? 0,
       ),
     );
@@ -87,11 +90,12 @@ class _ReviewRemindersScreenState extends State<ReviewRemindersScreen> {
         setState(() {
           _canRetryPermission = permission == ReminderPermission.denied;
           _status = switch (permission) {
-            ReminderPermission.granted => 'Reminder saved and scheduled.',
-            ReminderPermission.denied => 'Reminder saved. Notification permission was denied; enable notifications in system settings, then retry.',
-            ReminderPermission.unsupported =>
-              'Reminder saved. ${widget.service.availabilityMessage}',
-            null => 'Reminder saved and disabled.',
+            ReminderPermission.granted => strings.reminderSavedScheduled,
+            ReminderPermission.denied => strings.reminderSavedPermissionDenied,
+            ReminderPermission.unsupported => strings.reminderSavedUnsupported(
+              widget.service.availabilityMessage,
+            ),
+            null => strings.reminderSavedDisabled,
           };
         });
         await _reload();
@@ -99,39 +103,50 @@ class _ReviewRemindersScreenState extends State<ReviewRemindersScreen> {
     } on ReminderSchedulingException catch (error) {
       if (mounted) {
         setState(
-          () => _status = 'Reminder saved, but scheduling failed: $error',
+          () => _status = strings.reminderSchedulingFailed(error.toString()),
         );
       }
       await _reload();
     } on ReminderPersistenceException catch (error) {
       if (mounted) {
-        setState(() => _status = 'Reminder may not have been saved: $error');
+        setState(
+          () => _status = strings.reminderPersistenceFailed(error.toString()),
+        );
       }
     } on Object catch (error) {
-      if (mounted) setState(() => _status = 'Could not save reminder: $error');
+      if (mounted) {
+        setState(() => _status = strings.reminderSaveFailed(error.toString()));
+      }
     }
   }
 
   Future<void> _delete(ReviewReminder reminder) async {
+    final strings = AppLocalizations.of(context)!;
     try {
       await widget.service.delete(widget.profileId, reminder);
-      if (mounted) setState(() => _status = 'Reminder deleted.');
+      if (mounted) setState(() => _status = strings.reminderDeleted);
     } on ReminderSchedulingException catch (error) {
       if (mounted) {
         setState(
-          () => _status =
-              'Reminder was retained because cancellation failed. Retry the delete: $error',
+          () => _status = strings.reminderDeleteSchedulingFailed(
+            error.toString(),
+          ),
         );
       }
     } on ReminderPersistenceException catch (error) {
       if (mounted) {
-        setState(() => _status = 'Reminder could not be deleted: $error');
+        setState(
+          () => _status = strings.reminderDeletePersistenceFailed(
+            error.toString(),
+          ),
+        );
       }
     }
     await _reload();
   }
 
   Future<void> _toggle(ReviewReminder reminder) async {
+    final strings = AppLocalizations.of(context)!;
     final updated = ReviewReminder.createReviewReminder(
       id: reminder.id,
       time: reminder.time,
@@ -148,45 +163,53 @@ class _ReviewRemindersScreenState extends State<ReviewRemindersScreen> {
         setState(() {
           _canRetryPermission = permission == ReminderPermission.denied;
           if (permission == ReminderPermission.denied) {
-            _status = 'Reminder saved, but notification permission was denied.';
+            _status = strings.reminderTogglePermissionDenied;
           }
         });
       }
     } on ReminderSchedulingException catch (error) {
       if (mounted) {
         setState(
-          () => _status = 'Reminder saved, but scheduling failed: $error',
+          () => _status = strings.reminderSchedulingFailed(error.toString()),
         );
       }
     } on ReminderPersistenceException catch (error) {
       if (mounted) {
-        setState(() => _status = 'Reminder may not have been saved: $error');
+        setState(
+          () => _status = strings.reminderPersistenceFailed(error.toString()),
+        );
       }
     } on Object catch (error) {
       if (mounted) {
-        setState(() => _status = 'Could not update reminder: $error');
+        setState(
+          () => _status = strings.reminderUpdateFailed(error.toString()),
+        );
       }
     }
     await _reload();
   }
 
   Future<void> _retryPermission() async {
+    final strings = AppLocalizations.of(context)!;
     try {
       final result = await widget.service.permissionForNewReminder();
       if (!mounted) return;
       setState(() {
         _canRetryPermission = result == ReminderPermission.denied;
         _status = switch (result) {
-          ReminderPermission.granted => 'Notification permission granted. Enable or save a reminder to schedule it.',
-          ReminderPermission.denied => 'Permission is still denied. Enable notifications in system settings.',
-          ReminderPermission.unsupported => widget.service.availabilityMessage,
+          ReminderPermission.granted => strings.reminderPermissionGranted,
+          ReminderPermission.denied => strings.reminderPermissionDenied,
+          ReminderPermission.unsupported =>
+            strings.reminderPermissionUnsupported(
+              widget.service.availabilityMessage,
+            ),
         };
       });
     } on Object catch (error) {
       if (mounted) {
         setState(() {
           _canRetryPermission = true;
-          _status = 'Could not request notification permission. Retry: $error';
+          _status = strings.retryNotificationPermissionFailed(error.toString());
         });
       }
     }
@@ -197,7 +220,7 @@ class _ReviewRemindersScreenState extends State<ReviewRemindersScreen> {
     final strings = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Review reminders'),
+        title: Text(strings.reviewRemindersTitle),
         leading: MergeSemantics(
           child: Semantics(
             label: strings.backToDecks,
@@ -213,7 +236,7 @@ class _ReviewRemindersScreenState extends State<ReviewRemindersScreen> {
         future: _load,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Center(child: Text('Could not load reminders.'));
+            return Center(child: Text(strings.reviewRemindersLoadFailed));
           }
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
@@ -228,7 +251,7 @@ class _ReviewRemindersScreenState extends State<ReviewRemindersScreen> {
               if (_canRetryPermission)
                 TextButton(
                   onPressed: _retryPermission,
-                  child: const Text('Try notification permission again'),
+                  child: Text(strings.retryNotificationPermission),
                 ),
               for (final reminder in reminders)
                 Card(
@@ -238,8 +261,13 @@ class _ReviewRemindersScreenState extends State<ReviewRemindersScreen> {
                     ),
                     subtitle: Text(
                       reminder.scope is GlobalReminderScope
-                          ? 'All decks'
-                          : 'Deck ${((reminder.scope as DeckSpecificReminderScope).deckId)} · ${reminder.cardTriggerThreshold.threshold} due cards',
+                          ? strings.allDecksScope
+                          : strings.deckReminderScope(
+                              (reminder.scope as DeckSpecificReminderScope)
+                                  .deckId
+                                  .toString(),
+                              reminder.cardTriggerThreshold.threshold,
+                            ),
                     ),
                     leading: MergeSemantics(
                       child: Semantics(
@@ -290,12 +318,12 @@ class _ReviewRemindersScreenState extends State<ReviewRemindersScreen> {
               FilledButton.icon(
                 onPressed: () => _addOrEdit(),
                 icon: const Icon(Icons.add_alarm),
-                label: const Text('Add deck reminder'),
+                label: Text(strings.addDeckReminder),
               ),
               OutlinedButton.icon(
                 onPressed: () => _addOrEdit(global: true),
                 icon: const Icon(Icons.public),
-                label: const Text('Add all-decks reminder'),
+                label: Text(strings.addAllDecksReminder),
               ),
             ],
           );
@@ -346,26 +374,30 @@ final class _ReminderThresholdDialogState
       controller: _threshold,
       keyboardType: TextInputType.number,
       decoration: InputDecoration(
-        labelText: 'Minimum due cards',
-        helperText: '0 reminds regardless of due card count',
+        labelText: AppLocalizations.of(context)!.minimumDueCards,
+        helperText: AppLocalizations.of(context)!.reminderThresholdHelp,
         errorText: _error,
       ),
     ),
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(AppLocalizations.of(context)!.cancel),
       ),
       FilledButton(
         onPressed: () {
           final value = int.tryParse(_threshold.text);
           if (value == null || value < 0) {
-            setState(() => _error = 'Enter a whole number of zero or more.');
+            setState(
+              () =>
+                  _error = AppLocalizations.of(context)!
+                      .reminderThresholdInvalid,
+            );
             return;
           }
           Navigator.pop(context, value);
         },
-        child: const Text('Save'),
+        child: Text(AppLocalizations.of(context)!.save),
       ),
     ],
   );

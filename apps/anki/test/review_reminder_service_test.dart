@@ -374,23 +374,29 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add deck reminder'));
+    final strings = _screenStrings(tester);
+    await tester.tap(find.text(strings.addDeckReminder));
     await tester.pumpAndSettle();
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Save').last);
+    await tester.tap(find.text(strings.save).last);
     await tester.pumpAndSettle();
-    expect(find.text('Try notification permission again'), findsOneWidget);
+    expect(find.text(strings.reminderSavedPermissionDenied), findsOneWidget);
+    expect(find.text(strings.retryNotificationPermission), findsOneWidget);
 
     notifications.failPermission = true;
-    await tester.tap(find.text('Try notification permission again'));
+    await tester.tap(find.text(strings.retryNotificationPermission));
     await tester.pumpAndSettle();
 
     expect(
-      find.textContaining('Could not request notification permission'),
+      find.text(
+        strings.retryNotificationPermissionFailed(
+          'Bad state: permission adapter failure',
+        ),
+      ),
       findsOneWidget,
     );
-    expect(find.text('Try notification permission again'), findsOneWidget);
+    expect(find.text(strings.retryNotificationPermission), findsOneWidget);
   });
 
   testWidgets('reminder edit and delete icons expose time-specific labels', (
@@ -411,18 +417,23 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    final strings = _screenStrings(tester);
 
     expect(
       tester.getSemantics(find.byIcon(Icons.arrow_back)).label,
-      'Back to decks',
+      strings.backToDecks,
     );
     expect(
-      tester.getSemantics(find.byTooltip('Edit reminder at 09:15')).label,
-      'Edit reminder at 09:15',
+      tester
+          .getSemantics(find.byTooltip(strings.editReminderAtTime('09:15')))
+          .label,
+      strings.editReminderAtTime('09:15'),
     );
     expect(
-      tester.getSemantics(find.byTooltip('Delete reminder at 09:15')).label,
-      'Delete reminder at 09:15',
+      tester
+          .getSemantics(find.byTooltip(strings.deleteReminderAtTime('09:15')))
+          .label,
+      strings.deleteReminderAtTime('09:15'),
     );
   });
 
@@ -440,28 +451,160 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add deck reminder'));
+    final strings = _screenStrings(tester);
+    await tester.tap(find.text(strings.addDeckReminder));
     await tester.pumpAndSettle();
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
 
     for (final invalid in ['', 'abc', '-1']) {
       await tester.enterText(find.byType(TextField), invalid);
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.text(strings.save));
       await tester.pumpAndSettle();
-      expect(
-        find.text('Enter a whole number of zero or more.'),
-        findsOneWidget,
-      );
+      expect(find.text(strings.reminderThresholdInvalid), findsOneWidget);
       expect(find.byType(AlertDialog), findsOneWidget);
     }
 
     await tester.enterText(find.byType(TextField), '0');
-    await tester.tap(find.text('Save'));
+    await tester.tap(find.text(strings.save));
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsNothing);
     expect(await service.load(profile), hasLength(1));
+  });
+
+  testWidgets('screen copy localizes both reminder scopes and error details', (
+    tester,
+  ) async {
+    await service.save(
+      profile,
+      _reminder(profile, 50, const GlobalReminderScope()),
+    );
+    await service.save(
+      profile,
+      _reminder(
+        profile,
+        51,
+        DeckSpecificReminderScope(BigInt.from(4)),
+        threshold: 3,
+      ),
+    );
+    notifications.failSchedule = true;
+    await tester.pumpWidget(
+      _reminderApp(
+        ReviewRemindersScreen(
+          profileId: profile,
+          deckId: BigInt.from(4),
+          service: service,
+          onClose: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final strings = _screenStrings(tester);
+
+    expect(find.text(strings.reviewRemindersTitle), findsOneWidget);
+    expect(find.text(strings.allDecksScope), findsOneWidget);
+    expect(find.text(strings.deckReminderScope('4', 3)), findsOneWidget);
+    expect(find.text(strings.addDeckReminder), findsOneWidget);
+    expect(find.text(strings.addAllDecksReminder), findsOneWidget);
+
+    await tester.tap(find.text(strings.addDeckReminder));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.reminderTimePickerHelp), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.addReminder), findsOneWidget);
+    expect(find.text(strings.minimumDueCards), findsOneWidget);
+    expect(find.text(strings.reminderThresholdHelp), findsOneWidget);
+    await tester.tap(find.text(strings.cancel));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('scheduling failure status localizes and interpolates details', (
+    tester,
+  ) async {
+    notifications.failSchedule = true;
+    await tester.pumpWidget(
+      _reminderApp(
+        ReviewRemindersScreen(
+          profileId: profile,
+          deckId: BigInt.from(4),
+          service: service,
+          onClose: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final strings = _screenStrings(tester);
+    await tester.tap(find.text(strings.addDeckReminder));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '0');
+    await tester.tap(find.text(strings.save).last);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        strings.reminderSchedulingFailed(
+          'Could not update review reminder notification: Bad state: adapter failure',
+        ),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('unsupported notification status preserves localized context', (
+    tester,
+  ) async {
+    notifications.permission = ReminderPermission.unsupported;
+    await tester.pumpWidget(
+      _reminderApp(
+        ReviewRemindersScreen(
+          profileId: profile,
+          deckId: BigInt.from(4),
+          service: service,
+          onClose: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final strings = _screenStrings(tester);
+    await tester.tap(find.text(strings.addDeckReminder));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '0');
+    await tester.tap(find.text(strings.save).last);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        strings.reminderSavedUnsupported(notifications.availabilityMessage),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('load failure uses the generated screen message', (tester) async {
+    store.failReads = true;
+    await tester.pumpWidget(
+      _reminderApp(
+        ReviewRemindersScreen(
+          profileId: profile,
+          deckId: BigInt.from(4),
+          service: service,
+          onClose: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(_screenStrings(tester).reviewRemindersLoadFailed),
+      findsOneWidget,
+    );
   });
 
   testWidgets(
@@ -777,14 +920,19 @@ void main() {
 ReviewReminder _reminder(
   ProfileId profile,
   int id,
-  ReviewReminderScope scope,
-) => ReviewReminder.createReviewReminder(
+  ReviewReminderScope scope, {
+  int threshold = 0,
+}) => ReviewReminder.createReviewReminder(
   id: ReviewReminderId(id),
   time: ReviewReminderTime(hour: 9, minute: 15),
+  cardTriggerThreshold: ReviewReminderCardTriggerThreshold(threshold),
   scope: scope,
   latestNotifTime: BigInt.zero,
   profileID: profile.value,
 );
+
+AppLocalizations _screenStrings(WidgetTester tester) =>
+    AppLocalizations.of(tester.element(find.byType(ReviewRemindersScreen)))!;
 
 Widget _reminderApp(Widget home) => MaterialApp(
   localizationsDelegates: const [
@@ -799,13 +947,18 @@ Widget _reminderApp(Widget home) => MaterialApp(
 final class _MemoryStore implements AppKeyValueStore {
   final values = <String, String>{};
   bool failWrites = false;
+  bool failReads = false;
   String? failWriteKey;
   String? pauseWriteKey;
   Completer<void>? pausedWrite;
   Completer<void>? resumeWrite;
   bool _writePaused = false;
   @override
-  Future<String?> read(String key) async => values[key];
+  Future<String?> read(String key) async {
+    if (failReads) throw StateError('storage read failed');
+    return values[key];
+  }
+
   @override
   Future<void> write(String key, String value) async {
     if (!_writePaused && key == pauseWriteKey) {

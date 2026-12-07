@@ -541,6 +541,180 @@ abstract class AppLocalizations {
   /// **'Enable reminder at {time}'**
   String enableReminderAtTime(String time);
 
+  /// No description provided for @reviewRemindersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review reminders'**
+  String get reviewRemindersTitle;
+
+  /// No description provided for @reminderTimePickerHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose reminder time'**
+  String get reminderTimePickerHelp;
+
+  /// No description provided for @addReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Add reminder'**
+  String get addReminder;
+
+  /// No description provided for @editReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit reminder'**
+  String get editReminder;
+
+  /// No description provided for @minimumDueCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum due cards'**
+  String get minimumDueCards;
+
+  /// No description provided for @reminderThresholdHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'0 reminds regardless of due card count'**
+  String get reminderThresholdHelp;
+
+  /// No description provided for @reminderThresholdInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a whole number of zero or more.'**
+  String get reminderThresholdInvalid;
+
+  /// No description provided for @retryNotificationPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Try notification permission again'**
+  String get retryNotificationPermission;
+
+  /// No description provided for @reviewRemindersLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load reminders.'**
+  String get reviewRemindersLoadFailed;
+
+  /// No description provided for @allDecksScope.
+  ///
+  /// In en, this message translates to:
+  /// **'All decks'**
+  String get allDecksScope;
+
+  /// No description provided for @deckReminderScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Deck {deckId} · {dueCount} due cards'**
+  String deckReminderScope(String deckId, int dueCount);
+
+  /// No description provided for @addDeckReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Add deck reminder'**
+  String get addDeckReminder;
+
+  /// No description provided for @addAllDecksReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Add all-decks reminder'**
+  String get addAllDecksReminder;
+
+  /// No description provided for @reminderSavedScheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder saved and scheduled.'**
+  String get reminderSavedScheduled;
+
+  /// No description provided for @reminderSavedPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder saved. Notification permission was denied; enable notifications in system settings, then retry.'**
+  String get reminderSavedPermissionDenied;
+
+  /// No description provided for @reminderSavedUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder saved. {availability}'**
+  String reminderSavedUnsupported(String availability);
+
+  /// No description provided for @reminderSavedDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder saved and disabled.'**
+  String get reminderSavedDisabled;
+
+  /// No description provided for @reminderSchedulingFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder saved, but scheduling failed: {error}'**
+  String reminderSchedulingFailed(String error);
+
+  /// No description provided for @reminderPersistenceFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder may not have been saved: {error}'**
+  String reminderPersistenceFailed(String error);
+
+  /// No description provided for @reminderSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save reminder: {error}'**
+  String reminderSaveFailed(String error);
+
+  /// No description provided for @reminderDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder deleted.'**
+  String get reminderDeleted;
+
+  /// No description provided for @reminderDeleteSchedulingFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder was retained because cancellation failed. Retry the delete: {error}'**
+  String reminderDeleteSchedulingFailed(String error);
+
+  /// No description provided for @reminderDeletePersistenceFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder could not be deleted: {error}'**
+  String reminderDeletePersistenceFailed(String error);
+
+  /// No description provided for @reminderTogglePermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder saved, but notification permission was denied.'**
+  String get reminderTogglePermissionDenied;
+
+  /// No description provided for @reminderUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update reminder: {error}'**
+  String reminderUpdateFailed(String error);
+
+  /// No description provided for @reminderPermissionGranted.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification permission granted. Enable or save a reminder to schedule it.'**
+  String get reminderPermissionGranted;
+
+  /// No description provided for @reminderPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Permission is still denied. Enable notifications in system settings.'**
+  String get reminderPermissionDenied;
+
+  /// No description provided for @reminderPermissionUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'{availability}'**
+  String reminderPermissionUnsupported(String availability);
+
+  /// No description provided for @retryNotificationPermissionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not request notification permission. Retry: {error}'**
+  String retryNotificationPermissionFailed(String error);
+
   /// No description provided for @checkDatabase.
   ///
   /// In en, this message translates to:

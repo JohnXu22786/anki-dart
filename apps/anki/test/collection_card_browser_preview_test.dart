@@ -619,6 +619,8 @@ void main() {
     for (final action in CardBrowserBulkAction.values) {
       await controller.performBulkAction(action, const []);
     }
+    await controller.performBulkMarkAction(const []);
+    await controller.performBulkFlagAction(const [], PreviewerFlag.red);
     for (final id in cardIds) {
       expect((await storage.getCard(id))!.queue, models.CardQueue.newCard);
     }
@@ -695,6 +697,193 @@ void main() {
         controller.setFlag(BigInt.from(999), PreviewerFlag.red),
         throwsStateError,
       );
+    },
+  );
+
+  test(
+    'bulk mark toggles every selected note and is undoable and redoable',
+    () async {
+      final controller = CollectionCardBrowserController(
+        runtime,
+        preferences: preferences,
+      );
+      await controller.updateMode(BrowserColumnMode.notes);
+      final selected = [
+        BrowserRowId.bigInt(BigInt.parse(noteIds.last.toString())),
+        BrowserRowId.bigInt(BigInt.parse(noteIds.first.toString())),
+      ];
+      final firstNote = (await storage.getNote(noteIds.first))!;
+      firstNote
+        ..tags.add('marked')
+        ..usn = 12
+        ..mtimeSecs = Int64(123);
+      await storage.updateNote(firstNote);
+      final originalSecondNote = (await storage.getNote(noteIds.last))!;
+      originalSecondNote
+        ..usn = 13
+        ..mtimeSecs = Int64(456);
+      await storage.updateNote(originalSecondNote);
+
+      await controller.performBulkMarkAction(selected);
+      expect((await storage.getNote(noteIds.first))!.tags, contains('marked'));
+      expect((await storage.getNote(noteIds.last))!.tags, contains('marked'));
+      expect((await storage.getNote(noteIds.last))!.usn, -1);
+      expect(
+        (await storage.getNote(noteIds.last))!.mtimeSecs,
+        greaterThan(Int64(456)),
+      );
+      expect(controller.canUndoCollectionOperation, isTrue);
+      await controller.undoLastCollectionOperation();
+      expect((await storage.getNote(noteIds.first))!.tags, contains('marked'));
+      expect(
+        (await storage.getNote(noteIds.last))!.tags,
+        isNot(contains('marked')),
+      );
+      expect((await storage.getNote(noteIds.last))!.usn, 13);
+      expect((await storage.getNote(noteIds.last))!.mtimeSecs, Int64(456));
+      await controller.redoLastCollectionOperation();
+      expect((await storage.getNote(noteIds.last))!.tags, contains('marked'));
+      expect((await storage.getNote(noteIds.last))!.usn, -1);
+
+      await controller.performBulkMarkAction(selected);
+      expect(
+        (await storage.getNote(noteIds.first))!.tags,
+        isNot(contains('marked')),
+      );
+      expect(
+        (await storage.getNote(noteIds.last))!.tags,
+        isNot(contains('marked')),
+      );
+    },
+  );
+
+  test('Cards mode bulk mark resolves distinct selected card notes', () async {
+    final controller = CollectionCardBrowserController(
+      runtime,
+      preferences: preferences,
+    );
+    final firstNote = (await storage.getNote(noteIds.first))!;
+    firstNote.tags.add('marked');
+    await storage.updateNote(firstNote);
+    final exactCardId = Int64.parseInt('9007199254740995');
+    await storage.addOrUpdateCard(
+      models.Card.fromProto(
+        (await storage.getCard(cardIds[1]))!.toProto()..id = exactCardId,
+      ),
+    );
+    await controller.performBulkMarkAction([
+      BrowserRowId.bigInt(BigInt.parse(exactCardId.toString())),
+      BrowserRowId.bigInt(BigInt.parse(cardIds.last.toString())),
+    ]);
+
+    expect((await storage.getNote(noteIds.first))!.tags, contains('marked'));
+    expect((await storage.getNote(noteIds.last))!.tags, contains('marked'));
+    expect((await storage.getNote(noteIds.first))!.fields.first, 'Question 1');
+  });
+
+  test('Notes mode bulk mark skips selected notes with no cards', () async {
+    final controller = CollectionCardBrowserController(
+      runtime,
+      preferences: preferences,
+    );
+    await storage.removeCard(cardIds[0]);
+    await storage.removeCard(cardIds[1]);
+    await controller.updateMode(BrowserColumnMode.notes);
+    final generation = controller.collectionUndoGeneration;
+
+    await controller.performBulkMarkAction([
+      BrowserRowId.bigInt(BigInt.parse(noteIds.first.toString())),
+    ]);
+
+    expect(
+      (await storage.getNote(noteIds.first))!.tags,
+      isNot(contains('marked')),
+    );
+    expect(controller.collectionUndoGeneration, generation);
+  });
+
+  test('bulk flag preserves selected card IDs and clears with none', () async {
+    final controller = CollectionCardBrowserController(
+      runtime,
+      preferences: preferences,
+    );
+    final exactCardId = Int64.parseInt('9007199254740997');
+    await storage.addOrUpdateCard(
+      models.Card.fromProto(
+        (await storage.getCard(cardIds.first))!.toProto()
+          ..id = exactCardId
+          ..flags = PreviewerFlag.blue.code
+          ..usn = 17
+          ..mtimeSecs = Int64(789),
+      ),
+    );
+    final selected = [
+      BrowserRowId.bigInt(BigInt.parse(exactCardId.toString())),
+      BrowserRowId.bigInt(BigInt.parse(cardIds.last.toString())),
+    ];
+
+    await controller.performBulkFlagAction(selected, PreviewerFlag.purple);
+    expect((await storage.getCard(exactCardId))!.usn, -1);
+    expect(
+      (await storage.getCard(exactCardId))!.mtimeSecs,
+      greaterThan(Int64(789)),
+    );
+    expect(
+      (await storage.getCard(exactCardId))!.flags,
+      PreviewerFlag.purple.code,
+    );
+    expect(
+      (await storage.getCard(cardIds.last))!.flags,
+      PreviewerFlag.purple.code,
+    );
+    expect(controller.canUndoCollectionOperation, isTrue);
+    await controller.undoLastCollectionOperation();
+    expect(
+      (await storage.getCard(exactCardId))!.flags,
+      PreviewerFlag.blue.code,
+    );
+    expect((await storage.getCard(exactCardId))!.usn, 17);
+    expect((await storage.getCard(exactCardId))!.mtimeSecs, Int64(789));
+    expect(
+      (await storage.getCard(cardIds.last))!.flags,
+      PreviewerFlag.none.code,
+    );
+    await controller.redoLastCollectionOperation();
+
+    await controller.performBulkFlagAction(selected, PreviewerFlag.none);
+    expect(
+      (await storage.getCard(exactCardId))!.flags,
+      PreviewerFlag.none.code,
+    );
+    expect(
+      (await storage.getCard(cardIds.last))!.flags,
+      PreviewerFlag.none.code,
+    );
+    expect(
+      (await storage.getCard(cardIds.first))!.flags,
+      PreviewerFlag.none.code,
+    );
+  });
+
+  test(
+    'bulk actions reject stale selected IDs without committing history',
+    () async {
+      final controller = CollectionCardBrowserController(
+        runtime,
+        preferences: preferences,
+      );
+      final stale = [BrowserRowId.bigInt(BigInt.from(999999))];
+      final generation = controller.collectionUndoGeneration;
+
+      await expectLater(
+        controller.performBulkMarkAction(stale),
+        throwsStateError,
+      );
+      await expectLater(
+        controller.performBulkFlagAction(stale, PreviewerFlag.red),
+        throwsStateError,
+      );
+      expect(controller.collectionUndoGeneration, generation);
     },
   );
 }

@@ -77,6 +77,21 @@ final class CardBrowserSnapshot {
 
 enum CardBrowserBulkAction { suspend, bury, delete }
 
+enum _BrowserBulkMenuAction { suspend, bury, delete, mark, setFlag }
+
+/// Source-compatible mark action for selected Card Browser rows.
+abstract interface class CardBrowserBulkMarkController {
+  Future<void> performBulkMarkAction(List<BrowserRowId> selectedRows);
+}
+
+/// Source-compatible flag action for selected Card Browser rows.
+abstract interface class CardBrowserBulkFlagController {
+  Future<void> performBulkFlagAction(
+    List<BrowserRowId> selectedRows,
+    PreviewerFlag flag,
+  );
+}
+
 /// Backend and navigation boundary for the cross-platform Card Browser.
 ///
 /// Implementations execute query/search, collection IO, sort persistence,
@@ -145,6 +160,8 @@ String _localizedCollectionUndoLabel(
 }) => isCustom
     ? label == 'Set Card Flag'
           ? strings.collectionUndoLabelSetCardFlag
+          : label == 'Toggle Mark'
+          ? strings.browserPreviewMark
           : strings.collectionUndoCustomOperation(label)
     : switch (label) {
         'updateNote' => strings.collectionUndoLabelEditNote,
@@ -1609,6 +1626,87 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     });
   }
 
+  void _runBulkMarkAction() {
+    final controller = widget.controller;
+    if (controller is! CardBrowserBulkMarkController) return;
+    _runBulkCollectionAction(
+      () => (controller as CardBrowserBulkMarkController).performBulkMarkAction(
+        List.unmodifiable(_selectedRows),
+      ),
+    );
+  }
+
+  Future<void> _chooseBulkFlag() async {
+    final flagController = widget.controller;
+    if (flagController is! CardBrowserBulkFlagController) return;
+    final strings = AppLocalizations.of(context)!;
+    final flag = await showDialog<PreviewerFlag>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(strings.browserPreviewFlag),
+        children: [
+          for (final flag in PreviewerFlag.values)
+            SimpleDialogOption(
+              key: ValueKey('browser-bulk-flag-${flag.code}'),
+              onPressed: () => Navigator.of(context).pop(flag),
+              child: Text(_bulkFlagLabel(strings, flag)),
+            ),
+        ],
+      ),
+    );
+    if (flag == null || !mounted) return;
+    _runBulkCollectionAction(
+      () => (flagController as CardBrowserBulkFlagController)
+          .performBulkFlagAction(List.unmodifiable(_selectedRows), flag),
+    );
+  }
+
+  Future<void> _runBulkCollectionAction(Future<void> Function() action) async {
+    await _runAction(() async {
+      final controller = widget.controller;
+      final undoController = controller is CardBrowserCollectionUndoController
+          ? controller as CardBrowserCollectionUndoController
+          : null;
+      final generationBefore = undoController?.collectionUndoGeneration;
+      Object? actionError;
+      try {
+        await action();
+      } catch (error) {
+        actionError = error;
+      }
+      final committed =
+          actionError == null ||
+          (undoController != null &&
+              undoController.collectionUndoGeneration != generationBefore &&
+              undoController.collectionUndoHasEntryAtCurrentGeneration);
+      if (!committed) {
+        Error.throwWithStackTrace(actionError, StackTrace.current);
+      }
+      if (!mounted) return;
+      await _search(_searchController.text);
+      if (!mounted) return;
+      if (actionError != null) _showActionError(actionError);
+      if (undoController != null &&
+          undoController.canUndoCollectionOperation &&
+          undoController.collectionUndoGeneration != generationBefore &&
+          undoController.collectionUndoHasEntryAtCurrentGeneration) {
+        _showCollectionHistorySnackbar(undoController, redo: false);
+      }
+    });
+  }
+
+  String _bulkFlagLabel(AppLocalizations strings, PreviewerFlag flag) =>
+      switch (flag) {
+        PreviewerFlag.none => strings.browserPreviewFlagNone,
+        PreviewerFlag.red => strings.browserPreviewFlagRed,
+        PreviewerFlag.orange => strings.browserPreviewFlagOrange,
+        PreviewerFlag.green => strings.browserPreviewFlagGreen,
+        PreviewerFlag.blue => strings.browserPreviewFlagBlue,
+        PreviewerFlag.pink => strings.browserPreviewFlagPink,
+        PreviewerFlag.turquoise => strings.browserPreviewFlagTurquoise,
+        PreviewerFlag.purple => strings.browserPreviewFlagPurple,
+      };
+
   void _showCollectionHistorySnackbar(
     CardBrowserCollectionUndoController controller, {
     required bool redo,
@@ -1968,27 +2066,51 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
               onPressed: _editSelected,
               icon: Icon(Icons.edit_outlined, semanticLabel: s.browserEdit),
             ),
-            PopupMenuButton<CardBrowserBulkAction>(
+            PopupMenuButton<_BrowserBulkMenuAction>(
               tooltip: s.browserBulkActions,
               icon: Icon(Icons.more_vert, semanticLabel: s.browserBulkActions),
               itemBuilder: (context) => [
                 PopupMenuItem(
                   key: const ValueKey('browser-bulk-suspend'),
-                  value: CardBrowserBulkAction.suspend,
+                  value: _BrowserBulkMenuAction.suspend,
                   child: Text(s.browserSuspend),
                 ),
                 PopupMenuItem(
                   key: const ValueKey('browser-bulk-bury'),
-                  value: CardBrowserBulkAction.bury,
+                  value: _BrowserBulkMenuAction.bury,
                   child: Text(s.browserBury),
                 ),
                 PopupMenuItem(
                   key: const ValueKey('browser-bulk-delete'),
-                  value: CardBrowserBulkAction.delete,
+                  value: _BrowserBulkMenuAction.delete,
                   child: Text(s.browserDelete),
                 ),
+                if (widget.controller is CardBrowserBulkMarkController)
+                  PopupMenuItem(
+                    key: const ValueKey('browser-bulk-mark'),
+                    value: _BrowserBulkMenuAction.mark,
+                    child: Text(s.browserPreviewMark),
+                  ),
+                if (widget.controller is CardBrowserBulkFlagController)
+                  PopupMenuItem(
+                    key: const ValueKey('browser-bulk-flag'),
+                    value: _BrowserBulkMenuAction.setFlag,
+                    child: Text(s.browserPreviewFlag),
+                  ),
               ],
-              onSelected: _runBulkAction,
+              onSelected: (action) => switch (action) {
+                _BrowserBulkMenuAction.mark => _runBulkMarkAction(),
+                _BrowserBulkMenuAction.setFlag => _chooseBulkFlag(),
+                _BrowserBulkMenuAction.suspend => _runBulkAction(
+                  CardBrowserBulkAction.suspend,
+                ),
+                _BrowserBulkMenuAction.bury => _runBulkAction(
+                  CardBrowserBulkAction.bury,
+                ),
+                _BrowserBulkMenuAction.delete => _runBulkAction(
+                  CardBrowserBulkAction.delete,
+                ),
+              },
             ),
           ],
         ],

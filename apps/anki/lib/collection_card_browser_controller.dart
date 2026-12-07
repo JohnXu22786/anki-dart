@@ -51,7 +51,9 @@ final class CollectionCardBrowserController
         CardBrowserLaunchRequestController,
         CardBrowserPreviewController,
         CardBrowserPreviewActions,
-        CardBrowserAdvancedSearchController {
+        CardBrowserAdvancedSearchController,
+        CardBrowserBulkMarkController,
+        CardBrowserBulkFlagController {
   CollectionCardBrowserController(
     this.collections, {
     SharedPreferencesAsync? preferences,
@@ -1078,6 +1080,129 @@ final class CollectionCardBrowserController
         await storage.updateCard(
           models.Card.fromProto(card.toProto()..flags = flag.code),
         );
+      },
+    );
+  }
+
+  @override
+  Future<void> performBulkMarkAction(List<BrowserRowId> selectedRows) async {
+    final storage = _storage;
+    if (selectedRows.isEmpty) return;
+    late List<models.Note> before;
+    late List<models.Note> after;
+    late Int64 mtimeBefore;
+    late Int64 mtimeAfter;
+    await storage.runUndoableCollectionOperation(
+      operation: CollectionUndoOperation.custom,
+      label: 'Toggle Mark',
+      prepare: () async {
+        final cardIds = await _selectedCardIds(storage, selectedRows);
+        if (cardIds.isEmpty) return false;
+        final cards = await storage.getCardsByIds(cardIds);
+        if (cards.length != cardIds.length) {
+          throw StateError('A selected browser card no longer exists.');
+        }
+        final noteIds = cards.map((card) => card.noteId).toSet().toList();
+        before = await storage.getNotesByIds(noteIds);
+        if (before.length != noteIds.length) {
+          throw StateError('A selected browser note no longer exists.');
+        }
+        final wantMark = !before.every(
+          (note) => note.tags.any((tag) => tag.toLowerCase() == 'marked'),
+        );
+        final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+        after = before
+            .map((note) {
+              final updated = copyNote(note);
+              updated.tags.removeWhere((tag) => tag.toLowerCase() == 'marked');
+              if (wantMark) updated.tags.add('marked');
+              updated.markModified(-1, mtimeSecs: now ~/ 1000);
+              return updated;
+            })
+            .toList(growable: false);
+        mtimeBefore = storage.collectionModifiedAt;
+        mtimeAfter = Int64(now);
+        return true;
+      },
+      apply: () async {
+        for (final note in after) {
+          await storage.updateNote(note);
+        }
+        await storage.updateCollectionModifiedAt(mtimeAfter);
+      },
+      undo: () async {
+        for (final note in before) {
+          await storage.updateNote(note);
+        }
+        storage.restoreCollectionModifiedAt(mtimeBefore);
+      },
+      redo: () async {
+        for (final note in after) {
+          await storage.updateNote(note);
+        }
+        storage.restoreCollectionModifiedAt(mtimeAfter);
+      },
+    );
+  }
+
+  @override
+  Future<void> performBulkFlagAction(
+    List<BrowserRowId> selectedRows,
+    PreviewerFlag flag,
+  ) async {
+    final storage = _storage;
+    if (selectedRows.isEmpty) return;
+    late List<models.Card> before;
+    late List<models.Card> after;
+    late Int64 mtimeBefore;
+    late Int64 mtimeAfter;
+    await storage.runUndoableCollectionOperation(
+      operation: CollectionUndoOperation.custom,
+      label: 'Set Card Flag',
+      prepare: () async {
+        final cardIds = await _selectedCardIds(storage, selectedRows);
+        if (cardIds.isEmpty) return false;
+        before = await storage.getCardsByIds(cardIds);
+        if (before.length != cardIds.length) {
+          throw StateError('A selected browser card no longer exists.');
+        }
+        final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+        after = before
+            .where((card) => card.flags != flag.code)
+            .map(
+              (card) => models.Card.fromProto(
+                card.toProto()
+                  ..flags = flag.code
+                  ..usn = -1
+                  ..mtimeSecs = Int64(now ~/ 1000),
+              ),
+            )
+            .toList(growable: false);
+        if (after.isEmpty) return false;
+        mtimeBefore = storage.collectionModifiedAt;
+        mtimeAfter = Int64(now);
+        return true;
+      },
+      apply: () async {
+        for (final card in after) {
+          await storage.updateCard(card);
+        }
+        await storage.updateCollectionModifiedAt(mtimeAfter);
+      },
+      undo: () async {
+        final changedIds = after.map((card) => card.id).toSet();
+        for (final card in before.where(
+          (card) => changedIds.contains(card.id),
+        )) {
+          await storage.updateCard(card);
+        }
+        storage.restoreCollectionModifiedAt(mtimeBefore);
+      },
+      redo: () async {
+        for (final card in after) {
+          await storage.updateCard(card);
+        }
+        storage.restoreCollectionModifiedAt(mtimeAfter);
       },
     );
   }

@@ -475,7 +475,6 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                       ),
                       PopupMenuItem(
                         value: ReviewerViewAction.PREVIOUS_CARD_INFO,
-                        enabled: controller.previousAnsweredCardId != null,
                         child: Text(strings.reviewerPreviousCardInfo),
                       ),
                     ],

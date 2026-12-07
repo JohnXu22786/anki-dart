@@ -1832,7 +1832,7 @@ class AppLocalizationsEu extends AppLocalizations {
 
   @override
   String get reviewerPreviousCardInfoUnavailable =>
-      'No previous card is available.';
+      'No card to display';
 
   @override
   String get reviewerActionFailed =>

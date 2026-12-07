@@ -638,6 +638,33 @@ void main() {
     expect(find.text('Question 42'), findsOneWidget);
   });
 
+  testWidgets('previous card info reports when there is no previous card', (
+    tester,
+  ) async {
+    final controller = ReviewSessionControllerAdapter(
+      _FakeReviewScheduler([_state(41, queue: ReviewQueueKind.newCards)]),
+    );
+    final openedCardIds = <BigInt>[];
+    await tester.pumpWidget(
+      _app(
+        ReviewerScreen(
+          controller: controller,
+          onOpenCardInfo: openedCardIds.add,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('reviewer-card-info-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Previous card info'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No card to display'), findsOneWidget);
+    expect(openedCardIds, isEmpty);
+    expect(controller.current?.schedulingSnapshot, Int64(41));
+  });
+
   testWidgets('reveals answer and offers the four scheduler ratings', (
     tester,
   ) async {

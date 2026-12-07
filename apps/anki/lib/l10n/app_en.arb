@@ -900,7 +900,7 @@
   "reviewerNoCards": "No cards are available to study in this deck.",
   "reviewerCardInfoActions": "Card information actions",
   "reviewerPreviousCardInfo": "Previous card info",
-  "reviewerPreviousCardInfoUnavailable": "No previous card is available.",
+  "reviewerPreviousCardInfoUnavailable": "No card to display",
   "reviewerActionFailed": "The review action could not be completed.",
   "reviewerTimeboxTitle": "Timebox reached",
   "@reviewerTimeboxTitle": {

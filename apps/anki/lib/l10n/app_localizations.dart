@@ -3432,7 +3432,7 @@ abstract class AppLocalizations {
   /// No description provided for @reviewerPreviousCardInfoUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'No previous card is available.'**
+  /// **'No card to display'**
   String get reviewerPreviousCardInfoUnavailable;
 
   /// No description provided for @reviewerActionFailed.

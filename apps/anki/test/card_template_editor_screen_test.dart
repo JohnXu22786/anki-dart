@@ -11,28 +11,93 @@ import 'package:anki_dart/anki_dart.dart' show CardTemplateEditorEditTab;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show SemanticsAction;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('back control exposes its localized name to semantics', (
+  testWidgets('back control and icon tabs expose localized names', (
     tester,
   ) async {
     final port = _FakeCardTemplateEditorPort();
     await tester.pumpWidget(_app(port));
     await tester.pumpAndSettle();
     final semantics = tester.ensureSemantics();
+    final strings = AppLocalizations.of(
+      tester.element(find.byKey(const Key('card-template-editor-back'))),
+    )!;
 
     final back = tester
         .getSemantics(find.byKey(const Key('card-template-editor-back')))
         .getSemanticsData();
-    expect(
-      back.label,
-      AppLocalizations.of(
-        tester.element(find.byKey(const Key('card-template-editor-back'))),
-      )!.back,
-    );
+    expect(back.label, strings.back);
     expect(back.hasAction(SemanticsAction.tap), isTrue);
+
+    for (final tab in [
+      (
+        key: const Key('card-template-tab-front'),
+        label: strings.cardTemplateFrontTab,
+      ),
+      (
+        key: const Key('card-template-tab-back'),
+        label: strings.cardTemplateBackTab,
+      ),
+      (
+        key: const Key('card-template-tab-styling'),
+        label: strings.cardTemplateStylingTab,
+      ),
+    ]) {
+      final tabSemantics = tester
+          .getSemantics(find.byKey(tab.key))
+          .getSemanticsData();
+      expect(tabSemantics.label, tab.label);
+      expect(tabSemantics.hasAction(SemanticsAction.tap), isTrue);
+    }
     semantics.dispose();
+  });
+
+  testWidgets('template editor remains laid out on a narrow scaled screen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final port = _FakeCardTemplateEditorPort();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Scaffold(
+            body: CardTemplateEditorScreen(port: port, notetypeId: Int64(12)),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Question'), findsOneWidget);
+    expect(find.text('Answer'), findsOneWidget);
+    expect(find.text('Styling'), findsOneWidget);
+  });
+
+  testWidgets('keyboard traversal can activate the editor back control', (
+    tester,
+  ) async {
+    var closed = false;
+    await tester.pumpWidget(
+      _app(_FakeCardTemplateEditorPort(), onClose: () => closed = true),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    expect(closed, isTrue);
   });
 
   testWidgets('selection and view stay stable while editing a template', (

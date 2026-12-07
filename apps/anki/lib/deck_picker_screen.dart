@@ -3392,7 +3392,7 @@ final class _FilteredDeckOptionsScreenState
                           for (final option in _orderOptions)
                             DropdownMenuItem(
                               value: option.orderNumber,
-                              child: Text(option.label),
+                              child: Text(_filteredDeckOrderLabel(s, option)),
                             ),
                         ],
                         onChanged: (value) {
@@ -3430,7 +3430,7 @@ final class _FilteredDeckOptionsScreenState
                             for (final option in _orderOptions)
                               DropdownMenuItem(
                                 value: option.orderNumber,
-                                child: Text(option.label),
+                                child: Text(_filteredDeckOrderLabel(s, option)),
                               ),
                           ],
                           onChanged: (value) {
@@ -3539,6 +3539,24 @@ final class _FilteredDeckOptionsScreenState
     }
   }
 }
+
+String _filteredDeckOrderLabel(
+  AppLocalizations s,
+  FilteredDeckOrderOption option,
+) => switch (option.orderNumber) {
+  0 => s.filteredDeckOrderOldestReviewedFirst,
+  1 => s.filteredDeckOrderRandom,
+  2 => s.filteredDeckOrderIntervalsAscending,
+  3 => s.filteredDeckOrderIntervalsDescending,
+  4 => s.filteredDeckOrderLapses,
+  5 => s.filteredDeckOrderAdded,
+  6 => s.filteredDeckOrderDue,
+  7 => s.filteredDeckOrderReverseAdded,
+  8 => s.filteredDeckOrderRetrievabilityAscending,
+  9 => s.filteredDeckOrderRetrievabilityDescending,
+  10 => s.filteredDeckOrderRelativeOverdueness,
+  _ => option.label,
+};
 
 int _countDecks(Iterable<DeckPickerDeck> decks) =>
     decks.fold(0, (count, deck) => count + 1 + _countDecks(deck.children));

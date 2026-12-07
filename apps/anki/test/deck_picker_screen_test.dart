@@ -1411,10 +1411,10 @@ void main() {
           ?.text,
       'tag:biology',
     );
-    expect(find.text('Host alternate order'), findsOneWidget);
+    expect(find.text('Intervals descending'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('filtered-order-1')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Host order').last);
+    await tester.tap(find.text('Intervals ascending').last);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Build'));
     await tester.tap(find.text('Build'));
@@ -1428,6 +1428,105 @@ void main() {
     expect(request.delayAgain, '12');
     expect(request.delayHard, '34');
     expect(request.delayGood, '56');
+  });
+
+  testWidgets('filtered deck order labels are localized in both filters', (
+    tester,
+  ) async {
+    final labels = <String>[
+      'Oldest reviewed first',
+      'Random',
+      'Intervals ascending',
+      'Intervals descending',
+      'Lapses',
+      'Added',
+      'Due',
+      'Reverse added',
+      'Retrievability ascending',
+      'Retrievability descending',
+      'Relative overdueness',
+    ];
+    final orderNumbers = List<int>.generate(
+      labels.length,
+      (index) => labels.length - index - 1,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: FilteredDeckOptionsScreen(
+          initialOptions: const FilteredDeckOptions(
+            isSecondFilterEnabled: true,
+          ),
+          orderOptions: [
+            for (final order in orderNumbers)
+              FilteredDeckOrderOption(orderNumber: order, label: 'supplied'),
+          ],
+          onBuild: (_) async {},
+        ),
+      ),
+    );
+
+    for (final key in ['filtered-order-1', 'filtered-order-2']) {
+      final dropdown = tester.widget<DropdownButton<int>>(
+        find.descendant(
+          of: find.byKey(ValueKey(key)),
+          matching: find.byType(DropdownButton<int>),
+        ),
+      );
+      expect(
+        dropdown.items!.map((item) => (item.child as Text).data).toList(),
+        labels.reversed.toList(),
+      );
+    }
+  });
+
+  testWidgets('unknown filtered deck order labels keep supplied fallback', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: FilteredDeckOptionsScreen(
+          initialOptions: const FilteredDeckOptions(
+            isSecondFilterEnabled: true,
+          ),
+          orderOptions: const [
+            FilteredDeckOrderOption(
+              orderNumber: 999,
+              label: 'Future host order label',
+            ),
+          ],
+          onBuild: (_) async {},
+        ),
+      ),
+    );
+
+    for (final key in ['filtered-order-1', 'filtered-order-2']) {
+      final dropdown = tester.widget<DropdownButton<int>>(
+        find.descendant(
+          of: find.byKey(ValueKey(key)),
+          matching: find.byType(DropdownButton<int>),
+        ),
+      );
+      expect(
+        dropdown.items!.single.child,
+        isA<Text>().having(
+          (text) => text.data,
+          'label',
+          'Future host order label',
+        ),
+      );
+    }
   });
 
   testWidgets(

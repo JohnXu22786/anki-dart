@@ -7,7 +7,7 @@ at tag `v2.25.3`, commit
 [`d9bf072f814a0c37d30a694192593b31ff2df875`](https://github.com/ankidroid/Anki-Android/tree/d9bf072f814a0c37d30a694192593b31ff2df875).
 It was read from `/workspace/anki-android-upstream`; no upstream files were
 modified. The compared application baseline is `JohnXu22786/anki-dart` at
-`b0f5f142e1bc410678b215e39bfb0a0ca56cbe41` (`origin/main` after PR #371 was merged and before this documentation update).
+`4c527fcf9e47adf47681f173768a060f16d3d22a` (`origin/main`, the assigned Unit 1 base).
 The curated file hashes remain in `apps/anki/ANKIDROID_SOURCE.sha256`; this
 document provides release-wide counts and coverage beyond that subset.
 
@@ -20,6 +20,9 @@ sed -n '/^include(/,/^)/p' /workspace/anki-android-upstream/settings.gradle.kts
 find /workspace/anki-android-upstream/AnkiDroid/src/main -type f | wc -l
 find /workspace/anki-android-upstream/AnkiDroid/src/main/res -type f -name '*.xml' | wc -l
 find /workspace/anki-android-upstream/AnkiDroid/src/main/res -maxdepth 1 -type d -name 'values-*' | sort
+find /workspace/anki-android-upstream/AnkiDroid/src/main/java/com/ichi2/anki -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort
+find /workspace/anki-android-upstream/anki-common/src/main/kotlin/com/ichi2/anki/common/destinations -maxdepth 1 -type f -name '*.kt' -printf '%f\n' | sort
+python3 -c 'import xml.etree.ElementTree as E; r=E.parse("/workspace/anki-android-upstream/AnkiDroid/src/main/AndroidManifest.xml").getroot(); ns="{http://schemas.android.com/apk/res/android}"; print({t: len(r.findall(".//" + t)) for t in ("activity", "activity-alias", "service", "receiver", "provider")}); print({t: [x.get(ns + "name") for x in r.findall(".//" + t)] for t in ("activity", "activity-alias", "service", "receiver", "provider")})'
 ```
 
 The counts below mean: 11 projects explicitly included by the root Gradle
@@ -104,20 +107,34 @@ import, deck options, note editor, preferences, review deck, statistics and
 study options; Android code additionally has scheduling-reminder navigation.
 There is no single XML navigation graph; screen destinations are composed from
 these Kotlin contracts, manifest filters, and feature-specific activity,
-fragment and menu code. Flutter's current public root is
-`apps/anki/lib/app_router.dart` and its persisted shell stack in
-`apps/anki/lib/startup_shell.dart` is `home`, `profiles`, `decks`, `browser`,
-and `reminders`. Feature screens in `apps/anki/lib/` include
-`DeckPickerScreen`, `CardBrowserScreen`, `CardBrowserPreviewScreen`,
-`ReviewerScreen`, `NoteEditorScreen`, `CardTemplateEditorScreen`,
-`DeckOptionsEditor`, `StatisticsScreen`, and `ReviewRemindersScreen`; dialogs
-and sub-pages are pushed from those parents rather than registered as external
-root routes. App service boundaries are declared in `app_services.dart` and
-`app_contracts.dart`, with platform-specific collection runtime, text export,
-file import, reminder notification/scheduling, tap routing, and media services
-in their same-named `*_service`, `*_delivery`, `*_platform_*`, and `import_file.dart`
-modules. Any projection without a reachable screen and backend action remains
-partial.
+fragment and menu code. Concrete destination declarations are: `LauncherDestination`; `ChangelogDestination`; `BrowserDestination.Open`, `.ToDeck`, `.ScrollToCard`, and `.Search`; `CardInfoDestination`; `CsvImporterDestination`; `DeckOptionsDestination` (with `DeckOptionsEntry` as its entry payload); `NoteEditorDestination.AddNote`, `.ImageOcclusion`, `.AddInstantNote`, `.EditNoteFromPreviewer`, `.AddNoteFromReviewer`, `.AddNoteFromCardBrowser`, `.EditSelection`, `.CopyNote`, and `.PassArguments`; `PreferencesDestination.Root`, `.Advanced`, and `.Accessibility`; `ReviewDeckDestination.CurrentDeck` and `.ExternalLaunch`; `StatisticsDestination`; and `StudyOptionsDestination`. These 25 concrete destination variants (plus the deck-options entry payload) are app-flow or app-entry contracts; the intent conversion and activity/task-stack execution are Android host adapters. Their corresponding Flutter state is reachable only for the five shell routes and nested dialogs/screens listed below; there is no direct route yet for several source destination families, including changelog, CSV import, preferences, card info, and study options. The Flutter root at `apps/anki/lib/app_router.dart` supplies `StartupShell` as the single root,
+while its restorable shell stack in `startup_shell.dart` allows `home`,
+`profiles`, `decks`, `browser`, and `reminders`. Feature screens in
+`apps/anki/lib/` include `DeckPickerScreen`, `CardBrowserScreen`,
+`CardBrowserPreviewScreen`, `ReviewerScreen`, `NoteEditorScreen`,
+`CardTemplateEditorScreen`, `DeckOptionsEditor`, `StatisticsScreen`, and
+`ReviewRemindersScreen`; deck description, filtered-deck options, export, and
+text-export dialogs are nested flows. App service boundaries are declared in
+`app_services.dart` and `app_contracts.dart`: startup and profile persistence,
+collection runtime, Deck Picker repository, Card Browser controller, text and
+package export, file import, text-export delivery, external route requests,
+reminder taps/scheduling/notifications, app lifecycle coordination, reviewer
+audio/TTS/video/voice files, and browser preview JavaScript are represented by
+interfaces or host/service modules. Several services have explicit unavailable
+or no-op defaults, so their interface or a Dart projection alone does not prove
+the product operation is connected. Any such projection without a reachable
+screen and backend action remains partial.
+
+| Flutter surface or service family | Current evidence | Classification and remaining gap |
+| --- | --- | --- |
+| Root startup and shell routes | `AppRouter` → `StartupShell`; restorable stack `home`, `profiles`, `decks`, `browser`, `reminders` | **partial**: only these root destinations are wired; source destinations such as preferences, changelog, CSV importer, card info and study options need product routes if retained in approved units. |
+| Screens and nested flows | `DeckPickerScreen`, `CardBrowserScreen`, `CardBrowserPreviewScreen`, `ReviewerScreen`, `NoteEditorScreen`, `CardTemplateEditorScreen`, `DeckOptionsEditor`, `FilteredDeckOptionsScreen`, `StatisticsScreen`, `ReviewRemindersScreen`, `DeckDescriptionEditor`, export and text-export dialogs | **partial**: reachability and collection-backed operation vary by screen; see feature rows and existing gap reports. |
+| Startup/profile/collection services | `StartupService`, `ProfileRepository`, `CollectionRuntime`, `SharedProfileRuntime`, `ProfileManager` | **host-adapter / partial**: contracts exist; platform storage and backend configuration remain required for a working release. |
+| Deck and browser operations | `DeckPickerRepository`, `CollectionDeckPickerRepository`, `CardBrowserController`, `CollectionCardBrowserController` | **partial**: connected operations are documented in feature rows; unsupported actions fail explicitly or remain unavailable. |
+| File and export services | `ImportFile`, `import_file.dart`, `CollectionTextExport`, `TextExportDelivery`, package-export helpers | **partial / host-adapter**: local text and package slices exist; full package import/export, URI acquisition and cross-platform delivery remain in Unit 13. |
+| Platform route and lifecycle | `AppRouteRequestSource`, `AppReminderTapSource`, `AppLifecycleCoordinator`; native, web and stub collection-runtime implementations | **host-adapter / partial**: browser launch and reminder tap contracts exist; host delivery and complete external action coverage remain. |
+| Reminder and media | `ReviewReminderService`, notification adapters, reviewer audio/TTS/video/voice modules, previewer JavaScript | **host-adapter / partial**: service presence does not establish each target's permission, delivery, playback, recording or renderer parity. |
+| Localization | 85 ARB catalogs and supported locale entries; generated Dart localizations; reminder-specific localization | **partial**: compare string content and semantics with all 82 source locale families for migrated flows. |
 
 | AnkiDroid product flow and source families | Flutter evidence at baseline | Status | Exact remaining migration work |
 | --- | --- | --- | --- |
@@ -185,14 +202,15 @@ product string/resource files: `01-core.xml`, `02-strings.xml`, `03-dialogs.xml`
 `ro`, `ru`, `sat`, `sc`, `sk`, `sl`, `sq`, `sr`, `sv`, `ta`, `te`, `tgl`,
 `th`, `ti`, `tr`, `tt`, `ug`, `uk`, `ur`, `uz`, `vi`, `zh-rCN`, `zh-rTW`.
 
-The Flutter generated localization source `apps/anki/lib/l10n/` contains
-`app_en.arb`, `app_localizations.dart`, and `app_localizations_en.dart`;
-`AppLocalizations.supportedLocales` currently declares only `Locale('en')`.
-`review_reminder_localizations.dart` is another app-specific localization
-surface. Therefore English is the only configured Flutter locale, compared
-to 82 Android translation directories. Unit 16 must port the app-owned strings
-for every migrated feature, set the intended locale coverage, and preserve
-parameter/plural semantics. Resource files for Android themes, layout
+The Flutter localization source `apps/anki/lib/l10n/` currently has 85
+`app_*.arb` catalogs and 85 entries in `AppLocalizations.supportedLocales`,
+covering the 82 Android locale directories plus generic `es`, `pt`, and `zh`
+locale fallbacks. Generated localization Dart files and ARB catalogs are not a
+string-by-string proof of parity: Unit 16 must compare each app-owned source
+string, plural and parameter behavior, and coverage for every migrated feature.
+`review_reminder_localizations.dart` is an additional app-specific localization
+surface. Android-only theme/layout/configuration resources are outside this
+shared localization inventory. Resource files for Android themes, layout
 qualifiers, non-product tooling, and framework labels are not automatically
 part of shared Flutter localization. Android source includes 36 default-value
 XML files and 1,892 total resource XML files, so string totals must not be

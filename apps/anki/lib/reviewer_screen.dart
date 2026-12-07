@@ -96,25 +96,45 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   Object? _voiceRecordingCard;
   bool _voiceSessionHadNoCard = true;
   bool _restoringAnswerSide = false;
+  bool _restoreAnswerPending = false;
   ReviewSessionPhase? _lastReportedPhase;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _restoreAnswerPending = widget.restoreAnswerSide;
     _restoringAnswerSide = widget.restoreAnswerSide;
     _lastReportedPhase = widget.controller.phase;
+    widget.controller.addListener(_onControllerChanged);
     _startSession();
   }
 
   Future<void> _startSession() async {
+    await widget.controller.start();
+    if (!mounted) return;
+    _restoreAnswerIfReady();
+    _reportShowingAnswer();
+  }
+
+  void _onControllerChanged() {
+    _restoreAnswerIfReady();
+    _reportShowingAnswer();
+  }
+
+  void _restoreAnswerIfReady() {
+    if (!_restoreAnswerPending ||
+        widget.controller.isBusy ||
+        widget.controller.phase != ReviewSessionPhase.question) {
+      return;
+    }
+    _restoreAnswerPending = false;
+    unawaited(_showRestoredAnswer());
+  }
+
+  Future<void> _showRestoredAnswer() async {
     try {
-      await widget.controller.start();
-      if (!mounted) return;
-      if (widget.restoreAnswerSide &&
-          widget.controller.phase == ReviewSessionPhase.question) {
-        await widget.controller.showAnswer();
-      }
+      await widget.controller.showAnswer();
     } finally {
       if (mounted) {
         _restoringAnswerSide = false;
@@ -349,6 +369,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.controller.removeListener(_onControllerChanged);
     _answerTimerTicker?.cancel();
     _inputBindings?.gestureParser.dispose();
     _reviewScrollController.dispose();

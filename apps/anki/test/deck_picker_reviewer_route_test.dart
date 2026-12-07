@@ -112,6 +112,7 @@ void main() {
       [DeckPickerDeck(id: 9, exactId: exactDeckId, name: 'Wide deck')],
       initialExactId: Int64.ONE,
       hasStudyCard: true,
+      failRestoredQueueLoad: true,
     );
     await tester.pumpWidget(_app(repository, restorationScopeId: 'reviewer'));
     await tester.pumpAndSettle();
@@ -133,6 +134,11 @@ void main() {
 
     await tester.restartAndRestore();
     await tester.pumpAndSettle();
+    expect(repository.controllers.last.phase, ReviewSessionPhase.loading);
+    expect(find.text('Answer content'), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, 'Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Answer content'), findsOneWidget);
 
     expect(repository.events.where((e) => e.startsWith('session:')), [
       'session:$exactDeckId',
@@ -189,11 +195,13 @@ final class _StudyRepository
     this.decks, {
     required this.initialExactId,
     this.hasStudyCard = false,
+    this.failRestoredQueueLoad = false,
   });
 
   final List<DeckPickerDeck> decks;
   final Int64 initialExactId;
   final bool hasStudyCard;
+  final bool failRestoredQueueLoad;
   final schedulers = <_EmptyScheduler>[];
   final controllers = <ReviewSessionControllerAdapter>[];
   Int64? studiedDeckId;
@@ -230,7 +238,10 @@ final class _StudyRepository
     studiedDeckId = deck.exactId;
     studiedFilteredDeck = deck.filtered;
     events.add('session:$studiedDeckId');
-    final scheduler = _EmptyScheduler(hasCard: hasStudyCard);
+    final scheduler = _EmptyScheduler(
+      hasCard: hasStudyCard,
+      failFirstQueueLoad: failRestoredQueueLoad && schedulers.isNotEmpty,
+    );
     final controller = ReviewSessionControllerAdapter(scheduler);
     schedulers.add(scheduler);
     controllers.add(controller);
@@ -251,25 +262,37 @@ final class _StudyRepository
 
 final class _EmptyScheduler
     implements ReviewScheduler<Int64>, AutoAdvanceSettingsAdapter<Int64> {
-  _EmptyScheduler({this.hasCard = false});
+  _EmptyScheduler({this.hasCard = false, this.failFirstQueueLoad = false});
 
   final bool hasCard;
+  final bool failFirstQueueLoad;
+  int queueLoads = 0;
   int stateMutationWaits = 0;
   int answerCalls = 0;
 
   @override
-  Future<ReviewQueueState<Int64>?> currentQueueState() async => hasCard
-      ? const ReviewQueueState(
-          card: ReviewCard(
-            id: 1,
-            questionHtml: '<p>Question content</p>',
-            answerHtml: '<p>Answer content</p>',
-          ),
-          schedulingSnapshot: Int64.ONE,
-          counts: ReviewQueueCounts(newCount: 1, learnCount: 0, reviewCount: 0),
-          activeQueue: ReviewQueueKind.newCards,
-        )
-      : null;
+  Future<ReviewQueueState<Int64>?> currentQueueState() async {
+    queueLoads++;
+    if (failFirstQueueLoad && queueLoads == 1) {
+      throw StateError('temporary queue load failure');
+    }
+    return hasCard
+        ? const ReviewQueueState(
+            card: ReviewCard(
+              id: 1,
+              questionHtml: '<p>Question content</p>',
+              answerHtml: '<p>Answer content</p>',
+            ),
+            schedulingSnapshot: Int64.ONE,
+            counts: ReviewQueueCounts(
+              newCount: 1,
+              learnCount: 0,
+              reviewCount: 0,
+            ),
+            activeQueue: ReviewQueueKind.newCards,
+          )
+        : null;
+  }
 
   @override
   Future<ReviewQueueState<Int64>?> waitForCurrentCardStateMutation() async {

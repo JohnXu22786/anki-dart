@@ -260,6 +260,118 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get reviewRemindersTitle => 'Review reminders';
+
+  @override
+  String get reminderTimePickerHelp => 'Choose reminder time';
+
+  @override
+  String get addReminder => 'Add reminder';
+
+  @override
+  String get editReminder => 'Edit reminder';
+
+  @override
+  String get minimumDueCards => 'Minimum due cards';
+
+  @override
+  String get reminderThresholdHelp => '0 reminds regardless of due card count';
+
+  @override
+  String get reminderThresholdInvalid =>
+      'Enter a whole number of zero or more.';
+
+  @override
+  String get retryNotificationPermission => 'Try notification permission again';
+
+  @override
+  String get reviewRemindersLoadFailed => 'Could not load reminders.';
+
+  @override
+  String get allDecksScope => 'All decks';
+
+  @override
+  String deckReminderScope(String deckId, int dueCount) {
+    return 'Deck $deckId · $dueCount due cards';
+  }
+
+  @override
+  String get addDeckReminder => 'Add deck reminder';
+
+  @override
+  String get addAllDecksReminder => 'Add all-decks reminder';
+
+  @override
+  String get reminderSavedScheduled => 'Reminder saved and scheduled.';
+
+  @override
+  String get reminderSavedPermissionDenied =>
+      'Reminder saved. Notification permission was denied; enable notifications in system settings, then retry.';
+
+  @override
+  String reminderSavedUnsupported(String availability) {
+    return 'Reminder saved. $availability';
+  }
+
+  @override
+  String get reminderSavedDisabled => 'Reminder saved and disabled.';
+
+  @override
+  String reminderSchedulingFailed(String error) {
+    return 'Reminder saved, but scheduling failed: $error';
+  }
+
+  @override
+  String reminderPersistenceFailed(String error) {
+    return 'Reminder may not have been saved: $error';
+  }
+
+  @override
+  String reminderSaveFailed(String error) {
+    return 'Could not save reminder: $error';
+  }
+
+  @override
+  String get reminderDeleted => 'Reminder deleted.';
+
+  @override
+  String reminderDeleteSchedulingFailed(String error) {
+    return 'Reminder was retained because cancellation failed. Retry the delete: $error';
+  }
+
+  @override
+  String reminderDeletePersistenceFailed(String error) {
+    return 'Reminder could not be deleted: $error';
+  }
+
+  @override
+  String get reminderTogglePermissionDenied =>
+      'Reminder saved, but notification permission was denied.';
+
+  @override
+  String reminderUpdateFailed(String error) {
+    return 'Could not update reminder: $error';
+  }
+
+  @override
+  String get reminderPermissionGranted =>
+      'Notification permission granted. Enable or save a reminder to schedule it.';
+
+  @override
+  String get reminderPermissionDenied =>
+      'Permission is still denied. Enable notifications in system settings.';
+
+  @override
+  String reminderPermissionUnsupported(String availability) {
+    return '$availability';
+  }
+
+  @override
+  String retryNotificationPermissionFailed(String error) {
+    return 'Could not request notification permission. Retry: $error';
+  }
+
+  @override
   String get checkDatabase => 'Check Database';
 
   @override

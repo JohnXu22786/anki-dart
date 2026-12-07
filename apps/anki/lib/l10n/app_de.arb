@@ -4,5 +4,7 @@
   "createFilteredDeck": "Gefilterten Stapel erstellen",
   "createSubdeck": "Unterstapel erstellen",
   "deckPickerAdd": "Hinzufügen",
-  "deckPickerCancel": "Abbrechen"
+  "deckPickerCancel": "Abbrechen",
+  "reviewerRecordVoice": "Datensatz",
+  "reviewerStopVoiceRecording": "Stopp"
 }

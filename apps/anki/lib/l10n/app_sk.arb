@@ -5,5 +5,8 @@
   "createSubdeck": "Vytvoriť podbalíček",
   "deckPickerAdd": "Pridať",
   "deckPickerCancel": "Zrušiť",
-  "deckPickerOk": "Ok"
+  "deckPickerOk": "Ok",
+  "reviewerRecordVoice": "Nahrávať",
+  "reviewerStopVoiceRecording": "Zastaviť",
+  "reviewerReplayVoice": "Prehrať"
 }

@@ -5,5 +5,8 @@
   "createSubdeck": "Crea un paquet",
   "deckPickerAdd": "Afegeix",
   "deckPickerCancel": "Cancel·la",
-  "deckPickerOk": "D'acord"
+  "deckPickerOk": "D'acord",
+  "reviewerRecordVoice": "Enregistra",
+  "reviewerStopVoiceRecording": "Atura",
+  "reviewerReplayVoice": "Reprodueix"
 }

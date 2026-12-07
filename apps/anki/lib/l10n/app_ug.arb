@@ -5,5 +5,9 @@
   "createSubdeck": "تارماق دەستە قۇر",
   "deckPickerAdd": "قوش",
   "deckPickerCancel": "ۋاز كەچ",
-  "deckPickerOk": "جەزملە"
+  "deckPickerOk": "جەزملە",
+  "reviewerRecordVoice": "خاتىرىلە",
+  "reviewerStopVoiceRecording": "توختا",
+  "reviewerReplayVoice": "قوي",
+  "reviewerVoicePermissionDenied": "مىكروفون ئىجازىتى رەت قىلىندى. ئەپ تەڭشىكىدە ئىجازەت بېرىڭ."
 }

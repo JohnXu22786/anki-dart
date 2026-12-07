@@ -1760,16 +1760,16 @@ class AppLocalizationsTr extends AppLocalizations {
   String get reviewerReplayAudio => 'Replay audio';
 
   @override
-  String get reviewerRecordVoice => 'Record voice answer';
+  String get reviewerRecordVoice => 'Kayda başla';
 
   @override
-  String get reviewerStopVoiceRecording => 'Stop voice recording';
+  String get reviewerStopVoiceRecording => 'Durdur';
 
   @override
   String get reviewerSaveVoice => 'Save voice recording';
 
   @override
-  String get reviewerReplayVoice => 'Replay voice recording';
+  String get reviewerReplayVoice => 'Oynat';
 
   @override
   String get reviewerStopVoicePlayback => 'Stop voice playback';
@@ -1782,7 +1782,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get reviewerVoicePermissionDenied =>
-      'Microphone permission is required to record a voice answer.';
+      'Mikrofon izni reddedildi. Lütfen uygulama ayarlarından izin verin.';
 
   @override
   String get reviewerVoiceUnavailable =>

@@ -4,5 +4,8 @@
   "createFilteredDeck": "Skapa filtrerad kortlek",
   "createSubdeck": "Skapa underkortlek",
   "deckPickerAdd": "Lägg till",
-  "deckPickerCancel": "Avbryt"
+  "deckPickerCancel": "Avbryt",
+  "reviewerRecordVoice": "Spela in",
+  "reviewerStopVoiceRecording": "Stoppa",
+  "reviewerReplayVoice": "Spela upp"
 }

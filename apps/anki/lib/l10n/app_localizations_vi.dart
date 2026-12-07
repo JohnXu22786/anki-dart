@@ -1760,16 +1760,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get reviewerReplayAudio => 'Replay audio';
 
   @override
-  String get reviewerRecordVoice => 'Record voice answer';
+  String get reviewerRecordVoice => 'Ghi âm';
 
   @override
-  String get reviewerStopVoiceRecording => 'Stop voice recording';
+  String get reviewerStopVoiceRecording => 'Dừng';
 
   @override
   String get reviewerSaveVoice => 'Save voice recording';
 
   @override
-  String get reviewerReplayVoice => 'Replay voice recording';
+  String get reviewerReplayVoice => 'Phát';
 
   @override
   String get reviewerStopVoicePlayback => 'Stop voice playback';

@@ -1,0 +1,3 @@
+/* Copyright (c) 2026 John Tsui <110079544+JohnXu22786@users.noreply.github.com> */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+"NSMicrophoneUsageDescription" = "El micrófono se usa para grabar temporalmente respuestas de voz durante el repaso.";

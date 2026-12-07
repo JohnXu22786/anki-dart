@@ -4,5 +4,8 @@
   "createFilteredDeck": "Tạo bộ thẻ đã lọc",
   "createSubdeck": "Tạo bộ thẻ phụ",
   "deckPickerAdd": "Thêm",
-  "deckPickerCancel": "Huỷ"
+  "deckPickerCancel": "Huỷ",
+  "reviewerRecordVoice": "Ghi âm",
+  "reviewerStopVoiceRecording": "Dừng",
+  "reviewerReplayVoice": "Phát"
 }

@@ -2696,6 +2696,15 @@ class AppLocalizationsEsAr extends AppLocalizationsEs {
 
   @override
   String get createSubdeck => 'Crear submazo';
+
+  @override
+  String get reviewerRecordVoice => 'Grabar';
+
+  @override
+  String get reviewerStopVoiceRecording => 'Detener';
+
+  @override
+  String get reviewerReplayVoice => 'Reproducir';
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -2716,6 +2725,15 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get createSubdeck => 'Crear submazo';
+
+  @override
+  String get reviewerRecordVoice => 'Grabar';
+
+  @override
+  String get reviewerStopVoiceRecording => 'Detener';
+
+  @override
+  String get reviewerReplayVoice => 'Reproducir';
 
   @override
   String get deckPickerOk => 'Aceptar';

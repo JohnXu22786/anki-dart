@@ -2696,6 +2696,15 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get createSubdeck => 'Criar sub-baralho';
+
+  @override
+  String get reviewerRecordVoice => 'Gravar';
+
+  @override
+  String get reviewerStopVoiceRecording => 'Parar';
+
+  @override
+  String get reviewerReplayVoice => 'Reproduzir';
 }
 
 /// The translations for Portuguese, as used in Portugal (`pt_PT`).
@@ -2716,6 +2725,15 @@ class AppLocalizationsPtPt extends AppLocalizationsPt {
 
   @override
   String get createSubdeck => 'Criar sub-baralho';
+
+  @override
+  String get reviewerRecordVoice => 'Gravar';
+
+  @override
+  String get reviewerStopVoiceRecording => 'Interromper';
+
+  @override
+  String get reviewerReplayVoice => 'Reproduzir';
 
   @override
   String get deckPickerOk => 'ACEITAR';

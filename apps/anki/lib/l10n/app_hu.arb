@@ -4,5 +4,7 @@
   "createFilteredDeck": "Szűrt pakli létrehozása",
   "createSubdeck": "Alcsoportok létrehozása",
   "deckPickerAdd": "Hozzáadás",
-  "deckPickerCancel": "Mégsem"
+  "deckPickerCancel": "Mégsem",
+  "reviewerRecordVoice": "Felvétel indítása",
+  "reviewerReplayVoice": "Indítás"
 }

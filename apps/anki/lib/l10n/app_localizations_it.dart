@@ -1760,7 +1760,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get reviewerReplayAudio => 'Replay audio';
 
   @override
-  String get reviewerRecordVoice => 'Record voice answer';
+  String get reviewerRecordVoice => 'Registra';
 
   @override
   String get reviewerStopVoiceRecording => 'Stop voice recording';
@@ -1769,7 +1769,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get reviewerSaveVoice => 'Save voice recording';
 
   @override
-  String get reviewerReplayVoice => 'Replay voice recording';
+  String get reviewerReplayVoice => 'Riproduci';
 
   @override
   String get reviewerStopVoicePlayback => 'Stop voice playback';

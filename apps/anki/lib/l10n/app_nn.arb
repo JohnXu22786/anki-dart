@@ -3,5 +3,7 @@
   "createFilteredDeck": "Oppretta filtrert kortstokk",
   "createSubdeck": "Lag ein underkortleik",
   "deckPickerAdd": "Legg til",
-  "deckPickerCancel": "Avbryt"
+  "deckPickerCancel": "Avbryt",
+  "reviewerStopVoiceRecording": "Stopp",
+  "reviewerReplayVoice": "Spel av"
 }

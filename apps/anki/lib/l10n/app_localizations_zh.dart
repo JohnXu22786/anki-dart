@@ -2698,6 +2698,18 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get createSubdeck => '创建子牌组';
 
   @override
+  String get reviewerRecordVoice => '录制';
+
+  @override
+  String get reviewerStopVoiceRecording => '停止';
+
+  @override
+  String get reviewerReplayVoice => '播放';
+
+  @override
+  String get reviewerVoicePermissionDenied => '麦克风权限被拒绝。请在应用设置中授予权限。';
+
+  @override
   String get deckPickerOk => '确定';
 }
 
@@ -2719,6 +2731,15 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get createSubdeck => '建立子牌組';
+
+  @override
+  String get reviewerRecordVoice => '錄製';
+
+  @override
+  String get reviewerStopVoiceRecording => '停止';
+
+  @override
+  String get reviewerReplayVoice => '播放';
 
   @override
   String get deckPickerOk => '確定';

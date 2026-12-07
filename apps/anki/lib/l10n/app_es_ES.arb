@@ -5,5 +5,8 @@
   "createSubdeck": "Crear submazo",
   "deckPickerAdd": "Añadir",
   "deckPickerCancel": "Cancelar",
-  "deckPickerOk": "Aceptar"
+  "deckPickerOk": "Aceptar",
+  "reviewerRecordVoice": "Grabar",
+  "reviewerStopVoiceRecording": "Detener",
+  "reviewerReplayVoice": "Reproducir"
 }

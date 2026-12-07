@@ -5,5 +5,8 @@
   "createSubdeck": "ਇੱਕ ਸਬਡੇਕ ਬਣਾਓ",
   "deckPickerAdd": "پایو",
   "deckPickerCancel": "ਰੱਦ ਕਰੋ",
-  "deckPickerOk": "ٹھیک اے"
+  "deckPickerOk": "ٹھیک اے",
+  "reviewerRecordVoice": "ਰਿਕਾਰਡ",
+  "reviewerStopVoiceRecording": "ਪਕੜਨਾ",
+  "reviewerReplayVoice": "ਖੇਡੋ"
 }

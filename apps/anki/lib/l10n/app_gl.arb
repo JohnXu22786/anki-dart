@@ -5,5 +5,9 @@
   "createSubdeck": "Crear baralla secundaria",
   "deckPickerAdd": "Engadir",
   "deckPickerCancel": "Cancelar",
-  "deckPickerOk": "Aceptar"
+  "deckPickerOk": "Aceptar",
+  "reviewerRecordVoice": "Gravar",
+  "reviewerStopVoiceRecording": "Deter",
+  "reviewerReplayVoice": "Reproducir",
+  "reviewerVoicePermissionDenied": "Denegáronse os permisos de micrófono. Por favor, concédeo na aplicación de axustes."
 }

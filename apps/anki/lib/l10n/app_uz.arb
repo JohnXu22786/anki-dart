@@ -4,5 +4,8 @@
   "createFilteredDeck": "Filtrlangan dasta yaratish",
   "createSubdeck": "Ichki dasta yaratish",
   "deckPickerAdd": "Qoʻshish",
-  "deckPickerCancel": "Bekor qilish"
+  "deckPickerCancel": "Bekor qilish",
+  "reviewerRecordVoice": "Ovoz yozish",
+  "reviewerStopVoiceRecording": "Toʻxtatish",
+  "reviewerReplayVoice": "Ijro etish"
 }

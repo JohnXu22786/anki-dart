@@ -4,5 +4,9 @@
   "createFilteredDeck": "Créer un paquet filtré",
   "createSubdeck": "Créer un sous-paquet",
   "deckPickerAdd": "Ajouter",
-  "deckPickerCancel": "Annuler"
+  "deckPickerCancel": "Annuler",
+  "reviewerRecordVoice": "Enregistrer",
+  "reviewerStopVoiceRecording": "Arrêter",
+  "reviewerReplayVoice": "Lecture",
+  "reviewerVoicePermissionDenied": "Accès au micro refusé. Autorisez l’accès dans les réglages de l’application"
 }

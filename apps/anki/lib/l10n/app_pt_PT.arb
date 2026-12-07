@@ -5,5 +5,8 @@
   "createSubdeck": "Criar sub-baralho",
   "deckPickerAdd": "Adicionar",
   "deckPickerCancel": "Cancelar",
-  "deckPickerOk": "ACEITAR"
+  "deckPickerOk": "ACEITAR",
+  "reviewerRecordVoice": "Gravar",
+  "reviewerStopVoiceRecording": "Interromper",
+  "reviewerReplayVoice": "Reproduzir"
 }

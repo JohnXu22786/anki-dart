@@ -4,5 +4,8 @@
   "createFilteredDeck": "Buat dek terfilter",
   "createSubdeck": "Buat subdek",
   "deckPickerAdd": "Tambah",
-  "deckPickerCancel": "Batal"
+  "deckPickerCancel": "Batal",
+  "reviewerRecordVoice": "Mulai rekam",
+  "reviewerStopVoiceRecording": "Selesai rekam",
+  "reviewerReplayVoice": "Mainkan"
 }

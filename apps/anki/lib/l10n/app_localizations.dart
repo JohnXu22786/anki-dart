@@ -99,10 +99,9 @@ import 'app_localizations_zh.dart';
 ///
 /// ```dart
 /// import 'l10n/app_localizations.dart';
-/// import 'l10n/app_localization_delegates.dart';
 ///
 /// return MaterialApp(
-///   localizationsDelegates: appLocalizationsDelegates,
+///   localizationsDelegates: AppLocalizations.localizationsDelegates,
 ///   supportedLocales: AppLocalizations.supportedLocales,
 ///   home: MyApplicationHome(),
 /// );
@@ -155,12 +154,16 @@ abstract class AppLocalizations {
   static const LocalizationsDelegate<AppLocalizations> delegate =
       _AppLocalizationsDelegate();
 
-  /// Flutter's default delegates for this app's localized messages.
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
   ///
-  /// This generated list does not provide framework locale fallback. Use the
-  /// public `appLocalizationsDelegates` from
-  /// `l10n/app_localization_delegates.dart` in `MaterialApp` so locales without
-  /// Flutter framework translations still receive English framework strings.
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
@@ -3288,30 +3291,57 @@ abstract class AppLocalizations {
   /// **'Replay audio'**
   String get reviewerReplayAudio;
 
+  /// No description provided for @reviewerRecordVoice.
+  ///
+  /// In en, this message translates to:
   /// **'Record voice answer'**
   String get reviewerRecordVoice;
 
+  /// No description provided for @reviewerStopVoiceRecording.
+  ///
+  /// In en, this message translates to:
   /// **'Stop voice recording'**
   String get reviewerStopVoiceRecording;
 
+  /// No description provided for @reviewerSaveVoice.
+  ///
+  /// In en, this message translates to:
   /// **'Save voice recording'**
   String get reviewerSaveVoice;
 
+  /// No description provided for @reviewerReplayVoice.
+  ///
+  /// In en, this message translates to:
   /// **'Replay voice recording'**
   String get reviewerReplayVoice;
 
+  /// No description provided for @reviewerStopVoicePlayback.
+  ///
+  /// In en, this message translates to:
   /// **'Stop voice playback'**
   String get reviewerStopVoicePlayback;
 
+  /// No description provided for @reviewerVoiceSaved.
+  ///
+  /// In en, this message translates to:
   /// **'Voice recording saved for this card.'**
   String get reviewerVoiceSaved;
 
+  /// No description provided for @reviewerVoiceSaveFailed.
+  ///
+  /// In en, this message translates to:
   /// **'Voice recording could not be saved.'**
   String get reviewerVoiceSaveFailed;
 
+  /// No description provided for @reviewerVoicePermissionDenied.
+  ///
+  /// In en, this message translates to:
   /// **'Microphone permission is required to record a voice answer.'**
   String get reviewerVoicePermissionDenied;
 
+  /// No description provided for @reviewerVoiceUnavailable.
+  ///
+  /// In en, this message translates to:
   /// **'Voice recording is unavailable on this device.'**
   String get reviewerVoiceUnavailable;
 

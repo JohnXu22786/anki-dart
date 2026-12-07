@@ -5,5 +5,8 @@
   "createSubdeck": "צור חפיסת משנה",
   "deckPickerAdd": "הוספה",
   "deckPickerCancel": "ביטול",
-  "deckPickerOk": "אישור"
+  "deckPickerOk": "אישור",
+  "reviewerRecordVoice": "הקלטה",
+  "reviewerStopVoiceRecording": "עצור",
+  "reviewerReplayVoice": "השמע"
 }

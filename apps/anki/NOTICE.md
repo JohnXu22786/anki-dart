@@ -278,3 +278,17 @@ use English framework labels when no matching framework locale exists. Resource 
 `ANKIDROID_SOURCE.sha256`; AnkiDroid source translations are GPL-3.0-or-later,
 and the Flutter adaptation remains under its declared license. Root `COPYING`
 is unchanged.
+
+
+### Reviewer voice localization
+
+Voice control and permission-denied translations are taken from AnkiDroid
+2.25.3 pinned at `d9bf072f814a0c37d30a694192593b31ff2df875`; exact locale
+resource IDs and SHA-256 hashes are recorded in `ANKIDROID_SOURCE.sha256`, and
+the mapping and fallback limits are documented in `../../ANKIDROID_UPSTREAM.md`.
+AnkiDroid source translations are GPL-3.0-or-later. Apple microphone purpose strings are adapted for the 39 supported locales
+with translated pinned `microphone_permission_explanation` resources; they
+describe temporary review voice recording and omit the separate card-audio
+feature. Other locales retain the English purpose fallback. The app's
+localization resources retain their existing app license. No upstream code was
+copied, and no recordings are stored in note fields.

@@ -5,5 +5,9 @@
   "createSubdeck": "Altdeste oluştur",
   "deckPickerAdd": "Ekle",
   "deckPickerCancel": "İptal",
-  "deckPickerOk": "Tamam"
+  "deckPickerOk": "Tamam",
+  "reviewerRecordVoice": "Kayda başla",
+  "reviewerStopVoiceRecording": "Durdur",
+  "reviewerReplayVoice": "Oynat",
+  "reviewerVoicePermissionDenied": "Mikrofon izni reddedildi. Lütfen uygulama ayarlarından izin verin."
 }

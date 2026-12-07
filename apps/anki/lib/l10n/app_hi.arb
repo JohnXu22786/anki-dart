@@ -5,5 +5,8 @@
   "createSubdeck": "सबडेक बनाऐं",
   "deckPickerAdd": "जोड़ें",
   "deckPickerCancel": "रद्द करें",
-  "deckPickerOk": "ठीक है"
+  "deckPickerOk": "ठीक है",
+  "reviewerRecordVoice": "अभिलेख",
+  "reviewerStopVoiceRecording": "रुकना",
+  "reviewerReplayVoice": "खेल"
 }

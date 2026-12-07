@@ -5,5 +5,9 @@
   "createSubdeck": "إنشاء رِزمة فرعية",
   "deckPickerAdd": "إضافة",
   "deckPickerCancel": "إلغاء",
-  "deckPickerOk": "حسنًا"
+  "deckPickerOk": "حسنًا",
+  "reviewerRecordVoice": "تسجيل",
+  "reviewerStopVoiceRecording": "إيقاف",
+  "reviewerReplayVoice": "تشغيل",
+  "reviewerVoicePermissionDenied": "رُفض إذن الميكروفون. رجاءًا امنحه من إعدادات التطبيق."
 }

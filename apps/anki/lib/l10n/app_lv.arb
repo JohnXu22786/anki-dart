@@ -5,5 +5,8 @@
   "createSubdeck": "Izveidot apakškavu",
   "deckPickerAdd": "Pievienot",
   "deckPickerCancel": "Atcelt",
-  "deckPickerOk": "Labi"
+  "deckPickerOk": "Labi",
+  "reviewerRecordVoice": "Ierakstīt",
+  "reviewerStopVoiceRecording": "Apturēt",
+  "reviewerReplayVoice": "Atskaņot"
 }

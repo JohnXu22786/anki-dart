@@ -2,5 +2,15 @@
   "@@locale": "my",
   "createFilteredDeck": "ထပ်ဆင့်လုပ်ငန်းဖန်းတီး",
   "createSubdeck": "လုပ်ငန်းအသစ်ဖန်တီး",
-  "deckPickerAdd": "ထည့်ပါ"
+  "deckPickerAdd": "ထည့်ပါ",
+  "reviewerTitle": "လေ့လာ",
+  "reviewerShowAnswer": "‌အဖြေပြပါ",
+  "reviewerAgain": "ထပ်လုပ်",
+  "reviewerHard": "ခက်ခဲ",
+  "reviewerGood": "ကောင်းတယ်",
+  "reviewerEasy": "လွယ်တယ်",
+  "reviewerTimeboxTitle": "Timebox reached",
+  "reviewerTimeboxContinue": "Continue",
+  "reviewerTimeboxBody": "{reps, plural, other{{reps} cards studied in {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} minutes}}"
 }

@@ -9,5 +9,15 @@
   "reviewerRecordVoice": "录制",
   "reviewerStopVoiceRecording": "停止",
   "reviewerReplayVoice": "播放",
-  "reviewerVoicePermissionDenied": "麦克风权限被拒绝。请在应用设置中授予权限。"
+  "reviewerVoicePermissionDenied": "麦克风权限被拒绝。请在应用设置中授予权限。",
+  "reviewerTitle": "开始学习",
+  "reviewerShowAnswer": "显示答案",
+  "reviewerAgain": "重来",
+  "reviewerHard": "困难",
+  "reviewerGood": "良好",
+  "reviewerEasy": "简单",
+  "reviewerTimeboxTitle": "已到达指定时间",
+  "reviewerTimeboxContinue": "继续",
+  "reviewerTimeboxBody": "{reps, plural, other{在 {duration} 内学习了 {reps} 张卡片}}",
+  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} 分钟}}"
 }

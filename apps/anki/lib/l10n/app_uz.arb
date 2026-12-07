@@ -7,5 +7,15 @@
   "deckPickerCancel": "Bekor qilish",
   "reviewerRecordVoice": "Ovoz yozish",
   "reviewerStopVoiceRecording": "Toʻxtatish",
-  "reviewerReplayVoice": "Ijro etish"
+  "reviewerReplayVoice": "Ijro etish",
+  "reviewerTitle": "O'rganish",
+  "reviewerShowAnswer": "Javobini koʻrish",
+  "reviewerAgain": "Qaytadan",
+  "reviewerHard": "Qiyin",
+  "reviewerGood": "Yaxshi",
+  "reviewerEasy": "Oson",
+  "reviewerTimeboxTitle": "Oʻrganish muddati tugadi",
+  "reviewerTimeboxContinue": "Davom etish",
+  "reviewerTimeboxBody": "{reps, plural, one{{duration}da {reps} ta karta oʻrganildi} other{{duration}da {reps} ta karta oʻrganildi}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} daqiqa} other{{minutes} daqiqa}}"
 }

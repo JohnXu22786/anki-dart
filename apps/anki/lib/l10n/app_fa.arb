@@ -8,5 +8,15 @@
   "deckPickerOk": "تایید",
   "reviewerRecordVoice": "ضبط",
   "reviewerStopVoiceRecording": "توقف",
-  "reviewerReplayVoice": "پخش"
+  "reviewerReplayVoice": "پخش",
+  "reviewerTitle": "مرور کردن",
+  "reviewerShowAnswer": "نمایش پاسخ",
+  "reviewerAgain": "دوباره",
+  "reviewerHard": "سخت",
+  "reviewerGood": "خوب",
+  "reviewerEasy": "آسان",
+  "reviewerTimeboxTitle": "جعبه زمان رسیده",
+  "reviewerTimeboxContinue": "ادامه",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} کارت در {duration} مطالعه شد} other{{reps} تا از کارت‌ها در {duration} مطالعه شد}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} دقیقه} other{{minutes} دقیقه}}"
 }

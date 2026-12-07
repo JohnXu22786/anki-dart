@@ -3,5 +3,15 @@
   "createFilteredDeck": "Lag en filtrert kortstokk",
   "createSubdeck": "Lag kortstokk",
   "deckPickerAdd": "Legg til",
-  "deckPickerCancel": "Avbryt"
+  "deckPickerCancel": "Avbryt",
+  "reviewerTitle": "Studer nå",
+  "reviewerShowAnswer": "Vis svaret",
+  "reviewerAgain": "Igjen",
+  "reviewerHard": "Vanskelig",
+  "reviewerGood": "Bra",
+  "reviewerEasy": "Lett",
+  "reviewerTimeboxTitle": "Timebox reached",
+  "reviewerTimeboxContinue": "Fortsett",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} kort studert i {duration}} other{{reps} kort studert i {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minutt} other{{minutes} minutter}}"
 }

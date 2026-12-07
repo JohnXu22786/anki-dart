@@ -7,5 +7,15 @@
   "deckPickerCancel": "Huỷ",
   "reviewerRecordVoice": "Ghi âm",
   "reviewerStopVoiceRecording": "Dừng",
-  "reviewerReplayVoice": "Phát"
+  "reviewerReplayVoice": "Phát",
+  "reviewerTitle": "Bắt đầu học",
+  "reviewerShowAnswer": "Hiện đáp án",
+  "reviewerAgain": "Học lại",
+  "reviewerHard": "Khó",
+  "reviewerGood": "Tốt",
+  "reviewerEasy": "Dễ",
+  "reviewerTimeboxTitle": "Đã đạt đến giới hạn thời gian",
+  "reviewerTimeboxContinue": "Tiếp tục",
+  "reviewerTimeboxBody": "{reps, plural, other{Đã học {reps} thẻ trong {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} phút}}"
 }

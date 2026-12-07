@@ -2,5 +2,15 @@
   "@@locale": "ku",
   "deckPickerAdd": "Lê zêde bike",
   "deckPickerCancel": "Betal bike",
-  "deckPickerOk": "Baş e"
+  "deckPickerOk": "Baş e",
+  "reviewerTitle": "Niha fêr bibe",
+  "reviewerShowAnswer": "Bersivê nîşan bide",
+  "reviewerAgain": "دووبارە",
+  "reviewerHard": "دژوار",
+  "reviewerGood": "باش",
+  "reviewerEasy": "ئاسان",
+  "reviewerTimeboxTitle": "Timebox reached",
+  "reviewerTimeboxContinue": "Bidomîne",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} card studied in {duration}} other{{reps} cards studied in {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}"
 }

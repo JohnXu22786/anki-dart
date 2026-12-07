@@ -8,5 +8,15 @@
   "deckPickerOk": "ٹھیک ہے",
   "reviewerRecordVoice": "ریکارڈ کریں",
   "reviewerStopVoiceRecording": "بند کریں",
-  "reviewerReplayVoice": "چلائیں"
+  "reviewerReplayVoice": "چلائیں",
+  "reviewerTitle": "مطالعہ",
+  "reviewerShowAnswer": "جواب دکھائیے",
+  "reviewerAgain": "دوبارہ",
+  "reviewerHard": "مشکل",
+  "reviewerGood": "عمدہ",
+  "reviewerEasy": "آسان",
+  "reviewerTimeboxTitle": "ٹائم باکس پہنچ گیا۔",
+  "reviewerTimeboxContinue": "جاری رکھیں",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} کارڈ کا مطالعہ {duration} میں ہوا۔} other{{duration} میں {reps} کارڈز کا مطالعہ کیا گیا۔}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} منٹ} other{{minutes} منٹ}}"
 }

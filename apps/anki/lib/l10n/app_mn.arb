@@ -2,5 +2,15 @@
   "@@locale": "mn",
   "createFilteredDeck": "Ангилсан багц бүтээх",
   "createSubdeck": "Дэд багц үүсгэх",
-  "deckPickerAdd": "Нэмэх"
+  "deckPickerAdd": "Нэмэх",
+  "reviewerTitle": "Эхлэх",
+  "reviewerShowAnswer": "Хариултыг харуулах",
+  "reviewerAgain": "Дахиад",
+  "reviewerHard": "Хэцүү",
+  "reviewerGood": "Гайгүй",
+  "reviewerEasy": "Амархан",
+  "reviewerTimeboxTitle": "Timebox reached",
+  "reviewerTimeboxContinue": "Continue",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} card studied in {duration}} other{{reps} cards studied in {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}"
 }

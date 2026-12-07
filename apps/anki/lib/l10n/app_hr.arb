@@ -8,5 +8,15 @@
   "deckPickerOk": "U redu",
   "reviewerRecordVoice": "Snimi",
   "reviewerStopVoiceRecording": "Zaustavi",
-  "reviewerReplayVoice": "Reproduciraj"
+  "reviewerReplayVoice": "Reproduciraj",
+  "reviewerTitle": "Uči",
+  "reviewerShowAnswer": "Prikaži odgovor",
+  "reviewerAgain": "Ponovo",
+  "reviewerHard": "Teško",
+  "reviewerGood": "U redu",
+  "reviewerEasy": "Jednostavno",
+  "reviewerTimeboxTitle": "Timebox reached",
+  "reviewerTimeboxContinue": "Nastavi",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} kartica učena u {duration}} few{{reps} kartice učene u {duration}} other{{reps} kartica učeno u {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuti} few{{minutes} minute} other{{minutes} minuta}}"
 }

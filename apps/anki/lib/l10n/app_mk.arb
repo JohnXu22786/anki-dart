@@ -4,5 +4,15 @@
   "createSubdeck": "Направи подшпил",
   "deckPickerAdd": "Додави",
   "deckPickerCancel": "Откажи",
-  "deckPickerOk": "ОК"
+  "deckPickerOk": "ОК",
+  "reviewerTitle": "Учи",
+  "reviewerShowAnswer": "Покажи одговор",
+  "reviewerAgain": "Пак",
+  "reviewerHard": "Тешко",
+  "reviewerGood": "Добро",
+  "reviewerEasy": "Лесно",
+  "reviewerTimeboxTitle": "Timebox reached",
+  "reviewerTimeboxContinue": "Продолжи",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} картичка проучена во {duration}} other{{reps} картичка проучена во {duration}\n{reps} картичка проучена во {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}"
 }

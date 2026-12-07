@@ -8,5 +8,15 @@
   "deckPickerOk": "બરાબર",
   "reviewerRecordVoice": "રેકોર્ડ કરો",
   "reviewerStopVoiceRecording": "બંધ",
-  "reviewerReplayVoice": "પ્લે"
+  "reviewerReplayVoice": "પ્લે",
+  "reviewerTitle": "શરૂ કરો",
+  "reviewerShowAnswer": "ઉત્તર બતાવો",
+  "reviewerAgain": "ફરીથી",
+  "reviewerHard": "અઘરૂ",
+  "reviewerGood": "સારુ",
+  "reviewerEasy": "સરળ",
+  "reviewerTimeboxTitle": "ટાઈમબોક્સ પહોંચી ગયું",
+  "reviewerTimeboxContinue": "ચાલુ રાખો",
+  "reviewerTimeboxBody": "{reps, plural, one{{duration} માં {reps} કાર્ડનો અભ્યાસ કર્યો} other{{duration} માં {reps} કાર્ડ્સનો અભ્યાસ કર્યો}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} મિનિટ} other{{minutes} મિનિટ}}"
 }

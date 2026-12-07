@@ -6,5 +6,15 @@
   "deckPickerAdd": "Voeg by",
   "deckPickerCancel": "Kanselleer",
   "reviewerRecordVoice": "Opname",
-  "reviewerReplayVoice": "Speel"
+  "reviewerReplayVoice": "Speel",
+  "reviewerTitle": "Studeer",
+  "reviewerShowAnswer": "Wys antwoord",
+  "reviewerAgain": "Weer",
+  "reviewerHard": "Moeilik",
+  "reviewerGood": "Goed",
+  "reviewerEasy": "Maklik",
+  "reviewerTimeboxTitle": "Tydkas bereik",
+  "reviewerTimeboxContinue": "Gaan voort",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} kaart gestudeer in {duration}} other{{reps} kaarte gestudeer in {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuut} other{{minutes} minute}}"
 }

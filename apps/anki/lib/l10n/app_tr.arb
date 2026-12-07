@@ -9,5 +9,15 @@
   "reviewerRecordVoice": "Kayda başla",
   "reviewerStopVoiceRecording": "Durdur",
   "reviewerReplayVoice": "Oynat",
-  "reviewerVoicePermissionDenied": "Mikrofon izni reddedildi. Lütfen uygulama ayarlarından izin verin."
+  "reviewerVoicePermissionDenied": "Mikrofon izni reddedildi. Lütfen uygulama ayarlarından izin verin.",
+  "reviewerTitle": "Çalışmaya Başla",
+  "reviewerShowAnswer": "Cevabı göster",
+  "reviewerAgain": "Yeniden",
+  "reviewerHard": "Zor",
+  "reviewerGood": "İyi",
+  "reviewerEasy": "Kolay",
+  "reviewerTimeboxTitle": "Zaman sınırına ulaşıldı",
+  "reviewerTimeboxContinue": "Devam Et",
+  "reviewerTimeboxBody": "{reps, plural, one{{duration} dakikada {reps} kart çalışıldı} other{{duration} dakikada {reps} kart çalışıldı}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} dakika} other{{minutes} dakika}}"
 }

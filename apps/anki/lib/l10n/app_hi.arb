@@ -8,5 +8,15 @@
   "deckPickerOk": "ठीक है",
   "reviewerRecordVoice": "अभिलेख",
   "reviewerStopVoiceRecording": "रुकना",
-  "reviewerReplayVoice": "खेल"
+  "reviewerReplayVoice": "खेल",
+  "reviewerTitle": "पढ़ाई करें",
+  "reviewerShowAnswer": "उत्तर देखें",
+  "reviewerAgain": "फिर से",
+  "reviewerHard": "कठिन",
+  "reviewerGood": "अच्छा",
+  "reviewerEasy": "आसान",
+  "reviewerTimeboxTitle": "टाइमबॉक्स पहुँच गया",
+  "reviewerTimeboxContinue": "जारी रखें",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} कार्ड में अध्ययन किया {duration}} other{{reps} कार्ड में अध्ययन किया {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} मिनट} other{मिनट {minutes}}}"
 }

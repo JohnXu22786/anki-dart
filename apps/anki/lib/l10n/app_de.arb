@@ -6,5 +6,15 @@
   "deckPickerAdd": "Hinzufügen",
   "deckPickerCancel": "Abbrechen",
   "reviewerRecordVoice": "Datensatz",
-  "reviewerStopVoiceRecording": "Stopp"
+  "reviewerStopVoiceRecording": "Stopp",
+  "reviewerTitle": "Lernen",
+  "reviewerShowAnswer": "Antwort anzeigen",
+  "reviewerAgain": "Nochmal",
+  "reviewerHard": "Schwer",
+  "reviewerGood": "Gut",
+  "reviewerEasy": "Einfach",
+  "reviewerTimeboxTitle": "Zeitlimit erreicht",
+  "reviewerTimeboxContinue": "Weiter",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} Karte gelernt in {duration}} other{{reps} Karten gelernt in {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} Minute} other{{minutes} Minuten}}"
 }

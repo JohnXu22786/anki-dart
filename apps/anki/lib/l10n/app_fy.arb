@@ -2,5 +2,15 @@
   "@@locale": "fy",
   "createFilteredDeck": "Gefilterde set meitsjen",
   "deckPickerAdd": "Tafoegje",
-  "deckPickerCancel": "Annulearje"
+  "deckPickerCancel": "Annulearje",
+  "reviewerTitle": "Stúdzje",
+  "reviewerShowAnswer": "Toan antwurd",
+  "reviewerAgain": "Opnij",
+  "reviewerHard": "Muoilik",
+  "reviewerGood": "Goed",
+  "reviewerEasy": "Maklik",
+  "reviewerTimeboxTitle": "Timebox reached",
+  "reviewerTimeboxContinue": "Continue",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} card studied in {duration}} other{{reps} cards studied in {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}"
 }

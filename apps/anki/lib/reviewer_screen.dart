@@ -279,10 +279,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
             content: Text(
               strings.reviewerTimeboxBody(
                 reached.reps,
-                minutes,
-                minutes == 1
-                    ? strings.reviewerTimeboxMinute
-                    : strings.reviewerTimeboxMinutes,
+                strings.reviewerTimeboxDuration(minutes),
               ),
             ),
             actions: [

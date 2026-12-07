@@ -8,5 +8,15 @@
   "deckPickerOk": "𐌾𐌰𐌹",
   "reviewerRecordVoice": "𐍃𐌹𐌲𐌹𐍃 𐌰𐌿𐌷𐌿𐌼𐌹𐍃𐍄",
   "reviewerStopVoiceRecording": "𐍃𐍅𐌴𐌹𐌱𐌰𐌽",
-  "reviewerReplayVoice": "𐍃𐍀𐌹𐌻𐍉𐌽"
+  "reviewerReplayVoice": "𐍃𐍀𐌹𐌻𐍉𐌽",
+  "reviewerTitle": "𐌻𐌰𐌹𐍃𐌾𐌰𐌽 𐌸𐌿𐌺",
+  "reviewerShowAnswer": "𐌰𐌽𐌳𐌰𐌷𐌰𐍆𐍄 𐌱𐌰𐌽𐌳𐍅𐌾𐌰𐌽",
+  "reviewerAgain": "𐌰𐍆𐍄𐍂𐌰",
+  "reviewerHard": "𐌿𐌽𐌰𐌶𐌴𐍄",
+  "reviewerGood": "𐍅𐌰𐌹𐌻𐌰",
+  "reviewerEasy": "𐌰𐌶𐌴𐍄",
+  "reviewerTimeboxTitle": "𐌸𐌴𐌹𐌷𐍃𐌰𐌰𐍂𐌺𐌰 𐌰𐌽𐌰𐌵𐌰𐌼",
+  "reviewerTimeboxContinue": "𐌸𐌰𐌹𐍂𐌷𐍅𐌹𐍃𐌰𐌽",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} 𐌺𐌰𐍂𐍄𐌰 𐌲𐌰𐌻𐌰𐌹𐍃𐌹𐌳𐌴𐍃 𐌸𐌿𐌺 𐌹𐌽 {duration}} other{{reps} 𐌺𐌰𐍂𐍄𐍉𐍃 𐌲𐌰𐌻𐌰𐌹𐍃𐌹𐌳𐌴𐍃 𐌸𐌿𐌺 𐌹𐌽 {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} 𐌼𐌹𐌽𐌿𐍄𐌿𐍃} other{{minutes} 𐌼𐌹𐌽𐌿𐍄𐌾𐌿𐍃}}"
 }

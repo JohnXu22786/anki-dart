@@ -8,5 +8,15 @@
   "reviewerRecordVoice": "Opnemen",
   "reviewerStopVoiceRecording": "Stoppen",
   "reviewerReplayVoice": "Afspelen",
-  "reviewerVoicePermissionDenied": "Toegang tot de microfoon is geweigerd. Geef toegang in de instellingen van de app."
+  "reviewerVoicePermissionDenied": "Toegang tot de microfoon is geweigerd. Geef toegang in de instellingen van de app.",
+  "reviewerTitle": "Studeer nu",
+  "reviewerShowAnswer": "Toon antwoord",
+  "reviewerAgain": "Opnieuw",
+  "reviewerHard": "Moeilijk",
+  "reviewerGood": "Goed",
+  "reviewerEasy": "Makkelijk",
+  "reviewerTimeboxTitle": "Timebox bereikt",
+  "reviewerTimeboxContinue": "Doorgaan",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} kaart geoefend in {duration}} other{{reps} kaarten geoefend in {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuut} other{{minutes} minuten}}"
 }

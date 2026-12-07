@@ -8,5 +8,15 @@
   "deckPickerOk": "Labi",
   "reviewerRecordVoice": "Ierakstīt",
   "reviewerStopVoiceRecording": "Apturēt",
-  "reviewerReplayVoice": "Atskaņot"
+  "reviewerReplayVoice": "Atskaņot",
+  "reviewerTitle": "Mācīties",
+  "reviewerShowAnswer": "Parādīt atbildi",
+  "reviewerAgain": "Vēlreiz",
+  "reviewerHard": "Grūti",
+  "reviewerGood": "Labi",
+  "reviewerEasy": "Viegli",
+  "reviewerTimeboxTitle": "Sasniegts laika logs",
+  "reviewerTimeboxContinue": "Turpināt",
+  "reviewerTimeboxBody": "{reps, plural, zero{{reps} kartīšu apgūtas {duration}} one{{reps} kartīte apgūta {duration}} other{{reps} kartītes apgūtas {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, zero{{minutes} minūtes} one{{minutes} minūti} other{{minutes} minūtes}}"
 }

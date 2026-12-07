@@ -4,5 +4,15 @@
   "createFilteredDeck": "Opret filtreret stak",
   "createSubdeck": "Opret understak",
   "deckPickerAdd": "Tilføj",
-  "deckPickerCancel": "Annullér"
+  "deckPickerCancel": "Annullér",
+  "reviewerTitle": "Studér",
+  "reviewerShowAnswer": "Vis svar",
+  "reviewerAgain": "Igen",
+  "reviewerHard": "Svær",
+  "reviewerGood": "God",
+  "reviewerEasy": "Let",
+  "reviewerTimeboxTitle": "Timebox reached",
+  "reviewerTimeboxContinue": "Fortsæt",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} card studied in {duration}} other{{reps} kort gennemgået på {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minut} other{{minutes} minutter}}"
 }

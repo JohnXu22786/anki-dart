@@ -7,5 +7,15 @@
   "deckPickerCancel": "Peruuta",
   "reviewerRecordVoice": "Äänitä",
   "reviewerStopVoiceRecording": "Pysäytä",
-  "reviewerReplayVoice": "Toista"
+  "reviewerReplayVoice": "Toista",
+  "reviewerTitle": "Opiskele nyt",
+  "reviewerShowAnswer": "Näytä vastaus",
+  "reviewerAgain": "Uudestaan",
+  "reviewerHard": "Vaikea",
+  "reviewerGood": "Hyvä",
+  "reviewerEasy": "Helppo",
+  "reviewerTimeboxTitle": "Aikaikkuna saavutettu",
+  "reviewerTimeboxContinue": "Jatka",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} korttia opiskeltu ajassa {duration}} other{{reps} korttia opiskeltu ajassa {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuutissa} other{{minutes} minuutissa}}"
 }

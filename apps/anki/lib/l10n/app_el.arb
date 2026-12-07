@@ -7,5 +7,15 @@
   "deckPickerCancel": "Ακύρωση",
   "reviewerRecordVoice": "Ηχογράφηση",
   "reviewerStopVoiceRecording": "Διακοπή",
-  "reviewerReplayVoice": "Αναπαραγωγή"
+  "reviewerReplayVoice": "Αναπαραγωγή",
+  "reviewerTitle": "Μελέτη",
+  "reviewerShowAnswer": "Εμφάνιση Απάντησης",
+  "reviewerAgain": "Ξανά",
+  "reviewerHard": "Δύσκολη",
+  "reviewerGood": "Καλή",
+  "reviewerEasy": "Εύκολη",
+  "reviewerTimeboxTitle": "Χρονικό όριο ξεπεράστηκε",
+  "reviewerTimeboxContinue": "Συνέχεια",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} κάρτα διαβάστηκε σε {duration}} other{{reps} κάρτες διαβάστηκαν σε {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} λεπτό} other{{minutes} λεπτά}}"
 }

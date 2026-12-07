@@ -8,5 +8,15 @@
   "deckPickerOk": "ശരി",
   "reviewerRecordVoice": "അത് രേഖപ്പെടുത്തുക",
   "reviewerStopVoiceRecording": "നിർത്തുക",
-  "reviewerReplayVoice": "കളിക്കുക"
+  "reviewerReplayVoice": "കളിക്കുക",
+  "reviewerTitle": "പഠനം",
+  "reviewerShowAnswer": "ഉത്തരം കാണിക്കുക",
+  "reviewerAgain": "വീണ്ടും",
+  "reviewerHard": "കഠിനമാണ്",
+  "reviewerGood": "നല്ലതാണ്",
+  "reviewerEasy": "എളുപ്പമാണ്",
+  "reviewerTimeboxTitle": "ടൈംബോക്സ് എത്തി",
+  "reviewerTimeboxContinue": "തുടരുക",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} കാർഡ്{duration} ൽ പഠിച്ചു} other{{reps} കാർഡുകൾ {duration} ൽ പഠിച്ചു}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} മിനിറ്റ്} other{{minutes} മിനിറ്റുകൾ}}"
 }

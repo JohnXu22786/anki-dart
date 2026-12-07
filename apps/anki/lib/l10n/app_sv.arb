@@ -7,5 +7,15 @@
   "deckPickerCancel": "Avbryt",
   "reviewerRecordVoice": "Spela in",
   "reviewerStopVoiceRecording": "Stoppa",
-  "reviewerReplayVoice": "Spela upp"
+  "reviewerReplayVoice": "Spela upp",
+  "reviewerTitle": "Plugga nu",
+  "reviewerShowAnswer": "Visa svar",
+  "reviewerAgain": "Igen",
+  "reviewerHard": "Svår",
+  "reviewerGood": "Bra",
+  "reviewerEasy": "Lätt",
+  "reviewerTimeboxTitle": "Tidsruta har uppnåtts",
+  "reviewerTimeboxContinue": "Fortsätt",
+  "reviewerTimeboxBody": "{reps, plural, one{Studera {reps} kort i {duration}} other{{reps} kort studerade på {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minut} other{{minutes} minuter}}"
 }

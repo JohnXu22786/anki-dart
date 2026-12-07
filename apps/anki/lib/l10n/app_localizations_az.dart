@@ -1731,7 +1731,7 @@ class AppLocalizationsAz extends AppLocalizations {
   String get browserPreviewTitle => 'Card Preview';
 
   @override
-  String get reviewerTitle => 'Review';
+  String get reviewerTitle => 'Öyrənməyə başla';
 
   @override
   String get reviewerAutoAdvance => 'Auto advance';
@@ -1754,7 +1754,7 @@ class AppLocalizationsAz extends AppLocalizations {
   }
 
   @override
-  String get reviewerShowAnswer => 'Show answer';
+  String get reviewerShowAnswer => 'Cavabı göstər';
 
   @override
   String get reviewerReplayAudio => 'Replay audio';
@@ -1810,16 +1810,16 @@ class AppLocalizationsAz extends AppLocalizations {
   String get reviewerVideoUnavailable => 'Video unavailable';
 
   @override
-  String get reviewerAgain => 'Again';
+  String get reviewerAgain => 'Təkrar';
 
   @override
-  String get reviewerHard => 'Hard';
+  String get reviewerHard => 'Çətin';
 
   @override
-  String get reviewerGood => 'Good';
+  String get reviewerGood => 'Yaxşı';
 
   @override
-  String get reviewerEasy => 'Easy';
+  String get reviewerEasy => 'Asan';
 
   @override
   String get reviewerNoCards => 'No cards are available to study in this deck.';
@@ -1832,18 +1832,29 @@ class AppLocalizationsAz extends AppLocalizations {
   String get reviewerTimeboxTitle => 'Timebox reached';
 
   @override
-  String reviewerTimeboxBody(int reps, int minutes, String minuteUnit) {
-    return 'You have studied $reps cards in $minutes $minuteUnit.';
+  String reviewerTimeboxBody(int reps, String duration) {
+    String _temp0 = intl.Intl.pluralLogic(
+      reps,
+      locale: localeName,
+      other: '$reps cards studied in $duration',
+      one: '$reps card studied in $duration',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get reviewerTimeboxMinute => 'minute';
+  String reviewerTimeboxDuration(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes minutes',
+      one: '$minutes minute',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get reviewerTimeboxMinutes => 'minutes';
-
-  @override
-  String get reviewerTimeboxContinue => 'Continue';
+  String get reviewerTimeboxContinue => 'Davam et';
 
   @override
   String get reviewerTimeboxFinish => 'Finish';

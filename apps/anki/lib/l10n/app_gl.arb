@@ -9,5 +9,15 @@
   "reviewerRecordVoice": "Gravar",
   "reviewerStopVoiceRecording": "Deter",
   "reviewerReplayVoice": "Reproducir",
-  "reviewerVoicePermissionDenied": "Denegáronse os permisos de micrófono. Por favor, concédeo na aplicación de axustes."
+  "reviewerVoicePermissionDenied": "Denegáronse os permisos de micrófono. Por favor, concédeo na aplicación de axustes.",
+  "reviewerTitle": "Estudar",
+  "reviewerShowAnswer": "Amosar resposta",
+  "reviewerAgain": "De novo",
+  "reviewerHard": "Difícil",
+  "reviewerGood": "Ben",
+  "reviewerEasy": "Doado",
+  "reviewerTimeboxTitle": "Límite de tempo acadado",
+  "reviewerTimeboxContinue": "Continuar",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} tarxeta estudada en {duration}} other{{reps} cartóns estudados en {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}"
 }

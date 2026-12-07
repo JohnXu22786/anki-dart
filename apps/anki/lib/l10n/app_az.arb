@@ -4,5 +4,15 @@
   "createSubdeck": "Alt dəstə yarat",
   "deckPickerAdd": "Əlavə et",
   "deckPickerCancel": "Ləğv etmək",
-  "deckPickerOk": "Oldu"
+  "deckPickerOk": "Oldu",
+  "reviewerTitle": "Öyrənməyə başla",
+  "reviewerShowAnswer": "Cavabı göstər",
+  "reviewerAgain": "Təkrar",
+  "reviewerHard": "Çətin",
+  "reviewerGood": "Yaxşı",
+  "reviewerEasy": "Asan",
+  "reviewerTimeboxTitle": "Timebox reached",
+  "reviewerTimeboxContinue": "Davam et",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} card studied in {duration}} other{{reps} cards studied in {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}"
 }

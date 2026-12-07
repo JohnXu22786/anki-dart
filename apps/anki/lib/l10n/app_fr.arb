@@ -8,5 +8,15 @@
   "reviewerRecordVoice": "Enregistrer",
   "reviewerStopVoiceRecording": "Arrêter",
   "reviewerReplayVoice": "Lecture",
-  "reviewerVoicePermissionDenied": "Accès au micro refusé. Autorisez l’accès dans les réglages de l’application"
+  "reviewerVoicePermissionDenied": "Accès au micro refusé. Autorisez l’accès dans les réglages de l’application",
+  "reviewerTitle": "Réviser",
+  "reviewerShowAnswer": "Afficher la réponse",
+  "reviewerAgain": "Encore",
+  "reviewerHard": "Difficile",
+  "reviewerGood": "Correct",
+  "reviewerEasy": "Facile",
+  "reviewerTimeboxTitle": "Le temps imparti est écoulé",
+  "reviewerTimeboxContinue": "Continuer",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} carte étudiée en {duration}} other{{reps} cartes étudiées en {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}"
 }

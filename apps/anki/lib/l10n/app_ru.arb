@@ -7,5 +7,15 @@
   "deckPickerCancel": "Отменить",
   "reviewerRecordVoice": "Записать",
   "reviewerStopVoiceRecording": "Стоп",
-  "reviewerReplayVoice": "Играть"
+  "reviewerReplayVoice": "Играть",
+  "reviewerTitle": "Учить",
+  "reviewerShowAnswer": "Показать ответ",
+  "reviewerAgain": "Снова",
+  "reviewerHard": "Трудно",
+  "reviewerGood": "Хорошо",
+  "reviewerEasy": "Легко",
+  "reviewerTimeboxTitle": "Достигнут лимит учебного блока",
+  "reviewerTimeboxContinue": "Продолжить",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} карточка изучена за {duration}} few{{reps} карточки изучены за {duration}} many{{reps} карточек изучено за {duration}} other{{reps} карточек изучено за {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} минуту} few{{minutes} минуты} many{{minutes} минут} other{{minutes} минут}}"
 }

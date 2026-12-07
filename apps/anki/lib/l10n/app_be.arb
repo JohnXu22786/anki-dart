@@ -9,5 +9,15 @@
   "reviewerRecordVoice": "Запіс",
   "reviewerStopVoiceRecording": "Стоп",
   "reviewerReplayVoice": "Прайграць",
-  "reviewerVoicePermissionDenied": "Адмоўлена ў доступе да мікрафона. Дайце адпаведны доступ у наладах праграмы."
+  "reviewerVoicePermissionDenied": "Адмоўлена ў доступе да мікрафона. Дайце адпаведны доступ у наладах праграмы.",
+  "reviewerTitle": "Вучыць",
+  "reviewerShowAnswer": "Паказаць адказ",
+  "reviewerAgain": "Зноў",
+  "reviewerHard": "Цяжка",
+  "reviewerGood": "Добра",
+  "reviewerEasy": "Лёгка",
+  "reviewerTimeboxTitle": "Дасягнутыя абмежаванні па часе",
+  "reviewerTimeboxContinue": "Працягнуць",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} картка вывучана за {duration}} few{{reps} карткі вывучаныя за {duration}} many{{reps} картак вывучаныя за {duration}} other{{reps} картак вывучаныя за {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} хвіліну} few{{minutes} хвіліны} many{{minutes} хвілін} other{{minutes} хвілін}}"
 }

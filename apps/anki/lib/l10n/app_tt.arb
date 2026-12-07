@@ -6,5 +6,15 @@
   "deckPickerCancel": "Баш тарту",
   "reviewerRecordVoice": "Яздыру",
   "reviewerStopVoiceRecording": "Туктату",
-  "reviewerReplayVoice": "Уйнату"
+  "reviewerReplayVoice": "Уйнату",
+  "reviewerTitle": "Өйрәнергә",
+  "reviewerShowAnswer": "Җәвап күрсәтергә",
+  "reviewerAgain": "Яңадан",
+  "reviewerHard": "Авыр",
+  "reviewerGood": "Яхшы",
+  "reviewerEasy": "Җиңел",
+  "reviewerTimeboxTitle": "Timebox reached",
+  "reviewerTimeboxContinue": "Дәвам итү",
+  "reviewerTimeboxBody": "{reps, plural, other{{duration} эчендә {reps} кәрт өйрәнелде}}",
+  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} минут}}"
 }

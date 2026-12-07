@@ -8,5 +8,15 @@
   "deckPickerOk": "Aceptar",
   "reviewerRecordVoice": "Grabar",
   "reviewerStopVoiceRecording": "Detener",
-  "reviewerReplayVoice": "Reproducir"
+  "reviewerReplayVoice": "Reproducir",
+  "reviewerTitle": "Estudiar",
+  "reviewerShowAnswer": "Mostrar respuesta",
+  "reviewerAgain": "Otra vez",
+  "reviewerHard": "Difícil",
+  "reviewerGood": "Bien",
+  "reviewerEasy": "Fácil",
+  "reviewerTimeboxTitle": "Límite de tiempo alcanzado",
+  "reviewerTimeboxContinue": "Continuar",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} tarjeta estudiada en {duration}} other{{reps} tarjetas estudiadas en {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}"
 }

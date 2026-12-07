@@ -4,5 +4,15 @@
   "createSubdeck": "Ստեղծել ենթակապուկ",
   "deckPickerAdd": "Ավելացնել",
   "deckPickerCancel": "Չեղարկել",
-  "deckPickerOk": "Լավ"
+  "deckPickerOk": "Լավ",
+  "reviewerTitle": "Սովորել",
+  "reviewerShowAnswer": "Ցուցադրել պատասխանը",
+  "reviewerAgain": "Չեմ հիշում",
+  "reviewerHard": "Դժվար է",
+  "reviewerGood": "Լավ է",
+  "reviewerEasy": "Հեշտ է",
+  "reviewerTimeboxTitle": "Timebox reached",
+  "reviewerTimeboxContinue": "Շարունակել",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} քարտ սովորեցիք {duration}} other{{reps} քարտ սովորեցիք {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} րոպեում} other{{minutes} րոպեում}}"
 }

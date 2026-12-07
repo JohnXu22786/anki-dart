@@ -6,5 +6,15 @@
   "deckPickerAdd": "Добавяне",
   "deckPickerCancel": "Отказ",
   "deckPickerOk": "Да",
-  "reviewerReplayVoice": "Възпроизвеждане"
+  "reviewerReplayVoice": "Възпроизвеждане",
+  "reviewerTitle": "Учене",
+  "reviewerShowAnswer": "Покажи отговора",
+  "reviewerAgain": "Отново",
+  "reviewerHard": "Трудно",
+  "reviewerGood": "Добре",
+  "reviewerEasy": "Лесно",
+  "reviewerTimeboxTitle": "Лимит на време е достигнат",
+  "reviewerTimeboxContinue": "Продължи",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} карта изучена за {duration}} other{{reps} карти изучени за {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} минута} other{{minutes} минути}}"
 }

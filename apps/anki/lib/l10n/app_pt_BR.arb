@@ -7,5 +7,15 @@
   "deckPickerCancel": "Cancelar",
   "reviewerRecordVoice": "Gravar",
   "reviewerStopVoiceRecording": "Parar",
-  "reviewerReplayVoice": "Reproduzir"
+  "reviewerReplayVoice": "Reproduzir",
+  "reviewerTitle": "Estudar",
+  "reviewerShowAnswer": "Mostrar resposta",
+  "reviewerAgain": "Novamente",
+  "reviewerHard": "Difícil",
+  "reviewerGood": "Bom",
+  "reviewerEasy": "Fácil",
+  "reviewerTimeboxTitle": "Caixa do tempo alcançada",
+  "reviewerTimeboxContinue": "Continuar",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} card estudado em {duration}} other{{reps} cards estudados em {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}"
 }

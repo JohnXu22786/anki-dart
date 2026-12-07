@@ -4,5 +4,15 @@
   "deckPickerCancel": "បោះបង់",
   "reviewerRecordVoice": "ថត",
   "reviewerStopVoiceRecording": "ឈប់",
-  "reviewerReplayVoice": "លេង"
+  "reviewerReplayVoice": "លេង",
+  "reviewerTitle": "សិក្សា",
+  "reviewerShowAnswer": "បង្ហាញចម្លើយ",
+  "reviewerAgain": "ម្ដងទៀត",
+  "reviewerHard": "ពិបាក",
+  "reviewerGood": "ល្អ",
+  "reviewerEasy": "ស្រួល",
+  "reviewerTimeboxTitle": "Timebox reached",
+  "reviewerTimeboxContinue": "បន្ត",
+  "reviewerTimeboxBody": "{reps, plural, other{{reps} cards studied in {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} minutes}}"
 }

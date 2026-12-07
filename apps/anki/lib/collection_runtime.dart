@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_dart/profile_onboarding.dart';
 
+import 'core_backend_transport.dart';
 import 'collection_runtime_platform_stub.dart'
     if (dart.library.io) 'collection_runtime_platform_native.dart'
     if (dart.library.js_interop) 'collection_runtime_platform_web.dart'
@@ -28,25 +29,32 @@ final class CollectionRuntime {
     required Future<String> Function(ProfileId) locationForProfile,
     Future<CollectionSqliteDriver> Function()? createDriver,
     Future<CollectionSqliteDriver> Function(ProfileId)? createDriverForProfile,
+    Future<CoreBackendTransport> Function(ProfileId)? createCoreBackend,
     CollectionOptionsForProfile? optionsForProfile,
   }) : assert(createDriver != null || createDriverForProfile != null),
        assert(createDriver == null || createDriverForProfile == null),
        _locationForProfile = locationForProfile,
        _createDriver = createDriverForProfile ?? ((_) => createDriver!()),
+       _createCoreBackend = createCoreBackend,
        _optionsForProfile = optionsForProfile ?? _defaultOptions;
 
   final Future<String> Function(ProfileId) _locationForProfile;
   final Future<CollectionSqliteDriver> Function(ProfileId) _createDriver;
+  final Future<CoreBackendTransport> Function(ProfileId)? _createCoreBackend;
   final CollectionOptionsForProfile _optionsForProfile;
   ProfileId? _selectedProfile;
   ProfileId? _openProfile;
   CollectionSqliteStorage? _storage;
+  CoreBackendTransport? _coreBackend;
   bool _initialized = false;
   bool _closeNeedsRetry = false;
   Future<void> _operationQueue = Future<void>.value();
 
   /// The open SQLite adapter, for collection repositories and services.
   CollectionSqliteStorage? get storage => _storage;
+
+  /// The active profile's pinned Anki Core transport, when configured.
+  CoreBackendTransport? get coreBackend => _coreBackend;
 
   /// Whether the active profile's schema and first-create callbacks completed.
   bool get isInitialized => _initialized;
@@ -118,14 +126,25 @@ final class CollectionRuntime {
     await _closeActive();
     final location = await _locationForProfile(profileId);
     final driver = await _createDriver(profileId);
-    final storage = await CollectionSqliteStorage.open(
-      driver: driver,
-      location: location,
-      options: _optionsForProfile(profileId),
-    );
+    final coreBackend = await _createCoreBackend?.call(profileId);
+    late final CollectionSqliteStorage storage;
+    try {
+      storage = await CollectionSqliteStorage.open(
+        driver: driver,
+        location: location,
+        options: _optionsForProfile(profileId),
+      );
+    } catch (_) {
+      // Keep the original initialization failure if cleanup also fails.
+      try {
+        await coreBackend?.close();
+      } catch (_) {}
+      rethrow;
+    }
     _selectedProfile ??= profileId;
     _openProfile = profileId;
     _storage = storage;
+    _coreBackend = coreBackend;
     return storage;
   }
 
@@ -134,11 +153,13 @@ final class CollectionRuntime {
     if (storage == null) return;
     try {
       await storage.close();
+      await _coreBackend?.close();
     } catch (_) {
       _closeNeedsRetry = true;
       rethrow;
     }
     _storage = null;
+    _coreBackend = null;
     _openProfile = null;
     _initialized = false;
     _closeNeedsRetry = false;

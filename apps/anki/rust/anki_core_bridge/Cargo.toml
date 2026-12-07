@@ -1,0 +1,19 @@
+[package]
+name = "anki_core_bridge"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+anki = { git = "https://github.com/ankitects/anki.git", rev = "e64c6b1aee3e8d668fb8bbe084beada8e070d985", package = "anki", features = ["rustls"] }
+anki_proto = { git = "https://github.com/ankitects/anki.git", rev = "e64c6b1aee3e8d668fb8bbe084beada8e070d985", package = "anki_proto" }
+prost = "0.13"
+serde_json = "1.0.140"
+tokio = { version = "1.45", features = ["io-util"] }
+
+[dev-dependencies]
+prost-reflect = "0.14.7"

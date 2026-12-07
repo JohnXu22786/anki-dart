@@ -5,6 +5,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:anki_app/app.dart';
 import 'package:anki_app/collection_runtime_platform_native.dart';
@@ -131,6 +132,29 @@ void main() {
     await lifecycleFlush;
     expect(runtime.storage, isNull);
     expect(flushCount, 2);
+  });
+
+  test('profile runtime owns and closes its Core backend handle', () async {
+    final backends = <ProfileId, _FakeCoreBackend>{};
+    final runtime = CollectionRuntime(
+      locationForProfile: (profile) async => '${profile.value}.anki2',
+      createDriver: () async =>
+          CollectionSqliteDriver(openDatabase: (_) => sqlite3.openInMemory()),
+      createCoreBackend: (profile) async =>
+          backends[profile] = _FakeCoreBackend(),
+    );
+    const first = ProfileId('first');
+    const second = ProfileId('second');
+
+    await runtime.open(first);
+    expect(runtime.coreBackend, same(backends[first]));
+    await runtime.switchProfile(second, () async {});
+    expect(backends[first]!.closeCount, 1);
+    await runtime.open(second);
+    expect(runtime.coreBackend, same(backends[second]));
+    await runtime.close();
+    expect(backends[second]!.closeCount, 1);
+    expect(runtime.coreBackend, isNull);
   });
 
   test(
@@ -365,4 +389,31 @@ final class _TrackedMedia implements CollectionMediaStorage {
 
   @override
   Future<Stream<List<int>>?> read(String filename) async => null;
+}
+
+final class _FakeCoreBackend implements CoreBackendTransport {
+  int closeCount = 0;
+
+  @override
+  Future<void> openCollection({
+    required String collectionPath,
+    required String mediaFolderPath,
+    required String mediaDbPath,
+  }) async {}
+
+  @override
+  Future<void> closeCollection() async {}
+
+  @override
+  Future<Uint8List> runDbCommand(Uint8List jsonRequest) async => Uint8List(0);
+
+  @override
+  Future<Uint8List> runServiceMethod(
+    int serviceId,
+    int methodId,
+    Uint8List protobufRequest,
+  ) async => Uint8List(0);
+
+  @override
+  Future<void> close() async => closeCount++;
 }

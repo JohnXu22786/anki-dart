@@ -62,6 +62,18 @@ default lifecycle coordinator flushes committed writes when the app becomes
 inactive, hidden, paused, or detached; a failed flush is reported by the shell
 and retried on the next lifecycle event. The Web IndexedDB driver is
 experimental and does not guarantee crash durability.
+The pinned Core host bridge is in `rust/anki_core_bridge`, with its Dart
+transport in `lib/core_backend_transport.dart`. It forwards protobuf service
+bytes and JSON DB-command bytes unchanged and owns backend and collection
+lifetime through a panic-contained C ABI. `CollectionRuntime` can own a
+separate backend handle per profile; it does not open Core against the same
+file while the existing SQLite adapter is still connected. The Linux bridge
+has real Rust and Dart FFI integration checks. Flutter native packaging for
+Android, iOS, macOS, and Windows still needs platform linker integration. Web
+returns an explicit unsupported result because the pinned Core build fails
+for `wasm32-unknown-unknown` and its backend uses native SQLite/filesystem,
+multi-thread Tokio, and native networking. The bridge README records the
+compile evidence and follow-up Web architecture.
 Collection schema opening and first-create callbacks follow Anki Core's
 pinned `rslib/src/storage/sqlite.rs`; the app supplies localized default names
 and timezone/ID callbacks to the schema and SQLite packages. The default

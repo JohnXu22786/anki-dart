@@ -73,7 +73,10 @@ Android, iOS, macOS, and Windows still needs platform linker integration. Web
 returns an explicit unsupported result because the pinned Core build fails
 for `wasm32-unknown-unknown` and its backend uses native SQLite/filesystem,
 multi-thread Tokio, and native networking. The bridge README records the
-compile evidence and follow-up Web architecture.
+compile evidence and follow-up Web architecture. The default platform runtime
+does not yet create this bridge or connect app services to Core; no app feature
+uses it by default. Runtime ownership remains available through the optional
+per-profile factory until collection ownership is transferred safely.
 Collection schema opening and first-create callbacks follow Anki Core's
 pinned `rslib/src/storage/sqlite.rs`; the app supplies localized default names
 and timezone/ID callbacks to the schema and SQLite packages. The default

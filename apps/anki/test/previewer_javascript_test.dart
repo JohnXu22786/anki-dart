@@ -171,17 +171,26 @@ void main() {
     () async {
       final reads = <String>[];
       final html = await inlinePreviewerLocalMedia(
-        '<img srcset="small.png 1x, large.png 2x, '
+        '<img src="legacy.bmp" srcset="small.png 1x, large.png 2x, '
+        'legacy-set.bmp 3x, '
         'https://example.com/remote.png 3x, data:image/png;base64,AAAA 4x">',
         (filename) async {
           reads.add(filename);
-          return Stream<List<int>>.value(filename == 'small.png' ? [1] : [2]);
+          final bytes = switch (filename) {
+            'legacy.bmp' => [3],
+            'small.png' => [1],
+            'legacy-set.bmp' => [4],
+            _ => [2],
+          };
+          return Stream<List<int>>.value(bytes);
         },
       );
 
-      expect(reads, ['small.png', 'large.png']);
+      expect(reads, ['legacy.bmp', 'small.png', 'large.png', 'legacy-set.bmp']);
+      expect(html, contains('data:image/bmp;base64,${base64Encode([3])}'));
       expect(html, contains('data:image/png;base64,${base64Encode([1])} 1x'));
       expect(html, contains('data:image/png;base64,${base64Encode([2])} 2x'));
+      expect(html, contains('data:image/bmp;base64,${base64Encode([4])} 3x'));
       expect(html, contains('https://example.com/remote.png 3x'));
       expect(html, contains('data:image/png;base64,AAAA 4x'));
     },

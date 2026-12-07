@@ -1172,6 +1172,7 @@ String _previewMediaMimeType(String filename) {
   final extension = filename.split('.').last.toLowerCase();
   return switch (extension) {
     'avif' => 'image/avif',
+    'bmp' => 'image/bmp',
     'gif' => 'image/gif',
     'jpeg' || 'jpg' => 'image/jpeg',
     'png' => 'image/png',

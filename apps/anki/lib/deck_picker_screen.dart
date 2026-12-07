@@ -837,6 +837,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   }
 
   void _reload() => setState(() {
+    _deckActionGeneration++;
     _load = _requestDecks();
   });
 

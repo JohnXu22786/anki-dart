@@ -318,6 +318,33 @@ void main() {
     expect(newHost.requests, isEmpty);
   });
 
+  testWidgets('shortcut probe is invalidated when decks are refreshed', (
+    tester,
+  ) async {
+    final supportProbe = Completer<bool>();
+    final host = _FakeDeckShortcutHost(supportProbeResults: [supportProbe]);
+    final repository = _DeckRepository([
+      DeckPickerDeck(id: 1, name: 'Temporary'),
+    ]);
+    await tester.pumpWidget(_app(repository, shortcutHost: host));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('More actions for Temporary'));
+    await tester.pump();
+    repository.decks.clear();
+    repository.pendingLoad = true;
+    await tester.tap(find.byTooltip('Refresh decks'));
+    await tester.pump();
+
+    supportProbe.complete(true);
+    await tester.pump();
+    expect(find.text('Create shortcut'), findsNothing);
+
+    repository.completeLoad(const []);
+    await tester.pumpAndSettle();
+    expect(host.requests, isEmpty);
+  });
+
   testWidgets('Deck Picker uses source locale copy and English fallback', (
     tester,
   ) async {

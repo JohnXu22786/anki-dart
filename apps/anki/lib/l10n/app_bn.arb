@@ -16,6 +16,6 @@
   "reviewerEasy": "সহজ",
   "reviewerTimeboxTitle": "সময়সীমা অতিক্রান্ত হয়েছে",
   "reviewerTimeboxContinue": "চালিয়ে যান",
-  "reviewerTimeboxBody": "{reps, plural, one{{reps} টি কার্ড অধ্যয়িত হয়েছে {duration} মিনিটে} other{{reps} টি কার্ড অধ্যয়িত হয়েছে {duration} এ}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} মিনিট} other{{minutes} মিনিট}}"
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} টি কার্ড অধ্যয়িত হয়েছে {duration}} other{{reps} টি কার্ড অধ্যয়িত হয়েছে {duration}}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} মিনিটে} other{{minutes} মিনিটে}}"
 }

@@ -1836,8 +1836,7 @@ class AppLocalizationsMk extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       reps,
       locale: localeName,
-      other:
-          '$reps картичка проучена во $duration\n$reps картичка проучена во $duration',
+      other: '$reps картичка проучена во $duration',
       one: '$reps картичка проучена во $duration',
     );
     return '$_temp0';

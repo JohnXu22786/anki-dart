@@ -304,7 +304,11 @@ their exact SHA-256 values are in `ANKIDROID_SOURCE.sha256`. Timebox card and
 minute counts use ICU plurals with the source locale's categories and preserve
 the source placeholder roles. The pinned Santali `timebox_reached` text uses
 `1$d` where its plural semantics identify the card-count placeholder; the ARB
-restores `{reps}` so the count is rendered. Resource locale aliases are
+restores `{reps}` so the count is rendered. Bengali, Turkish, and Uzbek source
+messages redundantly repeat the minute unit when combined with `in_minutes`;
+their ICU duration branches carry the correctly inflected unit once. The
+Macedonian `other` source body repeats the same sentence, so its ARB keeps one
+copy. Resource locale aliases are
 retained only when they identify the same language (`iw`/Hebrew, `ind`/Indonesian,
 `tgl`/Tagalog). Filipino (`fil`) uses its matching `values-fil` resources;
 Tagalog (`tl`) uses the legacy `values-tgl` resources. Regional resources are

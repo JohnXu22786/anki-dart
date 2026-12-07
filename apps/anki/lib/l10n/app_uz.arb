@@ -16,6 +16,6 @@
   "reviewerEasy": "Oson",
   "reviewerTimeboxTitle": "Oʻrganish muddati tugadi",
   "reviewerTimeboxContinue": "Davom etish",
-  "reviewerTimeboxBody": "{reps, plural, one{{duration}da {reps} ta karta oʻrganildi} other{{duration}da {reps} ta karta oʻrganildi}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} daqiqa} other{{minutes} daqiqa}}"
+  "reviewerTimeboxBody": "{reps, plural, one{{duration} {reps} ta karta oʻrganildi} other{{duration} {reps} ta karta oʻrganildi}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} daqiqada} other{{minutes} daqiqada}}"
 }

@@ -18,6 +18,6 @@
   "reviewerEasy": "Kolay",
   "reviewerTimeboxTitle": "Zaman sınırına ulaşıldı",
   "reviewerTimeboxContinue": "Devam Et",
-  "reviewerTimeboxBody": "{reps, plural, one{{duration} dakikada {reps} kart çalışıldı} other{{duration} dakikada {reps} kart çalışıldı}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} dakika} other{{minutes} dakika}}"
+  "reviewerTimeboxBody": "{reps, plural, one{{duration} {reps} kart çalışıldı} other{{duration} {reps} kart çalışıldı}}",
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} dakikada} other{{minutes} dakikada}}"
 }

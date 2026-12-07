@@ -13,6 +13,6 @@
   "reviewerEasy": "Лесно",
   "reviewerTimeboxTitle": "Timebox reached",
   "reviewerTimeboxContinue": "Продолжи",
-  "reviewerTimeboxBody": "{reps, plural, one{{reps} картичка проучена во {duration}} other{{reps} картичка проучена во {duration}\n{reps} картичка проучена во {duration}}}",
+  "reviewerTimeboxBody": "{reps, plural, one{{reps} картичка проучена во {duration}} other{{reps} картичка проучена во {duration}}}",
   "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}"
 }

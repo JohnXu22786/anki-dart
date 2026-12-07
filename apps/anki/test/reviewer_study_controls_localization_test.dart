@@ -87,4 +87,33 @@ void main() {
       expect(portuguese.reviewerShowAnswer, 'Show answer');
     },
   );
+
+  test('localized Timebox duration morphology does not repeat its unit', () async {
+    final bengali = await AppLocalizations.delegate.load(const Locale('bn'));
+    expect(
+      bengali.reviewerTimeboxBody(4, bengali.reviewerTimeboxDuration(2)),
+      '4 টি কার্ড অধ্যয়িত হয়েছে 2 মিনিটে',
+    );
+
+    final turkish = await AppLocalizations.delegate.load(const Locale('tr'));
+    expect(
+      turkish.reviewerTimeboxBody(4, turkish.reviewerTimeboxDuration(2)),
+      '2 dakikada 4 kart çalışıldı',
+    );
+
+    final uzbek = await AppLocalizations.delegate.load(const Locale('uz'));
+    expect(
+      uzbek.reviewerTimeboxBody(4, uzbek.reviewerTimeboxDuration(2)),
+      '2 daqiqada 4 ta karta oʻrganildi',
+    );
+
+    final macedonian = await AppLocalizations.delegate.load(const Locale('mk'));
+    expect(
+      macedonian.reviewerTimeboxBody(
+        2,
+        macedonian.reviewerTimeboxDuration(2),
+      ),
+      '2 картичка проучена во 2 minutes',
+    );
+  });
 }

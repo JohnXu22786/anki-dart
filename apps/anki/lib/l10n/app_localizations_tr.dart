@@ -1836,8 +1836,8 @@ class AppLocalizationsTr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       reps,
       locale: localeName,
-      other: '$duration dakikada $reps kart çalışıldı',
-      one: '$duration dakikada $reps kart çalışıldı',
+      other: '$duration $reps kart çalışıldı',
+      one: '$duration $reps kart çalışıldı',
     );
     return '$_temp0';
   }
@@ -1847,8 +1847,8 @@ class AppLocalizationsTr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       minutes,
       locale: localeName,
-      other: '$minutes dakika',
-      one: '$minutes dakika',
+      other: '$minutes dakikada',
+      one: '$minutes dakikada',
     );
     return '$_temp0';
   }

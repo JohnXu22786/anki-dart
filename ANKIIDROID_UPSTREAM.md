@@ -1566,6 +1566,10 @@ the duration count, and the duration is inserted into the source Timebox body.
 The pinned Santali `timebox_reached` resource contains `1$d` instead of a valid
 formatted argument; its count placeholder is restored as `{reps}` in the ARB
 so the Timebox displays the actual card count.
+Bengali, Turkish, and Uzbek `timebox_reached` resources repeat the minute unit
+or postposition when composed with `in_minutes`; their adapted duration plurals
+carry the locale-inflected unit once. Macedonian's `other` source body repeats
+the same sentence, so the ARB retains a single copy.
 The corresponding source locale resource hashes are recorded under
 “Reviewer study controls localization” in `apps/anki/ANKIDROID_SOURCE.sha256`.
 

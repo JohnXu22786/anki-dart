@@ -5,13 +5,51 @@
 
 import 'package:anki_app/app.dart';
 import 'package:anki_app/review_reminder_service.dart';
-import 'package:anki_dart/anki_dart.dart';
+import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_app/review_reminder_notifications.dart';
+import 'package:anki_dart/anki_dart.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' show Locale;
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('reminder destination shell title uses app localization', (
+    tester,
+  ) async {
+    final services = AppServices(
+      startup: const _Startup(),
+      profiles: _Profiles(),
+      deckPicker: _ReminderDeckPicker(),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          _ReminderTitleLocalizationsDelegate(),
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: StartupShell(config: const AppConfig(), services: services),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open decks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('More actions for Default'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Schedule review reminders'),
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Schedule review reminders'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Localized reminder title'), findsOneWidget);
+  });
+
   testWidgets('cold-start reminder tap opens the owning profile deck picker', (
     tester,
   ) async {
@@ -186,6 +224,66 @@ void main() {
       expect(initializationCount, 0);
     },
   );
+}
+
+final class _ReminderTitleLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
+  const _ReminderTitleLocalizationsDelegate();
+
+  @override
+  bool isSupported(Locale locale) => locale.languageCode == 'en';
+
+  @override
+  Future<AppLocalizations> load(Locale locale) async =>
+      _ReminderTitleLocalizations();
+
+  @override
+  bool shouldReload(_ReminderTitleLocalizationsDelegate old) => false;
+}
+
+final class _ReminderTitleLocalizations extends AppLocalizationsEn {
+  @override
+  String get reviewRemindersTitle => 'Localized reminder title';
+}
+
+final class _ReminderDeckPicker implements DeckPickerRepository {
+  @override
+  int? get currentDeckId => null;
+
+  @override
+  bool get scheduleRemindersEnabled => true;
+
+  @override
+  FilteredDeckOptions get newFilteredDeckOptions => const FilteredDeckOptions();
+
+  @override
+  List<FilteredDeckOrderOption> get filteredDeckOrderOptions => const [];
+
+  @override
+  Future<List<DeckPickerDeck>> loadDecks() async => [
+    const DeckPickerDeck(id: 1, name: 'Default'),
+  ];
+
+  @override
+  Future<void> selectDeck(int deckId) async {}
+
+  @override
+  Future<void> study(int deckId) async {}
+
+  @override
+  Future<void> toggleDeckExpand(int deckId) async {}
+
+  @override
+  Future<void> performAction(DeckPickerAction action, int deckId) async {}
+
+  @override
+  Future<void> createDeck(String name) async {}
+
+  @override
+  Future<void> createSharedDeck() async {}
+
+  @override
+  Future<void> buildFilteredDeck(FilteredDeckRequest request) async {}
 }
 
 AppServices _services(

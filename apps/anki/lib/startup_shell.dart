@@ -602,6 +602,12 @@ final class _StartupShellState extends State<StartupShell>
       return DeckPickerScreen(
         repository: widget.services.deckPicker,
         exportDelivery: widget.services.exportDelivery,
+        cardInfoLoader:
+            widget.services.cardBrowser is CardBrowserCardInfoController
+            ? (cardId) =>
+                  (widget.services.cardBrowser as CardBrowserCardInfoController)
+                      .loadCardInfo(cardId)
+            : null,
         onClose: () => setState(_popRoute),
         onBrowseCards: (deckId) => setState(() {
           _browserLaunchDeckId.value = deckId.toString();

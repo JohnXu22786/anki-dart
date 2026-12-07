@@ -43,6 +43,7 @@ import 'deck_options_editor.dart'
         DeckOptionsEditor,
         DeckOptionsValues,
         IgnoredBeforeCount;
+import 'card_info_screen.dart';
 import 'reviewer_screen.dart';
 import 'reviewer_session_controller.dart';
 import 'statistics_screen.dart';
@@ -587,6 +588,7 @@ final class DeckPickerScreen extends StatefulWidget {
     this.onBrowseCards,
     this.onScheduleReminders,
     this.onReviewerRouteChanged,
+    this.cardInfoLoader,
     super.key,
   });
   final DeckPickerRepository repository;
@@ -596,6 +598,7 @@ final class DeckPickerScreen extends StatefulWidget {
   final ValueChanged<Int64>? onBrowseCards;
   final ValueChanged<BigInt>? onScheduleReminders;
   final ValueChanged<bool>? onReviewerRouteChanged;
+  final CardInfoLoader? cardInfoLoader;
   @override
   State<DeckPickerScreen> createState() => _DeckPickerScreenState();
 }
@@ -987,6 +990,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
               controller: session,
               onClose: _closeReviewer,
               onOpenStatistics: _openStatistics,
+              onOpenCardInfo: widget.cardInfoLoader == null
+                  ? null
+                  : (cardId) => unawaited(_openCardInfo(cardId)),
               restoreAnswerSide: _reviewerShowingAnswer.value,
               onShowingAnswerChanged: (showingAnswer) {
                 if (mounted && _reviewerDeckId.value != null) {
@@ -1212,6 +1218,16 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                   ),
                 ),
               ),
+      ),
+    );
+  }
+
+  Future<void> _openCardInfo(BigInt cardId) async {
+    final loader = widget.cardInfoLoader;
+    if (loader == null) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => CardInfoScreen(cardId: cardId, controller: loader),
       ),
     );
   }

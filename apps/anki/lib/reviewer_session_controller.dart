@@ -351,6 +351,7 @@ abstract interface class ReviewerSessionController implements Listenable {
   ReviewSessionPhase get phase;
   String? get visibleContent;
   ReviewQueueState<Int64>? get current;
+  Int64? get previousAnsweredCardId;
   bool get hasVisibleAnswerTimer;
   String get answerTimerText;
   ReviewTimeboxReached? get timeboxReached;
@@ -450,6 +451,7 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   ReviewRating? _failedRating;
   Future<void> Function()? _failedOperation;
   bool _busy = false;
+  Int64? _previousAnsweredCardId;
   Completer<void> _operationIdle = Completer<void>()..complete();
   bool _disposed = false;
 
@@ -461,6 +463,9 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
 
   @override
   ReviewQueueState<Int64>? get current => _session.current;
+
+  @override
+  Int64? get previousAnsweredCardId => _previousAnsweredCardId;
 
   @override
   bool get hasVisibleAnswerTimer =>
@@ -516,7 +521,9 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
     final failedRating = _failedRating;
     if (failedRating != null) {
       return _perform(() async {
+        final answeredCardId = current?.schedulingSnapshot;
         await _session.answerCard(failedRating);
+        _previousAnsweredCardId = answeredCardId;
         if (_disposed) return;
         _failedRating = null;
         _syncAutoAdvanceCard();
@@ -552,8 +559,10 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   @override
   Future<void> answerCard(ReviewRating rating) => _perform(() async {
     _failedRating = rating;
+    final answeredCardId = current?.schedulingSnapshot;
     try {
       await _session.answerCard(rating);
+      _previousAnsweredCardId = answeredCardId;
       _failedRating = null;
       _syncAutoAdvanceCard();
       if (_session.phase == ReviewSessionPhase.question) {
@@ -566,6 +575,7 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
       // read instead of submitting this rating a second time.
       if (_session.current == null &&
           _session.phase == ReviewSessionPhase.loading) {
+        _previousAnsweredCardId = answeredCardId;
         _failedRating = null;
       }
       rethrow;

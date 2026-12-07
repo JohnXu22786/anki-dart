@@ -1825,6 +1825,16 @@ class AppLocalizationsIt extends AppLocalizations {
   String get reviewerNoCards => 'No cards are available to study in this deck.';
 
   @override
+  String get reviewerCardInfoActions => 'Card information actions';
+
+  @override
+  String get reviewerPreviousCardInfo => 'Previous card info';
+
+  @override
+  String get reviewerPreviousCardInfoUnavailable =>
+      'No card to display';
+
+  @override
   String get reviewerActionFailed =>
       'The review action could not be completed.';
 

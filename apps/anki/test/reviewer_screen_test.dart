@@ -94,6 +94,7 @@ void main() {
 
       expect(scheduler.suspendedCards, [Int64(51)]);
       expect(controller.current?.schedulingSnapshot, Int64(52));
+      expect(controller.previousAnsweredCardId, isNull);
       expect(controller.error, isNull);
       expect(
         reviewerQueueResumeIndexAfterRemoval(
@@ -550,6 +551,118 @@ void main() {
       (id: Int64(1), kind: ReviewQueueKind.learning),
       (id: Int64(2), kind: ReviewQueueKind.learning),
     ]);
+  });
+
+  testWidgets('opens current card info and returns to the same review card', (
+    tester,
+  ) async {
+    final scheduler = _FakeReviewScheduler([
+      _state(9007199254740995, queue: ReviewQueueKind.newCards),
+    ]);
+    final controller = ReviewSessionControllerAdapter(scheduler);
+    final openedCardIds = <BigInt>[];
+    await tester.pumpWidget(
+      _app(
+        ReviewerScreen(
+          controller: controller,
+          onOpenCardInfo: (cardId) {
+            openedCardIds.add(cardId);
+            Navigator.of(tester.element(find.byType(ReviewerScreen)))
+                .push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(title: const Text('Card info route')),
+                      body: Text(cardId.toString()),
+                    ),
+                  ),
+                );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('reviewer-card-info-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Card info'));
+    await tester.pumpAndSettle();
+
+    expect(openedCardIds, [BigInt.parse('9007199254740995')]);
+    expect(find.text('9007199254740995'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Question 9007199254740995'), findsOneWidget);
+    expect(
+      controller.current?.schedulingSnapshot,
+      Int64.parseInt('9007199254740995'),
+    );
+  });
+
+  testWidgets('previous card info is unavailable until a prior card exists', (
+    tester,
+  ) async {
+    final scheduler = _FakeReviewScheduler([
+      _state(41, queue: ReviewQueueKind.newCards),
+      _state(42, queue: ReviewQueueKind.newCards),
+    ]);
+    final controller = ReviewSessionControllerAdapter(scheduler);
+    final openedCardIds = <BigInt>[];
+    await tester.pumpWidget(
+      _app(
+        ReviewerScreen(
+          controller: controller,
+          onOpenCardInfo: openedCardIds.add,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('reviewer-card-info-menu')));
+    await tester.pumpAndSettle();
+    expect(find.text('Previous card info'), findsOneWidget);
+    expect(openedCardIds, isEmpty);
+    expect(find.text('Question 41'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show answer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('review-rating-good')));
+    await tester.pumpAndSettle();
+    expect(controller.current?.schedulingSnapshot, Int64(42));
+
+    await tester.tap(find.byKey(const ValueKey('reviewer-card-info-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Previous card info'));
+    await tester.pumpAndSettle();
+    expect(openedCardIds, [BigInt.from(41)]);
+    expect(find.text('Question 42'), findsOneWidget);
+  });
+
+  testWidgets('previous card info reports when there is no previous card', (
+    tester,
+  ) async {
+    final controller = ReviewSessionControllerAdapter(
+      _FakeReviewScheduler([_state(41, queue: ReviewQueueKind.newCards)]),
+    );
+    final openedCardIds = <BigInt>[];
+    await tester.pumpWidget(
+      _app(
+        ReviewerScreen(
+          controller: controller,
+          onOpenCardInfo: openedCardIds.add,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('reviewer-card-info-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Previous card info'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No card to display'), findsOneWidget);
+    expect(openedCardIds, isEmpty);
+    expect(controller.current?.schedulingSnapshot, Int64(41));
   });
 
   testWidgets('reveals answer and offers the four scheduler ratings', (

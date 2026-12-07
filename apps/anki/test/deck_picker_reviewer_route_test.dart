@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import 'package:anki_app/card_info_screen.dart' show CardInfoLoader;
 import 'package:anki_app/deck_picker_screen.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/reviewer_screen.dart';
@@ -104,6 +105,46 @@ void main() {
     expect(find.byType(DeckPickerScreen), findsOneWidget);
   });
 
+  testWidgets('opens Card Info above Reviewer and returns to its active card', (
+    tester,
+  ) async {
+    final exactDeckId = Int64.parseInt('9007199254740995');
+    final repository = _StudyRepository(
+      [DeckPickerDeck(id: 9, exactId: exactDeckId, name: 'Wide deck')],
+      initialExactId: Int64.ONE,
+      hasStudyCard: true,
+    );
+    final requestedCardIds = <BigInt>[];
+    await tester.pumpWidget(
+      _app(
+        repository,
+        cardInfoLoader: (cardId) async {
+          requestedCardIds.add(cardId);
+          return null;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('deck-study-9')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('reviewer-card-info-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Card info'));
+    await tester.pumpAndSettle();
+
+    expect(requestedCardIds, [BigInt.one]);
+    expect(find.text('Card not found'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ReviewerScreen), findsOneWidget);
+    expect(find.text('Question content'), findsOneWidget);
+    expect(
+      repository.controllers.single.current?.schedulingSnapshot,
+      Int64.ONE,
+    );
+  });
+
   testWidgets('restores the exact deck route and answer side once', (
     tester,
   ) async {
@@ -192,20 +233,24 @@ void main() {
   });
 }
 
-Widget _app(_StudyRepository repository, {String? restorationScopeId}) =>
-    MaterialApp(
-      restorationScopeId: restorationScopeId,
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ],
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: DeckPickerScreen(
-        repository: repository,
-        exportDelivery: const PlatformTextExportDelivery(),
-      ),
-    );
+Widget _app(
+  _StudyRepository repository, {
+  String? restorationScopeId,
+  CardInfoLoader? cardInfoLoader,
+}) => MaterialApp(
+  restorationScopeId: restorationScopeId,
+  localizationsDelegates: const [
+    AppLocalizations.delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ],
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: DeckPickerScreen(
+    repository: repository,
+    exportDelivery: const PlatformTextExportDelivery(),
+    cardInfoLoader: cardInfoLoader,
+  ),
+);
 
 final class _StudyRepository
     implements DeckPickerRepository, DeckPickerExactStudyProvider {

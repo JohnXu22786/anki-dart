@@ -3417,6 +3417,24 @@ abstract class AppLocalizations {
   /// **'No cards are available to study in this deck.'**
   String get reviewerNoCards;
 
+  /// No description provided for @reviewerCardInfoActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Card information actions'**
+  String get reviewerCardInfoActions;
+
+  /// No description provided for @reviewerPreviousCardInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous card info'**
+  String get reviewerPreviousCardInfo;
+
+  /// No description provided for @reviewerPreviousCardInfoUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No card to display'**
+  String get reviewerPreviousCardInfoUnavailable;
+
   /// No description provided for @reviewerActionFailed.
   ///
   /// In en, this message translates to:

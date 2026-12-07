@@ -129,10 +129,7 @@ void main() {
     expect(find.text(strings.browserAdvancedSearchNamedField), findsWidgets);
     expect(find.text(strings.browserAdvancedSearchExactField), findsWidgets);
     expect(find.text(strings.browserAdvancedSearchEmptyField), findsWidgets);
-    expect(
-      find.text(strings.browserAdvancedSearchNonEmptyField),
-      findsWidgets,
-    );
+    expect(find.text(strings.browserAdvancedSearchNonEmptyField), findsWidgets);
     expect(
       find.text(strings.browserAdvancedSearchEitherEmptyField),
       findsWidgets,
@@ -372,6 +369,58 @@ void main() {
     expect(
       find.byKey(const ValueKey('browser-note-update-undo-menu')),
       findsNothing,
+    );
+  });
+
+  testWidgets('filter choices show flag and card-state labels', (tester) async {
+    final strings = await AppLocalizations.delegate.load(const Locale('en'));
+    await tester.pumpWidget(_app(_Controller(_sample()), const Size(500, 800)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('browser-search-filters')));
+    await tester.pumpAndSettle();
+
+    for (final label in [
+      strings.browserFilterFlagNone,
+      strings.browserFilterFlagRed,
+      strings.browserFilterFlagOrange,
+      strings.browserFilterFlagGreen,
+      strings.browserFilterFlagBlue,
+      strings.browserFilterFlagPink,
+      strings.browserFilterFlagTurquoise,
+      strings.browserFilterFlagPurple,
+      strings.browserFilterCardStateNew,
+      strings.browserFilterCardStateLearning,
+      strings.browserFilterCardStateReview,
+      strings.browserFilterCardStateBuried,
+      strings.browserFilterCardStateSuspended,
+    ]) {
+      expect(find.text(label), findsOneWidget);
+    }
+  });
+
+  testWidgets('search-history summaries show flag and card-state labels', (
+    tester,
+  ) async {
+    final strings = await AppLocalizations.delegate.load(const Locale('en'));
+    final controller = _Controller(_sample())
+      ..searchHistory = [
+        const BrowserSearchHistoryEntry(
+          query: 'is:due',
+          flags: [0, 1, 2, 3, 4, 5, 6, 7],
+          cardStateCodes: [0, 1, 2, 3, 4],
+        ),
+      ];
+    await tester.pumpWidget(_app(controller, const Size(500, 800)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('browser-search')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        '${strings.browserFilterFlags}: ${[strings.browserFilterFlagNone, strings.browserFilterFlagRed, strings.browserFilterFlagOrange, strings.browserFilterFlagGreen, strings.browserFilterFlagBlue, strings.browserFilterFlagPink, strings.browserFilterFlagTurquoise, strings.browserFilterFlagPurple].join(', ')} · '
+        '${strings.browserFilterCardStates}: ${[strings.browserFilterCardStateNew, strings.browserFilterCardStateLearning, strings.browserFilterCardStateReview, strings.browserFilterCardStateBuried, strings.browserFilterCardStateSuspended].join(', ')}',
+      ),
+      findsOneWidget,
     );
   });
 

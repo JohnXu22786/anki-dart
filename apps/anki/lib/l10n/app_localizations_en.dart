@@ -1512,6 +1512,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browserFilterCardStates => 'Card states';
 
   @override
+  String get browserFilterFlagNone => 'None';
+
+  @override
+  String get browserFilterFlagRed => 'Red';
+
+  @override
+  String get browserFilterFlagOrange => 'Orange';
+
+  @override
+  String get browserFilterFlagGreen => 'Green';
+
+  @override
+  String get browserFilterFlagBlue => 'Blue';
+
+  @override
+  String get browserFilterFlagPink => 'Pink';
+
+  @override
+  String get browserFilterFlagTurquoise => 'Turquoise';
+
+  @override
+  String get browserFilterFlagPurple => 'Purple';
+
+  @override
+  String get browserFilterCardStateNew => 'New';
+
+  @override
+  String get browserFilterCardStateLearning => 'Learning';
+
+  @override
+  String get browserFilterCardStateReview => 'Review';
+
+  @override
+  String get browserFilterCardStateBuried => 'Buried';
+
+  @override
+  String get browserFilterCardStateSuspended => 'Suspended';
+
+  @override
   String get browserSaveSearch => 'Save search';
 
   @override

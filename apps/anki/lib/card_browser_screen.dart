@@ -528,6 +528,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     final selectedTags = current.tags.toSet();
     final selectedFlags = current.flags.toSet();
     final selectedCardStates = current.cardStateCodes.toSet();
+    final labels = AppLocalizations.of(context)!;
     final updated = await showDialog<BrowserSearchFilters>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -574,16 +575,16 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                     }),
                   ),
                 const SizedBox(height: 12),
-                Text(AppLocalizations.of(context)!.browserFilterFlags),
-                for (final option in const [
-                  (0, 'None'),
-                  (1, 'Red'),
-                  (2, 'Orange'),
-                  (3, 'Green'),
-                  (4, 'Blue'),
-                  (5, 'Pink'),
-                  (6, 'Turquoise'),
-                  (7, 'Purple'),
+                Text(labels.browserFilterFlags),
+                for (final option in [
+                  (0, labels.browserFilterFlagNone),
+                  (1, labels.browserFilterFlagRed),
+                  (2, labels.browserFilterFlagOrange),
+                  (3, labels.browserFilterFlagGreen),
+                  (4, labels.browserFilterFlagBlue),
+                  (5, labels.browserFilterFlagPink),
+                  (6, labels.browserFilterFlagTurquoise),
+                  (7, labels.browserFilterFlagPurple),
                 ])
                   CheckboxListTile(
                     dense: true,
@@ -599,13 +600,13 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                       }
                     }),
                   ),
-                Text(AppLocalizations.of(context)!.browserFilterCardStates),
-                for (final option in const [
-                  (0, 'New'),
-                  (1, 'Learning'),
-                  (2, 'Review'),
-                  (3, 'Buried'),
-                  (4, 'Suspended'),
+                Text(labels.browserFilterCardStates),
+                for (final option in [
+                  (0, labels.browserFilterCardStateNew),
+                  (1, labels.browserFilterCardStateLearning),
+                  (2, labels.browserFilterCardStateReview),
+                  (3, labels.browserFilterCardStateBuried),
+                  (4, labels.browserFilterCardStateSuspended),
                 ])
                   CheckboxListTile(
                     dense: true,
@@ -934,15 +935,15 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
       );
     }
     if (entry.flags.isNotEmpty) {
-      const names = [
-        'None',
-        'Red',
-        'Orange',
-        'Green',
-        'Blue',
-        'Pink',
-        'Turquoise',
-        'Purple',
+      final names = [
+        labels.browserFilterFlagNone,
+        labels.browserFilterFlagRed,
+        labels.browserFilterFlagOrange,
+        labels.browserFilterFlagGreen,
+        labels.browserFilterFlagBlue,
+        labels.browserFilterFlagPink,
+        labels.browserFilterFlagTurquoise,
+        labels.browserFilterFlagPurple,
       ];
       parts.add(
         '${labels.browserFilterFlags}: ${entry.flags.map((code) => names[code]).join(', ')}',
@@ -957,7 +958,13 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
       );
     }
     if (entry.cardStateCodes.isNotEmpty) {
-      const names = ['New', 'Learning', 'Review', 'Buried', 'Suspended'];
+      final names = [
+        labels.browserFilterCardStateNew,
+        labels.browserFilterCardStateLearning,
+        labels.browserFilterCardStateReview,
+        labels.browserFilterCardStateBuried,
+        labels.browserFilterCardStateSuspended,
+      ];
       parts.add(
         '${labels.browserFilterCardStates}: ${entry.cardStateCodes.map((code) => names[code]).join(', ')}',
       );

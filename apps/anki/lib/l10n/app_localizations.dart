@@ -2665,6 +2665,84 @@ abstract class AppLocalizations {
   /// **'Card states'**
   String get browserFilterCardStates;
 
+  /// No description provided for @browserFilterFlagNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get browserFilterFlagNone;
+
+  /// No description provided for @browserFilterFlagRed.
+  ///
+  /// In en, this message translates to:
+  /// **'Red'**
+  String get browserFilterFlagRed;
+
+  /// No description provided for @browserFilterFlagOrange.
+  ///
+  /// In en, this message translates to:
+  /// **'Orange'**
+  String get browserFilterFlagOrange;
+
+  /// No description provided for @browserFilterFlagGreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Green'**
+  String get browserFilterFlagGreen;
+
+  /// No description provided for @browserFilterFlagBlue.
+  ///
+  /// In en, this message translates to:
+  /// **'Blue'**
+  String get browserFilterFlagBlue;
+
+  /// No description provided for @browserFilterFlagPink.
+  ///
+  /// In en, this message translates to:
+  /// **'Pink'**
+  String get browserFilterFlagPink;
+
+  /// No description provided for @browserFilterFlagTurquoise.
+  ///
+  /// In en, this message translates to:
+  /// **'Turquoise'**
+  String get browserFilterFlagTurquoise;
+
+  /// No description provided for @browserFilterFlagPurple.
+  ///
+  /// In en, this message translates to:
+  /// **'Purple'**
+  String get browserFilterFlagPurple;
+
+  /// No description provided for @browserFilterCardStateNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get browserFilterCardStateNew;
+
+  /// No description provided for @browserFilterCardStateLearning.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning'**
+  String get browserFilterCardStateLearning;
+
+  /// No description provided for @browserFilterCardStateReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get browserFilterCardStateReview;
+
+  /// No description provided for @browserFilterCardStateBuried.
+  ///
+  /// In en, this message translates to:
+  /// **'Buried'**
+  String get browserFilterCardStateBuried;
+
+  /// No description provided for @browserFilterCardStateSuspended.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspended'**
+  String get browserFilterCardStateSuspended;
+
   /// No description provided for @browserSaveSearch.
   ///
   /// In en, this message translates to:

@@ -1,4 +1,4 @@
 # Anki Core's rslib build script consumes the descriptor set generated from
 # the same pinned proto files used to produce the Dart protocol package.
 [env]
-DESCRIPTORS_BIN = { value = "../rust/anki_core_bridge/anki_descriptors.bin", relative = true }
+DESCRIPTORS_BIN = { value = "rust/anki_core_bridge/anki_descriptors.bin", relative = true }

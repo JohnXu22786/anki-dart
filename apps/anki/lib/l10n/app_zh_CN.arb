@@ -5,5 +5,9 @@
   "createSubdeck": "创建子牌组",
   "deckPickerAdd": "添加",
   "deckPickerCancel": "取消",
-  "deckPickerOk": "确定"
+  "deckPickerOk": "确定",
+  "reviewerRecordVoice": "录制",
+  "reviewerStopVoiceRecording": "停止",
+  "reviewerReplayVoice": "播放",
+  "reviewerVoicePermissionDenied": "麦克风权限被拒绝。请在应用设置中授予权限。"
 }

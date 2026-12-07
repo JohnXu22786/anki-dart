@@ -5,5 +5,8 @@
   "createSubdeck": "துணைத் தளத்தை உருவாக்கவும்",
   "deckPickerAdd": "கூட்டு",
   "deckPickerCancel": "ரத்து செய்",
-  "deckPickerOk": "சரி"
+  "deckPickerOk": "சரி",
+  "reviewerRecordVoice": "பதிவு",
+  "reviewerStopVoiceRecording": "நிறுத்து",
+  "reviewerReplayVoice": "ஓட்டுக"
 }

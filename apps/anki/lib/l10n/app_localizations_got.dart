@@ -1761,16 +1761,16 @@ class AppLocalizationsGot extends AppLocalizations {
   String get reviewerReplayAudio => 'Replay audio';
 
   @override
-  String get reviewerRecordVoice => 'Record voice answer';
+  String get reviewerRecordVoice => '𐍃𐌹𐌲𐌹𐍃 𐌰𐌿𐌷𐌿𐌼𐌹𐍃𐍄';
 
   @override
-  String get reviewerStopVoiceRecording => 'Stop voice recording';
+  String get reviewerStopVoiceRecording => '𐍃𐍅𐌴𐌹𐌱𐌰𐌽';
 
   @override
   String get reviewerSaveVoice => 'Save voice recording';
 
   @override
-  String get reviewerReplayVoice => 'Replay voice recording';
+  String get reviewerReplayVoice => '𐍃𐍀𐌹𐌻𐍉𐌽';
 
   @override
   String get reviewerStopVoicePlayback => 'Stop voice playback';

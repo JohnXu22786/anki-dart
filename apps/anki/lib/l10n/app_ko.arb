@@ -5,5 +5,8 @@
   "createSubdeck": "하위 덱 만들기",
   "deckPickerAdd": "추가",
   "deckPickerCancel": "취소",
-  "deckPickerOk": "확인"
+  "deckPickerOk": "확인",
+  "reviewerRecordVoice": "녹음",
+  "reviewerStopVoiceRecording": "중지",
+  "reviewerReplayVoice": "재생"
 }

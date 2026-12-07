@@ -1760,16 +1760,16 @@ class AppLocalizationsEt extends AppLocalizations {
   String get reviewerReplayAudio => 'Replay audio';
 
   @override
-  String get reviewerRecordVoice => 'Record voice answer';
+  String get reviewerRecordVoice => 'Salvesta';
 
   @override
-  String get reviewerStopVoiceRecording => 'Stop voice recording';
+  String get reviewerStopVoiceRecording => 'Peata';
 
   @override
   String get reviewerSaveVoice => 'Save voice recording';
 
   @override
-  String get reviewerReplayVoice => 'Replay voice recording';
+  String get reviewerReplayVoice => 'Esita';
 
   @override
   String get reviewerStopVoicePlayback => 'Stop voice playback';

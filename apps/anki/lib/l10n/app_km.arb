@@ -1,5 +1,8 @@
 {
   "@@locale": "km",
   "deckPickerAdd": "បន្ថែម",
-  "deckPickerCancel": "បោះបង់"
+  "deckPickerCancel": "បោះបង់",
+  "reviewerRecordVoice": "ថត",
+  "reviewerStopVoiceRecording": "ឈប់",
+  "reviewerReplayVoice": "លេង"
 }

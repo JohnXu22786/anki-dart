@@ -5,5 +5,8 @@
   "createSubdeck": "سب ڈیک بنائیں",
   "deckPickerAdd": "شامل کریں",
   "deckPickerCancel": "منسوخ کریں",
-  "deckPickerOk": "ٹھیک ہے"
+  "deckPickerOk": "ٹھیک ہے",
+  "reviewerRecordVoice": "ریکارڈ کریں",
+  "reviewerStopVoiceRecording": "بند کریں",
+  "reviewerReplayVoice": "چلائیں"
 }

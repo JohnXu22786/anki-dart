@@ -4,5 +4,8 @@
   "createFilteredDeck": "Stwórz talię filtrowaną",
   "createSubdeck": "Utwórz talię podrzedną",
   "deckPickerAdd": "Dodaj",
-  "deckPickerCancel": "Anuluj"
+  "deckPickerCancel": "Anuluj",
+  "reviewerRecordVoice": "Nagraj",
+  "reviewerStopVoiceRecording": "Zatrzymaj",
+  "reviewerReplayVoice": "Odtwórz"
 }

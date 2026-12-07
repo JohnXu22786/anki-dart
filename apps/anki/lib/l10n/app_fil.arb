@@ -4,5 +4,8 @@
   "createFilteredDeck": "Gumawa ng na-filter na deck",
   "createSubdeck": "Gumawa ng subdeck",
   "deckPickerAdd": "Magdagdag",
-  "deckPickerCancel": "Kanselahin"
+  "deckPickerCancel": "Kanselahin",
+  "reviewerRecordVoice": "I-rekord",
+  "reviewerStopVoiceRecording": "Ihinto",
+  "reviewerReplayVoice": "I-play"
 }

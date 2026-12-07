@@ -5,5 +5,8 @@
   "createSubdeck": "સબડેક બનાવો",
   "deckPickerAdd": "ઉમેરો",
   "deckPickerCancel": "રદ કરો",
-  "deckPickerOk": "બરાબર"
+  "deckPickerOk": "બરાબર",
+  "reviewerRecordVoice": "રેકોર્ડ કરો",
+  "reviewerStopVoiceRecording": "બંધ",
+  "reviewerReplayVoice": "પ્લે"
 }

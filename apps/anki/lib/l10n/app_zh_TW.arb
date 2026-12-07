@@ -5,5 +5,8 @@
   "createSubdeck": "建立子牌組",
   "deckPickerAdd": "新增",
   "deckPickerCancel": "取消",
-  "deckPickerOk": "確定"
+  "deckPickerOk": "確定",
+  "reviewerRecordVoice": "錄製",
+  "reviewerStopVoiceRecording": "停止",
+  "reviewerReplayVoice": "播放"
 }

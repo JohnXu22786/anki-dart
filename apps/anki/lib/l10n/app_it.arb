@@ -4,5 +4,7 @@
   "createFilteredDeck": "Crea mazzo filtrato",
   "createSubdeck": "Crea sottomazzo",
   "deckPickerAdd": "Aggiungi",
-  "deckPickerCancel": "Annulla"
+  "deckPickerCancel": "Annulla",
+  "reviewerRecordVoice": "Registra",
+  "reviewerReplayVoice": "Riproduci"
 }

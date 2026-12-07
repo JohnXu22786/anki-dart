@@ -5,5 +5,9 @@
   "createSubdeck": "Стварыць падкалоду",
   "deckPickerAdd": "Дадаць",
   "deckPickerCancel": "Скасаваць",
-  "deckPickerOk": "Добра"
+  "deckPickerOk": "Добра",
+  "reviewerRecordVoice": "Запіс",
+  "reviewerStopVoiceRecording": "Стоп",
+  "reviewerReplayVoice": "Прайграць",
+  "reviewerVoicePermissionDenied": "Адмоўлена ў доступе да мікрафона. Дайце адпаведны доступ у наладах праграмы."
 }

@@ -5,5 +5,8 @@
   "createSubdeck": "Створити підколоду",
   "deckPickerAdd": "Додати",
   "deckPickerCancel": "Скасувати",
-  "deckPickerOk": "Ок"
+  "deckPickerOk": "Ок",
+  "reviewerRecordVoice": "Запис",
+  "reviewerStopVoiceRecording": "Зупинити",
+  "reviewerReplayVoice": "Відтворити"
 }

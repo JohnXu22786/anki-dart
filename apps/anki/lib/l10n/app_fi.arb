@@ -4,5 +4,8 @@
   "createFilteredDeck": "Uusi suodatettu pakka",
   "createSubdeck": "Luo johdannais pakka",
   "deckPickerAdd": "Lisää",
-  "deckPickerCancel": "Peruuta"
+  "deckPickerCancel": "Peruuta",
+  "reviewerRecordVoice": "Äänitä",
+  "reviewerStopVoiceRecording": "Pysäytä",
+  "reviewerReplayVoice": "Toista"
 }

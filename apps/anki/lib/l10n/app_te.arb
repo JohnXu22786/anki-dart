@@ -5,5 +5,8 @@
   "createSubdeck": "సబ్‌డెక్‌ను సృష్టించండి",
   "deckPickerAdd": "చేర్చు",
   "deckPickerCancel": "రద్దు చేయు",
-  "deckPickerOk": "సరే"
+  "deckPickerOk": "సరే",
+  "reviewerRecordVoice": "దానిని రికార్డ్ చేయండి",
+  "reviewerStopVoiceRecording": "ఆపు దాన్ని",
+  "reviewerReplayVoice": "ఆడండి"
 }

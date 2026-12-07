@@ -5,5 +5,8 @@
   "createSubdeck": "𐌿𐍆𐌺𐌰𐍂𐍄𐌰𐌷𐌿𐌶𐌳 𐍃𐌺𐌰𐍀𐌾𐌰𐌽",
   "deckPickerAdd": "𐌱𐌹𐌰𐌹𐌺𐌰𐌽",
   "deckPickerCancel": "𐌱𐌹𐍅𐌰𐌽𐌳𐌾𐌰𐌽",
-  "deckPickerOk": "𐌾𐌰𐌹"
+  "deckPickerOk": "𐌾𐌰𐌹",
+  "reviewerRecordVoice": "𐍃𐌹𐌲𐌹𐍃 𐌰𐌿𐌷𐌿𐌼𐌹𐍃𐍄",
+  "reviewerStopVoiceRecording": "𐍃𐍅𐌴𐌹𐌱𐌰𐌽",
+  "reviewerReplayVoice": "𐍃𐍀𐌹𐌻𐍉𐌽"
 }

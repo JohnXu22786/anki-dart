@@ -4,5 +4,9 @@
   "createFilteredDeck": "Gefilterde set maken",
   "createSubdeck": "Maak subleerset",
   "deckPickerAdd": "Toevoegen",
-  "deckPickerCancel": "Annuleren"
+  "deckPickerCancel": "Annuleren",
+  "reviewerRecordVoice": "Opnemen",
+  "reviewerStopVoiceRecording": "Stoppen",
+  "reviewerReplayVoice": "Afspelen",
+  "reviewerVoicePermissionDenied": "Toegang tot de microfoon is geweigerd. Geef toegang in de instellingen van de app."
 }

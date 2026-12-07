@@ -4,5 +4,8 @@
   "createFilteredDeck": "Loo filtritud kaardipakk",
   "createSubdeck": "Loo alakaardipakk",
   "deckPickerAdd": "Lisa",
-  "deckPickerCancel": "Loobu"
+  "deckPickerCancel": "Loobu",
+  "reviewerRecordVoice": "Salvesta",
+  "reviewerStopVoiceRecording": "Peata",
+  "reviewerReplayVoice": "Esita"
 }

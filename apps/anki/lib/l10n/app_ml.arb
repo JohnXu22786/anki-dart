@@ -5,5 +5,8 @@
   "createSubdeck": "സബ്ഡെക്ക് സൃഷ്ടിക്കുക",
   "deckPickerAdd": "ചേർക്കുക",
   "deckPickerCancel": "റദ്ദാക്കുക",
-  "deckPickerOk": "ശരി"
+  "deckPickerOk": "ശരി",
+  "reviewerRecordVoice": "അത് രേഖപ്പെടുത്തുക",
+  "reviewerStopVoiceRecording": "നിർത്തുക",
+  "reviewerReplayVoice": "കളിക്കുക"
 }

@@ -4,5 +4,8 @@
   "createFilteredDeck": "フィルターデッキを作成",
   "createSubdeck": "サブデッキを作成",
   "deckPickerAdd": "追加",
-  "deckPickerCancel": "キャンセル"
+  "deckPickerCancel": "キャンセル",
+  "reviewerRecordVoice": "録音",
+  "reviewerStopVoiceRecording": "停止",
+  "reviewerReplayVoice": "再生"
 }

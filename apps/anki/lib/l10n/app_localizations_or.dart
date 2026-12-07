@@ -1769,7 +1769,7 @@ class AppLocalizationsOr extends AppLocalizations {
   String get reviewerSaveVoice => 'Save voice recording';
 
   @override
-  String get reviewerReplayVoice => 'Replay voice recording';
+  String get reviewerReplayVoice => 'ଚାଳନ କରିବା';
 
   @override
   String get reviewerStopVoicePlayback => 'Stop voice playback';

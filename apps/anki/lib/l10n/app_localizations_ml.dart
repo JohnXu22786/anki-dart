@@ -1760,16 +1760,16 @@ class AppLocalizationsMl extends AppLocalizations {
   String get reviewerReplayAudio => 'Replay audio';
 
   @override
-  String get reviewerRecordVoice => 'Record voice answer';
+  String get reviewerRecordVoice => 'അത് രേഖപ്പെടുത്തുക';
 
   @override
-  String get reviewerStopVoiceRecording => 'Stop voice recording';
+  String get reviewerStopVoiceRecording => 'നിർത്തുക';
 
   @override
   String get reviewerSaveVoice => 'Save voice recording';
 
   @override
-  String get reviewerReplayVoice => 'Replay voice recording';
+  String get reviewerReplayVoice => 'കളിക്കുക';
 
   @override
   String get reviewerStopVoicePlayback => 'Stop voice playback';

@@ -4,5 +4,8 @@
   "createFilteredDeck": "Δημιουργία φιλτραρισμένης τράπουλας",
   "createSubdeck": "Δημιουργία υποτράπουλας",
   "deckPickerAdd": "Προσθήκη",
-  "deckPickerCancel": "Ακύρωση"
+  "deckPickerCancel": "Ακύρωση",
+  "reviewerRecordVoice": "Ηχογράφηση",
+  "reviewerStopVoiceRecording": "Διακοπή",
+  "reviewerReplayVoice": "Αναπαραγωγή"
 }

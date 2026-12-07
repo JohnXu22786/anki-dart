@@ -5,5 +5,8 @@
   "createSubdeck": "ಉಪ ಸಂಗ್ರಹವನ್ನು ರಚಿಸಿ",
   "deckPickerAdd": "ಸೇರಿಸಿ",
   "deckPickerCancel": "ರದ್ದುಮಾಡು",
-  "deckPickerOk": "ಸರಿ"
+  "deckPickerOk": "ಸರಿ",
+  "reviewerRecordVoice": "ರೆಕಾರ್ಡ್ ಮಾಡಿ",
+  "reviewerStopVoiceRecording": "ನಿಲ್ಲಿಸು",
+  "reviewerReplayVoice": "ಪ್ಲೇ ಮಾಡಿ"
 }

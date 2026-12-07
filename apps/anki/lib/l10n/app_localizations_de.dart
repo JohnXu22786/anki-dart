@@ -1760,10 +1760,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get reviewerReplayAudio => 'Replay audio';
 
   @override
-  String get reviewerRecordVoice => 'Record voice answer';
+  String get reviewerRecordVoice => 'Datensatz';
 
   @override
-  String get reviewerStopVoiceRecording => 'Stop voice recording';
+  String get reviewerStopVoiceRecording => 'Stopp';
 
   @override
   String get reviewerSaveVoice => 'Save voice recording';

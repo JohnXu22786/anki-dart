@@ -5,5 +5,8 @@
   "createSubdeck": "Stvori podšpil",
   "deckPickerAdd": "Dodaj",
   "deckPickerCancel": "Otkaži",
-  "deckPickerOk": "U redu"
+  "deckPickerOk": "U redu",
+  "reviewerRecordVoice": "Snimi",
+  "reviewerStopVoiceRecording": "Zaustavi",
+  "reviewerReplayVoice": "Reproduciraj"
 }

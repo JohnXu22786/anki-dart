@@ -1769,7 +1769,7 @@ class AppLocalizationsBg extends AppLocalizations {
   String get reviewerSaveVoice => 'Save voice recording';
 
   @override
-  String get reviewerReplayVoice => 'Replay voice recording';
+  String get reviewerReplayVoice => 'Възпроизвеждане';
 
   @override
   String get reviewerStopVoicePlayback => 'Stop voice playback';

@@ -4,5 +4,7 @@
   "createFilteredDeck": "Skep gefiltreerde kaartpak",
   "createSubdeck": "Skep subpak",
   "deckPickerAdd": "Voeg by",
-  "deckPickerCancel": "Kanselleer"
+  "deckPickerCancel": "Kanselleer",
+  "reviewerRecordVoice": "Opname",
+  "reviewerReplayVoice": "Speel"
 }

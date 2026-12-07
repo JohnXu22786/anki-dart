@@ -5,5 +5,8 @@
   "createSubdeck": "Krei subkartaron",
   "deckPickerAdd": "Aldoni",
   "deckPickerCancel": "Nuligi",
-  "deckPickerOk": "Bone"
+  "deckPickerOk": "Bone",
+  "reviewerRecordVoice": "Registri",
+  "reviewerStopVoiceRecording": "Haltigi",
+  "reviewerReplayVoice": "Ludi"
 }

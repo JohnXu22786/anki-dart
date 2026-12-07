@@ -1763,13 +1763,13 @@ class AppLocalizationsNn extends AppLocalizations {
   String get reviewerRecordVoice => 'Record voice answer';
 
   @override
-  String get reviewerStopVoiceRecording => 'Stop voice recording';
+  String get reviewerStopVoiceRecording => 'Stopp';
 
   @override
   String get reviewerSaveVoice => 'Save voice recording';
 
   @override
-  String get reviewerReplayVoice => 'Replay voice recording';
+  String get reviewerReplayVoice => 'Spel av';
 
   @override
   String get reviewerStopVoicePlayback => 'Stop voice playback';

@@ -5,5 +5,8 @@
   "createSubdeck": "ქვედასტის შექმნა",
   "deckPickerAdd": "დამატება",
   "deckPickerCancel": "გაუქმება",
-  "deckPickerOk": "კარგი"
+  "deckPickerOk": "კარგი",
+  "reviewerRecordVoice": "ჩაწერა",
+  "reviewerStopVoiceRecording": "გაჩერება",
+  "reviewerReplayVoice": "დაკვრა"
 }

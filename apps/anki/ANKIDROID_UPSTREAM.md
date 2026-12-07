@@ -234,3 +234,36 @@ coverage only, not a full app translation catalog. Exact source resource hashes 
 `apps/anki/ANKIDROID_SOURCE.sha256`. AnkiDroid translations are
 GPL-3.0-or-later; this app's localization resources retain the app's existing
 license. Root `COPYING` is unchanged.
+
+
+## Reviewer voice localization
+
+Reviewer voice controls and permission-denied feedback use exact AnkiDroid 2.25.3
+translations where the source value is translated: `start_recording` maps to
+`reviewerRecordVoice`, `stop_recording` to `reviewerStopVoiceRecording`,
+`play_recording` to `reviewerReplayVoice`, and
+`microphone_permission_denied_message` to `reviewerVoicePermissionDenied`.
+Sources are `AnkiDroid/src/main/res/values*/02-strings.xml` and
+`03-dialogs.xml` at commit `d9bf072f814a0c37d30a694192593b31ff2df875`. Locale
+qualifiers preserve region variants (`es-rAR` → `es_AR`, `es-rES` → `es_ES`,
+`pt-rBR` → `pt_BR`, `pt-rPT` → `pt_PT`, `zh-rCN` → `zh_CN`, and `zh-rTW` →
+`zh_TW`); `ind` → `id`, `iw`/`heb` → `he`, and `tgl` → `tl` while Filipino
+(`fil`) remains separate. Source values that remain English and voice messages
+without source equivalents retain the app's English fallback. State-specific
+tooltips, save/saved/failed/unavailable feedback have no matching source
+resources, so they are intentionally left in English.
+
+iOS and macOS `InfoPlist.strings` purpose text is provided for the 39
+supported source locales whose `microphone_permission_explanation` differs
+from the English default. Each localized purpose is adapted to describe
+temporary voice-answer recording during review, omitting the separate
+card-audio feature in the pinned source. Locale qualifiers are mapped to Apple
+bundle IDs, including region variants (`es-AR`, `es-ES`, `pt-BR`) and Apple's
+Chinese script IDs (`zh-Hans`, `zh-Hant`), plus aliases (`ind` → `id`,
+`heb`/`iw` → `he`). Other locales use the
+English `NSMicrophoneUsageDescription` fallback because the pinned source
+provides no translated explanation. All source resource hashes appear in
+`ANKIDROID_SOURCE.sha256`. No voice is stored in note fields. Exact
+source resource hashes appear in `ANKIDROID_SOURCE.sha256`. AnkiDroid source
+translations are GPL-3.0-or-later; the app's adapted localization remains
+covered by its existing license. No upstream implementation code was copied.

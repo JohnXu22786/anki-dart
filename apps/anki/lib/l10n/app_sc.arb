@@ -5,5 +5,8 @@
   "createSubdeck": "Crea unu suta-matzu",
   "deckPickerAdd": "Annanghe",
   "deckPickerCancel": "Annulla",
-  "deckPickerOk": "AB"
+  "deckPickerOk": "AB",
+  "reviewerRecordVoice": "Registra",
+  "reviewerStopVoiceRecording": "Firma",
+  "reviewerReplayVoice": "Riprodui"
 }

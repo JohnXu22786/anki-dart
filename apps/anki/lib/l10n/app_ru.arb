@@ -4,5 +4,8 @@
   "createFilteredDeck": "Создать фильтрованную колоду",
   "createSubdeck": "Создать подколоду",
   "deckPickerAdd": "Добавить",
-  "deckPickerCancel": "Отменить"
+  "deckPickerCancel": "Отменить",
+  "reviewerRecordVoice": "Записать",
+  "reviewerStopVoiceRecording": "Стоп",
+  "reviewerReplayVoice": "Играть"
 }

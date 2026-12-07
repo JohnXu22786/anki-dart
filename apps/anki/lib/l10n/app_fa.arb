@@ -5,5 +5,8 @@
   "createSubdeck": "ایجاد زیردسته",
   "deckPickerAdd": "افزودن",
   "deckPickerCancel": "لغو",
-  "deckPickerOk": "تایید"
+  "deckPickerOk": "تایید",
+  "reviewerRecordVoice": "ضبط",
+  "reviewerStopVoiceRecording": "توقف",
+  "reviewerReplayVoice": "پخش"
 }

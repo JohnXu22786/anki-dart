@@ -1021,6 +1021,72 @@ abstract class AppLocalizations {
   /// **'Filtered deck options'**
   String get filteredDeckOptions;
 
+  /// No description provided for @filteredDeckOrderOldestReviewedFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Oldest reviewed first'**
+  String get filteredDeckOrderOldestReviewedFirst;
+
+  /// No description provided for @filteredDeckOrderRandom.
+  ///
+  /// In en, this message translates to:
+  /// **'Random'**
+  String get filteredDeckOrderRandom;
+
+  /// No description provided for @filteredDeckOrderIntervalsAscending.
+  ///
+  /// In en, this message translates to:
+  /// **'Intervals ascending'**
+  String get filteredDeckOrderIntervalsAscending;
+
+  /// No description provided for @filteredDeckOrderIntervalsDescending.
+  ///
+  /// In en, this message translates to:
+  /// **'Intervals descending'**
+  String get filteredDeckOrderIntervalsDescending;
+
+  /// No description provided for @filteredDeckOrderLapses.
+  ///
+  /// In en, this message translates to:
+  /// **'Lapses'**
+  String get filteredDeckOrderLapses;
+
+  /// No description provided for @filteredDeckOrderAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get filteredDeckOrderAdded;
+
+  /// No description provided for @filteredDeckOrderDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Due'**
+  String get filteredDeckOrderDue;
+
+  /// No description provided for @filteredDeckOrderReverseAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Reverse added'**
+  String get filteredDeckOrderReverseAdded;
+
+  /// No description provided for @filteredDeckOrderRetrievabilityAscending.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrievability ascending'**
+  String get filteredDeckOrderRetrievabilityAscending;
+
+  /// No description provided for @filteredDeckOrderRetrievabilityDescending.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrievability descending'**
+  String get filteredDeckOrderRetrievabilityDescending;
+
+  /// No description provided for @filteredDeckOrderRelativeOverdueness.
+  ///
+  /// In en, this message translates to:
+  /// **'Relative overdueness'**
+  String get filteredDeckOrderRelativeOverdueness;
+
   /// No description provided for @filter.
   ///
   /// In en, this message translates to:

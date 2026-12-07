@@ -568,6 +568,41 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filteredDeckOptions => 'Filtered deck options';
 
   @override
+  String get filteredDeckOrderOldestReviewedFirst => 'Oldest reviewed first';
+
+  @override
+  String get filteredDeckOrderRandom => 'Random';
+
+  @override
+  String get filteredDeckOrderIntervalsAscending => 'Intervals ascending';
+
+  @override
+  String get filteredDeckOrderIntervalsDescending => 'Intervals descending';
+
+  @override
+  String get filteredDeckOrderLapses => 'Lapses';
+
+  @override
+  String get filteredDeckOrderAdded => 'Added';
+
+  @override
+  String get filteredDeckOrderDue => 'Due';
+
+  @override
+  String get filteredDeckOrderReverseAdded => 'Reverse added';
+
+  @override
+  String get filteredDeckOrderRetrievabilityAscending =>
+      'Retrievability ascending';
+
+  @override
+  String get filteredDeckOrderRetrievabilityDescending =>
+      'Retrievability descending';
+
+  @override
+  String get filteredDeckOrderRelativeOverdueness => 'Relative overdueness';
+
+  @override
   String get filter => 'Filter';
 
   @override

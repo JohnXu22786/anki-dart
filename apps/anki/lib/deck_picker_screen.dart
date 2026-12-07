@@ -588,6 +588,8 @@ final class DeckPickerScreen extends StatefulWidget {
     this.onBrowseCards,
     this.onScheduleReminders,
     this.onReviewerRouteChanged,
+    this.initialReviewDeckId,
+    this.reviewLaunchGeneration = 0,
     this.cardInfoLoader,
     super.key,
   });
@@ -598,6 +600,8 @@ final class DeckPickerScreen extends StatefulWidget {
   final ValueChanged<Int64>? onBrowseCards;
   final ValueChanged<BigInt>? onScheduleReminders;
   final ValueChanged<bool>? onReviewerRouteChanged;
+  final int? initialReviewDeckId;
+  final int reviewLaunchGeneration;
   final CardInfoLoader? cardInfoLoader;
   @override
   State<DeckPickerScreen> createState() => _DeckPickerScreenState();
@@ -617,6 +621,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   final RestorableBool _reviewerShowingAnswer = RestorableBool(false);
   ReviewerSessionController? _reviewerSession;
   String? _reviewerRestoreError;
+  bool _selectDeckForReview = false;
   bool _resumingCustomStudy = false;
   String _filter = '';
   bool _showFilter = false, _showAddActions = false;
@@ -641,6 +646,11 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     registerForRestoration(_pendingTextExportId, 'pending-text-export-id');
     registerForRestoration(_reviewerDeckId, 'reviewer-deck-id');
     registerForRestoration(_reviewerShowingAnswer, 'reviewer-showing-answer');
+    if (widget.initialReviewDeckId != null) {
+      _reviewerDeckId.value = widget.initialReviewDeckId.toString();
+      _reviewerShowingAnswer.value = false;
+      _selectDeckForReview = true;
+    }
     if (_reviewerDeckId.value != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) widget.onReviewerRouteChanged?.call(true);
@@ -672,6 +682,15 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       _selectionGeneration++;
       _selectionTail = Future<void>.value();
       _selectedExactId = _currentStudyDeckId();
+      _load = _requestDecks();
+    }
+    if (oldWidget.initialReviewDeckId != widget.initialReviewDeckId ||
+        oldWidget.reviewLaunchGeneration != widget.reviewLaunchGeneration) {
+      _reviewerDeckId.value = widget.initialReviewDeckId?.toString();
+      _reviewerSession = null;
+      _reviewerRestoreError = null;
+      _reviewerShowingAnswer.value = false;
+      _selectDeckForReview = widget.initialReviewDeckId != null;
       _load = _requestDecks();
     }
   }
@@ -761,15 +780,41 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       setState(() => _reviewerRestoreError = 'deck-unavailable');
       return;
     }
+    final provider = widget.repository as DeckPickerExactStudyProvider;
+    if (_selectDeckForReview) {
+      _selectDeckForReview = false;
+      provider
+          .selectStudyDeck(deck)
+          .then((_) {
+            if (mounted && _reviewerDeckId.value == savedId) {
+              _createReviewerSession(provider, deck, savedId);
+            }
+          })
+          .catchError((Object _) {
+            if (mounted && _reviewerDeckId.value == savedId) {
+              setState(() => _reviewerRestoreError = 'deck-unavailable');
+            }
+          });
+      return;
+    }
+    _createReviewerSession(provider, deck, savedId);
+  }
+
+  void _createReviewerSession(
+    DeckPickerExactStudyProvider provider,
+    DeckPickerDeck deck,
+    String savedId,
+  ) {
     try {
-      final provider = widget.repository as DeckPickerExactStudyProvider;
       final session = provider.createReviewSession(deck);
       setState(() {
         _reviewerSession = session;
         _reviewerRestoreError = null;
       });
     } on Object {
-      setState(() => _reviewerRestoreError = 'deck-unavailable');
+      if (mounted && _reviewerDeckId.value == savedId) {
+        setState(() => _reviewerRestoreError = 'deck-unavailable');
+      }
     }
   }
 

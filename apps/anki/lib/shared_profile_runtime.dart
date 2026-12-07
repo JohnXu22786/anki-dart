@@ -209,6 +209,7 @@ Future<AppServices> createDefaultAppServices() async {
     profiles: runtime,
     collections: await createPlatformCollectionRuntime(),
     reminderTaps: reminderNotifications,
+    deckShortcuts: MethodChannelDeckShortcutHost(),
     reviewReminders: ReviewReminderService(store, reminderNotifications),
   );
 }

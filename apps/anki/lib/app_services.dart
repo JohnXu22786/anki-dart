@@ -23,8 +23,10 @@ import 'profile_manager.dart';
 import 'text_export_delivery.dart';
 import 'import_file.dart';
 import 'review_reminder_service.dart';
+import 'deck_shortcut_host.dart';
 
 export 'app_contracts.dart';
+export 'deck_shortcut_host.dart';
 export 'import_file.dart' show ImportFile, ImportFileKind, ImportProgress;
 
 /// Startup and profile boundaries implemented by the platform/backend host.
@@ -49,6 +51,7 @@ final class AppServices {
     AppRouteRequestSource? routeRequests,
     AppReminderTapSource? reminderTaps,
     AppLifecycleCoordinator? lifecycleCoordinator,
+    DeckShortcutHost? deckShortcuts,
     ProfileId Function()? generateProfileId,
     this.reviewReminders,
   }) : collectionRuntimeConfigured = collections != null,
@@ -81,7 +84,8 @@ final class AppServices {
            lifecycleCoordinator ??
            (collections == null
                ? const NoAppLifecycleCoordinator()
-               : CollectionAppLifecycleCoordinator(collections));
+               : CollectionAppLifecycleCoordinator(collections)),
+       deckShortcuts = deckShortcuts ?? const UnavailableDeckShortcutHost();
 
   final StartupService startup;
   final ProfileRepository profiles;
@@ -93,6 +97,7 @@ final class AppServices {
   final AppRouteRequestSource routeRequests;
   final AppReminderTapSource reminderTaps;
   final AppLifecycleCoordinator lifecycleCoordinator;
+  final DeckShortcutHost deckShortcuts;
   final ReviewReminderService? reviewReminders;
   final ProfileManager profileManager;
 }

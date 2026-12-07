@@ -672,7 +672,12 @@ final class AudioplayersReviewerAudioPlayer implements ReviewerAudioPlayer {
 /// Owns ordered playback and publishes a completion future for Auto Advance.
 final class ReviewerAudioPlayback extends ChangeNotifier {
   ReviewerAudioPlayback(this._player, {ReviewerSpeechPlayer? speechPlayer})
-    : _speechPlayer = speechPlayer ?? FlutterTtsReviewerSpeechPlayer();
+    : _speechPlayer =
+          speechPlayer ??
+          createDefaultReviewerSpeechPlayer(
+            isWeb: kIsWeb,
+            platform: defaultTargetPlatform,
+          );
 
   final ReviewerAudioPlayer _player;
   final ReviewerSpeechPlayer _speechPlayer;

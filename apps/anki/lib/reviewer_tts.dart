@@ -6,6 +6,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
+import 'reviewer_tts_linux_stub.dart'
+    if (dart.library.io) 'reviewer_tts_linux_io.dart'
+    as linux_tts;
+
 /// A source-parsed Reviewer speech request.
 ///
 /// AnkiDroid's TtsParser supplies the `voice` attribute as its locale and uses
@@ -49,6 +53,70 @@ bool reviewerSpeechEngineAvailable({
   required bool isWeb,
   required TargetPlatform platform,
 }) => isWeb || platform != TargetPlatform.linux;
+
+/// Builds an espeak-ng command that writes a WAV stream to stdout.
+List<String> reviewerEspeakArguments({
+  required String locale,
+  required double speed,
+}) {
+  if (!speed.isFinite || speed <= 0) {
+    throw UnsupportedError('The configured speech rate must be positive.');
+  }
+  final boundedSpeed = speed.clamp(80 / 175, 450 / 175);
+  final wordsPerMinute = (175 * boundedSpeed).round();
+  final voice = locale.replaceAll('_', '-');
+  return ['-v', voice, '-s', '$wordsPerMinute', '--stdout', '--stdin'];
+}
+
+/// The minimum process boundary needed by the Linux speech adapter.
+abstract interface class ReviewerLinuxProcess {
+  Future<Uint8List> get stdout;
+  Future<int> get exitCode;
+  ReviewerLinuxInput get stdin;
+  bool kill();
+}
+
+abstract interface class ReviewerLinuxInput {
+  void add(List<int> bytes);
+  Future<void> close();
+}
+
+abstract interface class ReviewerLinuxProcessRunner {
+  Future<ReviewerLinuxProcess> start(List<String> arguments);
+  Future<ReviewerLinuxProcessResult> run(List<String> arguments);
+}
+
+final class ReviewerLinuxProcessResult {
+  const ReviewerLinuxProcessResult(this.stdout, this.exitCode);
+  final Uint8List stdout;
+  final int exitCode;
+}
+
+abstract interface class ReviewerSpeechAudioOutput {
+  Future<void> play(Uint8List wavBytes);
+  Future<void> stop();
+  Future<void> dispose();
+}
+
+ReviewerSpeechPlayer createLinuxReviewerSpeechPlayer({
+  ReviewerLinuxProcessRunner? processRunner,
+  ReviewerSpeechAudioOutput? audioOutput,
+}) => linux_tts.createLinuxReviewerSpeechPlayer(
+  processRunner: processRunner,
+  audioOutput: audioOutput,
+);
+
+ReviewerSpeechPlayer createDefaultReviewerSpeechPlayer({
+  required bool isWeb,
+  required TargetPlatform platform,
+  ReviewerLinuxProcessRunner? processRunner,
+  ReviewerSpeechAudioOutput? audioOutput,
+}) => !isWeb && platform == TargetPlatform.linux
+    ? createLinuxReviewerSpeechPlayer(
+        processRunner: processRunner,
+        audioOutput: audioOutput,
+      )
+    : FlutterTtsReviewerSpeechPlayer();
 
 /// Uses the operating system speech engine through flutter_tts.
 ///

@@ -2186,16 +2186,16 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
   );
 
   Future<void> _openColumnOptions(BrowserColumn column) async {
+    final strings = AppLocalizations.of(context)!;
+    final mode = _snapshot?.mode ?? BrowserColumnMode.cards;
     final action = await showModalBottomSheet<String>(
       context: context,
       builder: (context) => SafeArea(
         child: Wrap(
           children: [
             ListTile(
-              title: Text(column.key),
-              subtitle: Text(
-                AppLocalizations.of(context)!.browserColumnOptions,
-              ),
+              title: Text(_browserColumnSortLabel(strings, column, mode)),
+              subtitle: Text(strings.browserColumnOptions),
             ),
             ListTile(
               leading: const Icon(Icons.remove_circle_outline),
@@ -2225,6 +2225,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
   }
 
   Future<void> _manageColumns() async {
+    final strings = AppLocalizations.of(context)!;
     final selected =
         _snapshot?.columns.map((column) => column.type).toList() ??
         [
@@ -2254,7 +2255,13 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                       key: ValueKey('browser-column-${column.key}'),
                       dense: true,
                       value: selected.contains(column),
-                      title: Text(column.key),
+                      title: Text(
+                        _browserColumnSortLabel(
+                          strings,
+                          column,
+                          _snapshot?.mode ?? BrowserColumnMode.cards,
+                        ),
+                      ),
                       onChanged: (checked) => setDialogState(() {
                         if (checked == true && !selected.contains(column)) {
                           selected.add(column);
@@ -2525,14 +2532,15 @@ String _browserColumnSortLabel(
   BrowserColumn column,
   BrowserColumnMode mode,
 ) => switch (column) {
-  BrowserColumn.question => 'Question',
-  BrowserColumn.answer => 'Answer',
-  BrowserColumn.sortField => 'Sort field',
-  BrowserColumn.deck => 'Deck',
-  BrowserColumn.tags => 'Tags',
-  BrowserColumn.cardType when mode == BrowserColumnMode.notes => 'Cards',
-  BrowserColumn.cardType => 'Card type',
-  BrowserColumn.noteType => 'Note type',
+  BrowserColumn.question => s.browserColumnQuestion,
+  BrowserColumn.answer => s.browserColumnAnswer,
+  BrowserColumn.sortField => s.browserColumnSortField,
+  BrowserColumn.deck => s.browserColumnDeck,
+  BrowserColumn.tags => s.browserColumnTags,
+  BrowserColumn.cardType when mode == BrowserColumnMode.notes =>
+    s.browserColumnCards,
+  BrowserColumn.cardType => s.browserColumnCardType,
+  BrowserColumn.noteType => s.browserColumnNoteType,
   BrowserColumn.due => s.browserColumnDue,
   BrowserColumn.ease =>
     mode == BrowserColumnMode.notes

@@ -2641,6 +2641,54 @@ abstract class AppLocalizations {
   /// **'No cards found'**
   String get browserNoCards;
 
+  /// No description provided for @browserColumnQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Question'**
+  String get browserColumnQuestion;
+
+  /// No description provided for @browserColumnAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer'**
+  String get browserColumnAnswer;
+
+  /// No description provided for @browserColumnSortField.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort field'**
+  String get browserColumnSortField;
+
+  /// No description provided for @browserColumnDeck.
+  ///
+  /// In en, this message translates to:
+  /// **'Deck'**
+  String get browserColumnDeck;
+
+  /// No description provided for @browserColumnTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get browserColumnTags;
+
+  /// No description provided for @browserColumnCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards'**
+  String get browserColumnCards;
+
+  /// No description provided for @browserColumnCardType.
+  ///
+  /// In en, this message translates to:
+  /// **'Card type'**
+  String get browserColumnCardType;
+
+  /// No description provided for @browserColumnNoteType.
+  ///
+  /// In en, this message translates to:
+  /// **'Note type'**
+  String get browserColumnNoteType;
+
   /// No description provided for @browserColumnDue.
   ///
   /// In en, this message translates to:

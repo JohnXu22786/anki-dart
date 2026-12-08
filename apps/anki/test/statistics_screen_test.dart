@@ -20,7 +20,8 @@ import 'package:anki_backend_protocol/anki/stats.pb.dart'
         GraphsResponse_CardCounts,
         GraphsResponse_CardCounts_Counts,
         GraphsResponse_ReviewCountsAndTimes,
-        GraphsResponse_ReviewCountsAndTimes_Reviews;
+        GraphsResponse_ReviewCountsAndTimes_Reviews,
+        GraphsResponse_FutureDue;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -154,6 +155,7 @@ void main() {
         ),
         added: GraphsResponse_Added(added: {-1: 3, 0: 2}),
         intervals: GraphsResponse_Intervals(intervals: {1: 4}),
+        futureDue: GraphsResponse_FutureDue(futureDue: {-1: 2, 0: 3}),
         reviews: GraphsResponse_ReviewCountsAndTimes(
           count: {
             0: GraphsResponse_ReviewCountsAndTimes_Reviews(young: 4),
@@ -180,6 +182,12 @@ void main() {
     expect(addedChart.values.map((entry) => (entry.key, entry.value)), [
       ('-1', 3),
       ('0', 2),
+    ]);
+    final futureDueChart = tester
+        .widgetList<StatisticsBarChart>(find.byType(StatisticsBarChart))
+        .firstWhere((chart) => chart.title == 'Future due');
+    expect(futureDueChart.values.map((entry) => (entry.key, entry.value)), [
+      ('0', 3),
     ]);
   });
 

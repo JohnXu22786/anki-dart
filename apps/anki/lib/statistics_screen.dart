@@ -559,7 +559,18 @@ List<Widget> _graphWidgets(
       strings.statisticsRetrievabilityGraph,
       bars(report.retrievability.retrievability),
     ),
-    chart(strings.statisticsFutureDueGraph, bars(report.futureDue.futureDue)),
+    chart(
+      strings.statisticsFutureDueGraph,
+      bars(
+        preferences.futureDueShowBacklog
+            ? report.futureDue.futureDue
+            : Map<int, int>.fromEntries(
+                report.futureDue.futureDue.entries.where(
+                  (entry) => entry.key >= 0,
+                ),
+              ),
+      ),
+    ),
     chart(strings.statisticsStabilityGraph, bars(report.stability.intervals)),
   ];
 

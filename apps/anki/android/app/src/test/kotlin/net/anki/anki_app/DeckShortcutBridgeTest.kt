@@ -10,6 +10,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 
 class DeckShortcutBridgeTest {
     @Test
@@ -105,6 +106,161 @@ class DeckShortcutBridgeTest {
 
         assertEquals("33", launches.takePending())
         assertNull(launches.takePending())
+    }
+
+    @Test
+    fun failedHomeWidgetRefreshCanReplaceCachedReadySnapshot() {
+        assertTrue(
+            isValidHomeWidgetSnapshot(
+                mapOf(
+                    "status" to "ready",
+                    "profileId" to "p_12345678",
+                    "snapshotAt" to "2026-12-08T12:00:00Z",
+                    "decks" to emptyList<Any>(),
+                ),
+            ),
+        )
+        assertTrue(
+            isValidHomeWidgetSnapshot(
+                mapOf("status" to "refresh-needed", "reason" to "core-read-failed"),
+            ),
+        )
+        assertTrue(
+            isValidHomeWidgetSnapshot(
+                mapOf("status" to "unavailable", "reason" to "no-active-profile"),
+            ),
+        )
+        assertFalse(isValidHomeWidgetSnapshot(mapOf("status" to "mystery")))
+        assertFalse(isValidHomeWidgetSnapshot(mapOf("status" to "refresh-needed")))
+    }
+
+    @Test
+    fun homeWidgetRefreshSchedulesTheNextFutureCoreDayAndRetry() {
+        assertEquals(20_000L, nextHomeWidgetRolloverAtMillis(20L, 19_999L))
+        assertNull(nextHomeWidgetRolloverAtMillis(20L, 20_000L))
+        assertNull(nextHomeWidgetRolloverAtMillis(0L, 0L))
+        assertEquals(15 * 60 * 1000L, HomeWidgetDayRollover.RETRY_DELAY_MILLIS)
+    }
+
+    @Test
+    fun utcWidgetSnapshotInstantRemainsFreshAndInvalidLocalTimesAreRejected() {
+        val now = Instant.parse("2026-12-08T12:20:00Z")
+        assertTrue(isHomeWidgetSnapshotFresh("2026-12-08T12:00:00Z", 0L, now))
+        assertFalse(isHomeWidgetSnapshotFresh("2026-12-08T11:49:00Z", 0L, now))
+        assertFalse(isHomeWidgetSnapshotFresh("2026-12-08T12:00:00", 0L, now))
+    }
+
+    @Test
+    fun expiredWidgetSnapshotRequestsFreshCoreDataOnProviderUpdate() {
+        assertFalse(
+            homeWidgetSnapshotNeedsRefresh(
+                "ready",
+                "2026-12-08T12:00:00Z",
+                0L,
+                Instant.parse("2026-12-08T12:20:00Z"),
+            ),
+        )
+        assertFalse(
+            homeWidgetSnapshotNeedsRefresh(
+                "ready",
+                "2026-12-08T12:00:00Z",
+                0L,
+                Instant.parse("2026-12-08T12:24:00Z"),
+            ),
+        )
+        assertTrue(
+            homeWidgetSnapshotNeedsRefresh(
+                "ready",
+                "2026-12-08T12:00:00Z",
+                0L,
+                Instant.parse("2026-12-08T12:25:00Z"),
+            ),
+        )
+        assertTrue(
+            homeWidgetSnapshotNeedsRefresh(
+                "ready",
+                "2026-12-08T23:55:00Z",
+                Instant.parse("2026-12-09T00:00:00Z").epochSecond,
+                Instant.parse("2026-12-09T00:01:00Z"),
+            ),
+        )
+        assertTrue(
+            homeWidgetSnapshotNeedsRefresh(
+                "ready",
+                "invalid-timestamp",
+                0L,
+                Instant.parse("2026-12-08T12:20:00Z"),
+            ),
+        )
+        assertFalse(
+            homeWidgetSnapshotNeedsRefresh(
+                "refresh-needed",
+                "2026-12-08T12:00:00Z",
+                0L,
+                Instant.parse("2026-12-08T12:20:00Z"),
+            ),
+        )
+        assertFalse(
+            homeWidgetSnapshotNeedsRefresh(
+                null,
+                "",
+                0L,
+                Instant.parse("2026-12-08T12:20:00Z"),
+            ),
+        )
+    }
+
+    @Test
+    fun widgetCountGatesRefreshAndRolloverAcrossAllProviderTypes() {
+        assertFalse(hasHomeWidgetIds(intArrayOf(), intArrayOf(), intArrayOf()))
+        assertEquals(
+            HomeWidgetRefreshDisposition.NO_WIDGETS,
+            homeWidgetRefreshDisposition(hasWidgets = false, refreshInProgress = false),
+        )
+        assertEquals(
+            HomeWidgetRefreshDisposition.START,
+            homeWidgetRefreshDisposition(hasWidgets = true, refreshInProgress = false),
+        )
+        assertEquals(
+            HomeWidgetRefreshDisposition.ALREADY_RUNNING,
+            homeWidgetRefreshDisposition(hasWidgets = true, refreshInProgress = true),
+        )
+
+        assertTrue(hasHomeWidgetIds(intArrayOf(7), intArrayOf(), intArrayOf()))
+        assertTrue(hasHomeWidgetIds(intArrayOf(), intArrayOf(8), intArrayOf()))
+        assertTrue(hasHomeWidgetIds(intArrayOf(), intArrayOf(), intArrayOf(9)))
+        assertTrue(hasHomeWidgetIds(intArrayOf(7), intArrayOf(8), intArrayOf(9)))
+        assertFalse(hasHomeWidgetIds(intArrayOf(), intArrayOf(), intArrayOf()))
+    }
+
+    @Test
+    fun widgetRefreshJobIgnoresLateCallbacksAfterStopOrTimeout() {
+        val gate = HomeWidgetRefreshFinishGate()
+
+        assertFalse(gate.isFinished())
+        assertTrue(gate.claimFinish())
+        assertTrue(gate.isFinished())
+        assertFalse(gate.claimFinish())
+        assertFalse(gate.claimFinish())
+    }
+
+    @Test
+    fun widgetConfigurationWaitsForRefreshAndSucceedsOnlyAfterSaving() {
+        val gate = WidgetConfigurationResumeGate()
+        gate.waitForRefresh()
+        assertFalse(gate.canReturnSuccess())
+        assertFalse(gate.showConfigurationOnce())
+        assertFalse(gate.onResume(snapshotReady = true))
+
+        gate.openAnki()
+        assertFalse(gate.onResume(snapshotReady = false))
+        gate.openAnki()
+        assertTrue(gate.onResume(snapshotReady = true))
+        assertTrue(gate.showConfigurationOnce())
+        assertFalse(gate.showConfigurationOnce())
+        assertFalse(gate.canReturnSuccess())
+        gate.saveConfiguration()
+        assertTrue(gate.canReturnSuccess())
     }
 
     private fun validArguments(deckId: String = "42") = mapOf(

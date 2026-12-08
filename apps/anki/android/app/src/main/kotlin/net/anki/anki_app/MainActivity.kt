@@ -7,6 +7,7 @@ package net.anki.anki_app
 
 import android.content.Intent
 import android.os.Bundle
+import org.json.JSONObject
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
@@ -18,6 +19,8 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var shortcutChannel: MethodChannel? = null
     private var reminderChannel: MethodChannel? = null
+    private var widgetChannel: MethodChannel? = null
+    private var pendingHomeWidgetLaunch: HomeWidgetLaunch? = null
     private val reviewDeckLaunchState = ReviewDeckLaunchState()
     private val shortcutBridge by lazy {
         DeckShortcutBridge(object : DeckShortcutPlatform {
@@ -55,6 +58,7 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
         reviewDeckLaunchState.rememberColdStart(reviewDeckIdFrom(intent))
         rememberReminderTap(intent)
+        rememberHomeWidgetLaunch(intent)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -68,13 +72,34 @@ class MainActivity : FlutterActivity() {
             reviewReminderAlarmChannel = channel
             channel.setMethodCallHandler(::handleReminderCall)
         }
+        widgetChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, WIDGET_CHANNEL)
+            .also { channel -> channel.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "takePendingHomeWidgetLaunch" -> result.success(takePendingHomeWidgetLaunch())
+                    "publishSnapshot" -> {
+                        try {
+                            val snapshot = call.arguments as? Map<*, *>
+                                ?: throw IllegalArgumentException("Missing widget snapshot")
+                            result.success(publishHomeWidgetSnapshot(snapshot))
+                        } catch (error: Throwable) {
+                            result.error("widget_update_failed", error.message, null)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            } }
+        homeWidgetRefreshChannel = widgetChannel
     }
 
     override fun onDestroy() {
         if (reviewReminderAlarmChannel === reminderChannel) {
             reviewReminderAlarmChannel = null
         }
+        if (homeWidgetRefreshChannel === widgetChannel) {
+            homeWidgetRefreshChannel = null
+        }
         reminderChannel = null
+        widgetChannel = null
         super.onDestroy()
     }
 
@@ -146,6 +171,29 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        val homeWidgetLaunch = rememberHomeWidgetLaunch(intent)
+        if (homeWidgetLaunch != null) {
+            widgetChannel?.invokeMethod(
+                "homeWidgetLaunch",
+                mapOf(
+                    "action" to homeWidgetLaunch.action,
+                    "deckId" to homeWidgetLaunch.deckId?.toString(),
+                    "profileId" to homeWidgetLaunch.profileId,
+                ),
+                object : MethodChannel.Result {
+                    override fun success(result: Any?) {
+                        synchronized(this@MainActivity) {
+                            if (pendingHomeWidgetLaunch == homeWidgetLaunch) {
+                                pendingHomeWidgetLaunch = null
+                            }
+                        }
+                    }
+
+                    override fun error(code: String, message: String?, details: Any?) = Unit
+                    override fun notImplemented() = Unit
+                },
+            )
+        }
         val reminderPayload = rememberReminderTap(intent)
         if (reminderPayload != null) {
             reminderChannel?.invokeMethod(
@@ -205,6 +253,30 @@ class MainActivity : FlutterActivity() {
         pendingReminderTap.also { pendingReminderTap = null }
     }
 
+    private fun rememberHomeWidgetLaunch(intent: Intent?): HomeWidgetLaunch? {
+        val launch = HomeWidgetLaunch.fromIntent(intent) ?: return null
+        synchronized(this) { pendingHomeWidgetLaunch = launch }
+        intent?.removeExtra(HomeWidgetLaunch.ACTION_EXTRA)
+        intent?.removeExtra(HomeWidgetLaunch.DECK_ID_EXTRA)
+        intent?.removeExtra(HomeWidgetLaunch.PROFILE_ID_EXTRA)
+        return launch
+    }
+
+    private fun takePendingHomeWidgetLaunch(): Map<String, Any?>? = synchronized(this) {
+        val launch = pendingHomeWidgetLaunch ?: HomeWidgetLaunch.fromIntent(intent)
+            ?: return@synchronized null
+        pendingHomeWidgetLaunch = null
+        mapOf(
+            "action" to launch.action,
+            "deckId" to launch.deckId?.toString(),
+            "profileId" to launch.profileId,
+        )
+    }
+
+    private fun publishHomeWidgetSnapshot(snapshot: Map<*, *>): Boolean {
+        return saveHomeWidgetSnapshot(this, snapshot)
+    }
+
     private fun handleShortcutCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "isPinSupported" -> result.success(shortcutBridge.isPinSupported())
@@ -235,11 +307,42 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val CHANNEL = "net.anki/shortcuts"
         private const val REMINDER_CHANNEL = "net.anki/review_reminders_background"
+        private const val WIDGET_CHANNEL = "net.anki/android_widgets"
         private const val REVIEW_DECK_LAUNCH_METHOD = "reviewDeckLaunch"
         @Volatile
         var reviewReminderAlarmChannel: MethodChannel? = null
             private set
+        @Volatile
+        var homeWidgetRefreshChannel: MethodChannel? = null
+            private set
         private val reminderTapLock = Any()
         private var pendingReminderTap: String? = null
     }
+}
+
+internal fun isValidHomeWidgetSnapshot(snapshot: Map<*, *>): Boolean {
+    val status = snapshot["status"] as? String ?: return false
+    return when (status) {
+        "ready" -> snapshot["profileId"] is String &&
+            snapshot["snapshotAt"] is String && snapshot["decks"] is List<*>
+        "unavailable", "refresh-needed" -> snapshot["reason"] is String
+        else -> false
+    }
+}
+
+internal fun saveHomeWidgetSnapshot(context: android.content.Context, snapshot: Map<*, *>): Boolean {
+    if (!isValidHomeWidgetSnapshot(snapshot)) return false
+    val saved = context.getSharedPreferences("anki_home_widgets", android.content.Context.MODE_PRIVATE)
+        .edit()
+        .putString("snapshot", JSONObject(snapshot).toString())
+        .commit()
+    if (!saved) return false
+    val scheduled = if (snapshot["status"] == "ready") {
+        HomeWidgetDayRollover.scheduleFromSnapshot(context)
+    } else false
+    if (!scheduled) HomeWidgetDayRollover.scheduleRetry(context)
+    AddNoteWidgetProvider.updateAll(context)
+    DeckPickerWidgetProvider.updateAll(context)
+    CardAnalysisWidgetProvider.updateAll(context)
+    return true
 }

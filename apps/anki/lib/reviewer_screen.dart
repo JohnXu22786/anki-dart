@@ -33,7 +33,9 @@ import 'package:anki_dart/anki_dart.dart'
         ReviewerToggleFlagCommand,
         reviewTimeboxRoundedMinutes,
         shouldProcessReviewerAction,
-        filterReviewerTypeAnswerQuestion;
+        filterReviewerTypeAnswerQuestion,
+        filterTypeAnswerAnswer,
+        typeAnswerDeclarationForQuestion;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_html/flutter_html.dart'
@@ -92,8 +94,12 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   int? _suppressPointerGestureSequence;
   bool _typeAnswerPointerSequence = false;
   String _typedAnswer = '';
+  String? _typedAnswerComparisonHtml;
+  bool _typedAnswerComparisonFailed = false;
   Object? _typedAnswerCard;
   int _typedAnswerEpoch = 0;
+  int _typedAnswerRevision = 0;
+  int _typedAnswerComparisonRequest = 0;
   final ReviewerVoiceRecording _voiceRecording = ReviewerVoiceRecording();
   Object? _voiceRecordingCard;
   bool _voiceSessionHadNoCard = true;
@@ -109,6 +115,10 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
     _restoringAnswerSide = widget.restoreAnswerSide;
     _lastReportedPhase = widget.controller.phase;
     widget.controller.addListener(_onControllerChanged);
+    if (widget.controller is ReviewerAnswerRevealOverride) {
+      (widget.controller as ReviewerAnswerRevealOverride)
+          .setAnswerRevealOverride(() => _showTypedAnswer(widget.controller));
+    }
     _startSession();
   }
 
@@ -136,7 +146,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
 
   Future<void> _showRestoredAnswer() async {
     try {
-      await widget.controller.showAnswer();
+      await _revealAnswer(widget.controller);
     } finally {
       if (mounted) {
         _restoringAnswerSide = false;
@@ -200,6 +210,8 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
             ..showSnackBar(SnackBar(content: Text(message)));
         },
         openCardInfoAction: _executeCardInfoAction,
+        showAnswer: () =>
+            _showTypedAnswer(widget.controller, revealAfterFailure: true),
       );
       if (!mounted) return;
       setState(() => _inputBindings = bindings);
@@ -401,6 +413,10 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widget.controller.removeListener(_onControllerChanged);
+    if (widget.controller is ReviewerAnswerRevealOverride) {
+      (widget.controller as ReviewerAnswerRevealOverride)
+          .setAnswerRevealOverride(null);
+    }
     _answerTimerTicker?.cancel();
     _inputBindings?.gestureParser.dispose();
     _reviewScrollController.dispose();
@@ -681,7 +697,12 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                     child: FilledButton(
                       onPressed: controller.isBusy
                           ? null
-                          : controller.showAnswer,
+                          : () => unawaited(
+                              _showTypedAnswer(
+                                controller,
+                                revealAfterFailure: true,
+                              ),
+                            ),
                       child: Text(strings.reviewerShowAnswer),
                     ),
                   ),
@@ -697,11 +718,17 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
       _typedAnswerCard = currentCard;
       _typedAnswerEpoch++;
       _typedAnswer = '';
+      _typedAnswerComparisonHtml = null;
+      _typedAnswerComparisonFailed = false;
+      _typedAnswerRevision++;
+      _typedAnswerComparisonRequest++;
     }
     final showingQuestion = controller.phase == ReviewSessionPhase.question;
     final renderedContent = showingQuestion
         ? filterReviewerTypeAnswerQuestion(content, font: '', fontSize: 0)
-        : content;
+        : _typedAnswerComparisonHtml == null
+        ? content
+        : filterTypeAnswerAnswer(content, _typedAnswerComparisonHtml!);
     return Builder(
       builder: (gestureContext) => NotificationListener<ScrollNotification>(
         onNotification: (notification) {
@@ -828,9 +855,12 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                 ReviewerMathJaxHtmlExtension(),
                 _ReviewerTypeAnswerHtmlExtension(
                   inputEpoch: _typedAnswerEpoch,
-                  onChanged: (value) => _typedAnswer = value,
+                  onChanged: (value) {
+                    _typedAnswer = value;
+                    _typedAnswerRevision++;
+                  },
                   onPointerDown: () => _typeAnswerPointerSequence = true,
-                  onSubmitted: () => unawaited(controller.showAnswer()),
+                  onSubmitted: () => unawaited(_showTypedAnswer(controller)),
                   initialValue: _typedAnswer,
                 ),
                 ReviewerVideoHtmlExtension(
@@ -917,6 +947,92 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
   }
+
+  Future<void> _showTypedAnswer(
+    ReviewerSessionController controller, {
+    bool revealAfterFailure = false,
+  }) async {
+    final currentCard = controller.current?.card;
+    final comparisonRequest = ++_typedAnswerComparisonRequest;
+    final answerRevision = _typedAnswerRevision;
+    final question = currentCard?.questionHtml;
+    if (question != null &&
+        typeAnswerDeclarationForQuestion(question, 0) != null) {
+      if (_typedAnswerComparisonFailed && revealAfterFailure) {
+        _typedAnswerComparisonHtml = '';
+        _typedAnswerComparisonFailed = false;
+        await _revealAnswer(controller);
+        return;
+      }
+      if (controller is! ReviewerTypeAnswerSource) {
+        _typedAnswerComparisonFailed = true;
+        _showVoiceFeedback(
+          'Typed answer checking is unavailable for this collection.',
+        );
+        return;
+      }
+      try {
+        final comparison = await (controller as ReviewerTypeAnswerSource)
+            .compareTypedAnswer(question: question, provided: _typedAnswer);
+        if (!_isCurrentTypedAnswerComparison(
+          controller,
+          currentCard,
+          comparisonRequest,
+          answerRevision,
+        )) {
+          return;
+        }
+        _typedAnswerComparisonHtml = comparison;
+        _typedAnswerComparisonFailed = false;
+      } on UnsupportedError {
+        if (_isCurrentTypedAnswerComparison(
+          controller,
+          currentCard,
+          comparisonRequest,
+          answerRevision,
+        )) {
+          _typedAnswerComparisonFailed = true;
+          _showVoiceFeedback(
+            'Typed answer checking is unavailable for this collection.',
+          );
+        }
+        return;
+      } on Object {
+        if (_isCurrentTypedAnswerComparison(
+          controller,
+          currentCard,
+          comparisonRequest,
+          answerRevision,
+        )) {
+          _typedAnswerComparisonFailed = true;
+          _showVoiceFeedback(
+            'Typed answer checking failed. Please try again or reveal the answer.',
+          );
+        }
+        return;
+      }
+    }
+    await _revealAnswer(controller);
+  }
+
+  bool _isCurrentTypedAnswerComparison(
+    ReviewerSessionController controller,
+    Object? card,
+    int request,
+    int answerRevision,
+  ) =>
+      mounted &&
+      identical(controller.current?.card, card) &&
+      _typedAnswerComparisonRequest == request &&
+      _typedAnswerRevision == answerRevision;
+
+  Future<void> _revealAnswer(ReviewerSessionController controller) {
+    if (controller is ReviewerAnswerRevealOverride) {
+      return (controller as ReviewerAnswerRevealOverride)
+          .revealAnswerWithoutOverride();
+    }
+    return controller.showAnswer();
+  }
 }
 
 /// Turns the source-mapped Reviewer type-answer input marker into a native
@@ -983,6 +1099,7 @@ final class _ReviewerInputBindings {
     required this.showFeedback,
     required this.openCardInfoAction,
     required this.handleVoiceCommand,
+    required this.showAnswer,
   });
 
   final ReviewerBindingMap bindingMap;
@@ -992,6 +1109,7 @@ final class _ReviewerInputBindings {
   final void Function(String message) showFeedback;
   final ValueChanged<ReviewerViewAction> openCardInfoAction;
   final bool Function(ViewerCommand command) handleVoiceCommand;
+  final Future<void> Function() showAnswer;
 
   static final _androidKeyCodes = <String, int>{
     'KEYCODE_BUTTON_A': 96,
@@ -1024,6 +1142,7 @@ final class _ReviewerInputBindings {
     required void Function(String message) showFeedback,
     required ValueChanged<ReviewerViewAction> openCardInfoAction,
     required bool Function(ViewerCommand command) handleVoiceCommand,
+    required Future<void> Function() showAnswer,
   }) async {
     final preferenceValues = await preferences.getAll(
       allowList: {
@@ -1070,6 +1189,7 @@ final class _ReviewerInputBindings {
       showFeedback: showFeedback,
       openCardInfoAction: openCardInfoAction,
       handleVoiceCommand: handleVoiceCommand,
+      showAnswer: showAnswer,
     );
   }
 
@@ -1195,7 +1315,7 @@ final class _ReviewerInputBindings {
     final action = switch (route.operation) {
       ReviewerViewActionOperation.undo => controller.undo,
       ReviewerViewActionOperation.redo => controller.redo,
-      ReviewerViewActionOperation.showAnswer => controller.showAnswer,
+      ReviewerViewActionOperation.showAnswer => showAnswer,
       ReviewerViewActionOperation.answerCard
           when route.argument is ReviewerViewActionAnswerArgument =>
         () => controller.answerCard(switch ((route.argument!

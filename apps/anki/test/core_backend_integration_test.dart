@@ -144,6 +144,64 @@ void main() {
   );
 
   test(
+    'pinned Core comparison keeps combining, case, and whitespace rules',
+    () async {
+      final root = await Directory.systemTemp.createTemp('anki-core-compare-');
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => '${root.path}/collection.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (_) => NativeCoreBackendTransport.open(
+          initRequest: BackendInit().writeToBuffer(),
+        ),
+        openCoreCollectionForProfile: (_, backend, location) async {
+          final directory = Directory(File(location).parent.path);
+          await Directory('${directory.path}/media').create(recursive: true);
+          await backend.openCollection(
+            collectionPath: location,
+            mediaFolderPath: '${directory.path}/media',
+            mediaDbPath: '${directory.path}/media.db',
+          );
+        },
+      );
+      try {
+        await runtime.openCore(ProfileId.defaultId);
+        final accentWithoutCombining = await runtime.compareAnswer(
+          expected: '<b>café</b>',
+          provided: 'cafe',
+          combining: false,
+        );
+        expect(accentWithoutCombining, contains('class=typeGood>café</span>'));
+        expect(accentWithoutCombining, isNot(contains('class=typeBad')));
+
+        final accentWithCombining = await runtime.compareAnswer(
+          expected: 'café',
+          provided: 'cafe',
+          combining: true,
+        );
+        expect(accentWithCombining, contains('class=typeMissed>é</span>'));
+
+        final differentCase = await runtime.compareAnswer(
+          expected: 'Word',
+          provided: 'word',
+          combining: false,
+        );
+        expect(differentCase, contains('class=typeBad'));
+        expect(differentCase, contains('class=typeMissed'));
+
+        final extraWhitespace = await runtime.compareAnswer(
+          expected: 'word',
+          provided: 'word ',
+          combining: false,
+        );
+        expect(extraWhitespace, contains('class=typeBad'));
+      } finally {
+        await runtime.close();
+        await root.delete(recursive: true);
+      }
+    },
+  );
+
+  test(
     'Dart FFI executes pinned Core against isolated real collections',
     () async {
       final root = await Directory.systemTemp.createTemp('anki-core-ffi-');

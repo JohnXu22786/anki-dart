@@ -11,13 +11,22 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
+import 'package:anki_backend_protocol/anki/card_rendering.pb.dart'
+    show CompareAnswerRequest;
+import 'package:anki_backend_protocol/anki/generic.pb.dart' as generic;
 import 'package:anki_dart/profile_onboarding.dart';
+import 'package:anki_dart/anki_dart.dart' show typeAnswerContentForCloze;
 
 import 'core_backend_transport.dart';
 import 'collection_runtime_platform_stub.dart'
     if (dart.library.io) 'collection_runtime_platform_native.dart'
     if (dart.library.js_interop) 'collection_runtime_platform_web.dart'
     as platform;
+
+// IDs from the pinned Core service descriptor: CardRenderingService is 26,
+// and CompareAnswer is its twelfth method (zero-based method id 12).
+const _cardRenderingServiceId = 26;
+const _compareAnswerMethodId = 12;
 
 /// Owns the open collection connection for the currently selected profile.
 ///
@@ -96,6 +105,78 @@ final class CollectionRuntime {
       allowConcurrent: allowConcurrent,
     ),
   );
+
+  /// Uses Anki Core's pinned answer comparison implementation.
+  Future<String> compareAnswer({
+    required String expected,
+    required String provided,
+    required bool combining,
+  }) async {
+    final response = await runCoreServiceMethod(
+      _cardRenderingServiceId,
+      _compareAnswerMethodId,
+      CompareAnswerRequest(
+        expected: expected,
+        provided: provided,
+        combining: combining,
+      ).writeToBuffer(),
+    );
+    return generic.String.fromBuffer(response).val;
+  }
+
+  /// Reads the selected field and compares it while holding one active-Core
+  /// call lease, so a profile switch cannot split lookup from comparison.
+  Future<String> compareCoreTypeAnswerField({
+    required int cardId,
+    required String fieldName,
+    required String provided,
+    required bool combining,
+    required bool cloze,
+  }) => _runCoreCall((backend) async {
+    final request = utf8.encode(
+      jsonEncode({
+        'kind': 'query',
+        'sql': '''SELECT cards.ord, notes.flds, fields.ord, fields.name
+            FROM cards
+            JOIN notes ON notes.id = cards.nid
+            JOIN fields ON fields.ntid = notes.mid
+            WHERE cards.id = ? AND fields.name = ? ORDER BY fields.ord''',
+        'args': [cardId, fieldName],
+      }),
+    );
+    final rows = jsonDecode(
+      utf8.decode(await backend.runDbCommand(Uint8List.fromList(request))),
+    ) as List<Object?>;
+    String? rawExpected;
+    var ordinal = 0;
+    for (final rawRow in rows) {
+      final row = rawRow as List<Object?>;
+      if (row.length < 4 || row[3] != fieldName) continue;
+      final values = (row[1] as String).split('\x1f');
+      final fieldIndex = row[2] as int;
+      if (fieldIndex < 0 || fieldIndex >= values.length) break;
+      ordinal = row[0] as int;
+      rawExpected = values[fieldIndex];
+      break;
+    }
+    if (rawExpected == null) {
+      throw StateError('The type-answer field is unavailable.');
+    }
+    final clozeIndex = cloze ? (ordinal + 1).toSigned(32) : 0;
+    final expected = clozeIndex == 0
+        ? rawExpected
+        : typeAnswerContentForCloze(rawExpected, clozeIndex) ?? '';
+    final response = await backend.runServiceMethod(
+      _cardRenderingServiceId,
+      _compareAnswerMethodId,
+      CompareAnswerRequest(
+        expected: expected,
+        provided: provided,
+        combining: combining,
+      ).writeToBuffer(),
+    );
+    return generic.String.fromBuffer(response).val;
+  });
 
   /// Runs a Core collection DB command in its existing JSON byte format.
   Future<Uint8List> runCoreDbCommand(Uint8List jsonRequest) =>

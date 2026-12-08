@@ -95,6 +95,44 @@
   "profileOperationFailed": "Profile could not be saved",
   "profileSwitchFailed": "Profile could not be switched",
   "profileSwitchBlocked": "Profile switching is unavailable while Anki is busy",
+  "profileLoadedReminderRestoreFailed": "Profile loaded, but reminder notifications could not be restored: {error}",
+  "@profileLoadedReminderRestoreFailed": {
+    "description": "App-owned startup diagnostic shown when profile reminder notifications could not be restored.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "profileChangedReminderReconcileFailed": "Profile changed, but reminder notifications could not be reconciled: {error}",
+  "@profileChangedReminderReconcileFailed": {
+    "description": "App-owned profile-switch diagnostic shown when reminder notifications could not be reconciled.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "collectionOpenReminderReconcileFailed": "{collectionError} Reminder notifications could not be reconciled: {error}",
+  "@collectionOpenReminderReconcileFailed": {
+    "description": "App-owned profile-switch diagnostic shown when opening the collection and reconciling reminders both fail.",
+    "placeholders": {
+      "collectionError": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderStorageNotConfigured": "Reminder storage is not configured.",
+  "@reminderStorageNotConfigured": {
+    "description": "App-owned startup message shown when reminder storage is unavailable."
+  },
+  "reminderDestinationInvalid": "The saved reminder destination is invalid.",
+  "@reminderDestinationInvalid": {
+    "description": "App-owned startup message shown when restored reminder destination data is invalid."
+  },
   "invalidReminderNotification": "Invalid reminder notification.",
   "reminderProfileUnavailable": "The reminder profile is no longer available.",
   "reminderTapReadFailed": "Could not read reminder notification: {error}",

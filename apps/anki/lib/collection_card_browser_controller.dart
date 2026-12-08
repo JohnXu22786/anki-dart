@@ -12,6 +12,8 @@ import 'package:anki_backend_protocol/anki/notes.pbenum.dart' as note_proto;
 import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes_proto;
 import 'package:anki_backend_protocol/anki/notetypes.pb.dart'
     as notetypes_proto;
+import 'package:anki_backend_protocol/anki/card_rendering.pb.dart'
+    as rendering_proto;
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
 import 'package:anki_backend_protocol/anki/generic.pb.dart' as generic;
 import 'package:anki_backend_protocol/anki/image_occlusion.pb.dart' as image_io;
@@ -21,6 +23,7 @@ import 'package:anki_search_parser/anki_search_parser.dart';
 import 'package:anki_search_sql/anki_search_sql.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
+import 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'browser_row_metadata.dart';
@@ -28,6 +31,7 @@ import 'card_browser_screen.dart';
 import 'card_info_screen.dart';
 import 'card_browser_preview.dart';
 import 'card_template_editor_screen.dart';
+import 'card_template_editor_core_mapping.dart';
 import 'browser_row_values.dart';
 import 'collection_runtime.dart';
 import 'core_collection_services.dart';
@@ -85,6 +89,7 @@ final class CollectionCardBrowserController
     (serviceId, methodId, request) =>
         collections.runCoreServiceMethod(serviceId, methodId, request),
   );
+  final Map<Int64, notetypes_proto.Notetype> _templateNotetypeSnapshots = {};
   SharedPreferencesAsync get _preferences =>
       _preferencesOverride ?? SharedPreferencesAsync();
   static const _cardsColumnsKey = 'activeCols';
@@ -1904,16 +1909,27 @@ final class CollectionCardBrowserController
   ) async {
     if (collections.coreOwnsCollection) {
       final notetype = await _core.getNotetype(notetypeId);
+      _templateNotetypeSnapshots[notetypeId] = notetype.deepCopy();
       return CardTemplateEditorDocument(
         notetypeId: notetype.id,
         notetypeName: notetype.name,
         styling: notetype.config.css,
+        fieldNames: notetype.fields.map((field) => field.name).toList(),
+        canManageTemplates:
+            notetype.config.kind ==
+            notetypes_proto.Notetype_Config_Kind.KIND_NORMAL,
+        canRestoreStock:
+            notetype.config.originalStockKind !=
+            notetypes_proto
+                .StockNotetype_OriginalStockKind
+                .ORIGINAL_STOCK_KIND_UNKNOWN,
         templates: [
-          for (final template in notetype.templates)
+          for (final (index, template) in notetype.templates.indexed)
             CardTemplateEditorTemplate(
               name: template.name,
               question: template.config.qFormat,
               answer: template.config.aFormat,
+              sourceOrdinal: index,
             ),
         ],
       );
@@ -1929,27 +1945,127 @@ final class CollectionCardBrowserController
       notetypeId: notetype.id.value,
       notetypeName: notetype.name,
       styling: notetype.config.css,
+      fieldNames: notetype.fields.map((field) => field.name).toList(),
+      canManageTemplates:
+          notetype.config.kind ==
+          notetypes_proto.Notetype_Config_Kind.KIND_NORMAL,
+      canRestoreStock: false,
       templates: [
-        for (final template in notetype.templates)
+        for (final (index, template) in notetype.templates.indexed)
           CardTemplateEditorTemplate(
             name: template.name,
             question: template.config.qFormat,
             answer: template.config.aFormat,
+            sourceOrdinal: index,
           ),
       ],
     );
   }
 
   @override
-  bool get canSave => false;
+  bool get canSave => collections.coreOwnsCollection;
 
   @override
   String? get saveUnavailableMessage =>
       canSave ? null : _l10n.cardTemplateSaveUnavailable;
 
   @override
-  Future<void> saveNotetypeTemplates(CardTemplateEditorDocument edited) =>
-      Future.error(UnsupportedError(_l10n.cardTemplateSaveUnavailable));
+  Future<void> saveNotetypeTemplates(CardTemplateEditorDocument edited) async {
+    if (!collections.coreOwnsCollection) {
+      throw UnsupportedError(_l10n.cardTemplateSaveUnavailable);
+    }
+    final original = _templateNotetypeSnapshots[edited.notetypeId];
+    if (original == null) {
+      throw StateError('The note type must be loaded before it can be saved.');
+    }
+    final updated = applyCardTemplateEditorDocumentToNotetype(
+      source: original,
+      edited: edited,
+    );
+    await _core.updateNotetype(updated);
+    _templateNotetypeSnapshots[edited.notetypeId] = updated.deepCopy();
+    _coreCanUndoNoteUpdate = false;
+  }
+
+  @override
+  Future<CardTemplateEditorPreview> previewNotetypeTemplate(
+    CardTemplateEditorDocument edited,
+    int templateIndex,
+  ) async {
+    if (!collections.coreOwnsCollection) {
+      throw UnsupportedError('Core card preview is unavailable for SQLite.');
+    }
+    if (templateIndex < 0 || templateIndex >= edited.templates.length) {
+      throw RangeError.index(templateIndex, edited.templates, 'templateIndex');
+    }
+    final source = _templateNotetypeSnapshots[edited.notetypeId];
+    if (source == null || source.templates.isEmpty) {
+      throw StateError('The note type template is unavailable for preview.');
+    }
+    final templateDraft = edited.templates[templateIndex];
+    final sourceOrdinal = templateDraft.sourceOrdinal;
+    final template =
+        sourceOrdinal != null &&
+            sourceOrdinal >= 0 &&
+            sourceOrdinal < source.templates.length
+        ? source.templates[sourceOrdinal].deepCopy()
+        : notetypes_proto.Notetype_Template(
+            config: notetypes_proto.Notetype_Template_Config(),
+          );
+    template
+      ..ord = generic.UInt32(val: templateIndex)
+      ..name = templateDraft.name
+      ..config.qFormat = templateDraft.question
+      ..config.aFormat = templateDraft.answer;
+    final note = await _core.newNote(edited.notetypeId);
+    final result = await _core.renderUncommittedCard(
+      rendering_proto.RenderUncommittedCardRequest(
+        note: note,
+        cardOrd: templateIndex,
+        template: template,
+        fillEmpty: true,
+      ),
+    );
+    String renderNodes(Iterable<rendering_proto.RenderedTemplateNode> nodes) =>
+        nodes
+            .map(
+              (node) => node.hasText()
+                  ? node.text
+                  : node.hasReplacement()
+                  ? node.replacement.currentText
+                  : '',
+            )
+            .join();
+    return CardTemplateEditorPreview(
+      question: renderNodes(result.questionNodes),
+      answer: renderNodes(result.answerNodes),
+      // Core renders the stored note type, while this editor may have
+      // unsaved CSS changes. Apply the current draft stylesheet in preview.
+      styling: edited.styling,
+    );
+  }
+
+  @override
+  Future<void> restoreNotetypeToStock(Int64 notetypeId) async {
+    if (!collections.coreOwnsCollection) {
+      throw UnsupportedError('Stock restoration is unavailable for SQLite.');
+    }
+    final source = _templateNotetypeSnapshots[notetypeId];
+    if (source == null ||
+        source.config.originalStockKind ==
+            notetypes_proto
+                .StockNotetype_OriginalStockKind
+                .ORIGINAL_STOCK_KIND_UNKNOWN) {
+      throw UnsupportedError('This note type has no known stock template.');
+    }
+    await _core.restoreNotetypeToStock(
+      notetypes_proto.RestoreNotetypeToStockRequest(
+        notetypeId: notetypes_proto.NotetypeId(ntid: notetypeId),
+      ),
+    );
+    _templateNotetypeSnapshots.remove(notetypeId);
+    _coreCanUndoNoteUpdate = false;
+  }
 
   @override
   Future<NewNoteEditorDraft> changeNewNoteType({

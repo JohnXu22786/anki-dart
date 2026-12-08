@@ -8,6 +8,8 @@ import 'dart:typed_data';
 import 'package:anki_backend_protocol/anki/image_occlusion.pb.dart' as io;
 import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes;
 import 'package:anki_backend_protocol/anki/notetypes.pb.dart' as notetypes;
+import 'package:anki_backend_protocol/anki/card_rendering.pb.dart'
+    as card_rendering;
 import 'package:anki_backend_protocol/anki/collection.pb.dart' as collection;
 import 'package:anki_backend_protocol/anki/cards.pb.dart' as cards;
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as decks;
@@ -39,6 +41,7 @@ final class CoreCollectionServices {
   static const backendTagsServiceId = 45;
   static const backendCardsServiceId = 5;
   static const backendSearchServiceId = 29;
+  static const backendCardRenderingServiceId = 27;
   final Map<Int64, Uint8List> _pendingAfterUpdates = {};
 
   Future<TResponse> _call<TResponse>(
@@ -282,6 +285,16 @@ final class CoreCollectionServices {
     17,
     request,
     collection.OpChanges.fromBuffer,
+  );
+
+  Future<card_rendering.RenderCardResponse> renderUncommittedCard(
+    card_rendering.RenderUncommittedCardRequest request,
+  ) => _call(
+    backendCardRenderingServiceId,
+    // Three backend-owned methods precede CardRenderingService's method 4.
+    7,
+    request,
+    card_rendering.RenderCardResponse.fromBuffer,
   );
 
   // BackendImageOcclusionService dispatches these RPCs in proto order.

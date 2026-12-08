@@ -132,34 +132,37 @@ void main() {
     expect(request.search, contains('deck:"Default"'));
   });
 
-  test('Core Card Browser launch deck overrides remembered All Decks', () async {
-    final platform = InMemorySharedPreferencesAsync.empty();
-    SharedPreferencesAsyncPlatform.instance = platform;
-    final preferences = SharedPreferencesAsync();
-    await preferences.setString('anki.browser.lastDeckId', '-1');
-    final backend = _NoteEditorCoreBackend();
-    final runtime = CollectionRuntime(
-      locationForProfile: (_) async => 'collection.anki2',
-      coreOwnsCollection: true,
-      createCoreBackend: (_) async => backend,
-      openCoreCollectionForProfile: (_, _, _) async {},
-    );
-    await runtime.openCore(ProfileId.defaultId);
-    addTearDown(runtime.close);
+  test(
+    'Core Card Browser launch deck overrides remembered All Decks',
+    () async {
+      final platform = InMemorySharedPreferencesAsync.empty();
+      SharedPreferencesAsyncPlatform.instance = platform;
+      final preferences = SharedPreferencesAsync();
+      await preferences.setString('anki.browser.lastDeckId', '-1');
+      final backend = _NoteEditorCoreBackend();
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => 'collection.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (_) async => backend,
+        openCoreCollectionForProfile: (_, _, _) async {},
+      );
+      await runtime.openCore(ProfileId.defaultId);
+      addTearDown(runtime.close);
 
-    final controller = CollectionCardBrowserController(
-      runtime,
-      preferences: preferences,
-    );
-    await controller.initializeBrowser(launchDeckId: Int64.ONE);
+      final controller = CollectionCardBrowserController(
+        runtime,
+        preferences: preferences,
+      );
+      await controller.initializeBrowser(launchDeckId: Int64.ONE);
 
-    expect(await controller.loadSelectedBrowserDeck(), Int64.ONE);
-    await controller.load();
-    final request = search.SearchRequest.fromBuffer(
-      backend.calls.where((call) => call.$1 == 29 && call.$2 == 1).last.$3,
-    );
-    expect(request.search, contains('deck:"Default"'));
-  });
+      expect(await controller.loadSelectedBrowserDeck(), Int64.ONE);
+      await controller.load();
+      final request = search.SearchRequest.fromBuffer(
+        backend.calls.where((call) => call.$1 == 29 && call.$2 == 1).last.$3,
+      );
+      expect(request.search, contains('deck:"Default"'));
+    },
+  );
 
   test('Core Card Browser restores structured search history', () async {
     final backend = _NoteEditorCoreBackend();
@@ -337,6 +340,34 @@ void main() {
       expect(backend.calls.last.$2, 1);
     },
   );
+
+  test(
+    'Core template changes clear stale note-update undo eligibility',
+    () async {
+      final backend = _NoteEditorCoreBackend();
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => 'collection.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (_) async => backend,
+        openCoreCollectionForProfile: (_, _, _) async {},
+      );
+      await runtime.openCore(ProfileId.defaultId);
+      addTearDown(runtime.close);
+
+      final controller = CollectionCardBrowserController(runtime);
+      await controller.saveNote(Int64(9), ['edited'], []);
+      expect(controller.canUndoNoteUpdate, isTrue);
+
+      final templates = await controller.loadNotetypeTemplates(Int64(2));
+      await controller.saveNotetypeTemplates(templates);
+      expect(controller.canUndoNoteUpdate, isFalse);
+
+      await controller.saveNote(Int64(9), ['edited again'], []);
+      expect(controller.canUndoNoteUpdate, isTrue);
+      await controller.restoreNotetypeToStock(Int64(2));
+      expect(controller.canUndoNoteUpdate, isFalse);
+    },
+  );
 }
 
 final class _NoteEditorCoreBackend implements CoreBackendTransport {
@@ -374,6 +405,8 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
       ).writeToBuffer(),
       (25, 5) => collection.OpChanges().writeToBuffer(),
       (25, 9) => collection.OpChangesWithCount().writeToBuffer(),
+      (23, 1) => collection.OpChanges().writeToBuffer(),
+      (23, 17) => collection.OpChanges().writeToBuffer(),
       (3, 1) => collection.OpChangesAfterUndo().writeToBuffer(),
       (37, 3) => collection.OpChanges().writeToBuffer(),
       (37, 2) => image_io.GetImageOcclusionFieldsResponse(
@@ -407,7 +440,22 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
                     .StockNotetype_OriginalStockKind
                     .ORIGINAL_STOCK_KIND_IMAGE_OCCLUSION,
               )
-            : notetypes.Notetype_Config(),
+            : notetypes.Notetype_Config(
+                originalStockKind: notetypes
+                    .StockNotetype_OriginalStockKind
+                    .ORIGINAL_STOCK_KIND_BASIC,
+              ),
+        templates: [
+          notetypes.Notetype_Template(
+            ord: generic.UInt32(val: 0),
+            name: 'Card 1',
+            config: notetypes.Notetype_Template_Config(
+              id: Int64(1),
+              qFormat: '{{Front}}',
+              aFormat: '{{Back}}',
+            ),
+          ),
+        ],
       ).writeToBuffer(),
       (25, 0) => notes.Note(
         notetypeId: Int64(2),

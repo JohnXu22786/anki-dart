@@ -3,11 +3,14 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import 'package:anki_dart/anki_dart.dart' show CardTemplateEditorEditTab;
+import 'package:anki_dart/anki_dart.dart'
+    show CardTemplateEditorEditTab, flipCardTemplateQA, newCardName;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 
 import 'l10n/app_localizations.dart';
+import 'previewer_javascript.dart'
+    show PreviewerScriptView, buildPreviewerScriptDocument;
 
 /// A user-editable projection of one collection note type's card templates.
 final class CardTemplateEditorTemplate {
@@ -15,28 +18,38 @@ final class CardTemplateEditorTemplate {
     required this.name,
     required this.question,
     required this.answer,
+    this.sourceOrdinal,
   });
 
   final String name;
   final String question;
   final String answer;
 
-  CardTemplateEditorTemplate copyWith({String? question, String? answer}) =>
-      CardTemplateEditorTemplate(
-        name: name,
-        question: question ?? this.question,
-        answer: answer ?? this.answer,
-      );
+  /// The template's original collection ordinal, kept stable across reordering.
+  final int? sourceOrdinal;
+
+  CardTemplateEditorTemplate copyWith({
+    String? name,
+    String? question,
+    String? answer,
+    int? sourceOrdinal,
+  }) => CardTemplateEditorTemplate(
+    name: name ?? this.name,
+    question: question ?? this.question,
+    answer: answer ?? this.answer,
+    sourceOrdinal: sourceOrdinal ?? this.sourceOrdinal,
+  );
 
   @override
   bool operator ==(Object other) =>
       other is CardTemplateEditorTemplate &&
       other.name == name &&
       other.question == question &&
-      other.answer == answer;
+      other.answer == answer &&
+      other.sourceOrdinal == sourceOrdinal;
 
   @override
-  int get hashCode => Object.hash(name, question, answer);
+  int get hashCode => Object.hash(name, question, answer, sourceOrdinal);
 }
 
 /// The source template values displayed and edited by the Flutter surface.
@@ -46,21 +59,34 @@ final class CardTemplateEditorDocument {
     required this.notetypeName,
     required this.styling,
     required List<CardTemplateEditorTemplate> templates,
-  }) : templates = List.unmodifiable(templates);
+    List<String> fieldNames = const [],
+    this.canManageTemplates = true,
+    this.canRestoreStock = false,
+  }) : templates = List.unmodifiable(templates),
+       fieldNames = List.unmodifiable(fieldNames);
 
   final Int64 notetypeId;
   final String notetypeName;
   final String styling;
   final List<CardTemplateEditorTemplate> templates;
+  final List<String> fieldNames;
+  final bool canManageTemplates;
+  final bool canRestoreStock;
 
   CardTemplateEditorDocument copyWith({
     String? styling,
     List<CardTemplateEditorTemplate>? templates,
+    bool? canManageTemplates,
+    List<String>? fieldNames,
+    bool? canRestoreStock,
   }) => CardTemplateEditorDocument(
     notetypeId: notetypeId,
     notetypeName: notetypeName,
     styling: styling ?? this.styling,
     templates: templates ?? this.templates,
+    canManageTemplates: canManageTemplates ?? this.canManageTemplates,
+    canRestoreStock: canRestoreStock ?? this.canRestoreStock,
+    fieldNames: fieldNames ?? this.fieldNames,
   );
 
   bool hasSameValues(CardTemplateEditorDocument other) =>
@@ -68,10 +94,29 @@ final class CardTemplateEditorDocument {
       notetypeName == other.notetypeName &&
       styling == other.styling &&
       templates.length == other.templates.length &&
+      canManageTemplates == other.canManageTemplates &&
+      canRestoreStock == other.canRestoreStock &&
+      fieldNames.length == other.fieldNames.length &&
+      List.generate(
+        fieldNames.length,
+        (index) => fieldNames[index] == other.fieldNames[index],
+      ).every((same) => same) &&
       List.generate(
         templates.length,
         (index) => templates[index] == other.templates[index],
       ).every((same) => same);
+}
+
+final class CardTemplateEditorPreview {
+  const CardTemplateEditorPreview({
+    required this.question,
+    required this.answer,
+    required this.styling,
+  });
+
+  final String question;
+  final String answer;
+  final String styling;
 }
 
 /// Collection routing boundary for reading and saving a card template draft.
@@ -83,6 +128,13 @@ abstract interface class CardTemplateEditorPort {
 
   /// Completes only after collection persistence and undo tracking complete.
   Future<void> saveNotetypeTemplates(CardTemplateEditorDocument edited);
+
+  Future<CardTemplateEditorPreview> previewNotetypeTemplate(
+    CardTemplateEditorDocument edited,
+    int templateIndex,
+  );
+
+  Future<void> restoreNotetypeToStock(Int64 notetypeId);
 }
 
 /// A bounded Flutter editor for question, answer and styling template text.
@@ -174,11 +226,15 @@ final class _CardTemplateEditorScreenState
       _templateIndex = 0;
       _view = CardTemplateEditorEditTab.FRONT;
       _syncText();
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        _saving = false;
+      });
     } on Object catch (error) {
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _loading = false;
+        _saving = false;
         _error = error.toString();
       });
     }
@@ -251,6 +307,76 @@ final class _CardTemplateEditorScreenState
     });
   }
 
+  void _addTemplate(AppLocalizations strings) {
+    final document = _edited!;
+    if (!document.canManageTemplates || document.templates.isEmpty) return;
+    final source = document.templates[_templateIndex];
+    var question = source.question;
+    var answer = source.answer;
+    if (document.templates.length == 1) {
+      flipCardTemplateQA(
+        question: source.question,
+        answer: source.answer,
+        setQuestion: (value) => question = value,
+        setAnswer: (value) => answer = value,
+      );
+    }
+    final name = newCardName(
+      templateCount: document.templates.length,
+      existingNames: document.templates.map((template) => template.name),
+      localizeName: (number) => '${strings.cardTemplate} $number',
+    );
+    final templates = List<CardTemplateEditorTemplate>.of(document.templates)
+      ..add(
+        CardTemplateEditorTemplate(
+          name: name,
+          question: question,
+          answer: answer,
+        ),
+      );
+    setState(() {
+      _edited = document.copyWith(templates: templates);
+      _templateIndex = templates.length - 1;
+      _error = null;
+      _savedMessage = null;
+      _syncText();
+    });
+  }
+
+  void _removeTemplate() {
+    final document = _edited!;
+    if (!document.canManageTemplates || document.templates.length < 2) return;
+    final templates = List<CardTemplateEditorTemplate>.of(document.templates)
+      ..removeAt(_templateIndex);
+    setState(() {
+      _edited = document.copyWith(templates: templates);
+      _templateIndex = _templateIndex.clamp(0, templates.length - 1);
+      _error = null;
+      _savedMessage = null;
+      _syncText();
+    });
+  }
+
+  void _moveTemplate(int offset) {
+    final document = _edited!;
+    final destination = _templateIndex + offset;
+    if (!document.canManageTemplates ||
+        destination < 0 ||
+        destination >= document.templates.length) {
+      return;
+    }
+    final templates = List<CardTemplateEditorTemplate>.of(document.templates);
+    final selected = templates.removeAt(_templateIndex);
+    templates.insert(destination, selected);
+    setState(() {
+      _edited = document.copyWith(templates: templates);
+      _templateIndex = destination;
+      _error = null;
+      _savedMessage = null;
+      _syncText();
+    });
+  }
+
   Future<void> _save() async {
     if (_saving || !_dirty) return;
     setState(() {
@@ -262,8 +388,15 @@ final class _CardTemplateEditorScreenState
       final edited = _edited!;
       await _activePort.saveNotetypeTemplates(edited);
       if (!mounted) return;
+      final saved = edited.copyWith(
+        templates: [
+          for (var index = 0; index < edited.templates.length; index++)
+            edited.templates[index].copyWith(sourceOrdinal: index),
+        ],
+      );
       setState(() {
-        _original = edited;
+        _original = saved;
+        _edited = saved;
         _saving = false;
         _savedMessage = AppLocalizations.of(context)!.cardTemplateSaved;
       });
@@ -279,6 +412,126 @@ final class _CardTemplateEditorScreenState
         _saving = false;
         _error = error.toString();
       });
+    }
+  }
+
+  Future<void> _preview(AppLocalizations strings) async {
+    try {
+      final result = await _activePort.previewNotetypeTemplate(
+        _edited!,
+        _templateIndex,
+      );
+      if (!mounted) return;
+      final questionDocument = buildPreviewerScriptDocument(
+        cardHtml: '<style>${result.styling}</style>${result.question}',
+        documentToken: '$_activeNotetypeId-$_templateIndex-question',
+      );
+      final answerDocument = buildPreviewerScriptDocument(
+        cardHtml: '<style>${result.styling}</style>${result.answer}',
+        documentToken: '$_activeNotetypeId-$_templateIndex-answer',
+      );
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(strings.cardTemplate),
+          content: SizedBox(
+            width: 560,
+            height: 440,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(strings.cardTemplateQuestion),
+                  SizedBox(
+                    height: 180,
+                    child: PreviewerScriptView(
+                      key: const Key('card-template-preview-question'),
+                      document: questionDocument,
+                      documentToken:
+                          '$_activeNotetypeId-$_templateIndex-question',
+                      onCommand: (_) {},
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(strings.cardTemplateAnswer),
+                  SizedBox(
+                    height: 180,
+                    child: PreviewerScriptView(
+                      key: const Key('card-template-preview-answer'),
+                      document: answerDocument,
+                      documentToken:
+                          '$_activeNotetypeId-$_templateIndex-answer',
+                      onCommand: (_) {},
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(MaterialLocalizations.of(context).closeButtonLabel),
+            ),
+          ],
+        ),
+      );
+    } on Object catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    }
+  }
+
+  void _insertField(String fieldName) {
+    final value = '{{$fieldName}}';
+    final selection = _text.selection;
+    final start = selection.isValid ? selection.start : _text.text.length;
+    final end = selection.isValid ? selection.end : _text.text.length;
+    final updated = _text.text.replaceRange(start, end, value);
+    _text.value = TextEditingValue(
+      text: updated,
+      selection: TextSelection.collapsed(offset: start + value.length),
+    );
+    _updateText(updated);
+  }
+
+  Future<void> _restoreStock(AppLocalizations strings) async {
+    if (_saving) return;
+    if (_dirty) {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(strings.cardTemplateDiscardTitle),
+          content: const Text('Restore the original stock templates?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(strings.discardChanges),
+            ),
+          ],
+        ),
+      );
+      if (discard != true || !mounted) return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+      _savedMessage = null;
+    });
+    try {
+      await _activePort.restoreNotetypeToStock(_activeNotetypeId);
+      if (!mounted) return;
+      await _load();
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = error.toString();
+        });
+      }
     }
   }
 
@@ -403,23 +656,90 @@ final class _CardTemplateEditorScreenState
                 ),
                 const SizedBox(height: 16),
               ],
+              if (document.canRestoreStock)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    key: const Key('card-template-restore-stock'),
+                    onPressed: _saving ? null : () => _restoreStock(strings),
+                    icon: const Icon(Icons.restore),
+                    label: const Text('Restore stock templates'),
+                  ),
+                ),
               if (document.templates.isNotEmpty) ...[
-                DropdownButtonFormField<int>(
-                  key: const Key('card-template-select-template'),
-                  initialValue: _templateIndex,
-                  decoration: InputDecoration(labelText: strings.cardTemplate),
-                  items: [
-                    for (var i = 0; i < document.templates.length; i++)
-                      DropdownMenuItem(
-                        value: i,
-                        child: Text(document.templates[i].name),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DropdownButtonFormField<int>(
+                      key: const Key('card-template-select-template'),
+                      initialValue: _templateIndex,
+                      decoration: InputDecoration(
+                        labelText: strings.cardTemplate,
                       ),
+                      items: [
+                        for (var i = 0; i < document.templates.length; i++)
+                          DropdownMenuItem(
+                            value: i,
+                            child: Text(document.templates[i].name),
+                          ),
+                      ],
+                      onChanged: _saving
+                          ? null
+                          : (index) {
+                              if (index != null) _selectTemplate(index);
+                            },
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Wrap(
+                        spacing: 0,
+                        children: [
+                          IconButton(
+                            key: const Key('card-template-add'),
+                            tooltip: strings.add,
+                            onPressed: _saving || !document.canManageTemplates
+                                ? null
+                                : () => _addTemplate(strings),
+                            icon: const Icon(Icons.add),
+                          ),
+                          IconButton(
+                            key: const Key('card-template-remove'),
+                            tooltip: strings.deleteDeck,
+                            onPressed:
+                                _saving ||
+                                    !document.canManageTemplates ||
+                                    document.templates.length < 2
+                                ? null
+                                : _removeTemplate,
+                            icon: const Icon(Icons.delete_outline),
+                          ),
+                          IconButton(
+                            key: const Key('card-template-move-up'),
+                            tooltip: 'Move up',
+                            onPressed:
+                                _saving ||
+                                    !document.canManageTemplates ||
+                                    _templateIndex == 0
+                                ? null
+                                : () => _moveTemplate(-1),
+                            icon: const Icon(Icons.arrow_upward),
+                          ),
+                          IconButton(
+                            key: const Key('card-template-move-down'),
+                            tooltip: 'Move down',
+                            onPressed:
+                                _saving ||
+                                    !document.canManageTemplates ||
+                                    _templateIndex ==
+                                        document.templates.length - 1
+                                ? null
+                                : () => _moveTemplate(1),
+                            icon: const Icon(Icons.arrow_downward),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
-                  onChanged: _saving
-                      ? null
-                      : (index) {
-                          if (index != null) _selectTemplate(index);
-                        },
                 ),
                 const SizedBox(height: 16),
               ],
@@ -455,6 +775,37 @@ final class _CardTemplateEditorScreenState
                     ? null
                     : (selection) => _selectView(selection.single),
               ),
+              if (document.templates.isNotEmpty &&
+                  _view != CardTemplateEditorEditTab.STYLING &&
+                  document.fieldNames.isNotEmpty)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: PopupMenuButton<String>(
+                    key: const Key('card-template-insert-field'),
+                    tooltip: 'Insert field',
+                    enabled: !_saving,
+                    onSelected: _insertField,
+                    itemBuilder: (context) => [
+                      for (final field in document.fieldNames)
+                        PopupMenuItem(value: field, child: Text(field)),
+                    ],
+                    child: TextButton.icon(
+                      onPressed: null,
+                      icon: Icon(Icons.input),
+                      label: Text('Insert field'),
+                    ),
+                  ),
+                ),
+              if (document.templates.isNotEmpty && _activePort.canSave)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    key: const Key('card-template-preview'),
+                    onPressed: _saving ? null : () => _preview(strings),
+                    icon: const Icon(Icons.visibility_outlined),
+                    label: Text(strings.cardTemplate),
+                  ),
+                ),
               const SizedBox(height: 16),
               TextField(
                 key: const Key('card-template-editor-text'),

@@ -3356,6 +3356,10 @@ class AppLocalizationsGot extends AppLocalizations {
   String get emptyCardsDelete => 'Delete empty cards';
 
   @override
+  String get emptyCardsDeleteConfirmation =>
+      'This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.';
+
+  @override
   String get emptyCardsDeleting => 'Deleting empty cards…';
 
   @override

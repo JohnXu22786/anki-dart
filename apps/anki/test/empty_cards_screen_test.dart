@@ -88,9 +88,52 @@ void main() {
     await tester.tap(find.text('Delete empty cards'));
     await tester.pumpAndSettle();
 
+    expect(
+      find.text(
+        'This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.',
+      ),
+      findsOneWidget,
+    );
+    expect(provider.deleteCalls, 0);
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text('Delete empty cards'),
+          )
+          .last,
+    );
+    await tester.pumpAndSettle();
+
     expect(provider.deleteCalls, 1);
     expect(provider.preserveNotes, isTrue);
     expect(result, 1);
+  });
+
+  testWidgets('canceling Empty Cards delete leaves collection untouched', (
+    tester,
+  ) async {
+    final provider = _FakeEmptyCardsProvider(
+      report: card_rendering.EmptyCardsReport(
+        notes: [
+          card_rendering.EmptyCardsReport_NoteWithEmptyCards(
+            noteId: Int64(42),
+            cardIds: [Int64(1)],
+          ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(_app(provider));
+    await tester.tap(find.text('Open Empty Cards'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Delete empty cards'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(provider.deleteCalls, 0);
   });
 
   testWidgets('reports load failure and retries the Core report', (

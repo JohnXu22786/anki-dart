@@ -1644,6 +1644,7 @@
   "emptyCardsNotFound": "No empty cards were found.",
   "emptyCardsPreserveNotes": "Keep one card for notes with no valid cards",
   "emptyCardsDelete": "Delete empty cards",
+  "emptyCardsDeleteConfirmation": "This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.",
   "emptyCardsDeleting": "Deleting empty cards…",
   "emptyCardsLoadFailed": "Could not load empty cards.",
   "emptyCardsDeleteFailed": "Could not delete empty cards.",

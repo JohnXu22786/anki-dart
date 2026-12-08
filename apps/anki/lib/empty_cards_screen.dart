@@ -49,6 +49,24 @@ final class _EmptyCardsScreenState extends State<EmptyCardsScreen> {
 
   Future<void> _delete(EmptyCardsReport report) async {
     final strings = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(strings.emptyCardsDelete),
+        content: Text(strings.emptyCardsDeleteConfirmation),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(strings.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(strings.emptyCardsDelete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     setState(() {
       _deleting = true;
     });

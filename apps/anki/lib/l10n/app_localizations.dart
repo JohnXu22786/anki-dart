@@ -6190,6 +6190,12 @@ abstract class AppLocalizations {
   /// **'Delete empty cards'**
   String get emptyCardsDelete;
 
+  /// No description provided for @emptyCardsDeleteConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.'**
+  String get emptyCardsDeleteConfirmation;
+
   /// No description provided for @emptyCardsDeleting.
   ///
   /// In en, this message translates to:

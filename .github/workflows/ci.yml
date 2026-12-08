@@ -164,7 +164,9 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          script: cd apps/anki/android && ./gradlew connectedDebugAndroidTest
+          script: |
+            timeout 180 sh -c 'until adb shell service check package | grep -Fx "Service package: found"; do sleep 5; done'
+            cd apps/anki/android && ./gradlew connectedDebugAndroidTest
 
   flutter-linux:
     name: Flutter Linux desktop build

@@ -47,23 +47,23 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
     Uint8List protobufRequest, {
     bool allowConcurrent = false,
   }) async => switch ((serviceId, methodId)) {
-    (24, 3) => notes.DeckAndNotetype(
+    (25, 3) => notes.DeckAndNotetype(
       deckId: Int64.ONE,
       notetypeId: Int64(2),
     ).writeToBuffer(),
-    (22, 6) => notetypes.Notetype(
+    (23, 6) => notetypes.Notetype(
       id: Int64(2),
       name: 'Basic',
       fields: [notetypes.Notetype_Field(name: 'Front')],
     ).writeToBuffer(),
-    (24, 0) => notes.Note(notetypeId: Int64(2), fields: ['']).writeToBuffer(),
-    (4, 13) => decks.DeckNames(
+    (25, 0) => notes.Note(notetypeId: Int64(2), fields: ['']).writeToBuffer(),
+    (7, 13) => decks.DeckNames(
       entries: [decks.DeckNameId(id: Int64.ONE, name: 'Default')],
     ).writeToBuffer(),
-    (22, 8) => notetypes.NotetypeNames(
+    (23, 8) => notetypes.NotetypeNames(
       entries: [notetypes.NotetypeNameId(id: Int64(2), name: 'Basic')],
     ).writeToBuffer(),
-    (44, 1) => generic.StringList().writeToBuffer(),
+    (45, 1) => generic.StringList().writeToBuffer(),
     _ => throw StateError('Unexpected Core call $serviceId/$methodId'),
   };
 

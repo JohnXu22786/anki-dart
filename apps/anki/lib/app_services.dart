@@ -16,6 +16,7 @@ import 'app_contracts.dart';
 import 'card_browser_screen.dart';
 import 'collection_card_browser_controller.dart';
 import 'collection_runtime.dart';
+import 'core_collection_flows.dart';
 import 'deck_picker_screen.dart';
 import 'deck_picker_repository.dart';
 import 'collection_text_export.dart';
@@ -65,7 +66,13 @@ final class AppServices {
                    exportDeckHandler:
                        exportDeck ??
                        ((request) => _generateTextExport(collections, request)),
-                   importFileHandler: importFile,
+                   importFileHandler:
+                       importFile ??
+                       (collections.coreOwnsCollection
+                           ? (file, {onProgress}) =>
+                                 CoreCollectionFlows(collections)
+                                     .importFile(file, onProgress: onProgress)
+                           : null),
                  )),
        cardBrowser =
            cardBrowser ??
@@ -106,6 +113,24 @@ Future<TextExportArtifact> _generateTextExport(
   CollectionRuntime collections,
   DeckPickerExportDeckRequest request,
 ) async {
+  if (collections.coreOwnsCollection) {
+    final flows = CoreCollectionFlows(collections);
+    if (request.format == DeckPickerExportFormat.apkg) {
+      final bytes = await flows.exportApkg(request);
+      return createDeckPickerApkgExportArtifact(bytes);
+    }
+    if (request.format == DeckPickerExportFormat.notes ||
+        request.format == DeckPickerExportFormat.cards) {
+      final bytes = await flows.exportText(request);
+      final notes = request.format == DeckPickerExportFormat.notes;
+      return TextExportArtifact(
+        fileName: notes ? 'notes.csv' : 'cards.csv',
+        bytes: bytes,
+        mimeType: 'text/csv',
+      );
+    }
+    throw UnsupportedError('This export format is not supported yet.');
+  }
   final storage = collections.storage;
   if (storage == null || !collections.isInitialized) {
     throw StateError(collections.sqliteStorageUnavailableMessage);

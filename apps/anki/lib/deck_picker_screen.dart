@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
     show DeckConfig_Config_LeechAction;
+import 'package:anki_backend_protocol/anki/sync.pb.dart' as sync_proto;
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
     show
         SimulateFsrsReviewRequest,
@@ -197,6 +198,26 @@ abstract interface class DeckPickerImportProvider {
   Future<String> importFile(
     ImportFile file, {
     void Function(ImportProgress progress)? onProgress,
+  });
+}
+
+/// Account and collection sync operations available from the Deck Picker.
+/// Implementations keep authentication tokens in memory only.
+abstract interface class DeckPickerSyncAccountProvider {
+  bool get canSync;
+  Future<sync_proto.SyncAuth> login({
+    required String username,
+    required String password,
+  });
+  Future<sync_proto.SyncStatusResponse> status(sync_proto.SyncAuth auth);
+  Future<sync_proto.SyncCollectionResponse> syncCollection(
+    sync_proto.SyncAuth auth,
+  );
+  Future<void> abortSync();
+  Future<void> fullUploadOrDownload(
+    sync_proto.SyncAuth auth, {
+    required bool upload,
+    int? serverUsn,
   });
 }
 
@@ -1125,6 +1146,16 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                   ),
                 ),
               ),
+            if (widget.repository is DeckPickerSyncAccountProvider &&
+                (widget.repository as DeckPickerSyncAccountProvider).canSync)
+              IconButton(
+                key: const ValueKey('deck-picker-sync'),
+                tooltip: 'Sync account',
+                onPressed: () => _showSyncAccount(
+                  widget.repository as DeckPickerSyncAccountProvider,
+                ),
+                icon: const Icon(Icons.sync),
+              ),
             MergeSemantics(
               child: Semantics(
                 label: s.refreshDecks,
@@ -1278,6 +1309,270 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
               ),
       ),
     );
+  }
+
+  Future<void> _showSyncAccount(DeckPickerSyncAccountProvider provider) async {
+    final username = TextEditingController();
+    final password = TextEditingController();
+    sync_proto.SyncAuth? auth;
+    var busy = false;
+    var message = '';
+    final syncState = _SyncDialogState();
+    try {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => StatefulBuilder(
+          builder: (context, setDialogState) => PopScope<Object?>(
+            canPop: !busy,
+            child: AlertDialog(
+              title: const Text('Anki account sync'),
+              content: SizedBox(
+                width: 420,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: username,
+                      decoration: const InputDecoration(labelText: 'Username'),
+                      enabled: auth == null && !busy,
+                      autofillHints: const [AutofillHints.username],
+                    ),
+                    TextField(
+                      controller: password,
+                      obscureText: true,
+                      decoration: const InputDecoration(labelText: 'Password'),
+                      enabled: auth == null && !busy,
+                      autofillHints: const [AutofillHints.password],
+                    ),
+                    if (busy) ...[
+                      const SizedBox(height: 12),
+                      const LinearProgressIndicator(),
+                    ],
+                    if (message.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      SelectableText(message),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                if (syncState.cancelable)
+                  TextButton(
+                    onPressed: () async {
+                      try {
+                        await provider.abortSync();
+                        setDialogState(
+                          () => message = 'Cancellation requested.',
+                        );
+                      } catch (error) {
+                        setDialogState(() => message = error.toString());
+                      }
+                    },
+                    child: const Text('Cancel operation'),
+                  ),
+                TextButton(
+                  onPressed: busy ? null : () => Navigator.pop(context),
+                  child: const Text('Close'),
+                ),
+                if (auth == null)
+                  FilledButton(
+                    onPressed: busy
+                        ? null
+                        : () async {
+                            setDialogState(() => busy = true);
+                            try {
+                              final enteredUsername = username.text;
+                              final enteredPassword = password.text;
+                              username.clear();
+                              password.clear();
+                              final loggedIn = await provider.login(
+                                username: enteredUsername,
+                                password: enteredPassword,
+                              );
+                              final currentStatus = await provider.status(
+                                loggedIn,
+                              );
+                              auth = loggedIn;
+                              syncState.allowFullUpload = false;
+                              syncState.allowFullDownload = false;
+                              setDialogState(() {
+                                message =
+                                    'Signed in. Server status: '
+                                    '${currentStatus.required.name}. Run collection sync to check transfer options.';
+                              });
+                            } catch (error) {
+                              setDialogState(() => message = error.toString());
+                            } finally {
+                              setDialogState(() => busy = false);
+                            }
+                          },
+                    child: const Text('Sign in'),
+                  )
+                else ...[
+                  FilledButton(
+                    onPressed: busy
+                        ? null
+                        : () async {
+                            setDialogState(() {
+                              busy = true;
+                              syncState.cancelable = true;
+                            });
+                            try {
+                              syncState.allowFullUpload = false;
+                              syncState.allowFullDownload = false;
+                              final result = await provider.syncCollection(
+                                auth!,
+                              );
+                              // FULL_SYNC does not say which destructive
+                              // direction the server permits. Only expose a
+                              // transfer action when Core names it explicitly.
+                              syncState.allowFullUpload =
+                                  result.required ==
+                                  sync_proto
+                                      .SyncCollectionResponse_ChangesRequired
+                                      .FULL_UPLOAD;
+                              syncState.allowFullDownload =
+                                  result.required ==
+                                  sync_proto
+                                      .SyncCollectionResponse_ChangesRequired
+                                      .FULL_DOWNLOAD;
+                              if (result.required ==
+                                      sync_proto
+                                          .SyncCollectionResponse_ChangesRequired
+                                          .NO_CHANGES ||
+                                  result.required ==
+                                      sync_proto
+                                          .SyncCollectionResponse_ChangesRequired
+                                          .NORMAL_SYNC) {
+                                _reload();
+                              }
+                              setDialogState(() {
+                                message =
+                                    result.required ==
+                                        sync_proto
+                                            .SyncCollectionResponse_ChangesRequired
+                                            .FULL_SYNC
+                                    ? 'Sync conflict needs a full upload or download choice, but the backend did not specify a safe direction. No collection data was replaced.'
+                                          '${result.serverMessage.isEmpty ? '' : '\n${result.serverMessage}'}'
+                                    : 'Sync response: ${result.required.name}'
+                                          '${result.serverMessage.isEmpty ? '' : '\n${result.serverMessage}'}';
+                              });
+                            } catch (error) {
+                              setDialogState(() => message = error.toString());
+                            } finally {
+                              setDialogState(() {
+                                busy = false;
+                                syncState.cancelable = false;
+                              });
+                            }
+                          },
+                    child: const Text('Sync collection'),
+                  ),
+                  TextButton(
+                    onPressed: busy || !syncState.allowFullDownload
+                        ? null
+                        : () => _confirmFullTransfer(
+                            provider,
+                            auth!,
+                            upload: false,
+                            setDialogState: setDialogState,
+                            setBusy: (value) => busy = value,
+                            setMessage: (value) => message = value,
+                            setCancelable: (value) =>
+                                syncState.cancelable = value,
+                            clearFullTransferChoices: () {
+                              syncState.allowFullUpload = false;
+                              syncState.allowFullDownload = false;
+                            },
+                          ),
+                    child: const Text('Full download'),
+                  ),
+                  FilledButton(
+                    onPressed: busy || !syncState.allowFullUpload
+                        ? null
+                        : () => _confirmFullTransfer(
+                            provider,
+                            auth!,
+                            upload: true,
+                            setDialogState: setDialogState,
+                            setBusy: (value) => busy = value,
+                            setMessage: (value) => message = value,
+                            setCancelable: (value) =>
+                                syncState.cancelable = value,
+                            clearFullTransferChoices: () {
+                              syncState.allowFullUpload = false;
+                              syncState.allowFullDownload = false;
+                            },
+                          ),
+                    child: const Text('Full upload'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    } finally {
+      username.dispose();
+      password.dispose();
+      auth = null;
+    }
+  }
+
+  Future<void> _confirmFullTransfer(
+    DeckPickerSyncAccountProvider provider,
+    sync_proto.SyncAuth auth, {
+    required bool upload,
+    required StateSetter setDialogState,
+    required ValueChanged<bool> setBusy,
+    required ValueChanged<String> setMessage,
+    required ValueChanged<bool> setCancelable,
+    required VoidCallback clearFullTransferChoices,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Confirm full transfer'),
+        content: Text(
+          upload
+              ? 'Upload this collection and replace the remote copy?'
+              : 'Download and replace this local collection?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setDialogState(() {
+      setBusy(true);
+      setCancelable(true);
+    });
+    try {
+      await provider.fullUploadOrDownload(auth, upload: upload);
+      _reload();
+      clearFullTransferChoices();
+      setDialogState(
+        () => setMessage(
+          upload ? 'Full upload completed.' : 'Full download completed.',
+        ),
+      );
+    } catch (error) {
+      setDialogState(() => setMessage(error.toString()));
+    } finally {
+      setDialogState(() {
+        setBusy(false);
+        setCancelable(false);
+      });
+    }
   }
 
   Future<void> _openCardInfo(BigInt cardId) async {
@@ -3893,6 +4188,12 @@ final class _CountBadge extends StatelessWidget {
       ),
     ),
   );
+}
+
+final class _SyncDialogState {
+  bool allowFullUpload = false;
+  bool allowFullDownload = false;
+  bool cancelable = false;
 }
 
 final class _AddAction extends StatelessWidget {

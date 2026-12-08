@@ -4,6 +4,7 @@
  */
 
 import 'package:anki_backend_protocol/anki/decks.pb.dart';
+import 'package:anki_backend_protocol/anki/sync.pb.dart' as sync_proto;
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
     show DeckConfig_Config_LeechAction;
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
@@ -41,6 +42,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:protobuf/protobuf.dart';
 
 import 'collection_runtime.dart';
+import 'core_collection_flows.dart';
 import 'collection_card_browser_controller.dart';
 import 'deck_description_editor.dart';
 import 'deck_options_editor.dart';
@@ -84,6 +86,7 @@ final class CollectionDeckPickerRepository
         DeckPickerExactStudyProvider,
         DeckPickerExportDeckProvider,
         DeckPickerImportProvider,
+        DeckPickerSyncAccountProvider,
         DeckPickerRenameProvider,
         DeckPickerCreateSubdeckProvider,
         DeckPickerDeleteProvider,
@@ -140,6 +143,40 @@ final class CollectionDeckPickerRepository
     }
     return handler(file, onProgress: onProgress);
   }
+
+  CoreCollectionFlows get _coreFlows => CoreCollectionFlows(collections);
+
+  @override
+  bool get canSync => _coreFlows.isAvailable;
+
+  @override
+  Future<sync_proto.SyncAuth> login({
+    required String username,
+    required String password,
+  }) => _coreFlows.login(username: username, password: password);
+
+  @override
+  Future<sync_proto.SyncStatusResponse> status(sync_proto.SyncAuth auth) =>
+      _coreFlows.status(auth);
+
+  @override
+  Future<void> abortSync() => _coreFlows.abortSync();
+
+  @override
+  Future<sync_proto.SyncCollectionResponse> syncCollection(
+    sync_proto.SyncAuth auth,
+  ) => _coreFlows.syncCollection(auth);
+
+  @override
+  Future<void> fullUploadOrDownload(
+    sync_proto.SyncAuth auth, {
+    required bool upload,
+    int? serverUsn,
+  }) => _coreFlows.fullUploadOrDownload(
+    auth,
+    upload: upload,
+    serverUsn: serverUsn,
+  );
 
   @override
   int get currentCollectionDay =>
@@ -256,8 +293,30 @@ final class CollectionDeckPickerRepository
 
   @override
   Future<List<DeckPickerDeck>> loadDecks() async {
+    if (collections.coreOwnsCollection) {
+      final tree = await _coreFlows.deckTree();
+      return tree.children.map((node) => _projectCore(node, '')).toList();
+    }
     final tree = await _storage.deckTreeForNow();
     return tree.children.map((node) => _project(node, '')).toList();
+  }
+
+  DeckPickerDeck _projectCore(DeckTreeNode node, String parentName) {
+    final name = parentName.isEmpty ? node.name : '$parentName::${node.name}';
+    final id = node.deckId;
+    return DeckPickerDeck(
+      id: id.toInt(),
+      exactId: id,
+      name: name,
+      newCount: node.newCount,
+      learningCount: node.learnCount,
+      reviewCount: node.reviewCount,
+      collapsed: node.collapsed,
+      filtered: node.filtered,
+      children: node.children
+          .map((child) => _projectCore(child, name))
+          .toList(growable: false),
+    );
   }
 
   DeckPickerDeck _project(DeckTreeNode node, String parentName) {

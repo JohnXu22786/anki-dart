@@ -549,6 +549,110 @@ void main() {
           .onPressed,
       isNull,
     );
+    await tester.tap(find.text('Full download'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(repository.fullTransferCalls, 1);
+    expect(repository.lastServerUsn, 23);
+  });
+
+  testWidgets('secure-store failure keeps the signed-in session in memory', (
+    tester,
+  ) async {
+    final repository = _SyncDeckRepository([
+      const DeckPickerDeck(id: 1, name: 'Default'),
+    ])..failAuthSave = true;
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('deck-picker-sync')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'user');
+    await tester.enterText(find.byType(TextField).at(1), 'password');
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+
+    expect(repository.loginCalls, 1);
+    expect(find.text('Sync collection'), findsOneWidget);
+    expect(
+      find.textContaining('this session will last until the app closes'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('sync displays live Core media progress before finishing', (
+    tester,
+  ) async {
+    final syncResult = Completer<sync_proto.SyncCollectionResponse>();
+    final repository =
+        _SyncDeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
+          ..pendingSync = syncResult.future
+          ..mediaStatuses = [
+            sync_proto.MediaSyncStatusResponse(
+              active: true,
+              progress: sync_proto.MediaSyncProgress(checked: '4', added: '2'),
+            ),
+            sync_proto.MediaSyncStatusResponse(
+              active: false,
+              progress: sync_proto.MediaSyncProgress(checked: '8', added: '2'),
+            ),
+          ];
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('deck-picker-sync')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'user');
+    await tester.enterText(find.byType(TextField).at(1), 'password');
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sync collection'));
+    await tester.pump();
+
+    expect(find.textContaining('Media: checked 4, added 2'), findsOneWidget);
+    syncResult.complete(
+      sync_proto.SyncCollectionResponse(
+        required: sync_proto.SyncCollectionResponse_ChangesRequired.NORMAL_SYNC,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Media: checked 8, added 2'), findsOneWidget);
+  });
+
+  testWidgets('sync cancellation aborts collection and media operations', (
+    tester,
+  ) async {
+    final syncResult = Completer<sync_proto.SyncCollectionResponse>();
+    final repository =
+        _SyncDeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
+          ..pendingSync = syncResult.future
+          ..mediaStatuses = [
+            sync_proto.MediaSyncStatusResponse(active: true),
+            sync_proto.MediaSyncStatusResponse(),
+          ];
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('deck-picker-sync')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'user');
+    await tester.enterText(find.byType(TextField).at(1), 'password');
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sync collection'));
+    await tester.pump();
+    await tester.tap(find.text('Cancel operation'));
+    await tester.pump();
+
+    expect(repository.abortSyncCalls, 1);
+    expect(repository.abortMediaSyncCalls, 1);
+    syncResult.complete(
+      sync_proto.SyncCollectionResponse(
+        required: sync_proto.SyncCollectionResponse_ChangesRequired.NO_CHANGES,
+      ),
+    );
+    await tester.pumpAndSettle();
   });
 
   testWidgets('Import picker cancellation is inert and success reloads decks', (
@@ -3030,12 +3134,25 @@ final class _BasicDeckRepository implements DeckPickerRepository {
 }
 
 final class _SyncDeckRepository extends _DeckRepository
-    implements DeckPickerSyncAccountProvider {
+    implements
+        DeckPickerSyncAccountProvider,
+        DeckPickerPersistedAuthProvider,
+        DeckPickerMediaSyncProvider {
   _SyncDeckRepository(super.decks);
 
   int loginCalls = 0;
   int syncCalls = 0;
   int fullTransferCalls = 0;
+  int? lastServerUsn;
+  bool failAuthSave = false;
+  sync_proto.SyncAuth? savedAuth;
+  Future<sync_proto.SyncCollectionResponse>? pendingSync;
+  List<sync_proto.MediaSyncStatusResponse> mediaStatuses = [
+    sync_proto.MediaSyncStatusResponse(),
+  ];
+  int mediaStatusCalls = 0;
+  int abortSyncCalls = 0;
+  int abortMediaSyncCalls = 0;
   sync_proto.SyncCollectionResponse_ChangesRequired changesRequired =
       sync_proto.SyncCollectionResponse_ChangesRequired.FULL_SYNC;
   String? lastUsername;
@@ -3065,13 +3182,31 @@ final class _SyncDeckRepository extends _DeckRepository
   @override
   Future<sync_proto.SyncCollectionResponse> syncCollection(
     sync_proto.SyncAuth auth,
-  ) async {
+  ) {
     syncCalls++;
-    return sync_proto.SyncCollectionResponse(required: changesRequired);
+    final pending = pendingSync;
+    if (pending != null) return pending;
+    return Future.value(
+      sync_proto.SyncCollectionResponse(
+        required: changesRequired,
+        serverMediaUsn: 23,
+      ),
+    );
   }
 
   @override
-  Future<void> abortSync() async {}
+  Future<void> abortSync() async => abortSyncCalls++;
+
+  @override
+  Future<sync_proto.MediaSyncStatusResponse> mediaSyncStatus() async {
+    final index = mediaStatusCalls++;
+    return mediaStatuses[index < mediaStatuses.length
+        ? index
+        : mediaStatuses.length - 1];
+  }
+
+  @override
+  Future<void> abortMediaSync() async => abortMediaSyncCalls++;
 
   @override
   Future<void> fullUploadOrDownload(
@@ -3080,7 +3215,20 @@ final class _SyncDeckRepository extends _DeckRepository
     int? serverUsn,
   }) async {
     fullTransferCalls++;
+    lastServerUsn = serverUsn;
   }
+
+  @override
+  Future<sync_proto.SyncAuth?> loadSavedAuth() async => savedAuth;
+
+  @override
+  Future<void> saveAuth(sync_proto.SyncAuth auth) async {
+    if (failAuthSave) throw StateError('secure storage unavailable');
+    savedAuth = auth;
+  }
+
+  @override
+  Future<void> clearSavedAuth() async => savedAuth = null;
 }
 
 class _DeckRepository

@@ -90,6 +90,14 @@ final class CollectionRuntime {
   /// The active profile's pinned Anki Core transport, when configured.
   CoreBackendTransport? get coreBackend => _coreBackend;
 
+  /// Returns the path used to open the active Core-owned collection.
+  Future<String> currentCoreCollectionLocation() async {
+    if (!coreOwnsCollection || _openProfile == null || _coreBackend == null) {
+      throw StateError('No active Core collection location.');
+    }
+    return _locationForProfile(_openProfile!);
+  }
+
   /// Runs an existing generated protobuf backend method on the active Core
   /// collection, preserving request and response bytes without ID conversion.
   Future<Uint8List> runCoreServiceMethod(

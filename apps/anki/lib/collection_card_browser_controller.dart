@@ -2022,7 +2022,10 @@ final class CollectionCardBrowserController
           ..qFormat = template.question
           ..aFormat = template.answer;
       }
-      await _storage.updateNotetypeTemplateFormats(updated);
+      await _storage.updateNotetypeTemplateFormats(
+        expected: original,
+        edited: updated,
+      );
       final savedTypes = await _storage.getNotetypesByIds([
         models.NotetypeId(edited.notetypeId),
       ]);

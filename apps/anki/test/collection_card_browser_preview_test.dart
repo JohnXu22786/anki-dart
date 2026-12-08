@@ -5,6 +5,7 @@
 
 import 'dart:async';
 import 'dart:io' as io;
+import 'dart:typed_data';
 
 import 'package:anki_app/app_collection_callbacks.dart';
 import 'package:anki_app/collection_card_browser_controller.dart';
@@ -12,6 +13,8 @@ import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/card_browser_screen.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_backend_models/anki_backend_models.dart' as models;
+import 'package:anki_backend_protocol/anki/notetypes.pb.dart'
+    as notetypes_proto;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_dart/anki_dart.dart';
 import 'package:fixnum/fixnum.dart';
@@ -187,6 +190,51 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
       expect(
         afterRollback.templates.first.question,
         saved.templates.first.question,
+      );
+
+      final expectedBeforeConcurrentEdit = (await storage.getNotetypesByIds([
+        basicNotetype.id,
+      ])).single;
+      final concurrentConfig = notetypes_proto.Notetype_Config.fromBuffer(
+        expectedBeforeConcurrentEdit.config.writeToBuffer(),
+      )..css = 'concurrent css';
+      final concurrentTemplate = expectedBeforeConcurrentEdit.templates.first;
+      final concurrentTemplateConfig =
+          notetypes_proto.Notetype_Template_Config.fromBuffer(
+            concurrentTemplate.config.writeToBuffer(),
+          )..qFormat = 'concurrent question';
+      database.execute('UPDATE notetypes SET config = ? WHERE id = ?', [
+        Uint8List.fromList(concurrentConfig.writeToBuffer()),
+        basicNotetype.id.value.toInt(),
+      ]);
+      database.execute(
+        'UPDATE templates SET config = ? WHERE ntid = ? AND ord = ?',
+        [
+          Uint8List.fromList(concurrentTemplateConfig.writeToBuffer()),
+          basicNotetype.id.value.toInt(),
+          concurrentTemplate.ord,
+        ],
+      );
+      final staleUpdate = models.Notetype.fromProto(
+        notetypes_proto.Notetype.fromBuffer(
+          expectedBeforeConcurrentEdit.toProto().writeToBuffer(),
+        ),
+      )..config.css = 'stale css';
+      staleUpdate.templates.first.config.qFormat = 'stale question';
+      await expectLater(
+        storage.updateNotetypeTemplateFormats(
+          expected: expectedBeforeConcurrentEdit,
+          edited: staleUpdate,
+        ),
+        throwsA(isA<StateError>()),
+      );
+      final preservedConcurrent = (await storage.getNotetypesByIds([
+        basicNotetype.id,
+      ])).single;
+      expect(preservedConcurrent.config.css, 'concurrent css');
+      expect(
+        preservedConcurrent.templates.first.config.qFormat,
+        'concurrent question',
       );
 
       database.execute('UPDATE notetypes SET name = ? WHERE id = ?', [

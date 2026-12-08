@@ -11982,7 +11982,10 @@ WHERE queue IN (-2, -3)
   /// adding, removing, or reordering templates is a Core operation. The
   /// transaction captures SQLite row changes for undo/redo and confirms the
   /// stored values after the commit is flushed.
-  Future<bool> updateNotetypeTemplateFormats(Notetype edited) async {
+  Future<bool> updateNotetypeTemplateFormats({
+    required Notetype expected,
+    required Notetype edited,
+  }) async {
     late Notetype current;
     void validateAgainstCurrent(Notetype candidate) {
       if (candidate.id.value != edited.id.value ||
@@ -12034,6 +12037,14 @@ WHERE queue IN (-2, -3)
     }
 
     current = await loadCurrent();
+    if (!_sameBytes(
+      current.toProto().writeToBuffer(),
+      expected.toProto().writeToBuffer(),
+    )) {
+      throw StateError(
+        'The note type changed before template formats were saved.',
+      );
+    }
     validateAgainstCurrent(current);
     final css = edited.config.css;
     final templateFormats = [
@@ -12060,6 +12071,14 @@ WHERE queue IN (-2, -3)
       operation: CollectionUndoOperation.custom,
       prepare: () async {
         current = await loadCurrent();
+        if (!_sameBytes(
+          current.toProto().writeToBuffer(),
+          expected.toProto().writeToBuffer(),
+        )) {
+          throw StateError(
+            'The note type changed before template formats were saved.',
+          );
+        }
         validateAgainstCurrent(current);
         return true;
       },

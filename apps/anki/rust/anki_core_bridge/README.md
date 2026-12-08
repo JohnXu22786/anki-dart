@@ -27,14 +27,23 @@ cargo test --manifest-path rust/anki_core_bridge/Cargo.toml
 cargo build --release --manifest-path rust/anki_core_bridge/Cargo.toml
 ```
 
-The build requires Rust, Cargo, and `protoc` on `PATH`. The Linux Flutter build
-builds the host library and installs it in the app bundle's `lib/` directory;
-the Dart adapter loads that bundled library. The Linux CI job builds the app
-bundle, while the separate host-crate test exercises FFI integration. Android,
-iOS, macOS, and Windows still need cross-target builds and platform packaging;
-the adapter's platform library names do not establish support. Android and Linux use
-`libanki_core_bridge.so`, macOS uses `libanki_core_bridge.dylib`, Windows uses
-`anki_core_bridge.dll`, and iOS expects process symbols.
+The Linux and Windows Flutter builds compile the host library and install it
+with the app bundle. macOS builds the host library and copies it into
+`Contents/Frameworks`; Android uses `cargo-ndk` to build and package the Rust
+library for arm64-v8a, armeabi-v7a, and x86_64. iOS builds a target-specific
+static library and force-links its exported C ABI symbols into the Runner
+process. The Dart adapter loads the bundled library on each target. These
+desktop and mobile runner builds require Rust/Cargo and `protoc`; Android also
+requires `cargo-ndk` and the Android NDK. iOS requires the corresponding Rust
+Apple target installed. CI verifies the packaged Android library by loading it
+in an emulator, runs the real FFI integration test against the macOS and Windows
+bundles, and checks that the iOS app binary exports the bridge ABI.
+
+Android and Linux use `libanki_core_bridge.so`, macOS uses
+`libanki_core_bridge.dylib`, Windows uses `anki_core_bridge.dll`, and iOS
+resolves the statically linked exports through process symbols. The Dart Core
+collection runtime is enabled on all these native targets. Web remains
+unsupported.
 
 The current bridge exposes only the service methods on Core's `Backend` type;
 `CollectionService` operations such as `Undo` are not exposed by that API. App

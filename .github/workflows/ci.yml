@@ -97,6 +97,7 @@ jobs:
       - uses: arduino/setup-protoc@v3
         with:
           version: 29.3
+          repo-token: ${{ github.token }}
       - name: Validate pinned Core bridge source hashes
         run: sha256sum --check apps/anki/rust/anki_core_bridge/SOURCE.sha256
       - name: Resolve Flutter app dependencies
@@ -138,9 +139,35 @@ jobs:
         with:
           flutter-version: 3.47.9
           channel: stable
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Android Rust targets and cargo-ndk
+        run: |
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+          cargo install cargo-ndk --locked
+      - uses: arduino/setup-protoc@v3
+        with:
+          version: 29.3
+          repo-token: ${{ github.token }}
       - name: Build Android APK
         working-directory: apps/anki
         run: flutter build apk --debug
+      - name: Verify Core bridge is packaged for each Android ABI
+        working-directory: apps/anki
+        run: |
+          unzip -Z1 build/app/outputs/flutter-apk/app-debug.apk | grep -Fx 'lib/arm64-v8a/libanki_core_bridge.so'
+          unzip -Z1 build/app/outputs/flutter-apk/app-debug.apk | grep -Fx 'lib/armeabi-v7a/libanki_core_bridge.so'
+          unzip -Z1 build/app/outputs/flutter-apk/app-debug.apk | grep -Fx 'lib/x86_64/libanki_core_bridge.so'
+      - name: Load packaged Core bridge in Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: yes
+        with:
+          api-level: 35
+          arch: x86_64
+          disable-animations: false
+          script: |
+            timeout 180 sh -c 'until adb shell service check package | grep -Fx "Service package: found"; do sleep 5; done'
+            cd apps/anki/android && ./gradlew connectedDebugAndroidTest
 
   flutter-linux:
     name: Flutter Linux desktop build
@@ -155,6 +182,7 @@ jobs:
       - uses: arduino/setup-protoc@v3
         with:
           version: 29.3
+          repo-token: ${{ github.token }}
       - name: Validate pinned Core bridge source hashes
         run: sha256sum --check apps/anki/rust/anki_core_bridge/SOURCE.sha256
       - name: Install Linux desktop dependencies
@@ -162,6 +190,11 @@ jobs:
       - name: Build Linux desktop
         working-directory: apps/anki
         run: flutter build linux --debug
+      - name: Verify and execute bundled Core bridge
+        working-directory: apps/anki
+        run: |
+          test -f build/linux/x64/debug/bundle/lib/libanki_core_bridge.so
+          ANKI_CORE_BRIDGE_LIBRARY="$PWD/build/linux/x64/debug/bundle/lib/libanki_core_bridge.so" flutter test test/core_backend_integration_test.dart
 
   flutter-windows:
     name: Flutter Windows desktop build
@@ -172,9 +205,24 @@ jobs:
         with:
           flutter-version: 3.47.9
           channel: stable
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: arduino/setup-protoc@v3
+        with:
+          version: 29.3
+          repo-token: ${{ github.token }}
       - name: Build Windows desktop
         working-directory: apps/anki
         run: flutter build windows --debug
+      - name: Verify and execute packaged Core bridge
+        working-directory: apps/anki
+        shell: pwsh
+        run: |
+          $bridge = Get-ChildItem build/windows -Recurse -Filter anki_core_bridge.dll |
+            Where-Object { $_.FullName -match '\\runner\\(Debug|Profile|Release)\\anki_core_bridge\.dll$' } |
+            Select-Object -First 1
+          if (-not $bridge) { throw 'Windows bundle did not contain anki_core_bridge.dll' }
+          $env:ANKI_CORE_BRIDGE_LIBRARY = $bridge.FullName
+          flutter test test/core_backend_integration_test.dart
 
   flutter-macos:
     name: Flutter macOS desktop build
@@ -185,9 +233,20 @@ jobs:
         with:
           flutter-version: 3.47.9
           channel: stable
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: arduino/setup-protoc@v3
+        with:
+          version: 29.3
+          repo-token: ${{ github.token }}
       - name: Build macOS desktop
         working-directory: apps/anki
         run: flutter build macos --debug
+      - name: Verify and execute bundled Core bridge
+        working-directory: apps/anki
+        run: |
+          bridge=$(find build/macos -path '*/Contents/Frameworks/libanki_core_bridge.dylib' -print -quit)
+          test -n "$bridge"
+          ANKI_CORE_BRIDGE_LIBRARY="$PWD/$bridge" flutter test test/core_backend_integration_test.dart
 
   flutter-ios:
     name: Flutter iOS build
@@ -198,9 +257,20 @@ jobs:
         with:
           flutter-version: 3.47.9
           channel: stable
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install iOS Rust targets
+        run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
+      - uses: arduino/setup-protoc@v3
+        with:
+          version: 29.3
+          repo-token: ${{ github.token }}
       - name: Build iOS without code signing
         working-directory: apps/anki
         run: flutter build ios --no-codesign
+      - name: Verify Core bridge symbols are linked into the iOS app
+        working-directory: apps/anki
+        run: |
+          nm -gU build/ios/iphoneos/Runner.app/Runner | grep -F '_anki_core_backend_create'
 
   anki-backend-models:
     name: AGPL Anki card and note models

@@ -26,7 +26,11 @@ Future<CollectionRuntime> createPlatformCollectionRuntime() async {
     collectionProfileKey(profileId),
     'collection.anki2',
   );
-  if (!Platform.isLinux) {
+  if (!Platform.isLinux &&
+      !Platform.isAndroid &&
+      !Platform.isIOS &&
+      !Platform.isMacOS &&
+      !Platform.isWindows) {
     return CollectionRuntime(
       locationForProfile: locationForProfile,
       createDriverForProfile: (profileId) async {

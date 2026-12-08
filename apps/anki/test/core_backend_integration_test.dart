@@ -8,13 +8,16 @@ import 'dart:io';
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:anki_app/core_collection_services.dart';
 import 'package:anki_app/core_backend_transport_native.dart';
 import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_backend_protocol/anki/backend.pb.dart';
 import 'package:anki_backend_protocol/anki/collection.pb.dart'
     show Progress, Progress_Value;
 import 'package:anki_backend_protocol/anki/generic.pb.dart' show Empty;
+import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes;
 import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -304,6 +307,46 @@ void main() {
       } finally {
         await first.close();
         await second.close();
+        await root.delete(recursive: true);
+      }
+    },
+  );
+  test(
+    'Core note service IDs dispatch reads and writes through pinned Core',
+    () async {
+      final root = await Directory.systemTemp.createTemp('anki-core-notes-');
+      final media = Directory('${root.path}/media');
+      await media.create();
+      final backend = await NativeCoreBackendTransport.open(
+        initRequest: BackendInit().writeToBuffer(),
+      );
+      try {
+        await backend.openCollection(
+          collectionPath: '${root.path}/collection.anki2',
+          mediaFolderPath: media.path,
+          mediaDbPath: '${root.path}/media.db',
+        );
+        final services = CoreCollectionServices(
+          (serviceId, methodId, request) =>
+              backend.runServiceMethod(serviceId, methodId, request),
+        );
+        final defaults = await services.defaultsForAdding();
+        final note = await services.newNote(defaults.notetypeId);
+        expect(note.fields, isNotEmpty);
+        note.fields[0] = 'backend service ID smoke test';
+        final added = await services.addNote(
+          notes.AddNoteRequest(note: note, deckId: defaults.deckId),
+        );
+        expect(added.noteId, isNot(Int64.ZERO));
+
+        final loaded = await services.getNote(added.noteId);
+        expect(loaded.fields.first, 'backend service ID smoke test');
+        loaded.fields[0] = 'updated through BackendNotesService';
+        await services.updateNote(loaded);
+        final updated = await services.getNote(added.noteId);
+        expect(updated.fields.first, 'updated through BackendNotesService');
+      } finally {
+        await backend.close();
         await root.delete(recursive: true);
       }
     },

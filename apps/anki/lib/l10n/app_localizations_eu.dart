@@ -2193,6 +2193,24 @@ class AppLocalizationsEu extends AppLocalizations {
   String get noteEditorSaved => 'Saved';
 
   @override
+  String get noteEditorManageTypes => 'Manage note types';
+
+  @override
+  String get noteEditorAddBasicType => 'Add Basic note type';
+
+  @override
+  String get noteEditorAddClozeType => 'Add Cloze note type';
+
+  @override
+  String get noteEditorAddImageOcclusionType => 'Add Image Occlusion note type';
+
+  @override
+  String get noteEditorRemoveCurrentType => 'Remove current note type';
+
+  @override
+  String get noteEditorRestoreCurrentType => 'Restore current note type';
+
+  @override
   String get noteEditorTags => 'Etiketak';
 
   @override

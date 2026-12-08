@@ -4026,6 +4026,42 @@ abstract class AppLocalizations {
   /// **'Saved'**
   String get noteEditorSaved;
 
+  /// No description provided for @noteEditorManageTypes.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage note types'**
+  String get noteEditorManageTypes;
+
+  /// No description provided for @noteEditorAddBasicType.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Basic note type'**
+  String get noteEditorAddBasicType;
+
+  /// No description provided for @noteEditorAddClozeType.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Cloze note type'**
+  String get noteEditorAddClozeType;
+
+  /// No description provided for @noteEditorAddImageOcclusionType.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Image Occlusion note type'**
+  String get noteEditorAddImageOcclusionType;
+
+  /// No description provided for @noteEditorRemoveCurrentType.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove current note type'**
+  String get noteEditorRemoveCurrentType;
+
+  /// No description provided for @noteEditorRestoreCurrentType.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore current note type'**
+  String get noteEditorRestoreCurrentType;
+
   /// No description provided for @noteEditorTags.
   ///
   /// In en, this message translates to:

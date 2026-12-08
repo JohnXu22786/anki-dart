@@ -92,6 +92,10 @@ abstract interface class CardBrowserBulkFlagController {
   );
 }
 
+abstract interface class CardBrowserBulkActionAvailability {
+  bool get canPerformBulkActions;
+}
+
 /// Backend and navigation boundary for the cross-platform Card Browser.
 ///
 /// Implementations execute query/search, collection IO, sort persistence,
@@ -130,6 +134,10 @@ abstract interface class CardBrowserNewNoteEditorController
 /// Read-only Card Info capability for a selected card in the active collection.
 abstract interface class CardBrowserCardInfoController {
   Future<CardInfoData?> loadCardInfo(BigInt cardId);
+}
+
+abstract interface class CardBrowserCardInfoAvailability {
+  bool get canLoadCardInfo;
 }
 
 /// Note-update-only collection undo exposed on source-matched browser surfaces.
@@ -1354,9 +1362,27 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     }
   }
 
+  bool get _canPreview {
+    final controller = widget.controller;
+    if (controller is CardBrowserPreviewAvailability) {
+      return (controller as CardBrowserPreviewAvailability).canPreview;
+    }
+    if (controller is CardBrowserPreviewController) return true;
+    // Older controllers expose preview(rowId) on the base interface. Keep
+    // that action selection-gated, while route-based preview can open with no
+    // selected rows.
+    return _selectedRows.isNotEmpty;
+  }
+
+  bool get _canPerformBulkActions {
+    final controller = widget.controller;
+    return controller is! CardBrowserBulkActionAvailability ||
+        (controller as CardBrowserBulkActionAvailability).canPerformBulkActions;
+  }
+
   Future<void> _previewSelected() async {
     final controller = widget.controller;
-    if (controller is CardBrowserPreviewController) {
+    if (controller is CardBrowserPreviewController && _canPreview) {
       final selectedRows = List<BrowserRowId>.unmodifiable(_selectedRows);
       final previewActions = controller is CardBrowserPreviewActions
           ? controller as CardBrowserPreviewActions
@@ -2038,9 +2064,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
               },
               onSelected: (sortType) => _runAction(() => _sort(sortType)),
             ),
-          if (_snapshot?.rows.isNotEmpty == true &&
-              (widget.controller is CardBrowserPreviewController ||
-                  _selectedRows.isNotEmpty))
+          if (_snapshot?.rows.isNotEmpty == true && _canPreview)
             IconButton(
               key: const ValueKey('browser-preview'),
               tooltip: s.browserPreview,
@@ -2053,7 +2077,10 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
           if (_selectedRows.isNotEmpty) ...[
             if (_selectedRows.length == 1 &&
                 _snapshot?.mode == BrowserColumnMode.cards &&
-                widget.controller is CardBrowserCardInfoController)
+                widget.controller is CardBrowserCardInfoController &&
+                (widget.controller is! CardBrowserCardInfoAvailability ||
+                    (widget.controller as CardBrowserCardInfoAvailability)
+                        .canLoadCardInfo))
               IconButton(
                 key: const ValueKey('browser-card-info'),
                 tooltip: s.cardInfoTitle,
@@ -2066,52 +2093,56 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
               onPressed: _editSelected,
               icon: Icon(Icons.edit_outlined, semanticLabel: s.browserEdit),
             ),
-            PopupMenuButton<_BrowserBulkMenuAction>(
-              tooltip: s.browserBulkActions,
-              icon: Icon(Icons.more_vert, semanticLabel: s.browserBulkActions),
-              itemBuilder: (context) => [
-                PopupMenuItem(
-                  key: const ValueKey('browser-bulk-suspend'),
-                  value: _BrowserBulkMenuAction.suspend,
-                  child: Text(s.browserSuspend),
+            if (_canPerformBulkActions)
+              PopupMenuButton<_BrowserBulkMenuAction>(
+                tooltip: s.browserBulkActions,
+                icon: Icon(
+                  Icons.more_vert,
+                  semanticLabel: s.browserBulkActions,
                 ),
-                PopupMenuItem(
-                  key: const ValueKey('browser-bulk-bury'),
-                  value: _BrowserBulkMenuAction.bury,
-                  child: Text(s.browserBury),
-                ),
-                PopupMenuItem(
-                  key: const ValueKey('browser-bulk-delete'),
-                  value: _BrowserBulkMenuAction.delete,
-                  child: Text(s.browserDelete),
-                ),
-                if (widget.controller is CardBrowserBulkMarkController)
+                itemBuilder: (context) => [
                   PopupMenuItem(
-                    key: const ValueKey('browser-bulk-mark'),
-                    value: _BrowserBulkMenuAction.mark,
-                    child: Text(s.browserPreviewMark),
+                    key: const ValueKey('browser-bulk-suspend'),
+                    value: _BrowserBulkMenuAction.suspend,
+                    child: Text(s.browserSuspend),
                   ),
-                if (widget.controller is CardBrowserBulkFlagController)
                   PopupMenuItem(
-                    key: const ValueKey('browser-bulk-flag'),
-                    value: _BrowserBulkMenuAction.setFlag,
-                    child: Text(s.browserPreviewFlag),
+                    key: const ValueKey('browser-bulk-bury'),
+                    value: _BrowserBulkMenuAction.bury,
+                    child: Text(s.browserBury),
                   ),
-              ],
-              onSelected: (action) => switch (action) {
-                _BrowserBulkMenuAction.mark => _runBulkMarkAction(),
-                _BrowserBulkMenuAction.setFlag => _chooseBulkFlag(),
-                _BrowserBulkMenuAction.suspend => _runBulkAction(
-                  CardBrowserBulkAction.suspend,
-                ),
-                _BrowserBulkMenuAction.bury => _runBulkAction(
-                  CardBrowserBulkAction.bury,
-                ),
-                _BrowserBulkMenuAction.delete => _runBulkAction(
-                  CardBrowserBulkAction.delete,
-                ),
-              },
-            ),
+                  PopupMenuItem(
+                    key: const ValueKey('browser-bulk-delete'),
+                    value: _BrowserBulkMenuAction.delete,
+                    child: Text(s.browserDelete),
+                  ),
+                  if (widget.controller is CardBrowserBulkMarkController)
+                    PopupMenuItem(
+                      key: const ValueKey('browser-bulk-mark'),
+                      value: _BrowserBulkMenuAction.mark,
+                      child: Text(s.browserPreviewMark),
+                    ),
+                  if (widget.controller is CardBrowserBulkFlagController)
+                    PopupMenuItem(
+                      key: const ValueKey('browser-bulk-flag'),
+                      value: _BrowserBulkMenuAction.setFlag,
+                      child: Text(s.browserPreviewFlag),
+                    ),
+                ],
+                onSelected: (action) => switch (action) {
+                  _BrowserBulkMenuAction.mark => _runBulkMarkAction(),
+                  _BrowserBulkMenuAction.setFlag => _chooseBulkFlag(),
+                  _BrowserBulkMenuAction.suspend => _runBulkAction(
+                    CardBrowserBulkAction.suspend,
+                  ),
+                  _BrowserBulkMenuAction.bury => _runBulkAction(
+                    CardBrowserBulkAction.bury,
+                  ),
+                  _BrowserBulkMenuAction.delete => _runBulkAction(
+                    CardBrowserBulkAction.delete,
+                  ),
+                },
+              ),
           ],
         ],
       ),

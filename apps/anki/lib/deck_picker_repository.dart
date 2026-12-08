@@ -202,8 +202,18 @@ final class CollectionDeckPickerRepository
   Future<NewNoteEditorPort> selectDeckAndCreateNewNotePort(
     DeckPickerDeck deck,
   ) async {
-    final storage = _storage;
     final id = deck.exactId ?? Int64(deck.id);
+    if (collections.coreOwnsCollection) {
+      final tree = await _coreFlows.deckTree();
+      if (!_containsCoreDeck(tree, id)) {
+        throw StateError('deck not found: $id');
+      }
+      return CollectionCardBrowserController(
+        collections,
+        selectedNewNoteDeckId: () => id,
+      );
+    }
+    final storage = _storage;
     if (storage.decks.getDeck(id) == null) {
       throw StateError('deck not found: $id');
     }
@@ -214,13 +224,30 @@ final class CollectionDeckPickerRepository
     );
   }
 
+  bool _containsCoreDeck(DeckTreeNode root, Int64 id) =>
+      root.deckId == id ||
+      root.children.any((child) => _containsCoreDeck(child, id));
+
   @override
-  Future<NewNoteEditorPort> createNewNotePortForCurrentDeck() =>
-      Future.value(CollectionCardBrowserController(collections));
+  Future<NewNoteEditorPort> createNewNotePortForCurrentDeck({
+    Int64? selectedDeckId,
+  }) => Future.value(
+    CollectionCardBrowserController(
+      collections,
+      selectedNewNoteDeckId: () => selectedDeckId ?? Int64.ZERO,
+    ),
+  );
 
   @override
   Future<void> selectDeckForBrowse(DeckPickerDeck deck) async {
     final id = deck.exactId ?? Int64(deck.id);
+    if (collections.coreOwnsCollection) {
+      final tree = await _coreFlows.deckTree();
+      if (!_containsCoreDeck(tree, id)) {
+        throw StateError('deck not found: $id');
+      }
+      return;
+    }
     if (_storage.decks.getDeck(id) == null) {
       throw StateError('deck not found: $id');
     }

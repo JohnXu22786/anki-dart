@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/core_collection_flows.dart';
 import 'package:anki_app/deck_picker_repository.dart';
+import 'package:anki_app/deck_picker_screen.dart' show DeckPickerDeck;
 import 'package:anki_app/core_backend_transport.dart';
 import 'package:anki_app/import_file.dart';
 import 'package:anki_backend_protocol/anki/generic.pb.dart' show Empty;
@@ -251,6 +252,24 @@ void main() {
       );
     },
   );
+
+  test('opens the note editor for a selected Core-owned deck', () async {
+    final transport = _Transport();
+    final runtime = _runtime(transport);
+    await runtime.openCore(const ProfileId('active'));
+    final repository = CollectionDeckPickerRepository(runtime);
+    final deck = DeckPickerDeck(id: 42, exactId: Int64(42), name: 'After sync');
+
+    await repository.selectDeckForBrowse(deck);
+
+    final port = await repository.selectDeckAndCreateNewNotePort(deck);
+
+    expect(port, isNotNull);
+    expect(transport.calls.map((call) => (call.$1, call.$2)), [
+      (CoreServiceMethod.backendDecksService, CoreServiceMethod.deckTree),
+      (CoreServiceMethod.backendDecksService, CoreServiceMethod.deckTree),
+    ]);
+  });
 
   test(
     'pins backend service and delegated method indexes to the Core descriptor',

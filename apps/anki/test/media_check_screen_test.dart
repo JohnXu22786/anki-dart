@@ -134,23 +134,32 @@ void main() {
   testWidgets('keeps localized Core missing-media tags whitespace-free', (
     tester,
   ) async {
-    final provider = _Provider(
-      () async => const MediaCheckResponse(
-        missing: [],
-        unused: [],
-        missingMediaNotes: [8],
-        haveTrash: false,
-        report: '',
-      ),
-    );
-    await tester.pumpWidget(_app(provider, locale: const Locale('uk')));
-    await tester.pumpAndSettle();
+    const tags = {
+      'fa': 'رسانه-از-دست-رفته',
+      'he': 'מדיה-חסרה',
+      'ko': '찾을-수-없는-미디어',
+      'ug': 'يوقالغان-ۋاسىتە',
+      'uk': 'без-медіа',
+    };
+    for (final entry in tags.entries) {
+      final provider = _Provider(
+        () async => const MediaCheckResponse(
+          missing: [],
+          unused: [],
+          missingMediaNotes: [8],
+          haveTrash: false,
+          report: '',
+        ),
+      );
+      await tester.pumpWidget(_app(provider, locale: Locale(entry.key)));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Tag notes with missing media'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Tag notes with missing media'));
+      await tester.pumpAndSettle();
 
-    expect(provider.taggedTag, 'без-медіа');
-    expect(provider.taggedTag!.contains(RegExp(r'\s')), isFalse);
+      expect(provider.taggedTag, entry.value, reason: entry.key);
+      expect(provider.taggedTag!.contains(RegExp(r'\s')), isFalse);
+    }
   });
 
   testWidgets('reports unsupported collection services explicitly', (

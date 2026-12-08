@@ -42,5 +42,5 @@
   "createShortcut": "تېزلەتمە قۇر",
   "deckShortcutUnsupported": "باش ئېكرانىڭىز AnkiDroid نىڭ تېزلەتمە قوشۇشىغا يول قويمايدۇ",
   "deckShortcutRequestFailed": "تېزلەتمە قوشۇش خاتالىقى: {error}",
-  "mediaCheckMissingTag": "يوقالغان ۋاسىتە"
+  "mediaCheckMissingTag": "يوقالغان-ۋاسىتە"
 }

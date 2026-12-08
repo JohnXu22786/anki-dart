@@ -347,7 +347,8 @@ no upstream implementation code was copied.
 
 The Media Check missing-media tag values in app ARBs are copied from the
 pinned Anki Core localization catalog at commit
-`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. The Ukrainian value replaces source whitespace with a hyphen to meet Core's
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. Values containing whitespace in the Core translations for Farsi, Hebrew,
+Korean, Uyghur and Ukrainian replace spaces with hyphens to meet Core's
 explicit no-whitespace tag requirement. Exact SHA-256 values for the Core
 English template and imported locale resources are listed in
 `ANKI_CORE_SOURCE.sha256`. No Core implementation code was copied.

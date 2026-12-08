@@ -463,6 +463,16 @@ final class _StartupShellState extends State<StartupShell>
     _androidHomeWidgetHost.setOnLaunch((launch) {
       unawaited(_handleHomeWidgetLaunch(launch));
     });
+    _androidHomeWidgetHost.setRefreshHandler(() async {
+      if (!widget.services.collectionRuntimeConfigured ||
+          !widget.services.collections.isInitialized) {
+        return const {'status': 'refresh-needed', 'reason': 'core-not-open'};
+      }
+      return loadAndroidHomeWidgetSnapshot(
+        widget.services,
+        collectionAlreadyOpen: true,
+      );
+    });
     widget.services.reminderTaps.setOnReminderTap(_onReminderTap);
     widget.services.deckShortcuts.setOnReviewDeckLaunch(
       _onShortcutReviewLaunch,
@@ -492,6 +502,7 @@ final class _StartupShellState extends State<StartupShell>
     _lifecycleDisposed = true;
     WidgetsBinding.instance.removeObserver(this);
     _androidHomeWidgetHost.setOnLaunch(null);
+    _androidHomeWidgetHost.setRefreshHandler(null);
     widget.services.reminderTaps.setOnReminderTap(null);
     widget.services.deckShortcuts.setOnReviewDeckLaunch(null);
     super.dispose();

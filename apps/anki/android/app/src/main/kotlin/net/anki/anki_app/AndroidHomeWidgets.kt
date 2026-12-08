@@ -21,6 +21,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.RemoteViews
 import android.widget.TextView
+import android.widget.Toast
 import org.json.JSONObject
 import java.time.Duration
 import java.time.Instant
@@ -72,6 +73,10 @@ abstract class AnkiHomeWidgetProvider(
     private val layoutId: Int,
     private val textViewId: Int,
 ) : AppWidgetProvider() {
+    override fun onEnabled(context: Context) {
+        HomeWidgetRefreshReceiver.request(context, "widget-enabled")
+    }
+
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         prefs.edit().apply {
@@ -81,6 +86,7 @@ abstract class AnkiHomeWidgetProvider(
                 remove("deck_picker_selected_$id")
             }
         }.commit()
+        if (!hasInstalledHomeWidgets(context)) HomeWidgetDayRollover.cancel(context)
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -281,15 +287,12 @@ abstract class AnkiHomeWidgetProvider(
             return matches
         }
 
-        private fun isSnapshotFresh(snapshot: JSONObject): Boolean = runCatching {
-            val updatedAt = Instant.parse(snapshot.getString("updatedAt"))
-            val now = Instant.now()
-            val age = Duration.between(updatedAt, now)
-            val nextDayAt = snapshot.optLong("nextDayAt", 0L)
-            val dayHasRolledOver = nextDayAt > 0 &&
-                now.epochSecond >= nextDayAt && updatedAt.epochSecond < nextDayAt
-            !dayHasRolledOver && !age.isNegative && age <= Duration.ofMinutes(30)
-        }.getOrDefault(false)
+        private fun isSnapshotFresh(snapshot: JSONObject): Boolean =
+            isHomeWidgetSnapshotFresh(
+                snapshot.optString("snapshotAt"),
+                snapshot.optLong("nextDayAt", 0L),
+                Instant.now(),
+            )
 
         fun storedPreferences(context: Context) =
             context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
@@ -340,15 +343,16 @@ class AnkiHomeWidgetBootReceiver : BroadcastReceiver() {
             if (intent.action == Intent.ACTION_TIME_CHANGED ||
                 intent.action == Intent.ACTION_TIMEZONE_CHANGED
             ) {
+                HomeWidgetDayRollover.cancel(context)
                 context.getSharedPreferences("anki_home_widgets", Context.MODE_PRIVATE)
                     .edit().remove("snapshot").commit()
             }
             if (intent.action == Intent.ACTION_BOOT_COMPLETED ||
                 intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
-            ) HomeWidgetDayRollover.scheduleFromSnapshot(context)
-            AddNoteWidgetProvider.updateAll(context)
-            DeckPickerWidgetProvider.updateAll(context)
-            CardAnalysisWidgetProvider.updateAll(context)
+            ) {
+                HomeWidgetDayRollover.cancel(context)
+            }
+            HomeWidgetRefreshReceiver.request(context, intent.action ?: "system-change")
         }
     }
 }
@@ -356,31 +360,108 @@ class AnkiHomeWidgetBootReceiver : BroadcastReceiver() {
 internal object HomeWidgetDayRollover {
     private const val ACTION = "net.anki.anki_app.HOME_WIDGET_DAY_ROLLOVER"
 
-    fun scheduleFromSnapshot(context: Context) {
-        val snapshot = AnkiHomeWidgetProvider.snapshotForConfig(context) ?: return
+    fun scheduleFromSnapshot(context: Context): Boolean {
+        if (!hasInstalledHomeWidgets(context)) {
+            cancel(context)
+            return false
+        }
+        val snapshot = AnkiHomeWidgetProvider.snapshotForConfig(context) ?: return false
         val nextDayAt = snapshot.optLong("nextDayAt", 0L)
-        if (nextDayAt <= System.currentTimeMillis() / 1000L) return
+        val alarmAtMillis = nextHomeWidgetRolloverAtMillis(
+            nextDayAt,
+            System.currentTimeMillis(),
+        ) ?: return false
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val pending = PendingIntent.getBroadcast(
             context,
             71,
-            Intent(context, DayRolloverReceiver::class.java).setAction(ACTION),
+            Intent(context, HomeWidgetRefreshReceiver::class.java).setAction(ACTION),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextDayAt * 1000L, pending)
+        alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, alarmAtMillis, pending)
+        return true
+    }
+
+    fun scheduleRetry(context: Context) {
+        if (!hasInstalledHomeWidgets(context)) {
+            cancel(context)
+            return
+        }
+        val pending = PendingIntent.getBroadcast(
+            context,
+            71,
+            Intent(context, HomeWidgetRefreshReceiver::class.java)
+                .setAction(ACTION)
+                .putExtra(HomeWidgetRefreshReceiver.EXTRA_REASON, "retry"),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        alarm.setAndAllowWhileIdle(
+            AlarmManager.RTC_WAKEUP,
+            System.currentTimeMillis() + RETRY_DELAY_MILLIS,
+            pending,
+        )
+    }
+
+    fun cancel(context: Context) {
+        val pending = PendingIntent.getBroadcast(
+            context,
+            71,
+            Intent(context, HomeWidgetRefreshReceiver::class.java).setAction(ACTION),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+        ) ?: return
+        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pending)
+        pending.cancel()
     }
 
     fun isRollover(intent: Intent) = intent.action == ACTION
+
+    internal const val RETRY_DELAY_MILLIS = 15 * 60 * 1000L
 }
 
-class DayRolloverReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        if (!HomeWidgetDayRollover.isRollover(intent)) return
-        AddNoteWidgetProvider.updateAll(context)
-        DeckPickerWidgetProvider.updateAll(context)
-        CardAnalysisWidgetProvider.updateAll(context)
-    }
+internal fun hasHomeWidgetIds(
+    addNoteIds: IntArray,
+    deckPickerIds: IntArray,
+    cardAnalysisIds: IntArray,
+): Boolean = addNoteIds.isNotEmpty() || deckPickerIds.isNotEmpty() || cardAnalysisIds.isNotEmpty()
+
+internal fun hasInstalledHomeWidgets(context: Context): Boolean {
+    val manager = AppWidgetManager.getInstance(context)
+    return hasHomeWidgetIds(
+        manager.getAppWidgetIds(android.content.ComponentName(context, AddNoteWidgetProvider::class.java)),
+        manager.getAppWidgetIds(android.content.ComponentName(context, DeckPickerWidgetProvider::class.java)),
+        manager.getAppWidgetIds(android.content.ComponentName(context, CardAnalysisWidgetProvider::class.java)),
+    )
 }
+
+internal enum class HomeWidgetRefreshDisposition { NO_WIDGETS, ALREADY_RUNNING, START }
+
+internal fun homeWidgetRefreshDisposition(
+    hasWidgets: Boolean,
+    refreshInProgress: Boolean,
+): HomeWidgetRefreshDisposition = when {
+    !hasWidgets -> HomeWidgetRefreshDisposition.NO_WIDGETS
+    refreshInProgress -> HomeWidgetRefreshDisposition.ALREADY_RUNNING
+    else -> HomeWidgetRefreshDisposition.START
+}
+
+internal fun nextHomeWidgetRolloverAtMillis(nextDayAtSeconds: Long, nowMillis: Long): Long? {
+    if (nextDayAtSeconds <= 0L || nextDayAtSeconds > Long.MAX_VALUE / 1000L) return null
+    val nextDayAtMillis = nextDayAtSeconds * 1000L
+    return nextDayAtMillis.takeIf { it > nowMillis }
+}
+
+internal fun isHomeWidgetSnapshotFresh(
+    snapshotAt: String,
+    nextDayAt: Long,
+    now: Instant,
+): Boolean = runCatching {
+    val capturedAt = Instant.parse(snapshotAt)
+    val age = Duration.between(capturedAt, now)
+    val dayHasRolledOver = nextDayAt > 0 &&
+        now.epochSecond >= nextDayAt && capturedAt.epochSecond < nextDayAt
+    !dayHasRolledOver && !age.isNegative && age <= Duration.ofMinutes(30)
+}.getOrDefault(false)
 
 private fun updateAnkiWidgetProvider(context: Context, provider: AppWidgetProvider) {
     val manager = AppWidgetManager.getInstance(context)
@@ -419,21 +500,61 @@ private fun Activity.widgetConfigurationData(widgetId: Int): Pair<JSONObject, Li
     return snapshot to choices
 }
 
-private fun Activity.showWidgetConfigurationUnavailable() {
-    setResult(Activity.RESULT_CANCELED)
+internal class WidgetConfigurationResumeGate {
+    private var waitingForRefresh = false
+    private var appWasOpened = false
+    private var configurationShown = false
+    private var saved = false
+
+    fun waitForRefresh() {
+        waitingForRefresh = true
+    }
+
+    fun openAnki() {
+        if (waitingForRefresh) appWasOpened = true
+    }
+
+    fun onResume(snapshotReady: Boolean): Boolean {
+        if (!waitingForRefresh || !appWasOpened) return false
+        appWasOpened = false
+        if (!snapshotReady) return false
+        waitingForRefresh = false
+        return true
+    }
+
+    fun showConfigurationOnce(): Boolean {
+        if (waitingForRefresh || configurationShown) return false
+        configurationShown = true
+        return true
+    }
+
+    fun saveConfiguration() {
+        saved = true
+    }
+
+    fun canReturnSuccess(): Boolean = saved
+
+    fun isWaitingForRefresh(): Boolean = waitingForRefresh
+}
+
+private fun Activity.showWidgetConfigurationUnavailable(
+    widgetId: Int,
+    gate: WidgetConfigurationResumeGate,
+) {
+    setResult(Activity.RESULT_CANCELED, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
     val title = TextView(this).apply {
-        text = "Open Anki with an active profile before configuring this widget."
+        text = "Open Anki to refresh deck data, then return here to finish widget setup."
         gravity = Gravity.CENTER
         setPadding(24, 24, 24, 24)
     }
     val openApp = Button(this).apply {
         text = "Open Anki"
         setOnClickListener {
+            gate.openAnki()
             val open = Intent(this@showWidgetConfigurationUnavailable, MainActivity::class.java)
                 .putExtra(HomeWidgetLaunch.ACTION_EXTRA, HomeWidgetLaunch.ACTION_DECK_PICKER)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             startActivity(open)
-            finish()
         }
     }
     setContentView(LinearLayout(this).apply {
@@ -445,21 +566,62 @@ private fun Activity.showWidgetConfigurationUnavailable() {
 }
 
 class CardAnalysisWidgetConfigActivity : Activity() {
+    private val configurationGate = WidgetConfigurationResumeGate()
+    private var widgetId = -1
+    private var pausedWhileWaiting = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
-        val (snapshot, choices) = widgetConfigurationData(widgetId)
-            ?: return showWidgetConfigurationUnavailable()
+        widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
         setResult(Activity.RESULT_CANCELED, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
+        showConfigurationWhenReady()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (configurationGate.isWaitingForRefresh()) pausedWhileWaiting = true
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!pausedWhileWaiting || !configurationGate.isWaitingForRefresh()) return
+        pausedWhileWaiting = false
+        val data = widgetConfigurationData(widgetId)
+        if (configurationGate.onResume(snapshotReady = data != null) && data != null) {
+            showConfiguration(data.first, data.second)
+        } else {
+            showWidgetConfigurationUnavailable(widgetId, configurationGate)
+        }
+    }
+
+    private fun showConfigurationWhenReady() {
+        val data = widgetConfigurationData(widgetId)
+        if (data == null) {
+            configurationGate.waitForRefresh()
+            showWidgetConfigurationUnavailable(widgetId, configurationGate)
+            return
+        }
+        showConfiguration(data.first, data.second)
+    }
+
+    private fun showConfiguration(snapshot: JSONObject, choices: List<WidgetDeckChoice>) {
+        if (!configurationGate.showConfigurationOnce()) return
         AlertDialog.Builder(this)
             .setTitle("Choose a deck for Card Analysis")
             .setItems(choices.map { it.name }.toTypedArray()) { _, index ->
                 val choice = choices[index]
-                AnkiHomeWidgetProvider.storedPreferences(this).edit()
+                val saved = AnkiHomeWidgetProvider.storedPreferences(this).edit()
                     .putLong(AnkiHomeWidgetProvider.storedDeckKey(widgetId), choice.id.toLong())
                     .putString(AnkiHomeWidgetProvider.storedProfileKey(widgetId), snapshot.optString("profileId"))
                     .commit()
-                setResult(Activity.RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
+                if (!saved) {
+                    Toast.makeText(this, "Could not save widget configuration.", Toast.LENGTH_LONG).show()
+                    finish()
+                    return@setItems
+                }
+                configurationGate.saveConfiguration()
+                val resultCode = if (configurationGate.canReturnSuccess()) Activity.RESULT_OK else Activity.RESULT_CANCELED
+                setResult(resultCode, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
                 CardAnalysisWidgetProvider.updateAll(this)
                 finish()
             }
@@ -469,11 +631,46 @@ class CardAnalysisWidgetConfigActivity : Activity() {
 }
 
 class DeckPickerWidgetConfigActivity : Activity() {
+    private val configurationGate = WidgetConfigurationResumeGate()
+    private var widgetId = -1
+    private var pausedWhileWaiting = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
-        val (snapshot, choices) = widgetConfigurationData(widgetId)
-            ?: return showWidgetConfigurationUnavailable()
+        widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
+        setResult(Activity.RESULT_CANCELED, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
+        showConfigurationWhenReady()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (configurationGate.isWaitingForRefresh()) pausedWhileWaiting = true
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!pausedWhileWaiting || !configurationGate.isWaitingForRefresh()) return
+        pausedWhileWaiting = false
+        val data = widgetConfigurationData(widgetId)
+        if (configurationGate.onResume(snapshotReady = data != null) && data != null) {
+            showConfiguration(data.first, data.second)
+        } else {
+            showWidgetConfigurationUnavailable(widgetId, configurationGate)
+        }
+    }
+
+    private fun showConfigurationWhenReady() {
+        val data = widgetConfigurationData(widgetId)
+        if (data == null) {
+            configurationGate.waitForRefresh()
+            showWidgetConfigurationUnavailable(widgetId, configurationGate)
+            return
+        }
+        showConfiguration(data.first, data.second)
+    }
+
+    private fun showConfiguration(snapshot: JSONObject, choices: List<WidgetDeckChoice>) {
+        if (!configurationGate.showConfigurationOnce()) return
         val prefs = AnkiHomeWidgetProvider.storedPreferences(this)
         val selected = prefs.getStringSet(
             AnkiHomeWidgetProvider.storedSelectedDecksKey(widgetId),
@@ -487,11 +684,18 @@ class DeckPickerWidgetConfigActivity : Activity() {
                 if (value) selected.add(choices[index].id) else selected.remove(choices[index].id)
             }
             .setPositiveButton("Save") { _, _ ->
-                prefs.edit()
+                val saved = prefs.edit()
                     .putStringSet(AnkiHomeWidgetProvider.storedSelectedDecksKey(widgetId), selected)
                     .putString(AnkiHomeWidgetProvider.storedProfileKey(widgetId), snapshot.optString("profileId"))
                     .commit()
-                setResult(Activity.RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
+                if (!saved) {
+                    Toast.makeText(this, "Could not save widget configuration.", Toast.LENGTH_LONG).show()
+                    finish()
+                    return@setPositiveButton
+                }
+                configurationGate.saveConfiguration()
+                val resultCode = if (configurationGate.canReturnSuccess()) Activity.RESULT_OK else Activity.RESULT_CANCELED
+                setResult(resultCode, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
                 DeckPickerWidgetProvider.updateAll(this)
                 finish()
             }

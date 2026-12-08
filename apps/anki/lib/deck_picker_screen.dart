@@ -701,8 +701,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   int _deckActionGeneration = 0;
   int _selectionGeneration = 0;
   bool _showingPendingTextExport = false;
-  int _handledAddNoteGeneration = 0;
-  int _handledDeckOptionsLaunchGeneration = 0;
+  final RestorableInt _handledAddNoteGeneration = RestorableInt(0);
+  final RestorableInt _handledDeckOptionsLaunchGeneration = RestorableInt(0);
   bool _checkingDatabase = false;
   Future<void> _selectionTail = Future<void>.value();
   List<DeckPickerDeck> _loadedDecks = const [];
@@ -717,8 +717,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   }
 
   void _launchWidgetNoteIfNeeded() {
-    if (widget.addNoteGeneration == _handledAddNoteGeneration) return;
-    _handledAddNoteGeneration = widget.addNoteGeneration;
+    if (widget.addNoteGeneration == _handledAddNoteGeneration.value) return;
+    _handledAddNoteGeneration.value = widget.addNoteGeneration;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _addNoteForCurrentDeck();
     });
@@ -727,10 +727,11 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   void _launchWidgetDeckOptionsIfNeeded() {
     final generation = widget.deckOptionsLaunchGeneration;
     final value = widget.initialDeckOptionsId;
-    if (value == null || generation == _handledDeckOptionsLaunchGeneration) {
+    if (value == null ||
+        generation == _handledDeckOptionsLaunchGeneration.value) {
       return;
     }
-    _handledDeckOptionsLaunchGeneration = generation;
+    _handledDeckOptionsLaunchGeneration.value = generation;
     final deckId = Int64.parseInt(value);
     _load.then((decks) {
       if (!mounted) return;
@@ -750,6 +751,14 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     registerForRestoration(_pendingTextExportId, 'pending-text-export-id');
     registerForRestoration(_reviewerDeckId, 'reviewer-deck-id');
     registerForRestoration(_reviewerShowingAnswer, 'reviewer-showing-answer');
+    registerForRestoration(
+      _handledAddNoteGeneration,
+      'handled-widget-add-note-generation',
+    );
+    registerForRestoration(
+      _handledDeckOptionsLaunchGeneration,
+      'handled-widget-deck-options-generation',
+    );
     if (widget.initialReviewDeckId != null) {
       _reviewerDeckId.value = widget.initialReviewDeckId.toString();
       _reviewerShowingAnswer.value = false;

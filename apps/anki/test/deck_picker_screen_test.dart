@@ -961,6 +961,71 @@ void main() {
     expect(find.byType(NoteEditorScreen), findsOneWidget);
   });
 
+  testWidgets('restored Add Note widget launch is not replayed', (
+    tester,
+  ) async {
+    final repository = _DeckRepository(const [])
+      ..editorPort = _FakeDeckPickerNewNotePort();
+    await tester.pumpWidget(
+      _app(
+        repository,
+        addNoteGeneration: 1,
+        restorationScopeId: 'widget-add-note-restoration',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(repository.currentDeckNewNoteRequests, 1);
+
+    await tester.restartAndRestore();
+    await tester.pumpAndSettle();
+
+    expect(repository.currentDeckNewNoteRequests, 1);
+  });
+
+  testWidgets('empty-deck widget launch opens options for the exact deck', (
+    tester,
+  ) async {
+    final exactDeckId = Int64.parseInt('9007199254740995');
+    final repository = _DeckRepository([
+      DeckPickerDeck(id: 8, exactId: exactDeckId, name: 'Empty deck'),
+    ]);
+    await tester.pumpWidget(
+      _app(
+        repository,
+        initialDeckOptionsId: exactDeckId.toString(),
+        deckOptionsLaunchGeneration: 1,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(repository.dailyLimitLoads, [exactDeckId]);
+    expect(find.byType(DeckOptionsEditor), findsOneWidget);
+  });
+
+  testWidgets('restored deck options widget launch is not replayed', (
+    tester,
+  ) async {
+    final exactDeckId = Int64.parseInt('9007199254740995');
+    final repository = _DeckRepository([
+      DeckPickerDeck(id: 8, exactId: exactDeckId, name: 'Empty deck'),
+    ]);
+    await tester.pumpWidget(
+      _app(
+        repository,
+        initialDeckOptionsId: exactDeckId.toString(),
+        deckOptionsLaunchGeneration: 1,
+        restorationScopeId: 'widget-deck-options-restoration',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(repository.dailyLimitLoads, [exactDeckId]);
+
+    await tester.restartAndRestore();
+    await tester.pumpAndSettle();
+
+    expect(repository.dailyLimitLoads, [exactDeckId]);
+  });
+
   testWidgets('Export deck opens options and publishes typed selected deck', (
     tester,
   ) async {
@@ -3221,6 +3286,8 @@ Widget _app(
   DeckShortcutHost? shortcutHost,
   Locale? locale,
   int addNoteGeneration = 0,
+  String? initialDeckOptionsId,
+  int deckOptionsLaunchGeneration = 0,
 }) => MaterialApp(
   locale: locale,
   restorationScopeId: restorationScopeId,
@@ -3229,6 +3296,8 @@ Widget _app(
   home: DeckPickerScreen(
     repository: repository,
     addNoteGeneration: addNoteGeneration,
+    initialDeckOptionsId: initialDeckOptionsId,
+    deckOptionsLaunchGeneration: deckOptionsLaunchGeneration,
     shortcutHost: shortcutHost,
     onBrowseCards: onBrowseCards,
     onScheduleReminders: onScheduleReminders,

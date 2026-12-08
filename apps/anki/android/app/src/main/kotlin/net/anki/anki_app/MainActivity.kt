@@ -88,11 +88,15 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             } }
+        homeWidgetRefreshChannel = widgetChannel
     }
 
     override fun onDestroy() {
         if (reviewReminderAlarmChannel === reminderChannel) {
             reviewReminderAlarmChannel = null
+        }
+        if (homeWidgetRefreshChannel === widgetChannel) {
+            homeWidgetRefreshChannel = null
         }
         reminderChannel = null
         widgetChannel = null
@@ -270,20 +274,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun publishHomeWidgetSnapshot(snapshot: Map<*, *>): Boolean {
-        if (snapshot["status"] != "ready" || snapshot["profileId"] !is String ||
-            snapshot["decks"] !is List<*>
-        ) return false
-        val encoded = JSONObject(snapshot).toString()
-        val saved = getSharedPreferences("anki_home_widgets", MODE_PRIVATE)
-            .edit()
-            .putString("snapshot", encoded)
-            .commit()
-        if (!saved) return false
-        HomeWidgetDayRollover.scheduleFromSnapshot(this)
-        AddNoteWidgetProvider.updateAll(this)
-        DeckPickerWidgetProvider.updateAll(this)
-        CardAnalysisWidgetProvider.updateAll(this)
-        return true
+        return saveHomeWidgetSnapshot(this, snapshot)
     }
 
     private fun handleShortcutCall(call: MethodCall, result: MethodChannel.Result) {
@@ -321,7 +312,37 @@ class MainActivity : FlutterActivity() {
         @Volatile
         var reviewReminderAlarmChannel: MethodChannel? = null
             private set
+        @Volatile
+        var homeWidgetRefreshChannel: MethodChannel? = null
+            private set
         private val reminderTapLock = Any()
         private var pendingReminderTap: String? = null
     }
+}
+
+internal fun isValidHomeWidgetSnapshot(snapshot: Map<*, *>): Boolean {
+    val status = snapshot["status"] as? String ?: return false
+    return when (status) {
+        "ready" -> snapshot["profileId"] is String &&
+            snapshot["snapshotAt"] is String && snapshot["decks"] is List<*>
+        "unavailable", "refresh-needed" -> snapshot["reason"] is String
+        else -> false
+    }
+}
+
+internal fun saveHomeWidgetSnapshot(context: android.content.Context, snapshot: Map<*, *>): Boolean {
+    if (!isValidHomeWidgetSnapshot(snapshot)) return false
+    val saved = context.getSharedPreferences("anki_home_widgets", android.content.Context.MODE_PRIVATE)
+        .edit()
+        .putString("snapshot", JSONObject(snapshot).toString())
+        .commit()
+    if (!saved) return false
+    val scheduled = if (snapshot["status"] == "ready") {
+        HomeWidgetDayRollover.scheduleFromSnapshot(context)
+    } else false
+    if (!scheduled) HomeWidgetDayRollover.scheduleRetry(context)
+    AddNoteWidgetProvider.updateAll(context)
+    DeckPickerWidgetProvider.updateAll(context)
+    CardAnalysisWidgetProvider.updateAll(context)
+    return true
 }

@@ -391,6 +391,20 @@ Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
   );
 }
 
+/// Removes the generated inline play affordances while preserving the audio
+/// tracks for the Reviewer's separate replay control.
+String reviewerHtmlWithoutAudioPlayLinks(String sourceHtml) {
+  final fragment = html_parser.parseFragment(sourceHtml);
+  for (final link in fragment.querySelectorAll(
+    'a.soundLink, a.replay-button',
+  )) {
+    if (link.attributes['href']?.startsWith('playsound:') ?? false) {
+      link.remove();
+    }
+  }
+  return fragment.outerHtml;
+}
+
 bool _isRemoteMediaReference(String reference) {
   final normalized = reference.trim();
   if (normalized.startsWith('//') || normalized.startsWith('/')) return true;

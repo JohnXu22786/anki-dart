@@ -119,6 +119,22 @@ void main() {
     expect(find.text('3'), findsOneWidget);
   });
 
+  testWidgets('Preferences is reachable from the Deck Picker toolbar', (
+    tester,
+  ) async {
+    var opened = 0;
+    await tester.pumpWidget(
+      _app(
+        _BasicDeckRepository(const DeckPickerDeck(id: 1, name: 'Default')),
+        onOpenPreferences: () => opened++,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('deck-picker-preferences')));
+    expect(opened, 1);
+  });
+
   testWidgets('Create shortcut is offered only for supported normal decks', (
     tester,
   ) async {
@@ -3185,6 +3201,7 @@ Widget _app(
   DeckPickerRepository repository, {
   ValueChanged<Int64>? onBrowseCards,
   ValueChanged<BigInt>? onScheduleReminders,
+  VoidCallback? onOpenPreferences,
   String? restorationScopeId,
   TextExportDelivery? exportDelivery,
   ImportFilePicker? importFilePicker,
@@ -3200,6 +3217,7 @@ Widget _app(
     shortcutHost: shortcutHost,
     onBrowseCards: onBrowseCards,
     onScheduleReminders: onScheduleReminders,
+    onOpenPreferences: onOpenPreferences,
     exportDelivery: exportDelivery ?? const PlatformTextExportDelivery(),
     importFilePicker: importFilePicker ?? const _CancelImportFilePicker(),
   ),

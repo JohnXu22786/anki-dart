@@ -9,6 +9,7 @@ import 'package:anki_dart/anki_dart.dart';
 import 'package:anki_search_parser/anki_search_parser.dart' as search;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'card_browser_row_colors.dart';
 import 'card_browser_preview.dart';
@@ -318,12 +319,26 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
   bool _noteUpdateUndoAvailable = false;
   bool _noteUpdateUndoPending = false;
   BrowserRowId? _lastSelectedRowId;
+  double _fontScale = 1;
 
   @override
   void initState() {
     super.initState();
     _searchFocusNode.addListener(_onSearchFocusChanged);
+    _restoreBrowserFontScale();
     _load();
+  }
+
+  Future<void> _restoreBrowserFontScale() async {
+    try {
+      final value = await SharedPreferencesAsync().getInt(
+        'relativeCardBrowserFontSize',
+      );
+      if (!mounted) return;
+      setState(() => _fontScale = ((value ?? 100).clamp(10, 200)) / 100);
+    } on Object {
+      // A missing global UI preference leaves browser text at its default.
+    }
   }
 
   void _onSearchFocusChanged() {
@@ -2311,35 +2326,40 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                   final row = snapshot.rows[index];
                   final selected =
                       row.error == null && _selectedRows.contains(row.id);
-                  return Semantics(
-                    key: ValueKey('browser-row-${row.id.bigValue}'),
-                    container: true,
-                    button: true,
-                    selected: selected,
-                    label: _rowLabel(row, snapshot.columns),
-                    child: InkWell(
-                      onTap: () => _activateRow(row.id),
-                      onLongPress: () => _handleLongPress(row.id),
-                      onSecondaryTap: () => _handleRightClick(row.id),
-                      child: Ink(
-                        color: _rowBackground(row, Theme.of(context)),
-                        child: _buildWideRow(
-                          leading: SizedBox(
-                            width: _wideLeadingWidth,
-                            child: _isMultiSelect
-                                ? Checkbox(
-                                    value: selected,
-                                    onChanged: (_) => _toggleRow(row.id),
-                                    semanticLabel: s.browserSelectRow(
-                                      _rowTitle(row),
-                                    ),
-                                  )
-                                : const Icon(Icons.drag_indicator, size: 18),
+                  return MediaQuery(
+                    key: ValueKey('card-browser-font-scale-${row.id.bigValue}'),
+                    data: MediaQuery.of(context)
+                        .copyWith(textScaler: TextScaler.linear(_fontScale)),
+                    child: Semantics(
+                      key: ValueKey('browser-row-${row.id.bigValue}'),
+                      container: true,
+                      button: true,
+                      selected: selected,
+                      label: _rowLabel(row, snapshot.columns),
+                      child: InkWell(
+                        onTap: () => _activateRow(row.id),
+                        onLongPress: () => _handleLongPress(row.id),
+                        onSecondaryTap: () => _handleRightClick(row.id),
+                        child: Ink(
+                          color: _rowBackground(row, Theme.of(context)),
+                          child: _buildWideRow(
+                            leading: SizedBox(
+                              width: _wideLeadingWidth,
+                              child: _isMultiSelect
+                                  ? Checkbox(
+                                      value: selected,
+                                      onChanged: (_) => _toggleRow(row.id),
+                                      semanticLabel: s.browserSelectRow(
+                                        _rowTitle(row),
+                                      ),
+                                    )
+                                  : const Icon(Icons.drag_indicator, size: 18),
+                            ),
+                            columns: snapshot.columns,
+                            row: row,
+                            isHeader: false,
+                            sortType: snapshot.sortType,
                           ),
-                          columns: snapshot.columns,
-                          row: row,
-                          isHeader: false,
-                          sortType: snapshot.sortType,
                         ),
                       ),
                     ),
@@ -2590,97 +2610,105 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
         Theme.of(context),
         deleted: row.error != null,
       );
-      return Semantics(
-        key: ValueKey('browser-row-${row.id.bigValue}'),
-        container: true,
-        button: true,
-        selected: selected,
-        label: _rowLabel(row, snapshot.columns),
-        child: Card(
-          color: _rowBackground(row, Theme.of(context)),
-          surfaceTintColor: Colors.transparent,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => _activateRow(row.id),
-            onLongPress: () => _handleLongPress(row.id),
-            onSecondaryTap: () => _handleRightClick(row.id),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (_isMultiSelect)
-                    Checkbox(
-                      value: selected,
-                      onChanged: (_) => _toggleRow(row.id),
-                      semanticLabel: AppLocalizations.of(context)!
-                          .browserSelectRow(_rowTitle(row)),
-                    ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (final column in snapshot.columns)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 3),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                SizedBox(
-                                  width: 92,
-                                  child: Text(
-                                    column.label,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelMedium
-                                        ?.copyWith(color: foreground),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: Text(
-                                    row.cells[column.type.key] ?? '',
-                                    style: TextStyle(
-                                      color: foreground,
-                                      decoration: row.error == null
-                                          ? null
-                                          : TextDecoration.lineThrough,
+      return MediaQuery(
+        key: ValueKey('card-browser-font-scale-${row.id.bigValue}'),
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(_fontScale)),
+        child: Semantics(
+          key: ValueKey('browser-row-${row.id.bigValue}'),
+          container: true,
+          button: true,
+          selected: selected,
+          label: _rowLabel(row, snapshot.columns),
+          child: Card(
+            color: _rowBackground(row, Theme.of(context)),
+            surfaceTintColor: Colors.transparent,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => _activateRow(row.id),
+              onLongPress: () => _handleLongPress(row.id),
+              onSecondaryTap: () => _handleRightClick(row.id),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (_isMultiSelect)
+                      Checkbox(
+                        value: selected,
+                        onChanged: (_) => _toggleRow(row.id),
+                        semanticLabel: AppLocalizations.of(context)!
+                            .browserSelectRow(_rowTitle(row)),
+                      ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final column in snapshot.columns)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 3),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  SizedBox(
+                                    width: 92,
+                                    child: Text(
+                                      column.label,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelMedium
+                                          ?.copyWith(color: foreground),
                                     ),
-                                    maxLines:
-                                        column.type == BrowserColumn.question ||
-                                            column.type == BrowserColumn.answer
-                                        ? 4
-                                        : 2,
-                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                ),
-                                IconButton(
-                                  key: ValueKey(
-                                    'browser-column-options-${column.type.key}',
-                                  ),
-                                  tooltip: AppLocalizations.of(context)!
-                                      .browserColumnOptionsForColumn(
-                                        column.label,
+                                  Expanded(
+                                    child: Text(
+                                      row.cells[column.type.key] ?? '',
+                                      style: TextStyle(
+                                        color: foreground,
+                                        decoration: row.error == null
+                                            ? null
+                                            : TextDecoration.lineThrough,
                                       ),
-                                  visualDensity: VisualDensity.compact,
-                                  onPressed: () =>
-                                      _openColumnOptions(column.type),
-                                  icon: Icon(
-                                    Icons.more_vert,
-                                    size: 18,
-                                    color: foreground,
-                                    semanticLabel: AppLocalizations.of(context)!
+                                      maxLines:
+                                          column.type ==
+                                                  BrowserColumn.question ||
+                                              column.type ==
+                                                  BrowserColumn.answer
+                                          ? 4
+                                          : 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    key: ValueKey(
+                                      'browser-column-options-${column.type.key}',
+                                    ),
+                                    tooltip: AppLocalizations.of(context)!
                                         .browserColumnOptionsForColumn(
                                           column.label,
                                         ),
+                                    visualDensity: VisualDensity.compact,
+                                    onPressed: () =>
+                                        _openColumnOptions(column.type),
+                                    icon: Icon(
+                                      Icons.more_vert,
+                                      size: 18,
+                                      color: foreground,
+                                      semanticLabel:
+                                          AppLocalizations.of(context)!
+                                              .browserColumnOptionsForColumn(
+                                                column.label,
+                                              ),
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

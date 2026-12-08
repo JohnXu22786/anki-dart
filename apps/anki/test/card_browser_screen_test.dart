@@ -17,8 +17,33 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
+  testWidgets('relativeCardBrowserFontSize scales Browser text', (
+    tester,
+  ) async {
+    final previous = SharedPreferencesAsyncPlatform.instance;
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    addTearDown(() => SharedPreferencesAsyncPlatform.instance = previous);
+    await SharedPreferencesAsync().setInt('relativeCardBrowserFontSize', 150);
+
+    await tester.pumpWidget(_app(_Controller(_sample()), const Size(400, 800)));
+    await tester.pumpAndSettle();
+
+    final rowScale = tester.widget<MediaQuery>(
+      find.byKey(const ValueKey('card-browser-font-scale-41')),
+    );
+    expect(rowScale.data.textScaler.scale(10), 15);
+    final searchScale = MediaQuery.of(
+      tester.element(find.byKey(const ValueKey('browser-search'))),
+    );
+    expect(searchScale.textScaler.scale(10), 10);
+  });
+
   testWidgets('opens Card Info for one selected card with the exact ID', (
     tester,
   ) async {

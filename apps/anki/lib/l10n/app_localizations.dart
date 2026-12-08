@@ -441,6 +441,204 @@ abstract class AppLocalizations {
   /// **'Anki'**
   String get homeTitle;
 
+  /// No description provided for @preferencesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences'**
+  String get preferencesTitle;
+
+  /// No description provided for @preferencesLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading preferences'**
+  String get preferencesLoading;
+
+  /// No description provided for @preferencesLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences could not be loaded: {error}'**
+  String preferencesLoadFailed(String error);
+
+  /// No description provided for @preferencesSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Preference could not be saved: {error}'**
+  String preferencesSaveFailed(String error);
+
+  /// No description provided for @preferencesGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get preferencesGeneral;
+
+  /// No description provided for @preferencesTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get preferencesTheme;
+
+  /// No description provided for @preferencesThemeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System default'**
+  String get preferencesThemeSystem;
+
+  /// No description provided for @preferencesThemeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get preferencesThemeLight;
+
+  /// No description provided for @preferencesThemeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get preferencesThemeDark;
+
+  /// No description provided for @preferencesLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get preferencesLanguage;
+
+  /// No description provided for @preferencesLanguageSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System language'**
+  String get preferencesLanguageSystem;
+
+  /// No description provided for @preferencesAccessibility.
+  ///
+  /// In en, this message translates to:
+  /// **'Accessibility'**
+  String get preferencesAccessibility;
+
+  /// No description provided for @preferencesBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Card Browser'**
+  String get preferencesBrowser;
+
+  /// No description provided for @preferencesBrowserFontSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser font size'**
+  String get preferencesBrowserFontSize;
+
+  /// No description provided for @preferencesShowBrowserMediaFilenames.
+  ///
+  /// In en, this message translates to:
+  /// **'Display media filenames in Browser fields'**
+  String get preferencesShowBrowserMediaFilenames;
+
+  /// No description provided for @preferencesControls.
+  ///
+  /// In en, this message translates to:
+  /// **'Controls'**
+  String get preferencesControls;
+
+  /// No description provided for @preferencesGestures.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable gestures'**
+  String get preferencesGestures;
+
+  /// No description provided for @preferencesGesturesSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Use configured touch gestures to operate the Reviewer.'**
+  String get preferencesGesturesSummary;
+
+  /// No description provided for @preferencesReviewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Study screen'**
+  String get preferencesReviewer;
+
+  /// No description provided for @preferencesShowAudioPlayButtons.
+  ///
+  /// In en, this message translates to:
+  /// **'Show audio replay control'**
+  String get preferencesShowAudioPlayButtons;
+
+  /// No description provided for @preferencesShowAudioPlayButtonsSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the replay control when the current card side has audio.'**
+  String get preferencesShowAudioPlayButtonsSummary;
+
+  /// No description provided for @preferencesShowAnswerButtons.
+  ///
+  /// In en, this message translates to:
+  /// **'Show answer buttons'**
+  String get preferencesShowAnswerButtons;
+
+  /// No description provided for @preferencesHideHardAndEasy.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Hard and Easy buttons'**
+  String get preferencesHideHardAndEasy;
+
+  /// No description provided for @preferencesCenterVertically.
+  ///
+  /// In en, this message translates to:
+  /// **'Center card content vertically'**
+  String get preferencesCenterVertically;
+
+  /// No description provided for @preferencesAnswerButtonPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer button position'**
+  String get preferencesAnswerButtonPosition;
+
+  /// No description provided for @preferencesPositionTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Top'**
+  String get preferencesPositionTop;
+
+  /// No description provided for @preferencesPositionBottom.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom'**
+  String get preferencesPositionBottom;
+
+  /// No description provided for @preferencesPositionHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get preferencesPositionHidden;
+
+  /// No description provided for @preferencesShowTopbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Reviewer toolbar'**
+  String get preferencesShowTopbar;
+
+  /// No description provided for @preferencesCornerGestures.
+  ///
+  /// In en, this message translates to:
+  /// **'Nine-point touch gestures'**
+  String get preferencesCornerGestures;
+
+  /// No description provided for @preferencesCornerGesturesSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable tap gestures in the corners and center of the card.'**
+  String get preferencesCornerGesturesSummary;
+
+  /// No description provided for @preferencesSwipeSensitivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe sensitivity'**
+  String get preferencesSwipeSensitivity;
+
+  /// No description provided for @preferencesDoubleTapTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Double tap time interval'**
+  String get preferencesDoubleTapTimeout;
+
   /// No description provided for @activeProfile.
   ///
   /// In en, this message translates to:

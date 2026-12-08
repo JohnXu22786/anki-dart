@@ -30,6 +30,49 @@
   "startupCheckFailed": "Startup setup status could not be checked",
   "profileLoadFailed": "Profiles could not be loaded",
   "homeTitle": "Anki",
+  "preferencesTitle": "Preferences",
+  "preferencesLoading": "Loading preferences",
+  "preferencesLoadFailed": "Preferences could not be loaded: {error}",
+  "@preferencesLoadFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "preferencesSaveFailed": "Preference could not be saved: {error}",
+  "@preferencesSaveFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "preferencesGeneral": "General",
+  "preferencesTheme": "Theme",
+  "preferencesThemeSystem": "System default",
+  "preferencesThemeLight": "Light",
+  "preferencesThemeDark": "Dark",
+  "preferencesLanguage": "Language",
+  "preferencesLanguageSystem": "System language",
+  "preferencesAccessibility": "Accessibility",
+  "preferencesBrowser": "Card Browser",
+  "preferencesBrowserFontSize": "Browser font size",
+  "preferencesShowBrowserMediaFilenames": "Display media filenames in Browser fields",
+  "preferencesControls": "Controls",
+  "preferencesGestures": "Enable gestures",
+  "preferencesGesturesSummary": "Use configured touch gestures to operate the Reviewer.",
+  "preferencesReviewer": "Study screen",
+  "preferencesShowAudioPlayButtons": "Show audio replay control",
+  "preferencesShowAudioPlayButtonsSummary": "Show the replay control when the current card side has audio.",
+  "preferencesShowAnswerButtons": "Show answer buttons",
+  "preferencesHideHardAndEasy": "Hide Hard and Easy buttons",
+  "preferencesCenterVertically": "Center card content vertically",
+  "preferencesAnswerButtonPosition": "Answer button position",
+  "preferencesPositionTop": "Top",
+  "preferencesPositionBottom": "Bottom",
+  "preferencesPositionHidden": "Hidden",
+  "preferencesShowTopbar": "Show Reviewer toolbar",
+  "preferencesCornerGestures": "Nine-point touch gestures",
+  "preferencesCornerGesturesSummary": "Enable tap gestures in the corners and center of the card.",
+  "preferencesSwipeSensitivity": "Swipe sensitivity",
+  "preferencesDoubleTapTimeout": "Double tap time interval",
   "activeProfile": "Active profile: {name}",
   "@activeProfile": {
     "placeholders": {

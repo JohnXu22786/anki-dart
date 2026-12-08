@@ -961,14 +961,16 @@ void main() {
       proto.Notetype_Template_Config(
         qFormat: '{{#c1}}one {{Front}}{{/c1}}',
         aFormat: '{{FrontSide}}<hr id=answer>{{Back}}',
-        qFormatBrowser: '{{#c1}}one {{Front}}{{/c1}}',
-        aFormatBrowser: '{{FrontSide}}<hr id=answer>{{Back}}',
+        qFormatBrowser: '{{#c1}}one {{Front}}{{/c1}} [sound:question.mp3]',
+        aFormatBrowser:
+            '{{FrontSide}}<hr id=answer>{{Back}} [sound:answer.mp3]',
       ),
       proto.Notetype_Template_Config(
         qFormat: '{{#c2}}two {{Front}}{{/c2}}',
         aFormat: '{{FrontSide}}<hr id=answer>{{Back}}',
-        qFormatBrowser: '{{#c2}}two {{Front}}{{/c2}}',
-        aFormatBrowser: '{{FrontSide}}<hr id=answer>{{Back}}',
+        qFormatBrowser: '{{#c2}}two {{Front}}{{/c2}} [sound:question.mp3]',
+        aFormatBrowser:
+            '{{FrontSide}}<hr id=answer>{{Back}} [sound:answer.mp3]',
       ),
     ];
     final invalidTemplate = proto.Notetype_Template_Config(
@@ -1032,6 +1034,27 @@ void main() {
     final invalidRow = (await controller.search('tag:broken')).rows.single;
     expect(invalidRow.cells['question'], 'Unavailable');
     expect(invalidRow.cells['answer'], 'Unavailable');
+
+    await preferences.setBool('card_browser_show_media_filenames', true);
+    final filenameController = CollectionCardBrowserController(
+      runtime,
+      preferences: preferences,
+    );
+    await filenameController.load();
+    await filenameController.updateMode(BrowserColumnMode.cards);
+    await filenameController.saveColumns([
+      BrowserColumn.question,
+      BrowserColumn.answer,
+    ]);
+    final filenameRows = (await filenameController.search('nid:920')).rows;
+    expect(filenameRows.map((row) => row.cells['question']), [
+      'one front 🔉question.mp3🔉',
+      'two front 🔉question.mp3🔉',
+    ]);
+    expect(filenameRows.map((row) => row.cells['answer']), [
+      'back 🔉answer.mp3🔉',
+      'back 🔉answer.mp3🔉',
+    ]);
   });
 
   test('notes search preserves Core database-check error for notes without cards', () async {

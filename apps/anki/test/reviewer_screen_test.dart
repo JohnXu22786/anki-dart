@@ -24,6 +24,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_html/flutter_html.dart' show Html;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:shared_preferences_platform_interface/types.dart';
@@ -738,6 +739,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       const codec = ReviewerBindingCodec();
       _setAsyncPreferences({
+        'gestures': true,
         'gestureCornerTouch': true,
         'binding_SHOW_ANSWER': codec.encode([
           ReviewerBindingValue.forGesture(
@@ -1219,6 +1221,136 @@ void main() {
   });
 
   testWidgets(
+    'showAudioPlayButtons preference hides the Reviewer replay control',
+    (tester) async {
+      _setAsyncPreferences({'showAudioPlayButtons': false});
+      final scheduler = _FakeReviewScheduler([
+        _state(
+          41,
+          queue: ReviewQueueKind.newCards,
+          questionHtml: '<p>Question</p><a class="replay-button soundLink" href="playsound:q:0">▶</a>',
+        ),
+      ]);
+      final controller = ReviewSessionControllerAdapter(scheduler);
+
+      await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Replay audio'), findsNothing);
+      expect(find.text('▶'), findsNothing);
+      expect(scheduler.audioLinks, isEmpty);
+    },
+  );
+
+  testWidgets('showAnswerButtons hides rating controls but keeps reveal', (
+    tester,
+  ) async {
+    _setAsyncPreferences({'showAnswerButtons': false});
+    final controller = ReviewSessionControllerAdapter(
+      _FakeReviewScheduler([_state(41, queue: ReviewQueueKind.newCards)]),
+    );
+
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    expect(find.text('Show answer'), findsNothing);
+    expect(find.byKey(const ValueKey('review-rating-again')), findsNothing);
+    expect(find.byKey(const ValueKey('review-rating-good')), findsNothing);
+  });
+
+  testWidgets('hideHardAndEasy removes only those Reviewer rating controls', (
+    tester,
+  ) async {
+    _setAsyncPreferences({'hideHardAndEasy': true});
+    final controller = ReviewSessionControllerAdapter(
+      _FakeReviewScheduler([_state(41, queue: ReviewQueueKind.newCards)]),
+    );
+
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show answer'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('review-rating-again')), findsOneWidget);
+    expect(find.byKey(const ValueKey('review-rating-good')), findsOneWidget);
+    expect(find.byKey(const ValueKey('review-rating-hard')), findsNothing);
+    expect(find.byKey(const ValueKey('review-rating-easy')), findsNothing);
+  });
+
+  testWidgets(
+    'answerButtonPosition places answer controls above card content',
+    (tester) async {
+      _setAsyncPreferences({'answerButtonPosition': 'top'});
+      final controller = ReviewSessionControllerAdapter(
+        _FakeReviewScheduler([_state(41, queue: ReviewQueueKind.newCards)]),
+      );
+
+      await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+      await tester.pumpAndSettle();
+
+      final button = tester.getRect(find.text('Show answer'));
+      final content = tester.getRect(find.byType(SingleChildScrollView));
+      expect(button.bottom, lessThan(content.top));
+    },
+  );
+
+  testWidgets('answerButtonPosition none hides the answer controls', (
+    tester,
+  ) async {
+    _setAsyncPreferences({'answerButtonPosition': 'none'});
+    final controller = ReviewSessionControllerAdapter(
+      _FakeReviewScheduler([_state(41, queue: ReviewQueueKind.newCards)]),
+    );
+
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Show answer'), findsNothing);
+  });
+
+  testWidgets('centerVertically centers short Reviewer card content', (
+    tester,
+  ) async {
+    _setAsyncPreferences({'centerVertically': true});
+    final controller = ReviewSessionControllerAdapter(
+      _FakeReviewScheduler([
+        _state(
+          41,
+          queue: ReviewQueueKind.newCards,
+          questionHtml: '<p>Short card</p>',
+        ),
+      ]),
+    );
+
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+
+    final card = tester.getRect(find.byType(Html));
+    final viewport = tester.getRect(find.byType(SingleChildScrollView));
+    expect(card.center.dy, closeTo(viewport.center.dy, 24));
+  });
+
+  testWidgets('showTopbar hides toolbar and preserves Reviewer back action', (
+    tester,
+  ) async {
+    _setAsyncPreferences({'showTopbar': false});
+    var closed = false;
+    final controller = ReviewSessionControllerAdapter(
+      _FakeReviewScheduler([_state(41, queue: ReviewQueueKind.newCards)]),
+    );
+
+    await tester.pumpWidget(
+      _app(
+        ReviewerScreen(controller: controller, onClose: () => closed = true),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AppBar), findsNothing);
+    await tester.tap(find.byTooltip('Back'));
+    expect(closed, isTrue);
+  });
+
+  testWidgets(
     'configured mark, flag, and suspend commands reach the collection',
     (tester) async {
       const codec = ReviewerBindingCodec();
@@ -1258,6 +1390,7 @@ void main() {
   ) async {
     const codec = ReviewerBindingCodec();
     _setAsyncPreferences({
+      'gestures': true,
       'gestureCornerTouch': true,
       'binding_SHOW_ANSWER': codec.encode([
         ReviewerBindingValue.forGesture(
@@ -1316,6 +1449,35 @@ void main() {
 
     expect(controller.phase, ReviewSessionPhase.answer);
   });
+
+  testWidgets(
+    'gesture bindings remain inactive until the master preference is enabled',
+    (tester) async {
+      const codec = ReviewerBindingCodec();
+      _setAsyncPreferences({
+        'binding_SHOW_ANSWER': codec.encode([
+          ReviewerBindingValue.forGesture(
+            Gesture.tapTopLeft,
+            side: ReviewerCardSide.question,
+          ),
+        ]),
+      });
+      final controller = ReviewSessionControllerAdapter(
+        _FakeReviewScheduler([_state(42, queue: ReviewQueueKind.newCards)]),
+      );
+      await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+      await tester.pumpAndSettle();
+
+      final viewport = tester.getRect(find.byType(SingleChildScrollView));
+      final gesture = await tester.startGesture(
+        Offset(viewport.left + 8, viewport.top + 8),
+      );
+      await gesture.up(timeStamp: const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(controller.phase, ReviewSessionPhase.question);
+    },
+  );
 
   testWidgets(
     'auto advance control starts disabled and toggles with feedback',

@@ -40,5 +40,6 @@
   "noteEditorNoteTypeNotCloze": "حذف نوع کلوز فقط برای یادداشت های نوع کلوز عمل می‌کند",
   "createShortcut": "ایجاد میان‌بر",
   "deckShortcutUnsupported": "صفحه اصلی شما به AnkiDroid اجازه میانبور اضافه کردن نمیدهد",
-  "deckShortcutRequestFailed": "خطا در افزودن میانبُر: {error}"
+  "deckShortcutRequestFailed": "خطا در افزودن میانبُر: {error}",
+  "mediaCheckMissingTag": "رسانه از دست رفته"
 }

@@ -37,5 +37,6 @@
   "noteEditorNoteTypeNotCloze": "Les supressions parcials només funcionen en una nota de tipus parcial",
   "createShortcut": "Crea una drecera",
   "deckShortcutUnsupported": "La pantalla d'inici no permet que AnkiDroid afegeixi dreceres",
-  "deckShortcutRequestFailed": "Error afegint drecera: {error}"
+  "deckShortcutRequestFailed": "Error afegint drecera: {error}",
+  "mediaCheckMissingTag": "falta-multimèdia"
 }

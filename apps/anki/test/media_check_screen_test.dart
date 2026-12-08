@@ -105,11 +105,52 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(provider.taggedNotes, [11, 12]);
-    expect(provider.taggedTag, 'missing');
+    expect(provider.taggedTag, 'missing-media');
     expect(
       find.text('Tagged 2 notes with the missing media tag.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('uses the active locale Core missing-media tag', (tester) async {
+    final provider = _Provider(
+      () async => const MediaCheckResponse(
+        missing: [],
+        unused: [],
+        missingMediaNotes: [7],
+        haveTrash: false,
+        report: '',
+      ),
+    );
+    await tester.pumpWidget(_app(provider, locale: const Locale('fr')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tag notes with missing media'));
+    await tester.pumpAndSettle();
+
+    expect(provider.taggedTag, 'média-manquant');
+  });
+
+  testWidgets('keeps localized Core missing-media tags whitespace-free', (
+    tester,
+  ) async {
+    final provider = _Provider(
+      () async => const MediaCheckResponse(
+        missing: [],
+        unused: [],
+        missingMediaNotes: [8],
+        haveTrash: false,
+        report: '',
+      ),
+    );
+    await tester.pumpWidget(_app(provider, locale: const Locale('uk')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tag notes with missing media'));
+    await tester.pumpAndSettle();
+
+    expect(provider.taggedTag, 'без-медіа');
+    expect(provider.taggedTag!.contains(RegExp(r'\s')), isFalse);
   });
 
   testWidgets('reports unsupported collection services explicitly', (
@@ -124,10 +165,12 @@ void main() {
   });
 }
 
-Widget _app(StatisticsMediaProvider provider) => MaterialApp(
+Widget _app(StatisticsMediaProvider provider, {Locale? locale}) => MaterialApp(
+  locale: locale,
   localizationsDelegates: const [
     AppLocalizations.delegate,
     GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
     GlobalWidgetsLocalizations.delegate,
   ],
   supportedLocales: AppLocalizations.supportedLocales,

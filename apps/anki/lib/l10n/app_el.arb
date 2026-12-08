@@ -35,5 +35,6 @@
   "noteEditorDone": "Επιβεβαίωση",
   "createShortcut": "Δημιουργία συντόμευσης",
   "deckShortcutUnsupported": "Η αρχική σας οθόνη δεν επιτρέπει στο AnkiDroid να προσθέσει συντομεύσεις",
-  "deckShortcutRequestFailed": "Σφάλμα κατά την προσθήκη συντόμευσης: {error}"
+  "deckShortcutRequestFailed": "Σφάλμα κατά την προσθήκη συντόμευσης: {error}",
+  "mediaCheckMissingTag": "ελλείποντα-πολυμέσα"
 }

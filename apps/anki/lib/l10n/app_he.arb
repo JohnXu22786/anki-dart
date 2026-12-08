@@ -40,5 +40,6 @@
   "noteEditorNoteTypeNotCloze": "השלמת החסר פועלת רק בכרטיסים מסוג 'השלם את החסר'",
   "createShortcut": "צור קיצור דרך",
   "deckShortcutUnsupported": "מסך הבית שלך אינו מאפשר ל- AnkiDroid להוסיף קיצורי דרך",
-  "deckShortcutRequestFailed": "שגיאה בהוספת קיצור הדרך: {error}"
+  "deckShortcutRequestFailed": "שגיאה בהוספת קיצור הדרך: {error}",
+  "mediaCheckMissingTag": "מדיה חסרה"
 }

@@ -38,5 +38,6 @@
   "noteEditorNoteTypeNotCloze": "Satura paslēpšana darbojas tikai satura paslēpšanas piezīmju veidā",
   "createShortcut": "Izveidot saīsni",
   "deckShortcutUnsupported": "Sākuma ekrāns neļauj AnkiDroid pievienot saīsnes",
-  "deckShortcutRequestFailed": "Kļūda saīsnes pievienošanā: {error}"
+  "deckShortcutRequestFailed": "Kļūda saīsnes pievienošanā: {error}",
+  "mediaCheckMissingTag": "trūkst-informācijas-nesēji"
 }

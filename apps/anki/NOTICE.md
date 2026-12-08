@@ -343,3 +343,11 @@ failure, auto-advance label or feedback, question/answer timer reminders or
 timer description, or the Timebox Finish action. These values keep their
 English fallback. The translated app ARBs retain their existing app license;
 no upstream implementation code was copied.
+
+
+The Media Check missing-media tag values in app ARBs are copied from the
+pinned Anki Core localization catalog at commit
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`. The Ukrainian value replaces source whitespace with a hyphen to meet Core's
+explicit no-whitespace tag requirement. Exact SHA-256 values for the Core
+English template and imported locale resources are listed in
+`ANKI_CORE_SOURCE.sha256`. No Core implementation code was copied.

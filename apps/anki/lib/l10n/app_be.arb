@@ -41,5 +41,6 @@
   "noteEditorNoteTypeNotCloze": "Заданні з пропускамі будуць працаваць толькі ў тыпе нататкі з пропускамі",
   "createShortcut": "Стварыць ярлык",
   "deckShortcutUnsupported": "Ваш галоўны экран не дазваляе праграме дадаваць ярлыкі",
-  "deckShortcutRequestFailed": "Памылка дадавання ярлыка: {error}"
+  "deckShortcutRequestFailed": "Памылка дадавання ярлыка: {error}",
+  "mediaCheckMissingTag": "без-медыя"
 }

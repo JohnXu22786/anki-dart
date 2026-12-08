@@ -5613,7 +5613,7 @@ abstract class AppLocalizations {
   /// No description provided for @mediaCheckMissingTag.
   ///
   /// In en, this message translates to:
-  /// **'missing'**
+  /// **'missing-media'**
   String get mediaCheckMissingTag;
 
   /// No description provided for @mediaCheckTagged.

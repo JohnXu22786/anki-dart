@@ -3046,7 +3046,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get mediaCheckTagMissing => 'Tag notes with missing media';
 
   @override
-  String get mediaCheckMissingTag => 'missing';
+  String get mediaCheckMissingTag => 'رسانه از دست رفته';
 
   @override
   String mediaCheckTagged(int count) {

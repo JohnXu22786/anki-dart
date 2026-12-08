@@ -34,5 +34,6 @@
   "noteEditorNoteTypeNotCloze": "Gagana lamang ang mga Cloze deletion sa mga Cloze na uri ng tala.",
   "createShortcut": "Lumikha ng gitis",
   "deckShortcutUnsupported": "Hindi pinpayagan ang AnkiDroid na maglagay ng gitis sa iyong home screen.",
-  "deckShortcutRequestFailed": "Kamalian sa pagdagdag ng gitis: {error}"
+  "deckShortcutRequestFailed": "Kamalian sa pagdagdag ng gitis: {error}",
+  "mediaCheckMissingTag": "nawawalang-media"
 }

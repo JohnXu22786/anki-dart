@@ -38,5 +38,6 @@
   "noteEditorNoteTypeNotCloze": "Nadopunjavanja funkcioniraju samo na tipu bilješke na nadopunjavanje",
   "createShortcut": "Kreiraj prečac",
   "deckShortcutUnsupported": "Vaš kućni ekran ne dozvoljava da AnkiDroid stvara prečace",
-  "deckShortcutRequestFailed": "Greška pri dodavanju prečaca: {error}"
+  "deckShortcutRequestFailed": "Greška pri dodavanju prečaca: {error}",
+  "mediaCheckMissingTag": "nedostaju-mediji"
 }

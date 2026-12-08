@@ -3046,7 +3046,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get mediaCheckTagMissing => 'Tag notes with missing media';
 
   @override
-  String get mediaCheckMissingTag => 'missing';
+  String get mediaCheckMissingTag => 'falta-multimedia';
 
   @override
   String mediaCheckTagged(int count) {
@@ -3216,6 +3216,9 @@ class AppLocalizationsEsAr extends AppLocalizationsEs {
 
   @override
   String get noteEditorDone => 'Confirmar';
+
+  @override
+  String get mediaCheckMissingTag => 'falta-multimedia';
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -3361,4 +3364,7 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get noteEditorDone => 'Confirmar';
+
+  @override
+  String get mediaCheckMissingTag => 'falta-multimedia';
 }

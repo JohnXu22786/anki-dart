@@ -1517,7 +1517,7 @@
   "mediaCheckConfirmEmptyTrash": "Permanently delete all files in media trash?",
   "mediaCheckActionFailed": "Media action failed.",
   "mediaCheckTagMissing": "Tag notes with missing media",
-  "mediaCheckMissingTag": "missing",
+  "mediaCheckMissingTag": "missing-media",
   "mediaCheckTagged": "Tagged {count} notes with the missing media tag.",
   "@mediaCheckTagged": {
     "placeholders": {

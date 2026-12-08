@@ -3043,7 +3043,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get mediaCheckTagMissing => 'Tag notes with missing media';
 
   @override
-  String get mediaCheckMissingTag => 'missing';
+  String get mediaCheckMissingTag => '찾을 수 없는 미디어';
 
   @override
   String mediaCheckTagged(int count) {

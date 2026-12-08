@@ -39,5 +39,6 @@
   "noteEditorNoteTypeNotCloze": "Luki do wypełnienia będą działały tylko w notatce typu \"Luka\"",
   "createShortcut": "Utwórz skrót",
   "deckShortcutUnsupported": "Twój launcher nie pozwala AnkiDroid dodawać skrótów",
-  "deckShortcutRequestFailed": "Błąd dodawania skrótu: {error}"
+  "deckShortcutRequestFailed": "Błąd dodawania skrótu: {error}",
+  "mediaCheckMissingTag": "brak-pliku"
 }

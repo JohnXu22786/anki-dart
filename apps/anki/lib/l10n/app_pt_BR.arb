@@ -38,5 +38,6 @@
   "noteEditorNoteTypeNotCloze": "Omissões podem apenas ser usadas no tipo de nota \"Omissão de palavras\".",
   "createShortcut": "Criar atalho",
   "deckShortcutUnsupported": "Sua tela de início não permite que AnkiDroid adicione atalhos",
-  "deckShortcutRequestFailed": "Erro ao adicionar atalho: {error}"
+  "deckShortcutRequestFailed": "Erro ao adicionar atalho: {error}",
+  "mediaCheckMissingTag": "mídia-ausente"
 }

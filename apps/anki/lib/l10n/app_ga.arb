@@ -14,5 +14,6 @@
   "reviewerTimeboxBody": "{reps, plural, one{{reps} card studied in {duration}} two{{reps} cards studied in {duration}} few{{reps} cards studied in {duration}} many{{reps} cards studied in {duration}} other{{reps} cards studied in {duration}}}",
   "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} two{{minutes} minutes} few{{minutes} minutes} many{{minutes} minutes} other{{minutes} minutes}}",
   "noteEditorAddTitle": "Cuir nóta leis",
-  "createShortcut": "Cruthaigh aicearra"
+  "createShortcut": "Cruthaigh aicearra",
+  "mediaCheckMissingTag": "meáin-ar-iarraidh"
 }

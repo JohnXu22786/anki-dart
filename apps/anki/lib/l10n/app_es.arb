@@ -4,5 +4,6 @@
   "createFilteredDeck": "Crear mazo filtrado",
   "createSubdeck": "Crear submazo",
   "deckPickerAdd": "Añadir",
-  "deckPickerCancel": "Cancelar"
+  "deckPickerCancel": "Cancelar",
+  "mediaCheckMissingTag": "falta-multimedia"
 }

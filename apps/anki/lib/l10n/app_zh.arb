@@ -1,4 +1,5 @@
 {
   "@@locale": "zh",
-  "deckPickerCancel": "取消"
+  "deckPickerCancel": "取消",
+  "mediaCheckMissingTag": "缺失媒体文件"
 }

@@ -36,5 +36,6 @@
   "noteEditorNoteTypeNotCloze": "A kitöltő törlések csak a kitöltő jegyzet típuson működnek",
   "createShortcut": "Kezdőképernyőre",
   "deckShortcutUnsupported": "A Kezdőképernyőd nem engedi AnkiDroid közvetlen elérések elhelyezését",
-  "deckShortcutRequestFailed": "Hiba történt a közvetlen elérés hozzáadásakor: {error}"
+  "deckShortcutRequestFailed": "Hiba történt a közvetlen elérés hozzáadásakor: {error}",
+  "mediaCheckMissingTag": "hiányzó-média"
 }

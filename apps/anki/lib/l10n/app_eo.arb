@@ -36,5 +36,6 @@
   "noteEditorSave": "Konservi",
   "noteEditorCancel": "Nuligi",
   "noteEditorDone": "Konfirmi",
-  "noteEditorNoteTypeNotCloze": "Trutekstaj malplenoj nur funkcias kun la nototipo “truteksto”"
+  "noteEditorNoteTypeNotCloze": "Trutekstaj malplenoj nur funkcias kun la nototipo “truteksto”",
+  "mediaCheckMissingTag": "aŭdvidaĵo_mankas"
 }

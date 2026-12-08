@@ -3048,7 +3048,7 @@ class AppLocalizationsHr extends AppLocalizations {
   String get mediaCheckTagMissing => 'Tag notes with missing media';
 
   @override
-  String get mediaCheckMissingTag => 'missing';
+  String get mediaCheckMissingTag => 'nedostaju-mediji';
 
   @override
   String mediaCheckTagged(int count) {

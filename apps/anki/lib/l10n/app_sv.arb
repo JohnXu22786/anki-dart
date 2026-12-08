@@ -39,5 +39,6 @@
   "noteEditorNoteTypeNotCloze": "Textluckor fungerar bara för nottypen Lucktext",
   "createShortcut": "Skapa genväg",
   "deckShortcutUnsupported": "Din startskärm tillåter inte AnkiDroid att lägga till genvägar",
-  "deckShortcutRequestFailed": "Kunde inte lägga till genväg: {error}"
+  "deckShortcutRequestFailed": "Kunde inte lägga till genväg: {error}",
+  "mediaCheckMissingTag": "media-saknas"
 }

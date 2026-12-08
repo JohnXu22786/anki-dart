@@ -3046,7 +3046,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mediaCheckTagMissing => 'Tag notes with missing media';
 
   @override
-  String get mediaCheckMissingTag => 'missing';
+  String get mediaCheckMissingTag => '缺失媒体文件';
 
   @override
   String mediaCheckTagged(int count) {
@@ -3221,6 +3221,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get noteEditorDone => '确认';
+
+  @override
+  String get mediaCheckMissingTag => '缺失媒体文件';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -3362,4 +3365,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get noteEditorDone => '確認';
+
+  @override
+  String get mediaCheckMissingTag => '媒體檔遺失';
 }

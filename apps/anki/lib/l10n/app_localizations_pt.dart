@@ -3046,7 +3046,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get mediaCheckTagMissing => 'Tag notes with missing media';
 
   @override
-  String get mediaCheckMissingTag => 'missing';
+  String get mediaCheckMissingTag => 'missing-media';
 
   @override
   String mediaCheckTagged(int count) {
@@ -3216,6 +3216,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get noteEditorDone => 'Confirmar';
+
+  @override
+  String get mediaCheckMissingTag => 'mídia-ausente';
 }
 
 /// The translations for Portuguese, as used in Portugal (`pt_PT`).

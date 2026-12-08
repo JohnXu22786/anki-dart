@@ -39,5 +39,6 @@
   "noteEditorNoteTypeNotCloze": "Задание с пропусками работают только в типе записи с пропусками",
   "createShortcut": "Создать ярлык",
   "deckShortcutUnsupported": "Ваш домашний экран не позволяет AnkiDroid добавлять ярлыки",
-  "deckShortcutRequestFailed": "Ошибка при добавлении ярлыка: {error}"
+  "deckShortcutRequestFailed": "Ошибка при добавлении ярлыка: {error}",
+  "mediaCheckMissingTag": "missing-media"
 }

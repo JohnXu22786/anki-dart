@@ -41,5 +41,6 @@
   "noteEditorNoteTypeNotCloze": "Boşluk doldurma sadece Boşluklu not türünde çalışır",
   "createShortcut": "Kısayol oluştur",
   "deckShortcutUnsupported": "Ana ekranın, kısayol ekleyebilmesi için AnkiDroid'e izin vermiyor",
-  "deckShortcutRequestFailed": "Kısayolu eklerken hata: {error}"
+  "deckShortcutRequestFailed": "Kısayolu eklerken hata: {error}",
+  "mediaCheckMissingTag": "kayıp-medya"
 }

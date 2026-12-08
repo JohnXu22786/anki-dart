@@ -39,5 +39,6 @@
   "noteEditorNoteTypeNotCloze": "Đánh dấu Cloze sẽ chỉ hoạt động trên loại ghi chú Cloze",
   "createShortcut": "Tạo lối tắt",
   "deckShortcutUnsupported": "Màn hình chính của bạn không cho phép AnkiDroid thêm phím tắt",
-  "deckShortcutRequestFailed": "Không thể thêm shortcut: {error}"
+  "deckShortcutRequestFailed": "Không thể thêm shortcut: {error}",
+  "mediaCheckMissingTag": "phương-tiện-thiếu"
 }

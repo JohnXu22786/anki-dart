@@ -39,5 +39,6 @@
   "noteEditorNoteTypeNotCloze": "Las preguntas anidadas sólo funcionarán en un tipo de nota de Pregunta anidada (Cloze)",
   "createShortcut": "Crear acceso directo",
   "deckShortcutUnsupported": "Tu pantalla de inicio no permite que AnkiDroid añada accesos directos",
-  "deckShortcutRequestFailed": "Error al añadir acceso directo: {error}"
+  "deckShortcutRequestFailed": "Error al añadir acceso directo: {error}",
+  "mediaCheckMissingTag": "falta-multimedia"
 }

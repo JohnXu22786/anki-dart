@@ -96,6 +96,11 @@ abstract interface class CardBrowserBulkActionAvailability {
   bool get canPerformBulkActions;
 }
 
+/// Reports whether the last bulk action was confirmed to change the collection.
+abstract interface class CardBrowserBulkActionOutcomeController {
+  bool get lastBulkActionChanged;
+}
+
 /// Backend and navigation boundary for the cross-platform Card Browser.
 ///
 /// Implementations execute query/search, collection IO, sort persistence,
@@ -1636,7 +1641,11 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
         Error.throwWithStackTrace(actionError, StackTrace.current);
       }
       if (!mounted) return;
-      if (action == CardBrowserBulkAction.delete) {
+      final changed = controller is CardBrowserBulkActionOutcomeController
+          ? (controller as CardBrowserBulkActionOutcomeController)
+                .lastBulkActionChanged
+          : true;
+      if (action == CardBrowserBulkAction.delete && changed) {
         _lastSelectedRowId = null;
         _publishSelection(const [], false);
       }

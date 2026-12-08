@@ -10,6 +10,9 @@ import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_backend_models/anki_backend_models.dart' as models;
 import 'package:anki_backend_protocol/anki/notes.pbenum.dart' as note_proto;
 import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes_proto;
+import 'package:anki_backend_protocol/anki/collection.pb.dart'
+    as collection_proto;
+import 'package:anki_backend_protocol/anki/cards.pb.dart' as cards_proto;
 import 'package:anki_backend_protocol/anki/notetypes.pb.dart'
     as notetypes_proto;
 import 'package:anki_backend_protocol/anki/card_rendering.pb.dart'
@@ -18,6 +21,8 @@ import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
 import 'package:anki_backend_protocol/anki/generic.pb.dart' as generic;
 import 'package:anki_backend_protocol/anki/image_occlusion.pb.dart' as image_io;
 import 'package:anki_backend_protocol/anki/search.pb.dart' as search_proto;
+import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
+    as scheduler_proto;
 import 'package:anki_dart/anki_dart.dart';
 import 'package:anki_search_parser/anki_search_parser.dart';
 import 'package:anki_search_sql/anki_search_sql.dart';
@@ -69,7 +74,8 @@ final class CollectionCardBrowserController
         CardBrowserAdvancedSearchController,
         CardBrowserBulkMarkController,
         CardBrowserBulkFlagController,
-        CardBrowserBulkActionAvailability {
+        CardBrowserBulkActionAvailability,
+        CardBrowserBulkActionOutcomeController {
   CollectionCardBrowserController(
     this.collections, {
     SharedPreferencesAsync? preferences,
@@ -129,6 +135,9 @@ final class CollectionCardBrowserController
   Future<void> _historyWriteTail = Future<void>.value();
   bool _noteUpdateUndoPending = false;
   bool _coreCanUndoNoteUpdate = false;
+  collection_proto.UndoStatus? _coreUndoStatus;
+  int _coreUndoGeneration = 0;
+  bool _lastBulkActionChanged = true;
   Int64 _selectedBrowserDeckId = Int64.ZERO;
   Int64? _launchDeckId;
   BrowserLaunchOption? _launchOption;
@@ -1385,7 +1394,10 @@ final class CollectionCardBrowserController
   bool get canPreview => !collections.coreOwnsCollection;
 
   @override
-  bool get canPerformBulkActions => !collections.coreOwnsCollection;
+  bool get canPerformBulkActions => true;
+
+  @override
+  bool get lastBulkActionChanged => _lastBulkActionChanged;
 
   @override
   Future<CardBrowserPreviewSession> loadPreview({
@@ -2540,37 +2552,67 @@ final class CollectionCardBrowserController
   }
 
   @override
-  bool get canUndoCollectionOperation => _storage.canUndoCollectionOperation;
+  bool get canUndoCollectionOperation => collections.coreOwnsCollection
+      ? (_coreUndoStatus?.undo.isNotEmpty ?? false)
+      : _storage.canUndoCollectionOperation;
 
   @override
-  bool get canRedoCollectionOperation => _storage.canRedoCollectionOperation;
+  bool get canRedoCollectionOperation => collections.coreOwnsCollection
+      ? (_coreUndoStatus?.redo.isNotEmpty ?? false)
+      : _storage.canRedoCollectionOperation;
 
   @override
-  String? get collectionUndoLabel => _storage.collectionUndoLabel;
+  String? get collectionUndoLabel => collections.coreOwnsCollection
+      ? (_coreUndoStatus?.undo.isEmpty ?? true ? null : _coreUndoStatus!.undo)
+      : _storage.collectionUndoLabel;
 
   @override
-  String? get collectionRedoLabel => _storage.collectionRedoLabel;
+  String? get collectionRedoLabel => collections.coreOwnsCollection
+      ? (_coreUndoStatus?.redo.isEmpty ?? true ? null : _coreUndoStatus!.redo)
+      : _storage.collectionRedoLabel;
 
   @override
-  bool get collectionUndoIsCustom => _storage.collectionUndoIsCustom;
+  bool get collectionUndoIsCustom =>
+      collections.coreOwnsCollection ? false : _storage.collectionUndoIsCustom;
 
   @override
-  bool get collectionRedoIsCustom => _storage.collectionRedoIsCustom;
+  bool get collectionRedoIsCustom =>
+      collections.coreOwnsCollection ? false : _storage.collectionRedoIsCustom;
 
   @override
-  int get collectionUndoGeneration => _storage.collectionUndoGeneration;
+  int get collectionUndoGeneration => collections.coreOwnsCollection
+      ? _coreUndoGeneration
+      : _storage.collectionUndoGeneration;
 
   @override
   bool get collectionUndoHasEntryAtCurrentGeneration =>
-      _storage.collectionUndoHasEntryAtCurrentGeneration;
+      collections.coreOwnsCollection
+      ? (_coreUndoStatus?.undo.isNotEmpty ?? false)
+      : _storage.collectionUndoHasEntryAtCurrentGeneration;
 
   @override
-  Future<void> undoLastCollectionOperation() =>
-      _storage.undoLastCollectionOperation();
+  Future<void> undoLastCollectionOperation() async {
+    if (collections.coreOwnsCollection) {
+      final result = await _core.undoCollection();
+      _coreUndoStatus = result.newStatus;
+      _coreUndoGeneration++;
+      _coreCanUndoNoteUpdate = false;
+      return;
+    }
+    await _storage.undoLastCollectionOperation();
+  }
 
   @override
-  Future<void> redoLastCollectionOperation() =>
-      _storage.redoLastCollectionOperation();
+  Future<void> redoLastCollectionOperation() async {
+    if (collections.coreOwnsCollection) {
+      final result = await _core.redoCollection();
+      _coreUndoStatus = result.newStatus;
+      _coreUndoGeneration++;
+      _coreCanUndoNoteUpdate = false;
+      return;
+    }
+    await _storage.redoLastCollectionOperation();
+  }
 
   @override
   Future<CardBrowserSnapshot> refresh() => _searchRequest(_activeRequest);
@@ -2580,8 +2622,13 @@ final class CollectionCardBrowserController
     CardBrowserBulkAction action,
     List<BrowserRowId> selectedRows,
   ) async {
-    final storage = _storage;
+    _lastBulkActionChanged = !collections.coreOwnsCollection;
     if (selectedRows.isEmpty) return;
+    if (collections.coreOwnsCollection) {
+      await _performCoreBulkAction(action, selectedRows);
+      return;
+    }
+    final storage = _storage;
 
     if (action == CardBrowserBulkAction.delete) {
       late List<models.Note> notes;
@@ -2783,6 +2830,93 @@ final class CollectionCardBrowserController
         storage.restoreCollectionModifiedAt(mtimeAfter);
       },
     );
+  }
+
+  Future<void> _performCoreBulkAction(
+    CardBrowserBulkAction action,
+    List<BrowserRowId> selectedRows,
+  ) async {
+    var changed = false;
+    final rowIds = selectedRows
+        .map((row) => Int64.parseInt(row.bigValue.toString()))
+        .toSet()
+        .toList(growable: false);
+    if (action == CardBrowserBulkAction.delete) {
+      final cardIds = <Int64>{};
+      if (_mode == BrowserColumnMode.cards) {
+        cardIds.addAll(rowIds);
+      } else {
+        for (final noteId in rowIds) {
+          cardIds.addAll((await _core.cardsOfNote(noteId)).cids);
+        }
+      }
+      if (cardIds.isEmpty) return;
+      final result = await _core.removeNotes(
+        notes_proto.RemoveNotesRequest(cardIds: cardIds.toList()),
+      );
+      changed = result.count > 0;
+    } else {
+      final cardIds = <Int64>{};
+      if (_mode == BrowserColumnMode.cards) {
+        cardIds.addAll(rowIds);
+      } else {
+        for (final noteId in rowIds) {
+          cardIds.addAll((await _core.cardsOfNote(noteId)).cids);
+        }
+      }
+      final cardStates = <cards_proto.Card>[];
+      for (final cardId in cardIds) {
+        cardStates.add(await _core.getCard(cardId));
+      }
+      if (cardStates.isEmpty) return;
+
+      final allSuspended = cardStates.every((card) => card.queue == -1);
+      final allBuried = cardStates.every(
+        (card) => card.queue == -2 || card.queue == -3,
+      );
+      final shouldRestore = action == CardBrowserBulkAction.suspend
+          ? allSuspended
+          : allBuried;
+      if (shouldRestore) {
+        final result = await _core.restoreBuriedAndSuspendedCards(
+          cards_proto.CardIds(cids: cardIds.toList(growable: false)),
+        );
+        changed = result.card;
+      } else {
+        final result = await _core.buryOrSuspendCards(
+          scheduler_proto.BuryOrSuspendCardsRequest(
+            cardIds: _mode == BrowserColumnMode.cards ? rowIds : const [],
+            noteIds: _mode == BrowserColumnMode.notes ? rowIds : const [],
+            mode: action == CardBrowserBulkAction.suspend
+                ? scheduler_proto.BuryOrSuspendCardsRequest_Mode.SUSPEND
+                : scheduler_proto.BuryOrSuspendCardsRequest_Mode.BURY_USER,
+          ),
+        );
+        changed = result.count > 0;
+      }
+    }
+
+    _lastBulkActionChanged = changed;
+    if (!changed) return;
+    await _recordCoreCollectionMutation();
+    if (action == CardBrowserBulkAction.delete) {
+      await updateSelection(const []);
+    }
+  }
+
+  Future<void> _recordCoreCollectionMutation() async {
+    _coreUndoGeneration++;
+    _coreCanUndoNoteUpdate = false;
+    try {
+      _coreUndoStatus = await _core.getUndoStatus();
+    } on Object {
+      // A confirmed Core mutation remains undoable even if the optional status
+      // read fails. Keep that action reachable with a generic label until a
+      // later Core response provides the authoritative status again.
+      _coreUndoStatus = collection_proto.UndoStatus(
+        undo: 'Collection operation',
+      );
+    }
   }
 
   Future<List<Int64>> _selectedCardIds(

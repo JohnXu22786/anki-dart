@@ -2958,6 +2958,45 @@ class AppLocalizationsRu extends AppLocalizations {
   String get cardInfoReviewHistory => 'Review history';
 
   @override
+  String get cardInfoStatsSection => 'Core card statistics';
+
+  @override
+  String get cardInfoAdded => 'Added';
+
+  @override
+  String get cardInfoFirstReview => 'First review';
+
+  @override
+  String get cardInfoLatestReview => 'Latest review';
+
+  @override
+  String get cardInfoDueDate => 'Due date';
+
+  @override
+  String get cardInfoStatsInterval => 'Statistics interval';
+
+  @override
+  String get cardInfoEase => 'Ease';
+
+  @override
+  String get cardInfoStatsReviews => 'Statistics reviews';
+
+  @override
+  String get cardInfoStatsLapses => 'Statistics lapses';
+
+  @override
+  String get cardInfoAverageTime => 'Average answer time';
+
+  @override
+  String get cardInfoTotalTime => 'Total answer time';
+
+  @override
+  String get cardInfoStatsType => 'Card type';
+
+  @override
+  String get cardInfoNotetype => 'Note type';
+
+  @override
   String get cardInfoNoReviewHistory => 'No review history';
 
   @override
@@ -3077,5 +3116,67 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String statisticsDaysAhead(int days) {
     return 'In $days days';
+  }
+
+  @override
+  String get statisticsAddedGraph => 'Cards added';
+
+  @override
+  String get statisticsIntervalsGraph => 'Intervals';
+
+  @override
+  String get statisticsEaseGraph => 'Answer buttons';
+
+  @override
+  String get statisticsDifficultyGraph => 'Difficulty';
+
+  @override
+  String get statisticsRetrievabilityGraph => 'Retrievability';
+
+  @override
+  String get statisticsFutureDueGraph => 'Future due';
+
+  @override
+  String get statisticsHoursGraph => 'Answers by hour';
+
+  @override
+  String get statisticsReviewCountsGraph => 'Reviews by day';
+
+  @override
+  String get statisticsReviewTimeGraph => 'Review time by day';
+
+  @override
+  String get statisticsStabilityGraph => 'Stability';
+
+  @override
+  String get statisticsTrueRetentionGraph => 'True retention';
+
+  @override
+  String get statisticsSearchHint => 'Filter with an Anki search';
+
+  @override
+  String get statisticsDeckFilter => 'Deck';
+
+  @override
+  String get statisticsAllDecks => 'All decks';
+
+  @override
+  String get statisticsRangeFilter => 'Range';
+
+  @override
+  String get statisticsGraphBuried => 'Buried cards';
+
+  @override
+  String get statisticsGraphSuspended => 'Suspended cards';
+
+  @override
+  String get statisticsGraphDailyLoad => 'Daily load';
+
+  @override
+  String get statisticsGraphBacklog => 'Backlog';
+
+  @override
+  String statisticsReportDaysLabel(int days) {
+    return 'Last $days days';
   }
 }

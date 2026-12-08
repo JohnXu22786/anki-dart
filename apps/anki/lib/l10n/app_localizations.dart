@@ -5436,6 +5436,84 @@ abstract class AppLocalizations {
   /// **'Review history'**
   String get cardInfoReviewHistory;
 
+  /// No description provided for @cardInfoStatsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Core card statistics'**
+  String get cardInfoStatsSection;
+
+  /// No description provided for @cardInfoAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get cardInfoAdded;
+
+  /// No description provided for @cardInfoFirstReview.
+  ///
+  /// In en, this message translates to:
+  /// **'First review'**
+  String get cardInfoFirstReview;
+
+  /// No description provided for @cardInfoLatestReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest review'**
+  String get cardInfoLatestReview;
+
+  /// No description provided for @cardInfoDueDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Due date'**
+  String get cardInfoDueDate;
+
+  /// No description provided for @cardInfoStatsInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics interval'**
+  String get cardInfoStatsInterval;
+
+  /// No description provided for @cardInfoEase.
+  ///
+  /// In en, this message translates to:
+  /// **'Ease'**
+  String get cardInfoEase;
+
+  /// No description provided for @cardInfoStatsReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics reviews'**
+  String get cardInfoStatsReviews;
+
+  /// No description provided for @cardInfoStatsLapses.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics lapses'**
+  String get cardInfoStatsLapses;
+
+  /// No description provided for @cardInfoAverageTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Average answer time'**
+  String get cardInfoAverageTime;
+
+  /// No description provided for @cardInfoTotalTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Total answer time'**
+  String get cardInfoTotalTime;
+
+  /// No description provided for @cardInfoStatsType.
+  ///
+  /// In en, this message translates to:
+  /// **'Card type'**
+  String get cardInfoStatsType;
+
+  /// No description provided for @cardInfoNotetype.
+  ///
+  /// In en, this message translates to:
+  /// **'Note type'**
+  String get cardInfoNotetype;
+
   /// No description provided for @cardInfoNoReviewHistory.
   ///
   /// In en, this message translates to:
@@ -5657,6 +5735,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'In {days} days'**
   String statisticsDaysAhead(int days);
+
+  /// No description provided for @statisticsAddedGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards added'**
+  String get statisticsAddedGraph;
+
+  /// No description provided for @statisticsIntervalsGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Intervals'**
+  String get statisticsIntervalsGraph;
+
+  /// No description provided for @statisticsEaseGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer buttons'**
+  String get statisticsEaseGraph;
+
+  /// No description provided for @statisticsDifficultyGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Difficulty'**
+  String get statisticsDifficultyGraph;
+
+  /// No description provided for @statisticsRetrievabilityGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrievability'**
+  String get statisticsRetrievabilityGraph;
+
+  /// No description provided for @statisticsFutureDueGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Future due'**
+  String get statisticsFutureDueGraph;
+
+  /// No description provided for @statisticsHoursGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Answers by hour'**
+  String get statisticsHoursGraph;
+
+  /// No description provided for @statisticsReviewCountsGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviews by day'**
+  String get statisticsReviewCountsGraph;
+
+  /// No description provided for @statisticsReviewTimeGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Review time by day'**
+  String get statisticsReviewTimeGraph;
+
+  /// No description provided for @statisticsStabilityGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Stability'**
+  String get statisticsStabilityGraph;
+
+  /// No description provided for @statisticsTrueRetentionGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'True retention'**
+  String get statisticsTrueRetentionGraph;
+
+  /// No description provided for @statisticsSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter with an Anki search'**
+  String get statisticsSearchHint;
+
+  /// No description provided for @statisticsDeckFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Deck'**
+  String get statisticsDeckFilter;
+
+  /// No description provided for @statisticsAllDecks.
+  ///
+  /// In en, this message translates to:
+  /// **'All decks'**
+  String get statisticsAllDecks;
+
+  /// No description provided for @statisticsRangeFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Range'**
+  String get statisticsRangeFilter;
+
+  /// No description provided for @statisticsGraphBuried.
+  ///
+  /// In en, this message translates to:
+  /// **'Buried cards'**
+  String get statisticsGraphBuried;
+
+  /// No description provided for @statisticsGraphSuspended.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspended cards'**
+  String get statisticsGraphSuspended;
+
+  /// No description provided for @statisticsGraphDailyLoad.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily load'**
+  String get statisticsGraphDailyLoad;
+
+  /// No description provided for @statisticsGraphBacklog.
+  ///
+  /// In en, this message translates to:
+  /// **'Backlog'**
+  String get statisticsGraphBacklog;
+
+  /// No description provided for @statisticsReportDaysLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Last {days} days'**
+  String statisticsReportDaysLabel(int days);
 }
 
 class _AppLocalizationsDelegate

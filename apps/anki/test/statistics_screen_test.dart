@@ -8,9 +8,12 @@ import 'dart:async';
 import 'package:anki_app/deck_picker_screen.dart' show DeckPickerDeck;
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/statistics_screen.dart';
+import 'package:anki_app/statistics_graphs.dart';
 import 'package:anki_backend_protocol/anki/stats.pb.dart'
     show
         GraphsResponse,
+        GraphsResponse_Added,
+        GraphsResponse_Intervals,
         GraphsResponse_Today,
         GraphsResponse_CardCounts,
         GraphsResponse_CardCounts_Counts,
@@ -97,7 +100,7 @@ void main() {
   testWidgets('loads and displays Core graph and review data', (tester) async {
     final report = Completer<GraphsResponse>();
     await tester.pumpWidget(
-      _app(() async => const [], loadReport: () => report.future),
+      _app(() async => const [], loadReport: (_, _) => report.future),
     );
     expect(find.byType(CircularProgressIndicator), findsNWidgets(2));
     report.complete(
@@ -109,6 +112,8 @@ void main() {
             mature: 9,
           ),
         ),
+        added: GraphsResponse_Added(added: {-1: 3, 0: 2}),
+        intervals: GraphsResponse_Intervals(intervals: {1: 4}),
         reviews: GraphsResponse_ReviewCountsAndTimes(
           count: {
             0: GraphsResponse_ReviewCountsAndTimes_Reviews(young: 4),
@@ -124,8 +129,57 @@ void main() {
     expect(find.text('5'), findsOneWidget);
     expect(find.text('80%'), findsOneWidget);
     expect(find.text('9'), findsOneWidget);
-    expect(find.text('Today'), findsOneWidget);
-    expect(find.text('Yesterday'), findsOneWidget);
+    expect(find.text('Today'), findsWidgets);
+    expect(find.text('Yesterday'), findsWidgets);
+    expect(find.text('Cards added'), findsOneWidget);
+    expect(find.text('Intervals'), findsOneWidget);
+    final addedChart = tester
+        .widgetList<StatisticsBarChart>(find.byType(StatisticsBarChart))
+        .firstWhere((chart) => chart.title == 'Cards added');
+    expect(addedChart.values.map((entry) => (entry.key, entry.value)), [
+      ('-1', 3),
+      ('0', 2),
+    ]);
+  });
+
+  testWidgets('forwards selected deck, search, and day range to Core Graphs', (
+    tester,
+  ) async {
+    final requests = <(String, int)>[];
+    await tester.pumpWidget(
+      _app(
+        () async => const [
+          DeckPickerDeck(
+            id: 1,
+            name: 'Languages',
+            children: [DeckPickerDeck(id: 2, name: 'Languages::Spanish')],
+          ),
+        ],
+        loadReport: (search, days) async {
+          requests.add((search, days));
+          return GraphsResponse();
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(requests.first, ('', 31));
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Languages::Spanish').last);
+    await tester.pumpAndSettle();
+    expect(requests.last, ('deck:"Languages::Spanish"', 31));
+
+    await tester.enterText(find.byType(TextField), 'is:due');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(requests.last, ('deck:"Languages::Spanish" is:due', 31));
+
+    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Last 7 days').last);
+    await tester.pumpAndSettle();
+    expect(requests.last, ('deck:"Languages::Spanish" is:due', 7));
   });
 
   testWidgets('keeps the Core report visible when deck loading fails', (
@@ -134,15 +188,25 @@ void main() {
     await tester.pumpWidget(
       _app(
         () async => throw StateError('deck load failed'),
-        loadReport: () async =>
+        loadReport: (_, _) async =>
             GraphsResponse(today: GraphsResponse_Today(answerCount: 8)),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Decks could not be loaded'), findsOneWidget);
     expect(find.text('Answers today'), findsOneWidget);
     expect(find.text('8'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Decks could not be loaded'),
+      250,
+      scrollable: find
+          .descendant(
+            of: find.byType(StatisticsScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(find.text('Decks could not be loaded'), findsOneWidget);
   });
 
   testWidgets('retries a failed Core graph request', (tester) async {
@@ -150,7 +214,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         () async => const [],
-        loadReport: () async {
+        loadReport: (_, _) async {
           calls++;
           if (calls == 1) throw StateError('Core unavailable');
           return GraphsResponse(today: GraphsResponse_Today(answerCount: 2));
@@ -169,7 +233,7 @@ void main() {
 
 Widget _app(
   Future<List<DeckPickerDeck>> Function() loadDecks, {
-  Future<GraphsResponse> Function()? loadReport,
+  Future<GraphsResponse> Function(String search, int days)? loadReport,
 }) => MaterialApp(
   localizationsDelegates: const [
     AppLocalizations.delegate,

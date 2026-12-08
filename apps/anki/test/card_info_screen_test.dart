@@ -41,7 +41,7 @@ void main() {
     expect(facts, contains('Field 1: Stored question'));
     expect(facts, contains('Field 2: Stored answer'));
     expect(find.text('Review history'), findsOneWidget);
-    expect(find.text('24000'), findsOneWidget);
+    expect(find.textContaining('1970-01-01'), findsOneWidget);
   });
 
   testWidgets('shows loading, error with retry, and not-found states', (

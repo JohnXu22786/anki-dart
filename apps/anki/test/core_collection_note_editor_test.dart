@@ -74,7 +74,7 @@ void main() {
       preferences: SharedPreferencesAsync(),
     );
     expect(controller.canPerformBulkActions, isTrue);
-    expect(controller.canLoadCardInfo, isFalse);
+    expect(controller.canLoadCardInfo, isTrue);
     final snapshot = await controller.load();
     final noteId = await controller.resolveNoteIdForRow(
       snapshot.rows.single.id,

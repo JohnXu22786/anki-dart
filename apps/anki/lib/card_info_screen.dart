@@ -15,12 +15,72 @@ final class CardInfoData {
     required this.note,
     required this.deckName,
     required List<models.RevlogEntry> reviewLogs,
-  }) : reviewLogs = List.unmodifiable(reviewLogs);
+    List<CardInfoReviewLog>? coreReviewLogs,
+    this.coreStats,
+  }) : reviewLogs = List.unmodifiable(reviewLogs),
+       reviewHistory = List.unmodifiable(
+         coreReviewLogs ??
+             [
+               for (final entry in reviewLogs)
+                 CardInfoReviewLog.fromStored(entry),
+             ],
+       );
 
   final models.Card card;
   final models.Note note;
   final String? deckName;
   final List<models.RevlogEntry> reviewLogs;
+  final List<CardInfoReviewLog> reviewHistory;
+  final CardInfoStats? coreStats;
+}
+
+final class CardInfoStats {
+  const CardInfoStats({
+    required this.addedSeconds,
+    required this.firstReviewSeconds,
+    required this.latestReviewSeconds,
+    required this.dueDateSeconds,
+    required this.intervalDays,
+    required this.easePermill,
+    required this.reviews,
+    required this.lapses,
+    required this.averageSecs,
+    required this.totalSecs,
+    required this.cardType,
+    required this.noteType,
+  });
+
+  final int addedSeconds;
+  final int? firstReviewSeconds;
+  final int? latestReviewSeconds;
+  final int? dueDateSeconds;
+  final int intervalDays;
+  final int easePermill;
+  final int reviews;
+  final int lapses;
+  final double averageSecs;
+  final double totalSecs;
+  final String cardType;
+  final String noteType;
+}
+
+final class CardInfoReviewLog {
+  const CardInfoReviewLog({
+    required this.timeSeconds,
+    required this.buttonChosen,
+    required this.intervalSeconds,
+  });
+
+  final int timeSeconds;
+  final int buttonChosen;
+  final int intervalSeconds;
+
+  factory CardInfoReviewLog.fromStored(models.RevlogEntry entry) =>
+      CardInfoReviewLog(
+        timeSeconds: entry.id.value.toInt() ~/ 1000,
+        buttonChosen: entry.buttonChosen,
+        intervalSeconds: entry.intervalSecs,
+      );
 }
 
 typedef CardInfoLoader = Future<CardInfoData?> Function(BigInt cardId);
@@ -129,6 +189,32 @@ final class _CardInfoScreenState extends State<CardInfoScreen> {
         _fact(strings.cardInfoReviews, info.card.reps.toString()),
         _fact(strings.cardInfoLapses, info.card.lapses.toString()),
       ]),
+      if (info.coreStats case final stats?) ...[
+        const SizedBox(height: 20),
+        _section(strings.cardInfoStatsSection, [
+          _fact(strings.cardInfoAdded, _date(stats.addedSeconds)),
+          if (stats.firstReviewSeconds != null)
+            _fact(
+              strings.cardInfoFirstReview,
+              _date(stats.firstReviewSeconds!),
+            ),
+          if (stats.latestReviewSeconds != null)
+            _fact(
+              strings.cardInfoLatestReview,
+              _date(stats.latestReviewSeconds!),
+            ),
+          if (stats.dueDateSeconds != null)
+            _fact(strings.cardInfoDueDate, _date(stats.dueDateSeconds!)),
+          _fact(strings.cardInfoStatsInterval, '${stats.intervalDays} days'),
+          _fact(strings.cardInfoEase, '${stats.easePermill / 10}%'),
+          _fact(strings.cardInfoStatsReviews, stats.reviews.toString()),
+          _fact(strings.cardInfoStatsLapses, stats.lapses.toString()),
+          _fact(strings.cardInfoAverageTime, '${stats.averageSecs}s'),
+          _fact(strings.cardInfoTotalTime, '${stats.totalSecs}s'),
+          _fact(strings.cardInfoStatsType, stats.cardType),
+          _fact(strings.cardInfoNotetype, stats.noteType),
+        ]),
+      ],
       const SizedBox(height: 20),
       _section(strings.cardInfoNoteSection, [
         for (var index = 0; index < info.note.fields.length; index++)
@@ -138,22 +224,44 @@ final class _CardInfoScreenState extends State<CardInfoScreen> {
       const SizedBox(height: 20),
       _section(
         strings.cardInfoReviewHistory,
-        info.reviewLogs.isEmpty
+        info.reviewHistory.isEmpty
             ? [Text(strings.cardInfoNoReviewHistory)]
             : [
-                for (final entry in info.reviewLogs)
+                for (final entry in info.reviewHistory)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text(entry.id.value.toString()),
+                    title: Text(
+                      DateTime.fromMillisecondsSinceEpoch(
+                        entry.timeSeconds * 1000,
+                      ).toLocal().toString(),
+                    ),
                     subtitle: Text(
                       '${strings.cardInfoRating}: ${entry.buttonChosen} · '
-                      '${strings.cardInfoInterval}: ${entry.interval}',
+                      '${strings.cardInfoInterval}: ${_duration(entry.intervalSeconds)}',
                     ),
                   ),
               ],
       ),
     ],
   );
+
+  String _date(int timestampSeconds) =>
+      DateTime.fromMillisecondsSinceEpoch(timestampSeconds * 1000)
+          .toLocal()
+          .toString();
+
+  String _duration(int seconds) {
+    if (seconds >= 86400 && seconds % 86400 == 0) {
+      return '${seconds ~/ 86400} days';
+    }
+    if (seconds >= 3600 && seconds % 3600 == 0) {
+      return '${seconds ~/ 3600} hours';
+    }
+    if (seconds >= 60 && seconds % 60 == 0) {
+      return '${seconds ~/ 60} minutes';
+    }
+    return '$seconds seconds';
+  }
 
   Widget _section(String title, List<Widget> children) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,

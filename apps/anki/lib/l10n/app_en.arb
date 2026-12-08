@@ -1488,6 +1488,19 @@
   },
   "cardInfoTags": "Tags",
   "cardInfoReviewHistory": "Review history",
+  "cardInfoStatsSection": "Core card statistics",
+  "cardInfoAdded": "Added",
+  "cardInfoFirstReview": "First review",
+  "cardInfoLatestReview": "Latest review",
+  "cardInfoDueDate": "Due date",
+  "cardInfoStatsInterval": "Statistics interval",
+  "cardInfoEase": "Ease",
+  "cardInfoStatsReviews": "Statistics reviews",
+  "cardInfoStatsLapses": "Statistics lapses",
+  "cardInfoAverageTime": "Average answer time",
+  "cardInfoTotalTime": "Total answer time",
+  "cardInfoStatsType": "Card type",
+  "cardInfoNotetype": "Note type",
   "cardInfoNoReviewHistory": "No review history",
   "cardInfoRating": "Rating",
   "reviewReminderIosUnavailable": "iOS reminders are saved, but scheduled alerts cannot check due cards and review history in the background.",
@@ -1540,6 +1553,33 @@
   },
   "statisticsDaysAhead": "In {days} days",
   "@statisticsDaysAhead": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "statisticsAddedGraph": "Cards added",
+  "statisticsIntervalsGraph": "Intervals",
+  "statisticsEaseGraph": "Answer buttons",
+  "statisticsDifficultyGraph": "Difficulty",
+  "statisticsRetrievabilityGraph": "Retrievability",
+  "statisticsFutureDueGraph": "Future due",
+  "statisticsHoursGraph": "Answers by hour",
+  "statisticsReviewCountsGraph": "Reviews by day",
+  "statisticsReviewTimeGraph": "Review time by day",
+  "statisticsStabilityGraph": "Stability",
+  "statisticsTrueRetentionGraph": "True retention",
+  "statisticsSearchHint": "Filter with an Anki search",
+  "statisticsDeckFilter": "Deck",
+  "statisticsAllDecks": "All decks",
+  "statisticsRangeFilter": "Range",
+  "statisticsGraphBuried": "Buried cards",
+  "statisticsGraphSuspended": "Suspended cards",
+  "statisticsGraphDailyLoad": "Daily load",
+  "statisticsGraphBacklog": "Backlog",
+  "statisticsReportDaysLabel": "Last {days} days",
+  "@statisticsReportDaysLabel": {
     "placeholders": {
       "days": {
         "type": "int"

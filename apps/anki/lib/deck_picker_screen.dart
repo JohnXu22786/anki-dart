@@ -1955,8 +1955,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       builder: (_) => StatisticsScreen(
         loadDecks: widget.repository.loadDecks,
         loadReport: widget.repository is StatisticsMediaProvider
-            ? (widget.repository as StatisticsMediaProvider)
-                  .loadStatisticsReport
+            ? (search, days) => (widget.repository as StatisticsMediaProvider)
+                  .loadStatisticsReport(search: search, days: days)
             : null,
       ),
     ),

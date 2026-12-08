@@ -47,7 +47,7 @@ android {
 
 val buildAnkiCoreBridge by tasks.registering(Exec::class) {
     val appDirectory = rootProject.projectDir.parentFile
-    workingDir(appDirectory)
+    workingDir(file("${appDirectory}/rust/anki_core_bridge"))
     commandLine(
         "cargo", "ndk",
         "-t", "arm64-v8a",
@@ -55,7 +55,6 @@ val buildAnkiCoreBridge by tasks.registering(Exec::class) {
         "-t", "x86_64",
         "-o", ankiCoreBridgeJniLibs.absolutePath,
         "build", "--locked", "--release",
-        "--manifest-path", "rust/anki_core_bridge/Cargo.toml",
     )
     inputs.files(
         fileTree("${appDirectory}/rust/anki_core_bridge/src"),

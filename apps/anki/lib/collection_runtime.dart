@@ -90,6 +90,14 @@ final class CollectionRuntime {
   /// The active profile's pinned Anki Core transport, when configured.
   CoreBackendTransport? get coreBackend => _coreBackend;
 
+  /// Returns the path used to open the active Core-owned collection.
+  Future<String> currentCoreCollectionLocation() async {
+    if (!coreOwnsCollection || _openProfile == null || _coreBackend == null) {
+      throw StateError('No active Core collection location.');
+    }
+    return _locationForProfile(_openProfile!);
+  }
+
   /// Runs an existing generated protobuf backend method on the active Core
   /// collection, preserving request and response bytes without ID conversion.
   Future<Uint8List> runCoreServiceMethod(
@@ -105,6 +113,18 @@ final class CollectionRuntime {
       allowConcurrent: allowConcurrent,
     ),
   );
+
+  /// Keeps the active Core backend and its collection path bound together for
+  /// an operation that may await before issuing a Core service request.
+  Future<T> withCoreCollection<T>(
+    Future<T> Function(CoreBackendTransport backend, String collectionPath)
+    operation,
+  ) => _runCoreCall((backend) async {
+    final profile = _openProfile;
+    if (profile == null) throw StateError('No active Core collection.');
+    final collectionPath = await _locationForProfile(profile);
+    return operation(backend, collectionPath);
+  });
 
   /// Uses Anki Core's pinned answer comparison implementation.
   Future<String> compareAnswer({

@@ -7,6 +7,8 @@ import 'dart:async';
 
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
     show DeckConfig_Config_LeechAction;
+import 'package:anki_backend_protocol/anki/import_export.pb.dart'
+    as import_proto;
 import 'package:anki_backend_protocol/anki/sync.pb.dart' as sync_proto;
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
     show
@@ -29,6 +31,7 @@ import 'package:anki_dart/anki_dart.dart'
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:protobuf/protobuf.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'l10n/app_localizations.dart';
@@ -37,6 +40,7 @@ import 'deck_picker_export_dialog.dart';
 import 'text_export_delivery.dart';
 import 'import_file.dart';
 import 'text_export_ready_dialog.dart';
+import 'shared_decks.dart';
 import 'note_editor_screen.dart';
 import 'deck_description_editor.dart';
 import 'deck_options_editor.dart'
@@ -204,6 +208,19 @@ abstract interface class DeckPickerImportProvider {
   });
 }
 
+/// Runs a Core CSV preview, waits for the user to edit/approve its mapping, and
+/// commits only the returned metadata. Returning null cancels the import.
+abstract interface class DeckPickerCsvImportProvider {
+  Future<String?> importCsv(
+    ImportFile file, {
+    required Future<import_proto.CsvMetadata?> Function(
+      import_proto.CsvMetadata metadata,
+    )
+    configure,
+    void Function(ImportProgress progress)? onProgress,
+  });
+}
+
 /// Account and collection sync operations available from the Deck Picker.
 /// Implementations keep authentication tokens in memory only.
 abstract interface class DeckPickerSyncAccountProvider {
@@ -222,6 +239,17 @@ abstract interface class DeckPickerSyncAccountProvider {
     required bool upload,
     int? serverUsn,
   });
+}
+
+abstract interface class DeckPickerMediaSyncProvider {
+  Future<sync_proto.MediaSyncStatusResponse> mediaSyncStatus();
+  Future<void> abortMediaSync();
+}
+
+abstract interface class DeckPickerPersistedAuthProvider {
+  Future<sync_proto.SyncAuth?> loadSavedAuth();
+  Future<void> saveAuth(sync_proto.SyncAuth auth);
+  Future<void> clearSavedAuth();
 }
 
 /// Optional exact-ID route for Deck Picker rename, including validation used
@@ -1324,10 +1352,38 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     final username = TextEditingController();
     final password = TextEditingController();
     sync_proto.SyncAuth? auth;
+    var hasSavedAuth = false;
     var busy = false;
     var message = '';
+    final persistedAuth = provider is DeckPickerPersistedAuthProvider
+        ? provider as DeckPickerPersistedAuthProvider
+        : null;
+    if (persistedAuth != null) {
+      try {
+        final saved = await persistedAuth.loadSavedAuth();
+        if (saved != null) {
+          hasSavedAuth = true;
+          try {
+            await provider.status(saved);
+            auth = saved;
+            message = 'Signed in with the saved account.';
+            try {
+              await persistedAuth.saveAuth(saved);
+            } catch (_) {
+              message += ' Secure sign-in could not be updated; this session will last until the app closes.';
+            }
+          } catch (_) {
+            message = 'Saved sign-in could not be verified. Sign in again to continue.';
+          }
+        }
+      } catch (_) {
+        message =
+            'Secure saved sign-in is unavailable. Sign in again to continue.';
+      }
+    }
     final syncState = _SyncDialogState();
     try {
+      if (!mounted) return;
       await showDialog<void>(
         context: context,
         barrierDismissible: false,
@@ -1338,42 +1394,78 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
               title: const Text('Anki account sync'),
               content: SizedBox(
                 width: 420,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextField(
-                      controller: username,
-                      decoration: const InputDecoration(labelText: 'Username'),
-                      enabled: auth == null && !busy,
-                      autofillHints: const [AutofillHints.username],
-                    ),
-                    TextField(
-                      controller: password,
-                      obscureText: true,
-                      decoration: const InputDecoration(labelText: 'Password'),
-                      enabled: auth == null && !busy,
-                      autofillHints: const [AutofillHints.password],
-                    ),
-                    if (busy) ...[
-                      const SizedBox(height: 12),
-                      const LinearProgressIndicator(),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextField(
+                        controller: username,
+                        decoration: const InputDecoration(
+                          labelText: 'Username',
+                        ),
+                        enabled: auth == null && !busy,
+                        autofillHints: const [AutofillHints.username],
+                      ),
+                      TextField(
+                        controller: password,
+                        obscureText: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Password',
+                        ),
+                        enabled: auth == null && !busy,
+                        autofillHints: const [AutofillHints.password],
+                      ),
+                      if (busy) ...[
+                        const SizedBox(height: 12),
+                        const LinearProgressIndicator(),
+                      ],
+                      if (message.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        SelectableText(message),
+                      ],
                     ],
-                    if (message.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      SelectableText(message),
-                    ],
-                  ],
+                  ),
                 ),
               ),
               actions: [
+                if (hasSavedAuth && persistedAuth != null)
+                  TextButton(
+                    onPressed: busy
+                        ? null
+                        : () async {
+                            try {
+                              await persistedAuth.clearSavedAuth();
+                              auth = null;
+                              hasSavedAuth = false;
+                              setDialogState(
+                                () => message = 'Saved account removed.',
+                              );
+                            } catch (_) {
+                              setDialogState(
+                                () => message =
+                                    'Secure account storage is unavailable.',
+                              );
+                            }
+                          },
+                    child: const Text('Forget account'),
+                  ),
                 if (syncState.cancelable)
                   TextButton(
                     onPressed: () async {
+                      setDialogState(() {
+                        syncState.cancelRequested = true;
+                        message = 'Cancellation requested.';
+                      });
                       try {
-                        await provider.abortSync();
-                        setDialogState(
-                          () => message = 'Cancellation requested.',
-                        );
+                        if (provider is DeckPickerMediaSyncProvider) {
+                          await Future.wait([
+                            provider.abortSync(),
+                            (provider as DeckPickerMediaSyncProvider)
+                                .abortMediaSync(),
+                          ]);
+                        } else {
+                          await provider.abortSync();
+                        }
                       } catch (error) {
                         setDialogState(() => message = error.toString());
                       }
@@ -1405,13 +1497,22 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                               auth = loggedIn;
                               syncState.allowFullUpload = false;
                               syncState.allowFullDownload = false;
+                              var persistenceMessage = '';
+                              try {
+                                await persistedAuth?.saveAuth(loggedIn);
+                              } catch (_) {
+                                persistenceMessage = ' Secure sign-in could not be saved; this session will last until the app closes.';
+                              }
                               setDialogState(() {
                                 message =
                                     'Signed in. Server status: '
-                                    '${currentStatus.required.name}. Run collection sync to check transfer options.';
+                                    '${currentStatus.required.name}. Run collection sync to check transfer options.'
+                                    '$persistenceMessage';
                               });
-                            } catch (error) {
-                              setDialogState(() => message = error.toString());
+                            } catch (_) {
+                              setDialogState(
+                                () => message = 'Sign-in failed. Check the account details and try again.',
+                              );
                             } finally {
                               setDialogState(() => busy = false);
                             }
@@ -1426,13 +1527,117 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                             setDialogState(() {
                               busy = true;
                               syncState.cancelable = true;
+                              syncState.cancelRequested = false;
                             });
                             try {
                               syncState.allowFullUpload = false;
                               syncState.allowFullDownload = false;
-                              final result = await provider.syncCollection(
-                                auth!,
-                              );
+                              syncState.serverUsn = null;
+                              final mediaProvider =
+                                  provider is DeckPickerMediaSyncProvider
+                                  ? provider as DeckPickerMediaSyncProvider
+                                  : null;
+                              var mediaProgress = '';
+                              var collectionSyncFinished = false;
+                              Future<void> pollMediaSync() async {
+                                if (mediaProvider == null) return;
+                                while (true) {
+                                  final status = await mediaProvider
+                                      .mediaSyncStatus();
+                                  if (!status.active &&
+                                      collectionSyncFinished) {
+                                    if (status.hasProgress()) {
+                                      mediaProgress =
+                                          'Media: checked ${status.progress.checked}, '
+                                          'added ${status.progress.added}, '
+                                          'removed ${status.progress.removed}';
+                                    }
+                                    return;
+                                  }
+                                  if (status.hasProgress()) {
+                                    mediaProgress =
+                                        'Media: checked ${status.progress.checked}, '
+                                        'added ${status.progress.added}, '
+                                        'removed ${status.progress.removed}';
+                                    setDialogState(
+                                      () => message = mediaProgress,
+                                    );
+                                  }
+                                  await Future<void>.delayed(
+                                    const Duration(milliseconds: 500),
+                                  );
+                                }
+                              }
+
+                              final syncFuture = provider.syncCollection(auth!);
+                              final mediaPollFuture = pollMediaSync();
+                              late final sync_proto.SyncCollectionResponse
+                              result;
+                              try {
+                                result = await syncFuture;
+                              } finally {
+                                collectionSyncFinished = true;
+                                await mediaPollFuture;
+                              }
+                              if (syncState.cancelRequested) {
+                                throw StateError(
+                                  'Collection sync was cancelled.',
+                                );
+                              }
+                              final needsMediaSync =
+                                  result.required ==
+                                      sync_proto
+                                          .SyncCollectionResponse_ChangesRequired
+                                          .NO_CHANGES ||
+                                  result.required ==
+                                      sync_proto
+                                          .SyncCollectionResponse_ChangesRequired
+                                          .NORMAL_SYNC;
+                              if (mediaProvider != null &&
+                                  needsMediaSync &&
+                                  mediaProgress.isEmpty) {
+                                var status = await mediaProvider
+                                    .mediaSyncStatus();
+                                if (syncState.cancelRequested) {
+                                  throw StateError('Media sync was cancelled.');
+                                }
+                                while (status.active) {
+                                  if (status.hasProgress()) {
+                                    mediaProgress =
+                                        'Media: checked ${status.progress.checked}, '
+                                        'added ${status.progress.added}, '
+                                        'removed ${status.progress.removed}';
+                                    setDialogState(
+                                      () => message = mediaProgress,
+                                    );
+                                  }
+                                  await Future<void>.delayed(
+                                    const Duration(milliseconds: 500),
+                                  );
+                                  status = await mediaProvider
+                                      .mediaSyncStatus();
+                                  if (syncState.cancelRequested) {
+                                    throw StateError(
+                                      'Media sync was cancelled.',
+                                    );
+                                  }
+                                }
+                                if (status.hasProgress()) {
+                                  mediaProgress =
+                                      'Media: checked ${status.progress.checked}, '
+                                      'added ${status.progress.added}, '
+                                      'removed ${status.progress.removed}';
+                                }
+                                if (mediaProgress.isEmpty) {
+                                  mediaProgress = 'Media sync completed.';
+                                }
+                              }
+                              var persistenceMessage = '';
+                              try {
+                                await persistedAuth?.saveAuth(auth!);
+                              } catch (_) {
+                                persistenceMessage = '\nSecure sign-in could not be saved; this session will last until the app closes.';
+                              }
                               // FULL_SYNC does not say which destructive
                               // direction the server permits. Only expose a
                               // transfer action when Core names it explicitly.
@@ -1446,6 +1651,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                                   sync_proto
                                       .SyncCollectionResponse_ChangesRequired
                                       .FULL_DOWNLOAD;
+                              syncState.serverUsn = result.serverMediaUsn;
                               if (result.required ==
                                       sync_proto
                                           .SyncCollectionResponse_ChangesRequired
@@ -1466,9 +1672,17 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                                           '${result.serverMessage.isEmpty ? '' : '\n${result.serverMessage}'}'
                                     : 'Sync response: ${result.required.name}'
                                           '${result.serverMessage.isEmpty ? '' : '\n${result.serverMessage}'}';
+                                if (mediaProgress.isNotEmpty) {
+                                  message += '\n$mediaProgress';
+                                }
+                                message += persistenceMessage;
                               });
-                            } catch (error) {
-                              setDialogState(() => message = error.toString());
+                            } catch (_) {
+                              setDialogState(
+                                () => message = syncState.cancelRequested
+                                    ? 'Collection sync was cancelled. Retry when ready.'
+                                    : 'Sync failed. Retry the collection sync when ready.',
+                              );
                             } finally {
                               setDialogState(() {
                                 busy = false;
@@ -1490,6 +1704,11 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                             setMessage: (value) => message = value,
                             setCancelable: (value) =>
                                 syncState.cancelable = value,
+                            isCancellationRequested: () =>
+                                syncState.cancelRequested,
+                            clearCancellationRequest: () =>
+                                syncState.cancelRequested = false,
+                            serverUsn: syncState.serverUsn,
                             clearFullTransferChoices: () {
                               syncState.allowFullUpload = false;
                               syncState.allowFullDownload = false;
@@ -1509,6 +1728,11 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                             setMessage: (value) => message = value,
                             setCancelable: (value) =>
                                 syncState.cancelable = value,
+                            isCancellationRequested: () =>
+                                syncState.cancelRequested,
+                            clearCancellationRequest: () =>
+                                syncState.cancelRequested = false,
+                            serverUsn: syncState.serverUsn,
                             clearFullTransferChoices: () {
                               syncState.allowFullUpload = false;
                               syncState.allowFullDownload = false;
@@ -1537,6 +1761,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     required ValueChanged<bool> setBusy,
     required ValueChanged<String> setMessage,
     required ValueChanged<bool> setCancelable,
+    required bool Function() isCancellationRequested,
+    required VoidCallback clearCancellationRequest,
+    required int? serverUsn,
     required VoidCallback clearFullTransferChoices,
   }) async {
     final confirmed = await showDialog<bool>(
@@ -1564,18 +1791,67 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     setDialogState(() {
       setBusy(true);
       setCancelable(true);
+      clearCancellationRequest();
     });
+    var collectionTransferCompleted = false;
     try {
-      await provider.fullUploadOrDownload(auth, upload: upload);
+      await provider.fullUploadOrDownload(
+        auth,
+        upload: upload,
+        serverUsn: serverUsn,
+      );
+      collectionTransferCompleted = true;
+      if (isCancellationRequested()) {
+        throw StateError('Full transfer was cancelled.');
+      }
+      var mediaProgress = '';
+      if (serverUsn != null && provider is DeckPickerMediaSyncProvider) {
+        final mediaProvider = provider as DeckPickerMediaSyncProvider;
+        while (true) {
+          final status = await mediaProvider.mediaSyncStatus();
+          if (isCancellationRequested()) {
+            throw StateError('Media sync was cancelled.');
+          }
+          if (status.hasProgress()) {
+            mediaProgress =
+                'Media: checked ${status.progress.checked}, '
+                'added ${status.progress.added}, '
+                'removed ${status.progress.removed}';
+            setDialogState(() => setMessage(mediaProgress));
+          }
+          if (!status.active) break;
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+        }
+      }
+      var persistenceMessage = '';
+      if (provider is DeckPickerPersistedAuthProvider) {
+        try {
+          await (provider as DeckPickerPersistedAuthProvider).saveAuth(auth);
+        } catch (_) {
+          persistenceMessage = ' Secure sign-in could not be saved; this session will last until the app closes.';
+        }
+      }
       _reload();
       clearFullTransferChoices();
       setDialogState(
         () => setMessage(
-          upload ? 'Full upload completed.' : 'Full download completed.',
+          '${upload ? 'Full upload completed.' : 'Full download completed.'}'
+          '${mediaProgress.isEmpty ? '' : '\n$mediaProgress'}'
+          '$persistenceMessage',
         ),
       );
-    } catch (error) {
-      setDialogState(() => setMessage(error.toString()));
+    } catch (_) {
+      setDialogState(
+        () => setMessage(
+          isCancellationRequested()
+              ? collectionTransferCompleted
+                    ? 'The collection transfer completed, but media sync was cancelled. Retry when ready.'
+                    : 'Full transfer was cancelled. Retry when ready.'
+              : collectionTransferCompleted
+              ? 'The full transfer completed, but media sync failed or was cancelled. Retry when ready.'
+              : 'Full transfer failed. Retry when ready.',
+        ),
+      );
     } finally {
       setDialogState(() {
         setBusy(false);
@@ -1607,8 +1883,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       if (_canImportFiles) ...[
         _AddAction(label: s.importDeck, onPressed: _importDeck),
         const SizedBox(height: 8),
+        _AddAction(label: s.addSharedDeck, onPressed: _openSharedDecks),
+        const SizedBox(height: 8),
       ],
-      const SizedBox(height: 8),
       _AddAction(label: s.createDeck, onPressed: _createDeck),
       const SizedBox(height: 8),
       _AddAction(label: s.createFilteredDeck, onPressed: _createFilteredDeck),
@@ -3297,6 +3574,27 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       widget.repository is DeckPickerImportProvider &&
       (widget.repository as DeckPickerImportProvider).canImportFiles;
 
+  Future<void> _openSharedDecks() async {
+    setState(() => _showAddActions = false);
+    final repository = widget.repository;
+    if (repository is! DeckPickerImportProvider ||
+        !(repository as DeckPickerImportProvider).canImportFiles) {
+      final strings = AppLocalizations.of(context)!;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.importUnavailable)));
+      return;
+    }
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => SharedDecksScreen(
+          importer: repository as DeckPickerImportProvider,
+          importFilePicker: widget.importFilePicker,
+          onImported: _reload,
+        ),
+      ),
+    );
+  }
+
   Future<void> _importDeck() async {
     setState(() => _showAddActions = false);
     final strings = AppLocalizations.of(context)!;
@@ -3316,6 +3614,29 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     try {
       final file = await widget.importFilePicker.pickImportFile();
       if (!mounted || file == null) return;
+      if (file.name.toLowerCase().endsWith('.colpkg')) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Replace collection?'),
+            content: const Text(
+              'This replaces the active collection. Anki Core reports when the import finishes; '
+              'media files may be partly updated if the import fails.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Replace'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || confirmed != true) return;
+      }
       final progressValue = ValueNotifier<ImportProgress?>(null);
       final progress = showDialog<void>(
         context: context,
@@ -3341,14 +3662,26 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         ),
       );
       try {
-        final summary = await importer.importFile(
-          file,
-          onProgress: (value) => progressValue.value = value,
-        );
+        void onProgress(ImportProgress value) {
+          progressValue.value = value;
+        }
+
+        final summary = file.kind == ImportFileKind.csv
+            ? importer is DeckPickerCsvImportProvider
+                  ? await (importer as DeckPickerCsvImportProvider).importCsv(
+                      file,
+                      configure: _configureCsvImport,
+                      onProgress: onProgress,
+                    )
+                  : throw UnsupportedError(
+                      'CSV import is unavailable on this collection host.',
+                    )
+            : await importer.importFile(file, onProgress: onProgress);
         if (!mounted) return;
         Navigator.of(context).pop();
         await progress;
         if (!mounted) return;
+        if (summary == null) return;
         _reload();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(strings.importComplete(summary))),
@@ -3381,6 +3714,115 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           ),
         ),
       );
+    }
+  }
+
+  Future<import_proto.CsvMetadata?> _configureCsvImport(
+    import_proto.CsvMetadata source,
+  ) async {
+    final metadata = source.deepCopy();
+    final deckId = TextEditingController(
+      text: metadata.hasDeckId() ? metadata.deckId.toString() : '',
+    );
+    final notetypeId = TextEditingController(
+      text: metadata.hasGlobalNotetype()
+          ? metadata.globalNotetype.id.toString()
+          : '',
+    );
+    final fieldColumns = TextEditingController(
+      text: metadata.hasGlobalNotetype()
+          ? metadata.globalNotetype.fieldColumns.join(',')
+          : '',
+    );
+    try {
+      return await showDialog<import_proto.CsvMetadata>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Import CSV'),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Columns: ${metadata.columnLabels.join(' · ')}'),
+                  const SizedBox(height: 8),
+                  for (final row in metadata.preview.take(3))
+                    Text(row.vals.join('  |  '), maxLines: 2),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: deckId,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Destination deck ID',
+                    ),
+                  ),
+                  TextField(
+                    controller: notetypeId,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Note type ID',
+                    ),
+                  ),
+                  TextField(
+                    controller: fieldColumns,
+                    decoration: const InputDecoration(
+                      labelText: 'Field columns (1-based, comma separated)',
+                      helperText: 'Use 0 for an unmapped field.',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final selectedDeck = int.tryParse(deckId.text);
+                final selectedNotetype = int.tryParse(notetypeId.text);
+                final columns = fieldColumns.text
+                    .split(',')
+                    .map((value) => int.tryParse(value.trim()))
+                    .toList();
+                if (selectedDeck == null ||
+                    selectedDeck <= 0 ||
+                    selectedNotetype == null ||
+                    selectedNotetype <= 0 ||
+                    columns.isEmpty ||
+                    columns.any(
+                      (column) =>
+                          column == null ||
+                          column < 0 ||
+                          column > metadata.columnLabels.length,
+                    ) ||
+                    columns.every((column) => column == 0)) {
+                  return;
+                }
+                metadata.deckId = Int64(selectedDeck);
+                final mapping = metadata.hasGlobalNotetype()
+                    ? metadata.globalNotetype
+                    : import_proto.CsvMetadata_MappedNotetype();
+                mapping.id = Int64(selectedNotetype);
+                mapping.fieldColumns
+                  ..clear()
+                  ..addAll(columns.cast<int>());
+                metadata.globalNotetype = mapping;
+                Navigator.pop(context, metadata);
+              },
+              child: const Text('Import'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      deckId.dispose();
+      notetypeId.dispose();
+      fieldColumns.dispose();
     }
   }
 
@@ -4221,6 +4663,8 @@ final class _SyncDialogState {
   bool allowFullUpload = false;
   bool allowFullDownload = false;
   bool cancelable = false;
+  bool cancelRequested = false;
+  int? serverUsn;
 }
 
 final class _AddAction extends StatelessWidget {

@@ -1,0 +1,44 @@
+/*
+ * Copyright (c) 2026 John Tsui <110079544+JohnXu22786@users.noreply.github.com>
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+import 'package:anki_app/sync_auth_store.dart';
+import 'package:anki_backend_protocol/anki/sync.pb.dart' as sync;
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test(
+    'persists only the encoded Core session and deletes malformed state',
+    () async {
+      final storage = _MemorySecureStorage();
+      final store = SyncAuthStore(storage: storage);
+      final auth = sync.SyncAuth(
+        hkey: 'private-session',
+        endpoint: 'https://ankiweb.net',
+      );
+
+      await store.write(auth);
+
+      expect(await store.read(), auth);
+      expect(storage.value, isNot(contains('private-session')));
+      expect(storage.value, isNot(contains('password')));
+      storage.value = 'not-base64';
+      expect(await store.read(), isNull);
+      expect(storage.value, isNull);
+    },
+  );
+}
+
+final class _MemorySecureStorage implements SecureValueStorage {
+  String? value;
+
+  @override
+  Future<String?> read(String key) async => value;
+
+  @override
+  Future<void> write(String key, String value) async => this.value = value;
+
+  @override
+  Future<void> delete(String key) async => value = null;
+}

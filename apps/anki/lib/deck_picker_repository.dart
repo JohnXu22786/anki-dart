@@ -4,6 +4,8 @@
  */
 
 import 'package:anki_backend_protocol/anki/decks.pb.dart';
+import 'package:anki_backend_protocol/anki/import_export.pb.dart'
+    as import_proto;
 import 'package:anki_backend_protocol/anki/sync.pb.dart' as sync_proto;
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
     show DeckConfig_Config_LeechAction;
@@ -54,6 +56,7 @@ import 'reviewer_session_controller.dart';
 import 'note_editor_screen.dart';
 import 'text_export_delivery.dart';
 import 'import_file.dart';
+import 'sync_auth_store.dart';
 
 Int64 _customStudyDeckId(DeckPickerDeck deck) =>
     deck.exactId ??
@@ -86,7 +89,10 @@ final class CollectionDeckPickerRepository
         DeckPickerExactStudyProvider,
         DeckPickerExportDeckProvider,
         DeckPickerImportProvider,
+        DeckPickerCsvImportProvider,
         DeckPickerSyncAccountProvider,
+        DeckPickerMediaSyncProvider,
+        DeckPickerPersistedAuthProvider,
         DeckPickerRenameProvider,
         DeckPickerCreateSubdeckProvider,
         DeckPickerDeleteProvider,
@@ -144,6 +150,17 @@ final class CollectionDeckPickerRepository
     return handler(file, onProgress: onProgress);
   }
 
+  @override
+  Future<String?> importCsv(
+    ImportFile file, {
+    required Future<import_proto.CsvMetadata?> Function(
+      import_proto.CsvMetadata metadata,
+    )
+    configure,
+    void Function(ImportProgress progress)? onProgress,
+  }) =>
+      _coreFlows.importCsv(file, configure: configure, onProgress: onProgress);
+
   CoreCollectionFlows get _coreFlows => CoreCollectionFlows(collections);
 
   @override
@@ -155,12 +172,30 @@ final class CollectionDeckPickerRepository
     required String password,
   }) => _coreFlows.login(username: username, password: password);
 
+  SyncAuthStore get _syncAuthStore => SyncAuthStore();
+
+  @override
+  Future<sync_proto.SyncAuth?> loadSavedAuth() => _syncAuthStore.read();
+
+  @override
+  Future<void> saveAuth(sync_proto.SyncAuth auth) => _syncAuthStore.write(auth);
+
+  @override
+  Future<void> clearSavedAuth() => _syncAuthStore.clear();
+
   @override
   Future<sync_proto.SyncStatusResponse> status(sync_proto.SyncAuth auth) =>
       _coreFlows.status(auth);
 
   @override
   Future<void> abortSync() => _coreFlows.abortSync();
+
+  @override
+  Future<void> abortMediaSync() => _coreFlows.abortMediaSync();
+
+  @override
+  Future<sync_proto.MediaSyncStatusResponse> mediaSyncStatus() =>
+      _coreFlows.mediaSyncStatus();
 
   @override
   Future<sync_proto.SyncCollectionResponse> syncCollection(

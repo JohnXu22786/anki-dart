@@ -12,8 +12,10 @@ import 'package:anki_backend_protocol/anki/sync.pb.dart' as sync;
 import 'package:anki_dart/deck_picker.dart'
     show DeckPickerExportDeckRequest, DeckPickerExportFormat;
 import 'package:fixnum/fixnum.dart';
+import 'package:path/path.dart' as path;
 
 import 'collection_runtime.dart';
+import 'core_backend_transport.dart';
 import 'core_import_export_file_adapter.dart' as files;
 import 'import_file.dart';
 
@@ -74,10 +76,32 @@ final class CoreCollectionFlows {
     void Function(ImportProgress progress)? onProgress,
   }) async {
     _requireAvailable();
+    if (file.name.toLowerCase().endsWith('.colpkg')) {
+      onProgress?.call(ImportProgress(completed: 0));
+      await collections.withCoreCollection((backend, collectionPath) async {
+        final directory = path.dirname(collectionPath);
+        final mediaFolder = path.join(directory, 'media');
+        final mediaDb = path.join(directory, 'media.db');
+        await files.withStagedImportFile(file, (packagePath) async {
+          await backend.runServiceMethod(
+            CoreServiceMethod.backendImportExportService,
+            0,
+            io.ImportCollectionPackageRequest(
+              colPath: collectionPath,
+              backupPath: packagePath,
+              mediaFolder: mediaFolder,
+              mediaDb: mediaDb,
+            ).writeToBuffer(),
+          );
+        });
+      });
+      onProgress?.call(ImportProgress(completed: 1, total: 1));
+      return 'Collection replaced';
+    }
     if (file.kind != ImportFileKind.ankiPackage ||
         !file.name.toLowerCase().endsWith('.apkg')) {
       final message = switch (file.name.toLowerCase().split('.').last) {
-        'colpkg' => 'Collection package import replaces collection data and is unavailable here.',
+        'colpkg' => 'Collection package import is unavailable on this host.',
         'csv' =>
           'CSV import needs destination and column mapping before it can run.',
         _ => 'Text import is not supported by the pinned Core import service.',
@@ -103,6 +127,80 @@ final class CoreCollectionFlows {
     });
     onProgress?.call(ImportProgress(completed: 1, total: 1));
     return '${response.log.new_1.length} new, ${response.log.updated.length} updated';
+  }
+
+  /// Keeps the staged CSV alive while the caller reviews Core's preview and
+  /// returns an explicitly approved mapping. Returning null cancels without
+  /// making an ImportCsv call.
+  Future<String?> importCsv(
+    ImportFile file, {
+    required Future<io.CsvMetadata?> Function(io.CsvMetadata metadata)
+    configure,
+    void Function(ImportProgress progress)? onProgress,
+  }) async {
+    _requireAvailable();
+    if (file.kind != ImportFileKind.csv) {
+      throw ArgumentError.value(file.kind, 'file.kind', 'not a CSV import');
+    }
+    onProgress?.call(ImportProgress(completed: 0));
+    return files.withStagedImportFile(file, (path) async {
+      late CoreBackendTransport previewBackend;
+      late String previewCollectionPath;
+      final metadataBytes = await collections.withCoreCollection((
+        backend,
+        collectionPath,
+      ) async {
+        previewBackend = backend;
+        previewCollectionPath = collectionPath;
+        return backend.runServiceMethod(
+          CoreServiceMethod.backendImportExportService,
+          CoreServiceMethod.getCsvMetadata,
+          io.CsvMetadataRequest(path: path).writeToBuffer(),
+        );
+      });
+      final approved = await configure(
+        io.CsvMetadata.fromBuffer(metadataBytes),
+      );
+      if (approved == null) return null;
+      _validateCsvMetadata(approved);
+      final importBytes = await collections.withCoreCollection((
+        backend,
+        collectionPath,
+      ) async {
+        if (!identical(backend, previewBackend) ||
+            collectionPath != previewCollectionPath) {
+          throw StateError(
+            'The active collection changed while CSV import was being configured. Import was cancelled.',
+          );
+        }
+        return backend.runServiceMethod(
+          CoreServiceMethod.backendImportExportService,
+          CoreServiceMethod.importCsv,
+          io.ImportCsvRequest(path: path, metadata: approved).writeToBuffer(),
+        );
+      });
+      final response = io.ImportResponse.fromBuffer(importBytes);
+      onProgress?.call(ImportProgress(completed: 1, total: 1));
+      return '${response.log.new_1.length} new, ${response.log.updated.length} updated';
+    });
+  }
+
+  void _validateCsvMetadata(io.CsvMetadata metadata) {
+    if (!metadata.hasGlobalNotetype() || metadata.globalNotetype.id <= 0) {
+      throw ArgumentError('Choose a valid note type before importing CSV.');
+    }
+    if (!metadata.hasDeckId() || metadata.deckId <= 0) {
+      throw ArgumentError(
+        'Choose a valid destination deck before importing CSV.',
+      );
+    }
+    if (metadata.globalNotetype.fieldColumns.isEmpty ||
+        metadata.globalNotetype.fieldColumns.every((column) => column == 0) ||
+        metadata.globalNotetype.fieldColumns.any(
+          (column) => column > metadata.columnLabels.length,
+        )) {
+      throw ArgumentError('Map at least one CSV column to a note field.');
+    }
   }
 
   Future<Uint8List> exportApkg(DeckPickerExportDeckRequest request) async {
@@ -207,7 +305,7 @@ final class CoreCollectionFlows {
 
   Future<sync.SyncCollectionResponse> syncCollection(
     sync.SyncAuth auth, {
-    bool syncMedia = false,
+    bool syncMedia = true,
   }) async {
     _requireAvailable();
     final result = await collections.runCoreServiceMethod(
@@ -230,6 +328,36 @@ final class CoreCollectionFlows {
     await collections.runCoreServiceMethod(
       CoreServiceMethod.backendSyncService,
       CoreServiceMethod.abortSync,
+      generic.Empty().writeToBuffer(),
+      allowConcurrent: true,
+    );
+  }
+
+  Future<void> syncMedia(sync.SyncAuth auth) async {
+    _requireAvailable();
+    await collections.runCoreServiceMethod(
+      CoreServiceMethod.backendSyncService,
+      CoreServiceMethod.syncMedia,
+      auth.writeToBuffer(),
+    );
+  }
+
+  Future<sync.MediaSyncStatusResponse> mediaSyncStatus() async {
+    _requireAvailable();
+    final result = await collections.runCoreServiceMethod(
+      CoreServiceMethod.backendSyncService,
+      CoreServiceMethod.mediaSyncStatus,
+      generic.Empty().writeToBuffer(),
+      allowConcurrent: true,
+    );
+    return sync.MediaSyncStatusResponse.fromBuffer(result);
+  }
+
+  Future<void> abortMediaSync() async {
+    _requireAvailable();
+    await collections.runCoreServiceMethod(
+      CoreServiceMethod.backendSyncService,
+      CoreServiceMethod.abortMediaSync,
       generic.Empty().writeToBuffer(),
       allowConcurrent: true,
     );

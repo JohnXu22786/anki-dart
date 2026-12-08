@@ -1946,6 +1946,26 @@ void main() {
     expect(find.byKey(const ValueKey('browser-preview')), findsNothing);
   });
 
+  testWidgets('no-op bulk delete refreshes rows and preserves selection', (
+    tester,
+  ) async {
+    final controller = _Controller(_sample())..lastBulkActionChanged = false;
+    await tester.pumpWidget(_app(controller, const Size(1000, 800)));
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.byKey(const ValueKey('browser-row-41')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Actions for selected cards'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('browser-bulk-delete')));
+    await tester.pumpAndSettle();
+
+    expect(controller.bulkActions.single.$1, CardBrowserBulkAction.delete);
+    expect(controller.queries, ['']);
+    expect(controller.selectedRows, [const BrowserRowId(41)]);
+    expect(find.byKey(const ValueKey('browser-row-41')), findsOneWidget);
+  });
+
   testWidgets('controller replacement clears selection before new actions', (
     tester,
   ) async {
@@ -2107,7 +2127,8 @@ class _Controller
         CardBrowserSearchFilterOptionsController,
         CardBrowserAdvancedSearchController,
         CardBrowserBulkMarkController,
-        CardBrowserBulkFlagController {
+        CardBrowserBulkFlagController,
+        CardBrowserBulkActionOutcomeController {
   _Controller(this.snapshot);
 
   CardBrowserSnapshot snapshot;
@@ -2127,6 +2148,8 @@ class _Controller
   final previewed = <BrowserRowId>[];
   final edited = <BrowserRowId>[];
   final bulkActions = <(CardBrowserBulkAction, List<BrowserRowId>)>[];
+  @override
+  bool lastBulkActionChanged = true;
   final markedRows = <List<BrowserRowId>>[];
   final flaggedRows = <(BrowserRowId, PreviewerFlag)>[];
   Object? bulkMarkError;

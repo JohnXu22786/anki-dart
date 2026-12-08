@@ -74,7 +74,8 @@ final class CollectionCardBrowserController
         CardBrowserAdvancedSearchController,
         CardBrowserBulkMarkController,
         CardBrowserBulkFlagController,
-        CardBrowserBulkActionAvailability {
+        CardBrowserBulkActionAvailability,
+        CardBrowserBulkActionOutcomeController {
   CollectionCardBrowserController(
     this.collections, {
     SharedPreferencesAsync? preferences,
@@ -136,6 +137,7 @@ final class CollectionCardBrowserController
   bool _coreCanUndoNoteUpdate = false;
   collection_proto.UndoStatus? _coreUndoStatus;
   int _coreUndoGeneration = 0;
+  bool _lastBulkActionChanged = true;
   Int64 _selectedBrowserDeckId = Int64.ZERO;
   Int64? _launchDeckId;
   BrowserLaunchOption? _launchOption;
@@ -1395,6 +1397,9 @@ final class CollectionCardBrowserController
   bool get canPerformBulkActions => true;
 
   @override
+  bool get lastBulkActionChanged => _lastBulkActionChanged;
+
+  @override
   Future<CardBrowserPreviewSession> loadPreview({
     required List<BrowserRowId> selectedRows,
   }) {
@@ -2617,6 +2622,7 @@ final class CollectionCardBrowserController
     CardBrowserBulkAction action,
     List<BrowserRowId> selectedRows,
   ) async {
+    _lastBulkActionChanged = !collections.coreOwnsCollection;
     if (selectedRows.isEmpty) return;
     if (collections.coreOwnsCollection) {
       await _performCoreBulkAction(action, selectedRows);
@@ -2890,6 +2896,7 @@ final class CollectionCardBrowserController
       }
     }
 
+    _lastBulkActionChanged = changed;
     if (!changed) return;
     await _recordCoreCollectionMutation();
     if (action == CardBrowserBulkAction.delete) {

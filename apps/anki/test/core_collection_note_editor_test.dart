@@ -300,6 +300,7 @@ void main() {
 
     expect(controller.collectionUndoGeneration, 0);
     expect(controller.canUndoCollectionOperation, isFalse);
+    expect(controller.lastBulkActionChanged, isFalse);
     expect(backend.calls.any((call) => call.$1 == 3 && call.$2 == 0), isFalse);
   });
 

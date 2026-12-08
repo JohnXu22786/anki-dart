@@ -1844,6 +1844,14 @@ class AppLocalizationsGot extends AppLocalizations {
       'Voice recording is unavailable on this device.';
 
   @override
+  String get reviewerTypeAnswerUnavailable =>
+      'Typed answer checking is unavailable for this collection.';
+
+  @override
+  String get reviewerTypeAnswerFailed =>
+      'Typed answer checking failed. Please try again or reveal the answer.';
+
+  @override
   String get reviewerAudioPlay => 'Play audio';
 
   @override

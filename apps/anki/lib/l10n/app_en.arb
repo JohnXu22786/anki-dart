@@ -950,6 +950,8 @@
   "reviewerVoiceSaveFailed": "Voice recording could not be saved.",
   "reviewerVoicePermissionDenied": "Microphone permission is required to record a voice answer.",
   "reviewerVoiceUnavailable": "Voice recording is unavailable on this device.",
+  "reviewerTypeAnswerUnavailable": "Typed answer checking is unavailable for this collection.",
+  "reviewerTypeAnswerFailed": "Typed answer checking failed. Please try again or reveal the answer.",
   "reviewerAudioPlay": "Play audio",
   "reviewerAudioStop": "Stop audio",
   "reviewerVideoPlay": "Play video",

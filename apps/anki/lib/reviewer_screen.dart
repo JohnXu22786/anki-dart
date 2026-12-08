@@ -952,6 +952,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
     ReviewerSessionController controller, {
     bool revealAfterFailure = false,
   }) async {
+    final strings = AppLocalizations.of(context)!;
     final currentCard = controller.current?.card;
     final comparisonRequest = ++_typedAnswerComparisonRequest;
     final answerRevision = _typedAnswerRevision;
@@ -964,9 +965,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
       }
       if (controller is! ReviewerTypeAnswerSource) {
         _typedAnswerComparisonFailed = true;
-        _showVoiceFeedback(
-          'Typed answer checking is unavailable for this collection.',
-        );
+        _showVoiceFeedback(strings.reviewerTypeAnswerUnavailable);
         if (revealAfterFailure) {
           await _revealAnswerWithoutComparison(controller);
         }
@@ -993,9 +992,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
           answerRevision,
         )) {
           _typedAnswerComparisonFailed = true;
-          _showVoiceFeedback(
-            'Typed answer checking is unavailable for this collection.',
-          );
+          _showVoiceFeedback(strings.reviewerTypeAnswerUnavailable);
           if (revealAfterFailure) {
             await _revealAnswerWithoutComparison(controller);
           }
@@ -1009,9 +1006,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
           answerRevision,
         )) {
           _typedAnswerComparisonFailed = true;
-          _showVoiceFeedback(
-            'Typed answer checking failed. Please try again or reveal the answer.',
-          );
+          _showVoiceFeedback(strings.reviewerTypeAnswerFailed);
           if (revealAfterFailure) {
             await _revealAnswerWithoutComparison(controller);
           }

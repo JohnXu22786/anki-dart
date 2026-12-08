@@ -298,7 +298,16 @@ String _libraryNameForPlatform() {
     return 'libanki_core_bridge.so';
   }
   if (Platform.isAndroid) return 'libanki_core_bridge.so';
-  if (Platform.isMacOS) return 'libanki_core_bridge.dylib';
+  if (Platform.isMacOS) {
+    final executableDirectory = File(Platform.resolvedExecutable).parent.path;
+    final bundledLibrary = File(
+      '$executableDirectory${Platform.pathSeparator}..'
+      '${Platform.pathSeparator}Frameworks${Platform.pathSeparator}'
+      'libanki_core_bridge.dylib',
+    );
+    if (bundledLibrary.existsSync()) return bundledLibrary.path;
+    return 'libanki_core_bridge.dylib';
+  }
   if (Platform.isWindows) return 'anki_core_bridge.dll';
   throw UnsupportedError('Anki Core host is unsupported on this platform.');
 }

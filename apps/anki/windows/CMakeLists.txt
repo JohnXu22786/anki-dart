@@ -49,8 +49,44 @@ endfunction()
 set(FLUTTER_MANAGED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/flutter")
 add_subdirectory(${FLUTTER_MANAGED_DIR})
 
+# Build and bundle the pinned Core bridge beside the Windows runner. Windows
+# resolves a bare DLL name from the executable directory, matching the Dart
+# FFI loader.
+find_program(CARGO_EXECUTABLE cargo)
+find_program(PROTOC_EXECUTABLE protoc)
+if(NOT CARGO_EXECUTABLE OR NOT PROTOC_EXECUTABLE)
+  message(FATAL_ERROR "Windows Core builds require Cargo and protoc on PATH.")
+endif()
+set(ANKI_CORE_BRIDGE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../rust/anki_core_bridge")
+if(DEFINED ENV{CARGO_TARGET_DIR})
+  set(ANKI_CORE_BRIDGE_TARGET_DIR "$ENV{CARGO_TARGET_DIR}")
+else()
+  set(ANKI_CORE_BRIDGE_TARGET_DIR "${CMAKE_BINARY_DIR}/anki_core_bridge")
+endif()
+set(ANKI_CORE_BRIDGE_LIBRARY
+  "${ANKI_CORE_BRIDGE_TARGET_DIR}/release/anki_core_bridge.dll")
+file(GLOB ANKI_CORE_BRIDGE_SOURCES CONFIGURE_DEPENDS
+  "${ANKI_CORE_BRIDGE_DIR}/src/*.rs")
+add_custom_command(
+  OUTPUT "${ANKI_CORE_BRIDGE_LIBRARY}"
+  COMMAND ${CMAKE_COMMAND} -E env
+    "CARGO_TARGET_DIR=${ANKI_CORE_BRIDGE_TARGET_DIR}"
+    "PROTOC=${PROTOC_EXECUTABLE}"
+    ${CARGO_EXECUTABLE} build --locked --release
+      --manifest-path "${ANKI_CORE_BRIDGE_DIR}/Cargo.toml"
+  DEPENDS
+    "${ANKI_CORE_BRIDGE_DIR}/Cargo.toml"
+    "${ANKI_CORE_BRIDGE_DIR}/Cargo.lock"
+    "${ANKI_CORE_BRIDGE_DIR}/anki_descriptors.bin"
+    ${ANKI_CORE_BRIDGE_SOURCES}
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.."
+  VERBATIM
+)
+add_custom_target(anki_core_bridge DEPENDS "${ANKI_CORE_BRIDGE_LIBRARY}")
+
 # Application build; see runner/CMakeLists.txt.
 add_subdirectory("runner")
+add_dependencies(${BINARY_NAME} anki_core_bridge)
 
 
 # Generated plugin build rules, which manage building the plugins and adding
@@ -97,6 +133,10 @@ install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}
   COMPONENT Runtime)
 
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  COMPONENT Runtime)
+
+install(FILES "${ANKI_CORE_BRIDGE_LIBRARY}"
+  DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
 
 if(PLUGIN_BUNDLED_LIBRARIES)

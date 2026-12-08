@@ -9,6 +9,10 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
+    sourceSets.getByName("main").jniLibs.srcDir(
+        layout.buildDirectory.dir("generated/ankiCoreBridge/jniLibs"),
+    )
+
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
@@ -28,6 +32,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -39,9 +44,37 @@ android {
     }
 }
 
+val buildAnkiCoreBridge by tasks.registering(Exec::class) {
+    val appDirectory = rootProject.projectDir.parentFile
+    val outputDirectory = layout.buildDirectory.dir("generated/ankiCoreBridge/jniLibs")
+    workingDir(appDirectory)
+    commandLine(
+        "cargo", "ndk",
+        "-t", "arm64-v8a",
+        "-t", "armeabi-v7a",
+        "-t", "x86_64",
+        "-o", outputDirectory.get().asFile.absolutePath,
+        "build", "--locked", "--release",
+        "--manifest-path", "rust/anki_core_bridge/Cargo.toml",
+    )
+    inputs.files(
+        fileTree("${appDirectory}/rust/anki_core_bridge/src"),
+        file("${appDirectory}/rust/anki_core_bridge/Cargo.toml"),
+        file("${appDirectory}/rust/anki_core_bridge/Cargo.lock"),
+        file("${appDirectory}/rust/anki_core_bridge/anki_descriptors.bin"),
+    )
+    outputs.dir(outputDirectory)
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(buildAnkiCoreBridge)
+}
+
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
 
 kotlin {

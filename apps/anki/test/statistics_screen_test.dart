@@ -99,7 +99,7 @@ void main() {
     await tester.pumpWidget(
       _app(() async => const [], loadReport: () => report.future),
     );
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNWidgets(2));
     report.complete(
       GraphsResponse(
         today: GraphsResponse_Today(answerCount: 5, correctCount: 4),
@@ -126,6 +126,23 @@ void main() {
     expect(find.text('9'), findsOneWidget);
     expect(find.text('Today'), findsOneWidget);
     expect(find.text('Yesterday'), findsOneWidget);
+  });
+
+  testWidgets('keeps the Core report visible when deck loading fails', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        () async => throw StateError('deck load failed'),
+        loadReport: () async =>
+            GraphsResponse(today: GraphsResponse_Today(answerCount: 8)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Decks could not be loaded'), findsOneWidget);
+    expect(find.text('Answers today'), findsOneWidget);
+    expect(find.text('8'), findsOneWidget);
   });
 
   testWidgets('retries a failed Core graph request', (tester) async {

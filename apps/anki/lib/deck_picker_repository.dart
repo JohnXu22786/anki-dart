@@ -875,31 +875,28 @@ final class CollectionDeckPickerRepository
       deckDesiredRetention: normal.hasDesiredRetention()
           ? normal.desiredRetention
           : null,
-      fsrsSimulatorRequest: fsrsEnabled
-          ? SimulateFsrsReviewRequest(
-              params: config.fsrsParams,
-              desiredRetention: normal.hasDesiredRetention()
-                  ? normal.desiredRetention
-                  : config.inner.desiredRetention,
-              deckSize: 0,
-              daysToSimulate: 365,
-              newLimit: config.inner.newPerDay,
-              reviewLimit: config.inner.reviewsPerDay,
-              maxInterval: config.inner.maximumReviewInterval,
-              search: 'preset:"$escapedPresetName" -is:suspended',
-              newCardsIgnoreReviewLimit:
-                  _storage.readCollectionConfig('newCardsIgnoreReviewLimit') ==
-                  true,
-              easyDaysPercentages: easyDaysPercentages,
-              reviewOrder: config.inner.reviewOrder,
-              suspendAfterLapseCount: config.inner.leechAction.value == 0
-                  ? config.inner.leechThreshold
-                  : null,
-              historicalRetention: config.inner.historicalRetention,
-              learningStepCount: config.inner.learnSteps.length,
-              relearningStepCount: config.inner.relearnSteps.length,
-            )
-          : null,
+      fsrsSimulatorRequest: SimulateFsrsReviewRequest(
+        params: config.fsrsParams,
+        desiredRetention: normal.hasDesiredRetention()
+            ? normal.desiredRetention
+            : config.inner.desiredRetention,
+        deckSize: 0,
+        daysToSimulate: 365,
+        newLimit: config.inner.newPerDay,
+        reviewLimit: config.inner.reviewsPerDay,
+        maxInterval: config.inner.maximumReviewInterval,
+        search: 'preset:"$escapedPresetName" -is:suspended',
+        newCardsIgnoreReviewLimit:
+            _storage.readCollectionConfig('newCardsIgnoreReviewLimit') == true,
+        easyDaysPercentages: easyDaysPercentages,
+        reviewOrder: config.inner.reviewOrder,
+        suspendAfterLapseCount: config.inner.leechAction.value == 0
+            ? config.inner.leechThreshold
+            : null,
+        historicalRetention: config.inner.historicalRetention,
+        learningStepCount: config.inner.learnSteps.length,
+        relearningStepCount: config.inner.relearnSteps.length,
+      ),
     );
   }
 
@@ -998,7 +995,6 @@ final class CollectionDeckPickerRepository
   bool canOptimizeFsrsParameters(DeckPickerDeck deck) {
     if (deck.filtered || deck.exactId == null) return false;
     final storage = _storage;
-    if (storage.readCollectionConfig('fsrs') != true) return false;
     final stored = storage.decks.getDeck(deck.exactId!);
     final configId = stored?.configId;
     return stored?.kind is NormalDeckKind &&
@@ -1010,7 +1006,6 @@ final class CollectionDeckPickerRepository
   bool canComputeCurrentPresetFsrsParameters(DeckPickerDeck deck) {
     if (deck.filtered || deck.exactId == null) return false;
     final storage = _storage;
-    if (storage.readCollectionConfig('fsrs') != true) return false;
     final stored = storage.decks.getDeck(deck.exactId!);
     final configId = stored?.configId;
     return stored?.kind is NormalDeckKind &&
@@ -1080,6 +1075,7 @@ final class CollectionDeckPickerRepository
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
+    bool? fsrsEnabled,
     List<double>? easyDaysPercentages,
     List<double>? learnSteps,
     int? newCardInsertOrder,
@@ -1142,6 +1138,7 @@ final class CollectionDeckPickerRepository
       updateDeckDesiredRetention: updateDeckDesiredRetention,
       deckDesiredRetention: deckDesiredRetention,
       fsrsReschedule: fsrsReschedule,
+      fsrsEnabled: fsrsEnabled,
       easyDaysPercentages: easyDaysPercentages,
       learnSteps: learnSteps,
       newCardInsertOrder: newCardInsertOrder,
@@ -1189,6 +1186,7 @@ final class CollectionDeckPickerRepository
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
+    bool? fsrsEnabled,
     List<double>? easyDaysPercentages,
     List<double>? learnSteps,
     int? newCardInsertOrder,
@@ -1216,56 +1214,60 @@ final class CollectionDeckPickerRepository
     int? minimumLapseInterval,
     int? leechThreshold,
     DeckConfig_Config_LeechAction? leechAction,
-  }) => _storage.updateDeckOptions(
-    deck.exactId ?? Int64(deck.id),
-    newPerDay: newPerDay,
-    reviewsPerDay: reviewsPerDay,
-    questionActionCode: autoAdvance.questionAction.code,
-    answerActionCode: autoAdvance.answerAction.code,
-    secondsToShowQuestion: autoAdvance.secondsToShowQuestion,
-    secondsToShowAnswer: autoAdvance.secondsToShowAnswer,
-    waitForAudio: autoAdvance.waitForAudio,
-    capAnswerTimeToSecs: autoAdvance.timerOptions?.capAnswerTimeToSecs,
-    showTimer: autoAdvance.timerOptions?.showTimer,
-    stopTimerOnAnswer: autoAdvance.timerOptions?.stopTimerOnAnswer,
-    updateDeckDailyLimitOverrides: autoAdvance.deckDailyLimitOverrides != null,
-    deckDailyLimitOverridesDay:
-        autoAdvance.deckDailyLimitOverrides?.collectionDay,
-    deckNewLimit: autoAdvance.deckDailyLimitOverrides?.newLimit,
-    deckReviewLimit: autoAdvance.deckDailyLimitOverrides?.reviewLimit,
-    todayNewLimit: autoAdvance.deckDailyLimitOverrides?.newLimitToday,
-    todayReviewLimit: autoAdvance.deckDailyLimitOverrides?.reviewLimitToday,
-    fsrsParameters: fsrsParameters,
-    fsrsParamSearch: fsrsParamSearch,
-    ignoreRevlogsBeforeDate: ignoreRevlogsBeforeDate,
-    cardStateCustomizer: cardStateCustomizer,
-    desiredRetention: desiredRetention,
-    historicalRetention: historicalRetention,
-    updateDeckDesiredRetention: updateDeckDesiredRetention,
-    deckDesiredRetention: deckDesiredRetention,
-    fsrsReschedule: fsrsReschedule,
-    easyDaysPercentages: easyDaysPercentages,
-    learnSteps: learnSteps,
-    newCardInsertOrder: newCardInsertOrder,
-    newCardGatherPriority: newCardGatherPriority,
-    newCardSortOrder: newCardSortOrder,
-    newMix: newMix,
-    interdayLearningMix: interdayLearningMix,
-    reviewOrder: reviewOrder,
-    graduatingIntervalGood: graduatingIntervalGood,
-    graduatingIntervalEasy: graduatingIntervalEasy,
-    buryNew: buryNew,
-    buryReviews: buryReviews,
-    buryInterdayLearning: buryInterdayLearning,
-    newCardsIgnoreReviewLimit: newCardsIgnoreReviewLimit,
-    applyAllParentLimits: applyAllParentLimits,
-    disableAutoplay: disableAutoplay,
-    skipQuestionWhenReplayingAnswer: skipQuestionWhenReplayingAnswer,
-    relearnSteps: relearnSteps,
-    minimumLapseInterval: minimumLapseInterval,
-    leechThreshold: leechThreshold,
-    leechAction: leechAction,
-  );
+  }) {
+    return _storage.updateDeckOptions(
+      deck.exactId ?? Int64(deck.id),
+      newPerDay: newPerDay,
+      reviewsPerDay: reviewsPerDay,
+      questionActionCode: autoAdvance.questionAction.code,
+      answerActionCode: autoAdvance.answerAction.code,
+      secondsToShowQuestion: autoAdvance.secondsToShowQuestion,
+      secondsToShowAnswer: autoAdvance.secondsToShowAnswer,
+      waitForAudio: autoAdvance.waitForAudio,
+      capAnswerTimeToSecs: autoAdvance.timerOptions?.capAnswerTimeToSecs,
+      showTimer: autoAdvance.timerOptions?.showTimer,
+      stopTimerOnAnswer: autoAdvance.timerOptions?.stopTimerOnAnswer,
+      updateDeckDailyLimitOverrides:
+          autoAdvance.deckDailyLimitOverrides != null,
+      deckDailyLimitOverridesDay:
+          autoAdvance.deckDailyLimitOverrides?.collectionDay,
+      deckNewLimit: autoAdvance.deckDailyLimitOverrides?.newLimit,
+      deckReviewLimit: autoAdvance.deckDailyLimitOverrides?.reviewLimit,
+      todayNewLimit: autoAdvance.deckDailyLimitOverrides?.newLimitToday,
+      todayReviewLimit: autoAdvance.deckDailyLimitOverrides?.reviewLimitToday,
+      fsrsParameters: fsrsParameters,
+      fsrsParamSearch: fsrsParamSearch,
+      ignoreRevlogsBeforeDate: ignoreRevlogsBeforeDate,
+      cardStateCustomizer: cardStateCustomizer,
+      desiredRetention: desiredRetention,
+      historicalRetention: historicalRetention,
+      updateDeckDesiredRetention: updateDeckDesiredRetention,
+      deckDesiredRetention: deckDesiredRetention,
+      fsrsReschedule: fsrsReschedule,
+      fsrsEnabled: fsrsEnabled,
+      easyDaysPercentages: easyDaysPercentages,
+      learnSteps: learnSteps,
+      newCardInsertOrder: newCardInsertOrder,
+      newCardGatherPriority: newCardGatherPriority,
+      newCardSortOrder: newCardSortOrder,
+      newMix: newMix,
+      interdayLearningMix: interdayLearningMix,
+      reviewOrder: reviewOrder,
+      graduatingIntervalGood: graduatingIntervalGood,
+      graduatingIntervalEasy: graduatingIntervalEasy,
+      buryNew: buryNew,
+      buryReviews: buryReviews,
+      buryInterdayLearning: buryInterdayLearning,
+      newCardsIgnoreReviewLimit: newCardsIgnoreReviewLimit,
+      applyAllParentLimits: applyAllParentLimits,
+      disableAutoplay: disableAutoplay,
+      skipQuestionWhenReplayingAnswer: skipQuestionWhenReplayingAnswer,
+      relearnSteps: relearnSteps,
+      minimumLapseInterval: minimumLapseInterval,
+      leechThreshold: leechThreshold,
+      leechAction: leechAction,
+    );
+  }
 
   @override
   bool get canUndoCollectionOperation => _storage.canUndoCollectionOperation;

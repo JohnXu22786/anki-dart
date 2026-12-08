@@ -3436,6 +3436,7 @@ class _DeckRepository
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
+    bool? fsrsEnabled,
     List<double>? easyDaysPercentages,
     List<double>? learnSteps,
     int? newCardInsertOrder,
@@ -3564,6 +3565,7 @@ class _DeckRepository
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
+    bool? fsrsEnabled,
     List<double>? easyDaysPercentages,
     List<double>? learnSteps,
     int? newCardInsertOrder,
@@ -3592,6 +3594,7 @@ class _DeckRepository
     double? hardMultiplier,
     double? lapseMultiplier,
   }) async {
+    if (fsrsEnabled != null) this.fsrsEnabled = fsrsEnabled;
     cardStateCustomizerSaves.add(cardStateCustomizer);
     if (cardStateCustomizer != null) {
       this.cardStateCustomizer = cardStateCustomizer;

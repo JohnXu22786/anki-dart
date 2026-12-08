@@ -55,18 +55,7 @@ Future<CollectionRuntime> createPlatformCollectionRuntime() async {
       );
       await mediaDirectory.create(recursive: true);
       final collectionFile = File(location);
-      final migrationBackup = File('$location.pre-core-v1');
-      if (await collectionFile.exists() && !await migrationBackup.exists()) {
-        // Preserve the existing Dart-owned collection before Core is allowed
-        // to apply its pinned schema migrations in place. Copy a pending WAL
-        // too, so committed data remains recoverable after an interrupted
-        // previous process.
-        await collectionFile.copy(migrationBackup.path);
-        final writeAheadLog = File('$location-wal');
-        if (await writeAheadLog.exists()) {
-          await writeAheadLog.copy('${migrationBackup.path}-wal');
-        }
-      }
+      await backupLegacyCollectionBeforeCoreMigration(collectionFile);
       await backend.openCollection(
         collectionPath: location,
         mediaFolderPath: mediaDirectory.path,
@@ -74,6 +63,158 @@ Future<CollectionRuntime> createPlatformCollectionRuntime() async {
       );
     },
   );
+}
+
+/// Retains the Dart-owned collection before Core can migrate it in place.
+Future<void> backupLegacyCollectionBeforeCoreMigration(
+  File collectionFile,
+) async {
+  if (!await collectionFile.exists()) return;
+  final backup = File('${collectionFile.path}.pre-core-v1');
+  final backupWal = File('${backup.path}-wal');
+  final completeMarker = File('${backup.path}.complete');
+  final pendingMarker = File('${backup.path}.pending');
+  final sourceWal = File('${collectionFile.path}-wal');
+
+  final backupPending = await pendingMarker.exists();
+  if (!backupPending &&
+      await completeMarker.exists() &&
+      await backup.exists()) {
+    final markerContents = await completeMarker.readAsString();
+    if (markerContents == 'wal' && await backupWal.exists()) return;
+    if (markerContents == 'no-wal' && !await backupWal.exists()) return;
+  } else if (!backupPending &&
+      await backup.exists() &&
+      !await completeMarker.exists()) {
+    // Adopt backups written by the previous implementation. A database-only
+    // backup is incomplete while the source WAL still exists; the old code
+    // had not reached Core collection open yet, so that WAL can be recopied.
+    final sourceHasWal = await sourceWal.exists();
+    final backupHasWal = await backupWal.exists();
+    final databaseMatches = await _sameFileContents(collectionFile, backup);
+    if (databaseMatches) {
+      if (sourceHasWal &&
+          (!backupHasWal || !await _sameFileContents(sourceWal, backupWal))) {
+        await _replaceFileFromSource(sourceWal, backupWal);
+      }
+      await _writeCompleteMarker(
+        completeMarker,
+        backupHasWal || sourceHasWal ? 'wal' : 'no-wal',
+      );
+    } else {
+      // The unmarked database may be a partial copy or an older valid snapshot.
+      // Preserve it as unverified and create a new verified snapshot from the
+      // active collection before Core can migrate that collection.
+      await _preserveUnverifiedLegacyBackup(backup, backupWal);
+    }
+    if (await completeMarker.exists()) return;
+  }
+
+  final stagingDirectory = await Directory(backup.parent.path)
+      .createTemp('.pre-core-v1-');
+  try {
+    final stagedBackup = File(
+      path.join(stagingDirectory.path, path.basename(backup.path)),
+    );
+    final stagedWal = File('${stagedBackup.path}-wal');
+    final stagedMarker = File('${stagedBackup.path}.complete');
+    final hasWal = await sourceWal.exists();
+
+    await collectionFile.copy(stagedBackup.path);
+    if (hasWal) await sourceWal.copy(stagedWal.path);
+    await stagedMarker.writeAsString(hasWal ? 'wal' : 'no-wal', flush: true);
+
+    await _writeCompleteMarker(pendingMarker, 'pending');
+    if (await completeMarker.exists()) await completeMarker.delete();
+    if (await backup.exists()) await backup.delete();
+    await stagedBackup.rename(backup.path);
+    if (hasWal) {
+      if (await backupWal.exists()) await backupWal.delete();
+      await stagedWal.rename(backupWal.path);
+    } else if (await backupWal.exists()) {
+      await backupWal.delete();
+    }
+    await stagedMarker.rename(completeMarker.path);
+    if (await pendingMarker.exists()) await pendingMarker.delete();
+  } finally {
+    await stagingDirectory.delete(recursive: true);
+  }
+}
+
+Future<void> _writeCompleteMarker(File marker, String contents) async {
+  final stagingDirectory = await Directory(marker.parent.path)
+      .createTemp('.pre-core-marker-');
+  try {
+    final stagedMarker = File(
+      path.join(stagingDirectory.path, path.basename(marker.path)),
+    );
+    await stagedMarker.writeAsString(contents, flush: true);
+    if (await marker.exists()) await marker.delete();
+    await stagedMarker.rename(marker.path);
+  } finally {
+    await stagingDirectory.delete(recursive: true);
+  }
+}
+
+Future<void> _replaceFileFromSource(File source, File destination) async {
+  final stagingDirectory = await Directory(destination.parent.path)
+      .createTemp('.pre-core-file-');
+  try {
+    final stagedFile = File(
+      path.join(stagingDirectory.path, path.basename(destination.path)),
+    );
+    await source.copy(stagedFile.path);
+    if (await destination.exists()) await destination.delete();
+    await stagedFile.rename(destination.path);
+  } finally {
+    await stagingDirectory.delete(recursive: true);
+  }
+}
+
+Future<void> _preserveUnverifiedLegacyBackup(
+  File backup,
+  File backupWal,
+) async {
+  final unverifiedDirectory = await Directory(backup.parent.path)
+      .createTemp('.pre-core-v1-unverified-');
+  try {
+    await backup.copy(
+      path.join(unverifiedDirectory.path, path.basename(backup.path)),
+    );
+    if (await backupWal.exists()) {
+      await backupWal.copy(
+        path.join(unverifiedDirectory.path, path.basename(backupWal.path)),
+      );
+    }
+    await File(path.join(unverifiedDirectory.path, 'STATUS'))
+        .writeAsString('unverified legacy backup', flush: true);
+  } catch (_) {
+    await unverifiedDirectory.delete(recursive: true);
+    rethrow;
+  }
+
+  if (await backupWal.exists()) await backupWal.delete();
+  await backup.delete();
+}
+
+Future<bool> _sameFileContents(File first, File second) async {
+  if (await first.length() != await second.length()) return false;
+  final firstFile = await first.open();
+  final secondFile = await second.open();
+  try {
+    while (true) {
+      final firstChunk = await firstFile.read(64 * 1024);
+      final secondChunk = await secondFile.read(64 * 1024);
+      if (firstChunk.length != secondChunk.length) return false;
+      if (firstChunk.isEmpty) return true;
+      for (var index = 0; index < firstChunk.length; index++) {
+        if (firstChunk[index] != secondChunk[index]) return false;
+      }
+    }
+  } finally {
+    await firstFile.close();
+    await secondFile.close();
+  }
 }
 
 /// Returns the retained native media directory belonging to [profileId].

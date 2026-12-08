@@ -1295,7 +1295,7 @@ final class _CollectionReviewScheduler
   CollectionSqliteStorage get _storage {
     final storage = collections.storage;
     if (storage == null || !collections.isInitialized) {
-      throw StateError('The active profile collection is not open.');
+      throw StateError(collections.sqliteStorageUnavailableMessage);
     }
     return storage;
   }

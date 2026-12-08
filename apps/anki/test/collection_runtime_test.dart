@@ -13,6 +13,7 @@ import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite_native.dart';
 import 'package:anki_dart/profile_onboarding.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as path;
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -174,6 +175,51 @@ void main() {
     expect(backend.closeCount, 1);
     expect(runtime.coreBackend, isNull);
     expect(runtime.isInitialized, isFalse);
+  });
+
+  test('failed Core open retains a handle when cleanup also fails', () async {
+    final backends = <_FakeCoreBackend>[];
+    final openingError = StateError('Core collection open failed');
+    var openAttempts = 0;
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => 'failed-core-cleanup.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async {
+        final backend = _FakeCoreBackend();
+        if (backends.isEmpty) backend.failNextBackendClose = true;
+        backends.add(backend);
+        return backend;
+      },
+      openCoreCollectionForProfile: (_, backend, _) async {
+        openAttempts++;
+        await backend.openCollection(
+          collectionPath: 'unused',
+          mediaFolderPath: 'unused',
+          mediaDbPath: 'unused',
+        );
+        if (openAttempts == 1) throw openingError;
+      },
+    );
+
+    await expectLater(
+      runtime.openCore(ProfileId.defaultId),
+      throwsA(same(openingError)),
+    );
+    expect(runtime.coreBackend, same(backends.single));
+    expect(runtime.isInitialized, isFalse);
+    expect(backends.single.closeCount, 1);
+
+    await runtime.close();
+    expect(backends.single.collectionCloseCount, 1);
+    expect(backends.single.closeCount, 2);
+    expect(backends.single.isClosed, isTrue);
+    expect(runtime.coreBackend, isNull);
+
+    await runtime.openCore(ProfileId.defaultId);
+    expect(backends, hasLength(2));
+    expect(runtime.coreBackend, same(backends[1]));
+    expect(runtime.isInitialized, isTrue);
+    await runtime.close();
   });
 
   test('Core collection close failures retain the handle for retry', () async {
@@ -382,6 +428,84 @@ void main() {
       }
     },
   );
+
+  test('Core migration backup repairs an interrupted database-only backup', () async {
+    final root = await Directory.systemTemp.createTemp('anki-core-backup-');
+    try {
+      final collection = File('${root.path}/collection.anki2');
+      final sourceWal = File('${collection.path}-wal');
+      final backup = File('${collection.path}.pre-core-v1');
+      await collection.writeAsBytes([1, 2, 3]);
+      await sourceWal.writeAsBytes([4, 5, 6]);
+      // Model the previous process stopping after the database copy but before
+      // it copied the pending WAL.
+      await backup.writeAsBytes([1, 2, 3]);
+
+      await backupLegacyCollectionBeforeCoreMigration(collection);
+
+      expect(await backup.readAsBytes(), [1, 2, 3]);
+      expect(await File('${backup.path}-wal').readAsBytes(), [4, 5, 6]);
+      expect(await File('${backup.path}.complete').readAsString(), 'wal');
+
+      await collection.writeAsBytes([7, 8, 9, 10]);
+      await backupLegacyCollectionBeforeCoreMigration(collection);
+      expect(await backup.readAsBytes(), [1, 2, 3]);
+      expect(await File('${backup.path}-wal').readAsBytes(), [4, 5, 6]);
+
+      await sourceWal.delete();
+      await File('${backup.path}.pending').writeAsString('pending');
+      await backup.writeAsBytes([7]);
+      await backupLegacyCollectionBeforeCoreMigration(collection);
+      expect(await backup.readAsBytes(), [7, 8, 9, 10]);
+      expect(await File('${backup.path}.complete').readAsString(), 'no-wal');
+      expect(await File('${backup.path}.pending').exists(), isFalse);
+    } finally {
+      await root.delete(recursive: true);
+    }
+  });
+
+  test('Core migration replaces an unverified legacy backup safely', () async {
+    final root = await Directory.systemTemp.createTemp('anki-core-backup-');
+    try {
+      final collection = File('${root.path}/collection.anki2');
+      final sourceWal = File('${collection.path}-wal');
+      final backup = File('${collection.path}.pre-core-v1');
+      final backupWal = File('${backup.path}-wal');
+      await collection.writeAsBytes([4, 5, 6]);
+      await sourceWal.writeAsBytes([7, 8, 9]);
+      await backup.writeAsBytes([1, 2, 3]);
+      await backupWal.writeAsBytes([0, 0]);
+
+      await backupLegacyCollectionBeforeCoreMigration(collection);
+
+      expect(await backup.readAsBytes(), [4, 5, 6]);
+      expect(await backupWal.readAsBytes(), [7, 8, 9]);
+      expect(await File('${backup.path}.complete').readAsString(), 'wal');
+      final unverifiedDirectories = await root
+          .list()
+          .where(
+            (entity) =>
+                entity is Directory &&
+                path
+                    .basename(entity.path)
+                    .startsWith('.pre-core-v1-unverified-'),
+          )
+          .toList();
+      expect(unverifiedDirectories, hasLength(1));
+      final unverified = Directory(unverifiedDirectories.single.path);
+      expect(
+        await File('${unverified.path}/${path.basename(backup.path)}')
+            .readAsBytes(),
+        [1, 2, 3],
+      );
+      expect(
+        await File('${unverified.path}/STATUS').readAsString(),
+        contains('unverified'),
+      );
+    } finally {
+      await root.delete(recursive: true);
+    }
+  });
 
   test(
     'open and flush errors are preserved and leave no active connection',

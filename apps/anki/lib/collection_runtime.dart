@@ -202,7 +202,13 @@ final class CollectionRuntime {
       } catch (_) {
         try {
           await backend.close();
-        } catch (_) {}
+        } catch (_) {
+          // Retain a backend that could not be cleaned up so a later close or
+          // profile switch can retry instead of losing its native handle.
+          _coreBackend = backend;
+          _openProfile = profileId;
+          _closeNeedsRetry = true;
+        }
         rethrow;
       }
       _selectedProfile ??= profileId;

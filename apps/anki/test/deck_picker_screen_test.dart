@@ -658,7 +658,7 @@ void main() {
   testWidgets('Import picker cancellation is inert and success reloads decks', (
     tester,
   ) async {
-    final file = ImportFile.fromBytes(name: 'notes.csv', bytes: [65, 44, 66]);
+    final file = ImportFile.fromBytes(name: 'deck.apkg', bytes: [65, 44, 66]);
     final picker = _FakeImportFilePicker([null, file]);
     final repository = _DeckRepository([
       const DeckPickerDeck(id: 1, name: 'Default'),
@@ -675,7 +675,7 @@ void main() {
     await tester.pump();
     await tester.pumpAndSettle();
 
-    expect(repository.importedFiles, ['notes.csv']);
+    expect(repository.importedFiles, ['deck.apkg']);
     expect(repository.importedBytes.single, [65, 44, 66]);
     expect(repository.loadCalls, 2);
     expect(find.text('Import complete: 1 note added'), findsOneWidget);
@@ -706,7 +706,7 @@ void main() {
   testWidgets('Failed import offers retry and completes on a second attempt', (
     tester,
   ) async {
-    final file = ImportFile.fromBytes(name: 'notes.csv', bytes: [65, 44, 66]);
+    final file = ImportFile.fromBytes(name: 'deck.apkg', bytes: [65, 44, 66]);
     final picker = _FakeImportFilePicker([file, file]);
     final repository =
         _DeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])

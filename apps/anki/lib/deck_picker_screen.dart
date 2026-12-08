@@ -649,7 +649,11 @@ final class DeckPickerScreen extends StatefulWidget {
     this.onScheduleReminders,
     this.onOpenPreferences,
     this.onReviewerRouteChanged,
+    this.onDeckDataChanged,
     this.initialReviewDeckId,
+    this.addNoteGeneration = 0,
+    this.initialDeckOptionsId,
+    this.deckOptionsLaunchGeneration = 0,
     this.reviewLaunchGeneration = 0,
     this.cardInfoLoader,
     super.key,
@@ -663,7 +667,11 @@ final class DeckPickerScreen extends StatefulWidget {
   final ValueChanged<BigInt>? onScheduleReminders;
   final VoidCallback? onOpenPreferences;
   final ValueChanged<bool>? onReviewerRouteChanged;
+  final Future<void> Function()? onDeckDataChanged;
   final int? initialReviewDeckId;
+  final int addNoteGeneration;
+  final String? initialDeckOptionsId;
+  final int deckOptionsLaunchGeneration;
   final int reviewLaunchGeneration;
   final CardInfoLoader? cardInfoLoader;
   @override
@@ -693,11 +701,43 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   int _deckActionGeneration = 0;
   int _selectionGeneration = 0;
   bool _showingPendingTextExport = false;
+  int _handledAddNoteGeneration = 0;
+  int _handledDeckOptionsLaunchGeneration = 0;
   bool _checkingDatabase = false;
   Future<void> _selectionTail = Future<void>.value();
   List<DeckPickerDeck> _loadedDecks = const [];
   @override
   String? get restorationId => 'deck-picker';
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _launchWidgetNoteIfNeeded();
+    _launchWidgetDeckOptionsIfNeeded();
+  }
+
+  void _launchWidgetNoteIfNeeded() {
+    if (widget.addNoteGeneration == _handledAddNoteGeneration) return;
+    _handledAddNoteGeneration = widget.addNoteGeneration;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _addNoteForCurrentDeck();
+    });
+  }
+
+  void _launchWidgetDeckOptionsIfNeeded() {
+    final generation = widget.deckOptionsLaunchGeneration;
+    final value = widget.initialDeckOptionsId;
+    if (value == null || generation == _handledDeckOptionsLaunchGeneration) {
+      return;
+    }
+    _handledDeckOptionsLaunchGeneration = generation;
+    final deckId = Int64.parseInt(value);
+    _load.then((decks) {
+      if (!mounted) return;
+      final deck = _findDeck(decks, deckId);
+      if (deck != null) _editDeckOptions(deck);
+    });
+  }
 
   @override
   void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
@@ -742,6 +782,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   @override
   void didUpdateWidget(covariant DeckPickerScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _launchWidgetNoteIfNeeded();
+    _launchWidgetDeckOptionsIfNeeded();
     if (oldWidget.repository != widget.repository) {
       _deckActionGeneration++;
       _loadedDecks = const [];
@@ -894,12 +936,18 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       _load = _requestDecks();
     });
     widget.onReviewerRouteChanged?.call(false);
+    final refresh = widget.onDeckDataChanged;
+    if (refresh != null) unawaited(refresh());
   }
 
-  void _reload() => setState(() {
-    _deckActionGeneration++;
-    _load = _requestDecks();
-  });
+  void _reload() {
+    setState(() {
+      _deckActionGeneration++;
+      _load = _requestDecks();
+    });
+    final refresh = widget.onDeckDataChanged;
+    if (refresh != null) unawaited(refresh());
+  }
 
   Future<void> _checkDatabase() async {
     if (widget.repository is! DeckPickerDatabaseCheckProvider ||

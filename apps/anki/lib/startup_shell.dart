@@ -3,16 +3,19 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:anki_dart/profile_onboarding.dart';
 import 'package:anki_dart/anki_dart.dart' show ReviewDeckExternalLaunch;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MissingPluginException;
 
 import 'app_config.dart';
 import 'app_collection_callbacks.dart';
 import 'app_services.dart';
+import 'android_home_widgets.dart';
 import 'card_browser_screen.dart';
 import 'deck_picker_screen.dart';
 import 'l10n/app_localizations.dart';
@@ -51,11 +54,16 @@ final class _StartupShellState extends State<StartupShell>
   final RestorableString _reminderDeckId = RestorableString('');
   final RestorableString _shortcutReviewDeckId = RestorableString('');
   final RestorableInt _shortcutReviewLaunchGeneration = RestorableInt(0);
+  final RestorableInt _widgetAddNoteGeneration = RestorableInt(0);
+  final RestorableString _widgetDeckOptionsId = RestorableString('');
+  final RestorableInt _widgetDeckOptionsGeneration = RestorableInt(0);
   final RestorableString _pendingReminderTap = RestorableString('');
   final RestorableString _queuedReminderTaps = RestorableString('[]');
   final RestorableBool _hasPendingReminderTap = RestorableBool(false);
   final RestorableBool _routeRequestSourceChecked = RestorableBool(false);
   final Set<String> _seenReminderTaps = {};
+  final AndroidHomeWidgetHost _androidHomeWidgetHost = AndroidHomeWidgetHost();
+  AndroidHomeWidgetLaunch? _deferredHomeWidgetLaunch;
   final Map<String, DateTime> _recentReminderTapDeliveries = {};
   bool _processingReminderTap = false;
   Future<void> _lifecycleQueue = Future<void>.value();
@@ -98,6 +106,18 @@ final class _StartupShellState extends State<StartupShell>
     registerForRestoration(
       _shortcutReviewLaunchGeneration,
       'shortcut-review-launch-generation',
+    );
+    registerForRestoration(
+      _widgetAddNoteGeneration,
+      'android-widget-add-note-generation',
+    );
+    registerForRestoration(
+      _widgetDeckOptionsId,
+      'android-widget-deck-options-id',
+    );
+    registerForRestoration(
+      _widgetDeckOptionsGeneration,
+      'android-widget-deck-options-generation',
     );
     registerForRestoration(_pendingReminderTap, 'pending-reminder-tap');
     registerForRestoration(_queuedReminderTaps, 'queued-reminder-taps');
@@ -199,6 +219,72 @@ final class _StartupShellState extends State<StartupShell>
       _shortcutReviewLaunchGeneration.value++;
       if (!_showDeckPicker) _pushRoute(_decksRoute);
     });
+  }
+
+  Future<void> _takePendingHomeWidgetLaunchIfReady() async {
+    if (!widget.services.collectionRuntimeConfigured ||
+        !widget.services.collections.isInitialized) {
+      return;
+    }
+    try {
+      final launch =
+          _deferredHomeWidgetLaunch ??
+          await _androidHomeWidgetHost.takePendingLaunch();
+      _deferredHomeWidgetLaunch = null;
+      if (launch != null) await _handleHomeWidgetLaunch(launch);
+    } on MissingPluginException {
+      // Older builds do not expose the widget channel.
+    } on Object catch (error) {
+      if (mounted) _showError(error.toString());
+    }
+  }
+
+  Future<void> _handleHomeWidgetLaunch(AndroidHomeWidgetLaunch launch) async {
+    if (!widget.services.collectionRuntimeConfigured ||
+        !widget.services.collections.isInitialized) {
+      _deferredHomeWidgetLaunch = launch;
+      return;
+    }
+    final ownerProfileId = launch.profileId;
+    if (ownerProfileId != null &&
+        ownerProfileId != _snapshot?.active?.id.value) {
+      _showError(
+        'This widget belongs to another profile. Reconfigure it for the active profile.',
+      );
+      return;
+    }
+    if (launch.action == 'add_note') {
+      setState(() {
+        _widgetAddNoteGeneration.value++;
+        if (!_showDeckPicker) _pushRoute(_decksRoute);
+      });
+    } else if (launch.action == 'deck_picker') {
+      setState(() {
+        if (!_showDeckPicker) _pushRoute(_decksRoute);
+      });
+    } else if (launch.action == 'card_analysis' && launch.deckId != null) {
+      _onShortcutReviewLaunch(ReviewDeckExternalLaunch(launch.deckId!));
+    } else if (launch.action == 'deck_options' && launch.deckId != null) {
+      setState(() {
+        _widgetDeckOptionsId.value = launch.deckId.toString();
+        _widgetDeckOptionsGeneration.value++;
+        if (!_showDeckPicker) _pushRoute(_decksRoute);
+      });
+    }
+    await _refreshAndroidHomeWidgets();
+  }
+
+  Future<void> _refreshAndroidHomeWidgets() async {
+    try {
+      await _androidHomeWidgetHost.refreshFromCore(
+        widget.services,
+        collectionAlreadyOpen: true,
+      );
+    } on MissingPluginException {
+      // Older builds do not expose the Android widget channel.
+    } on Object catch (error) {
+      if (mounted) _showError(error.toString());
+    }
   }
 
   Future<void> _takePendingReminderTapIfReady() async {
@@ -374,6 +460,9 @@ final class _StartupShellState extends State<StartupShell>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _androidHomeWidgetHost.setOnLaunch((launch) {
+      unawaited(_handleHomeWidgetLaunch(launch));
+    });
     widget.services.reminderTaps.setOnReminderTap(_onReminderTap);
     widget.services.deckShortcuts.setOnReviewDeckLaunch(
       _onShortcutReviewLaunch,
@@ -387,6 +476,11 @@ final class _StartupShellState extends State<StartupShell>
     final delivery = _lifecycleQueue.then((_) async {
       if (!mounted || _lifecycleDisposed) return;
       await widget.services.lifecycleCoordinator.onLifecycleStateChanged(state);
+      if (state == AppLifecycleState.resumed &&
+          widget.services.collections.isInitialized) {
+        await _takePendingHomeWidgetLaunchIfReady();
+        await _refreshAndroidHomeWidgets();
+      }
     });
     _lifecycleQueue = delivery.catchError((Object error, StackTrace _) {
       if (mounted && !_lifecycleDisposed) _showError(error.toString());
@@ -397,6 +491,7 @@ final class _StartupShellState extends State<StartupShell>
   void dispose() {
     _lifecycleDisposed = true;
     WidgetsBinding.instance.removeObserver(this);
+    _androidHomeWidgetHost.setOnLaunch(null);
     widget.services.reminderTaps.setOnReminderTap(null);
     widget.services.deckShortcuts.setOnReviewDeckLaunch(null);
     super.dispose();
@@ -456,6 +551,8 @@ final class _StartupShellState extends State<StartupShell>
       );
     }
     await _takePendingRouteRequestIfReady();
+    await _takePendingHomeWidgetLaunchIfReady();
+    await _refreshAndroidHomeWidgets();
     await _takePendingReminderTapIfReady();
   }
 
@@ -503,6 +600,8 @@ final class _StartupShellState extends State<StartupShell>
         );
       }
       await _takePendingRouteRequestIfReady();
+      await _takePendingHomeWidgetLaunchIfReady();
+      await _refreshAndroidHomeWidgets();
       await _takePendingReminderTapIfReady();
     } on Object {
       if (!mounted) return;
@@ -670,6 +769,11 @@ final class _StartupShellState extends State<StartupShell>
         repository: widget.services.deckPicker,
         shortcutHost: widget.services.deckShortcuts,
         initialReviewDeckId: int.tryParse(_shortcutReviewDeckId.value),
+        addNoteGeneration: _widgetAddNoteGeneration.value,
+        initialDeckOptionsId: _widgetDeckOptionsId.value.isEmpty
+            ? null
+            : _widgetDeckOptionsId.value,
+        deckOptionsLaunchGeneration: _widgetDeckOptionsGeneration.value,
         reviewLaunchGeneration: _shortcutReviewLaunchGeneration.value,
         exportDelivery: widget.services.exportDelivery,
         cardInfoLoader:
@@ -688,6 +792,7 @@ final class _StartupShellState extends State<StartupShell>
           _pushRoute(_remindersRoute);
         }),
         onOpenPreferences: () => setState(() => _pushRoute(_preferencesRoute)),
+        onDeckDataChanged: _refreshAndroidHomeWidgets,
         onReviewerRouteChanged: (active) {
           if (!mounted) return;
           setState(() {
@@ -875,6 +980,7 @@ final class _StartupShellState extends State<StartupShell>
       });
       return;
     }
+    await _refreshAndroidHomeWidgets();
     if (mounted) {
       setState(() => _snapshot = snapshot);
       if (reminderFailure != null) {

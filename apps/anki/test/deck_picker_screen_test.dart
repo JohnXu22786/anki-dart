@@ -948,6 +948,19 @@ void main() {
     },
   );
 
+  testWidgets('Add Note widget launch opens the shared new-note editor', (
+    tester,
+  ) async {
+    final editor = _FakeDeckPickerNewNotePort();
+    final repository = _DeckRepository(const [])..editorPort = editor;
+    await tester.pumpWidget(_app(repository, addNoteGeneration: 1));
+    await tester.pumpAndSettle();
+
+    expect(repository.currentDeckNewNoteRequests, 1);
+    expect(editor.loadCalls, 1);
+    expect(find.byType(NoteEditorScreen), findsOneWidget);
+  });
+
   testWidgets('Export deck opens options and publishes typed selected deck', (
     tester,
   ) async {
@@ -3207,6 +3220,7 @@ Widget _app(
   ImportFilePicker? importFilePicker,
   DeckShortcutHost? shortcutHost,
   Locale? locale,
+  int addNoteGeneration = 0,
 }) => MaterialApp(
   locale: locale,
   restorationScopeId: restorationScopeId,
@@ -3214,6 +3228,7 @@ Widget _app(
   supportedLocales: AppLocalizations.supportedLocales,
   home: DeckPickerScreen(
     repository: repository,
+    addNoteGeneration: addNoteGeneration,
     shortcutHost: shortcutHost,
     onBrowseCards: onBrowseCards,
     onScheduleReminders: onScheduleReminders,

@@ -141,19 +141,22 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
     final host = widget.printHost;
     final reportFuture = _report;
     if (host == null || reportFuture == null) return;
+    final search = _reportSearch;
+    final days = _days;
     try {
       final loaded = await reportFuture;
       final response = loaded.response;
       if (response == null) throw StateError('Statistics report unavailable');
+      final preferences = (await _preferences) ?? _currentPreferences;
       final time = DateTime.now().toIso8601String().replaceAll(':', '-');
       await host.printReport(
         jobName: 'Anki-stats-$time',
         html: statisticsPrintReportHtml(
           title: strings.statistics,
           report: response,
-          preferences: _currentPreferences,
-          search: _reportSearch,
-          days: _days,
+          preferences: preferences,
+          search: search,
+          days: days,
         ),
       );
     } on Object {

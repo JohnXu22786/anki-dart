@@ -12,6 +12,7 @@ import 'package:anki_app/statistics_graphs.dart';
 import 'package:anki_app/statistics_print_host.dart';
 import 'package:anki_backend_protocol/anki/stats.pb.dart'
     show
+        GraphPreferences,
         GraphPreferences_Weekday,
         GraphsResponse,
         GraphsResponse_Added,
@@ -305,11 +306,54 @@ void main() {
     expect(host.html, contains('Future due'));
     expect(host.html, contains('True retention'));
   });
+
+  testWidgets('Android printing waits for saved graph preferences', (
+    tester,
+  ) async {
+    final preferences = Completer<GraphPreferences>();
+    final host = _FakeStatisticsPrintHost();
+    await tester.pumpWidget(
+      _app(
+        () async => const [],
+        loadReport: (_, _) async => GraphsResponse(
+          futureDue: GraphsResponse_FutureDue(futureDue: {-1: 2, 0: 3}),
+          cardCounts: GraphsResponse_CardCounts(
+            includingInactive: GraphsResponse_CardCounts_Counts(newCards: 1),
+            excludingInactive: GraphsResponse_CardCounts_Counts(newCards: 2),
+          ),
+        ),
+        loadGraphPreferences: () => preferences.future,
+        printHost: host,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Print statistics as PDF'));
+    await tester.pump();
+    expect(host.calls, 0);
+
+    preferences.complete(
+      GraphPreferences(
+        cardCountsSeparateInactive: false,
+        futureDueShowBacklog: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(host.calls, 1);
+    expect(host.html, contains('New cards</td><td class="number">1'));
+    expect(host.html, contains('<span class="bar-label">-1</span>'));
+    expect(
+      host.html,
+      contains('Show future backlog</td><td class="number">true'),
+    );
+  });
 }
 
 Widget _app(
   Future<List<DeckPickerDeck>> Function() loadDecks, {
   Future<GraphsResponse> Function(String search, int days)? loadReport,
+  Future<GraphPreferences> Function()? loadGraphPreferences,
   StatisticsPrintHost? printHost,
 }) => MaterialApp(
   localizationsDelegates: const [
@@ -321,6 +365,7 @@ Widget _app(
   home: StatisticsScreen(
     loadDecks: loadDecks,
     loadReport: loadReport,
+    loadGraphPreferences: loadGraphPreferences,
     printHost: printHost,
   ),
 );

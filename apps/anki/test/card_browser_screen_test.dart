@@ -109,6 +109,57 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('selected rows expose localized mark and flag actions', (
+    tester,
+  ) async {
+    final strings = await AppLocalizations.delegate.load(const Locale('en'));
+    final controller = _Controller(_sample());
+    await tester.pumpWidget(_app(controller, const Size(400, 800)));
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.byKey(const ValueKey('browser-row-41')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(strings.browserBulkActions));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('browser-bulk-mark')), findsOneWidget);
+    expect(find.byKey(const ValueKey('browser-bulk-flag')), findsOneWidget);
+    expect(find.text(strings.browserPreviewMark), findsOneWidget);
+    expect(find.text(strings.browserPreviewFlag), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('browser-bulk-mark')));
+    await tester.pumpAndSettle();
+    expect(controller.markedRows, [
+      <BrowserRowId>[BrowserRowId(41)],
+    ]);
+
+    await tester.tap(find.byTooltip(strings.browserBulkActions));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('browser-bulk-flag')));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.browserPreviewFlagNone), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('browser-bulk-flag-7')));
+    await tester.pumpAndSettle();
+    expect(controller.flaggedRows, [(BrowserRowId(41), PreviewerFlag.purple)]);
+  });
+
+  testWidgets('bulk mark errors use the Card Browser action feedback', (
+    tester,
+  ) async {
+    final strings = await AppLocalizations.delegate.load(const Locale('en'));
+    final controller = _Controller(_sample())
+      ..bulkMarkError = StateError('stale');
+    await tester.pumpWidget(_app(controller, const Size(400, 800)));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.byKey(const ValueKey('browser-row-41')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(strings.browserBulkActions));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('browser-bulk-mark')));
+    await tester.pumpAndSettle();
+
+    expect(find.text(strings.browserActionFailed), findsOneWidget);
+  });
+
   testWidgets('advanced field search inserts a selected field query', (
     tester,
   ) async {
@@ -2054,7 +2105,9 @@ class _Controller
         CardBrowserSearchHistoryController,
         CardBrowserSearchHistoryDisplayController,
         CardBrowserSearchFilterOptionsController,
-        CardBrowserAdvancedSearchController {
+        CardBrowserAdvancedSearchController,
+        CardBrowserBulkMarkController,
+        CardBrowserBulkFlagController {
   _Controller(this.snapshot);
 
   CardBrowserSnapshot snapshot;
@@ -2074,6 +2127,9 @@ class _Controller
   final previewed = <BrowserRowId>[];
   final edited = <BrowserRowId>[];
   final bulkActions = <(CardBrowserBulkAction, List<BrowserRowId>)>[];
+  final markedRows = <List<BrowserRowId>>[];
+  final flaggedRows = <(BrowserRowId, PreviewerFlag)>[];
+  Object? bulkMarkError;
   final modeChanges = <BrowserColumnMode>[];
   List<BrowserSavedSearch> savedSearches = [];
   Object? savedSearchLoadError;
@@ -2244,6 +2300,21 @@ class _Controller
     List<BrowserRowId> rows,
   ) async {
     bulkActions.add((action, List.of(rows)));
+  }
+
+  @override
+  Future<void> performBulkMarkAction(List<BrowserRowId> rows) async {
+    final error = bulkMarkError;
+    if (error != null) throw error;
+    markedRows.add(List.unmodifiable(rows));
+  }
+
+  @override
+  Future<void> performBulkFlagAction(
+    List<BrowserRowId> rows,
+    PreviewerFlag flag,
+  ) async {
+    flaggedRows.addAll(rows.map((row) => (row, flag)));
   }
 }
 

@@ -63,18 +63,33 @@ String statisticsGraphBucketSearch(
   int bucket, {
   bool fsrs = false,
 }) => switch (graph) {
-  StatisticsSearchGraph.added => '"added:${bucket.abs() + 1}"',
+  StatisticsSearchGraph.added => _addedDaySearch(bucket),
   StatisticsSearchGraph.interval when !fsrs => '"prop:ivl=$bucket"',
   StatisticsSearchGraph.interval =>
     '"prop:s>=${bucket == 0 ? 0 : bucket - 0.5}" '
         '"prop:s<${bucket + 0.5}"',
   StatisticsSearchGraph.ease => '"prop:ease=${bucket / 100}"',
-  StatisticsSearchGraph.difficulty =>
-    '"prop:d>=${bucket / 100}" "prop:d<=${bucket / 100}"',
-  StatisticsSearchGraph.retrievability =>
-    '"prop:r>=${bucket / 100}" "prop:r<=${bucket / 100}"',
+  StatisticsSearchGraph.difficulty => _percentRangeSearch('d', bucket),
+  StatisticsSearchGraph.retrievability => _percentRangeSearch('r', bucket),
   StatisticsSearchGraph.futureDue => '"prop:due=$bucket"',
 };
+
+String _addedDaySearch(int offset) {
+  final start = offset.abs() + 1;
+  final include = '"added:$start"';
+  if (start == 1) return include;
+  return '$include AND -"added:${start - 1}"';
+}
+
+String _percentRangeSearch(String property, int bucket) {
+  final lower = _searchNumber(bucket / 100);
+  final upper = _searchNumber((bucket + 1) / 100);
+  final upperOperator = bucket == 99 ? '<=' : '<';
+  return '"prop:$property>=$lower" "prop:$property$upperOperator$upper"';
+}
+
+String _searchNumber(double value) =>
+    value == value.roundToDouble() ? '${value.toInt()}' : '$value';
 
 /// Review activity by calendar day, aligned to Core's stored week-start
 /// preference instead of flattening the calendar into a bar series.

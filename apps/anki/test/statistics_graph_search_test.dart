@@ -48,7 +48,11 @@ void main() {
   test('statistics bucket searches follow Core graph query syntax', () {
     expect(
       statisticsGraphBucketSearch(StatisticsSearchGraph.added, -6),
-      '"added:7"',
+      '"added:7" AND -"added:6"',
+    );
+    expect(
+      statisticsGraphBucketSearch(StatisticsSearchGraph.added, 0),
+      '"added:1"',
     );
     expect(
       statisticsGraphBucketSearch(StatisticsSearchGraph.interval, 14),
@@ -68,11 +72,15 @@ void main() {
     );
     expect(
       statisticsGraphBucketSearch(StatisticsSearchGraph.difficulty, 35),
-      '"prop:d>=0.35" "prop:d<=0.35"',
+      '"prop:d>=0.35" "prop:d<0.36"',
     );
     expect(
       statisticsGraphBucketSearch(StatisticsSearchGraph.retrievability, 99),
-      '"prop:r>=0.99" "prop:r<=0.99"',
+      '"prop:r>=0.99" "prop:r<=1"',
+    );
+    expect(
+      statisticsGraphBucketSearch(StatisticsSearchGraph.difficulty, 99),
+      '"prop:d>=0.99" "prop:d<=1"',
     );
     expect(
       statisticsGraphBucketSearch(StatisticsSearchGraph.futureDue, -2),
@@ -151,6 +159,6 @@ void main() {
     );
 
     await tester.tap(find.byType(InkWell));
-    expect(query, '"added:7"');
+    expect(query, '"added:7" AND -"added:6"');
   });
 }

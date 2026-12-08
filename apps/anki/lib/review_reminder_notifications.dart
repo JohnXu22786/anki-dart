@@ -3,12 +3,15 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:anki_dart/anki_dart.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as timezone_data;
 import 'package:timezone/timezone.dart' as timezone;
@@ -16,6 +19,7 @@ import 'package:timezone/timezone.dart' as timezone;
 import 'app_contracts.dart';
 import 'l10n/app_localizations.dart';
 import 'review_reminder_localizations.dart';
+import 'review_reminder_background.dart';
 import 'review_reminder_service.dart';
 
 /// Returns the next local occurrence, preserving wall-clock time across DST.
@@ -44,10 +48,9 @@ timezone.TZDateTime nextReviewReminderTime({
   return scheduled;
 }
 
-/// Daily local notifications on Android, iOS, and macOS.
-///
-/// Linux has no scheduled-notification API in flutter_local_notifications;
-/// Windows cannot repeat notifications; Web has no background scheduler here.
+/// Android reminders use an AlarmManager callback that evaluates Core state at
+/// firing time. Other targets stay saved but unscheduled until they expose a
+/// safe background collection evaluator.
 final class LocalReviewReminderNotifications
     implements ReviewReminderNotifications, AppReminderTapSource {
   LocalReviewReminderNotifications({
@@ -55,15 +58,24 @@ final class LocalReviewReminderNotifications
     @visibleForTesting Future<void> Function()? initializePlugin,
     @visibleForTesting
     AppLocalizations Function(Locale locale)? localizationsForLocale,
+    @visibleForTesting MethodChannel? backgroundChannel,
   }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin(),
+       _backgroundChannel =
+           backgroundChannel ??
+           const MethodChannel('net.anki/review_reminders_background'),
        _initializePluginOverride = initializePlugin,
        _localizationsForLocale =
-           localizationsForLocale ?? lookupAppLocalizations;
+           localizationsForLocale ?? lookupAppLocalizations {
+    _backgroundChannel.setMethodCallHandler(_handleBackgroundCall);
+  }
 
   final FlutterLocalNotificationsPlugin _plugin;
+  final MethodChannel _backgroundChannel;
+  Future<String> Function(Map<Object?, Object?> request)? _onAlarm;
   final Future<void> Function()? _initializePluginOverride;
   final AppLocalizations Function(Locale locale) _localizationsForLocale;
   Future<void>? _initializing;
+  final Map<String, Future<void>> _reminderOperations = {};
   void Function(String? payload)? _onTap;
   String? _pendingTapPayload;
   bool _hasPendingTap = false;
@@ -87,6 +99,10 @@ final class LocalReviewReminderNotifications
   Future<String?> takePendingReminderTap() async {
     if (!_supported) return null;
     await _initialize();
+    final nativePayload = await _backgroundChannel.invokeMethod<String?>(
+      'takeReminderTap',
+    );
+    if (nativePayload != null) return nativePayload;
     if (!_launchDetailsChecked) {
       final details = await _plugin.getNotificationAppLaunchDetails();
       _launchDetailsChecked = true;
@@ -103,23 +119,38 @@ final class LocalReviewReminderNotifications
   }
 
   void _receiveTap(NotificationResponse response) {
+    _receivePayload(response.payload ?? '');
+  }
+
+  void _receivePayload(String payload) {
     final callback = _onTap;
     if (callback != null) {
-      callback(response.payload ?? '');
+      callback(payload);
     } else {
-      _pendingTapPayload = response.payload ?? '';
+      _pendingTapPayload = payload;
       _hasPendingTap = true;
     }
   }
 
   bool get _supported =>
-      !kIsWeb &&
-      switch (defaultTargetPlatform) {
-        TargetPlatform.android ||
-        TargetPlatform.iOS ||
-        TargetPlatform.macOS => true,
-        _ => false,
-      };
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  void setOnAlarm(
+    Future<String> Function(Map<Object?, Object?> request) callback,
+  ) {
+    _onAlarm = callback;
+  }
+
+  Future<Object?> _handleBackgroundCall(MethodCall call) async {
+    if (call.method == 'reminderTap') {
+      _receivePayload(call.arguments as String? ?? '');
+      return null;
+    }
+    if (call.method != 'evaluate') return 'stale';
+    final callback = _onAlarm;
+    if (callback == null) return 'retry';
+    return callback(Map<Object?, Object?>.from(call.arguments as Map));
+  }
 
   @override
   String get availabilityMessage {
@@ -129,6 +160,8 @@ final class LocalReviewReminderNotifications
     return switch (defaultTargetPlatform) {
       TargetPlatform.linux => strings.reviewReminderLinuxUnavailable,
       TargetPlatform.windows => strings.reviewReminderWindowsUnavailable,
+      TargetPlatform.iOS => strings.reviewReminderIosUnavailable,
+      TargetPlatform.macOS => strings.reviewReminderMacosUnavailable,
       _ => strings.reviewReminderUnavailable,
     };
   }
@@ -175,30 +208,19 @@ final class LocalReviewReminderNotifications
   Future<ReminderPermission> requestPermission() async {
     if (!_supported) return ReminderPermission.unsupported;
     await _initialize();
-    final bool? granted = switch (defaultTargetPlatform) {
-      TargetPlatform.android =>
-        await _plugin
-            .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin
-            >()
-            ?.requestNotificationsPermission(),
-      TargetPlatform.iOS =>
-        await _plugin
-            .resolvePlatformSpecificImplementation<
-              IOSFlutterLocalNotificationsPlugin
-            >()
-            ?.requestPermissions(alert: true, badge: false, sound: false),
-      TargetPlatform.macOS =>
-        await _plugin
-            .resolvePlatformSpecificImplementation<
-              MacOSFlutterLocalNotificationsPlugin
-            >()
-            ?.requestPermissions(alert: true, badge: false, sound: false),
-      _ => false,
-    };
-    return granted == false
-        ? ReminderPermission.denied
-        : ReminderPermission.granted;
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    final notificationGranted = await android?.requestNotificationsPermission();
+    if (notificationGranted != true) return ReminderPermission.denied;
+    var exactAlarmGranted = await android?.canScheduleExactNotifications();
+    if (exactAlarmGranted != true) {
+      exactAlarmGranted = await android?.requestExactAlarmsPermission();
+    }
+    return exactAlarmGranted == true
+        ? ReminderPermission.granted
+        : ReminderPermission.denied;
   }
 
   @override
@@ -206,44 +228,133 @@ final class LocalReviewReminderNotifications
     if (!_supported) {
       throw UnsupportedError(availabilityMessage);
     }
-    if (reminder.cardTriggerThreshold.threshold > 0 ||
-        reminder.onlyNotifyIfNoReviews) {
-      throw UnsupportedError(_strings.reviewReminderUnsupportedThreshold);
-    }
-    final strings = _strings;
-    await _initialize();
-    final now = timezone.TZDateTime.now(timezone.local);
-    final scheduled = nextReviewReminderTime(now: now, time: reminder.time);
-    await _plugin.zonedSchedule(
-      _notificationId(profileId, reminder.id),
-      strings.reviewReminderNotificationTitle,
-      strings.reviewReminderNotificationBody,
-      scheduled,
-      NotificationDetails(
-        android: AndroidNotificationDetails(
-          'review_reminders',
-          strings.reviewReminderChannelName,
-          channelDescription: strings.reviewReminderChannelDescription,
-          importance: Importance.defaultImportance,
-          priority: Priority.defaultPriority,
-        ),
-        iOS: DarwinNotificationDetails(),
-        macOS: DarwinNotificationDetails(),
-      ),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      matchDateTimeComponents: DateTimeComponents.time,
-      payload: '$profileId:${reminder.id.value}',
-    );
+    await _withReminderLock(profileId, reminder.id.value, () async {
+      await _initialize();
+      final store = SharedPreferencesAsync();
+      final generationKey = reviewReminderGenerationKey(
+        profileId,
+        reminder.id.value,
+      );
+      final generation =
+          (int.tryParse(await store.getString(generationKey) ?? '') ?? 0) + 1;
+      await store.setString(generationKey, '$generation');
+      final fireAt = nextReviewReminderTime(
+        now: timezone.TZDateTime.now(timezone.local),
+        time: reminder.time,
+      );
+      await _backgroundChannel.invokeMethod<void>('schedule', {
+        'profileId': profileId,
+        'reminderId': reminder.id.value,
+        'generation': generation,
+        'atMillis': fireAt.millisecondsSinceEpoch,
+        'hour': reminder.time.hour,
+        'minute': reminder.time.minute,
+      });
+    });
   }
 
   @override
   Future<void> cancel(String profileId, ReviewReminderId id) async {
     if (!_supported) return;
-    await _initialize();
-    await _plugin.cancel(_notificationId(profileId, id));
+    await _withReminderLock(profileId, id.value, () async {
+      await _initialize();
+      final store = SharedPreferencesAsync();
+      final key = reviewReminderGenerationKey(profileId, id.value);
+      final generation =
+          (int.tryParse(await store.getString(key) ?? '') ?? 0) + 1;
+      // Invalidate a callback before touching the OS alarm. A firing broadcast
+      // racing cancellation will see the newer generation and never post.
+      await store.setString(key, '$generation');
+      await _plugin.cancel(_stableNotificationId(profileId, id));
+      await _backgroundChannel.invokeMethod<void>('cancel', {
+        'profileId': profileId,
+        'reminderId': id.value,
+      });
+    });
   }
 
-  int _notificationId(String profileId, ReviewReminderId id) {
+  @override
+  Future<bool> notificationsEnabled() async {
+    await _initialize();
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    return await android?.areNotificationsEnabled() == true;
+  }
+
+  @override
+  Future<bool> showEvaluated({
+    required String profileId,
+    required ReviewReminder reminder,
+    required int generation,
+    required int occurrenceAtMillis,
+  }) => _withReminderLock(profileId, reminder.id.value, () async {
+    await _initialize();
+    final store = SharedPreferencesAsync();
+    final generationKey = reviewReminderGenerationKey(
+      profileId,
+      reminder.id.value,
+    );
+    if (int.tryParse(await store.getString(generationKey) ?? '') !=
+        generation) {
+      return false;
+    }
+    final deliveredKey = reviewReminderDeliveredGenerationKey(
+      profileId,
+      reminder.id.value,
+    );
+    if ((await store.getString(deliveredKey)) ==
+            '$generation:$occurrenceAtMillis' ||
+        !await notificationsEnabled()) {
+      return false;
+    }
+
+    final strings = lookupAppLocalizations(
+      resolveReviewReminderLocale(PlatformDispatcher.instance.locale),
+    );
+    final posted = await _backgroundChannel.invokeMethod<bool>('deliver', {
+      'profileId': profileId,
+      'reminderId': reminder.id.value,
+      'generation': generation,
+      'occurrenceAtMillis': occurrenceAtMillis,
+      'title': strings.reviewReminderNotificationTitle,
+      'body': strings.reviewReminderNotificationBody,
+      'channelName': strings.reviewReminderChannelName,
+      'channelDescription': strings.reviewReminderChannelDescription,
+      'payload': '$profileId:${reminder.id.value}',
+    });
+    if (posted != true) return false;
+    try {
+      await store.setString(deliveredKey, '$generation:$occurrenceAtMillis');
+    } on Object {
+      // The notification is already posted. Retrying could alert twice if the
+      // process restarts before the delivery marker can be stored.
+    }
+    return true;
+  });
+
+  Future<T> _withReminderLock<T>(
+    String profileId,
+    int reminderId,
+    Future<T> Function() operation,
+  ) async {
+    final key = '$profileId:$reminderId';
+    final previous = _reminderOperations[key] ?? Future<void>.value();
+    final completed = Completer<void>();
+    _reminderOperations[key] = completed.future;
+    try {
+      await previous;
+      return await operation();
+    } finally {
+      completed.complete();
+      if (identical(_reminderOperations[key], completed.future)) {
+        _reminderOperations.remove(key);
+      }
+    }
+  }
+
+  static int _stableNotificationId(String profileId, ReviewReminderId id) {
     var hash = 0x811c9dc5;
     for (final byte in utf8.encode('$profileId:${id.value}')) {
       hash = ((hash ^ byte) * 0x01000193) & 0x7fffffff;

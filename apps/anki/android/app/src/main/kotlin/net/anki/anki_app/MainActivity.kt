@@ -17,6 +17,7 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var shortcutChannel: MethodChannel? = null
+    private var reminderChannel: MethodChannel? = null
     private val reviewDeckLaunchState = ReviewDeckLaunchState()
     private val shortcutBridge by lazy {
         DeckShortcutBridge(object : DeckShortcutPlatform {
@@ -53,17 +54,117 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         reviewDeckLaunchState.rememberColdStart(reviewDeckIdFrom(intent))
+        rememberReminderTap(intent)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         shortcutChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
             .also { channel -> channel.setMethodCallHandler(::handleShortcutCall) }
+        reminderChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            REMINDER_CHANNEL,
+        ).also { channel ->
+            reviewReminderAlarmChannel = channel
+            channel.setMethodCallHandler(::handleReminderCall)
+        }
+    }
+
+    override fun onDestroy() {
+        if (reviewReminderAlarmChannel === reminderChannel) {
+            reviewReminderAlarmChannel = null
+        }
+        reminderChannel = null
+        super.onDestroy()
+    }
+
+    private fun handleReminderCall(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "deliver" -> {
+                val args = call.arguments as? Map<*, *> ?: run {
+                    result.success(false)
+                    return
+                }
+                try {
+                    result.success(ReviewReminderAlarms.deliver(this, args))
+                } catch (error: Throwable) {
+                    result.error("reminder_delivery_failed", error.message, null)
+                }
+            }
+            "takeReminderTap" -> result.success(takePendingReminderTap())
+            "schedule" -> {
+                val args = call.arguments as? Map<*, *> ?: run {
+                    result.error("invalid_arguments", "Missing reminder schedule arguments", null)
+                    return
+                }
+                val profileId = args["profileId"] as? String
+                val reminderId = (args["reminderId"] as? Number)?.toInt()
+                val generation = (args["generation"] as? Number)?.toInt()
+                val atMillis = (args["atMillis"] as? Number)?.toLong()
+                val hour = (args["hour"] as? Number)?.toInt()
+                val minute = (args["minute"] as? Number)?.toInt()
+                if (profileId == null || reminderId == null || generation == null ||
+                    atMillis == null || hour == null || hour !in 0..23 ||
+                    minute == null || minute !in 0..59
+                ) {
+                    result.error("invalid_arguments", "Invalid reminder schedule arguments", null)
+                    return
+                }
+                try {
+                    ReviewReminderAlarms.schedule(
+                        this, profileId, reminderId, generation, atMillis,
+                        hour = hour, minute = minute,
+                    )
+                    result.success(null)
+                } catch (error: Throwable) {
+                    result.error("alarm_schedule_failed", error.message, null)
+                }
+            }
+            "cancel" -> {
+                val args = call.arguments as? Map<*, *> ?: run {
+                    result.error("invalid_arguments", "Missing reminder identity", null)
+                    return
+                }
+                val profileId = args["profileId"] as? String
+                val reminderId = (args["reminderId"] as? Number)?.toInt()
+                if (profileId == null || reminderId == null) {
+                    result.error("invalid_arguments", "Invalid reminder identity", null)
+                    return
+                }
+                try {
+                    ReviewReminderAlarms.cancel(this, profileId, reminderId)
+                    result.success(null)
+                } catch (error: Throwable) {
+                    result.error("alarm_cancel_failed", error.message, null)
+                }
+            }
+            "ready" -> result.success(null)
+            else -> result.notImplemented()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        val reminderPayload = rememberReminderTap(intent)
+        if (reminderPayload != null) {
+            reminderChannel?.invokeMethod(
+                "reminderTap",
+                reminderPayload,
+                object : MethodChannel.Result {
+                    override fun success(result: Any?) {
+                        synchronized(reminderTapLock) {
+                            if (pendingReminderTap == reminderPayload) {
+                                pendingReminderTap = null
+                            }
+                        }
+                    }
+
+                    override fun error(code: String, message: String?, details: Any?) = Unit
+                    override fun notImplemented() = Unit
+                },
+            )
+        }
         val deckId = reviewDeckIdFrom(intent) ?: return
         val channel = shortcutChannel
         val launchGeneration = reviewDeckLaunchState.beginWarmLaunch(
@@ -88,6 +189,20 @@ class MainActivity : FlutterActivity() {
                 }
             },
         )
+    }
+
+    private fun rememberReminderTap(intent: Intent?): String? {
+        val payload = intent?.getStringExtra(ReviewReminderAlarms.EXTRA_TAP_PAYLOAD)
+            ?: return null
+        synchronized(reminderTapLock) {
+            pendingReminderTap = payload
+        }
+        intent.removeExtra(ReviewReminderAlarms.EXTRA_TAP_PAYLOAD)
+        return payload
+    }
+
+    private fun takePendingReminderTap(): String? = synchronized(reminderTapLock) {
+        pendingReminderTap.also { pendingReminderTap = null }
     }
 
     private fun handleShortcutCall(call: MethodCall, result: MethodChannel.Result) {
@@ -119,6 +234,12 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val CHANNEL = "net.anki/shortcuts"
+        private const val REMINDER_CHANNEL = "net.anki/review_reminders_background"
         private const val REVIEW_DECK_LAUNCH_METHOD = "reviewDeckLaunch"
+        @Volatile
+        var reviewReminderAlarmChannel: MethodChannel? = null
+            private set
+        private val reminderTapLock = Any()
+        private var pendingReminderTap: String? = null
     }
 }

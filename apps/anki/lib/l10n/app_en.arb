@@ -1491,5 +1491,58 @@
   "cardInfoNoReviewHistory": "No review history",
   "cardInfoRating": "Rating",
   "reviewReminderIosUnavailable": "iOS reminders are saved, but scheduled alerts cannot check due cards and review history in the background.",
-  "reviewReminderMacosUnavailable": "macOS reminders are saved, but scheduled alerts cannot check due cards and review history in the background."
+  "reviewReminderMacosUnavailable": "macOS reminders are saved, but scheduled alerts cannot check due cards and review history in the background.",
+  "statisticsReport": "Review report",
+  "statisticsAnswersToday": "Answers today",
+  "statisticsCorrectToday": "Correct today",
+  "statisticsNewCards": "New cards",
+  "statisticsLearningCards": "Learning cards",
+  "statisticsYoungCards": "Young cards",
+  "statisticsMatureCards": "Mature cards",
+  "statisticsReportUnavailable": "Statistics reports need the Anki Core collection and are unavailable on this platform.",
+  "statisticsReportFailed": "Statistics report could not be loaded.",
+  "mediaCheck": "Media Check",
+  "mediaCheckLoading": "Checking media…",
+  "mediaCheckFailed": "Media Check could not be loaded.",
+  "mediaCheckUnavailable": "Media Check needs the Anki Core collection and is unavailable on this platform.",
+  "mediaCheckMissing": "Missing files",
+  "mediaCheckUnused": "Unused files",
+  "mediaCheckNoMissing": "No missing media files.",
+  "mediaCheckNoUnused": "No unused media files.",
+  "mediaCheckDeleteUnused": "Move unused files to trash",
+  "mediaCheckConfirmTrash": "Move all unused media files to trash?",
+  "mediaCheckTrashAvailable": "Deleted media is in the trash.",
+  "mediaCheckRestoreTrash": "Restore media trash",
+  "mediaCheckEmptyTrash": "Empty media trash",
+  "mediaCheckConfirmEmptyTrash": "Permanently delete all files in media trash?",
+  "mediaCheckActionFailed": "Media action failed.",
+  "mediaCheckTagMissing": "Tag notes with missing media",
+  "mediaCheckTagged": "Tagged {count} notes with the missing media tag.",
+  "@mediaCheckTagged": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mediaCheckRetry": "Check again",
+  "statisticsReviewHistory": "Review history",
+  "statisticsToday": "Today",
+  "statisticsYesterday": "Yesterday",
+  "statisticsDaysAgo": "{days} days ago",
+  "@statisticsDaysAgo": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "statisticsDaysAhead": "In {days} days",
+  "@statisticsDaysAhead": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  }
 }

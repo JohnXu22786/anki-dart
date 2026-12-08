@@ -2966,4 +2966,109 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get reviewReminderMacosUnavailable =>
       'macOS reminders are saved, but scheduled alerts cannot check due cards and review history in the background.';
+
+  @override
+  String get statisticsReport => 'Review report';
+
+  @override
+  String get statisticsAnswersToday => 'Answers today';
+
+  @override
+  String get statisticsCorrectToday => 'Correct today';
+
+  @override
+  String get statisticsNewCards => 'New cards';
+
+  @override
+  String get statisticsLearningCards => 'Learning cards';
+
+  @override
+  String get statisticsYoungCards => 'Young cards';
+
+  @override
+  String get statisticsMatureCards => 'Mature cards';
+
+  @override
+  String get statisticsReportUnavailable =>
+      'Statistics reports need the Anki Core collection and are unavailable on this platform.';
+
+  @override
+  String get statisticsReportFailed => 'Statistics report could not be loaded.';
+
+  @override
+  String get mediaCheck => 'Media Check';
+
+  @override
+  String get mediaCheckLoading => 'Checking media…';
+
+  @override
+  String get mediaCheckFailed => 'Media Check could not be loaded.';
+
+  @override
+  String get mediaCheckUnavailable =>
+      'Media Check needs the Anki Core collection and is unavailable on this platform.';
+
+  @override
+  String get mediaCheckMissing => 'Missing files';
+
+  @override
+  String get mediaCheckUnused => 'Unused files';
+
+  @override
+  String get mediaCheckNoMissing => 'No missing media files.';
+
+  @override
+  String get mediaCheckNoUnused => 'No unused media files.';
+
+  @override
+  String get mediaCheckDeleteUnused => 'Move unused files to trash';
+
+  @override
+  String get mediaCheckConfirmTrash => 'Move all unused media files to trash?';
+
+  @override
+  String get mediaCheckTrashAvailable => 'Deleted media is in the trash.';
+
+  @override
+  String get mediaCheckRestoreTrash => 'Restore media trash';
+
+  @override
+  String get mediaCheckEmptyTrash => 'Empty media trash';
+
+  @override
+  String get mediaCheckConfirmEmptyTrash =>
+      'Permanently delete all files in media trash?';
+
+  @override
+  String get mediaCheckActionFailed => 'Media action failed.';
+
+  @override
+  String get mediaCheckTagMissing => 'Tag notes with missing media';
+
+  @override
+  String mediaCheckTagged(int count) {
+    return 'Tagged $count notes with the missing media tag.';
+  }
+
+  @override
+  String get mediaCheckRetry => 'Check again';
+
+  @override
+  String get statisticsReviewHistory => 'Review history';
+
+  @override
+  String get statisticsToday => 'Today';
+
+  @override
+  String get statisticsYesterday => 'Yesterday';
+
+  @override
+  String statisticsDaysAgo(int days) {
+    return '$days days ago';
+  }
+
+  @override
+  String statisticsDaysAhead(int days) {
+    return 'In $days days';
+  }
 }

@@ -1,0 +1,165 @@
+/*
+ * Copyright (c) 2026 John Tsui <110079544+JohnXu22786@users.noreply.github.com>
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+import 'dart:typed_data';
+
+import 'package:anki_app/collection_runtime.dart';
+import 'package:anki_app/core_backend_transport_stub.dart';
+import 'package:anki_app/statistics_media_repository.dart';
+import 'package:anki_backend_protocol/anki/generic.pb.dart' show Empty;
+import 'package:anki_backend_protocol/anki/media.pb.dart'
+    show CheckMediaResponse, TrashMediaFilesRequest;
+import 'package:anki_backend_protocol/anki/collection.pb.dart'
+    show OpChangesWithCount;
+import 'package:anki_backend_protocol/anki/stats.pb.dart'
+    show
+        GraphsRequest,
+        GraphsResponse,
+        GraphsResponse_Today,
+        GraphsResponse_CardCounts,
+        GraphsResponse_CardCounts_Counts;
+import 'package:anki_backend_protocol/anki/tags.pb.dart'
+    show NoteIdsAndTagsRequest;
+import 'package:fixnum/fixnum.dart';
+import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test(
+    'statistics requests pinned Core graphs for the current collection',
+    () async {
+      final backend = _FakeCoreBackend((serviceId, methodId, request) {
+        expect(serviceId, 42);
+        expect(methodId, 2);
+        final decoded = GraphsRequest.fromBuffer(request);
+        expect(decoded.search, 'deck:Default');
+        expect(decoded.days, 31);
+        return GraphsResponse(
+          today: GraphsResponse_Today(answerCount: 5, correctCount: 4),
+          cardCounts: GraphsResponse_CardCounts(
+            excludingInactive: GraphsResponse_CardCounts_Counts(
+              newCards: 3,
+              mature: 7,
+            ),
+          ),
+        ).writeToBuffer();
+      });
+      final repository = await _repository(backend);
+
+      final result = await repository.loadStatisticsReport(
+        search: 'deck:Default',
+        days: 31,
+      );
+
+      expect(result.today.answerCount, 5);
+      expect(result.today.correctCount, 4);
+      expect(result.cardCounts.excludingInactive.mature, 7);
+    },
+  );
+
+  test(
+    'Media Check maps findings and exposes only Core-backed trash actions',
+    () async {
+      var checkCalls = 0;
+      final backend = _FakeCoreBackend((serviceId, methodId, request) {
+        expect(serviceId, methodId == 7 ? 44 : 40);
+        switch (methodId) {
+          case 0:
+            checkCalls++;
+            expect(request, Empty().writeToBuffer());
+            return CheckMediaResponse(
+              missing: ['missing.png'],
+              unused: ['unused.png'],
+              missingMediaNotes: [Int64(11), Int64(12)],
+              haveTrash: true,
+            ).writeToBuffer();
+          case 2:
+            final decoded = TrashMediaFilesRequest.fromBuffer(request);
+            expect(decoded.fnames, ['unused.png']);
+            return Empty().writeToBuffer();
+          case 7:
+            final decoded = NoteIdsAndTagsRequest.fromBuffer(request);
+            expect(decoded.noteIds, [Int64(11), Int64(12)]);
+            expect(decoded.tags, 'missing');
+            return OpChangesWithCount(count: 2).writeToBuffer();
+          case 3:
+          case 4:
+            expect(request, Empty().writeToBuffer());
+            return Empty().writeToBuffer();
+          default:
+            fail('unexpected MediaService method $methodId');
+        }
+      });
+      final repository = await _repository(backend);
+
+      final result = await repository.checkMedia();
+      await repository.trashUnusedMedia(result.unused);
+      final taggedNotes = await repository.tagMissingMediaNotes(
+        result.missingMediaNotes,
+        tag: 'missing',
+      );
+      await repository.emptyMediaTrash();
+      await repository.restoreMediaTrash();
+
+      expect(checkCalls, 1);
+      expect(result.missing, ['missing.png']);
+      expect(result.unused, ['unused.png']);
+      expect(result.missingMediaNotes.map((id) => id.toInt()), [11, 12]);
+      expect(result.haveTrash, isTrue);
+      expect(taggedNotes, 2);
+      expect(backend.calls.map((call) => call.$1), [40, 40, 44, 40, 40]);
+      expect(backend.calls.map((call) => call.$2), [0, 2, 7, 3, 4]);
+    },
+  );
+}
+
+Future<CollectionStatisticsMediaProvider> _repository(
+  _FakeCoreBackend backend,
+) async {
+  final runtime = CollectionRuntime(
+    locationForProfile: (_) async => '/tmp/collection.anki2',
+    coreOwnsCollection: true,
+    createCoreBackend: (_) async => backend,
+    openCoreCollectionForProfile: (_, _, _) async {},
+  );
+  await runtime.openCore(const ProfileId('active'));
+  return CollectionStatisticsMediaProvider(runtime);
+}
+
+final class _FakeCoreBackend implements CoreBackendTransport {
+  _FakeCoreBackend(this.handler);
+
+  final Uint8List Function(int serviceId, int methodId, Uint8List request)
+  handler;
+  final calls = <(int, int, Uint8List)>[];
+
+  @override
+  Future<Uint8List> runServiceMethod(
+    int serviceId,
+    int methodId,
+    Uint8List protobufRequest, {
+    bool allowConcurrent = false,
+  }) async {
+    calls.add((serviceId, methodId, protobufRequest));
+    return handler(serviceId, methodId, protobufRequest);
+  }
+
+  @override
+  Future<Uint8List> runDbCommand(Uint8List jsonRequest) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> openCollection({
+    required String collectionPath,
+    required String mediaFolderPath,
+    required String mediaDbPath,
+  }) async {}
+
+  @override
+  Future<void> closeCollection() async {}
+
+  @override
+  Future<void> close() async {}
+}

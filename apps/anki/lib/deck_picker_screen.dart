@@ -54,6 +54,8 @@ import 'card_info_screen.dart';
 import 'reviewer_screen.dart';
 import 'reviewer_session_controller.dart';
 import 'statistics_screen.dart';
+import 'media_check_screen.dart';
+import 'statistics_media_repository.dart';
 
 /// Deck tree and due counts projected by the collection host for display.
 final class DeckPickerDeck {
@@ -1285,6 +1287,13 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 ),
               ),
             ),
+            if (widget.repository is StatisticsMediaProvider)
+              IconButton(
+                key: const ValueKey('deck-picker-media-check'),
+                tooltip: s.mediaCheck,
+                onPressed: _openMediaCheck,
+                icon: const Icon(Icons.perm_media_outlined),
+              ),
             if (widget.repository is DeckPickerDatabaseCheckProvider)
               MergeSemantics(
                 child: Semantics(
@@ -1943,9 +1952,26 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
 
   Future<void> _openStatistics() => Navigator.of(context).push<void>(
     MaterialPageRoute<void>(
-      builder: (_) => StatisticsScreen(loadDecks: widget.repository.loadDecks),
+      builder: (_) => StatisticsScreen(
+        loadDecks: widget.repository.loadDecks,
+        loadReport: widget.repository is StatisticsMediaProvider
+            ? (widget.repository as StatisticsMediaProvider)
+                  .loadStatisticsReport
+            : null,
+      ),
     ),
   );
+
+  Future<void> _openMediaCheck() {
+    final repository = widget.repository;
+    if (repository is! StatisticsMediaProvider) return Future.value();
+    final provider = repository as StatisticsMediaProvider;
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => MediaCheckScreen(provider: provider),
+      ),
+    );
+  }
 
   Widget _addActions(AppLocalizations s) => Column(
     mainAxisSize: MainAxisSize.min,

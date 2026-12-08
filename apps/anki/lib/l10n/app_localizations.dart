@@ -5459,6 +5459,198 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'macOS reminders are saved, but scheduled alerts cannot check due cards and review history in the background.'**
   String get reviewReminderMacosUnavailable;
+
+  /// No description provided for @statisticsReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Review report'**
+  String get statisticsReport;
+
+  /// No description provided for @statisticsAnswersToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Answers today'**
+  String get statisticsAnswersToday;
+
+  /// No description provided for @statisticsCorrectToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct today'**
+  String get statisticsCorrectToday;
+
+  /// No description provided for @statisticsNewCards.
+  ///
+  /// In en, this message translates to:
+  /// **'New cards'**
+  String get statisticsNewCards;
+
+  /// No description provided for @statisticsLearningCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning cards'**
+  String get statisticsLearningCards;
+
+  /// No description provided for @statisticsYoungCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Young cards'**
+  String get statisticsYoungCards;
+
+  /// No description provided for @statisticsMatureCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Mature cards'**
+  String get statisticsMatureCards;
+
+  /// No description provided for @statisticsReportUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics reports need the Anki Core collection and are unavailable on this platform.'**
+  String get statisticsReportUnavailable;
+
+  /// No description provided for @statisticsReportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics report could not be loaded.'**
+  String get statisticsReportFailed;
+
+  /// No description provided for @mediaCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Media Check'**
+  String get mediaCheck;
+
+  /// No description provided for @mediaCheckLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking media…'**
+  String get mediaCheckLoading;
+
+  /// No description provided for @mediaCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Media Check could not be loaded.'**
+  String get mediaCheckFailed;
+
+  /// No description provided for @mediaCheckUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Media Check needs the Anki Core collection and is unavailable on this platform.'**
+  String get mediaCheckUnavailable;
+
+  /// No description provided for @mediaCheckMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing files'**
+  String get mediaCheckMissing;
+
+  /// No description provided for @mediaCheckUnused.
+  ///
+  /// In en, this message translates to:
+  /// **'Unused files'**
+  String get mediaCheckUnused;
+
+  /// No description provided for @mediaCheckNoMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'No missing media files.'**
+  String get mediaCheckNoMissing;
+
+  /// No description provided for @mediaCheckNoUnused.
+  ///
+  /// In en, this message translates to:
+  /// **'No unused media files.'**
+  String get mediaCheckNoUnused;
+
+  /// No description provided for @mediaCheckDeleteUnused.
+  ///
+  /// In en, this message translates to:
+  /// **'Move unused files to trash'**
+  String get mediaCheckDeleteUnused;
+
+  /// No description provided for @mediaCheckConfirmTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Move all unused media files to trash?'**
+  String get mediaCheckConfirmTrash;
+
+  /// No description provided for @mediaCheckTrashAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted media is in the trash.'**
+  String get mediaCheckTrashAvailable;
+
+  /// No description provided for @mediaCheckRestoreTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore media trash'**
+  String get mediaCheckRestoreTrash;
+
+  /// No description provided for @mediaCheckEmptyTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty media trash'**
+  String get mediaCheckEmptyTrash;
+
+  /// No description provided for @mediaCheckConfirmEmptyTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete all files in media trash?'**
+  String get mediaCheckConfirmEmptyTrash;
+
+  /// No description provided for @mediaCheckActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Media action failed.'**
+  String get mediaCheckActionFailed;
+
+  /// No description provided for @mediaCheckTagMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag notes with missing media'**
+  String get mediaCheckTagMissing;
+
+  /// No description provided for @mediaCheckTagged.
+  ///
+  /// In en, this message translates to:
+  /// **'Tagged {count} notes with the missing media tag.'**
+  String mediaCheckTagged(int count);
+
+  /// No description provided for @mediaCheckRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get mediaCheckRetry;
+
+  /// No description provided for @statisticsReviewHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Review history'**
+  String get statisticsReviewHistory;
+
+  /// No description provided for @statisticsToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get statisticsToday;
+
+  /// No description provided for @statisticsYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get statisticsYesterday;
+
+  /// No description provided for @statisticsDaysAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days ago'**
+  String statisticsDaysAgo(int days);
+
+  /// No description provided for @statisticsDaysAhead.
+  ///
+  /// In en, this message translates to:
+  /// **'In {days} days'**
+  String statisticsDaysAhead(int days);
 }
 
 class _AppLocalizationsDelegate

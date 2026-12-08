@@ -8,6 +8,14 @@ import 'dart:async';
 import 'package:anki_app/deck_picker_screen.dart' show DeckPickerDeck;
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/statistics_screen.dart';
+import 'package:anki_backend_protocol/anki/stats.pb.dart'
+    show
+        GraphsResponse,
+        GraphsResponse_Today,
+        GraphsResponse_CardCounts,
+        GraphsResponse_CardCounts_Counts,
+        GraphsResponse_ReviewCountsAndTimes,
+        GraphsResponse_ReviewCountsAndTimes_Reviews;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -85,14 +93,72 @@ void main() {
       'Refresh decks',
     );
   });
+
+  testWidgets('loads and displays Core graph and review data', (tester) async {
+    final report = Completer<GraphsResponse>();
+    await tester.pumpWidget(
+      _app(() async => const [], loadReport: () => report.future),
+    );
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    report.complete(
+      GraphsResponse(
+        today: GraphsResponse_Today(answerCount: 5, correctCount: 4),
+        cardCounts: GraphsResponse_CardCounts(
+          excludingInactive: GraphsResponse_CardCounts_Counts(
+            newCards: 3,
+            mature: 9,
+          ),
+        ),
+        reviews: GraphsResponse_ReviewCountsAndTimes(
+          count: {
+            0: GraphsResponse_ReviewCountsAndTimes_Reviews(young: 4),
+            -1: GraphsResponse_ReviewCountsAndTimes_Reviews(mature: 2),
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Review report'), findsOneWidget);
+    expect(find.text('Answers today'), findsOneWidget);
+    expect(find.text('5'), findsOneWidget);
+    expect(find.text('80%'), findsOneWidget);
+    expect(find.text('9'), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('Yesterday'), findsOneWidget);
+  });
+
+  testWidgets('retries a failed Core graph request', (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(
+      _app(
+        () async => const [],
+        loadReport: () async {
+          calls++;
+          if (calls == 1) throw StateError('Core unavailable');
+          return GraphsResponse(today: GraphsResponse_Today(answerCount: 2));
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Statistics report could not be loaded.'), findsOneWidget);
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+    expect(find.text('2'), findsOneWidget);
+  });
 }
 
-Widget _app(Future<List<DeckPickerDeck>> Function() loadDecks) => MaterialApp(
+Widget _app(
+  Future<List<DeckPickerDeck>> Function() loadDecks, {
+  Future<GraphsResponse> Function()? loadReport,
+}) => MaterialApp(
   localizationsDelegates: const [
     AppLocalizations.delegate,
     GlobalMaterialLocalizations.delegate,
     GlobalWidgetsLocalizations.delegate,
   ],
   supportedLocales: AppLocalizations.supportedLocales,
-  home: StatisticsScreen(loadDecks: loadDecks),
+  home: StatisticsScreen(loadDecks: loadDecks, loadReport: loadReport),
 );

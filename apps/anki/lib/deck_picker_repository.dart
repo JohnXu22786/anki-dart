@@ -7,6 +7,7 @@ import 'package:anki_backend_protocol/anki/decks.pb.dart';
 import 'package:anki_backend_protocol/anki/import_export.pb.dart'
     as import_proto;
 import 'package:anki_backend_protocol/anki/sync.pb.dart' as sync_proto;
+import 'package:anki_backend_protocol/anki/stats.pb.dart' show GraphsResponse;
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
     show DeckConfig_Config_LeechAction;
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
@@ -55,6 +56,7 @@ import 'deck_picker_screen.dart';
 import 'reviewer_session_controller.dart';
 import 'note_editor_screen.dart';
 import 'text_export_delivery.dart';
+import 'statistics_media_repository.dart';
 import 'import_file.dart';
 import 'sync_auth_store.dart';
 
@@ -115,7 +117,38 @@ final class CollectionDeckPickerRepository
         DeckPickerFsrsOptimizationProvider,
         DeckPickerExtendLimitsProvider,
         DeckPickerCollectionUndoProvider,
-        DeckPickerDatabaseCheckProvider {
+        DeckPickerDatabaseCheckProvider,
+        StatisticsMediaProvider {
+  @override
+  Future<GraphsResponse> loadStatisticsReport({
+    String search = '',
+    int days = 31,
+  }) =>
+      CollectionStatisticsMediaProvider(collections)
+          .loadStatisticsReport(search: search, days: days);
+
+  @override
+  Future<MediaCheckResponse> checkMedia() =>
+      CollectionStatisticsMediaProvider(collections).checkMedia();
+
+  @override
+  Future<void> trashUnusedMedia(List<String> filenames) =>
+      CollectionStatisticsMediaProvider(collections)
+          .trashUnusedMedia(filenames);
+
+  @override
+  Future<int> tagMissingMediaNotes(List<int> noteIds, {required String tag}) =>
+      CollectionStatisticsMediaProvider(collections)
+          .tagMissingMediaNotes(noteIds, tag: tag);
+
+  @override
+  Future<void> emptyMediaTrash() =>
+      CollectionStatisticsMediaProvider(collections).emptyMediaTrash();
+
+  @override
+  Future<void> restoreMediaTrash() =>
+      CollectionStatisticsMediaProvider(collections).restoreMediaTrash();
+
   const CollectionDeckPickerRepository(
     this.collections, {
     this.exportDeckHandler,

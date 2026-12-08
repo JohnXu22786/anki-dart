@@ -19,8 +19,11 @@ import 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 import 'deck_picker_screen.dart';
 import 'l10n/app_localizations.dart';
 import 'statistics_graphs.dart';
+import 'statistics_pdf_report.dart';
 import 'statistics_print_host.dart';
 import 'statistics_print_report.dart';
+import 'text_export_delivery.dart';
+import 'text_export_ready_dialog.dart';
 
 /// Collection-backed overview of the cards currently due across normal decks.
 /// The repository owns active-profile selection and Core-compatible counts.
@@ -31,6 +34,7 @@ final class StatisticsScreen extends StatefulWidget {
     this.loadGraphPreferences,
     this.saveGraphPreferences,
     this.printHost,
+    this.exportDelivery = const PlatformTextExportDelivery(),
     this.onSearch,
     super.key,
   });
@@ -41,6 +45,7 @@ final class StatisticsScreen extends StatefulWidget {
   final Future<void> Function(GraphPreferences preferences)?
   saveGraphPreferences;
   final StatisticsPrintHost? printHost;
+  final TextExportDelivery exportDelivery;
   final ValueChanged<String>? onSearch;
 
   @override
@@ -58,6 +63,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
   String? _selectedDeck;
   int _days = 31;
   bool _printing = false;
+  bool _exporting = false;
 
   @override
   void initState() {
@@ -108,12 +114,16 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
   }
 
   Future<_ReportLoad> _loadReport() async {
+    final search = _reportSearch;
+    final days = _days;
     try {
       return _ReportLoad(
-        response: await widget.loadReport!(_reportSearch, _days),
+        response: await widget.loadReport!(search, days),
+        search: search,
+        days: days,
       );
     } catch (error) {
-      return _ReportLoad(error: error);
+      return _ReportLoad(error: error, search: search, days: days);
     }
   }
 
@@ -155,8 +165,6 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
     final host = widget.printHost;
     final reportFuture = _report;
     if (host == null || reportFuture == null || _printing) return;
-    final search = _reportSearch;
-    final days = _days;
     setState(() => _printing = true);
     try {
       final loaded = await reportFuture;
@@ -171,8 +179,8 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
           strings: strings,
           report: response,
           preferences: preferences,
-          search: search,
-          days: days,
+          search: loaded.search,
+          days: loaded.days,
         ),
       );
     } on Object {
@@ -181,6 +189,50 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
           .showSnackBar(SnackBar(content: Text(strings.statisticsPrintFailed)));
     } finally {
       if (mounted) setState(() => _printing = false);
+    }
+  }
+
+  Future<void> _exportReport(AppLocalizations strings) async {
+    final reportFuture = _report;
+    if (reportFuture == null || _exporting) return;
+    setState(() => _exporting = true);
+    try {
+      final loaded = await reportFuture;
+      final response = loaded.response;
+      if (response == null) throw StateError('Statistics report unavailable');
+      final preferences = (await _preferences) ?? _currentPreferences;
+      final reportHtml = statisticsPrintReportHtml(
+        title: strings.statistics,
+        strings: strings,
+        report: response,
+        preferences: preferences,
+        search: loaded.search,
+        days: loaded.days,
+      );
+      final now = DateTime.now();
+      final stamp =
+          '${now.year}${_twoDigits(now.month)}${_twoDigits(now.day)}'
+          '-${_twoDigits(now.hour)}${_twoDigits(now.minute)}${_twoDigits(now.second)}';
+      final artifact = TextExportArtifact(
+        fileName: 'anki-statistics-$stamp.pdf',
+        bytes: await statisticsPdfReportBytes(reportHtml),
+        mimeType: 'application/pdf',
+      );
+      if (!mounted) return;
+      await showDialog<bool>(
+        context: context,
+        builder: (_) => TextExportReadyDialog(
+          artifact: artifact,
+          delivery: widget.exportDelivery,
+        ),
+      );
+    } on Object {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(strings.statisticsPdfExportFailed)),
+      );
+    } finally {
+      if (mounted) setState(() => _exporting = false);
     }
   }
 
@@ -197,6 +249,17 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
       appBar: AppBar(
         title: Text(strings.statistics),
         actions: [
+          if (_report != null)
+            IconButton(
+              tooltip: strings.statisticsExportPdf,
+              onPressed: _exporting ? null : () => _exportReport(strings),
+              icon: _exporting
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.file_download_outlined),
+            ),
           if (widget.printHost?.isSupported == true)
             IconButton(
               tooltip: strings.statisticsSavePdf,
@@ -545,11 +608,20 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
   );
 }
 
+String _twoDigits(int value) => value.toString().padLeft(2, '0');
+
 final class _ReportLoad {
-  const _ReportLoad({this.response, this.error});
+  const _ReportLoad({
+    this.response,
+    this.error,
+    required this.search,
+    required this.days,
+  });
 
   final GraphsResponse? response;
   final Object? error;
+  final String search;
+  final int days;
 }
 
 String _reviewDayLabel(AppLocalizations strings, int offset) {

@@ -244,6 +244,39 @@ void main() {
     },
   );
 
+  test(
+    'PDF Save keeps binary bytes and MIME while Linux Share is unavailable',
+    () async {
+      final bytes = Uint8List.fromList([0x25, 0x50, 0x44, 0x46, 0, 0xff]);
+      final artifact = TextExportArtifact(
+        fileName: 'anki-statistics-20261208-123456.pdf',
+        bytes: bytes,
+        mimeType: 'application/pdf',
+      );
+      final writer = _FakeFileSaveAs()..result = 'Downloads/report.pdf';
+      final save = PlatformTextExportDelivery(fileSaveAs: writer);
+
+      expect(await save.save(artifact), isTrue);
+      expect(writer.fileName, artifact.fileName);
+      expect(writer.bytes, bytes);
+      expect(writer.mimeType, 'application/pdf');
+
+      var shareCalls = 0;
+      final linux = PlatformTextExportDelivery(
+        isLinux: () => true,
+        shareRequest: (_) async {
+          shareCalls++;
+          return ShareResult.unavailable;
+        },
+      );
+      await expectLater(
+        linux.share(artifact),
+        throwsA(isA<TextExportBinaryShareUnsupportedException>()),
+      );
+      expect(shareCalls, 0);
+    },
+  );
+
   test('Save as preserves APKG extension and package bytes', () async {
     final writer = _FakeFileSaveAs()..result = 'Downloads/deck.apkg';
     final delivery = PlatformTextExportDelivery(fileSaveAs: writer);

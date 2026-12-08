@@ -40,6 +40,8 @@ dependencies:
   intl: ^0.20.3
   path: ^1.9.1
   path_provider: ^2.1.5
+  pdf: ^3.11.3
+  printing: ^5.14.2
   shared_preferences: ^2.5.3
   flutter_secure_storage: ^11.2.0
   share_plus: ^13.3.1
@@ -67,8 +69,14 @@ dev_dependencies:
   audioplayers_platform_interface: ^7.2.0
   video_player_platform_interface: ^6.9.0
 
+dependency_overrides:
+  # image 4.11 uses archive's decodeLazy API while declaring archive ^4.0.9;
+  # pdf 3.x requires archive <4.1. Pin the compatible image release for now.
+  image: 4.10.1
+
 flutter:
   uses-material-design: true
   generate: true
   assets:
+    - assets/fonts/
     - assets/mathjax/tex-svg-full.js

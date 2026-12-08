@@ -4,7 +4,6 @@
  */
 
 import 'package:flutter/material.dart';
-import 'package:flutter_html/flutter_html.dart';
 
 import 'l10n/app_localizations.dart';
 import 'statistics_media_repository.dart';
@@ -185,8 +184,7 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
               ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  if (result.report.trim().isNotEmpty)
-                    Html(data: result.report),
+                  if (result.report.trim().isNotEmpty) Text(result.report),
                   Text(
                     strings.mediaCheckMissing,
                     style: Theme.of(context).textTheme.titleLarge,

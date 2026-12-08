@@ -28,14 +28,17 @@ void main() {
         unused: ['unused.mp3'],
         missingMediaNotes: [1],
         haveTrash: true,
-        report: '<p>Referenced by template.html</p>',
+        report: 'Missing files: 1\nMissing: <b>template.html</b>',
       ),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('missing.png'), findsOneWidget);
     expect(find.text('unused.mp3'), findsOneWidget);
-    expect(find.text('Referenced by template.html'), findsOneWidget);
+    expect(
+      find.text('Missing files: 1\nMissing: <b>template.html</b>'),
+      findsOneWidget,
+    );
     expect(find.text('Deleted media is in the trash.'), findsOneWidget);
     expect(find.text('Move unused files to trash'), findsOneWidget);
     expect(find.text('Restore media trash'), findsOneWidget);

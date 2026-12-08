@@ -959,9 +959,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
     if (question != null &&
         typeAnswerDeclarationForQuestion(question, 0) != null) {
       if (_typedAnswerComparisonFailed && revealAfterFailure) {
-        _typedAnswerComparisonHtml = '';
-        _typedAnswerComparisonFailed = false;
-        await _revealAnswer(controller);
+        await _revealAnswerWithoutComparison(controller);
         return;
       }
       if (controller is! ReviewerTypeAnswerSource) {
@@ -969,6 +967,9 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
         _showVoiceFeedback(
           'Typed answer checking is unavailable for this collection.',
         );
+        if (revealAfterFailure) {
+          await _revealAnswerWithoutComparison(controller);
+        }
         return;
       }
       try {
@@ -995,6 +996,9 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
           _showVoiceFeedback(
             'Typed answer checking is unavailable for this collection.',
           );
+          if (revealAfterFailure) {
+            await _revealAnswerWithoutComparison(controller);
+          }
         }
         return;
       } on Object {
@@ -1008,10 +1012,21 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
           _showVoiceFeedback(
             'Typed answer checking failed. Please try again or reveal the answer.',
           );
+          if (revealAfterFailure) {
+            await _revealAnswerWithoutComparison(controller);
+          }
         }
         return;
       }
     }
+    await _revealAnswer(controller);
+  }
+
+  Future<void> _revealAnswerWithoutComparison(
+    ReviewerSessionController controller,
+  ) async {
+    _typedAnswerComparisonHtml = '';
+    _typedAnswerComparisonFailed = false;
     await _revealAnswer(controller);
   }
 

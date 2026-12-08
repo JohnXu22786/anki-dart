@@ -1080,17 +1080,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Show answer'));
     await tester.pumpAndSettle();
-    expect(controller.phase, ReviewSessionPhase.question);
+    expect(controller.phase, ReviewSessionPhase.answer);
+    expect(find.text('Answer 41'), findsOneWidget);
     expect(
       find.text('Typed answer checking is unavailable for this collection.'),
       findsOneWidget,
     );
-
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Show answer'));
-    await tester.pumpAndSettle();
-    expect(controller.phase, ReviewSessionPhase.answer);
   });
 
   testWidgets('failed typed comparison still allows revealing the answer', (

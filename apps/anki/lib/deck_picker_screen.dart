@@ -2035,7 +2035,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     if (!provider.isEmptyCardsAvailable) return;
     final deletedCount = await Navigator.of(context).push<int>(
       MaterialPageRoute<int>(
-        builder: (_) => EmptyCardsScreen(provider: provider),
+        builder: (_) => EmptyCardsScreen(
+          provider: provider,
+          onSearch: widget.onStatisticsSearch,
+        ),
       ),
     );
     if (!mounted || deletedCount == null) return;

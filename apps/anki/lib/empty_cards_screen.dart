@@ -7,6 +7,8 @@ import 'package:anki_backend_protocol/anki/card_rendering.pb.dart'
     show EmptyCardsReport;
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:html/dom.dart' as html_dom;
+import 'package:html/parser.dart' as html_parser;
 
 abstract interface class EmptyCardsProvider {
   bool get isEmptyCardsAvailable;
@@ -21,9 +23,10 @@ abstract interface class EmptyCardsProvider {
 
 /// Core-backed empty-card report and explicit delete confirmation.
 final class EmptyCardsScreen extends StatefulWidget {
-  const EmptyCardsScreen({required this.provider, super.key});
+  const EmptyCardsScreen({required this.provider, this.onSearch, super.key});
 
   final EmptyCardsProvider provider;
+  final ValueChanged<String>? onSearch;
 
   @override
   State<EmptyCardsScreen> createState() => _EmptyCardsScreenState();
@@ -108,7 +111,12 @@ final class _EmptyCardsScreenState extends State<EmptyCardsScreen> {
             padding: const EdgeInsets.all(16),
             children: [
               if (report.report.isNotEmpty)
-                SelectableText(report.report)
+                EmptyCardsReportView(
+                  report: report.report,
+                  onOpenNote: widget.onSearch == null
+                      ? null
+                      : (noteId) => widget.onSearch!('nid:$noteId'),
+                )
               else if (emptyCards.isEmpty)
                 Text(strings.emptyCardsNotFound),
               if (report.notes.isNotEmpty) ...[
@@ -123,6 +131,9 @@ final class _EmptyCardsScreenState extends State<EmptyCardsScreen> {
                       ),
                     ),
                     subtitle: Text(note.cardIds.join(', ')),
+                    onTap: widget.onSearch == null
+                        ? null
+                        : () => widget.onSearch!('nid:${note.noteId}'),
                   ),
                 CheckboxListTile(
                   value: _preserveNotes,
@@ -155,4 +166,92 @@ final class _EmptyCardsScreenState extends State<EmptyCardsScreen> {
       ),
     );
   }
+}
+
+/// Renders Core's HTML report as readable text and keeps its Anki note links
+/// actionable in the Card Browser.
+final class EmptyCardsReportView extends StatelessWidget {
+  const EmptyCardsReportView({
+    required this.report,
+    this.onOpenNote,
+    super.key,
+  });
+
+  final String report;
+  final ValueChanged<BigInt>? onOpenNote;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final spans = <InlineSpan>[];
+    final fragment = html_parser.parseFragment(report);
+    void visit(html_dom.Node node) {
+      if (node is html_dom.Text) {
+        spans.addAll(
+          _reportTextSpans(
+            node.text,
+            onOpenNote: onOpenNote,
+            linkStyle: TextStyle(
+              color: theme.colorScheme.primary,
+              decoration: TextDecoration.underline,
+            ),
+          ),
+        );
+        return;
+      }
+      if (node is! html_dom.Element) return;
+      if (node.localName == 'br') {
+        spans.add(const TextSpan(text: '\n'));
+        return;
+      }
+      if (node.localName == 'li') {
+        if (spans.isNotEmpty && spans.last.toPlainText().isNotEmpty) {
+          spans.add(const TextSpan(text: '\n'));
+        }
+        spans.add(const TextSpan(text: '• '));
+      }
+      for (final child in node.nodes) {
+        visit(child);
+      }
+      if (node.localName == 'li') spans.add(const TextSpan(text: '\n'));
+    }
+
+    for (final node in fragment.nodes) {
+      visit(node);
+    }
+
+    return Text.rich(
+      TextSpan(style: theme.textTheme.bodyMedium, children: spans),
+    );
+  }
+}
+
+List<InlineSpan> _reportTextSpans(
+  String text, {
+  required ValueChanged<BigInt>? onOpenNote,
+  required TextStyle linkStyle,
+}) {
+  final spans = <InlineSpan>[];
+  final pattern = RegExp(r'\[anki:nid:(\d+)\]');
+  var offset = 0;
+  for (final match in pattern.allMatches(text)) {
+    if (match.start > offset) {
+      spans.add(TextSpan(text: text.substring(offset, match.start)));
+    }
+    final rawId = match.group(1)!;
+    final noteId = BigInt.parse(rawId);
+    spans.add(
+      WidgetSpan(
+        alignment: PlaceholderAlignment.baseline,
+        baseline: TextBaseline.alphabetic,
+        child: InkWell(
+          onTap: onOpenNote == null ? null : () => onOpenNote(noteId),
+          child: Text(rawId, style: linkStyle),
+        ),
+      ),
+    );
+    offset = match.end;
+  }
+  if (offset < text.length) spans.add(TextSpan(text: text.substring(offset)));
+  return spans;
 }

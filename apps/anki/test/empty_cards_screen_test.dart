@@ -15,6 +15,30 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('Core report note links open Card Browser by note ID', (
+    tester,
+  ) async {
+    final provider = _FakeEmptyCardsProvider(
+      report: card_rendering.EmptyCardsReport(
+        report:
+            '<ol><li class="allempty">[anki:nid:12345] 1 empty card</li></ol>',
+      ),
+    );
+    String? search;
+    await tester.pumpWidget(
+      _app(provider, onSearch: (query) => search = query),
+    );
+    await tester.tap(find.text('Open Empty Cards'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('12345'), findsOneWidget);
+    expect(find.textContaining('<ol>'), findsNothing);
+    expect(find.textContaining('empty card'), findsOneWidget);
+    await tester.tap(find.text('12345'));
+
+    expect(search, 'nid:12345');
+  });
+
   testWidgets('loads the Core report and shows empty state without delete', (
     tester,
   ) async {
@@ -89,33 +113,37 @@ void main() {
   });
 }
 
-Widget _app(_FakeEmptyCardsProvider provider, {ValueChanged<int>? onResult}) =>
-    MaterialApp(
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: Scaffold(
-        body: Center(
-          child: FilledButton(
-            onPressed: () async {
-              final result = await Navigator.of(_navigatorKey.currentContext!)
-                  .push<int>(
-                    MaterialPageRoute<int>(
-                      builder: (_) => EmptyCardsScreen(provider: provider),
-                    ),
-                  );
-              if (result != null) onResult?.call(result);
-            },
-            child: const Text('Open Empty Cards'),
-          ),
-        ),
+Widget _app(
+  _FakeEmptyCardsProvider provider, {
+  ValueChanged<int>? onResult,
+  ValueChanged<String>? onSearch,
+}) => MaterialApp(
+  localizationsDelegates: const [
+    AppLocalizations.delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+  ],
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: Scaffold(
+    body: Center(
+      child: FilledButton(
+        onPressed: () async {
+          final result = await Navigator.of(_navigatorKey.currentContext!)
+              .push<int>(
+                MaterialPageRoute<int>(
+                  builder: (_) =>
+                      EmptyCardsScreen(provider: provider, onSearch: onSearch),
+                ),
+              );
+          if (result != null) onResult?.call(result);
+        },
+        child: const Text('Open Empty Cards'),
       ),
-      navigatorKey: _navigatorKey,
-    );
+    ),
+  ),
+  navigatorKey: _navigatorKey,
+);
 
 final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
 

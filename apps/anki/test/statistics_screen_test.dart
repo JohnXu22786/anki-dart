@@ -268,6 +268,44 @@ void main() {
     ]);
   });
 
+  testWidgets('buried and suspended counts use Core inactive counts', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        () async => const [],
+        loadReport: (_, _) async => GraphsResponse(
+          cardCounts: GraphsResponse_CardCounts(
+            includingInactive: GraphsResponse_CardCounts_Counts(
+              buried: 0,
+              suspended: 0,
+            ),
+            excludingInactive: GraphsResponse_CardCounts_Counts(
+              buried: 11,
+              suspended: 12,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.widgetWithText(ListTile, 'Buried cards'),
+        matching: find.text('11'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.widgetWithText(ListTile, 'Suspended cards'),
+        matching: find.text('12'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('card count summaries open a matching Card Browser search', (
     tester,
   ) async {

@@ -789,7 +789,7 @@ List<Widget> _graphWidgets(
     );
   }
 
-  final inactive = report.cardCounts.includingInactive;
+  final inactive = report.cardCounts.excludingInactive;
   widgets.add(
     Card(
       child: Column(

@@ -15,24 +15,27 @@ import 'package:anki_backend_protocol/anki/generic.pb.dart' as generic;
 import 'package:fixnum/fixnum.dart';
 import 'package:protobuf/protobuf.dart' show GeneratedMessage;
 
-/// Typed access to the pinned Core service descriptors used by note editing.
+/// Typed access to the pinned Core backend service descriptors used by note
+/// editing.
 ///
-/// Service and method IDs are the descriptor IDs in
-/// `anki_descriptors.bin`; messages are the generated versions of the pinned
-/// Core protobufs. Keeping the transport callback injectable makes the wire
-/// contract testable without a platform backend.
+/// Service IDs are the `Backend*Service` descriptor IDs in
+/// `anki_descriptors.bin`, not the paired collection-facing service IDs. The
+/// pinned proto schemas declare these backend services empty and document that
+/// they implicitly include RPCs not listed there, so method IDs retain the
+/// corresponding service's RPC order. Messages are the generated versions of
+/// the pinned Core protobufs.
 final class CoreCollectionServices {
   CoreCollectionServices(this._run);
 
   final Future<Uint8List> Function(int serviceId, int methodId, Uint8List data)
   _run;
 
-  static const notesServiceId = 24;
-  static const notetypesServiceId = 22;
-  static const imageOcclusionServiceId = 36;
-  static const decksServiceId = 4;
-  static const tagsServiceId = 44;
-  static const cardsServiceId = 2;
+  static const backendNotesServiceId = 25;
+  static const backendNotetypesServiceId = 23;
+  static const backendImageOcclusionServiceId = 37;
+  static const backendDecksServiceId = 7;
+  static const backendTagsServiceId = 45;
+  static const backendCardsServiceId = 5;
   final Map<Int64, Uint8List> _pendingAfterUpdates = {};
 
   Future<TResponse> _call<TResponse>(
@@ -48,23 +51,23 @@ final class CoreCollectionServices {
     ),
   );
 
-  // NotesService methods follow the descriptor order in notes.proto.
+  // BackendNotesService dispatches these NotesService RPCs in proto order.
   Future<notes.Note> getNote(Int64 noteId) => _call(
-    notesServiceId,
+    backendNotesServiceId,
     6,
     notes.NoteId(nid: noteId),
     notes.Note.fromBuffer,
   );
 
   Future<cards.Card> getCard(Int64 cardId) => _call(
-    cardsServiceId,
+    backendCardsServiceId,
     0,
     cards.CardId(cid: cardId),
     cards.Card.fromBuffer,
   );
 
   Future<notes.Note> newNote(Int64 notetypeId) => _call(
-    notesServiceId,
+    backendNotesServiceId,
     0,
     notetypes.NotetypeId(ntid: notetypeId),
     notes.Note.fromBuffer,
@@ -73,31 +76,39 @@ final class CoreCollectionServices {
   Future<notes.DeckAndNotetype> defaultsForAdding({
     Int64 homeDeckId = Int64.ZERO,
   }) => _call(
-    notesServiceId,
+    backendNotesServiceId,
     3,
     notes.DefaultsForAddingRequest(homeDeckOfCurrentReviewCard: homeDeckId),
     notes.DeckAndNotetype.fromBuffer,
   );
 
-  Future<notes.AddNoteResponse> addNote(notes.AddNoteRequest request) =>
-      _call(notesServiceId, 1, request, notes.AddNoteResponse.fromBuffer);
+  Future<notes.AddNoteResponse> addNote(notes.AddNoteRequest request) => _call(
+    backendNotesServiceId,
+    1,
+    request,
+    notes.AddNoteResponse.fromBuffer,
+  );
 
   Future<notetypes.NotetypeNames> getNotetypeNames() => _call(
-    notetypesServiceId,
+    backendNotetypesServiceId,
     8,
     generic.Empty(),
     notetypes.NotetypeNames.fromBuffer,
   );
 
   Future<decks.DeckNames> getDeckNames() => _call(
-    decksServiceId,
+    backendDecksServiceId,
     13,
     decks.GetDeckNamesRequest(skipEmptyDefault: false, includeFiltered: false),
     decks.DeckNames.fromBuffer,
   );
 
-  Future<generic.StringList> getAllTags() =>
-      _call(tagsServiceId, 1, generic.Empty(), generic.StringList.fromBuffer);
+  Future<generic.StringList> getAllTags() => _call(
+    backendTagsServiceId,
+    1,
+    generic.Empty(),
+    generic.StringList.fromBuffer,
+  );
 
   Future<void> updateNote(notes.Note note) async {
     final previous = _pendingAfterUpdates[note.id];
@@ -106,7 +117,7 @@ final class CoreCollectionServices {
       if (_bytesEqual(previous, note.writeToBuffer())) return;
     }
     await _call(
-      notesServiceId,
+      backendNotesServiceId,
       5,
       notes.UpdateNotesRequest(notes: [note]),
       collection.OpChanges.fromBuffer,
@@ -121,7 +132,7 @@ final class CoreCollectionServices {
   Future<void> finishPendingNoteUpdate(Int64 noteId) async {
     if (!_pendingAfterUpdates.containsKey(noteId)) return;
     await _call(
-      notesServiceId,
+      backendNotesServiceId,
       9,
       notes.AfterNoteUpdatesRequest(
         nids: [noteId],
@@ -142,24 +153,38 @@ final class CoreCollectionServices {
   }
 
   Future<notes.NoteFieldsCheckResponse> checkNoteFields(notes.Note note) =>
-      _call(notesServiceId, 11, note, notes.NoteFieldsCheckResponse.fromBuffer);
+      _call(
+        backendNotesServiceId,
+        11,
+        note,
+        notes.NoteFieldsCheckResponse.fromBuffer,
+      );
 
-  // NotetypesService methods follow the descriptor order in notetypes.proto.
+  // BackendNotetypesService dispatches NotetypesService RPCs in proto order.
   Future<notetypes.Notetype> getNotetype(Int64 id) => _call(
-    notetypesServiceId,
+    backendNotetypesServiceId,
     6,
     notetypes.NotetypeId(ntid: id),
     notetypes.Notetype.fromBuffer,
   );
 
   Future<collection.OpChangesWithId> addNotetype(notetypes.Notetype type) =>
-      _call(notetypesServiceId, 0, type, collection.OpChangesWithId.fromBuffer);
+      _call(
+        backendNotetypesServiceId,
+        0,
+        type,
+        collection.OpChangesWithId.fromBuffer,
+      );
 
-  Future<collection.OpChanges> updateNotetype(notetypes.Notetype type) =>
-      _call(notetypesServiceId, 1, type, collection.OpChanges.fromBuffer);
+  Future<collection.OpChanges> updateNotetype(notetypes.Notetype type) => _call(
+    backendNotetypesServiceId,
+    1,
+    type,
+    collection.OpChanges.fromBuffer,
+  );
 
   Future<collection.OpChanges> removeNotetype(Int64 id) => _call(
-    notetypesServiceId,
+    backendNotetypesServiceId,
     11,
     notetypes.NotetypeId(ntid: id),
     collection.OpChanges.fromBuffer,
@@ -169,7 +194,7 @@ final class CoreCollectionServices {
     required Int64 oldNotetypeId,
     required Int64 newNotetypeId,
   }) => _call(
-    notetypesServiceId,
+    backendNotetypesServiceId,
     14,
     notetypes.GetChangeNotetypeInfoRequest(
       oldNotetypeId: oldNotetypeId,
@@ -180,15 +205,25 @@ final class CoreCollectionServices {
 
   Future<collection.OpChanges> changeNotetype(
     notetypes.ChangeNotetypeRequest request,
-  ) => _call(notetypesServiceId, 15, request, collection.OpChanges.fromBuffer);
+  ) => _call(
+    backendNotetypesServiceId,
+    15,
+    request,
+    collection.OpChanges.fromBuffer,
+  );
 
   Future<collection.OpChanges> restoreNotetypeToStock(
     notetypes.RestoreNotetypeToStockRequest request,
-  ) => _call(notetypesServiceId, 17, request, collection.OpChanges.fromBuffer);
+  ) => _call(
+    backendNotetypesServiceId,
+    17,
+    request,
+    collection.OpChanges.fromBuffer,
+  );
 
-  // ImageOcclusionService methods follow image_occlusion.proto order.
+  // BackendImageOcclusionService dispatches these RPCs in proto order.
   Future<collection.OpChanges> addImageOcclusionNotetype() => _call(
-    imageOcclusionServiceId,
+    backendImageOcclusionServiceId,
     3,
     generic.Empty(),
     collection.OpChanges.fromBuffer,
@@ -197,7 +232,7 @@ final class CoreCollectionServices {
   Future<collection.OpChanges> addImageOcclusionNote(
     io.AddImageOcclusionNoteRequest request,
   ) => _call(
-    imageOcclusionServiceId,
+    backendImageOcclusionServiceId,
     4,
     request,
     collection.OpChanges.fromBuffer,
@@ -206,7 +241,7 @@ final class CoreCollectionServices {
   Future<collection.OpChanges> updateImageOcclusionNote(
     io.UpdateImageOcclusionNoteRequest request,
   ) => _call(
-    imageOcclusionServiceId,
+    backendImageOcclusionServiceId,
     5,
     request,
     collection.OpChanges.fromBuffer,

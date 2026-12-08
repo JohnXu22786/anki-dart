@@ -50,9 +50,9 @@ void main() {
       await service.updateNote(note);
 
       expect(calls.map((call) => (call.$1, call.$2)), [
-        (CoreCollectionServices.notesServiceId, 5),
-        (CoreCollectionServices.notesServiceId, 9),
-        (CoreCollectionServices.notesServiceId, 9),
+        (CoreCollectionServices.backendNotesServiceId, 5),
+        (CoreCollectionServices.backendNotesServiceId, 9),
+        (CoreCollectionServices.backendNotesServiceId, 9),
       ]);
       final update = notes.UpdateNotesRequest.fromBuffer(calls.first.$3);
       expect(update.notes.single.id, Int64(42));
@@ -112,7 +112,7 @@ void main() {
         methodId,
         request,
       ) async {
-        expect(serviceId, CoreCollectionServices.notetypesServiceId);
+        expect(serviceId, CoreCollectionServices.backendNotetypesServiceId);
         expect(methodId, 14);
         requestBytes = request;
         return notetypes.ChangeNotetypeInfo().writeToBuffer();
@@ -136,17 +136,17 @@ void main() {
     final service = CoreCollectionServices((serviceId, methodId, _) async {
       calls.add((serviceId, methodId));
       return switch ((serviceId, methodId)) {
-        (24, 3) => notes.DeckAndNotetype(
+        (25, 3) => notes.DeckAndNotetype(
           deckId: Int64(9),
           notetypeId: Int64(11),
         ).writeToBuffer(),
-        (22, 8) => notetypes.NotetypeNames(
+        (23, 8) => notetypes.NotetypeNames(
           entries: [notetypes.NotetypeNameId(id: Int64(11), name: 'Basic')],
         ).writeToBuffer(),
-        (4, 13) => decks.DeckNames(
+        (7, 13) => decks.DeckNames(
           entries: [decks.DeckNameId(id: Int64(9), name: 'Default')],
         ).writeToBuffer(),
-        (44, 1) => generic.StringList(vals: ['tag']).writeToBuffer(),
+        (45, 1) => generic.StringList(vals: ['tag']).writeToBuffer(),
         _ => throw StateError('Unexpected service method $serviceId/$methodId'),
       };
     });
@@ -160,7 +160,7 @@ void main() {
     expect(types.entries.single.name, 'Basic');
     expect(deckNames.entries.single.name, 'Default');
     expect(tags.vals, ['tag']);
-    expect(calls, [(24, 3), (22, 8), (4, 13), (44, 1)]);
+    expect(calls, [(25, 3), (23, 8), (7, 13), (45, 1)]);
   });
 
   test(
@@ -171,7 +171,7 @@ void main() {
         methodId,
         request,
       ) async {
-        expect(serviceId, CoreCollectionServices.cardsServiceId);
+        expect(serviceId, 5);
         expect(methodId, 0);
         expect(cards.CardId.fromBuffer(request).cid, Int64(700));
         return cards.Card(id: Int64(700), noteId: Int64(800)).writeToBuffer();
@@ -191,7 +191,7 @@ void main() {
         methodId,
         request,
       ) async {
-        expect(serviceId, CoreCollectionServices.imageOcclusionServiceId);
+        expect(serviceId, 37);
         methods.add(methodId);
         switch (methodId) {
           case 3:

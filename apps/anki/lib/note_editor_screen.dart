@@ -19,10 +19,13 @@ final class NoteEditorContent {
     required List<String> values,
     List<String> tags = const [],
     List<String> availableTags = const [],
+    this.notetypeId,
+    List<NewNoteEditorNoteType> noteTypes = const [],
   }) : labels = List.unmodifiable(labels),
        values = List.unmodifiable(values),
        tags = List.unmodifiable(tags),
-       availableTags = List.unmodifiable(availableTags) {
+       availableTags = List.unmodifiable(availableTags),
+       noteTypes = List.unmodifiable(noteTypes) {
     if (labels.length != values.length) {
       throw ArgumentError(
         'Note field labels and values must have equal length.',
@@ -34,6 +37,8 @@ final class NoteEditorContent {
   final List<String> values;
   final List<String> tags;
   final List<String> availableTags;
+  final Int64? notetypeId;
+  final List<NewNoteEditorNoteType> noteTypes;
 }
 
 /// Collection boundary used by the shared editor screen and its widget tests.
@@ -109,6 +114,27 @@ abstract interface class NewNoteEditorPort implements NoteEditorPort {
     required List<String> fields,
     required List<String> tags,
   });
+}
+
+abstract interface class ExistingNoteTypeChangePort {
+  bool get canChangeExistingNoteType;
+
+  Future<NoteEditorContent> changeExistingNoteType({
+    required Int64 noteId,
+    required Int64 newNotetypeId,
+    required List<String> fields,
+    required List<String> tags,
+  });
+}
+
+abstract interface class NoteTypeManagementPort {
+  bool get canManageNoteTypes;
+
+  Future<List<NewNoteEditorNoteType>> loadNoteTypes();
+  Future<void> addStockNoteType({required bool cloze});
+  Future<void> addImageOcclusionNoteType();
+  Future<void> removeNoteType(Int64 notetypeId);
+  Future<void> restoreNoteType(Int64 notetypeId);
 }
 
 /// Shared, responsive editor for an existing note's fields and tags.
@@ -271,7 +297,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) Navigator.of(context).maybePop();
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       final draftNoteId = _newNoteDraft?.note?.id;
       final committedButNotFlushed =
@@ -282,6 +308,8 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         _committedRetryPending = committedButNotFlushed;
         _saveError = committedButNotFlushed
             ? strings.noteEditorCommittedRetryError
+            : error is UnsupportedError
+            ? error.message.toString()
             : strings.noteEditorSaveError;
       });
     }
@@ -313,6 +341,42 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             onPressed: _saving || _committedRetryPending ? null : _cancel,
             icon: const Icon(Icons.arrow_back),
           ),
+          actions: [
+            if (widget.port is NoteTypeManagementPort &&
+                (widget.port as NoteTypeManagementPort).canManageNoteTypes &&
+                !_loading)
+              PopupMenuButton<String>(
+                key: const Key('note-editor-manage-types'),
+                enabled: !_saving && !_changingType && !_committedRetryPending,
+                tooltip: strings.noteEditorManageTypes,
+                onSelected: _manageNoteTypes,
+                itemBuilder: (context) => [
+                  PopupMenuItem(
+                    value: 'add-basic',
+                    child: Text(strings.noteEditorAddBasicType),
+                  ),
+                  PopupMenuItem(
+                    value: 'add-cloze',
+                    child: Text(strings.noteEditorAddClozeType),
+                  ),
+                  PopupMenuItem(
+                    value: 'add-image-occlusion',
+                    child: Text(strings.noteEditorAddImageOcclusionType),
+                  ),
+                  if (_newNoteDraft == null &&
+                      _content?.notetypeId != null) ...[
+                    PopupMenuItem(
+                      value: 'remove',
+                      child: Text(strings.noteEditorRemoveCurrentType),
+                    ),
+                    PopupMenuItem(
+                      value: 'restore',
+                      child: Text(strings.noteEditorRestoreCurrentType),
+                    ),
+                  ],
+                ],
+              ),
+          ],
         ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
@@ -413,6 +477,36 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                       : _newNoteDraft!.deckName,
                   overflow: TextOverflow.ellipsis,
                 ),
+              ),
+              const SizedBox(height: 20),
+            ],
+            if (!widget._isNewNote &&
+                widget.port is ExistingNoteTypeChangePort &&
+                (widget.port as ExistingNoteTypeChangePort)
+                    .canChangeExistingNoteType &&
+                _content!.noteTypes.length > 1) ...[
+              Text(
+                strings.noteEditorNoteType,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<Int64>(
+                key: ValueKey(
+                  'note-editor-existing-type-${_content!.notetypeId}',
+                ),
+                initialValue: _content!.notetypeId,
+                decoration: const InputDecoration(),
+                items: [
+                  for (final type in _content!.noteTypes)
+                    DropdownMenuItem(value: type.id, child: Text(type.name)),
+                ],
+                onChanged: _saving || _changingType || _committedRetryPending
+                    ? null
+                    : (id) {
+                        if (id != null && id != _content!.notetypeId) {
+                          _changeExistingNoteType(id);
+                        }
+                      },
               ),
               const SizedBox(height: 20),
             ],
@@ -561,6 +655,120 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       setState(() {
         _changingType = false;
         _noteTypeSelectionRevision++;
+        _saveError = AppLocalizations.of(context)!.noteEditorSaveError;
+      });
+    }
+  }
+
+  Future<void> _changeExistingNoteType(Int64 notetypeId) async {
+    final noteId = _resolvedNoteId;
+    final port = widget.port;
+    if (noteId == null || port is! ExistingNoteTypeChangePort) return;
+    final typePort = port as ExistingNoteTypeChangePort;
+    setState(() {
+      _changingType = true;
+      _saveError = null;
+    });
+    try {
+      final content = await typePort.changeExistingNoteType(
+        noteId: noteId,
+        newNotetypeId: notetypeId,
+        fields: _fields.map((field) => field.text).toList(growable: false),
+        tags: List<String>.of(_tags),
+      );
+      if (!mounted) return;
+      _disposeFields();
+      setState(() {
+        _content = content;
+        _fields = [
+          for (final value in content.values)
+            TextEditingController(text: value),
+        ];
+        _tags = List.of(content.tags);
+        _changingType = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _changingType = false;
+        _saveError = AppLocalizations.of(context)!.noteEditorSaveError;
+      });
+    }
+  }
+
+  Future<void> _manageNoteTypes(String action) async {
+    if (_saving || _changingType || _committedRetryPending) return;
+    final port = widget.port;
+    if (port is! NoteTypeManagementPort) return;
+    final typePort = port as NoteTypeManagementPort;
+    final notetypeId = _newNoteDraft?.notetypeId ?? _content?.notetypeId;
+    setState(() {
+      _changingType = true;
+      _saveError = null;
+    });
+    try {
+      switch (action) {
+        case 'add-basic':
+          await typePort.addStockNoteType(cloze: false);
+          break;
+        case 'add-cloze':
+          await typePort.addStockNoteType(cloze: true);
+          break;
+        case 'add-image-occlusion':
+          await typePort.addImageOcclusionNoteType();
+          break;
+        case 'remove':
+          if (notetypeId != null) await typePort.removeNoteType(notetypeId);
+          break;
+        case 'restore':
+          if (notetypeId != null) await typePort.restoreNoteType(notetypeId);
+          break;
+      }
+      final noteTypes = await typePort.loadNoteTypes();
+      final refreshedContent =
+          _newNoteDraft == null &&
+              _resolvedNoteId != null &&
+              (action == 'remove' || action == 'restore')
+          ? await widget.port.loadNote(_resolvedNoteId!)
+          : null;
+      if (!mounted) return;
+      setState(() {
+        if (_newNoteDraft != null) {
+          _newNoteDraft = NewNoteEditorDraft(
+            notetypeId: _newNoteDraft!.notetypeId,
+            deckId: _newNoteDraft!.deckId,
+            deckName: _newNoteDraft!.deckName,
+            content: _newNoteDraft!.content,
+            noteTypes: noteTypes,
+            note: _newNoteDraft!.note,
+            coreNote: _newNoteDraft!.coreNote,
+          );
+        }
+        if (_content != null) {
+          _content = NoteEditorContent(
+            labels: refreshedContent?.labels ?? _content!.labels,
+            values: refreshedContent?.values ?? _content!.values,
+            tags: refreshedContent?.tags ?? _content!.tags,
+            availableTags:
+                refreshedContent?.availableTags ?? _content!.availableTags,
+            notetypeId: refreshedContent?.notetypeId ?? _content!.notetypeId,
+            noteTypes: refreshedContent?.noteTypes ?? noteTypes,
+          );
+          if (refreshedContent != null) {
+            _disposeFields();
+            _fields = [
+              for (final value in refreshedContent.values)
+                TextEditingController(text: value),
+            ];
+            _tags = List.of(refreshedContent.tags);
+          }
+        }
+        _changingType = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _changingType = false;
         _saveError = AppLocalizations.of(context)!.noteEditorSaveError;
       });
     }

@@ -37,6 +37,12 @@ abstract interface class CardBrowserPreviewController {
   });
 }
 
+/// Optional capability exposed when a controller can load previews for the
+/// current collection backend.
+abstract interface class CardBrowserPreviewAvailability {
+  bool get canPreview;
+}
+
 /// Active-collection operations exposed by the Previewer for its current card.
 abstract interface class CardBrowserPreviewActions {
   Future<bool> isMarked(BigInt cardId);

@@ -10,9 +10,12 @@ import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_backend_models/anki_backend_models.dart' as models;
 import 'package:anki_backend_protocol/anki/notes.pbenum.dart' as note_proto;
 import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes_proto;
-import 'package:anki_backend_protocol/anki/notetypes.pbenum.dart'
+import 'package:anki_backend_protocol/anki/notetypes.pb.dart'
     as notetypes_proto;
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
+import 'package:anki_backend_protocol/anki/generic.pb.dart' as generic;
+import 'package:anki_backend_protocol/anki/image_occlusion.pb.dart' as image_io;
+import 'package:anki_backend_protocol/anki/search.pb.dart' as search_proto;
 import 'package:anki_dart/anki_dart.dart';
 import 'package:anki_search_parser/anki_search_parser.dart';
 import 'package:anki_search_sql/anki_search_sql.dart';
@@ -41,7 +44,10 @@ final class CollectionCardBrowserController
     implements
         CardBrowserController,
         CardBrowserCardInfoController,
+        CardBrowserCardInfoAvailability,
         CardBrowserNoteEditorController,
+        ExistingNoteTypeChangePort,
+        NoteTypeManagementPort,
         CardBrowserNewNoteEditorController,
         CardTemplateEditorPort,
         CardBrowserNoteUpdateUndoController,
@@ -54,10 +60,12 @@ final class CollectionCardBrowserController
         CardBrowserDeckSelectionController,
         CardBrowserLaunchRequestController,
         CardBrowserPreviewController,
+        CardBrowserPreviewAvailability,
         CardBrowserPreviewActions,
         CardBrowserAdvancedSearchController,
         CardBrowserBulkMarkController,
-        CardBrowserBulkFlagController {
+        CardBrowserBulkFlagController,
+        CardBrowserBulkActionAvailability {
   CollectionCardBrowserController(
     this.collections, {
     SharedPreferencesAsync? preferences,
@@ -83,6 +91,8 @@ final class CollectionCardBrowserController
   static const _notesColumnsKey = 'activeNoteCols';
   static const _modeConfigKey = 'browserTableShowNotesMode';
   static const _noSortingKey = 'anki.browser.noSorting';
+  static const _coreSortColumnPrefix = 'anki.browser.coreSortColumn.';
+  static const _coreSortReversePrefix = 'anki.browser.coreSortReverse.';
   static const _searchHistoryKey = 'anki.browser.searchHistory';
   static const _cardsDefaultColumns = [
     'noteFld',
@@ -113,6 +123,7 @@ final class CollectionCardBrowserController
   BrowserSearchRequest _activeRequest = const BrowserSearchRequest(query: '');
   Future<void> _historyWriteTail = Future<void>.value();
   bool _noteUpdateUndoPending = false;
+  bool _coreCanUndoNoteUpdate = false;
   Int64 _selectedBrowserDeckId = Int64.ZERO;
   Int64? _launchDeckId;
   BrowserLaunchOption? _launchOption;
@@ -131,7 +142,13 @@ final class CollectionCardBrowserController
   }
 
   @override
+  bool get canLoadCardInfo => !collections.coreOwnsCollection;
+
+  @override
   Future<CardInfoData?> loadCardInfo(BigInt cardId) async {
+    if (collections.coreOwnsCollection) {
+      throw UnsupportedError('Card Info is unavailable for Core collections.');
+    }
     final storage = _storage;
     final card = await storage.getCard(Int64.parseInt(cardId.toString()));
     if (card == null) return null;
@@ -147,6 +164,15 @@ final class CollectionCardBrowserController
 
   @override
   Future<CardBrowserSnapshot> load() async {
+    if (collections.coreOwnsCollection) {
+      await _initializeSelectedBrowserDeck();
+      _mode = await _preferences.getBool(_modeConfigKey) == true
+          ? BrowserColumnMode.notes
+          : BrowserColumnMode.cards;
+      _modeLoaded = true;
+      await _loadSortType();
+      return _search(_query);
+    }
     await _initializeSelectedBrowserDeck();
     _mode = _readMode();
     _modeLoaded = true;
@@ -187,11 +213,86 @@ final class CollectionCardBrowserController
   Future<String?> loadSelectedBrowserDeckName() async {
     final id = await loadSelectedBrowserDeck();
     if (id == null) return null;
+    if (collections.coreOwnsCollection) {
+      final decks = await _core.getDeckNames();
+      return decks.entries.where((deck) => deck.id == id).firstOrNull?.name;
+    }
     return _storage.decks.getDeck(id)?.name;
   }
 
   Future<void> _initializeSelectedBrowserDeck() async {
     if (_browserDeckInitialized) return;
+    if (collections.coreOwnsCollection) {
+      final launchIntentConsumed = _launchIntentConsumed;
+      final requestedDeckId = launchIntentConsumed ? null : _launchDeckId;
+      _launchIntentConsumed = true;
+      _launchDeckId = null;
+      final decks = await _core.getDeckNames();
+      final rawLastDeckId = await _preferences.getString(_lastDeckIdKey);
+      final lastDeckId = rawLastDeckId == null
+          ? null
+          : BigInt.tryParse(rawLastDeckId);
+      final validLastDeckId =
+          lastDeckId == null || lastDeckId == _allDecksLastId
+          ? null
+          : Int64.tryParseInt(lastDeckId.toString());
+      final launchDeck = requestedDeckId == null
+          ? null
+          : decks.entries
+                .where((deck) => deck.id == requestedDeckId)
+                .firstOrNull;
+      final lastDeck = validLastDeckId == null
+          ? null
+          : decks.entries
+                .where((deck) => deck.id == validLastDeckId)
+                .firstOrNull;
+      final launchPatch = projectBrowserLaunchState(_launchOption);
+      final allDecks = switch (launchPatch.allDecks) {
+        BrowserLaunchAssigned(value: true) => true,
+        BrowserLaunchAssigned(value: false) => false,
+        BrowserLaunchUnchanged() => lastDeckId == _allDecksLastId,
+      };
+      final defaultDeck =
+          decks.entries.where((deck) => deck.id == Int64.ONE).firstOrNull ??
+          decks.entries.firstOrNull;
+      final selectedDeck = allDecks
+          ? null
+          : launchDeck ?? lastDeck ?? defaultDeck;
+      _selectedBrowserDeckId = selectedDeck?.id ?? Int64.ZERO;
+      _query = switch (launchPatch.searchTerms) {
+        BrowserLaunchAssigned(:final value) => value,
+        BrowserLaunchUnchanged() => '',
+      };
+      _launchCardIdToBeScrolledTo = switch (launchPatch.cardIdToBeScrolledTo) {
+        BrowserLaunchAssigned(:final value) => value,
+        BrowserLaunchUnchanged() => null,
+      };
+      _activeRequest = BrowserSearchRequest(
+        query: _query,
+        filters: BrowserSearchFilters(
+          decks: selectedDeck == null || _selectedBrowserDeckId == Int64.ZERO
+              ? const []
+              : [
+                  BrowserDeckNameId(
+                    name: selectedDeck.name,
+                    id: BigInt.parse(selectedDeck.id.toString()),
+                  ),
+                ],
+          flags: _activeRequest.filters.flags,
+          tags: _activeRequest.filters.tags,
+          noteTypes: _activeRequest.filters.noteTypes,
+          cardStateCodes: _activeRequest.filters.cardStateCodes,
+        ),
+      );
+      await _preferences.setString(
+        _lastDeckIdKey,
+        _selectedBrowserDeckId == Int64.ZERO
+            ? _allDecksLastId.toString()
+            : _selectedBrowserDeckId.toString(),
+      );
+      _browserDeckInitialized = true;
+      return;
+    }
     final storage = _storage;
     final decks = storage.decks.getAllDecksInNameOrder();
     final launchIntentConsumed = _launchIntentConsumed;
@@ -298,6 +399,38 @@ final class CollectionCardBrowserController
 
   @override
   Future<CardBrowserSnapshot> selectBrowserDeck(Int64? deckId) async {
+    if (collections.coreOwnsCollection) {
+      final decks = await _core.getDeckNames();
+      final selectedDeck = deckId == null
+          ? null
+          : decks.entries.where((deck) => deck.id == deckId).firstOrNull;
+      if (deckId != null && selectedDeck == null) {
+        throw StateError('Card Browser deck no longer exists.');
+      }
+      _selectedBrowserDeckId = deckId ?? Int64.ZERO;
+      await _preferences.setString(
+        _lastDeckIdKey,
+        (deckId?.toString() ?? _allDecksLastId.toString()),
+      );
+      _activeRequest = BrowserSearchRequest(
+        query: _query,
+        filters: BrowserSearchFilters(
+          decks: selectedDeck == null
+              ? const []
+              : [
+                  BrowserDeckNameId(
+                    name: selectedDeck.name,
+                    id: BigInt.parse(selectedDeck.id.toString()),
+                  ),
+                ],
+          flags: _activeRequest.filters.flags,
+          tags: _activeRequest.filters.tags,
+          noteTypes: _activeRequest.filters.noteTypes,
+          cardStateCodes: _activeRequest.filters.cardStateCodes,
+        ),
+      );
+      return _searchRequest(_activeRequest);
+    }
     final storage = _storage;
     final selectedDeck = deckId == null
         ? const BrowserSelectAllDecks()
@@ -337,17 +470,28 @@ final class CollectionCardBrowserController
 
   Future<void> _loadSortType() async {
     final noSorting = await _preferences.getBool(_noSortingKey) ?? false;
+    final sortKeys = _sortKeysFor(_mode);
+    final config = collections.coreOwnsCollection
+        ? <String, Object?>{
+            sortKeys.columnKey: await _preferences.getString(
+              '$_coreSortColumnPrefix${_mode.name}',
+            ),
+            sortKeys.reverseKey: await _preferences.getBool(
+              '$_coreSortReversePrefix${_mode.name}',
+            ),
+          }
+        : {
+            sortKeys.columnKey: _storage.readCollectionConfig(
+              sortKeys.columnKey,
+            ),
+            sortKeys.reverseKey: _storage.readCollectionConfig(
+              sortKeys.reverseKey,
+            ),
+          };
     _sortType = resolveBrowserSortType(
       noSorting: noSorting,
-      config: {
-        _sortKeysFor(_mode).columnKey: _storage.readCollectionConfig(
-          _sortKeysFor(_mode).columnKey,
-        ),
-        _sortKeysFor(_mode).reverseKey: _storage.readCollectionConfig(
-          _sortKeysFor(_mode).reverseKey,
-        ),
-      },
-      configKeys: _sortKeysFor(_mode),
+      config: config,
+      configKeys: sortKeys,
       availableColumnKeys: BrowserColumn.values
           .where((column) => column.canSort(_mode))
           .map((column) => column.key),
@@ -384,12 +528,23 @@ final class CollectionCardBrowserController
       return snapshot ?? _search(_query);
     }
 
-    await _storage.writeCollectionConfig(
-      _modeConfigKey,
-      mode == BrowserColumnMode.notes,
-    );
+    if (!collections.coreOwnsCollection) {
+      await _storage.writeCollectionConfig(
+        _modeConfigKey,
+        mode == BrowserColumnMode.notes,
+      );
+    } else {
+      await _preferences.setBool(
+        _modeConfigKey,
+        mode == BrowserColumnMode.notes,
+      );
+    }
     _mode = mode;
-    await _loadSortType();
+    if (collections.coreOwnsCollection) {
+      await _loadSortType();
+    } else {
+      await _loadSortType();
+    }
     return _search(_query);
   }
 
@@ -436,29 +591,50 @@ final class CollectionCardBrowserController
     if (entries.isEmpty) return const [];
 
     try {
-      final storage = _storage;
-      final decks = storage.decks.getAllDecksInNameOrder();
-      final deckNameMap = [
-        for (final deck in decks)
-          BrowserDeckNameId(
-            name: deck.name,
-            id: BigInt.parse(deck.id.toString()),
-          ),
-      ];
-      final noteTypeIds = {
-        for (final entry in entries)
-          for (final id in entry.noteTypeIds) _toInt64(id),
-      };
-      final noteTypes = await storage.getNotetypesByIds(
-        noteTypeIds.map(models.NotetypeId.new),
-      );
-      final noteTypeMap = [
-        for (final notetype in noteTypes)
-          BrowserNoteTypeNameId(
-            name: notetype.name,
-            id: BigInt.parse(notetype.id.toString()),
-          ),
-      ];
+      final List<BrowserDeckNameId> deckNameMap;
+      final List<BrowserNoteTypeNameId> noteTypeMap;
+      if (collections.coreOwnsCollection) {
+        final decks = await _core.getDeckNames();
+        final noteTypes = await _core.getNotetypeNames();
+        deckNameMap = [
+          for (final deck in decks.entries)
+            BrowserDeckNameId(
+              name: deck.name,
+              id: BigInt.parse(deck.id.toString()),
+            ),
+        ];
+        noteTypeMap = [
+          for (final notetype in noteTypes.entries)
+            BrowserNoteTypeNameId(
+              name: notetype.name,
+              id: BigInt.parse(notetype.id.toString()),
+            ),
+        ];
+      } else {
+        final storage = _storage;
+        final decks = storage.decks.getAllDecksInNameOrder();
+        deckNameMap = [
+          for (final deck in decks)
+            BrowserDeckNameId(
+              name: deck.name,
+              id: BigInt.parse(deck.id.toString()),
+            ),
+        ];
+        final noteTypeIds = {
+          for (final entry in entries)
+            for (final id in entry.noteTypeIds) _toInt64(id),
+        };
+        final noteTypes = await storage.getNotetypesByIds(
+          noteTypeIds.map(models.NotetypeId.new),
+        );
+        noteTypeMap = [
+          for (final notetype in noteTypes)
+            BrowserNoteTypeNameId(
+              name: notetype.name,
+              id: BigInt.parse(notetype.id.toString()),
+            ),
+        ];
+      }
 
       return [
         for (final entry in entries)
@@ -537,25 +713,46 @@ final class CollectionCardBrowserController
   Future<BrowserSearchRequest> restoreSearchHistoryEntry(
     BrowserSearchHistoryEntry entry,
   ) async {
-    final decks = _storage.decks.getAllDecksInNameOrder();
-    final deckNameMap = [
-      for (final deck in decks)
-        BrowserDeckNameId(
-          name: deck.name,
-          id: BigInt.parse(deck.id.toString()),
-        ),
-    ];
-    final notetypeIds = entry.noteTypeIds.map(_toInt64).toSet();
-    final notetypes = await _storage.getNotetypesByIds(
-      notetypeIds.map(models.NotetypeId.new),
-    );
-    final noteTypeMap = [
-      for (final notetype in notetypes)
-        BrowserNoteTypeNameId(
-          name: notetype.name,
-          id: BigInt.parse(notetype.id.toString()),
-        ),
-    ];
+    final List<BrowserDeckNameId> deckNameMap;
+    final List<BrowserNoteTypeNameId> noteTypeMap;
+    if (collections.coreOwnsCollection) {
+      final decks = await _core.getDeckNames();
+      final noteTypes = await _core.getNotetypeNames();
+      deckNameMap = [
+        for (final deck in decks.entries)
+          BrowserDeckNameId(
+            name: deck.name,
+            id: BigInt.parse(deck.id.toString()),
+          ),
+      ];
+      noteTypeMap = [
+        for (final notetype in noteTypes.entries)
+          BrowserNoteTypeNameId(
+            name: notetype.name,
+            id: BigInt.parse(notetype.id.toString()),
+          ),
+      ];
+    } else {
+      final decks = _storage.decks.getAllDecksInNameOrder();
+      deckNameMap = [
+        for (final deck in decks)
+          BrowserDeckNameId(
+            name: deck.name,
+            id: BigInt.parse(deck.id.toString()),
+          ),
+      ];
+      final notetypeIds = entry.noteTypeIds.map(_toInt64).toSet();
+      final notetypes = await _storage.getNotetypesByIds(
+        notetypeIds.map(models.NotetypeId.new),
+      );
+      noteTypeMap = [
+        for (final notetype in notetypes)
+          BrowserNoteTypeNameId(
+            name: notetype.name,
+            id: BigInt.parse(notetype.id.toString()),
+          ),
+      ];
+    }
     final request =
         BrowserSearchRequest.fromHistoryEntry(
           entry,
@@ -577,6 +774,28 @@ final class CollectionCardBrowserController
 
   @override
   Future<CardBrowserSearchFilterOptions> loadSearchFilterOptions() async {
+    if (collections.coreOwnsCollection) {
+      final decks = await _core.getDeckNames();
+      final noteTypes = await _core.getNotetypeNames();
+      final tags = await _core.getAllTags();
+      return CardBrowserSearchFilterOptions(
+        decks: [
+          for (final deck in decks.entries)
+            BrowserDeckNameId(
+              name: deck.name,
+              id: BigInt.parse(deck.id.toString()),
+            ),
+        ],
+        noteTypes: [
+          for (final noteType in noteTypes.entries)
+            BrowserNoteTypeNameId(
+              name: noteType.name,
+              id: BigInt.parse(noteType.id.toString()),
+            ),
+        ],
+        tags: tags.vals,
+      );
+    }
     final storage = _storage;
     final decks = storage.decks.getAllDecksInNameOrder();
     final noteTypeIds = await storage.getAllNotetypeIds();
@@ -602,6 +821,15 @@ final class CollectionCardBrowserController
 
   @override
   Future<List<String>> loadSearchFieldNames() async {
+    if (collections.coreOwnsCollection) {
+      final noteTypes = await _core.getNotetypeNames();
+      final fields = <String>{};
+      for (final noteType in noteTypes.entries) {
+        final type = await _core.getNotetype(noteType.id);
+        fields.addAll(type.fields.map((field) => field.name));
+      }
+      return fields.toList(growable: false);
+    }
     final storage = _storage;
     final notetypes = await storage.getNotetypesByIds(
       await storage.getAllNotetypeIds(),
@@ -675,8 +903,25 @@ final class CollectionCardBrowserController
       sortType: sortType,
       configKeys: _sortKeysFor(_mode),
     );
-    for (final write in plan.collectionConfigWrites) {
-      await _storage.writeCollectionConfig(write.key, write.value);
+    if (collections.coreOwnsCollection) {
+      final prefix = _mode.name;
+      for (final write in plan.collectionConfigWrites) {
+        if (write.key == _sortKeysFor(_mode).columnKey) {
+          await _preferences.setString(
+            '$_coreSortColumnPrefix$prefix',
+            write.value as String,
+          );
+        } else if (write.key == _sortKeysFor(_mode).reverseKey) {
+          await _preferences.setBool(
+            '$_coreSortReversePrefix$prefix',
+            write.value as bool,
+          );
+        }
+      }
+    } else {
+      for (final write in plan.collectionConfigWrites) {
+        await _storage.writeCollectionConfig(write.key, write.value);
+      }
     }
     await _preferences.setBool(_noSortingKey, plan.cardBrowserNoSorting);
     _sortType = sortType;
@@ -692,6 +937,7 @@ final class CollectionCardBrowserController
   Future<CardBrowserSnapshot> _searchRequest(
     BrowserSearchRequest request,
   ) async {
+    if (collections.coreOwnsCollection) return _searchCoreRequest(request);
     final mode = _mode;
     final sortType = _sortType;
     final storage = _storage;
@@ -844,6 +1090,115 @@ final class CollectionCardBrowserController
     if (_mode == mode && _sortType == sortType) _lastSnapshot = snapshot;
     return snapshot;
   }
+
+  Future<CardBrowserSnapshot> _searchCoreRequest(
+    BrowserSearchRequest request,
+  ) async {
+    final configuredColumns = BrowserColumnCollection.load(
+      preferenceValue: await _preferences.getString(_columnsKeyFor(_mode)),
+      defaultColumnKeys: _defaultColumnsFor(_mode),
+    );
+    final columns = configuredColumns.columns;
+    await _core.setActiveBrowserColumns(
+      columns.map((column) => column.key).toList(growable: false),
+    );
+    final searchTerms = <String>[];
+    if (request.query.isNotEmpty) searchTerms.add('(${request.query})');
+    void addOrGroup(List<String> terms) {
+      if (terms.length == 1) {
+        searchTerms.add(terms.single);
+      } else if (terms.length > 1) {
+        searchTerms.add('(${terms.join(' OR ')})');
+      }
+    }
+
+    addOrGroup([
+      for (final deck in request.filters.decks)
+        'deck:"${deck.name.replaceAll('"', r'\\"')}"',
+    ]);
+    addOrGroup([
+      for (final tag in request.filters.tags)
+        'tag:"${tag.replaceAll('"', r'\\"')}"',
+    ]);
+    addOrGroup([
+      for (final noteType in request.filters.noteTypes)
+        'note:"${noteType.name.replaceAll('"', r'\\"')}"',
+    ]);
+    addOrGroup([for (final flag in request.filters.flags) 'flag:$flag']);
+    const cardStateSearchTerms = {
+      0: 'is:new',
+      1: 'is:learn',
+      2: 'is:review',
+      3: 'is:buried',
+      4: 'is:suspended',
+    };
+    final cardStateTerms = request.filters.cardStateCodes
+        .map((code) => cardStateSearchTerms[code])
+        .whereType<String>()
+        .toList(growable: false);
+    if (cardStateTerms.isNotEmpty) {
+      addOrGroup(cardStateTerms);
+    }
+    final searchQuery = searchTerms.where((term) => term.isNotEmpty).join(' ');
+    final sortOrder = switch (_sortType) {
+      BrowserSortNoOrdering() => search_proto.SortOrder(none: generic.Empty()),
+      BrowserSortCollectionOrdering(:final key, :final reverse) =>
+        search_proto.SortOrder(
+          builtin: search_proto.SortOrder_Builtin(
+            column: key,
+            reverse: reverse,
+          ),
+        ),
+    };
+    final ids = _mode == BrowserColumnMode.cards
+        ? (await _core.searchCards(searchQuery, order: sortOrder)).ids
+        : (await _core.searchNotes(searchQuery, order: sortOrder)).ids;
+    final rows = <CardBrowserRow>[];
+    for (final id in ids) {
+      final browserRow = await _core.browserRowForId(id);
+      rows.add(
+        CardBrowserRow(
+          id: BrowserRowId.bigInt(BigInt.parse(id.toString())),
+          cells: {
+            for (
+              var index = 0;
+              index < columns.length && index < browserRow.cells.length;
+              index++
+            )
+              columns[index].key: browserRow.cells[index].text,
+          },
+          fontName: browserRow.fontName,
+          fontSize: browserRow.fontSize,
+          color: _coreBrowserColor(browserRow.color.value),
+        ),
+      );
+    }
+    final snapshot = CardBrowserSnapshot(
+      columns: [
+        for (final column in columns)
+          CardBrowserColumn(type: column, label: _columnLabel(column, _mode)),
+      ],
+      rows: rows,
+      sortType: _sortType,
+      mode: _mode,
+    );
+    _lastSnapshot = snapshot;
+    return snapshot;
+  }
+
+  CardBrowserRowColor _coreBrowserColor(int color) => switch (color) {
+    1 => CardBrowserRowColor.marked,
+    2 => CardBrowserRowColor.suspended,
+    3 => CardBrowserRowColor.flagRed,
+    4 => CardBrowserRowColor.flagOrange,
+    5 => CardBrowserRowColor.flagGreen,
+    6 => CardBrowserRowColor.flagBlue,
+    7 => CardBrowserRowColor.flagPink,
+    8 => CardBrowserRowColor.flagTurquoise,
+    9 => CardBrowserRowColor.flagPurple,
+    10 => CardBrowserRowColor.buried,
+    _ => CardBrowserRowColor.defaultColor,
+  };
 
   String _rowErrorMessage(BrowserRowError error) => switch (error) {
     BrowserRowError.databaseCheckRequired => _l10n.browserDatabaseCheckRequired,
@@ -1021,9 +1376,20 @@ final class CollectionCardBrowserController
   }
 
   @override
+  bool get canPreview => !collections.coreOwnsCollection;
+
+  @override
+  bool get canPerformBulkActions => !collections.coreOwnsCollection;
+
+  @override
   Future<CardBrowserPreviewSession> loadPreview({
     required List<BrowserRowId> selectedRows,
   }) {
+    if (!canPreview) {
+      return Future.error(
+        UnsupportedError('Card Browser preview is unavailable for Core.'),
+      );
+    }
     final snapshot = _lastSnapshot;
     if (snapshot == null) {
       return Future.error(StateError('Card Browser results are unavailable.'));
@@ -1296,6 +1662,12 @@ final class CollectionCardBrowserController
         values: note.fields,
         tags: note.tags,
         availableTags: availableTags.vals,
+        notetypeId: note.notetypeId,
+        noteTypes: _sortedCoreNoteTypes(
+          (await _core.getNotetypeNames()).entries.map(
+            (type) => NewNoteEditorNoteType(id: type.id, name: type.name),
+          ),
+        ),
       );
     }
     final storage = _storage;
@@ -1315,6 +1687,109 @@ final class CollectionCardBrowserController
       tags: note.tags,
       availableTags: storage.tags.allTags().map((tag) => tag.name).toList(),
     );
+  }
+
+  @override
+  Future<NoteEditorContent> changeExistingNoteType({
+    required Int64 noteId,
+    required Int64 newNotetypeId,
+    required List<String> fields,
+    required List<String> tags,
+  }) async {
+    if (!collections.coreOwnsCollection) {
+      throw UnsupportedError(
+        'Note type conversion requires the active Anki Core collection.',
+      );
+    }
+    await saveNote(noteId, fields, tags);
+    final note = await _core.getNote(noteId);
+    if (note.notetypeId == newNotetypeId) return loadNote(noteId);
+    final info = await _core.getChangeNotetypeInfo(
+      oldNotetypeId: note.notetypeId,
+      newNotetypeId: newNotetypeId,
+    );
+    final request = info.input
+      ..oldNotetypeId = note.notetypeId
+      ..newNotetypeId = newNotetypeId;
+    request.noteIds.add(noteId);
+    await _core.changeNotetype(request);
+    _coreCanUndoNoteUpdate = false;
+    return loadNote(noteId);
+  }
+
+  @override
+  bool get canChangeExistingNoteType => collections.coreOwnsCollection;
+
+  @override
+  bool get canManageNoteTypes => collections.coreOwnsCollection;
+
+  @override
+  Future<List<NewNoteEditorNoteType>> loadNoteTypes() async {
+    if (collections.coreOwnsCollection) {
+      return _sortedCoreNoteTypes(
+        (await _core.getNotetypeNames()).entries.map(
+          (type) => NewNoteEditorNoteType(id: type.id, name: type.name),
+        ),
+      );
+    }
+    final storage = _storage;
+    return _sortedNewNoteTypes(
+          await storage.getNotetypesByIds(await storage.getAllNotetypeIds()),
+        )
+        .map((type) => NewNoteEditorNoteType(id: type.id, name: type.name))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<void> addStockNoteType({required bool cloze}) async {
+    if (!collections.coreOwnsCollection) {
+      throw UnsupportedError(
+        'Stock note types require the active Anki Core collection.',
+      );
+    }
+    await _core.addStockNotetype(
+      cloze
+          ? notetypes_proto.StockNotetype_Kind.KIND_CLOZE
+          : notetypes_proto.StockNotetype_Kind.KIND_BASIC,
+    );
+    _coreCanUndoNoteUpdate = false;
+  }
+
+  @override
+  Future<void> addImageOcclusionNoteType() async {
+    if (!collections.coreOwnsCollection) {
+      throw UnsupportedError(
+        'Image Occlusion note types require the active Anki Core collection.',
+      );
+    }
+    await _core.addImageOcclusionNotetype();
+    _coreCanUndoNoteUpdate = false;
+  }
+
+  @override
+  Future<void> removeNoteType(Int64 notetypeId) async {
+    if (!collections.coreOwnsCollection) {
+      throw UnsupportedError(
+        'Note type removal requires the active Anki Core collection.',
+      );
+    }
+    await _core.removeNotetype(notetypeId);
+    _coreCanUndoNoteUpdate = false;
+  }
+
+  @override
+  Future<void> restoreNoteType(Int64 notetypeId) async {
+    if (!collections.coreOwnsCollection) {
+      throw UnsupportedError(
+        'Note type restore requires the active Anki Core collection.',
+      );
+    }
+    await _core.restoreNotetypeToStock(
+      notetypes_proto.RestoreNotetypeToStockRequest(
+        notetypeId: notetypes_proto.NotetypeId(ntid: notetypeId),
+      ),
+    );
+    _coreCanUndoNoteUpdate = false;
   }
 
   @override
@@ -1495,6 +1970,7 @@ final class CollectionCardBrowserController
         ..aFormat = editedTemplate.answer;
     }
     await _core.updateNotetype(notetype);
+    _coreCanUndoNoteUpdate = false;
   }
 
   @override
@@ -1788,9 +2264,32 @@ final class CollectionCardBrowserController
       note.tags
         ..clear()
         ..addAll(tags);
+      if (await _isImageOcclusionNotetype(draft.notetypeId)) {
+        final defaults = await _core.defaultsForAdding();
+        if (draft.deckId != defaults.deckId) {
+          throw UnsupportedError(
+            'Core Image Occlusion note creation currently supports only the default deck.',
+          );
+        }
+        final ioFields = await _core.getImageOcclusionFields(draft.notetypeId);
+        String field(int index) => index < fields.length ? fields[index] : '';
+        final changes = await _core.addImageOcclusionNote(
+          image_io.AddImageOcclusionNoteRequest(
+            imagePath: field(ioFields.fields.image),
+            occlusions: field(ioFields.fields.occlusions),
+            header: field(ioFields.fields.header),
+            backExtra: field(ioFields.fields.backExtra),
+            tags: tags,
+            notetypeId: draft.notetypeId,
+          ),
+        );
+        _coreCanUndoNoteUpdate = false;
+        return changes.card ? 1 : 0;
+      }
       final response = await _core.addNote(
         notes_proto.AddNoteRequest(note: note, deckId: draft.deckId),
       );
+      _coreCanUndoNoteUpdate = false;
       return response.changes.count;
     }
     final storage = _storage;
@@ -1822,6 +2321,14 @@ final class CollectionCardBrowserController
 
   Int64? _legacyDeckNotetypeId(List<int> other) {
     return legacyDeckNotetypeIdFromJsonBytes(other);
+  }
+
+  Future<bool> _isImageOcclusionNotetype(Int64 notetypeId) async {
+    final notetype = await _core.getNotetype(notetypeId);
+    return notetype.config.originalStockKind ==
+        notetypes_proto
+            .StockNotetype_OriginalStockKind
+            .ORIGINAL_STOCK_KIND_IMAGE_OCCLUSION;
   }
 
   Future<Int64?> _loadRememberedBrowserDeck(
@@ -1857,14 +2364,40 @@ final class CollectionCardBrowserController
   ) async {
     if (collections.coreOwnsCollection) {
       final note = await _core.getNote(noteId);
+      if (await _isImageOcclusionNotetype(note.notetypeId)) {
+        final ioFields = await _core.getImageOcclusionFields(note.notetypeId);
+        String field(int index) => index < fields.length ? fields[index] : '';
+        final imageIndex = ioFields.fields.image;
+        if (imageIndex >= note.fields.length ||
+            imageIndex >= fields.length ||
+            fields[imageIndex] != note.fields[imageIndex]) {
+          throw UnsupportedError(
+            'Image Occlusion images cannot be changed in this editor yet.',
+          );
+        }
+        await _core.updateImageOcclusionNote(
+          image_io.UpdateImageOcclusionNoteRequest(
+            noteId: noteId,
+            occlusions: field(ioFields.fields.occlusions),
+            header: field(ioFields.fields.header),
+            backExtra: field(ioFields.fields.backExtra),
+            tags: tags,
+          ),
+        );
+        _coreCanUndoNoteUpdate = true;
+        return;
+      }
       if (listEquals(note.fields, fields) && listEquals(note.tags, tags)) {
+        final pendingUpdate = _core.hasPendingNoteUpdate(noteId);
         await _core.finishPendingNoteUpdate(noteId);
+        if (pendingUpdate) _coreCanUndoNoteUpdate = true;
         return;
       }
       note
         ..fields.replaceRange(0, note.fields.length, fields)
         ..tags.replaceRange(0, note.tags.length, tags);
       await _core.updateNote(note);
+      _coreCanUndoNoteUpdate = true;
       return;
     }
     final storage = _storage;
@@ -1889,7 +2422,9 @@ final class CollectionCardBrowserController
   }
 
   @override
-  bool get canUndoNoteUpdate => _storage.existingNoteUpdateUndoStatus.canUndo;
+  bool get canUndoNoteUpdate => collections.coreOwnsCollection
+      ? _coreCanUndoNoteUpdate
+      : _storage.existingNoteUpdateUndoStatus.canUndo;
 
   @override
   bool get noteUpdateUndoPending => _noteUpdateUndoPending;
@@ -1899,7 +2434,12 @@ final class CollectionCardBrowserController
     if (_noteUpdateUndoPending) return;
     _noteUpdateUndoPending = true;
     try {
-      await _storage.undoLastExistingNoteUpdate();
+      if (collections.coreOwnsCollection) {
+        await _core.undoCollection();
+        _coreCanUndoNoteUpdate = false;
+      } else {
+        await _storage.undoLastExistingNoteUpdate();
+      }
     } finally {
       _noteUpdateUndoPending = false;
     }

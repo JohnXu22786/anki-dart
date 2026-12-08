@@ -12,6 +12,7 @@ import 'package:anki_backend_protocol/anki/collection.pb.dart' as collection;
 import 'package:anki_backend_protocol/anki/cards.pb.dart' as cards;
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as decks;
 import 'package:anki_backend_protocol/anki/generic.pb.dart' as generic;
+import 'package:anki_backend_protocol/anki/search.pb.dart' as search;
 import 'package:fixnum/fixnum.dart';
 import 'package:protobuf/protobuf.dart' show GeneratedMessage;
 
@@ -34,8 +35,10 @@ final class CoreCollectionServices {
   static const backendNotetypesServiceId = 23;
   static const backendImageOcclusionServiceId = 37;
   static const backendDecksServiceId = 7;
+  static const backendCollectionServiceId = 3;
   static const backendTagsServiceId = 45;
   static const backendCardsServiceId = 5;
+  static const backendSearchServiceId = 29;
   final Map<Int64, Uint8List> _pendingAfterUpdates = {};
 
   Future<TResponse> _call<TResponse>(
@@ -101,6 +104,49 @@ final class CoreCollectionServices {
     13,
     decks.GetDeckNamesRequest(skipEmptyDefault: false, includeFiltered: false),
     decks.DeckNames.fromBuffer,
+  );
+
+  Future<search.SearchResponse> searchCards(
+    String query, {
+    search.SortOrder? order,
+  }) => _call(
+    backendSearchServiceId,
+    1,
+    search.SearchRequest(search: query, order: order),
+    search.SearchResponse.fromBuffer,
+  );
+
+  Future<search.SearchResponse> searchNotes(
+    String query, {
+    search.SortOrder? order,
+  }) => _call(
+    backendSearchServiceId,
+    2,
+    search.SearchRequest(search: query, order: order),
+    search.SearchResponse.fromBuffer,
+  );
+
+  Future<search.BrowserRow> browserRowForId(Int64 id) => _call(
+    backendSearchServiceId,
+    7,
+    generic.Int64(val: id),
+    search.BrowserRow.fromBuffer,
+  );
+
+  Future<void> setActiveBrowserColumns(List<String> columns) async {
+    await _call(
+      backendSearchServiceId,
+      8,
+      generic.StringList(vals: columns),
+      generic.Empty.fromBuffer,
+    );
+  }
+
+  Future<collection.OpChangesAfterUndo> undoCollection() => _call(
+    backendCollectionServiceId,
+    1,
+    generic.Empty(),
+    collection.OpChangesAfterUndo.fromBuffer,
   );
 
   Future<generic.StringList> getAllTags() => _call(
@@ -176,6 +222,23 @@ final class CoreCollectionServices {
         collection.OpChangesWithId.fromBuffer,
       );
 
+  Future<collection.OpChangesWithId> addStockNotetype(
+    notetypes.StockNotetype_Kind kind,
+  ) async {
+    final stock = await _call(
+      backendNotetypesServiceId,
+      5,
+      notetypes.StockNotetype(kind: kind),
+      generic.Json.fromBuffer,
+    );
+    return _call(
+      backendNotetypesServiceId,
+      2,
+      generic.Json(json: stock.json),
+      collection.OpChangesWithId.fromBuffer,
+    );
+  }
+
   Future<collection.OpChanges> updateNotetype(notetypes.Notetype type) => _call(
     backendNotetypesServiceId,
     1,
@@ -236,6 +299,15 @@ final class CoreCollectionServices {
     4,
     request,
     collection.OpChanges.fromBuffer,
+  );
+
+  Future<io.GetImageOcclusionFieldsResponse> getImageOcclusionFields(
+    Int64 notetypeId,
+  ) => _call(
+    backendImageOcclusionServiceId,
+    2,
+    io.GetImageOcclusionFieldsRequest(notetypeId: notetypeId),
+    io.GetImageOcclusionFieldsResponse.fromBuffer,
   );
 
   Future<collection.OpChanges> updateImageOcclusionNote(

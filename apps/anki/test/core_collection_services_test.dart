@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:anki_app/core_collection_services.dart';
@@ -128,6 +129,54 @@ void main() {
       );
       expect(request.oldNotetypeId, Int64(12));
       expect(request.newNotetypeId, Int64(9007199254740993));
+    },
+  );
+
+  test(
+    'stock note-type management uses Core get, add, remove, and restore RPCs',
+    () async {
+      final calls = <(int, int, Uint8List)>[];
+      final service = CoreCollectionServices((
+        serviceId,
+        methodId,
+        request,
+      ) async {
+        calls.add((serviceId, methodId, request));
+        return switch (methodId) {
+          5 => generic.Json(
+            json: utf8.encode('{"name":"Basic"}'),
+          ).writeToBuffer(),
+          2 => collection.OpChangesWithId(id: Int64(91)).writeToBuffer(),
+          11 || 17 => collection.OpChanges().writeToBuffer(),
+          _ => throw StateError('Unexpected notetype method $methodId'),
+        };
+      });
+
+      final added = await service.addStockNotetype(
+        notetypes.StockNotetype_Kind.KIND_BASIC,
+      );
+      await service.removeNotetype(Int64(91));
+      await service.restoreNotetypeToStock(
+        notetypes.RestoreNotetypeToStockRequest(
+          notetypeId: notetypes.NotetypeId(ntid: Int64(91)),
+        ),
+      );
+
+      expect(added.id, Int64(91));
+      expect(calls.map((call) => (call.$1, call.$2)), [
+        (CoreCollectionServices.backendNotetypesServiceId, 5),
+        (CoreCollectionServices.backendNotetypesServiceId, 2),
+        (CoreCollectionServices.backendNotetypesServiceId, 11),
+        (CoreCollectionServices.backendNotetypesServiceId, 17),
+      ]);
+      expect(
+        notetypes.StockNotetype.fromBuffer(calls.first.$3).kind,
+        notetypes.StockNotetype_Kind.KIND_BASIC,
+      );
+      expect(
+        utf8.decode(generic.Json.fromBuffer(calls[1].$3).json),
+        '{"name":"Basic"}',
+      );
     },
   );
 

@@ -97,6 +97,7 @@ jobs:
       - uses: arduino/setup-protoc@v3
         with:
           version: 29.3
+          repo-token: ${{ github.token }}
       - name: Validate pinned Core bridge source hashes
         run: sha256sum --check apps/anki/rust/anki_core_bridge/SOURCE.sha256
       - name: Resolve Flutter app dependencies
@@ -146,6 +147,7 @@ jobs:
       - uses: arduino/setup-protoc@v3
         with:
           version: 29.3
+          repo-token: ${{ github.token }}
       - name: Build Android APK
         working-directory: apps/anki
         run: flutter build apk --debug
@@ -175,6 +177,7 @@ jobs:
       - uses: arduino/setup-protoc@v3
         with:
           version: 29.3
+          repo-token: ${{ github.token }}
       - name: Validate pinned Core bridge source hashes
         run: sha256sum --check apps/anki/rust/anki_core_bridge/SOURCE.sha256
       - name: Install Linux desktop dependencies
@@ -201,6 +204,7 @@ jobs:
       - uses: arduino/setup-protoc@v3
         with:
           version: 29.3
+          repo-token: ${{ github.token }}
       - name: Build Windows desktop
         working-directory: apps/anki
         run: flutter build windows --debug
@@ -228,6 +232,7 @@ jobs:
       - uses: arduino/setup-protoc@v3
         with:
           version: 29.3
+          repo-token: ${{ github.token }}
       - name: Build macOS desktop
         working-directory: apps/anki
         run: flutter build macos --debug
@@ -253,6 +258,7 @@ jobs:
       - uses: arduino/setup-protoc@v3
         with:
           version: 29.3
+          repo-token: ${{ github.token }}
       - name: Build iOS without code signing
         working-directory: apps/anki
         run: flutter build ios --no-codesign

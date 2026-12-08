@@ -4,14 +4,15 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val ankiCoreBridgeJniLibs =
+    layout.buildDirectory.dir("generated/ankiCoreBridge/jniLibs").get().asFile
+
 android {
     namespace = "net.anki.anki_app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
-    sourceSets.getByName("main").jniLibs.srcDir(
-        layout.buildDirectory.dir("generated/ankiCoreBridge/jniLibs"),
-    )
+    sourceSets.getByName("main").jniLibs.srcDir(ankiCoreBridgeJniLibs)
 
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
@@ -46,14 +47,13 @@ android {
 
 val buildAnkiCoreBridge by tasks.registering(Exec::class) {
     val appDirectory = rootProject.projectDir.parentFile
-    val outputDirectory = layout.buildDirectory.dir("generated/ankiCoreBridge/jniLibs")
     workingDir(appDirectory)
     commandLine(
         "cargo", "ndk",
         "-t", "arm64-v8a",
         "-t", "armeabi-v7a",
         "-t", "x86_64",
-        "-o", outputDirectory.get().asFile.absolutePath,
+        "-o", ankiCoreBridgeJniLibs.absolutePath,
         "build", "--locked", "--release",
         "--manifest-path", "rust/anki_core_bridge/Cargo.toml",
     )
@@ -63,7 +63,7 @@ val buildAnkiCoreBridge by tasks.registering(Exec::class) {
         file("${appDirectory}/rust/anki_core_bridge/Cargo.lock"),
         file("${appDirectory}/rust/anki_core_bridge/anki_descriptors.bin"),
     )
-    outputs.dir(outputDirectory)
+    outputs.dir(ankiCoreBridgeJniLibs)
 }
 
 tasks.named("preBuild").configure {

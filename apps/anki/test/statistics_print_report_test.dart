@@ -4,6 +4,7 @@
  */
 
 import 'package:anki_app/statistics_print_report.dart';
+import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_backend_protocol/anki/stats.pb.dart'
     show
         GraphPreferences,
@@ -21,6 +22,7 @@ void main() {
   test('prints Core graph data and escapes report text as HTML', () {
     final html = statisticsPrintReportHtml(
       title: '<script>alert(1)</script>',
+      strings: AppLocalizationsEn(),
       report: GraphsResponse(
         added: GraphsResponse_Added(added: {0: 4}),
         cardCounts: GraphsResponse_CardCounts(
@@ -52,9 +54,9 @@ void main() {
     expect(html, contains('Cards added'));
     expect(html, contains('Future due'));
     expect(html, contains('width:100%'));
-    expect(html, contains('Day offset 0'));
+    expect(html, contains('Today</td>'));
     expect(html, contains('Separate inactive cards'));
-    expect(html, contains('Review days'));
+    expect(html, contains('Range'));
     expect(html, contains('91'));
     expect(html, contains('deck:&quot;A &lt;b&gt;&quot;'));
     expect(html, isNot(contains('<b>')));

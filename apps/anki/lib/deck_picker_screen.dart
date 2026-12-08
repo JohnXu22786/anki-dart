@@ -668,6 +668,7 @@ final class DeckPickerScreen extends StatefulWidget {
     this.shortcutHost,
     this.onClose,
     this.onBrowseCards,
+    this.onStatisticsSearch,
     this.onScheduleReminders,
     this.onOpenPreferences,
     this.onReviewerRouteChanged,
@@ -686,6 +687,7 @@ final class DeckPickerScreen extends StatefulWidget {
   final DeckShortcutHost? shortcutHost;
   final VoidCallback? onClose;
   final ValueChanged<Int64>? onBrowseCards;
+  final ValueChanged<String>? onStatisticsSearch;
   final ValueChanged<BigInt>? onScheduleReminders;
   final VoidCallback? onOpenPreferences;
   final ValueChanged<bool>? onReviewerRouteChanged;
@@ -2010,6 +2012,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
             ? (widget.repository as StatisticsMediaProvider)
                   .saveGraphPreferences
             : null,
+        onSearch: widget.onStatisticsSearch,
       ),
     ),
   );

@@ -6036,6 +6036,130 @@ abstract class AppLocalizations {
   /// **'Could not open the Android print dialog.'**
   String get statisticsPrintFailed;
 
+  /// No description provided for @statisticsGraphCardCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Card counts'**
+  String get statisticsGraphCardCounts;
+
+  /// No description provided for @statisticsPrintItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Item'**
+  String get statisticsPrintItem;
+
+  /// No description provided for @statisticsPrintValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get statisticsPrintValue;
+
+  /// No description provided for @statisticsPrintAnswers.
+  ///
+  /// In en, this message translates to:
+  /// **'Answers'**
+  String get statisticsPrintAnswers;
+
+  /// No description provided for @statisticsPrintAnswerTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer time (ms)'**
+  String get statisticsPrintAnswerTime;
+
+  /// No description provided for @statisticsPrintMatureCorrect.
+  ///
+  /// In en, this message translates to:
+  /// **'Mature correct'**
+  String get statisticsPrintMatureCorrect;
+
+  /// No description provided for @statisticsPrintMatureReviewed.
+  ///
+  /// In en, this message translates to:
+  /// **'Mature reviewed'**
+  String get statisticsPrintMatureReviewed;
+
+  /// No description provided for @statisticsPrintEarlyReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Early review'**
+  String get statisticsPrintEarlyReview;
+
+  /// No description provided for @statisticsPrintSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary'**
+  String get statisticsPrintSummary;
+
+  /// No description provided for @statisticsPrintAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Average'**
+  String get statisticsPrintAverage;
+
+  /// No description provided for @statisticsPrintSumByCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Sum by card'**
+  String get statisticsPrintSumByCard;
+
+  /// No description provided for @statisticsPrintSumByNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Sum by note'**
+  String get statisticsPrintSumByNote;
+
+  /// No description provided for @statisticsPrintGraphOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Graph options'**
+  String get statisticsPrintGraphOptions;
+
+  /// No description provided for @statisticsPrintFsrs.
+  ///
+  /// In en, this message translates to:
+  /// **'FSRS enabled'**
+  String get statisticsPrintFsrs;
+
+  /// No description provided for @statisticsPrintRolloverHour.
+  ///
+  /// In en, this message translates to:
+  /// **'Rollover hour'**
+  String get statisticsPrintRolloverHour;
+
+  /// No description provided for @statisticsPrintHour.
+  ///
+  /// In en, this message translates to:
+  /// **'Hour {hour}'**
+  String statisticsPrintHour(int hour);
+
+  /// No description provided for @statisticsPrintButton.
+  ///
+  /// In en, this message translates to:
+  /// **'{period} {cardType} button {number}'**
+  String statisticsPrintButton(Object period, Object cardType, int number);
+
+  /// No description provided for @statisticsPrintRetention.
+  ///
+  /// In en, this message translates to:
+  /// **'{period} {cardType} {result}'**
+  String statisticsPrintRetention(
+    Object period,
+    Object cardType,
+    Object result,
+  );
+
+  /// No description provided for @statisticsPrintYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get statisticsPrintYes;
+
+  /// No description provided for @statisticsPrintNo.
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get statisticsPrintNo;
+
   /// No description provided for @emptyCardsTitle.
   ///
   /// In en, this message translates to:

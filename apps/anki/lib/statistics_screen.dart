@@ -31,6 +31,7 @@ final class StatisticsScreen extends StatefulWidget {
     this.loadGraphPreferences,
     this.saveGraphPreferences,
     this.printHost,
+    this.onSearch,
     super.key,
   });
 
@@ -40,6 +41,7 @@ final class StatisticsScreen extends StatefulWidget {
   final Future<void> Function(GraphPreferences preferences)?
   saveGraphPreferences;
   final StatisticsPrintHost? printHost;
+  final ValueChanged<String>? onSearch;
 
   @override
   State<StatisticsScreen> createState() => _StatisticsScreenState();
@@ -139,6 +141,16 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
     });
   }
 
+  void _searchCardCount(StatisticsCardCountSearch type) {
+    final callback = widget.onSearch;
+    if (callback == null) return;
+    final query = statisticsCardCountSearch(
+      type,
+      separateInactive: _currentPreferences.cardCountsSeparateInactive,
+    );
+    callback([_reportSearch, query].where((part) => part.isNotEmpty).join(' '));
+  }
+
   Future<void> _printReport(AppLocalizations strings) async {
     final host = widget.printHost;
     final reportFuture = _report;
@@ -156,6 +168,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
         jobName: 'Anki-stats-$time',
         html: statisticsPrintReportHtml(
           title: strings.statistics,
+          strings: strings,
           report: response,
           preferences: preferences,
           search: search,
@@ -401,18 +414,47 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                     ListTile(
                       title: Text(strings.statisticsNewCards),
                       trailing: Text('${cards.newCards}'),
+                      onTap: widget.onSearch == null
+                          ? null
+                          : () => _searchCardCount(
+                              StatisticsCardCountSearch.newCards,
+                            ),
                     ),
                     ListTile(
                       title: Text(strings.statisticsLearningCards),
-                      trailing: Text('${cards.learn + cards.relearn}'),
+                      trailing: Text('${cards.learn}'),
+                      onTap: widget.onSearch == null
+                          ? null
+                          : () => _searchCardCount(
+                              StatisticsCardCountSearch.learning,
+                            ),
+                    ),
+                    ListTile(
+                      title: Text(strings.statisticsTypeRelearning),
+                      trailing: Text('${cards.relearn}'),
+                      onTap: widget.onSearch == null
+                          ? null
+                          : () => _searchCardCount(
+                              StatisticsCardCountSearch.relearning,
+                            ),
                     ),
                     ListTile(
                       title: Text(strings.statisticsYoungCards),
                       trailing: Text('${cards.young}'),
+                      onTap: widget.onSearch == null
+                          ? null
+                          : () => _searchCardCount(
+                              StatisticsCardCountSearch.young,
+                            ),
                     ),
                     ListTile(
                       title: Text(strings.statisticsMatureCards),
                       trailing: Text('${cards.mature}'),
+                      onTap: widget.onSearch == null
+                          ? null
+                          : () => _searchCardCount(
+                              StatisticsCardCountSearch.mature,
+                            ),
                     ),
                   ],
                 ),
@@ -434,7 +476,13 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                     ),
                   ),
               ],
-              ..._graphWidgets(strings, report, preferences),
+              ..._graphWidgets(
+                strings,
+                report,
+                preferences,
+                onSearch: widget.onSearch,
+                searchPrefix: _reportSearch,
+              ),
             ],
           );
         },
@@ -530,16 +578,39 @@ List<DeckPickerDeck> _flattenDecks(List<DeckPickerDeck> roots) {
 List<Widget> _graphWidgets(
   AppLocalizations strings,
   GraphsResponse report,
-  GraphPreferences preferences,
-) {
+  GraphPreferences preferences, {
+  ValueChanged<String>? onSearch,
+  String searchPrefix = '',
+}) {
   List<MapEntry<String, num>> bars(Map<int, int> data) {
     final entries = data.entries.toList()
       ..sort((left, right) => left.key.compareTo(right.key));
     return [for (final entry in entries) MapEntry('${entry.key}', entry.value)];
   }
 
-  StatisticsBarChart chart(String title, List<MapEntry<String, num>> data) =>
-      StatisticsBarChart(title: title, values: data);
+  StatisticsBarChart chart(
+    String title,
+    List<MapEntry<String, num>> data, {
+    StatisticsSearchGraph? searchGraph,
+  }) => StatisticsBarChart(
+    title: title,
+    values: data,
+    searchGraph: searchGraph,
+    fsrs: report.fsrs,
+    onSearch: (query) => onSearch?.call(
+      [searchPrefix, query].where((part) => part.isNotEmpty).join(' '),
+    ),
+  );
+
+  void searchCount(StatisticsCardCountSearch type) {
+    final query = statisticsCardCountSearch(
+      type,
+      separateInactive: preferences.cardCountsSeparateInactive,
+    );
+    onSearch?.call(
+      [searchPrefix, query].where((part) => part.isNotEmpty).join(' '),
+    );
+  }
 
   final widgets = <Widget>[
     StatisticsReviewCalendar(
@@ -564,13 +635,30 @@ List<Widget> _graphWidgets(
         strings.statisticsSaturday,
       ],
     ),
-    chart(strings.statisticsAddedGraph, bars(report.added.added)),
-    chart(strings.statisticsIntervalsGraph, bars(report.intervals.intervals)),
-    chart(strings.statisticsEaseGraph, bars(report.eases.eases)),
-    chart(strings.statisticsDifficultyGraph, bars(report.difficulty.eases)),
+    chart(
+      strings.statisticsAddedGraph,
+      bars(report.added.added),
+      searchGraph: StatisticsSearchGraph.added,
+    ),
+    chart(
+      strings.statisticsIntervalsGraph,
+      bars(report.intervals.intervals),
+      searchGraph: StatisticsSearchGraph.interval,
+    ),
+    chart(
+      strings.statisticsEaseGraph,
+      bars(report.eases.eases),
+      searchGraph: StatisticsSearchGraph.ease,
+    ),
+    chart(
+      strings.statisticsDifficultyGraph,
+      bars(report.difficulty.eases),
+      searchGraph: StatisticsSearchGraph.difficulty,
+    ),
     chart(
       strings.statisticsRetrievabilityGraph,
       bars(report.retrievability.retrievability),
+      searchGraph: StatisticsSearchGraph.retrievability,
     ),
     chart(
       strings.statisticsFutureDueGraph,
@@ -583,6 +671,7 @@ List<Widget> _graphWidgets(
                 ),
               ),
       ),
+      searchGraph: StatisticsSearchGraph.futureDue,
     ),
     chart(strings.statisticsStabilityGraph, bars(report.stability.intervals)),
   ];
@@ -706,10 +795,16 @@ List<Widget> _graphWidgets(
           ListTile(
             title: Text(strings.statisticsGraphBuried),
             trailing: Text('${inactive.buried}'),
+            onTap: onSearch == null
+                ? null
+                : () => searchCount(StatisticsCardCountSearch.buried),
           ),
           ListTile(
             title: Text(strings.statisticsGraphSuspended),
             trailing: Text('${inactive.suspended}'),
+            onTap: onSearch == null
+                ? null
+                : () => searchCount(StatisticsCardCountSearch.suspended),
           ),
           ListTile(
             title: Text(strings.statisticsGraphDailyLoad),

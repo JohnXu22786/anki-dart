@@ -231,6 +231,23 @@ void main() {
     ]);
   });
 
+  testWidgets('card count summaries open a matching Card Browser search', (
+    tester,
+  ) async {
+    String? search;
+    await tester.pumpWidget(
+      _app(
+        () async => const [],
+        loadReport: (_, _) async => GraphsResponse(),
+        onSearch: (value) => search = value,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('New cards').first);
+    expect(search, '"is:new" AND -("is:buried" OR "is:suspended")');
+  });
+
   testWidgets('forwards selected deck, search, and day range to Core Graphs', (
     tester,
   ) async {
@@ -332,7 +349,9 @@ void main() {
     await tester.pumpWidget(
       _app(
         () async => const [],
-        loadReport: (_, _) async => GraphsResponse(),
+        loadReport: (_, _) async => GraphsResponse(
+          futureDue: GraphsResponse_FutureDue(futureDue: {0: 2}),
+        ),
         printHost: host,
       ),
     );
@@ -344,9 +363,9 @@ void main() {
     expect(host.calls, 1);
     expect(host.jobName, startsWith('Anki-stats-'));
     expect(host.html, contains('<h1>Statistics</h1>'));
-    expect(host.html, contains('All cards'));
+    expect(host.html, contains('All decks'));
     expect(host.html, contains('31'));
-    expect(host.html, contains('Report filters'));
+    expect(host.html, contains('Review report'));
     expect(host.html, contains('Card counts'));
     expect(host.html, contains('Future due'));
     expect(host.html, contains('True retention'));
@@ -390,7 +409,7 @@ void main() {
     expect(host.html, contains('<span class="bar-label">-1</span>'));
     expect(
       host.html,
-      contains('Show future backlog</td><td class="number">true'),
+      contains('Show future review backlog</td><td class="number">Yes'),
     );
   });
 
@@ -428,6 +447,7 @@ Widget _app(
   Future<GraphsResponse> Function(String search, int days)? loadReport,
   Future<GraphPreferences> Function()? loadGraphPreferences,
   StatisticsPrintHost? printHost,
+  ValueChanged<String>? onSearch,
 }) => MaterialApp(
   localizationsDelegates: const [
     AppLocalizations.delegate,
@@ -440,6 +460,7 @@ Widget _app(
     loadReport: loadReport,
     loadGraphPreferences: loadGraphPreferences,
     printHost: printHost,
+    onSearch: onSearch,
   ),
 );
 

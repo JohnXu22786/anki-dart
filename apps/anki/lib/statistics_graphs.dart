@@ -9,6 +9,70 @@ import 'package:flutter/material.dart';
 import 'package:anki_backend_protocol/anki/stats.pb.dart'
     show GraphPreferences_Weekday;
 
+enum StatisticsSearchGraph {
+  added,
+  interval,
+  ease,
+  difficulty,
+  retrievability,
+  futureDue,
+}
+
+enum StatisticsCardCountSearch {
+  newCards,
+  learning,
+  relearning,
+  young,
+  mature,
+  suspended,
+  buried,
+}
+
+/// Query projection from Core's `routes/graphs/card-counts.ts` count rows.
+String statisticsCardCountSearch(
+  StatisticsCardCountSearch type, {
+  required bool separateInactive,
+}) {
+  final extra =
+      separateInactive &&
+          type != StatisticsCardCountSearch.suspended &&
+          type != StatisticsCardCountSearch.buried
+      ? ' AND -("is:buried" OR "is:suspended")'
+      : '';
+  final query = switch (type) {
+    StatisticsCardCountSearch.newCards => '"is:new"',
+    StatisticsCardCountSearch.learning => '(-"is:review" AND "is:learn")',
+    StatisticsCardCountSearch.relearning => '("is:review" AND "is:learn")',
+    StatisticsCardCountSearch.young =>
+      '("is:review" AND -"is:learn") AND "prop:ivl<21"',
+    StatisticsCardCountSearch.mature =>
+      '("is:review" -"is:learn") AND "prop:ivl>=21"',
+    StatisticsCardCountSearch.suspended => '"is:suspended"',
+    StatisticsCardCountSearch.buried => '"is:buried"',
+  };
+  return '$query$extra';
+}
+
+/// Search terms match the pinned Core graph click handlers. Each Flutter bar
+/// represents one exact Core key, so its range starts and ends at that key.
+String statisticsGraphBucketSearch(
+  StatisticsSearchGraph graph,
+  int bucket, {
+  bool fsrs = false,
+}) => switch (graph) {
+  StatisticsSearchGraph.added => '"added:${bucket.abs() + 1}"',
+  StatisticsSearchGraph.interval when !fsrs => '"prop:ivl=$bucket"',
+  StatisticsSearchGraph.interval =>
+    '"prop:s>=${bucket == 0 ? 0 : bucket - 0.5}" '
+        '"prop:s<${bucket + 0.5}"',
+  StatisticsSearchGraph.ease => '"prop:ease=${bucket / 100}"',
+  StatisticsSearchGraph.difficulty =>
+    '"prop:d>=${bucket / 100}" "prop:d<=${bucket / 100}"',
+  StatisticsSearchGraph.retrievability =>
+    '"prop:r>=${bucket / 100}" "prop:r<=${bucket / 100}"',
+  StatisticsSearchGraph.futureDue => '"prop:due=$bucket"',
+};
+
 /// Review activity by calendar day, aligned to Core's stored week-start
 /// preference instead of flattening the calendar into a bar series.
 final class StatisticsReviewCalendar extends StatelessWidget {
@@ -129,11 +193,17 @@ final class StatisticsBarChart extends StatelessWidget {
   const StatisticsBarChart({
     required this.title,
     required this.values,
+    this.searchGraph,
+    this.fsrs = false,
+    this.onSearch,
     super.key,
   });
 
   final String title;
   final List<MapEntry<String, num>> values;
+  final StatisticsSearchGraph? searchGraph;
+  final bool fsrs;
+  final ValueChanged<String>? onSearch;
 
   @override
   Widget build(BuildContext context) {
@@ -160,35 +230,47 @@ final class StatisticsBarChart extends StatelessWidget {
                     Tooltip(
                       message: '${point.key}: ${point.value}',
                       child: Semantics(
+                        button: searchGraph != null && onSearch != null,
                         label: '$title, ${point.key}: ${point.value}',
-                        child: SizedBox(
-                          width: 30,
-                          height: 132,
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              Container(
-                                width: 18,
-                                height: maxValue <= 0
-                                    ? 2
-                                    : math
-                                          .max(2, 94 * point.value / maxValue)
-                                          .toDouble(),
-                                decoration: BoxDecoration(
-                                  color: color,
-                                  borderRadius: const BorderRadius.vertical(
-                                    top: Radius.circular(3),
+                        child: InkWell(
+                          onTap: searchGraph == null || onSearch == null
+                              ? null
+                              : () => onSearch!(
+                                  statisticsGraphBucketSearch(
+                                    searchGraph!,
+                                    int.parse(point.key),
+                                    fsrs: fsrs,
                                   ),
                                 ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                point.key,
-                                maxLines: 1,
-                                overflow: TextOverflow.clip,
-                                style: Theme.of(context).textTheme.labelSmall,
-                              ),
-                            ],
+                          child: SizedBox(
+                            width: 30,
+                            height: 132,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                Container(
+                                  width: 18,
+                                  height: maxValue <= 0
+                                      ? 2
+                                      : math
+                                            .max(2, 94 * point.value / maxValue)
+                                            .toDouble(),
+                                  decoration: BoxDecoration(
+                                    color: color,
+                                    borderRadius: const BorderRadius.vertical(
+                                      top: Radius.circular(3),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  point.key,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.clip,
+                                  style: Theme.of(context).textTheme.labelSmall,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),

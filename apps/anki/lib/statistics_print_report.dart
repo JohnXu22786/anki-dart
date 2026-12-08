@@ -9,10 +9,13 @@ import 'package:anki_backend_protocol/anki/stats.pb.dart'
         GraphsResponse,
         GraphsResponse_ReviewCountsAndTimes_Reviews;
 
+import 'l10n/app_localizations.dart';
+
 /// Builds a self-contained, script-free HTML document for Android's native
 /// PrintManager. All values come directly from the active Core Graphs response.
 String statisticsPrintReportHtml({
   required String title,
+  required AppLocalizations strings,
   required GraphsResponse report,
   required GraphPreferences preferences,
   required String search,
@@ -27,13 +30,154 @@ String statisticsPrintReportHtml({
       .replaceAll('"', '&quot;')
       .replaceAll("'", '&#39;');
 
+  final labels = <String, String>{
+    'Report filters': strings.statisticsReport,
+    'Search': strings.statisticsSearchHint,
+    'All cards': strings.statisticsAllDecks,
+    'Review days': strings.statisticsRangeFilter,
+    'Card counts': strings.statisticsGraphCardCounts,
+    'New cards': strings.statisticsNewCards,
+    'Learning cards': strings.statisticsLearningCards,
+    'Relearning cards': strings.statisticsTypeRelearning,
+    'Young cards': strings.statisticsYoungCards,
+    'Mature cards': strings.statisticsMatureCards,
+    'Suspended cards': strings.statisticsGraphSuspended,
+    'Buried cards': strings.statisticsGraphBuried,
+    'New': strings.statisticsNewCards,
+    'Learning': strings.statisticsTypeLearning,
+    'Relearning': strings.statisticsTypeRelearning,
+    'Young': strings.statisticsTypeYoung,
+    'Mature': strings.statisticsTypeMature,
+    'Suspended': strings.statisticsGraphSuspended,
+    'Buried': strings.statisticsGraphBuried,
+    'Today': strings.statisticsToday,
+    'Answers': strings.statisticsPrintAnswers,
+    'Answer time (ms)': strings.statisticsPrintAnswerTime,
+    'Correct answers': strings.statisticsCorrectToday,
+    'Mature correct': strings.statisticsPrintMatureCorrect,
+    'Mature reviewed': strings.statisticsPrintMatureReviewed,
+    'Review': strings.reviewCards,
+    'Early review': strings.statisticsPrintEarlyReview,
+    'Review calendar': strings.statisticsReviewCalendarGraph,
+    'Cards added': strings.statisticsAddedGraph,
+    'Intervals': strings.statisticsIntervalsGraph,
+    'Answer buttons': strings.statisticsEaseGraph,
+    'Answer ease': strings.statisticsEaseGraph,
+    'Answer ease summary': strings.statisticsPrintSummary,
+    'Average': strings.statisticsPrintAverage,
+    'Difficulty': strings.statisticsDifficultyGraph,
+    'Difficulty summary': strings.statisticsPrintSummary,
+    'Future due': strings.statisticsFutureDueGraph,
+    'Future due summary': strings.statisticsPrintSummary,
+    'Daily load': strings.statisticsGraphDailyLoad,
+    'Has backlog': strings.statisticsGraphBacklog,
+    'Retrievability': strings.statisticsRetrievabilityGraph,
+    'Retrievability summary': strings.statisticsPrintSummary,
+    'Sum by card': strings.statisticsPrintSumByCard,
+    'Sum by note': strings.statisticsPrintSumByNote,
+    'Stability': strings.statisticsStabilityGraph,
+    'True retention': strings.statisticsTrueRetentionGraph,
+    'Graph options': strings.statisticsPrintGraphOptions,
+    'Calendar first weekday': strings.statisticsCalendarFirstDay,
+    'Separate inactive cards': strings.statisticsSeparateInactiveCards,
+    'Show future backlog': strings.statisticsShowFutureBacklog,
+    'FSRS enabled': strings.statisticsPrintFsrs,
+    'Rollover hour': strings.statisticsPrintRolloverHour,
+    'Item': strings.statisticsPrintItem,
+    'Value': strings.statisticsPrintValue,
+  };
+
+  String localize(String value) {
+    final exact = labels[value];
+    if (exact != null) return exact;
+    final day = RegExp(r'^Day offset (-?\d+)$').firstMatch(value);
+    if (day != null) {
+      final offset = int.parse(day.group(1)!);
+      return offset == 0
+          ? strings.statisticsToday
+          : offset < 0
+          ? strings.statisticsDaysAgo(-offset)
+          : strings.statisticsDaysAhead(offset);
+    }
+    final hour = RegExp(r'^Hour (\d+)$').firstMatch(value);
+    if (hour != null) {
+      return strings.statisticsPrintHour(int.parse(hour.group(1)!));
+    }
+    final button = RegExp(
+      r'^(Month|3 months|Year|All time) (Learning|Young|Mature) button (\d+)$',
+    ).firstMatch(value);
+    if (button != null) {
+      final period = switch (button.group(1)) {
+        'Month' => strings.statisticsPeriodMonth,
+        '3 months' => strings.statisticsPeriodThreeMonths,
+        'Year' => strings.statisticsPeriodYear,
+        _ => strings.statisticsPeriodAllTime,
+      };
+      return strings.statisticsPrintButton(
+        period,
+        localize(button.group(2)!),
+        int.parse(button.group(3)!),
+      );
+    }
+    final retention = RegExp(
+      r'^(Today|Yesterday|Week|Month|Year|All time) (young|mature) (passed|failed)$',
+    ).firstMatch(value);
+    if (retention != null) {
+      final period = switch (retention.group(1)) {
+        'Today' => strings.statisticsPeriodToday,
+        'Yesterday' => strings.statisticsPeriodYesterday,
+        'Week' => strings.statisticsPeriodWeek,
+        'Month' => strings.statisticsPeriodMonth,
+        'Year' => strings.statisticsPeriodYear,
+        _ => strings.statisticsPeriodAllTime,
+      };
+      final cardType = retention.group(2) == 'young'
+          ? strings.statisticsTypeYoung
+          : strings.statisticsTypeMature;
+      final result = retention.group(3) == 'passed'
+          ? strings.statisticsRetentionPassed
+          : strings.statisticsRetentionFailed;
+      return strings.statisticsPrintRetention(period, cardType, result);
+    }
+    final total = RegExp(r'^Total (.*); correct (.*)$').firstMatch(value);
+    if (total != null) {
+      return '${strings.statisticsHoursTotal} ${total.group(1)}; '
+          '${strings.statisticsHoursCorrect} ${total.group(2)}';
+    }
+    final weekday = switch (value) {
+      'SUNDAY' => strings.statisticsSunday,
+      'MONDAY' => strings.statisticsMonday,
+      'TUESDAY' => strings.statisticsTuesday,
+      'WEDNESDAY' => strings.statisticsWednesday,
+      'THURSDAY' => strings.statisticsThursday,
+      'FRIDAY' => strings.statisticsFriday,
+      'SATURDAY' => strings.statisticsSaturday,
+      _ => null,
+    };
+    if (weekday != null) return weekday;
+    if (value.startsWith('Reviews · ')) {
+      return '${strings.statisticsReviewCountsGraph} · ${localize(value.substring(10))}';
+    }
+    if (value.startsWith('Review time (ms) · ')) {
+      return '${strings.statisticsReviewTimeGraph} · ${localize(value.substring(19))}';
+    }
+    if (value.startsWith('Study time · ')) {
+      return '${strings.statisticsHoursGraph} · ${localize(value.substring(13))}';
+    }
+    return value;
+  }
+
   String table(String heading, Iterable<(String, Object?)> rows) {
     final safeRows = rows.toList(growable: false);
     if (safeRows.isEmpty) return '';
-    return '<section><h2>${escape(heading)}</h2><table><thead>'
-        '<tr><th>Item</th><th>Value</th></tr></thead><tbody>'
-        '${safeRows.map((row) => '<tr><td>${escape(row.$1)}</td>'
-            '<td class="number">${escape(row.$2)}</td></tr>').join()}'
+    return '<section><h2>${escape(localize(heading))}</h2><table><thead>'
+        '<tr><th>${escape(localize('Item'))}</th>'
+        '<th>${escape(localize('Value'))}</th></tr></thead><tbody>'
+        '${safeRows.map((row) {
+          final value = row.$2 is bool ? (row.$2! as bool ? strings.statisticsPrintYes : strings.statisticsPrintNo) : row.$2;
+          return '<tr><td>${escape(localize(row.$1))}</td>'
+              '<td class="number">${escape(value)}</td></tr>';
+        }).join()}'
         '</tbody></table></section>';
   }
 
@@ -44,11 +188,11 @@ String statisticsPrintReportHtml({
       0,
       (max, entry) => max > entry.$2 ? max : entry.$2,
     );
-    return '<section><h2>${escape(heading)}</h2><div class="chart">'
+    return '<section><h2>${escape(localize(heading))}</h2><div class="chart">'
         '${entries.map((entry) {
           final width = maxValue == 0 ? 0 : (entry.$2 * 100 / maxValue).round();
           return '<div class="bar-row"><span class="bar-label">'
-              '${escape(entry.$1)}</span><span class="bar-track">'
+              '${escape(localize(entry.$1))}</span><span class="bar-track">'
               '<span class="bar" style="width:$width%"></span></span>'
               '<span class="bar-value">${entry.$2}</span></div>';
         }).join()}'
@@ -66,7 +210,7 @@ String statisticsPrintReportHtml({
       : report.cardCounts.includingInactive;
   sections.add(
     table('Report filters', [
-      ('Search', search.isEmpty ? 'All cards' : search),
+      ('Search', search.isEmpty ? strings.statisticsAllDecks : search),
       ('Review days', days),
     ]),
   );

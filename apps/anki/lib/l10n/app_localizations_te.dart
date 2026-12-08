@@ -3269,6 +3269,76 @@ class AppLocalizationsTe extends AppLocalizations {
       'Could not open the Android print dialog.';
 
   @override
+  String get statisticsGraphCardCounts => 'Card counts';
+
+  @override
+  String get statisticsPrintItem => 'Item';
+
+  @override
+  String get statisticsPrintValue => 'Value';
+
+  @override
+  String get statisticsPrintAnswers => 'Answers';
+
+  @override
+  String get statisticsPrintAnswerTime => 'Answer time (ms)';
+
+  @override
+  String get statisticsPrintMatureCorrect => 'Mature correct';
+
+  @override
+  String get statisticsPrintMatureReviewed => 'Mature reviewed';
+
+  @override
+  String get statisticsPrintEarlyReview => 'Early review';
+
+  @override
+  String get statisticsPrintSummary => 'Summary';
+
+  @override
+  String get statisticsPrintAverage => 'Average';
+
+  @override
+  String get statisticsPrintSumByCard => 'Sum by card';
+
+  @override
+  String get statisticsPrintSumByNote => 'Sum by note';
+
+  @override
+  String get statisticsPrintGraphOptions => 'Graph options';
+
+  @override
+  String get statisticsPrintFsrs => 'FSRS enabled';
+
+  @override
+  String get statisticsPrintRolloverHour => 'Rollover hour';
+
+  @override
+  String statisticsPrintHour(int hour) {
+    return 'Hour $hour';
+  }
+
+  @override
+  String statisticsPrintButton(Object period, Object cardType, int number) {
+    return '$period $cardType button $number';
+  }
+
+  @override
+  String statisticsPrintRetention(
+    Object period,
+    Object cardType,
+    Object result,
+  ) {
+    return '$period $cardType $result';
+  }
+
+  @override
+  String get statisticsPrintYes => 'Yes';
+
+  @override
+  String get statisticsPrintNo => 'No';
+
+  @override
   String get emptyCardsTitle => 'Empty cards';
 
   @override

@@ -797,6 +797,18 @@ final class _StartupShellState extends State<StartupShell>
           _browserLaunchDeckId.value = deckId.toString();
           _pushRoute(_browserRoute);
         }),
+        onStatisticsSearch: (query) {
+          final request = AppBrowserLaunchRequest.fromInput(
+            searchQueryJs: query,
+            allDecks: true,
+          );
+          if (request == null) return;
+          setState(() {
+            _browserLaunchDeckId.value = '';
+            _browserLaunchRequest.value = request.serialize();
+            _pushRoute(_browserRoute);
+          });
+        },
         onScheduleReminders: (deckId) => setState(() {
           _reminderDeckId.value = deckId.toString();
           _pushRoute(_remindersRoute);

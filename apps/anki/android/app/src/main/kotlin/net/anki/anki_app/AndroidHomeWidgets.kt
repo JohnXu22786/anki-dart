@@ -104,7 +104,7 @@ abstract class AnkiHomeWidgetProvider(
         appWidgetIds: IntArray,
     ) {
         if (appWidgetIds.isNotEmpty() &&
-            homeWidgetSnapshotNeedsRefresh(readSnapshot(), Instant.now())
+            homeWidgetSnapshotNeedsRefresh(readSnapshot(context), Instant.now())
         ) {
             HomeWidgetRefreshReceiver.request(context, "widget-periodic-update")
         }

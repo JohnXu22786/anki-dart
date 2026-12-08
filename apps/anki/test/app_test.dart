@@ -10,11 +10,65 @@ import 'package:anki_dart/profile_onboarding.dart';
 import 'package:anki_dart/anki_dart.dart'
     show BrowserLaunchDeepLink, BrowserLaunchScrollToCard;
 import 'package:anki_app/app.dart';
+import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('startup diagnostic messages interpolate error details', () {
+    final strings = AppLocalizationsEn();
+
+    expect(
+      strings.profileLoadedReminderRestoreFailed('permission denied'),
+      'Profile loaded, but reminder notifications could not be restored: permission denied',
+    );
+    expect(
+      strings.collectionOpenReminderReconcileFailed(
+        'Collection could not be opened',
+        'busy',
+      ),
+      'Collection could not be opened Reminder notifications could not be reconciled: busy',
+    );
+    expect(
+      strings.reminderStorageNotConfigured,
+      'Reminder storage is not configured.',
+    );
+    expect(
+      strings.reminderDestinationInvalid,
+      'The saved reminder destination is invalid.',
+    );
+  });
+
+  testWidgets('startup and profile controls have accessible names', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final events = <String>[];
+    await tester.pumpWidget(
+      AppRouter(
+        services: AppServices(
+          startup: _Startup(firstRun: false, events: events),
+          profiles: _Profiles(events)
+            ..items.add(const ProfileItem(id: ProfileId('p1'), name: 'Work')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Open decks'), findsOneWidget);
+    expect(find.text('Profiles'), findsOneWidget);
+    await tester.tap(find.text('Profiles'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Edit profile Work'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.byKey(const Key('rename-p1'))).tooltip,
+      'Edit profile Work',
+    );
+    expect(find.text('Add profile'), findsOneWidget);
+    semantics.dispose();
+  });
+
   testWidgets(
     'first-run setup opens profiles and supports create, rename, switch, and cancel',
     (tester) async {

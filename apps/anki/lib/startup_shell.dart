@@ -439,7 +439,8 @@ final class _StartupShellState extends State<StartupShell>
     });
     if (reminderFailure != null) {
       _showError(
-        'Profile loaded, but reminder notifications could not be restored: $reminderFailure',
+        AppLocalizations.of(context)!
+            .profileLoadedReminderRestoreFailed(reminderFailure.toString()),
       );
     }
     await _takePendingRouteRequestIfReady();
@@ -485,7 +486,8 @@ final class _StartupShellState extends State<StartupShell>
       });
       if (reminderFailure != null) {
         _showError(
-          'Profile loaded, but reminder notifications could not be restored: $reminderFailure',
+          AppLocalizations.of(context)!
+              .profileLoadedReminderRestoreFailed(reminderFailure.toString()),
         );
       }
       await _takePendingRouteRequestIfReady();
@@ -631,8 +633,8 @@ final class _StartupShellState extends State<StartupShell>
           body: Center(
             child: Text(
               service == null
-                  ? 'Reminder storage is not configured.'
-                  : 'The saved reminder destination is invalid.',
+                  ? strings.reminderStorageNotConfigured
+                  : strings.reminderDestinationInvalid,
             ),
           ),
         );
@@ -844,7 +846,11 @@ final class _StartupShellState extends State<StartupShell>
       setState(() {
         _error = reminderFailure == null
             ? AppLocalizations.of(context)!.collectionOpenFailed
-            : '${AppLocalizations.of(context)!.collectionOpenFailed} Reminder notifications could not be reconciled: $reminderFailure';
+            : AppLocalizations.of(context)!
+                  .collectionOpenReminderReconcileFailed(
+                    AppLocalizations.of(context)!.collectionOpenFailed,
+                    reminderFailure.toString(),
+                  );
         _loading = false;
       });
       return;
@@ -853,7 +859,9 @@ final class _StartupShellState extends State<StartupShell>
       setState(() => _snapshot = snapshot);
       if (reminderFailure != null) {
         _showError(
-          'Profile changed, but reminder notifications could not be reconciled: $reminderFailure',
+          AppLocalizations.of(
+            context,
+          )!.profileChangedReminderReconcileFailed(reminderFailure.toString()),
         );
       }
     }

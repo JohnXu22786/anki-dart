@@ -211,6 +211,32 @@ class AppLocalizationsSc extends AppLocalizations {
       'Profile switching is unavailable while Anki is busy';
 
   @override
+  String profileLoadedReminderRestoreFailed(String error) {
+    return 'Profile loaded, but reminder notifications could not be restored: $error';
+  }
+
+  @override
+  String profileChangedReminderReconcileFailed(String error) {
+    return 'Profile changed, but reminder notifications could not be reconciled: $error';
+  }
+
+  @override
+  String collectionOpenReminderReconcileFailed(
+    String collectionError,
+    String error,
+  ) {
+    return '$collectionError Reminder notifications could not be reconciled: $error';
+  }
+
+  @override
+  String get reminderStorageNotConfigured =>
+      'Reminder storage is not configured.';
+
+  @override
+  String get reminderDestinationInvalid =>
+      'The saved reminder destination is invalid.';
+
+  @override
   String get invalidReminderNotification => 'Invalid reminder notification.';
 
   @override

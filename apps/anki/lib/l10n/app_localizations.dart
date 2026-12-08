@@ -633,6 +633,39 @@ abstract class AppLocalizations {
   /// **'Profile switching is unavailable while Anki is busy'**
   String get profileSwitchBlocked;
 
+  /// App-owned startup diagnostic shown when profile reminder notifications could not be restored.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile loaded, but reminder notifications could not be restored: {error}'**
+  String profileLoadedReminderRestoreFailed(String error);
+
+  /// App-owned profile-switch diagnostic shown when reminder notifications could not be reconciled.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile changed, but reminder notifications could not be reconciled: {error}'**
+  String profileChangedReminderReconcileFailed(String error);
+
+  /// App-owned profile-switch diagnostic shown when opening the collection and reconciling reminders both fail.
+  ///
+  /// In en, this message translates to:
+  /// **'{collectionError} Reminder notifications could not be reconciled: {error}'**
+  String collectionOpenReminderReconcileFailed(
+    String collectionError,
+    String error,
+  );
+
+  /// App-owned startup message shown when reminder storage is unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder storage is not configured.'**
+  String get reminderStorageNotConfigured;
+
+  /// App-owned startup message shown when restored reminder destination data is invalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The saved reminder destination is invalid.'**
+  String get reminderDestinationInvalid;
+
   /// No description provided for @invalidReminderNotification.
   ///
   /// In en, this message translates to:

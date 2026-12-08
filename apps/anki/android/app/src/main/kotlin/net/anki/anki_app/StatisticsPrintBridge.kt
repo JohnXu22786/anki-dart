@@ -69,13 +69,9 @@ internal class StatisticsPrintBridge(private val activity: Activity) {
         }
         activeViews[jobKey] = webView
         try {
-            activity.addContentView(
-                webView,
-                ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                ),
-            )
+            val content = activity.findViewById<ViewGroup>(android.R.id.content)
+                ?: error("Android content root is unavailable")
+            addPrintViewBehindFlutterContent(content, webView)
         } catch (error: Throwable) {
             dispose(jobKey)
             result.error("print_unavailable", error.message, null)
@@ -150,4 +146,15 @@ internal class StatisticsPrintBridge(private val activity: Activity) {
         const val MAX_HTML_CHARACTERS = 2 * 1024 * 1024
         const val POLL_INTERVAL_MS = 1000L
     }
+}
+
+internal fun addPrintViewBehindFlutterContent(content: ViewGroup, webView: WebView) {
+    content.addView(
+        webView,
+        0,
+        ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        ),
+    )
 }

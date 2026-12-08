@@ -57,6 +57,7 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: DeckOptionsEditor(
+            key: ValueKey(fsrsEnabled),
             deckName: 'Advanced',
             initialNewPerDay: 20,
             initialReviewsPerDay: 200,
@@ -624,6 +625,7 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: DeckOptionsEditor(
+            key: ValueKey(fsrsEnabled),
             deckName: 'Advanced',
             initialNewPerDay: 20,
             initialReviewsPerDay: 200,
@@ -4348,6 +4350,7 @@ void main() {
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: DeckOptionsEditor(
+          key: ValueKey(fsrsEnabled),
           deckName: 'Warnings',
           initialNewPerDay: 20,
           initialReviewsPerDay: 200,

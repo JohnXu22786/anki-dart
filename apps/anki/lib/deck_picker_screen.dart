@@ -1822,9 +1822,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       if (_canImportFiles) ...[
         _AddAction(label: s.importDeck, onPressed: _importDeck),
         const SizedBox(height: 8),
+        _AddAction(label: s.addSharedDeck, onPressed: _openSharedDecks),
+        const SizedBox(height: 8),
       ],
-      _AddAction(label: s.addSharedDeck, onPressed: _openSharedDecks),
-      const SizedBox(height: 8),
       _AddAction(label: s.createDeck, onPressed: _createDeck),
       const SizedBox(height: 8),
       _AddAction(label: s.createFilteredDeck, onPressed: _createFilteredDeck),

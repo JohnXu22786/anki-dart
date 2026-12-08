@@ -5436,6 +5436,84 @@ abstract class AppLocalizations {
   /// **'Review history'**
   String get cardInfoReviewHistory;
 
+  /// No description provided for @cardInfoStatsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Core card statistics'**
+  String get cardInfoStatsSection;
+
+  /// No description provided for @cardInfoAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get cardInfoAdded;
+
+  /// No description provided for @cardInfoFirstReview.
+  ///
+  /// In en, this message translates to:
+  /// **'First review'**
+  String get cardInfoFirstReview;
+
+  /// No description provided for @cardInfoLatestReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest review'**
+  String get cardInfoLatestReview;
+
+  /// No description provided for @cardInfoDueDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Due date'**
+  String get cardInfoDueDate;
+
+  /// No description provided for @cardInfoStatsInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics interval'**
+  String get cardInfoStatsInterval;
+
+  /// No description provided for @cardInfoEase.
+  ///
+  /// In en, this message translates to:
+  /// **'Ease'**
+  String get cardInfoEase;
+
+  /// No description provided for @cardInfoStatsReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics reviews'**
+  String get cardInfoStatsReviews;
+
+  /// No description provided for @cardInfoStatsLapses.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics lapses'**
+  String get cardInfoStatsLapses;
+
+  /// No description provided for @cardInfoAverageTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Average answer time'**
+  String get cardInfoAverageTime;
+
+  /// No description provided for @cardInfoTotalTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Total answer time'**
+  String get cardInfoTotalTime;
+
+  /// No description provided for @cardInfoStatsType.
+  ///
+  /// In en, this message translates to:
+  /// **'Card type'**
+  String get cardInfoStatsType;
+
+  /// No description provided for @cardInfoNotetype.
+  ///
+  /// In en, this message translates to:
+  /// **'Note type'**
+  String get cardInfoNotetype;
+
   /// No description provided for @cardInfoNoReviewHistory.
   ///
   /// In en, this message translates to:
@@ -5459,6 +5537,694 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'macOS reminders are saved, but scheduled alerts cannot check due cards and review history in the background.'**
   String get reviewReminderMacosUnavailable;
+
+  /// No description provided for @statisticsReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Review report'**
+  String get statisticsReport;
+
+  /// No description provided for @statisticsAnswersToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Answers today'**
+  String get statisticsAnswersToday;
+
+  /// No description provided for @statisticsCorrectToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct today'**
+  String get statisticsCorrectToday;
+
+  /// No description provided for @statisticsNewCards.
+  ///
+  /// In en, this message translates to:
+  /// **'New cards'**
+  String get statisticsNewCards;
+
+  /// No description provided for @statisticsLearningCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning cards'**
+  String get statisticsLearningCards;
+
+  /// No description provided for @statisticsYoungCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Young cards'**
+  String get statisticsYoungCards;
+
+  /// No description provided for @statisticsMatureCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Mature cards'**
+  String get statisticsMatureCards;
+
+  /// No description provided for @statisticsReportUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics reports need the Anki Core collection and are unavailable on this platform.'**
+  String get statisticsReportUnavailable;
+
+  /// No description provided for @statisticsReportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics report could not be loaded.'**
+  String get statisticsReportFailed;
+
+  /// No description provided for @mediaCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Media Check'**
+  String get mediaCheck;
+
+  /// No description provided for @mediaCheckLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking media…'**
+  String get mediaCheckLoading;
+
+  /// No description provided for @mediaCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Media Check could not be loaded.'**
+  String get mediaCheckFailed;
+
+  /// No description provided for @mediaCheckUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Media Check needs the Anki Core collection and is unavailable on this platform.'**
+  String get mediaCheckUnavailable;
+
+  /// No description provided for @mediaCheckMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing files'**
+  String get mediaCheckMissing;
+
+  /// No description provided for @mediaCheckUnused.
+  ///
+  /// In en, this message translates to:
+  /// **'Unused files'**
+  String get mediaCheckUnused;
+
+  /// No description provided for @mediaCheckNoMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'No missing media files.'**
+  String get mediaCheckNoMissing;
+
+  /// No description provided for @mediaCheckNoUnused.
+  ///
+  /// In en, this message translates to:
+  /// **'No unused media files.'**
+  String get mediaCheckNoUnused;
+
+  /// No description provided for @mediaCheckDeleteUnused.
+  ///
+  /// In en, this message translates to:
+  /// **'Move unused files to trash'**
+  String get mediaCheckDeleteUnused;
+
+  /// No description provided for @mediaCheckConfirmTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Move all unused media files to trash?'**
+  String get mediaCheckConfirmTrash;
+
+  /// No description provided for @mediaCheckTrashAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted media is in the trash.'**
+  String get mediaCheckTrashAvailable;
+
+  /// No description provided for @mediaCheckRestoreTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore media trash'**
+  String get mediaCheckRestoreTrash;
+
+  /// No description provided for @mediaCheckEmptyTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty media trash'**
+  String get mediaCheckEmptyTrash;
+
+  /// No description provided for @mediaCheckConfirmEmptyTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete all files in media trash?'**
+  String get mediaCheckConfirmEmptyTrash;
+
+  /// No description provided for @mediaCheckActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Media action failed.'**
+  String get mediaCheckActionFailed;
+
+  /// No description provided for @mediaCheckTagMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag notes with missing media'**
+  String get mediaCheckTagMissing;
+
+  /// No description provided for @mediaCheckMissingTag.
+  ///
+  /// In en, this message translates to:
+  /// **'missing-media'**
+  String get mediaCheckMissingTag;
+
+  /// No description provided for @mediaCheckTagged.
+  ///
+  /// In en, this message translates to:
+  /// **'Tagged {count} notes with the missing media tag.'**
+  String mediaCheckTagged(int count);
+
+  /// No description provided for @mediaCheckRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get mediaCheckRetry;
+
+  /// No description provided for @statisticsReviewHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Review history'**
+  String get statisticsReviewHistory;
+
+  /// No description provided for @statisticsToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get statisticsToday;
+
+  /// No description provided for @statisticsYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get statisticsYesterday;
+
+  /// No description provided for @statisticsDaysAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days ago'**
+  String statisticsDaysAgo(int days);
+
+  /// No description provided for @statisticsDaysAhead.
+  ///
+  /// In en, this message translates to:
+  /// **'In {days} days'**
+  String statisticsDaysAhead(int days);
+
+  /// No description provided for @statisticsReviewCalendarGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviews per day'**
+  String get statisticsReviewCalendarGraph;
+
+  /// No description provided for @statisticsAddedGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards added'**
+  String get statisticsAddedGraph;
+
+  /// No description provided for @statisticsIntervalsGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Intervals'**
+  String get statisticsIntervalsGraph;
+
+  /// No description provided for @statisticsEaseGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer buttons'**
+  String get statisticsEaseGraph;
+
+  /// No description provided for @statisticsDifficultyGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Difficulty'**
+  String get statisticsDifficultyGraph;
+
+  /// No description provided for @statisticsRetrievabilityGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrievability'**
+  String get statisticsRetrievabilityGraph;
+
+  /// No description provided for @statisticsFutureDueGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Future due'**
+  String get statisticsFutureDueGraph;
+
+  /// No description provided for @statisticsHoursGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Answers by hour'**
+  String get statisticsHoursGraph;
+
+  /// No description provided for @statisticsReviewCountsGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviews by day'**
+  String get statisticsReviewCountsGraph;
+
+  /// No description provided for @statisticsReviewTimeGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Review time by day'**
+  String get statisticsReviewTimeGraph;
+
+  /// No description provided for @statisticsStabilityGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Stability'**
+  String get statisticsStabilityGraph;
+
+  /// No description provided for @statisticsTrueRetentionGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'True retention'**
+  String get statisticsTrueRetentionGraph;
+
+  /// No description provided for @statisticsSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter with an Anki search'**
+  String get statisticsSearchHint;
+
+  /// No description provided for @statisticsDeckFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Deck'**
+  String get statisticsDeckFilter;
+
+  /// No description provided for @statisticsAllDecks.
+  ///
+  /// In en, this message translates to:
+  /// **'All decks'**
+  String get statisticsAllDecks;
+
+  /// No description provided for @statisticsRangeFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Range'**
+  String get statisticsRangeFilter;
+
+  /// No description provided for @statisticsGraphBuried.
+  ///
+  /// In en, this message translates to:
+  /// **'Buried cards'**
+  String get statisticsGraphBuried;
+
+  /// No description provided for @statisticsGraphSuspended.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspended cards'**
+  String get statisticsGraphSuspended;
+
+  /// No description provided for @statisticsGraphDailyLoad.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily load'**
+  String get statisticsGraphDailyLoad;
+
+  /// No description provided for @statisticsGraphBacklog.
+  ///
+  /// In en, this message translates to:
+  /// **'Backlog'**
+  String get statisticsGraphBacklog;
+
+  /// No description provided for @statisticsPeriodToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get statisticsPeriodToday;
+
+  /// No description provided for @statisticsPeriodYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get statisticsPeriodYesterday;
+
+  /// No description provided for @statisticsPeriodWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get statisticsPeriodWeek;
+
+  /// No description provided for @statisticsPeriodMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get statisticsPeriodMonth;
+
+  /// No description provided for @statisticsPeriodThreeMonths.
+  ///
+  /// In en, this message translates to:
+  /// **'3 months'**
+  String get statisticsPeriodThreeMonths;
+
+  /// No description provided for @statisticsPeriodYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get statisticsPeriodYear;
+
+  /// No description provided for @statisticsPeriodAllTime.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get statisticsPeriodAllTime;
+
+  /// No description provided for @statisticsTypeLearning.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning'**
+  String get statisticsTypeLearning;
+
+  /// No description provided for @statisticsTypeRelearning.
+  ///
+  /// In en, this message translates to:
+  /// **'Relearning'**
+  String get statisticsTypeRelearning;
+
+  /// No description provided for @statisticsTypeYoung.
+  ///
+  /// In en, this message translates to:
+  /// **'Young'**
+  String get statisticsTypeYoung;
+
+  /// No description provided for @statisticsTypeMature.
+  ///
+  /// In en, this message translates to:
+  /// **'Mature'**
+  String get statisticsTypeMature;
+
+  /// No description provided for @statisticsTypeFiltered.
+  ///
+  /// In en, this message translates to:
+  /// **'Filtered'**
+  String get statisticsTypeFiltered;
+
+  /// No description provided for @statisticsHoursTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get statisticsHoursTotal;
+
+  /// No description provided for @statisticsHoursCorrect.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct'**
+  String get statisticsHoursCorrect;
+
+  /// No description provided for @statisticsRetentionPassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Passed'**
+  String get statisticsRetentionPassed;
+
+  /// No description provided for @statisticsRetentionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get statisticsRetentionFailed;
+
+  /// No description provided for @statisticsReportDaysLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Last {days} days'**
+  String statisticsReportDaysLabel(int days);
+
+  /// No description provided for @statisticsCalendarFirstDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar week starts'**
+  String get statisticsCalendarFirstDay;
+
+  /// No description provided for @statisticsSeparateInactiveCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate inactive cards'**
+  String get statisticsSeparateInactiveCards;
+
+  /// No description provided for @statisticsShowFutureBacklog.
+  ///
+  /// In en, this message translates to:
+  /// **'Show future review backlog'**
+  String get statisticsShowFutureBacklog;
+
+  /// No description provided for @statisticsSunday.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunday'**
+  String get statisticsSunday;
+
+  /// No description provided for @statisticsMonday.
+  ///
+  /// In en, this message translates to:
+  /// **'Monday'**
+  String get statisticsMonday;
+
+  /// No description provided for @statisticsTuesday.
+  ///
+  /// In en, this message translates to:
+  /// **'Tuesday'**
+  String get statisticsTuesday;
+
+  /// No description provided for @statisticsWednesday.
+  ///
+  /// In en, this message translates to:
+  /// **'Wednesday'**
+  String get statisticsWednesday;
+
+  /// No description provided for @statisticsThursday.
+  ///
+  /// In en, this message translates to:
+  /// **'Thursday'**
+  String get statisticsThursday;
+
+  /// No description provided for @statisticsFriday.
+  ///
+  /// In en, this message translates to:
+  /// **'Friday'**
+  String get statisticsFriday;
+
+  /// No description provided for @statisticsSaturday.
+  ///
+  /// In en, this message translates to:
+  /// **'Saturday'**
+  String get statisticsSaturday;
+
+  /// No description provided for @statisticsPreferenceSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save graph preferences.'**
+  String get statisticsPreferenceSaveFailed;
+
+  /// No description provided for @statisticsSavePdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Print statistics as PDF'**
+  String get statisticsSavePdf;
+
+  /// No description provided for @statisticsPrintFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the Android print dialog.'**
+  String get statisticsPrintFailed;
+
+  /// No description provided for @statisticsGraphCardCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Card counts'**
+  String get statisticsGraphCardCounts;
+
+  /// No description provided for @statisticsPrintItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Item'**
+  String get statisticsPrintItem;
+
+  /// No description provided for @statisticsPrintValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get statisticsPrintValue;
+
+  /// No description provided for @statisticsPrintAnswers.
+  ///
+  /// In en, this message translates to:
+  /// **'Answers'**
+  String get statisticsPrintAnswers;
+
+  /// No description provided for @statisticsPrintAnswerTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer time (ms)'**
+  String get statisticsPrintAnswerTime;
+
+  /// No description provided for @statisticsPrintMatureCorrect.
+  ///
+  /// In en, this message translates to:
+  /// **'Mature correct'**
+  String get statisticsPrintMatureCorrect;
+
+  /// No description provided for @statisticsPrintMatureReviewed.
+  ///
+  /// In en, this message translates to:
+  /// **'Mature reviewed'**
+  String get statisticsPrintMatureReviewed;
+
+  /// No description provided for @statisticsPrintEarlyReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Early review'**
+  String get statisticsPrintEarlyReview;
+
+  /// No description provided for @statisticsPrintSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary'**
+  String get statisticsPrintSummary;
+
+  /// No description provided for @statisticsPrintAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Average'**
+  String get statisticsPrintAverage;
+
+  /// No description provided for @statisticsPrintSumByCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Sum by card'**
+  String get statisticsPrintSumByCard;
+
+  /// No description provided for @statisticsPrintSumByNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Sum by note'**
+  String get statisticsPrintSumByNote;
+
+  /// No description provided for @statisticsPrintGraphOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Graph options'**
+  String get statisticsPrintGraphOptions;
+
+  /// No description provided for @statisticsPrintFsrs.
+  ///
+  /// In en, this message translates to:
+  /// **'FSRS enabled'**
+  String get statisticsPrintFsrs;
+
+  /// No description provided for @statisticsPrintRolloverHour.
+  ///
+  /// In en, this message translates to:
+  /// **'Rollover hour'**
+  String get statisticsPrintRolloverHour;
+
+  /// No description provided for @statisticsPrintHour.
+  ///
+  /// In en, this message translates to:
+  /// **'Hour {hour}'**
+  String statisticsPrintHour(int hour);
+
+  /// No description provided for @statisticsPrintButton.
+  ///
+  /// In en, this message translates to:
+  /// **'{period} {cardType} button {number}'**
+  String statisticsPrintButton(Object period, Object cardType, int number);
+
+  /// No description provided for @statisticsPrintRetention.
+  ///
+  /// In en, this message translates to:
+  /// **'{period} {cardType} {result}'**
+  String statisticsPrintRetention(
+    Object period,
+    Object cardType,
+    Object result,
+  );
+
+  /// No description provided for @statisticsPrintYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get statisticsPrintYes;
+
+  /// No description provided for @statisticsPrintNo.
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get statisticsPrintNo;
+
+  /// No description provided for @emptyCardsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty cards'**
+  String get emptyCardsTitle;
+
+  /// No description provided for @emptyCardsFindingReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for empty cards…'**
+  String get emptyCardsFindingReport;
+
+  /// No description provided for @emptyCardsNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No empty cards were found.'**
+  String get emptyCardsNotFound;
+
+  /// No description provided for @emptyCardsPreserveNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep one card for notes with no valid cards'**
+  String get emptyCardsPreserveNotes;
+
+  /// No description provided for @emptyCardsDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete empty cards'**
+  String get emptyCardsDelete;
+
+  /// No description provided for @emptyCardsDeleteConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.'**
+  String get emptyCardsDeleteConfirmation;
+
+  /// No description provided for @emptyCardsDeleting.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting empty cards…'**
+  String get emptyCardsDeleting;
+
+  /// No description provided for @emptyCardsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load empty cards.'**
+  String get emptyCardsLoadFailed;
+
+  /// No description provided for @emptyCardsDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete empty cards.'**
+  String get emptyCardsDeleteFailed;
+
+  /// No description provided for @emptyCardsDeletedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} empty cards deleted.'**
+  String emptyCardsDeletedCount(int count);
+
+  /// No description provided for @emptyCardsNoteSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Note {noteId}: {count} empty cards'**
+  String emptyCardsNoteSummary(String noteId, int count);
 }
 
 class _AppLocalizationsDelegate

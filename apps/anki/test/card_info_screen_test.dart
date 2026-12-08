@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:anki_app/card_info_screen.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
+import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_app/l10n/app_localization_delegates.dart';
 import 'package:anki_backend_models/anki_backend_models.dart' as models;
 import 'package:fixnum/fixnum.dart';
@@ -14,6 +15,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('Card Info duration labels use the active locale strings', () {
+    final strings = _FrenchTimeStrings();
+    expect(cardInfoDaysLabel(strings, 1), '1 jour');
+    expect(cardInfoDaysLabel(strings, 7), '7 jours');
+    expect(cardInfoSecondsLabel(strings, 1), '1 seconde');
+    expect(cardInfoSecondsLabel(strings, 1.5), '1.5 secondes');
+    expect(cardInfoDurationLabel(strings, 7200), '2 heures');
+    expect(cardInfoDurationLabel(strings, 90), '90 secondes');
+  });
+
   testWidgets('shows stored facts and revlog rows for the exact card ID', (
     tester,
   ) async {
@@ -41,7 +52,7 @@ void main() {
     expect(facts, contains('Field 1: Stored question'));
     expect(facts, contains('Field 2: Stored answer'));
     expect(find.text('Review history'), findsOneWidget);
-    expect(find.text('24000'), findsOneWidget);
+    expect(find.textContaining('1970-01-01'), findsOneWidget);
   });
 
   testWidgets('shows loading, error with retry, and not-found states', (
@@ -72,6 +83,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Card not found'), findsOneWidget);
   });
+}
+
+final class _FrenchTimeStrings extends AppLocalizationsEn {
+  _FrenchTimeStrings() : super('fr');
+
+  @override
+  String get browserTimespanDay => '1 jour';
+
+  @override
+  String browserTimespanDays(String amount) => '$amount jours';
+
+  @override
+  String get browserTimespanSecond => '1 seconde';
+
+  @override
+  String browserTimespanSeconds(String amount) => '$amount secondes';
+
+  @override
+  String get browserTimespanHour => '1 heure';
+
+  @override
+  String browserTimespanHours(String amount) => '$amount heures';
+
+  @override
+  String get browserTimespanMinute => '1 minute';
+
+  @override
+  String browserTimespanMinutes(String amount) => '$amount minutes';
 }
 
 Widget _app(Widget child) => MaterialApp(

@@ -3,17 +3,45 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import 'package:anki_backend_protocol/anki/stats.pb.dart'
+    show
+        GraphsResponse,
+        GraphPreferences,
+        GraphPreferences_Weekday,
+        GraphsResponse_Hours_Hour,
+        GraphsResponse_ReviewCountsAndTimes_Reviews,
+        GraphsResponse_Buttons_ButtonCounts,
+        GraphsResponse_TrueRetentionStats_TrueRetention;
+import 'package:anki_search_parser/anki_search_parser.dart' show deckSearch;
 import 'package:flutter/material.dart';
+import 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
 import 'deck_picker_screen.dart';
 import 'l10n/app_localizations.dart';
+import 'statistics_graphs.dart';
+import 'statistics_print_host.dart';
+import 'statistics_print_report.dart';
 
 /// Collection-backed overview of the cards currently due across normal decks.
 /// The repository owns active-profile selection and Core-compatible counts.
 final class StatisticsScreen extends StatefulWidget {
-  const StatisticsScreen({required this.loadDecks, super.key});
+  const StatisticsScreen({
+    required this.loadDecks,
+    this.loadReport,
+    this.loadGraphPreferences,
+    this.saveGraphPreferences,
+    this.printHost,
+    this.onSearch,
+    super.key,
+  });
 
   final Future<List<DeckPickerDeck>> Function() loadDecks;
+  final Future<GraphsResponse> Function(String search, int days)? loadReport;
+  final Future<GraphPreferences> Function()? loadGraphPreferences;
+  final Future<void> Function(GraphPreferences preferences)?
+  saveGraphPreferences;
+  final StatisticsPrintHost? printHost;
+  final ValueChanged<String>? onSearch;
 
   @override
   State<StatisticsScreen> createState() => _StatisticsScreenState();
@@ -21,18 +49,145 @@ final class StatisticsScreen extends StatefulWidget {
 
 final class _StatisticsScreenState extends State<StatisticsScreen> {
   late Future<List<DeckPickerDeck>> _decks;
+  Future<_ReportLoad>? _report;
+  Future<GraphPreferences?>? _preferences;
+  GraphPreferences _currentPreferences = GraphPreferences(
+    cardCountsSeparateInactive: true,
+  );
+  final _searchController = TextEditingController();
+  String? _selectedDeck;
+  int _days = 31;
+  bool _printing = false;
 
   @override
   void initState() {
     super.initState();
     _decks = widget.loadDecks();
+    _report = widget.loadReport == null ? null : _loadReport();
+    _preferences = _loadPreferences();
+    _preferences!.then((preferences) {
+      if (mounted && preferences != null) {
+        setState(() => _currentPreferences = preferences);
+      }
+    });
+  }
+
+  Future<GraphPreferences?> _loadPreferences() async {
+    final load = widget.loadGraphPreferences;
+    if (load == null) return null;
+    try {
+      return await load();
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<void> _savePreferences(GraphPreferences preferences) async {
+    final save = widget.saveGraphPreferences;
+    if (save == null) return;
+    try {
+      await save(preferences);
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)!.statisticsPreferenceSaveFailed,
+            ),
+          ),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _currentPreferences = preferences;
+      _preferences = Future.value(preferences);
+      if (widget.loadReport != null) _report = _loadReport();
+    });
+  }
+
+  Future<_ReportLoad> _loadReport() async {
+    try {
+      return _ReportLoad(
+        response: await widget.loadReport!(_reportSearch, _days),
+      );
+    } catch (error) {
+      return _ReportLoad(error: error);
+    }
   }
 
   void _reload() {
     final decks = widget.loadDecks();
     setState(() {
       _decks = decks;
+      if (widget.loadReport != null) _report = _loadReport();
     });
+  }
+
+  String get _reportSearch {
+    final deck = _selectedDeck;
+    final deckTerm = deck == null ? '' : deckSearch(deck);
+    return [
+      deckTerm,
+      _searchController.text.trim(),
+    ].where((part) => part.isNotEmpty).join(' ');
+  }
+
+  void _reloadReport() {
+    if (widget.loadReport == null) return;
+    setState(() {
+      _report = _loadReport();
+    });
+  }
+
+  void _searchCardCount(StatisticsCardCountSearch type) {
+    final callback = widget.onSearch;
+    if (callback == null) return;
+    final query = statisticsCardCountSearch(
+      type,
+      separateInactive: _currentPreferences.cardCountsSeparateInactive,
+    );
+    callback([_reportSearch, query].where((part) => part.isNotEmpty).join(' '));
+  }
+
+  Future<void> _printReport(AppLocalizations strings) async {
+    final host = widget.printHost;
+    final reportFuture = _report;
+    if (host == null || reportFuture == null || _printing) return;
+    final search = _reportSearch;
+    final days = _days;
+    setState(() => _printing = true);
+    try {
+      final loaded = await reportFuture;
+      final response = loaded.response;
+      if (response == null) throw StateError('Statistics report unavailable');
+      final preferences = (await _preferences) ?? _currentPreferences;
+      final time = DateTime.now().toIso8601String().replaceAll(':', '-');
+      await host.printReport(
+        jobName: 'Anki-stats-$time',
+        html: statisticsPrintReportHtml(
+          title: strings.statistics,
+          strings: strings,
+          report: response,
+          preferences: preferences,
+          search: search,
+          days: days,
+        ),
+      );
+    } on Object {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.statisticsPrintFailed)));
+    } finally {
+      if (mounted) setState(() => _printing = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   @override
@@ -42,6 +197,17 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
       appBar: AppBar(
         title: Text(strings.statistics),
         actions: [
+          if (widget.printHost?.isSupported == true)
+            IconButton(
+              tooltip: strings.statisticsSavePdf,
+              onPressed: _printing ? null : () => _printReport(strings),
+              icon: _printing
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.picture_as_pdf_outlined),
+            ),
           MergeSemantics(
             child: Semantics(
               label: strings.refreshDecks,
@@ -54,64 +220,608 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
           ),
         ],
       ),
-      body: FutureBuilder<List<DeckPickerDeck>>(
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (_report != null) _reportSection(strings),
+          _deckSection(strings),
+        ],
+      ),
+    );
+  }
+
+  Widget _reportSection(AppLocalizations strings) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        strings.statisticsReport,
+        style: Theme.of(context).textTheme.titleLarge,
+      ),
+      const SizedBox(height: 8),
+      if (widget.loadGraphPreferences != null &&
+          widget.saveGraphPreferences != null)
+        FutureBuilder<GraphPreferences?>(
+          future: _preferences,
+          builder: (context, snapshot) {
+            final preferences = snapshot.data;
+            if (preferences == null) return const SizedBox.shrink();
+            return Column(
+              children: [
+                DropdownButtonFormField<GraphPreferences_Weekday>(
+                  initialValue: preferences.calendarFirstDayOfWeek,
+                  decoration: InputDecoration(
+                    labelText: strings.statisticsCalendarFirstDay,
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: GraphPreferences_Weekday.SUNDAY,
+                      child: Text(strings.statisticsSunday),
+                    ),
+                    DropdownMenuItem(
+                      value: GraphPreferences_Weekday.MONDAY,
+                      child: Text(strings.statisticsMonday),
+                    ),
+                    DropdownMenuItem(
+                      value: GraphPreferences_Weekday.FRIDAY,
+                      child: Text(strings.statisticsFriday),
+                    ),
+                    DropdownMenuItem(
+                      value: GraphPreferences_Weekday.SATURDAY,
+                      child: Text(strings.statisticsSaturday),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    if (value == null) return;
+                    _savePreferences(
+                      preferences.deepCopy()..calendarFirstDayOfWeek = value,
+                    );
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(strings.statisticsSeparateInactiveCards),
+                  value: preferences.cardCountsSeparateInactive,
+                  onChanged: (value) => _savePreferences(
+                    preferences.deepCopy()..cardCountsSeparateInactive = value,
+                  ),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(strings.statisticsShowFutureBacklog),
+                  value: preferences.futureDueShowBacklog,
+                  onChanged: (value) => _savePreferences(
+                    preferences.deepCopy()..futureDueShowBacklog = value,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      FutureBuilder<List<DeckPickerDeck>>(
         future: _decks,
         builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return Center(
-              child: Semantics(
-                label: strings.loadingDecks,
-                child: const CircularProgressIndicator(),
+          final decks = snapshot.data;
+          if (decks == null) return const SizedBox.shrink();
+          return DropdownButtonFormField<String>(
+            initialValue: _selectedDeck ?? '',
+            decoration: InputDecoration(
+              labelText: strings.statisticsDeckFilter,
+            ),
+            items: [
+              DropdownMenuItem(
+                value: '',
+                child: Text(strings.statisticsAllDecks),
+              ),
+              for (final deck in _flattenDecks(decks))
+                DropdownMenuItem(value: deck.name, child: Text(deck.name)),
+            ],
+            onChanged: (value) {
+              setState(
+                () => _selectedDeck = value == null || value.isEmpty
+                    ? null
+                    : value,
+              );
+              _reloadReport();
+            },
+          );
+        },
+      ),
+      const SizedBox(height: 8),
+      TextField(
+        controller: _searchController,
+        onSubmitted: (_) => _reloadReport(),
+        decoration: InputDecoration(
+          labelText: strings.statisticsSearchHint,
+          suffixIcon: IconButton(
+            tooltip: strings.refreshDecks,
+            onPressed: _reloadReport,
+            icon: const Icon(Icons.search),
+          ),
+        ),
+      ),
+      DropdownButtonFormField<int>(
+        initialValue: _days,
+        decoration: InputDecoration(labelText: strings.statisticsRangeFilter),
+        items: [
+          for (final days in const [7, 31, 365])
+            DropdownMenuItem(
+              value: days,
+              child: Text(strings.statisticsReportDaysLabel(days)),
+            ),
+        ],
+        onChanged: (value) {
+          if (value == null) return;
+          setState(() => _days = value);
+          _reloadReport();
+        },
+      ),
+      const SizedBox(height: 8),
+      FutureBuilder<_ReportLoad>(
+        future: _report,
+        builder: (context, reportSnapshot) {
+          if (reportSnapshot.connectionState != ConnectionState.done) {
+            return const Padding(
+              padding: EdgeInsets.all(20),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+          final loaded = reportSnapshot.data!;
+          if (loaded.error != null) {
+            final unavailable = loaded.error is UnsupportedError;
+            return Card(
+              child: ListTile(
+                title: Text(
+                  unavailable
+                      ? strings.statisticsReportUnavailable
+                      : strings.statisticsReportFailed,
+                ),
+                trailing: unavailable
+                    ? null
+                    : TextButton(
+                        onPressed: () => setState(() {
+                          _report = _loadReport();
+                        }),
+                        child: Text(strings.tryAgain),
+                      ),
               ),
             );
           }
-          if (snapshot.hasError) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(strings.deckLoadFailed),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: _reload,
-                    child: Text(strings.tryAgain),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          final roots = snapshot.data ?? const <DeckPickerDeck>[];
-          final counts = _DueCounts.fromRoots(roots);
-          return ListView(
-            padding: const EdgeInsets.all(16),
+          final report = loaded.response!;
+          final preferences = _currentPreferences;
+          final cards = preferences.cardCountsSeparateInactive
+              ? report.cardCounts.excludingInactive
+              : report.cardCounts.includingInactive;
+          final totalToday = report.today.answerCount;
+          final accuracy = totalToday == 0
+              ? '—'
+              : '${(report.today.correctCount * 100 / totalToday).round()}%';
+          final reviewDays = report.reviews.count.entries.toList()
+            ..sort((a, b) => b.key.compareTo(a.key));
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ListTile(
-                leading: const Icon(Icons.layers_outlined),
-                title: Text(strings.statisticsDecks),
-                trailing: Text('${counts.deckCount}'),
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      title: Text(strings.statisticsAnswersToday),
+                      trailing: Text('$totalToday'),
+                    ),
+                    ListTile(
+                      title: Text(strings.statisticsCorrectToday),
+                      trailing: Text(accuracy),
+                    ),
+                    ListTile(
+                      title: Text(strings.statisticsNewCards),
+                      trailing: Text('${cards.newCards}'),
+                      onTap: widget.onSearch == null
+                          ? null
+                          : () => _searchCardCount(
+                              StatisticsCardCountSearch.newCards,
+                            ),
+                    ),
+                    ListTile(
+                      title: Text(strings.statisticsLearningCards),
+                      trailing: Text('${cards.learn}'),
+                      onTap: widget.onSearch == null
+                          ? null
+                          : () => _searchCardCount(
+                              StatisticsCardCountSearch.learning,
+                            ),
+                    ),
+                    ListTile(
+                      title: Text(strings.statisticsTypeRelearning),
+                      trailing: Text('${cards.relearn}'),
+                      onTap: widget.onSearch == null
+                          ? null
+                          : () => _searchCardCount(
+                              StatisticsCardCountSearch.relearning,
+                            ),
+                    ),
+                    ListTile(
+                      title: Text(strings.statisticsYoungCards),
+                      trailing: Text('${cards.young}'),
+                      onTap: widget.onSearch == null
+                          ? null
+                          : () => _searchCardCount(
+                              StatisticsCardCountSearch.young,
+                            ),
+                    ),
+                    ListTile(
+                      title: Text(strings.statisticsMatureCards),
+                      trailing: Text('${cards.mature}'),
+                      onTap: widget.onSearch == null
+                          ? null
+                          : () => _searchCardCount(
+                              StatisticsCardCountSearch.mature,
+                            ),
+                    ),
+                  ],
+                ),
               ),
-              ListTile(
-                leading: const Icon(Icons.fiber_new_outlined),
-                title: Text(strings.newCards),
-                trailing: Text('${counts.newCards}'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.schedule_outlined),
-                title: Text(strings.learningCards),
-                trailing: Text('${counts.learningCards}'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.replay_outlined),
-                title: Text(strings.reviewCards),
-                trailing: Text('${counts.reviewCards}'),
+              if (reviewDays.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 12, bottom: 4),
+                  child: Text(
+                    strings.statisticsReviewHistory,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                for (final day in reviewDays.take(7))
+                  ListTile(
+                    dense: true,
+                    title: Text(_reviewDayLabel(strings, day.key)),
+                    trailing: Text(
+                      '${day.value.learn + day.value.relearn + day.value.young + day.value.mature + day.value.filtered}',
+                    ),
+                  ),
+              ],
+              ..._graphWidgets(
+                strings,
+                report,
+                preferences,
+                onSearch: widget.onSearch,
+                searchPrefix: _reportSearch,
               ),
             ],
           );
         },
       ),
+      const SizedBox(height: 12),
+    ],
+  );
+
+  Widget _deckSection(AppLocalizations strings) => FutureBuilder(
+    future: _decks,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return Padding(
+          padding: const EdgeInsets.all(20),
+          child: Center(
+            child: Semantics(
+              label: strings.loadingDecks,
+              child: const CircularProgressIndicator(),
+            ),
+          ),
+        );
+      }
+      if (snapshot.hasError) {
+        return Column(
+          children: [
+            Text(strings.deckLoadFailed),
+            const SizedBox(height: 12),
+            FilledButton(onPressed: _reload, child: Text(strings.tryAgain)),
+          ],
+        );
+      }
+
+      final roots = snapshot.data ?? const <DeckPickerDeck>[];
+      final counts = _DueCounts.fromRoots(roots);
+      return Column(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.layers_outlined),
+            title: Text(strings.statisticsDecks),
+            trailing: Text('${counts.deckCount}'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.fiber_new_outlined),
+            title: Text(strings.newCards),
+            trailing: Text('${counts.newCards}'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.schedule_outlined),
+            title: Text(strings.learningCards),
+            trailing: Text('${counts.learningCards}'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.replay_outlined),
+            title: Text(strings.reviewCards),
+            trailing: Text('${counts.reviewCards}'),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+final class _ReportLoad {
+  const _ReportLoad({this.response, this.error});
+
+  final GraphsResponse? response;
+  final Object? error;
+}
+
+String _reviewDayLabel(AppLocalizations strings, int offset) {
+  if (offset == 0) return strings.statisticsToday;
+  if (offset == -1) return strings.statisticsYesterday;
+  return offset < 0
+      ? strings.statisticsDaysAgo(-offset)
+      : strings.statisticsDaysAhead(offset);
+}
+
+List<DeckPickerDeck> _flattenDecks(List<DeckPickerDeck> roots) {
+  final decks = <DeckPickerDeck>[];
+  void visit(DeckPickerDeck deck) {
+    decks.add(deck);
+    for (final child in deck.children) {
+      visit(child);
+    }
+  }
+
+  for (final root in roots) {
+    visit(root);
+  }
+  return decks;
+}
+
+List<Widget> _graphWidgets(
+  AppLocalizations strings,
+  GraphsResponse report,
+  GraphPreferences preferences, {
+  ValueChanged<String>? onSearch,
+  String searchPrefix = '',
+}) {
+  List<MapEntry<String, num>> bars(Map<int, int> data) {
+    final entries = data.entries.toList()
+      ..sort((left, right) => left.key.compareTo(right.key));
+    return [for (final entry in entries) MapEntry('${entry.key}', entry.value)];
+  }
+
+  void dispatchSearch(String query) => onSearch?.call(
+    [searchPrefix, query].where((part) => part.isNotEmpty).join(' '),
+  );
+
+  StatisticsBarChart chart(
+    String title,
+    List<MapEntry<String, num>> data, {
+    StatisticsSearchGraph? searchGraph,
+  }) => StatisticsBarChart(
+    title: title,
+    values: data,
+    searchGraph: searchGraph,
+    fsrs: report.fsrs,
+    onSearch: dispatchSearch,
+  );
+
+  void searchCount(StatisticsCardCountSearch type) {
+    final query = statisticsCardCountSearch(
+      type,
+      separateInactive: preferences.cardCountsSeparateInactive,
+    );
+    dispatchSearch(query);
+  }
+
+  final widgets = <Widget>[
+    StatisticsReviewCalendar(
+      title: strings.statisticsReviewCalendarGraph,
+      dayCounts: {
+        for (final entry in report.reviews.count.entries)
+          entry.key:
+              entry.value.learn +
+              entry.value.relearn +
+              entry.value.young +
+              entry.value.mature +
+              entry.value.filtered,
+      },
+      firstDayOfWeek: preferences.calendarFirstDayOfWeek,
+      rolloverHour: report.rolloverHour,
+      weekdayLabels: [
+        strings.statisticsSunday,
+        strings.statisticsMonday,
+        strings.statisticsTuesday,
+        strings.statisticsWednesday,
+        strings.statisticsThursday,
+        strings.statisticsFriday,
+        strings.statisticsSaturday,
+      ],
+      onSearch: dispatchSearch,
+    ),
+    chart(
+      strings.statisticsAddedGraph,
+      bars(report.added.added),
+      searchGraph: StatisticsSearchGraph.added,
+    ),
+    chart(
+      strings.statisticsIntervalsGraph,
+      bars(report.intervals.intervals),
+      searchGraph: StatisticsSearchGraph.interval,
+    ),
+    chart(
+      strings.statisticsEaseGraph,
+      bars(report.eases.eases),
+      searchGraph: StatisticsSearchGraph.ease,
+    ),
+    chart(
+      strings.statisticsDifficultyGraph,
+      bars(report.difficulty.eases),
+      searchGraph: StatisticsSearchGraph.difficulty,
+    ),
+    chart(
+      strings.statisticsRetrievabilityGraph,
+      bars(report.retrievability.retrievability),
+      searchGraph: StatisticsSearchGraph.retrievability,
+    ),
+    chart(
+      strings.statisticsFutureDueGraph,
+      bars(
+        preferences.futureDueShowBacklog
+            ? report.futureDue.futureDue
+            : Map<int, int>.fromEntries(
+                report.futureDue.futureDue.entries.where(
+                  (entry) => entry.key >= 0,
+                ),
+              ),
+      ),
+      searchGraph: StatisticsSearchGraph.futureDue,
+    ),
+    chart(strings.statisticsStabilityGraph, bars(report.stability.intervals)),
+  ];
+
+  final hours = report.hours;
+  final hourSeries = <(String, List<GraphsResponse_Hours_Hour>)>[
+    (strings.statisticsPeriodMonth, hours.oneMonth),
+    (strings.statisticsPeriodThreeMonths, hours.threeMonths),
+    (strings.statisticsPeriodYear, hours.oneYear),
+    (strings.statisticsPeriodAllTime, hours.allTime),
+  ];
+  for (final (period, values) in hourSeries) {
+    widgets.addAll([
+      chart(
+        '${strings.statisticsHoursGraph} · $period · ${strings.statisticsHoursTotal}',
+        [
+          for (var index = 0; index < values.length; index++)
+            MapEntry('$index', values[index].total),
+        ],
+      ),
+      chart(
+        '${strings.statisticsHoursGraph} · $period · ${strings.statisticsHoursCorrect}',
+        [
+          for (var index = 0; index < values.length; index++)
+            MapEntry('$index', values[index].correct),
+        ],
+      ),
+    ]);
+  }
+
+  final reviewTypes =
+      <(String, int Function(GraphsResponse_ReviewCountsAndTimes_Reviews))>[
+        (strings.statisticsTypeLearning, (value) => value.learn),
+        (strings.statisticsTypeRelearning, (value) => value.relearn),
+        (strings.statisticsTypeYoung, (value) => value.young),
+        (strings.statisticsTypeMature, (value) => value.mature),
+        (strings.statisticsTypeFiltered, (value) => value.filtered),
+      ];
+  for (final (title, field) in reviewTypes) {
+    widgets.add(
+      chart('${strings.statisticsReviewCountsGraph} · $title', [
+        for (final entry
+            in report.reviews.count.entries.toList()
+              ..sort((left, right) => left.key.compareTo(right.key)))
+          MapEntry(_reviewDayLabel(strings, entry.key), field(entry.value)),
+      ]),
+    );
+    widgets.add(
+      chart('${strings.statisticsReviewTimeGraph} · $title', [
+        for (final entry
+            in report.reviews.time.entries.toList()
+              ..sort((left, right) => left.key.compareTo(right.key)))
+          MapEntry(
+            _reviewDayLabel(strings, entry.key),
+            (field(entry.value) / 1000).round(),
+          ),
+      ]),
     );
   }
+
+  final buttonPeriods = <(String, GraphsResponse_Buttons_ButtonCounts)>[
+    (strings.statisticsPeriodMonth, report.buttons.oneMonth),
+    (strings.statisticsPeriodThreeMonths, report.buttons.threeMonths),
+    (strings.statisticsPeriodYear, report.buttons.oneYear),
+    (strings.statisticsPeriodAllTime, report.buttons.allTime),
+  ];
+  for (final (period, counts) in buttonPeriods) {
+    final buttonValues = <MapEntry<String, num>>[];
+    for (final (name, values) in [
+      (strings.statisticsTypeLearning, counts.learning),
+      (strings.statisticsTypeYoung, counts.young),
+      (strings.statisticsTypeMature, counts.mature),
+    ]) {
+      for (var index = 0; index < values.length; index++) {
+        buttonValues.add(MapEntry('$name-${index + 1}', values[index]));
+      }
+    }
+    widgets.add(
+      chart('${strings.statisticsEaseGraph} · $period', buttonValues),
+    );
+  }
+
+  final retention = report.trueRetention;
+  final retentionPeriods =
+      <(String, GraphsResponse_TrueRetentionStats_TrueRetention)>[
+        (strings.statisticsPeriodToday, retention.today),
+        (strings.statisticsPeriodYesterday, retention.yesterday),
+        (strings.statisticsPeriodWeek, retention.week),
+        (strings.statisticsPeriodMonth, retention.month),
+        (strings.statisticsPeriodYear, retention.year),
+        (strings.statisticsPeriodAllTime, retention.allTime),
+      ];
+  for (final (period, value) in retentionPeriods) {
+    widgets.add(
+      chart('${strings.statisticsTrueRetentionGraph} · $period', [
+        MapEntry(
+          '${strings.statisticsTypeYoung} · ${strings.statisticsRetentionPassed}',
+          value.youngPassed,
+        ),
+        MapEntry(
+          '${strings.statisticsTypeYoung} · ${strings.statisticsRetentionFailed}',
+          value.youngFailed,
+        ),
+        MapEntry(
+          '${strings.statisticsTypeMature} · ${strings.statisticsRetentionPassed}',
+          value.maturePassed,
+        ),
+        MapEntry(
+          '${strings.statisticsTypeMature} · ${strings.statisticsRetentionFailed}',
+          value.matureFailed,
+        ),
+      ]),
+    );
+  }
+
+  final inactive = report.cardCounts.excludingInactive;
+  widgets.add(
+    Card(
+      child: Column(
+        children: [
+          ListTile(
+            title: Text(strings.statisticsGraphBuried),
+            trailing: Text('${inactive.buried}'),
+            onTap: onSearch == null
+                ? null
+                : () => searchCount(StatisticsCardCountSearch.buried),
+          ),
+          ListTile(
+            title: Text(strings.statisticsGraphSuspended),
+            trailing: Text('${inactive.suspended}'),
+            onTap: onSearch == null
+                ? null
+                : () => searchCount(StatisticsCardCountSearch.suspended),
+          ),
+          ListTile(
+            title: Text(strings.statisticsGraphDailyLoad),
+            trailing: Text('${report.futureDue.dailyLoad}'),
+          ),
+          ListTile(
+            title: Text(strings.statisticsGraphBacklog),
+            trailing: Text('${report.futureDue.haveBacklog}'),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  return widgets;
 }
 
 final class _DueCounts {

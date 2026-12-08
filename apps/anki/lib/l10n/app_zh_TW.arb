@@ -39,5 +39,6 @@
   "noteEditorNoteTypeNotCloze": "克漏字測驗僅工作於克漏字筆記類型",
   "createShortcut": "創建捷徑",
   "deckShortcutUnsupported": "您的主畫面不允許 AnkiDroid 新增捷徑",
-  "deckShortcutRequestFailed": "新增捷徑時發生錯誤：{error}"
+  "deckShortcutRequestFailed": "新增捷徑時發生錯誤：{error}",
+  "mediaCheckMissingTag": "媒體檔遺失"
 }

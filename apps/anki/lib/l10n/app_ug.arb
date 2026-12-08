@@ -41,5 +41,6 @@
   "noteEditorNoteTypeNotCloze": "بوش ئورۇننى تولدۇرۇش پەقەت بوش ئورۇننى تولدۇرۇش خاتىرە تۈرىدىلا ئىشلەيدۇ",
   "createShortcut": "تېزلەتمە قۇر",
   "deckShortcutUnsupported": "باش ئېكرانىڭىز AnkiDroid نىڭ تېزلەتمە قوشۇشىغا يول قويمايدۇ",
-  "deckShortcutRequestFailed": "تېزلەتمە قوشۇش خاتالىقى: {error}"
+  "deckShortcutRequestFailed": "تېزلەتمە قوشۇش خاتالىقى: {error}",
+  "mediaCheckMissingTag": "يوقالغان-ۋاسىتە"
 }

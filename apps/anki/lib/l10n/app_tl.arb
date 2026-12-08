@@ -24,5 +24,6 @@
   "noteEditorAddTag": "Magdagdag ng tag",
   "noteEditorFilterTags": "Salain ang mga tag",
   "noteEditorSave": "I-save",
-  "noteEditorCancel": "Kansel"
+  "noteEditorCancel": "Kansel",
+  "mediaCheckMissingTag": "nawawalang-media"
 }

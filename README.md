@@ -1883,6 +1883,17 @@ selection and run the chosen host operation inside unlabeled progress and the
 collection host. Backend work, coroutine launch, and progress lifecycle remain
 host-side.
 
+Statistics printing is Android-only and delegates to the platform
+`PrintManager` using a script-free WebView document built from the active
+Core `GraphsResponse`, including its graph groups, current filters, and saved
+display preferences. Other targets do not show a print action. Saving or
+sharing PDF bytes is not available: adding the `pdf` package cannot currently
+be resolved with the repository's dependency constraints (`pdf`'s `archive`
+range conflicts with `anki_collection_sqlite`'s `archive ^4.7.1`, and its
+alternate version path requiring `xml ^7.0.1` conflicts with
+`flutter_local_notifications_windows`'s `xml ^6.5.0`). These unrelated
+constraints remain unchanged.
+
 Empty Cards search preserves the shared Searching state and publishes the exact
 host report or thrown object. Cancellation is rethrown through a host-supplied
 predicate, and publication errors propagate outside the query catch. Collection

@@ -40,5 +40,6 @@
   "noteEditorNoteTypeNotCloze": "빈칸 뚫기는 오직 빈칸 노트 유형(Cloze)에서만 작동합니다.",
   "createShortcut": "바로가기 만들기",
   "deckShortcutUnsupported": "홈 화면에 AnkiDroid 바로 가기를 추가할 수 없습니다.",
-  "deckShortcutRequestFailed": "바로가기 생성 오류: {error}"
+  "deckShortcutRequestFailed": "바로가기 생성 오류: {error}",
+  "mediaCheckMissingTag": "찾을-수-없는-미디어"
 }

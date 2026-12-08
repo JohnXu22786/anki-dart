@@ -40,5 +40,6 @@
   "noteEditorNoteTypeNotCloze": "Invuloefeningen werken slechts bij een memo van het type Cloze",
   "createShortcut": "Snelkoppeling maken",
   "deckShortcutUnsupported": "Uw startscherm staat niet toe dat AnkiDroid snelkoppelingen toevoegt",
-  "deckShortcutRequestFailed": "Fout bij het toevoegen van de snelkoppeling: {error}"
+  "deckShortcutRequestFailed": "Fout bij het toevoegen van de snelkoppeling: {error}",
+  "mediaCheckMissingTag": "ontbrekende-media"
 }

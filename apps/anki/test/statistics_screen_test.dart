@@ -8,11 +8,140 @@ import 'dart:async';
 import 'package:anki_app/deck_picker_screen.dart' show DeckPickerDeck;
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/statistics_screen.dart';
+import 'package:anki_app/statistics_graphs.dart';
+import 'package:anki_app/statistics_print_host.dart';
+import 'package:anki_backend_protocol/anki/stats.pb.dart'
+    show
+        GraphPreferences,
+        GraphPreferences_Weekday,
+        GraphsResponse,
+        GraphsResponse_Added,
+        GraphsResponse_Intervals,
+        GraphsResponse_Today,
+        GraphsResponse_CardCounts,
+        GraphsResponse_CardCounts_Counts,
+        GraphsResponse_ReviewCountsAndTimes,
+        GraphsResponse_ReviewCountsAndTimes_Reviews,
+        GraphsResponse_FutureDue;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('review calendar uses the saved first weekday and daily counts', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: StatisticsReviewCalendar(
+            title: 'Review calendar',
+            dayCounts: {-2: 2, -1: 0, 0: 3},
+            firstDayOfWeek: GraphPreferences_Weekday.MONDAY,
+            weekdayLabels: const [
+              'Sun',
+              'Mon',
+              'Tue',
+              'Wed',
+              'Thu',
+              'Fri',
+              'Sat',
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Review calendar'), findsOneWidget);
+    expect(find.text('Mon'), findsOneWidget);
+    expect(find.text('Tue'), findsOneWidget);
+    expect(find.text('Wed'), findsOneWidget);
+    expect(find.byType(GridView), findsOneWidget);
+  });
+
+  testWidgets('review calendar applies Core rollover before labeling today', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: StatisticsReviewCalendar(
+            title: 'Review calendar',
+            dayCounts: const {0: 3},
+            firstDayOfWeek: GraphPreferences_Weekday.MONDAY,
+            weekdayLabels: const [
+              'Sun',
+              'Mon',
+              'Tue',
+              'Wed',
+              'Thu',
+              'Fri',
+              'Sat',
+            ],
+            rolloverHour: 4,
+            now: DateTime(2026, 12, 8, 2),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byTooltip('2026-12-7: 3'), findsOneWidget);
+    expect(find.byTooltip('2026-12-8: 3'), findsNothing);
+  });
+
+  testWidgets(
+    'review calendar includes today when Core has no recent reviews',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: StatisticsReviewCalendar(
+              title: 'Review calendar',
+              dayCounts: {-2: 2},
+              firstDayOfWeek: GraphPreferences_Weekday.MONDAY,
+              weekdayLabels: const [
+                'Sun',
+                'Mon',
+                'Tue',
+                'Wed',
+                'Thu',
+                'Fri',
+                'Sat',
+              ],
+            ),
+          ),
+        ),
+      );
+
+      final today = DateUtils.dateOnly(DateTime.now());
+      expect(
+        find.byTooltip('${today.year}-${today.month}-${today.day}: 0'),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('shows loading then active collection deck and due totals', (
     tester,
   ) async {
@@ -85,14 +214,348 @@ void main() {
       'Refresh decks',
     );
   });
+
+  testWidgets('loads and displays Core graph and review data', (tester) async {
+    final report = Completer<GraphsResponse>();
+    await tester.pumpWidget(
+      _app(() async => const [], loadReport: (_, _) => report.future),
+    );
+    expect(find.byType(CircularProgressIndicator), findsNWidgets(2));
+    report.complete(
+      GraphsResponse(
+        today: GraphsResponse_Today(answerCount: 5, correctCount: 4),
+        cardCounts: GraphsResponse_CardCounts(
+          excludingInactive: GraphsResponse_CardCounts_Counts(
+            newCards: 3,
+            mature: 9,
+          ),
+        ),
+        added: GraphsResponse_Added(added: {-1: 3, 0: 2}),
+        intervals: GraphsResponse_Intervals(intervals: {1: 4}),
+        futureDue: GraphsResponse_FutureDue(futureDue: {-1: 2, 0: 3}),
+        reviews: GraphsResponse_ReviewCountsAndTimes(
+          count: {
+            0: GraphsResponse_ReviewCountsAndTimes_Reviews(young: 4),
+            -1: GraphsResponse_ReviewCountsAndTimes_Reviews(mature: 2),
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Review report'), findsOneWidget);
+    expect(find.text('Answers today'), findsOneWidget);
+    expect(find.text('5'), findsOneWidget);
+    expect(find.text('80%'), findsOneWidget);
+    expect(find.text('9'), findsOneWidget);
+    expect(find.text('Today'), findsWidgets);
+    expect(find.text('Yesterday'), findsWidgets);
+    expect(find.text('Cards added'), findsOneWidget);
+    expect(find.text('Reviews per day'), findsOneWidget);
+    expect(find.text('Intervals'), findsOneWidget);
+    final addedChart = tester
+        .widgetList<StatisticsBarChart>(find.byType(StatisticsBarChart))
+        .firstWhere((chart) => chart.title == 'Cards added');
+    expect(addedChart.values.map((entry) => (entry.key, entry.value)), [
+      ('-1', 3),
+      ('0', 2),
+    ]);
+    final futureDueChart = tester
+        .widgetList<StatisticsBarChart>(find.byType(StatisticsBarChart))
+        .firstWhere((chart) => chart.title == 'Future due');
+    expect(futureDueChart.values.map((entry) => (entry.key, entry.value)), [
+      ('0', 3),
+    ]);
+  });
+
+  testWidgets('buried and suspended counts use Core inactive counts', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        () async => const [],
+        loadReport: (_, _) async => GraphsResponse(
+          cardCounts: GraphsResponse_CardCounts(
+            includingInactive: GraphsResponse_CardCounts_Counts(
+              buried: 0,
+              suspended: 0,
+            ),
+            excludingInactive: GraphsResponse_CardCounts_Counts(
+              buried: 11,
+              suspended: 12,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.widgetWithText(ListTile, 'Buried cards'),
+        matching: find.text('11'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.widgetWithText(ListTile, 'Suspended cards'),
+        matching: find.text('12'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('card count summaries open a matching Card Browser search', (
+    tester,
+  ) async {
+    String? search;
+    await tester.pumpWidget(
+      _app(
+        () async => const [],
+        loadReport: (_, _) async => GraphsResponse(),
+        onSearch: (value) => search = value,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('New cards').first);
+    expect(search, '"is:new" AND -("is:buried" OR "is:suspended")');
+  });
+
+  testWidgets('forwards selected deck, search, and day range to Core Graphs', (
+    tester,
+  ) async {
+    final requests = <(String, int)>[];
+    await tester.pumpWidget(
+      _app(
+        () async => const [
+          DeckPickerDeck(
+            id: 1,
+            name: 'Languages',
+            children: [DeckPickerDeck(id: 2, name: 'Languages * "Spanish"')],
+          ),
+        ],
+        loadReport: (search, days) async {
+          requests.add((search, days));
+          return GraphsResponse();
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(requests.first, ('', 31));
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Languages * "Spanish"').last);
+    await tester.pumpAndSettle();
+    expect(requests.last, (r'"deck:Languages \* \"Spanish\""', 31));
+
+    await tester.enterText(find.byType(TextField), 'is:due');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(requests.last, (r'"deck:Languages \* \"Spanish\"" is:due', 31));
+
+    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Last 7 days').last);
+    await tester.pumpAndSettle();
+    expect(requests.last, (r'"deck:Languages \* \"Spanish\"" is:due', 7));
+  });
+
+  testWidgets('keeps the Core report visible when deck loading fails', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        () async => throw StateError('deck load failed'),
+        loadReport: (_, _) async =>
+            GraphsResponse(today: GraphsResponse_Today(answerCount: 8)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Answers today'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(ListTile, 'Answers today'),
+        matching: find.text('8'),
+      ),
+      findsOneWidget,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Decks could not be loaded'),
+      250,
+      scrollable: find
+          .descendant(
+            of: find.byType(StatisticsScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(find.text('Decks could not be loaded'), findsOneWidget);
+  });
+
+  testWidgets('retries a failed Core graph request', (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(
+      _app(
+        () async => const [],
+        loadReport: (_, _) async {
+          calls++;
+          if (calls == 1) throw StateError('Core unavailable');
+          return GraphsResponse(today: GraphsResponse_Today(answerCount: 2));
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Statistics report could not be loaded.'), findsOneWidget);
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+    expect(find.text('2'), findsOneWidget);
+  });
+
+  testWidgets('Android print action uses the loaded Core report', (
+    tester,
+  ) async {
+    final host = _FakeStatisticsPrintHost();
+    await tester.pumpWidget(
+      _app(
+        () async => const [],
+        loadReport: (_, _) async => GraphsResponse(
+          futureDue: GraphsResponse_FutureDue(futureDue: {0: 2}),
+        ),
+        printHost: host,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Print statistics as PDF'));
+    await tester.pumpAndSettle();
+
+    expect(host.calls, 1);
+    expect(host.jobName, startsWith('Anki-stats-'));
+    expect(host.html, contains('<h1>Statistics</h1>'));
+    expect(host.html, contains('All decks'));
+    expect(host.html, contains('31'));
+    expect(host.html, contains('Review report'));
+    expect(host.html, contains('Card counts'));
+    expect(host.html, contains('Future due'));
+    expect(host.html, contains('True retention'));
+  });
+
+  testWidgets('Android printing waits for saved graph preferences', (
+    tester,
+  ) async {
+    final preferences = Completer<GraphPreferences>();
+    final host = _FakeStatisticsPrintHost();
+    await tester.pumpWidget(
+      _app(
+        () async => const [],
+        loadReport: (_, _) async => GraphsResponse(
+          futureDue: GraphsResponse_FutureDue(futureDue: {-1: 2, 0: 3}),
+          cardCounts: GraphsResponse_CardCounts(
+            includingInactive: GraphsResponse_CardCounts_Counts(newCards: 1),
+            excludingInactive: GraphsResponse_CardCounts_Counts(newCards: 2),
+          ),
+        ),
+        loadGraphPreferences: () => preferences.future,
+        printHost: host,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Print statistics as PDF'));
+    await tester.pump();
+    expect(host.calls, 0);
+
+    preferences.complete(
+      GraphPreferences(
+        cardCountsSeparateInactive: false,
+        futureDueShowBacklog: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(host.calls, 1);
+    expect(host.html, contains('New cards</td><td class="number">1'));
+    expect(host.html, contains('<span class="bar-label">-1</span>'));
+    expect(
+      host.html,
+      contains('Show future review backlog</td><td class="number">Yes'),
+    );
+  });
+
+  testWidgets('Android print action blocks overlapping host requests', (
+    tester,
+  ) async {
+    final host = _FakeStatisticsPrintHost()..pending = Completer<void>();
+    await tester.pumpWidget(
+      _app(
+        () async => const [],
+        loadReport: (_, _) async => GraphsResponse(),
+        printHost: host,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final printButton = find.ancestor(
+      of: find.byTooltip('Print statistics as PDF'),
+      matching: find.byType(IconButton),
+    );
+    await tester.tap(printButton);
+    await tester.pump();
+
+    expect(host.calls, 1);
+    expect(tester.widget<IconButton>(printButton).onPressed, isNull);
+
+    host.pending!.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<IconButton>(printButton).onPressed, isNotNull);
+  });
 }
 
-Widget _app(Future<List<DeckPickerDeck>> Function() loadDecks) => MaterialApp(
+Widget _app(
+  Future<List<DeckPickerDeck>> Function() loadDecks, {
+  Future<GraphsResponse> Function(String search, int days)? loadReport,
+  Future<GraphPreferences> Function()? loadGraphPreferences,
+  StatisticsPrintHost? printHost,
+  ValueChanged<String>? onSearch,
+}) => MaterialApp(
   localizationsDelegates: const [
     AppLocalizations.delegate,
     GlobalMaterialLocalizations.delegate,
     GlobalWidgetsLocalizations.delegate,
   ],
   supportedLocales: AppLocalizations.supportedLocales,
-  home: StatisticsScreen(loadDecks: loadDecks),
+  home: StatisticsScreen(
+    loadDecks: loadDecks,
+    loadReport: loadReport,
+    loadGraphPreferences: loadGraphPreferences,
+    printHost: printHost,
+    onSearch: onSearch,
+  ),
 );
+
+final class _FakeStatisticsPrintHost implements StatisticsPrintHost {
+  @override
+  bool get isSupported => true;
+
+  int calls = 0;
+  String? jobName;
+  String? html;
+  Completer<void>? pending;
+
+  @override
+  Future<void> printReport({
+    required String jobName,
+    required String html,
+  }) async {
+    calls++;
+    this.jobName = jobName;
+    this.html = html;
+    await pending?.future;
+  }
+}

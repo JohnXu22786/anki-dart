@@ -38,5 +38,6 @@
   "noteEditorNoteTypeNotCloze": "I cloze deletions funzionano solo sui tipi di nota Cloze",
   "createShortcut": "Crea scorciatoia",
   "deckShortcutUnsupported": "La tua schermata iniziale non consente ad AnkiDroid di aggiungere scorciatoie",
-  "deckShortcutRequestFailed": "Errore nell'aggiunta della scorciatoia: {error}"
+  "deckShortcutRequestFailed": "Errore nell'aggiunta della scorciatoia: {error}",
+  "mediaCheckMissingTag": "media-mancanti"
 }

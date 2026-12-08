@@ -38,5 +38,6 @@
   "noteEditorNoteTypeNotCloze": "Kosongan Kloza hanya bekerja pada tipe catatan Kloza",
   "createShortcut": "Buat shortcut",
   "deckShortcutUnsupported": "Layar utama Anda tidak memperbolehkan AnkiDroid untuk menambah pintasan",
-  "deckShortcutRequestFailed": "Gagal menambah shortcut: {error}"
+  "deckShortcutRequestFailed": "Gagal menambah shortcut: {error}",
+  "mediaCheckMissingTag": "Media-hilang"
 }

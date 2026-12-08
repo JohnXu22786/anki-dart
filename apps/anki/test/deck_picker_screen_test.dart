@@ -17,6 +17,10 @@ import 'package:anki_app/deck_options_editor.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/l10n/app_localization_delegates.dart';
 import 'package:anki_app/note_editor_screen.dart';
+import 'package:anki_app/statistics_media_repository.dart';
+import 'package:anki_backend_protocol/anki/stats.pb.dart'
+    show GraphPreferences, GraphsResponse;
+import 'package:anki_app/media_check_screen.dart';
 import 'package:anki_backend_models/anki_backend_models.dart'
     show FsrsTrainingProgress, FsrsTrainingSplitProgress, normalizeDeckName;
 import 'package:anki_backend_protocol/anki/sync.pb.dart' as sync_proto;
@@ -93,6 +97,23 @@ void main() {
     expect(repository.loadCalls, 2);
   });
 
+  testWidgets(
+    'Deck Picker opens Media Check from the active collection provider',
+    (tester) async {
+      final repository = _BasicDeckRepository(
+        const DeckPickerDeck(id: 1, name: 'Default'),
+      );
+      await tester.pumpWidget(_app(repository));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('deck-picker-media-check')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(MediaCheckScreen), findsOneWidget);
+      expect(find.text('No missing media files.'), findsOneWidget);
+    },
+  );
+
   testWidgets('Deck Picker opens collection statistics', (tester) async {
     final repository = _BasicDeckRepository(
       const DeckPickerDeck(
@@ -110,14 +131,30 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Statistics'), findsOneWidget);
-    expect(find.text('Decks'), findsOneWidget);
-    expect(find.text('1'), findsNWidgets(2));
-    expect(find.text('New'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget);
-    expect(find.text('Learning'), findsOneWidget);
-    expect(find.text('Due'), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
+    expect(find.text('Review report'), findsOneWidget);
+    expect(find.text('All decks'), findsOneWidget);
   });
+
+  testWidgets(
+    'SQLite-backed collections hide Core-only report and Media Check actions',
+    (tester) async {
+      final repository = _BasicDeckRepository(
+        const DeckPickerDeck(id: 1, name: 'Default'),
+        isCoreStatisticsAvailable: false,
+      );
+      await tester.pumpWidget(_app(repository));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('deck-picker-media-check')),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const ValueKey('deck-picker-statistics')));
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.picture_as_pdf_outlined), findsNothing);
+    },
+  );
 
   testWidgets('Preferences is reachable from the Deck Picker toolbar', (
     tester,
@@ -3390,10 +3427,13 @@ final class _RecordingExportDelivery implements TextExportDelivery {
   Future<bool> share(TextExportArtifact artifact) async => true;
 }
 
-final class _BasicDeckRepository implements DeckPickerRepository {
-  _BasicDeckRepository(this.deck);
+final class _BasicDeckRepository
+    implements DeckPickerRepository, StatisticsMediaProvider {
+  _BasicDeckRepository(this.deck, {this.isCoreStatisticsAvailable = true});
 
   final DeckPickerDeck deck;
+  @override
+  final bool isCoreStatisticsAvailable;
   final List<(DeckPickerAction, int)> actions = [];
 
   @override
@@ -3421,6 +3461,34 @@ final class _BasicDeckRepository implements DeckPickerRepository {
   Future<void> createSharedDeck() async {}
   @override
   Future<void> buildFilteredDeck(FilteredDeckRequest request) async {}
+  @override
+  Future<GraphsResponse> loadStatisticsReport({
+    String search = '',
+    int days = 31,
+  }) async => GraphsResponse();
+  @override
+  Future<GraphPreferences> loadGraphPreferences() async => GraphPreferences();
+  @override
+  Future<void> saveGraphPreferences(GraphPreferences preferences) async {}
+  @override
+  Future<MediaCheckResponse> checkMedia() async => const MediaCheckResponse(
+    missing: [],
+    unused: [],
+    missingMediaNotes: [],
+    haveTrash: false,
+    report: '',
+  );
+  @override
+  Future<void> trashUnusedMedia(List<String> filenames) async {}
+  @override
+  Future<int> tagMissingMediaNotes(
+    List<int> noteIds, {
+    required String tag,
+  }) async => noteIds.length;
+  @override
+  Future<void> emptyMediaTrash() async {}
+  @override
+  Future<void> restoreMediaTrash() async {}
 }
 
 final class _SyncDeckRepository extends _DeckRepository

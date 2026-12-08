@@ -37,5 +37,6 @@
   "noteEditorNoteTypeNotCloze": "Aukkotehtävät toimivat vain aukkotehtävätyyppisissä muistiinpanoissa",
   "createShortcut": "Luo pikakuvake",
   "deckShortcutUnsupported": "Aloitusnäyttösi ei salli AnkiDroidin lisätä pikakuvakkeita",
-  "deckShortcutRequestFailed": "Virhe lisättäessä pikakuvaketta: {error}"
+  "deckShortcutRequestFailed": "Virhe lisättäessä pikakuvaketta: {error}",
+  "mediaCheckMissingTag": "media-puuttuu"
 }

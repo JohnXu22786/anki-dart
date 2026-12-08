@@ -2954,6 +2954,45 @@ class AppLocalizationsGu extends AppLocalizations {
   String get cardInfoReviewHistory => 'Review history';
 
   @override
+  String get cardInfoStatsSection => 'Core card statistics';
+
+  @override
+  String get cardInfoAdded => 'Added';
+
+  @override
+  String get cardInfoFirstReview => 'First review';
+
+  @override
+  String get cardInfoLatestReview => 'Latest review';
+
+  @override
+  String get cardInfoDueDate => 'Due date';
+
+  @override
+  String get cardInfoStatsInterval => 'Statistics interval';
+
+  @override
+  String get cardInfoEase => 'Ease';
+
+  @override
+  String get cardInfoStatsReviews => 'Statistics reviews';
+
+  @override
+  String get cardInfoStatsLapses => 'Statistics lapses';
+
+  @override
+  String get cardInfoAverageTime => 'Average answer time';
+
+  @override
+  String get cardInfoTotalTime => 'Total answer time';
+
+  @override
+  String get cardInfoStatsType => 'Card type';
+
+  @override
+  String get cardInfoNotetype => 'Note type';
+
+  @override
   String get cardInfoNoReviewHistory => 'No review history';
 
   @override
@@ -2966,4 +3005,375 @@ class AppLocalizationsGu extends AppLocalizations {
   @override
   String get reviewReminderMacosUnavailable =>
       'macOS reminders are saved, but scheduled alerts cannot check due cards and review history in the background.';
+
+  @override
+  String get statisticsReport => 'Review report';
+
+  @override
+  String get statisticsAnswersToday => 'Answers today';
+
+  @override
+  String get statisticsCorrectToday => 'Correct today';
+
+  @override
+  String get statisticsNewCards => 'New cards';
+
+  @override
+  String get statisticsLearningCards => 'Learning cards';
+
+  @override
+  String get statisticsYoungCards => 'Young cards';
+
+  @override
+  String get statisticsMatureCards => 'Mature cards';
+
+  @override
+  String get statisticsReportUnavailable =>
+      'Statistics reports need the Anki Core collection and are unavailable on this platform.';
+
+  @override
+  String get statisticsReportFailed => 'Statistics report could not be loaded.';
+
+  @override
+  String get mediaCheck => 'Media Check';
+
+  @override
+  String get mediaCheckLoading => 'Checking media…';
+
+  @override
+  String get mediaCheckFailed => 'Media Check could not be loaded.';
+
+  @override
+  String get mediaCheckUnavailable =>
+      'Media Check needs the Anki Core collection and is unavailable on this platform.';
+
+  @override
+  String get mediaCheckMissing => 'Missing files';
+
+  @override
+  String get mediaCheckUnused => 'Unused files';
+
+  @override
+  String get mediaCheckNoMissing => 'No missing media files.';
+
+  @override
+  String get mediaCheckNoUnused => 'No unused media files.';
+
+  @override
+  String get mediaCheckDeleteUnused => 'Move unused files to trash';
+
+  @override
+  String get mediaCheckConfirmTrash => 'Move all unused media files to trash?';
+
+  @override
+  String get mediaCheckTrashAvailable => 'Deleted media is in the trash.';
+
+  @override
+  String get mediaCheckRestoreTrash => 'Restore media trash';
+
+  @override
+  String get mediaCheckEmptyTrash => 'Empty media trash';
+
+  @override
+  String get mediaCheckConfirmEmptyTrash =>
+      'Permanently delete all files in media trash?';
+
+  @override
+  String get mediaCheckActionFailed => 'Media action failed.';
+
+  @override
+  String get mediaCheckTagMissing => 'Tag notes with missing media';
+
+  @override
+  String get mediaCheckMissingTag => 'missing-media';
+
+  @override
+  String mediaCheckTagged(int count) {
+    return 'Tagged $count notes with the missing media tag.';
+  }
+
+  @override
+  String get mediaCheckRetry => 'Check again';
+
+  @override
+  String get statisticsReviewHistory => 'Review history';
+
+  @override
+  String get statisticsToday => 'Today';
+
+  @override
+  String get statisticsYesterday => 'Yesterday';
+
+  @override
+  String statisticsDaysAgo(int days) {
+    return '$days days ago';
+  }
+
+  @override
+  String statisticsDaysAhead(int days) {
+    return 'In $days days';
+  }
+
+  @override
+  String get statisticsReviewCalendarGraph => 'Reviews per day';
+
+  @override
+  String get statisticsAddedGraph => 'Cards added';
+
+  @override
+  String get statisticsIntervalsGraph => 'Intervals';
+
+  @override
+  String get statisticsEaseGraph => 'Answer buttons';
+
+  @override
+  String get statisticsDifficultyGraph => 'Difficulty';
+
+  @override
+  String get statisticsRetrievabilityGraph => 'Retrievability';
+
+  @override
+  String get statisticsFutureDueGraph => 'Future due';
+
+  @override
+  String get statisticsHoursGraph => 'Answers by hour';
+
+  @override
+  String get statisticsReviewCountsGraph => 'Reviews by day';
+
+  @override
+  String get statisticsReviewTimeGraph => 'Review time by day';
+
+  @override
+  String get statisticsStabilityGraph => 'Stability';
+
+  @override
+  String get statisticsTrueRetentionGraph => 'True retention';
+
+  @override
+  String get statisticsSearchHint => 'Filter with an Anki search';
+
+  @override
+  String get statisticsDeckFilter => 'Deck';
+
+  @override
+  String get statisticsAllDecks => 'All decks';
+
+  @override
+  String get statisticsRangeFilter => 'Range';
+
+  @override
+  String get statisticsGraphBuried => 'Buried cards';
+
+  @override
+  String get statisticsGraphSuspended => 'Suspended cards';
+
+  @override
+  String get statisticsGraphDailyLoad => 'Daily load';
+
+  @override
+  String get statisticsGraphBacklog => 'Backlog';
+
+  @override
+  String get statisticsPeriodToday => 'Today';
+
+  @override
+  String get statisticsPeriodYesterday => 'Yesterday';
+
+  @override
+  String get statisticsPeriodWeek => 'Week';
+
+  @override
+  String get statisticsPeriodMonth => 'Month';
+
+  @override
+  String get statisticsPeriodThreeMonths => '3 months';
+
+  @override
+  String get statisticsPeriodYear => 'Year';
+
+  @override
+  String get statisticsPeriodAllTime => 'All time';
+
+  @override
+  String get statisticsTypeLearning => 'Learning';
+
+  @override
+  String get statisticsTypeRelearning => 'Relearning';
+
+  @override
+  String get statisticsTypeYoung => 'Young';
+
+  @override
+  String get statisticsTypeMature => 'Mature';
+
+  @override
+  String get statisticsTypeFiltered => 'Filtered';
+
+  @override
+  String get statisticsHoursTotal => 'Total';
+
+  @override
+  String get statisticsHoursCorrect => 'Correct';
+
+  @override
+  String get statisticsRetentionPassed => 'Passed';
+
+  @override
+  String get statisticsRetentionFailed => 'Failed';
+
+  @override
+  String statisticsReportDaysLabel(int days) {
+    return 'Last $days days';
+  }
+
+  @override
+  String get statisticsCalendarFirstDay => 'Calendar week starts';
+
+  @override
+  String get statisticsSeparateInactiveCards => 'Separate inactive cards';
+
+  @override
+  String get statisticsShowFutureBacklog => 'Show future review backlog';
+
+  @override
+  String get statisticsSunday => 'Sunday';
+
+  @override
+  String get statisticsMonday => 'Monday';
+
+  @override
+  String get statisticsTuesday => 'Tuesday';
+
+  @override
+  String get statisticsWednesday => 'Wednesday';
+
+  @override
+  String get statisticsThursday => 'Thursday';
+
+  @override
+  String get statisticsFriday => 'Friday';
+
+  @override
+  String get statisticsSaturday => 'Saturday';
+
+  @override
+  String get statisticsPreferenceSaveFailed =>
+      'Could not save graph preferences.';
+
+  @override
+  String get statisticsSavePdf => 'Print statistics as PDF';
+
+  @override
+  String get statisticsPrintFailed =>
+      'Could not open the Android print dialog.';
+
+  @override
+  String get statisticsGraphCardCounts => 'Card counts';
+
+  @override
+  String get statisticsPrintItem => 'Item';
+
+  @override
+  String get statisticsPrintValue => 'Value';
+
+  @override
+  String get statisticsPrintAnswers => 'Answers';
+
+  @override
+  String get statisticsPrintAnswerTime => 'Answer time (ms)';
+
+  @override
+  String get statisticsPrintMatureCorrect => 'Mature correct';
+
+  @override
+  String get statisticsPrintMatureReviewed => 'Mature reviewed';
+
+  @override
+  String get statisticsPrintEarlyReview => 'Early review';
+
+  @override
+  String get statisticsPrintSummary => 'Summary';
+
+  @override
+  String get statisticsPrintAverage => 'Average';
+
+  @override
+  String get statisticsPrintSumByCard => 'Sum by card';
+
+  @override
+  String get statisticsPrintSumByNote => 'Sum by note';
+
+  @override
+  String get statisticsPrintGraphOptions => 'Graph options';
+
+  @override
+  String get statisticsPrintFsrs => 'FSRS enabled';
+
+  @override
+  String get statisticsPrintRolloverHour => 'Rollover hour';
+
+  @override
+  String statisticsPrintHour(int hour) {
+    return 'Hour $hour';
+  }
+
+  @override
+  String statisticsPrintButton(Object period, Object cardType, int number) {
+    return '$period $cardType button $number';
+  }
+
+  @override
+  String statisticsPrintRetention(
+    Object period,
+    Object cardType,
+    Object result,
+  ) {
+    return '$period $cardType $result';
+  }
+
+  @override
+  String get statisticsPrintYes => 'Yes';
+
+  @override
+  String get statisticsPrintNo => 'No';
+
+  @override
+  String get emptyCardsTitle => 'Empty cards';
+
+  @override
+  String get emptyCardsFindingReport => 'Looking for empty cards…';
+
+  @override
+  String get emptyCardsNotFound => 'No empty cards were found.';
+
+  @override
+  String get emptyCardsPreserveNotes =>
+      'Keep one card for notes with no valid cards';
+
+  @override
+  String get emptyCardsDelete => 'Delete empty cards';
+
+  @override
+  String get emptyCardsDeleteConfirmation =>
+      'This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.';
+
+  @override
+  String get emptyCardsDeleting => 'Deleting empty cards…';
+
+  @override
+  String get emptyCardsLoadFailed => 'Could not load empty cards.';
+
+  @override
+  String get emptyCardsDeleteFailed => 'Could not delete empty cards.';
+
+  @override
+  String emptyCardsDeletedCount(int count) {
+    return '$count empty cards deleted.';
+  }
+
+  @override
+  String emptyCardsNoteSummary(String noteId, int count) {
+    return 'Note $noteId: $count empty cards';
+  }
 }

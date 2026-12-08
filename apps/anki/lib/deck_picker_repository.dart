@@ -4,11 +4,20 @@
  */
 
 import 'package:anki_backend_protocol/anki/decks.pb.dart';
+import 'package:anki_backend_protocol/anki/cards.pb.dart' as cards;
+import 'package:anki_backend_protocol/anki/card_rendering.pb.dart'
+    as card_rendering;
 import 'package:anki_backend_protocol/anki/import_export.pb.dart'
     as import_proto;
 import 'package:anki_backend_protocol/anki/sync.pb.dart' as sync_proto;
+import 'package:anki_backend_protocol/anki/stats.pb.dart'
+    show GraphPreferences, GraphsResponse;
+import 'package:anki_backend_protocol/anki/generic.pb.dart' show Empty;
+import 'package:anki_backend_protocol/anki/collection.pb.dart'
+    as collection_proto;
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
     show DeckConfig_Config_LeechAction;
+import 'package:anki_backend_protocol/anki/scheduler.pb.dart' as scheduler;
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
     show
         SimulateFsrsReviewRequest,
@@ -28,6 +37,7 @@ import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
 import 'package:anki_search_parser/anki_search_parser.dart' show deckSearch;
 import 'package:anki_dart/anki_dart.dart'
     show
+        CustomStudyCramKind,
         FilteredDeckOptions,
         SearchTermState,
         buildCustomStudySearch,
@@ -45,6 +55,7 @@ import 'package:protobuf/protobuf.dart';
 
 import 'collection_runtime.dart';
 import 'core_collection_flows.dart';
+import 'core_collection_services.dart';
 import 'collection_card_browser_controller.dart';
 import 'deck_description_editor.dart';
 import 'deck_options_editor.dart';
@@ -55,7 +66,9 @@ import 'deck_picker_screen.dart';
 import 'reviewer_session_controller.dart';
 import 'note_editor_screen.dart';
 import 'text_export_delivery.dart';
+import 'statistics_media_repository.dart';
 import 'import_file.dart';
+import 'empty_cards_screen.dart';
 import 'sync_auth_store.dart';
 
 Int64 _customStudyDeckId(DeckPickerDeck deck) =>
@@ -102,6 +115,7 @@ final class CollectionDeckPickerRepository
         DeckPickerDescriptionProvider,
         DeckPickerCollectionDayProvider,
         DeckPickerCustomStudyProvider,
+        DeckPickerCustomStudyTagDefaultsProvider,
         DeckPickerReviewAheadProvider,
         DeckPickerForgottenCardsProvider,
         DeckPickerPreviewNewCardsProvider,
@@ -115,8 +129,96 @@ final class CollectionDeckPickerRepository
         DeckPickerFsrsOptimizationProvider,
         DeckPickerExtendLimitsProvider,
         DeckPickerCollectionUndoProvider,
-        DeckPickerDatabaseCheckProvider {
-  const CollectionDeckPickerRepository(
+        DeckPickerDatabaseCheckProvider,
+        StatisticsMediaProvider,
+        EmptyCardsProvider {
+  @override
+  bool get isCoreStatisticsAvailable => collections.coreOwnsCollection;
+
+  @override
+  Future<GraphsResponse> loadStatisticsReport({
+    String search = '',
+    int days = 31,
+  }) =>
+      CollectionStatisticsMediaProvider(collections)
+          .loadStatisticsReport(search: search, days: days);
+
+  @override
+  Future<GraphPreferences> loadGraphPreferences() =>
+      CollectionStatisticsMediaProvider(collections).loadGraphPreferences();
+
+  @override
+  Future<void> saveGraphPreferences(GraphPreferences preferences) =>
+      CollectionStatisticsMediaProvider(collections)
+          .saveGraphPreferences(preferences);
+
+  @override
+  Future<MediaCheckResponse> checkMedia() =>
+      CollectionStatisticsMediaProvider(collections).checkMedia();
+
+  @override
+  Future<void> trashUnusedMedia(List<String> filenames) =>
+      CollectionStatisticsMediaProvider(collections)
+          .trashUnusedMedia(filenames);
+
+  @override
+  Future<int> tagMissingMediaNotes(List<int> noteIds, {required String tag}) =>
+      CollectionStatisticsMediaProvider(collections)
+          .tagMissingMediaNotes(noteIds, tag: tag);
+
+  @override
+  Future<void> emptyMediaTrash() =>
+      CollectionStatisticsMediaProvider(collections).emptyMediaTrash();
+
+  @override
+  Future<void> restoreMediaTrash() =>
+      CollectionStatisticsMediaProvider(collections).restoreMediaTrash();
+
+  @override
+  bool get isEmptyCardsAvailable => collections.coreOwnsCollection;
+
+  @override
+  Future<card_rendering.EmptyCardsReport> loadEmptyCards() {
+    if (!isEmptyCardsAvailable) {
+      return Future.error(
+        UnsupportedError('Empty-card reports require Anki Core.'),
+      );
+    }
+    return collections.withCoreCollection((backend, _) {
+      final services = CoreCollectionServices(
+        (serviceId, methodId, request) =>
+            backend.runServiceMethod(serviceId, methodId, request),
+      );
+      return services.getEmptyCards();
+    });
+  }
+
+  @override
+  Future<int> deleteEmptyCards(
+    card_rendering.EmptyCardsReport report, {
+    required bool preserveNotes,
+  }) async {
+    if (!isEmptyCardsAvailable) {
+      throw UnsupportedError('Empty-card deletion requires Anki Core.');
+    }
+    final cardIds = [
+      for (final note in report.notes)
+        ...((preserveNotes && note.willDeleteNote)
+            ? note.cardIds.skip(1)
+            : note.cardIds),
+    ];
+    if (cardIds.isEmpty) return 0;
+    final changes = await collections.withCoreCollection((backend, _) {
+      final services = CoreCollectionServices(
+        (serviceId, methodId, request) =>
+            backend.runServiceMethod(serviceId, methodId, request),
+      );
+      return services.removeCards(cards.RemoveCardsRequest(cardIds: cardIds));
+    });
+    return changes.count;
+  }
+
+  CollectionDeckPickerRepository(
     this.collections, {
     this.exportDeckHandler,
     this.importFileHandler,
@@ -132,6 +234,8 @@ final class CollectionDeckPickerRepository
     void Function(ImportProgress progress)? onProgress,
   })?
   importFileHandler;
+
+  Int64? _coreCurrentStudyDeckId;
 
   @override
   bool get canImportFiles => importFileHandler != null;
@@ -220,7 +324,53 @@ final class CollectionDeckPickerRepository
   @override
   Future<DatabaseCheckResult> checkDatabase({
     required void Function(DatabaseCheckProgress progress) onProgress,
-  }) => _storage.checkDatabase(onProgress: onProgress);
+  }) => collections.coreOwnsCollection
+      ? _checkCoreDatabase(onProgress)
+      : _storage.checkDatabase(onProgress: onProgress);
+
+  Future<DatabaseCheckResult> _checkCoreDatabase(
+    void Function(DatabaseCheckProgress progress) onProgress,
+  ) => collections.withCoreCollection((backend, _) async {
+    const serviceId = CoreCollectionServices.backendCollectionServiceId;
+    var checkComplete = false;
+    final check = backend
+        .runServiceMethod(
+          serviceId,
+          CoreCollectionServices.backendCollectionCheckDatabaseMethodId,
+          Empty().writeToBuffer(),
+        )
+        .whenComplete(() => checkComplete = true);
+    while (!checkComplete) {
+      try {
+        final bytes = await backend.runServiceMethod(
+          serviceId,
+          CoreCollectionServices.backendCollectionLatestProgressMethodId,
+          Empty().writeToBuffer(),
+          allowConcurrent: true,
+        );
+        final progress = collection_proto.Progress.fromBuffer(bytes);
+        if (progress.hasDatabaseCheck()) {
+          final databaseCheck = progress.databaseCheck;
+          onProgress(
+            DatabaseCheckProgress(
+              DatabaseCheckStage.integrity,
+              current: databaseCheck.stageCurrent,
+              total: databaseCheck.stageTotal,
+              stageLabel: databaseCheck.stage,
+            ),
+          );
+        }
+      } catch (_) {
+        // Progress polling is advisory; the check operation owns its result.
+      }
+      if (!checkComplete) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+    }
+    return DatabaseCheckResult.fromCoreProblems(
+      collection_proto.CheckDatabaseResponse.fromBuffer(await check).problems,
+    );
+  });
 
   @override
   Future<TextExportArtifact> exportDeck(DeckPickerExportDeckRequest request) {
@@ -243,6 +393,7 @@ final class CollectionDeckPickerRepository
       if (!_containsCoreDeck(tree, id)) {
         throw StateError('deck not found: $id');
       }
+      await _setCoreCurrentDeck(id);
       return CollectionCardBrowserController(
         collections,
         selectedNewNoteDeckId: () => id,
@@ -281,6 +432,7 @@ final class CollectionDeckPickerRepository
       if (!_containsCoreDeck(tree, id)) {
         throw StateError('deck not found: $id');
       }
+      await _setCoreCurrentDeck(id);
       return;
     }
     if (_storage.decks.getDeck(id) == null) {
@@ -299,6 +451,7 @@ final class CollectionDeckPickerRepository
 
   @override
   int? get currentDeckId {
+    if (collections.coreOwnsCollection) return null;
     final storage = collections.storage;
     if (storage == null || !collections.isInitialized) return null;
     final id = storage.currentDeckId;
@@ -357,6 +510,14 @@ final class CollectionDeckPickerRepository
   Future<List<DeckPickerDeck>> loadDecks() async {
     if (collections.coreOwnsCollection) {
       final tree = await _coreFlows.deckTree();
+      final currentDeck = await collections.withCoreCollection((backend, _) {
+        final services = CoreCollectionServices(
+          (serviceId, methodId, request) =>
+              backend.runServiceMethod(serviceId, methodId, request),
+        );
+        return services.getCurrentDeck();
+      });
+      _coreCurrentStudyDeckId = currentDeck.id;
       return tree.children.map((node) => _projectCore(node, '')).toList();
     }
     final tree = await _storage.deckTreeForNow();
@@ -402,6 +563,10 @@ final class CollectionDeckPickerRepository
 
   @override
   Future<void> selectDeck(int deckId) async {
+    if (collections.coreOwnsCollection) {
+      await _setCoreCurrentDeck(Int64(deckId));
+      return;
+    }
     final id = Int64(deckId);
     if (_storage.decks.getDeck(id) == null) {
       throw StateError('deck not found: $deckId');
@@ -416,6 +581,7 @@ final class CollectionDeckPickerRepository
 
   @override
   Int64? get currentStudyDeckId {
+    if (collections.coreOwnsCollection) return _coreCurrentStudyDeckId;
     final storage = collections.storage;
     if (storage == null || !collections.isInitialized) return null;
     final id = storage.currentDeckId;
@@ -423,13 +589,28 @@ final class CollectionDeckPickerRepository
   }
 
   @override
-  Future<void> selectStudyDeck(DeckPickerDeck deck) =>
-      _storage.selectDeck(deck.exactId ?? Int64(deck.id));
+  Future<void> selectStudyDeck(DeckPickerDeck deck) {
+    final id = deck.exactId ?? Int64(deck.id);
+    return collections.coreOwnsCollection
+        ? _setCoreCurrentDeck(id)
+        : _storage.selectDeck(id);
+  }
+
+  Future<void> _setCoreCurrentDeck(Int64 id) async {
+    await collections.withCoreCollection((backend, _) {
+      final services = CoreCollectionServices(
+        (serviceId, methodId, request) =>
+            backend.runServiceMethod(serviceId, methodId, request),
+      );
+      return services.setCurrentDeck(deck_proto.DeckId(did: id));
+    });
+    _coreCurrentStudyDeckId = id;
+  }
 
   @override
   ReviewerSessionController createReviewSession(DeckPickerDeck deck) {
     final id = deck.exactId ?? Int64(deck.id);
-    if (_storage.decks.getDeck(id) == null) {
+    if (!collections.coreOwnsCollection && _storage.decks.getDeck(id) == null) {
       throw StateError('deck not found: $id');
     }
     return CollectionReviewerSessionController(collections, id);
@@ -474,8 +655,37 @@ final class CollectionDeckPickerRepository
   }
 
   @override
-  Future<List<String>> customStudyTags(DeckPickerDeck deck) async {
+  Future<List<String>> customStudyTags(DeckPickerDeck deck) async =>
+      (await customStudyTagOptions(deck)).tags;
+
+  @override
+  Future<CustomStudyTagOptions> customStudyTagOptions(
+    DeckPickerDeck deck,
+  ) async {
     final id = _customStudyDeckId(deck);
+    if (collections.coreOwnsCollection) {
+      if (deck.filtered) throw StateError('normal deck required: $id');
+      final defaults = await collections.withCoreCollection((backend, _) {
+        final services = CoreCollectionServices(
+          (serviceId, methodId, request) =>
+              backend.runServiceMethod(serviceId, methodId, request),
+        );
+        return services.customStudyDefaults(
+          scheduler.CustomStudyDefaultsRequest(deckId: id),
+        );
+      });
+      final tags = defaults.tags.toList()
+        ..sort((left, right) => left.name.compareTo(right.name));
+      return CustomStudyTagOptions(
+        tags: List.unmodifiable(tags.map((tag) => tag.name)),
+        includedTags: List.unmodifiable(
+          tags.where((tag) => tag.include).map((tag) => tag.name),
+        ),
+        excludedTags: List.unmodifiable(
+          tags.where((tag) => tag.exclude).map((tag) => tag.name),
+        ),
+      );
+    }
     final stored = _storage.decks.getDeck(id);
     if (stored == null) {
       throw StateError('deck not found: $id');
@@ -489,7 +699,7 @@ final class CollectionDeckPickerRepository
       isCustomStudying: true,
     );
     projection.tags.sort();
-    return projection.tags.copyOfAllTagList();
+    return CustomStudyTagOptions(tags: projection.tags.copyOfAllTagList());
   }
 
   @override
@@ -503,6 +713,37 @@ final class CollectionDeckPickerRepository
       excludedTags: request.excludedTags,
     );
     final id = _customStudyDeckId(deck);
+    if (collections.coreOwnsCollection) {
+      if (deck.filtered) throw StateError('normal deck required: $id');
+      final cramKind = switch (request.state.kind) {
+        CustomStudyCramKind.CRAM_KIND_NEW =>
+          scheduler.CustomStudyRequest_Cram_CramKind.CRAM_KIND_NEW,
+        CustomStudyCramKind.CRAM_KIND_DUE =>
+          scheduler.CustomStudyRequest_Cram_CramKind.CRAM_KIND_DUE,
+        CustomStudyCramKind.CRAM_KIND_REVIEW =>
+          scheduler.CustomStudyRequest_Cram_CramKind.CRAM_KIND_REVIEW,
+        CustomStudyCramKind.CRAM_KIND_ALL =>
+          scheduler.CustomStudyRequest_Cram_CramKind.CRAM_KIND_ALL,
+      };
+      await collections.withCoreCollection((backend, _) {
+        final services = CoreCollectionServices(
+          (serviceId, methodId, request) =>
+              backend.runServiceMethod(serviceId, methodId, request),
+        );
+        return services.customStudy(
+          scheduler.CustomStudyRequest(
+            deckId: id,
+            cram: scheduler.CustomStudyRequest_Cram(
+              kind: cramKind,
+              cardLimit: request.cardLimit,
+              tagsToInclude: request.includedTags,
+              tagsToExclude: request.excludedTags,
+            ),
+          ),
+        );
+      });
+      return;
+    }
     final stored = _storage.decks.getDeck(id);
     if (stored == null) {
       throw StateError('deck not found: $id');
@@ -534,6 +775,20 @@ final class CollectionDeckPickerRepository
 
   @override
   Future<bool> hasReviewAheadCards(DeckPickerDeck deck, int days) async {
+    if (collections.coreOwnsCollection) {
+      if (deck.filtered) throw StateError('normal deck required: ${deck.id}');
+      validateReviewAheadDays(days);
+      return collections.withCoreCollection((backend, _) async {
+        final services = CoreCollectionServices(
+          (serviceId, methodId, request) =>
+              backend.runServiceMethod(serviceId, methodId, request),
+        );
+        final result = await services.searchCards(
+          buildReviewAheadAvailabilitySearch(deckName: deck.name, days: days),
+        );
+        return result.ids.isNotEmpty;
+      });
+    }
     final id = _customStudyDeckId(deck);
     final stored = _storage.decks.getDeck(id);
     if (stored == null) throw StateError('deck not found: $id');
@@ -549,6 +804,19 @@ final class CollectionDeckPickerRepository
   Future<void> createReviewAhead(DeckPickerDeck deck, int days) async {
     validateReviewAheadDays(days);
     final id = _customStudyDeckId(deck);
+    if (collections.coreOwnsCollection) {
+      if (deck.filtered) throw StateError('normal deck required: $id');
+      await collections.withCoreCollection((backend, _) {
+        final services = CoreCollectionServices(
+          (serviceId, methodId, request) =>
+              backend.runServiceMethod(serviceId, methodId, request),
+        );
+        return services.customStudy(
+          scheduler.CustomStudyRequest(deckId: id, reviewAheadDays: days),
+        );
+      });
+      return;
+    }
     final stored = _storage.decks.getDeck(id);
     if (stored == null) throw StateError('deck not found: $id');
     if (stored.kind is! NormalDeckKind) {
@@ -573,6 +841,23 @@ final class CollectionDeckPickerRepository
 
   @override
   Future<bool> hasForgottenCards(DeckPickerDeck deck, int days) async {
+    if (collections.coreOwnsCollection) {
+      if (deck.filtered) throw StateError('normal deck required: ${deck.id}');
+      validateForgottenCardsDays(days);
+      return collections.withCoreCollection((backend, _) async {
+        final services = CoreCollectionServices(
+          (serviceId, methodId, request) =>
+              backend.runServiceMethod(serviceId, methodId, request),
+        );
+        final result = await services.searchCards(
+          buildForgottenCardsAvailabilitySearch(
+            deckName: deck.name,
+            days: days,
+          ),
+        );
+        return result.ids.isNotEmpty;
+      });
+    }
     final id = _customStudyDeckId(deck);
     final stored = _storage.decks.getDeck(id);
     if (stored == null) throw StateError('deck not found: $id');
@@ -587,6 +872,22 @@ final class CollectionDeckPickerRepository
   @override
   Future<void> createForgottenCards(DeckPickerDeck deck, int days) async {
     validateForgottenCardsDays(days);
+    if (collections.coreOwnsCollection) {
+      if (deck.filtered) throw StateError('normal deck required: ${deck.id}');
+      await collections.withCoreCollection((backend, _) {
+        final services = CoreCollectionServices(
+          (serviceId, methodId, request) =>
+              backend.runServiceMethod(serviceId, methodId, request),
+        );
+        return services.customStudy(
+          scheduler.CustomStudyRequest(
+            deckId: _customStudyDeckId(deck),
+            forgotDays: days,
+          ),
+        );
+      });
+      return;
+    }
     final id = _customStudyDeckId(deck);
     final stored = _storage.decks.getDeck(id);
     if (stored == null) throw StateError('deck not found: $id');
@@ -614,6 +915,19 @@ final class CollectionDeckPickerRepository
   Future<void> createPreviewNewCards(DeckPickerDeck deck, int days) async {
     validatePreviewNewCardsDays(days);
     final id = _customStudyDeckId(deck);
+    if (collections.coreOwnsCollection) {
+      if (deck.filtered) throw StateError('normal deck required: $id');
+      await collections.withCoreCollection((backend, _) {
+        final services = CoreCollectionServices(
+          (serviceId, methodId, request) =>
+              backend.runServiceMethod(serviceId, methodId, request),
+        );
+        return services.customStudy(
+          scheduler.CustomStudyRequest(deckId: id, previewDays: days),
+        );
+      });
+      return;
+    }
     final stored = _storage.decks.getDeck(id);
     if (stored == null) throw StateError('deck not found: $id');
     if (stored.kind is! NormalDeckKind) {
@@ -666,6 +980,27 @@ final class CollectionDeckPickerRepository
   Future<CustomStudyLimitDefaults> customStudyLimitDefaults(
     DeckPickerDeck deck,
   ) async {
+    if (collections.coreOwnsCollection) {
+      final defaults = await collections.withCoreCollection((backend, _) {
+        final services = CoreCollectionServices(
+          (serviceId, methodId, request) =>
+              backend.runServiceMethod(serviceId, methodId, request),
+        );
+        return services.customStudyDefaults(
+          scheduler.CustomStudyDefaultsRequest(
+            deckId: _customStudyDeckId(deck),
+          ),
+        );
+      });
+      return CustomStudyLimitDefaults(
+        extendNew: defaults.extendNew,
+        extendReview: defaults.extendReview,
+        availableNew: defaults.availableNew,
+        availableReview: defaults.availableReview,
+        availableNewInChildren: defaults.availableNewInChildren,
+        availableReviewInChildren: defaults.availableReviewInChildren,
+      );
+    }
     final defaults = await _storage.customStudyLimitDefaults(
       _customStudyDeckId(deck),
     );
@@ -683,13 +1018,38 @@ final class CollectionDeckPickerRepository
   Future<void> extendTodayLimits(
     DeckPickerDeck deck,
     CustomStudyLimitRequest request,
-  ) => _storage.extendCustomStudyLimits(
-    _customStudyDeckId(deck),
-    newDelta: request.kind == CustomStudyLimitKind.newCards ? request.delta : 0,
-    reviewDelta: request.kind == CustomStudyLimitKind.reviewCards
-        ? request.delta
-        : 0,
-  );
+  ) async {
+    final id = _customStudyDeckId(deck);
+    if (collections.coreOwnsCollection) {
+      final customStudy = switch (request.kind) {
+        CustomStudyLimitKind.newCards => scheduler.CustomStudyRequest(
+          deckId: id,
+          newLimitDelta: request.delta,
+        ),
+        CustomStudyLimitKind.reviewCards => scheduler.CustomStudyRequest(
+          deckId: id,
+          reviewLimitDelta: request.delta,
+        ),
+      };
+      await collections.withCoreCollection((backend, _) {
+        final services = CoreCollectionServices(
+          (serviceId, methodId, request) =>
+              backend.runServiceMethod(serviceId, methodId, request),
+        );
+        return services.customStudy(customStudy);
+      });
+      return;
+    }
+    await _storage.extendCustomStudyLimits(
+      id,
+      newDelta: request.kind == CustomStudyLimitKind.newCards
+          ? request.delta
+          : 0,
+      reviewDelta: request.kind == CustomStudyLimitKind.reviewCards
+          ? request.delta
+          : 0,
+    );
+  }
 
   @override
   Future<DeckOptionsValues> loadDeckOptions(DeckPickerDeck deck) async {

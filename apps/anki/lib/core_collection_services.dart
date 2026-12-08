@@ -38,12 +38,30 @@ final class CoreCollectionServices {
   static const backendNotetypesServiceId = 23;
   static const backendImageOcclusionServiceId = 37;
   static const backendDecksServiceId = 7;
+  static const backendDeckTreeMethodId = 4;
+  static const backendDeckSetCollapsedMethodId = 11;
+  static const backendDeckSetCurrentMethodId = 22;
+  static const backendDeckGetCurrentMethodId = 23;
   static const backendCollectionServiceId = 3;
+  // BackendCollectionService declares six methods before delegating the
+  // remaining CollectionService methods: Open, Close, CreateBackup,
+  // AwaitBackupCompletion, LatestProgress, and SetWantsAbort.
+  static const backendCollectionLatestProgressMethodId = 4;
+  static const backendCollectionCheckDatabaseMethodId = 6;
+  static const backendCollectionGetUndoStatusMethodId = 7;
+  static const backendCollectionUndoMethodId = 8;
+  static const backendCollectionRedoMethodId = 9;
   static const backendTagsServiceId = 45;
   static const backendCardsServiceId = 5;
   static const backendSchedulerServiceId = 13;
+  // BackendSchedulerService declares three methods before delegating the
+  // SchedulerService RPCs. CustomStudy is SchedulerService method 24.
+  static const backendSchedulerCustomStudyMethodId = 27;
+  static const backendSchedulerCustomStudyDefaultsMethodId = 28;
   static const backendSearchServiceId = 29;
   static const backendCardRenderingServiceId = 27;
+  static const backendCardRenderingGetEmptyCardsMethodId = 5;
+  static const backendCardsRemoveCardsMethodId = 2;
   final Map<Int64, Uint8List> _pendingAfterUpdates = {};
 
   Future<TResponse> _call<TResponse>(
@@ -74,6 +92,22 @@ final class CoreCollectionServices {
     cards.Card.fromBuffer,
   );
 
+  Future<card_rendering.EmptyCardsReport> getEmptyCards() => _call(
+    backendCardRenderingServiceId,
+    backendCardRenderingGetEmptyCardsMethodId,
+    generic.Empty(),
+    card_rendering.EmptyCardsReport.fromBuffer,
+  );
+
+  Future<collection.OpChangesWithCount> removeCards(
+    cards.RemoveCardsRequest request,
+  ) => _call(
+    backendCardsServiceId,
+    backendCardsRemoveCardsMethodId,
+    request,
+    collection.OpChangesWithCount.fromBuffer,
+  );
+
   Future<cards.CardIds> cardsOfNote(Int64 noteId) => _call(
     backendNotesServiceId,
     12,
@@ -88,6 +122,24 @@ final class CoreCollectionServices {
     10,
     request,
     collection.OpChangesWithCount.fromBuffer,
+  );
+
+  Future<collection.OpChanges> customStudy(
+    scheduler.CustomStudyRequest request,
+  ) => _call(
+    backendSchedulerServiceId,
+    backendSchedulerCustomStudyMethodId,
+    request,
+    collection.OpChanges.fromBuffer,
+  );
+
+  Future<scheduler.CustomStudyDefaultsResponse> customStudyDefaults(
+    scheduler.CustomStudyDefaultsRequest request,
+  ) => _call(
+    backendSchedulerServiceId,
+    backendSchedulerCustomStudyDefaultsMethodId,
+    request,
+    scheduler.CustomStudyDefaultsResponse.fromBuffer,
   );
 
   Future<collection.OpChanges> restoreBuriedAndSuspendedCards(
@@ -110,7 +162,7 @@ final class CoreCollectionServices {
 
   Future<collection.UndoStatus> getUndoStatus() => _call(
     backendCollectionServiceId,
-    0,
+    backendCollectionGetUndoStatusMethodId,
     generic.Empty(),
     collection.UndoStatus.fromBuffer,
   );
@@ -152,6 +204,38 @@ final class CoreCollectionServices {
     decks.DeckNames.fromBuffer,
   );
 
+  Future<decks.DeckTreeNode> deckTree(decks.DeckTreeRequest request) => _call(
+    backendDecksServiceId,
+    backendDeckTreeMethodId,
+    request,
+    decks.DeckTreeNode.fromBuffer,
+  );
+
+  Future<decks.Deck> getCurrentDeck() => _call(
+    backendDecksServiceId,
+    backendDeckGetCurrentMethodId,
+    generic.Empty(),
+    decks.Deck.fromBuffer,
+  );
+
+  Future<void> setCurrentDeck(decks.DeckId request) async {
+    await _call(
+      backendDecksServiceId,
+      backendDeckSetCurrentMethodId,
+      request,
+      generic.Empty.fromBuffer,
+    );
+  }
+
+  Future<void> setDeckCollapsed(decks.SetDeckCollapsedRequest request) async {
+    await _call(
+      backendDecksServiceId,
+      backendDeckSetCollapsedMethodId,
+      request,
+      generic.Empty.fromBuffer,
+    );
+  }
+
   Future<search.SearchResponse> searchCards(
     String query, {
     search.SortOrder? order,
@@ -190,14 +274,14 @@ final class CoreCollectionServices {
 
   Future<collection.OpChangesAfterUndo> undoCollection() => _call(
     backendCollectionServiceId,
-    1,
+    backendCollectionUndoMethodId,
     generic.Empty(),
     collection.OpChangesAfterUndo.fromBuffer,
   );
 
   Future<collection.OpChangesAfterUndo> redoCollection() => _call(
     backendCollectionServiceId,
-    2,
+    backendCollectionRedoMethodId,
     generic.Empty(),
     collection.OpChangesAfterUndo.fromBuffer,
   );

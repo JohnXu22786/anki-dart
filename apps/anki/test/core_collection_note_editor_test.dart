@@ -74,7 +74,7 @@ void main() {
       preferences: SharedPreferencesAsync(),
     );
     expect(controller.canPerformBulkActions, isTrue);
-    expect(controller.canLoadCardInfo, isFalse);
+    expect(controller.canLoadCardInfo, isTrue);
     final snapshot = await controller.load();
     final noteId = await controller.resolveNoteIdForRow(
       snapshot.rows.single.id,
@@ -166,11 +166,11 @@ void main() {
       expect(remove.noteIds, isEmpty);
 
       await controller.undoLastCollectionOperation();
-      expect((backend.calls.last.$1, backend.calls.last.$2), (3, 1));
+      expect((backend.calls.last.$1, backend.calls.last.$2), (3, 8));
       expect(controller.canUndoCollectionOperation, isFalse);
       expect(controller.canRedoCollectionOperation, isTrue);
       await controller.redoLastCollectionOperation();
-      expect((backend.calls.last.$1, backend.calls.last.$2), (3, 2));
+      expect((backend.calls.last.$1, backend.calls.last.$2), (3, 9));
       expect(controller.canUndoCollectionOperation, isTrue);
       expect(controller.canRedoCollectionOperation, isFalse);
     },
@@ -325,7 +325,7 @@ void main() {
     expect(controller.canUndoCollectionOperation, isTrue);
     expect(controller.collectionUndoLabel, 'Collection operation');
     await controller.undoLastCollectionOperation();
-    expect((backend.calls.last.$1, backend.calls.last.$2), (3, 1));
+    expect((backend.calls.last.$1, backend.calls.last.$2), (3, 8));
   });
 
   test('Core Card Browser restores its remembered deck on startup', () async {
@@ -500,7 +500,7 @@ void main() {
       expect(controller.canUndoNoteUpdate, isTrue);
       await controller.undoLastNoteUpdate();
       expect(controller.canUndoNoteUpdate, isFalse);
-      expect((backend.calls.last.$1, backend.calls.last.$2), (3, 1));
+      expect((backend.calls.last.$1, backend.calls.last.$2), (3, 8));
 
       await expectLater(
         controller.saveNote(
@@ -561,7 +561,7 @@ void main() {
 
       expect(controller.canUndoNoteUpdate, isFalse);
       expect(backend.calls.last.$1, 3);
-      expect(backend.calls.last.$2, 1);
+      expect(backend.calls.last.$2, 8);
     },
   );
 
@@ -618,7 +618,7 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
     bool allowConcurrent = false,
   }) async {
     calls.add((serviceId, methodId, Uint8List.fromList(protobufRequest)));
-    if (serviceId == 3 && methodId == 0 && failNextUndoStatusRead) {
+    if (serviceId == 3 && methodId == 7 && failNextUndoStatusRead) {
       failNextUndoStatusRead = false;
       throw StateError('injected undo-status read failure');
     }
@@ -646,11 +646,11 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
       undoLabel = 'Restore Cards';
     }
     if (serviceId == 25 && methodId == 7) undoLabel = 'Delete Notes';
-    if (serviceId == 3 && methodId == 1) {
+    if (serviceId == 3 && methodId == 8) {
       redoLabel = undoLabel;
       undoLabel = '';
     }
-    if (serviceId == 3 && methodId == 2) {
+    if (serviceId == 3 && methodId == 9) {
       undoLabel = redoLabel;
       redoLabel = '';
     }
@@ -687,14 +687,14 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
       (25, 9) => collection.OpChangesWithCount().writeToBuffer(),
       (23, 1) => collection.OpChanges().writeToBuffer(),
       (23, 17) => collection.OpChanges().writeToBuffer(),
-      (3, 1) => collection.OpChangesAfterUndo(
+      (3, 8) => collection.OpChangesAfterUndo(
         newStatus: collection.UndoStatus(undo: undoLabel, redo: redoLabel),
       ).writeToBuffer(),
-      (3, 0) => collection.UndoStatus(
+      (3, 7) => collection.UndoStatus(
         undo: undoLabel,
         redo: redoLabel,
       ).writeToBuffer(),
-      (3, 2) => collection.OpChangesAfterUndo(
+      (3, 9) => collection.OpChangesAfterUndo(
         newStatus: collection.UndoStatus(undo: undoLabel, redo: redoLabel),
       ).writeToBuffer(),
       (13, 8) => collection.OpChanges(card: true).writeToBuffer(),

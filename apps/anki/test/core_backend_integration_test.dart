@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:anki_app/core_collection_services.dart';
 import 'package:anki_app/core_backend_transport_native.dart';
 import 'package:anki_app/collection_runtime.dart';
+import 'package:anki_app/statistics_media_repository.dart';
 import 'package:anki_backend_protocol/anki/backend.pb.dart';
 import 'package:anki_backend_protocol/anki/collection.pb.dart'
     show Progress, Progress_Value;
@@ -147,22 +148,26 @@ void main() {
   );
 
   test(
-    'pinned Core comparison keeps combining, case, and whitespace rules',
+    'pinned Core comparison, Statistics, and Media Check reach backend services',
     () async {
-      final root = await Directory.systemTemp.createTemp('anki-core-compare-');
+      final root = await Directory.systemTemp.createTemp(
+        'anki-core-media-stats-',
+      );
       final runtime = CollectionRuntime(
-        locationForProfile: (_) async => '${root.path}/collection.anki2',
+        locationForProfile: (profileId) async =>
+            '${root.path}/${profileId.value}/collection.anki2',
         coreOwnsCollection: true,
         createCoreBackend: (_) => NativeCoreBackendTransport.open(
           initRequest: BackendInit().writeToBuffer(),
         ),
         openCoreCollectionForProfile: (_, backend, location) async {
-          final directory = Directory(File(location).parent.path);
-          await Directory('${directory.path}/media').create(recursive: true);
+          final profileDirectory = Directory(File(location).parent.path);
+          final mediaDirectory = Directory('${profileDirectory.path}/media');
+          await mediaDirectory.create(recursive: true);
           await backend.openCollection(
             collectionPath: location,
-            mediaFolderPath: '${directory.path}/media',
-            mediaDbPath: '${directory.path}/media.db',
+            mediaFolderPath: mediaDirectory.path,
+            mediaDbPath: '${profileDirectory.path}/media.db',
           );
         },
       );
@@ -197,6 +202,10 @@ void main() {
           combining: false,
         );
         expect(extraWhitespace, contains('class=typeBad'));
+
+        final provider = CollectionStatisticsMediaProvider(runtime);
+        expect(await provider.loadStatisticsReport(days: 31), isNotNull);
+        expect(await provider.checkMedia(), isA<MediaCheckResponse>());
       } finally {
         await runtime.close();
         await root.delete(recursive: true);

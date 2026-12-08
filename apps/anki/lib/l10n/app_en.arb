@@ -1488,8 +1488,177 @@
   },
   "cardInfoTags": "Tags",
   "cardInfoReviewHistory": "Review history",
+  "cardInfoStatsSection": "Core card statistics",
+  "cardInfoAdded": "Added",
+  "cardInfoFirstReview": "First review",
+  "cardInfoLatestReview": "Latest review",
+  "cardInfoDueDate": "Due date",
+  "cardInfoStatsInterval": "Statistics interval",
+  "cardInfoEase": "Ease",
+  "cardInfoStatsReviews": "Statistics reviews",
+  "cardInfoStatsLapses": "Statistics lapses",
+  "cardInfoAverageTime": "Average answer time",
+  "cardInfoTotalTime": "Total answer time",
+  "cardInfoStatsType": "Card type",
+  "cardInfoNotetype": "Note type",
   "cardInfoNoReviewHistory": "No review history",
   "cardInfoRating": "Rating",
   "reviewReminderIosUnavailable": "iOS reminders are saved, but scheduled alerts cannot check due cards and review history in the background.",
-  "reviewReminderMacosUnavailable": "macOS reminders are saved, but scheduled alerts cannot check due cards and review history in the background."
+  "reviewReminderMacosUnavailable": "macOS reminders are saved, but scheduled alerts cannot check due cards and review history in the background.",
+  "statisticsReport": "Review report",
+  "statisticsAnswersToday": "Answers today",
+  "statisticsCorrectToday": "Correct today",
+  "statisticsNewCards": "New cards",
+  "statisticsLearningCards": "Learning cards",
+  "statisticsYoungCards": "Young cards",
+  "statisticsMatureCards": "Mature cards",
+  "statisticsReportUnavailable": "Statistics reports need the Anki Core collection and are unavailable on this platform.",
+  "statisticsReportFailed": "Statistics report could not be loaded.",
+  "mediaCheck": "Media Check",
+  "mediaCheckLoading": "Checking media…",
+  "mediaCheckFailed": "Media Check could not be loaded.",
+  "mediaCheckUnavailable": "Media Check needs the Anki Core collection and is unavailable on this platform.",
+  "mediaCheckMissing": "Missing files",
+  "mediaCheckUnused": "Unused files",
+  "mediaCheckNoMissing": "No missing media files.",
+  "mediaCheckNoUnused": "No unused media files.",
+  "mediaCheckDeleteUnused": "Move unused files to trash",
+  "mediaCheckConfirmTrash": "Move all unused media files to trash?",
+  "mediaCheckTrashAvailable": "Deleted media is in the trash.",
+  "mediaCheckRestoreTrash": "Restore media trash",
+  "mediaCheckEmptyTrash": "Empty media trash",
+  "mediaCheckConfirmEmptyTrash": "Permanently delete all files in media trash?",
+  "mediaCheckActionFailed": "Media action failed.",
+  "mediaCheckTagMissing": "Tag notes with missing media",
+  "mediaCheckMissingTag": "missing-media",
+  "mediaCheckTagged": "Tagged {count} notes with the missing media tag.",
+  "@mediaCheckTagged": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mediaCheckRetry": "Check again",
+  "statisticsReviewHistory": "Review history",
+  "statisticsToday": "Today",
+  "statisticsYesterday": "Yesterday",
+  "statisticsDaysAgo": "{days} days ago",
+  "@statisticsDaysAgo": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "statisticsDaysAhead": "In {days} days",
+  "@statisticsDaysAhead": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "statisticsReviewCalendarGraph": "Reviews per day",
+  "statisticsAddedGraph": "Cards added",
+  "statisticsIntervalsGraph": "Intervals",
+  "statisticsEaseGraph": "Answer buttons",
+  "statisticsDifficultyGraph": "Difficulty",
+  "statisticsRetrievabilityGraph": "Retrievability",
+  "statisticsFutureDueGraph": "Future due",
+  "statisticsHoursGraph": "Answers by hour",
+  "statisticsReviewCountsGraph": "Reviews by day",
+  "statisticsReviewTimeGraph": "Review time by day",
+  "statisticsStabilityGraph": "Stability",
+  "statisticsTrueRetentionGraph": "True retention",
+  "statisticsSearchHint": "Filter with an Anki search",
+  "statisticsDeckFilter": "Deck",
+  "statisticsAllDecks": "All decks",
+  "statisticsRangeFilter": "Range",
+  "statisticsGraphBuried": "Buried cards",
+  "statisticsGraphSuspended": "Suspended cards",
+  "statisticsGraphDailyLoad": "Daily load",
+  "statisticsGraphBacklog": "Backlog",
+  "statisticsPeriodToday": "Today",
+  "statisticsPeriodYesterday": "Yesterday",
+  "statisticsPeriodWeek": "Week",
+  "statisticsPeriodMonth": "Month",
+  "statisticsPeriodThreeMonths": "3 months",
+  "statisticsPeriodYear": "Year",
+  "statisticsPeriodAllTime": "All time",
+  "statisticsTypeLearning": "Learning",
+  "statisticsTypeRelearning": "Relearning",
+  "statisticsTypeYoung": "Young",
+  "statisticsTypeMature": "Mature",
+  "statisticsTypeFiltered": "Filtered",
+  "statisticsHoursTotal": "Total",
+  "statisticsHoursCorrect": "Correct",
+  "statisticsRetentionPassed": "Passed",
+  "statisticsRetentionFailed": "Failed",
+  "statisticsReportDaysLabel": "Last {days} days",
+  "@statisticsReportDaysLabel": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "statisticsCalendarFirstDay": "Calendar week starts",
+  "statisticsSeparateInactiveCards": "Separate inactive cards",
+  "statisticsShowFutureBacklog": "Show future review backlog",
+  "statisticsSunday": "Sunday",
+  "statisticsMonday": "Monday",
+  "statisticsTuesday": "Tuesday",
+  "statisticsWednesday": "Wednesday",
+  "statisticsThursday": "Thursday",
+  "statisticsFriday": "Friday",
+  "statisticsSaturday": "Saturday",
+  "statisticsPreferenceSaveFailed": "Could not save graph preferences.",
+  "statisticsSavePdf": "Print statistics as PDF",
+  "statisticsPrintFailed": "Could not open the Android print dialog.",
+  "statisticsGraphCardCounts": "Card counts",
+  "statisticsPrintItem": "Item",
+  "statisticsPrintValue": "Value",
+  "statisticsPrintAnswers": "Answers",
+  "statisticsPrintAnswerTime": "Answer time (ms)",
+  "statisticsPrintMatureCorrect": "Mature correct",
+  "statisticsPrintMatureReviewed": "Mature reviewed",
+  "statisticsPrintEarlyReview": "Early review",
+  "statisticsPrintSummary": "Summary",
+  "statisticsPrintAverage": "Average",
+  "statisticsPrintSumByCard": "Sum by card",
+  "statisticsPrintSumByNote": "Sum by note",
+  "statisticsPrintGraphOptions": "Graph options",
+  "statisticsPrintFsrs": "FSRS enabled",
+  "statisticsPrintRolloverHour": "Rollover hour",
+  "statisticsPrintHour": "Hour {hour}",
+  "@statisticsPrintHour": {"placeholders": {"hour": {"type": "int"}}},
+  "statisticsPrintButton": "{period} {cardType} button {number}",
+  "@statisticsPrintButton": {"placeholders": {"period": {}, "cardType": {}, "number": {"type": "int"}}},
+  "statisticsPrintRetention": "{period} {cardType} {result}",
+  "@statisticsPrintRetention": {"placeholders": {"period": {}, "cardType": {}, "result": {}}},
+  "statisticsPrintYes": "Yes",
+  "statisticsPrintNo": "No",
+  "emptyCardsTitle": "Empty cards",
+  "emptyCardsFindingReport": "Looking for empty cards…",
+  "emptyCardsNotFound": "No empty cards were found.",
+  "emptyCardsPreserveNotes": "Keep one card for notes with no valid cards",
+  "emptyCardsDelete": "Delete empty cards",
+  "emptyCardsDeleteConfirmation": "This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.",
+  "emptyCardsDeleting": "Deleting empty cards…",
+  "emptyCardsLoadFailed": "Could not load empty cards.",
+  "emptyCardsDeleteFailed": "Could not delete empty cards.",
+  "emptyCardsDeletedCount": "{count} empty cards deleted.",
+  "@emptyCardsDeletedCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "emptyCardsNoteSummary": "Note {noteId}: {count} empty cards",
+  "@emptyCardsNoteSummary": {
+    "placeholders": {
+      "noteId": {"type": "String"},
+      "count": {"type": "int"}
+    }
+  }
 }

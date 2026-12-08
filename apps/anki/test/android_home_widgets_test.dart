@@ -281,6 +281,9 @@ final class _WidgetCoreBackend implements CoreBackendTransport {
         ],
       ).writeToBuffer();
     }
+    if (serviceId == 7 && methodId == 23) {
+      return decks.Deck(id: Int64.ONE, name: 'Default').writeToBuffer();
+    }
     if (serviceId == 13 && methodId == 2) {
       return scheduler.SchedTimingTodayResponse(
         nextDayAt: Int64(

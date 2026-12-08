@@ -41,5 +41,6 @@
   "noteEditorNoteTypeNotCloze": "لا تعمل الفراغات إلا إذا كانت الملحوظة من نوع ملءَ الفراغات",
   "createShortcut": "إنشاء اختصار",
   "deckShortcutUnsupported": "لا تسمح شاشتك الرئيسة لآنكي درويد بإضافة اختصارات",
-  "deckShortcutRequestFailed": "خلل في إضافة الاختصار: {error}"
+  "deckShortcutRequestFailed": "خلل في إضافة الاختصار: {error}",
+  "mediaCheckMissingTag": "وسائط-مفقودة"
 }

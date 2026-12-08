@@ -54,6 +54,10 @@ import 'card_info_screen.dart';
 import 'reviewer_screen.dart';
 import 'reviewer_session_controller.dart';
 import 'statistics_screen.dart';
+import 'statistics_print_host.dart';
+import 'empty_cards_screen.dart';
+import 'media_check_screen.dart';
+import 'statistics_media_repository.dart';
 
 /// Deck tree and due counts projected by the collection host for display.
 final class DeckPickerDeck {
@@ -293,6 +297,24 @@ abstract interface class DeckPickerCustomStudyProvider {
     DeckPickerDeck deck,
     CustomStudyTagsRequest request,
   );
+}
+
+/// Custom Study tags and persisted include/exclude selections supplied by a
+/// backend that exposes the source defaults response.
+abstract interface class DeckPickerCustomStudyTagDefaultsProvider {
+  Future<CustomStudyTagOptions> customStudyTagOptions(DeckPickerDeck deck);
+}
+
+final class CustomStudyTagOptions {
+  const CustomStudyTagOptions({
+    required this.tags,
+    this.includedTags = const [],
+    this.excludedTags = const [],
+  });
+
+  final List<String> tags;
+  final List<String> includedTags;
+  final List<String> excludedTags;
 }
 
 abstract interface class DeckPickerReviewAheadProvider {
@@ -646,6 +668,7 @@ final class DeckPickerScreen extends StatefulWidget {
     this.shortcutHost,
     this.onClose,
     this.onBrowseCards,
+    this.onStatisticsSearch,
     this.onScheduleReminders,
     this.onOpenPreferences,
     this.onReviewerRouteChanged,
@@ -664,6 +687,7 @@ final class DeckPickerScreen extends StatefulWidget {
   final DeckShortcutHost? shortcutHost;
   final VoidCallback? onClose;
   final ValueChanged<Int64>? onBrowseCards;
+  final ValueChanged<String>? onStatisticsSearch;
   final ValueChanged<BigInt>? onScheduleReminders;
   final VoidCallback? onOpenPreferences;
   final ValueChanged<bool>? onReviewerRouteChanged;
@@ -1055,50 +1079,58 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       if (count > 0) messages.add(message(count));
     }
 
-    add(result.notetypesRecovered, strings.databaseCheckNotetypesRecovered);
-    add(result.newCardPositionsFixed, strings.databaseCheckNewCardsFixed);
-    add(
-      result.invalidCardPropertiesFixed + result.filteredCardsFixed,
-      strings.databaseCheckCardPropertiesFixed,
-    );
-    add(
-      result.cardLastReviewTimesFixed,
-      strings.databaseCheckLastReviewTimeFixed,
-    );
-    add(result.orphanedCardsRemoved, strings.databaseCheckOrphanCardsRemoved);
-    add(
-      result.missingDecksRecovered + result.missingDeckNamesRecovered,
-      strings.databaseCheckDecksRecovered,
-    );
-    add(
-      result.noteFieldCountMismatches,
-      strings.databaseCheckNoteFieldCountsFixed,
-    );
-    add(result.noteTagsFixed, strings.databaseCheckNoteTagsFixed);
-    add(
-      result.futureNoteModificationTimesFixed,
-      strings.databaseCheckFutureNoteModificationTimesFixed,
-    );
-    add(
-      result.missingCardsRegenerated,
-      strings.databaseCheckMissingCardsRegenerated,
-    );
-    add(
-      result.duplicateCardOrdinalsRemoved,
-      strings.databaseCheckDuplicateCardsRemoved,
-    );
-    add(
-      result.cardsWithoutTemplateRemoved,
-      strings.databaseCheckCardsWithoutTemplateRemoved,
-    );
-    add(result.revlogRowsFixed, strings.databaseCheckRevlogFixed);
-    add(result.invalidUtf8NotesFixed, strings.databaseCheckInvalidUtf8Fixed);
-    add(result.invalidIdsFixed, strings.databaseCheckInvalidIdsFixed);
-    if (result.nextNewPositionFixed) {
-      messages.add(strings.databaseCheckNextPositionFixed);
+    if (result.coreProblems case final coreProblems?) {
+      messages.addAll(coreProblems);
+    } else {
+      add(result.notetypesRecovered, strings.databaseCheckNotetypesRecovered);
+      add(result.newCardPositionsFixed, strings.databaseCheckNewCardsFixed);
+      add(
+        result.invalidCardPropertiesFixed + result.filteredCardsFixed,
+        strings.databaseCheckCardPropertiesFixed,
+      );
+      add(
+        result.cardLastReviewTimesFixed,
+        strings.databaseCheckLastReviewTimeFixed,
+      );
+      add(result.orphanedCardsRemoved, strings.databaseCheckOrphanCardsRemoved);
+      add(
+        result.missingDecksRecovered + result.missingDeckNamesRecovered,
+        strings.databaseCheckDecksRecovered,
+      );
+      add(
+        result.noteFieldCountMismatches,
+        strings.databaseCheckNoteFieldCountsFixed,
+      );
+      add(result.noteTagsFixed, strings.databaseCheckNoteTagsFixed);
+      add(
+        result.futureNoteModificationTimesFixed,
+        strings.databaseCheckFutureNoteModificationTimesFixed,
+      );
+      add(
+        result.missingCardsRegenerated,
+        strings.databaseCheckMissingCardsRegenerated,
+      );
+      add(
+        result.duplicateCardOrdinalsRemoved,
+        strings.databaseCheckDuplicateCardsRemoved,
+      );
+      add(
+        result.cardsWithoutTemplateRemoved,
+        strings.databaseCheckCardsWithoutTemplateRemoved,
+      );
+      add(result.revlogRowsFixed, strings.databaseCheckRevlogFixed);
+      add(result.invalidUtf8NotesFixed, strings.databaseCheckInvalidUtf8Fixed);
+      add(result.invalidIdsFixed, strings.databaseCheckInvalidIdsFixed);
+      if (result.nextNewPositionFixed) {
+        messages.add(strings.databaseCheckNextPositionFixed);
+      }
+      if (!result.isComplete) {
+        messages.addAll(result.unsupportedRepairCategories);
+      }
     }
-    if (!result.isComplete) messages.addAll(result.unsupportedRepairCategories);
-    if (messages.isEmpty) messages.add(strings.databaseCheckRebuilt);
+    if (messages.isEmpty) {
+      messages.add(strings.databaseCheckRebuilt);
+    }
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -1117,16 +1149,21 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   String _databaseCheckStageLabel(
     AppLocalizations strings,
     DatabaseCheckProgress progress,
-  ) => switch (progress.stage) {
-    DatabaseCheckStage.integrity => strings.databaseCheckStageIntegrity,
-    DatabaseCheckStage.optimize => strings.databaseCheckStageOptimize,
-    DatabaseCheckStage.cards => strings.databaseCheckStageCards,
-    DatabaseCheckStage.notes =>
-      progress.total > 0
-          ? strings.databaseCheckNotesProgress(progress.current, progress.total)
-          : strings.databaseCheckStageNotes,
-    DatabaseCheckStage.history => strings.databaseCheckStageHistory,
-  };
+  ) =>
+      progress.stageLabel ??
+      switch (progress.stage) {
+        DatabaseCheckStage.integrity => strings.databaseCheckStageIntegrity,
+        DatabaseCheckStage.optimize => strings.databaseCheckStageOptimize,
+        DatabaseCheckStage.cards => strings.databaseCheckStageCards,
+        DatabaseCheckStage.notes =>
+          progress.total > 0
+              ? strings.databaseCheckNotesProgress(
+                  progress.current,
+                  progress.total,
+                )
+              : strings.databaseCheckStageNotes,
+        DatabaseCheckStage.history => strings.databaseCheckStageHistory,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -1285,6 +1322,21 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 ),
               ),
             ),
+            if (_statisticsMediaProvider != null)
+              IconButton(
+                key: const ValueKey('deck-picker-media-check'),
+                tooltip: s.mediaCheck,
+                onPressed: _openMediaCheck,
+                icon: const Icon(Icons.perm_media_outlined),
+              ),
+            if (widget.repository is EmptyCardsProvider &&
+                (widget.repository as EmptyCardsProvider).isEmptyCardsAvailable)
+              IconButton(
+                key: const ValueKey('deck-picker-empty-cards'),
+                tooltip: s.emptyCardsTitle,
+                onPressed: _openEmptyCards,
+                icon: const Icon(Icons.cleaning_services_outlined),
+              ),
             if (widget.repository is DeckPickerDatabaseCheckProvider)
               MergeSemantics(
                 child: Semantics(
@@ -1941,11 +1993,70 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     );
   }
 
-  Future<void> _openStatistics() => Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(
-      builder: (_) => StatisticsScreen(loadDecks: widget.repository.loadDecks),
-    ),
-  );
+  StatisticsMediaProvider? get _statisticsMediaProvider {
+    final repository = widget.repository;
+    if (repository is! StatisticsMediaProvider) return null;
+    final provider = repository as StatisticsMediaProvider;
+    return provider.isCoreStatisticsAvailable ? provider : null;
+  }
+
+  Future<void> _openStatistics() {
+    final provider = _statisticsMediaProvider;
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => StatisticsScreen(
+          loadDecks: widget.repository.loadDecks,
+          printHost: provider == null
+              ? null
+              : MethodChannelStatisticsPrintHost(),
+          loadReport: provider == null
+              ? null
+              : (search, days) =>
+                    provider.loadStatisticsReport(search: search, days: days),
+          loadGraphPreferences: provider?.loadGraphPreferences,
+          saveGraphPreferences: provider?.saveGraphPreferences,
+          onSearch: widget.onStatisticsSearch,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openMediaCheck() {
+    final repository = widget.repository;
+    final provider = _statisticsMediaProvider;
+    if (repository is! StatisticsMediaProvider || provider == null) {
+      return Future.value();
+    }
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => MediaCheckScreen(provider: provider),
+      ),
+    );
+  }
+
+  Future<void> _openEmptyCards() async {
+    final repository = widget.repository;
+    if (repository is! EmptyCardsProvider) return;
+    final provider = repository as EmptyCardsProvider;
+    if (!provider.isEmptyCardsAvailable) return;
+    final deletedCount = await Navigator.of(context).push<int>(
+      MaterialPageRoute<int>(
+        builder: (_) => EmptyCardsScreen(
+          provider: provider,
+          onSearch: widget.onStatisticsSearch,
+        ),
+      ),
+    );
+    if (!mounted || deletedCount == null) return;
+    _reload();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppLocalizations.of(context)!.emptyCardsDeletedCount(deletedCount),
+        ),
+      ),
+    );
+  }
 
   Widget _addActions(AppLocalizations s) => Column(
     mainAxisSize: MainAxisSize.min,
@@ -2432,9 +2543,13 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       return;
     }
     _customStudyStage.value = 'tags';
-    late final List<String> tags;
+    late final CustomStudyTagOptions tagOptions;
     try {
-      tags = await provider.customStudyTags(deck);
+      tagOptions = widget.repository is DeckPickerCustomStudyTagDefaultsProvider
+          ? await (widget.repository
+                    as DeckPickerCustomStudyTagDefaultsProvider)
+                .customStudyTagOptions(deck)
+          : CustomStudyTagOptions(tags: await provider.customStudyTags(deck));
     } on Object {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -2458,7 +2573,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     final request = await showDialog<CustomStudyTagsRequest>(
       context: context,
       builder: (_) => _CustomStudyTagsDialog(
-        tags: tags,
+        tags: tagOptions.tags,
+        initialIncludedTags: tagOptions.includedTags,
+        initialExcludedTags: tagOptions.excludedTags,
         initialSelectedIndex: _customStudyCardStateIndex.value,
         onSelectedIndexChanged: (index) {
           _customStudyCardStateIndex.value = index;
@@ -5039,10 +5156,14 @@ final class _ReviewAheadDialogState extends State<_ReviewAheadDialog> {
 final class _CustomStudyTagsDialog extends StatefulWidget {
   const _CustomStudyTagsDialog({
     required this.tags,
+    required this.initialIncludedTags,
+    required this.initialExcludedTags,
     required this.initialSelectedIndex,
     required this.onSelectedIndexChanged,
   });
   final List<String> tags;
+  final List<String> initialIncludedTags;
+  final List<String> initialExcludedTags;
   final int initialSelectedIndex;
   final ValueChanged<int> onSelectedIndexChanged;
   @override
@@ -5058,6 +5179,8 @@ final class _CustomStudyTagsDialogState extends State<_CustomStudyTagsDialog> {
   @override
   void initState() {
     super.initState();
+    included.addAll(widget.initialIncludedTags);
+    excluded.addAll(widget.initialExcludedTags);
     state =
         CustomStudyCardState.values[widget.initialSelectedIndex == -1
             ? 0

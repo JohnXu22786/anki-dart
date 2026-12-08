@@ -23,6 +23,7 @@ import 'package:anki_backend_protocol/anki/image_occlusion.pb.dart' as image_io;
 import 'package:anki_backend_protocol/anki/search.pb.dart' as search_proto;
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
     as scheduler_proto;
+import 'package:anki_backend_protocol/anki/stats.pb.dart' as stats_proto;
 import 'package:anki_dart/anki_dart.dart';
 import 'package:anki_search_parser/anki_search_parser.dart';
 import 'package:anki_search_sql/anki_search_sql.dart';
@@ -159,12 +160,77 @@ final class CollectionCardBrowserController
   }
 
   @override
-  bool get canLoadCardInfo => !collections.coreOwnsCollection;
+  bool get canLoadCardInfo =>
+      collections.coreOwnsCollection || collections.storage != null;
 
   @override
   Future<CardInfoData?> loadCardInfo(BigInt cardId) async {
     if (collections.coreOwnsCollection) {
-      throw UnsupportedError('Card Info is unavailable for Core collections.');
+      final coreCardId = Int64.parseInt(cardId.toString());
+      return collections.withCoreCollection((backend, _) async {
+        final card = cards_proto.Card.fromBuffer(
+          await backend.runServiceMethod(
+            5,
+            0,
+            cards_proto.CardId(cid: coreCardId).writeToBuffer(),
+          ),
+        );
+        final note = notes_proto.Note.fromBuffer(
+          await backend.runServiceMethod(
+            25,
+            6,
+            notes_proto.NoteId(nid: card.noteId).writeToBuffer(),
+          ),
+        );
+        final cardStats = stats_proto.CardStatsResponse.fromBuffer(
+          await backend.runServiceMethod(
+            43,
+            0,
+            cards_proto.CardId(cid: coreCardId).writeToBuffer(),
+          ),
+        );
+        final reviewLogs = stats_proto.ReviewLogs.fromBuffer(
+          await backend.runServiceMethod(
+            43,
+            1,
+            cards_proto.CardId(cid: coreCardId).writeToBuffer(),
+          ),
+        );
+        return CardInfoData(
+          card: models.Card.fromProto(card),
+          note: models.Note.fromProto(note),
+          deckName: cardStats.deck,
+          reviewLogs: const [],
+          coreStats: CardInfoStats(
+            addedSeconds: cardStats.added.toInt(),
+            firstReviewSeconds: cardStats.hasFirstReview()
+                ? cardStats.firstReview.toInt()
+                : null,
+            latestReviewSeconds: cardStats.hasLatestReview()
+                ? cardStats.latestReview.toInt()
+                : null,
+            dueDateSeconds: cardStats.hasDueDate()
+                ? cardStats.dueDate.toInt()
+                : null,
+            intervalDays: cardStats.interval,
+            easePermill: cardStats.ease,
+            reviews: cardStats.reviews,
+            lapses: cardStats.lapses,
+            averageSecs: cardStats.averageSecs,
+            totalSecs: cardStats.totalSecs,
+            cardType: cardStats.cardType,
+            noteType: cardStats.notetype,
+          ),
+          coreReviewLogs: [
+            for (final entry in reviewLogs.entries)
+              CardInfoReviewLog(
+                timeSeconds: entry.time.toInt(),
+                buttonChosen: entry.buttonChosen,
+                intervalSeconds: entry.interval,
+              ),
+          ],
+        );
+      });
     }
     final storage = _storage;
     final card = await storage.getCard(Int64.parseInt(cardId.toString()));

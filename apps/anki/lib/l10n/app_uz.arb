@@ -39,5 +39,6 @@
   "noteEditorNoteTypeNotCloze": "Boʻshliqlarni toʻldirish faqat boʻshliqli qayd turlarida ishlaydi",
   "createShortcut": "Yorliq yaratish",
   "deckShortcutUnsupported": "Asosiy ekraningiz AnkiDroidʼga yorliqlar qoʻshishga ruxsat bermaydi",
-  "deckShortcutRequestFailed": "Yorliq qoʻshishda xatolik: {error}"
+  "deckShortcutRequestFailed": "Yorliq qoʻshishda xatolik: {error}",
+  "mediaCheckMissingTag": "missing-media"
 }

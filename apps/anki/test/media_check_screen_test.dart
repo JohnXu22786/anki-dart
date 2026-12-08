@@ -1,0 +1,228 @@
+/*
+ * Copyright (c) 2026 John Tsui <110079544+JohnXu22786@users.noreply.github.com>
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+import 'dart:async';
+
+import 'package:anki_app/l10n/app_localizations.dart';
+import 'package:anki_app/media_check_screen.dart';
+import 'package:anki_app/statistics_media_repository.dart';
+import 'package:anki_backend_protocol/anki/stats.pb.dart'
+    show GraphPreferences, GraphsResponse;
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('shows loading, missing and unused media from the provider', (
+    tester,
+  ) async {
+    final pending = Completer<MediaCheckResponse>();
+    final provider = _Provider(() => pending.future);
+    await tester.pumpWidget(_app(provider));
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    pending.complete(
+      const MediaCheckResponse(
+        missing: ['missing.png'],
+        unused: ['unused.mp3'],
+        missingMediaNotes: [1],
+        haveTrash: true,
+        report: 'Missing files: 1\nMissing: <b>template.html</b>',
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('missing.png'), findsOneWidget);
+    expect(find.text('unused.mp3'), findsOneWidget);
+    expect(
+      find.text('Missing files: 1\nMissing: <b>template.html</b>'),
+      findsOneWidget,
+    );
+    expect(find.text('Deleted media is in the trash.'), findsOneWidget);
+    expect(find.text('Move unused files to trash'), findsOneWidget);
+    expect(find.text('Restore media trash'), findsOneWidget);
+    expect(find.text('Empty media trash'), findsOneWidget);
+  });
+
+  testWidgets('does not expose trash actions when Core reports no trash', (
+    tester,
+  ) async {
+    final provider = _Provider(
+      () async => const MediaCheckResponse(
+        missing: [],
+        unused: [],
+        missingMediaNotes: [],
+        haveTrash: false,
+        report: '',
+      ),
+    );
+    await tester.pumpWidget(_app(provider));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Restore media trash'), findsNothing);
+    expect(find.text('Empty media trash'), findsNothing);
+  });
+
+  testWidgets('retries a failed Media Check request', (tester) async {
+    var calls = 0;
+    final provider = _Provider(() async {
+      calls++;
+      if (calls == 1) throw StateError('Core request failed');
+      return const MediaCheckResponse(
+        missing: ['missing.png'],
+        unused: [],
+        missingMediaNotes: [],
+        haveTrash: false,
+        report: '',
+      );
+    });
+    await tester.pumpWidget(_app(provider));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Media Check could not be loaded.'), findsOneWidget);
+    await tester.tap(find.text('Check again'));
+    await tester.pumpAndSettle();
+
+    expect(calls, 2);
+    expect(find.text('missing.png'), findsOneWidget);
+  });
+
+  testWidgets('tags notes reported by Core as having missing media', (
+    tester,
+  ) async {
+    final provider = _Provider(
+      () async => const MediaCheckResponse(
+        missing: ['missing.png'],
+        unused: [],
+        missingMediaNotes: [11, 12],
+        haveTrash: false,
+        report: '',
+      ),
+      taggedCount: 2,
+    );
+    await tester.pumpWidget(_app(provider));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tag notes with missing media'));
+    await tester.pumpAndSettle();
+
+    expect(provider.taggedNotes, [11, 12]);
+    expect(provider.taggedTag, 'missing-media');
+    expect(
+      find.text('Tagged 2 notes with the missing media tag.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('uses the active locale Core missing-media tag', (tester) async {
+    final provider = _Provider(
+      () async => const MediaCheckResponse(
+        missing: [],
+        unused: [],
+        missingMediaNotes: [7],
+        haveTrash: false,
+        report: '',
+      ),
+    );
+    await tester.pumpWidget(_app(provider, locale: const Locale('fr')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tag notes with missing media'));
+    await tester.pumpAndSettle();
+
+    expect(provider.taggedTag, 'média-manquant');
+  });
+
+  testWidgets('keeps localized Core missing-media tags whitespace-free', (
+    tester,
+  ) async {
+    const tags = {
+      'fa': 'رسانه-از-دست-رفته',
+      'he': 'מדיה-חסרה',
+      'ko': '찾을-수-없는-미디어',
+      'ug': 'يوقالغان-ۋاسىتە',
+      'uk': 'без-медіа',
+    };
+    for (final entry in tags.entries) {
+      final provider = _Provider(
+        () async => const MediaCheckResponse(
+          missing: [],
+          unused: [],
+          missingMediaNotes: [8],
+          haveTrash: false,
+          report: '',
+        ),
+      );
+      await tester.pumpWidget(_app(provider, locale: Locale(entry.key)));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Tag notes with missing media'));
+      await tester.pumpAndSettle();
+
+      expect(provider.taggedTag, entry.value, reason: entry.key);
+      expect(provider.taggedTag!.contains(RegExp(r'\s')), isFalse);
+    }
+  });
+
+  testWidgets('reports unsupported collection services explicitly', (
+    tester,
+  ) async {
+    final provider = _Provider(() => Future.error(UnsupportedError('no Core')));
+    await tester.pumpWidget(_app(provider));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('unavailable on this platform'), findsOneWidget);
+    expect(find.text('Check again'), findsNothing);
+  });
+}
+
+Widget _app(StatisticsMediaProvider provider, {Locale? locale}) => MaterialApp(
+  locale: locale,
+  localizationsDelegates: const [
+    AppLocalizations.delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ],
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: MediaCheckScreen(provider: provider),
+);
+
+final class _Provider implements StatisticsMediaProvider {
+  _Provider(this.load, {this.taggedCount = 0});
+  final Future<MediaCheckResponse> Function() load;
+  final int taggedCount;
+  List<int> taggedNotes = [];
+  String? taggedTag;
+  @override
+  bool get isCoreStatisticsAvailable => true;
+  @override
+  Future<MediaCheckResponse> checkMedia() => load();
+  @override
+  Future<GraphsResponse> loadStatisticsReport({
+    String search = '',
+    int days = 31,
+  }) => throw UnimplementedError();
+  @override
+  Future<GraphPreferences> loadGraphPreferences() async => GraphPreferences();
+  @override
+  Future<void> saveGraphPreferences(GraphPreferences preferences) async {}
+  @override
+  Future<void> trashUnusedMedia(List<String> filenames) async {}
+  @override
+  Future<int> tagMissingMediaNotes(
+    List<int> noteIds, {
+    required String tag,
+  }) async {
+    taggedNotes = noteIds;
+    taggedTag = tag;
+    return taggedCount;
+  }
+
+  @override
+  Future<void> emptyMediaTrash() async {}
+  @override
+  Future<void> restoreMediaTrash() async {}
+}

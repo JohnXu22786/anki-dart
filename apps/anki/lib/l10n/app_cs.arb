@@ -40,5 +40,6 @@
   "noteEditorNoteTypeNotCloze": "Doplňovačky budou fungovat pouze na typu poznámky Doplňovačka",
   "createShortcut": "Vytvořit zástupce",
   "deckShortcutUnsupported": "Vaše domovská obrazovka neumožňuje AnkiDroidu přidávat zástupce",
-  "deckShortcutRequestFailed": "Chyba při přidávání zástupce: {error}"
+  "deckShortcutRequestFailed": "Chyba při přidávání zástupce: {error}",
+  "mediaCheckMissingTag": "chybějící-multimédia"
 }

@@ -1613,5 +1613,28 @@
   "statisticsThursday": "Thursday",
   "statisticsFriday": "Friday",
   "statisticsSaturday": "Saturday",
-  "statisticsPreferenceSaveFailed": "Could not save graph preferences."
+  "statisticsPreferenceSaveFailed": "Could not save graph preferences.",
+  "statisticsSavePdf": "Print statistics as PDF",
+  "statisticsPrintFailed": "Could not open the Android print dialog.",
+  "emptyCardsTitle": "Empty cards",
+  "emptyCardsFindingReport": "Looking for empty cards…",
+  "emptyCardsNotFound": "No empty cards were found.",
+  "emptyCardsPreserveNotes": "Keep one card for notes with no valid cards",
+  "emptyCardsDelete": "Delete empty cards",
+  "emptyCardsDeleting": "Deleting empty cards…",
+  "emptyCardsLoadFailed": "Could not load empty cards.",
+  "emptyCardsDeleteFailed": "Could not delete empty cards.",
+  "emptyCardsDeletedCount": "{count} empty cards deleted.",
+  "@emptyCardsDeletedCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "emptyCardsNoteSummary": "Note {noteId}: {count} empty cards",
+  "@emptyCardsNoteSummary": {
+    "placeholders": {
+      "noteId": {"type": "String"},
+      "count": {"type": "int"}
+    }
+  }
 }

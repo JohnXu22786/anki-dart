@@ -60,6 +60,8 @@ final class CoreCollectionServices {
   static const backendSchedulerCustomStudyDefaultsMethodId = 28;
   static const backendSearchServiceId = 29;
   static const backendCardRenderingServiceId = 27;
+  static const backendCardRenderingGetEmptyCardsMethodId = 5;
+  static const backendCardsRemoveCardsMethodId = 2;
   final Map<Int64, Uint8List> _pendingAfterUpdates = {};
 
   Future<TResponse> _call<TResponse>(
@@ -88,6 +90,22 @@ final class CoreCollectionServices {
     0,
     cards.CardId(cid: cardId),
     cards.Card.fromBuffer,
+  );
+
+  Future<card_rendering.EmptyCardsReport> getEmptyCards() => _call(
+    backendCardRenderingServiceId,
+    backendCardRenderingGetEmptyCardsMethodId,
+    generic.Empty(),
+    card_rendering.EmptyCardsReport.fromBuffer,
+  );
+
+  Future<collection.OpChangesWithCount> removeCards(
+    cards.RemoveCardsRequest request,
+  ) => _call(
+    backendCardsServiceId,
+    backendCardsRemoveCardsMethodId,
+    request,
+    collection.OpChangesWithCount.fromBuffer,
   );
 
   Future<cards.CardIds> cardsOfNote(Int64 noteId) => _call(

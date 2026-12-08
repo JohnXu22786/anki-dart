@@ -21,6 +21,8 @@ class MainActivity : FlutterActivity() {
     private var reminderChannel: MethodChannel? = null
     private var widgetChannel: MethodChannel? = null
     private var pendingHomeWidgetLaunch: HomeWidgetLaunch? = null
+    private var statisticsPrintChannel: MethodChannel? = null
+    private val statisticsPrintBridge by lazy { StatisticsPrintBridge(this) }
     private val reviewDeckLaunchState = ReviewDeckLaunchState()
     private val shortcutBridge by lazy {
         DeckShortcutBridge(object : DeckShortcutPlatform {
@@ -89,6 +91,12 @@ class MainActivity : FlutterActivity() {
                 }
             } }
         homeWidgetRefreshChannel = widgetChannel
+        statisticsPrintChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            STATISTICS_PRINT_CHANNEL,
+        ).also { channel ->
+            channel.setMethodCallHandler(statisticsPrintBridge::handle)
+        }
     }
 
     override fun onDestroy() {
@@ -100,6 +108,9 @@ class MainActivity : FlutterActivity() {
         }
         reminderChannel = null
         widgetChannel = null
+        statisticsPrintChannel?.setMethodCallHandler(null)
+        statisticsPrintChannel = null
+        statisticsPrintBridge.dispose()
         super.onDestroy()
     }
 
@@ -308,6 +319,7 @@ class MainActivity : FlutterActivity() {
         private const val CHANNEL = "net.anki/shortcuts"
         private const val REMINDER_CHANNEL = "net.anki/review_reminders_background"
         private const val WIDGET_CHANNEL = "net.anki/android_widgets"
+        private const val STATISTICS_PRINT_CHANNEL = "net.anki/statistics_print"
         private const val REVIEW_DECK_LAUNCH_METHOD = "reviewDeckLaunch"
         @Volatile
         var reviewReminderAlarmChannel: MethodChannel? = null

@@ -54,6 +54,8 @@ import 'card_info_screen.dart';
 import 'reviewer_screen.dart';
 import 'reviewer_session_controller.dart';
 import 'statistics_screen.dart';
+import 'statistics_print_host.dart';
+import 'empty_cards_screen.dart';
 import 'media_check_screen.dart';
 import 'statistics_media_repository.dart';
 
@@ -1325,6 +1327,14 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 onPressed: _openMediaCheck,
                 icon: const Icon(Icons.perm_media_outlined),
               ),
+            if (widget.repository is EmptyCardsProvider &&
+                (widget.repository as EmptyCardsProvider).isEmptyCardsAvailable)
+              IconButton(
+                key: const ValueKey('deck-picker-empty-cards'),
+                tooltip: s.emptyCardsTitle,
+                onPressed: _openEmptyCards,
+                icon: const Icon(Icons.cleaning_services_outlined),
+              ),
             if (widget.repository is DeckPickerDatabaseCheckProvider)
               MergeSemantics(
                 child: Semantics(
@@ -1985,6 +1995,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     MaterialPageRoute<void>(
       builder: (_) => StatisticsScreen(
         loadDecks: widget.repository.loadDecks,
+        printHost: widget.repository is StatisticsMediaProvider
+            ? MethodChannelStatisticsPrintHost()
+            : null,
         loadReport: widget.repository is StatisticsMediaProvider
             ? (search, days) => (widget.repository as StatisticsMediaProvider)
                   .loadStatisticsReport(search: search, days: days)
@@ -2008,6 +2021,27 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     return Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => MediaCheckScreen(provider: provider),
+      ),
+    );
+  }
+
+  Future<void> _openEmptyCards() async {
+    final repository = widget.repository;
+    if (repository is! EmptyCardsProvider) return;
+    final provider = repository as EmptyCardsProvider;
+    if (!provider.isEmptyCardsAvailable) return;
+    final deletedCount = await Navigator.of(context).push<int>(
+      MaterialPageRoute<int>(
+        builder: (_) => EmptyCardsScreen(provider: provider),
+      ),
+    );
+    if (!mounted || deletedCount == null) return;
+    _reload();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppLocalizations.of(context)!.emptyCardsDeletedCount(deletedCount),
+        ),
       ),
     );
   }
@@ -2499,8 +2533,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     _customStudyStage.value = 'tags';
     late final CustomStudyTagOptions tagOptions;
     try {
-      tagOptions = widget.repository
-              is DeckPickerCustomStudyTagDefaultsProvider
+      tagOptions = widget.repository is DeckPickerCustomStudyTagDefaultsProvider
           ? await (widget.repository
                     as DeckPickerCustomStudyTagDefaultsProvider)
                 .customStudyTagOptions(deck)

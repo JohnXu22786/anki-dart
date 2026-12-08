@@ -3260,4 +3260,46 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get statisticsPreferenceSaveFailed =>
       'Could not save graph preferences.';
+
+  @override
+  String get statisticsSavePdf => 'Print statistics as PDF';
+
+  @override
+  String get statisticsPrintFailed =>
+      'Could not open the Android print dialog.';
+
+  @override
+  String get emptyCardsTitle => 'Empty cards';
+
+  @override
+  String get emptyCardsFindingReport => 'Looking for empty cards…';
+
+  @override
+  String get emptyCardsNotFound => 'No empty cards were found.';
+
+  @override
+  String get emptyCardsPreserveNotes =>
+      'Keep one card for notes with no valid cards';
+
+  @override
+  String get emptyCardsDelete => 'Delete empty cards';
+
+  @override
+  String get emptyCardsDeleting => 'Deleting empty cards…';
+
+  @override
+  String get emptyCardsLoadFailed => 'Could not load empty cards.';
+
+  @override
+  String get emptyCardsDeleteFailed => 'Could not delete empty cards.';
+
+  @override
+  String emptyCardsDeletedCount(int count) {
+    return '$count empty cards deleted.';
+  }
+
+  @override
+  String emptyCardsNoteSummary(String noteId, int count) {
+    return 'Note $noteId: $count empty cards';
+  }
 }

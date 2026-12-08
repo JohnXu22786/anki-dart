@@ -18,6 +18,8 @@ import 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 import 'deck_picker_screen.dart';
 import 'l10n/app_localizations.dart';
 import 'statistics_graphs.dart';
+import 'statistics_print_host.dart';
+import 'statistics_print_report.dart';
 
 /// Collection-backed overview of the cards currently due across normal decks.
 /// The repository owns active-profile selection and Core-compatible counts.
@@ -27,6 +29,7 @@ final class StatisticsScreen extends StatefulWidget {
     this.loadReport,
     this.loadGraphPreferences,
     this.saveGraphPreferences,
+    this.printHost,
     super.key,
   });
 
@@ -35,6 +38,7 @@ final class StatisticsScreen extends StatefulWidget {
   final Future<GraphPreferences> Function()? loadGraphPreferences;
   final Future<void> Function(GraphPreferences preferences)?
   saveGraphPreferences;
+  final StatisticsPrintHost? printHost;
 
   @override
   State<StatisticsScreen> createState() => _StatisticsScreenState();
@@ -133,6 +137,32 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
     });
   }
 
+  Future<void> _printReport(AppLocalizations strings) async {
+    final host = widget.printHost;
+    final reportFuture = _report;
+    if (host == null || reportFuture == null) return;
+    try {
+      final loaded = await reportFuture;
+      final response = loaded.response;
+      if (response == null) throw StateError('Statistics report unavailable');
+      final time = DateTime.now().toIso8601String().replaceAll(':', '-');
+      await host.printReport(
+        jobName: 'Anki-stats-$time',
+        html: statisticsPrintReportHtml(
+          title: strings.statistics,
+          report: response,
+          preferences: _currentPreferences,
+          search: _reportSearch,
+          days: _days,
+        ),
+      );
+    } on Object {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.statisticsPrintFailed)));
+    }
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -146,6 +176,12 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
       appBar: AppBar(
         title: Text(strings.statistics),
         actions: [
+          if (widget.printHost?.isSupported == true)
+            IconButton(
+              tooltip: strings.statisticsSavePdf,
+              onPressed: () => _printReport(strings),
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+            ),
           MergeSemantics(
             child: Semantics(
               label: strings.refreshDecks,

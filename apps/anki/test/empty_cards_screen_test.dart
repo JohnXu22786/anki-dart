@@ -1,0 +1,152 @@
+/*
+ * Copyright (c) 2026 John Tsui <110079544+JohnXu22786@users.noreply.github.com>
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+import 'dart:async';
+
+import 'package:anki_app/empty_cards_screen.dart';
+import 'package:anki_app/l10n/app_localizations.dart';
+import 'package:anki_backend_protocol/anki/card_rendering.pb.dart'
+    as card_rendering;
+import 'package:fixnum/fixnum.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('loads the Core report and shows empty state without delete', (
+    tester,
+  ) async {
+    final provider = _FakeEmptyCardsProvider();
+    final result = Completer<card_rendering.EmptyCardsReport>();
+    provider.loadResult = result.future;
+    await tester.pumpWidget(_app(provider));
+    await tester.tap(find.text('Open Empty Cards'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Looking for empty cards…'), findsOneWidget);
+    result.complete(card_rendering.EmptyCardsReport());
+    await tester.pumpAndSettle();
+
+    expect(find.text('No empty cards were found.'), findsOneWidget);
+    expect(find.text('Delete empty cards'), findsNothing);
+    expect(provider.deleteCalls, 0);
+  });
+
+  testWidgets('preserves notes on confirmation and returns delete count', (
+    tester,
+  ) async {
+    final provider = _FakeEmptyCardsProvider(
+      report: card_rendering.EmptyCardsReport(
+        report: 'Found two empty cards.',
+        notes: [
+          card_rendering.EmptyCardsReport_NoteWithEmptyCards(
+            noteId: Int64(42),
+            cardIds: [Int64(1), Int64(2)],
+            willDeleteNote: true,
+          ),
+        ],
+      ),
+    );
+    int? result;
+    await tester.pumpWidget(
+      _app(provider, onResult: (value) => result = value),
+    );
+    await tester.tap(find.text('Open Empty Cards'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Found two empty cards.'), findsOneWidget);
+    expect(find.text('Note 42: 2 empty cards'), findsOneWidget);
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete empty cards'));
+    await tester.pumpAndSettle();
+
+    expect(provider.deleteCalls, 1);
+    expect(provider.preserveNotes, isTrue);
+    expect(result, 1);
+  });
+
+  testWidgets('reports load failure and retries the Core report', (
+    tester,
+  ) async {
+    final provider = _FakeEmptyCardsProvider();
+    final failed = Completer<card_rendering.EmptyCardsReport>();
+    provider.loadResult = failed.future;
+    await tester.pumpWidget(_app(provider));
+    await tester.tap(find.text('Open Empty Cards'));
+    await tester.pump();
+    failed.completeError(StateError('Core unavailable'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Could not load empty cards.'), findsOneWidget);
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('No empty cards were found.'), findsOneWidget);
+    expect(provider.loadCalls, 2);
+  });
+}
+
+Widget _app(_FakeEmptyCardsProvider provider, {ValueChanged<int>? onResult}) =>
+    MaterialApp(
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: Center(
+          child: FilledButton(
+            onPressed: () async {
+              final result = await Navigator.of(_navigatorKey.currentContext!)
+                  .push<int>(
+                    MaterialPageRoute<int>(
+                      builder: (_) => EmptyCardsScreen(provider: provider),
+                    ),
+                  );
+              if (result != null) onResult?.call(result);
+            },
+            child: const Text('Open Empty Cards'),
+          ),
+        ),
+      ),
+      navigatorKey: _navigatorKey,
+    );
+
+final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+
+final class _FakeEmptyCardsProvider implements EmptyCardsProvider {
+  _FakeEmptyCardsProvider({card_rendering.EmptyCardsReport? report})
+    : report = report ?? card_rendering.EmptyCardsReport();
+
+  final card_rendering.EmptyCardsReport report;
+  Future<card_rendering.EmptyCardsReport>? loadResult;
+  int loadCalls = 0;
+  int deleteCalls = 0;
+  bool? preserveNotes;
+
+  @override
+  bool get isEmptyCardsAvailable => true;
+
+  @override
+  Future<card_rendering.EmptyCardsReport> loadEmptyCards() {
+    loadCalls++;
+    final result = loadResult;
+    loadResult = null;
+    return result ?? Future.value(report);
+  }
+
+  @override
+  Future<int> deleteEmptyCards(
+    card_rendering.EmptyCardsReport report, {
+    required bool preserveNotes,
+  }) async {
+    deleteCalls++;
+    this.preserveNotes = preserveNotes;
+    return 1;
+  }
+}

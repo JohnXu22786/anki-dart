@@ -9,6 +9,7 @@ import 'package:anki_app/deck_picker_screen.dart' show DeckPickerDeck;
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/statistics_screen.dart';
 import 'package:anki_app/statistics_graphs.dart';
+import 'package:anki_app/statistics_print_host.dart';
 import 'package:anki_backend_protocol/anki/stats.pb.dart'
     show
         GraphPreferences_Weekday,
@@ -269,11 +270,39 @@ void main() {
     expect(calls, 2);
     expect(find.text('2'), findsOneWidget);
   });
+
+  testWidgets('Android print action uses the loaded Core report', (
+    tester,
+  ) async {
+    final host = _FakeStatisticsPrintHost();
+    await tester.pumpWidget(
+      _app(
+        () async => const [],
+        loadReport: (_, _) async => GraphsResponse(),
+        printHost: host,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Print statistics as PDF'));
+    await tester.pumpAndSettle();
+
+    expect(host.calls, 1);
+    expect(host.jobName, startsWith('Anki-stats-'));
+    expect(host.html, contains('<h1>Statistics</h1>'));
+    expect(host.html, contains('All cards'));
+    expect(host.html, contains('31'));
+    expect(host.html, contains('Report filters'));
+    expect(host.html, contains('Card counts'));
+    expect(host.html, contains('Future due'));
+    expect(host.html, contains('True retention'));
+  });
 }
 
 Widget _app(
   Future<List<DeckPickerDeck>> Function() loadDecks, {
   Future<GraphsResponse> Function(String search, int days)? loadReport,
+  StatisticsPrintHost? printHost,
 }) => MaterialApp(
   localizationsDelegates: const [
     AppLocalizations.delegate,
@@ -281,5 +310,28 @@ Widget _app(
     GlobalWidgetsLocalizations.delegate,
   ],
   supportedLocales: AppLocalizations.supportedLocales,
-  home: StatisticsScreen(loadDecks: loadDecks, loadReport: loadReport),
+  home: StatisticsScreen(
+    loadDecks: loadDecks,
+    loadReport: loadReport,
+    printHost: printHost,
+  ),
 );
+
+final class _FakeStatisticsPrintHost implements StatisticsPrintHost {
+  @override
+  bool get isSupported => true;
+
+  int calls = 0;
+  String? jobName;
+  String? html;
+
+  @override
+  Future<void> printReport({
+    required String jobName,
+    required String html,
+  }) async {
+    calls++;
+    this.jobName = jobName;
+    this.html = html;
+  }
+}

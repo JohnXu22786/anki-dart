@@ -6023,6 +6023,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not save graph preferences.'**
   String get statisticsPreferenceSaveFailed;
+
+  /// No description provided for @statisticsSavePdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Print statistics as PDF'**
+  String get statisticsSavePdf;
+
+  /// No description provided for @statisticsPrintFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the Android print dialog.'**
+  String get statisticsPrintFailed;
+
+  /// No description provided for @emptyCardsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty cards'**
+  String get emptyCardsTitle;
+
+  /// No description provided for @emptyCardsFindingReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for empty cards…'**
+  String get emptyCardsFindingReport;
+
+  /// No description provided for @emptyCardsNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No empty cards were found.'**
+  String get emptyCardsNotFound;
+
+  /// No description provided for @emptyCardsPreserveNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep one card for notes with no valid cards'**
+  String get emptyCardsPreserveNotes;
+
+  /// No description provided for @emptyCardsDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete empty cards'**
+  String get emptyCardsDelete;
+
+  /// No description provided for @emptyCardsDeleting.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting empty cards…'**
+  String get emptyCardsDeleting;
+
+  /// No description provided for @emptyCardsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load empty cards.'**
+  String get emptyCardsLoadFailed;
+
+  /// No description provided for @emptyCardsDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete empty cards.'**
+  String get emptyCardsDeleteFailed;
+
+  /// No description provided for @emptyCardsDeletedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} empty cards deleted.'**
+  String emptyCardsDeletedCount(int count);
+
+  /// No description provided for @emptyCardsNoteSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Note {noteId}: {count} empty cards'**
+  String emptyCardsNoteSummary(String noteId, int count);
 }
 
 class _AppLocalizationsDelegate

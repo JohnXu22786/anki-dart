@@ -11,12 +11,12 @@ import 'package:anki_app/core_backend_transport_stub.dart';
 import 'package:anki_app/deck_picker_repository.dart';
 import 'package:anki_app/deck_picker_screen.dart'
     show
-        CustomStudyLimitDefaults,
         CustomStudyLimitKind,
         CustomStudyLimitRequest,
         CustomStudyTagsRequest,
         DeckPickerDeck;
 import 'package:anki_backend_protocol/anki/collection.pb.dart' as collection;
+import 'package:anki_backend_protocol/anki/decks.pb.dart' as decks;
 import 'package:anki_backend_protocol/anki/generic.pb.dart' show Empty;
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart' as scheduler;
 import 'package:anki_backend_protocol/anki/search.pb.dart' as search;

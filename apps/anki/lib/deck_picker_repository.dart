@@ -4,6 +4,9 @@
  */
 
 import 'package:anki_backend_protocol/anki/decks.pb.dart';
+import 'package:anki_backend_protocol/anki/cards.pb.dart' as cards;
+import 'package:anki_backend_protocol/anki/card_rendering.pb.dart'
+    as card_rendering;
 import 'package:anki_backend_protocol/anki/import_export.pb.dart'
     as import_proto;
 import 'package:anki_backend_protocol/anki/sync.pb.dart' as sync_proto;
@@ -65,6 +68,7 @@ import 'note_editor_screen.dart';
 import 'text_export_delivery.dart';
 import 'statistics_media_repository.dart';
 import 'import_file.dart';
+import 'empty_cards_screen.dart';
 import 'sync_auth_store.dart';
 
 Int64 _customStudyDeckId(DeckPickerDeck deck) =>
@@ -126,7 +130,8 @@ final class CollectionDeckPickerRepository
         DeckPickerExtendLimitsProvider,
         DeckPickerCollectionUndoProvider,
         DeckPickerDatabaseCheckProvider,
-        StatisticsMediaProvider {
+        StatisticsMediaProvider,
+        EmptyCardsProvider {
   @override
   Future<GraphsResponse> loadStatisticsReport({
     String search = '',
@@ -165,6 +170,50 @@ final class CollectionDeckPickerRepository
   @override
   Future<void> restoreMediaTrash() =>
       CollectionStatisticsMediaProvider(collections).restoreMediaTrash();
+
+  @override
+  bool get isEmptyCardsAvailable => collections.coreOwnsCollection;
+
+  @override
+  Future<card_rendering.EmptyCardsReport> loadEmptyCards() {
+    if (!isEmptyCardsAvailable) {
+      return Future.error(
+        UnsupportedError('Empty-card reports require Anki Core.'),
+      );
+    }
+    return collections.withCoreCollection((backend, _) {
+      final services = CoreCollectionServices(
+        (serviceId, methodId, request) =>
+            backend.runServiceMethod(serviceId, methodId, request),
+      );
+      return services.getEmptyCards();
+    });
+  }
+
+  @override
+  Future<int> deleteEmptyCards(
+    card_rendering.EmptyCardsReport report, {
+    required bool preserveNotes,
+  }) async {
+    if (!isEmptyCardsAvailable) {
+      throw UnsupportedError('Empty-card deletion requires Anki Core.');
+    }
+    final cardIds = [
+      for (final note in report.notes)
+        ...((preserveNotes && note.willDeleteNote)
+            ? note.cardIds.skip(1)
+            : note.cardIds),
+    ];
+    if (cardIds.isEmpty) return 0;
+    final changes = await collections.withCoreCollection((backend, _) {
+      final services = CoreCollectionServices(
+        (serviceId, methodId, request) =>
+            backend.runServiceMethod(serviceId, methodId, request),
+      );
+      return services.removeCards(cards.RemoveCardsRequest(cardIds: cardIds));
+    });
+    return changes.count;
+  }
 
   const CollectionDeckPickerRepository(
     this.collections, {
@@ -635,9 +684,7 @@ final class CollectionDeckPickerRepository
       isCustomStudying: true,
     );
     projection.tags.sort();
-    return CustomStudyTagOptions(
-      tags: projection.tags.copyOfAllTagList(),
-    );
+    return CustomStudyTagOptions(tags: projection.tags.copyOfAllTagList());
   }
 
   @override

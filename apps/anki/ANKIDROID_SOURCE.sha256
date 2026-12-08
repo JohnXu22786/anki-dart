@@ -13,6 +13,7 @@ e8146c9da9753bd43181ed2dcb877030d2e1e5c0973fa7b2b5ced62aa72f2126  AnkiDroid/src/
 9859b3f9a604b52a67193027fcdec2b2e67e6a50a1ea04f760425822a23ac242  AnkiDroid/src/main/java/com/ichi2/anki/DeckPicker.kt
 0e9b6dfb8f1421941ffd7204fbbf548e7532a0859e6ec143e567f66381538ad1  AnkiDroid/src/main/java/com/ichi2/anki/deckpicker/DeckPickerViewModel.kt
 34ec591dc74b05223754fc6b18f6bc0dd140e479c4752069a8d761f13acce7ef  AnkiDroid/src/main/java/com/ichi2/anki/AnkiActivity.kt
+e6333aaf437bd2c1c5410a9adb537ce1f87b080e7d184399bac3a08bf3612663  AnkiDroid/src/main/java/com/ichi2/anki/CardTemplateNotetype.kt
 17da72de540b532564b4112b8242a4146b4eba6176c58340aa57e610d73ace70  libanki/src/main/java/com/ichi2/anki/libanki/Notetypes.kt
 70410666e0545af8f051d113f3b3ccdbe99adf0b30e0ca4508eae5daa3ae4373  libanki/src/main/java/com/ichi2/anki/libanki/Collection.kt
 a6ce7314b1306eb25e092e83caa4781795b0fba9c8b5bf8a6a63eb6ef29a0268  libanki/src/main/java/com/ichi2/anki/libanki/Note.kt

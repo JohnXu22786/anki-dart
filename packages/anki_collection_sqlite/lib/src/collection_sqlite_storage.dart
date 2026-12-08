@@ -11976,6 +11976,156 @@ WHERE queue IN (-2, -3)
     ];
   }
 
+  /// Persists only CSS and existing template Q/A formats for [edited].
+  ///
+  /// Structural changes are intentionally rejected: reconciling cards after
+  /// adding, removing, or reordering templates is a Core operation. The
+  /// transaction captures SQLite row changes for undo/redo and confirms the
+  /// stored values after the commit is flushed.
+  Future<bool> updateNotetypeTemplateFormats(Notetype edited) async {
+    late Notetype current;
+    void validateAgainstCurrent(Notetype candidate) {
+      if (candidate.id.value != edited.id.value ||
+          candidate.fields.length != edited.fields.length ||
+          candidate.templates.length != edited.templates.length ||
+          candidate.name != edited.name ||
+          candidate.mtimeSecs != edited.mtimeSecs ||
+          candidate.usn != edited.usn) {
+        throw StateError(
+          'Only existing template formats and CSS can be edited.',
+        );
+      }
+      for (var index = 0; index < candidate.fields.length; index++) {
+        final before = candidate.fields[index];
+        final after = edited.fields[index];
+        if (before.ord != after.ord ||
+            before.name != after.name ||
+            !_sameBytes(
+              before.config.writeToBuffer(),
+              after.config.writeToBuffer(),
+            )) {
+          throw StateError('Note type fields cannot be changed here.');
+        }
+      }
+      for (var index = 0; index < candidate.templates.length; index++) {
+        final before = candidate.templates[index];
+        final after = edited.templates[index];
+        final beforeConfig = before.config.deepCopy()
+          ..qFormat = ''
+          ..aFormat = '';
+        final afterConfig = after.config.deepCopy()
+          ..qFormat = ''
+          ..aFormat = '';
+        if (before.ord != after.ord ||
+            before.name != after.name ||
+            !_sameBytes(
+              beforeConfig.writeToBuffer(),
+              afterConfig.writeToBuffer(),
+            )) {
+          throw StateError('Template structure cannot be changed here.');
+        }
+      }
+    }
+
+    Future<Notetype> loadCurrent() async {
+      final loaded = await getNotetypesByIds([edited.id]);
+      if (loaded.isEmpty) throw StateError('Note type ${edited.id} not found.');
+      return loaded.single;
+    }
+
+    current = await loadCurrent();
+    validateAgainstCurrent(current);
+    final css = edited.config.css;
+    final templateFormats = [
+      for (final template in edited.templates)
+        (template.config.qFormat, template.config.aFormat),
+    ];
+    final changed =
+        current.config.css != css ||
+        List.generate(
+          current.templates.length,
+          (index) =>
+              current.templates[index].config.qFormat !=
+                  templateFormats[index].$1 ||
+              current.templates[index].config.aFormat !=
+                  templateFormats[index].$2,
+        ).any((value) => value);
+    if (!changed) return false;
+    final nowMillis =
+        _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;
+    final nowSecs = nowMillis ~/ 1000;
+
+    final committed = await runUndoableCollectionOperation(
+      label: 'Update card templates',
+      operation: CollectionUndoOperation.custom,
+      prepare: () async {
+        current = await loadCurrent();
+        validateAgainstCurrent(current);
+        return true;
+      },
+      apply: () async {
+        final config = current.config.deepCopy()..css = css;
+        _database.execute(
+          'UPDATE notetypes SET mtime_secs = ?, usn = -1, config = ? WHERE id = ?',
+          [
+            nowSecs,
+            Uint8List.fromList(config.writeToBuffer()),
+            _toSqlInt64(edited.id.value),
+          ],
+        );
+        if (_database.select('SELECT changes()').single.columnAt(0) != 1) {
+          throw StateError('Note type ${edited.id} could not be updated.');
+        }
+        _database.execute('UPDATE col SET mod = ?', [nowMillis]);
+        for (var index = 0; index < current.templates.length; index++) {
+          final template = current.templates[index];
+          final templateConfig = template.config.deepCopy()
+            ..qFormat = templateFormats[index].$1
+            ..aFormat = templateFormats[index].$2;
+          _database.execute(
+            'UPDATE templates SET mtime_secs = ?, usn = -1, config = ? '
+            'WHERE ntid = ? AND ord = ? AND name = ?',
+            [
+              nowSecs,
+              Uint8List.fromList(templateConfig.writeToBuffer()),
+              _toSqlInt64(edited.id.value),
+              template.ord ?? index,
+              template.name,
+            ],
+          );
+          if (_database.select('SELECT changes()').single.columnAt(0) != 1) {
+            throw StateError(
+              'Template ${template.ord ?? index} could not be updated.',
+            );
+          }
+        }
+      },
+    );
+    if (!committed) return false;
+
+    final saved = await loadCurrent();
+    if (saved.config.css != css ||
+        List.generate(
+          saved.templates.length,
+          (index) =>
+              saved.templates[index].config.qFormat !=
+                  templateFormats[index].$1 ||
+              saved.templates[index].config.aFormat !=
+                  templateFormats[index].$2,
+        ).any((value) => value)) {
+      throw StateError('Saved template formats did not match the editor.');
+    }
+    return true;
+  }
+
+  bool _sameBytes(List<int> left, List<int> right) {
+    if (left.length != right.length) return false;
+    for (var index = 0; index < left.length; index++) {
+      if (left[index] != right[index]) return false;
+    }
+    return true;
+  }
+
   /// Returns the IDs of every stored note type, including types without notes.
   Future<Set<NotetypeId>> getAllNotetypeIds() async => _database
       .select('SELECT id FROM notetypes')

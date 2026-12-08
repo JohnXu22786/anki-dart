@@ -23,10 +23,10 @@ import 'collection_runtime_platform_stub.dart'
     if (dart.library.js_interop) 'collection_runtime_platform_web.dart'
     as platform;
 
-// IDs from the pinned Core service descriptor: CardRenderingService is 26,
-// and CompareAnswer is its twelfth method (zero-based method id 12).
-const _cardRenderingServiceId = 26;
-const _compareAnswerMethodId = 12;
+// Core dispatches backend service IDs. BackendCardRenderingService is 27;
+// CompareAnswer is delegated after its 3 backend-owned methods, so its ID is 15.
+const _backendCardRenderingServiceId = 27;
+const _compareAnswerMethodId = 15;
 
 /// Owns the open collection connection for the currently selected profile.
 ///
@@ -113,7 +113,7 @@ final class CollectionRuntime {
     required bool combining,
   }) async {
     final response = await runCoreServiceMethod(
-      _cardRenderingServiceId,
+      _backendCardRenderingServiceId,
       _compareAnswerMethodId,
       CompareAnswerRequest(
         expected: expected,
@@ -167,7 +167,7 @@ final class CollectionRuntime {
         ? rawExpected
         : typeAnswerContentForCloze(rawExpected, clozeIndex) ?? '';
     final response = await backend.runServiceMethod(
-      _cardRenderingServiceId,
+      _backendCardRenderingServiceId,
       _compareAnswerMethodId,
       CompareAnswerRequest(
         expected: expected,

@@ -197,8 +197,8 @@ void main() {
         ),
         '<span>typed comparison</span>',
       );
-      expect(backend.lastServiceId, 26);
-      expect(backend.lastMethodId, 12);
+      expect(backend.lastServiceId, 27);
+      expect(backend.lastMethodId, 15);
       final expectedRequest = CompareAnswerRequest(
         expected: 'expected',
         provided: 'typed value',

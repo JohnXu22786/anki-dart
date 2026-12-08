@@ -215,7 +215,8 @@
         "noteEditorSave": "Stoor",
         "noteEditorCancel": "Kanselleer",
         "noteEditorDone": "Bevestig",
-        "noteEditorNoteTypeNotCloze": "Cloze-verwydering sal slegs op 'n cloze-nota-tipe werk"
+        "noteEditorNoteTypeNotCloze": "Cloze-verwydering sal slegs op 'n cloze-nota-tipe werk",
+        "noteEditorFirstFieldEmpty": "Die eerste veld is leeg."
       },
       "fallbacks": [
         {
@@ -231,19 +232,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -333,19 +322,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -370,23 +347,14 @@
         "noteEditorCancel": "إلغاء",
         "noteEditorAdd": "إضافة",
         "noteEditorDone": "تأكيد",
-        "noteEditorNoteTypeNotCloze": "لا تعمل الفراغات إلا إذا كانت الملحوظة من نوع ملءَ الفراغات"
+        "noteEditorNoteTypeNotCloze": "لا تعمل الفراغات إلا إذا كانت الملحوظة من نوع ملءَ الفراغات",
+        "noteEditorFirstFieldEmpty": "الحقل الأول فارغ.",
+        "noteEditorImageOcclusionEmpty": "غير قادر على الإضافة. إما أنك لم تقم بإضافة أي صورة معماة، أو أن الحقل الأول فارغ.",
+        "noteEditorFieldNotCloze": "يمكن استخدام عبارات ملء الفراغات في الحقول التي تستخدم فلتر 'cloze:' فقط. يكون هذا الحقل الأول عادةً."
       },
       "fallbacks": [
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -447,19 +415,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -497,23 +453,13 @@
         "noteEditorCancel": "Скасаваць",
         "noteEditorAdd": "Дадаць",
         "noteEditorDone": "Пацвердзіць",
-        "noteEditorNoteTypeNotCloze": "Заданні з пропускамі будуць працаваць толькі ў тыпе нататкі з пропускамі"
+        "noteEditorNoteTypeNotCloze": "Заданні з пропускамі будуць працаваць толькі ў тыпе нататкі з пропускамі",
+        "noteEditorFirstFieldEmpty": "Першае поле пустое.",
+        "noteEditorFieldNotCloze": "Запаўненне прабела можа ўжывацца толькі на палях, якія ўжываюць фільтр «cloze:». Звычайна гэта першае поле."
       },
       "fallbacks": [
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -553,7 +499,8 @@
         "noteEditorSave": "Запис",
         "noteEditorCancel": "Отказ",
         "noteEditorDone": "Потвърждаване",
-        "noteEditorNoteTypeNotCloze": "Задача с пропуските работи само в тип на бележка с пропуските"
+        "noteEditorNoteTypeNotCloze": "Задача с пропуските работи само в тип на бележка с пропуските",
+        "noteEditorFirstFieldEmpty": "Първото поле е празно."
       },
       "fallbacks": [
         {
@@ -565,19 +512,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -632,19 +567,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -683,7 +606,10 @@
         "noteEditorSave": "Desa",
         "noteEditorCancel": "Cancel·la",
         "noteEditorDone": "Confirmeu-ho",
-        "noteEditorNoteTypeNotCloze": "Les supressions parcials només funcionen en una nota de tipus parcial"
+        "noteEditorNoteTypeNotCloze": "Les supressions parcials només funcionen en una nota de tipus parcial",
+        "noteEditorFirstFieldEmpty": "El primer camp està buit.",
+        "noteEditorImageOcclusionEmpty": "No s’ha pogut afegir: no heu amagat cap element o el primer camp està buit.",
+        "noteEditorFieldNotCloze": "Només podeu introduir buits en els camps que fan servir el filtre «cloze:» (generalment, el primer camp)."
       },
       "fallbacks": [
         {
@@ -699,19 +625,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -784,19 +698,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -838,23 +740,14 @@
         "noteEditorCancel": "Zrušit",
         "noteEditorAdd": "Přidat",
         "noteEditorDone": "Potvrdit",
-        "noteEditorNoteTypeNotCloze": "Doplňovačky budou fungovat pouze na typu poznámky Doplňovačka"
+        "noteEditorNoteTypeNotCloze": "Doplňovačky budou fungovat pouze na typu poznámky Doplňovačka",
+        "noteEditorFirstFieldEmpty": "První pole je prázdné.",
+        "noteEditorImageOcclusionEmpty": "Nelze přidat. Buď jste nepřidali žádnou okluzi, nebo je první pole prázdné.",
+        "noteEditorFieldNotCloze": "Doplňovačka se může použít pouze v polích, které používají filtr „cloze:“. To je obvykle první pole."
       },
       "fallbacks": [
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -891,7 +784,9 @@
         "noteEditorFilterDecks": "Søg efter dæk",
         "noteEditorSave": "Gem",
         "noteEditorCancel": "Annullér",
-        "noteEditorDone": "Bekræft"
+        "noteEditorDone": "Bekræft",
+        "noteEditorFirstFieldEmpty": "Det første felt er tomt.",
+        "noteEditorFieldNotCloze": "Cloze-fjerning kan bruges blive brugt i felter, som bruger 'cloze:'-filter. Det er typisk det første felt."
       },
       "fallbacks": [
         {
@@ -915,19 +810,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -965,23 +848,14 @@
         "noteEditorCancel": "Abbrechen",
         "noteEditorAdd": "Hinzufügen",
         "noteEditorDone": "Bestätigen",
-        "noteEditorNoteTypeNotCloze": "Auslassungen funktionieren nur beim Notiztyp »Lückentext«"
+        "noteEditorNoteTypeNotCloze": "Auslassungen funktionieren nur beim Notiztyp »Lückentext«",
+        "noteEditorFirstFieldEmpty": "Das erste Feld ist leer.",
+        "noteEditorImageOcclusionEmpty": "Erstellen nicht möglich. Sie haben entweder keine Bildverdeckungen hinzugefügt oder das erste Feld ist leer.",
+        "noteEditorFieldNotCloze": "Lückentexte können nur in Feldern benutzt werden, die den Filter \"cloze:\" benutzen. Das ist normalerweise das erste Feld."
       },
       "fallbacks": [
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -1019,7 +893,10 @@
         "noteEditorFilterDecks": "Αναζήτηση τραπουλών",
         "noteEditorSave": "Αποθήκευση",
         "noteEditorCancel": "Ακύρωση",
-        "noteEditorDone": "Επιβεβαίωση"
+        "noteEditorDone": "Επιβεβαίωση",
+        "noteEditorFirstFieldEmpty": "Το πρώτο πεδίο είναι κενό.",
+        "noteEditorImageOcclusionEmpty": "Αδυναμία προσθήκης. Δεν έχετε προσθέσει απόκρυψη ή το πρώτο πεδίο είναι κενό.",
+        "noteEditorFieldNotCloze": "Η συμπλήρωση κενού μπορεί να χρησιμοποιηθεί σε πεδία που έχουν το φίλτρο 'cloze:'. Αυτό είναι τυπικά το πρώτο πεδίο."
       },
       "fallbacks": [
         {
@@ -1039,19 +916,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -1141,19 +1006,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -1177,7 +1030,10 @@
         "noteEditorSave": "Konservi",
         "noteEditorCancel": "Nuligi",
         "noteEditorDone": "Konfirmi",
-        "noteEditorNoteTypeNotCloze": "Trutekstaj malplenoj nur funkcias kun la nototipo “truteksto”"
+        "noteEditorNoteTypeNotCloze": "Trutekstaj malplenoj nur funkcias kun la nototipo “truteksto”",
+        "noteEditorFirstFieldEmpty": "La unua kampo estas malplena.",
+        "noteEditorImageOcclusionEmpty": "Malsukcesis aldoni. Aŭ vi vualis nenion aŭ la unua kampo estas malplena.",
+        "noteEditorFieldNotCloze": "Truoj estas nur uzeblaj en kampoj, kiuj uzas la filtrilon 'cloze:'.Tio ordinare estas la unua kampo."
       },
       "fallbacks": [
         {
@@ -1185,19 +1041,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -1224,7 +1068,11 @@
       "locale": "es",
       "arb": "app_es.arb",
       "sourceQualifier": "values-es",
-      "values": {},
+      "values": {
+        "noteEditorFirstFieldEmpty": "El primer campo está vacío.",
+        "noteEditorImageOcclusionEmpty": "Incapaz de añadir: No tapaste ningún elemento, o el primer campo esta vacío.",
+        "noteEditorFieldNotCloze": "El anidamiento de una respuesta solo se puede usar en campos que usan el filtro “cloze:”. Este suele ser el primer campo."
+      },
       "fallbacks": [
         {
           "key": "noteEditorTitle",
@@ -1287,19 +1135,7 @@
           "reason": "no exact AnkiDroid locale resource directory"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -1323,7 +1159,10 @@
         "noteEditorCancel": "Cancelar",
         "noteEditorAdd": "Añadir",
         "noteEditorDone": "Confirmar",
-        "noteEditorNoteTypeNotCloze": "Las preguntas anidadas sólo funcionarán en un tipo de nota de Pregunta anidada (Cloze)"
+        "noteEditorNoteTypeNotCloze": "Las preguntas anidadas sólo funcionarán en un tipo de nota de Pregunta anidada (Cloze)",
+        "noteEditorFirstFieldEmpty": "El primer campo está vacío.",
+        "noteEditorImageOcclusionEmpty": "Incapaz de añadir: No tapaste ningún elemento, o el primer campo esta vacío.",
+        "noteEditorFieldNotCloze": "El anidamiento de una respuesta solo se puede usar en campos que usan el filtro “cloze:”. Este suele ser el primer campo."
       },
       "fallbacks": [
         {
@@ -1331,19 +1170,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -1384,7 +1211,10 @@
         "noteEditorCancel": "Cancelar",
         "noteEditorAdd": "Añadir",
         "noteEditorDone": "Confirmar",
-        "noteEditorNoteTypeNotCloze": "Las preguntas anidadas sólo funcionarán en un tipo de nota de Pregunta anidada (Cloze)"
+        "noteEditorNoteTypeNotCloze": "Las preguntas anidadas sólo funcionarán en un tipo de nota de Pregunta anidada (Cloze)",
+        "noteEditorFirstFieldEmpty": "El primer campo está vacío.",
+        "noteEditorImageOcclusionEmpty": "Incapaz de añadir: No tapaste ningún elemento, o el primer campo esta vacío.",
+        "noteEditorFieldNotCloze": "El anidamiento de una respuesta solo se puede usar en campos que usan el filtro “cloze:”. Este suele ser el primer campo."
       },
       "fallbacks": [
         {
@@ -1392,19 +1222,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -1462,19 +1280,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -1509,7 +1315,8 @@
         "noteEditorAddTag": "Etiketa gehitu",
         "noteEditorFilterTags": "Iragazi etiketak",
         "noteEditorSave": "Gorde",
-        "noteEditorCancel": "Utzi"
+        "noteEditorCancel": "Utzi",
+        "noteEditorFirstFieldEmpty": "Lehen eremua hutsik dago."
       },
       "fallbacks": [
         {
@@ -1541,19 +1348,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -1595,23 +1390,14 @@
         "noteEditorCancel": "لغو",
         "noteEditorAdd": "افزودن",
         "noteEditorDone": "تایید",
-        "noteEditorNoteTypeNotCloze": "حذف نوع کلوز فقط برای یادداشت های نوع کلوز عمل می‌کند"
+        "noteEditorNoteTypeNotCloze": "حذف نوع کلوز فقط برای یادداشت های نوع کلوز عمل می‌کند",
+        "noteEditorFirstFieldEmpty": "فیلد اول خالی است.",
+        "noteEditorImageOcclusionEmpty": "امکان افزودن وجود ندارد. یا هیچ انسدادی اضافه نکرده اید یا فیلد اول خالی است.",
+        "noteEditorFieldNotCloze": "جاخالی فقط در فیلدهای با فیلتر 'cloze:'عمل می‌کند. این فیلد معمولاً فیلد اول است."
       },
       "fallbacks": [
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -1651,7 +1437,10 @@
         "noteEditorSave": "Tallenna",
         "noteEditorCancel": "Peruuta",
         "noteEditorDone": "Vahvista",
-        "noteEditorNoteTypeNotCloze": "Aukkotehtävät toimivat vain aukkotehtävätyyppisissä muistiinpanoissa"
+        "noteEditorNoteTypeNotCloze": "Aukkotehtävät toimivat vain aukkotehtävätyyppisissä muistiinpanoissa",
+        "noteEditorFirstFieldEmpty": "Ensimmäinen kenttä on tyhjä.",
+        "noteEditorImageOcclusionEmpty": "Lisääminen ei onnistu. Joko et ole lisännyt yhtään peitettä tai ensimmäinen kenttä on tyhjä.",
+        "noteEditorFieldNotCloze": "Aukkotehtäviä voi lisätä vain kenttiin, joissa käytetään 'cloze:'-suodatinta. Ensimmäinen kenttä on tyypillisesti tällainen."
       },
       "fallbacks": [
         {
@@ -1663,19 +1452,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -1712,7 +1489,9 @@
         "noteEditorFilterDecks": "Maghanap ng mga deck",
         "noteEditorCancel": "Kanselahin",
         "noteEditorDone": "Kumpirmahin",
-        "noteEditorNoteTypeNotCloze": "Gagana lamang ang mga Cloze deletion sa mga Cloze na uri ng tala."
+        "noteEditorNoteTypeNotCloze": "Gagana lamang ang mga Cloze deletion sa mga Cloze na uri ng tala.",
+        "noteEditorFirstFieldEmpty": "Walang laman iyong unang field.",
+        "noteEditorFieldNotCloze": "Ang Cloze deletion ay magagamit lang sa mga field na ginagamit ang 'cloze:' na filter. Unang field pa lang ito."
       },
       "fallbacks": [
         {
@@ -1736,19 +1515,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -1786,23 +1553,14 @@
         "noteEditorCancel": "Annuler",
         "noteEditorAdd": "Ajouter",
         "noteEditorDone": "Confirmer",
-        "noteEditorNoteTypeNotCloze": "Les textes à trous ne fonctionneront que sur une carte de type Cloze"
+        "noteEditorNoteTypeNotCloze": "Les textes à trous ne fonctionneront que sur une carte de type Cloze",
+        "noteEditorFirstFieldEmpty": "Le premier champ est vide",
+        "noteEditorImageOcclusionEmpty": "Impossible d'ajouter. Soit vous n'avez pas ajouté d'occlusion, soit le premier champ est vide.",
+        "noteEditorFieldNotCloze": "Vous pouvez uniquement cacher des mots dans un champs qui utilise le filtre 'cloze:'. C'est généralement le premier champ."
       },
       "fallbacks": [
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -1887,19 +1645,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -1919,7 +1665,9 @@
       "arb": "app_ga.arb",
       "sourceQualifier": "values-ga",
       "values": {
-        "noteEditorAddTitle": "Cuir nóta leis"
+        "noteEditorAddTitle": "Cuir nóta leis",
+        "noteEditorFirstFieldEmpty": "Tá an chéad réimse folamh.",
+        "noteEditorFieldNotCloze": "Ní féidir iomlánú a chur ach amháin i réimse a dtéann a n-oibrítear an scagaire 'cloze:' leis. SIn an chéad réimse de ghnáth."
       },
       "fallbacks": [
         {
@@ -1979,19 +1727,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -2021,23 +1757,14 @@
         "noteEditorCancel": "Cancelar",
         "noteEditorAdd": "Engadir",
         "noteEditorDone": "Confirmar",
-        "noteEditorNoteTypeNotCloze": "Os ocos só funcionan en notas de tipo ocos"
+        "noteEditorNoteTypeNotCloze": "Os ocos só funcionan en notas de tipo ocos",
+        "noteEditorFirstFieldEmpty": "O primeiro campo está baleiro.",
+        "noteEditorImageOcclusionEmpty": "Non se puido engadir: ou non ocultaches ningún elemento, ou o primeiro campo está baleiro.",
+        "noteEditorFieldNotCloze": "O aniñamento dunha resposta só se pode usar en campos que usan o filtro «cloze:». Este é normalmente o primeiro campo."
       },
       "fallbacks": [
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -2092,19 +1819,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -2159,19 +1874,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -2213,23 +1916,14 @@
         "noteEditorCancel": "ביטול",
         "noteEditorAdd": "להוסיף",
         "noteEditorDone": "אשר",
-        "noteEditorNoteTypeNotCloze": "השלמת החסר פועלת רק בכרטיסים מסוג 'השלם את החסר'"
+        "noteEditorNoteTypeNotCloze": "השלמת החסר פועלת רק בכרטיסים מסוג 'השלם את החסר'",
+        "noteEditorFirstFieldEmpty": "השדה הראשון ריק.",
+        "noteEditorImageOcclusionEmpty": "לא ניתן להוסיף. או שלא הוספת שום הסתרות, או שהשדה הראשון ריק.",
+        "noteEditorFieldNotCloze": "ניתן להשתמש בהשלם את החסר רק בשדות המשתמשים במסנן 'השלם את החסר:'. בדרך כלל זהו השדה הראשון."
       },
       "fallbacks": [
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -2269,7 +1963,9 @@
         "noteEditorSave": "सेव",
         "noteEditorCancel": "रद्द करें",
         "noteEditorDone": "पुष्टि करें",
-        "noteEditorNoteTypeNotCloze": "क्लोज डिलीट केवल क्लोज नोट टाइप पर काम करेगा"
+        "noteEditorNoteTypeNotCloze": "क्लोज डिलीट केवल क्लोज नोट टाइप पर काम करेगा",
+        "noteEditorFirstFieldEmpty": "पहला क्षेत्र खाली है।",
+        "noteEditorFieldNotCloze": "क्लोज़ हटाने का उपयोग केवल उन फ़ील्ड में किया जा सकता है जो 'क्लोज़:' फ़िल्टर का उपयोग करते हैं। यह आमतौर पर पहला क्षेत्र है।"
       },
       "fallbacks": [
         {
@@ -2281,19 +1977,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -2333,7 +2017,10 @@
         "noteEditorSave": "Spremi",
         "noteEditorCancel": "Otkaži",
         "noteEditorDone": "Potvrdi",
-        "noteEditorNoteTypeNotCloze": "Nadopunjavanja funkcioniraju samo na tipu bilješke na nadopunjavanje"
+        "noteEditorNoteTypeNotCloze": "Nadopunjavanja funkcioniraju samo na tipu bilješke na nadopunjavanje",
+        "noteEditorFirstFieldEmpty": "Prvo polje je prazno.",
+        "noteEditorImageOcclusionEmpty": "Greška pri dodavanju. Ili niste dodali nijedan prekrivajući objekt ili je prvo polje prazno.",
+        "noteEditorFieldNotCloze": "Samo se u poljima s filtrom 'cloze:' može odabrati tekst koji treba nadopuniti. To je obično prvo polje."
       },
       "fallbacks": [
         {
@@ -2345,19 +2032,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -2397,7 +2072,10 @@
         "noteEditorSave": "Mentés",
         "noteEditorCancel": "Mégsem",
         "noteEditorDone": "Megerősít",
-        "noteEditorNoteTypeNotCloze": "A kitöltő törlések csak a kitöltő jegyzet típuson működnek"
+        "noteEditorNoteTypeNotCloze": "A kitöltő törlések csak a kitöltő jegyzet típuson működnek",
+        "noteEditorFirstFieldEmpty": "Az első mező üres.",
+        "noteEditorImageOcclusionEmpty": "Nem lehet hozzáadni. Vagy nem adtál hozzá egyetlen fedést sem, vagy az első mező üres.",
+        "noteEditorFieldNotCloze": "A lyukas törlés csak olyan mezőkben használható, amelyek a 'cloze:' szűrőt használják. Ez jellemzően az első mező."
       },
       "fallbacks": [
         {
@@ -2409,19 +2087,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -2459,7 +2125,8 @@
         "noteEditorFilterTags": "Զտել պիտակները",
         "noteEditorSave": "Պահել",
         "noteEditorCancel": "Չեղարկել",
-        "noteEditorDone": "Հաստատել"
+        "noteEditorDone": "Հաստատել",
+        "noteEditorFirstFieldEmpty": "Առաջին դաշտը դատարկ է:"
       },
       "fallbacks": [
         {
@@ -2479,19 +2146,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -2532,7 +2187,10 @@
         "noteEditorCancel": "Batal",
         "noteEditorAdd": "Tambahkan",
         "noteEditorDone": "Konfirmasi",
-        "noteEditorNoteTypeNotCloze": "Kosongan Kloza hanya bekerja pada tipe catatan Kloza"
+        "noteEditorNoteTypeNotCloze": "Kosongan Kloza hanya bekerja pada tipe catatan Kloza",
+        "noteEditorFirstFieldEmpty": "Bidang pertama kosong",
+        "noteEditorImageOcclusionEmpty": "Tidak dapat menambahkan. Anda mungkin belum menambahkan oklusi apa pun, atau bidang pertama kosong.",
+        "noteEditorFieldNotCloze": "Perumpangan hanya dapat digunakan pada bidang yang menggunakan filter 'rumpang:'. Biasanya ada pada bidang pertama."
       },
       "fallbacks": [
         {
@@ -2540,19 +2198,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -2594,23 +2240,14 @@
         "noteEditorCancel": "Annulla",
         "noteEditorAdd": "Aggiungi",
         "noteEditorDone": "Conferma",
-        "noteEditorNoteTypeNotCloze": "I cloze deletions funzionano solo sui tipi di nota Cloze"
+        "noteEditorNoteTypeNotCloze": "I cloze deletions funzionano solo sui tipi di nota Cloze",
+        "noteEditorFirstFieldEmpty": "Il primo campo è vuoto.",
+        "noteEditorImageOcclusionEmpty": "Impossibile aggiungere. Ciò potrebbe essere poiché non hai aggiunto alcuna occlusione, oppure poiché il primo campo è vuoto.",
+        "noteEditorFieldNotCloze": "Le cancellazioni cloze possono essere utilizzate solo in campi che usano il filtro 'cloze:'. Solitamente si tratta del primo campo."
       },
       "fallbacks": [
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -2652,23 +2289,14 @@
         "noteEditorCancel": "キャンセル",
         "noteEditorAdd": "追加",
         "noteEditorDone": "確認",
-        "noteEditorNoteTypeNotCloze": "穴埋め問題箇所を示す文字列は、穴埋め問題型のノートタイプでのみ機能します"
+        "noteEditorNoteTypeNotCloze": "穴埋め問題箇所を示す文字列は、穴埋め問題型のノートタイプでのみ機能します",
+        "noteEditorFirstFieldEmpty": "最初のフィールドが空欄です。",
+        "noteEditorImageOcclusionEmpty": "ノートを追加できませんでした。画像上にマスクを一つも追加していないか、最初のフィールドが空です。",
+        "noteEditorFieldNotCloze": "穴埋め問題機能は「cloze:」（穴埋め問題）フィルターを使用しているフィールドでのみ使用できます。多くの場合、最初のフィールドがそれに該当します。"
       },
       "fallbacks": [
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -2723,19 +2351,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -2763,7 +2379,10 @@
       "arb": "app_kk.arb",
       "sourceQualifier": "values-kk",
       "values": {
-        "noteEditorAddTitle": "Жазба қосу"
+        "noteEditorAddTitle": "Жазба қосу",
+        "noteEditorFirstFieldEmpty": "Бұл өріс бос.",
+        "noteEditorImageOcclusionEmpty": "Қосу мүмкін емес. Не бүркемеуді қоспағансыз, не бірінші өріс бос.",
+        "noteEditorFieldNotCloze": "Саңылау қою тек \"cloze:\" сүзгісі бар өрістерде мүмкін. Ол әдетте бірінші өріс."
       },
       "fallbacks": [
         {
@@ -2823,19 +2442,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -2859,7 +2466,9 @@
         "noteEditorAddTag": "បន្ថែមស្លាក",
         "noteEditorSave": "រក្សាទុក",
         "noteEditorCancel": "បោះបង់",
-        "noteEditorDone": "បញ្ជាក់"
+        "noteEditorDone": "បញ្ជាក់",
+        "noteEditorFirstFieldEmpty": "ប្រអប់ទីមួយគឺទទេ។",
+        "noteEditorFieldNotCloze": "ការលុប Cloze អាចប្រើបានតែក្នុងប្រអប់សំណួរ-ចម្លើយដែលប្រើ 'cloze:' ប៉ុណ្ណោះ។ ជាធម្មតា នេះជាប្រអប់ទីមួយ។"
       },
       "fallbacks": [
         {
@@ -2887,19 +2496,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -2954,19 +2551,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -3008,23 +2593,13 @@
         "noteEditorCancel": "취소",
         "noteEditorAdd": "추가",
         "noteEditorDone": "확인",
-        "noteEditorNoteTypeNotCloze": "빈칸 뚫기는 오직 빈칸 노트 유형(Cloze)에서만 작동합니다."
+        "noteEditorNoteTypeNotCloze": "빈칸 뚫기는 오직 빈칸 노트 유형(Cloze)에서만 작동합니다.",
+        "noteEditorFirstFieldEmpty": "첫번째 필드가 비어있습니다.",
+        "noteEditorFieldNotCloze": "빈칸뚫기는 'cloze:' 필터를 사용하는 필드 내에서만 가능합니다. 일반적으로는 첫번째 필드입니다."
       },
       "fallbacks": [
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -3106,19 +2681,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -3138,7 +2701,9 @@
       "arb": "app_ky.arb",
       "sourceQualifier": "values-ky",
       "values": {
-        "noteEditorAddTitle": "Жазуу кошуу"
+        "noteEditorAddTitle": "Жазуу кошуу",
+        "noteEditorFirstFieldEmpty": "Биринчи талаа бош.",
+        "noteEditorFieldNotCloze": "Жашыруун сөз белгилөөнү 'cloze:' фильтири колдонулган талааларда гана колдонсо болот. Адатта, бул биринчи талаа болот."
       },
       "fallbacks": [
         {
@@ -3198,19 +2763,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -3253,19 +2806,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -3305,7 +2846,10 @@
         "noteEditorCancel": "Atcelt",
         "noteEditorAdd": "Pievienot",
         "noteEditorDone": "Apstiprināt",
-        "noteEditorNoteTypeNotCloze": "Satura paslēpšana darbojas tikai satura paslēpšanas piezīmju veidā"
+        "noteEditorNoteTypeNotCloze": "Satura paslēpšana darbojas tikai satura paslēpšanas piezīmju veidā",
+        "noteEditorFirstFieldEmpty": "Pirmais lauks ir tukšs.",
+        "noteEditorImageOcclusionEmpty": "Nav iespējams pievienot. Vai nu nav pievienota neviena aizklāšana, vai arī pirmais lauks ir tukšs.",
+        "noteEditorFieldNotCloze": "Atstarpju aizpildīšanu (cloze) var izmantot tikai laukos ar „cloze:” filtru. Parasti tas ir pirmais lauks."
       },
       "fallbacks": [
         {
@@ -3317,19 +2861,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -3396,19 +2928,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -3447,7 +2967,9 @@
         "noteEditorSave": "രക്ഷിക്കും",
         "noteEditorCancel": "റദ്ദാക്കുക",
         "noteEditorDone": "സ്ഥിരീകരിക്കുക",
-        "noteEditorNoteTypeNotCloze": "ക്ലോസ് ഇല്ലാതാക്കലുകൾ ഒരു ക്ലോസ് കുറിപ്പ് തരത്തിൽ മാത്രമേ പ്രവർത്തിക്കൂ"
+        "noteEditorNoteTypeNotCloze": "ക്ലോസ് ഇല്ലാതാക്കലുകൾ ഒരു ക്ലോസ് കുറിപ്പ് തരത്തിൽ മാത്രമേ പ്രവർത്തിക്കൂ",
+        "noteEditorFirstFieldEmpty": "ആദ്യത്തെ മണ്ഡലം ശൂന്യമാണ്.",
+        "noteEditorFieldNotCloze": "'ക്ലോസ്:' ഫിൽട്ടർ ഉപയോഗിക്കുന്ന മണ്ഡലങ്ങളിൽ മാത്രമേ ക്ലോസ് നിരസിക്കൽ ചെയ്യാൻ കഴിയൂ. ഇത് സാധാരണയായി ആദ്യത്തെ മണ്ഡലമാണ്."
       },
       "fallbacks": [
         {
@@ -3463,19 +2985,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -3548,19 +3058,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -3607,19 +3105,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -3658,7 +3144,9 @@
         "noteEditorSave": "Simpan",
         "noteEditorCancel": "Batal",
         "noteEditorDone": "Pasti",
-        "noteEditorNoteTypeNotCloze": "Penghapusan kloz hanya akan berhasil dalam jenis nota Cloze."
+        "noteEditorNoteTypeNotCloze": "Penghapusan kloz hanya akan berhasil dalam jenis nota Cloze.",
+        "noteEditorFirstFieldEmpty": "Medan pertama kosong.",
+        "noteEditorFieldNotCloze": "Penghapusan kloz hanya boleh digunakan dalam medan yang menggunakan tapisan 'cloze:'. Selalunya, ia adalah medan pertama."
       },
       "fallbacks": [
         {
@@ -3674,19 +3162,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -3771,19 +3247,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -3813,23 +3277,12 @@
         "noteEditorCancel": "Annuleren",
         "noteEditorAdd": "Toevoegen",
         "noteEditorDone": "Bevestigen",
-        "noteEditorNoteTypeNotCloze": "Invuloefeningen werken slechts bij een memo van het type Cloze"
+        "noteEditorNoteTypeNotCloze": "Invuloefeningen werken slechts bij een memo van het type Cloze",
+        "noteEditorFirstFieldEmpty": "Het eerste veld is leeg."
       },
       "fallbacks": [
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -3868,7 +3321,9 @@
         "noteEditorSave": "Lagre",
         "noteEditorCancel": "Avbryt",
         "noteEditorDone": "Bekreft",
-        "noteEditorNoteTypeNotCloze": "Fylling av hulltekst fungerer ikke i en hulltekstnotat."
+        "noteEditorNoteTypeNotCloze": "Fylling av hulltekst fungerer ikke i en hulltekstnotat.",
+        "noteEditorFirstFieldEmpty": "Det fyrste feltet er tomt.",
+        "noteEditorFieldNotCloze": "Lukeslettingar kan berre verta bruka i felt som brukar «cloze:»-filteret. Dette er vanlegvis det fyrste feltet."
       },
       "fallbacks": [
         {
@@ -3884,19 +3339,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -3935,7 +3378,8 @@
         "noteEditorSave": "Lagre",
         "noteEditorCancel": "Avbryt",
         "noteEditorDone": "Bekreft",
-        "noteEditorNoteTypeNotCloze": "Fylling av hulltekst fungerer ikke i en hulltekstnotat."
+        "noteEditorNoteTypeNotCloze": "Fylling av hulltekst fungerer ikke i en hulltekstnotat.",
+        "noteEditorFirstFieldEmpty": "Det første feltet er tomt."
       },
       "fallbacks": [
         {
@@ -3951,19 +3395,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -4002,7 +3434,10 @@
         "noteEditorSave": "ସଞ୍ଚୟ",
         "noteEditorCancel": "ବାତିଲ୍ କରିବା",
         "noteEditorDone": "ନିଶ୍ଚିତ କରିବା",
-        "noteEditorNoteTypeNotCloze": "କ୍ଲୋଜ ବିଲୋପ କେବଳ କ୍ଲୋଜ ନୋଟ ପ୍ରକାରରେ ହିଁ କାମ କରେ"
+        "noteEditorNoteTypeNotCloze": "କ୍ଲୋଜ ବିଲୋପ କେବଳ କ୍ଲୋଜ ନୋଟ ପ୍ରକାରରେ ହିଁ କାମ କରେ",
+        "noteEditorFirstFieldEmpty": "ପ୍ରଥମ କ୍ଷେତ୍ର ଖାଲି ଅଛି।",
+        "noteEditorImageOcclusionEmpty": "ଯୋଡ଼ିବାରେ ଅସମର୍ଥ। ହୁଏତ ଆପଣ କୌଣସି ଅନ୍ତର୍ଦ୍ଧାନ ଯୋଡ଼ି ନାହାଁନ୍ତି, କିମ୍ବା ପ୍ରଥମ କ୍ଷେତ୍ର ଖାଲି ଅଛି।",
+        "noteEditorFieldNotCloze": "କ୍ଲୋଜ୍ ବିଲୋପ କେବଳ ସେହି କ୍ଷେତ୍ରରେ ବ୍ୟବହୃତ ହୋଇପାରିବ ଯାହା 'cloze:' ଫିଲ୍ଟର୍ ବ୍ୟବହାର କରେ। ଏହା ସାଧାରଣତଃ ପ୍ରଥମ କ୍ଷେତ୍ର ଅଟେ।"
       },
       "fallbacks": [
         {
@@ -4018,19 +3453,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -4088,19 +3511,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -4142,23 +3553,14 @@
         "noteEditorCancel": "Anuluj",
         "noteEditorAdd": "Dodaj",
         "noteEditorDone": "Potwierdź",
-        "noteEditorNoteTypeNotCloze": "Luki do wypełnienia będą działały tylko w notatce typu \"Luka\""
+        "noteEditorNoteTypeNotCloze": "Luki do wypełnienia będą działały tylko w notatce typu \"Luka\"",
+        "noteEditorFirstFieldEmpty": "Pierwsze pole jest puste.",
+        "noteEditorImageOcclusionEmpty": "Nie udało się dodać. Nie dodano żadnego zakrycia albo pierwsze pole jest puste.",
+        "noteEditorFieldNotCloze": "Luki mogą być użyte tylko w polach, które używają filtru \"cloze:\". Zazwyczaj jest to pierwsze pole."
       },
       "fallbacks": [
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -4185,7 +3587,10 @@
       "locale": "pt",
       "arb": "app_pt.arb",
       "sourceQualifier": "values-pt",
-      "values": {},
+      "values": {
+        "noteEditorFirstFieldEmpty": "O primeiro campo está vazio.",
+        "noteEditorFieldNotCloze": "Omissões só podem ser usadas em campos que usem o filtro 'omissão'. Normalmente, este é o primeiro campo."
+      },
       "fallbacks": [
         {
           "key": "noteEditorTitle",
@@ -4248,19 +3653,7 @@
           "reason": "no exact AnkiDroid locale resource directory"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -4284,7 +3677,10 @@
         "noteEditorCancel": "Cancelar",
         "noteEditorAdd": "Adicionar",
         "noteEditorDone": "Confirmar",
-        "noteEditorNoteTypeNotCloze": "Omissões podem apenas ser usadas no tipo de nota \"Omissão de palavras\"."
+        "noteEditorNoteTypeNotCloze": "Omissões podem apenas ser usadas no tipo de nota \"Omissão de palavras\".",
+        "noteEditorFirstFieldEmpty": "O primeiro campo está vazio.",
+        "noteEditorImageOcclusionEmpty": "Incapaz de adicionar. Ou você não adicionou nenhuma ocultação, ou o primeiro campo está vazio.",
+        "noteEditorFieldNotCloze": "Omissões podem apenas ser usada em campos que usam o filtro 'cloze:'. Este é normalmente o primeiro campo."
       },
       "fallbacks": [
         {
@@ -4292,19 +3688,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -4339,7 +3723,9 @@
         "noteEditorSave": "Guardar",
         "noteEditorCancel": "Cancelar",
         "noteEditorDone": "Confirmar",
-        "noteEditorNoteTypeNotCloze": "Omissões só funcionam em notas do tipo Omissão"
+        "noteEditorNoteTypeNotCloze": "Omissões só funcionam em notas do tipo Omissão",
+        "noteEditorFirstFieldEmpty": "O primeiro campo está vazio.",
+        "noteEditorFieldNotCloze": "Omissões só podem ser usadas em campos que usem o filtro 'omissão'. Normalmente, este é o primeiro campo."
       },
       "fallbacks": [
         {
@@ -4355,19 +3741,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -4403,7 +3777,9 @@
         "noteEditorAddTag": "Adăugare etichetă",
         "noteEditorFilterTags": "Filtrare etichete",
         "noteEditorSave": "Salvează",
-        "noteEditorCancel": "Anulează"
+        "noteEditorCancel": "Anulează",
+        "noteEditorFirstFieldEmpty": "Primul câmp este gol.",
+        "noteEditorFieldNotCloze": "Ascunderea tip cloze poate fi utilizată numai în câmpurile care folosesc filtrul „cloze:”. Acesta este de obicei primul câmp."
       },
       "fallbacks": [
         {
@@ -4431,19 +3807,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -4481,23 +3845,14 @@
         "noteEditorCancel": "Отменить",
         "noteEditorAdd": "Добавить",
         "noteEditorDone": "Подтвердить",
-        "noteEditorNoteTypeNotCloze": "Задание с пропусками работают только в типе записи с пропусками"
+        "noteEditorNoteTypeNotCloze": "Задание с пропусками работают только в типе записи с пропусками",
+        "noteEditorFirstFieldEmpty": "Первое поле пусто.",
+        "noteEditorImageOcclusionEmpty": "Невозможно добавить. Либо вы не добавили ни одного скрытия, либо первое поле пусто.",
+        "noteEditorFieldNotCloze": "\"Пробелы\" может использоваться только для полей с фильтром \"Заполнить пробелы\". Обычно это первое поле."
       },
       "fallbacks": [
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -4552,19 +3907,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -4619,19 +3962,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -4670,7 +4001,8 @@
         "noteEditorSave": "Uložiť",
         "noteEditorCancel": "Zrušiť",
         "noteEditorDone": "Potvrdiť",
-        "noteEditorNoteTypeNotCloze": "Doplňovačka bude fungovať iba na poznámkach typu doplňovačka"
+        "noteEditorNoteTypeNotCloze": "Doplňovačka bude fungovať iba na poznámkach typu doplňovačka",
+        "noteEditorFirstFieldEmpty": "Prvé pole je prázdne."
       },
       "fallbacks": [
         {
@@ -4686,19 +4018,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -4733,7 +4053,9 @@
         "noteEditorAddTag": "Dodaj oznako",
         "noteEditorFilterTags": "Filtriraj oznake",
         "noteEditorSave": "Shrani",
-        "noteEditorCancel": "Prekliči"
+        "noteEditorCancel": "Prekliči",
+        "noteEditorFirstFieldEmpty": "Prvo polje je prazno.",
+        "noteEditorFieldNotCloze": "Zaporo lahko uporabite le v poljih, ki uporabljajo filter 'zapora podatka:'. Običajno je to prvo polje."
       },
       "fallbacks": [
         {
@@ -4765,19 +4087,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -4810,7 +4120,9 @@
         "noteEditorAddTag": "Shto etiketë",
         "noteEditorFilterTags": "Filtro etiketat",
         "noteEditorCancel": "Anulo",
-        "noteEditorDone": "Konfirmo"
+        "noteEditorDone": "Konfirmo",
+        "noteEditorFirstFieldEmpty": "Fusha e parë është bosh",
+        "noteEditorFieldNotCloze": "Fshirja e llojit cloze mund të përdoret vetëm në fushat që përdorin filterin 'cloze'.Kjo është zakonisht fusha e parë."
       },
       "fallbacks": [
         {
@@ -4850,19 +4162,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -4893,7 +4193,8 @@
         "noteEditorEditTags": "Уреди ознаке",
         "noteEditorAddTag": "Додај ознаку",
         "noteEditorFilterTags": "Филтрирај ознаке",
-        "noteEditorCancel": "Откажи"
+        "noteEditorCancel": "Откажи",
+        "noteEditorFirstFieldEmpty": "Прво поље је празно."
       },
       "fallbacks": [
         {
@@ -4925,19 +4226,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -4979,23 +4268,14 @@
         "noteEditorCancel": "Avbryt",
         "noteEditorAdd": "Lägg till",
         "noteEditorDone": "Bekräfta",
-        "noteEditorNoteTypeNotCloze": "Textluckor fungerar bara för nottypen Lucktext"
+        "noteEditorNoteTypeNotCloze": "Textluckor fungerar bara för nottypen Lucktext",
+        "noteEditorFirstFieldEmpty": "Det första fältet är tomt.",
+        "noteEditorImageOcclusionEmpty": "Misslyckades att lägga till. Antingen finns inga skymningar, eller så är det första fältet tomt.",
+        "noteEditorFieldNotCloze": "Textluckor kan endast användas på fält som använder \"cloze:\"-filtret. Detta är typiskt sett det första fältet."
       },
       "fallbacks": [
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -5050,19 +4330,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -5117,19 +4385,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -5165,7 +4421,9 @@
         "noteEditorAddTag": "เพิ่มเเท็ก",
         "noteEditorFilterTags": "กรองป้ายกำกับ",
         "noteEditorSave": "บันทึก",
-        "noteEditorNoteTypeNotCloze": "การเติมคำในช่องว่าง (Cloze) จะใช้ได้กับชนิดโน้ตแบบ Cloze เท่านั้น"
+        "noteEditorNoteTypeNotCloze": "การเติมคำในช่องว่าง (Cloze) จะใช้ได้กับชนิดโน้ตแบบ Cloze เท่านั้น",
+        "noteEditorFirstFieldEmpty": "ช่องข้อมูลแรกว่างเปล่า",
+        "noteEditorFieldNotCloze": "ช่องเติมคำใส่ได้เฉพาะในช่องข้อมูลที่ใช้ตัวกรอง 'cloze:' ซึ่งมักจะเป็นช่องข้อมูลช่องแรก"
       },
       "fallbacks": [
         {
@@ -5193,19 +4451,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -5285,19 +4531,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -5321,7 +4555,9 @@
         "noteEditorAddTag": "Magdagdag ng tag",
         "noteEditorFilterTags": "Salain ang mga tag",
         "noteEditorSave": "I-save",
-        "noteEditorCancel": "Kansel"
+        "noteEditorCancel": "Kansel",
+        "noteEditorFirstFieldEmpty": "Walang laman iyong unang field.",
+        "noteEditorFieldNotCloze": "Ang Cloze deletion ay magagamit lang sa mga field na ginagamit ang 'cloze:' na filter. Unang field pa lang ito."
       },
       "fallbacks": [
         {
@@ -5349,19 +4585,7 @@
           "reason": "source resource inherits English; no locale-specific value"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -5403,23 +4627,13 @@
         "noteEditorCancel": "İptal",
         "noteEditorAdd": "Ekle",
         "noteEditorDone": "Onayla",
-        "noteEditorNoteTypeNotCloze": "Boşluk doldurma sadece Boşluklu not türünde çalışır"
+        "noteEditorNoteTypeNotCloze": "Boşluk doldurma sadece Boşluklu not türünde çalışır",
+        "noteEditorFirstFieldEmpty": "İlk alan boş.",
+        "noteEditorFieldNotCloze": "Boşluk doldurma, yalnızca 'cloze:' filtresi kullanan alanlarda kullanılabilir. Bu, genellikle ilk alandır."
       },
       "fallbacks": [
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -5477,19 +4691,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -5531,23 +4733,14 @@
         "noteEditorCancel": "ۋاز كەچ",
         "noteEditorAdd": "قوش",
         "noteEditorDone": "جەزملە",
-        "noteEditorNoteTypeNotCloze": "بوش ئورۇننى تولدۇرۇش پەقەت بوش ئورۇننى تولدۇرۇش خاتىرە تۈرىدىلا ئىشلەيدۇ"
+        "noteEditorNoteTypeNotCloze": "بوش ئورۇننى تولدۇرۇش پەقەت بوش ئورۇننى تولدۇرۇش خاتىرە تۈرىدىلا ئىشلەيدۇ",
+        "noteEditorFirstFieldEmpty": "تۇنجى بۆلەك بوش.",
+        "noteEditorImageOcclusionEmpty": "خاتىرە قوشالمايدۇ. چۈنكى ھېچقانداق سۈرەت دالدىلاشنى قوشمىدىڭىز ياكى تۇنجى بۆلەك بوش.",
+        "noteEditorFieldNotCloze": "پەقەت «cloze:» سۈزگۈچى بار بۆلەكتە  بوشلۇق تەڭشىگىلى بولىدۇ. ئادەتتە تۇنجى سۆز بۆلىكى."
       },
       "fallbacks": [
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -5589,23 +4782,14 @@
         "noteEditorCancel": "Скасувати",
         "noteEditorAdd": "Додати",
         "noteEditorDone": "Підтвердити",
-        "noteEditorNoteTypeNotCloze": "Завдання з пропусками працюватиме лише у типі запису з завданнями з пропуском"
+        "noteEditorNoteTypeNotCloze": "Завдання з пропусками працюватиме лише у типі запису з завданнями з пропуском",
+        "noteEditorFirstFieldEmpty": "Перше поле порожнє.",
+        "noteEditorImageOcclusionEmpty": "Не можу додати. Немає жодного закриття або перше поле порожнє.",
+        "noteEditorFieldNotCloze": "Закривати текст можна лише у полях, які мають фільтр 'cloze:'. Зазвичай це перше поле."
       },
       "fallbacks": [
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -5645,7 +4829,8 @@
         "noteEditorCancel": "منسوخ کریں",
         "noteEditorAdd": "شامل کریں",
         "noteEditorDone": "تصدیق کریں",
-        "noteEditorNoteTypeNotCloze": "کلوز کو حذف کرنا صرف کلوز نوٹ کی قسم پر کام کرے گا۔"
+        "noteEditorNoteTypeNotCloze": "کلوز کو حذف کرنا صرف کلوز نوٹ کی قسم پر کام کرے گا۔",
+        "noteEditorFirstFieldEmpty": "پہلا میدان خالی ہے۔"
       },
       "fallbacks": [
         {
@@ -5657,19 +4842,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -5711,23 +4884,14 @@
         "noteEditorCancel": "Bekor qilish",
         "noteEditorAdd": "Qoʻshish",
         "noteEditorDone": "Tasdiqlash",
-        "noteEditorNoteTypeNotCloze": "Boʻshliqlarni toʻldirish faqat boʻshliqli qayd turlarida ishlaydi"
+        "noteEditorNoteTypeNotCloze": "Boʻshliqlarni toʻldirish faqat boʻshliqli qayd turlarida ishlaydi",
+        "noteEditorFirstFieldEmpty": "Birinchi maydon boʻsh.",
+        "noteEditorImageOcclusionEmpty": "Qoʻshib boʻlmadi. Yoki siz hech qanday rasm toʻsigʻini qoʻshmagansiz yoki birinchi maydon boʻsh.",
+        "noteEditorFieldNotCloze": "Boʻshliqni toʻldirish faqat 'cloze:' filtri bor maydonlarda qoʻllanishi mumkin. Bu odatda birinchi maydon."
       },
       "fallbacks": [
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -5769,23 +4933,14 @@
         "noteEditorCancel": "Huỷ",
         "noteEditorAdd": "Thêm",
         "noteEditorDone": "Xác nhận",
-        "noteEditorNoteTypeNotCloze": "Đánh dấu Cloze sẽ chỉ hoạt động trên loại ghi chú Cloze"
+        "noteEditorNoteTypeNotCloze": "Đánh dấu Cloze sẽ chỉ hoạt động trên loại ghi chú Cloze",
+        "noteEditorFirstFieldEmpty": "Trường tin đầu tiên trống.",
+        "noteEditorImageOcclusionEmpty": "Không thể thêm được. Bạn chưa che khuất hình ảnh hoặc trường tin đầu bị trống.",
+        "noteEditorFieldNotCloze": "Xóa khoảng điền chỉ có thể được sử dụng trong những trường sử dụng lọc 'điền từ'. Đây thường là trường đầu tiên."
       },
       "fallbacks": [
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -5812,7 +4967,11 @@
       "locale": "zh",
       "arb": "app_zh.arb",
       "sourceQualifier": "values-zh",
-      "values": {},
+      "values": {
+        "noteEditorFirstFieldEmpty": "首字段为空。",
+        "noteEditorImageOcclusionEmpty": "无法添加笔记。因为您未添加任何图片遮盖或首字段为空。",
+        "noteEditorFieldNotCloze": "仅含有「cloze:」筛选器的字段可以设置填空。一般是首字段。"
+      },
       "fallbacks": [
         {
           "key": "noteEditorTitle",
@@ -5875,19 +5034,7 @@
           "reason": "no exact AnkiDroid locale resource directory"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -5912,23 +5059,14 @@
         "noteEditorCancel": "取消",
         "noteEditorAdd": "添加",
         "noteEditorDone": "确认",
-        "noteEditorNoteTypeNotCloze": "填空题只能在填空题笔记模板上使用"
+        "noteEditorNoteTypeNotCloze": "填空题只能在填空题笔记模板上使用",
+        "noteEditorFirstFieldEmpty": "首字段为空。",
+        "noteEditorImageOcclusionEmpty": "无法添加笔记。因为您未添加任何图片遮盖或首字段为空。",
+        "noteEditorFieldNotCloze": "仅含有「cloze:」筛选器的字段可以设置填空。一般是首字段。"
       },
       "fallbacks": [
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],
@@ -5969,7 +5107,10 @@
         "noteEditorCancel": "取消",
         "noteEditorAdd": "新增",
         "noteEditorDone": "確認",
-        "noteEditorNoteTypeNotCloze": "克漏字測驗僅工作於克漏字筆記類型"
+        "noteEditorNoteTypeNotCloze": "克漏字測驗僅工作於克漏字筆記類型",
+        "noteEditorFirstFieldEmpty": "第一個欄位是空的。",
+        "noteEditorImageOcclusionEmpty": "無法新增。因為尚未加入遮擋或第一個欄位是空的。",
+        "noteEditorFieldNotCloze": "克漏字空格只能用於使用了「cloze:」篩選器的欄位。通常為第一個欄位。"
       },
       "fallbacks": [
         {
@@ -5977,19 +5118,7 @@
           "reason": "pinned source value is English"
         },
         {
-          "key": "noteEditorFirstFieldEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorImageOcclusionEmpty",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
           "key": "noteEditorMissingCloze",
-          "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
-        },
-        {
-          "key": "noteEditorFieldNotCloze",
           "reason": "pinned Anki Core checkout contains only the English FTL resource; no locale translation is available at the pinned commit"
         }
       ],

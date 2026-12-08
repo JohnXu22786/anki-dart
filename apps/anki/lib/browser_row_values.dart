@@ -225,31 +225,33 @@ String _timeSpan(double seconds, AppLocalizations l10n) {
   } else {
     amount = _f32((_f32(amount * 10)).roundToDouble() / 10);
   }
-  final amountText = amount.toStringAsFixed(amount % 1 == 0 ? 0 : 1);
   final singular = amount == 1;
+  final amountText = amount.toStringAsFixed(amount % 1 == 0 ? 0 : 1);
   return switch (unit) {
     'seconds' =>
       singular
-          ? l10n.browserTimespanSecond
-          : l10n.browserTimespanSeconds(amountText),
+          ? l10n.browserTimespanSecond('1')
+          : l10n.browserTimespanSeconds(amount, amountText),
     'minutes' =>
       singular
-          ? l10n.browserTimespanMinute
-          : l10n.browserTimespanMinutes(amountText),
+          ? l10n.browserTimespanMinute('1')
+          : l10n.browserTimespanMinutes(amount, amountText),
     'hours' =>
       singular
-          ? l10n.browserTimespanHour
-          : l10n.browserTimespanHours(amountText),
+          ? l10n.browserTimespanHour('1')
+          : l10n.browserTimespanHours(amount, amountText),
     'days' =>
-      singular ? l10n.browserTimespanDay : l10n.browserTimespanDays(amountText),
+      singular
+          ? l10n.browserTimespanDay('1')
+          : l10n.browserTimespanDays(amount, amountText),
     'months' =>
       singular
-          ? l10n.browserTimespanMonth
-          : l10n.browserTimespanMonths(amountText),
+          ? l10n.browserTimespanMonth('1')
+          : l10n.browserTimespanMonths(amount, amountText),
     _ =>
       singular
-          ? l10n.browserTimespanYear
-          : l10n.browserTimespanYears(amountText),
+          ? l10n.browserTimespanYear('1')
+          : l10n.browserTimespanYears(amount, amountText),
   };
 }
 

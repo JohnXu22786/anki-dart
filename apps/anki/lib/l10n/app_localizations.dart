@@ -729,6 +729,36 @@ abstract class AppLocalizations {
   /// **'Styling'**
   String get cardTemplateStylingTab;
 
+  /// Flutter-owned template ordering control; no exact matching AnkiDroid source resource.
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get cardTemplateMoveUp;
+
+  /// Flutter-owned template ordering control; no exact matching AnkiDroid source resource.
+  ///
+  /// In en, this message translates to:
+  /// **'Move down'**
+  String get cardTemplateMoveDown;
+
+  /// AnkiDroid 2.25.3 resource card_template_editor_insert_field from 01-core.xml.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert field'**
+  String get cardTemplateInsertField;
+
+  /// Flutter-owned template editor action; no exact matching AnkiDroid source resource.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore stock templates'**
+  String get cardTemplateRestoreStock;
+
+  /// Flutter-owned confirmation copy for the template editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore the original stock templates?'**
+  String get cardTemplateRestoreStockConfirm;
+
   /// No description provided for @cardTemplateQuestion.
   ///
   /// In en, this message translates to:
@@ -905,6 +935,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Decks'**
   String get deckPickerTitle;
+
+  /// AnkiDroid 2.25.3 resource menu_my_account from 01-core.xml.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync account'**
+  String get deckPickerSyncAccount;
 
   /// No description provided for @openDecks.
   ///
@@ -1281,31 +1317,31 @@ abstract class AppLocalizations {
   /// No description provided for @databaseCheckCardPropertiesFixed.
   ///
   /// In en, this message translates to:
-  /// **'Repaired {count} card property value(s)'**
-  String databaseCheckCardPropertiesFixed(Object count);
+  /// **'{count, plural, one{Fixed {count} invalid card property.} other{Fixed {count} invalid card properties.}}'**
+  String databaseCheckCardPropertiesFixed(int count);
 
   /// No description provided for @databaseCheckLastReviewTimeFixed.
   ///
   /// In en, this message translates to:
-  /// **'Restored last review time on {count} card(s)'**
-  String databaseCheckLastReviewTimeFixed(Object count);
+  /// **'{count, plural, one{Added last review time to {count} card.} other{Added last review time to {count} cards.}}'**
+  String databaseCheckLastReviewTimeFixed(int count);
 
   /// No description provided for @databaseCheckOrphanCardsRemoved.
   ///
   /// In en, this message translates to:
-  /// **'Removed {count} card(s) with missing notes'**
-  String databaseCheckOrphanCardsRemoved(Object count);
+  /// **'{count, plural, one{Deleted {count} card with missing note.} other{Deleted {count} cards with missing note.}}'**
+  String databaseCheckOrphanCardsRemoved(int count);
 
   /// No description provided for @databaseCheckDecksRecovered.
   ///
   /// In en, this message translates to:
-  /// **'Recovered {count} missing deck(s)'**
-  String databaseCheckDecksRecovered(Object count);
+  /// **'{count, plural, one{Fixed {count} missing deck.} other{Fixed {count} missing decks.}}'**
+  String databaseCheckDecksRecovered(int count);
 
   /// No description provided for @databaseCheckNoteFieldCountsFixed.
   ///
   /// In en, this message translates to:
-  /// **'Repaired field counts on {count} note(s)'**
+  /// **'{count, plural, one{Fixed {count} note with wrong field count.} other{Fixed {count} notes with wrong field count.}}'**
   String databaseCheckNoteFieldCountsFixed(int count);
 
   /// No description provided for @databaseCheckNoteTagsFixed.
@@ -1317,38 +1353,38 @@ abstract class AppLocalizations {
   /// No description provided for @databaseCheckFutureNoteModificationTimesFixed.
   ///
   /// In en, this message translates to:
-  /// **'Corrected future modification times on {count} note(s)'**
+  /// **'Corrected future modification times for {count} notes'**
   String databaseCheckFutureNoteModificationTimesFixed(int count);
 
   /// No description provided for @databaseCheckDuplicateCardsRemoved.
   ///
   /// In en, this message translates to:
-  /// **'Removed {count} duplicate card(s)'**
-  String databaseCheckDuplicateCardsRemoved(Object count);
+  /// **'{count, plural, one{Deleted {count} card with duplicate template.} other{Deleted {count} cards with duplicate template.}}'**
+  String databaseCheckDuplicateCardsRemoved(int count);
 
   /// No description provided for @databaseCheckCardsWithoutTemplateRemoved.
   ///
   /// In en, this message translates to:
-  /// **'Removed {count} card(s) without templates'**
-  String databaseCheckCardsWithoutTemplateRemoved(Object count);
+  /// **'{count, plural, one{Deleted {count} card with missing template.} other{Deleted {count} cards with missing template.}}'**
+  String databaseCheckCardsWithoutTemplateRemoved(int count);
 
   /// No description provided for @databaseCheckRevlogFixed.
   ///
   /// In en, this message translates to:
-  /// **'Repaired {count} review log row(s)'**
-  String databaseCheckRevlogFixed(Object count);
+  /// **'{count, plural, one{Fixed {count} review entry with invalid properties.} other{Fixed {count} review entries with invalid properties.}}'**
+  String databaseCheckRevlogFixed(int count);
 
   /// No description provided for @databaseCheckInvalidUtf8Fixed.
   ///
   /// In en, this message translates to:
-  /// **'Replaced invalid UTF-8 in {count} note(s)'**
-  String databaseCheckInvalidUtf8Fixed(Object count);
+  /// **'{count, plural, one{Fixed {count} note with invalid utf8 characters.} other{Fixed {count} notes with invalid utf8 characters.}}'**
+  String databaseCheckInvalidUtf8Fixed(int count);
 
   /// No description provided for @databaseCheckInvalidIdsFixed.
   ///
   /// In en, this message translates to:
-  /// **'Repaired {count} invalid ID(s)'**
-  String databaseCheckInvalidIdsFixed(Object count);
+  /// **'{count, plural, one{Repaired one object with a future timestamp.} other{Repaired {count} objects with future timestamps.}}'**
+  String databaseCheckInvalidIdsFixed(int count);
 
   /// No description provided for @databaseCheckNextPositionFixed.
   ///
@@ -3399,74 +3435,74 @@ abstract class AppLocalizations {
   /// No description provided for @browserTimespanSecond.
   ///
   /// In en, this message translates to:
-  /// **'1 second'**
-  String get browserTimespanSecond;
+  /// **'{amount} second'**
+  String browserTimespanSecond(String amount);
 
   /// No description provided for @browserTimespanSeconds.
   ///
   /// In en, this message translates to:
-  /// **'{amount} seconds'**
-  String browserTimespanSeconds(String amount);
+  /// **'{amount, plural, one{{count} second} other{{count} seconds}}'**
+  String browserTimespanSeconds(num amount, String count);
 
   /// No description provided for @browserTimespanMinute.
   ///
   /// In en, this message translates to:
-  /// **'1 minute'**
-  String get browserTimespanMinute;
+  /// **'{amount} minute'**
+  String browserTimespanMinute(String amount);
 
   /// No description provided for @browserTimespanMinutes.
   ///
   /// In en, this message translates to:
-  /// **'{amount} minutes'**
-  String browserTimespanMinutes(String amount);
+  /// **'{amount, plural, one{{count} minute} other{{count} minutes}}'**
+  String browserTimespanMinutes(num amount, String count);
 
   /// No description provided for @browserTimespanHour.
   ///
   /// In en, this message translates to:
-  /// **'1 hour'**
-  String get browserTimespanHour;
+  /// **'{amount} hour'**
+  String browserTimespanHour(String amount);
 
   /// No description provided for @browserTimespanHours.
   ///
   /// In en, this message translates to:
-  /// **'{amount} hours'**
-  String browserTimespanHours(String amount);
+  /// **'{amount, plural, one{{count} hour} other{{count} hours}}'**
+  String browserTimespanHours(num amount, String count);
 
   /// No description provided for @browserTimespanDay.
   ///
   /// In en, this message translates to:
-  /// **'1 day'**
-  String get browserTimespanDay;
+  /// **'{amount} day'**
+  String browserTimespanDay(String amount);
 
   /// No description provided for @browserTimespanDays.
   ///
   /// In en, this message translates to:
-  /// **'{amount} days'**
-  String browserTimespanDays(String amount);
+  /// **'{amount, plural, one{{count} day} other{{count} days}}'**
+  String browserTimespanDays(num amount, String count);
 
   /// No description provided for @browserTimespanMonth.
   ///
   /// In en, this message translates to:
-  /// **'1 month'**
-  String get browserTimespanMonth;
+  /// **'{amount} month'**
+  String browserTimespanMonth(String amount);
 
   /// No description provided for @browserTimespanMonths.
   ///
   /// In en, this message translates to:
-  /// **'{amount} months'**
-  String browserTimespanMonths(String amount);
+  /// **'{amount, plural, one{{count} month} other{{count} months}}'**
+  String browserTimespanMonths(num amount, String count);
 
   /// No description provided for @browserTimespanYear.
   ///
   /// In en, this message translates to:
-  /// **'1 year'**
-  String get browserTimespanYear;
+  /// **'{amount} year'**
+  String browserTimespanYear(String amount);
 
   /// No description provided for @browserTimespanYears.
   ///
   /// In en, this message translates to:
-  /// **'{amount} years'**
-  String browserTimespanYears(String amount);
+  /// **'{amount, plural, one{{count} year} other{{count} years}}'**
+  String browserTimespanYears(num amount, String count);
 
   /// No description provided for @browserNoNotes.
   ///
@@ -4605,20 +4641,20 @@ abstract class AppLocalizations {
   /// No description provided for @availableNewCards.
   ///
   /// In en, this message translates to:
-  /// **'Available new cards'**
-  String get availableNewCards;
+  /// **'Available new cards: {countString}'**
+  String availableNewCards(String countString);
 
   /// No description provided for @availableReviewCards.
   ///
   /// In en, this message translates to:
-  /// **'Available review cards'**
-  String get availableReviewCards;
+  /// **'Available review cards: {countString}'**
+  String availableReviewCards(String countString);
 
   /// No description provided for @inSubdecks.
   ///
   /// In en, this message translates to:
-  /// **'in subdecks'**
-  String get inSubdecks;
+  /// **'({count} in subdecks)'**
+  String inSubdecks(int count);
 
   /// No description provided for @ok.
   ///

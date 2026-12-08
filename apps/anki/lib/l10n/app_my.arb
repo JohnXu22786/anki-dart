@@ -17,5 +17,17 @@
   "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} minutes}}",
   "noteEditorAddTitle": "မှတ်ချက်ထည့်ပါ",
   "noteEditorEditTags": "ကတ်ပြားပြင်ဆင်",
-  "createShortcut": "ဖြတ်လမ်းဖန်တီ"
+  "createShortcut": "ဖြတ်လမ်းဖန်တီ",
+  "deckPickerSyncAccount": "အကောင့်အားတိုက်ဆိုင်ညှိယူပါ",
+  "study": "လေ့လာ",
+  "browseCards": "ကတ်ရှာဖွေ",
+  "deckAutoAdvanceShowAnswer": "‌အဖြေပြပါ",
+  "browserPreviewShowAnswer": "‌အဖြေပြပါ",
+  "browserUndoBulkAction": "ပယ်ဖျက်ပါ",
+  "browserRedoBulkAction": "ပြန်လုပ်မည်",
+  "undoDeckDeletion": "ပယ်ဖျက်ပါ",
+  "redoDeckDeletion": "ပြန်လုပ်မည်",
+  "undoDeckUnbury": "ပယ်ဖျက်ပါ",
+  "redoDeckUnbury": "ပြန်လုပ်မည်",
+  "editDeckDescription": "အညွှန်းစာသားပြင်ဆင်"
 }

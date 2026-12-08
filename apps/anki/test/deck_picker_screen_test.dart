@@ -2882,6 +2882,7 @@ void main() {
     }
 
     await openExtendChoice("Increase today's new card limit");
+    expect(find.text('Available new cards: 2 (1 in subdecks)'), findsOneWidget);
     await tester.enterText(
       find.byKey(const ValueKey('custom-study-limit-delta')),
       '2147483648',
@@ -2909,6 +2910,7 @@ void main() {
     expect(repository.customStudyLimitRequests.single.$2.delta, 2147483647);
 
     await openExtendChoice("Increase today's review card limit");
+    expect(find.text('Available review cards: 5'), findsOneWidget);
     await tester.enterText(
       find.byKey(const ValueKey('custom-study-limit-delta')),
       '-2147483648',

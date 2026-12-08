@@ -23,7 +23,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Set up storage to create your first profile and begin using Anki.';
 
   @override
-  String get setupAnki => 'Set up Anki';
+  String get setupAnki => 'Bắt đầu';
 
   @override
   String get tryAgain => 'Thử lại';
@@ -32,10 +32,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get storageSetupFailed => 'Storage setup failed';
 
   @override
-  String get collectionOpenFailed => 'Collection could not be opened';
+  String get collectionOpenFailed => 'Bộ sưu tập không được mở';
 
   @override
-  String get collectionDefaultDeck => 'Default';
+  String get collectionDefaultDeck => 'Mặc định';
 
   @override
   String get collectionBasic => 'Basic';
@@ -44,38 +44,37 @@ class AppLocalizationsVi extends AppLocalizations {
   String get collectionBasicTyping => 'Basic (type answer)';
 
   @override
-  String get collectionBasicReversed => 'Basic (and reversed card)';
+  String get collectionBasicReversed => 'Cơ bản (với thẻ ngược)';
 
   @override
-  String get collectionBasicOptionalReversed =>
-      'Basic (optional reversed card)';
+  String get collectionBasicOptionalReversed => 'Cơ bản (thẻ ngược tùy chọn)';
 
   @override
-  String get collectionCloze => 'Cloze';
+  String get collectionCloze => 'Điền chỗ trống';
 
   @override
-  String get collectionFront => 'Front';
+  String get collectionFront => 'Mặt trước';
 
   @override
-  String get collectionBack => 'Back';
+  String get collectionBack => 'Mặt sau';
 
   @override
-  String get collectionAddReverse => 'Add Reverse';
+  String get collectionAddReverse => 'Thêm Thẻ ngược';
 
   @override
   String get collectionText => 'Text';
 
   @override
-  String get collectionBackExtra => 'Back Extra';
+  String get collectionBackExtra => 'Quay lại kép';
 
   @override
-  String get collectionComments => 'Comments';
+  String get collectionComments => 'Bình luận';
 
   @override
-  String get collectionCardOne => 'Card 1';
+  String get collectionCardOne => 'Thẻ 1';
 
   @override
-  String get collectionCardTwo => 'Card 2';
+  String get collectionCardTwo => 'Thẻ 2';
 
   @override
   String get collectionImageOcclusion => 'Image Occlusion';
@@ -84,13 +83,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get collectionOcclusions => 'Occlusions';
 
   @override
-  String get collectionImage => 'Image';
+  String get collectionImage => 'Hình ảnh';
 
   @override
-  String get collectionHeader => 'Header';
+  String get collectionHeader => 'Đầu trang';
 
   @override
-  String get collectionToggleMasks => 'Toggle Masks';
+  String get collectionToggleMasks => 'Bật tắt Mặt nạ';
 
   @override
   String get collectionImageOcclusionError => 'Error loading Image Occlusion';
@@ -105,7 +104,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get homeTitle => 'Anki';
 
   @override
-  String get preferencesTitle => 'Preferences';
+  String get preferencesTitle => 'Tùy chỉnh';
 
   @override
   String get preferencesLoading => 'Loading preferences';
@@ -121,51 +120,51 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get preferencesGeneral => 'General';
+  String get preferencesGeneral => 'Chung';
 
   @override
-  String get preferencesTheme => 'Theme';
+  String get preferencesTheme => 'Giao diện';
 
   @override
   String get preferencesThemeSystem => 'System default';
 
   @override
-  String get preferencesThemeLight => 'Light';
+  String get preferencesThemeLight => 'Sáng';
 
   @override
-  String get preferencesThemeDark => 'Dark';
+  String get preferencesThemeDark => 'Tối';
 
   @override
-  String get preferencesLanguage => 'Language';
+  String get preferencesLanguage => 'Ngôn ngữ';
 
   @override
-  String get preferencesLanguageSystem => 'System language';
+  String get preferencesLanguageSystem => 'Ngôn ngữ hệ thống';
 
   @override
-  String get preferencesAccessibility => 'Accessibility';
+  String get preferencesAccessibility => 'Trợ năng';
 
   @override
-  String get preferencesBrowser => 'Card Browser';
+  String get preferencesBrowser => 'Trình duyệt Thẻ';
 
   @override
-  String get preferencesBrowserFontSize => 'Browser font size';
+  String get preferencesBrowserFontSize => 'Thẻ trình duyệt font rộng';
 
   @override
   String get preferencesShowBrowserMediaFilenames =>
-      'Display media filenames in Browser fields';
+      'Hiển thị tên tệp trong trình duyệt thẻ';
 
   @override
   String get preferencesControls => 'Controls';
 
   @override
-  String get preferencesGestures => 'Enable gestures';
+  String get preferencesGestures => 'Kích hoạt Cử chỉ';
 
   @override
   String get preferencesGesturesSummary =>
-      'Use configured touch gestures to operate the Reviewer.';
+      'Chỉ định các cử chỉ để hành động như trả lời và chỉnh sửa thẻ.';
 
   @override
-  String get preferencesReviewer => 'Study screen';
+  String get preferencesReviewer => 'Màn hình học tập';
 
   @override
   String get preferencesShowAudioPlayButtons => 'Show audio replay control';
@@ -178,35 +177,35 @@ class AppLocalizationsVi extends AppLocalizations {
   String get preferencesShowAnswerButtons => 'Show answer buttons';
 
   @override
-  String get preferencesHideHardAndEasy => 'Hide Hard and Easy buttons';
+  String get preferencesHideHardAndEasy => 'Ẩn các nút \"Khó\' và \'Dễ\'';
 
   @override
-  String get preferencesCenterVertically => 'Center card content vertically';
+  String get preferencesCenterVertically => 'Chọn Center align';
 
   @override
-  String get preferencesAnswerButtonPosition => 'Answer button position';
+  String get preferencesAnswerButtonPosition => 'Vị trí các nút trả lời';
 
   @override
-  String get preferencesPositionTop => 'Top';
+  String get preferencesPositionTop => 'Trên cùng';
 
   @override
-  String get preferencesPositionBottom => 'Bottom';
+  String get preferencesPositionBottom => 'Dưới cùng';
 
   @override
-  String get preferencesPositionHidden => 'Hidden';
+  String get preferencesPositionHidden => 'Không vị trí nào đúng';
 
   @override
   String get preferencesShowTopbar => 'Show Reviewer toolbar';
 
   @override
-  String get preferencesCornerGestures => 'Nine-point touch gestures';
+  String get preferencesCornerGestures => 'Chạm 9 điểm';
 
   @override
   String get preferencesCornerGesturesSummary =>
-      'Enable tap gestures in the corners and center of the card.';
+      'Cho phép cử chỉ chạm ở các góc màn hình';
 
   @override
-  String get preferencesSwipeSensitivity => 'Swipe sensitivity';
+  String get preferencesSwipeSensitivity => 'Độ nhạy của chạm vuốt';
 
   @override
   String get preferencesDoubleTapTimeout => 'Double tap time interval';
@@ -217,7 +216,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get profiles => 'Profiles';
+  String get profiles => 'Hồ sơ';
 
   @override
   String get switchProfileTitle => 'Switch profile';
@@ -237,19 +236,19 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get add => 'Add';
+  String get add => 'Thêm';
 
   @override
   String get deckPickerAdd => 'Thêm';
 
   @override
-  String get save => 'Save';
+  String get save => 'Lưu';
 
   @override
   String get cardTemplateEditorTitle => 'Các loại thẻ';
 
   @override
-  String get cardTemplate => 'Template';
+  String get cardTemplate => 'Mẫu';
 
   @override
   String get cardTemplateFrontTab => 'Question';
@@ -258,29 +257,45 @@ class AppLocalizationsVi extends AppLocalizations {
   String get cardTemplateBackTab => 'Answer';
 
   @override
-  String get cardTemplateStylingTab => 'Styling';
+  String get cardTemplateStylingTab => 'Định kiểu';
 
   @override
-  String get cardTemplateQuestion => 'Question template';
+  String get cardTemplateMoveUp => 'Move up';
 
   @override
-  String get cardTemplateAnswer => 'Answer template';
+  String get cardTemplateMoveDown => 'Move down';
 
   @override
-  String get cardTemplateCss => 'Template CSS';
+  String get cardTemplateInsertField => 'Thêm trường';
 
   @override
-  String get cardTemplateSaved => 'Card templates saved.';
+  String get cardTemplateRestoreStock => 'Restore stock templates';
 
   @override
-  String get cardTemplateDiscardTitle => 'Discard unsaved changes?';
+  String get cardTemplateRestoreStockConfirm =>
+      'Restore the original stock templates?';
+
+  @override
+  String get cardTemplateQuestion => 'Kiểu mẫu Mặt trước';
+
+  @override
+  String get cardTemplateAnswer => 'Kiểu mẫu Mặt sau';
+
+  @override
+  String get cardTemplateCss => 'Định kiểu';
+
+  @override
+  String get cardTemplateSaved => 'Những thay đổi đã được lưu.';
+
+  @override
+  String get cardTemplateDiscardTitle => 'Hủy bỏ thay đổi?';
 
   @override
   String get cardTemplateDiscardBody =>
       'Your card template edits have not been saved.';
 
   @override
-  String get discardChanges => 'Discard changes';
+  String get discardChanges => 'Hủy bỏ';
 
   @override
   String get editCardTemplates => 'Chỉnh sửa thẻ';
@@ -294,13 +309,13 @@ class AppLocalizationsVi extends AppLocalizations {
       'The selected note type changed while you had unsaved edits. Your current draft is kept; close the editor to switch.';
 
   @override
-  String get cancel => 'Cancel';
+  String get cancel => 'Huỷ';
 
   @override
   String get deckPickerCancel => 'Huỷ';
 
   @override
-  String get rename => 'Rename';
+  String get rename => 'Đổi tên';
 
   @override
   String editProfile(String name) {
@@ -366,13 +381,16 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get close => 'Close';
+  String get close => 'Đóng';
 
   @override
-  String get deckPickerTitle => 'Decks';
+  String get deckPickerTitle => 'Bộ thẻ';
 
   @override
-  String get openDecks => 'Open decks';
+  String get deckPickerSyncAccount => 'Tài khoản đồng bộ';
+
+  @override
+  String get openDecks => 'Bộ thẻ';
 
   @override
   String get searchDecks => 'Tìm kiếm bộ thẻ';
@@ -381,7 +399,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get clearSearch => 'Clear search';
 
   @override
-  String get closeSearch => 'Close search';
+  String get closeSearch => 'Đóng';
 
   @override
   String get refreshDecks => 'Refresh decks';
@@ -408,7 +426,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get reminderTimePickerHelp => 'Choose reminder time';
 
   @override
-  String get addReminder => 'Add reminder';
+  String get addReminder => 'Thêm lời nhắc';
 
   @override
   String get editReminder => 'Edit reminder';
@@ -438,10 +456,10 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get addDeckReminder => 'Add deck reminder';
+  String get addDeckReminder => 'Thêm lời nhắc';
 
   @override
-  String get addAllDecksReminder => 'Add all-decks reminder';
+  String get addAllDecksReminder => 'Thêm lời nhắc';
 
   @override
   String get reminderSavedScheduled => 'Reminder saved and scheduled.';
@@ -560,25 +578,25 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get checkDatabase => 'Check Database';
+  String get checkDatabase => 'Kiểm tra Cơ sở dữ liệu';
 
   @override
-  String get databaseCheckProgressTitle => 'Checking database';
+  String get databaseCheckProgressTitle => 'Kiểm tra Cơ sở dữ liệu';
 
   @override
-  String get databaseCheckStageIntegrity => 'Checking database integrity';
+  String get databaseCheckStageIntegrity => 'Đang kiểm tra bộ sưu tập...';
 
   @override
   String get databaseCheckStageOptimize => 'Optimizing database';
 
   @override
-  String get databaseCheckStageCards => 'Checking cards';
+  String get databaseCheckStageCards => 'Đang kiểm tra thẻ...';
 
   @override
-  String get databaseCheckStageNotes => 'Checking notes';
+  String get databaseCheckStageNotes => 'Đang kiểm tra phiếu...';
 
   @override
-  String get databaseCheckStageHistory => 'Checking review history';
+  String get databaseCheckStageHistory => 'Đang kiểm tra lịch sử...';
 
   @override
   String databaseCheckNotesProgress(Object current, Object total) {
@@ -586,10 +604,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get databaseCheckRebuilt => 'Database rebuilt';
+  String get databaseCheckRebuilt => 'Đã tái dựng và tối ưu hóa cơ sở dữ liệu.';
 
   @override
-  String get databaseCheckCorrupt => 'The collection database is corrupt.';
+  String get databaseCheckCorrupt =>
+      'Bộ sưu tập bị hỏng. Xin vui lòng tham khảo tài liệu hướng dẫn.';
 
   @override
   String databaseCheckFailed(Object error) {
@@ -607,28 +626,38 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String databaseCheckCardPropertiesFixed(Object count) {
-    return 'Repaired $count card property value(s)';
+  String databaseCheckCardPropertiesFixed(int count) {
+    return 'Đã sửa $count thẻ có thuộc tính không hợp lệ.';
   }
 
   @override
-  String databaseCheckLastReviewTimeFixed(Object count) {
-    return 'Restored last review time on $count card(s)';
+  String databaseCheckLastReviewTimeFixed(int count) {
+    return 'Đã thêm $count thẻ vào lần ôn trước.';
   }
 
   @override
-  String databaseCheckOrphanCardsRemoved(Object count) {
-    return 'Removed $count card(s) with missing notes';
+  String databaseCheckOrphanCardsRemoved(int count) {
+    return 'Đã xóa $count thẻ thiếu ghi chú.';
   }
 
   @override
-  String databaseCheckDecksRecovered(Object count) {
-    return 'Recovered $count missing deck(s)';
+  String databaseCheckDecksRecovered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã sửa $count bộ thẻ bị thiếu.',
+    );
+    return '$_temp0';
   }
 
   @override
   String databaseCheckNoteFieldCountsFixed(int count) {
-    return 'Repaired field counts on $count note(s)';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã sửa $count phiếu có số trường sai.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -638,32 +667,52 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String databaseCheckFutureNoteModificationTimesFixed(int count) {
-    return 'Corrected future modification times on $count note(s)';
+    return 'Corrected future modification times for $count notes';
   }
 
   @override
-  String databaseCheckDuplicateCardsRemoved(Object count) {
-    return 'Removed $count duplicate card(s)';
+  String databaseCheckDuplicateCardsRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã xóa $count thẻ có mẫu trùng lặp.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckCardsWithoutTemplateRemoved(Object count) {
-    return 'Removed $count card(s) without templates';
+  String databaseCheckCardsWithoutTemplateRemoved(int count) {
+    return 'Đã xóa $count thẻ thiếu kiểu mẫu.';
   }
 
   @override
-  String databaseCheckRevlogFixed(Object count) {
-    return 'Repaired $count review log row(s)';
+  String databaseCheckRevlogFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã sửa $count thẻ ôn tập được nhập có thuộc tính không hợp lệ.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckInvalidUtf8Fixed(Object count) {
-    return 'Replaced invalid UTF-8 in $count note(s)';
+  String databaseCheckInvalidUtf8Fixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã sửa $count phiếu có kí tự utf8 không hợp lệ.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckInvalidIdsFixed(Object count) {
-    return 'Repaired $count invalid ID(s)';
+  String databaseCheckInvalidIdsFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã sửa $count đối tượng với thời gian trong tương lai.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -674,10 +723,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get loadingDecks => 'Loading decks…';
 
   @override
-  String get statistics => 'Statistics';
+  String get statistics => 'Thống kê';
 
   @override
-  String get statisticsDecks => 'Decks';
+  String get statisticsDecks => 'Bộ thẻ';
 
   @override
   String get decksUnavailable =>
@@ -685,7 +734,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get browserDatabaseCheckRequired =>
-      'Please use the Check Database action, then try again.';
+      'Vui lòng sử dụng tác vụ Kiểm tra cơ sở dữ liệu, sau đó thử lại.';
 
   @override
   String get deckLoadFailed => 'Decks could not be loaded';
@@ -697,7 +746,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get noDeckMatches => 'No decks match this search';
 
   @override
-  String get study => 'Study';
+  String get study => 'Bắt đầu học';
 
   @override
   String studyDeck(String name) {
@@ -715,13 +764,13 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get newCards => 'New';
+  String get newCards => 'Mới';
 
   @override
-  String get learningCards => 'Learning';
+  String get learningCards => 'Đang học';
 
   @override
-  String get reviewCards => 'Due';
+  String get reviewCards => 'Tới hạn';
 
   @override
   String deckActions(String name) {
@@ -729,25 +778,25 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get addSharedDeck => 'Add shared deck';
+  String get addSharedDeck => 'Nhận các bộ thẻ đã chia sẻ';
 
   @override
-  String get createDeck => 'Create deck';
+  String get createDeck => 'Tạo Bộ thẻ';
 
   @override
   String get createFilteredDeck => 'Tạo bộ thẻ đã lọc';
 
   @override
-  String get create => 'Create';
+  String get create => 'Tạo';
 
   @override
   String get deckName => 'Deck name';
 
   @override
-  String get newDeckName => 'New name';
+  String get newDeckName => 'Tên mới:';
 
   @override
-  String get deckNameExists => 'A deck with this name already exists';
+  String get deckNameExists => 'Tên đã tồn tại';
 
   @override
   String get deckActionFailed => 'Deck action could not be completed';
@@ -756,75 +805,77 @@ class AppLocalizationsVi extends AppLocalizations {
   String get filteredDeckOptions => 'Filtered deck options';
 
   @override
-  String get filteredDeckOrderOldestReviewedFirst => 'Oldest reviewed first';
+  String get filteredDeckOrderOldestReviewedFirst => 'Thẻ lâu nhất trước';
 
   @override
-  String get filteredDeckOrderRandom => 'Random';
+  String get filteredDeckOrderRandom => 'Ngẫu nhiên';
 
   @override
-  String get filteredDeckOrderIntervalsAscending => 'Intervals ascending';
+  String get filteredDeckOrderIntervalsAscending => 'Khoảng cách tăng dần';
 
   @override
-  String get filteredDeckOrderIntervalsDescending => 'Intervals descending';
+  String get filteredDeckOrderIntervalsDescending => 'Khoảng cách giảm dần';
 
   @override
-  String get filteredDeckOrderLapses => 'Lapses';
+  String get filteredDeckOrderLapses => 'Nhiều lần hỏng nhất';
 
   @override
-  String get filteredDeckOrderAdded => 'Added';
+  String get filteredDeckOrderAdded => 'Thứ tự thêm vào';
 
   @override
-  String get filteredDeckOrderDue => 'Due';
+  String get filteredDeckOrderDue => 'Tới hạn';
 
   @override
-  String get filteredDeckOrderReverseAdded => 'Reverse added';
+  String get filteredDeckOrderReverseAdded => 'Thẻ thêm mới nhất trước';
 
   @override
   String get filteredDeckOrderRetrievabilityAscending =>
-      'Retrievability ascending';
+      'Khả năng truy xuất đi lên';
 
   @override
   String get filteredDeckOrderRetrievabilityDescending =>
-      'Retrievability descending';
+      'Khả năng truy xuất đi xuống';
 
   @override
-  String get filteredDeckOrderRelativeOverdueness => 'Relative overdueness';
+  String get filteredDeckOrderRelativeOverdueness =>
+      'Tình trạng đến hạn liên quan';
 
   @override
-  String get filter => 'Filter';
+  String get filter => 'Lọc';
 
   @override
-  String get search => 'Search';
+  String get search => 'Tìm';
 
   @override
-  String get limitTo => 'Limit to';
+  String get limitTo => 'Giới hạn trong';
 
   @override
-  String get cardsSelectedBy => 'Cards selected by';
+  String get cardsSelectedBy => 'thẻ được chọn theo';
 
   @override
-  String get orderAdded => 'Order added';
+  String get orderAdded => 'Thứ tự thêm vào';
 
   @override
-  String get orderDue => 'Order due';
+  String get orderDue => 'Thứ tự đến hạn';
 
   @override
-  String get orderRandom => 'Random order';
+  String get orderRandom => 'Ngẫu nhiên';
 
   @override
-  String get enableSecondFilter => 'Enable second filter';
+  String get enableSecondFilter => 'Bật bộ lọc thứ hai';
 
   @override
-  String get secondSearch => 'Second search';
+  String get secondSearch => 'Lọc 2';
 
   @override
-  String get secondLimit => 'Second limit';
+  String get secondLimit => 'Giới hạn trong';
 
   @override
-  String get options => 'Options';
+  String get options => 'Tuỳ chọn';
 
   @override
-  String get rescheduleCards => 'Reschedule cards based on answers';
+  String get rescheduleCards =>
+      'Lập lịch lại thẻ các dựa trên cách tôi trả lời ở bộ thẻ này';
 
   @override
   String get delayAgain => 'Delay for again (seconds)';
@@ -836,76 +887,76 @@ class AppLocalizationsVi extends AppLocalizations {
   String get delayGood => 'Delay for good (seconds)';
 
   @override
-  String get createEvenIfEmpty => 'Create this deck even if empty';
+  String get createEvenIfEmpty => 'Tạo/cập nhật bộ thẻ này ngay cả khi trống';
 
   @override
-  String get build => 'Build';
+  String get build => 'Tạo';
 
   @override
   String get filteredDeckBuildFailed => 'Filtered deck could not be built';
 
   @override
-  String get addCard => 'Add card';
+  String get addCard => 'Thêm Phiếu';
 
   @override
-  String get browseCards => 'Browse cards';
+  String get browseCards => 'Xem tất cả thẻ';
 
   @override
-  String get rebuildFilteredDeck => 'Rebuild filtered deck';
+  String get rebuildFilteredDeck => 'Tái tạo';
 
   @override
   String get emptyFilteredDeck => 'Empty filtered deck';
 
   @override
-  String get renameDeck => 'Rename deck';
+  String get renameDeck => 'Đổi tên Bộ thẻ';
 
   @override
   String get createSubdeck => 'Tạo bộ thẻ phụ';
 
   @override
-  String get deckOptions => 'Deck options';
+  String get deckOptions => 'Tùy chỉnh Bộ bài';
 
   @override
-  String get deckOptionsNewLimit => 'New cards per day';
+  String get deckOptionsNewLimit => 'Thẻ mới/ngày';
 
   @override
-  String get deckOptionsReviewLimit => 'Review cards per day';
+  String get deckOptionsReviewLimit => 'Ôn tập tối đa/ngày';
 
   @override
   String get deckOptionsDeckLimitOverrides => 'This deck\'s limit overrides';
 
   @override
-  String get deckOptionsNewDeckLimit => 'New cards for this deck';
+  String get deckOptionsNewDeckLimit => 'Thẻ mới/ngày';
 
   @override
-  String get deckOptionsReviewDeckLimit => 'Review cards for this deck';
+  String get deckOptionsReviewDeckLimit => 'Ôn tập tối đa/ngày';
 
   @override
-  String get deckOptionsNewTodayLimit => 'New cards today';
+  String get deckOptionsNewTodayLimit => 'Thẻ mới/ngày';
 
   @override
-  String get deckOptionsReviewTodayLimit => 'Review cards today';
+  String get deckOptionsReviewTodayLimit => 'Ôn tập tối đa/ngày';
 
   @override
   String get deckOptionsNewCardsIgnoreReviewLimit =>
-      'New cards ignore review limit';
+      'Thẻ mới bỏ qua giới hạn ôn tập';
 
   @override
-  String get deckOptionsApplyAllParentLimits => 'Apply all parent limits';
+  String get deckOptionsApplyAllParentLimits => 'Giới hạn bắt đầu từ trên cùng';
 
   @override
   String get deckOptionsTodayLimitsNotSaved =>
       'The collection day changed while saving, so today\'s limits were not applied.';
 
   @override
-  String get deckOptionsFsrsDesiredRetention => 'Desired retention';
+  String get deckOptionsFsrsDesiredRetention => 'Thời gian lưu trữ mong muốn';
 
   @override
-  String get deckOptionsIgnoreBeforeDate => 'Ignore cards reviewed before';
+  String get deckOptionsIgnoreBeforeDate => 'Bỏ qua thẻ đã ôn rồi';
 
   @override
   String get deckOptionsIgnoreBeforeDateDescription =>
-      'If set, cards reviewed before the provided date will be ignored when optimizing FSRS parameters. This can be useful if you imported someone else\'s scheduling data, or have changed the way you use the answer buttons.';
+      'Nếu được thiết lập, các thẻ đã ôn trước ngày được cung cấp sẽ bị bỏ qua khi tối ưu hóa các cài đặt FSRS.\nĐiều này có thể hữu ích nếu bạn đã nhập dữ liệu lịch trình của người khác hoặc đã thay đổi cách sử dụng nút trả lời.';
 
   @override
   String get deckOptionsIgnoreBeforeDateHint => 'YYYY-MM-DD';
@@ -914,100 +965,103 @@ class AppLocalizationsVi extends AppLocalizations {
   String get deckOptionsClearIgnoreBeforeDate => 'Clear date';
 
   @override
-  String get deckOptionsFsrsRescheduleOnChange => 'Reschedule cards on change';
+  String get deckOptionsFsrsRescheduleOnChange =>
+      'Lên lịch thẻ lại khi thay đổi';
 
   @override
   String get deckOptionsFsrsRescheduleWarning =>
-      'Rescheduling adds a review entry to each affected card and may make many cards due. Use sparingly.';
+      'Tùy thuộc vào nhu cầu nhớ của bạn, điều này có thể dẫn đến việc một số lượng lớn thẻ đến hạn,\ndo đó khi bạn mới chuyển từ SM-2 thì việc sử dụng không được khuyến khích.\n\nHãy sử dụng tùy chọn này một cách tiết kiệm, vì nó sẽ thêm một mục ôn tập vào mỗi thẻ của bạn\nvà làm tăng kích cỡ bộ sưu tập của bạn.';
 
   @override
-  String get deckOptionsLearningStepsTitle => 'Learning steps';
+  String get deckOptionsLearningStepsTitle => 'Bước học';
 
   @override
   String get deckOptionsLearningStepsDescription =>
-      'Set the wait times for new cards while they are being learned. Use s for seconds, m for minutes, h for hours, and d for days.';
+      'Một hoặc nhiều lần trì hoãn, được phân tách bằng dấu cách. Thời gian trễ đầu tiên sẽ được sử dụng\nkhi bạn nhấn nút `Lại` trên thẻ mới, và theo mặc định là 1 phút.\nNút `Tốt` sẽ chuyển sang bước tiếp theo, theo mặc định là 10 phút.\nKhi tất cả các bước đã được thông qua, thẻ này sẽ trở thành một thẻ ôn tập, và\nsẽ xuất hiện vào một ngày khác. Độ trễ thường là phút (vd `1m`) hoặc ngày (vd: `2d`), nhưng giờ (vd `1h`) và giây (vd`30s`) cũng được hỗ trợ.';
 
   @override
-  String get deckOptionsLearningStepsRevert => 'Restore default learning steps';
+  String get deckOptionsLearningStepsRevert => 'Khôi phục cài đặt gốc.';
 
   @override
   String get deckOptionsLearningStepsAboveGraduating =>
-      'The graduating interval should be longer than the final learning step.';
+      'Khoảng thời gian hoàn thành ít nhất phải dài bằng bước học cuối cùng của bạn.';
 
   @override
-  String get deckOptionsGraduatingIntervalGood => 'Graduating interval (Good)';
+  String get deckOptionsGraduatingIntervalGood => 'Khoảng cách mức Được';
 
   @override
-  String get deckOptionsGraduatingIntervalEasy => 'Graduating interval (Easy)';
+  String get deckOptionsGraduatingIntervalEasy => 'Khoảng cách mức Dễ';
 
   @override
-  String get deckOptionsGraduatingIntervalRevert => 'Restore default interval';
+  String get deckOptionsGraduatingIntervalRevert => 'Khôi phục cài đặt gốc.';
 
   @override
-  String get deckOptionsBurySiblingsTitle => 'Bury related cards';
+  String get deckOptionsBurySiblingsTitle => 'Đang tạm hoãn';
 
   @override
   String get deckOptionsBurySiblingsDescription =>
-      'When you study a card, related cards of these types can be hidden until the next day.';
+      'Cho dù các thẻ khác cùng phiếu (vd các thẻ đảo, liền kề\nvới khoảng điền) sẽ bị trì hoãn cho đến ngày hôm sau.';
 
   @override
-  String get deckOptionsBurySiblingsRevert => 'Restore default bury settings';
+  String get deckOptionsBurySiblingsRevert => 'Khôi phục cài đặt gốc.';
 
   @override
-  String get deckOptionsBuryNew => 'Bury new siblings';
+  String get deckOptionsBuryNew =>
+      'Hoãn các thẻ anh em của thẻ mới cho tới ngày tiếp theo';
 
   @override
   String get deckOptionsBuryNewDescription =>
-      'Hide related new cards until the next day after studying a card.';
+      'Tạm hoãn các thẻ mới có liên quan cho đến ngày hôm sau';
 
   @override
-  String get deckOptionsBuryReviews => 'Bury review siblings';
+  String get deckOptionsBuryReviews =>
+      'Hoãn các thẻ anh em của thẻ ôn tập cho tới ngày tiếp theo';
 
   @override
   String get deckOptionsBuryReviewsDescription =>
-      'Hide related review cards until the next day after studying a card.';
+      'Tạm hoãn nội dung ôn tập có liên quan cho đến ngày hôm sau';
 
   @override
   String get deckOptionsBuryInterdayLearning =>
-      'Bury interday learning siblings';
+      'Tạm hoãn thẻ anh em trong ngày';
 
   @override
   String get deckOptionsBuryInterdayLearningDescription =>
-      'Hide related cards in interday learning until the next day after studying a card.';
+      'Các thẻ đang học cùng loại ghi chú với khoảng thời gian > 1 ngày\ncó bị trì hoãn đến ngày hôm sau hay không.';
 
   @override
-  String get deckOptionsAudioTitle => 'Audio';
+  String get deckOptionsAudioTitle => 'Âm thanh';
 
   @override
-  String get deckOptionsAudioRevert => 'Restore default audio settings';
+  String get deckOptionsAudioRevert => 'Khôi phục cài đặt gốc.';
 
   @override
-  String get deckOptionsDisableAutoplay => 'Don\'t play audio automatically';
+  String get deckOptionsDisableAutoplay => 'Không tự động phát âm thanh';
 
   @override
   String get deckOptionsDisableAutoplayDescription =>
-      'When enabled, Anki will not play audio automatically. It can be played manually by clicking/tapping on an audio icon, or by using the Replay action.';
+      'Khi được bật, Anki sẽ không tự động phát âm thanh.\nBạn có thể phát thủ công bằng cách nhấp/chạm vào biểu tượng âm thanh hoặc sử dụng thao tác Phát lại.';
 
   @override
   String get deckOptionsSkipQuestionWhenReplaying =>
-      'Skip question when replaying answer';
+      'Bỏ qua câu hỏi khi phát lại câu trả lời';
 
   @override
   String get deckOptionsSkipQuestionWhenReplayingDescription =>
-      'Whether the question audio should be included when the Replay action is used while looking at the answer side of a card.';
+      'Liệu câu hỏi dạng âm thanh có nên được đưa vào khi tác vụ Phát lại\nđược sử dụng hay không trong lúc nhìn vào mặt trả lời của thẻ.';
 
   @override
-  String get deckOptionsTimerTitle => 'Timers';
+  String get deckOptionsTimerTitle => 'Bộ hẹn giờ';
 
   @override
-  String get deckOptionsTimerRevert => 'Restore default timer settings';
+  String get deckOptionsTimerRevert => 'Khôi phục cài đặt gốc.';
 
   @override
-  String get deckOptionsMaximumAnswerSeconds => 'Maximum answer seconds';
+  String get deckOptionsMaximumAnswerSeconds => 'Số giây trả lời tối đa';
 
   @override
   String get deckOptionsMaximumAnswerSecondsDescription =>
-      'The maximum number of seconds to record for a single review. If an answer exceeds this time (because you stepped away from the screen for example), the time taken will be recorded as the limit you have set.';
+      'Số giây tối đa được ghi lại cho một thẻ ôn tập đơn. Nếu một câu trả lời\nvượt quá thời gian này (vì bạn đã thoát ra khỏi màn hình chẳng hạn),\nthời gian thực hiện sẽ được ghi lại dưới dạng giới hạn bạn đã đặt.';
 
   @override
   String get deckOptionsMaximumAnswerSecondsInvalid =>
@@ -1015,57 +1069,58 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get deckOptionsMaximumAnswerSecondsWarning =>
-      'Anki can schedule your reviews more efficiently when you keep each question short.';
+      'Anki có thể lên lịch ôn tập hiệu quả hơn khi bạn đặt câu hỏi ngắn gọn.';
 
   @override
-  String get deckOptionsShowAnswerTimer => 'Show on-screen timer';
+  String get deckOptionsShowAnswerTimer => 'Hiện đồng hồ bấm giờ trả lời';
 
   @override
   String get deckOptionsShowAnswerTimerDescription =>
-      'On the Study screen, show a timer that counts the time you\'re taking to study each card.';
+      'Trong màn hình xem lại, hiển thị bộ đếm số giây bạn\nôn tập từng thẻ.';
 
   @override
-  String get deckOptionsStopTimerOnAnswer => 'Stop on-screen timer on answer';
+  String get deckOptionsStopTimerOnAnswer =>
+      'Dừng bộ hẹn giờ trên màn hình sau khi trả lời';
 
   @override
   String get deckOptionsStopTimerOnAnswerDescription =>
-      'Whether to stop the on-screen timer when the answer is revealed. This doesn\'t affect statistics.';
+      'Việc dừng bộ hẹn giờ trên màn hình sau khi trả lời hay không.\nĐiều này không ảnh hưởng đến thống kê.';
 
   @override
   String get deckOptionsGoodIntervalAboveEasy =>
-      'The Good interval should not exceed the Easy interval.';
+      'Khoảng thời gian dễ ít nhất phải dài bằng khoảng thời gian hoàn thành.';
 
   @override
   String get deckOptionsLearningStepsTooLargeForFsrs =>
-      'With FSRS enabled, learning steps of one day or longer are not recommended.';
+      'Khi FSRS được bật, các bước 1 ngày hoặc hơn không được khuyến khích.';
 
   @override
-  String get deckOptionsLapsesTitle => 'Lapses';
+  String get deckOptionsLapsesTitle => 'lần hỏng';
 
   @override
-  String get deckOptionsRelearningSteps => 'Relearning steps';
+  String get deckOptionsRelearningSteps => 'Bước học lại';
 
   @override
-  String get deckOptionsMinimumLapseInterval => 'Minimum interval';
+  String get deckOptionsMinimumLapseInterval => 'Khoảng tối thiểu';
 
   @override
-  String get deckOptionsLeechThreshold => 'Leech threshold';
+  String get deckOptionsLeechThreshold => 'Ngưỡng thành thẻ bám';
 
   @override
-  String get deckOptionsLeechAction => 'Leech action';
+  String get deckOptionsLeechAction => 'Hành động với thẻ bám';
 
   @override
-  String get deckOptionsLeechSuspendCard => 'Suspend Card';
+  String get deckOptionsLeechSuspendCard => 'Dừng Thẻ';
 
   @override
-  String get deckOptionsLeechTagOnly => 'Tag Only';
+  String get deckOptionsLeechTagOnly => 'Chỉ gắn Nhãn';
 
   @override
-  String get deckOptionsLapseSettingsRevert => 'Restore default lapse settings';
+  String get deckOptionsLapseSettingsRevert => 'Khôi phục cài đặt gốc.';
 
   @override
   String get deckOptionsRelearningStepsTooLargeForFsrs =>
-      'When FSRS is enabled, steps of 1 day or more are not recommended.';
+      'Khi FSRS được bật, các bước 1 ngày hoặc hơn không được khuyến khích.';
 
   @override
   String get deckOptionsRelearningStepsInvalid =>
@@ -1073,20 +1128,20 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get deckOptionsRelearningStepsAboveMinimumInterval =>
-      'The minimum lapse interval should be at least as long as your final relearning step.';
+      'Khoảng thời gian trôi đi tối thiểu ít nhất phải dài bằng bước học lại cuối cùng của bạn.';
 
   @override
-  String get deckOptionsNewCardOrderTitle => 'New-card insertion order';
+  String get deckOptionsNewCardOrderTitle => 'Lệnh chèn';
 
   @override
-  String get deckOptionsNewCardOrderDue => 'Sequential (oldest cards first)';
+  String get deckOptionsNewCardOrderDue => 'Tuần tự (thẻ cũ nhất trước)';
 
   @override
-  String get deckOptionsNewCardOrderRandom => 'Random';
+  String get deckOptionsNewCardOrderRandom => 'Ngẫu nhiên';
 
   @override
   String get deckOptionsNewCardOrderRandomWarning =>
-      'Random insertion can conflict with the v3 scheduler. Sequential order is recommended.';
+      'Với bộ lập lịch biểu v3, bạn nên giữ cài đặt tuần tự và\nthay đổi thứ tự tập hợp thẻ.';
 
   @override
   String deckOptionsNewCardOrderUnknown(int code) {
@@ -1094,49 +1149,49 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get deckOptionsEasyDaysTitle => 'Easy Days';
+  String get deckOptionsEasyDaysTitle => 'Ngày dễ';
 
   @override
   String get deckOptionsEasyDaysDescription =>
       'Choose how often cards are scheduled on each day of the week.';
 
   @override
-  String get deckOptionsEasyDayMonday => 'Monday';
+  String get deckOptionsEasyDayMonday => 'Thứ 2';
 
   @override
-  String get deckOptionsEasyDayTuesday => 'Tuesday';
+  String get deckOptionsEasyDayTuesday => 'Thứ 3';
 
   @override
-  String get deckOptionsEasyDayWednesday => 'Wednesday';
+  String get deckOptionsEasyDayWednesday => 'Thứ 4';
 
   @override
-  String get deckOptionsEasyDayThursday => 'Thursday';
+  String get deckOptionsEasyDayThursday => 'Thứ 5';
 
   @override
-  String get deckOptionsEasyDayFriday => 'Friday';
+  String get deckOptionsEasyDayFriday => 'Thứ 6';
 
   @override
-  String get deckOptionsEasyDaySaturday => 'Saturday';
+  String get deckOptionsEasyDaySaturday => 'Thứ 7';
 
   @override
-  String get deckOptionsEasyDaySunday => 'Sunday';
+  String get deckOptionsEasyDaySunday => 'CN';
 
   @override
-  String get deckOptionsEasyDayMinimum => 'Minimum';
+  String get deckOptionsEasyDayMinimum => 'Tối thiểu';
 
   @override
-  String get deckOptionsEasyDayReduced => 'Reduced';
+  String get deckOptionsEasyDayReduced => 'Giảm';
 
   @override
-  String get deckOptionsEasyDayNormal => 'Normal';
+  String get deckOptionsEasyDayNormal => 'Bình thường';
 
   @override
   String get deckOptionsEasyDaysNoNormalWarning =>
-      'Set at least one day to Normal so reviews can be scheduled.';
+      'Ít nhất một ngày cần phải cài sang \'Bình thường\'.';
 
   @override
   String get deckOptionsEasyDaysRescheduleWarning =>
-      'Changing Easy Days can affect existing review schedules. To update them now, enable FSRS rescheduling before you save.';
+      'Các bài ôn tập hiện tại sẽ không được lập lịch lại trừ khi \'Lên lịch thẻ lại khi thay đổi\' được bật trong tùy chọn FSRS.';
 
   @override
   String get deckOptionsFsrsParamSearch => 'Parameter search';
@@ -1146,10 +1201,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Enter a desired retention between 70% and 99%.';
 
   @override
-  String get deckOptionsFsrsPresetTab => 'Preset';
+  String get deckOptionsFsrsPresetTab => 'Nhóm trước';
 
   @override
-  String get deckOptionsFsrsThisDeckTab => 'This deck';
+  String get deckOptionsFsrsThisDeckTab => 'Bộ thẻ này';
 
   @override
   String get deckOptionsSaved => 'Deck options saved';
@@ -1158,11 +1213,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get deckOptionsSaveFailed => 'Could not save deck options.';
 
   @override
-  String get deckOptionsFsrsOptimizeAll =>
-      'Optimize FSRS parameters for all presets';
+  String get deckOptionsFsrsOptimizeAll => 'Tối ưu hóa Tất cả các Nhóm trước';
 
   @override
-  String get deckOptionsFsrsSaveAndOptimizeAll => 'Save and optimize all';
+  String get deckOptionsFsrsSaveAndOptimizeAll =>
+      'Tối ưu hóa Tất cả các Nhóm trước';
 
   @override
   String get deckOptionsFsrsOptimizeFailed =>
@@ -1173,7 +1228,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'FSRS parameters optimized for all presets.';
 
   @override
-  String get deckOptionsFsrsUndoLabel => 'optimize FSRS parameters';
+  String get deckOptionsFsrsUndoLabel => 'Tối ưu hóa cài đặt FSRS';
 
   @override
   String get deckOptionsFsrsOptimizationCancelled =>
@@ -1189,13 +1244,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String deckOptionsFsrsProgressReviews(String percent, int reviews) {
-    String _temp0 = intl.Intl.pluralLogic(
-      reviews,
-      locale: localeName,
-      other: '$reviews reviews',
-      one: '$reviews review',
-    );
-    return '$percent% of $_temp0';
+    return '$percent% của $reviews bài ôn tập';
   }
 
   @override
@@ -1211,7 +1260,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String deckOptionsFsrsPresetProgress(int current, int total) {
-    return 'Preset $current of $total';
+    return 'Đang tối ưu hóa cái đặt trước $current/$total...';
   }
 
   @override
@@ -1219,18 +1268,16 @@ class AppLocalizationsVi extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       reviews,
       locale: localeName,
-      other: '$reviews reviews',
-      one: '$reviews review',
+      other: '$reviews thẻ ôn tập',
     );
     return '$_temp0';
   }
 
   @override
-  String get deckOptionsFsrsComputeCurrent =>
-      'Compute FSRS parameters for this preset';
+  String get deckOptionsFsrsComputeCurrent => 'Tối ưu hóa cài đặt FSRS';
 
   @override
-  String get deckOptionsFsrsParameters => 'FSRS parameters';
+  String get deckOptionsFsrsParameters => 'Cài đặt FSRS';
 
   @override
   String get deckOptionsFsrsParametersHint =>
@@ -1253,15 +1300,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsInvalidValues =>
-      'FSRS parameters must be finite numbers that fit in Float32.';
+      'Cài đặt FSRS được cung cấp không hợp lệ. Vùi lòng để trường trống để sử dụng cài đặt mặc định.';
 
   @override
   String get deckOptionsFsrsComputeFailed =>
       'Could not compute FSRS parameters.';
 
   @override
-  String get deckOptionsFsrsHealthCheck =>
-      'Check health when computing current-preset parameters';
+  String get deckOptionsFsrsHealthCheck => 'Kiểm tra sức khỏe khi tối ưu hóa';
 
   @override
   String get deckOptionsFsrsHealthCheckCollectionWide =>
@@ -1272,7 +1318,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Could not save the FSRS health-check setting.';
 
   @override
-  String get deckOptionsFsrsHealthCheckRetry => 'Retry';
+  String get deckOptionsFsrsHealthCheckRetry => 'Thử lại';
 
   @override
   String get deckOptionsFsrsComputeCancelled =>
@@ -1288,28 +1334,29 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsParamsOptimal =>
-      'FSRS parameters are already optimal.';
+      'Các cài đặt FSRS có vẻ đã tối ưu rồi.';
 
   @override
   String get deckOptionsFsrsNoReviews =>
-      'No review history is available for FSRS computation.';
+      'Không tìm thấy bài ôn nào. Hãy đảm bảo cài đặt trước này được gắn cho tất cả các bộ bài (bao gồm cả tập con) mà bạn muốn tối ưu hóa và thử lại.';
 
   @override
-  String get deckOptionsFsrsGoodFit => 'The FSRS health check passed.';
+  String get deckOptionsFsrsGoodFit =>
+      'Kiểm tra sức khỏe:\nFSRS có thể thích ứng tốt với trí nhớ của bạn.';
 
   @override
   String get deckOptionsFsrsBadFit =>
-      'The FSRS health check suggests a poor fit.';
+      'Kiểm tra sức khỏe:\nFSRS không thể dự đoán trí nhớ của bạn một cách dễ dàng. Khuyến nghị:\n\n- Tạm hoãn hoặc sắp xếp lại bất kỳ thẻ nào bạn quên thường xuyên.\n- Sử dụng các nút trả lời một cách nhất quán. Lưu ý rằng \"Khó\" là điểm đạt, không phải điểm trượt.\n- Hiểu rõ trước khi ghi nhớ.\n\nNếu bạn theo những gợi ý này, hiệu suất thường sẽ được cải thiện trong vài tháng tới.';
 
   @override
   String get deckOptionsFsrsParametersUnsaved =>
       'Computed FSRS parameters, unsaved';
 
   @override
-  String get deckOptionsFsrsLegacyEvaluate => 'Evaluate legacy FSRS parameters';
+  String get deckOptionsFsrsLegacyEvaluate => 'Đánh giá';
 
   @override
-  String get deckOptionsFsrsLegacyCancel => 'Cancel legacy FSRS evaluation';
+  String get deckOptionsFsrsLegacyCancel => 'Hủy';
 
   @override
   String get deckOptionsFsrsLegacyCancelling =>
@@ -1325,11 +1372,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsLegacyNoReviews =>
-      'No review history is available for legacy FSRS evaluation.';
+      'Không tìm thấy bài ôn nào. Hãy đảm bảo cài đặt trước này được gắn cho tất cả các bộ bài (bao gồm cả tập con) mà bạn muốn tối ưu hóa và thử lại.';
 
   @override
   String get deckOptionsFsrsLegacyNotEnoughData =>
-      'There is not enough review data to evaluate these FSRS parameters.';
+      'Chưa đủ lịch sử ôn tập để thực hiện thao tác này.';
 
   @override
   String get deckOptionsFsrsLegacyFailed =>
@@ -1349,93 +1396,95 @@ class AppLocalizationsVi extends AppLocalizations {
       'Enter whole numbers between 0 and 9999 and non-negative seconds.';
 
   @override
-  String get deckQuestionAction => 'Question action';
+  String get deckQuestionAction => 'Hành động khi hỏi';
 
   @override
-  String get deckAnswerAction => 'Answer action';
+  String get deckAnswerAction => 'Hành động khi trả lời';
 
   @override
-  String get deckSecondsToShowQuestion => 'Seconds to show question';
+  String get deckSecondsToShowQuestion =>
+      'Hiển thị câu hỏi trong vòng bao nhiêu giây';
 
   @override
-  String get deckSecondsToShowAnswer => 'Seconds to show answer';
+  String get deckSecondsToShowAnswer =>
+      'Hiển thị câu trả lời trong vòng bao nhiêu giây';
 
   @override
-  String get deckWaitForAudio => 'Wait for audio';
+  String get deckWaitForAudio => 'Chờ Âm thanh';
 
   @override
-  String get deckAutoAdvanceShowAnswer => 'Show answer';
+  String get deckAutoAdvanceShowAnswer => 'Hiện đáp án';
 
   @override
-  String get deckAutoAdvanceShowReminder => 'Show reminder';
+  String get deckAutoAdvanceShowReminder => 'Hiển thị Lời nhắc';
 
   @override
-  String get deckAutoAdvanceBuryCard => 'Bury card';
+  String get deckAutoAdvanceBuryCard => 'Tạm hoãn Thẻ';
 
   @override
-  String get deckAutoAdvanceAnswerAgain => 'Answer Again';
+  String get deckAutoAdvanceAnswerAgain => 'Trả lời lần nữa';
 
   @override
-  String get deckAutoAdvanceAnswerGood => 'Answer Good';
+  String get deckAutoAdvanceAnswerGood => 'Trả lời Tốt';
 
   @override
-  String get deckAutoAdvanceAnswerHard => 'Answer Hard';
+  String get deckAutoAdvanceAnswerHard => 'Trả lời Khó';
 
   @override
-  String get deckOptionsDiscardTitle => 'Discard changes?';
+  String get deckOptionsDiscardTitle => 'Hủy bỏ thay đổi?';
 
   @override
   String get deckOptionsDiscardMessage =>
       'Your deck option changes have not been saved.';
 
   @override
-  String get deckOptionsDiscard => 'Discard';
+  String get deckOptionsDiscard => 'Loại bỏ';
 
   @override
-  String get customStudy => 'Custom study';
+  String get customStudy => 'Học Tùy biến';
 
   @override
-  String get exportDeck => 'Export deck';
+  String get exportDeck => 'Xuất bộ thẻ';
 
   @override
-  String get exportDialogTitle => 'Export deck';
+  String get exportDialogTitle => 'Xuất bộ thẻ';
 
   @override
-  String get exportFormat => 'Export format';
+  String get exportFormat => 'Định dạng xuất ra';
 
   @override
-  String get exportScope => 'Decks';
+  String get exportScope => 'Bộ thẻ';
 
   @override
-  String get allDecks => 'All decks';
+  String get allDecks => 'Mọi Bộ thẻ';
 
   @override
-  String get exportCollection => 'Anki collection package (.colpkg)';
+  String get exportCollection => 'Gói Bộ sưu tập Anki';
 
   @override
-  String get exportApkg => 'Anki deck package (.apkg)';
+  String get exportApkg => 'Gói Bộ thẻ Anki';
 
   @override
-  String get exportNotes => 'Notes in plain text (.txt)';
+  String get exportNotes => 'Các phiếu dạng Văn bản Thô';
 
   @override
-  String get exportCards => 'Cards in plain text (.txt)';
+  String get exportCards => 'Thẻ dạng Văn bản Thô';
 
   @override
-  String get export => 'Export';
+  String get export => 'Xuất';
 
   @override
   String get exportUnsupported => 'This export format is not supported yet.';
 
   @override
-  String get importDeck => 'Import';
+  String get importDeck => 'Nhập';
 
   @override
   String get importUnavailable =>
       'Import is unavailable until the collection import service is connected.';
 
   @override
-  String get importInProgress => 'Importing file…';
+  String get importInProgress => 'Đang nhập tập tin...';
 
   @override
   String importComplete(String summary) {
@@ -1450,13 +1499,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get importRetry => 'Choose file again';
 
   @override
-  String get exportReadyTitle => 'Export ready';
+  String get exportReadyTitle => 'Trích xuất sẵn sàng';
 
   @override
-  String get exportSave => 'Save';
+  String get exportSave => 'Lưu';
 
   @override
-  String get exportShare => 'Share';
+  String get exportShare => 'Chia sẻ';
 
   @override
   String get exportDeliveryFailed => 'Could not deliver the export. Try again.';
@@ -1478,34 +1527,35 @@ class AppLocalizationsVi extends AppLocalizations {
       'File sharing is unavailable on Linux for this export. Use Save instead.';
 
   @override
-  String get includeScheduling => 'Include scheduling information';
+  String get includeScheduling => 'Bao gồm thông tin lập lịch';
 
   @override
-  String get includeDeckConfigs => 'Include deck configurations';
+  String get includeDeckConfigs => 'Bao gồm nhóm trước của bổ thẻ';
 
   @override
-  String get includeMedia => 'Include media';
+  String get includeMedia => 'Bao gồm dữ liệu phương tiện';
 
   @override
-  String get includeLegacy => 'Support older Anki versions';
+  String get includeLegacy =>
+      'Hỗ trợ phiên bản cũ của Anki (tập tin chậm/lớn hơn)';
 
   @override
-  String get includeHtml => 'Include HTML and media references';
+  String get includeHtml => 'Bao gồm HTML và các tham chiếu phương tiện';
 
   @override
-  String get includeTags => 'Include tags';
+  String get includeTags => 'Bao gồm nhãn';
 
   @override
-  String get includeDeckName => 'Include deck';
+  String get includeDeckName => 'Bao gồm tên bộ thẻ';
 
   @override
-  String get includeNotetypeName => 'Include note type';
+  String get includeNotetypeName => 'Bao gồm loại ghi chú';
 
   @override
-  String get includeGuid => 'Include GUID';
+  String get includeGuid => 'Bao gồm mã định danh duy nhất';
 
   @override
-  String get unbury => 'Unbury cards';
+  String get unbury => 'Bỏ hoãn/Bỏ ngừng';
 
   @override
   String get createShortcut => 'Tạo lối tắt';
@@ -1529,26 +1579,25 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get editDeckDescription => 'Edit deck description';
+  String get editDeckDescription => 'Chỉnh sửa mô tả';
 
   @override
-  String get deckDescriptionLabel => 'Description';
+  String get deckDescriptionLabel => 'Mô tả';
 
   @override
-  String get deckDescriptionMarkdown => 'Format as Markdown';
+  String get deckDescriptionMarkdown => 'Định dạng dưới dạng Markdown';
 
   @override
-  String get deckDescriptionSaved => 'Deck description saved';
+  String get deckDescriptionSaved => 'Mô tả đã được cập nhật';
 
   @override
-  String get deckDescriptionDiscardTitle => 'Discard changes?';
+  String get deckDescriptionDiscardTitle => 'Hủy bỏ thay đổi?';
 
   @override
-  String get deckDescriptionDiscardMessage =>
-      'Your unsaved description changes will be lost.';
+  String get deckDescriptionDiscardMessage => 'Hủy bỏ thay đổi?';
 
   @override
-  String get deckDescriptionDiscard => 'Discard';
+  String get deckDescriptionDiscard => 'Loại bỏ';
 
   @override
   String get deckDescriptionSaveFailed => 'Deck description could not be saved';
@@ -1557,7 +1606,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get scheduleReminders => 'Schedule review reminders';
 
   @override
-  String get deleteDeck => 'Delete deck';
+  String get deleteDeck => 'Xóa Bộ thẻ';
 
   @override
   String expandDeck(String name) {
@@ -1573,13 +1622,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get cardBrowserTitle => 'Browse';
 
   @override
-  String get browserSearchHint => 'Search cards';
+  String get browserSearchHint => 'Tìm kiếm';
 
   @override
-  String get browserManageColumns => 'Manage columns';
+  String get browserManageColumns => 'Quản lí các mục';
 
   @override
-  String get browserColumnOptions => 'Column options';
+  String get browserColumnOptions => 'Quản lí các mục';
 
   @override
   String browserColumnOptionsForColumn(String column) {
@@ -1587,7 +1636,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get browserRemoveColumn => 'Remove column';
+  String get browserRemoveColumn => 'Loại bỏ mục';
 
   @override
   String get browserMoveColumnUp => 'Move up';
@@ -1632,7 +1681,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get browserApply => 'Apply';
 
   @override
-  String get browserHistoryAllCards => 'All cards';
+  String get browserHistoryAllCards => 'Toàn bộ thẻ';
 
   @override
   String get browserHistoryFiltered => 'Filtered search';
@@ -1644,19 +1693,19 @@ class AppLocalizationsVi extends AppLocalizations {
   String get browserHistoryRemove => 'Remove from history';
 
   @override
-  String get browserHistoryShowMore => 'Show more';
+  String get browserHistoryShowMore => 'Xem thêm';
 
   @override
-  String get browserHistoryShowLess => 'Show less';
+  String get browserHistoryShowLess => 'Ẩn bớt';
 
   @override
-  String get browserHistoryClear => 'Clear history';
+  String get browserHistoryClear => 'Xóa lịch sử';
 
   @override
   String get browserFilters => 'Filters';
 
   @override
-  String get browserAllDecks => 'All decks';
+  String get browserAllDecks => 'Cả Bộ sưu tập';
 
   @override
   String browserSelectedDeck(String name) {
@@ -1664,71 +1713,70 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get browserFilterDecks => 'Decks';
+  String get browserFilterDecks => 'Bộ thẻ';
 
   @override
-  String get browserFilterNoteTypes => 'Note types';
+  String get browserFilterNoteTypes => 'Loại Phiếu';
 
   @override
-  String get browserFilterTags => 'Tags';
+  String get browserFilterTags => 'Thẻ';
 
   @override
-  String get browserFilterFlags => 'Flags';
+  String get browserFilterFlags => 'Cờ';
 
   @override
-  String get browserFilterCardStates => 'Card states';
+  String get browserFilterCardStates => 'Trạng thái Thẻ';
 
   @override
-  String get browserFilterFlagNone => 'None';
+  String get browserFilterFlagNone => 'Không gắn Cờ';
 
   @override
-  String get browserFilterFlagRed => 'Red';
+  String get browserFilterFlagRed => 'Đỏ';
 
   @override
-  String get browserFilterFlagOrange => 'Orange';
+  String get browserFilterFlagOrange => 'Cam';
 
   @override
-  String get browserFilterFlagGreen => 'Green';
+  String get browserFilterFlagGreen => 'Xanh lá';
 
   @override
-  String get browserFilterFlagBlue => 'Blue';
+  String get browserFilterFlagBlue => 'Xanh da trời';
 
   @override
-  String get browserFilterFlagPink => 'Pink';
+  String get browserFilterFlagPink => 'Hồng';
 
   @override
-  String get browserFilterFlagTurquoise => 'Turquoise';
+  String get browserFilterFlagTurquoise => 'Ngọc lam';
 
   @override
-  String get browserFilterFlagPurple => 'Purple';
+  String get browserFilterFlagPurple => 'Tím';
 
   @override
-  String get browserFilterCardStateNew => 'New';
+  String get browserFilterCardStateNew => 'Mới';
 
   @override
-  String get browserFilterCardStateLearning => 'Learning';
+  String get browserFilterCardStateLearning => 'Đang học';
 
   @override
-  String get browserFilterCardStateReview => 'Review';
+  String get browserFilterCardStateReview => 'Ôn tập';
 
   @override
-  String get browserFilterCardStateBuried => 'Buried';
+  String get browserFilterCardStateBuried => 'Đã tạm hoãn';
 
   @override
-  String get browserFilterCardStateSuspended => 'Suspended';
+  String get browserFilterCardStateSuspended => 'Dừng';
 
   @override
-  String get browserSaveSearch => 'Save search';
+  String get browserSaveSearch => 'Lưu tìm kiếm';
 
   @override
-  String get browserSavedSearches => 'Saved searches';
+  String get browserSavedSearches => 'Tìm kiếm của tôi';
 
   @override
-  String get browserSavedSearchName => 'Search name';
+  String get browserSavedSearchName => 'Đặt tên cho tìm kiếm hiện tại';
 
   @override
-  String get browserSavedSearchDuplicate =>
-      'A saved search already has that name';
+  String get browserSavedSearchDuplicate => 'Tên đã tồn tại';
 
   @override
   String get browserNoSavedSearches => 'No saved searches';
@@ -1749,138 +1797,180 @@ class AppLocalizationsVi extends AppLocalizations {
   String get browserColumnAnswer => 'Answer';
 
   @override
-  String get browserColumnSortField => 'Sort field';
+  String get browserColumnSortField => 'Trường Sắp xếp';
 
   @override
-  String get browserColumnDeck => 'Deck';
+  String get browserColumnDeck => 'Bộ thẻ';
 
   @override
-  String get browserColumnTags => 'Tags';
+  String get browserColumnTags => 'Thẻ';
 
   @override
-  String get browserColumnCards => 'Cards';
+  String get browserColumnCards => 'Các thẻ';
 
   @override
-  String get browserColumnCardType => 'Card type';
+  String get browserColumnCardType => 'Kiểu Thẻ';
 
   @override
-  String get browserColumnNoteType => 'Note type';
+  String get browserColumnNoteType => 'Kiểu Phiếu';
 
   @override
-  String get browserColumnDue => 'Due';
+  String get browserColumnDue => 'Tới hạn';
 
   @override
-  String get browserColumnEase => 'Ease';
+  String get browserColumnEase => 'Độ dễ';
 
   @override
-  String get browserColumnAverageEase => 'Average ease';
+  String get browserColumnAverageEase => 'Độ dễ trung bình';
 
   @override
-  String get browserColumnCardModified => 'Card modified';
+  String get browserColumnCardModified => 'Đã đổi';
 
   @override
-  String get browserColumnCreated => 'Created';
+  String get browserColumnCreated => 'Đã tạo';
 
   @override
-  String get browserColumnNoteModified => 'Note modified';
+  String get browserColumnNoteModified => 'Đã sửa';
 
   @override
-  String get browserColumnInterval => 'Interval';
+  String get browserColumnInterval => 'Khoảng thời gian';
 
   @override
-  String get browserColumnAverageInterval => 'Average interval';
+  String get browserColumnAverageInterval => 'Khoảng cách trung bình';
 
   @override
-  String get browserColumnLapses => 'Lapses';
+  String get browserColumnLapses => 'Hỏng';
 
   @override
   String get browserColumnReviews => 'Reviews';
 
   @override
-  String get browserColumnFsrsDifficulty => 'FSRS difficulty';
+  String get browserColumnFsrsDifficulty => 'Độ khó';
 
   @override
-  String get browserColumnFsrsRetrievability => 'FSRS retrievability';
+  String get browserColumnFsrsRetrievability => 'Khả năng truy xuất';
 
   @override
-  String get browserColumnFsrsStability => 'FSRS stability';
+  String get browserColumnFsrsStability => 'Độ ổn định';
 
   @override
-  String get browserColumnOriginalPosition => 'New card position';
+  String get browserColumnOriginalPosition => 'Vị trí';
 
   @override
-  String get browserDueFiltered => 'Filtered';
+  String get browserDueFiltered => '(đã lọc)';
 
   @override
-  String get browserNew => 'New';
+  String get browserNew => 'Mới';
 
   @override
   String browserDueNew(int count) {
-    return 'New $count';
+    return 'Mới #$count';
   }
 
   @override
-  String get browserLearning => 'Learning';
+  String get browserLearning => '(đang học)';
 
   @override
-  String get browserTimespanSecond => '1 second';
-
-  @override
-  String browserTimespanSeconds(String amount) {
-    return '$amount seconds';
+  String browserTimespanSecond(String amount) {
+    return '$amount second';
   }
 
   @override
-  String get browserTimespanMinute => '1 minute';
-
-  @override
-  String browserTimespanMinutes(String amount) {
-    return '$amount minutes';
+  String browserTimespanSeconds(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count giây',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanHour => '1 hour';
-
-  @override
-  String browserTimespanHours(String amount) {
-    return '$amount hours';
+  String browserTimespanMinute(String amount) {
+    return '$amount minute';
   }
 
   @override
-  String get browserTimespanDay => '1 day';
-
-  @override
-  String browserTimespanDays(String amount) {
-    return '$amount days';
+  String browserTimespanMinutes(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count phút',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanMonth => '1 month';
-
-  @override
-  String browserTimespanMonths(String amount) {
-    return '$amount months';
+  String browserTimespanHour(String amount) {
+    return '$amount hour';
   }
 
   @override
-  String get browserTimespanYear => '1 year';
+  String browserTimespanHours(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count giờ',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String browserTimespanYears(String amount) {
-    return '$amount years';
+  String browserTimespanDay(String amount) {
+    return '$amount day';
+  }
+
+  @override
+  String browserTimespanDays(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count ngày',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanMonth(String amount) {
+    return '$amount month';
+  }
+
+  @override
+  String browserTimespanMonths(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count tháng',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanYear(String amount) {
+    return '$amount year';
+  }
+
+  @override
+  String browserTimespanYears(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count năm',
+    );
+    return '$_temp0';
   }
 
   @override
   String get browserNoNotes => 'No notes found';
 
   @override
-  String get browserMode => 'Browser mode';
+  String get browserMode => 'Chuyển đổi cách hiển thị Thẻ/Phiếu';
 
   @override
-  String get browserModeCards => 'Cards';
+  String get browserModeCards => 'Các thẻ';
 
   @override
-  String get browserModeNotes => 'Notes';
+  String get browserModeNotes => 'Ghi chú';
 
   @override
   String get browserLoadFailed => 'Could not load cards';
@@ -1904,10 +1994,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get reviewerAutoAdvanceDeactivated => 'Auto advance deactivated';
 
   @override
-  String get reviewerQuestionReminder => 'Question time elapsed';
+  String get reviewerQuestionReminder => 'Thời gian hỏi đã qua';
 
   @override
-  String get reviewerAnswerReminder => 'Answer time elapsed';
+  String get reviewerAnswerReminder => 'Thời gian trả lời đã qua';
 
   @override
   String reviewerAnswerTimerSemantics(String time) {
@@ -2033,7 +2123,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get reviewerTimeboxContinue => 'Tiếp tục';
 
   @override
-  String get reviewerTimeboxFinish => 'Finish';
+  String get reviewerTimeboxFinish => 'Xong';
 
   @override
   String get backToDecks => 'Back to decks';
@@ -2046,23 +2136,23 @@ class AppLocalizationsVi extends AppLocalizations {
       'This preview could not be loaded. The card or collection may have changed.';
 
   @override
-  String get browserPreviewRetry => 'Try again';
+  String get browserPreviewRetry => 'Thử lại';
 
   @override
-  String get browserPreviewMark => 'Toggle mark';
+  String get browserPreviewMark => 'Chuyển đổi Dấu';
 
   @override
-  String get browserPreviewFlag => 'Set flag';
+  String get browserPreviewFlag => 'Cờ';
 
   @override
-  String get browserPreviewEdit => 'Edit note';
+  String get browserPreviewEdit => 'Sửa ghi chú';
 
   @override
   String get browserPreviewActionFailed =>
       'The preview action could not be completed.';
 
   @override
-  String get browserPreviewFlagNone => 'No flag';
+  String get browserPreviewFlagNone => 'Không gắn Cờ';
 
   @override
   String get browserPreviewFlagRed => 'Red flag';
@@ -2086,27 +2176,27 @@ class AppLocalizationsVi extends AppLocalizations {
   String get browserPreviewFlagPurple => 'Purple flag';
 
   @override
-  String get browserPreviewPrevious => 'Previous card';
+  String get browserPreviewPrevious => 'Trở lại';
 
   @override
-  String get browserPreviewNext => 'Next card';
+  String get browserPreviewNext => 'Tiếp theo';
 
   @override
-  String get browserPreviewShowAnswer => 'Show answer';
+  String get browserPreviewShowAnswer => 'Hiện đáp án';
 
   @override
   String get browserPreviewBackSideOnly => 'Show answers only';
 
   @override
   String browserPreviewProgress(int current, int total) {
-    return '$current of $total';
+    return '$current của $total';
   }
 
   @override
-  String get browserPreview => 'Preview';
+  String get browserPreview => 'Xem trước';
 
   @override
-  String get browserEdit => 'Edit selected';
+  String get browserEdit => 'Sửa';
 
   @override
   String get browserBulkActions => 'Actions for selected cards';
@@ -2174,17 +2264,17 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String browserCollectionOperationUndone(String action) {
-    return '$action undone';
+    return '$action đã hoàn tác';
   }
 
   @override
   String browserCollectionOperationUndo(String action) {
-    return 'Undo $action';
+    return 'Hoàn tác $action';
   }
 
   @override
   String browserCollectionOperationRedo(String action) {
-    return 'Redo $action';
+    return 'Làm lại $action';
   }
 
   @override
@@ -2194,7 +2284,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String collectionOperationUndone(String action) {
-    return '$action undone';
+    return '$action đã hoàn tác';
   }
 
   @override
@@ -2204,7 +2294,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String collectionOperationRedo(String action) {
-    return 'Redo $action';
+    return 'Làm lại $action';
   }
 
   @override
@@ -2213,19 +2303,19 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get browserUndoBulkAction => 'Undo';
+  String get browserUndoBulkAction => 'Hoàn tác';
 
   @override
-  String get browserRedoBulkAction => 'Redo';
+  String get browserRedoBulkAction => 'Làm lại thao tác';
 
   @override
-  String get browserSuspend => 'Suspend';
+  String get browserSuspend => 'Dừng';
 
   @override
-  String get browserBury => 'Bury';
+  String get browserBury => 'Tạm hoãn';
 
   @override
-  String get browserDelete => 'Delete';
+  String get browserDelete => 'Xoá';
 
   @override
   String browserSelectRow(String name) {
@@ -2236,25 +2326,25 @@ class AppLocalizationsVi extends AppLocalizations {
   String get browserLoading => 'Loading cards…';
 
   @override
-  String get browserSort => 'Sort cards';
+  String get browserSort => 'Chọn thứ tự hiển thị';
 
   @override
-  String get browserSortNoOrdering => 'No sorting';
+  String get browserSortNoOrdering => 'Không sắp xếp';
 
   @override
-  String get browserSortActiveSection => 'Active columns';
+  String get browserSortActiveSection => 'Hoạt động';
 
   @override
-  String get browserSortOtherSection => 'Other sortable columns';
+  String get browserSortOtherSection => 'Có sẵn';
 
   @override
-  String get browserSortUnavailableSection => 'Unavailable';
+  String get browserSortUnavailableSection => 'Không khả dụng';
 
   @override
   String get browserSortUseField => 'Use Sort Field instead';
 
   @override
-  String get browserSortCardsOnly => 'Available in Cards mode only';
+  String get browserSortCardsOnly => 'Chỉ khả dụng ở chế độ nhiều thẻ';
 
   @override
   String get browserSortTextAscending => 'A to Z';
@@ -2263,16 +2353,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get browserSortTextDescending => 'Z to A';
 
   @override
-  String get browserSortNumericAscending => 'Low to high';
+  String get browserSortNumericAscending => 'Thấp đến cao';
 
   @override
-  String get browserSortNumericDescending => 'High to low';
+  String get browserSortNumericDescending => 'Cao đến thấp';
 
   @override
-  String get browserSortDateAscending => 'Oldest first';
+  String get browserSortDateAscending => 'Cũ nhất';
 
   @override
-  String get browserSortDateDescending => 'Newest first';
+  String get browserSortDateDescending => 'Mới nhất';
 
   @override
   String get noteEditorTitle => 'Sửa ghi chú';
@@ -2298,7 +2388,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get noteEditorSaved => 'Ghi chú đã được lưu';
 
   @override
-  String get noteEditorManageTypes => 'Manage note types';
+  String get noteEditorManageTypes => 'Quản lý các loại ghi chú';
 
   @override
   String get noteEditorAddBasicType => 'Add Basic note type';
@@ -2337,13 +2427,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get noteEditorFilterTags => 'Lọc các đuôi';
 
   @override
-  String get noteEditorDeck => 'Deck';
+  String get noteEditorDeck => 'Bộ thẻ';
 
   @override
-  String get noteEditorNoteType => 'Note type';
+  String get noteEditorNoteType => 'Kiểu Ghi chú';
 
   @override
-  String get noteEditorChooseDeck => 'Choose deck';
+  String get noteEditorChooseDeck => 'Chọn bộ thẻ';
 
   @override
   String get noteEditorFilterDecks => 'Tìm kiếm bộ thẻ';
@@ -2361,11 +2451,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get noteEditorValidationError => 'The note fields are invalid.';
 
   @override
-  String get noteEditorFirstFieldEmpty => 'The first field is empty.';
+  String get noteEditorFirstFieldEmpty => 'Trường tin đầu tiên trống.';
 
   @override
   String get noteEditorImageOcclusionEmpty =>
-      'Unable to add. Either you have not added any occlusions, or the first field is empty.';
+      'Không thể thêm được. Bạn chưa che khuất hình ảnh hoặc trường tin đầu bị trống.';
 
   @override
   String get noteEditorMissingCloze =>
@@ -2377,7 +2467,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get noteEditorFieldNotCloze =>
-      'Cloze deletion can only be used in fields which use the \'cloze:\' filter. This is typically the first field.';
+      'Xóa khoảng điền chỉ có thể được sử dụng trong những trường sử dụng lọc \'điền từ\'. Đây thường là trường đầu tiên.';
 
   @override
   String noteEditorAddedCards(int count) {
@@ -2385,13 +2475,13 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get done => 'Done';
+  String get done => 'Hoàn thành';
 
   @override
   String get browserUndoNoteEdit => 'Undo note edit';
 
   @override
-  String get deletingDeck => 'Deleting deck…';
+  String get deletingDeck => 'Đang xoá bộ thẻ…';
 
   @override
   String deckDeletionResult(int cardsDeleted, String deckName) {
@@ -2408,10 +2498,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get deckDeletionFlushWarning => 'Storage could not be synced.';
 
   @override
-  String get undoDeckDeletion => 'Undo';
+  String get undoDeckDeletion => 'Hoàn tác';
 
   @override
-  String get redoDeckDeletion => 'Redo';
+  String get redoDeckDeletion => 'Làm lại thao tác';
 
   @override
   String get unburyingDeck => 'Unburying cards…';
@@ -2428,25 +2518,27 @@ class AppLocalizationsVi extends AppLocalizations {
   String get deckUnburyRedone => 'Deck unbury redone';
 
   @override
-  String get undoDeckUnbury => 'Undo';
+  String get undoDeckUnbury => 'Hoàn tác';
 
   @override
-  String get redoDeckUnbury => 'Redo';
+  String get redoDeckUnbury => 'Làm lại thao tác';
 
   @override
-  String get customStudyCardStateOrTag => 'Study by card state or tag';
+  String get customStudyCardStateOrTag => 'Học theo trạng thái thẻ hay nhãn';
 
   @override
-  String get customStudyNewCardsOnly => 'New cards only';
+  String get customStudyNewCardsOnly => 'Chỉ thẻ mới';
 
   @override
-  String get customStudyDueCardsOnly => 'Due cards only';
+  String get customStudyDueCardsOnly => 'Chỉ thẻ nợ';
 
   @override
-  String get customStudyReviewCardsRandom => 'All review cards in random order';
+  String get customStudyReviewCardsRandom =>
+      'Tất cả các thẻ ôn tập theo thứ tự ngẫu nhiên';
 
   @override
-  String get customStudyAllCardsRandom => 'All cards in random order';
+  String get customStudyAllCardsRandom =>
+      'Tất cả các thẻ ôn tập theo thứ tự ngẫu nhiên (không đổi lịch)';
 
   @override
   String get customStudyCardsToStudy => 'Cards to study';
@@ -2474,40 +2566,47 @@ class AppLocalizationsVi extends AppLocalizations {
   String get customStudyExclude => 'Exclude';
 
   @override
-  String get reviewAhead => 'Review ahead';
+  String get reviewAhead => 'Ôn trước';
 
   @override
-  String get reviewAheadDays => 'Days to review ahead';
+  String get reviewAheadDays => 'Ôn trước';
 
   @override
   String get reviewAheadMinimumDays => 'Enter at least 1 day.';
 
   @override
-  String get forgottenCards => 'Review forgotten cards';
+  String get forgottenCards => 'Ôn thẻ quên';
 
   @override
-  String get forgottenCardsDays => 'Days to look back';
+  String get forgottenCardsDays => 'Ôn thẻ quên sau cùng';
 
   @override
-  String get previewNewCards => 'Preview new cards';
+  String get previewNewCards => 'Xem trước thẻ mới';
 
   @override
-  String get previewNewCardsDays => 'Days since added';
+  String get previewNewCardsDays => 'Xem trước thẻ mới thêm vào sau cùng';
 
   @override
-  String get increaseTodaysNewLimit => 'Increase today\'s new card limit';
+  String get increaseTodaysNewLimit => 'Tăng giới hạn thẻ mới cho hôm nay';
 
   @override
-  String get increaseTodaysReviewLimit => 'Increase today\'s review card limit';
+  String get increaseTodaysReviewLimit =>
+      'Tăng giới hạn thẻ ôn tập cho hôm nay';
 
   @override
-  String get availableNewCards => 'Available new cards';
+  String availableNewCards(String countString) {
+    return 'Thẻ mới có sẵn: $countString';
+  }
 
   @override
-  String get availableReviewCards => 'Available review cards';
+  String availableReviewCards(String countString) {
+    return 'Thẻ ôn tập có sắn: $countString';
+  }
 
   @override
-  String get inSubdecks => 'in subdecks';
+  String inSubdecks(int count) {
+    return '($count trong tập con)';
+  }
 
   @override
   String get ok => 'OK';
@@ -2516,23 +2615,23 @@ class AppLocalizationsVi extends AppLocalizations {
   String get deckPickerOk => 'OK';
 
   @override
-  String get customStudyNoCards =>
-      'No cards matched the criteria you provided.';
+  String get customStudyNoCards => 'Không có thẻ ứng với tiêu chí bạn đã đưa.';
 
   @override
   String get day => 'day';
 
   @override
-  String get days => 'days';
+  String get days => 'ngày';
 
   @override
-  String get fsrsSimulatorTitle => 'FSRS simulator';
+  String get fsrsSimulatorTitle => 'Mô phỏng FSRS (thí nghiệm)';
 
   @override
   String get fsrsSimulatorWorkloadTitle => 'Compare desired retention workload';
 
   @override
-  String get fsrsSimulatorOpen => 'Simulate retention';
+  String get fsrsSimulatorOpen =>
+      'Mô phỏng FSRS cho Thời gian nhớ Mong Muốn (thí nghiệm)';
 
   @override
   String get fsrsSimulatorCompare => 'Compare workload';
@@ -2544,43 +2643,43 @@ class AppLocalizationsVi extends AppLocalizations {
   String get fsrsSimulatorWorkloadMode => 'Workload comparison';
 
   @override
-  String get fsrsSimulatorDays => 'Simulation days';
+  String get fsrsSimulatorDays => 'Ngày để mô phỏng';
 
   @override
-  String get fsrsSimulatorExtraCards => 'Additional new cards';
+  String get fsrsSimulatorExtraCards => 'Thẻ mới để mô phỏng';
 
   @override
-  String get fsrsSimulatorDesiredRetention => 'Desired retention (%)';
+  String get fsrsSimulatorDesiredRetention => 'Thời gian lưu trữ mong muốn';
 
   @override
-  String get fsrsSimulatorAdvanced => 'Advanced settings';
+  String get fsrsSimulatorAdvanced => 'Cài đặt Nâng cao';
 
   @override
-  String get fsrsSimulatorMaxInterval => 'Maximum interval (days)';
+  String get fsrsSimulatorMaxInterval => 'Khoảng tối đa';
 
   @override
-  String get fsrsSimulatorIgnoreReviewLimit => 'New cards ignore review limit';
+  String get fsrsSimulatorIgnoreReviewLimit => 'Thẻ mới bỏ qua giới hạn ôn tập';
 
   @override
-  String get fsrsSimulatorSuspendLeeches => 'Suspend leeches';
+  String get fsrsSimulatorSuspendLeeches => 'Dừng thẻ bám';
 
   @override
-  String get fsrsSimulatorLeechThreshold => 'Leech threshold';
+  String get fsrsSimulatorLeechThreshold => 'Ngưỡng thành thẻ bám';
 
   @override
-  String get fsrsSimulatorSmooth => 'Smooth graph';
+  String get fsrsSimulatorSmooth => 'Đồ thị cong';
 
   @override
-  String get fsrsSimulatorEasyDays => 'Easy day percentages';
+  String get fsrsSimulatorEasyDays => 'Ngày dễ';
 
   @override
   String get fsrsSimulatorDay => 'Day';
 
   @override
-  String get fsrsSimulatorRun => 'Simulate';
+  String get fsrsSimulatorRun => 'Mô phỏng';
 
   @override
-  String get fsrsSimulatorClearLast => 'Clear last run';
+  String get fsrsSimulatorClearLast => 'Xóa Mô phỏng Trước';
 
   @override
   String get fsrsSimulatorRunning => 'Simulation in progress…';
@@ -2596,10 +2695,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get fsrsSimulatorReviews => 'Reviews and new cards';
 
   @override
-  String get fsrsSimulatorTime => 'Time cost';
+  String get fsrsSimulatorTime => '<MARKED AS NOT NEEDED>';
 
   @override
-  String get fsrsSimulatorMemorized => 'Accumulated knowledge';
+  String get fsrsSimulatorMemorized => 'Đã nhớ';
 
   @override
   String get fsrsSimulatorEfficiency => 'Efficiency';
@@ -2612,7 +2711,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get fsrsSimulatorResults => 'Simulation results';
 
   @override
-  String get fsrsSimulatorRetentionAxis => 'Retention';
+  String get fsrsSimulatorRetentionAxis => 'Đã nhớ';
 
   @override
   String get fsrsSimulatorBaseline => 'Reviewless retention baseline';
@@ -2635,22 +2734,22 @@ class AppLocalizationsVi extends AppLocalizations {
       'Workload comparisons simulate with a high review limit.';
 
   @override
-  String get fsrsSimulatorReviewOrder => 'Review order';
+  String get fsrsSimulatorReviewOrder => 'Xem lại thứ tự sắp xếp';
 
   @override
-  String get fsrsSimulatorOptimalRetention => 'Compute optimal retention';
+  String get fsrsSimulatorOptimalRetention => '<MARKED AS NOT NEEDED>';
 
   @override
-  String get fsrsSimulatorComputeOptimalRetention => 'Compute recommendation';
+  String get fsrsSimulatorComputeOptimalRetention => '<MARKED AS NOT NEEDED>';
 
   @override
   String fsrsSimulatorRetentionIterations(int count) {
-    return 'Iterations: $count';
+    return 'Lần lặp lại: $count...';
   }
 
   @override
   String fsrsSimulatorRecommendedRetention(String retention) {
-    return 'Recommended desired retention: $retention%';
+    return 'Độ nhớ tối thiểu khuyến nghị: $retention';
   }
 
   @override
@@ -2660,153 +2759,161 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get fsrsSimulatorRetentionBelowRecommendation =>
-      'The selected deck\'s current desired retention is below the recommendation.';
+      'Thời gian nhớ mong muốn của bạn chưa đạt mức tối ưu. Bạn nên tăng thời gian này.';
 
   @override
   String get fsrsSimulatorRetentionFailed =>
-      'Could not compute optimal retention.';
+      'Không thể xác định độ nhớ tối thiểu để khuyến nghị.';
 
   @override
-  String get fsrsReviewOrderDay => 'Due date';
+  String get fsrsReviewOrderDay => 'Theo ngày đến hạn, sau đó ngẫu nhiên';
 
   @override
-  String get fsrsReviewOrderDayThenDeck => 'Due date, then deck';
+  String get fsrsReviewOrderDayThenDeck =>
+      'Theo ngày đến hạn, sau đó theo bộ thẻ';
 
   @override
-  String get fsrsReviewOrderDeckThenDay => 'Deck, then due date';
+  String get fsrsReviewOrderDeckThenDay =>
+      'Theo bộ thẻ, sau đó theo ngày đến hạn';
 
   @override
-  String get fsrsReviewOrderIntervalsAscending => 'Interval, shortest first';
+  String get fsrsReviewOrderIntervalsAscending => 'Theo khoảng cách tăng dần';
 
   @override
-  String get fsrsReviewOrderIntervalsDescending => 'Interval, longest first';
+  String get fsrsReviewOrderIntervalsDescending => 'Theo khoảng cách giảm dần';
 
   @override
-  String get fsrsReviewOrderEaseAscending => 'Ease, lowest first';
+  String get fsrsReviewOrderEaseAscending => 'Bội số tăng dần';
 
   @override
-  String get fsrsReviewOrderEaseDescending => 'Ease, highest first';
+  String get fsrsReviewOrderEaseDescending => 'Bội số giảm dần';
 
   @override
   String get fsrsReviewOrderRetrievabilityAscending =>
-      'Retrievability, lowest first';
+      'Khả năng truy xuất đi lên';
 
   @override
   String get fsrsReviewOrderRetrievabilityDescending =>
-      'Retrievability, highest first';
+      'Khả năng truy xuất đi xuống';
 
   @override
-  String get fsrsReviewOrderRandom => 'Random';
+  String get fsrsReviewOrderRandom => 'Ngẫu nhiên';
 
   @override
-  String get deckOptionsDisplayOrderTitle => 'Display order';
+  String get deckOptionsDisplayOrderTitle => 'Thứ tự hiển thị';
 
   @override
-  String get deckOptionsNewGatherPriority => 'New card gather order';
+  String get deckOptionsNewGatherPriority => 'Ưu tiên nhóm thẻ mới';
 
   @override
-  String get deckOptionsGatherDeck => 'Deck';
+  String get deckOptionsGatherDeck => 'Bộ thẻ';
 
   @override
-  String get deckOptionsGatherDeckThenRandomNotes => 'Deck, then random notes';
+  String get deckOptionsGatherDeckThenRandomNotes =>
+      'Bộ thẻ, sau đó phiếu ngẫu nhiên';
 
   @override
-  String get deckOptionsGatherLowestPosition => 'Ascending position';
+  String get deckOptionsGatherLowestPosition => 'Vị trí tăng dần';
 
   @override
-  String get deckOptionsGatherHighestPosition => 'Descending position';
+  String get deckOptionsGatherHighestPosition => 'Vị trí giảm dần';
 
   @override
-  String get deckOptionsGatherRandomNotes => 'Random notes';
+  String get deckOptionsGatherRandomNotes => 'Phiếu ngẫu nhiên';
 
   @override
-  String get deckOptionsGatherRandomCards => 'Random cards';
+  String get deckOptionsGatherRandomCards => 'Thẻ ngẫu nhiên';
 
   @override
-  String get deckOptionsNewCardSortOrder => 'New card sort order';
+  String get deckOptionsNewCardSortOrder => 'Thứ tự sắp xếp thẻ mới';
 
   @override
   String get deckOptionsSortTemplateThenGather =>
-      'Card type, then order gathered';
+      'Theo mẫu thẻ, rồi đến thứ tự tập hợp thẻ';
 
   @override
-  String get deckOptionsSortGather => 'Order gathered';
+  String get deckOptionsSortGather => 'Theo thứ tự tập hợp thẻ';
 
   @override
-  String get deckOptionsSortTemplateThenRandom => 'Card type, then random';
+  String get deckOptionsSortTemplateThenRandom =>
+      'Loại thẻ, sau đó là ngẫu nhiên';
 
   @override
   String get deckOptionsSortRandomNoteThenTemplate =>
-      'Random note, then card type';
+      'Phiếu ngẫu nhiên, sau đó theo loại thẻ';
 
   @override
-  String get deckOptionsSortRandom => 'Random';
+  String get deckOptionsSortRandom => 'Ngẫu nhiên';
 
   @override
-  String get deckOptionsNewReviewMix => 'New/review order';
+  String get deckOptionsNewReviewMix => 'Ưu tiên thẻ mới/ôn tập';
 
   @override
-  String get deckOptionsInterdayLearningMix => 'Interday learning/review order';
+  String get deckOptionsInterdayLearningMix => 'Ưu tiên học/ôn tập trong ngày';
 
   @override
-  String get deckOptionsMixWithReviews => 'Mix with reviews';
+  String get deckOptionsMixWithReviews => 'Trộn các thẻ ôn tập';
 
   @override
-  String get deckOptionsMixAfterReviews => 'Show after reviews';
+  String get deckOptionsMixAfterReviews => 'Xem sau các thẻ ôn tập';
 
   @override
-  String get deckOptionsMixBeforeReviews => 'Show before reviews';
+  String get deckOptionsMixBeforeReviews => 'Xem trước các thẻ ôn tập';
 
   @override
-  String get deckOptionsReviewOrder => 'Review sort order';
+  String get deckOptionsReviewOrder => 'Xem lại thứ tự sắp xếp';
 
   @override
-  String get deckOptionsReviewDueDateThenRandom => 'Due date, then random';
+  String get deckOptionsReviewDueDateThenRandom =>
+      'Theo ngày đến hạn, sau đó ngẫu nhiên';
 
   @override
-  String get deckOptionsReviewDueDateThenDeck => 'Due date, then deck';
+  String get deckOptionsReviewDueDateThenDeck =>
+      'Theo ngày đến hạn, sau đó theo bộ thẻ';
 
   @override
-  String get deckOptionsReviewDeckThenDueDate => 'Deck, then due date';
+  String get deckOptionsReviewDeckThenDueDate =>
+      'Theo bộ thẻ, sau đó theo ngày đến hạn';
 
   @override
-  String get deckOptionsReviewIntervalsAscending => 'Ascending intervals';
+  String get deckOptionsReviewIntervalsAscending => 'Theo khoảng cách tăng dần';
 
   @override
-  String get deckOptionsReviewIntervalsDescending => 'Descending intervals';
+  String get deckOptionsReviewIntervalsDescending =>
+      'Theo khoảng cách giảm dần';
 
   @override
-  String get deckOptionsReviewEaseAscending => 'Ascending ease';
+  String get deckOptionsReviewEaseAscending => 'Bội số tăng dần';
 
   @override
-  String get deckOptionsReviewEaseDescending => 'Descending ease';
+  String get deckOptionsReviewEaseDescending => 'Bội số giảm dần';
 
   @override
-  String get deckOptionsReviewDifficultyEasyFirst => 'Easy cards first';
+  String get deckOptionsReviewDifficultyEasyFirst => 'Thẻ dễ trước';
 
   @override
-  String get deckOptionsReviewDifficultyDifficultFirst =>
-      'Difficult cards first';
+  String get deckOptionsReviewDifficultyDifficultFirst => 'Thẻ khó trước';
 
   @override
   String get deckOptionsReviewRetrievabilityAscending =>
-      'Ascending retrievability';
+      'Khả năng truy xuất đi lên';
 
   @override
   String get deckOptionsReviewRetrievabilityDescending =>
-      'Descending retrievability';
+      'Khả năng truy xuất đi xuống';
 
   @override
-  String get deckOptionsReviewRelativeOverdueness => 'Relative overdueness';
+  String get deckOptionsReviewRelativeOverdueness =>
+      'Tình trạng đến hạn liên quan';
 
   @override
-  String get deckOptionsReviewRandom => 'Random';
+  String get deckOptionsReviewRandom => 'Ngẫu nhiên';
 
   @override
-  String get deckOptionsReviewAdded => 'Order added';
+  String get deckOptionsReviewAdded => 'Thứ tự thêm vào';
 
   @override
-  String get deckOptionsReviewReverseAdded => 'Latest added first';
+  String get deckOptionsReviewReverseAdded => 'Thẻ thêm mới nhất trước';
 
   @override
   String deckOptionsUnknownDisplayOrder(int value) {
@@ -2814,27 +2921,27 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get deckOptionsAdvancedTitle => 'Advanced';
+  String get deckOptionsAdvancedTitle => 'Tuỳ chọn nâng cao';
 
   @override
-  String get deckOptionsAdvancedRevert => 'Restore default advanced setting';
+  String get deckOptionsAdvancedRevert => 'Khôi phục cài đặt gốc.';
 
   @override
-  String get deckOptionsCustomScheduling => 'Custom scheduling';
+  String get deckOptionsCustomScheduling => 'Tùy chỉnh lên lịch';
 
   @override
   String get deckOptionsCustomSchedulingTooltip =>
-      'Affects the entire collection. Use at your own risk!';
+      'Ảnh hưởng đến toàn bộ bộ sưu tập. Sử dụng bạn sẽ có nguy cơ gặp rủi ro!';
 
   @override
-  String get deckOptionsMaximumInterval => 'Maximum interval';
+  String get deckOptionsMaximumInterval => 'Khoảng tối đa';
 
   @override
-  String get deckOptionsHistoricalRetention => 'Historical retention';
+  String get deckOptionsHistoricalRetention => 'Lịch sử Thời gian lưu trữ';
 
   @override
   String get deckOptionsHistoricalRetentionDescription =>
-      'When some of your review history is missing, FSRS needs to fill in the gaps. By default, it will assume that when you did those old reviews, you remembered 90% of the material. If your old retention was appreciably higher or lower than 90%, adjusting this option will allow FSRS to better approximate the missing reviews.\n\nYour review history may be incomplete for two reasons:\n1. Because you\'re using the \'ignore cards reviewed before\' option.\n2. Because you previously deleted review logs to free up space, or imported material from a different SRS program.';
+      'Khi lịch sử ôn tập của bạn bị thiếu, FSRS cần điền vào các khoảng trống. Theo mặc định,\nhệ thống sẽ giả định rằng khi bạn ôn tập trước đó, bạn đã nhớ 90% nội dung. Nếu tỷ lệ nhớ cũ\ncủa bạn cao hơn hoặc thấp hơn 90% một cách đáng kể, việc điều chỉnh tùy chọn này sẽ cho phép\nFSRS ước tính tốt hơn các buổi ôn tập bị thiếu.\n\nLịch sử ôn tập của bạn có thể không đầy đủ vì hai lý do:\n1. Vì bạn đang sử dụng tùy chọn \'bỏ qua các thẻ đã được ôn trước đó\'.\n2. Vì trước đó bạn đã xóa nhật ký ôn tập để giải phóng dung lượng hoặc đã nhập tài liệu từ một chương trình SRS khác.\n\nTrường hợp thứ hai khá hiếm, vì vậy trừ khi bạn đang sử dụng tùy chọn đầu tiên, bạn có thể không cần điều chỉnh tùy chọn này.';
 
   @override
   String get deckOptionsHistoricalRetentionInvalid =>
@@ -2842,46 +2949,46 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get deckOptionsMaximumIntervalDescription =>
-      'The maximum number of days a review card will wait. When reviews have reached the limit, `Hard`, `Good` and `Easy` will all give the same delay. The shorter you set this, the greater your workload will be.';
+      'Số ngày tối đa mà một thẻ ôn tập sẽ đợi. Khi các thẻ ôn tập\nđạt đến giới hạn, `Khó`, `Tốt` và `Dễ` đều sẽ có cùng độ trễ .\nBạn đặt càng ngắn, khối lượng công việc của bạn sẽ càng lớn.';
 
   @override
   String get deckOptionsMaximumIntervalTooShort =>
-      'A maximum interval less than 6 months is not recommended.';
+      'Không nên cài đặt thời gian tối đa dưới 6 tháng.';
 
   @override
-  String get deckOptionsStartingEase => 'Starting ease';
+  String get deckOptionsStartingEase => 'Độ dễ ban đầu';
 
   @override
   String get deckOptionsStartingEaseDescription =>
-      'The ease multiplier new cards start with. By default, the `Good` button on a newly-learned card will delay the next review by 2.5x the previous delay.';
+      'Thẻ mới bắt đầu với bội số dễ. Theo mặc định, nút `Tốt` trên một\nthẻ mới đã học sẽ hoãn lần ôn tập tiếp theo gấp 2,5 lần độ trễ trước đó.';
 
   @override
-  String get deckOptionsEasyBonus => 'Easy bonus';
+  String get deckOptionsEasyBonus => 'Phần chênh mức Dễ';
 
   @override
   String get deckOptionsEasyBonusDescription =>
-      'An extra multiplier that is applied to a review card\'s interval when you rate it `Easy`.';
+      'Một bội số bổ sung được áp dụng cho khoảng thời gian của thẻ ôn tập khi bạn xếp\nchúng vào `Dễ`.';
 
   @override
-  String get deckOptionsIntervalModifier => 'Interval modifier';
+  String get deckOptionsIntervalModifier => 'Hệ số khoảng cách';
 
   @override
   String get deckOptionsIntervalModifierDescription =>
-      'This multiplier is applied to all reviews, and minor adjustments can be used to make Anki more conservative or aggressive in its scheduling. Please see the manual before changing this option.';
+      'Bội số này được áp dụng cho tất cả các thẻ ôn tập và các điều chỉnh thứ cấp có thể được sử dụng\nđể làm cho Anki thận trọng hơn hoặc tích cực hơn trong việc tự lập lịch trình. Vui lòng xem\nhướng dẫn sử dụng trước khi thay đổi tùy chọn này.';
 
   @override
-  String get deckOptionsHardInterval => 'Hard interval';
+  String get deckOptionsHardInterval => 'Khoảng cách mức Khó';
 
   @override
   String get deckOptionsHardIntervalDescription =>
-      'The multiplier applied to a review interval when answering `Hard`.';
+      'Cấp số được áp dụng cho một khoảng thời gian ôn tập khi trả lời `Khó`.';
 
   @override
-  String get deckOptionsNewInterval => 'New interval';
+  String get deckOptionsNewInterval => 'Khoảng mới';
 
   @override
   String get deckOptionsNewIntervalDescription =>
-      'The multiplier applied to a review interval when answering `Again`.';
+      'Cấp số được áp dụng cho một khoảng thời gian ôn tập khi trả lời `Lại`.';
 
   @override
   String get noteEditorSave => 'Lưu';
@@ -2905,16 +3012,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get cardInfoNotFound => 'Card not found';
 
   @override
-  String get cardInfoCardSection => 'Card';
+  String get cardInfoCardSection => 'Thẻ';
 
   @override
-  String get cardInfoCardId => 'Card ID';
+  String get cardInfoCardId => 'Số Thẻ';
 
   @override
-  String get cardInfoNoteId => 'Note ID';
+  String get cardInfoNoteId => 'Mã số Phiếu';
 
   @override
-  String get cardInfoDeck => 'Deck';
+  String get cardInfoDeck => 'Bộ thẻ';
 
   @override
   String get cardInfoTemplate => 'Template index';
@@ -2929,13 +3036,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get cardInfoDue => 'Due value';
 
   @override
-  String get cardInfoInterval => 'Interval value';
+  String get cardInfoInterval => 'Khoảng cách';
 
   @override
   String get cardInfoReviews => 'Reviews';
 
   @override
-  String get cardInfoLapses => 'Lapses';
+  String get cardInfoLapses => 'Hỏng';
 
   @override
   String get cardInfoNoteSection => 'Note fields';
@@ -2946,7 +3053,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get cardInfoTags => 'Tags';
+  String get cardInfoTags => 'Thẻ';
 
   @override
   String get cardInfoReviewHistory => 'Review history';
@@ -2994,7 +3101,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get cardInfoNoReviewHistory => 'No review history';
 
   @override
-  String get cardInfoRating => 'Rating';
+  String get cardInfoRating => 'Đánh giá';
 
   @override
   String get reviewReminderIosUnavailable =>

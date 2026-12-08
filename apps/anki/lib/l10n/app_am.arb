@@ -12,5 +12,21 @@
   "reviewerTimeboxTitle": "Timebox reached",
   "reviewerTimeboxContinue": "Continue",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} card studied in {duration}} other{{reps} cards studied in {duration}}}",
-  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}"
+  "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}",
+  "cardTemplateFrontTab": "ጥያቄ",
+  "cardTemplateBackTab": "መልስ",
+  "study": "ጥናት ይጀምሩ",
+  "deckAutoAdvanceShowAnswer": "መልሱን አሳይ",
+  "browserHistoryClear": "የፍለጋ ታሪክን አፅዳ",
+  "browserColumnQuestion": "ጥያቄ",
+  "browserColumnAnswer": "መልስ",
+  "browserPreviewShowAnswer": "መልሱን አሳይ",
+  "browserUndoBulkAction": "ወደኋላ መልስ",
+  "browserRedoBulkAction": "ድጋሚ",
+  "undoDeckDeletion": "ወደኋላ መልስ",
+  "redoDeckDeletion": "ድጋሚ",
+  "undoDeckUnbury": "ወደኋላ መልስ",
+  "redoDeckUnbury": "ድጋሚ",
+  "collectionBack": "ጀርባ",
+  "preferencesControls": "መቆጣጠሪያዎች"
 }

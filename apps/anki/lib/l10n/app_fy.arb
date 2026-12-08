@@ -16,5 +16,15 @@
   "reviewerTimeboxBody": "{reps, plural, one{{reps} card studied in {duration}} other{{reps} cards studied in {duration}}}",
   "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}",
   "noteEditorAddTitle": "Memo tafoegje",
-  "noteEditorCancel": "Annulearje"
+  "noteEditorCancel": "Annulearje",
+  "cancel": "Annulearje",
+  "study": "Stúdzje",
+  "deckAutoAdvanceShowAnswer": "Toan antwurd",
+  "browserPreviewShowAnswer": "Toan antwurd",
+  "browserPreview": "Foarbyld",
+  "browserUndoBulkAction": "Ûngedien meitsjen",
+  "undoDeckDeletion": "Ûngedien meitsjen",
+  "undoDeckUnbury": "Ûngedien meitsjen",
+  "preferencesLanguage": "Taal",
+  "preferencesLanguageSystem": "Systeemtaal"
 }

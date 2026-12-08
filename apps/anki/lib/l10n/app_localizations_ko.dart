@@ -23,7 +23,7 @@ class AppLocalizationsKo extends AppLocalizations {
       'Set up storage to create your first profile and begin using Anki.';
 
   @override
-  String get setupAnki => 'Set up Anki';
+  String get setupAnki => '시작하기';
 
   @override
   String get tryAgain => 'Try again';
@@ -32,10 +32,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get storageSetupFailed => 'Storage setup failed';
 
   @override
-  String get collectionOpenFailed => 'Collection could not be opened';
+  String get collectionOpenFailed => '컬렉션 열리지 않음';
 
   @override
-  String get collectionDefaultDeck => 'Default';
+  String get collectionDefaultDeck => '기본';
 
   @override
   String get collectionBasic => 'Basic';
@@ -57,7 +57,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get collectionFront => 'Front';
 
   @override
-  String get collectionBack => 'Back';
+  String get collectionBack => '뒷면';
 
   @override
   String get collectionAddReverse => 'Add Reverse';
@@ -72,10 +72,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get collectionComments => 'Comments';
 
   @override
-  String get collectionCardOne => 'Card 1';
+  String get collectionCardOne => '카드 1';
 
   @override
-  String get collectionCardTwo => 'Card 2';
+  String get collectionCardTwo => '카드 2';
 
   @override
   String get collectionImageOcclusion => 'Image Occlusion';
@@ -84,10 +84,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get collectionOcclusions => 'Occlusions';
 
   @override
-  String get collectionImage => 'Image';
+  String get collectionImage => '이미지';
 
   @override
-  String get collectionHeader => 'Header';
+  String get collectionHeader => '머릿글';
 
   @override
   String get collectionToggleMasks => 'Toggle Masks';
@@ -105,7 +105,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get homeTitle => 'Anki';
 
   @override
-  String get preferencesTitle => 'Preferences';
+  String get preferencesTitle => '환경 설정';
 
   @override
   String get preferencesLoading => 'Loading preferences';
@@ -121,51 +121,49 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get preferencesGeneral => 'General';
+  String get preferencesGeneral => '일반';
 
   @override
-  String get preferencesTheme => 'Theme';
+  String get preferencesTheme => '테마';
 
   @override
   String get preferencesThemeSystem => 'System default';
 
   @override
-  String get preferencesThemeLight => 'Light';
+  String get preferencesThemeLight => '라이트';
 
   @override
-  String get preferencesThemeDark => 'Dark';
+  String get preferencesThemeDark => '다크';
 
   @override
-  String get preferencesLanguage => 'Language';
+  String get preferencesLanguage => '언어';
 
   @override
-  String get preferencesLanguageSystem => 'System language';
+  String get preferencesLanguageSystem => '시스템 언어설정';
 
   @override
-  String get preferencesAccessibility => 'Accessibility';
+  String get preferencesAccessibility => '접근성';
 
   @override
-  String get preferencesBrowser => 'Card Browser';
+  String get preferencesBrowser => '카드 탐색기';
 
   @override
-  String get preferencesBrowserFontSize => 'Browser font size';
+  String get preferencesBrowserFontSize => '카드 탐색기 글꼴 크기 조정';
 
   @override
-  String get preferencesShowBrowserMediaFilenames =>
-      'Display media filenames in Browser fields';
+  String get preferencesShowBrowserMediaFilenames => '카드 탐색기에서 파일명 보기';
 
   @override
-  String get preferencesControls => 'Controls';
+  String get preferencesControls => '컨트롤';
 
   @override
-  String get preferencesGestures => 'Enable gestures';
+  String get preferencesGestures => '제스처 사용하기';
 
   @override
-  String get preferencesGesturesSummary =>
-      'Use configured touch gestures to operate the Reviewer.';
+  String get preferencesGesturesSummary => '응답 및 카드 편집 등의 작업에 제스쳐 할당';
 
   @override
-  String get preferencesReviewer => 'Study screen';
+  String get preferencesReviewer => '학습 화면';
 
   @override
   String get preferencesShowAudioPlayButtons => 'Show audio replay control';
@@ -175,41 +173,40 @@ class AppLocalizationsKo extends AppLocalizations {
       'Show the replay control when the current card side has audio.';
 
   @override
-  String get preferencesShowAnswerButtons => 'Show answer buttons';
+  String get preferencesShowAnswerButtons => '답변 버튼 표시';
 
   @override
-  String get preferencesHideHardAndEasy => 'Hide Hard and Easy buttons';
+  String get preferencesHideHardAndEasy => '\'어려움\', \'쉬움\' 버튼 숨기기';
 
   @override
-  String get preferencesCenterVertically => 'Center card content vertically';
+  String get preferencesCenterVertically => '가운데 정렬';
 
   @override
-  String get preferencesAnswerButtonPosition => 'Answer button position';
+  String get preferencesAnswerButtonPosition => '답변 버튼 위치';
 
   @override
-  String get preferencesPositionTop => 'Top';
+  String get preferencesPositionTop => '상단';
 
   @override
-  String get preferencesPositionBottom => 'Bottom';
+  String get preferencesPositionBottom => '하단';
 
   @override
-  String get preferencesPositionHidden => 'Hidden';
+  String get preferencesPositionHidden => '없음';
 
   @override
   String get preferencesShowTopbar => 'Show Reviewer toolbar';
 
   @override
-  String get preferencesCornerGestures => 'Nine-point touch gestures';
+  String get preferencesCornerGestures => '9점 터치';
 
   @override
-  String get preferencesCornerGesturesSummary =>
-      'Enable tap gestures in the corners and center of the card.';
+  String get preferencesCornerGesturesSummary => '화면 모서리의 터치 제스쳐 허용';
 
   @override
-  String get preferencesSwipeSensitivity => 'Swipe sensitivity';
+  String get preferencesSwipeSensitivity => '밀기 동작 민감도';
 
   @override
-  String get preferencesDoubleTapTimeout => 'Double tap time interval';
+  String get preferencesDoubleTapTimeout => '더블 탭 인식 간격';
 
   @override
   String activeProfile(String name) {
@@ -217,16 +214,16 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get profiles => 'Profiles';
+  String get profiles => '프로필';
 
   @override
   String get switchProfileTitle => 'Switch profile';
 
   @override
-  String get addProfile => 'Add profile';
+  String get addProfile => '프로필 추가';
 
   @override
-  String get profileName => 'Profile name';
+  String get profileName => '프로필 이름';
 
   @override
   String get profileNameEmptyError => 'Profile name can’t be empty';
@@ -237,50 +234,66 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get add => 'Add';
+  String get add => '추가';
 
   @override
   String get deckPickerAdd => '추가';
 
   @override
-  String get save => 'Save';
+  String get save => '저장';
 
   @override
   String get cardTemplateEditorTitle => '카드 유형';
 
   @override
-  String get cardTemplate => 'Template';
+  String get cardTemplate => '템플릿';
 
   @override
-  String get cardTemplateFrontTab => 'Question';
+  String get cardTemplateFrontTab => '문제';
 
   @override
-  String get cardTemplateBackTab => 'Answer';
+  String get cardTemplateBackTab => '정답';
 
   @override
-  String get cardTemplateStylingTab => 'Styling';
+  String get cardTemplateStylingTab => '스타일';
 
   @override
-  String get cardTemplateQuestion => 'Question template';
+  String get cardTemplateMoveUp => 'Move up';
 
   @override
-  String get cardTemplateAnswer => 'Answer template';
+  String get cardTemplateMoveDown => 'Move down';
 
   @override
-  String get cardTemplateCss => 'Template CSS';
+  String get cardTemplateInsertField => '필드 삽입하기';
 
   @override
-  String get cardTemplateSaved => 'Card templates saved.';
+  String get cardTemplateRestoreStock => 'Restore stock templates';
 
   @override
-  String get cardTemplateDiscardTitle => 'Discard unsaved changes?';
+  String get cardTemplateRestoreStockConfirm =>
+      'Restore the original stock templates?';
+
+  @override
+  String get cardTemplateQuestion => '앞면 서식';
+
+  @override
+  String get cardTemplateAnswer => '뒷면 서식';
+
+  @override
+  String get cardTemplateCss => '스타일';
+
+  @override
+  String get cardTemplateSaved => '변경 사항이 저장됨.';
+
+  @override
+  String get cardTemplateDiscardTitle => '변경 사항을 취소하시겠습니까?';
 
   @override
   String get cardTemplateDiscardBody =>
       'Your card template edits have not been saved.';
 
   @override
-  String get discardChanges => 'Discard changes';
+  String get discardChanges => '버리기';
 
   @override
   String get editCardTemplates => '카드 편집';
@@ -294,13 +307,13 @@ class AppLocalizationsKo extends AppLocalizations {
       'The selected note type changed while you had unsaved edits. Your current draft is kept; close the editor to switch.';
 
   @override
-  String get cancel => 'Cancel';
+  String get cancel => '취소';
 
   @override
   String get deckPickerCancel => '취소';
 
   @override
-  String get rename => 'Rename';
+  String get rename => '이름 바꾸기';
 
   @override
   String editProfile(String name) {
@@ -366,13 +379,16 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get close => 'Close';
+  String get close => '닫기';
 
   @override
-  String get deckPickerTitle => 'Decks';
+  String get deckPickerTitle => '덱';
 
   @override
-  String get openDecks => 'Open decks';
+  String get deckPickerSyncAccount => '계정 동기화';
+
+  @override
+  String get openDecks => '덱';
 
   @override
   String get searchDecks => '덱 검색하기';
@@ -381,7 +397,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get clearSearch => 'Clear search';
 
   @override
-  String get closeSearch => 'Close search';
+  String get closeSearch => '닫기';
 
   @override
   String get refreshDecks => 'Refresh decks';
@@ -408,10 +424,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get reminderTimePickerHelp => 'Choose reminder time';
 
   @override
-  String get addReminder => 'Add reminder';
+  String get addReminder => '리마인더 추가';
 
   @override
-  String get editReminder => 'Edit reminder';
+  String get editReminder => '복습 리마인더 편집';
 
   @override
   String get minimumDueCards => 'Minimum due cards';
@@ -438,10 +454,10 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get addDeckReminder => 'Add deck reminder';
+  String get addDeckReminder => '리마인더 추가';
 
   @override
-  String get addAllDecksReminder => 'Add all-decks reminder';
+  String get addAllDecksReminder => '리마인더 추가';
 
   @override
   String get reminderSavedScheduled => 'Reminder saved and scheduled.';
@@ -560,25 +576,25 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get checkDatabase => 'Check Database';
+  String get checkDatabase => '데이터베이스 확인';
 
   @override
-  String get databaseCheckProgressTitle => 'Checking database';
+  String get databaseCheckProgressTitle => '데이터베이스 확인';
 
   @override
-  String get databaseCheckStageIntegrity => 'Checking database integrity';
+  String get databaseCheckStageIntegrity => '컬렉션 확인 중...';
 
   @override
   String get databaseCheckStageOptimize => 'Optimizing database';
 
   @override
-  String get databaseCheckStageCards => 'Checking cards';
+  String get databaseCheckStageCards => '카드 확인 중...';
 
   @override
-  String get databaseCheckStageNotes => 'Checking notes';
+  String get databaseCheckStageNotes => '노트 확인 중...';
 
   @override
-  String get databaseCheckStageHistory => 'Checking review history';
+  String get databaseCheckStageHistory => '기록 확인 중...';
 
   @override
   String databaseCheckNotesProgress(Object current, Object total) {
@@ -586,10 +602,10 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get databaseCheckRebuilt => 'Database rebuilt';
+  String get databaseCheckRebuilt => '데이터베이스를 재구성하고 최적화했습니다.';
 
   @override
-  String get databaseCheckCorrupt => 'The collection database is corrupt.';
+  String get databaseCheckCorrupt => '컬렉션 파일이 손상되었습니다. 자동으로 백업된 파일에서 복구하세요.';
 
   @override
   String databaseCheckFailed(Object error) {
@@ -607,28 +623,40 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String databaseCheckCardPropertiesFixed(Object count) {
-    return 'Repaired $count card property value(s)';
+  String databaseCheckCardPropertiesFixed(int count) {
+    return '잘못된 설정을 가진 카드 $count개를 수정했습니다.';
   }
 
   @override
-  String databaseCheckLastReviewTimeFixed(Object count) {
-    return 'Restored last review time on $count card(s)';
+  String databaseCheckLastReviewTimeFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Added last review time to $count cards.',
+      one: 'Added last review time to $count card.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckOrphanCardsRemoved(Object count) {
-    return 'Removed $count card(s) with missing notes';
+  String databaseCheckOrphanCardsRemoved(int count) {
+    return '노트가 사라진 $count카드를 삭제했습니다.';
   }
 
   @override
-  String databaseCheckDecksRecovered(Object count) {
-    return 'Recovered $count missing deck(s)';
+  String databaseCheckDecksRecovered(int count) {
+    return '누락된 덱 $count개를 고쳤습니다.';
   }
 
   @override
   String databaseCheckNoteFieldCountsFixed(int count) {
-    return 'Repaired field counts on $count note(s)';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '필드가 잘못된 노트 $count개를 삭제했습니다.',
+      one: '필드가 잘못된 노트 $count개를 삭제했습니다.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -638,32 +666,53 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String databaseCheckFutureNoteModificationTimesFixed(int count) {
-    return 'Corrected future modification times on $count note(s)';
+    return 'Corrected future modification times for $count notes';
   }
 
   @override
-  String databaseCheckDuplicateCardsRemoved(Object count) {
-    return 'Removed $count duplicate card(s)';
+  String databaseCheckDuplicateCardsRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '템플릿이 중복된 카드 $count개를 삭제했습니다.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckCardsWithoutTemplateRemoved(Object count) {
-    return 'Removed $count card(s) without templates';
+  String databaseCheckCardsWithoutTemplateRemoved(int count) {
+    return '서식이 사라진 $count카드를 삭제했습니다.';
   }
 
   @override
-  String databaseCheckRevlogFixed(Object count) {
-    return 'Repaired $count review log row(s)';
+  String databaseCheckRevlogFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '잘못된 설정을 가진 복습 기록 $count개를 고쳤습니다.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckInvalidUtf8Fixed(Object count) {
-    return 'Replaced invalid UTF-8 in $count note(s)';
+  String databaseCheckInvalidUtf8Fixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '잘못된 utf-8 문자를 쓴 노트 $count개를 고쳤습니다.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckInvalidIdsFixed(Object count) {
-    return 'Repaired $count invalid ID(s)';
+  String databaseCheckInvalidIdsFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Repaired $count objects with future timestamps.',
+      one: 'Repaired one object with a future timestamp.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -677,7 +726,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get statistics => 'Statistics';
 
   @override
-  String get statisticsDecks => 'Decks';
+  String get statisticsDecks => '덱';
 
   @override
   String get decksUnavailable =>
@@ -685,7 +734,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get browserDatabaseCheckRequired =>
-      'Please use the Check Database action, then try again.';
+      '데이터베이스 확인 동작을 한 뒤에 다시 시도하시기 바랍니다.';
 
   @override
   String get deckLoadFailed => 'Decks could not be loaded';
@@ -697,7 +746,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get noDeckMatches => 'No decks match this search';
 
   @override
-  String get study => 'Study';
+  String get study => '학습';
 
   @override
   String studyDeck(String name) {
@@ -715,13 +764,13 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get newCards => 'New';
+  String get newCards => '신규';
 
   @override
-  String get learningCards => 'Learning';
+  String get learningCards => '학습 카드';
 
   @override
-  String get reviewCards => 'Due';
+  String get reviewCards => '예정';
 
   @override
   String deckActions(String name) {
@@ -729,25 +778,25 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get addSharedDeck => 'Add shared deck';
+  String get addSharedDeck => '공유된 덱 받기';
 
   @override
-  String get createDeck => 'Create deck';
+  String get createDeck => '덱 만들기';
 
   @override
   String get createFilteredDeck => '필터링된 덱 만들기';
 
   @override
-  String get create => 'Create';
+  String get create => '만들기';
 
   @override
   String get deckName => 'Deck name';
 
   @override
-  String get newDeckName => 'New name';
+  String get newDeckName => '새 이름:';
 
   @override
-  String get deckNameExists => 'A deck with this name already exists';
+  String get deckNameExists => '이름이 이미 존재합니다';
 
   @override
   String get deckActionFailed => 'Deck action could not be completed';
@@ -756,75 +805,73 @@ class AppLocalizationsKo extends AppLocalizations {
   String get filteredDeckOptions => 'Filtered deck options';
 
   @override
-  String get filteredDeckOrderOldestReviewedFirst => 'Oldest reviewed first';
+  String get filteredDeckOrderOldestReviewedFirst => '공부한 지 오래된 것부터';
 
   @override
-  String get filteredDeckOrderRandom => 'Random';
+  String get filteredDeckOrderRandom => '랜덤';
 
   @override
-  String get filteredDeckOrderIntervalsAscending => 'Intervals ascending';
+  String get filteredDeckOrderIntervalsAscending => '복습간격이 짧은 것부터';
 
   @override
-  String get filteredDeckOrderIntervalsDescending => 'Intervals descending';
+  String get filteredDeckOrderIntervalsDescending => '복습간격이 긴 것부터';
 
   @override
-  String get filteredDeckOrderLapses => 'Lapses';
+  String get filteredDeckOrderLapses => '많이 틀린 순서대로';
 
   @override
-  String get filteredDeckOrderAdded => 'Added';
+  String get filteredDeckOrderAdded => '추가한 순서대로';
 
   @override
-  String get filteredDeckOrderDue => 'Due';
+  String get filteredDeckOrderDue => '예정';
 
   @override
-  String get filteredDeckOrderReverseAdded => 'Reverse added';
+  String get filteredDeckOrderReverseAdded => '추가일자 내림차순';
 
   @override
-  String get filteredDeckOrderRetrievabilityAscending =>
-      'Retrievability ascending';
+  String get filteredDeckOrderRetrievabilityAscending => '오름차순 검색 가능성';
 
   @override
-  String get filteredDeckOrderRetrievabilityDescending =>
-      'Retrievability descending';
+  String get filteredDeckOrderRetrievabilityDescending => '내림차순 검색 가능성';
 
   @override
-  String get filteredDeckOrderRelativeOverdueness => 'Relative overdueness';
+  String get filteredDeckOrderRelativeOverdueness => '늦은 정도의 상대값';
 
   @override
-  String get filter => 'Filter';
+  String get filter => '필터';
 
   @override
-  String get search => 'Search';
+  String get search => '찾기';
 
   @override
-  String get limitTo => 'Limit to';
+  String get limitTo => '개수 제한';
 
   @override
-  String get cardsSelectedBy => 'Cards selected by';
+  String get cardsSelectedBy => '카드, 선택 기준';
 
   @override
-  String get orderAdded => 'Order added';
+  String get orderAdded => '추가한 순서대로';
 
   @override
-  String get orderDue => 'Order due';
+  String get orderDue => '만기 순서대로';
 
   @override
-  String get orderRandom => 'Random order';
+  String get orderRandom => '랜덤';
 
   @override
-  String get enableSecondFilter => 'Enable second filter';
+  String get enableSecondFilter => '두번째 필터 활성화';
 
   @override
-  String get secondSearch => 'Second search';
+  String get secondSearch => '필터 2';
 
   @override
-  String get secondLimit => 'Second limit';
+  String get secondLimit => '개수 제한';
 
   @override
-  String get options => 'Options';
+  String get options => '설정';
 
   @override
-  String get rescheduleCards => 'Reschedule cards based on answers';
+  String get rescheduleCards => '덱에서의 답변을 기준으로 카드 일정 조정하기';
 
   @override
   String get delayAgain => 'Delay for again (seconds)';
@@ -839,69 +886,68 @@ class AppLocalizationsKo extends AppLocalizations {
   String get createEvenIfEmpty => 'Create this deck even if empty';
 
   @override
-  String get build => 'Build';
+  String get build => '모으기';
 
   @override
   String get filteredDeckBuildFailed => 'Filtered deck could not be built';
 
   @override
-  String get addCard => 'Add card';
+  String get addCard => '노트 추가';
 
   @override
-  String get browseCards => 'Browse cards';
+  String get browseCards => '카드 찾아보기';
 
   @override
-  String get rebuildFilteredDeck => 'Rebuild filtered deck';
+  String get rebuildFilteredDeck => '다시 모으기';
 
   @override
   String get emptyFilteredDeck => 'Empty filtered deck';
 
   @override
-  String get renameDeck => 'Rename deck';
+  String get renameDeck => '덱 이름 변경';
 
   @override
   String get createSubdeck => '하위 덱 만들기';
 
   @override
-  String get deckOptions => 'Deck options';
+  String get deckOptions => '덱 옵션';
 
   @override
-  String get deckOptionsNewLimit => 'New cards per day';
+  String get deckOptionsNewLimit => '새 카드/일';
 
   @override
-  String get deckOptionsReviewLimit => 'Review cards per day';
+  String get deckOptionsReviewLimit => '최대 복습량/일';
 
   @override
   String get deckOptionsDeckLimitOverrides => 'This deck\'s limit overrides';
 
   @override
-  String get deckOptionsNewDeckLimit => 'New cards for this deck';
+  String get deckOptionsNewDeckLimit => '새 카드/일';
 
   @override
-  String get deckOptionsReviewDeckLimit => 'Review cards for this deck';
+  String get deckOptionsReviewDeckLimit => '최대 복습량/일';
 
   @override
-  String get deckOptionsNewTodayLimit => 'New cards today';
+  String get deckOptionsNewTodayLimit => '새 카드/일';
 
   @override
-  String get deckOptionsReviewTodayLimit => 'Review cards today';
+  String get deckOptionsReviewTodayLimit => '최대 복습량/일';
 
   @override
-  String get deckOptionsNewCardsIgnoreReviewLimit =>
-      'New cards ignore review limit';
+  String get deckOptionsNewCardsIgnoreReviewLimit => '새로운 카드들은 리뷰 제한을 무시합니다.';
 
   @override
-  String get deckOptionsApplyAllParentLimits => 'Apply all parent limits';
+  String get deckOptionsApplyAllParentLimits => '위에서부터 제한이 시작됩니다.';
 
   @override
   String get deckOptionsTodayLimitsNotSaved =>
       'The collection day changed while saving, so today\'s limits were not applied.';
 
   @override
-  String get deckOptionsFsrsDesiredRetention => 'Desired retention';
+  String get deckOptionsFsrsDesiredRetention => '목표 기억률';
 
   @override
-  String get deckOptionsIgnoreBeforeDate => 'Ignore cards reviewed before';
+  String get deckOptionsIgnoreBeforeDate => '이전에 리뷰된 카드들을 무시하기';
 
   @override
   String get deckOptionsIgnoreBeforeDateDescription =>
@@ -921,51 +967,49 @@ class AppLocalizationsKo extends AppLocalizations {
       'Rescheduling adds a review entry to each affected card and may make many cards due. Use sparingly.';
 
   @override
-  String get deckOptionsLearningStepsTitle => 'Learning steps';
+  String get deckOptionsLearningStepsTitle => '학습 단계';
 
   @override
   String get deckOptionsLearningStepsDescription =>
-      'Set the wait times for new cards while they are being learned. Use s for seconds, m for minutes, h for hours, and d for days.';
+      '여러 복습간격 사이에 공백을 넣어 입력하세요. 첫번째 복습간격은\n새 카드의 `다시` 버튼을 누를 때 사용되며 기본적으로 1분입니다.\n`알맞음` 버튼을 누르면 다음 단계로 진행되며 기본적으로 10분입니다.\n모든 단계를 통과하면 카드는 복습 카드가 되고\n다른 날에 나타날 것입니다. 복습간격은 일반적으로 분(\'1m\') 또는 일(\'2d\')이지만 시간(\'1h\') 및 초(\'30s\')도 지원됩니다.';
 
   @override
-  String get deckOptionsLearningStepsRevert => 'Restore default learning steps';
+  String get deckOptionsLearningStepsRevert => '이 설정을 기본값으로 복원';
 
   @override
   String get deckOptionsLearningStepsAboveGraduating =>
-      'The graduating interval should be longer than the final learning step.';
+      '졸업 주기는 적어도 최종 학습 간격만큼은 되어야 합니다.';
 
   @override
-  String get deckOptionsGraduatingIntervalGood => 'Graduating interval (Good)';
+  String get deckOptionsGraduatingIntervalGood => '졸업 복습간격';
 
   @override
-  String get deckOptionsGraduatingIntervalEasy => 'Graduating interval (Easy)';
+  String get deckOptionsGraduatingIntervalEasy => '쉬움 복습간격';
 
   @override
-  String get deckOptionsGraduatingIntervalRevert => 'Restore default interval';
+  String get deckOptionsGraduatingIntervalRevert => '이 설정을 기본값으로 복원';
 
   @override
-  String get deckOptionsBurySiblingsTitle => 'Bury related cards';
+  String get deckOptionsBurySiblingsTitle => '미루기';
 
   @override
   String get deckOptionsBurySiblingsDescription =>
       'When you study a card, related cards of these types can be hidden until the next day.';
 
   @override
-  String get deckOptionsBurySiblingsRevert => 'Restore default bury settings';
+  String get deckOptionsBurySiblingsRevert => '이 설정을 기본값으로 복원';
 
   @override
-  String get deckOptionsBuryNew => 'Bury new siblings';
+  String get deckOptionsBuryNew => '같은 노트에 있는 새 카드 미루기';
 
   @override
-  String get deckOptionsBuryNewDescription =>
-      'Hide related new cards until the next day after studying a card.';
+  String get deckOptionsBuryNewDescription => '연관된 새 카드를 다음날까지 미루기';
 
   @override
-  String get deckOptionsBuryReviews => 'Bury review siblings';
+  String get deckOptionsBuryReviews => '같은 노트에 있는 복습카드 미루기';
 
   @override
-  String get deckOptionsBuryReviewsDescription =>
-      'Hide related review cards until the next day after studying a card.';
+  String get deckOptionsBuryReviewsDescription => '연관된 복습 카드를 다음날까지 미루기';
 
   @override
   String get deckOptionsBuryInterdayLearning =>
@@ -973,41 +1017,40 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get deckOptionsBuryInterdayLearningDescription =>
-      'Hide related cards in interday learning until the next day after studying a card.';
+      '주기가 하루 이상인 동일한 노트의 다른 `학습` 카드를\n다음 날까지 미룰지 여부를 나타냅니다.';
 
   @override
-  String get deckOptionsAudioTitle => 'Audio';
+  String get deckOptionsAudioTitle => '오디오';
 
   @override
-  String get deckOptionsAudioRevert => 'Restore default audio settings';
+  String get deckOptionsAudioRevert => '이 설정을 기본값으로 복원';
 
   @override
-  String get deckOptionsDisableAutoplay => 'Don\'t play audio automatically';
+  String get deckOptionsDisableAutoplay => '오디오 자동 재생 끄기';
 
   @override
   String get deckOptionsDisableAutoplayDescription =>
-      'When enabled, Anki will not play audio automatically. It can be played manually by clicking/tapping on an audio icon, or by using the Replay action.';
+      '활성화하면 Anki가 오디오를 자동으로 재생하지 않습니다.\n오디오 아이콘을 클릭/탭하거나 오디오 재생 동작으로 수동으로 재생할 수 있습니다.';
 
   @override
-  String get deckOptionsSkipQuestionWhenReplaying =>
-      'Skip question when replaying answer';
+  String get deckOptionsSkipQuestionWhenReplaying => '답변 재생할 때 질문 건너뛰기';
 
   @override
   String get deckOptionsSkipQuestionWhenReplayingDescription =>
-      'Whether the question audio should be included when the Replay action is used while looking at the answer side of a card.';
+      '카드의 답을 확인하면서 재생 동작을 사용할 때 질문 오디오도 재생해야 하는지를 나타냅니다.';
 
   @override
-  String get deckOptionsTimerTitle => 'Timers';
+  String get deckOptionsTimerTitle => '타이머';
 
   @override
-  String get deckOptionsTimerRevert => 'Restore default timer settings';
+  String get deckOptionsTimerRevert => '이 설정을 기본값으로 복원';
 
   @override
-  String get deckOptionsMaximumAnswerSeconds => 'Maximum answer seconds';
+  String get deckOptionsMaximumAnswerSeconds => '답할 최대 시간';
 
   @override
   String get deckOptionsMaximumAnswerSecondsDescription =>
-      'The maximum number of seconds to record for a single review. If an answer exceeds this time (because you stepped away from the screen for example), the time taken will be recorded as the limit you have set.';
+      '한 카드를 학습할 때 주어진 최대 시간(초)입니다.\n잠시 쉬느라 응답하는 데 시간을 넘겼다면,\n소요 시간은 설정된 최대치로 기록됩니다.';
 
   @override
   String get deckOptionsMaximumAnswerSecondsInvalid =>
@@ -1015,53 +1058,52 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get deckOptionsMaximumAnswerSecondsWarning =>
-      'Anki can schedule your reviews more efficiently when you keep each question short.';
+      'Anki는 각 질문이 짧을수록 리뷰 일정을 더 효율적으로 잡을 수 있습니다.';
 
   @override
-  String get deckOptionsShowAnswerTimer => 'Show on-screen timer';
+  String get deckOptionsShowAnswerTimer => '답변 시간 표시';
 
   @override
   String get deckOptionsShowAnswerTimerDescription =>
-      'On the Study screen, show a timer that counts the time you\'re taking to study each card.';
+      '학습할 때 각 카드마다 걸리는 시간(초)을 기록하는 타이머를 표시합니다.';
 
   @override
-  String get deckOptionsStopTimerOnAnswer => 'Stop on-screen timer on answer';
+  String get deckOptionsStopTimerOnAnswer => '답할 때 타이머 정지하기';
 
   @override
   String get deckOptionsStopTimerOnAnswerDescription =>
-      'Whether to stop the on-screen timer when the answer is revealed. This doesn\'t affect statistics.';
+      '답을 할 때 타이머를 정지시킬지 안 시킬지를 밝힙니다. 이것은 통계에 영향을 미치지 않습니다.';
 
   @override
-  String get deckOptionsGoodIntervalAboveEasy =>
-      'The Good interval should not exceed the Easy interval.';
+  String get deckOptionsGoodIntervalAboveEasy => '쉬움 주기는 적어도 졸업 주기만큼은 되어야 합니다.';
 
   @override
   String get deckOptionsLearningStepsTooLargeForFsrs =>
       'With FSRS enabled, learning steps of one day or longer are not recommended.';
 
   @override
-  String get deckOptionsLapsesTitle => 'Lapses';
+  String get deckOptionsLapsesTitle => '실패';
 
   @override
-  String get deckOptionsRelearningSteps => 'Relearning steps';
+  String get deckOptionsRelearningSteps => '재학습 단계';
 
   @override
-  String get deckOptionsMinimumLapseInterval => 'Minimum interval';
+  String get deckOptionsMinimumLapseInterval => '최소 복습주기';
 
   @override
-  String get deckOptionsLeechThreshold => 'Leech threshold';
+  String get deckOptionsLeechThreshold => 'Leech 기준';
 
   @override
-  String get deckOptionsLeechAction => 'Leech action';
+  String get deckOptionsLeechAction => 'Leech 처리';
 
   @override
-  String get deckOptionsLeechSuspendCard => 'Suspend Card';
+  String get deckOptionsLeechSuspendCard => '카드 일시중단';
 
   @override
-  String get deckOptionsLeechTagOnly => 'Tag Only';
+  String get deckOptionsLeechTagOnly => '태그만 달기';
 
   @override
-  String get deckOptionsLapseSettingsRevert => 'Restore default lapse settings';
+  String get deckOptionsLapseSettingsRevert => '이 설정을 기본값으로 복원';
 
   @override
   String get deckOptionsRelearningStepsTooLargeForFsrs =>
@@ -1073,20 +1115,20 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get deckOptionsRelearningStepsAboveMinimumInterval =>
-      'The minimum lapse interval should be at least as long as your final relearning step.';
+      '최소 반복 주기는 적어도 최종 복습 간격만큼은 되어야 합니다.';
 
   @override
-  String get deckOptionsNewCardOrderTitle => 'New-card insertion order';
+  String get deckOptionsNewCardOrderTitle => '삽입 순서';
 
   @override
-  String get deckOptionsNewCardOrderDue => 'Sequential (oldest cards first)';
+  String get deckOptionsNewCardOrderDue => '순차적 (오래된 카드부터)';
 
   @override
-  String get deckOptionsNewCardOrderRandom => 'Random';
+  String get deckOptionsNewCardOrderRandom => '랜덤';
 
   @override
   String get deckOptionsNewCardOrderRandomWarning =>
-      'Random insertion can conflict with the v3 scheduler. Sequential order is recommended.';
+      'V3 스케줄러를 쓰신다면 설정을 순차적으로 유지하되,\n새로운 카드의 수집 순서를 조정하는 걸 추천합니다.';
 
   @override
   String deckOptionsNewCardOrderUnknown(int code) {
@@ -1094,45 +1136,44 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get deckOptionsEasyDaysTitle => 'Easy Days';
+  String get deckOptionsEasyDaysTitle => '쉬어가는 요일';
 
   @override
   String get deckOptionsEasyDaysDescription =>
       'Choose how often cards are scheduled on each day of the week.';
 
   @override
-  String get deckOptionsEasyDayMonday => 'Monday';
+  String get deckOptionsEasyDayMonday => '월요일';
 
   @override
-  String get deckOptionsEasyDayTuesday => 'Tuesday';
+  String get deckOptionsEasyDayTuesday => '화요일';
 
   @override
-  String get deckOptionsEasyDayWednesday => 'Wednesday';
+  String get deckOptionsEasyDayWednesday => '수요일';
 
   @override
-  String get deckOptionsEasyDayThursday => 'Thursday';
+  String get deckOptionsEasyDayThursday => '목요일';
 
   @override
-  String get deckOptionsEasyDayFriday => 'Friday';
+  String get deckOptionsEasyDayFriday => '금요일';
 
   @override
-  String get deckOptionsEasyDaySaturday => 'Saturday';
+  String get deckOptionsEasyDaySaturday => '토요일';
 
   @override
-  String get deckOptionsEasyDaySunday => 'Sunday';
+  String get deckOptionsEasyDaySunday => '일요일';
 
   @override
-  String get deckOptionsEasyDayMinimum => 'Minimum';
+  String get deckOptionsEasyDayMinimum => '최소';
 
   @override
-  String get deckOptionsEasyDayReduced => 'Reduced';
+  String get deckOptionsEasyDayReduced => '감소';
 
   @override
-  String get deckOptionsEasyDayNormal => 'Normal';
+  String get deckOptionsEasyDayNormal => '보통';
 
   @override
-  String get deckOptionsEasyDaysNoNormalWarning =>
-      'Set at least one day to Normal so reviews can be scheduled.';
+  String get deckOptionsEasyDaysNoNormalWarning => '적어도 하루는 \'보통\'로 설정되어야 합니다.';
 
   @override
   String get deckOptionsEasyDaysRescheduleWarning =>
@@ -1146,10 +1187,10 @@ class AppLocalizationsKo extends AppLocalizations {
       'Enter a desired retention between 70% and 99%.';
 
   @override
-  String get deckOptionsFsrsPresetTab => 'Preset';
+  String get deckOptionsFsrsPresetTab => '사전 설정';
 
   @override
-  String get deckOptionsFsrsThisDeckTab => 'This deck';
+  String get deckOptionsFsrsThisDeckTab => '현재 덱';
 
   @override
   String get deckOptionsSaved => 'Deck options saved';
@@ -1158,11 +1199,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get deckOptionsSaveFailed => 'Could not save deck options.';
 
   @override
-  String get deckOptionsFsrsOptimizeAll =>
-      'Optimize FSRS parameters for all presets';
+  String get deckOptionsFsrsOptimizeAll => '모든 사전 설정을 최적화하기';
 
   @override
-  String get deckOptionsFsrsSaveAndOptimizeAll => 'Save and optimize all';
+  String get deckOptionsFsrsSaveAndOptimizeAll => '모든 사전 설정을 최적화하기';
 
   @override
   String get deckOptionsFsrsOptimizeFailed =>
@@ -1173,7 +1213,7 @@ class AppLocalizationsKo extends AppLocalizations {
       'FSRS parameters optimized for all presets.';
 
   @override
-  String get deckOptionsFsrsUndoLabel => 'optimize FSRS parameters';
+  String get deckOptionsFsrsUndoLabel => 'FSRS 인자를 최적화하기';
 
   @override
   String get deckOptionsFsrsOptimizationCancelled =>
@@ -1219,18 +1259,16 @@ class AppLocalizationsKo extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       reviews,
       locale: localeName,
-      other: '$reviews reviews',
-      one: '$reviews review',
+      other: '$reviews복습',
     );
     return '$_temp0';
   }
 
   @override
-  String get deckOptionsFsrsComputeCurrent =>
-      'Compute FSRS parameters for this preset';
+  String get deckOptionsFsrsComputeCurrent => 'FSRS 인자를 최적화하기';
 
   @override
-  String get deckOptionsFsrsParameters => 'FSRS parameters';
+  String get deckOptionsFsrsParameters => 'FSRS 인자';
 
   @override
   String get deckOptionsFsrsParametersHint =>
@@ -1253,7 +1291,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsInvalidValues =>
-      'FSRS parameters must be finite numbers that fit in Float32.';
+      'FSRS 인자가 유효하지 않습니다. 기본값을 사용하려면 칸을 비워두세요.';
 
   @override
   String get deckOptionsFsrsComputeFailed =>
@@ -1272,7 +1310,7 @@ class AppLocalizationsKo extends AppLocalizations {
       'Could not save the FSRS health-check setting.';
 
   @override
-  String get deckOptionsFsrsHealthCheckRetry => 'Retry';
+  String get deckOptionsFsrsHealthCheckRetry => '재시도하기';
 
   @override
   String get deckOptionsFsrsComputeCancelled =>
@@ -1306,10 +1344,10 @@ class AppLocalizationsKo extends AppLocalizations {
       'Computed FSRS parameters, unsaved';
 
   @override
-  String get deckOptionsFsrsLegacyEvaluate => 'Evaluate legacy FSRS parameters';
+  String get deckOptionsFsrsLegacyEvaluate => '평가';
 
   @override
-  String get deckOptionsFsrsLegacyCancel => 'Cancel legacy FSRS evaluation';
+  String get deckOptionsFsrsLegacyCancel => '취소';
 
   @override
   String get deckOptionsFsrsLegacyCancelling =>
@@ -1349,93 +1387,93 @@ class AppLocalizationsKo extends AppLocalizations {
       'Enter whole numbers between 0 and 9999 and non-negative seconds.';
 
   @override
-  String get deckQuestionAction => 'Question action';
+  String get deckQuestionAction => '질문 동작(action)';
 
   @override
-  String get deckAnswerAction => 'Answer action';
+  String get deckAnswerAction => '답 동작';
 
   @override
-  String get deckSecondsToShowQuestion => 'Seconds to show question';
+  String get deckSecondsToShowQuestion => '질문을 보여줄 시간(초)';
 
   @override
-  String get deckSecondsToShowAnswer => 'Seconds to show answer';
+  String get deckSecondsToShowAnswer => '답을 보여줄 시간(초)';
 
   @override
-  String get deckWaitForAudio => 'Wait for audio';
+  String get deckWaitForAudio => '오디오 기다리기';
 
   @override
-  String get deckAutoAdvanceShowAnswer => 'Show answer';
+  String get deckAutoAdvanceShowAnswer => '정답 보기';
 
   @override
-  String get deckAutoAdvanceShowReminder => 'Show reminder';
+  String get deckAutoAdvanceShowReminder => '남은 시간 보이기';
 
   @override
-  String get deckAutoAdvanceBuryCard => 'Bury card';
+  String get deckAutoAdvanceBuryCard => '카드 미루기';
 
   @override
-  String get deckAutoAdvanceAnswerAgain => 'Answer Again';
+  String get deckAutoAdvanceAnswerAgain => '답 다시';
 
   @override
-  String get deckAutoAdvanceAnswerGood => 'Answer Good';
+  String get deckAutoAdvanceAnswerGood => '답 괜찮음';
 
   @override
-  String get deckAutoAdvanceAnswerHard => 'Answer Hard';
+  String get deckAutoAdvanceAnswerHard => '답 어려움';
 
   @override
-  String get deckOptionsDiscardTitle => 'Discard changes?';
+  String get deckOptionsDiscardTitle => '변경 사항을 취소하시겠습니까?';
 
   @override
   String get deckOptionsDiscardMessage =>
       'Your deck option changes have not been saved.';
 
   @override
-  String get deckOptionsDiscard => 'Discard';
+  String get deckOptionsDiscard => '삭제하기';
 
   @override
-  String get customStudy => 'Custom study';
+  String get customStudy => '맞춤 스터디';
 
   @override
-  String get exportDeck => 'Export deck';
+  String get exportDeck => '덱 내보내기';
 
   @override
-  String get exportDialogTitle => 'Export deck';
+  String get exportDialogTitle => '덱 내보내기';
 
   @override
-  String get exportFormat => 'Export format';
+  String get exportFormat => '내보내기 형식';
 
   @override
-  String get exportScope => 'Decks';
+  String get exportScope => '덱';
 
   @override
-  String get allDecks => 'All decks';
+  String get allDecks => '모든 덱';
 
   @override
-  String get exportCollection => 'Anki collection package (.colpkg)';
+  String get exportCollection => 'Anki 컬렉션 패키지';
 
   @override
-  String get exportApkg => 'Anki deck package (.apkg)';
+  String get exportApkg => 'Anki 덱 패키지';
 
   @override
-  String get exportNotes => 'Notes in plain text (.txt)';
+  String get exportNotes => '텍스트 파일로 된 노트';
 
   @override
-  String get exportCards => 'Cards in plain text (.txt)';
+  String get exportCards => '텍스트 파일로 된 카드';
 
   @override
-  String get export => 'Export';
+  String get export => '내보내기';
 
   @override
   String get exportUnsupported => 'This export format is not supported yet.';
 
   @override
-  String get importDeck => 'Import';
+  String get importDeck => '가져오기';
 
   @override
   String get importUnavailable =>
       'Import is unavailable until the collection import service is connected.';
 
   @override
-  String get importInProgress => 'Importing file…';
+  String get importInProgress => '파일 가져오는 중...';
 
   @override
   String importComplete(String summary) {
@@ -1450,13 +1488,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get importRetry => 'Choose file again';
 
   @override
-  String get exportReadyTitle => 'Export ready';
+  String get exportReadyTitle => '내보내기 준비 완료';
 
   @override
-  String get exportSave => 'Save';
+  String get exportSave => '저장';
 
   @override
-  String get exportShare => 'Share';
+  String get exportShare => '공유하기';
 
   @override
   String get exportDeliveryFailed => 'Could not deliver the export. Try again.';
@@ -1478,34 +1516,34 @@ class AppLocalizationsKo extends AppLocalizations {
       'File sharing is unavailable on Linux for this export. Use Save instead.';
 
   @override
-  String get includeScheduling => 'Include scheduling information';
+  String get includeScheduling => '복습 일정 포함';
 
   @override
-  String get includeDeckConfigs => 'Include deck configurations';
+  String get includeDeckConfigs => '덱 사전설정 포함';
 
   @override
-  String get includeMedia => 'Include media';
+  String get includeMedia => '미디어 포함';
 
   @override
-  String get includeLegacy => 'Support older Anki versions';
+  String get includeLegacy => '과거 Anki 버전도 지원 (느림/파일이 커짐)';
 
   @override
-  String get includeHtml => 'Include HTML and media references';
+  String get includeHtml => 'HTML과 미디어 참조 포함';
 
   @override
-  String get includeTags => 'Include tags';
+  String get includeTags => '태그 포함';
 
   @override
-  String get includeDeckName => 'Include deck';
+  String get includeDeckName => '덱 이름 포함';
 
   @override
-  String get includeNotetypeName => 'Include note type';
+  String get includeNotetypeName => '노트유형 이름 포함';
 
   @override
-  String get includeGuid => 'Include GUID';
+  String get includeGuid => '고유ID 포함';
 
   @override
-  String get unbury => 'Unbury cards';
+  String get unbury => '미루기/일시중단 해제';
 
   @override
   String get createShortcut => '바로가기 만들기';
@@ -1528,26 +1566,25 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get editDeckDescription => 'Edit deck description';
+  String get editDeckDescription => '설명 편집';
 
   @override
-  String get deckDescriptionLabel => 'Description';
+  String get deckDescriptionLabel => '설명';
 
   @override
-  String get deckDescriptionMarkdown => 'Format as Markdown';
+  String get deckDescriptionMarkdown => '마크다운 형식';
 
   @override
-  String get deckDescriptionSaved => 'Deck description saved';
+  String get deckDescriptionSaved => '설명이 업데이트되었습니다.';
 
   @override
-  String get deckDescriptionDiscardTitle => 'Discard changes?';
+  String get deckDescriptionDiscardTitle => '변경 사항을 취소하시겠습니까?';
 
   @override
-  String get deckDescriptionDiscardMessage =>
-      'Your unsaved description changes will be lost.';
+  String get deckDescriptionDiscardMessage => '변경 사항을 취소하시겠습니까?';
 
   @override
-  String get deckDescriptionDiscard => 'Discard';
+  String get deckDescriptionDiscard => '삭제하기';
 
   @override
   String get deckDescriptionSaveFailed => 'Deck description could not be saved';
@@ -1556,7 +1593,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get scheduleReminders => 'Schedule review reminders';
 
   @override
-  String get deleteDeck => 'Delete deck';
+  String get deleteDeck => '덱 제거';
 
   @override
   String expandDeck(String name) {
@@ -1572,13 +1609,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cardBrowserTitle => 'Browse';
 
   @override
-  String get browserSearchHint => 'Search cards';
+  String get browserSearchHint => '검색하기';
 
   @override
-  String get browserManageColumns => 'Manage columns';
+  String get browserManageColumns => '열 관리';
 
   @override
-  String get browserColumnOptions => 'Column options';
+  String get browserColumnOptions => '열 관리';
 
   @override
   String browserColumnOptionsForColumn(String column) {
@@ -1586,7 +1623,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get browserRemoveColumn => 'Remove column';
+  String get browserRemoveColumn => '열 제외하기';
 
   @override
   String get browserMoveColumnUp => 'Move up';
@@ -1631,7 +1668,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get browserApply => 'Apply';
 
   @override
-  String get browserHistoryAllCards => 'All cards';
+  String get browserHistoryAllCards => '모든 카드';
 
   @override
   String get browserHistoryFiltered => 'Filtered search';
@@ -1643,19 +1680,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get browserHistoryRemove => 'Remove from history';
 
   @override
-  String get browserHistoryShowMore => 'Show more';
+  String get browserHistoryShowMore => '더보기';
 
   @override
-  String get browserHistoryShowLess => 'Show less';
+  String get browserHistoryShowLess => '간략히 보기';
 
   @override
-  String get browserHistoryClear => 'Clear history';
+  String get browserHistoryClear => '기록 삭제하기';
 
   @override
   String get browserFilters => 'Filters';
 
   @override
-  String get browserAllDecks => 'All decks';
+  String get browserAllDecks => '전체 컬렉션';
 
   @override
   String browserSelectedDeck(String name) {
@@ -1663,71 +1700,70 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get browserFilterDecks => 'Decks';
+  String get browserFilterDecks => '덱';
 
   @override
-  String get browserFilterNoteTypes => 'Note types';
+  String get browserFilterNoteTypes => '노트 유형';
 
   @override
-  String get browserFilterTags => 'Tags';
+  String get browserFilterTags => '태그';
 
   @override
-  String get browserFilterFlags => 'Flags';
+  String get browserFilterFlags => '플래그';
 
   @override
-  String get browserFilterCardStates => 'Card states';
+  String get browserFilterCardStates => '카드 상태';
 
   @override
-  String get browserFilterFlagNone => 'None';
+  String get browserFilterFlagNone => '플래그 없음';
 
   @override
-  String get browserFilterFlagRed => 'Red';
+  String get browserFilterFlagRed => '빨강';
 
   @override
-  String get browserFilterFlagOrange => 'Orange';
+  String get browserFilterFlagOrange => '주황';
 
   @override
-  String get browserFilterFlagGreen => 'Green';
+  String get browserFilterFlagGreen => '초록';
 
   @override
-  String get browserFilterFlagBlue => 'Blue';
+  String get browserFilterFlagBlue => '파랑';
 
   @override
-  String get browserFilterFlagPink => 'Pink';
+  String get browserFilterFlagPink => '분홍';
 
   @override
-  String get browserFilterFlagTurquoise => 'Turquoise';
+  String get browserFilterFlagTurquoise => '청록';
 
   @override
-  String get browserFilterFlagPurple => 'Purple';
+  String get browserFilterFlagPurple => '보라';
 
   @override
-  String get browserFilterCardStateNew => 'New';
+  String get browserFilterCardStateNew => '신규';
 
   @override
-  String get browserFilterCardStateLearning => 'Learning';
+  String get browserFilterCardStateLearning => '학습 카드';
 
   @override
-  String get browserFilterCardStateReview => 'Review';
+  String get browserFilterCardStateReview => '복습';
 
   @override
-  String get browserFilterCardStateBuried => 'Buried';
+  String get browserFilterCardStateBuried => '미뤄짐';
 
   @override
-  String get browserFilterCardStateSuspended => 'Suspended';
+  String get browserFilterCardStateSuspended => '일시중단됨';
 
   @override
-  String get browserSaveSearch => 'Save search';
+  String get browserSaveSearch => '검색어 저장하기';
 
   @override
-  String get browserSavedSearches => 'Saved searches';
+  String get browserSavedSearches => '저장된 검색어';
 
   @override
-  String get browserSavedSearchName => 'Search name';
+  String get browserSavedSearchName => '현재 검색어 이름';
 
   @override
-  String get browserSavedSearchDuplicate =>
-      'A saved search already has that name';
+  String get browserSavedSearchDuplicate => '이름이 이미 존재합니다!';
 
   @override
   String get browserNoSavedSearches => 'No saved searches';
@@ -1742,144 +1778,186 @@ class AppLocalizationsKo extends AppLocalizations {
   String get browserNoCards => 'No cards found';
 
   @override
-  String get browserColumnQuestion => 'Question';
+  String get browserColumnQuestion => '문제';
 
   @override
-  String get browserColumnAnswer => 'Answer';
+  String get browserColumnAnswer => '정답';
 
   @override
-  String get browserColumnSortField => 'Sort field';
+  String get browserColumnSortField => '정렬 필드';
 
   @override
-  String get browserColumnDeck => 'Deck';
+  String get browserColumnDeck => '덱';
 
   @override
-  String get browserColumnTags => 'Tags';
+  String get browserColumnTags => '태그';
 
   @override
-  String get browserColumnCards => 'Cards';
+  String get browserColumnCards => '카드';
 
   @override
-  String get browserColumnCardType => 'Card type';
+  String get browserColumnCardType => '카드 유형';
 
   @override
-  String get browserColumnNoteType => 'Note type';
+  String get browserColumnNoteType => '노트 유형';
 
   @override
-  String get browserColumnDue => 'Due';
+  String get browserColumnDue => '예정';
 
   @override
-  String get browserColumnEase => 'Ease';
+  String get browserColumnEase => 'ease';
 
   @override
-  String get browserColumnAverageEase => 'Average ease';
+  String get browserColumnAverageEase => '평균 ease';
 
   @override
-  String get browserColumnCardModified => 'Card modified';
+  String get browserColumnCardModified => '카드 수정됨';
 
   @override
-  String get browserColumnCreated => 'Created';
+  String get browserColumnCreated => '생성날짜';
 
   @override
-  String get browserColumnNoteModified => 'Note modified';
+  String get browserColumnNoteModified => '노트 수정됨';
 
   @override
-  String get browserColumnInterval => 'Interval';
+  String get browserColumnInterval => '복습간격';
 
   @override
-  String get browserColumnAverageInterval => 'Average interval';
+  String get browserColumnAverageInterval => '평균 복습간격';
 
   @override
-  String get browserColumnLapses => 'Lapses';
+  String get browserColumnLapses => '실패';
 
   @override
-  String get browserColumnReviews => 'Reviews';
+  String get browserColumnReviews => '복습';
 
   @override
-  String get browserColumnFsrsDifficulty => 'FSRS difficulty';
+  String get browserColumnFsrsDifficulty => '난이도';
 
   @override
-  String get browserColumnFsrsRetrievability => 'FSRS retrievability';
+  String get browserColumnFsrsRetrievability => '검색 가능성';
 
   @override
-  String get browserColumnFsrsStability => 'FSRS stability';
+  String get browserColumnFsrsStability => '안정성';
 
   @override
-  String get browserColumnOriginalPosition => 'New card position';
+  String get browserColumnOriginalPosition => '위치';
 
   @override
-  String get browserDueFiltered => 'Filtered';
+  String get browserDueFiltered => '(필터됨)';
 
   @override
-  String get browserNew => 'New';
+  String get browserNew => '신규';
 
   @override
   String browserDueNew(int count) {
-    return 'New $count';
+    return '신규 카드 #$count';
   }
 
   @override
-  String get browserLearning => 'Learning';
+  String get browserLearning => '(학습중)';
 
   @override
-  String get browserTimespanSecond => '1 second';
-
-  @override
-  String browserTimespanSeconds(String amount) {
-    return '$amount seconds';
+  String browserTimespanSecond(String amount) {
+    return '$amount second';
   }
 
   @override
-  String get browserTimespanMinute => '1 minute';
-
-  @override
-  String browserTimespanMinutes(String amount) {
-    return '$amount minutes';
+  String browserTimespanSeconds(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count초',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanHour => '1 hour';
-
-  @override
-  String browserTimespanHours(String amount) {
-    return '$amount hours';
+  String browserTimespanMinute(String amount) {
+    return '$amount minute';
   }
 
   @override
-  String get browserTimespanDay => '1 day';
-
-  @override
-  String browserTimespanDays(String amount) {
-    return '$amount days';
+  String browserTimespanMinutes(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count분',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanMonth => '1 month';
-
-  @override
-  String browserTimespanMonths(String amount) {
-    return '$amount months';
+  String browserTimespanHour(String amount) {
+    return '$amount hour';
   }
 
   @override
-  String get browserTimespanYear => '1 year';
+  String browserTimespanHours(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count시간',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String browserTimespanYears(String amount) {
-    return '$amount years';
+  String browserTimespanDay(String amount) {
+    return '$amount day';
+  }
+
+  @override
+  String browserTimespanDays(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count일',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanMonth(String amount) {
+    return '$amount month';
+  }
+
+  @override
+  String browserTimespanMonths(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count개월',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanYear(String amount) {
+    return '$amount year';
+  }
+
+  @override
+  String browserTimespanYears(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count년',
+    );
+    return '$_temp0';
   }
 
   @override
   String get browserNoNotes => 'No notes found';
 
   @override
-  String get browserMode => 'Browser mode';
+  String get browserMode => '카드/노트 전환';
 
   @override
-  String get browserModeCards => 'Cards';
+  String get browserModeCards => '카드';
 
   @override
-  String get browserModeNotes => 'Notes';
+  String get browserModeNotes => '메모';
 
   @override
   String get browserLoadFailed => 'Could not load cards';
@@ -1903,10 +1981,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get reviewerAutoAdvanceDeactivated => 'Auto advance deactivated';
 
   @override
-  String get reviewerQuestionReminder => 'Question time elapsed';
+  String get reviewerQuestionReminder => '답변 시간 초과';
 
   @override
-  String get reviewerAnswerReminder => 'Answer time elapsed';
+  String get reviewerAnswerReminder => '응답 시간 초과';
 
   @override
   String reviewerAnswerTimerSemantics(String time) {
@@ -2032,7 +2110,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get reviewerTimeboxContinue => '계속하기';
 
   @override
-  String get reviewerTimeboxFinish => 'Finish';
+  String get reviewerTimeboxFinish => '완료';
 
   @override
   String get backToDecks => 'Back to decks';
@@ -2048,20 +2126,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get browserPreviewRetry => 'Try again';
 
   @override
-  String get browserPreviewMark => 'Toggle mark';
+  String get browserPreviewMark => 'Mark(*) 하기';
 
   @override
-  String get browserPreviewFlag => 'Set flag';
+  String get browserPreviewFlag => '플래그';
 
   @override
-  String get browserPreviewEdit => 'Edit note';
+  String get browserPreviewEdit => '노트 편집하기';
 
   @override
   String get browserPreviewActionFailed =>
       'The preview action could not be completed.';
 
   @override
-  String get browserPreviewFlagNone => 'No flag';
+  String get browserPreviewFlagNone => '플래그 없음';
 
   @override
   String get browserPreviewFlagRed => 'Red flag';
@@ -2085,27 +2163,27 @@ class AppLocalizationsKo extends AppLocalizations {
   String get browserPreviewFlagPurple => 'Purple flag';
 
   @override
-  String get browserPreviewPrevious => 'Previous card';
+  String get browserPreviewPrevious => '뒤로가기';
 
   @override
-  String get browserPreviewNext => 'Next card';
+  String get browserPreviewNext => '다음';
 
   @override
-  String get browserPreviewShowAnswer => 'Show answer';
+  String get browserPreviewShowAnswer => '정답 보기';
 
   @override
-  String get browserPreviewBackSideOnly => 'Show answers only';
+  String get browserPreviewBackSideOnly => '뒷면만 보이도록 전환';
 
   @override
   String browserPreviewProgress(int current, int total) {
-    return '$current of $total';
+    return '$total 중 $current';
   }
 
   @override
-  String get browserPreview => 'Preview';
+  String get browserPreview => '미리보기';
 
   @override
-  String get browserEdit => 'Edit selected';
+  String get browserEdit => '편집';
 
   @override
   String get browserBulkActions => 'Actions for selected cards';
@@ -2173,17 +2251,17 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String browserCollectionOperationUndone(String action) {
-    return '$action undone';
+    return '$action 취소 완료';
   }
 
   @override
   String browserCollectionOperationUndo(String action) {
-    return 'Undo $action';
+    return '$action 취소';
   }
 
   @override
   String browserCollectionOperationRedo(String action) {
-    return 'Redo $action';
+    return '$action 다시 실행';
   }
 
   @override
@@ -2193,7 +2271,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String collectionOperationUndone(String action) {
-    return '$action undone';
+    return '$action 취소 완료';
   }
 
   @override
@@ -2203,7 +2281,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String collectionOperationRedo(String action) {
-    return 'Redo $action';
+    return '$action 다시 실행';
   }
 
   @override
@@ -2212,19 +2290,19 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get browserUndoBulkAction => 'Undo';
+  String get browserUndoBulkAction => '실행 취소';
 
   @override
-  String get browserRedoBulkAction => 'Redo';
+  String get browserRedoBulkAction => '다시 실행';
 
   @override
-  String get browserSuspend => 'Suspend';
+  String get browserSuspend => '일시중단';
 
   @override
-  String get browserBury => 'Bury';
+  String get browserBury => '미루기';
 
   @override
-  String get browserDelete => 'Delete';
+  String get browserDelete => '삭제';
 
   @override
   String browserSelectRow(String name) {
@@ -2235,43 +2313,43 @@ class AppLocalizationsKo extends AppLocalizations {
   String get browserLoading => 'Loading cards…';
 
   @override
-  String get browserSort => 'Sort cards';
+  String get browserSort => '표시 순서를 선택하세요';
 
   @override
-  String get browserSortNoOrdering => 'No sorting';
+  String get browserSortNoOrdering => '정렬 없음';
 
   @override
-  String get browserSortActiveSection => 'Active columns';
+  String get browserSortActiveSection => '활성';
 
   @override
-  String get browserSortOtherSection => 'Other sortable columns';
+  String get browserSortOtherSection => '사용가능';
 
   @override
-  String get browserSortUnavailableSection => 'Unavailable';
+  String get browserSortUnavailableSection => '사용할 수 없음';
 
   @override
-  String get browserSortUseField => 'Use Sort Field instead';
+  String get browserSortUseField => '카드 내용을 정렬할 수 없습니다. 정렬 필드를 사용하세요.';
 
   @override
-  String get browserSortCardsOnly => 'Available in Cards mode only';
+  String get browserSortCardsOnly => '카드 모드에서만 가능합니다';
 
   @override
-  String get browserSortTextAscending => 'A to Z';
+  String get browserSortTextAscending => '오름차순(A-Z)';
 
   @override
-  String get browserSortTextDescending => 'Z to A';
+  String get browserSortTextDescending => '내림차순(Z-A)';
 
   @override
-  String get browserSortNumericAscending => 'Low to high';
+  String get browserSortNumericAscending => '오름차순';
 
   @override
-  String get browserSortNumericDescending => 'High to low';
+  String get browserSortNumericDescending => '내림차순';
 
   @override
-  String get browserSortDateAscending => 'Oldest first';
+  String get browserSortDateAscending => '오래된 순';
 
   @override
-  String get browserSortDateDescending => 'Newest first';
+  String get browserSortDateDescending => '최신 순';
 
   @override
   String get noteEditorTitle => '노트 편집하기';
@@ -2297,7 +2375,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get noteEditorSaved => '노트가 저장되었습니다.';
 
   @override
-  String get noteEditorManageTypes => 'Manage note types';
+  String get noteEditorManageTypes => '노트 유형 관리';
 
   @override
   String get noteEditorAddBasicType => 'Add Basic note type';
@@ -2336,13 +2414,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get noteEditorFilterTags => '태그 필터링';
 
   @override
-  String get noteEditorDeck => 'Deck';
+  String get noteEditorDeck => '덱';
 
   @override
-  String get noteEditorNoteType => 'Note type';
+  String get noteEditorNoteType => '노트유형';
 
   @override
-  String get noteEditorChooseDeck => 'Choose deck';
+  String get noteEditorChooseDeck => '덱 선택';
 
   @override
   String get noteEditorFilterDecks => '덱 검색하기';
@@ -2360,7 +2438,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get noteEditorValidationError => 'The note fields are invalid.';
 
   @override
-  String get noteEditorFirstFieldEmpty => 'The first field is empty.';
+  String get noteEditorFirstFieldEmpty => '첫번째 필드가 비어있습니다.';
 
   @override
   String get noteEditorImageOcclusionEmpty =>
@@ -2376,7 +2454,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get noteEditorFieldNotCloze =>
-      'Cloze deletion can only be used in fields which use the \'cloze:\' filter. This is typically the first field.';
+      '빈칸뚫기는 \'cloze:\' 필터를 사용하는 필드 내에서만 가능합니다. 일반적으로는 첫번째 필드입니다.';
 
   @override
   String noteEditorAddedCards(int count) {
@@ -2384,13 +2462,13 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get done => 'Done';
+  String get done => '완료';
 
   @override
   String get browserUndoNoteEdit => 'Undo note edit';
 
   @override
-  String get deletingDeck => 'Deleting deck…';
+  String get deletingDeck => '카드 묶음 삭제 중…\n 잠시만 기다리세요.';
 
   @override
   String deckDeletionResult(int cardsDeleted, String deckName) {
@@ -2407,10 +2485,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get deckDeletionFlushWarning => 'Storage could not be synced.';
 
   @override
-  String get undoDeckDeletion => 'Undo';
+  String get undoDeckDeletion => '실행 취소';
 
   @override
-  String get redoDeckDeletion => 'Redo';
+  String get redoDeckDeletion => '다시 실행';
 
   @override
   String get unburyingDeck => 'Unburying cards…';
@@ -2427,25 +2505,25 @@ class AppLocalizationsKo extends AppLocalizations {
   String get deckUnburyRedone => 'Deck unbury redone';
 
   @override
-  String get undoDeckUnbury => 'Undo';
+  String get undoDeckUnbury => '실행 취소';
 
   @override
-  String get redoDeckUnbury => 'Redo';
+  String get redoDeckUnbury => '다시 실행';
 
   @override
-  String get customStudyCardStateOrTag => 'Study by card state or tag';
+  String get customStudyCardStateOrTag => '카드 상태 또는 태그별로 공부하기';
 
   @override
-  String get customStudyNewCardsOnly => 'New cards only';
+  String get customStudyNewCardsOnly => '새 카드만';
 
   @override
-  String get customStudyDueCardsOnly => 'Due cards only';
+  String get customStudyDueCardsOnly => '만기인 카드만';
 
   @override
-  String get customStudyReviewCardsRandom => 'All review cards in random order';
+  String get customStudyReviewCardsRandom => '모든 복습 카드를 무작위 순서로';
 
   @override
-  String get customStudyAllCardsRandom => 'All cards in random order';
+  String get customStudyAllCardsRandom => '무작위 순서의 모든 카드';
 
   @override
   String get customStudyCardsToStudy => 'Cards to study';
@@ -2473,59 +2551,64 @@ class AppLocalizationsKo extends AppLocalizations {
   String get customStudyExclude => 'Exclude';
 
   @override
-  String get reviewAhead => 'Review ahead';
+  String get reviewAhead => '앞당겨 복습하기';
 
   @override
-  String get reviewAheadDays => 'Days to review ahead';
+  String get reviewAheadDays => '이 기간만큼 앞당겨 복습하기:';
 
   @override
   String get reviewAheadMinimumDays => 'Enter at least 1 day.';
 
   @override
-  String get forgottenCards => 'Review forgotten cards';
+  String get forgottenCards => '잊어버린 카드 복습하기';
 
   @override
-  String get forgottenCardsDays => 'Days to look back';
+  String get forgottenCardsDays => '이 기간 전부터 현재까지 잊어버린 카드 복습하기:';
 
   @override
-  String get previewNewCards => 'Preview new cards';
+  String get previewNewCards => '새 카드 미리 보기';
 
   @override
-  String get previewNewCardsDays => 'Days since added';
+  String get previewNewCardsDays => '이 기간 전부터 현재까지 추가한 새 카드 미리보기:';
 
   @override
-  String get increaseTodaysNewLimit => 'Increase today\'s new card limit';
+  String get increaseTodaysNewLimit => '오늘의 새 카드 제한 늘리기';
 
   @override
-  String get increaseTodaysReviewLimit => 'Increase today\'s review card limit';
+  String get increaseTodaysReviewLimit => '오늘의 복습 카드 제한 늘리기';
 
   @override
-  String get availableNewCards => 'Available new cards';
+  String availableNewCards(String countString) {
+    return '사용 가능한 새로운 카드: $countString';
+  }
 
   @override
-  String get availableReviewCards => 'Available review cards';
+  String availableReviewCards(String countString) {
+    return '사용 가능한 복습 카드: $countString';
+  }
 
   @override
-  String get inSubdecks => 'in subdecks';
+  String inSubdecks(int count) {
+    return '(하위 덱에 $count개)';
+  }
 
   @override
-  String get ok => 'OK';
+  String get ok => '확인';
 
   @override
   String get deckPickerOk => '확인';
 
   @override
-  String get customStudyNoCards =>
-      'No cards matched the criteria you provided.';
+  String get customStudyNoCards => '제시한 기준에 맞는 카드가 없습니다.';
 
   @override
   String get day => 'day';
 
   @override
-  String get days => 'days';
+  String get days => '일';
 
   @override
-  String get fsrsSimulatorTitle => 'FSRS simulator';
+  String get fsrsSimulatorTitle => 'FSRS 시물레이터 (실험적 기능)';
 
   @override
   String get fsrsSimulatorWorkloadTitle => 'Compare desired retention workload';
@@ -2543,43 +2626,43 @@ class AppLocalizationsKo extends AppLocalizations {
   String get fsrsSimulatorWorkloadMode => 'Workload comparison';
 
   @override
-  String get fsrsSimulatorDays => 'Simulation days';
+  String get fsrsSimulatorDays => '시뮬레이션 할 기간';
 
   @override
   String get fsrsSimulatorExtraCards => 'Additional new cards';
 
   @override
-  String get fsrsSimulatorDesiredRetention => 'Desired retention (%)';
+  String get fsrsSimulatorDesiredRetention => '목표 기억률';
 
   @override
   String get fsrsSimulatorAdvanced => 'Advanced settings';
 
   @override
-  String get fsrsSimulatorMaxInterval => 'Maximum interval (days)';
+  String get fsrsSimulatorMaxInterval => '최대 복습주기';
 
   @override
-  String get fsrsSimulatorIgnoreReviewLimit => 'New cards ignore review limit';
+  String get fsrsSimulatorIgnoreReviewLimit => '새로운 카드들은 리뷰 제한을 무시합니다.';
 
   @override
   String get fsrsSimulatorSuspendLeeches => 'Suspend leeches';
 
   @override
-  String get fsrsSimulatorLeechThreshold => 'Leech threshold';
+  String get fsrsSimulatorLeechThreshold => 'Leech 기준';
 
   @override
   String get fsrsSimulatorSmooth => 'Smooth graph';
 
   @override
-  String get fsrsSimulatorEasyDays => 'Easy day percentages';
+  String get fsrsSimulatorEasyDays => '쉬어가는 요일';
 
   @override
   String get fsrsSimulatorDay => 'Day';
 
   @override
-  String get fsrsSimulatorRun => 'Simulate';
+  String get fsrsSimulatorRun => '시뮬레이션 하기';
 
   @override
-  String get fsrsSimulatorClearLast => 'Clear last run';
+  String get fsrsSimulatorClearLast => '시뮬레이션 초기화';
 
   @override
   String get fsrsSimulatorRunning => 'Simulation in progress…';
@@ -2634,7 +2717,7 @@ class AppLocalizationsKo extends AppLocalizations {
       'Workload comparisons simulate with a high review limit.';
 
   @override
-  String get fsrsSimulatorReviewOrder => 'Review order';
+  String get fsrsSimulatorReviewOrder => '복습 정렬 순서';
 
   @override
   String get fsrsSimulatorOptimalRetention => 'Compute optimal retention';
@@ -2666,146 +2749,139 @@ class AppLocalizationsKo extends AppLocalizations {
       'Could not compute optimal retention.';
 
   @override
-  String get fsrsReviewOrderDay => 'Due date';
+  String get fsrsReviewOrderDay => '만기 후 랜덤';
 
   @override
-  String get fsrsReviewOrderDayThenDeck => 'Due date, then deck';
+  String get fsrsReviewOrderDayThenDeck => '만기 후 덱';
 
   @override
-  String get fsrsReviewOrderDeckThenDay => 'Deck, then due date';
+  String get fsrsReviewOrderDeckThenDay => '덱 후 만기';
 
   @override
-  String get fsrsReviewOrderIntervalsAscending => 'Interval, shortest first';
+  String get fsrsReviewOrderIntervalsAscending => '복습간격이 짧은 것부터';
 
   @override
-  String get fsrsReviewOrderIntervalsDescending => 'Interval, longest first';
+  String get fsrsReviewOrderIntervalsDescending => '복습간격이 긴 것부터';
 
   @override
-  String get fsrsReviewOrderEaseAscending => 'Ease, lowest first';
+  String get fsrsReviewOrderEaseAscending => 'ease 오름차순';
 
   @override
-  String get fsrsReviewOrderEaseDescending => 'Ease, highest first';
+  String get fsrsReviewOrderEaseDescending => 'ease 내림차순';
 
   @override
-  String get fsrsReviewOrderRetrievabilityAscending =>
-      'Retrievability, lowest first';
+  String get fsrsReviewOrderRetrievabilityAscending => '오름차순 검색 가능성';
 
   @override
-  String get fsrsReviewOrderRetrievabilityDescending =>
-      'Retrievability, highest first';
+  String get fsrsReviewOrderRetrievabilityDescending => '내림차순 검색 가능성';
 
   @override
-  String get fsrsReviewOrderRandom => 'Random';
+  String get fsrsReviewOrderRandom => '랜덤';
 
   @override
-  String get deckOptionsDisplayOrderTitle => 'Display order';
+  String get deckOptionsDisplayOrderTitle => '표시 순서';
 
   @override
-  String get deckOptionsNewGatherPriority => 'New card gather order';
+  String get deckOptionsNewGatherPriority => '새로운 카드의 수집 순서';
 
   @override
-  String get deckOptionsGatherDeck => 'Deck';
+  String get deckOptionsGatherDeck => '덱';
 
   @override
-  String get deckOptionsGatherDeckThenRandomNotes => 'Deck, then random notes';
+  String get deckOptionsGatherDeckThenRandomNotes => '덱, 이후 무작위 노트들';
 
   @override
-  String get deckOptionsGatherLowestPosition => 'Ascending position';
+  String get deckOptionsGatherLowestPosition => '오름차순';
 
   @override
-  String get deckOptionsGatherHighestPosition => 'Descending position';
+  String get deckOptionsGatherHighestPosition => '내림차순';
 
   @override
-  String get deckOptionsGatherRandomNotes => 'Random notes';
+  String get deckOptionsGatherRandomNotes => '랜덤 노트';
 
   @override
-  String get deckOptionsGatherRandomCards => 'Random cards';
+  String get deckOptionsGatherRandomCards => '랜덤 카드';
 
   @override
-  String get deckOptionsNewCardSortOrder => 'New card sort order';
+  String get deckOptionsNewCardSortOrder => '새로운 카드의 정렬 순서';
 
   @override
-  String get deckOptionsSortTemplateThenGather =>
-      'Card type, then order gathered';
+  String get deckOptionsSortTemplateThenGather => '카드 유형';
 
   @override
-  String get deckOptionsSortGather => 'Order gathered';
+  String get deckOptionsSortGather => '수집 순서';
 
   @override
-  String get deckOptionsSortTemplateThenRandom => 'Card type, then random';
+  String get deckOptionsSortTemplateThenRandom => '카드 유형 후 랜덤';
 
   @override
-  String get deckOptionsSortRandomNoteThenTemplate =>
-      'Random note, then card type';
+  String get deckOptionsSortRandomNoteThenTemplate => '랜덤 노트 후 카드 유형';
 
   @override
-  String get deckOptionsSortRandom => 'Random';
+  String get deckOptionsSortRandom => '랜덤';
 
   @override
-  String get deckOptionsNewReviewMix => 'New/review order';
+  String get deckOptionsNewReviewMix => '새/복습 카드 순서';
 
   @override
-  String get deckOptionsInterdayLearningMix => 'Interday learning/review order';
+  String get deckOptionsInterdayLearningMix => 'interday 학습카드/복습카드 순서';
 
   @override
-  String get deckOptionsMixWithReviews => 'Mix with reviews';
+  String get deckOptionsMixWithReviews => '복습 카드와 섞기';
 
   @override
-  String get deckOptionsMixAfterReviews => 'Show after reviews';
+  String get deckOptionsMixAfterReviews => '복습한 뒤에 표시';
 
   @override
-  String get deckOptionsMixBeforeReviews => 'Show before reviews';
+  String get deckOptionsMixBeforeReviews => '복습하기 전에 표시';
 
   @override
-  String get deckOptionsReviewOrder => 'Review sort order';
+  String get deckOptionsReviewOrder => '복습 정렬 순서';
 
   @override
-  String get deckOptionsReviewDueDateThenRandom => 'Due date, then random';
+  String get deckOptionsReviewDueDateThenRandom => '만기 후 랜덤';
 
   @override
-  String get deckOptionsReviewDueDateThenDeck => 'Due date, then deck';
+  String get deckOptionsReviewDueDateThenDeck => '만기 후 덱';
 
   @override
-  String get deckOptionsReviewDeckThenDueDate => 'Deck, then due date';
+  String get deckOptionsReviewDeckThenDueDate => '덱 후 만기';
 
   @override
-  String get deckOptionsReviewIntervalsAscending => 'Ascending intervals';
+  String get deckOptionsReviewIntervalsAscending => '복습간격이 짧은 것부터';
 
   @override
-  String get deckOptionsReviewIntervalsDescending => 'Descending intervals';
+  String get deckOptionsReviewIntervalsDescending => '복습간격이 긴 것부터';
 
   @override
-  String get deckOptionsReviewEaseAscending => 'Ascending ease';
+  String get deckOptionsReviewEaseAscending => 'ease 오름차순';
 
   @override
-  String get deckOptionsReviewEaseDescending => 'Descending ease';
+  String get deckOptionsReviewEaseDescending => 'ease 내림차순';
 
   @override
-  String get deckOptionsReviewDifficultyEasyFirst => 'Easy cards first';
+  String get deckOptionsReviewDifficultyEasyFirst => '쉬운 카드 우선';
 
   @override
-  String get deckOptionsReviewDifficultyDifficultFirst =>
-      'Difficult cards first';
+  String get deckOptionsReviewDifficultyDifficultFirst => '어려운 카드 우선';
 
   @override
-  String get deckOptionsReviewRetrievabilityAscending =>
-      'Ascending retrievability';
+  String get deckOptionsReviewRetrievabilityAscending => '오름차순 검색 가능성';
 
   @override
-  String get deckOptionsReviewRetrievabilityDescending =>
-      'Descending retrievability';
+  String get deckOptionsReviewRetrievabilityDescending => '내림차순 검색 가능성';
 
   @override
-  String get deckOptionsReviewRelativeOverdueness => 'Relative overdueness';
+  String get deckOptionsReviewRelativeOverdueness => '늦은 정도의 상대값';
 
   @override
-  String get deckOptionsReviewRandom => 'Random';
+  String get deckOptionsReviewRandom => '랜덤';
 
   @override
-  String get deckOptionsReviewAdded => 'Order added';
+  String get deckOptionsReviewAdded => '추가한 순서대로';
 
   @override
-  String get deckOptionsReviewReverseAdded => 'Latest added first';
+  String get deckOptionsReviewReverseAdded => '추가일자 내림차순';
 
   @override
   String deckOptionsUnknownDisplayOrder(int value) {
@@ -2813,23 +2889,23 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get deckOptionsAdvancedTitle => 'Advanced';
+  String get deckOptionsAdvancedTitle => '고급 설정';
 
   @override
-  String get deckOptionsAdvancedRevert => 'Restore default advanced setting';
+  String get deckOptionsAdvancedRevert => '이 설정을 기본값으로 복원';
 
   @override
-  String get deckOptionsCustomScheduling => 'Custom scheduling';
+  String get deckOptionsCustomScheduling => '사용자 정의 스케줄링';
 
   @override
   String get deckOptionsCustomSchedulingTooltip =>
-      'Affects the entire collection. Use at your own risk!';
+      '컬렉션 전체에 영향을 미칩니다. 위험을 인지하고 사용하시기 바랍니다!';
 
   @override
-  String get deckOptionsMaximumInterval => 'Maximum interval';
+  String get deckOptionsMaximumInterval => '최대 복습주기';
 
   @override
-  String get deckOptionsHistoricalRetention => 'Historical retention';
+  String get deckOptionsHistoricalRetention => '기억률 추정';
 
   @override
   String get deckOptionsHistoricalRetentionDescription =>
@@ -2841,46 +2917,45 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get deckOptionsMaximumIntervalDescription =>
-      'The maximum number of days a review card will wait. When reviews have reached the limit, `Hard`, `Good` and `Easy` will all give the same delay. The shorter you set this, the greater your workload will be.';
+      '복습카드가 기다릴 최대 일수입니다. 최대 복습주기에 다다르면\n`어려움`, `알맞음`, `쉬움` 어느 것이든 동일한 복습주기를 나타냅니다.\n짧게 설정할수록 공부량이 늘어납니다.';
 
   @override
-  String get deckOptionsMaximumIntervalTooShort =>
-      'A maximum interval less than 6 months is not recommended.';
+  String get deckOptionsMaximumIntervalTooShort => '6개월보다 짧은 최대 간격은 권장되지 않습니다.';
 
   @override
-  String get deckOptionsStartingEase => 'Starting ease';
+  String get deckOptionsStartingEase => '초기 ease';
 
   @override
   String get deckOptionsStartingEaseDescription =>
-      'The ease multiplier new cards start with. By default, the `Good` button on a newly-learned card will delay the next review by 2.5x the previous delay.';
+      '새 카드가 처음에 가질 ease 값입니다. 기본적으로, 새로운 카드에 `알맞음`\n버튼을 누르면 다음 복습간격은 직전 복습간격의 2.5배가 됩니다.';
 
   @override
-  String get deckOptionsEasyBonus => 'Easy bonus';
+  String get deckOptionsEasyBonus => '쉬움 보너스';
 
   @override
   String get deckOptionsEasyBonusDescription =>
-      'An extra multiplier that is applied to a review card\'s interval when you rate it `Easy`.';
+      '카드를 \'쉬움\'으로 평가할 때 복습 카드의 주기에 적용되는 추가적인 승수입니다.';
 
   @override
-  String get deckOptionsIntervalModifier => 'Interval modifier';
+  String get deckOptionsIntervalModifier => '복습주기 조정값';
 
   @override
   String get deckOptionsIntervalModifierDescription =>
-      'This multiplier is applied to all reviews, and minor adjustments can be used to make Anki more conservative or aggressive in its scheduling. Please see the manual before changing this option.';
+      '이 승수는 모든 학습에 적용되며, 조금씩 바꾸면 Anki의 일정이\n느슨하게 또는 빡빡하게 조정될 수 있습니다. 이 옵션을\n변경하기 전에 설명서를 참조하시기 바랍니다.';
 
   @override
-  String get deckOptionsHardInterval => 'Hard interval';
+  String get deckOptionsHardInterval => '어려움 복습간격';
 
   @override
   String get deckOptionsHardIntervalDescription =>
-      'The multiplier applied to a review interval when answering `Hard`.';
+      '카드를 \'어려움\'으로 평가할 때 복습 카드의 주기에 적용되는 승수입니다.';
 
   @override
-  String get deckOptionsNewInterval => 'New interval';
+  String get deckOptionsNewInterval => '새 복습주기';
 
   @override
   String get deckOptionsNewIntervalDescription =>
-      'The multiplier applied to a review interval when answering `Again`.';
+      '카드를 \'다시\'로 평가할 때 복습 카드의 주기에 적용되는 승수입니다.';
 
   @override
   String get noteEditorSave => '저장';
@@ -2904,16 +2979,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cardInfoNotFound => 'Card not found';
 
   @override
-  String get cardInfoCardSection => 'Card';
+  String get cardInfoCardSection => '카드';
 
   @override
-  String get cardInfoCardId => 'Card ID';
+  String get cardInfoCardId => '카드 ID';
 
   @override
-  String get cardInfoNoteId => 'Note ID';
+  String get cardInfoNoteId => '노트 ID';
 
   @override
-  String get cardInfoDeck => 'Deck';
+  String get cardInfoDeck => '덱';
 
   @override
   String get cardInfoTemplate => 'Template index';
@@ -2928,13 +3003,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cardInfoDue => 'Due value';
 
   @override
-  String get cardInfoInterval => 'Interval value';
+  String get cardInfoInterval => '복습간격';
 
   @override
-  String get cardInfoReviews => 'Reviews';
+  String get cardInfoReviews => '복습';
 
   @override
-  String get cardInfoLapses => 'Lapses';
+  String get cardInfoLapses => '실패';
 
   @override
   String get cardInfoNoteSection => 'Note fields';
@@ -2945,7 +3020,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get cardInfoTags => 'Tags';
+  String get cardInfoTags => '태그';
 
   @override
   String get cardInfoReviewHistory => 'Review history';
@@ -2993,7 +3068,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cardInfoNoReviewHistory => 'No review history';
 
   @override
-  String get cardInfoRating => 'Rating';
+  String get cardInfoRating => '평가';
 
   @override
   String get reviewReminderIosUnavailable =>

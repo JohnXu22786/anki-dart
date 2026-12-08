@@ -35,7 +35,7 @@ class AppLocalizationsKk extends AppLocalizations {
   String get collectionOpenFailed => 'Collection could not be opened';
 
   @override
-  String get collectionDefaultDeck => 'Default';
+  String get collectionDefaultDeck => 'Әдепкі';
 
   @override
   String get collectionBasic => 'Basic';
@@ -44,38 +44,38 @@ class AppLocalizationsKk extends AppLocalizations {
   String get collectionBasicTyping => 'Basic (type answer)';
 
   @override
-  String get collectionBasicReversed => 'Basic (and reversed card)';
+  String get collectionBasicReversed => 'Қарапайым (және кері карта)';
 
   @override
   String get collectionBasicOptionalReversed =>
-      'Basic (optional reversed card)';
+      'Қарапайым (қосымша кері карта)';
 
   @override
-  String get collectionCloze => 'Cloze';
+  String get collectionCloze => 'Саңылау толтыру';
 
   @override
-  String get collectionFront => 'Front';
+  String get collectionFront => 'Алды';
 
   @override
-  String get collectionBack => 'Back';
+  String get collectionBack => 'Арты';
 
   @override
-  String get collectionAddReverse => 'Add Reverse';
+  String get collectionAddReverse => 'Керісін Қосу';
 
   @override
   String get collectionText => 'Text';
 
   @override
-  String get collectionBackExtra => 'Back Extra';
+  String get collectionBackExtra => 'Арты Қосымша';
 
   @override
-  String get collectionComments => 'Comments';
+  String get collectionComments => 'Пікірлер';
 
   @override
-  String get collectionCardOne => 'Card 1';
+  String get collectionCardOne => '1-і Карта';
 
   @override
-  String get collectionCardTwo => 'Card 2';
+  String get collectionCardTwo => '2-і Карта';
 
   @override
   String get collectionImageOcclusion => 'Image Occlusion';
@@ -84,13 +84,13 @@ class AppLocalizationsKk extends AppLocalizations {
   String get collectionOcclusions => 'Occlusions';
 
   @override
-  String get collectionImage => 'Image';
+  String get collectionImage => 'Кескін';
 
   @override
-  String get collectionHeader => 'Header';
+  String get collectionHeader => 'Бас дерек';
 
   @override
-  String get collectionToggleMasks => 'Toggle Masks';
+  String get collectionToggleMasks => 'Перде Қосу/Өшіру';
 
   @override
   String get collectionImageOcclusionError => 'Error loading Image Occlusion';
@@ -105,7 +105,7 @@ class AppLocalizationsKk extends AppLocalizations {
   String get homeTitle => 'Anki';
 
   @override
-  String get preferencesTitle => 'Preferences';
+  String get preferencesTitle => 'Баптаулар';
 
   @override
   String get preferencesLoading => 'Loading preferences';
@@ -217,7 +217,7 @@ class AppLocalizationsKk extends AppLocalizations {
   }
 
   @override
-  String get profiles => 'Profiles';
+  String get profiles => 'Профилдер';
 
   @override
   String get switchProfileTitle => 'Switch profile';
@@ -237,7 +237,7 @@ class AppLocalizationsKk extends AppLocalizations {
   }
 
   @override
-  String get add => 'Add';
+  String get add => 'Қосу';
 
   @override
   String get deckPickerAdd => 'Қосу';
@@ -249,7 +249,7 @@ class AppLocalizationsKk extends AppLocalizations {
   String get cardTemplateEditorTitle => 'Card types';
 
   @override
-  String get cardTemplate => 'Template';
+  String get cardTemplate => 'Үлгі';
 
   @override
   String get cardTemplateFrontTab => 'Question';
@@ -258,29 +258,45 @@ class AppLocalizationsKk extends AppLocalizations {
   String get cardTemplateBackTab => 'Answer';
 
   @override
-  String get cardTemplateStylingTab => 'Styling';
+  String get cardTemplateStylingTab => 'Безендіру';
 
   @override
-  String get cardTemplateQuestion => 'Question template';
+  String get cardTemplateMoveUp => 'Move up';
 
   @override
-  String get cardTemplateAnswer => 'Answer template';
+  String get cardTemplateMoveDown => 'Move down';
 
   @override
-  String get cardTemplateCss => 'Template CSS';
+  String get cardTemplateInsertField => 'Insert field';
 
   @override
-  String get cardTemplateSaved => 'Card templates saved.';
+  String get cardTemplateRestoreStock => 'Restore stock templates';
 
   @override
-  String get cardTemplateDiscardTitle => 'Discard unsaved changes?';
+  String get cardTemplateRestoreStockConfirm =>
+      'Restore the original stock templates?';
+
+  @override
+  String get cardTemplateQuestion => 'Алдыңғы Үлгі';
+
+  @override
+  String get cardTemplateAnswer => 'Артқы Үлгі';
+
+  @override
+  String get cardTemplateCss => 'Безендіру';
+
+  @override
+  String get cardTemplateSaved => 'Өзгерістер сақталды.';
+
+  @override
+  String get cardTemplateDiscardTitle => 'Өзгерістерді тастау?';
 
   @override
   String get cardTemplateDiscardBody =>
       'Your card template edits have not been saved.';
 
   @override
-  String get discardChanges => 'Discard changes';
+  String get discardChanges => 'Тастау';
 
   @override
   String get editCardTemplates => 'Edit cards';
@@ -369,10 +385,13 @@ class AppLocalizationsKk extends AppLocalizations {
   String get close => 'Close';
 
   @override
-  String get deckPickerTitle => 'Decks';
+  String get deckPickerTitle => 'Колодалар';
 
   @override
-  String get openDecks => 'Open decks';
+  String get deckPickerSyncAccount => 'Тіркелгіні үйлестіру';
+
+  @override
+  String get openDecks => 'Колодалар';
 
   @override
   String get searchDecks => 'Search decks';
@@ -381,7 +400,7 @@ class AppLocalizationsKk extends AppLocalizations {
   String get clearSearch => 'Clear search';
 
   @override
-  String get closeSearch => 'Close search';
+  String get closeSearch => 'Жабу';
 
   @override
   String get refreshDecks => 'Refresh decks';
@@ -560,25 +579,25 @@ class AppLocalizationsKk extends AppLocalizations {
   }
 
   @override
-  String get checkDatabase => 'Check Database';
+  String get checkDatabase => 'Дерекқорды Тексеру';
 
   @override
-  String get databaseCheckProgressTitle => 'Checking database';
+  String get databaseCheckProgressTitle => 'Дерекқорды Тексеру';
 
   @override
-  String get databaseCheckStageIntegrity => 'Checking database integrity';
+  String get databaseCheckStageIntegrity => 'Жинақты тексеру...';
 
   @override
   String get databaseCheckStageOptimize => 'Optimizing database';
 
   @override
-  String get databaseCheckStageCards => 'Checking cards';
+  String get databaseCheckStageCards => 'Карталарды тексеру...';
 
   @override
-  String get databaseCheckStageNotes => 'Checking notes';
+  String get databaseCheckStageNotes => 'Жазбаларды тексеру...';
 
   @override
-  String get databaseCheckStageHistory => 'Checking review history';
+  String get databaseCheckStageHistory => 'Тарихты тексеру...';
 
   @override
   String databaseCheckNotesProgress(Object current, Object total) {
@@ -586,10 +605,12 @@ class AppLocalizationsKk extends AppLocalizations {
   }
 
   @override
-  String get databaseCheckRebuilt => 'Database rebuilt';
+  String get databaseCheckRebuilt =>
+      'Дерекқор қайта құрылды және оңтайландырылды.';
 
   @override
-  String get databaseCheckCorrupt => 'The collection database is corrupt.';
+  String get databaseCheckCorrupt =>
+      'Жинақ файлы бүлінген. Авоматты сақтық көшірмеден қалпына келтіріңіз.';
 
   @override
   String databaseCheckFailed(Object error) {
@@ -607,28 +628,28 @@ class AppLocalizationsKk extends AppLocalizations {
   }
 
   @override
-  String databaseCheckCardPropertiesFixed(Object count) {
-    return 'Repaired $count card property value(s)';
+  String databaseCheckCardPropertiesFixed(int count) {
+    return '$count жарамсыз карта қасиеті түзелді.';
   }
 
   @override
-  String databaseCheckLastReviewTimeFixed(Object count) {
-    return 'Restored last review time on $count card(s)';
+  String databaseCheckLastReviewTimeFixed(int count) {
+    return 'Кейінгі қайталау уақыты $count картаға қосылды.';
   }
 
   @override
-  String databaseCheckOrphanCardsRemoved(Object count) {
-    return 'Removed $count card(s) with missing notes';
+  String databaseCheckOrphanCardsRemoved(int count) {
+    return 'Жазбасы жоқ $count карта жойылды.';
   }
 
   @override
-  String databaseCheckDecksRecovered(Object count) {
-    return 'Recovered $count missing deck(s)';
+  String databaseCheckDecksRecovered(int count) {
+    return '$count жоқ колода түзелді.';
   }
 
   @override
   String databaseCheckNoteFieldCountsFixed(int count) {
-    return 'Repaired field counts on $count note(s)';
+    return 'Өріс саны қате $count жазба түзелді.';
   }
 
   @override
@@ -638,32 +659,37 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String databaseCheckFutureNoteModificationTimesFixed(int count) {
-    return 'Corrected future modification times on $count note(s)';
+    return 'Corrected future modification times for $count notes';
   }
 
   @override
-  String databaseCheckDuplicateCardsRemoved(Object count) {
-    return 'Removed $count duplicate card(s)';
+  String databaseCheckDuplicateCardsRemoved(int count) {
+    return 'Үлгісі қайталанған $count карта жойылды.';
   }
 
   @override
-  String databaseCheckCardsWithoutTemplateRemoved(Object count) {
-    return 'Removed $count card(s) without templates';
+  String databaseCheckCardsWithoutTemplateRemoved(int count) {
+    return 'Үлгісі жоқ $count карта жойылды.';
   }
 
   @override
-  String databaseCheckRevlogFixed(Object count) {
-    return 'Repaired $count review log row(s)';
+  String databaseCheckRevlogFixed(int count) {
+    return 'Қасиеттері жарамсыз $count қайталау түзелді.';
   }
 
   @override
-  String databaseCheckInvalidUtf8Fixed(Object count) {
-    return 'Replaced invalid UTF-8 in $count note(s)';
+  String databaseCheckInvalidUtf8Fixed(int count) {
+    return 'Жарамсыз utf8 таңбалары бар $count жазба түзелді.';
   }
 
   @override
-  String databaseCheckInvalidIdsFixed(Object count) {
-    return 'Repaired $count invalid ID(s)';
+  String databaseCheckInvalidIdsFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Уақыт белгісі болашақта тұрған $count нысан түзелді.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -674,10 +700,10 @@ class AppLocalizationsKk extends AppLocalizations {
   String get loadingDecks => 'Loading decks…';
 
   @override
-  String get statistics => 'Statistics';
+  String get statistics => 'Статистика';
 
   @override
-  String get statisticsDecks => 'Decks';
+  String get statisticsDecks => 'Колодалар';
 
   @override
   String get decksUnavailable =>
@@ -685,7 +711,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get browserDatabaseCheckRequired =>
-      'Please use the Check Database action, then try again.';
+      'Дерекқорды Тексеру әрекетін қолданыңыз, сосын қайталап көріңіз.';
 
   @override
   String get deckLoadFailed => 'Decks could not be loaded';
@@ -697,7 +723,7 @@ class AppLocalizationsKk extends AppLocalizations {
   String get noDeckMatches => 'No decks match this search';
 
   @override
-  String get study => 'Study';
+  String get study => 'Оқу';
 
   @override
   String studyDeck(String name) {
@@ -718,7 +744,7 @@ class AppLocalizationsKk extends AppLocalizations {
   String get newCards => 'New';
 
   @override
-  String get learningCards => 'Learning';
+  String get learningCards => 'Үйренуде';
 
   @override
   String get reviewCards => 'Due';
@@ -732,7 +758,7 @@ class AppLocalizationsKk extends AppLocalizations {
   String get addSharedDeck => 'Add shared deck';
 
   @override
-  String get createDeck => 'Create deck';
+  String get createDeck => 'Колода Жасау';
 
   @override
   String get createFilteredDeck => 'Create filtered deck';
@@ -744,7 +770,7 @@ class AppLocalizationsKk extends AppLocalizations {
   String get deckName => 'Deck name';
 
   @override
-  String get newDeckName => 'New name';
+  String get newDeckName => 'Жаңа атау:';
 
   @override
   String get deckNameExists => 'A deck with this name already exists';
@@ -756,75 +782,75 @@ class AppLocalizationsKk extends AppLocalizations {
   String get filteredDeckOptions => 'Filtered deck options';
 
   @override
-  String get filteredDeckOrderOldestReviewedFirst => 'Oldest reviewed first';
+  String get filteredDeckOrderOldestReviewedFirst => 'Алдымен ескілер көрінеді';
 
   @override
-  String get filteredDeckOrderRandom => 'Random';
+  String get filteredDeckOrderRandom => 'Кездейсоқ';
 
   @override
-  String get filteredDeckOrderIntervalsAscending => 'Intervals ascending';
+  String get filteredDeckOrderIntervalsAscending => 'Артатын аралықтар';
 
   @override
-  String get filteredDeckOrderIntervalsDescending => 'Intervals descending';
+  String get filteredDeckOrderIntervalsDescending => 'Азаятын аралықтар';
 
   @override
-  String get filteredDeckOrderLapses => 'Lapses';
+  String get filteredDeckOrderLapses => 'Ең көп босау';
 
   @override
-  String get filteredDeckOrderAdded => 'Added';
+  String get filteredDeckOrderAdded => 'Қосу реті';
 
   @override
   String get filteredDeckOrderDue => 'Due';
 
   @override
-  String get filteredDeckOrderReverseAdded => 'Reverse added';
+  String get filteredDeckOrderReverseAdded => 'Соңғы қосылғын бірінші';
 
   @override
-  String get filteredDeckOrderRetrievabilityAscending =>
-      'Retrievability ascending';
+  String get filteredDeckOrderRetrievabilityAscending => 'Түсірілімнің өсуі';
 
   @override
-  String get filteredDeckOrderRetrievabilityDescending =>
-      'Retrievability descending';
+  String get filteredDeckOrderRetrievabilityDescending => 'Түсірілімнің кемуі';
 
   @override
-  String get filteredDeckOrderRelativeOverdueness => 'Relative overdueness';
+  String get filteredDeckOrderRelativeOverdueness =>
+      'Салыстырмалы мерзімі өткендік';
 
   @override
-  String get filter => 'Filter';
+  String get filter => 'Сүзгі';
 
   @override
-  String get search => 'Search';
+  String get search => 'Іздеу';
 
   @override
-  String get limitTo => 'Limit to';
+  String get limitTo => 'Шектеу:';
 
   @override
-  String get cardsSelectedBy => 'Cards selected by';
+  String get cardsSelectedBy => 'карталарды таңдау:';
 
   @override
-  String get orderAdded => 'Order added';
+  String get orderAdded => 'Қосу реті';
 
   @override
-  String get orderDue => 'Order due';
+  String get orderDue => 'Мерізім реті';
 
   @override
-  String get orderRandom => 'Random order';
+  String get orderRandom => 'Кездейсоқ';
 
   @override
-  String get enableSecondFilter => 'Enable second filter';
+  String get enableSecondFilter => 'Екінші сүзгі қосу';
 
   @override
-  String get secondSearch => 'Second search';
+  String get secondSearch => '2 Сүзгі';
 
   @override
-  String get secondLimit => 'Second limit';
+  String get secondLimit => 'Шектеу:';
 
   @override
   String get options => 'Options';
 
   @override
-  String get rescheduleCards => 'Reschedule cards based on answers';
+  String get rescheduleCards =>
+      'Колодадағы жауаптарым бойынша карталарды қайта жоспарлау';
 
   @override
   String get delayAgain => 'Delay for again (seconds)';
@@ -836,76 +862,77 @@ class AppLocalizationsKk extends AppLocalizations {
   String get delayGood => 'Delay for good (seconds)';
 
   @override
-  String get createEvenIfEmpty => 'Create this deck even if empty';
+  String get createEvenIfEmpty => 'Бос болса да колоданы жасау/жаңарту';
 
   @override
-  String get build => 'Build';
+  String get build => 'Құру';
 
   @override
   String get filteredDeckBuildFailed => 'Filtered deck could not be built';
 
   @override
-  String get addCard => 'Add card';
+  String get addCard => 'Жазба Қосу';
 
   @override
-  String get browseCards => 'Browse cards';
+  String get browseCards => 'Карталарды шолу';
 
   @override
-  String get rebuildFilteredDeck => 'Rebuild filtered deck';
+  String get rebuildFilteredDeck => 'Қайта құру';
 
   @override
   String get emptyFilteredDeck => 'Empty filtered deck';
 
   @override
-  String get renameDeck => 'Rename deck';
+  String get renameDeck => 'Колоданы қайта атау';
 
   @override
   String get createSubdeck => 'Create subdeck';
 
   @override
-  String get deckOptions => 'Deck options';
+  String get deckOptions => 'Колода Баптаулары';
 
   @override
-  String get deckOptionsNewLimit => 'New cards per day';
+  String get deckOptionsNewLimit => 'Жаңа карталар/күн';
 
   @override
-  String get deckOptionsReviewLimit => 'Review cards per day';
+  String get deckOptionsReviewLimit => 'Күніне ең көп қайталау';
 
   @override
   String get deckOptionsDeckLimitOverrides => 'This deck\'s limit overrides';
 
   @override
-  String get deckOptionsNewDeckLimit => 'New cards for this deck';
+  String get deckOptionsNewDeckLimit => 'Жаңа карталар/күн';
 
   @override
-  String get deckOptionsReviewDeckLimit => 'Review cards for this deck';
+  String get deckOptionsReviewDeckLimit => 'Күніне ең көп қайталау';
 
   @override
-  String get deckOptionsNewTodayLimit => 'New cards today';
+  String get deckOptionsNewTodayLimit => 'Жаңа карталар/күн';
 
   @override
-  String get deckOptionsReviewTodayLimit => 'Review cards today';
+  String get deckOptionsReviewTodayLimit => 'Күніне ең көп қайталау';
 
   @override
   String get deckOptionsNewCardsIgnoreReviewLimit =>
-      'New cards ignore review limit';
+      'Қайталау шектеуі жаңа карталарға әсер етпейді';
 
   @override
-  String get deckOptionsApplyAllParentLimits => 'Apply all parent limits';
+  String get deckOptionsApplyAllParentLimits => 'Шектеулер жоғарыдан басталады';
 
   @override
   String get deckOptionsTodayLimitsNotSaved =>
       'The collection day changed while saving, so today\'s limits were not applied.';
 
   @override
-  String get deckOptionsFsrsDesiredRetention => 'Desired retention';
+  String get deckOptionsFsrsDesiredRetention => 'Күткен меңгерім';
 
   @override
-  String get deckOptionsIgnoreBeforeDate => 'Ignore cards reviewed before';
+  String get deckOptionsIgnoreBeforeDate =>
+      'Осыдан бұрын қайталанған карталарды елемеу:';
 
   @override
   String get deckOptionsIgnoreBeforeDateDescription =>
-      'If set, cards reviewed before the provided date will be ignored when optimizing FSRS parameters. This can be useful if you imported someone else\'s scheduling data, or have changed the way you use the answer buttons.';
+      'Егер орнатылса, берілген күнге дейін қайталанған карталар FSRS параметрлерін оңтайландыру кезінде есепке алынбайды.\nБұл басқа біреудің жоспарлау деректерін импорттаған болсаңыз немесе жауап түймелерін пайдалану тәсілін өзгерткен жағдайда пайдалы.';
 
   @override
   String get deckOptionsIgnoreBeforeDateHint => 'YYYY-MM-DD';
@@ -914,100 +941,103 @@ class AppLocalizationsKk extends AppLocalizations {
   String get deckOptionsClearIgnoreBeforeDate => 'Clear date';
 
   @override
-  String get deckOptionsFsrsRescheduleOnChange => 'Reschedule cards on change';
+  String get deckOptionsFsrsRescheduleOnChange =>
+      'Өзгерісте карталарды қайта жоспарлау';
 
   @override
   String get deckOptionsFsrsRescheduleWarning =>
-      'Rescheduling adds a review entry to each affected card and may make many cards due. Use sparingly.';
+      'Меңгерім деңгейіне байланысты бұл баптау көп картаның бірден мерзімді болуына\nәкелуі мүмкін, сондықтан SM-2 жүйесінен алғаш ауысқанда қолдану ұсынылмайды.\n\nБұл опцияны сақтықпен пайдаланыңыз: ол әр картаға қайталау жазбасын қосады\nжәне жинақ көлемін ұлғайтады.';
 
   @override
-  String get deckOptionsLearningStepsTitle => 'Learning steps';
+  String get deckOptionsLearningStepsTitle => 'Үйрену қадамдары';
 
   @override
   String get deckOptionsLearningStepsDescription =>
-      'Set the wait times for new cards while they are being learned. Use s for seconds, m for minutes, h for hours, and d for days.';
+      'Бос орынмен бөлінген бір немесе бірнеше кідіріс. Жаңа картада `Қайтадан`\nтүймесін басқанда алғашқы кідіріс қолданылады (әдетте 1 минут).\n`Жақсы`түймесі келесі қадамға өткізеді (әдетте 10 минут).\nБарлық қадамдардан өткен соң, карта қайталау картасына айналып,\nбасқа күні көрсетіледі. Шегерулер әдетте минутпен (мыс. `1m`) немесе күнмен (мыс. `2d`) беріледі, бірақ сағат (мыс. `1h`) және секунд (мыс. `30s`) та қолдануға болады.';
 
   @override
-  String get deckOptionsLearningStepsRevert => 'Restore default learning steps';
+  String get deckOptionsLearningStepsRevert => 'Осы баптауды қалпына келтіру?';
 
   @override
   String get deckOptionsLearningStepsAboveGraduating =>
-      'The graduating interval should be longer than the final learning step.';
+      'Бітіру аралығы кем дегенде соңғы үйрену аралығымен бірдей болуы керек.';
 
   @override
-  String get deckOptionsGraduatingIntervalGood => 'Graduating interval (Good)';
+  String get deckOptionsGraduatingIntervalGood => 'Бітіру аралығы';
 
   @override
-  String get deckOptionsGraduatingIntervalEasy => 'Graduating interval (Easy)';
+  String get deckOptionsGraduatingIntervalEasy => 'Оңай аралық';
 
   @override
-  String get deckOptionsGraduatingIntervalRevert => 'Restore default interval';
+  String get deckOptionsGraduatingIntervalRevert =>
+      'Осы баптауды қалпына келтіру?';
 
   @override
-  String get deckOptionsBurySiblingsTitle => 'Bury related cards';
+  String get deckOptionsBurySiblingsTitle => 'Тығу';
 
   @override
   String get deckOptionsBurySiblingsDescription =>
-      'When you study a card, related cards of these types can be hidden until the next day.';
+      'Siblings are other cards from the same note (eg forward/reverse cards, or\nother cloze deletions from the same text).\n\nWhen this option is off, multiple cards from the same note may be seen on the same\nday. When enabled, Anki will automatically *bury* siblings, hiding them until the next\nday. This option allows you to choose which kinds of cards may be buried when you answer\none of their siblings.\n\nWhen using the V3 scheduler, interday learning cards can also be buried. Interday\nlearning cards are cards with a current learning step of one or more days.';
 
   @override
-  String get deckOptionsBurySiblingsRevert => 'Restore default bury settings';
+  String get deckOptionsBurySiblingsRevert => 'Осы баптауды қалпына келтіру?';
 
   @override
-  String get deckOptionsBuryNew => 'Bury new siblings';
+  String get deckOptionsBuryNew => 'Жаңа туыстарын тығу';
 
   @override
   String get deckOptionsBuryNewDescription =>
-      'Hide related new cards until the next day after studying a card.';
+      'Түйіндес карталарды келесі күнге дейін тығу.';
 
   @override
-  String get deckOptionsBuryReviews => 'Bury review siblings';
+  String get deckOptionsBuryReviews => 'Қайталау тектестерін тығу';
 
   @override
   String get deckOptionsBuryReviewsDescription =>
-      'Hide related review cards until the next day after studying a card.';
+      'Түйіндес қайталауларды келесі күнге дейін тығу.';
 
   @override
   String get deckOptionsBuryInterdayLearning =>
-      'Bury interday learning siblings';
+      'Күнаралық үйрену туыстарын тығу';
 
   @override
   String get deckOptionsBuryInterdayLearningDescription =>
-      'Hide related cards in interday learning until the next day after studying a card.';
+      'Сол жазбаға тиесілі, аралығы 1 күннен асатын басқа `үйрену`\nкарталарының келесі күнге дейін шегерілу/шегерілмеуі.';
 
   @override
-  String get deckOptionsAudioTitle => 'Audio';
+  String get deckOptionsAudioTitle => 'Аудио';
 
   @override
-  String get deckOptionsAudioRevert => 'Restore default audio settings';
+  String get deckOptionsAudioRevert => 'Осы баптауды қалпына келтіру?';
 
   @override
-  String get deckOptionsDisableAutoplay => 'Don\'t play audio automatically';
+  String get deckOptionsDisableAutoplay => 'Аудионы автоматты түрде ойнамау';
 
   @override
   String get deckOptionsDisableAutoplayDescription =>
-      'When enabled, Anki will not play audio automatically. It can be played manually by clicking/tapping on an audio icon, or by using the Replay action.';
+      'Қосылғанда Anki аудионы автоматты түрде ойнамайды.\nАудио сүретін басу немесе Қайталау әрекетін қолдану арқылы қолмен ойнатуға болады.';
 
   @override
   String get deckOptionsSkipQuestionWhenReplaying =>
-      'Skip question when replaying answer';
+      'Жауапты қайта қарағанда сұрақты өткізу';
 
   @override
   String get deckOptionsSkipQuestionWhenReplayingDescription =>
-      'Whether the question audio should be included when the Replay action is used while looking at the answer side of a card.';
+      'Қайталау әрекеті қосылып, картаның жауап жағын қарағанда сұрақ\nаудиосын қосу-қоспау.';
 
   @override
-  String get deckOptionsTimerTitle => 'Timers';
+  String get deckOptionsTimerTitle => 'Таймер';
 
   @override
-  String get deckOptionsTimerRevert => 'Restore default timer settings';
+  String get deckOptionsTimerRevert => 'Осы баптауды қалпына келтіру?';
 
   @override
-  String get deckOptionsMaximumAnswerSeconds => 'Maximum answer seconds';
+  String get deckOptionsMaximumAnswerSeconds =>
+      'Жауап беру уақытының шегі (секунд)';
 
   @override
   String get deckOptionsMaximumAnswerSecondsDescription =>
-      'The maximum number of seconds to record for a single review. If an answer exceeds this time (because you stepped away from the screen for example), the time taken will be recorded as the limit you have set.';
+      'Бір қайталау үшін тіркелетін уақыттың ең жоғарғы шегі (секунд). Егер жауап\nберу уақыты осы шектен асып кетсе (мысалы, экраннан алыстап кеткен\nжағдайда), жазылатын уақыт орнатылған шекпен шектеледі.';
 
   @override
   String get deckOptionsMaximumAnswerSecondsInvalid =>
@@ -1015,57 +1045,58 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get deckOptionsMaximumAnswerSecondsWarning =>
-      'Anki can schedule your reviews more efficiently when you keep each question short.';
+      'Әр сұрақ қысқа болғанда, Anki қайталауларыңызды тиімдірек жоспарлай алады.';
 
   @override
-  String get deckOptionsShowAnswerTimer => 'Show on-screen timer';
+  String get deckOptionsShowAnswerTimer => 'Жауап таймерін көрсету';
 
   @override
   String get deckOptionsShowAnswerTimerDescription =>
-      'On the Study screen, show a timer that counts the time you\'re taking to study each card.';
+      'Оқу экранында картаны үйрену жұмсалған уақыт өлшейтін\nсағатты көрсету.';
 
   @override
-  String get deckOptionsStopTimerOnAnswer => 'Stop on-screen timer on answer';
+  String get deckOptionsStopTimerOnAnswer =>
+      'Жауап бергенде бейнебет таймерін тоқтату';
 
   @override
   String get deckOptionsStopTimerOnAnswerDescription =>
-      'Whether to stop the on-screen timer when the answer is revealed. This doesn\'t affect statistics.';
+      'Жауап көрсетіленде экрандағы таймерді тоқтату-тоқтатпау.\nСтатистикаға әсер етпейді.';
 
   @override
   String get deckOptionsGoodIntervalAboveEasy =>
-      'The Good interval should not exceed the Easy interval.';
+      'Оңай аралығы кем дегенде бітіру аралығымен бірдей болуы керек.';
 
   @override
   String get deckOptionsLearningStepsTooLargeForFsrs =>
-      'With FSRS enabled, learning steps of one day or longer are not recommended.';
+      'FSRS қосылғанда 1 күн не одан да үлкен қадам қоймаған жөн.';
 
   @override
-  String get deckOptionsLapsesTitle => 'Lapses';
+  String get deckOptionsLapsesTitle => 'босаулар';
 
   @override
-  String get deckOptionsRelearningSteps => 'Relearning steps';
+  String get deckOptionsRelearningSteps => 'Қайта үйрену қадамдары';
 
   @override
-  String get deckOptionsMinimumLapseInterval => 'Minimum interval';
+  String get deckOptionsMinimumLapseInterval => 'Ең қысқа аралық';
 
   @override
-  String get deckOptionsLeechThreshold => 'Leech threshold';
+  String get deckOptionsLeechThreshold => 'Жабысқақ шегі';
 
   @override
-  String get deckOptionsLeechAction => 'Leech action';
+  String get deckOptionsLeechAction => 'Жабысқақ әрекеті';
 
   @override
-  String get deckOptionsLeechSuspendCard => 'Suspend Card';
+  String get deckOptionsLeechSuspendCard => 'Картаны Кідірту';
 
   @override
-  String get deckOptionsLeechTagOnly => 'Tag Only';
+  String get deckOptionsLeechTagOnly => 'Тек Тамға';
 
   @override
-  String get deckOptionsLapseSettingsRevert => 'Restore default lapse settings';
+  String get deckOptionsLapseSettingsRevert => 'Осы баптауды қалпына келтіру?';
 
   @override
   String get deckOptionsRelearningStepsTooLargeForFsrs =>
-      'When FSRS is enabled, steps of 1 day or more are not recommended.';
+      'FSRS қосылғанда 1 күн не одан да үлкен қадам қоймаған жөн.';
 
   @override
   String get deckOptionsRelearningStepsInvalid =>
@@ -1073,20 +1104,20 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get deckOptionsRelearningStepsAboveMinimumInterval =>
-      'The minimum lapse interval should be at least as long as your final relearning step.';
+      'Ең кіші босау аралығы кем дегенде соңғы үйрену аралығымен бірдей болуы керек.';
 
   @override
-  String get deckOptionsNewCardOrderTitle => 'New-card insertion order';
+  String get deckOptionsNewCardOrderTitle => 'Енгізу реті';
 
   @override
-  String get deckOptionsNewCardOrderDue => 'Sequential (oldest cards first)';
+  String get deckOptionsNewCardOrderDue => 'Реттік (алдымен ескі карталар)';
 
   @override
-  String get deckOptionsNewCardOrderRandom => 'Random';
+  String get deckOptionsNewCardOrderRandom => 'Кездейсоқ';
 
   @override
   String get deckOptionsNewCardOrderRandomWarning =>
-      'Random insertion can conflict with the v3 scheduler. Sequential order is recommended.';
+      'v3 жоспарлаушысына сай, бұны реттік деп қалдырып, жаңа карта\nжинау ретін түзеткен жөн.';
 
   @override
   String deckOptionsNewCardOrderUnknown(int code) {
@@ -1094,49 +1125,49 @@ class AppLocalizationsKk extends AppLocalizations {
   }
 
   @override
-  String get deckOptionsEasyDaysTitle => 'Easy Days';
+  String get deckOptionsEasyDaysTitle => 'Жеңіл Күндер';
 
   @override
   String get deckOptionsEasyDaysDescription =>
       'Choose how often cards are scheduled on each day of the week.';
 
   @override
-  String get deckOptionsEasyDayMonday => 'Monday';
+  String get deckOptionsEasyDayMonday => 'Дүйсенбі';
 
   @override
-  String get deckOptionsEasyDayTuesday => 'Tuesday';
+  String get deckOptionsEasyDayTuesday => 'Сейсенбі';
 
   @override
-  String get deckOptionsEasyDayWednesday => 'Wednesday';
+  String get deckOptionsEasyDayWednesday => 'Сәрсенбі';
 
   @override
-  String get deckOptionsEasyDayThursday => 'Thursday';
+  String get deckOptionsEasyDayThursday => 'Бейсенбі';
 
   @override
-  String get deckOptionsEasyDayFriday => 'Friday';
+  String get deckOptionsEasyDayFriday => 'Жұма';
 
   @override
-  String get deckOptionsEasyDaySaturday => 'Saturday';
+  String get deckOptionsEasyDaySaturday => 'Сенбі';
 
   @override
-  String get deckOptionsEasyDaySunday => 'Sunday';
+  String get deckOptionsEasyDaySunday => 'Жексенбі';
 
   @override
-  String get deckOptionsEasyDayMinimum => 'Minimum';
+  String get deckOptionsEasyDayMinimum => 'Минимум';
 
   @override
-  String get deckOptionsEasyDayReduced => 'Reduced';
+  String get deckOptionsEasyDayReduced => 'Ықшамдалған';
 
   @override
-  String get deckOptionsEasyDayNormal => 'Normal';
+  String get deckOptionsEasyDayNormal => 'Қалыпты';
 
   @override
   String get deckOptionsEasyDaysNoNormalWarning =>
-      'Set at least one day to Normal so reviews can be scheduled.';
+      'Кемінде бір күн \'Қалыпты\' болуы керек.';
 
   @override
   String get deckOptionsEasyDaysRescheduleWarning =>
-      'Changing Easy Days can affect existing review schedules. To update them now, enable FSRS rescheduling before you save.';
+      'FSRS баптаулырындағы `Өзгерісте карталарды қайта жоспарлау` қосылмаса, бар қайталаулар жаңартылмайды.';
 
   @override
   String get deckOptionsFsrsParamSearch => 'Parameter search';
@@ -1146,10 +1177,10 @@ class AppLocalizationsKk extends AppLocalizations {
       'Enter a desired retention between 70% and 99%.';
 
   @override
-  String get deckOptionsFsrsPresetTab => 'Preset';
+  String get deckOptionsFsrsPresetTab => 'Баптама';
 
   @override
-  String get deckOptionsFsrsThisDeckTab => 'This deck';
+  String get deckOptionsFsrsThisDeckTab => 'Мына колода';
 
   @override
   String get deckOptionsSaved => 'Deck options saved';
@@ -1158,11 +1189,11 @@ class AppLocalizationsKk extends AppLocalizations {
   String get deckOptionsSaveFailed => 'Could not save deck options.';
 
   @override
-  String get deckOptionsFsrsOptimizeAll =>
-      'Optimize FSRS parameters for all presets';
+  String get deckOptionsFsrsOptimizeAll => 'Барлық Баптаманы Оңтайландыру';
 
   @override
-  String get deckOptionsFsrsSaveAndOptimizeAll => 'Save and optimize all';
+  String get deckOptionsFsrsSaveAndOptimizeAll =>
+      'Барлық Баптаманы Оңтайландыру';
 
   @override
   String get deckOptionsFsrsOptimizeFailed =>
@@ -1173,7 +1204,7 @@ class AppLocalizationsKk extends AppLocalizations {
       'FSRS parameters optimized for all presets.';
 
   @override
-  String get deckOptionsFsrsUndoLabel => 'optimize FSRS parameters';
+  String get deckOptionsFsrsUndoLabel => 'FSRS параметрлерін оңтайландыру';
 
   @override
   String get deckOptionsFsrsOptimizationCancelled =>
@@ -1189,13 +1220,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String deckOptionsFsrsProgressReviews(String percent, int reviews) {
-    String _temp0 = intl.Intl.pluralLogic(
-      reviews,
-      locale: localeName,
-      other: '$reviews reviews',
-      one: '$reviews review',
-    );
-    return '$percent% of $_temp0';
+    return '$reviews қайталаулардың $percent%-ы';
   }
 
   @override
@@ -1211,7 +1236,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String deckOptionsFsrsPresetProgress(int current, int total) {
-    return 'Preset $current of $total';
+    return 'Баптаманы оңтайландыру $current/$total...';
   }
 
   @override
@@ -1219,18 +1244,16 @@ class AppLocalizationsKk extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       reviews,
       locale: localeName,
-      other: '$reviews reviews',
-      one: '$reviews review',
+      other: '$reviews қайталау',
     );
     return '$_temp0';
   }
 
   @override
-  String get deckOptionsFsrsComputeCurrent =>
-      'Compute FSRS parameters for this preset';
+  String get deckOptionsFsrsComputeCurrent => 'FSRS параметрлерін оңтайландыру';
 
   @override
-  String get deckOptionsFsrsParameters => 'FSRS parameters';
+  String get deckOptionsFsrsParameters => 'FSRS параметрлері';
 
   @override
   String get deckOptionsFsrsParametersHint =>
@@ -1253,7 +1276,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsInvalidValues =>
-      'FSRS parameters must be finite numbers that fit in Float32.';
+      'Ұсынылған FSRS баптаулары жарамсыз. Босы қалдырыңыз не қалыпты баптауларды қолданыңыз.';
 
   @override
   String get deckOptionsFsrsComputeFailed =>
@@ -1261,7 +1284,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsHealthCheck =>
-      'Check health when computing current-preset parameters';
+      'Оңтайландыру кезінде саулықты тексеру';
 
   @override
   String get deckOptionsFsrsHealthCheckCollectionWide =>
@@ -1288,28 +1311,29 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsParamsOptimal =>
-      'FSRS parameters are already optimal.';
+      'Қазір FSRS баптаулары оңтайлы болып көріненді.';
 
   @override
   String get deckOptionsFsrsNoReviews =>
-      'No review history is available for FSRS computation.';
+      'Қайталау табылмады. Осы баптаманы оңтайландырғыңыз келетін барлық колодаға (ішкілеріне де) орнатылғанына көз жеткізіп, қайтадан байқап көріңіз.';
 
   @override
-  String get deckOptionsFsrsGoodFit => 'The FSRS health check passed.';
+  String get deckOptionsFsrsGoodFit =>
+      'Саулық Тексерісі:\nFSRS жадыңызға жақсы бейімделе алады.';
 
   @override
   String get deckOptionsFsrsBadFit =>
-      'The FSRS health check suggests a poor fit.';
+      'Жүйелік тексеріс:\nFSRS үшін жадыңызды болжау қиын. Ұсыныстар:\n\n- Үнемі ұмытылатын карталарды тоқтатыңыз немесе қайта тұжырымдаңыз.\n- Жауап түймелерін дәйекті қолданыңыз. \"Қиын\" дегені өтетін баға, сәтсіздік емес екенін ескеріңіз.\n- Түсініп алып, содан кейін ғана жаттаңыз.\n\nОсы кеңестерді ұстансаңыз, алдағы бірнеше айда нәтижелер әдетте жақсарады.';
 
   @override
   String get deckOptionsFsrsParametersUnsaved =>
       'Computed FSRS parameters, unsaved';
 
   @override
-  String get deckOptionsFsrsLegacyEvaluate => 'Evaluate legacy FSRS parameters';
+  String get deckOptionsFsrsLegacyEvaluate => 'Бағалау';
 
   @override
-  String get deckOptionsFsrsLegacyCancel => 'Cancel legacy FSRS evaluation';
+  String get deckOptionsFsrsLegacyCancel => 'Болдырмау';
 
   @override
   String get deckOptionsFsrsLegacyCancelling =>
@@ -1325,11 +1349,11 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsLegacyNoReviews =>
-      'No review history is available for legacy FSRS evaluation.';
+      'Қайталау табылмады. Осы баптаманы оңтайландырғыңыз келетін барлық колодаға (ішкілеріне де) орнатылғанына көз жеткізіп, қайтадан байқап көріңіз.';
 
   @override
   String get deckOptionsFsrsLegacyNotEnoughData =>
-      'There is not enough review data to evaluate these FSRS parameters.';
+      'Бұл әрекетті орындау үшін қайталау тарихы жеткіліксіз.';
 
   @override
   String get deckOptionsFsrsLegacyFailed =>
@@ -1349,40 +1373,40 @@ class AppLocalizationsKk extends AppLocalizations {
       'Enter whole numbers between 0 and 9999 and non-negative seconds.';
 
   @override
-  String get deckQuestionAction => 'Question action';
+  String get deckQuestionAction => 'Сұрақ әрекеті';
 
   @override
-  String get deckAnswerAction => 'Answer action';
+  String get deckAnswerAction => 'Жауап әрекеті';
 
   @override
-  String get deckSecondsToShowQuestion => 'Seconds to show question';
+  String get deckSecondsToShowQuestion => 'Сұрақты көрсету уақыты (секунд)';
 
   @override
-  String get deckSecondsToShowAnswer => 'Seconds to show answer';
+  String get deckSecondsToShowAnswer => 'Жауапты көрсету уақыты (секунд)';
 
   @override
-  String get deckWaitForAudio => 'Wait for audio';
+  String get deckWaitForAudio => 'Аудионы күту';
 
   @override
-  String get deckAutoAdvanceShowAnswer => 'Show answer';
+  String get deckAutoAdvanceShowAnswer => 'Жауапты көрсету';
 
   @override
-  String get deckAutoAdvanceShowReminder => 'Show reminder';
+  String get deckAutoAdvanceShowReminder => 'Ескерткішті Көрсету';
 
   @override
-  String get deckAutoAdvanceBuryCard => 'Bury card';
+  String get deckAutoAdvanceBuryCard => 'Картаны Тығу';
 
   @override
-  String get deckAutoAdvanceAnswerAgain => 'Answer Again';
+  String get deckAutoAdvanceAnswerAgain => 'Қайтадан Деу';
 
   @override
-  String get deckAutoAdvanceAnswerGood => 'Answer Good';
+  String get deckAutoAdvanceAnswerGood => 'Жақсы Деу';
 
   @override
-  String get deckAutoAdvanceAnswerHard => 'Answer Hard';
+  String get deckAutoAdvanceAnswerHard => 'Қиын Деу';
 
   @override
-  String get deckOptionsDiscardTitle => 'Discard changes?';
+  String get deckOptionsDiscardTitle => 'Өзгерістерді тастау?';
 
   @override
   String get deckOptionsDiscardMessage =>
@@ -1392,7 +1416,7 @@ class AppLocalizationsKk extends AppLocalizations {
   String get deckOptionsDiscard => 'Discard';
 
   @override
-  String get customStudy => 'Custom study';
+  String get customStudy => 'Жеке оқу';
 
   @override
   String get exportDeck => 'Export deck';
@@ -1401,41 +1425,41 @@ class AppLocalizationsKk extends AppLocalizations {
   String get exportDialogTitle => 'Export deck';
 
   @override
-  String get exportFormat => 'Export format';
+  String get exportFormat => 'Экспорт пішімі';
 
   @override
-  String get exportScope => 'Decks';
+  String get exportScope => 'Колодалар';
 
   @override
-  String get allDecks => 'All decks';
+  String get allDecks => 'Барлық Колода';
 
   @override
-  String get exportCollection => 'Anki collection package (.colpkg)';
+  String get exportCollection => 'Anki Жинақ Дестесі';
 
   @override
-  String get exportApkg => 'Anki deck package (.apkg)';
+  String get exportApkg => 'Anki Колода Дестесі';
 
   @override
-  String get exportNotes => 'Notes in plain text (.txt)';
+  String get exportNotes => 'Кәдімгі Мәтін Жазбалар';
 
   @override
-  String get exportCards => 'Cards in plain text (.txt)';
+  String get exportCards => 'Кәдімгі Мәтін Карталар';
 
   @override
-  String get export => 'Export';
+  String get export => 'Экспорттау';
 
   @override
   String get exportUnsupported => 'This export format is not supported yet.';
 
   @override
-  String get importDeck => 'Import';
+  String get importDeck => 'Импорт';
 
   @override
   String get importUnavailable =>
       'Import is unavailable until the collection import service is connected.';
 
   @override
-  String get importInProgress => 'Importing file…';
+  String get importInProgress => 'Файлды импорттауда...';
 
   @override
   String importComplete(String summary) {
@@ -1478,34 +1502,35 @@ class AppLocalizationsKk extends AppLocalizations {
       'File sharing is unavailable on Linux for this export. Use Save instead.';
 
   @override
-  String get includeScheduling => 'Include scheduling information';
+  String get includeScheduling => 'Жоспарлау деректерін қамту';
 
   @override
-  String get includeDeckConfigs => 'Include deck configurations';
+  String get includeDeckConfigs => 'Колода баптауларын қамту';
 
   @override
-  String get includeMedia => 'Include media';
+  String get includeMedia => 'Медияны қамту';
 
   @override
-  String get includeLegacy => 'Support older Anki versions';
+  String get includeLegacy =>
+      'Ескі Anki нұсқаларын қолдау (баяу/үлкен файлдар)';
 
   @override
-  String get includeHtml => 'Include HTML and media references';
+  String get includeHtml => 'HTML және медиа сілтемелерін қамту';
 
   @override
-  String get includeTags => 'Include tags';
+  String get includeTags => 'Тамғаларды қамту';
 
   @override
-  String get includeDeckName => 'Include deck';
+  String get includeDeckName => 'Колода атауын қамту';
 
   @override
-  String get includeNotetypeName => 'Include note type';
+  String get includeNotetypeName => 'Жазба түрі атауын қамту';
 
   @override
-  String get includeGuid => 'Include GUID';
+  String get includeGuid => 'жеке сәйкестендіргішті қамту';
 
   @override
-  String get unbury => 'Unbury cards';
+  String get unbury => 'Ақтару/Тірілту';
 
   @override
   String get createShortcut => 'Лақап жасау';
@@ -1529,7 +1554,7 @@ class AppLocalizationsKk extends AppLocalizations {
   }
 
   @override
-  String get editDeckDescription => 'Edit deck description';
+  String get editDeckDescription => 'Сипаттаманы өзгерту';
 
   @override
   String get deckDescriptionLabel => 'Description';
@@ -1541,11 +1566,10 @@ class AppLocalizationsKk extends AppLocalizations {
   String get deckDescriptionSaved => 'Deck description saved';
 
   @override
-  String get deckDescriptionDiscardTitle => 'Discard changes?';
+  String get deckDescriptionDiscardTitle => 'Өзгерістерді тастау?';
 
   @override
-  String get deckDescriptionDiscardMessage =>
-      'Your unsaved description changes will be lost.';
+  String get deckDescriptionDiscardMessage => 'Өзгерістерді тастау?';
 
   @override
   String get deckDescriptionDiscard => 'Discard';
@@ -1557,7 +1581,7 @@ class AppLocalizationsKk extends AppLocalizations {
   String get scheduleReminders => 'Schedule review reminders';
 
   @override
-  String get deleteDeck => 'Delete deck';
+  String get deleteDeck => 'Колоданы Жою';
 
   @override
   String expandDeck(String name) {
@@ -1656,7 +1680,7 @@ class AppLocalizationsKk extends AppLocalizations {
   String get browserFilters => 'Filters';
 
   @override
-  String get browserAllDecks => 'All decks';
+  String get browserAllDecks => 'Бүкіл Жинақ';
 
   @override
   String browserSelectedDeck(String name) {
@@ -1664,10 +1688,10 @@ class AppLocalizationsKk extends AppLocalizations {
   }
 
   @override
-  String get browserFilterDecks => 'Decks';
+  String get browserFilterDecks => 'Колодалар';
 
   @override
-  String get browserFilterNoteTypes => 'Note types';
+  String get browserFilterNoteTypes => 'Жазба Түрлері';
 
   @override
   String get browserFilterTags => 'Tags';
@@ -1676,46 +1700,46 @@ class AppLocalizationsKk extends AppLocalizations {
   String get browserFilterFlags => 'Flags';
 
   @override
-  String get browserFilterCardStates => 'Card states';
+  String get browserFilterCardStates => 'Карта күйі';
 
   @override
-  String get browserFilterFlagNone => 'None';
+  String get browserFilterFlagNone => 'Жалау жоқ';
 
   @override
-  String get browserFilterFlagRed => 'Red';
+  String get browserFilterFlagRed => 'Қызыл';
 
   @override
-  String get browserFilterFlagOrange => 'Orange';
+  String get browserFilterFlagOrange => 'Жалқын';
 
   @override
-  String get browserFilterFlagGreen => 'Green';
+  String get browserFilterFlagGreen => 'Жасыл';
 
   @override
-  String get browserFilterFlagBlue => 'Blue';
+  String get browserFilterFlagBlue => 'Көк';
 
   @override
-  String get browserFilterFlagPink => 'Pink';
+  String get browserFilterFlagPink => 'Қызғылт';
 
   @override
-  String get browserFilterFlagTurquoise => 'Turquoise';
+  String get browserFilterFlagTurquoise => 'Перуза';
 
   @override
-  String get browserFilterFlagPurple => 'Purple';
+  String get browserFilterFlagPurple => 'Күлгін';
 
   @override
   String get browserFilterCardStateNew => 'New';
 
   @override
-  String get browserFilterCardStateLearning => 'Learning';
+  String get browserFilterCardStateLearning => 'Үйренуде';
 
   @override
-  String get browserFilterCardStateReview => 'Review';
+  String get browserFilterCardStateReview => 'Қайталау';
 
   @override
-  String get browserFilterCardStateBuried => 'Buried';
+  String get browserFilterCardStateBuried => 'Тығылған';
 
   @override
-  String get browserFilterCardStateSuspended => 'Suspended';
+  String get browserFilterCardStateSuspended => 'Кідіртілген';
 
   @override
   String get browserSaveSearch => 'Save search';
@@ -1749,10 +1773,10 @@ class AppLocalizationsKk extends AppLocalizations {
   String get browserColumnAnswer => 'Answer';
 
   @override
-  String get browserColumnSortField => 'Sort field';
+  String get browserColumnSortField => 'Сұрыптау Өрісі';
 
   @override
-  String get browserColumnDeck => 'Deck';
+  String get browserColumnDeck => 'Колода';
 
   @override
   String get browserColumnTags => 'Tags';
@@ -1761,120 +1785,162 @@ class AppLocalizationsKk extends AppLocalizations {
   String get browserColumnCards => 'Cards';
 
   @override
-  String get browserColumnCardType => 'Card type';
+  String get browserColumnCardType => 'Карта Түрі';
 
   @override
-  String get browserColumnNoteType => 'Note type';
+  String get browserColumnNoteType => 'Жазба Түрі';
 
   @override
   String get browserColumnDue => 'Due';
 
   @override
-  String get browserColumnEase => 'Ease';
+  String get browserColumnEase => 'Жеңілдік';
 
   @override
-  String get browserColumnAverageEase => 'Average ease';
+  String get browserColumnAverageEase => 'Орташа жеңілдік';
 
   @override
-  String get browserColumnCardModified => 'Card modified';
+  String get browserColumnCardModified => 'Карта Өзгертілді';
 
   @override
-  String get browserColumnCreated => 'Created';
+  String get browserColumnCreated => 'Жасалған';
 
   @override
-  String get browserColumnNoteModified => 'Note modified';
+  String get browserColumnNoteModified => 'Жазба Өзгертілді';
 
   @override
-  String get browserColumnInterval => 'Interval';
+  String get browserColumnInterval => 'Аралық';
 
   @override
-  String get browserColumnAverageInterval => 'Average interval';
+  String get browserColumnAverageInterval => 'Орташа аралық';
 
   @override
-  String get browserColumnLapses => 'Lapses';
+  String get browserColumnLapses => 'Босаулар';
 
   @override
   String get browserColumnReviews => 'Reviews';
 
   @override
-  String get browserColumnFsrsDifficulty => 'FSRS difficulty';
+  String get browserColumnFsrsDifficulty => 'Қиындық';
 
   @override
-  String get browserColumnFsrsRetrievability => 'FSRS retrievability';
+  String get browserColumnFsrsRetrievability => 'Еске түсірілімі';
 
   @override
-  String get browserColumnFsrsStability => 'FSRS stability';
+  String get browserColumnFsrsStability => 'Тұрақтылық';
 
   @override
-  String get browserColumnOriginalPosition => 'New card position';
+  String get browserColumnOriginalPosition => 'Орын';
 
   @override
-  String get browserDueFiltered => 'Filtered';
+  String get browserDueFiltered => '(сүзілген)';
 
   @override
   String get browserNew => 'New';
 
   @override
   String browserDueNew(int count) {
-    return 'New $count';
+    return '#$count жаңа';
   }
 
   @override
-  String get browserLearning => 'Learning';
+  String get browserLearning => '(оқылуда)';
 
   @override
-  String get browserTimespanSecond => '1 second';
-
-  @override
-  String browserTimespanSeconds(String amount) {
-    return '$amount seconds';
+  String browserTimespanSecond(String amount) {
+    return '$amount second';
   }
 
   @override
-  String get browserTimespanMinute => '1 minute';
-
-  @override
-  String browserTimespanMinutes(String amount) {
-    return '$amount minutes';
+  String browserTimespanSeconds(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count сек',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanHour => '1 hour';
-
-  @override
-  String browserTimespanHours(String amount) {
-    return '$amount hours';
+  String browserTimespanMinute(String amount) {
+    return '$amount minute';
   }
 
   @override
-  String get browserTimespanDay => '1 day';
-
-  @override
-  String browserTimespanDays(String amount) {
-    return '$amount days';
+  String browserTimespanMinutes(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count минут',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanMonth => '1 month';
-
-  @override
-  String browserTimespanMonths(String amount) {
-    return '$amount months';
+  String browserTimespanHour(String amount) {
+    return '$amount hour';
   }
 
   @override
-  String get browserTimespanYear => '1 year';
+  String browserTimespanHours(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count сағат',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String browserTimespanYears(String amount) {
-    return '$amount years';
+  String browserTimespanDay(String amount) {
+    return '$amount day';
+  }
+
+  @override
+  String browserTimespanDays(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count күн',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanMonth(String amount) {
+    return '$amount month';
+  }
+
+  @override
+  String browserTimespanMonths(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count ай',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanYear(String amount) {
+    return '$amount year';
+  }
+
+  @override
+  String browserTimespanYears(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count жыл',
+    );
+    return '$_temp0';
   }
 
   @override
   String get browserNoNotes => 'No notes found';
 
   @override
-  String get browserMode => 'Browser mode';
+  String get browserMode => 'Карта мен жазбаларды көрсету';
 
   @override
   String get browserModeCards => 'Cards';
@@ -1904,10 +1970,10 @@ class AppLocalizationsKk extends AppLocalizations {
   String get reviewerAutoAdvanceDeactivated => 'Auto advance deactivated';
 
   @override
-  String get reviewerQuestionReminder => 'Question time elapsed';
+  String get reviewerQuestionReminder => 'Сұраққа кеткен уақыт';
 
   @override
-  String get reviewerAnswerReminder => 'Answer time elapsed';
+  String get reviewerAnswerReminder => 'Жауапқа кеткен уақыт';
 
   @override
   String reviewerAnswerTimerSemantics(String time) {
@@ -2035,7 +2101,7 @@ class AppLocalizationsKk extends AppLocalizations {
   String get reviewerTimeboxContinue => 'Continue';
 
   @override
-  String get reviewerTimeboxFinish => 'Finish';
+  String get reviewerTimeboxFinish => 'Аяқтау';
 
   @override
   String get backToDecks => 'Back to decks';
@@ -2051,10 +2117,10 @@ class AppLocalizationsKk extends AppLocalizations {
   String get browserPreviewRetry => 'Try again';
 
   @override
-  String get browserPreviewMark => 'Toggle mark';
+  String get browserPreviewMark => 'Белгілеу/Белгісіздеу';
 
   @override
-  String get browserPreviewFlag => 'Set flag';
+  String get browserPreviewFlag => 'Жалау';
 
   @override
   String get browserPreviewEdit => 'Edit note';
@@ -2064,7 +2130,7 @@ class AppLocalizationsKk extends AppLocalizations {
       'The preview action could not be completed.';
 
   @override
-  String get browserPreviewFlagNone => 'No flag';
+  String get browserPreviewFlagNone => 'Жалау жоқ';
 
   @override
   String get browserPreviewFlagRed => 'Red flag';
@@ -2094,7 +2160,7 @@ class AppLocalizationsKk extends AppLocalizations {
   String get browserPreviewNext => 'Next card';
 
   @override
-  String get browserPreviewShowAnswer => 'Show answer';
+  String get browserPreviewShowAnswer => 'Жауапты көрсету';
 
   @override
   String get browserPreviewBackSideOnly => 'Show answers only';
@@ -2108,7 +2174,7 @@ class AppLocalizationsKk extends AppLocalizations {
   String get browserPreview => 'Preview';
 
   @override
-  String get browserEdit => 'Edit selected';
+  String get browserEdit => 'Өңдеу';
 
   @override
   String get browserBulkActions => 'Actions for selected cards';
@@ -2176,17 +2242,17 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String browserCollectionOperationUndone(String action) {
-    return '$action undone';
+    return '$action болдырылмады';
   }
 
   @override
   String browserCollectionOperationUndo(String action) {
-    return 'Undo $action';
+    return '$action болдырмау';
   }
 
   @override
   String browserCollectionOperationRedo(String action) {
-    return 'Redo $action';
+    return '$action қайтару';
   }
 
   @override
@@ -2196,7 +2262,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String collectionOperationUndone(String action) {
-    return '$action undone';
+    return '$action болдырылмады';
   }
 
   @override
@@ -2206,7 +2272,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String collectionOperationRedo(String action) {
-    return 'Redo $action';
+    return '$action қайтару';
   }
 
   @override
@@ -2215,16 +2281,16 @@ class AppLocalizationsKk extends AppLocalizations {
   }
 
   @override
-  String get browserUndoBulkAction => 'Undo';
+  String get browserUndoBulkAction => 'Болдырмау';
 
   @override
-  String get browserRedoBulkAction => 'Redo';
+  String get browserRedoBulkAction => 'Қайта істеу';
 
   @override
-  String get browserSuspend => 'Suspend';
+  String get browserSuspend => 'Кідірту';
 
   @override
-  String get browserBury => 'Bury';
+  String get browserBury => 'Тығу';
 
   @override
   String get browserDelete => 'Delete';
@@ -2339,13 +2405,13 @@ class AppLocalizationsKk extends AppLocalizations {
   String get noteEditorFilterTags => 'Filter tags';
 
   @override
-  String get noteEditorDeck => 'Deck';
+  String get noteEditorDeck => 'Колода';
 
   @override
-  String get noteEditorNoteType => 'Note type';
+  String get noteEditorNoteType => 'Жазба Түрі';
 
   @override
-  String get noteEditorChooseDeck => 'Choose deck';
+  String get noteEditorChooseDeck => 'Колоданы Бөлшектеу';
 
   @override
   String get noteEditorFilterDecks => 'Filter decks';
@@ -2363,11 +2429,11 @@ class AppLocalizationsKk extends AppLocalizations {
   String get noteEditorValidationError => 'The note fields are invalid.';
 
   @override
-  String get noteEditorFirstFieldEmpty => 'The first field is empty.';
+  String get noteEditorFirstFieldEmpty => 'Бұл өріс бос.';
 
   @override
   String get noteEditorImageOcclusionEmpty =>
-      'Unable to add. Either you have not added any occlusions, or the first field is empty.';
+      'Қосу мүмкін емес. Не бүркемеуді қоспағансыз, не бірінші өріс бос.';
 
   @override
   String get noteEditorMissingCloze =>
@@ -2379,7 +2445,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get noteEditorFieldNotCloze =>
-      'Cloze deletion can only be used in fields which use the \'cloze:\' filter. This is typically the first field.';
+      'Саңылау қою тек \"cloze:\" сүзгісі бар өрістерде мүмкін. Ол әдетте бірінші өріс.';
 
   @override
   String noteEditorAddedCards(int count) {
@@ -2410,10 +2476,10 @@ class AppLocalizationsKk extends AppLocalizations {
   String get deckDeletionFlushWarning => 'Storage could not be synced.';
 
   @override
-  String get undoDeckDeletion => 'Undo';
+  String get undoDeckDeletion => 'Болдырмау';
 
   @override
-  String get redoDeckDeletion => 'Redo';
+  String get redoDeckDeletion => 'Қайта істеу';
 
   @override
   String get unburyingDeck => 'Unburying cards…';
@@ -2430,25 +2496,26 @@ class AppLocalizationsKk extends AppLocalizations {
   String get deckUnburyRedone => 'Deck unbury redone';
 
   @override
-  String get undoDeckUnbury => 'Undo';
+  String get undoDeckUnbury => 'Болдырмау';
 
   @override
-  String get redoDeckUnbury => 'Redo';
+  String get redoDeckUnbury => 'Қайта істеу';
 
   @override
-  String get customStudyCardStateOrTag => 'Study by card state or tag';
+  String get customStudyCardStateOrTag => 'Карта күйі не таңбасы бойынша оқу';
 
   @override
-  String get customStudyNewCardsOnly => 'New cards only';
+  String get customStudyNewCardsOnly => 'Тек жаңа карта';
 
   @override
-  String get customStudyDueCardsOnly => 'Due cards only';
+  String get customStudyDueCardsOnly => 'Тек мерізімі жеткен карталар';
 
   @override
-  String get customStudyReviewCardsRandom => 'All review cards in random order';
+  String get customStudyReviewCardsRandom => 'Барлық шошу кездейсоқ ретте';
 
   @override
-  String get customStudyAllCardsRandom => 'All cards in random order';
+  String get customStudyAllCardsRandom =>
+      'Барлық карта кездейсоқ ретте (қайта жоспарламау)';
 
   @override
   String get customStudyCardsToStudy => 'Cards to study';
@@ -2476,40 +2543,47 @@ class AppLocalizationsKk extends AppLocalizations {
   String get customStudyExclude => 'Exclude';
 
   @override
-  String get reviewAhead => 'Review ahead';
+  String get reviewAhead => 'Мерізімнен тыс қайталау';
 
   @override
-  String get reviewAheadDays => 'Days to review ahead';
+  String get reviewAheadDays => 'Мерізімнен тыс қайталау. Мерізім:';
 
   @override
   String get reviewAheadMinimumDays => 'Enter at least 1 day.';
 
   @override
-  String get forgottenCards => 'Review forgotten cards';
+  String get forgottenCards => 'Ұмытылған карталарды қайталау';
 
   @override
-  String get forgottenCardsDays => 'Days to look back';
+  String get forgottenCardsDays => 'Ұмытылған карталарды қайталау. Соңғы:';
 
   @override
-  String get previewNewCards => 'Preview new cards';
+  String get previewNewCards => 'Жаңа карталарды көру';
 
   @override
-  String get previewNewCardsDays => 'Days since added';
+  String get previewNewCardsDays => 'Жаңа карталарды көру. Соңғы';
 
   @override
-  String get increaseTodaysNewLimit => 'Increase today\'s new card limit';
+  String get increaseTodaysNewLimit => 'Бүгінгі шектеуді ұлғайту';
 
   @override
-  String get increaseTodaysReviewLimit => 'Increase today\'s review card limit';
+  String get increaseTodaysReviewLimit =>
+      'Бүгінгі карта қайталау шектеуін ұлғайту';
 
   @override
-  String get availableNewCards => 'Available new cards';
+  String availableNewCards(String countString) {
+    return 'Қолжетімді жаңа карталар: $countString';
+  }
 
   @override
-  String get availableReviewCards => 'Available review cards';
+  String availableReviewCards(String countString) {
+    return 'Қолжетімді қайталаулар: $countString';
+  }
 
   @override
-  String get inSubdecks => 'in subdecks';
+  String inSubdecks(int count) {
+    return '(туынды колодаларында $count)';
+  }
 
   @override
   String get ok => 'OK';
@@ -2518,8 +2592,7 @@ class AppLocalizationsKk extends AppLocalizations {
   String get deckPickerOk => 'OK';
 
   @override
-  String get customStudyNoCards =>
-      'No cards matched the criteria you provided.';
+  String get customStudyNoCards => 'Шартыңызға сай карта табылмады.';
 
   @override
   String get day => 'day';
@@ -2528,13 +2601,14 @@ class AppLocalizationsKk extends AppLocalizations {
   String get days => 'days';
 
   @override
-  String get fsrsSimulatorTitle => 'FSRS simulator';
+  String get fsrsSimulatorTitle => 'FSRS Симуляторы (Эксперименттік)';
 
   @override
   String get fsrsSimulatorWorkloadTitle => 'Compare desired retention workload';
 
   @override
-  String get fsrsSimulatorOpen => 'Simulate retention';
+  String get fsrsSimulatorOpen =>
+      'Қалаулы Меңгерім FSRS Симуляторы (эксперименттік)';
 
   @override
   String get fsrsSimulatorCompare => 'Compare workload';
@@ -2546,43 +2620,44 @@ class AppLocalizationsKk extends AppLocalizations {
   String get fsrsSimulatorWorkloadMode => 'Workload comparison';
 
   @override
-  String get fsrsSimulatorDays => 'Simulation days';
+  String get fsrsSimulatorDays => 'Есептелетін күндер саны';
 
   @override
-  String get fsrsSimulatorExtraCards => 'Additional new cards';
+  String get fsrsSimulatorExtraCards => 'Есептелетін қосымша жаңа карталар';
 
   @override
-  String get fsrsSimulatorDesiredRetention => 'Desired retention (%)';
+  String get fsrsSimulatorDesiredRetention => 'Күткен меңгерім';
 
   @override
-  String get fsrsSimulatorAdvanced => 'Advanced settings';
+  String get fsrsSimulatorAdvanced => 'Қосымша Баптаулар';
 
   @override
-  String get fsrsSimulatorMaxInterval => 'Maximum interval (days)';
+  String get fsrsSimulatorMaxInterval => 'Ең үлкен аралық';
 
   @override
-  String get fsrsSimulatorIgnoreReviewLimit => 'New cards ignore review limit';
+  String get fsrsSimulatorIgnoreReviewLimit =>
+      'Қайталау шектеуі жаңа карталарға әсер етпейді';
 
   @override
-  String get fsrsSimulatorSuspendLeeches => 'Suspend leeches';
+  String get fsrsSimulatorSuspendLeeches => 'Жабысқақтарды кідірту';
 
   @override
-  String get fsrsSimulatorLeechThreshold => 'Leech threshold';
+  String get fsrsSimulatorLeechThreshold => 'Жабысқақ шегі';
 
   @override
-  String get fsrsSimulatorSmooth => 'Smooth graph';
+  String get fsrsSimulatorSmooth => 'Тегіс график';
 
   @override
-  String get fsrsSimulatorEasyDays => 'Easy day percentages';
+  String get fsrsSimulatorEasyDays => 'Жеңіл Күндер';
 
   @override
   String get fsrsSimulatorDay => 'Day';
 
   @override
-  String get fsrsSimulatorRun => 'Simulate';
+  String get fsrsSimulatorRun => 'Симуляциялау';
 
   @override
-  String get fsrsSimulatorClearLast => 'Clear last run';
+  String get fsrsSimulatorClearLast => 'Соңғы Симуляцияны Тазалау';
 
   @override
   String get fsrsSimulatorRunning => 'Simulation in progress…';
@@ -2598,10 +2673,10 @@ class AppLocalizationsKk extends AppLocalizations {
   String get fsrsSimulatorReviews => 'Reviews and new cards';
 
   @override
-  String get fsrsSimulatorTime => 'Time cost';
+  String get fsrsSimulatorTime => 'Review Time/Day';
 
   @override
-  String get fsrsSimulatorMemorized => 'Accumulated knowledge';
+  String get fsrsSimulatorMemorized => 'Жатталған';
 
   @override
   String get fsrsSimulatorEfficiency => 'Efficiency';
@@ -2614,7 +2689,7 @@ class AppLocalizationsKk extends AppLocalizations {
   String get fsrsSimulatorResults => 'Simulation results';
 
   @override
-  String get fsrsSimulatorRetentionAxis => 'Retention';
+  String get fsrsSimulatorRetentionAxis => 'Нақты Есте Сақтау';
 
   @override
   String get fsrsSimulatorBaseline => 'Reviewless retention baseline';
@@ -2637,22 +2712,24 @@ class AppLocalizationsKk extends AppLocalizations {
       'Workload comparisons simulate with a high review limit.';
 
   @override
-  String get fsrsSimulatorReviewOrder => 'Review order';
+  String get fsrsSimulatorReviewOrder => 'Қайталауларды сұрыптау реті';
 
   @override
-  String get fsrsSimulatorOptimalRetention => 'Compute optimal retention';
+  String get fsrsSimulatorOptimalRetention =>
+      'Compute minimum recommended retention';
 
   @override
-  String get fsrsSimulatorComputeOptimalRetention => 'Compute recommendation';
+  String get fsrsSimulatorComputeOptimalRetention =>
+      'Compute minimum recommended retention';
 
   @override
   String fsrsSimulatorRetentionIterations(int count) {
-    return 'Iterations: $count';
+    return 'Итерация: $count...';
   }
 
   @override
   String fsrsSimulatorRecommendedRetention(String retention) {
-    return 'Recommended desired retention: $retention%';
+    return 'Minimum recommended retention: $retention';
   }
 
   @override
@@ -2662,153 +2739,151 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get fsrsSimulatorRetentionBelowRecommendation =>
-      'The selected deck\'s current desired retention is below the recommendation.';
+      'Қалаулы меңгеріміңіз тиімді мөлшерден кем. Оны көтерген жөн.';
 
   @override
   String get fsrsSimulatorRetentionFailed =>
-      'Could not compute optimal retention.';
+      'Unable to determine a minimum recommended retention.';
 
   @override
-  String get fsrsReviewOrderDay => 'Due date';
+  String get fsrsReviewOrderDay => 'Мерзімі, сосын кездейсоқ';
 
   @override
-  String get fsrsReviewOrderDayThenDeck => 'Due date, then deck';
+  String get fsrsReviewOrderDayThenDeck => 'Мерізімі, сосын колода';
 
   @override
-  String get fsrsReviewOrderDeckThenDay => 'Deck, then due date';
+  String get fsrsReviewOrderDeckThenDay => 'Колода, сосын мерізімі';
 
   @override
-  String get fsrsReviewOrderIntervalsAscending => 'Interval, shortest first';
+  String get fsrsReviewOrderIntervalsAscending => 'Аралықтардың өсуі';
 
   @override
-  String get fsrsReviewOrderIntervalsDescending => 'Interval, longest first';
+  String get fsrsReviewOrderIntervalsDescending => 'Аралыұтардың кемуі';
 
   @override
-  String get fsrsReviewOrderEaseAscending => 'Ease, lowest first';
+  String get fsrsReviewOrderEaseAscending => 'Жеңілдіктің өсуі';
 
   @override
-  String get fsrsReviewOrderEaseDescending => 'Ease, highest first';
+  String get fsrsReviewOrderEaseDescending => 'Жеңілдіктің кемуі';
 
   @override
-  String get fsrsReviewOrderRetrievabilityAscending =>
-      'Retrievability, lowest first';
+  String get fsrsReviewOrderRetrievabilityAscending => 'Түсірілімнің өсуі';
 
   @override
-  String get fsrsReviewOrderRetrievabilityDescending =>
-      'Retrievability, highest first';
+  String get fsrsReviewOrderRetrievabilityDescending => 'Түсірілімнің кемуі';
 
   @override
-  String get fsrsReviewOrderRandom => 'Random';
+  String get fsrsReviewOrderRandom => 'Кездейсоқ';
 
   @override
-  String get deckOptionsDisplayOrderTitle => 'Display order';
+  String get deckOptionsDisplayOrderTitle => 'Көрсету Реті';
 
   @override
-  String get deckOptionsNewGatherPriority => 'New card gather order';
+  String get deckOptionsNewGatherPriority => 'Карталардың жиналған реті';
 
   @override
-  String get deckOptionsGatherDeck => 'Deck';
+  String get deckOptionsGatherDeck => 'Колода';
 
   @override
-  String get deckOptionsGatherDeckThenRandomNotes => 'Deck, then random notes';
+  String get deckOptionsGatherDeckThenRandomNotes =>
+      'Колода, сосын кездейсоқ жазбалар';
 
   @override
-  String get deckOptionsGatherLowestPosition => 'Ascending position';
+  String get deckOptionsGatherLowestPosition => 'Өсу реті';
 
   @override
-  String get deckOptionsGatherHighestPosition => 'Descending position';
+  String get deckOptionsGatherHighestPosition => 'Кему реті';
 
   @override
-  String get deckOptionsGatherRandomNotes => 'Random notes';
+  String get deckOptionsGatherRandomNotes => 'Кездейсоқ жазбалар';
 
   @override
-  String get deckOptionsGatherRandomCards => 'Random cards';
+  String get deckOptionsGatherRandomCards => 'Кездейсоқ карталар';
 
   @override
-  String get deckOptionsNewCardSortOrder => 'New card sort order';
+  String get deckOptionsNewCardSortOrder => 'Жаңа карта жинау реті';
 
   @override
   String get deckOptionsSortTemplateThenGather =>
-      'Card type, then order gathered';
+      'Карта түрі, сосын жинау реті';
 
   @override
-  String get deckOptionsSortGather => 'Order gathered';
+  String get deckOptionsSortGather => 'Жинау реті';
 
   @override
-  String get deckOptionsSortTemplateThenRandom => 'Card type, then random';
+  String get deckOptionsSortTemplateThenRandom => 'Карта түрі, сосын кездейсоқ';
 
   @override
   String get deckOptionsSortRandomNoteThenTemplate =>
-      'Random note, then card type';
+      'Кездейсоқ жазба, сосынн карта түрі';
 
   @override
-  String get deckOptionsSortRandom => 'Random';
+  String get deckOptionsSortRandom => 'Кездейсоқ';
 
   @override
-  String get deckOptionsNewReviewMix => 'New/review order';
+  String get deckOptionsNewReviewMix => 'Жаңа/қайталау реті';
 
   @override
-  String get deckOptionsInterdayLearningMix => 'Interday learning/review order';
+  String get deckOptionsInterdayLearningMix => 'Күнаралық үйрену/қайталау реті';
 
   @override
-  String get deckOptionsMixWithReviews => 'Mix with reviews';
+  String get deckOptionsMixWithReviews => 'Қайталаулармен араластыру';
 
   @override
-  String get deckOptionsMixAfterReviews => 'Show after reviews';
+  String get deckOptionsMixAfterReviews => 'Қайталаулардан кейін көрсету';
 
   @override
-  String get deckOptionsMixBeforeReviews => 'Show before reviews';
+  String get deckOptionsMixBeforeReviews => 'Қайталауларға дейін көрсету';
 
   @override
-  String get deckOptionsReviewOrder => 'Review sort order';
+  String get deckOptionsReviewOrder => 'Қайталауларды сұрыптау реті';
 
   @override
-  String get deckOptionsReviewDueDateThenRandom => 'Due date, then random';
+  String get deckOptionsReviewDueDateThenRandom => 'Мерзімі, сосын кездейсоқ';
 
   @override
-  String get deckOptionsReviewDueDateThenDeck => 'Due date, then deck';
+  String get deckOptionsReviewDueDateThenDeck => 'Мерізімі, сосын колода';
 
   @override
-  String get deckOptionsReviewDeckThenDueDate => 'Deck, then due date';
+  String get deckOptionsReviewDeckThenDueDate => 'Колода, сосын мерізімі';
 
   @override
-  String get deckOptionsReviewIntervalsAscending => 'Ascending intervals';
+  String get deckOptionsReviewIntervalsAscending => 'Аралықтардың өсуі';
 
   @override
-  String get deckOptionsReviewIntervalsDescending => 'Descending intervals';
+  String get deckOptionsReviewIntervalsDescending => 'Аралыұтардың кемуі';
 
   @override
-  String get deckOptionsReviewEaseAscending => 'Ascending ease';
+  String get deckOptionsReviewEaseAscending => 'Жеңілдіктің өсуі';
 
   @override
-  String get deckOptionsReviewEaseDescending => 'Descending ease';
+  String get deckOptionsReviewEaseDescending => 'Жеңілдіктің кемуі';
 
   @override
-  String get deckOptionsReviewDifficultyEasyFirst => 'Easy cards first';
+  String get deckOptionsReviewDifficultyEasyFirst => 'Алдымен оңай карталар';
 
   @override
   String get deckOptionsReviewDifficultyDifficultFirst =>
-      'Difficult cards first';
+      'Алдымен қиын карталар';
 
   @override
-  String get deckOptionsReviewRetrievabilityAscending =>
-      'Ascending retrievability';
+  String get deckOptionsReviewRetrievabilityAscending => 'Түсірілімнің өсуі';
 
   @override
-  String get deckOptionsReviewRetrievabilityDescending =>
-      'Descending retrievability';
+  String get deckOptionsReviewRetrievabilityDescending => 'Түсірілімнің кемуі';
 
   @override
-  String get deckOptionsReviewRelativeOverdueness => 'Relative overdueness';
+  String get deckOptionsReviewRelativeOverdueness =>
+      'Салыстырмалы мерзімі өткендік';
 
   @override
-  String get deckOptionsReviewRandom => 'Random';
+  String get deckOptionsReviewRandom => 'Кездейсоқ';
 
   @override
-  String get deckOptionsReviewAdded => 'Order added';
+  String get deckOptionsReviewAdded => 'Қосу реті';
 
   @override
-  String get deckOptionsReviewReverseAdded => 'Latest added first';
+  String get deckOptionsReviewReverseAdded => 'Соңғы қосылғын бірінші';
 
   @override
   String deckOptionsUnknownDisplayOrder(int value) {
@@ -2819,24 +2894,24 @@ class AppLocalizationsKk extends AppLocalizations {
   String get deckOptionsAdvancedTitle => 'Advanced';
 
   @override
-  String get deckOptionsAdvancedRevert => 'Restore default advanced setting';
+  String get deckOptionsAdvancedRevert => 'Осы баптауды қалпына келтіру?';
 
   @override
-  String get deckOptionsCustomScheduling => 'Custom scheduling';
+  String get deckOptionsCustomScheduling => 'Өзгертпелі жоспарлау';
 
   @override
   String get deckOptionsCustomSchedulingTooltip =>
-      'Affects the entire collection. Use at your own risk!';
+      'Бүкіл жинаққа әсер етеді. Жауапкершілік өзіңізде!';
 
   @override
-  String get deckOptionsMaximumInterval => 'Maximum interval';
+  String get deckOptionsMaximumInterval => 'Ең үлкен аралық';
 
   @override
-  String get deckOptionsHistoricalRetention => 'Historical retention';
+  String get deckOptionsHistoricalRetention => 'Тарихи меңгерім';
 
   @override
   String get deckOptionsHistoricalRetentionDescription =>
-      'When some of your review history is missing, FSRS needs to fill in the gaps. By default, it will assume that when you did those old reviews, you remembered 90% of the material. If your old retention was appreciably higher or lower than 90%, adjusting this option will allow FSRS to better approximate the missing reviews.\n\nYour review history may be incomplete for two reasons:\n1. Because you\'re using the \'ignore cards reviewed before\' option.\n2. Because you previously deleted review logs to free up space, or imported material from a different SRS program.';
+      'Қайталау тарихының бір бөлігі жоқ болған жағдайда, FSRS олқылықтарды толықтыруға мәжбүр\nболады. Әдетте, ол бұрынғы қайталауларда материалдың 90% меңгерілген деп есептейді.\nЕгер бұрынғы меңгерім деңгейіңіз 90%-дан айтарлықтай жоғары немесе төмен болса, осы баптауды реттеу FSRS-ке жетіспейтін қайталауларды дәлірек шамалауға мүмкіндік береді.\n\nҚайталау тарихыңыздың толық болмауының екі себебі болуы мүмкін:\n1. \'Осыдан бұрын қайталанған карталарды елемеу:\' баптауын қолдандыңыз .\n2. Орын босату мақсатында қайталау журналдарын бұрын өшіргеніңіз немесе материалды басқа SRS\nбағдарламасынан импорттадыңыз.\n\nЕкіншісі өте сирек кездеседі, сондықтан алғашқы опцияны қолданбасаңыз, бұл баптауды\nөзгерту әдетте қажет емес.';
 
   @override
   String get deckOptionsHistoricalRetentionInvalid =>
@@ -2844,46 +2919,46 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get deckOptionsMaximumIntervalDescription =>
-      'The maximum number of days a review card will wait. When reviews have reached the limit, `Hard`, `Good` and `Easy` will all give the same delay. The shorter you set this, the greater your workload will be.';
+      'Қайталау картсы күте алатын шекті күн саны. Қайталау шектеуге жеткенде\n`Қиын`, `Жақсы`, `Оңай` түгел бірдей аралық береді.\nБұл аралық неғұрлым қысқа, жүктемеңіз соғұрлым жоғары.';
 
   @override
   String get deckOptionsMaximumIntervalTooShort =>
-      'A maximum interval less than 6 months is not recommended.';
+      '6 айдан қысқа шекті аралық қоймаған жөн.';
 
   @override
-  String get deckOptionsStartingEase => 'Starting ease';
+  String get deckOptionsStartingEase => 'Бастау оңайлығы';
 
   @override
   String get deckOptionsStartingEaseDescription =>
-      'The ease multiplier new cards start with. By default, the `Good` button on a newly-learned card will delay the next review by 2.5x the previous delay.';
+      'Жаңа карталардың жеңілдік көбейткіші. Әдетте `Жақсы` түймесі жаңадан оқылған картаға бұрынғы шегерілімнен 2.5 есе үлкен шегерілім береді.';
 
   @override
-  String get deckOptionsEasyBonus => 'Easy bonus';
+  String get deckOptionsEasyBonus => 'Оңай бонус';
 
   @override
   String get deckOptionsEasyBonusDescription =>
-      'An extra multiplier that is applied to a review card\'s interval when you rate it `Easy`.';
+      '`Оңай` дегенде қайталау картасының аралығына қолданылатын қосымша\nкөбейткіш.';
 
   @override
-  String get deckOptionsIntervalModifier => 'Interval modifier';
+  String get deckOptionsIntervalModifier => 'Аралық өзгерткіші';
 
   @override
   String get deckOptionsIntervalModifierDescription =>
-      'This multiplier is applied to all reviews, and minor adjustments can be used to make Anki more conservative or aggressive in its scheduling. Please see the manual before changing this option.';
+      'Бұл көбейткіш барлық қайталауларға қолданылады, ал шағын түзетулер\nарқылы Anki-дің жоспарлауын сақтырақ немесе белсендірек етуге болады.\nОсы баптауды өзгертпес бұрын нұсқаулықты көріңіз.';
 
   @override
-  String get deckOptionsHardInterval => 'Hard interval';
+  String get deckOptionsHardInterval => 'Қиын аралық';
 
   @override
   String get deckOptionsHardIntervalDescription =>
-      'The multiplier applied to a review interval when answering `Hard`.';
+      '`Қиын` дегенде қайталау аралығына қолданылатын көбейткіш.';
 
   @override
-  String get deckOptionsNewInterval => 'New interval';
+  String get deckOptionsNewInterval => 'Жаңа аралық';
 
   @override
   String get deckOptionsNewIntervalDescription =>
-      'The multiplier applied to a review interval when answering `Again`.';
+      '`Қайтадан` дегенде қайталау аралығына қолданылатын көбейткіш.';
 
   @override
   String get noteEditorSave => 'Save';
@@ -2907,16 +2982,16 @@ class AppLocalizationsKk extends AppLocalizations {
   String get cardInfoNotFound => 'Card not found';
 
   @override
-  String get cardInfoCardSection => 'Card';
+  String get cardInfoCardSection => 'Карта';
 
   @override
-  String get cardInfoCardId => 'Card ID';
+  String get cardInfoCardId => 'Карта ID';
 
   @override
-  String get cardInfoNoteId => 'Note ID';
+  String get cardInfoNoteId => 'Жазба ID';
 
   @override
-  String get cardInfoDeck => 'Deck';
+  String get cardInfoDeck => 'Колода';
 
   @override
   String get cardInfoTemplate => 'Template index';
@@ -2931,13 +3006,13 @@ class AppLocalizationsKk extends AppLocalizations {
   String get cardInfoDue => 'Due value';
 
   @override
-  String get cardInfoInterval => 'Interval value';
+  String get cardInfoInterval => 'Аралық';
 
   @override
   String get cardInfoReviews => 'Reviews';
 
   @override
-  String get cardInfoLapses => 'Lapses';
+  String get cardInfoLapses => 'Босаулар';
 
   @override
   String get cardInfoNoteSection => 'Note fields';
@@ -2996,7 +3071,7 @@ class AppLocalizationsKk extends AppLocalizations {
   String get cardInfoNoReviewHistory => 'No review history';
 
   @override
-  String get cardInfoRating => 'Rating';
+  String get cardInfoRating => 'Баға';
 
   @override
   String get reviewReminderIosUnavailable =>

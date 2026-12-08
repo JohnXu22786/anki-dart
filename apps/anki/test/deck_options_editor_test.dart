@@ -2124,6 +2124,7 @@ void main() {
     );
 
     final unlock = find.byKey(const ValueKey('deck-fsrs-unlock-editing'));
+    await tester.ensureVisible(unlock);
     expect(
       find.bySemanticsLabel('Unlock manual editing (activate 3 times quickly)'),
       findsWidgets,
@@ -2166,6 +2167,7 @@ void main() {
     expect(tester.widget<TextButton>(compute).onPressed, isNull);
     expect(tester.widget<TextButton>(optimize).onPressed, isNull);
     expect(saved, isNull);
+    await tester.pumpAndSettle();
     final relock = find.byKey(const ValueKey('deck-fsrs-relock-editing'));
     await tester.ensureVisible(relock);
     await tester.tap(relock);
@@ -2256,6 +2258,7 @@ void main() {
         ),
       );
       final unlock = find.byKey(const ValueKey('deck-fsrs-unlock-editing'));
+      await tester.ensureVisible(unlock);
       for (var i = 0; i < 3; i++) {
         await tester.tap(unlock);
         await tester.pump(const Duration(milliseconds: 100));

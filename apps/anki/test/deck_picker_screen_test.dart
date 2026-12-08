@@ -1597,9 +1597,10 @@ void main() {
     tester,
   ) async {
     final editor = _FakeDeckPickerNewNotePort();
-    final repository = _DeckRepository([
-      const DeckPickerDeck(id: 1, name: 'Current'),
-    ])..editorPort = editor;
+    final repository =
+        _DeckRepository([const DeckPickerDeck(id: 1, name: 'Current')])
+          ..currentDeckId = 1
+          ..editorPort = editor;
     await tester.pumpWidget(_app(repository));
     await tester.pumpAndSettle();
 
@@ -1608,6 +1609,7 @@ void main() {
 
     expect(repository.currentDeckNewNoteRequests, 1);
     expect(repository.selected, isEmpty);
+    expect(repository.currentDeckNewNoteDeckId, Int64.ONE);
     expect(editor.loadCalls, 1);
     expect(find.byType(NoteEditorScreen), findsOneWidget);
   });
@@ -3162,6 +3164,7 @@ class _DeckRepository
   final selected = <int>[];
   final selectedExact = <Int64>[];
   int currentDeckNewNoteRequests = 0;
+  Int64? currentDeckNewNoteDeckId;
   final actions = <(DeckPickerAction, int)>[];
   final createdSubdecks = <(Int64, String)>[];
   bool failNextSubdeck = false;
@@ -3322,8 +3325,12 @@ class _DeckRepository
   }
 
   @override
-  Future<NewNoteEditorPort> createNewNotePortForCurrentDeck() async {
+  Future<NewNoteEditorPort> createNewNotePortForCurrentDeck({
+    Int64? selectedDeckId,
+  }) async {
     currentDeckNewNoteRequests++;
+    currentDeckNewNoteDeckId = selectedDeckId;
+    if (selectedDeckId != null) selectedExact.add(selectedDeckId);
     return editorPort!;
   }
 

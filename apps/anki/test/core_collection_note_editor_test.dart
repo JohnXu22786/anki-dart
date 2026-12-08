@@ -132,6 +132,35 @@ void main() {
     expect(request.search, contains('deck:"Default"'));
   });
 
+  test('Core Card Browser launch deck overrides remembered All Decks', () async {
+    final platform = InMemorySharedPreferencesAsync.empty();
+    SharedPreferencesAsyncPlatform.instance = platform;
+    final preferences = SharedPreferencesAsync();
+    await preferences.setString('anki.browser.lastDeckId', '-1');
+    final backend = _NoteEditorCoreBackend();
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => 'collection.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async => backend,
+      openCoreCollectionForProfile: (_, _, _) async {},
+    );
+    await runtime.openCore(ProfileId.defaultId);
+    addTearDown(runtime.close);
+
+    final controller = CollectionCardBrowserController(
+      runtime,
+      preferences: preferences,
+    );
+    await controller.initializeBrowser(launchDeckId: Int64.ONE);
+
+    expect(await controller.loadSelectedBrowserDeck(), Int64.ONE);
+    await controller.load();
+    final request = search.SearchRequest.fromBuffer(
+      backend.calls.where((call) => call.$1 == 29 && call.$2 == 1).last.$3,
+    );
+    expect(request.search, contains('deck:"Default"'));
+  });
+
   test('Core Card Browser restores structured search history', () async {
     final backend = _NoteEditorCoreBackend();
     final runtime = CollectionRuntime(

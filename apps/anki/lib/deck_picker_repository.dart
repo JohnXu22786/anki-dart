@@ -229,8 +229,14 @@ final class CollectionDeckPickerRepository
       root.children.any((child) => _containsCoreDeck(child, id));
 
   @override
-  Future<NewNoteEditorPort> createNewNotePortForCurrentDeck() =>
-      Future.value(CollectionCardBrowserController(collections));
+  Future<NewNoteEditorPort> createNewNotePortForCurrentDeck({
+    Int64? selectedDeckId,
+  }) => Future.value(
+    CollectionCardBrowserController(
+      collections,
+      selectedNewNoteDeckId: () => selectedDeckId ?? Int64.ZERO,
+    ),
+  );
 
   @override
   Future<void> selectDeckForBrowse(DeckPickerDeck deck) async {

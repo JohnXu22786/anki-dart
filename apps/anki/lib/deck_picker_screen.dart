@@ -164,7 +164,9 @@ abstract interface class DeckPickerNewNotePortProvider {
   ///
   /// The Deck Picker keyboard shortcut follows AnkiDroid's `deckId = null`
   /// behavior and lets the collection choose its current/default deck.
-  Future<NewNoteEditorPort> createNewNotePortForCurrentDeck();
+  Future<NewNoteEditorPort> createNewNotePortForCurrentDeck({
+    Int64? selectedDeckId,
+  });
 }
 
 /// Runs the shared collection database check and forwards its live progress.
@@ -3220,7 +3222,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     if (repository is! DeckPickerNewNotePortProvider) return;
     final portProvider = repository as DeckPickerNewNotePortProvider;
     try {
-      final newNotePort = await portProvider.createNewNotePortForCurrentDeck();
+      final newNotePort = await portProvider.createNewNotePortForCurrentDeck(
+        selectedDeckId: _selectedExactId,
+      );
       if (!mounted) return;
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(

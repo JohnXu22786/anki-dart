@@ -250,7 +250,8 @@ final class CollectionCardBrowserController
       final allDecks = switch (launchPatch.allDecks) {
         BrowserLaunchAssigned(value: true) => true,
         BrowserLaunchAssigned(value: false) => false,
-        BrowserLaunchUnchanged() => lastDeckId == _allDecksLastId,
+        BrowserLaunchUnchanged() =>
+          launchDeck == null && lastDeckId == _allDecksLastId,
       };
       final defaultDeck =
           decks.entries.where((deck) => deck.id == Int64.ONE).firstOrNull ??
@@ -1940,38 +1941,15 @@ final class CollectionCardBrowserController
   }
 
   @override
-  bool get canSave => collections.coreOwnsCollection;
+  bool get canSave => false;
 
   @override
   String? get saveUnavailableMessage =>
       canSave ? null : _l10n.cardTemplateSaveUnavailable;
 
   @override
-  Future<void> saveNotetypeTemplates(CardTemplateEditorDocument edited) async {
-    if (!collections.coreOwnsCollection) {
-      throw UnsupportedError(
-        'CollectionSqliteStorage has no collection-backed notetype update '
-        'operation with transaction and undo handling.',
-      );
-    }
-    final notetype = await _core.getNotetype(edited.notetypeId);
-    if (notetype.templates.length != edited.templates.length) {
-      throw StateError(
-        'Template structure changes must be saved through the Template Editor.',
-      );
-    }
-    notetype.config.css = edited.styling;
-    for (var index = 0; index < edited.templates.length; index++) {
-      final editedTemplate = edited.templates[index];
-      final template = notetype.templates[index];
-      template.name = editedTemplate.name;
-      template.config
-        ..qFormat = editedTemplate.question
-        ..aFormat = editedTemplate.answer;
-    }
-    await _core.updateNotetype(notetype);
-    _coreCanUndoNoteUpdate = false;
-  }
+  Future<void> saveNotetypeTemplates(CardTemplateEditorDocument edited) =>
+      Future.error(UnsupportedError(_l10n.cardTemplateSaveUnavailable));
 
   @override
   Future<NewNoteEditorDraft> changeNewNoteType({

@@ -2910,10 +2910,12 @@ final class CollectionCardBrowserController
     try {
       _coreUndoStatus = await _core.getUndoStatus();
     } on Object {
-      // The Core mutation already succeeded. Keep the browser usable if the
-      // optional undo-status read fails; the next successful operation or
-      // undo/redo response will refresh the authoritative status.
-      _coreUndoStatus = null;
+      // A confirmed Core mutation remains undoable even if the optional status
+      // read fails. Keep that action reachable with a generic label until a
+      // later Core response provides the authoritative status again.
+      _coreUndoStatus = collection_proto.UndoStatus(
+        undo: 'Collection operation',
+      );
     }
   }
 

@@ -304,6 +304,30 @@ void main() {
     expect(backend.calls.any((call) => call.$1 == 3 && call.$2 == 0), isFalse);
   });
 
+  test('Core action remains undoable if undo-status read fails', () async {
+    final backend = _NoteEditorCoreBackend()..failNextUndoStatusRead = true;
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => 'collection.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async => backend,
+      openCoreCollectionForProfile: (_, _, _) async {},
+    );
+    await runtime.openCore(ProfileId.defaultId);
+    addTearDown(runtime.close);
+    final controller = CollectionCardBrowserController(runtime);
+    final snapshot = await controller.load();
+
+    await controller.performBulkAction(CardBrowserBulkAction.suspend, [
+      snapshot.rows.single.id,
+    ]);
+
+    expect(controller.lastBulkActionChanged, isTrue);
+    expect(controller.canUndoCollectionOperation, isTrue);
+    expect(controller.collectionUndoLabel, 'Collection operation');
+    await controller.undoLastCollectionOperation();
+    expect((backend.calls.last.$1, backend.calls.last.$2), (3, 1));
+  });
+
   test('Core Card Browser restores its remembered deck on startup', () async {
     final platform = InMemorySharedPreferencesAsync.empty();
     SharedPreferencesAsyncPlatform.instance = platform;
@@ -579,6 +603,7 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
 
   final bool imageOcclusion;
   bool failBulkAction;
+  bool failNextUndoStatusRead = false;
   final int bulkActionCount;
   final calls = <(int, int, Uint8List)>[];
   int cardQueue = 0;
@@ -593,6 +618,10 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
     bool allowConcurrent = false,
   }) async {
     calls.add((serviceId, methodId, Uint8List.fromList(protobufRequest)));
+    if (serviceId == 3 && methodId == 0 && failNextUndoStatusRead) {
+      failNextUndoStatusRead = false;
+      throw StateError('injected undo-status read failure');
+    }
     if (failBulkAction && serviceId == 13) {
       throw StateError('injected Core bulk failure');
     }

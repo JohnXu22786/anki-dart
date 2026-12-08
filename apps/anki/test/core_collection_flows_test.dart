@@ -1,0 +1,373 @@
+/*
+ * Copyright (c) 2026 John Tsui <110079544+JohnXu22786@users.noreply.github.com>
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+import 'dart:io';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:anki_app/collection_runtime.dart';
+import 'package:anki_app/core_collection_flows.dart';
+import 'package:anki_app/deck_picker_repository.dart';
+import 'package:anki_app/core_backend_transport.dart';
+import 'package:anki_app/import_file.dart';
+import 'package:anki_backend_protocol/anki/generic.pb.dart' show Empty;
+import 'package:anki_backend_protocol/anki/import_export.pb.dart' as io;
+import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
+import 'package:anki_backend_protocol/anki/sync.pb.dart' as sync;
+import 'package:anki_dart/deck_picker.dart';
+import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
+import 'package:fixnum/fixnum.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test(
+    'routes APKG import through pinned service methods and removes staging',
+    () async {
+      final transport = _Transport();
+      final runtime = _runtime(transport);
+      await runtime.openCore(const ProfileId('active'));
+      final flows = CoreCollectionFlows(runtime);
+      String? stagedPath;
+      final file = ImportFile.fromBytes(name: 'deck.apkg', bytes: [1, 2, 3]);
+
+      final progress = <ImportProgress>[];
+      final summary = await flows.importFile(file, onProgress: progress.add);
+
+      expect(summary, '1 new, 0 updated');
+      expect(progress.map((item) => (item.completed, item.total)), [
+        (0, 1),
+        (1, 1),
+      ]);
+      expect(transport.calls.map((call) => (call.$1, call.$2)), [
+        (
+          CoreServiceMethod.backendImportExportService,
+          CoreServiceMethod.getImportAnkiPackagePresets,
+        ),
+        (
+          CoreServiceMethod.backendImportExportService,
+          CoreServiceMethod.importAnkiPackage,
+        ),
+      ]);
+      final request = io.ImportAnkiPackageRequest.fromBuffer(
+        transport.calls.last.$3,
+      );
+      stagedPath = request.packagePath;
+      expect(stagedPath, isNot(contains('content://')));
+      expect(await File(stagedPath).exists(), isFalse);
+      expect(request.options.hasWithScheduling(), isTrue);
+    },
+  );
+
+  test('cleans temporary import data when Core returns an error', () async {
+    final transport = _Transport()..importError = StateError('import failed');
+    final runtime = _runtime(transport);
+    await runtime.openCore(const ProfileId('active'));
+
+    await expectLater(
+      CoreCollectionFlows(
+        runtime,
+      ).importFile(ImportFile.fromBytes(name: 'deck.apkg', bytes: [1, 2, 3])),
+      throwsA(isA<StateError>()),
+    );
+
+    final stagedPath = io.ImportAnkiPackageRequest.fromBuffer(
+      transport.calls.last.$3,
+    ).packagePath;
+    expect(await File(stagedPath).exists(), isFalse);
+  });
+
+  test(
+    'maps APKG export options and deck limit to Core request bytes',
+    () async {
+      final transport = _Transport();
+      final runtime = _runtime(transport);
+      await runtime.openCore(const ProfileId('active'));
+      final flows = CoreCollectionFlows(runtime);
+      final request = DeckPickerExportDeckRequest(
+        format: DeckPickerExportFormat.apkg,
+        deckId: Int64(42),
+        options: const DeckPickerExportOptions(
+          includeScheduling: true,
+          includeMedia: true,
+          includeLegacy: true,
+        ),
+      );
+
+      final exported = await flows.exportApkg(request);
+      expect(exported, [1, 2, 3]);
+
+      final call = transport.calls.single;
+      expect(
+        (call.$1, call.$2),
+        (
+          CoreServiceMethod.backendImportExportService,
+          CoreServiceMethod.exportAnkiPackage,
+        ),
+      );
+      final decoded = io.ExportAnkiPackageRequest.fromBuffer(call.$3);
+      expect(decoded.limit.deckId, Int64(42));
+      expect(decoded.options.withScheduling, isTrue);
+      expect(decoded.options.withMedia, isTrue);
+    },
+  );
+
+  test(
+    'maps text export options and deck limits to Core CSV requests',
+    () async {
+      final transport = _Transport();
+      final runtime = _runtime(transport);
+      await runtime.openCore(const ProfileId('active'));
+      final flows = CoreCollectionFlows(runtime);
+
+      final notes = await flows.exportText(
+        DeckPickerExportDeckRequest(
+          format: DeckPickerExportFormat.notes,
+          deckId: Int64(42),
+          options: const DeckPickerExportOptions(
+            includeHtml: true,
+            includeTags: true,
+            includeDeckName: true,
+            includeNotetypeName: true,
+            includeGuid: true,
+          ),
+        ),
+      );
+      final cards = await flows.exportText(
+        DeckPickerExportDeckRequest(
+          format: DeckPickerExportFormat.cards,
+          deckId: null,
+          options: const DeckPickerExportOptions(includeHtml: true),
+        ),
+      );
+
+      expect(notes, utf8.encode('note,csv'));
+      expect(cards, utf8.encode('card,csv'));
+      expect(transport.calls.map((call) => (call.$1, call.$2)), [
+        (
+          CoreServiceMethod.backendImportExportService,
+          CoreServiceMethod.exportNoteCsv,
+        ),
+        (
+          CoreServiceMethod.backendImportExportService,
+          CoreServiceMethod.exportCardCsv,
+        ),
+      ]);
+      final noteRequest = io.ExportNoteCsvRequest.fromBuffer(
+        transport.calls[0].$3,
+      );
+      expect(noteRequest.limit.deckId, Int64(42));
+      expect(noteRequest.withHtml, isTrue);
+      expect(noteRequest.withTags, isTrue);
+      expect(noteRequest.withDeck, isTrue);
+      expect(noteRequest.withNotetype, isTrue);
+      expect(noteRequest.withGuid, isTrue);
+      expect(
+        io.ExportCardCsvRequest.fromBuffer(transport.calls[1].$3).withHtml,
+        isTrue,
+      );
+    },
+  );
+
+  test('refuses Core calls when runtime is not active and marks destructive import unavailable', () async {
+    final runtime = _runtime(_Transport());
+    final flows = CoreCollectionFlows(runtime);
+    await expectLater(
+      flows.importFile(ImportFile.fromBytes(name: 'file.apkg', bytes: [1])),
+      throwsA(isA<UnsupportedError>()),
+    );
+    await runtime.openCore(const ProfileId('active'));
+    await expectLater(
+      flows.importFile(
+        ImportFile.fromBytes(name: 'replace.colpkg', bytes: [1]),
+      ),
+      throwsA(isA<UnsupportedError>()),
+    );
+  });
+
+  test(
+    'routes account, status, normal sync, and full transfer requests',
+    () async {
+      final transport = _Transport();
+      final runtime = _runtime(transport);
+      await runtime.openCore(const ProfileId('active'));
+      final flows = CoreCollectionFlows(runtime);
+
+      final auth = await flows.login(username: 'user', password: 'secret');
+      expect(auth.hkey, 'session-key');
+      final status = await flows.status(auth);
+      expect(status.required, sync.SyncStatusResponse_Required.NORMAL_SYNC);
+      expect(auth.endpoint, 'https://status.example');
+      final response = await flows.syncCollection(auth);
+      expect(
+        response.required,
+        sync.SyncCollectionResponse_ChangesRequired.NO_CHANGES,
+      );
+      expect(auth.endpoint, 'https://collection.example');
+      await flows.fullUploadOrDownload(auth, upload: true, serverUsn: 9);
+
+      expect(transport.calls.map((call) => (call.$1, call.$2)), [
+        (1, CoreServiceMethod.syncLogin),
+        (1, CoreServiceMethod.syncStatus),
+        (1, CoreServiceMethod.syncCollection),
+        (1, CoreServiceMethod.fullUploadOrDownload),
+      ]);
+      expect(
+        sync.SyncLoginRequest.fromBuffer(transport.calls[0].$3).username,
+        'user',
+      );
+      expect(sync.SyncAuth.fromBuffer(transport.calls[1].$3).hkey, auth.hkey);
+      final full = sync.FullUploadOrDownloadRequest.fromBuffer(
+        transport.calls[3].$3,
+      );
+      expect(full.upload, isTrue);
+      expect(full.serverUsn, 9);
+      expect(full.auth.endpoint, 'https://collection.example');
+    },
+  );
+
+  test(
+    'reloads the active Core deck tree for Deck Picker after sync',
+    () async {
+      final transport = _Transport();
+      final runtime = _runtime(transport);
+      await runtime.openCore(const ProfileId('active'));
+      final repository = CollectionDeckPickerRepository(
+        runtime,
+        importFileHandler: (file, {onProgress}) async => file.name,
+      );
+
+      final decks = await repository.loadDecks();
+
+      expect(decks.single.name, 'After sync');
+      expect(decks.single.exactId, Int64(42));
+      expect(decks.single.newCount, 3);
+      expect(transport.calls.single.$1, CoreServiceMethod.backendDecksService);
+      expect(transport.calls.single.$2, CoreServiceMethod.deckTree);
+      expect(
+        deck_proto.DeckTreeRequest.fromBuffer(transport.calls.single.$3).now,
+        greaterThan(0),
+      );
+    },
+  );
+
+  test(
+    'pins backend service and delegated method indexes to the Core descriptor',
+    () {
+      expect(CoreServiceMethod.backendImportExportService, 39);
+      expect(CoreServiceMethod.backendSyncService, 1);
+      expect(CoreServiceMethod.importAnkiPackage, 2);
+      expect(CoreServiceMethod.getImportAnkiPackagePresets, 3);
+      expect(CoreServiceMethod.exportAnkiPackage, 4);
+      expect(CoreServiceMethod.getCsvMetadata, 5);
+      expect(CoreServiceMethod.importCsv, 6);
+      expect(CoreServiceMethod.exportNoteCsv, 7);
+      expect(CoreServiceMethod.exportCardCsv, 8);
+      expect(CoreServiceMethod.syncLogin, 3);
+      expect(CoreServiceMethod.syncCollection, 5);
+      expect(CoreServiceMethod.fullUploadOrDownload, 6);
+      expect(CoreServiceMethod.backendDecksService, 7);
+      expect(CoreServiceMethod.deckTree, 4);
+    },
+  );
+}
+
+CollectionRuntime _runtime(_Transport transport) => CollectionRuntime(
+  locationForProfile: (_) async => 'unused',
+  coreOwnsCollection: true,
+  createCoreBackend: (_) async => transport,
+  openCoreCollectionForProfile: (_, _, _) async {},
+);
+
+final class _Transport implements CoreBackendTransport {
+  final calls = <(int, int, Uint8List)>[];
+  Object? importError;
+
+  @override
+  Future<void> openCollection({
+    required String collectionPath,
+    required String mediaFolderPath,
+    required String mediaDbPath,
+  }) async {}
+
+  @override
+  Future<Uint8List> runDbCommand(Uint8List jsonRequest) async => Uint8List(0);
+
+  @override
+  Future<Uint8List> runServiceMethod(
+    int serviceId,
+    int methodId,
+    Uint8List protobufRequest, {
+    bool allowConcurrent = false,
+  }) async {
+    calls.add((serviceId, methodId, Uint8List.fromList(protobufRequest)));
+    if (serviceId == CoreServiceMethod.backendImportExportService &&
+        methodId == CoreServiceMethod.getImportAnkiPackagePresets) {
+      return io.ImportAnkiPackageOptions(withScheduling: true).writeToBuffer();
+    }
+    if (serviceId == CoreServiceMethod.backendImportExportService &&
+        methodId == CoreServiceMethod.importAnkiPackage) {
+      final error = importError;
+      if (error != null) throw error;
+      return io.ImportResponse(
+        log: io.ImportResponse_Log(new_1: [io.ImportResponse_Note()]),
+      ).writeToBuffer();
+    }
+    if (serviceId == CoreServiceMethod.backendSyncService &&
+        methodId == CoreServiceMethod.syncLogin) {
+      return sync.SyncAuth(hkey: 'session-key').writeToBuffer();
+    }
+    if (serviceId == CoreServiceMethod.backendSyncService &&
+        methodId == CoreServiceMethod.syncStatus) {
+      return sync.SyncStatusResponse(
+        required: sync.SyncStatusResponse_Required.NORMAL_SYNC,
+        newEndpoint: 'https://status.example',
+      ).writeToBuffer();
+    }
+    if (serviceId == CoreServiceMethod.backendSyncService &&
+        methodId == CoreServiceMethod.syncCollection) {
+      return sync.SyncCollectionResponse(
+        required: sync.SyncCollectionResponse_ChangesRequired.NO_CHANGES,
+        newEndpoint: 'https://collection.example',
+      ).writeToBuffer();
+    }
+    if (serviceId == CoreServiceMethod.backendDecksService &&
+        methodId == CoreServiceMethod.deckTree) {
+      return deck_proto.DeckTreeNode(
+        children: [
+          deck_proto.DeckTreeNode(
+            deckId: Int64(42),
+            name: 'After sync',
+            newCount: 3,
+          ),
+        ],
+      ).writeToBuffer();
+    }
+    if (serviceId == CoreServiceMethod.backendImportExportService &&
+        methodId == CoreServiceMethod.exportAnkiPackage) {
+      final request = io.ExportAnkiPackageRequest.fromBuffer(protobufRequest);
+      await File(request.outPath).writeAsBytes([1, 2, 3]);
+      return Uint8List(0);
+    }
+    if (serviceId == CoreServiceMethod.backendImportExportService &&
+        methodId == CoreServiceMethod.exportNoteCsv) {
+      final request = io.ExportNoteCsvRequest.fromBuffer(protobufRequest);
+      await File(request.outPath).writeAsString('note,csv');
+      return Uint8List(0);
+    }
+    if (serviceId == CoreServiceMethod.backendImportExportService &&
+        methodId == CoreServiceMethod.exportCardCsv) {
+      final request = io.ExportCardCsvRequest.fromBuffer(protobufRequest);
+      await File(request.outPath).writeAsString('card,csv');
+      return Uint8List(0);
+    }
+    return Empty().writeToBuffer();
+  }
+
+  @override
+  Future<void> closeCollection() async {}
+
+  @override
+  Future<void> close() async {}
+}

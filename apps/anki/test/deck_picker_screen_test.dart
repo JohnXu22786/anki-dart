@@ -19,6 +19,7 @@ import 'package:anki_app/l10n/app_localization_delegates.dart';
 import 'package:anki_app/note_editor_screen.dart';
 import 'package:anki_backend_models/anki_backend_models.dart'
     show FsrsTrainingProgress, FsrsTrainingSplitProgress, normalizeDeckName;
+import 'package:anki_backend_protocol/anki/sync.pb.dart' as sync_proto;
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
     show DeckConfig_Config_LeechAction;
 import 'package:anki_dart/anki_dart.dart';
@@ -430,6 +431,124 @@ void main() {
     expect(find.text('Import'), findsNothing);
     expect(find.text('Add shared deck'), findsNothing);
     expect(repository.actions, isEmpty);
+  });
+
+  testWidgets(
+    'Core sync account actions route login and sync from Deck Picker',
+    (tester) async {
+      final repository = _SyncDeckRepository([
+        const DeckPickerDeck(id: 1, name: 'Default'),
+      ]);
+      await tester.pumpWidget(_app(repository));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('deck-picker-sync')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).at(0), 'user@example.com');
+      await tester.enterText(find.byType(TextField).at(1), 'password');
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+
+      expect(repository.loginCalls, 1);
+      expect(repository.lastUsername, 'user@example.com');
+      expect(repository.lastPassword, 'password');
+      expect(find.text('Sync collection'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextButton>(
+              find.ancestor(
+                of: find.text('Full download'),
+                matching: find.byType(TextButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.ancestor(
+                of: find.text('Full upload'),
+                matching: find.byType(FilledButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.text('Sync collection'));
+      await tester.pumpAndSettle();
+      expect(repository.syncCalls, 1);
+      expect(
+        find.textContaining('backend did not specify a safe direction'),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<TextButton>(
+              find.ancestor(
+                of: find.text('Full download'),
+                matching: find.byType(TextButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.ancestor(
+                of: find.text('Full upload'),
+                matching: find.byType(FilledButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(repository.loadCalls, 1);
+    },
+  );
+
+  testWidgets('sync enables only the server-authorized full transfer', (
+    tester,
+  ) async {
+    final repository =
+        _SyncDeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
+          ..changesRequired =
+              sync_proto.SyncCollectionResponse_ChangesRequired.FULL_DOWNLOAD;
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('deck-picker-sync')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'user');
+    await tester.enterText(find.byType(TextField).at(1), 'password');
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sync collection'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<TextButton>(
+            find.ancestor(
+              of: find.text('Full download'),
+              matching: find.byType(TextButton),
+            ),
+          )
+          .onPressed,
+      isNotNull,
+    );
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.ancestor(
+              of: find.text('Full upload'),
+              matching: find.byType(FilledButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
   });
 
   testWidgets('Import picker cancellation is inert and success reloads decks', (
@@ -2906,6 +3025,60 @@ final class _BasicDeckRepository implements DeckPickerRepository {
   Future<void> createSharedDeck() async {}
   @override
   Future<void> buildFilteredDeck(FilteredDeckRequest request) async {}
+}
+
+final class _SyncDeckRepository extends _DeckRepository
+    implements DeckPickerSyncAccountProvider {
+  _SyncDeckRepository(super.decks);
+
+  int loginCalls = 0;
+  int syncCalls = 0;
+  int fullTransferCalls = 0;
+  sync_proto.SyncCollectionResponse_ChangesRequired changesRequired =
+      sync_proto.SyncCollectionResponse_ChangesRequired.FULL_SYNC;
+  String? lastUsername;
+  String? lastPassword;
+
+  @override
+  bool get canSync => true;
+
+  @override
+  Future<sync_proto.SyncAuth> login({
+    required String username,
+    required String password,
+  }) async {
+    loginCalls++;
+    lastUsername = username;
+    lastPassword = password;
+    return sync_proto.SyncAuth(hkey: 'test-key');
+  }
+
+  @override
+  Future<sync_proto.SyncStatusResponse> status(
+    sync_proto.SyncAuth auth,
+  ) async => sync_proto.SyncStatusResponse(
+    required: sync_proto.SyncStatusResponse_Required.FULL_SYNC,
+  );
+
+  @override
+  Future<sync_proto.SyncCollectionResponse> syncCollection(
+    sync_proto.SyncAuth auth,
+  ) async {
+    syncCalls++;
+    return sync_proto.SyncCollectionResponse(required: changesRequired);
+  }
+
+  @override
+  Future<void> abortSync() async {}
+
+  @override
+  Future<void> fullUploadOrDownload(
+    sync_proto.SyncAuth auth, {
+    required bool upload,
+    int? serverUsn,
+  }) async {
+    fullTransferCalls++;
+  }
 }
 
 class _DeckRepository

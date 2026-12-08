@@ -1,0 +1,269 @@
+/*
+ * Copyright (c) 2026 John Tsui <110079544+JohnXu22786@users.noreply.github.com>
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+import 'dart:typed_data';
+
+import 'package:anki_backend_protocol/anki/generic.pb.dart' as generic;
+import 'package:anki_backend_protocol/anki/decks.pb.dart' as decks;
+import 'package:anki_backend_protocol/anki/import_export.pb.dart' as io;
+import 'package:anki_backend_protocol/anki/sync.pb.dart' as sync;
+import 'package:anki_dart/deck_picker.dart'
+    show DeckPickerExportDeckRequest, DeckPickerExportFormat;
+import 'package:fixnum/fixnum.dart';
+
+import 'collection_runtime.dart';
+import 'core_import_export_file_adapter.dart' as files;
+import 'import_file.dart';
+
+/// Pinned Core descriptor indexes from the generated descriptor set.
+/// BackendImportExportService delegates ImportExportService methods after its
+/// two backend-only methods, so its method indexes are offset by two.
+abstract final class CoreServiceMethod {
+  static const backendImportExportService = 39;
+  static const backendSyncService = 1;
+  static const backendDecksService = 7;
+
+  static const importAnkiPackage = 2;
+  static const getImportAnkiPackagePresets = 3;
+  static const exportAnkiPackage = 4;
+  static const getCsvMetadata = 5;
+  static const importCsv = 6;
+  static const exportNoteCsv = 7;
+  static const exportCardCsv = 8;
+
+  static const syncMedia = 0;
+  static const abortMediaSync = 1;
+  static const mediaSyncStatus = 2;
+  static const syncLogin = 3;
+  static const syncStatus = 4;
+  static const syncCollection = 5;
+  static const fullUploadOrDownload = 6;
+  static const abortSync = 7;
+
+  static const deckTree = 4;
+}
+
+/// Import, export, and sync calls routed only through the active Core profile.
+final class CoreCollectionFlows {
+  const CoreCollectionFlows(this.collections);
+
+  final CollectionRuntime collections;
+
+  bool get isAvailable =>
+      collections.coreOwnsCollection && collections.coreBackend != null;
+
+  void _requireAvailable() {
+    if (!isAvailable) {
+      throw UnsupportedError(
+        'This operation requires the active Anki Core collection runtime.',
+      );
+    }
+  }
+
+  Future<Uint8List> _call(int method, Uint8List request) =>
+      collections.runCoreServiceMethod(
+        CoreServiceMethod.backendImportExportService,
+        method,
+        request,
+      );
+
+  Future<String> importFile(
+    ImportFile file, {
+    void Function(ImportProgress progress)? onProgress,
+  }) async {
+    _requireAvailable();
+    if (file.kind != ImportFileKind.ankiPackage ||
+        !file.name.toLowerCase().endsWith('.apkg')) {
+      final message = switch (file.name.toLowerCase().split('.').last) {
+        'colpkg' => 'Collection package import replaces collection data and is unavailable here.',
+        'csv' =>
+          'CSV import needs destination and column mapping before it can run.',
+        _ => 'Text import is not supported by the pinned Core import service.',
+      };
+      throw UnsupportedError(message);
+    }
+    onProgress?.call(ImportProgress(completed: 0, total: 1));
+    final response = await files.withStagedImportFile(file, (path) async {
+      final presetBytes = await _call(
+        CoreServiceMethod.getImportAnkiPackagePresets,
+        generic.Empty().writeToBuffer(),
+      );
+      final presets = io.ImportAnkiPackageOptions.fromBuffer(presetBytes);
+      final request = io.ImportAnkiPackageRequest(
+        packagePath: path,
+        options: presets,
+      );
+      final result = await _call(
+        CoreServiceMethod.importAnkiPackage,
+        request.writeToBuffer(),
+      );
+      return io.ImportResponse.fromBuffer(result);
+    });
+    onProgress?.call(ImportProgress(completed: 1, total: 1));
+    return '${response.log.new_1.length} new, ${response.log.updated.length} updated';
+  }
+
+  Future<Uint8List> exportApkg(DeckPickerExportDeckRequest request) async {
+    _requireAvailable();
+    final mapped = mapCoreApkgExportRequest(request);
+    return files.withTemporaryOutputFile('apkg', (path) async {
+      final output = io.ExportAnkiPackageRequest(
+        outPath: path,
+        options: mapped.options,
+        limit: mapped.limit,
+      );
+      await _call(CoreServiceMethod.exportAnkiPackage, output.writeToBuffer());
+    });
+  }
+
+  Future<Uint8List> exportText(DeckPickerExportDeckRequest request) async {
+    _requireAvailable();
+    final limit = request.deckId == null
+        ? null
+        : io.ExportLimit(deckId: request.deckId);
+    return files.withTemporaryOutputFile('csv', (path) async {
+      switch (request.format) {
+        case DeckPickerExportFormat.notes:
+          final output = io.ExportNoteCsvRequest(
+            outPath: path,
+            withHtml: request.includeHtml,
+            withTags: request.includeTags,
+            withDeck: request.includeDeckName,
+            withNotetype: request.includeNotetypeName,
+            withGuid: request.includeGuid,
+            limit: limit,
+          );
+          await _call(CoreServiceMethod.exportNoteCsv, output.writeToBuffer());
+          break;
+        case DeckPickerExportFormat.cards:
+          final output = io.ExportCardCsvRequest(
+            outPath: path,
+            withHtml: request.includeHtml,
+            limit: limit,
+          );
+          await _call(CoreServiceMethod.exportCardCsv, output.writeToBuffer());
+          break;
+        case DeckPickerExportFormat.collection:
+        case DeckPickerExportFormat.apkg:
+          throw ArgumentError.value(
+            request.format,
+            'request.format',
+            'not a text export',
+          );
+      }
+    });
+  }
+
+  Future<sync.SyncAuth> login({
+    required String username,
+    required String password,
+    String? endpoint,
+  }) async {
+    _requireAvailable();
+    if (username.trim().isEmpty || password.isEmpty) {
+      throw ArgumentError('Username and password are required.');
+    }
+    final result = await collections.runCoreServiceMethod(
+      CoreServiceMethod.backendSyncService,
+      CoreServiceMethod.syncLogin,
+      sync.SyncLoginRequest(
+        username: username,
+        password: password,
+        endpoint: endpoint,
+      ).writeToBuffer(),
+    );
+    return sync.SyncAuth.fromBuffer(result);
+  }
+
+  Future<decks.DeckTreeNode> deckTree({DateTime? now}) async {
+    _requireAvailable();
+    final timestamp = now ?? DateTime.now();
+    final request = decks.DeckTreeRequest(
+      now: Int64(timestamp.millisecondsSinceEpoch ~/ 1000),
+    );
+    final result = await collections.runCoreServiceMethod(
+      CoreServiceMethod.backendDecksService,
+      CoreServiceMethod.deckTree,
+      request.writeToBuffer(),
+    );
+    return decks.DeckTreeNode.fromBuffer(result);
+  }
+
+  Future<sync.SyncStatusResponse> status(sync.SyncAuth auth) async {
+    _requireAvailable();
+    final result = await collections.runCoreServiceMethod(
+      CoreServiceMethod.backendSyncService,
+      CoreServiceMethod.syncStatus,
+      auth.writeToBuffer(),
+    );
+    final response = sync.SyncStatusResponse.fromBuffer(result);
+    if (response.hasNewEndpoint() && response.newEndpoint.isNotEmpty) {
+      auth.endpoint = response.newEndpoint;
+    }
+    return response;
+  }
+
+  Future<sync.SyncCollectionResponse> syncCollection(
+    sync.SyncAuth auth, {
+    bool syncMedia = false,
+  }) async {
+    _requireAvailable();
+    final result = await collections.runCoreServiceMethod(
+      CoreServiceMethod.backendSyncService,
+      CoreServiceMethod.syncCollection,
+      sync.SyncCollectionRequest(
+        auth: auth,
+        syncMedia: syncMedia,
+      ).writeToBuffer(),
+    );
+    final response = sync.SyncCollectionResponse.fromBuffer(result);
+    if (response.hasNewEndpoint() && response.newEndpoint.isNotEmpty) {
+      auth.endpoint = response.newEndpoint;
+    }
+    return response;
+  }
+
+  Future<void> abortSync() async {
+    _requireAvailable();
+    await collections.runCoreServiceMethod(
+      CoreServiceMethod.backendSyncService,
+      CoreServiceMethod.abortSync,
+      generic.Empty().writeToBuffer(),
+      allowConcurrent: true,
+    );
+  }
+
+  Future<void> fullUploadOrDownload(
+    sync.SyncAuth auth, {
+    required bool upload,
+    int? serverUsn,
+  }) async {
+    _requireAvailable();
+    await collections.runCoreServiceMethod(
+      CoreServiceMethod.backendSyncService,
+      CoreServiceMethod.fullUploadOrDownload,
+      sync.FullUploadOrDownloadRequest(
+        auth: auth,
+        upload: upload,
+        serverUsn: serverUsn,
+      ).writeToBuffer(),
+    );
+  }
+}
+
+({io.ExportAnkiPackageOptions options, io.ExportLimit? limit})
+mapCoreApkgExportRequest(DeckPickerExportDeckRequest request) {
+  final options = io.ExportAnkiPackageOptions(
+    withScheduling: request.includeScheduling,
+    withDeckConfigs: request.includeDeckConfigs,
+    withMedia: request.includeMedia,
+    legacy: request.includeLegacy,
+  );
+  final deckId = request.deckId;
+  return (
+    options: options,
+    limit: deckId == null ? null : io.ExportLimit(deckId: deckId),
+  );
+}

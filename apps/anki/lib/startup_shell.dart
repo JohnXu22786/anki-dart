@@ -17,13 +17,22 @@ import 'card_browser_screen.dart';
 import 'deck_picker_screen.dart';
 import 'l10n/app_localizations.dart';
 import 'review_reminders_screen.dart';
+import 'global_preferences_screen.dart';
 
 /// First-run setup, the active-profile home, and the shared profile manager.
 final class StartupShell extends StatefulWidget {
-  const StartupShell({required this.config, required this.services, super.key});
+  const StartupShell({
+    required this.config,
+    required this.services,
+    this.onThemeModeChanged,
+    this.onLocaleChanged,
+    super.key,
+  });
 
   final AppConfig config;
   final AppServices services;
+  final ValueChanged<ThemeMode>? onThemeModeChanged;
+  final ValueChanged<Locale?>? onLocaleChanged;
 
   @override
   State<StartupShell> createState() => _StartupShellState();
@@ -57,6 +66,7 @@ final class _StartupShellState extends State<StartupShell>
   static const _decksRoute = 'decks';
   static const _browserRoute = 'browser';
   static const _remindersRoute = 'reminders';
+  static const _preferencesRoute = 'preferences';
   static const _duplicateReminderTapWindow = Duration(seconds: 5);
 
   List<String> get _routes => _routeStack.value.split(',');
@@ -64,6 +74,7 @@ final class _StartupShellState extends State<StartupShell>
   bool get _showDeckPicker => _routes.last == _decksRoute;
   bool get _showCardBrowser => _routes.last == _browserRoute;
   bool get _showReminders => _routes.last == _remindersRoute;
+  bool get _showPreferences => _routes.last == _preferencesRoute;
   Int64? get _restoredBrowserLaunchDeckId {
     final value = _browserLaunchDeckId.value;
     return value.isEmpty ? null : Int64.parseInt(value);
@@ -108,6 +119,7 @@ final class _StartupShellState extends State<StartupShell>
         _decksRoute,
         _browserRoute,
         _remindersRoute,
+        _preferencesRoute,
       }.contains(route),
     );
     _setRoutes([
@@ -646,6 +658,13 @@ final class _StartupShellState extends State<StartupShell>
         onClose: () => setState(_popRoute),
       );
     }
+    if (_showPreferences) {
+      return GlobalPreferencesScreen(
+        onClose: () => setState(_popRoute),
+        onThemeModeChanged: widget.onThemeModeChanged,
+        onLocaleChanged: widget.onLocaleChanged,
+      );
+    }
     if (_showDeckPicker) {
       return DeckPickerScreen(
         repository: widget.services.deckPicker,
@@ -668,6 +687,7 @@ final class _StartupShellState extends State<StartupShell>
           _reminderDeckId.value = deckId.toString();
           _pushRoute(_remindersRoute);
         }),
+        onOpenPreferences: () => setState(() => _pushRoute(_preferencesRoute)),
         onReviewerRouteChanged: (active) {
           if (!mounted) return;
           setState(() {

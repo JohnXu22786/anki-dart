@@ -11,7 +11,6 @@ import 'package:anki_dart/anki_dart.dart'
         Gesture,
         GestureInput,
         GestureParser,
-        GestureParserConfig,
         GestureViewportState,
         ReviewerBindingMap,
         ReviewerBindingPreferenceResolver,
@@ -23,7 +22,6 @@ import 'package:anki_dart/anki_dart.dart'
         ReviewerStatisticsDestination,
         ReviewRating,
         ReviewSessionPhase,
-        TapGestureMode,
         ViewerCommand,
         dispatchReviewerKeyEvent,
         reviewerViewActionRoute,
@@ -43,6 +41,8 @@ import 'package:flutter_html/flutter_html.dart'
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'l10n/app_localizations.dart';
+import 'reviewer_card_audio.dart' show reviewerHtmlWithoutAudioPlayLinks;
+import 'reviewer_input_preferences.dart';
 import 'reviewer_math.dart';
 import 'reviewer_session_controller.dart';
 import 'reviewer_video.dart';
@@ -465,66 +465,87 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
         });
         _syncAnswerTimerTicker(controller.hasVisibleAnswerTimer);
         _showTimeboxDialogIfNeeded(controller, strings);
+        final showTopbar = _inputBindings?.showTopbar ?? true;
         return Focus(
           autofocus: true,
           onKeyEvent: _onKeyEvent,
           child: Scaffold(
-            appBar: AppBar(
-              title: Text(strings.reviewerTitle),
-              actions: [
-                if (widget.onOpenStatistics != null)
-                  IconButton(
-                    tooltip: strings.statistics,
-                    onPressed: _openStatistics,
-                    icon: const Icon(Icons.bar_chart),
-                  ),
-                if (widget.onOpenCardInfo != null &&
-                    (controller.phase == ReviewSessionPhase.question ||
-                        controller.phase == ReviewSessionPhase.answer))
-                  PopupMenuButton<ReviewerViewAction>(
-                    key: const ValueKey('reviewer-card-info-menu'),
-                    tooltip: strings.reviewerCardInfoActions,
-                    itemBuilder: (context) => [
-                      PopupMenuItem(
-                        value: ReviewerViewAction.CARD_INFO,
-                        child: Text(strings.cardInfoTitle),
-                      ),
-                      PopupMenuItem(
-                        value: ReviewerViewAction.PREVIOUS_CARD_INFO,
-                        child: Text(strings.reviewerPreviousCardInfo),
+            appBar: showTopbar
+                ? AppBar(
+                    title: Text(strings.reviewerTitle),
+                    actions: [
+                      if (widget.onOpenStatistics != null)
+                        IconButton(
+                          tooltip: strings.statistics,
+                          onPressed: _openStatistics,
+                          icon: const Icon(Icons.bar_chart),
+                        ),
+                      if (widget.onOpenCardInfo != null &&
+                          (controller.phase == ReviewSessionPhase.question ||
+                              controller.phase == ReviewSessionPhase.answer))
+                        PopupMenuButton<ReviewerViewAction>(
+                          key: const ValueKey('reviewer-card-info-menu'),
+                          tooltip: strings.reviewerCardInfoActions,
+                          itemBuilder: (context) => [
+                            PopupMenuItem(
+                              value: ReviewerViewAction.CARD_INFO,
+                              child: Text(strings.cardInfoTitle),
+                            ),
+                            PopupMenuItem(
+                              value: ReviewerViewAction.PREVIOUS_CARD_INFO,
+                              child: Text(strings.reviewerPreviousCardInfo),
+                            ),
+                          ],
+                          onSelected: _executeCardInfoAction,
+                          icon: const Icon(Icons.info_outline),
+                        ),
+                      IconButton(
+                        tooltip: strings.reviewerAutoAdvance,
+                        isSelected: controller.isAutoAdvanceEnabled,
+                        onPressed: controller.isBusy
+                            ? null
+                            : () async {
+                                final message = await controller
+                                    .toggleAutoAdvance(
+                                      activatedMessage:
+                                          strings.reviewerAutoAdvanceActivated,
+                                      deactivatedMessage: strings
+                                          .reviewerAutoAdvanceDeactivated,
+                                    );
+                                if (!context.mounted || message.isEmpty) return;
+                                ScaffoldMessenger.of(context)
+                                  ..hideCurrentSnackBar()
+                                  ..showSnackBar(
+                                    SnackBar(content: Text(message)),
+                                  );
+                              },
+                        icon: const Icon(Icons.timer_outlined),
+                        selectedIcon: const Icon(Icons.timer),
                       ),
                     ],
-                    onSelected: _executeCardInfoAction,
-                    icon: const Icon(Icons.info_outline),
-                  ),
-                IconButton(
-                  tooltip: strings.reviewerAutoAdvance,
-                  isSelected: controller.isAutoAdvanceEnabled,
-                  onPressed: controller.isBusy
-                      ? null
-                      : () async {
-                          final message = await controller.toggleAutoAdvance(
-                            activatedMessage:
-                                strings.reviewerAutoAdvanceActivated,
-                            deactivatedMessage:
-                                strings.reviewerAutoAdvanceDeactivated,
-                          );
-                          if (!context.mounted || message.isEmpty) return;
-                          ScaffoldMessenger.of(context)
-                            ..hideCurrentSnackBar()
-                            ..showSnackBar(SnackBar(content: Text(message)));
-                        },
-                  icon: const Icon(Icons.timer_outlined),
-                  selectedIcon: const Icon(Icons.timer),
-                ),
-              ],
-              leading: IconButton(
-                tooltip: strings.reviewerBack,
-                onPressed: _close,
-                icon: const Icon(Icons.arrow_back),
+                    leading: IconButton(
+                      tooltip: strings.reviewerBack,
+                      onPressed: _close,
+                      icon: const Icon(Icons.arrow_back),
+                    ),
+                  )
+                : null,
+            body: SafeArea(
+              child: Column(
+                children: [
+                  if (!showTopbar)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: IconButton(
+                        tooltip: strings.reviewerBack,
+                        onPressed: _close,
+                        icon: const Icon(Icons.arrow_back),
+                      ),
+                    ),
+                  Expanded(child: _body(controller, strings)),
+                ],
               ),
             ),
-            body: SafeArea(child: _body(controller, strings)),
           ),
         );
       },
@@ -580,8 +601,11 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
         controller.current?.card != null &&
         (controller.phase == ReviewSessionPhase.question ||
             controller.phase == ReviewSessionPhase.answer);
+    final answerButtonPosition =
+        _inputBindings?.answerButtonPosition ?? 'bottom';
     return Column(
       children: [
+        if (answerButtonPosition == 'top') _answerControls(controller, strings),
         if (controller.hasVisibleAnswerTimer)
           Padding(
             padding: const EdgeInsets.only(top: 12),
@@ -621,7 +645,8 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
               ),
             ],
           ),
-        if (controller.hasAudioOnVisibleSide)
+        if ((_inputBindings?.showAudioPlayButtons ?? true) &&
+            controller.hasAudioOnVisibleSide)
           Align(
             alignment: Alignment.centerRight,
             child: IconButton(
@@ -686,29 +711,40 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
             ),
           ),
         ),
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: controller.phase == ReviewSessionPhase.answer
-                ? _ratings(controller, strings)
-                : SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: controller.isBusy
-                          ? null
-                          : () => unawaited(
-                              _showTypedAnswer(
-                                controller,
-                                revealAfterFailure: true,
-                              ),
-                            ),
-                      child: Text(strings.reviewerShowAnswer),
-                    ),
-                  ),
-          ),
-        ),
+        if (answerButtonPosition == 'bottom')
+          _answerControls(controller, strings),
       ],
+    );
+  }
+
+  Widget _answerControls(
+    ReviewerSessionController controller,
+    AppLocalizations strings,
+  ) {
+    if (!(_inputBindings?.showAnswerButtons ?? true)) {
+      return const SizedBox.shrink();
+    }
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: controller.phase == ReviewSessionPhase.answer
+            ? _ratings(controller, strings)
+            : SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: controller.isBusy
+                      ? null
+                      : () => unawaited(
+                          _showTypedAnswer(
+                            controller,
+                            revealAfterFailure: true,
+                          ),
+                        ),
+                  child: Text(strings.reviewerShowAnswer),
+                ),
+              ),
+      ),
     );
   }
 
@@ -729,6 +765,9 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
         : _typedAnswerComparisonHtml == null
         ? content
         : filterTypeAnswerAnswer(content, _typedAnswerComparisonHtml!);
+    final renderedCardContent = (_inputBindings?.showAudioPlayButtons ?? true)
+        ? renderedContent
+        : reviewerHtmlWithoutAudioPlayLinks(renderedContent);
     return Builder(
       builder: (gestureContext) => NotificationListener<ScrollNotification>(
         onNotification: (notification) {
@@ -846,35 +885,48 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
               _scrollDirection = null;
             }
           },
-          child: SingleChildScrollView(
-            controller: _reviewScrollController,
-            padding: const EdgeInsets.all(24),
-            child: Html(
-              data: renderedContent,
-              extensions: [
-                ReviewerMathJaxHtmlExtension(),
-                _ReviewerTypeAnswerHtmlExtension(
-                  inputEpoch: _typedAnswerEpoch,
-                  onChanged: (value) {
-                    _typedAnswer = value;
-                    _typedAnswerRevision++;
-                  },
-                  onPointerDown: () => _typeAnswerPointerSequence = true,
-                  onSubmitted: () => unawaited(_showTypedAnswer(controller)),
-                  initialValue: _typedAnswer,
-                ),
-                ReviewerVideoHtmlExtension(
-                  readMedia: controller.readVideoMedia,
-                  registry: controller.videoPlaybackRegistry,
-                ),
-              ],
-              onLinkTap: (url, _, _) {
-                _suppressPointerGestureSequence = _lastCompletedPointerSequence;
-                if (url?.startsWith('playsound:') ?? false) {
-                  controller.playAudioLink(url!);
-                }
-              },
-            ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final card = Html(
+                data: renderedCardContent,
+                extensions: [
+                  ReviewerMathJaxHtmlExtension(),
+                  _ReviewerTypeAnswerHtmlExtension(
+                    inputEpoch: _typedAnswerEpoch,
+                    onChanged: (value) {
+                      _typedAnswer = value;
+                      _typedAnswerRevision++;
+                    },
+                    onPointerDown: () => _typeAnswerPointerSequence = true,
+                    onSubmitted: () => unawaited(_showTypedAnswer(controller)),
+                    initialValue: _typedAnswer,
+                  ),
+                  ReviewerVideoHtmlExtension(
+                    readMedia: controller.readVideoMedia,
+                    registry: controller.videoPlaybackRegistry,
+                  ),
+                ],
+                onLinkTap: (url, _, _) {
+                  _suppressPointerGestureSequence =
+                      _lastCompletedPointerSequence;
+                  if (url?.startsWith('playsound:') ?? false) {
+                    controller.playAudioLink(url!);
+                  }
+                },
+              );
+              return SingleChildScrollView(
+                controller: _reviewScrollController,
+                padding: const EdgeInsets.all(24),
+                child: (_inputBindings?.centerVertically ?? false)
+                    ? ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: constraints.maxHeight,
+                        ),
+                        child: Center(child: card),
+                      )
+                    : card,
+              );
+            },
           ),
         ),
       ),
@@ -890,18 +942,20 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
     runSpacing: 8,
     children: [
       for (final rating in ReviewRating.values)
-        FilledButton.tonal(
-          key: ValueKey('review-rating-${rating.name}'),
-          onPressed: controller.isBusy
-              ? null
-              : () => controller.answerCard(rating),
-          child: Text(switch (rating) {
-            ReviewRating.again => strings.reviewerAgain,
-            ReviewRating.hard => strings.reviewerHard,
-            ReviewRating.good => strings.reviewerGood,
-            ReviewRating.easy => strings.reviewerEasy,
-          }),
-        ),
+        if (!(_inputBindings?.hideHardAndEasy ?? false) ||
+            (rating != ReviewRating.hard && rating != ReviewRating.easy))
+          FilledButton.tonal(
+            key: ValueKey('review-rating-${rating.name}'),
+            onPressed: controller.isBusy
+                ? null
+                : () => controller.answerCard(rating),
+            child: Text(switch (rating) {
+              ReviewRating.again => strings.reviewerAgain,
+              ReviewRating.hard => strings.reviewerHard,
+              ReviewRating.good => strings.reviewerGood,
+              ReviewRating.easy => strings.reviewerEasy,
+            }),
+          ),
     ],
   );
 
@@ -1110,6 +1164,13 @@ final class _ReviewerInputBindings {
     required this.openCardInfoAction,
     required this.handleVoiceCommand,
     required this.showAnswer,
+    required this.gesturesEnabled,
+    required this.showAudioPlayButtons,
+    required this.showAnswerButtons,
+    required this.hideHardAndEasy,
+    required this.centerVertically,
+    required this.answerButtonPosition,
+    required this.showTopbar,
   });
 
   final ReviewerBindingMap bindingMap;
@@ -1120,6 +1181,13 @@ final class _ReviewerInputBindings {
   final ValueChanged<ReviewerViewAction> openCardInfoAction;
   final bool Function(ViewerCommand command) handleVoiceCommand;
   final Future<void> Function() showAnswer;
+  final bool gesturesEnabled;
+  final bool showAudioPlayButtons;
+  final bool showAnswerButtons;
+  final bool hideHardAndEasy;
+  final bool centerVertically;
+  final String answerButtonPosition;
+  final bool showTopbar;
 
   static final _androidKeyCodes = <String, int>{
     'KEYCODE_BUTTON_A': 96,
@@ -1157,10 +1225,11 @@ final class _ReviewerInputBindings {
     final preferenceValues = await preferences.getAll(
       allowList: {
         for (final command in ViewerCommand.values) 'binding_${command.name}',
-        'gestureCornerTouch',
-        'swipeSensitivity',
-        'doubleTapTimeout',
+        ...ReviewerInputPreferences.preferenceKeys,
       },
+    );
+    final inputPreferences = ReviewerInputPreferences.fromValues(
+      preferenceValues,
     );
     final serialized = <ViewerCommand, String?>{
       for (final command in ViewerCommand.values)
@@ -1177,18 +1246,9 @@ final class _ReviewerInputBindings {
     final bindingMap = ReviewerBindingMap(
       bindingsByCommand: bindingsByCommand.cast(),
     );
-    final cornerTouchEnabled =
-        preferenceValues['gestureCornerTouch'] as bool? ?? false;
-    final sensitivity = preferenceValues['swipeSensitivity'] as int? ?? 100;
-    final timeout = preferenceValues['doubleTapTimeout'] as int? ?? 200;
     final parser = GestureParser(
-      config: GestureParserConfig(
-        isDoubleTapEnabled: bindingMap.isGestureBound(Gesture.doubleTap),
-        gestureMode: cornerTouchEnabled
-            ? TapGestureMode.ninePoint
-            : TapGestureMode.fourPoint,
-        swipeSensitivity: sensitivity / 100,
-        doubleTapTimeout: Duration(milliseconds: timeout),
+      config: inputPreferences.toGestureParserConfig(
+        doubleTapEnabled: bindingMap.isGestureBound(Gesture.doubleTap),
       ),
     );
     return _ReviewerInputBindings(
@@ -1200,6 +1260,13 @@ final class _ReviewerInputBindings {
       openCardInfoAction: openCardInfoAction,
       handleVoiceCommand: handleVoiceCommand,
       showAnswer: showAnswer,
+      gesturesEnabled: inputPreferences.gesturesEnabled,
+      showAudioPlayButtons: inputPreferences.showAudioPlayButtons,
+      showAnswerButtons: inputPreferences.showAnswerButtons,
+      hideHardAndEasy: inputPreferences.hideHardAndEasy,
+      centerVertically: inputPreferences.centerVertically,
+      answerButtonPosition: inputPreferences.answerButtonPosition,
+      showTopbar: inputPreferences.showTopbar,
     );
   }
 
@@ -1247,6 +1314,7 @@ final class _ReviewerInputBindings {
     required Size size,
     required ReviewerSessionController controller,
   }) {
+    if (!gesturesEnabled) return;
     gestureParser.parse(
       GestureInput(
         host: null,

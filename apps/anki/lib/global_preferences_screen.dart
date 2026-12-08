@@ -1,0 +1,516 @@
+/*
+ * Copyright (c) 2026 John Tsui <110079544+JohnXu22786@users.noreply.github.com>
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'l10n/app_localizations.dart';
+import 'reviewer_input_preferences.dart';
+
+/// Shared application preferences whose consumers are implemented in Flutter.
+///
+/// Source-compatible keys are kept in the app-wide SharedPreferences store,
+/// matching AnkiDroid's preference scope across profile switches.
+final class GlobalPreferencesScreen extends StatefulWidget {
+  const GlobalPreferencesScreen({
+    this.preferences,
+    this.onClose,
+    this.onThemeModeChanged,
+    this.onLocaleChanged,
+    super.key,
+  });
+
+  final SharedPreferencesAsync? preferences;
+  final VoidCallback? onClose;
+  final ValueChanged<ThemeMode>? onThemeModeChanged;
+  final ValueChanged<Locale?>? onLocaleChanged;
+
+  @override
+  State<GlobalPreferencesScreen> createState() =>
+      _GlobalPreferencesScreenState();
+}
+
+final class _GlobalPreferencesScreenState
+    extends State<GlobalPreferencesScreen> {
+  static const _themeKey = 'appTheme';
+  static const _languageKey = 'language';
+  static const _browserFontSizeKey = 'relativeCardBrowserFontSize';
+  static const _showBrowserMediaFilenamesKey =
+      'card_browser_show_media_filenames';
+
+  SharedPreferencesAsync get _store =>
+      widget.preferences ?? SharedPreferencesAsync();
+
+  Future<void>? _loading;
+  String? _loadError;
+  String? _saveError;
+  ThemeMode _themeMode = ThemeMode.system;
+  String _language = '';
+  bool _gestureCornerTouch = false;
+  bool _gesturesEnabled = false;
+  bool _showAudioPlayButtons = true;
+  bool _showAnswerButtons = true;
+  bool _hideHardAndEasy = false;
+  bool _centerVertically = false;
+  String _answerButtonPosition = 'bottom';
+  bool _showTopbar = true;
+  double _swipeSensitivity = ReviewerInputPreferences.defaultSwipeSensitivity
+      .toDouble();
+  double _doubleTapTimeout = ReviewerInputPreferences.defaultDoubleTapTimeout
+      .toDouble();
+  double _browserFontSize = 100;
+  bool _showBrowserMediaFilenames = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loading = _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final values = await _store.getAll(
+        allowList: {
+          _themeKey,
+          _languageKey,
+          _browserFontSizeKey,
+          _showBrowserMediaFilenamesKey,
+          ...ReviewerInputPreferences.preferenceKeys,
+        },
+      );
+      final settings = ReviewerInputPreferences.fromValues(values);
+      if (!mounted) return;
+      setState(() {
+        _loadError = null;
+        _themeMode = _themeModeFrom(values[_themeKey]);
+        _language = values[_languageKey] is String
+            ? values[_languageKey] as String
+            : '';
+        _gestureCornerTouch = settings.gestureCornerTouch;
+        _gesturesEnabled = settings.gesturesEnabled;
+        _showAudioPlayButtons = settings.showAudioPlayButtons;
+        _showAnswerButtons = settings.showAnswerButtons;
+        _hideHardAndEasy = settings.hideHardAndEasy;
+        _centerVertically = settings.centerVertically;
+        _answerButtonPosition = settings.answerButtonPosition;
+        _showTopbar = settings.showTopbar;
+        _swipeSensitivity = settings.swipeSensitivity.toDouble();
+        _doubleTapTimeout = settings.doubleTapTimeout.toDouble();
+        final browserFontSize = values[_browserFontSizeKey];
+        _browserFontSize = (browserFontSize is int ? browserFontSize : 100)
+            .clamp(10, 200)
+            .toDouble();
+        _showBrowserMediaFilenames =
+            values[_showBrowserMediaFilenamesKey] is bool
+            ? values[_showBrowserMediaFilenamesKey] as bool
+            : false;
+      });
+    } on Object catch (error) {
+      if (mounted) setState(() => _loadError = error.toString());
+    }
+  }
+
+  Future<void> _save(
+    String key,
+    Object value, {
+    required VoidCallback afterSave,
+  }) async {
+    setState(() => _saveError = null);
+    try {
+      switch (value) {
+        case bool value:
+          await _store.setBool(key, value);
+          if (await _store.getBool(key) != value) {
+            throw StateError('Saved preference did not read back.');
+          }
+        case int value:
+          await _store.setInt(key, value);
+          if (await _store.getInt(key) != value) {
+            throw StateError('Saved preference did not read back.');
+          }
+        case String value:
+          await _store.setString(key, value);
+          if (await _store.getString(key) != value) {
+            throw StateError('Saved preference did not read back.');
+          }
+      }
+      if (mounted) setState(afterSave);
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() => _saveError = error.toString());
+      await _load();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: strings.back,
+          onPressed: widget.onClose ?? () => Navigator.of(context).maybePop(),
+          icon: const Icon(Icons.arrow_back),
+        ),
+        title: Text(strings.preferencesTitle),
+      ),
+      body: FutureBuilder<void>(
+        future: _loading,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return Center(
+              child: Semantics(
+                label: strings.preferencesLoading,
+                child: const CircularProgressIndicator(),
+              ),
+            );
+          }
+          if (_loadError != null) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(strings.preferencesLoadFailed(_loadError!)),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: () => setState(() {
+                        _loadError = null;
+                        _loading = _load();
+                      }),
+                      child: Text(strings.tryAgain),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                strings.preferencesGeneral,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              _themeDropdown(strings),
+              const SizedBox(height: 8),
+              _languageDropdown(strings),
+              const SizedBox(height: 24),
+              Text(
+                strings.preferencesReviewer,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              SwitchListTile(
+                key: const ValueKey('show-audio-play-buttons'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(strings.preferencesShowAudioPlayButtons),
+                subtitle: Text(strings.preferencesShowAudioPlayButtonsSummary),
+                value: _showAudioPlayButtons,
+                onChanged: (value) => _save(
+                  ReviewerInputPreferences.showAudioPlayButtonsKey,
+                  value,
+                  afterSave: () => _showAudioPlayButtons = value,
+                ),
+              ),
+              SwitchListTile(
+                key: const ValueKey('show-answer-buttons'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(strings.preferencesShowAnswerButtons),
+                value: _showAnswerButtons,
+                onChanged: (value) => _save(
+                  ReviewerInputPreferences.showAnswerButtonsKey,
+                  value,
+                  afterSave: () => _showAnswerButtons = value,
+                ),
+              ),
+              SwitchListTile(
+                key: const ValueKey('hide-hard-and-easy'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(strings.preferencesHideHardAndEasy),
+                value: _hideHardAndEasy,
+                onChanged: !_showAnswerButtons
+                    ? null
+                    : (value) => _save(
+                        ReviewerInputPreferences.hideHardAndEasyKey,
+                        value,
+                        afterSave: () => _hideHardAndEasy = value,
+                      ),
+              ),
+              const SizedBox(height: 24),
+              Text(
+                strings.preferencesControls,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              SwitchListTile(
+                key: const ValueKey('gestures-enabled'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(strings.preferencesGestures),
+                subtitle: Text(strings.preferencesGesturesSummary),
+                value: _gesturesEnabled,
+                onChanged: (value) => _save(
+                  ReviewerInputPreferences.gesturesEnabledKey,
+                  value,
+                  afterSave: () => _gesturesEnabled = value,
+                ),
+              ),
+              SwitchListTile(
+                key: const ValueKey('center-vertically'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(strings.preferencesCenterVertically),
+                value: _centerVertically,
+                onChanged: (value) => _save(
+                  ReviewerInputPreferences.centerVerticallyKey,
+                  value,
+                  afterSave: () => _centerVertically = value,
+                ),
+              ),
+              DropdownButtonFormField<String>(
+                key: const ValueKey('answer-button-position'),
+                initialValue: _answerButtonPosition,
+                decoration: InputDecoration(
+                  labelText: strings.preferencesAnswerButtonPosition,
+                ),
+                items: [
+                  DropdownMenuItem(
+                    value: 'top',
+                    child: Text(strings.preferencesPositionTop),
+                  ),
+                  DropdownMenuItem(
+                    value: 'bottom',
+                    child: Text(strings.preferencesPositionBottom),
+                  ),
+                  DropdownMenuItem(
+                    value: 'none',
+                    child: Text(strings.preferencesPositionHidden),
+                  ),
+                ],
+                onChanged: (value) {
+                  if (value == null) return;
+                  _save(
+                    ReviewerInputPreferences.answerButtonPositionKey,
+                    value,
+                    afterSave: () => _answerButtonPosition = value,
+                  );
+                },
+              ),
+              SwitchListTile(
+                key: const ValueKey('show-topbar'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(strings.preferencesShowTopbar),
+                value: _showTopbar,
+                onChanged: (value) => _save(
+                  ReviewerInputPreferences.showTopbarKey,
+                  value,
+                  afterSave: () => _showTopbar = value,
+                ),
+              ),
+              SwitchListTile(
+                key: const ValueKey('gesture-corner-touch'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(strings.preferencesCornerGestures),
+                subtitle: Text(strings.preferencesCornerGesturesSummary),
+                value: _gestureCornerTouch,
+                onChanged: !_gesturesEnabled
+                    ? null
+                    : (value) => _save(
+                        ReviewerInputPreferences.gestureCornerTouchKey,
+                        value,
+                        afterSave: () => _gestureCornerTouch = value,
+                      ),
+              ),
+              _slider(
+                key: const ValueKey('swipe-sensitivity'),
+                label: strings.preferencesSwipeSensitivity,
+                value: _swipeSensitivity,
+                minimum: ReviewerInputPreferences.minimumSwipeSensitivity,
+                maximum: ReviewerInputPreferences.maximumSwipeSensitivity,
+                divisions: 16,
+                format: (value) => '${value.round()}%',
+                onChanged: !_gesturesEnabled
+                    ? null
+                    : (value) => setState(() => _swipeSensitivity = value),
+                onChangeEnd: !_gesturesEnabled
+                    ? null
+                    : (value) => _save(
+                        ReviewerInputPreferences.swipeSensitivityKey,
+                        value.round(),
+                        afterSave: () => _swipeSensitivity = value,
+                      ),
+              ),
+              const SizedBox(height: 24),
+              Text(
+                strings.preferencesAccessibility,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              _slider(
+                key: const ValueKey('double-tap-timeout'),
+                label: strings.preferencesDoubleTapTimeout,
+                value: _doubleTapTimeout,
+                minimum: ReviewerInputPreferences.minimumDoubleTapTimeout,
+                maximum: ReviewerInputPreferences.maximumDoubleTapTimeout,
+                divisions: 100,
+                format: (value) => '${value.round()} ms',
+                onChanged: (value) => setState(() => _doubleTapTimeout = value),
+                onChangeEnd: (value) => _save(
+                  ReviewerInputPreferences.doubleTapTimeoutKey,
+                  value.round(),
+                  afterSave: () => _doubleTapTimeout = value,
+                ),
+              ),
+              const SizedBox(height: 24),
+              Text(
+                strings.preferencesBrowser,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              SwitchListTile(
+                key: const ValueKey('show-browser-media-filenames'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(strings.preferencesShowBrowserMediaFilenames),
+                value: _showBrowserMediaFilenames,
+                onChanged: (value) => _save(
+                  _showBrowserMediaFilenamesKey,
+                  value,
+                  afterSave: () => _showBrowserMediaFilenames = value,
+                ),
+              ),
+              _slider(
+                key: const ValueKey('browser-font-size'),
+                label: strings.preferencesBrowserFontSize,
+                value: _browserFontSize,
+                minimum: 10,
+                maximum: 200,
+                divisions: 19,
+                format: (value) => '${value.round()}%',
+                onChanged: (value) => setState(() => _browserFontSize = value),
+                onChangeEnd: (value) => _save(
+                  _browserFontSizeKey,
+                  value.round(),
+                  afterSave: () => _browserFontSize = value,
+                ),
+              ),
+              if (_saveError case final error?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    strings.preferencesSaveFailed(error),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _themeDropdown(
+    AppLocalizations strings,
+  ) => DropdownButtonFormField<String>(
+    key: const ValueKey('app-theme'),
+    initialValue: _themeValue(_themeMode),
+    decoration: InputDecoration(labelText: strings.preferencesTheme),
+    items: [
+      DropdownMenuItem(value: '0', child: Text(strings.preferencesThemeSystem)),
+      DropdownMenuItem(value: '1', child: Text(strings.preferencesThemeLight)),
+      DropdownMenuItem(value: '2', child: Text(strings.preferencesThemeDark)),
+    ],
+    onChanged: (value) {
+      if (value == null) return;
+      final mode = _themeModeFrom(value);
+      _save(
+        _themeKey,
+        value,
+        afterSave: () {
+          _themeMode = mode;
+          widget.onThemeModeChanged?.call(mode);
+        },
+      );
+    },
+  );
+
+  Widget _languageDropdown(AppLocalizations strings) {
+    final locales = AppLocalizations.supportedLocales;
+    final supportedTags = locales.map(_languageTag).toSet();
+    final selection = supportedTags.contains(_language) ? _language : '';
+    return DropdownButtonFormField<String>(
+      key: const ValueKey('app-language'),
+      initialValue: selection,
+      decoration: InputDecoration(labelText: strings.preferencesLanguage),
+      items: [
+        DropdownMenuItem(
+          key: const ValueKey('language-option-system'),
+          value: '',
+          child: Text(strings.preferencesLanguageSystem),
+        ),
+        for (final locale in locales)
+          DropdownMenuItem(
+            key: ValueKey('language-option-${_languageTag(locale)}'),
+            value: _languageTag(locale),
+            child: Text(_languageTag(locale)),
+          ),
+      ],
+      onChanged: (value) {
+        if (value == null) return;
+        final locale = locales
+            .where((item) => _languageTag(item) == value)
+            .firstOrNull;
+        _save(
+          _languageKey,
+          value,
+          afterSave: () {
+            _language = value;
+            widget.onLocaleChanged?.call(locale);
+          },
+        );
+      },
+    );
+  }
+
+  Widget _slider({
+    required Key key,
+    required String label,
+    required double value,
+    required int minimum,
+    required int maximum,
+    required int divisions,
+    required String Function(double value) format,
+    required ValueChanged<double>? onChanged,
+    required ValueChanged<double>? onChangeEnd,
+  }) => Column(
+    key: key,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('$label: ${format(value)}'),
+      Slider(
+        value: value.clamp(minimum.toDouble(), maximum.toDouble()),
+        min: minimum.toDouble(),
+        max: maximum.toDouble(),
+        divisions: divisions,
+        label: format(value),
+        onChanged: onChanged,
+        onChangeEnd: onChangeEnd,
+      ),
+    ],
+  );
+}
+
+ThemeMode _themeModeFrom(Object? value) => switch (value) {
+  '1' => ThemeMode.light,
+  '2' => ThemeMode.dark,
+  _ => ThemeMode.system,
+};
+
+String _themeValue(ThemeMode value) => switch (value) {
+  ThemeMode.light => '1',
+  ThemeMode.dark => '2',
+  ThemeMode.system => '0',
+};
+
+String _languageTag(Locale locale) =>
+    locale.toLanguageTag().replaceAll('_', '-');

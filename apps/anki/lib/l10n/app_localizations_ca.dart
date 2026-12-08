@@ -105,6 +105,113 @@ class AppLocalizationsCa extends AppLocalizations {
   String get homeTitle => 'Anki';
 
   @override
+  String get preferencesTitle => 'Preferences';
+
+  @override
+  String get preferencesLoading => 'Loading preferences';
+
+  @override
+  String preferencesLoadFailed(String error) {
+    return 'Preferences could not be loaded: $error';
+  }
+
+  @override
+  String preferencesSaveFailed(String error) {
+    return 'Preference could not be saved: $error';
+  }
+
+  @override
+  String get preferencesGeneral => 'General';
+
+  @override
+  String get preferencesTheme => 'Theme';
+
+  @override
+  String get preferencesThemeSystem => 'System default';
+
+  @override
+  String get preferencesThemeLight => 'Light';
+
+  @override
+  String get preferencesThemeDark => 'Dark';
+
+  @override
+  String get preferencesLanguage => 'Language';
+
+  @override
+  String get preferencesLanguageSystem => 'System language';
+
+  @override
+  String get preferencesAccessibility => 'Accessibility';
+
+  @override
+  String get preferencesBrowser => 'Card Browser';
+
+  @override
+  String get preferencesBrowserFontSize => 'Browser font size';
+
+  @override
+  String get preferencesShowBrowserMediaFilenames =>
+      'Display media filenames in Browser fields';
+
+  @override
+  String get preferencesControls => 'Controls';
+
+  @override
+  String get preferencesGestures => 'Enable gestures';
+
+  @override
+  String get preferencesGesturesSummary =>
+      'Use configured touch gestures to operate the Reviewer.';
+
+  @override
+  String get preferencesReviewer => 'Study screen';
+
+  @override
+  String get preferencesShowAudioPlayButtons => 'Show audio replay control';
+
+  @override
+  String get preferencesShowAudioPlayButtonsSummary =>
+      'Show the replay control when the current card side has audio.';
+
+  @override
+  String get preferencesShowAnswerButtons => 'Show answer buttons';
+
+  @override
+  String get preferencesHideHardAndEasy => 'Hide Hard and Easy buttons';
+
+  @override
+  String get preferencesCenterVertically => 'Center card content vertically';
+
+  @override
+  String get preferencesAnswerButtonPosition => 'Answer button position';
+
+  @override
+  String get preferencesPositionTop => 'Top';
+
+  @override
+  String get preferencesPositionBottom => 'Bottom';
+
+  @override
+  String get preferencesPositionHidden => 'Hidden';
+
+  @override
+  String get preferencesShowTopbar => 'Show Reviewer toolbar';
+
+  @override
+  String get preferencesCornerGestures => 'Nine-point touch gestures';
+
+  @override
+  String get preferencesCornerGesturesSummary =>
+      'Enable tap gestures in the corners and center of the card.';
+
+  @override
+  String get preferencesSwipeSensitivity => 'Swipe sensitivity';
+
+  @override
+  String get preferencesDoubleTapTimeout => 'Double tap time interval';
+
+  @override
   String activeProfile(String name) {
     return 'Active profile: $name';
   }

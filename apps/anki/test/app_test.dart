@@ -14,6 +14,9 @@ import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
   test('startup diagnostic messages interpolate error details', () {
@@ -318,6 +321,73 @@ void main() {
       expect(find.text('Active profile: Default'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'Deck Picker opens shared Preferences and returns to the deck route',
+    (tester) async {
+      final previous = SharedPreferencesAsyncPlatform.instance;
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      addTearDown(() => SharedPreferencesAsyncPlatform.instance = previous);
+      final events = <String>[];
+      await tester.pumpWidget(
+        AppRouter(
+          services: AppServices(
+            startup: _Startup(firstRun: false, events: events),
+            profiles: _Profiles(events),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open decks'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('deck-picker-preferences')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Preferences'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Nine-point touch gestures'),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Nine-point touch gestures'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DeckPickerScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets('saved global theme and language restore in AppRouter', (
+    tester,
+  ) async {
+    final previous = SharedPreferencesAsyncPlatform.instance;
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    addTearDown(() => SharedPreferencesAsyncPlatform.instance = previous);
+    final preferences = SharedPreferencesAsync();
+    await preferences.setString('appTheme', '2');
+    await preferences.setString('language', 'af');
+    final events = <String>[];
+
+    await tester.pumpWidget(
+      AppRouter(
+        services: AppServices(
+          startup: _Startup(firstRun: false, events: events),
+          profiles: _Profiles(events),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    var app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app.themeMode, ThemeMode.dark);
+    expect(app.locale, const Locale('af'));
+
+    await tester.restartAndRestore();
+    await tester.pumpAndSettle();
+    app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app.themeMode, ThemeMode.dark);
+    expect(app.locale, const Locale('af'));
+  });
 
   testWidgets('deck route is restored after an app restart', (tester) async {
     final events = <String>[];

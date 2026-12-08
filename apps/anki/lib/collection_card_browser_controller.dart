@@ -106,6 +106,7 @@ final class CollectionCardBrowserController
   static const _coreSortColumnPrefix = 'anki.browser.coreSortColumn.';
   static const _coreSortReversePrefix = 'anki.browser.coreSortReverse.';
   static const _searchHistoryKey = 'anki.browser.searchHistory';
+  static const _showMediaFilenamesKey = 'card_browser_show_media_filenames';
   static const _cardsDefaultColumns = [
     'noteFld',
     'template',
@@ -129,6 +130,7 @@ final class CollectionCardBrowserController
   BrowserSortType _sortType = const BrowserSortNoOrdering();
   BrowserColumnMode _mode = BrowserColumnMode.cards;
   bool _modeLoaded = false;
+  bool _showMediaFilenames = false;
   CardBrowserSnapshot? _lastSnapshot;
   List<BrowserRowId> _selectedRows = const [];
   String _query = '';
@@ -179,6 +181,8 @@ final class CollectionCardBrowserController
 
   @override
   Future<CardBrowserSnapshot> load() async {
+    _showMediaFilenames =
+        await _preferences.getBool(_showMediaFilenamesKey) ?? false;
     if (collections.coreOwnsCollection) {
       await _initializeSelectedBrowserDeck();
       _mode = await _preferences.getBool(_modeConfigKey) == true
@@ -1289,7 +1293,10 @@ final class CollectionCardBrowserController
     if (answer && html.startsWith(question)) {
       html = html.substring(question.length);
     }
-    return browserHtmlToTextLine(html, preserveMediaFilenames: true);
+    return browserHtmlToTextLine(
+      html,
+      preserveMediaFilenames: _showMediaFilenames,
+    );
   }
 
   models.Card? _firstNoteCard(List<models.Card> cards) {
@@ -3373,6 +3380,10 @@ String browserHtmlToTextLine(
       ),
       (match) => ' ${match[1] ?? match[2] ?? match[3]} ',
     );
+  } else {
+    // BrowserCardTemplateRenderer annotates audio names with this source
+    // marker; AnkiDroid's BrowserMultiColumnAdapter removes it when disabled.
+    text = text.replaceAll(RegExp('🔉.*?🔉'), ' ');
   }
   text = text
       .replaceAll(RegExp(r'\[\[type:[^\]]+\]\]'), '')

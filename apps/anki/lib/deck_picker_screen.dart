@@ -647,6 +647,7 @@ final class DeckPickerScreen extends StatefulWidget {
     this.onClose,
     this.onBrowseCards,
     this.onScheduleReminders,
+    this.onOpenPreferences,
     this.onReviewerRouteChanged,
     this.initialReviewDeckId,
     this.reviewLaunchGeneration = 0,
@@ -660,6 +661,7 @@ final class DeckPickerScreen extends StatefulWidget {
   final VoidCallback? onClose;
   final ValueChanged<Int64>? onBrowseCards;
   final ValueChanged<BigInt>? onScheduleReminders;
+  final VoidCallback? onOpenPreferences;
   final ValueChanged<bool>? onReviewerRouteChanged;
   final int? initialReviewDeckId;
   final int reviewLaunchGeneration;
@@ -1180,6 +1182,18 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                     tooltip: _showFilter ? s.closeSearch : s.searchDecks,
                     onPressed: _toggleSearch,
                     icon: Icon(_showFilter ? Icons.close : Icons.search),
+                  ),
+                ),
+              ),
+            if (widget.onOpenPreferences != null)
+              MergeSemantics(
+                child: Semantics(
+                  label: s.preferencesTitle,
+                  child: IconButton(
+                    key: const ValueKey('deck-picker-preferences'),
+                    tooltip: s.preferencesTitle,
+                    onPressed: widget.onOpenPreferences,
+                    icon: const Icon(Icons.settings_outlined),
                   ),
                 ),
               ),

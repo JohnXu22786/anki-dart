@@ -1368,7 +1368,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get unbury => 'Unbury cards';
 
   @override
-  String get createShortcut => 'Create shortcut';
+  String get createShortcut => 'Cipta pintasan';
 
   @override
   String get deckShortcutRequestSent =>
@@ -1376,11 +1376,11 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get deckShortcutUnsupported =>
-      'Pinned shortcuts are not supported on this device.';
+      'Skrin laman utama anda melarang AnkiDroid menambah pintasan';
 
   @override
   String deckShortcutRequestFailed(String error) {
-    return 'Shortcut could not be requested: $error';
+    return 'Ralat menambah pintasan: $error';
   }
 
   @override

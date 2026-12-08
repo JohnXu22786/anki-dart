@@ -34,5 +34,8 @@
   "noteEditorSave": "Išsaugoti",
   "noteEditorCancel": "Atšaukti",
   "noteEditorDone": "Patvirtinkite",
-  "noteEditorNoteTypeNotCloze": "Cloze ištrynimai veikia tik Cloze tipo užrašuose."
+  "noteEditorNoteTypeNotCloze": "Cloze ištrynimai veikia tik Cloze tipo užrašuose.",
+  "createShortcut": "Sukurti trumpinį",
+  "deckShortcutUnsupported": "Jūsų pagrindinis ekranas neleidžia \"AnkiDroid\" pridėti nuorodų",
+  "deckShortcutRequestFailed": "Klaida pridedant nuorodą: {error}"
 }

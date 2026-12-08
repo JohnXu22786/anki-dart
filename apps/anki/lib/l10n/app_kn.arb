@@ -34,5 +34,8 @@
   "noteEditorSave": "ಉಳಿಸಿ",
   "noteEditorCancel": "ರದ್ದುಮಾಡು",
   "noteEditorDone": "ದೃಢೀಕರಿಸಿ",
-  "noteEditorNoteTypeNotCloze": "ಕ್ಲೋಜ್ ಅಳಿಸುವಿಕೆಗಳು ಕ್ಲೋಜ್ ಟಿಪ್ಪಣಿ ಪ್ರಕಾರದಲ್ಲಿ ಮಾತ್ರ ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತವೆ"
+  "noteEditorNoteTypeNotCloze": "ಕ್ಲೋಜ್ ಅಳಿಸುವಿಕೆಗಳು ಕ್ಲೋಜ್ ಟಿಪ್ಪಣಿ ಪ್ರಕಾರದಲ್ಲಿ ಮಾತ್ರ ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತವೆ",
+  "createShortcut": "ಕಿರುದಾರಿ ರಚಿಸಿ",
+  "deckShortcutUnsupported": "ಶಾರ್ಟ್‌ಕಟ್‌ಗಳನ್ನು ಸೇರಿಸಲು ನಿಮ್ಮ ಮುಖಪುಟವು ಆಂಕಿಡ್ರಾಯ್ಡ್‌ಗೆ ಅನುಮತಿಸುವುದಿಲ್ಲ",
+  "deckShortcutRequestFailed": "ಶಾರ್ಟ್‌ಕಟ್ ಸೇರಿಸುವಲ್ಲಿ ದೋಷ:{error}"
 }

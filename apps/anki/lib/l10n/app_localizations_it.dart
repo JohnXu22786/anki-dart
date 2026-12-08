@@ -1368,7 +1368,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get unbury => 'Unbury cards';
 
   @override
-  String get createShortcut => 'Create shortcut';
+  String get createShortcut => 'Crea scorciatoia';
 
   @override
   String get deckShortcutRequestSent =>
@@ -1376,11 +1376,11 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get deckShortcutUnsupported =>
-      'Pinned shortcuts are not supported on this device.';
+      'La tua schermata iniziale non consente ad AnkiDroid di aggiungere scorciatoie';
 
   @override
   String deckShortcutRequestFailed(String error) {
-    return 'Shortcut could not be requested: $error';
+    return 'Errore nell\'aggiunta della scorciatoia: $error';
   }
 
   @override

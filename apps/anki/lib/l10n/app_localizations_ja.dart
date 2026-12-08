@@ -1368,19 +1368,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get unbury => 'Unbury cards';
 
   @override
-  String get createShortcut => 'Create shortcut';
+  String get createShortcut => 'ショートカットを作成';
 
   @override
   String get deckShortcutRequestSent =>
       'Shortcut request sent. Complete the confirmation on your launcher to add it.';
 
   @override
-  String get deckShortcutUnsupported =>
-      'Pinned shortcuts are not supported on this device.';
+  String get deckShortcutUnsupported => 'ホーム画面へのショートカットの追加が許可されませんでした';
 
   @override
   String deckShortcutRequestFailed(String error) {
-    return 'Shortcut could not be requested: $error';
+    return 'ショートカット追加のエラー: $error';
   }
 
   @override

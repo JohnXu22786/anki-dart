@@ -32,5 +32,8 @@
   "noteEditorFilterDecks": "Αναζήτηση τραπουλών",
   "noteEditorSave": "Αποθήκευση",
   "noteEditorCancel": "Ακύρωση",
-  "noteEditorDone": "Επιβεβαίωση"
+  "noteEditorDone": "Επιβεβαίωση",
+  "createShortcut": "Δημιουργία συντόμευσης",
+  "deckShortcutUnsupported": "Η αρχική σας οθόνη δεν επιτρέπει στο AnkiDroid να προσθέσει συντομεύσεις",
+  "deckShortcutRequestFailed": "Σφάλμα κατά την προσθήκη συντόμευσης: {error}"
 }

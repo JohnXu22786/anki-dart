@@ -35,5 +35,8 @@
   "noteEditorCancel": "Batal",
   "noteEditorAdd": "Tambahkan",
   "noteEditorDone": "Konfirmasi",
-  "noteEditorNoteTypeNotCloze": "Kosongan Kloza hanya bekerja pada tipe catatan Kloza"
+  "noteEditorNoteTypeNotCloze": "Kosongan Kloza hanya bekerja pada tipe catatan Kloza",
+  "createShortcut": "Buat shortcut",
+  "deckShortcutUnsupported": "Layar utama Anda tidak memperbolehkan AnkiDroid untuk menambah pintasan",
+  "deckShortcutRequestFailed": "Gagal menambah shortcut: {error}"
 }

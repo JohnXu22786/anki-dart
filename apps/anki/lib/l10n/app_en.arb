@@ -655,17 +655,20 @@
   "includeGuid": "Include GUID",
   "unbury": "Unbury cards",
   "createShortcut": "Create shortcut",
+  "@createShortcut": {
+    "description": "AnkiDroid 2.25.3 resource create_shortcut from 01-core.xml."
+  },
   "deckShortcutRequestSent": "Shortcut request sent. Complete the confirmation on your launcher to add it.",
   "@deckShortcutRequestSent": {
     "description": "The Android host accepted a pinned-shortcut request; the user may still need to confirm it."
   },
-  "deckShortcutUnsupported": "Pinned shortcuts are not supported on this device.",
+  "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
   "@deckShortcutUnsupported": {
-    "description": "The shortcut host reports that pinned shortcuts are unsupported."
+    "description": "AnkiDroid 2.25.3 resource create_shortcut_failed from 02-strings.xml."
   },
-  "deckShortcutRequestFailed": "Shortcut could not be requested: {error}",
+  "deckShortcutRequestFailed": "Error adding shortcut: {error}",
   "@deckShortcutRequestFailed": {
-    "description": "A pinned-shortcut request failed.",
+    "description": "AnkiDroid 2.25.3 resource create_shortcut_error from 02-strings.xml; the Android %s error detail maps to {error}.",
     "placeholders": {
       "error": {
         "type": "String"

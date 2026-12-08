@@ -1368,7 +1368,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get unbury => 'Unbury cards';
 
   @override
-  String get createShortcut => 'Create shortcut';
+  String get createShortcut => 'צור קיצור דרך';
 
   @override
   String get deckShortcutRequestSent =>
@@ -1376,11 +1376,11 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get deckShortcutUnsupported =>
-      'Pinned shortcuts are not supported on this device.';
+      'מסך הבית שלך אינו מאפשר ל- AnkiDroid להוסיף קיצורי דרך';
 
   @override
   String deckShortcutRequestFailed(String error) {
-    return 'Shortcut could not be requested: $error';
+    return 'שגיאה בהוספת קיצור הדרך: $error';
   }
 
   @override

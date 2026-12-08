@@ -27,5 +27,6 @@
   "noteEditorFilterDecks": "Søg efter dæk",
   "noteEditorSave": "Gem",
   "noteEditorCancel": "Annullér",
-  "noteEditorDone": "Bekræft"
+  "noteEditorDone": "Bekræft",
+  "createShortcut": "Opret genvej"
 }

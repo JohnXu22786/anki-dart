@@ -37,5 +37,8 @@
   "noteEditorCancel": "Annuleren",
   "noteEditorAdd": "Toevoegen",
   "noteEditorDone": "Bevestigen",
-  "noteEditorNoteTypeNotCloze": "Invuloefeningen werken slechts bij een memo van het type Cloze"
+  "noteEditorNoteTypeNotCloze": "Invuloefeningen werken slechts bij een memo van het type Cloze",
+  "createShortcut": "Snelkoppeling maken",
+  "deckShortcutUnsupported": "Uw startscherm staat niet toe dat AnkiDroid snelkoppelingen toevoegt",
+  "deckShortcutRequestFailed": "Fout bij het toevoegen van de snelkoppeling: {error}"
 }

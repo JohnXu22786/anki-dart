@@ -34,5 +34,8 @@
   "noteEditorSave": "Tallenna",
   "noteEditorCancel": "Peruuta",
   "noteEditorDone": "Vahvista",
-  "noteEditorNoteTypeNotCloze": "Aukkotehtävät toimivat vain aukkotehtävätyyppisissä muistiinpanoissa"
+  "noteEditorNoteTypeNotCloze": "Aukkotehtävät toimivat vain aukkotehtävätyyppisissä muistiinpanoissa",
+  "createShortcut": "Luo pikakuvake",
+  "deckShortcutUnsupported": "Aloitusnäyttösi ei salli AnkiDroidin lisätä pikakuvakkeita",
+  "deckShortcutRequestFailed": "Virhe lisättäessä pikakuvaketta: {error}"
 }

@@ -28,5 +28,6 @@
   "noteEditorFilterTags": "Etiketləri filtrlə",
   "noteEditorSave": "Yadda saxla",
   "noteEditorCancel": "Ləğv etmək",
-  "noteEditorDone": "Təsdiqlə"
+  "noteEditorDone": "Təsdiqlə",
+  "createShortcut": "Qısayol yarat"
 }

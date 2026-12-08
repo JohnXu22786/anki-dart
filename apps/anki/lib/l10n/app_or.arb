@@ -32,5 +32,8 @@
   "noteEditorSave": "ସଞ୍ଚୟ",
   "noteEditorCancel": "ବାତିଲ୍ କରିବା",
   "noteEditorDone": "ନିଶ୍ଚିତ କରିବା",
-  "noteEditorNoteTypeNotCloze": "କ୍ଲୋଜ ବିଲୋପ କେବଳ କ୍ଲୋଜ ନୋଟ ପ୍ରକାରରେ ହିଁ କାମ କରେ"
+  "noteEditorNoteTypeNotCloze": "କ୍ଲୋଜ ବିଲୋପ କେବଳ କ୍ଲୋଜ ନୋଟ ପ୍ରକାରରେ ହିଁ କାମ କରେ",
+  "createShortcut": "ସର୍ଟ୍‌କଟ୍ ସୃଷ୍ଟି କରିବା",
+  "deckShortcutUnsupported": "ଆପଣଙ୍କ ଗୃହସ୍କ୍ରୀନ୍ AnkiDroidକୁ ସର୍ଟ୍‌କଟ୍ ଯୋଡ଼ିବାର ଅନୁମତି ଦିଏ ନାହିଁ",
+  "deckShortcutRequestFailed": "ସର୍ଟ୍‌କଟ୍ ଯୋଡ଼ିବାରେ ତ୍ରୁଟି: {error}"
 }

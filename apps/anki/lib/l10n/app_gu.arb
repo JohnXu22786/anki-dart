@@ -34,5 +34,8 @@
   "noteEditorSave": "સેવ કરો",
   "noteEditorCancel": "રદ કરો",
   "noteEditorDone": "પુષ્ટિ કરો",
-  "noteEditorNoteTypeNotCloze": "ક્લોઝ ડિલીટ માત્ર ક્લોઝ નોટ પ્રકાર પર જ કામ કરશે"
+  "noteEditorNoteTypeNotCloze": "ક્લોઝ ડિલીટ માત્ર ક્લોઝ નોટ પ્રકાર પર જ કામ કરશે",
+  "createShortcut": "ટૂંકો રસ્તો બનાવો",
+  "deckShortcutUnsupported": "તમારી હોમ સ્ક્રીન AnkiDroid ને શોર્ટકટ ઉમેરવાની મંજૂરી આપતી નથી",
+  "deckShortcutRequestFailed": "શૉર્ટકટ ઉમેરવામાં ભૂલ: {error}"
 }

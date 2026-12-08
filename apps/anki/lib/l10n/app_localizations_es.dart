@@ -1376,11 +1376,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get deckShortcutUnsupported =>
-      'Pinned shortcuts are not supported on this device.';
+      'Your home screen does not allow AnkiDroid to add shortcuts';
 
   @override
   String deckShortcutRequestFailed(String error) {
-    return 'Shortcut could not be requested: $error';
+    return 'Error adding shortcut: $error';
   }
 
   @override
@@ -2826,6 +2826,18 @@ class AppLocalizationsEsAr extends AppLocalizationsEs {
   String get createSubdeck => 'Crear submazo';
 
   @override
+  String get createShortcut => 'Crear acceso directo';
+
+  @override
+  String get deckShortcutUnsupported =>
+      'Tu pantalla de inicio no permite que AnkiDroid añada accesos directos';
+
+  @override
+  String deckShortcutRequestFailed(String error) {
+    return 'Error al añadir acceso directo: $error';
+  }
+
+  @override
   String get reviewerTitle => 'Estudiar';
 
   @override
@@ -2954,6 +2966,18 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get createSubdeck => 'Crear submazo';
+
+  @override
+  String get createShortcut => 'Crear acceso directo';
+
+  @override
+  String get deckShortcutUnsupported =>
+      'Tu pantalla de inicio no permite que AnkiDroid añada accesos directos';
+
+  @override
+  String deckShortcutRequestFailed(String error) {
+    return 'Error al añadir acceso directo: $error';
+  }
 
   @override
   String get reviewerTitle => 'Estudiar';

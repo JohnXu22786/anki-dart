@@ -33,5 +33,7 @@
   "noteEditorSave": "Запис",
   "noteEditorCancel": "Отказ",
   "noteEditorDone": "Потвърждаване",
-  "noteEditorNoteTypeNotCloze": "Задача с пропуските работи само в тип на бележка с пропуските"
+  "noteEditorNoteTypeNotCloze": "Задача с пропуските работи само в тип на бележка с пропуските",
+  "createShortcut": "Създай пряк път",
+  "deckShortcutRequestFailed": "Грешка, добавяйки пряк път: {error}"
 }

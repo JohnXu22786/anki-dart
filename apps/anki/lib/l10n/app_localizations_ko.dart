@@ -1368,19 +1368,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get unbury => 'Unbury cards';
 
   @override
-  String get createShortcut => 'Create shortcut';
+  String get createShortcut => '바로가기 만들기';
 
   @override
   String get deckShortcutRequestSent =>
       'Shortcut request sent. Complete the confirmation on your launcher to add it.';
 
   @override
-  String get deckShortcutUnsupported =>
-      'Pinned shortcuts are not supported on this device.';
+  String get deckShortcutUnsupported => '홈 화면에 AnkiDroid 바로 가기를 추가할 수 없습니다.';
 
   @override
   String deckShortcutRequestFailed(String error) {
-    return 'Shortcut could not be requested: $error';
+    return '바로가기 생성 오류: $error';
   }
 
   @override

@@ -1376,11 +1376,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deckShortcutUnsupported =>
-      'Pinned shortcuts are not supported on this device.';
+      'Your home screen does not allow AnkiDroid to add shortcuts';
 
   @override
   String deckShortcutRequestFailed(String error) {
-    return 'Shortcut could not be requested: $error';
+    return 'Error adding shortcut: $error';
   }
 
   @override
@@ -2826,6 +2826,17 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get createSubdeck => '创建子牌组';
 
   @override
+  String get createShortcut => '创建快捷方式';
+
+  @override
+  String get deckShortcutUnsupported => '您的主屏幕不允许 AnkiDroid 添加快捷方式';
+
+  @override
+  String deckShortcutRequestFailed(String error) {
+    return '添加快捷方式时出错：$error';
+  }
+
+  @override
   String get reviewerTitle => '开始学习';
 
   @override
@@ -2960,6 +2971,17 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get createSubdeck => '建立子牌組';
+
+  @override
+  String get createShortcut => '創建捷徑';
+
+  @override
+  String get deckShortcutUnsupported => '您的主畫面不允許 AnkiDroid 新增捷徑';
+
+  @override
+  String deckShortcutRequestFailed(String error) {
+    return '新增捷徑時發生錯誤：$error';
+  }
 
   @override
   String get reviewerTitle => '開始學習';

@@ -31,5 +31,8 @@
   "noteEditorFilterDecks": "Maghanap ng mga deck",
   "noteEditorCancel": "Kanselahin",
   "noteEditorDone": "Kumpirmahin",
-  "noteEditorNoteTypeNotCloze": "Gagana lamang ang mga Cloze deletion sa mga Cloze na uri ng tala."
+  "noteEditorNoteTypeNotCloze": "Gagana lamang ang mga Cloze deletion sa mga Cloze na uri ng tala.",
+  "createShortcut": "Lumikha ng gitis",
+  "deckShortcutUnsupported": "Hindi pinpayagan ang AnkiDroid na maglagay ng gitis sa iyong home screen.",
+  "deckShortcutRequestFailed": "Kamalian sa pagdagdag ng gitis: {error}"
 }

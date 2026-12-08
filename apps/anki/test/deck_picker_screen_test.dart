@@ -206,7 +206,7 @@ void main() {
     await tester.tap(find.text('Create shortcut'));
     await tester.pumpAndSettle();
     expect(
-      find.text('Pinned shortcuts are not supported on this device.'),
+      find.text('Your home screen does not allow AnkiDroid to add shortcuts'),
       findsOneWidget,
     );
     await tester.pump(const Duration(seconds: 5));
@@ -220,7 +220,7 @@ void main() {
     await tester.tap(find.text('Create shortcut'));
     await tester.pumpAndSettle();
     expect(
-      find.text('Shortcut could not be requested: permission denied'),
+      find.text('Error adding shortcut: permission denied'),
       findsOneWidget,
     );
   });

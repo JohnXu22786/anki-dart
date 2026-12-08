@@ -36,5 +36,8 @@
   "noteEditorCancel": "キャンセル",
   "noteEditorAdd": "追加",
   "noteEditorDone": "確認",
-  "noteEditorNoteTypeNotCloze": "穴埋め問題箇所を示す文字列は、穴埋め問題型のノートタイプでのみ機能します"
+  "noteEditorNoteTypeNotCloze": "穴埋め問題箇所を示す文字列は、穴埋め問題型のノートタイプでのみ機能します",
+  "createShortcut": "ショートカットを作成",
+  "deckShortcutUnsupported": "ホーム画面へのショートカットの追加が許可されませんでした",
+  "deckShortcutRequestFailed": "ショートカット追加のエラー: {error}"
 }

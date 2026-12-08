@@ -25,5 +25,6 @@
   "noteEditorAddTag": "Adăugare etichetă",
   "noteEditorFilterTags": "Filtrare etichete",
   "noteEditorSave": "Salvează",
-  "noteEditorCancel": "Anulează"
+  "noteEditorCancel": "Anulează",
+  "createShortcut": "Creați o scurtătură"
 }

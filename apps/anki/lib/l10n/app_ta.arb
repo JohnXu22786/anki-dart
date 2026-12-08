@@ -34,5 +34,8 @@
   "noteEditorSave": "சேமிக்கவும்",
   "noteEditorCancel": "ரத்து செய்",
   "noteEditorDone": "உறுதிப்படுத்தவும்",
-  "noteEditorNoteTypeNotCloze": "Cloze நீக்குதல்கள் Cloze குறிப்பு வகைகளில் மட்டுமே செயல்படும்"
+  "noteEditorNoteTypeNotCloze": "Cloze நீக்குதல்கள் Cloze குறிப்பு வகைகளில் மட்டுமே செயல்படும்",
+  "createShortcut": "குறுக்குவழி சேர்",
+  "deckShortcutUnsupported": "உங்கள் முகப்புத் திரை AnkiDroid குறுக்குவழிகளைச் சேர்க்க அனுமதிக்காது",
+  "deckShortcutRequestFailed": "குறுக்குவழியைச் சேர்ப்பதில் பிழை: {error}"
 }

@@ -33,5 +33,8 @@
   "noteEditorSave": "সংরক্ষন কর",
   "noteEditorCancel": "বাতিল",
   "noteEditorDone": "নিশ্চিত করুন",
-  "noteEditorNoteTypeNotCloze": "ক্লোজ ডিলিশন শুধু ক্লোজ নোটটাইপ এ-ই কাজ করে"
+  "noteEditorNoteTypeNotCloze": "ক্লোজ ডিলিশন শুধু ক্লোজ নোটটাইপ এ-ই কাজ করে",
+  "createShortcut": "শর্টকাট তৈরী করুন",
+  "deckShortcutUnsupported": "আপনার হোম স্ক্রীন AnkiDroid-কে শর্টকাট যোগ করার অনুমতি দেয় না",
+  "deckShortcutRequestFailed": "শর্টকাট যোগ করার সময় ত্রুটি: {error}"
 }

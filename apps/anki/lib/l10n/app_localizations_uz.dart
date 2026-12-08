@@ -1368,7 +1368,7 @@ class AppLocalizationsUz extends AppLocalizations {
   String get unbury => 'Unbury cards';
 
   @override
-  String get createShortcut => 'Create shortcut';
+  String get createShortcut => 'Yorliq yaratish';
 
   @override
   String get deckShortcutRequestSent =>
@@ -1376,11 +1376,11 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get deckShortcutUnsupported =>
-      'Pinned shortcuts are not supported on this device.';
+      'Asosiy ekraningiz AnkiDroidʼga yorliqlar qoʻshishga ruxsat bermaydi';
 
   @override
   String deckShortcutRequestFailed(String error) {
-    return 'Shortcut could not be requested: $error';
+    return 'Yorliq qoʻshishda xatolik: $error';
   }
 
   @override

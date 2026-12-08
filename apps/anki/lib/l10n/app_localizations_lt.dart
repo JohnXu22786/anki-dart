@@ -1368,7 +1368,7 @@ class AppLocalizationsLt extends AppLocalizations {
   String get unbury => 'Unbury cards';
 
   @override
-  String get createShortcut => 'Create shortcut';
+  String get createShortcut => 'Sukurti trumpinį';
 
   @override
   String get deckShortcutRequestSent =>
@@ -1376,11 +1376,11 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get deckShortcutUnsupported =>
-      'Pinned shortcuts are not supported on this device.';
+      'Jūsų pagrindinis ekranas neleidžia \"AnkiDroid\" pridėti nuorodų';
 
   @override
   String deckShortcutRequestFailed(String error) {
-    return 'Shortcut could not be requested: $error';
+    return 'Klaida pridedant nuorodą: $error';
   }
 
   @override

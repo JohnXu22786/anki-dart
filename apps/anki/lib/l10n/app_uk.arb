@@ -37,5 +37,8 @@
   "noteEditorCancel": "Скасувати",
   "noteEditorAdd": "Додати",
   "noteEditorDone": "Підтвердити",
-  "noteEditorNoteTypeNotCloze": "Завдання з пропусками працюватиме лише у типі запису з завданнями з пропуском"
+  "noteEditorNoteTypeNotCloze": "Завдання з пропусками працюватиме лише у типі запису з завданнями з пропуском",
+  "createShortcut": "Створити значок",
+  "deckShortcutUnsupported": "Ваш головний екран не дозволяє AnkiDroid додати ярлики",
+  "deckShortcutRequestFailed": "Помилка при створенні ярлика: {error}"
 }

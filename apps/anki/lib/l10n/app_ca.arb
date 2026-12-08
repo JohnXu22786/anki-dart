@@ -34,5 +34,8 @@
   "noteEditorSave": "Desa",
   "noteEditorCancel": "Cancel·la",
   "noteEditorDone": "Confirmeu-ho",
-  "noteEditorNoteTypeNotCloze": "Les supressions parcials només funcionen en una nota de tipus parcial"
+  "noteEditorNoteTypeNotCloze": "Les supressions parcials només funcionen en una nota de tipus parcial",
+  "createShortcut": "Crea una drecera",
+  "deckShortcutUnsupported": "La pantalla d'inici no permet que AnkiDroid afegeixi dreceres",
+  "deckShortcutRequestFailed": "Error afegint drecera: {error}"
 }

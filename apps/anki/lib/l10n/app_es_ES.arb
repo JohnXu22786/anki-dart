@@ -36,5 +36,8 @@
   "noteEditorCancel": "Cancelar",
   "noteEditorAdd": "Añadir",
   "noteEditorDone": "Confirmar",
-  "noteEditorNoteTypeNotCloze": "Las preguntas anidadas sólo funcionarán en un tipo de nota de Pregunta anidada (Cloze)"
+  "noteEditorNoteTypeNotCloze": "Las preguntas anidadas sólo funcionarán en un tipo de nota de Pregunta anidada (Cloze)",
+  "createShortcut": "Crear acceso directo",
+  "deckShortcutUnsupported": "Tu pantalla de inicio no permite que AnkiDroid añada accesos directos",
+  "deckShortcutRequestFailed": "Error al añadir acceso directo: {error}"
 }

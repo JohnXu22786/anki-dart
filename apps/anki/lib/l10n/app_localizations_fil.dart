@@ -1368,7 +1368,7 @@ class AppLocalizationsFil extends AppLocalizations {
   String get unbury => 'Unbury cards';
 
   @override
-  String get createShortcut => 'Create shortcut';
+  String get createShortcut => 'Lumikha ng gitis';
 
   @override
   String get deckShortcutRequestSent =>
@@ -1376,11 +1376,11 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get deckShortcutUnsupported =>
-      'Pinned shortcuts are not supported on this device.';
+      'Hindi pinpayagan ang AnkiDroid na maglagay ng gitis sa iyong home screen.';
 
   @override
   String deckShortcutRequestFailed(String error) {
-    return 'Shortcut could not be requested: $error';
+    return 'Kamalian sa pagdagdag ng gitis: $error';
   }
 
   @override

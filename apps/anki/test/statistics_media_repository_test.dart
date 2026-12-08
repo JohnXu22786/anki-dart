@@ -31,7 +31,7 @@ void main() {
     'statistics requests pinned Core graphs for the current collection',
     () async {
       final backend = _FakeCoreBackend((serviceId, methodId, request) {
-        expect(serviceId, 42);
+        expect(serviceId, 43);
         expect(methodId, 2);
         final decoded = GraphsRequest.fromBuffer(request);
         expect(decoded.search, 'deck:Default');
@@ -64,7 +64,7 @@ void main() {
     () async {
       var checkCalls = 0;
       final backend = _FakeCoreBackend((serviceId, methodId, request) {
-        expect(serviceId, methodId == 7 ? 44 : 40);
+        expect(serviceId, methodId == 7 ? 45 : 41);
         switch (methodId) {
           case 0:
             checkCalls++;
@@ -109,7 +109,7 @@ void main() {
       expect(result.missingMediaNotes.map((id) => id.toInt()), [11, 12]);
       expect(result.haveTrash, isTrue);
       expect(taggedNotes, 2);
-      expect(backend.calls.map((call) => call.$1), [40, 40, 44, 40, 40]);
+      expect(backend.calls.map((call) => call.$1), [41, 41, 45, 41, 41]);
       expect(backend.calls.map((call) => call.$2), [0, 2, 7, 3, 4]);
     },
   );

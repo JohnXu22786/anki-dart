@@ -58,14 +58,14 @@ final class CollectionStatisticsMediaProvider
 
   final CollectionRuntime _collections;
 
-  static const _mediaServiceId = 40;
-  static const _statsServiceId = 42;
+  static const _backendMediaServiceId = 41;
+  static const _backendStatsServiceId = 43;
   static const _checkMediaMethodId = 0;
   static const _trashMediaFilesMethodId = 2;
   static const _emptyTrashMethodId = 3;
   static const _restoreTrashMethodId = 4;
   static const _graphsMethodId = 2;
-  static const _tagsServiceId = 44;
+  static const _backendTagsServiceId = 45;
   static const _addNoteTagsMethodId = 7;
 
   Future<Uint8List> _call(int serviceId, int methodId, Uint8List request) {
@@ -85,7 +85,7 @@ final class CollectionStatisticsMediaProvider
     int days = 31,
   }) async {
     final bytes = await _call(
-      _statsServiceId,
+      _backendStatsServiceId,
       _graphsMethodId,
       GraphsRequest(search: search, days: days).writeToBuffer(),
     );
@@ -96,7 +96,7 @@ final class CollectionStatisticsMediaProvider
   Future<MediaCheckResponse> checkMedia() async {
     final response = CheckMediaResponse.fromBuffer(
       await _call(
-        _mediaServiceId,
+        _backendMediaServiceId,
         _checkMediaMethodId,
         Empty().writeToBuffer(),
       ),
@@ -116,7 +116,7 @@ final class CollectionStatisticsMediaProvider
   Future<void> trashUnusedMedia(List<String> filenames) async {
     if (filenames.isEmpty) return;
     await _call(
-      _mediaServiceId,
+      _backendMediaServiceId,
       _trashMediaFilesMethodId,
       TrashMediaFilesRequest(fnames: filenames).writeToBuffer(),
     );
@@ -129,7 +129,7 @@ final class CollectionStatisticsMediaProvider
   }) async {
     if (noteIds.isEmpty) return 0;
     final bytes = await _call(
-      _tagsServiceId,
+      _backendTagsServiceId,
       _addNoteTagsMethodId,
       NoteIdsAndTagsRequest(
         noteIds: noteIds.map(Int64.new),
@@ -141,13 +141,17 @@ final class CollectionStatisticsMediaProvider
 
   @override
   Future<void> emptyMediaTrash() async {
-    await _call(_mediaServiceId, _emptyTrashMethodId, Empty().writeToBuffer());
+    await _call(
+      _backendMediaServiceId,
+      _emptyTrashMethodId,
+      Empty().writeToBuffer(),
+    );
   }
 
   @override
   Future<void> restoreMediaTrash() async {
     await _call(
-      _mediaServiceId,
+      _backendMediaServiceId,
       _restoreTrashMethodId,
       Empty().writeToBuffer(),
     );

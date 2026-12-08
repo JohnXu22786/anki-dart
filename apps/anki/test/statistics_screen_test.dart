@@ -66,6 +66,45 @@ void main() {
     expect(find.byType(GridView), findsOneWidget);
   });
 
+  testWidgets(
+    'review calendar includes today when Core has no recent reviews',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: StatisticsReviewCalendar(
+              title: 'Review calendar',
+              dayCounts: {-2: 2},
+              firstDayOfWeek: GraphPreferences_Weekday.MONDAY,
+              weekdayLabels: const [
+                'Sun',
+                'Mon',
+                'Tue',
+                'Wed',
+                'Thu',
+                'Fri',
+                'Sat',
+              ],
+            ),
+          ),
+        ),
+      );
+
+      final today = DateUtils.dateOnly(DateTime.now());
+      expect(
+        find.byTooltip('${today.year}-${today.month}-${today.day}: 0'),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('shows loading then active collection deck and due totals', (
     tester,
   ) async {
@@ -245,7 +284,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Answers today'), findsOneWidget);
-    expect(find.text('8'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(ListTile, 'Answers today'),
+        matching: find.text('8'),
+      ),
+      findsOneWidget,
+    );
     await tester.scrollUntilVisible(
       find.text('Decks could not be loaded'),
       250,
@@ -348,6 +393,34 @@ void main() {
       contains('Show future backlog</td><td class="number">true'),
     );
   });
+
+  testWidgets('Android print action blocks overlapping host requests', (
+    tester,
+  ) async {
+    final host = _FakeStatisticsPrintHost()..pending = Completer<void>();
+    await tester.pumpWidget(
+      _app(
+        () async => const [],
+        loadReport: (_, _) async => GraphsResponse(),
+        printHost: host,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final printButton = find.ancestor(
+      of: find.byTooltip('Print statistics as PDF'),
+      matching: find.byType(IconButton),
+    );
+    await tester.tap(printButton);
+    await tester.pump();
+
+    expect(host.calls, 1);
+    expect(tester.widget<IconButton>(printButton).onPressed, isNull);
+
+    host.pending!.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<IconButton>(printButton).onPressed, isNotNull);
+  });
 }
 
 Widget _app(
@@ -377,6 +450,7 @@ final class _FakeStatisticsPrintHost implements StatisticsPrintHost {
   int calls = 0;
   String? jobName;
   String? html;
+  Completer<void>? pending;
 
   @override
   Future<void> printReport({
@@ -386,5 +460,6 @@ final class _FakeStatisticsPrintHost implements StatisticsPrintHost {
     calls++;
     this.jobName = jobName;
     this.html = html;
+    await pending?.future;
   }
 }

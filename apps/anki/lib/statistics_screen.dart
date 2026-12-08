@@ -54,6 +54,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
   final _searchController = TextEditingController();
   String? _selectedDeck;
   int _days = 31;
+  bool _printing = false;
 
   @override
   void initState() {
@@ -140,9 +141,10 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
   Future<void> _printReport(AppLocalizations strings) async {
     final host = widget.printHost;
     final reportFuture = _report;
-    if (host == null || reportFuture == null) return;
+    if (host == null || reportFuture == null || _printing) return;
     final search = _reportSearch;
     final days = _days;
+    setState(() => _printing = true);
     try {
       final loaded = await reportFuture;
       final response = loaded.response;
@@ -163,6 +165,8 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(strings.statisticsPrintFailed)));
+    } finally {
+      if (mounted) setState(() => _printing = false);
     }
   }
 
@@ -182,8 +186,13 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
           if (widget.printHost?.isSupported == true)
             IconButton(
               tooltip: strings.statisticsSavePdf,
-              onPressed: () => _printReport(strings),
-              icon: const Icon(Icons.picture_as_pdf_outlined),
+              onPressed: _printing ? null : () => _printReport(strings),
+              icon: _printing
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.picture_as_pdf_outlined),
             ),
           MergeSemantics(
             child: Semantics(

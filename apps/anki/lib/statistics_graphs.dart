@@ -27,9 +27,13 @@ final class StatisticsReviewCalendar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (dayCounts.isEmpty) return const SizedBox.shrink();
-    final firstOffset = dayCounts.keys.reduce((a, b) => a < b ? a : b);
-    final lastOffset = dayCounts.keys.reduce((a, b) => a > b ? a : b);
+    final firstOffset = dayCounts.isEmpty
+        ? 0
+        : dayCounts.keys.reduce((a, b) => a < b ? a : b);
+    final lastOffset = dayCounts.keys.fold<int>(
+      0,
+      (latest, offset) => latest > offset ? latest : offset,
+    );
     final start = DateUtils.dateOnly(DateTime.now())
         .add(Duration(days: firstOffset));
     final dayIndex = switch (firstDayOfWeek) {

@@ -46,7 +46,9 @@ internal class StatisticsPrintBridge(private val activity: Activity) {
             result.error("invalid_arguments", "Invalid statistics report", null)
             return
         }
-        if (activeJobs.values.any { it.isQueued || it.isStarted }) {
+        if (activeViews.isNotEmpty() ||
+            activeJobs.values.any { it.isQueued || it.isStarted }
+        ) {
             result.error("print_in_progress", "A statistics print is already active", null)
             return
         }

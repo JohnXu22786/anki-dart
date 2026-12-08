@@ -100,6 +100,8 @@ final class StatisticsReviewCalendar extends StatelessWidget {
     required this.firstDayOfWeek,
     required this.weekdayLabels,
     this.onSearch,
+    this.rolloverHour = 0,
+    this.now,
     super.key,
   });
 
@@ -108,6 +110,8 @@ final class StatisticsReviewCalendar extends StatelessWidget {
   final GraphPreferences_Weekday firstDayOfWeek;
   final List<String> weekdayLabels;
   final ValueChanged<String>? onSearch;
+  final int rolloverHour;
+  final DateTime? now;
 
   @override
   Widget build(BuildContext context) {
@@ -118,8 +122,10 @@ final class StatisticsReviewCalendar extends StatelessWidget {
       0,
       (latest, offset) => latest > offset ? latest : offset,
     );
-    final start = DateUtils.dateOnly(DateTime.now())
-        .add(Duration(days: firstOffset));
+    final today = DateUtils.dateOnly(
+      (now ?? DateTime.now()).subtract(Duration(hours: rolloverHour)),
+    );
+    final start = today.add(Duration(days: firstOffset));
     final dayIndex = switch (firstDayOfWeek) {
       GraphPreferences_Weekday.MONDAY => 1,
       GraphPreferences_Weekday.FRIDAY => 5,

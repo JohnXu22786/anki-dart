@@ -66,6 +66,43 @@ void main() {
     expect(find.byType(GridView), findsOneWidget);
   });
 
+  testWidgets('review calendar applies Core rollover before labeling today', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: StatisticsReviewCalendar(
+            title: 'Review calendar',
+            dayCounts: const {0: 3},
+            firstDayOfWeek: GraphPreferences_Weekday.MONDAY,
+            weekdayLabels: const [
+              'Sun',
+              'Mon',
+              'Tue',
+              'Wed',
+              'Thu',
+              'Fri',
+              'Sat',
+            ],
+            rolloverHour: 4,
+            now: DateTime(2026, 12, 8, 2),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byTooltip('2026-12-7: 3'), findsOneWidget);
+    expect(find.byTooltip('2026-12-8: 3'), findsNothing);
+  });
+
   testWidgets(
     'review calendar includes today when Core has no recent reviews',
     (tester) async {

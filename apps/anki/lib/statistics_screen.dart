@@ -625,6 +625,7 @@ List<Widget> _graphWidgets(
               entry.value.filtered,
       },
       firstDayOfWeek: preferences.calendarFirstDayOfWeek,
+      rolloverHour: report.rolloverHour,
       weekdayLabels: [
         strings.statisticsSunday,
         strings.statisticsMonday,

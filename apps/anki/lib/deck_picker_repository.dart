@@ -215,7 +215,7 @@ final class CollectionDeckPickerRepository
     return changes.count;
   }
 
-  const CollectionDeckPickerRepository(
+  CollectionDeckPickerRepository(
     this.collections, {
     this.exportDeckHandler,
     this.importFileHandler,
@@ -231,6 +231,8 @@ final class CollectionDeckPickerRepository
     void Function(ImportProgress progress)? onProgress,
   })?
   importFileHandler;
+
+  Int64? _coreCurrentStudyDeckId;
 
   @override
   bool get canImportFiles => importFileHandler != null;
@@ -505,6 +507,14 @@ final class CollectionDeckPickerRepository
   Future<List<DeckPickerDeck>> loadDecks() async {
     if (collections.coreOwnsCollection) {
       final tree = await _coreFlows.deckTree();
+      final currentDeck = await collections.withCoreCollection((backend, _) {
+        final services = CoreCollectionServices(
+          (serviceId, methodId, request) =>
+              backend.runServiceMethod(serviceId, methodId, request),
+        );
+        return services.getCurrentDeck();
+      });
+      _coreCurrentStudyDeckId = currentDeck.id;
       return tree.children.map((node) => _projectCore(node, '')).toList();
     }
     final tree = await _storage.deckTreeForNow();
@@ -568,7 +578,7 @@ final class CollectionDeckPickerRepository
 
   @override
   Int64? get currentStudyDeckId {
-    if (collections.coreOwnsCollection) return null;
+    if (collections.coreOwnsCollection) return _coreCurrentStudyDeckId;
     final storage = collections.storage;
     if (storage == null || !collections.isInitialized) return null;
     final id = storage.currentDeckId;
@@ -583,14 +593,16 @@ final class CollectionDeckPickerRepository
         : _storage.selectDeck(id);
   }
 
-  Future<void> _setCoreCurrentDeck(Int64 id) =>
-      collections.withCoreCollection((backend, _) {
-        final services = CoreCollectionServices(
-          (serviceId, methodId, request) =>
-              backend.runServiceMethod(serviceId, methodId, request),
-        );
-        return services.setCurrentDeck(deck_proto.DeckId(did: id));
-      });
+  Future<void> _setCoreCurrentDeck(Int64 id) async {
+    await collections.withCoreCollection((backend, _) {
+      final services = CoreCollectionServices(
+        (serviceId, methodId, request) =>
+            backend.runServiceMethod(serviceId, methodId, request),
+      );
+      return services.setCurrentDeck(deck_proto.DeckId(did: id));
+    });
+    _coreCurrentStudyDeckId = id;
+  }
 
   @override
   ReviewerSessionController createReviewSession(DeckPickerDeck deck) {

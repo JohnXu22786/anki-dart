@@ -10,6 +10,7 @@ import 'dart:typed_data';
 
 import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/core_collection_flows.dart';
+import 'package:anki_app/core_collection_services.dart';
 import 'package:anki_app/app_services.dart';
 import 'package:anki_app/deck_picker_repository.dart';
 import 'package:anki_app/deck_picker_screen.dart'
@@ -502,10 +503,16 @@ void main() {
       expect(decks.single.name, 'After sync');
       expect(decks.single.exactId, Int64(42));
       expect(decks.single.newCount, 3);
-      expect(transport.calls.single.$1, CoreServiceMethod.backendDecksService);
-      expect(transport.calls.single.$2, CoreServiceMethod.deckTree);
+      expect(repository.currentStudyDeckId, Int64(42));
+      expect(transport.calls.map((call) => (call.$1, call.$2)), [
+        (CoreServiceMethod.backendDecksService, CoreServiceMethod.deckTree),
+        (
+          CoreServiceMethod.backendDecksService,
+          CoreCollectionServices.backendDeckGetCurrentMethodId,
+        ),
+      ]);
       expect(
-        deck_proto.DeckTreeRequest.fromBuffer(transport.calls.single.$3).now,
+        deck_proto.DeckTreeRequest.fromBuffer(transport.calls.first.$3).now,
         greaterThan(0),
       );
     },
@@ -525,7 +532,15 @@ void main() {
     expect(port, isNotNull);
     expect(transport.calls.map((call) => (call.$1, call.$2)), [
       (CoreServiceMethod.backendDecksService, CoreServiceMethod.deckTree),
+      (
+        CoreServiceMethod.backendDecksService,
+        CoreCollectionServices.backendDeckSetCurrentMethodId,
+      ),
       (CoreServiceMethod.backendDecksService, CoreServiceMethod.deckTree),
+      (
+        CoreServiceMethod.backendDecksService,
+        CoreCollectionServices.backendDeckSetCurrentMethodId,
+      ),
     ]);
   });
 
@@ -684,6 +699,10 @@ final class _Transport implements CoreBackendTransport {
           ),
         ],
       ).writeToBuffer();
+    }
+    if (serviceId == CoreServiceMethod.backendDecksService &&
+        methodId == CoreCollectionServices.backendDeckGetCurrentMethodId) {
+      return deck_proto.Deck(id: Int64(42), name: 'After sync').writeToBuffer();
     }
     if (serviceId == CoreServiceMethod.backendImportExportService &&
         methodId == CoreServiceMethod.exportAnkiPackage) {

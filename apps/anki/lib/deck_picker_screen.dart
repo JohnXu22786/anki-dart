@@ -42,6 +42,7 @@ import 'deck_description_editor.dart';
 import 'deck_options_editor.dart'
     show
         DeckAutoAdvanceOptions,
+        DeckOptionsCollectionSettings,
         DeckOptionsEditor,
         DeckOptionsValues,
         IgnoredBeforeCount;
@@ -371,6 +372,8 @@ abstract interface class DeckPickerOptionsProvider {
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,
+    bool? newCardsIgnoreReviewLimit,
+    bool? applyAllParentLimits,
     bool? disableAutoplay,
     bool? skipQuestionWhenReplayingAnswer,
     List<double>? relearnSteps,
@@ -485,6 +488,8 @@ abstract interface class DeckPickerFsrsOptimizationProvider {
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,
+    bool? newCardsIgnoreReviewLimit,
+    bool? applyAllParentLimits,
     bool? disableAutoplay,
     bool? skipQuestionWhenReplayingAnswer,
     List<double>? relearnSteps,
@@ -2264,6 +2269,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         : null;
     final undoGenerationBefore = undoHistory?.collectionUndoGeneration;
     String? cardStateCustomizerToSave;
+    DeckOptionsCollectionSettings? collectionSettingsToSave;
     var undoGenerationBeforeOptimization =
         undoHistory?.collectionUndoGeneration;
     try {
@@ -2282,6 +2288,11 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           initialReviewsPerDay: limits.reviewsPerDay,
           initialAutoAdvance: limits.autoAdvance,
           initialDeckDailyLimitOverrides: limits.deckDailyLimitOverrides,
+          initialNewCardsIgnoreReviewLimit: limits.newCardsIgnoreReviewLimit,
+          initialApplyAllParentLimits: limits.applyAllParentLimits,
+          onCollectionSettingsChanged: (settings) {
+            collectionSettingsToSave = settings;
+          },
           currentCollectionDay: provider is DeckPickerCollectionDayProvider
               ? () => (provider as DeckPickerCollectionDayProvider)
                     .currentCollectionDay
@@ -2469,6 +2480,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                     fsrsParamSearch: fsrsParamSearch,
                     ignoreRevlogsBeforeDate: ignoreRevlogsBeforeDate,
                     cardStateCustomizer: cardStateCustomizerToSave,
+                    newCardsIgnoreReviewLimit:
+                        collectionSettingsToSave?.newCardsIgnoreReviewLimit,
+                    applyAllParentLimits:
+                        collectionSettingsToSave?.applyAllParentLimits,
                     desiredRetention: desiredRetention,
                     historicalRetention: historicalRetention,
                     updateDeckDesiredRetention:
@@ -2562,6 +2577,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                           fsrsParamSearch: fsrsParamSearch,
                           ignoreRevlogsBeforeDate: ignoreRevlogsBeforeDate,
                           cardStateCustomizer: cardStateCustomizerToSave,
+                          newCardsIgnoreReviewLimit: collectionSettingsToSave
+                              ?.newCardsIgnoreReviewLimit,
+                          applyAllParentLimits:
+                              collectionSettingsToSave?.applyAllParentLimits,
                           desiredRetention: desiredRetention,
                           historicalRetention: historicalRetention,
                           updateDeckDesiredRetention:

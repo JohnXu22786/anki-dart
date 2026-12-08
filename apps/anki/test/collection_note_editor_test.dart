@@ -515,6 +515,50 @@ void main() {
   );
 
   test(
+    'Deck Options saves global daily-limit settings with undo history',
+    () async {
+      final storage = runtime.storage!;
+      final repository = CollectionDeckPickerRepository(runtime);
+      final deck = DeckPickerDeck(id: 1, exactId: Int64.ONE, name: 'Default');
+      expect(
+        (await repository.loadDeckOptions(deck)).newCardsIgnoreReviewLimit,
+        isFalse,
+      );
+      expect(
+        (await repository.loadDeckOptions(deck)).applyAllParentLimits,
+        isFalse,
+      );
+
+      await repository.saveDeckOptions(
+        deck,
+        newPerDay: 20,
+        reviewsPerDay: 200,
+        autoAdvance: const DeckAutoAdvanceOptions(
+          questionAction: QuestionAction.showAnswer,
+          answerAction: AnswerAction.buryCard,
+          secondsToShowQuestion: 0,
+          secondsToShowAnswer: 0,
+          waitForAudio: true,
+        ),
+        newCardsIgnoreReviewLimit: true,
+        applyAllParentLimits: true,
+      );
+
+      var loaded = await repository.loadDeckOptions(deck);
+      expect(loaded.newCardsIgnoreReviewLimit, isTrue);
+      expect(loaded.applyAllParentLimits, isTrue);
+      await storage.undoLastCollectionOperation();
+      loaded = await repository.loadDeckOptions(deck);
+      expect(loaded.newCardsIgnoreReviewLimit, isFalse);
+      expect(loaded.applyAllParentLimits, isFalse);
+      await storage.redoLastCollectionOperation();
+      loaded = await repository.loadDeckOptions(deck);
+      expect(loaded.newCardsIgnoreReviewLimit, isTrue);
+      expect(loaded.applyAllParentLimits, isTrue);
+    },
+  );
+
+  test(
     'Deck Picker subdeck creation selects the child of the exact parent',
     () async {
       final storage = runtime.storage!;

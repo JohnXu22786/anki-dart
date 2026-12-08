@@ -5133,4 +5133,99 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(DeckOptionsEditor), findsNothing);
   });
+
+  testWidgets('global daily-limit settings are editable and saved', (
+    tester,
+  ) async {
+    bool? savedIgnoreReviewLimit;
+    bool? savedParentLimits;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Global limits',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            onCollectionSettingsChanged: (settings) {
+              savedIgnoreReviewLimit = settings.newCardsIgnoreReviewLimit;
+              savedParentLimits = settings.applyAllParentLimits;
+            },
+            onSave: (
+              _,
+              _,
+              _, {
+              buryInterdayLearning,
+              buryNew,
+              buryReviews,
+              deckDesiredRetention,
+              desiredRetention,
+              disableAutoplay,
+              easyDaysPercentages,
+              easyMultiplier,
+              fsrsParamSearch,
+              fsrsParameters,
+              fsrsReschedule,
+              graduatingIntervalEasy,
+              graduatingIntervalGood,
+              hardMultiplier,
+              historicalRetention,
+              ignoreRevlogsBeforeDate,
+              initialEase,
+              interdayLearningMix,
+              intervalMultiplier,
+              lapseMultiplier,
+              learnSteps,
+              leechAction,
+              leechThreshold,
+              maximumReviewInterval,
+              minimumLapseInterval,
+              newCardGatherPriority,
+              newCardInsertOrder,
+              newCardSortOrder,
+              newMix,
+              relearnSteps,
+              reviewOrder,
+              skipQuestionWhenReplayingAnswer,
+              updateDeckDesiredRetention,
+            }) async {},
+          ),
+        ),
+      ),
+    );
+
+    final ignoreReviewLimit = find.byKey(
+      const ValueKey('deck-new-cards-ignore-review-limit'),
+    );
+    final parentLimits = find.byKey(
+      const ValueKey('deck-apply-all-parent-limits'),
+    );
+    await tester.ensureVisible(ignoreReviewLimit);
+    expect(tester.widget<SwitchListTile>(ignoreReviewLimit).value, isFalse);
+    expect(tester.widget<SwitchListTile>(parentLimits).value, isFalse);
+    await tester.tap(ignoreReviewLimit);
+    await tester.pump();
+    await tester.tap(parentLimits);
+    await tester.pump();
+    await Navigator.of(tester.element(ignoreReviewLimit)).maybePop();
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DeckOptionsEditor), findsOneWidget);
+
+    final save = find.widgetWithText(FilledButton, 'Save');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(savedIgnoreReviewLimit, isTrue);
+    expect(savedParentLimits, isTrue);
+  });
 }

@@ -215,6 +215,51 @@ void main() {
     expect(inherited.counts.review, 0);
   });
 
+  test(
+    'new cards may ignore the review limit when the collection option is on',
+    () async {
+      final config = storage.deckConfigs.addDeckConfig(
+        DeckConfig(
+          inner: config_proto.DeckConfig_Config(
+            newPerDay: 10,
+            reviewsPerDay: 0,
+          ),
+        ),
+      );
+      final deck = storage.decks.addDeck(
+        Deck(
+          name: 'New cards past review limit',
+          kind: NormalDeckKind(deck_proto.Deck_Normal(configId: config.id)),
+        ),
+      );
+      await storage.addOrUpdateCard(
+        _card(
+          id: 70,
+          noteId: 80,
+          deckId: deck.id,
+          queue: CardQueue.newCard,
+          due: 0,
+        ),
+      );
+
+      expect(
+        (await storage.buildReviewQueue(
+          deckId: deck.id,
+          now: now,
+        )).counts.newCards,
+        0,
+      );
+      await storage.writeCollectionConfig('newCardsIgnoreReviewLimit', true);
+      expect(
+        (await storage.buildReviewQueue(
+          deckId: deck.id,
+          now: now,
+        )).counts.newCards,
+        1,
+      );
+    },
+  );
+
   test('returns an empty queue for an existing empty filtered deck', () async {
     final filtered = _filteredDeck(storage, 'Filtered', reschedule: true);
 

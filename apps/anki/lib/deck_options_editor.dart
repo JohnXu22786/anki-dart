@@ -37,6 +37,8 @@ final class DeckOptionsValues {
   const DeckOptionsValues({
     required this.newPerDay,
     required this.reviewsPerDay,
+    this.newCardsIgnoreReviewLimit = false,
+    this.applyAllParentLimits = false,
     required this.autoAdvance,
     this.deckDailyLimitOverrides = const DeckDailyLimitOverrides(),
     this.fsrsParameters = const [],
@@ -110,6 +112,8 @@ final class DeckOptionsValues {
 
   final int newPerDay;
   final int reviewsPerDay;
+  final bool newCardsIgnoreReviewLimit;
+  final bool applyAllParentLimits;
   final DeckAutoAdvanceOptions autoAdvance;
   final DeckDailyLimitOverrides deckDailyLimitOverrides;
   final List<double> fsrsParameters;
@@ -216,6 +220,17 @@ final class DeckDailyLimitOverrides {
   );
 }
 
+/// Collection-wide scheduler switches surfaced alongside deck daily limits.
+final class DeckOptionsCollectionSettings {
+  const DeckOptionsCollectionSettings({
+    required this.newCardsIgnoreReviewLimit,
+    required this.applyAllParentLimits,
+  });
+
+  final bool newCardsIgnoreReviewLimit;
+  final bool applyAllParentLimits;
+}
+
 final class DeckAutoAdvanceOptions {
   const DeckAutoAdvanceOptions({
     required this.questionAction,
@@ -297,10 +312,13 @@ final class DeckOptionsEditor extends StatefulWidget {
     required this.initialReviewsPerDay,
     required this.initialAutoAdvance,
     this.initialDeckDailyLimitOverrides = const DeckDailyLimitOverrides(),
+    this.initialNewCardsIgnoreReviewLimit = false,
+    this.initialApplyAllParentLimits = false,
     this.currentCollectionDay,
     required this.onSave,
     this.onSaveAndOptimize,
     this.onSaved,
+    this.onCollectionSettingsChanged,
     this.onCardStateCustomizerChanged,
     this.onOptimize,
     this.onOptimized,
@@ -390,6 +408,8 @@ final class DeckOptionsEditor extends StatefulWidget {
   final int initialReviewsPerDay;
   final DeckAutoAdvanceOptions initialAutoAdvance;
   final DeckDailyLimitOverrides initialDeckDailyLimitOverrides;
+  final bool initialNewCardsIgnoreReviewLimit;
+  final bool initialApplyAllParentLimits;
   final int? Function()? currentCollectionDay;
   final Future<void> Function(
     int newPerDay,
@@ -432,6 +452,8 @@ final class DeckOptionsEditor extends StatefulWidget {
   onSave;
   final DeckOptionsSaveAndOptimize? onSaveAndOptimize;
   final VoidCallback? onSaved;
+  final ValueChanged<DeckOptionsCollectionSettings>?
+  onCollectionSettingsChanged;
   final ValueChanged<String>? onCardStateCustomizerChanged;
   final Future<void> Function({
     required void Function(FsrsTrainingProgress progress) onProgress,
@@ -742,6 +764,11 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   late int _savedReviewsPerDay = widget.initialReviewsPerDay;
   late DeckDailyLimitOverrides _savedDeckDailyLimitOverrides =
       widget.initialDeckDailyLimitOverrides;
+  late bool _newCardsIgnoreReviewLimit =
+      widget.initialNewCardsIgnoreReviewLimit;
+  late bool _savedNewCardsIgnoreReviewLimit = _newCardsIgnoreReviewLimit;
+  late bool _applyAllParentLimits = widget.initialApplyAllParentLimits;
+  late bool _savedApplyAllParentLimits = _applyAllParentLimits;
   late DeckAutoAdvanceOptions _savedAutoAdvance = widget.initialAutoAdvance;
   late List<double> _savedFsrsParameters = List<double>.of(
     widget.initialFsrsParameters,
@@ -932,6 +959,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       int.tryParse(_newLimit.text) != _savedNewPerDay ||
       int.tryParse(_reviewLimit.text) != _savedReviewsPerDay ||
       _deckDailyLimitOverridesChanged ||
+      _newCardsIgnoreReviewLimit != _savedNewCardsIgnoreReviewLimit ||
+      _applyAllParentLimits != _savedApplyAllParentLimits ||
       !_sameEasyDays(_easyDays, _savedEasyDays) ||
       _learningSteps.text != _savedLearningSteps ||
       int.tryParse(_graduatingIntervalGood.text) !=
@@ -1653,6 +1682,12 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
               )
             : null,
       );
+      widget.onCollectionSettingsChanged?.call(
+        DeckOptionsCollectionSettings(
+          newCardsIgnoreReviewLimit: _newCardsIgnoreReviewLimit,
+          applyAllParentLimits: _applyAllParentLimits,
+        ),
+      );
       if (optimize) {
         if (savingCardStateCustomizer) {
           widget.onCardStateCustomizerChanged?.call(_cardStateCustomizer.text);
@@ -1789,6 +1824,12 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       if (savingCardStateCustomizer) {
         widget.onCardStateCustomizerChanged?.call(_cardStateCustomizer.text);
       }
+      widget.onCollectionSettingsChanged?.call(
+        DeckOptionsCollectionSettings(
+          newCardsIgnoreReviewLimit: _newCardsIgnoreReviewLimit,
+          applyAllParentLimits: _applyAllParentLimits,
+        ),
+      );
       await widget.onSave(
         newPerDay,
         reviewsPerDay,
@@ -1926,6 +1967,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         setState(() {
           _savedNewPerDay = newPerDay;
           _savedReviewsPerDay = reviewsPerDay;
+          _savedNewCardsIgnoreReviewLimit = _newCardsIgnoreReviewLimit;
+          _savedApplyAllParentLimits = _applyAllParentLimits;
           if (_deckDailyLimitOverridesChanged) {
             _savedDeckDailyLimitOverrides = DeckDailyLimitOverrides(
               newLimit: deckNewLimit,
@@ -2611,6 +2654,30 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                   decoration: InputDecoration(
                     labelText: strings.deckOptionsReviewTodayLimit,
                   ),
+                ),
+                SwitchListTile(
+                  key: const ValueKey('deck-new-cards-ignore-review-limit'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(strings.deckOptionsNewCardsIgnoreReviewLimit),
+                  value: _newCardsIgnoreReviewLimit,
+                  onChanged: _saving || _optimizing || _computingParameters
+                      ? null
+                      : (value) => setState(() {
+                          _newCardsIgnoreReviewLimit = value;
+                          _error = null;
+                        }),
+                ),
+                SwitchListTile(
+                  key: const ValueKey('deck-apply-all-parent-limits'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(strings.deckOptionsApplyAllParentLimits),
+                  value: _applyAllParentLimits,
+                  onChanged: _saving || _optimizing || _computingParameters
+                      ? null
+                      : (value) => setState(() {
+                          _applyAllParentLimits = value;
+                          _error = null;
+                        }),
                 ),
                 if (widget.enableFsrsDesiredRetentionTabs) ...[
                   SwitchListTile(

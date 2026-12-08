@@ -977,6 +977,16 @@ final class _FakeNewNoteEditorPort
       Future.error(UnsupportedError('Saving templates is unavailable.'));
 
   @override
+  Future<CardTemplateEditorPreview> previewNotetypeTemplate(
+    CardTemplateEditorDocument edited,
+    int templateIndex,
+  ) => Future.error(UnsupportedError('Card preview is unavailable.'));
+
+  @override
+  Future<void> restoreNotetypeToStock(Int64 notetypeId) =>
+      Future.error(UnsupportedError('Stock restoration is unavailable.'));
+
+  @override
   Future<NewNoteEditorDraft> loadNewNote() async {
     loadedDrafts++;
     lastNotetypeId = Int64(12);
@@ -1095,6 +1105,16 @@ final class _PendingCardTemplateEditorPort implements CardTemplateEditorPort {
 
   @override
   Future<void> saveNotetypeTemplates(CardTemplateEditorDocument edited) async {}
+
+  @override
+  Future<CardTemplateEditorPreview> previewNotetypeTemplate(
+    CardTemplateEditorDocument edited,
+    int templateIndex,
+  ) => Future.error(UnsupportedError('Card preview is unavailable.'));
+
+  @override
+  Future<void> restoreNotetypeToStock(Int64 notetypeId) =>
+      Future.error(UnsupportedError('Stock restoration is unavailable.'));
 }
 
 Future<void> _scrollToEditorSave(WidgetTester tester) async {

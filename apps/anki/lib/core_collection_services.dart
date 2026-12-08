@@ -291,7 +291,8 @@ final class CoreCollectionServices {
     card_rendering.RenderUncommittedCardRequest request,
   ) => _call(
     backendCardRenderingServiceId,
-    4,
+    // Three backend-owned methods precede CardRenderingService's method 4.
+    7,
     request,
     card_rendering.RenderCardResponse.fromBuffer,
   );

@@ -1984,6 +1984,7 @@ final class CollectionCardBrowserController
     );
     await _core.updateNotetype(updated);
     _templateNotetypeSnapshots[edited.notetypeId] = updated.deepCopy();
+    _coreCanUndoNoteUpdate = false;
   }
 
   @override
@@ -2063,6 +2064,7 @@ final class CollectionCardBrowserController
       ),
     );
     _templateNotetypeSnapshots.remove(notetypeId);
+    _coreCanUndoNoteUpdate = false;
   }
 
   @override

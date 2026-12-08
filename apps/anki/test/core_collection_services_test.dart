@@ -31,7 +31,7 @@ void main() {
       return switch ((serviceId, methodId)) {
         (CoreCollectionServices.backendNotetypesServiceId, 1) =>
           collection.OpChanges().writeToBuffer(),
-        (CoreCollectionServices.backendCardRenderingServiceId, 4) =>
+        (CoreCollectionServices.backendCardRenderingServiceId, 7) =>
           card_rendering.RenderCardResponse(
             questionNodes: [card_rendering.RenderedTemplateNode(text: 'front')],
             answerNodes: [card_rendering.RenderedTemplateNode(text: 'back')],
@@ -52,7 +52,7 @@ void main() {
 
     expect(calls.map((call) => (call.$1, call.$2)), [
       (CoreCollectionServices.backendNotetypesServiceId, 1),
-      (CoreCollectionServices.backendCardRenderingServiceId, 4),
+      (CoreCollectionServices.backendCardRenderingServiceId, 7),
     ]);
     expect(notetypes.Notetype.fromBuffer(calls.first.$3).name, 'Updated');
     final preview = card_rendering.RenderUncommittedCardRequest.fromBuffer(

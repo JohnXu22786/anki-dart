@@ -1352,6 +1352,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     final username = TextEditingController();
     final password = TextEditingController();
     sync_proto.SyncAuth? auth;
+    var hasSavedAuth = false;
     var busy = false;
     var message = '';
     final persistedAuth = provider is DeckPickerPersistedAuthProvider
@@ -1361,6 +1362,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       try {
         final saved = await persistedAuth.loadSavedAuth();
         if (saved != null) {
+          hasSavedAuth = true;
           try {
             await provider.status(saved);
             auth = saved;
@@ -1426,7 +1428,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 ),
               ),
               actions: [
-                if (auth != null && persistedAuth != null)
+                if (hasSavedAuth && persistedAuth != null)
                   TextButton(
                     onPressed: busy
                         ? null
@@ -1434,6 +1436,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                             try {
                               await persistedAuth.clearSavedAuth();
                               auth = null;
+                              hasSavedAuth = false;
                               setDialogState(
                                 () => message = 'Saved account removed.',
                               );

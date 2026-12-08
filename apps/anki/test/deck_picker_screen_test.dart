@@ -557,6 +557,27 @@ void main() {
     expect(repository.lastServerUsn, 23);
   });
 
+  testWidgets('unverified saved account can be forgotten', (tester) async {
+    final repository =
+        _SyncDeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
+          ..savedAuth = sync_proto.SyncAuth(hkey: 'stale-key')
+          ..failStatus = true;
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('deck-picker-sync')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Forget account'), findsOneWidget);
+    expect(find.text('Sign in'), findsOneWidget);
+    await tester.tap(find.text('Forget account'));
+    await tester.pumpAndSettle();
+
+    expect(repository.savedAuth, isNull);
+    expect(find.text('Saved account removed.'), findsOneWidget);
+    expect(find.text('Forget account'), findsNothing);
+  });
+
   testWidgets('secure-store failure keeps the signed-in session in memory', (
     tester,
   ) async {
@@ -3167,6 +3188,7 @@ final class _SyncDeckRepository extends _DeckRepository
   int fullTransferCalls = 0;
   int? lastServerUsn;
   bool failAuthSave = false;
+  bool failStatus = false;
   sync_proto.SyncAuth? savedAuth;
   Future<sync_proto.SyncCollectionResponse>? pendingSync;
   List<sync_proto.MediaSyncStatusResponse> mediaStatuses = [
@@ -3195,11 +3217,12 @@ final class _SyncDeckRepository extends _DeckRepository
   }
 
   @override
-  Future<sync_proto.SyncStatusResponse> status(
-    sync_proto.SyncAuth auth,
-  ) async => sync_proto.SyncStatusResponse(
-    required: sync_proto.SyncStatusResponse_Required.FULL_SYNC,
-  );
+  Future<sync_proto.SyncStatusResponse> status(sync_proto.SyncAuth auth) async {
+    if (failStatus) throw StateError('saved auth was rejected');
+    return sync_proto.SyncStatusResponse(
+      required: sync_proto.SyncStatusResponse_Required.FULL_SYNC,
+    );
+  }
 
   @override
   Future<sync_proto.SyncCollectionResponse> syncCollection(

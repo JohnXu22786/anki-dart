@@ -11,6 +11,7 @@ import 'package:anki_app/statistics_screen.dart';
 import 'package:anki_app/statistics_graphs.dart';
 import 'package:anki_backend_protocol/anki/stats.pb.dart'
     show
+        GraphPreferences_Weekday,
         GraphsResponse,
         GraphsResponse_Added,
         GraphsResponse_Intervals,
@@ -24,6 +25,44 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('review calendar uses the saved first weekday and daily counts', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: StatisticsReviewCalendar(
+            title: 'Review calendar',
+            dayCounts: {-2: 2, -1: 0, 0: 3},
+            firstDayOfWeek: GraphPreferences_Weekday.MONDAY,
+            weekdayLabels: const [
+              'Sun',
+              'Mon',
+              'Tue',
+              'Wed',
+              'Thu',
+              'Fri',
+              'Sat',
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Review calendar'), findsOneWidget);
+    expect(find.text('Mon'), findsOneWidget);
+    expect(find.text('Tue'), findsOneWidget);
+    expect(find.text('Wed'), findsOneWidget);
+    expect(find.byType(GridView), findsOneWidget);
+  });
+
   testWidgets('shows loading then active collection deck and due totals', (
     tester,
   ) async {
@@ -132,6 +171,7 @@ void main() {
     expect(find.text('Today'), findsWidgets);
     expect(find.text('Yesterday'), findsWidgets);
     expect(find.text('Cards added'), findsOneWidget);
+    expect(find.text('Reviews per day'), findsOneWidget);
     expect(find.text('Intervals'), findsOneWidget);
     final addedChart = tester
         .widgetList<StatisticsBarChart>(find.byType(StatisticsBarChart))

@@ -5736,6 +5736,12 @@ abstract class AppLocalizations {
   /// **'In {days} days'**
   String statisticsDaysAhead(int days);
 
+  /// No description provided for @statisticsReviewCalendarGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviews per day'**
+  String get statisticsReviewCalendarGraph;
+
   /// No description provided for @statisticsAddedGraph.
   ///
   /// In en, this message translates to:
@@ -5850,11 +5856,173 @@ abstract class AppLocalizations {
   /// **'Backlog'**
   String get statisticsGraphBacklog;
 
+  /// No description provided for @statisticsPeriodToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get statisticsPeriodToday;
+
+  /// No description provided for @statisticsPeriodYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get statisticsPeriodYesterday;
+
+  /// No description provided for @statisticsPeriodWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get statisticsPeriodWeek;
+
+  /// No description provided for @statisticsPeriodMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get statisticsPeriodMonth;
+
+  /// No description provided for @statisticsPeriodThreeMonths.
+  ///
+  /// In en, this message translates to:
+  /// **'3 months'**
+  String get statisticsPeriodThreeMonths;
+
+  /// No description provided for @statisticsPeriodYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get statisticsPeriodYear;
+
+  /// No description provided for @statisticsPeriodAllTime.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get statisticsPeriodAllTime;
+
+  /// No description provided for @statisticsTypeLearning.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning'**
+  String get statisticsTypeLearning;
+
+  /// No description provided for @statisticsTypeRelearning.
+  ///
+  /// In en, this message translates to:
+  /// **'Relearning'**
+  String get statisticsTypeRelearning;
+
+  /// No description provided for @statisticsTypeYoung.
+  ///
+  /// In en, this message translates to:
+  /// **'Young'**
+  String get statisticsTypeYoung;
+
+  /// No description provided for @statisticsTypeMature.
+  ///
+  /// In en, this message translates to:
+  /// **'Mature'**
+  String get statisticsTypeMature;
+
+  /// No description provided for @statisticsTypeFiltered.
+  ///
+  /// In en, this message translates to:
+  /// **'Filtered'**
+  String get statisticsTypeFiltered;
+
+  /// No description provided for @statisticsHoursTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get statisticsHoursTotal;
+
+  /// No description provided for @statisticsHoursCorrect.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct'**
+  String get statisticsHoursCorrect;
+
+  /// No description provided for @statisticsRetentionPassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Passed'**
+  String get statisticsRetentionPassed;
+
+  /// No description provided for @statisticsRetentionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get statisticsRetentionFailed;
+
   /// No description provided for @statisticsReportDaysLabel.
   ///
   /// In en, this message translates to:
   /// **'Last {days} days'**
   String statisticsReportDaysLabel(int days);
+
+  /// No description provided for @statisticsCalendarFirstDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar week starts'**
+  String get statisticsCalendarFirstDay;
+
+  /// No description provided for @statisticsSeparateInactiveCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate inactive cards'**
+  String get statisticsSeparateInactiveCards;
+
+  /// No description provided for @statisticsShowFutureBacklog.
+  ///
+  /// In en, this message translates to:
+  /// **'Show future review backlog'**
+  String get statisticsShowFutureBacklog;
+
+  /// No description provided for @statisticsSunday.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunday'**
+  String get statisticsSunday;
+
+  /// No description provided for @statisticsMonday.
+  ///
+  /// In en, this message translates to:
+  /// **'Monday'**
+  String get statisticsMonday;
+
+  /// No description provided for @statisticsTuesday.
+  ///
+  /// In en, this message translates to:
+  /// **'Tuesday'**
+  String get statisticsTuesday;
+
+  /// No description provided for @statisticsWednesday.
+  ///
+  /// In en, this message translates to:
+  /// **'Wednesday'**
+  String get statisticsWednesday;
+
+  /// No description provided for @statisticsThursday.
+  ///
+  /// In en, this message translates to:
+  /// **'Thursday'**
+  String get statisticsThursday;
+
+  /// No description provided for @statisticsFriday.
+  ///
+  /// In en, this message translates to:
+  /// **'Friday'**
+  String get statisticsFriday;
+
+  /// No description provided for @statisticsSaturday.
+  ///
+  /// In en, this message translates to:
+  /// **'Saturday'**
+  String get statisticsSaturday;
+
+  /// No description provided for @statisticsPreferenceSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save graph preferences.'**
+  String get statisticsPreferenceSaveFailed;
 }
 
 class _AppLocalizationsDelegate

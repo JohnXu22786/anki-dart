@@ -15,6 +15,8 @@ import 'package:anki_backend_protocol/anki/collection.pb.dart'
     show OpChangesWithCount;
 import 'package:anki_backend_protocol/anki/stats.pb.dart'
     show
+        GraphPreferences,
+        GraphPreferences_Weekday,
         GraphsRequest,
         GraphsResponse,
         GraphsResponse_Today,
@@ -27,6 +29,32 @@ import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('statistics graph preferences map Core settings RPCs', () async {
+    final backend = _FakeCoreBackend((serviceId, methodId, request) {
+      expect(serviceId, 43);
+      if (methodId == 3) {
+        expect(request, Empty().writeToBuffer());
+        return GraphPreferences(
+          calendarFirstDayOfWeek: GraphPreferences_Weekday.MONDAY,
+          cardCountsSeparateInactive: true,
+          browserLinksSupported: true,
+          futureDueShowBacklog: true,
+        ).writeToBuffer();
+      }
+      expect(methodId, 4);
+      return Empty().writeToBuffer();
+    });
+    final repository = await _repository(backend);
+
+    final preferences = await repository.loadGraphPreferences();
+    await repository.saveGraphPreferences(preferences);
+
+    expect(preferences.calendarFirstDayOfWeek, GraphPreferences_Weekday.MONDAY);
+    expect(preferences.cardCountsSeparateInactive, isTrue);
+    expect(preferences.futureDueShowBacklog, isTrue);
+    expect(backend.calls.map((call) => call.$2), [3, 4]);
+  });
+
   test(
     'statistics requests pinned Core graphs for the current collection',
     () async {

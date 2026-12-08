@@ -8,7 +8,8 @@ import 'dart:async';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/media_check_screen.dart';
 import 'package:anki_app/statistics_media_repository.dart';
-import 'package:anki_backend_protocol/anki/stats.pb.dart' show GraphsResponse;
+import 'package:anki_backend_protocol/anki/stats.pb.dart'
+    show GraphPreferences, GraphsResponse;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -202,6 +203,10 @@ final class _Provider implements StatisticsMediaProvider {
     String search = '',
     int days = 31,
   }) => throw UnimplementedError();
+  @override
+  Future<GraphPreferences> loadGraphPreferences() async => GraphPreferences();
+  @override
+  Future<void> saveGraphPreferences(GraphPreferences preferences) async {}
   @override
   Future<void> trashUnusedMedia(List<String> filenames) async {}
   @override

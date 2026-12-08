@@ -1559,6 +1559,7 @@
       }
     }
   },
+  "statisticsReviewCalendarGraph": "Reviews per day",
   "statisticsAddedGraph": "Cards added",
   "statisticsIntervalsGraph": "Intervals",
   "statisticsEaseGraph": "Answer buttons",
@@ -1578,6 +1579,22 @@
   "statisticsGraphSuspended": "Suspended cards",
   "statisticsGraphDailyLoad": "Daily load",
   "statisticsGraphBacklog": "Backlog",
+  "statisticsPeriodToday": "Today",
+  "statisticsPeriodYesterday": "Yesterday",
+  "statisticsPeriodWeek": "Week",
+  "statisticsPeriodMonth": "Month",
+  "statisticsPeriodThreeMonths": "3 months",
+  "statisticsPeriodYear": "Year",
+  "statisticsPeriodAllTime": "All time",
+  "statisticsTypeLearning": "Learning",
+  "statisticsTypeRelearning": "Relearning",
+  "statisticsTypeYoung": "Young",
+  "statisticsTypeMature": "Mature",
+  "statisticsTypeFiltered": "Filtered",
+  "statisticsHoursTotal": "Total",
+  "statisticsHoursCorrect": "Correct",
+  "statisticsRetentionPassed": "Passed",
+  "statisticsRetentionFailed": "Failed",
   "statisticsReportDaysLabel": "Last {days} days",
   "@statisticsReportDaysLabel": {
     "placeholders": {
@@ -1585,5 +1602,16 @@
         "type": "int"
       }
     }
-  }
+  },
+  "statisticsCalendarFirstDay": "Calendar week starts",
+  "statisticsSeparateInactiveCards": "Separate inactive cards",
+  "statisticsShowFutureBacklog": "Show future review backlog",
+  "statisticsSunday": "Sunday",
+  "statisticsMonday": "Monday",
+  "statisticsTuesday": "Tuesday",
+  "statisticsWednesday": "Wednesday",
+  "statisticsThursday": "Thursday",
+  "statisticsFriday": "Friday",
+  "statisticsSaturday": "Saturday",
+  "statisticsPreferenceSaveFailed": "Could not save graph preferences."
 }

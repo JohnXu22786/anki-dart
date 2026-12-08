@@ -3115,6 +3115,9 @@ class AppLocalizationsKn extends AppLocalizations {
   }
 
   @override
+  String get statisticsReviewCalendarGraph => 'Reviews per day';
+
+  @override
   String get statisticsAddedGraph => 'Cards added';
 
   @override
@@ -3172,7 +3175,89 @@ class AppLocalizationsKn extends AppLocalizations {
   String get statisticsGraphBacklog => 'Backlog';
 
   @override
+  String get statisticsPeriodToday => 'Today';
+
+  @override
+  String get statisticsPeriodYesterday => 'Yesterday';
+
+  @override
+  String get statisticsPeriodWeek => 'Week';
+
+  @override
+  String get statisticsPeriodMonth => 'Month';
+
+  @override
+  String get statisticsPeriodThreeMonths => '3 months';
+
+  @override
+  String get statisticsPeriodYear => 'Year';
+
+  @override
+  String get statisticsPeriodAllTime => 'All time';
+
+  @override
+  String get statisticsTypeLearning => 'Learning';
+
+  @override
+  String get statisticsTypeRelearning => 'Relearning';
+
+  @override
+  String get statisticsTypeYoung => 'Young';
+
+  @override
+  String get statisticsTypeMature => 'Mature';
+
+  @override
+  String get statisticsTypeFiltered => 'Filtered';
+
+  @override
+  String get statisticsHoursTotal => 'Total';
+
+  @override
+  String get statisticsHoursCorrect => 'Correct';
+
+  @override
+  String get statisticsRetentionPassed => 'Passed';
+
+  @override
+  String get statisticsRetentionFailed => 'Failed';
+
+  @override
   String statisticsReportDaysLabel(int days) {
     return 'Last $days days';
   }
+
+  @override
+  String get statisticsCalendarFirstDay => 'Calendar week starts';
+
+  @override
+  String get statisticsSeparateInactiveCards => 'Separate inactive cards';
+
+  @override
+  String get statisticsShowFutureBacklog => 'Show future review backlog';
+
+  @override
+  String get statisticsSunday => 'Sunday';
+
+  @override
+  String get statisticsMonday => 'Monday';
+
+  @override
+  String get statisticsTuesday => 'Tuesday';
+
+  @override
+  String get statisticsWednesday => 'Wednesday';
+
+  @override
+  String get statisticsThursday => 'Thursday';
+
+  @override
+  String get statisticsFriday => 'Friday';
+
+  @override
+  String get statisticsSaturday => 'Saturday';
+
+  @override
+  String get statisticsPreferenceSaveFailed =>
+      'Could not save graph preferences.';
 }

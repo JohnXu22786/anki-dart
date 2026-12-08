@@ -6,11 +6,14 @@
 import 'package:anki_backend_protocol/anki/stats.pb.dart'
     show
         GraphsResponse,
+        GraphPreferences,
+        GraphPreferences_Weekday,
         GraphsResponse_Hours_Hour,
         GraphsResponse_ReviewCountsAndTimes_Reviews,
         GraphsResponse_Buttons_ButtonCounts,
         GraphsResponse_TrueRetentionStats_TrueRetention;
 import 'package:flutter/material.dart';
+import 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
 import 'deck_picker_screen.dart';
 import 'l10n/app_localizations.dart';
@@ -19,10 +22,19 @@ import 'statistics_graphs.dart';
 /// Collection-backed overview of the cards currently due across normal decks.
 /// The repository owns active-profile selection and Core-compatible counts.
 final class StatisticsScreen extends StatefulWidget {
-  const StatisticsScreen({required this.loadDecks, this.loadReport, super.key});
+  const StatisticsScreen({
+    required this.loadDecks,
+    this.loadReport,
+    this.loadGraphPreferences,
+    this.saveGraphPreferences,
+    super.key,
+  });
 
   final Future<List<DeckPickerDeck>> Function() loadDecks;
   final Future<GraphsResponse> Function(String search, int days)? loadReport;
+  final Future<GraphPreferences> Function()? loadGraphPreferences;
+  final Future<void> Function(GraphPreferences preferences)?
+  saveGraphPreferences;
 
   @override
   State<StatisticsScreen> createState() => _StatisticsScreenState();
@@ -31,6 +43,10 @@ final class StatisticsScreen extends StatefulWidget {
 final class _StatisticsScreenState extends State<StatisticsScreen> {
   late Future<List<DeckPickerDeck>> _decks;
   Future<_ReportLoad>? _report;
+  Future<GraphPreferences?>? _preferences;
+  GraphPreferences _currentPreferences = GraphPreferences(
+    cardCountsSeparateInactive: true,
+  );
   final _searchController = TextEditingController();
   String? _selectedDeck;
   int _days = 31;
@@ -40,6 +56,47 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
     super.initState();
     _decks = widget.loadDecks();
     _report = widget.loadReport == null ? null : _loadReport();
+    _preferences = _loadPreferences();
+    _preferences!.then((preferences) {
+      if (mounted && preferences != null) {
+        setState(() => _currentPreferences = preferences);
+      }
+    });
+  }
+
+  Future<GraphPreferences?> _loadPreferences() async {
+    final load = widget.loadGraphPreferences;
+    if (load == null) return null;
+    try {
+      return await load();
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<void> _savePreferences(GraphPreferences preferences) async {
+    final save = widget.saveGraphPreferences;
+    if (save == null) return;
+    try {
+      await save(preferences);
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)!.statisticsPreferenceSaveFailed,
+            ),
+          ),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _currentPreferences = preferences;
+      _preferences = Future.value(preferences);
+      if (widget.loadReport != null) _report = _loadReport();
+    });
   }
 
   Future<_ReportLoad> _loadReport() async {
@@ -119,6 +176,65 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
         style: Theme.of(context).textTheme.titleLarge,
       ),
       const SizedBox(height: 8),
+      if (widget.loadGraphPreferences != null &&
+          widget.saveGraphPreferences != null)
+        FutureBuilder<GraphPreferences?>(
+          future: _preferences,
+          builder: (context, snapshot) {
+            final preferences = snapshot.data;
+            if (preferences == null) return const SizedBox.shrink();
+            return Column(
+              children: [
+                DropdownButtonFormField<GraphPreferences_Weekday>(
+                  initialValue: preferences.calendarFirstDayOfWeek,
+                  decoration: InputDecoration(
+                    labelText: strings.statisticsCalendarFirstDay,
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: GraphPreferences_Weekday.SUNDAY,
+                      child: Text(strings.statisticsSunday),
+                    ),
+                    DropdownMenuItem(
+                      value: GraphPreferences_Weekday.MONDAY,
+                      child: Text(strings.statisticsMonday),
+                    ),
+                    DropdownMenuItem(
+                      value: GraphPreferences_Weekday.FRIDAY,
+                      child: Text(strings.statisticsFriday),
+                    ),
+                    DropdownMenuItem(
+                      value: GraphPreferences_Weekday.SATURDAY,
+                      child: Text(strings.statisticsSaturday),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    if (value == null) return;
+                    _savePreferences(
+                      preferences.deepCopy()..calendarFirstDayOfWeek = value,
+                    );
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(strings.statisticsSeparateInactiveCards),
+                  value: preferences.cardCountsSeparateInactive,
+                  onChanged: (value) => _savePreferences(
+                    preferences.deepCopy()..cardCountsSeparateInactive = value,
+                  ),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(strings.statisticsShowFutureBacklog),
+                  value: preferences.futureDueShowBacklog,
+                  onChanged: (value) => _savePreferences(
+                    preferences.deepCopy()..futureDueShowBacklog = value,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       FutureBuilder<List<DeckPickerDeck>>(
         future: _decks,
         builder: (context, snapshot) {
@@ -209,7 +325,10 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
             );
           }
           final report = loaded.response!;
-          final cards = report.cardCounts.excludingInactive;
+          final preferences = _currentPreferences;
+          final cards = preferences.cardCountsSeparateInactive
+              ? report.cardCounts.excludingInactive
+              : report.cardCounts.includingInactive;
           final totalToday = report.today.answerCount;
           final accuracy = totalToday == 0
               ? '—'
@@ -266,7 +385,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                     ),
                   ),
               ],
-              ..._graphWidgets(strings, report),
+              ..._graphWidgets(strings, report, preferences),
             ],
           );
         },
@@ -359,7 +478,11 @@ List<DeckPickerDeck> _flattenDecks(List<DeckPickerDeck> roots) {
   return decks;
 }
 
-List<Widget> _graphWidgets(AppLocalizations strings, GraphsResponse report) {
+List<Widget> _graphWidgets(
+  AppLocalizations strings,
+  GraphsResponse report,
+  GraphPreferences preferences,
+) {
   List<MapEntry<String, num>> bars(Map<int, int> data) {
     final entries = data.entries.toList()
       ..sort((left, right) => left.key.compareTo(right.key));
@@ -370,6 +493,28 @@ List<Widget> _graphWidgets(AppLocalizations strings, GraphsResponse report) {
       StatisticsBarChart(title: title, values: data);
 
   final widgets = <Widget>[
+    StatisticsReviewCalendar(
+      title: strings.statisticsReviewCalendarGraph,
+      dayCounts: {
+        for (final entry in report.reviews.count.entries)
+          entry.key:
+              entry.value.learn +
+              entry.value.relearn +
+              entry.value.young +
+              entry.value.mature +
+              entry.value.filtered,
+      },
+      firstDayOfWeek: preferences.calendarFirstDayOfWeek,
+      weekdayLabels: [
+        strings.statisticsSunday,
+        strings.statisticsMonday,
+        strings.statisticsTuesday,
+        strings.statisticsWednesday,
+        strings.statisticsThursday,
+        strings.statisticsFriday,
+        strings.statisticsSaturday,
+      ],
+    ),
     chart(strings.statisticsAddedGraph, bars(report.added.added)),
     chart(strings.statisticsIntervalsGraph, bars(report.intervals.intervals)),
     chart(strings.statisticsEaseGraph, bars(report.eases.eases)),
@@ -384,31 +529,37 @@ List<Widget> _graphWidgets(AppLocalizations strings, GraphsResponse report) {
 
   final hours = report.hours;
   final hourSeries = <(String, List<GraphsResponse_Hours_Hour>)>[
-    ('month', hours.oneMonth),
-    ('3 months', hours.threeMonths),
-    ('year', hours.oneYear),
-    ('all time', hours.allTime),
+    (strings.statisticsPeriodMonth, hours.oneMonth),
+    (strings.statisticsPeriodThreeMonths, hours.threeMonths),
+    (strings.statisticsPeriodYear, hours.oneYear),
+    (strings.statisticsPeriodAllTime, hours.allTime),
   ];
   for (final (period, values) in hourSeries) {
     widgets.addAll([
-      chart('${strings.statisticsHoursGraph} · $period · total', [
-        for (var index = 0; index < values.length; index++)
-          MapEntry('$index', values[index].total),
-      ]),
-      chart('${strings.statisticsHoursGraph} · $period · correct', [
-        for (var index = 0; index < values.length; index++)
-          MapEntry('$index', values[index].correct),
-      ]),
+      chart(
+        '${strings.statisticsHoursGraph} · $period · ${strings.statisticsHoursTotal}',
+        [
+          for (var index = 0; index < values.length; index++)
+            MapEntry('$index', values[index].total),
+        ],
+      ),
+      chart(
+        '${strings.statisticsHoursGraph} · $period · ${strings.statisticsHoursCorrect}',
+        [
+          for (var index = 0; index < values.length; index++)
+            MapEntry('$index', values[index].correct),
+        ],
+      ),
     ]);
   }
 
   final reviewTypes =
       <(String, int Function(GraphsResponse_ReviewCountsAndTimes_Reviews))>[
-        ('learn', (value) => value.learn),
-        ('relearn', (value) => value.relearn),
-        ('young', (value) => value.young),
-        ('mature', (value) => value.mature),
-        ('filtered', (value) => value.filtered),
+        (strings.statisticsTypeLearning, (value) => value.learn),
+        (strings.statisticsTypeRelearning, (value) => value.relearn),
+        (strings.statisticsTypeYoung, (value) => value.young),
+        (strings.statisticsTypeMature, (value) => value.mature),
+        (strings.statisticsTypeFiltered, (value) => value.filtered),
       ];
   for (final (title, field) in reviewTypes) {
     widgets.add(
@@ -424,23 +575,26 @@ List<Widget> _graphWidgets(AppLocalizations strings, GraphsResponse report) {
         for (final entry
             in report.reviews.time.entries.toList()
               ..sort((left, right) => left.key.compareTo(right.key)))
-          MapEntry(_reviewDayLabel(strings, entry.key), field(entry.value)),
+          MapEntry(
+            _reviewDayLabel(strings, entry.key),
+            (field(entry.value) / 1000).round(),
+          ),
       ]),
     );
   }
 
   final buttonPeriods = <(String, GraphsResponse_Buttons_ButtonCounts)>[
-    ('month', report.buttons.oneMonth),
-    ('3 months', report.buttons.threeMonths),
-    ('year', report.buttons.oneYear),
-    ('all time', report.buttons.allTime),
+    (strings.statisticsPeriodMonth, report.buttons.oneMonth),
+    (strings.statisticsPeriodThreeMonths, report.buttons.threeMonths),
+    (strings.statisticsPeriodYear, report.buttons.oneYear),
+    (strings.statisticsPeriodAllTime, report.buttons.allTime),
   ];
   for (final (period, counts) in buttonPeriods) {
     final buttonValues = <MapEntry<String, num>>[];
     for (final (name, values) in [
-      ('learning', counts.learning),
-      ('young', counts.young),
-      ('mature', counts.mature),
+      (strings.statisticsTypeLearning, counts.learning),
+      (strings.statisticsTypeYoung, counts.young),
+      (strings.statisticsTypeMature, counts.mature),
     ]) {
       for (var index = 0; index < values.length; index++) {
         buttonValues.add(MapEntry('$name-${index + 1}', values[index]));
@@ -454,20 +608,32 @@ List<Widget> _graphWidgets(AppLocalizations strings, GraphsResponse report) {
   final retention = report.trueRetention;
   final retentionPeriods =
       <(String, GraphsResponse_TrueRetentionStats_TrueRetention)>[
-        ('today', retention.today),
-        ('yesterday', retention.yesterday),
-        ('week', retention.week),
-        ('month', retention.month),
-        ('year', retention.year),
-        ('all time', retention.allTime),
+        (strings.statisticsPeriodToday, retention.today),
+        (strings.statisticsPeriodYesterday, retention.yesterday),
+        (strings.statisticsPeriodWeek, retention.week),
+        (strings.statisticsPeriodMonth, retention.month),
+        (strings.statisticsPeriodYear, retention.year),
+        (strings.statisticsPeriodAllTime, retention.allTime),
       ];
   for (final (period, value) in retentionPeriods) {
     widgets.add(
       chart('${strings.statisticsTrueRetentionGraph} · $period', [
-        MapEntry('young passed', value.youngPassed),
-        MapEntry('young failed', value.youngFailed),
-        MapEntry('mature passed', value.maturePassed),
-        MapEntry('mature failed', value.matureFailed),
+        MapEntry(
+          '${strings.statisticsTypeYoung} · ${strings.statisticsRetentionPassed}',
+          value.youngPassed,
+        ),
+        MapEntry(
+          '${strings.statisticsTypeYoung} · ${strings.statisticsRetentionFailed}',
+          value.youngFailed,
+        ),
+        MapEntry(
+          '${strings.statisticsTypeMature} · ${strings.statisticsRetentionPassed}',
+          value.maturePassed,
+        ),
+        MapEntry(
+          '${strings.statisticsTypeMature} · ${strings.statisticsRetentionFailed}',
+          value.matureFailed,
+        ),
       ]),
     );
   }

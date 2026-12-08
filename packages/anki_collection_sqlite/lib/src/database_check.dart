@@ -11,11 +11,17 @@ enum DatabaseCheckStage { integrity, optimize, cards, notes, history }
 
 /// Progress produced by the shared collection database check.
 final class DatabaseCheckProgress {
-  const DatabaseCheckProgress(this.stage, {this.current = 0, this.total = 0});
+  const DatabaseCheckProgress(
+    this.stage, {
+    this.current = 0,
+    this.total = 0,
+    this.stageLabel,
+  });
 
   final DatabaseCheckStage stage;
   final int current;
   final int total;
+  final String? stageLabel;
 }
 
 /// A repair run that was cancelled before its transaction committed.
@@ -50,6 +56,7 @@ final class DatabaseCheckResult {
     required this.nextNewPositionFixed,
     required this.tagRegistryChanged,
     required this.unsupportedRepairCategories,
+    this.coreProblems,
   });
 
   final int orphanedCardsRemoved;
@@ -73,6 +80,35 @@ final class DatabaseCheckResult {
   final bool nextNewPositionFixed;
   final bool tagRegistryChanged;
   final List<String> unsupportedRepairCategories;
+
+  /// Core returns localized repair findings rather than SQLite repair counters.
+  final List<String>? coreProblems;
+
+  factory DatabaseCheckResult.fromCoreProblems(Iterable<String> problems) =>
+      DatabaseCheckResult(
+        orphanedCardsRemoved: 0,
+        invalidCardPropertiesFixed: 0,
+        newCardPositionsFixed: 0,
+        missingDecksRecovered: 0,
+        filteredCardsFixed: 0,
+        revlogRowsFixed: 0,
+        missingDeckNamesRecovered: 0,
+        invalidIdsFixed: 0,
+        cardLastReviewTimesFixed: 0,
+        notesVisited: 0,
+        noteFieldCountMismatches: 0,
+        noteTagsFixed: 0,
+        futureNoteModificationTimesFixed: 0,
+        duplicateCardOrdinalsRemoved: 0,
+        cardsWithoutTemplateRemoved: 0,
+        notetypesRecovered: 0,
+        invalidUtf8NotesFixed: 0,
+        missingCardsRegenerated: 0,
+        nextNewPositionFixed: false,
+        tagRegistryChanged: false,
+        unsupportedRepairCategories: const [],
+        coreProblems: List.unmodifiable(problems),
+      );
 
   /// Whether every supported Core repair category completed.
   bool get isComplete => unsupportedRepairCategories.isEmpty;

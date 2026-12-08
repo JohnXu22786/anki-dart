@@ -11,7 +11,7 @@ import 'package:anki_backend_protocol/anki/collection.pb.dart'
 import 'package:anki_backend_protocol/anki/media.pb.dart'
     show CheckMediaResponse, TrashMediaFilesRequest;
 import 'package:anki_backend_protocol/anki/stats.pb.dart'
-    show GraphsRequest, GraphsResponse;
+    show GraphPreferences, GraphsRequest, GraphsResponse;
 import 'package:anki_backend_protocol/anki/tags.pb.dart'
     show NoteIdsAndTagsRequest;
 import 'package:fixnum/fixnum.dart';
@@ -21,6 +21,10 @@ import 'collection_runtime.dart';
 /// Collection reports supported by the pinned Anki Core protocol.
 abstract interface class StatisticsMediaProvider {
   Future<GraphsResponse> loadStatisticsReport({String search, int days});
+
+  Future<GraphPreferences> loadGraphPreferences();
+
+  Future<void> saveGraphPreferences(GraphPreferences preferences);
 
   Future<MediaCheckResponse> checkMedia();
 
@@ -65,6 +69,8 @@ final class CollectionStatisticsMediaProvider
   static const _emptyTrashMethodId = 3;
   static const _restoreTrashMethodId = 4;
   static const _graphsMethodId = 2;
+  static const _getGraphPreferencesMethodId = 3;
+  static const _setGraphPreferencesMethodId = 4;
   static const _backendTagsServiceId = 45;
   static const _addNoteTagsMethodId = 7;
 
@@ -90,6 +96,25 @@ final class CollectionStatisticsMediaProvider
       GraphsRequest(search: search, days: days).writeToBuffer(),
     );
     return GraphsResponse.fromBuffer(bytes);
+  }
+
+  @override
+  Future<GraphPreferences> loadGraphPreferences() async =>
+      GraphPreferences.fromBuffer(
+        await _call(
+          _backendStatsServiceId,
+          _getGraphPreferencesMethodId,
+          Empty().writeToBuffer(),
+        ),
+      );
+
+  @override
+  Future<void> saveGraphPreferences(GraphPreferences preferences) async {
+    await _call(
+      _backendStatsServiceId,
+      _setGraphPreferencesMethodId,
+      preferences.writeToBuffer(),
+    );
   }
 
   @override

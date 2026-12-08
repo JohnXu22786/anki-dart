@@ -4,6 +4,7 @@
  */
 
 import 'package:anki_dart/anki_dart.dart';
+import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes_proto;
 import 'package:anki_backend_models/anki_backend_models.dart' as models;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
@@ -49,6 +50,7 @@ final class NewNoteEditorDraft {
     this.noteTypes = const [],
     this.deckName = '',
     this.note,
+    this.coreNote,
   });
 
   final Int64 notetypeId;
@@ -57,6 +59,7 @@ final class NewNoteEditorDraft {
   final NoteEditorContent content;
   final List<NewNoteEditorNoteType> noteTypes;
   final models.Note? note;
+  final notes_proto.Note? coreNote;
 
   NewNoteEditorDraft copyWith({
     required Int64 deckId,
@@ -68,6 +71,7 @@ final class NewNoteEditorDraft {
     content: content,
     noteTypes: noteTypes,
     note: note,
+    coreNote: coreNote,
   );
 }
 

@@ -9,6 +9,9 @@ import 'dart:math';
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_backend_models/anki_backend_models.dart' as models;
 import 'package:anki_backend_protocol/anki/notes.pbenum.dart' as note_proto;
+import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes_proto;
+import 'package:anki_backend_protocol/anki/notetypes.pbenum.dart'
+    as notetypes_proto;
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
 import 'package:anki_dart/anki_dart.dart';
 import 'package:anki_search_parser/anki_search_parser.dart';
@@ -24,6 +27,7 @@ import 'card_browser_preview.dart';
 import 'card_template_editor_screen.dart';
 import 'browser_row_values.dart';
 import 'collection_runtime.dart';
+import 'core_collection_services.dart';
 import 'l10n/app_localizations_en.dart';
 import 'note_editor_screen.dart';
 
@@ -69,6 +73,10 @@ final class CollectionCardBrowserController
   final SharedPreferencesAsync? _preferencesOverride;
   final Int64? Function()? selectedNewNoteDeckId;
   late final CardBrowserPreviewLoader _previewLoader;
+  late final CoreCollectionServices _core = CoreCollectionServices(
+    (serviceId, methodId, request) =>
+        collections.runCoreServiceMethod(serviceId, methodId, request),
+  );
   SharedPreferencesAsync get _preferences =>
       _preferencesOverride ?? SharedPreferencesAsync();
   static const _cardsColumnsKey = 'activeCols';
@@ -1231,8 +1239,16 @@ final class CollectionCardBrowserController
 
   @override
   Future<Int64> resolveNoteIdForRow(BrowserRowId rowId) async {
-    final storage = _storage;
     final resolvedRowId = Int64.parseInt(rowId.bigValue.toString());
+    if (collections.coreOwnsCollection) {
+      final noteId = switch (_mode) {
+        BrowserColumnMode.notes => resolvedRowId,
+        BrowserColumnMode.cards => (await _core.getCard(resolvedRowId)).noteId,
+      };
+      final note = await _core.getNote(noteId);
+      return note.id;
+    }
+    final storage = _storage;
     final noteId = switch (_mode) {
       BrowserColumnMode.notes => resolvedRowId,
       BrowserColumnMode.cards => (await storage.getCard(resolvedRowId))?.noteId,
@@ -1271,6 +1287,17 @@ final class CollectionCardBrowserController
 
   @override
   Future<NoteEditorContent> loadNote(Int64 noteId) async {
+    if (collections.coreOwnsCollection) {
+      final note = await _core.getNote(noteId);
+      final notetype = await _core.getNotetype(note.notetypeId);
+      final availableTags = await _core.getAllTags();
+      return NoteEditorContent(
+        labels: notetype.fields.map((field) => field.name).toList(),
+        values: note.fields,
+        tags: note.tags,
+        availableTags: availableTags.vals,
+      );
+    }
     final storage = _storage;
     final note = await storage.getNote(noteId);
     if (note == null) throw StateError('Note does not exist.');
@@ -1292,6 +1319,43 @@ final class CollectionCardBrowserController
 
   @override
   Future<NewNoteEditorDraft> loadNewNote() async {
+    if (collections.coreOwnsCollection) {
+      final requestedDeckId = selectedNewNoteDeckId?.call() ?? Int64.ZERO;
+      final defaults = await _core.defaultsForAdding();
+      final notetype = await _core.getNotetype(defaults.notetypeId);
+      final note = await _core.newNote(defaults.notetypeId);
+      final decks = await _core.getDeckNames();
+      final requestedDeck = decks.entries.where(
+        (deck) => deck.id == requestedDeckId,
+      );
+      final selectedDeckId = requestedDeck.isEmpty
+          ? defaults.deckId
+          : requestedDeckId;
+      final selectedDeck = decks.entries.where(
+        (deck) => deck.id == selectedDeckId,
+      );
+      if (selectedDeck.isEmpty) {
+        throw StateError('The selected note deck is unavailable in Core.');
+      }
+      final types = await _core.getNotetypeNames();
+      final tags = await _core.getAllTags();
+      return NewNoteEditorDraft(
+        notetypeId: notetype.id,
+        deckId: selectedDeckId,
+        deckName: selectedDeck.single.name,
+        coreNote: note,
+        noteTypes: _sortedCoreNoteTypes(
+          types.entries.map(
+            (type) => NewNoteEditorNoteType(id: type.id, name: type.name),
+          ),
+        ),
+        content: NoteEditorContent(
+          labels: notetype.fields.map((field) => field.name).toList(),
+          values: note.fields,
+          availableTags: tags.vals,
+        ),
+      );
+    }
     final storage = _storage;
     final allTypes = await storage.getNotetypesByIds(
       await storage.getAllNotetypeIds(),
@@ -1362,6 +1426,22 @@ final class CollectionCardBrowserController
   Future<CardTemplateEditorDocument> loadNotetypeTemplates(
     Int64 notetypeId,
   ) async {
+    if (collections.coreOwnsCollection) {
+      final notetype = await _core.getNotetype(notetypeId);
+      return CardTemplateEditorDocument(
+        notetypeId: notetype.id,
+        notetypeName: notetype.name,
+        styling: notetype.config.css,
+        templates: [
+          for (final template in notetype.templates)
+            CardTemplateEditorTemplate(
+              name: template.name,
+              question: template.config.qFormat,
+              answer: template.config.aFormat,
+            ),
+        ],
+      );
+    }
     final notetypes = await _storage.getNotetypesByIds([
       models.NotetypeId(notetypeId),
     ]);
@@ -1385,19 +1465,37 @@ final class CollectionCardBrowserController
   }
 
   @override
-  bool get canSave => false;
+  bool get canSave => collections.coreOwnsCollection;
 
   @override
-  String? get saveUnavailableMessage => _l10n.cardTemplateSaveUnavailable;
+  String? get saveUnavailableMessage =>
+      canSave ? null : _l10n.cardTemplateSaveUnavailable;
 
   @override
-  Future<void> saveNotetypeTemplates(CardTemplateEditorDocument edited) =>
-      Future.error(
-        UnsupportedError(
-          'CollectionSqliteStorage has no collection-backed notetype update '
-          'operation with transaction and undo handling.',
-        ),
+  Future<void> saveNotetypeTemplates(CardTemplateEditorDocument edited) async {
+    if (!collections.coreOwnsCollection) {
+      throw UnsupportedError(
+        'CollectionSqliteStorage has no collection-backed notetype update '
+        'operation with transaction and undo handling.',
       );
+    }
+    final notetype = await _core.getNotetype(edited.notetypeId);
+    if (notetype.templates.length != edited.templates.length) {
+      throw StateError(
+        'Template structure changes must be saved through the Template Editor.',
+      );
+    }
+    notetype.config.css = edited.styling;
+    for (var index = 0; index < edited.templates.length; index++) {
+      final editedTemplate = edited.templates[index];
+      final template = notetype.templates[index];
+      template.name = editedTemplate.name;
+      template.config
+        ..qFormat = editedTemplate.question
+        ..aFormat = editedTemplate.answer;
+    }
+    await _core.updateNotetype(notetype);
+  }
 
   @override
   Future<NewNoteEditorDraft> changeNewNoteType({
@@ -1406,6 +1504,36 @@ final class CollectionCardBrowserController
     required List<String> fields,
     required List<String> tags,
   }) async {
+    if (collections.coreOwnsCollection) {
+      if (notetypeId == draft.notetypeId) return draft;
+      final notetype = await _core.getNotetype(notetypeId);
+      final note = await _core.newNote(notetypeId);
+      note.fields
+        ..clear()
+        ..addAll(models.fixNoteFieldCount(fields, notetype.fields.length));
+      note.tags
+        ..clear()
+        ..addAll(tags);
+      final types = await _core.getNotetypeNames();
+      final availableTags = await _core.getAllTags();
+      return NewNoteEditorDraft(
+        notetypeId: notetypeId,
+        deckId: draft.deckId,
+        deckName: draft.deckName,
+        coreNote: note,
+        noteTypes: _sortedCoreNoteTypes(
+          types.entries.map(
+            (type) => NewNoteEditorNoteType(id: type.id, name: type.name),
+          ),
+        ),
+        content: NoteEditorContent(
+          labels: notetype.fields.map((field) => field.name).toList(),
+          values: note.fields,
+          tags: tags,
+          availableTags: availableTags.vals,
+        ),
+      );
+    }
     final storage = _storage;
     if (notetypeId == draft.notetypeId) return draft;
     final types = await storage.getNotetypesByIds([
@@ -1500,6 +1628,19 @@ final class CollectionCardBrowserController
     ];
   }
 
+  List<NewNoteEditorNoteType> _sortedCoreNoteTypes(
+    Iterable<NewNoteEditorNoteType> noteTypes,
+  ) {
+    final sorted = noteTypes.toList();
+    sorted.sort((left, right) {
+      final comparison = left.name.toLowerCase().compareTo(
+        right.name.toLowerCase(),
+      );
+      return comparison == 0 ? left.id.compareTo(right.id) : comparison;
+    });
+    return sorted;
+  }
+
   String _encodeDeckOtherWithNumericMid(
     List<int> encodedOther,
     Int64 notetypeId,
@@ -1532,6 +1673,13 @@ final class CollectionCardBrowserController
 
   @override
   Future<List<NewNoteEditorDeck>> loadSelectableDecks() async {
+    if (collections.coreOwnsCollection) {
+      final names = await _core.getDeckNames();
+      return [
+        for (final deck in names.entries)
+          NewNoteEditorDeck(id: deck.id, name: deck.name),
+      ];
+    }
     final decks = _storage.decks
         .getAllDecksInNameOrder()
         .where((deck) => deck.id != Int64.ZERO && deck.configId != null)
@@ -1545,6 +1693,41 @@ final class CollectionCardBrowserController
     Int64 notetypeId,
     List<String> fields,
   ) async {
+    if (collections.coreOwnsCollection) {
+      final notetype = await _core.getNotetype(notetypeId);
+      final note = notes_proto.Note(notetypeId: notetypeId, fields: fields);
+      final response = await _core.checkNoteFields(note);
+      final status = switch (response.state) {
+        note_proto.NoteFieldsCheckResponse_State.NORMAL =>
+          NoteFieldsCheckStatus.normal,
+        note_proto.NoteFieldsCheckResponse_State.DUPLICATE =>
+          NoteFieldsCheckStatus.duplicate,
+        note_proto.NoteFieldsCheckResponse_State.EMPTY =>
+          NoteFieldsCheckStatus.empty,
+        note_proto.NoteFieldsCheckResponse_State.MISSING_CLOZE =>
+          NoteFieldsCheckStatus.missingCloze,
+        note_proto.NoteFieldsCheckResponse_State.NOTETYPE_NOT_CLOZE =>
+          NoteFieldsCheckStatus.noteTypeNotCloze,
+        note_proto.NoteFieldsCheckResponse_State.FIELD_NOT_CLOZE =>
+          NoteFieldsCheckStatus.fieldNotCloze,
+        _ => NoteFieldsCheckStatus.unrecognized,
+      };
+      return projectNoteFieldsCheckResult(
+        status: status,
+        isImageOcclusion:
+            notetype.config.originalStockKind ==
+            notetypes_proto
+                .StockNotetype_OriginalStockKind
+                .ORIGINAL_STOCK_KIND_IMAGE_OCCLUSION,
+        messages: NoteFieldsCheckMessages(
+          imageOcclusionEmpty: _l10n.noteEditorImageOcclusionEmpty,
+          firstFieldEmpty: _l10n.noteEditorFirstFieldEmpty,
+          missingCloze: _l10n.noteEditorMissingCloze,
+          noteTypeNotCloze: _l10n.noteEditorNoteTypeNotCloze,
+          fieldNotCloze: _l10n.noteEditorFieldNotCloze,
+        ),
+      );
+    }
     final storage = _storage;
     final values = await storage.getNotetypesByIds([
       models.NotetypeId(notetypeId),
@@ -1594,6 +1777,22 @@ final class CollectionCardBrowserController
     required List<String> fields,
     required List<String> tags,
   }) async {
+    if (collections.coreOwnsCollection) {
+      final note = draft.coreNote;
+      if (note == null || note.notetypeId != draft.notetypeId) {
+        throw StateError('New-note draft is no longer valid.');
+      }
+      note.fields
+        ..clear()
+        ..addAll(fields);
+      note.tags
+        ..clear()
+        ..addAll(tags);
+      final response = await _core.addNote(
+        notes_proto.AddNoteRequest(note: note, deckId: draft.deckId),
+      );
+      return response.changes.count;
+    }
     final storage = _storage;
     final note = draft.note;
     if (note == null || note.notetypeId != draft.notetypeId) {
@@ -1656,6 +1855,18 @@ final class CollectionCardBrowserController
     List<String> fields,
     List<String> tags,
   ) async {
+    if (collections.coreOwnsCollection) {
+      final note = await _core.getNote(noteId);
+      if (listEquals(note.fields, fields) && listEquals(note.tags, tags)) {
+        await _core.finishPendingNoteUpdate(noteId);
+        return;
+      }
+      note
+        ..fields.replaceRange(0, note.fields.length, fields)
+        ..tags.replaceRange(0, note.tags.length, tags);
+      await _core.updateNote(note);
+      return;
+    }
     final storage = _storage;
     final note = await storage.getNote(noteId);
     if (note == null) throw StateError('Note does not exist.');

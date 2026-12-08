@@ -114,6 +114,18 @@ final class CollectionRuntime {
     ),
   );
 
+  /// Keeps the active Core backend and its collection path bound together for
+  /// an operation that may await before issuing a Core service request.
+  Future<T> withCoreCollection<T>(
+    Future<T> Function(CoreBackendTransport backend, String collectionPath)
+    operation,
+  ) => _runCoreCall((backend) async {
+    final profile = _openProfile;
+    if (profile == null) throw StateError('No active Core collection.');
+    final collectionPath = await _locationForProfile(profile);
+    return operation(backend, collectionPath);
+  });
+
   /// Uses Anki Core's pinned answer comparison implementation.
   Future<String> compareAnswer({
     required String expected,

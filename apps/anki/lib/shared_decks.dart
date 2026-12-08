@@ -16,6 +16,32 @@ import 'import_file.dart';
 import 'l10n/app_localizations.dart';
 import 'shared_decks_file_store.dart';
 
+@visibleForTesting
+Future<void> finishSharedDeckPackageValidation({
+  required SharedDecksTempFile file,
+  required Future<void> Function() deleteFile,
+  required bool Function() canUpdateUi,
+  required ValueChanged<int> onValid,
+  required VoidCallback onInvalid,
+}) async {
+  late final int length;
+  try {
+    length = await file.length();
+    if (length == 0 || !await file.hasZipPackageSignature()) {
+      throw const FormatException('Invalid APKG package.');
+    }
+  } on Object {
+    await deleteFile();
+    if (canUpdateUi()) onInvalid();
+    return;
+  }
+  if (!canUpdateUi()) {
+    await deleteFile();
+    return;
+  }
+  onValid(length);
+}
+
 const _sharedDecksUrl = 'https://ankiweb.net/shared/decks/';
 const _allowedAnkiWebHosts = <String>{
   'ankiweb.net',
@@ -372,32 +398,33 @@ final class _SharedDecksScreenState extends State<SharedDecksScreen> {
       return;
     }
     if (result.status == WebViewDownloadStatus.completed) {
-      try {
-        final length = await file.length();
-        if (length == 0 || !await file.hasZipPackageSignature()) {
-          throw const FormatException('Invalid APKG package.');
-        }
-        setState(() {
-          _downloadId = null;
-          _received = length;
-          _total = length;
-          _readyFile = file;
-          _readyName = name;
-          _failure = null;
-          _message = 'Download complete. Import this shared deck?';
-        });
-        return;
-      } on Object {
-        await _deleteTempFile(file);
-        setState(() {
-          _downloadId = null;
-          _failure = 'The downloaded file is not a valid APKG package.';
-          _message = null;
-        });
-        return;
-      }
+      await finishSharedDeckPackageValidation(
+        file: file,
+        deleteFile: () => _deleteTempFile(file),
+        canUpdateUi: () => mounted && !_closing,
+        onValid: (length) {
+          setState(() {
+            _downloadId = null;
+            _received = length;
+            _total = length;
+            _readyFile = file;
+            _readyName = name;
+            _failure = null;
+            _message = 'Download complete. Import this shared deck?';
+          });
+        },
+        onInvalid: () {
+          setState(() {
+            _downloadId = null;
+            _failure = 'The downloaded file is not a valid APKG package.';
+            _message = null;
+          });
+        },
+      );
+      return;
     }
     await _deleteTempFile(file);
+    if (!mounted || _closing) return;
     setState(() {
       _downloadId = null;
       _failure = result.status == WebViewDownloadStatus.cancelled

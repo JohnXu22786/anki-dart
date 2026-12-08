@@ -3,26 +3,57 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/core_collection_flows.dart';
+import 'package:anki_app/app_services.dart';
 import 'package:anki_app/deck_picker_repository.dart';
-import 'package:anki_app/deck_picker_screen.dart' show DeckPickerDeck;
+import 'package:anki_app/deck_picker_screen.dart'
+    show DeckPickerDeck, DeckPickerImportProvider;
 import 'package:anki_app/core_backend_transport.dart';
-import 'package:anki_app/import_file.dart';
 import 'package:anki_backend_protocol/anki/generic.pb.dart' as generic;
 import 'package:anki_backend_protocol/anki/import_export.pb.dart' as io;
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
 import 'package:anki_backend_protocol/anki/sync.pb.dart' as sync;
 import 'package:anki_dart/deck_picker.dart';
-import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
+import 'package:anki_dart/profile_onboarding.dart'
+    show ProfileId, ProfileName, ProfileSwitchBlockReason;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'default app services expose Core file import for native collections',
+    () async {
+      final transport = _Transport();
+      final runtime = _runtime(transport);
+      await runtime.openCore(const ProfileId('active'));
+      final services = AppServices(
+        startup: _Startup(),
+        profiles: _Profiles(),
+        collections: runtime,
+      );
+      final importer = services.deckPicker as DeckPickerImportProvider;
+
+      expect(importer.canImportFiles, isTrue);
+      expect(
+        await importer.importFile(
+          ImportFile.fromBytes(name: 'deck.apkg', bytes: [1, 2, 3]),
+        ),
+        '1 new, 0 updated',
+      );
+      expect(transport.calls.map((call) => call.$2), [
+        CoreServiceMethod.getImportAnkiPackagePresets,
+        CoreServiceMethod.importAnkiPackage,
+      ]);
+      await runtime.close();
+    },
+  );
+
   test(
     'routes APKG import through pinned service methods and removes staging',
     () async {
@@ -226,6 +257,54 @@ void main() {
     ]);
   });
 
+  test(
+    'CSV import cancels if the active profile changes during configuration',
+    () async {
+      final activeTransport = _Transport();
+      final otherTransport = _Transport();
+      const activeProfile = ProfileId('active');
+      const otherProfile = ProfileId('other');
+      final runtime = CollectionRuntime(
+        locationForProfile: (profile) async =>
+            '/${profile.value}/collection.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (profile) async =>
+            profile == activeProfile ? activeTransport : otherTransport,
+        openCoreCollectionForProfile: (_, _, _) async {},
+      );
+      await runtime.openCore(activeProfile);
+      final configureStarted = Completer<void>();
+      final continueConfiguration = Completer<io.CsvMetadata?>();
+      final import = CoreCollectionFlows(runtime).importCsv(
+        ImportFile.fromBytes(name: 'notes.csv', bytes: [1, 2, 3]),
+        configure: (_) {
+          configureStarted.complete();
+          return continueConfiguration.future;
+        },
+      );
+      await configureStarted.future;
+
+      await runtime.switchProfile(otherProfile, () async {});
+      await runtime.openCore(otherProfile);
+      final approved = io.CsvMetadata(
+        columnLabels: ['Front', 'Back'],
+        globalNotetype: io.CsvMetadata_MappedNotetype(
+          id: Int64(1),
+          fieldColumns: [1, 2],
+        ),
+        deckId: Int64(1),
+      );
+      continueConfiguration.complete(approved);
+
+      await expectLater(import, throwsStateError);
+      expect(activeTransport.calls.map((call) => call.$2), [
+        CoreServiceMethod.getCsvMetadata,
+      ]);
+      expect(otherTransport.calls, isEmpty);
+      await runtime.close();
+    },
+  );
+
   test('CSV mapping with no mapped fields is rejected before import', () async {
     final transport = _Transport();
     final runtime = _runtime(transport);
@@ -306,6 +385,58 @@ void main() {
       expect(request.mediaDb, './media.db');
       expect(request.backupPath, isNot('unused'));
       expect(await File(request.backupPath).exists(), isFalse);
+    },
+  );
+
+  test(
+    'collection replacement pins its path while selected file staging waits',
+    () async {
+      final activeTransport = _Transport();
+      final otherTransport = _Transport();
+      final activeProfile = const ProfileId('active');
+      final otherProfile = const ProfileId('other');
+      final runtime = CollectionRuntime(
+        locationForProfile: (profile) async =>
+            '/${profile.value}/collection.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (profile) async =>
+            profile == activeProfile ? activeTransport : otherTransport,
+        openCoreCollectionForProfile: (_, _, _) async {},
+      );
+      await runtime.openCore(activeProfile);
+      final flows = CoreCollectionFlows(runtime);
+      final stagingStarted = Completer<void>();
+      final releaseStaging = Completer<void>();
+      final file = ImportFile.fromByteStream(
+        name: 'replace.colpkg',
+        size: 1,
+        byteStream: (() async* {
+          stagingStarted.complete();
+          await releaseStaging.future;
+          yield Uint8List.fromList([1]);
+        })(),
+      );
+      final import = flows.importFile(file);
+      await stagingStarted.future;
+
+      var selectionPersisted = false;
+      final switching = runtime.switchProfile(otherProfile, () async {
+        selectionPersisted = true;
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(selectionPersisted, isFalse);
+
+      releaseStaging.complete();
+      await expectLater(import, completion('Collection replaced'));
+      await switching;
+      await runtime.openCore(otherProfile);
+
+      final request = io.ImportCollectionPackageRequest.fromBuffer(
+        activeTransport.calls.single.$3,
+      );
+      expect(request.colPath, '/active/collection.anki2');
+      expect(otherTransport.calls, isEmpty);
+      await runtime.close();
     },
   );
 
@@ -425,6 +556,36 @@ CollectionRuntime _runtime(_Transport transport) => CollectionRuntime(
   createCoreBackend: (_) async => transport,
   openCoreCollectionForProfile: (_, _, _) async {},
 );
+
+final class _Startup implements StartupService {
+  @override
+  Future<void> completeOnboarding() async {}
+
+  @override
+  Future<bool> isFirstRun() async => false;
+}
+
+final class _Profiles implements ProfileRepository {
+  @override
+  Future<void> create(
+    ProfileId id,
+    ProfileName name, {
+    bool isActive = false,
+  }) async {}
+
+  @override
+  Future<ProfileSnapshot> load() async => ProfileSnapshot(items: const []);
+
+  @override
+  Iterable<Future<ProfileSwitchBlockReason?> Function()>
+  get profileSwitchChecks => const [];
+
+  @override
+  Future<void> persistActiveProfile(ProfileId id) async {}
+
+  @override
+  Future<void> rename(ProfileId id, ProfileName name) async {}
+}
 
 final class _Transport implements CoreBackendTransport {
   final calls = <(int, int, Uint8List)>[];

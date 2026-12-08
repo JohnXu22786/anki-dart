@@ -15,6 +15,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:path/path.dart' as path;
 
 import 'collection_runtime.dart';
+import 'core_backend_transport.dart';
 import 'core_import_export_file_adapter.dart' as files;
 import 'import_file.dart';
 
@@ -77,20 +78,22 @@ final class CoreCollectionFlows {
     _requireAvailable();
     if (file.name.toLowerCase().endsWith('.colpkg')) {
       onProgress?.call(ImportProgress(completed: 0));
-      final collectionPath = await collections.currentCoreCollectionLocation();
-      final directory = path.dirname(collectionPath);
-      final mediaFolder = path.join(directory, 'media');
-      final mediaDb = path.join(directory, 'media.db');
-      await files.withStagedImportFile(file, (packagePath) async {
-        await _call(
-          0,
-          io.ImportCollectionPackageRequest(
-            colPath: collectionPath,
-            backupPath: packagePath,
-            mediaFolder: mediaFolder,
-            mediaDb: mediaDb,
-          ).writeToBuffer(),
-        );
+      await collections.withCoreCollection((backend, collectionPath) async {
+        final directory = path.dirname(collectionPath);
+        final mediaFolder = path.join(directory, 'media');
+        final mediaDb = path.join(directory, 'media.db');
+        await files.withStagedImportFile(file, (packagePath) async {
+          await backend.runServiceMethod(
+            CoreServiceMethod.backendImportExportService,
+            0,
+            io.ImportCollectionPackageRequest(
+              colPath: collectionPath,
+              backupPath: packagePath,
+              mediaFolder: mediaFolder,
+              mediaDb: mediaDb,
+            ).writeToBuffer(),
+          );
+        });
       });
       onProgress?.call(ImportProgress(completed: 1, total: 1));
       return 'Collection replaced';
@@ -141,19 +144,41 @@ final class CoreCollectionFlows {
     }
     onProgress?.call(ImportProgress(completed: 0));
     return files.withStagedImportFile(file, (path) async {
-      final metadataBytes = await _call(
-        CoreServiceMethod.getCsvMetadata,
-        io.CsvMetadataRequest(path: path).writeToBuffer(),
-      );
+      late CoreBackendTransport previewBackend;
+      late String previewCollectionPath;
+      final metadataBytes = await collections.withCoreCollection((
+        backend,
+        collectionPath,
+      ) async {
+        previewBackend = backend;
+        previewCollectionPath = collectionPath;
+        return backend.runServiceMethod(
+          CoreServiceMethod.backendImportExportService,
+          CoreServiceMethod.getCsvMetadata,
+          io.CsvMetadataRequest(path: path).writeToBuffer(),
+        );
+      });
       final approved = await configure(
         io.CsvMetadata.fromBuffer(metadataBytes),
       );
       if (approved == null) return null;
       _validateCsvMetadata(approved);
-      final importBytes = await _call(
-        CoreServiceMethod.importCsv,
-        io.ImportCsvRequest(path: path, metadata: approved).writeToBuffer(),
-      );
+      final importBytes = await collections.withCoreCollection((
+        backend,
+        collectionPath,
+      ) async {
+        if (!identical(backend, previewBackend) ||
+            collectionPath != previewCollectionPath) {
+          throw StateError(
+            'The active collection changed while CSV import was being configured. Import was cancelled.',
+          );
+        }
+        return backend.runServiceMethod(
+          CoreServiceMethod.backendImportExportService,
+          CoreServiceMethod.importCsv,
+          io.ImportCsvRequest(path: path, metadata: approved).writeToBuffer(),
+        );
+      });
       final response = io.ImportResponse.fromBuffer(importBytes);
       onProgress?.call(ImportProgress(completed: 1, total: 1));
       return '${response.log.new_1.length} new, ${response.log.updated.length} updated';

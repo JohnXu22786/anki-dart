@@ -3,12 +3,41 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:anki_app/shared_decks.dart';
+import 'package:anki_app/shared_decks_file_store.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:webview_all/webview_all.dart';
 
 void main() {
+  test(
+    'download validation skips UI callbacks after the catalog closes',
+    () async {
+      final file = _DelayedTempFile();
+      var canUpdate = true;
+      var validCallbackCalled = false;
+      var invalidCallbackCalled = false;
+      final validation = finishSharedDeckPackageValidation(
+        file: file,
+        deleteFile: file.delete,
+        canUpdateUi: () => canUpdate,
+        onValid: (_) => validCallbackCalled = true,
+        onInvalid: () => invalidCallbackCalled = true,
+      );
+
+      canUpdate = false;
+      file.lengthResult.complete(42);
+      await validation;
+
+      expect(validCallbackCalled, isFalse);
+      expect(invalidCallbackCalled, isFalse);
+      expect(file.deleteCalls, 1);
+    },
+  );
+
   group('AnkiWeb shared deck navigation', () {
     test('allows only HTTPS AnkiWeb source hosts and their subdomains', () {
       expect(
@@ -156,4 +185,24 @@ void main() {
       );
     });
   });
+}
+
+final class _DelayedTempFile implements SharedDecksTempFile {
+  final lengthResult = Completer<int>();
+  int deleteCalls = 0;
+
+  @override
+  String get path => '/tmp/shared.apkg';
+
+  @override
+  Future<int> length() => lengthResult.future;
+
+  @override
+  Future<bool> hasZipPackageSignature() async => true;
+
+  @override
+  Stream<Uint8List> openRead() => const Stream.empty();
+
+  @override
+  Future<void> delete() async => deleteCalls++;
 }

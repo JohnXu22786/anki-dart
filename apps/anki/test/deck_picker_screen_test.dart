@@ -590,6 +590,104 @@ void main() {
     expect(find.text('Forget account'), findsNothing);
   });
 
+  testWidgets('full transfer waits for background media sync', (tester) async {
+    final repository =
+        _SyncDeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
+          ..changesRequired =
+              sync_proto.SyncCollectionResponse_ChangesRequired.FULL_DOWNLOAD;
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('deck-picker-sync')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'user');
+    await tester.enterText(find.byType(TextField).at(1), 'password');
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sync collection'));
+    await tester.pumpAndSettle();
+    repository
+      ..mediaStatuses = [
+        sync_proto.MediaSyncStatusResponse(
+          active: true,
+          progress: sync_proto.MediaSyncProgress(checked: '3', added: '1'),
+        ),
+        sync_proto.MediaSyncStatusResponse(
+          active: true,
+          progress: sync_proto.MediaSyncProgress(checked: '6', added: '2'),
+        ),
+        sync_proto.MediaSyncStatusResponse(
+          progress: sync_proto.MediaSyncProgress(checked: '8', added: '2'),
+        ),
+      ]
+      ..mediaStatusCalls = 0;
+    await tester.tap(find.text('Full download'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pump();
+
+    expect(repository.lastServerUsn, 23);
+    expect(repository.mediaStatusCalls, 1);
+    expect(find.textContaining('Media: checked 3, added 1'), findsOneWidget);
+    expect(find.textContaining('Full download completed.'), findsNothing);
+    expect(find.text('Cancel operation'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.textContaining('Media: checked 6, added 2'), findsOneWidget);
+    expect(find.textContaining('Full download completed.'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Full download completed.'), findsOneWidget);
+    expect(find.textContaining('Media: checked 8, added 2'), findsOneWidget);
+    expect(repository.mediaStatusCalls, 3);
+  });
+
+  testWidgets('full transfer cancellation aborts its media sync', (
+    tester,
+  ) async {
+    final repository =
+        _SyncDeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
+          ..changesRequired =
+              sync_proto.SyncCollectionResponse_ChangesRequired.FULL_DOWNLOAD
+          ..finishMediaStatusAfterAbort = true;
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('deck-picker-sync')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'user');
+    await tester.enterText(find.byType(TextField).at(1), 'password');
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sync collection'));
+    await tester.pumpAndSettle();
+    repository
+      ..mediaStatuses = [sync_proto.MediaSyncStatusResponse(active: true)]
+      ..mediaStatusCalls = 0;
+    await tester.tap(find.text('Full download'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pump();
+
+    expect(find.text('Cancel operation'), findsOneWidget);
+    await tester.tap(find.text('Cancel operation'));
+    await tester.pump();
+
+    expect(repository.abortSyncCalls, 1);
+    expect(repository.abortMediaSyncCalls, 1);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining(
+        'The collection transfer completed, but media sync was cancelled.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Full download completed.'), findsNothing);
+  });
+
   testWidgets('secure-store failure keeps the signed-in session in memory', (
     tester,
   ) async {
@@ -663,7 +761,8 @@ void main() {
           ..mediaStatuses = [
             sync_proto.MediaSyncStatusResponse(active: true),
             sync_proto.MediaSyncStatusResponse(),
-          ];
+          ]
+          ..finishMediaStatusAfterAbort = true;
     await tester.pumpWidget(_app(repository));
     await tester.pumpAndSettle();
 
@@ -686,7 +785,63 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+
+    expect(
+      find.text('Collection sync was cancelled. Retry when ready.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Sync response: NO_CHANGES'), findsNothing);
   });
+
+  testWidgets(
+    'sync cancellation during follow-up media polling is incomplete',
+    (tester) async {
+      final syncResult = Completer<sync_proto.SyncCollectionResponse>();
+      final repository =
+          _SyncDeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
+            ..pendingSync = syncResult.future
+            ..mediaStatuses = [
+              sync_proto.MediaSyncStatusResponse(),
+              sync_proto.MediaSyncStatusResponse(),
+              sync_proto.MediaSyncStatusResponse(active: true),
+            ]
+            ..finishMediaStatusAfterAbort = true;
+      await tester.pumpWidget(_app(repository));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('deck-picker-sync')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).at(0), 'user');
+      await tester.enterText(find.byType(TextField).at(1), 'password');
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sync collection'));
+      await tester.pump();
+
+      syncResult.complete(
+        sync_proto.SyncCollectionResponse(
+          required:
+              sync_proto.SyncCollectionResponse_ChangesRequired.NO_CHANGES,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(repository.mediaStatusCalls, greaterThanOrEqualTo(3));
+      expect(find.text('Cancel operation'), findsOneWidget);
+
+      await tester.tap(find.text('Cancel operation'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+
+      expect(repository.abortSyncCalls, 1);
+      expect(repository.abortMediaSyncCalls, 1);
+      expect(
+        find.text('Collection sync was cancelled. Retry when ready.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Sync response: NO_CHANGES'), findsNothing);
+    },
+  );
 
   testWidgets('Import picker cancellation is inert and success reloads decks', (
     tester,
@@ -3187,6 +3342,7 @@ final class _SyncDeckRepository extends _DeckRepository
   int mediaStatusCalls = 0;
   int abortSyncCalls = 0;
   int abortMediaSyncCalls = 0;
+  bool finishMediaStatusAfterAbort = false;
   sync_proto.SyncCollectionResponse_ChangesRequired changesRequired =
       sync_proto.SyncCollectionResponse_ChangesRequired.FULL_SYNC;
   String? lastUsername;
@@ -3235,6 +3391,9 @@ final class _SyncDeckRepository extends _DeckRepository
   @override
   Future<sync_proto.MediaSyncStatusResponse> mediaSyncStatus() async {
     final index = mediaStatusCalls++;
+    if (finishMediaStatusAfterAbort && abortMediaSyncCalls > 0) {
+      return sync_proto.MediaSyncStatusResponse();
+    }
     return mediaStatuses[index < mediaStatuses.length
         ? index
         : mediaStatuses.length - 1];

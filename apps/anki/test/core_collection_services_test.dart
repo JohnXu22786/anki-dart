@@ -8,6 +8,8 @@ import 'dart:typed_data';
 
 import 'package:anki_app/core_collection_services.dart';
 import 'package:anki_backend_protocol/anki/collection.pb.dart' as collection;
+import 'package:anki_backend_protocol/anki/card_rendering.pb.dart'
+    as card_rendering;
 import 'package:anki_backend_protocol/anki/cards.pb.dart' as cards;
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as decks;
 import 'package:anki_backend_protocol/anki/generic.pb.dart' as generic;
@@ -18,6 +20,50 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('notetype updates and card previews use typed Core RPCs', () async {
+    final calls = <(int, int, Uint8List)>[];
+    final service = CoreCollectionServices((
+      serviceId,
+      methodId,
+      request,
+    ) async {
+      calls.add((serviceId, methodId, request));
+      return switch ((serviceId, methodId)) {
+        (CoreCollectionServices.backendNotetypesServiceId, 1) =>
+          collection.OpChanges().writeToBuffer(),
+        (CoreCollectionServices.backendCardRenderingServiceId, 4) =>
+          card_rendering.RenderCardResponse(
+            questionNodes: [card_rendering.RenderedTemplateNode(text: 'front')],
+            answerNodes: [card_rendering.RenderedTemplateNode(text: 'back')],
+          ).writeToBuffer(),
+        _ => throw StateError('Unexpected Core RPC $serviceId:$methodId'),
+      };
+    });
+    final notetype = notetypes.Notetype(id: Int64(41), name: 'Updated');
+    await service.updateNotetype(notetype);
+    final response = await service.renderUncommittedCard(
+      card_rendering.RenderUncommittedCardRequest(
+        note: notes.Note(notetypeId: Int64(41)),
+        cardOrd: 0,
+        template: notetypes.Notetype_Template(name: 'Card 1'),
+        fillEmpty: true,
+      ),
+    );
+
+    expect(calls.map((call) => (call.$1, call.$2)), [
+      (CoreCollectionServices.backendNotetypesServiceId, 1),
+      (CoreCollectionServices.backendCardRenderingServiceId, 4),
+    ]);
+    expect(notetypes.Notetype.fromBuffer(calls.first.$3).name, 'Updated');
+    final preview = card_rendering.RenderUncommittedCardRequest.fromBuffer(
+      calls.last.$3,
+    );
+    expect(preview.note.notetypeId, Int64(41));
+    expect(preview.template.name, 'Card 1');
+    expect(response.questionNodes.single.text, 'front');
+    expect(response.answerNodes.single.text, 'back');
+  });
+
   test(
     'note update retries card regeneration after a partial Core save',
     () async {

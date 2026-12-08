@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:anki_app/card_template_editor_screen.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
+import 'package:anki_app/previewer_javascript.dart' show PreviewerScriptView;
 import 'package:anki_dart/anki_dart.dart' show CardTemplateEditorEditTab;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
@@ -149,6 +150,104 @@ void main() {
     expect(find.text('Second'), findsOneWidget);
   });
 
+  testWidgets('add, remove, and reorder preserve template identity and draft', (
+    tester,
+  ) async {
+    final port = _FakeCardTemplateEditorPort();
+    await tester.pumpWidget(_app(port));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('card-template-select-template')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Second').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('card-template-move-up')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('card-template-add')));
+    await tester.pumpAndSettle();
+    final added = tester.widget<DropdownButtonFormField<int>>(
+      find.byKey(const Key('card-template-select-template')),
+    );
+    expect(added.initialValue, 2);
+    await tester.tap(find.byKey(const Key('card-template-select-template')));
+    await tester.pumpAndSettle();
+    final templateLabel = AppLocalizations.of(
+      tester.element(find.byKey(const Key('card-template-editor-text'))),
+    )!.cardTemplate;
+    expect(find.text('$templateLabel 3'), findsWidgets);
+    await tester.tap(find.text('$templateLabel 3').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('card-template-remove')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('card-template-save')));
+    await tester.pumpAndSettle();
+    expect(port.document.templates, hasLength(2));
+    expect(port.document.templates.map((item) => item.name), [
+      'Second',
+      'First',
+    ]);
+    expect(port.document.templates.first.sourceOrdinal, 1);
+  });
+
+  testWidgets(
+    'field insertion uses the current selection and preview callback',
+    (tester) async {
+      final port =
+          _FakeCardTemplateEditorPort(
+              templates: const [
+                CardTemplateEditorTemplate(
+                  name: 'Front',
+                  question: '',
+                  answer: '{{FrontSide}}',
+                ),
+              ],
+            )
+            ..document = CardTemplateEditorDocument(
+              notetypeId: Int64(12),
+              notetypeName: 'Basic',
+              styling: 'body { color: purple; }',
+              fieldNames: const ['Front'],
+              templates: const [
+                CardTemplateEditorTemplate(
+                  name: 'Front',
+                  question: 'before after',
+                  answer: '{{FrontSide}}',
+                ),
+              ],
+            );
+      await tester.pumpWidget(_app(port));
+      await tester.pumpAndSettle();
+
+      final editor = tester.widget<TextField>(
+        find.byKey(const Key('card-template-editor-text')),
+      );
+      editor.controller!.selection = const TextSelection(
+        baseOffset: 7,
+        extentOffset: 12,
+      );
+      await tester.tap(find.byKey(const Key('card-template-insert-field')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Front').last);
+      await tester.pumpAndSettle();
+      expect(editor.controller!.text, 'before {{Front}}');
+
+      await tester.tap(find.byKey(const Key('card-template-preview')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('card-template-preview-question')),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<PreviewerScriptView>(
+              find.byKey(const Key('card-template-preview-question')),
+            )
+            .document,
+        contains('<style>body { color: purple; }</style>'),
+      );
+    },
+  );
+
   testWidgets('dirty Back navigation asks before discarding edits', (
     tester,
   ) async {
@@ -217,6 +316,11 @@ void main() {
     await tester.tap(find.byKey(const Key('card-template-save')));
     await tester.pumpAndSettle();
     expect(port.saveCalls, 1);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('card-template-save-error')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(
       tester
           .widget<Text>(find.byKey(const Key('card-template-save-error')))
@@ -235,6 +339,31 @@ void main() {
       contains('Notetype persistence is unavailable.'),
     );
   });
+
+  testWidgets(
+    'save stays disabled when the active storage target is read-only',
+    (tester) async {
+      final port = _FakeCardTemplateEditorPort()..savingAvailable = false;
+      await tester.pumpWidget(_app(port));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('card-template-editor-text')),
+        'changed question',
+      );
+
+      expect(
+        tester
+            .widget<TextButton>(find.byKey(const Key('card-template-save')))
+            .onPressed,
+        isNull,
+      );
+      expect(
+        find.text('Saving is unavailable for this target.'),
+        findsOneWidget,
+      );
+      expect(port.saveCalls, 0);
+    },
+  );
 
   testWidgets('a newer target load wins when an older load completes last', (
     tester,
@@ -380,11 +509,13 @@ final class _FakeCardTemplateEditorPort implements CardTemplateEditorPort {
         name: 'First',
         question: '{{Front}}',
         answer: '{{FrontSide}}<hr>{{Back}}',
+        sourceOrdinal: 0,
       ),
       CardTemplateEditorTemplate(
         name: 'Second',
         question: '{{Front}} 2',
         answer: '{{Back}} 2',
+        sourceOrdinal: 1,
       ),
     ],
   }) : document = CardTemplateEditorDocument(
@@ -395,14 +526,16 @@ final class _FakeCardTemplateEditorPort implements CardTemplateEditorPort {
        );
   late CardTemplateEditorDocument document;
   bool failSave = false;
+  bool savingAvailable = true;
   int saveCalls = 0;
   int loadCalls = 0;
 
   @override
-  bool get canSave => true;
+  bool get canSave => savingAvailable;
 
   @override
-  String? get saveUnavailableMessage => null;
+  String? get saveUnavailableMessage =>
+      savingAvailable ? null : 'Saving is unavailable for this target.';
 
   @override
   Future<CardTemplateEditorDocument> loadNotetypeTemplates(
@@ -420,6 +553,19 @@ final class _FakeCardTemplateEditorPort implements CardTemplateEditorPort {
     }
     document = edited;
   }
+
+  @override
+  Future<CardTemplateEditorPreview> previewNotetypeTemplate(
+    CardTemplateEditorDocument edited,
+    int templateIndex,
+  ) async => CardTemplateEditorPreview(
+    question: edited.templates[templateIndex].question,
+    answer: edited.templates[templateIndex].answer,
+    styling: edited.styling,
+  );
+
+  @override
+  Future<void> restoreNotetypeToStock(Int64 notetypeId) async {}
 }
 
 final class _DelayedCardTemplateEditorPort implements CardTemplateEditorPort {
@@ -456,4 +602,17 @@ final class _DelayedCardTemplateEditorPort implements CardTemplateEditorPort {
 
   @override
   Future<void> saveNotetypeTemplates(CardTemplateEditorDocument edited) async {}
+
+  @override
+  Future<CardTemplateEditorPreview> previewNotetypeTemplate(
+    CardTemplateEditorDocument edited,
+    int templateIndex,
+  ) async => CardTemplateEditorPreview(
+    question: edited.templates[templateIndex].question,
+    answer: edited.templates[templateIndex].answer,
+    styling: edited.styling,
+  );
+
+  @override
+  Future<void> restoreNotetypeToStock(Int64 notetypeId) async {}
 }

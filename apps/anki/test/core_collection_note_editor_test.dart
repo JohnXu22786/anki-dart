@@ -212,6 +212,14 @@ void main() {
       expect((deleteCall.$1, deleteCall.$2), (25, 7));
       expect(remove.noteIds, isEmpty);
       expect(remove.cardIds, [Int64(42), Int64(43)]);
+      expect(
+        backend.calls.where((call) => call.$1 == 25 && call.$2 == 12),
+        hasLength(2),
+      );
+      expect(
+        backend.calls.any((call) => call.$1 == 25 && call.$2 == 13),
+        isFalse,
+      );
       expect(controller.collectionUndoGeneration, 2);
       expect(controller.canUndoCollectionOperation, isTrue);
       expect(backend.calls.any((call) => call.$1 == 0), isFalse);
@@ -628,7 +636,7 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
         noteId: Int64(9),
         queue: cardQueue,
       ).writeToBuffer(),
-      (25, 13) => cards.CardIds(
+      (25, 12) => cards.CardIds(
         cids: notes.NoteId.fromBuffer(protobufRequest).nid == Int64(91)
             ? const []
             : [Int64(42), Int64(43)],

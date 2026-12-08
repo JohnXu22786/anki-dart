@@ -76,7 +76,7 @@ final class CoreCollectionServices {
 
   Future<cards.CardIds> cardsOfNote(Int64 noteId) => _call(
     backendNotesServiceId,
-    13,
+    12,
     notes.NoteId(nid: noteId),
     cards.CardIds.fromBuffer,
   );

@@ -462,6 +462,14 @@
   "deckOptionsReviewDeckLimit": "Review cards for this deck",
   "deckOptionsNewTodayLimit": "New cards today",
   "deckOptionsReviewTodayLimit": "Review cards today",
+  "deckOptionsNewCardsIgnoreReviewLimit": "New cards ignore review limit",
+  "@deckOptionsNewCardsIgnoreReviewLimit": {
+    "description": "Collection-wide scheduler option shown in Deck Options."
+  },
+  "deckOptionsApplyAllParentLimits": "Apply all parent limits",
+  "@deckOptionsApplyAllParentLimits": {
+    "description": "Collection-wide scheduler option shown in Deck Options."
+  },
   "deckOptionsTodayLimitsNotSaved": "The collection day changed while saving, so today's limits were not applied.",
   "deckOptionsFsrsDesiredRetention": "Desired retention",
   "deckOptionsIgnoreBeforeDate": "Ignore cards reviewed before",

@@ -780,6 +780,13 @@ class AppLocalizationsMr extends AppLocalizations {
   String get deckOptionsReviewTodayLimit => 'Review cards today';
 
   @override
+  String get deckOptionsNewCardsIgnoreReviewLimit =>
+      'New cards ignore review limit';
+
+  @override
+  String get deckOptionsApplyAllParentLimits => 'Apply all parent limits';
+
+  @override
   String get deckOptionsTodayLimitsNotSaved =>
       'The collection day changed while saving, so today\'s limits were not applied.';
 

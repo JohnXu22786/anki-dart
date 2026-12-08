@@ -2124,6 +2124,7 @@ void main() {
     );
 
     final unlock = find.byKey(const ValueKey('deck-fsrs-unlock-editing'));
+    await tester.ensureVisible(unlock);
     expect(
       find.bySemanticsLabel('Unlock manual editing (activate 3 times quickly)'),
       findsWidgets,
@@ -2166,6 +2167,7 @@ void main() {
     expect(tester.widget<TextButton>(compute).onPressed, isNull);
     expect(tester.widget<TextButton>(optimize).onPressed, isNull);
     expect(saved, isNull);
+    await tester.pumpAndSettle();
     final relock = find.byKey(const ValueKey('deck-fsrs-relock-editing'));
     await tester.ensureVisible(relock);
     await tester.tap(relock);
@@ -2256,6 +2258,7 @@ void main() {
         ),
       );
       final unlock = find.byKey(const ValueKey('deck-fsrs-unlock-editing'));
+      await tester.ensureVisible(unlock);
       for (var i = 0; i < 3; i++) {
         await tester.tap(unlock);
         await tester.pump(const Duration(milliseconds: 100));
@@ -5132,5 +5135,100 @@ void main() {
     await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
     expect(find.byType(DeckOptionsEditor), findsNothing);
+  });
+
+  testWidgets('global daily-limit settings are editable and saved', (
+    tester,
+  ) async {
+    bool? savedIgnoreReviewLimit;
+    bool? savedParentLimits;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'Global limits',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            onCollectionSettingsChanged: (settings) {
+              savedIgnoreReviewLimit = settings.newCardsIgnoreReviewLimit;
+              savedParentLimits = settings.applyAllParentLimits;
+            },
+            onSave: (
+              _,
+              _,
+              _, {
+              buryInterdayLearning,
+              buryNew,
+              buryReviews,
+              deckDesiredRetention,
+              desiredRetention,
+              disableAutoplay,
+              easyDaysPercentages,
+              easyMultiplier,
+              fsrsParamSearch,
+              fsrsParameters,
+              fsrsReschedule,
+              graduatingIntervalEasy,
+              graduatingIntervalGood,
+              hardMultiplier,
+              historicalRetention,
+              ignoreRevlogsBeforeDate,
+              initialEase,
+              interdayLearningMix,
+              intervalMultiplier,
+              lapseMultiplier,
+              learnSteps,
+              leechAction,
+              leechThreshold,
+              maximumReviewInterval,
+              minimumLapseInterval,
+              newCardGatherPriority,
+              newCardInsertOrder,
+              newCardSortOrder,
+              newMix,
+              relearnSteps,
+              reviewOrder,
+              skipQuestionWhenReplayingAnswer,
+              updateDeckDesiredRetention,
+            }) async {},
+          ),
+        ),
+      ),
+    );
+
+    final ignoreReviewLimit = find.byKey(
+      const ValueKey('deck-new-cards-ignore-review-limit'),
+    );
+    final parentLimits = find.byKey(
+      const ValueKey('deck-apply-all-parent-limits'),
+    );
+    await tester.ensureVisible(ignoreReviewLimit);
+    expect(tester.widget<SwitchListTile>(ignoreReviewLimit).value, isFalse);
+    expect(tester.widget<SwitchListTile>(parentLimits).value, isFalse);
+    await tester.tap(ignoreReviewLimit);
+    await tester.pump();
+    await tester.tap(parentLimits);
+    await tester.pump();
+    await Navigator.of(tester.element(ignoreReviewLimit)).maybePop();
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DeckOptionsEditor), findsOneWidget);
+
+    final save = find.widgetWithText(FilledButton, 'Save');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(savedIgnoreReviewLimit, isTrue);
+    expect(savedParentLimits, isTrue);
   });
 }

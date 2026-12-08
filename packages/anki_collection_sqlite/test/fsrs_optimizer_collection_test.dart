@@ -553,6 +553,8 @@ void main() {
         buryNew: true,
         buryReviews: true,
         buryInterdayLearning: true,
+        newCardsIgnoreReviewLimit: true,
+        applyAllParentLimits: true,
         disableAutoplay: true,
         skipQuestionWhenReplayingAnswer: true,
         initialEase: 4.2,
@@ -576,7 +578,11 @@ void main() {
       expect(saved.inner.hardMultiplier, closeTo(1.1, 0.000001));
       expect(saved.inner.lapseMultiplier, closeTo(0.4, 0.000001));
       expect(saved.inner.skipQuestionWhenReplayingAnswer, isTrue);
+      expect(storage.readCollectionConfig('newCardsIgnoreReviewLimit'), isTrue);
+      expect(storage.readCollectionConfig('applyAllParentLimits'), isTrue);
       await storage.undoLastCollectionOperation();
+      expect(storage.readCollectionConfig('newCardsIgnoreReviewLimit'), isNull);
+      expect(storage.readCollectionConfig('applyAllParentLimits'), isNull);
       expect(
         storage.deckConfigs.getDeckConfig(selected.id)!.inner.writeToBuffer(),
         before.inner.writeToBuffer(),

@@ -1566,6 +1566,18 @@ abstract class AppLocalizations {
   /// **'Review cards today'**
   String get deckOptionsReviewTodayLimit;
 
+  /// Collection-wide scheduler option shown in Deck Options.
+  ///
+  /// In en, this message translates to:
+  /// **'New cards ignore review limit'**
+  String get deckOptionsNewCardsIgnoreReviewLimit;
+
+  /// Collection-wide scheduler option shown in Deck Options.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply all parent limits'**
+  String get deckOptionsApplyAllParentLimits;
+
   /// No description provided for @deckOptionsTodayLimitsNotSaved.
   ///
   /// In en, this message translates to:

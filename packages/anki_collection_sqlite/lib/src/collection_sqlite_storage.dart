@@ -767,6 +767,8 @@ final class _DeckOptionsOptimizationDraft {
     this.minimumLapseInterval,
     this.leechThreshold,
     this.leechAction,
+    this.newCardsIgnoreReviewLimit,
+    this.applyAllParentLimits,
     this.cardStateCustomizer,
   });
 
@@ -819,6 +821,8 @@ final class _DeckOptionsOptimizationDraft {
   final int? minimumLapseInterval;
   final int? leechThreshold;
   final protoConfig.DeckConfig_Config_LeechAction? leechAction;
+  final bool? newCardsIgnoreReviewLimit;
+  final bool? applyAllParentLimits;
   final String? cardStateCustomizer;
 }
 
@@ -1729,6 +1733,14 @@ final class CollectionSqliteStorage
       ]);
     } else {
       _writeConfigValueSync(_cardStateCustomizerKey, jsonEncode(value));
+    }
+  }
+
+  void _restoreCollectionConfigSync(String key, Object? value) {
+    if (value == null) {
+      _database.execute('DELETE FROM config WHERE key = ?', [key]);
+    } else {
+      _writeConfigValueSync(key, jsonEncode(value));
     }
   }
 
@@ -3133,6 +3145,8 @@ GROUP BY deck_id
     int? minimumLapseInterval,
     int? leechThreshold,
     protoConfig.DeckConfig_Config_LeechAction? leechAction,
+    bool? newCardsIgnoreReviewLimit,
+    bool? applyAllParentLimits,
     String? cardStateCustomizer,
     DateTime? now,
     FsrsTrainingAbortCallback? shouldAbort,
@@ -3193,6 +3207,8 @@ GROUP BY deck_id
         minimumLapseInterval: minimumLapseInterval,
         leechThreshold: leechThreshold,
         leechAction: leechAction,
+        newCardsIgnoreReviewLimit: newCardsIgnoreReviewLimit,
+        applyAllParentLimits: applyAllParentLimits,
         cardStateCustomizer: cardStateCustomizer,
       ),
     );
@@ -3222,6 +3238,8 @@ GROUP BY deck_id
     var selectedDeckRetentionChanged = false;
     var selectedOptionsChanged = false;
     var cardStateCustomizerChanged = false;
+    var newCardsIgnoreReviewLimitChanged = false;
+    var applyAllParentLimitsChanged = false;
     var selectedEasyDaysChanged = false;
     var fsrsEnabled = false;
     await runUndoableCollectionOperation(
@@ -3246,6 +3264,15 @@ GROUP BY deck_id
         selectedConfigId = configId;
         if (options?.cardStateCustomizer case final customizer?) {
           cardStateCustomizerChanged = customizer != readCardStateCustomizer();
+        }
+        if (options?.newCardsIgnoreReviewLimit case final value?) {
+          newCardsIgnoreReviewLimitChanged =
+              value !=
+              (readCollectionConfig('newCardsIgnoreReviewLimit') == true);
+        }
+        if (options?.applyAllParentLimits case final value?) {
+          applyAllParentLimitsChanged =
+              value != (readCollectionConfig('applyAllParentLimits') == true);
         }
         if (options != null) {
           _validateDailyLimit('newPerDay', options.newPerDay);
@@ -4149,6 +4176,18 @@ GROUP BY deck_id
         );
         if (cardStateCustomizerChanged) {
           _writeCardStateCustomizerSync(options!.cardStateCustomizer);
+        }
+        if (newCardsIgnoreReviewLimitChanged) {
+          _writeConfigValueSync(
+            'newCardsIgnoreReviewLimit',
+            jsonEncode(options!.newCardsIgnoreReviewLimit),
+          );
+        }
+        if (applyAllParentLimitsChanged) {
+          _writeConfigValueSync(
+            'applyAllParentLimits',
+            jsonEncode(options!.applyAllParentLimits),
+          );
         }
       },
     );
@@ -6762,6 +6801,8 @@ GROUP BY did
     int? minimumLapseInterval,
     int? leechThreshold,
     protoConfig.DeckConfig_Config_LeechAction? leechAction,
+    bool? newCardsIgnoreReviewLimit,
+    bool? applyAllParentLimits,
     String? cardStateCustomizer,
   }) async {
     _validateDailyLimit('newPerDay', newPerDay);
@@ -7162,13 +7203,29 @@ GROUP BY did
         current.desiredRetention != storedDesiredRetention;
     final fsrsConfigChanged = fsrsParametersChanged || presetRetentionChanged;
     final beforeCardStateCustomizer = _readStoredCardStateCustomizer();
+    final beforeNewCardsIgnoreReviewLimit = readCollectionConfig(
+      'newCardsIgnoreReviewLimit',
+    );
+    final beforeApplyAllParentLimits = readCollectionConfig(
+      'applyAllParentLimits',
+    );
     final cardStateCustomizerChanged =
         cardStateCustomizer != null &&
         cardStateCustomizer != (beforeCardStateCustomizer ?? '');
+    final newCardsIgnoreReviewLimitChanged =
+        newCardsIgnoreReviewLimit != null &&
+        newCardsIgnoreReviewLimit !=
+            (readCollectionConfig('newCardsIgnoreReviewLimit') == true);
+    final applyAllParentLimitsChanged =
+        applyAllParentLimits != null &&
+        applyAllParentLimits !=
+            (readCollectionConfig('applyAllParentLimits') == true);
     if (!configChanged &&
         !deckDesiredRetentionChanged &&
         !deckDailyLimitsChanged &&
-        !cardStateCustomizerChanged) {
+        !cardStateCustomizerChanged &&
+        !newCardsIgnoreReviewLimitChanged &&
+        !applyAllParentLimitsChanged) {
       // Retry a prior flush failure without adding another undo step.
       if (_database.autocommit) await _flush();
       return;
@@ -7388,6 +7445,18 @@ GROUP BY did
           if (cardStateCustomizerChanged) {
             _writeCardStateCustomizerSync(cardStateCustomizer);
           }
+          if (newCardsIgnoreReviewLimitChanged) {
+            _writeConfigValueSync(
+              'newCardsIgnoreReviewLimit',
+              jsonEncode(newCardsIgnoreReviewLimit),
+            );
+          }
+          if (applyAllParentLimitsChanged) {
+            _writeConfigValueSync(
+              'applyAllParentLimits',
+              jsonEncode(applyAllParentLimits),
+            );
+          }
         },
       );
       return;
@@ -7401,6 +7470,18 @@ GROUP BY did
         if (cardStateCustomizerChanged) {
           _writeCardStateCustomizerSync(cardStateCustomizer);
         }
+        if (newCardsIgnoreReviewLimitChanged) {
+          _writeConfigValueSync(
+            'newCardsIgnoreReviewLimit',
+            jsonEncode(newCardsIgnoreReviewLimit),
+          );
+        }
+        if (applyAllParentLimitsChanged) {
+          _writeConfigValueSync(
+            'applyAllParentLimits',
+            jsonEncode(applyAllParentLimits),
+          );
+        }
       },
       undo: () async {
         if (configChanged) _deckConfigStorage.updateDeckConfig(before);
@@ -7408,12 +7489,36 @@ GROUP BY did
         if (cardStateCustomizerChanged) {
           _writeCardStateCustomizerSync(beforeCardStateCustomizer);
         }
+        if (newCardsIgnoreReviewLimitChanged) {
+          _restoreCollectionConfigSync(
+            'newCardsIgnoreReviewLimit',
+            beforeNewCardsIgnoreReviewLimit,
+          );
+        }
+        if (applyAllParentLimitsChanged) {
+          _restoreCollectionConfigSync(
+            'applyAllParentLimits',
+            beforeApplyAllParentLimits,
+          );
+        }
       },
       redo: () async {
         if (configChanged) _deckConfigStorage.updateDeckConfig(after);
         if (afterDeck != null) _deckStorage.updateDeck(afterDeck);
         if (cardStateCustomizerChanged) {
           _writeCardStateCustomizerSync(cardStateCustomizer);
+        }
+        if (newCardsIgnoreReviewLimitChanged) {
+          _writeConfigValueSync(
+            'newCardsIgnoreReviewLimit',
+            jsonEncode(newCardsIgnoreReviewLimit),
+          );
+        }
+        if (applyAllParentLimitsChanged) {
+          _writeConfigValueSync(
+            'applyAllParentLimits',
+            jsonEncode(applyAllParentLimits),
+          );
         }
       },
     );

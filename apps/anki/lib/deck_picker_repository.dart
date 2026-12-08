@@ -681,6 +681,10 @@ final class CollectionDeckPickerRepository
     return DeckOptionsValues(
       newPerDay: config.inner.newPerDay,
       reviewsPerDay: config.inner.reviewsPerDay,
+      newCardsIgnoreReviewLimit:
+          _storage.readCollectionConfig('newCardsIgnoreReviewLimit') == true,
+      applyAllParentLimits:
+          _storage.readCollectionConfig('applyAllParentLimits') == true,
       deckDailyLimitOverrides: DeckDailyLimitOverrides(
         newLimit: normal.hasNewLimit() ? normal.newLimit : null,
         reviewLimit: normal.hasReviewLimit() ? normal.reviewLimit : null,
@@ -1068,6 +1072,8 @@ final class CollectionDeckPickerRepository
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,
+    bool? newCardsIgnoreReviewLimit,
+    bool? applyAllParentLimits,
     bool? disableAutoplay,
     bool? skipQuestionWhenReplayingAnswer,
     List<double>? relearnSteps,
@@ -1128,6 +1134,8 @@ final class CollectionDeckPickerRepository
       buryNew: buryNew,
       buryReviews: buryReviews,
       buryInterdayLearning: buryInterdayLearning,
+      newCardsIgnoreReviewLimit: newCardsIgnoreReviewLimit,
+      applyAllParentLimits: applyAllParentLimits,
       disableAutoplay: disableAutoplay,
       skipQuestionWhenReplayingAnswer: skipQuestionWhenReplayingAnswer,
       relearnSteps: relearnSteps,
@@ -1173,6 +1181,8 @@ final class CollectionDeckPickerRepository
     bool? buryNew,
     bool? buryReviews,
     bool? buryInterdayLearning,
+    bool? newCardsIgnoreReviewLimit,
+    bool? applyAllParentLimits,
     bool? disableAutoplay,
     bool? skipQuestionWhenReplayingAnswer,
     List<double>? relearnSteps,
@@ -1220,6 +1230,8 @@ final class CollectionDeckPickerRepository
     buryNew: buryNew,
     buryReviews: buryReviews,
     buryInterdayLearning: buryInterdayLearning,
+    newCardsIgnoreReviewLimit: newCardsIgnoreReviewLimit,
+    applyAllParentLimits: applyAllParentLimits,
     disableAutoplay: disableAutoplay,
     skipQuestionWhenReplayingAnswer: skipQuestionWhenReplayingAnswer,
     relearnSteps: relearnSteps,

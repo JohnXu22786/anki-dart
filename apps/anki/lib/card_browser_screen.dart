@@ -1364,11 +1364,14 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
 
   bool get _canPreview {
     final controller = widget.controller;
-    if (controller is! CardBrowserPreviewController) return false;
     if (controller is CardBrowserPreviewAvailability) {
       return (controller as CardBrowserPreviewAvailability).canPreview;
     }
-    return true;
+    if (controller is CardBrowserPreviewController) return true;
+    // Older controllers expose preview(rowId) on the base interface. Keep
+    // that action selection-gated, while route-based preview can open with no
+    // selected rows.
+    return _selectedRows.isNotEmpty;
   }
 
   bool get _canPerformBulkActions {

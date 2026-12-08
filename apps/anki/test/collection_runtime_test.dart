@@ -197,6 +197,51 @@ void main() {
     expect(backend.closeCount, 1);
   });
 
+  test('Core backend drop failure retries before switching profiles', () async {
+    final backends = <ProfileId, _FakeCoreBackend>{};
+    final runtime = CollectionRuntime(
+      locationForProfile: (profile) async => '${profile.value}.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (profile) async =>
+          backends[profile] = _FakeCoreBackend(),
+      openCoreCollectionForProfile: (_, backend, _) async =>
+          backend.openCollection(
+            collectionPath: 'unused',
+            mediaFolderPath: 'unused',
+            mediaDbPath: 'unused',
+          ),
+    );
+    const first = ProfileId('first');
+    const second = ProfileId('second');
+
+    await runtime.openCore(first);
+    final firstBackend = backends[first]!..failNextBackendClose = true;
+    await expectLater(runtime.close(), throwsA(same(firstBackend.dropError)));
+    expect(runtime.coreBackend, same(firstBackend));
+    expect(runtime.isInitialized, isTrue);
+    expect(firstBackend.collectionCloseCount, 1);
+    expect(firstBackend.closeCount, 1);
+
+    var selectionPersisted = false;
+    await runtime.switchProfile(second, () async {
+      expect(firstBackend.isClosed, isTrue);
+      selectionPersisted = true;
+    });
+    expect(selectionPersisted, isTrue);
+    expect(firstBackend.collectionCloseCount, 2);
+    expect(firstBackend.closeCount, 2);
+    expect(runtime.coreBackend, isNull);
+    expect(runtime.isInitialized, isFalse);
+
+    await runtime.openCore(second);
+    expect(runtime.coreBackend, same(backends[second]));
+    expect(runtime.coreBackend, isNot(same(firstBackend)));
+    expect(runtime.isInitialized, isTrue);
+    await runtime.close();
+    expect(runtime.coreBackend, isNull);
+    expect(runtime.isInitialized, isFalse);
+  });
+
   test(
     'profile media drivers are stable, isolated, and released on switch',
     () async {
@@ -456,22 +501,36 @@ final class _TrackedMedia implements CollectionMediaStorage {
 
 final class _FakeCoreBackend implements CoreBackendTransport {
   int closeCount = 0;
+  int collectionCloseCount = 0;
   bool failNextCollectionClose = false;
+  bool failNextBackendClose = false;
+  bool isClosed = false;
+  bool _closing = false;
+  bool _collectionOpen = false;
   final closeError = StateError('Core collection close failed');
+  final dropError = StateError('Core backend drop failed');
 
   @override
   Future<void> openCollection({
     required String collectionPath,
     required String mediaFolderPath,
     required String mediaDbPath,
-  }) async {}
+  }) async {
+    if (isClosed || _collectionOpen) {
+      throw StateError('Cannot open Core collection.');
+    }
+    _collectionOpen = true;
+  }
 
   @override
   Future<void> closeCollection() async {
+    collectionCloseCount++;
+    if (_closing) throw StateError('Core backend is closed.');
     if (failNextCollectionClose) {
       failNextCollectionClose = false;
       throw closeError;
     }
+    _collectionOpen = false;
   }
 
   @override
@@ -486,5 +545,16 @@ final class _FakeCoreBackend implements CoreBackendTransport {
   }) async => Uint8List(0);
 
   @override
-  Future<void> close() async => closeCount++;
+  Future<void> close() async {
+    closeCount++;
+    if (isClosed) return;
+    _closing = true;
+    if (failNextBackendClose) {
+      failNextBackendClose = false;
+      _closing = false;
+      throw dropError;
+    }
+    isClosed = true;
+    _collectionOpen = false;
+  }
 }

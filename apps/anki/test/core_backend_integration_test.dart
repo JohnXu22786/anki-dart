@@ -19,6 +19,60 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
+    'native backend drop failure can be retried by concurrent closers',
+    () async {
+      final root = await Directory.systemTemp.createTemp(
+        'anki-core-close-retry-',
+      );
+      await Directory('${root.path}/media').create();
+      final dropStarted = Completer<void>();
+      final failDrop = Completer<void>();
+      var dropAttempts = 0;
+      final dropError = StateError('injected backend drop failure');
+      final backend = await NativeCoreBackendTransport.openForTesting(
+        initRequest: BackendInit().writeToBuffer(),
+        beforeDrop: () async {
+          dropAttempts++;
+          if (dropAttempts == 1) {
+            dropStarted.complete();
+            await failDrop.future;
+            throw dropError;
+          }
+        },
+      );
+      try {
+        await backend.openCollection(
+          collectionPath: '${root.path}/collection.anki2',
+          mediaFolderPath: '${root.path}/media',
+          mediaDbPath: '${root.path}/media.db',
+        );
+        await backend.closeCollection();
+
+        final firstClose = backend.close();
+        await dropStarted.future;
+        final concurrentClose = backend.close();
+        expect(concurrentClose, same(firstClose));
+        failDrop.complete();
+        await expectLater(firstClose, throwsA(same(dropError)));
+        await expectLater(concurrentClose, throwsA(same(dropError)));
+
+        // Runtime retries collection close before backend drop. That call must
+        // remain safe after Core already closed the collection.
+        await backend.closeCollection();
+        await backend.close();
+        expect(dropAttempts, 2);
+        await expectLater(
+          backend.runDbCommand(Uint8List(0)),
+          throwsA(isA<StateError>()),
+        );
+      } finally {
+        await backend.close();
+        await root.delete(recursive: true);
+      }
+    },
+  );
+
+  test(
     'production Core collection runtime owns one profile at a time',
     () async {
       final root = await Directory.systemTemp.createTemp('anki-core-runtime-');

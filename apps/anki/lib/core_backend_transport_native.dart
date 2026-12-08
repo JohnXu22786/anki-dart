@@ -10,6 +10,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 export 'core_backend_transport_stub.dart'
     show CoreBackendException, CoreBackendTransport;
@@ -102,10 +103,15 @@ typedef _DropDart = void Function(Pointer<Void>);
 /// Owns one Anki Core Backend and runs its blocking calls off the caller's
 /// isolate. Calls are serialized except explicitly concurrent control calls.
 final class NativeCoreBackendTransport implements CoreBackendTransport {
-  NativeCoreBackendTransport._(this._backendAddress, this._libraryName);
+  NativeCoreBackendTransport._(
+    this._backendAddress,
+    this._libraryName, {
+    this._beforeDrop,
+  });
 
   final int _backendAddress;
   final String _libraryName;
+  final Future<void> Function()? _beforeDrop;
   Future<void> _tail = Future<void>.value();
   final Set<Future<void>> _concurrentCalls = {};
   bool _closed = false;
@@ -116,13 +122,31 @@ final class NativeCoreBackendTransport implements CoreBackendTransport {
   static Future<NativeCoreBackendTransport> open({
     required Uint8List initRequest,
   }) async {
+    return _open(initRequest: initRequest);
+  }
+
+  /// Opens a real backend while allowing tests to fail the backend-drop step.
+  @visibleForTesting
+  static Future<NativeCoreBackendTransport> openForTesting({
+    required Uint8List initRequest,
+    required Future<void> Function() beforeDrop,
+  }) => _open(initRequest: initRequest, beforeDrop: beforeDrop);
+
+  static Future<NativeCoreBackendTransport> _open({
+    required Uint8List initRequest,
+    Future<void> Function()? beforeDrop,
+  }) async {
     final libraryName = _libraryNameForPlatform();
     final result = await Isolate.run(
       () => _createBackend(libraryName, Uint8List.fromList(initRequest)),
     );
     final (status, backendAddress, bytes) = result;
     if (status != 0) throw CoreBackendException(status, bytes);
-    return NativeCoreBackendTransport._(backendAddress, libraryName);
+    return NativeCoreBackendTransport._(
+      backendAddress,
+      libraryName,
+      beforeDrop: beforeDrop,
+    );
   }
 
   @override
@@ -234,13 +258,22 @@ final class NativeCoreBackendTransport implements CoreBackendTransport {
     if (_closed) return Future<void>.value();
     _closing = true;
     final closeFuture = () async {
-      await _tail;
-      while (_concurrentCalls.isNotEmpty) {
-        await Future.wait(_concurrentCalls.toList());
+      try {
+        await _tail;
+        while (_concurrentCalls.isNotEmpty) {
+          await Future.wait(_concurrentCalls.toList());
+        }
+        await _beforeDrop?.call();
+        await _dropBackendInIsolate(_libraryName, _backendAddress);
+        _collectionOpen = false;
+        _closed = true;
+      } catch (_) {
+        // A failed drop leaves the native handle owned by this transport.
+        // Let the runtime retry closeCollection() and close() safely.
+        _closing = false;
+        _closeFuture = null;
+        rethrow;
       }
-      await _dropBackendInIsolate(_libraryName, _backendAddress);
-      _collectionOpen = false;
-      _closed = true;
     }();
     _tail = closeFuture.then<void>(
       (_) {},

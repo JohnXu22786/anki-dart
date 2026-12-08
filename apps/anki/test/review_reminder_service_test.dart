@@ -327,21 +327,12 @@ void main() {
   });
 
   test(
-    'notification initialization retries after a transient failure',
+    'permission requests stay unavailable without a firing evaluator',
     () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       AndroidFlutterLocalNotificationsPlugin.registerWith();
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      const channel = MethodChannel(
-        'dexterous.com/flutter/local_notifications',
-      );
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async => true);
-      addTearDown(
-        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(channel, null),
-      );
       var initializationAttempts = 0;
       final adapter = LocalReviewReminderNotifications(
         initializePlugin: () async {
@@ -352,12 +343,8 @@ void main() {
         },
       );
 
-      await expectLater(
-        adapter.requestPermission(),
-        throwsA(isA<StateError>()),
-      );
-      expect(await adapter.requestPermission(), ReminderPermission.granted);
-      expect(initializationAttempts, 2);
+      expect(await adapter.requestPermission(), ReminderPermission.unsupported);
+      expect(initializationAttempts, 0);
     },
   );
 
@@ -367,7 +354,7 @@ void main() {
       TestWidgetsFlutterBinding.ensureInitialized();
       final seenLocales = <Locale>[];
       final adapter = LocalReviewReminderNotifications(
-        initializePlugin: () async {},
+        initializePlugin: () async => throw StateError('must not initialize'),
         localizationsForLocale: (locale) {
           seenLocales.add(locale);
           return _LocalizedReminderStrings();
@@ -376,7 +363,10 @@ void main() {
       final strings = _LocalizedReminderStrings();
 
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      expect(adapter.availabilityMessage, strings.reviewReminderAvailable);
+      expect(
+        adapter.availabilityMessage,
+        strings.reviewReminderUnsupportedThreshold,
+      );
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
       expect(
         adapter.availabilityMessage,
@@ -401,23 +391,68 @@ void main() {
       );
 
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      AndroidFlutterLocalNotificationsPlugin.registerWith();
+      const channel = MethodChannel(
+        'dexterous.com/flutter/local_notifications',
+      );
+      final calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            calls.add(call);
+            return true;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null),
+      );
+      for (final reminder in [
+        _reminder(profile, 90, const GlobalReminderScope()),
+        _reminder(profile, 91, const GlobalReminderScope(), threshold: 1),
+        ReviewReminder.createReviewReminder(
+          id: ReviewReminderId(92),
+          time: ReviewReminderTime(hour: 9, minute: 0),
+          scope: const GlobalReminderScope(),
+          latestNotifTime: BigInt.zero,
+          onlyNotifyIfNoReviews: true,
+          profileID: profile.value,
+        ),
+      ]) {
+        await expectLater(
+          adapter.schedule(profile.value, reminder),
+          throwsA(
+            isA<UnsupportedError>().having(
+              (error) => error.message,
+              'message',
+              strings.reviewReminderUnsupportedThreshold,
+            ),
+          ),
+        );
+      }
+      expect(calls.map((call) => call.method), everyElement('cancel'));
+      expect(calls, hasLength(3));
+      debugDefaultTargetPlatformOverride = null;
+    },
+  );
+
+  test(
+    'unsupported firing evaluation persists reminder and cancels stale alert',
+    () async {
+      notifications.permission = ReminderPermission.unsupported;
       final reminder = _reminder(
         profile,
-        90,
+        93,
         const GlobalReminderScope(),
-        threshold: 1,
+        threshold: 2,
       );
-      await expectLater(
-        adapter.schedule(profile.value, reminder),
-        throwsA(
-          isA<UnsupportedError>().having(
-            (error) => error.message,
-            'message',
-            strings.reviewReminderUnsupportedThreshold,
-          ),
-        ),
+
+      expect(
+        await service.save(profile, reminder),
+        ReminderPermission.unsupported,
       );
-      debugDefaultTargetPlatformOverride = null;
+      expect(await service.load(profile), [reminder]);
+      expect(notifications.cancelled, [reminder.id]);
+      expect(notifications.scheduled, isEmpty);
+      expect(notifications.events, ['cancel:93']);
     },
   );
 
@@ -435,14 +470,12 @@ void main() {
   });
 
   test(
-    'scheduled notification copy uses localized title body and channel',
+    'scheduled reminder clears stale alarm without creating a static alert',
     () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       AndroidFlutterLocalNotificationsPlugin.registerWith();
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      timezone_data.initializeTimeZones();
-      timezone.setLocalLocation(timezone.getLocation('UTC'));
       const channel = MethodChannel(
         'dexterous.com/flutter/local_notifications',
       );
@@ -458,28 +491,24 @@ void main() {
       );
       final strings = _LocalizedReminderStrings();
       final adapter = LocalReviewReminderNotifications(
-        initializePlugin: () async {},
+        initializePlugin: () async => throw StateError('must not initialize'),
         localizationsForLocale: (_) => strings,
       );
 
-      await adapter.schedule(
-        profile.value,
-        _reminder(profile, 91, const GlobalReminderScope()),
+      await expectLater(
+        adapter.schedule(
+          profile.value,
+          _reminder(profile, 91, const GlobalReminderScope()),
+        ),
+        throwsA(
+          isA<UnsupportedError>().having(
+            (error) => error.message,
+            'message',
+            strings.reviewReminderUnsupportedThreshold,
+          ),
+        ),
       );
-
-      final call = calls.singleWhere((call) => call.method == 'zonedSchedule');
-      final arguments = Map<Object?, Object?>.from(call.arguments as Map);
-      expect(arguments['title'], strings.reviewReminderNotificationTitle);
-      expect(arguments['body'], strings.reviewReminderNotificationBody);
-      expect(arguments['payload'], '${profile.value}:91');
-      final android = Map<Object?, Object?>.from(
-        arguments['platformSpecifics'] as Map,
-      );
-      expect(android['channelName'], strings.reviewReminderChannelName);
-      expect(
-        android['channelDescription'],
-        strings.reviewReminderChannelDescription,
-      );
+      expect(calls.map((call) => call.method), ['cancel']);
     },
   );
 

@@ -951,7 +951,7 @@ abstract class AppLocalizations {
   /// No description provided for @reviewReminderAvailable.
   ///
   /// In en, this message translates to:
-  /// **'Daily notifications are supported on Android, iOS, and macOS for reminders without due-count or review-state conditions. This host cannot evaluate collection state in the background.'**
+  /// **'Reminders are saved, but alerts stay off because this app cannot evaluate due cards and review history in the background. Re-enable alerts once background collection evaluation is supported.'**
   String get reviewReminderAvailable;
 
   /// No description provided for @reviewReminderWebUnavailable.
@@ -981,7 +981,7 @@ abstract class AppLocalizations {
   /// No description provided for @reviewReminderUnsupportedThreshold.
   ///
   /// In en, this message translates to:
-  /// **'This target cannot evaluate due-card thresholds in the background; the reminder was saved but not scheduled.'**
+  /// **'Reminders are saved, but alerts stay off because this app cannot evaluate due cards and review history in the background. Re-enable alerts once background collection evaluation is supported.'**
   String get reviewReminderUnsupportedThreshold;
 
   /// No description provided for @reviewReminderNotificationUnavailable.

@@ -124,7 +124,7 @@ final class LocalReviewReminderNotifications
   @override
   String get availabilityMessage {
     final strings = _strings;
-    if (_supported) return strings.reviewReminderAvailable;
+    if (_supported) return strings.reviewReminderUnsupportedThreshold;
     if (kIsWeb) return strings.reviewReminderWebUnavailable;
     return switch (defaultTargetPlatform) {
       TargetPlatform.linux => strings.reviewReminderLinuxUnavailable,
@@ -173,32 +173,10 @@ final class LocalReviewReminderNotifications
 
   @override
   Future<ReminderPermission> requestPermission() async {
-    if (!_supported) return ReminderPermission.unsupported;
-    await _initialize();
-    final bool? granted = switch (defaultTargetPlatform) {
-      TargetPlatform.android =>
-        await _plugin
-            .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin
-            >()
-            ?.requestNotificationsPermission(),
-      TargetPlatform.iOS =>
-        await _plugin
-            .resolvePlatformSpecificImplementation<
-              IOSFlutterLocalNotificationsPlugin
-            >()
-            ?.requestPermissions(alert: true, badge: false, sound: false),
-      TargetPlatform.macOS =>
-        await _plugin
-            .resolvePlatformSpecificImplementation<
-              MacOSFlutterLocalNotificationsPlugin
-            >()
-            ?.requestPermissions(alert: true, badge: false, sound: false),
-      _ => false,
-    };
-    return granted == false
-        ? ReminderPermission.denied
-        : ReminderPermission.granted;
+    // OS-owned scheduled notifications cannot call back into Dart at firing
+    // time, and this app has no background Core scheduler evaluator. Keep all
+    // reminders suppressed until that capability is available.
+    return ReminderPermission.unsupported;
   }
 
   @override
@@ -206,34 +184,10 @@ final class LocalReviewReminderNotifications
     if (!_supported) {
       throw UnsupportedError(availabilityMessage);
     }
-    if (reminder.cardTriggerThreshold.threshold > 0 ||
-        reminder.onlyNotifyIfNoReviews) {
-      throw UnsupportedError(_strings.reviewReminderUnsupportedThreshold);
-    }
-    final strings = _strings;
-    await _initialize();
-    final now = timezone.TZDateTime.now(timezone.local);
-    final scheduled = nextReviewReminderTime(now: now, time: reminder.time);
-    await _plugin.zonedSchedule(
-      _notificationId(profileId, reminder.id),
-      strings.reviewReminderNotificationTitle,
-      strings.reviewReminderNotificationBody,
-      scheduled,
-      NotificationDetails(
-        android: AndroidNotificationDetails(
-          'review_reminders',
-          strings.reviewReminderChannelName,
-          channelDescription: strings.reviewReminderChannelDescription,
-          importance: Importance.defaultImportance,
-          priority: Priority.defaultPriority,
-        ),
-        iOS: DarwinNotificationDetails(),
-        macOS: DarwinNotificationDetails(),
-      ),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      matchDateTimeComponents: DateTimeComponents.time,
-      payload: '$profileId:${reminder.id.value}',
-    );
+    // Clear any static alarm left by an older app version before reporting
+    // that firing-time collection evaluation is unavailable.
+    await _plugin.cancel(_notificationId(profileId, reminder.id));
+    throw UnsupportedError(availabilityMessage);
   }
 
   @override

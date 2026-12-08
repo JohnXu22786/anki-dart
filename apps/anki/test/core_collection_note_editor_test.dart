@@ -6,6 +6,7 @@
 import 'dart:typed_data';
 
 import 'package:anki_app/collection_card_browser_controller.dart';
+import 'package:anki_app/card_browser_screen.dart' show CardBrowserBulkAction;
 import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/core_backend_transport.dart';
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as decks;
@@ -16,8 +17,11 @@ import 'package:anki_backend_protocol/anki/image_occlusion.pb.dart' as image_io;
 import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes;
 import 'package:anki_backend_protocol/anki/notetypes.pb.dart' as notetypes;
 import 'package:anki_backend_protocol/anki/search.pb.dart' as search;
+import 'package:anki_backend_protocol/anki/scheduler.pb.dart' as scheduler;
 import 'package:anki_dart/anki_dart.dart'
     show
+        BrowserColumnMode,
+        BrowserRowId,
         BrowserNoteTypeNameId,
         BrowserSearchFilters,
         BrowserSearchRequest,
@@ -69,7 +73,7 @@ void main() {
       runtime,
       preferences: SharedPreferencesAsync(),
     );
-    expect(controller.canPerformBulkActions, isFalse);
+    expect(controller.canPerformBulkActions, isTrue);
     expect(controller.canLoadCardInfo, isFalse);
     final snapshot = await controller.load();
     final noteId = await controller.resolveNoteIdForRow(
@@ -102,6 +106,193 @@ void main() {
     expect(searchRequest.search, contains('is:new'));
     expect(searchRequest.search, contains('is:buried'));
     expect(searchRequest.search, contains('is:suspended'));
+  });
+
+  test(
+    'Core card-mode bulk suspend dispatches exact card IDs and toggles',
+    () async {
+      final backend = _NoteEditorCoreBackend();
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => 'collection.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (_) async => backend,
+        openCoreCollectionForProfile: (_, _, _) async {},
+      );
+      await runtime.openCore(ProfileId.defaultId);
+      addTearDown(runtime.close);
+      expect(runtime.storage, isNull);
+      final controller = CollectionCardBrowserController(runtime);
+      final snapshot = await controller.load();
+      final selection = [snapshot.rows.single.id];
+      await controller.updateSelection(selection);
+
+      await controller.performBulkAction(
+        CardBrowserBulkAction.suspend,
+        selection,
+      );
+      final suspendCall = backend.calls.lastWhere((call) => call.$1 == 13);
+      final suspend = scheduler.BuryOrSuspendCardsRequest.fromBuffer(
+        suspendCall.$3,
+      );
+      expect((suspendCall.$1, suspendCall.$2), (13, 10));
+      expect(suspend.cardIds, [Int64(42)]);
+      expect(suspend.noteIds, isEmpty);
+      expect(suspend.mode, scheduler.BuryOrSuspendCardsRequest_Mode.SUSPEND);
+      expect(controller.collectionUndoGeneration, 1);
+      expect(controller.canUndoCollectionOperation, isTrue);
+      expect(backend.calls.any((call) => call.$1 == 0), isFalse);
+      expect(controller.canPerformBulkActions, isTrue);
+
+      await controller.performBulkAction(
+        CardBrowserBulkAction.suspend,
+        selection,
+      );
+      final restoreCall = backend.calls.lastWhere(
+        (call) => call.$1 == 13 && call.$2 == 8,
+      );
+      final restore = cards.CardIds.fromBuffer(restoreCall.$3);
+      expect(restore.cids, [Int64(42)]);
+      expect(backend.calls.any((call) => call.$1 == 0), isFalse);
+
+      await controller.performBulkAction(
+        CardBrowserBulkAction.delete,
+        selection,
+      );
+      final deleteCall = backend.calls.lastWhere(
+        (call) => call.$1 == 25 && call.$2 == 7,
+      );
+      final remove = notes.RemoveNotesRequest.fromBuffer(deleteCall.$3);
+      expect(remove.cardIds, [Int64(42)]);
+      expect(remove.noteIds, isEmpty);
+
+      await controller.undoLastCollectionOperation();
+      expect((backend.calls.last.$1, backend.calls.last.$2), (3, 1));
+      expect(controller.canUndoCollectionOperation, isFalse);
+      expect(controller.canRedoCollectionOperation, isTrue);
+      await controller.redoLastCollectionOperation();
+      expect((backend.calls.last.$1, backend.calls.last.$2), (3, 2));
+      expect(controller.canUndoCollectionOperation, isTrue);
+      expect(controller.canRedoCollectionOperation, isFalse);
+    },
+  );
+
+  test(
+    'Core note-mode bury uses note IDs and delete expands to card IDs',
+    () async {
+      final backend = _NoteEditorCoreBackend();
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => 'collection.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (_) async => backend,
+        openCoreCollectionForProfile: (_, _, _) async {},
+      );
+      await runtime.openCore(ProfileId.defaultId);
+      addTearDown(runtime.close);
+      expect(runtime.storage, isNull);
+      final controller = CollectionCardBrowserController(runtime);
+      await controller.load();
+      final snapshot = await controller.updateMode(BrowserColumnMode.notes);
+      final selection = [snapshot.rows.single.id];
+      await controller.updateSelection(selection);
+
+      await controller.performBulkAction(CardBrowserBulkAction.bury, selection);
+      final buryCall = backend.calls.lastWhere((call) => call.$1 == 13);
+      final bury = scheduler.BuryOrSuspendCardsRequest.fromBuffer(buryCall.$3);
+      expect((buryCall.$1, buryCall.$2), (13, 10));
+      expect(bury.cardIds, isEmpty);
+      expect(bury.noteIds, [Int64(9)]);
+      expect(bury.mode, scheduler.BuryOrSuspendCardsRequest_Mode.BURY_USER);
+
+      await controller.performBulkAction(
+        CardBrowserBulkAction.delete,
+        selection,
+      );
+      final deleteCall = backend.calls.lastWhere((call) => call.$1 == 25);
+      final remove = notes.RemoveNotesRequest.fromBuffer(deleteCall.$3);
+      expect((deleteCall.$1, deleteCall.$2), (25, 7));
+      expect(remove.noteIds, isEmpty);
+      expect(remove.cardIds, [Int64(42), Int64(43)]);
+      expect(controller.collectionUndoGeneration, 2);
+      expect(controller.canUndoCollectionOperation, isTrue);
+      expect(backend.calls.any((call) => call.$1 == 0), isFalse);
+    },
+  );
+
+  test(
+    'Core bulk action errors preserve selection and skip undo state',
+    () async {
+      final backend = _NoteEditorCoreBackend(failBulkAction: true);
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => 'collection.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (_) async => backend,
+        openCoreCollectionForProfile: (_, _, _) async {},
+      );
+      await runtime.openCore(ProfileId.defaultId);
+      addTearDown(runtime.close);
+      expect(runtime.storage, isNull);
+      final controller = CollectionCardBrowserController(runtime);
+      final snapshot = await controller.load();
+      final selection = [snapshot.rows.single.id];
+      await controller.updateSelection(selection);
+
+      await expectLater(
+        controller.performBulkAction(CardBrowserBulkAction.bury, selection),
+        throwsA(isA<StateError>()),
+      );
+      expect(controller.collectionUndoGeneration, 0);
+      expect(controller.canUndoCollectionOperation, isFalse);
+      expect(controller.canPerformBulkActions, isTrue);
+
+      backend.failBulkAction = false;
+      await controller.performBulkAction(CardBrowserBulkAction.bury, selection);
+      expect(controller.collectionUndoGeneration, 1);
+      expect(controller.canUndoCollectionOperation, isTrue);
+    },
+  );
+
+  test('Core note-mode delete leaves a cardless note untouched', () async {
+    final backend = _NoteEditorCoreBackend();
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => 'collection.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async => backend,
+      openCoreCollectionForProfile: (_, _, _) async {},
+    );
+    await runtime.openCore(ProfileId.defaultId);
+    addTearDown(runtime.close);
+    final controller = CollectionCardBrowserController(runtime);
+    await controller.load();
+    await controller.updateMode(BrowserColumnMode.notes);
+
+    await controller.performBulkAction(CardBrowserBulkAction.delete, [
+      BrowserRowId.bigInt(BigInt.from(91)),
+    ]);
+
+    expect(backend.calls.any((call) => call.$1 == 25 && call.$2 == 7), isFalse);
+    expect(controller.collectionUndoGeneration, 0);
+  });
+
+  test('Core zero-count bury does not create a phantom undo entry', () async {
+    final backend = _NoteEditorCoreBackend(bulkActionCount: 0);
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => 'collection.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async => backend,
+      openCoreCollectionForProfile: (_, _, _) async {},
+    );
+    await runtime.openCore(ProfileId.defaultId);
+    addTearDown(runtime.close);
+    final controller = CollectionCardBrowserController(runtime);
+    final snapshot = await controller.load();
+
+    await controller.performBulkAction(CardBrowserBulkAction.bury, [
+      snapshot.rows.single.id,
+    ]);
+
+    expect(controller.collectionUndoGeneration, 0);
+    expect(controller.canUndoCollectionOperation, isFalse);
+    expect(backend.calls.any((call) => call.$1 == 3 && call.$2 == 0), isFalse);
   });
 
   test('Core Card Browser restores its remembered deck on startup', () async {
@@ -371,10 +562,19 @@ void main() {
 }
 
 final class _NoteEditorCoreBackend implements CoreBackendTransport {
-  _NoteEditorCoreBackend({this.imageOcclusion = false});
+  _NoteEditorCoreBackend({
+    this.imageOcclusion = false,
+    this.failBulkAction = false,
+    this.bulkActionCount = 1,
+  });
 
   final bool imageOcclusion;
+  bool failBulkAction;
+  final int bulkActionCount;
   final calls = <(int, int, Uint8List)>[];
+  int cardQueue = 0;
+  String undoLabel = '';
+  String redoLabel = '';
 
   @override
   Future<Uint8List> runServiceMethod(
@@ -384,13 +584,55 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
     bool allowConcurrent = false,
   }) async {
     calls.add((serviceId, methodId, Uint8List.fromList(protobufRequest)));
+    if (failBulkAction && serviceId == 13) {
+      throw StateError('injected Core bulk failure');
+    }
+    if (serviceId == 13 && methodId == 10) {
+      final request = scheduler.BuryOrSuspendCardsRequest.fromBuffer(
+        protobufRequest,
+      );
+      if (bulkActionCount > 0) {
+        cardQueue = switch (request.mode) {
+          scheduler.BuryOrSuspendCardsRequest_Mode.SUSPEND => -1,
+          scheduler.BuryOrSuspendCardsRequest_Mode.BURY_USER => -3,
+          _ => -2,
+        };
+        undoLabel =
+            request.mode == scheduler.BuryOrSuspendCardsRequest_Mode.SUSPEND
+            ? 'Suspend Cards'
+            : 'Bury Cards';
+      }
+    }
+    if (serviceId == 13 && methodId == 8) {
+      cardQueue = 0;
+      undoLabel = 'Restore Cards';
+    }
+    if (serviceId == 25 && methodId == 7) undoLabel = 'Delete Notes';
+    if (serviceId == 3 && methodId == 1) {
+      redoLabel = undoLabel;
+      undoLabel = '';
+    }
+    if (serviceId == 3 && methodId == 2) {
+      undoLabel = redoLabel;
+      redoLabel = '';
+    }
     return switch ((serviceId, methodId)) {
       (29, 1) => search.SearchResponse(ids: [Int64(42)]).writeToBuffer(),
+      (29, 2) => search.SearchResponse(ids: [Int64(9)]).writeToBuffer(),
       (29, 7) => search.BrowserRow(
         cells: [search.BrowserRow_Cell(text: 'Front')],
       ).writeToBuffer(),
       (29, 8) => generic.Empty().writeToBuffer(),
-      (5, 0) => cards.Card(id: Int64(42), noteId: Int64(9)).writeToBuffer(),
+      (5, 0) => cards.Card(
+        id: Int64(42),
+        noteId: Int64(9),
+        queue: cardQueue,
+      ).writeToBuffer(),
+      (25, 13) => cards.CardIds(
+        cids: notes.NoteId.fromBuffer(protobufRequest).nid == Int64(91)
+            ? const []
+            : [Int64(42), Int64(43)],
+      ).writeToBuffer(),
       (25, 6) => notes.Note(
         id: Int64(9),
         notetypeId: Int64(2),
@@ -407,7 +649,23 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
       (25, 9) => collection.OpChangesWithCount().writeToBuffer(),
       (23, 1) => collection.OpChanges().writeToBuffer(),
       (23, 17) => collection.OpChanges().writeToBuffer(),
-      (3, 1) => collection.OpChangesAfterUndo().writeToBuffer(),
+      (3, 1) => collection.OpChangesAfterUndo(
+        newStatus: collection.UndoStatus(undo: undoLabel, redo: redoLabel),
+      ).writeToBuffer(),
+      (3, 0) => collection.UndoStatus(
+        undo: undoLabel,
+        redo: redoLabel,
+      ).writeToBuffer(),
+      (3, 2) => collection.OpChangesAfterUndo(
+        newStatus: collection.UndoStatus(undo: undoLabel, redo: redoLabel),
+      ).writeToBuffer(),
+      (13, 8) => collection.OpChanges(card: true).writeToBuffer(),
+      (13, 10) => collection.OpChangesWithCount(
+        count: bulkActionCount,
+      ).writeToBuffer(),
+      (25, 7) => collection.OpChangesWithCount(
+        count: bulkActionCount,
+      ).writeToBuffer(),
       (37, 3) => collection.OpChanges().writeToBuffer(),
       (37, 2) => image_io.GetImageOcclusionFieldsResponse(
         fields: image_io.ImageOcclusionFieldIndexes(

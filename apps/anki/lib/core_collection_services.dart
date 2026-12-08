@@ -12,14 +12,15 @@ import 'package:anki_backend_protocol/anki/card_rendering.pb.dart'
     as card_rendering;
 import 'package:anki_backend_protocol/anki/collection.pb.dart' as collection;
 import 'package:anki_backend_protocol/anki/cards.pb.dart' as cards;
+import 'package:anki_backend_protocol/anki/scheduler.pb.dart' as scheduler;
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as decks;
 import 'package:anki_backend_protocol/anki/generic.pb.dart' as generic;
 import 'package:anki_backend_protocol/anki/search.pb.dart' as search;
 import 'package:fixnum/fixnum.dart';
 import 'package:protobuf/protobuf.dart' show GeneratedMessage;
 
-/// Typed access to the pinned Core backend service descriptors used by note
-/// editing.
+/// Typed access to the pinned Core backend service descriptors used by
+/// collection-backed browser operations.
 ///
 /// Service IDs are the `Backend*Service` descriptor IDs in
 /// `anki_descriptors.bin`, not the paired collection-facing service IDs. The
@@ -40,6 +41,7 @@ final class CoreCollectionServices {
   static const backendCollectionServiceId = 3;
   static const backendTagsServiceId = 45;
   static const backendCardsServiceId = 5;
+  static const backendSchedulerServiceId = 13;
   static const backendSearchServiceId = 29;
   static const backendCardRenderingServiceId = 27;
   final Map<Int64, Uint8List> _pendingAfterUpdates = {};
@@ -70,6 +72,47 @@ final class CoreCollectionServices {
     0,
     cards.CardId(cid: cardId),
     cards.Card.fromBuffer,
+  );
+
+  Future<cards.CardIds> cardsOfNote(Int64 noteId) => _call(
+    backendNotesServiceId,
+    13,
+    notes.NoteId(nid: noteId),
+    cards.CardIds.fromBuffer,
+  );
+
+  Future<collection.OpChangesWithCount> buryOrSuspendCards(
+    scheduler.BuryOrSuspendCardsRequest request,
+  ) => _call(
+    backendSchedulerServiceId,
+    10,
+    request,
+    collection.OpChangesWithCount.fromBuffer,
+  );
+
+  Future<collection.OpChanges> restoreBuriedAndSuspendedCards(
+    cards.CardIds request,
+  ) => _call(
+    backendSchedulerServiceId,
+    8,
+    request,
+    collection.OpChanges.fromBuffer,
+  );
+
+  Future<collection.OpChangesWithCount> removeNotes(
+    notes.RemoveNotesRequest request,
+  ) => _call(
+    backendNotesServiceId,
+    7,
+    request,
+    collection.OpChangesWithCount.fromBuffer,
+  );
+
+  Future<collection.UndoStatus> getUndoStatus() => _call(
+    backendCollectionServiceId,
+    0,
+    generic.Empty(),
+    collection.UndoStatus.fromBuffer,
   );
 
   Future<notes.Note> newNote(Int64 notetypeId) => _call(
@@ -148,6 +191,13 @@ final class CoreCollectionServices {
   Future<collection.OpChangesAfterUndo> undoCollection() => _call(
     backendCollectionServiceId,
     1,
+    generic.Empty(),
+    collection.OpChangesAfterUndo.fromBuffer,
+  );
+
+  Future<collection.OpChangesAfterUndo> redoCollection() => _call(
+    backendCollectionServiceId,
+    2,
     generic.Empty(),
     collection.OpChangesAfterUndo.fromBuffer,
   );

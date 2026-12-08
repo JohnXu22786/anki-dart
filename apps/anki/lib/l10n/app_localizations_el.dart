@@ -3119,40 +3119,40 @@ class AppLocalizationsEl extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'Προστέθηκε';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'Πρώτη επανάληψη';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => 'Τελευταία επανάληψη';
 
   @override
-  String get cardInfoDueDate => 'Due date';
+  String get cardInfoDueDate => 'Προθεσμία';
 
   @override
-  String get cardInfoStatsInterval => 'Statistics interval';
+  String get cardInfoStatsInterval => 'Διάστημα';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'Ευκολία';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'Επαναλήψεις';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'Ολισθήματα';
 
   @override
-  String get cardInfoAverageTime => 'Average answer time';
+  String get cardInfoAverageTime => 'Μέσος χρόνος απάντησης';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'Συνολικός χρόνος';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => 'Τύπος κάρτας';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => 'Τύπος σημείωσης';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
@@ -3197,10 +3197,10 @@ class AppLocalizationsEl extends AppLocalizations {
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
 
   @override
-  String get mediaCheck => 'Media Check';
+  String get mediaCheck => 'Έλεγχος πολυμέσων';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => 'Έλεγχος πολυμέσων…';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';
@@ -3222,19 +3222,19 @@ class AppLocalizationsEl extends AppLocalizations {
   String get mediaCheckNoUnused => 'No unused media files.';
 
   @override
-  String get mediaCheckDeleteUnused => 'Move unused files to trash';
+  String get mediaCheckDeleteUnused => 'Διαγραφή αχρησιμοποίητων';
 
   @override
-  String get mediaCheckConfirmTrash => 'Move all unused media files to trash?';
+  String get mediaCheckConfirmTrash => 'Διαγραφή αχρησιμοποίητων πολυμέσων;';
 
   @override
   String get mediaCheckTrashAvailable => 'Deleted media is in the trash.';
 
   @override
-  String get mediaCheckRestoreTrash => 'Restore media trash';
+  String get mediaCheckRestoreTrash => 'Επαναφορά διαγραμμένων';
 
   @override
-  String get mediaCheckEmptyTrash => 'Empty media trash';
+  String get mediaCheckEmptyTrash => 'Άδειασμα Κάδου Ανακύκλωσης';
 
   @override
   String get mediaCheckConfirmEmptyTrash =>
@@ -3244,7 +3244,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get mediaCheckActionFailed => 'Media action failed.';
 
   @override
-  String get mediaCheckTagMissing => 'Tag notes with missing media';
+  String get mediaCheckTagMissing => 'Ετικέτα σε ελλείποντα';
 
   @override
   String get mediaCheckMissingTag => 'ελλείποντα-πολυμέσα';
@@ -3255,16 +3255,16 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get mediaCheckRetry => 'Check again';
+  String get mediaCheckRetry => 'Έλεγχος πολυμέσων';
 
   @override
   String get statisticsReviewHistory => 'Review history';
 
   @override
-  String get statisticsToday => 'Today';
+  String get statisticsToday => 'Σήμερα';
 
   @override
-  String get statisticsYesterday => 'Yesterday';
+  String get statisticsYesterday => 'Χθες';
 
   @override
   String statisticsDaysAgo(int days) {
@@ -3286,13 +3286,13 @@ class AppLocalizationsEl extends AppLocalizations {
   String get statisticsIntervalsGraph => 'Intervals';
 
   @override
-  String get statisticsEaseGraph => 'Answer buttons';
+  String get statisticsEaseGraph => 'Κουμπιά απάντησης';
 
   @override
-  String get statisticsDifficultyGraph => 'Difficulty';
+  String get statisticsDifficultyGraph => 'Δυσκολία';
 
   @override
-  String get statisticsRetrievabilityGraph => 'Retrievability';
+  String get statisticsRetrievabilityGraph => 'Ανακτησιμότητα';
 
   @override
   String get statisticsFutureDueGraph => 'Future due';
@@ -3307,7 +3307,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get statisticsReviewTimeGraph => 'Review time by day';
 
   @override
-  String get statisticsStabilityGraph => 'Stability';
+  String get statisticsStabilityGraph => 'Σταθερότητα';
 
   @override
   String get statisticsTrueRetentionGraph => 'True retention';
@@ -3322,7 +3322,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get statisticsAllDecks => 'All decks';
 
   @override
-  String get statisticsRangeFilter => 'Range';
+  String get statisticsRangeFilter => 'Εύρος';
 
   @override
   String get statisticsGraphBuried => 'Buried cards';
@@ -3331,7 +3331,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get statisticsGraphSuspended => 'Suspended cards';
 
   @override
-  String get statisticsGraphDailyLoad => 'Daily load';
+  String get statisticsGraphDailyLoad => 'Καθημερινός φόρτος';
 
   @override
   String get statisticsGraphBacklog => 'Backlog';
@@ -3340,49 +3340,49 @@ class AppLocalizationsEl extends AppLocalizations {
   String get statisticsPeriodToday => 'Today';
 
   @override
-  String get statisticsPeriodYesterday => 'Yesterday';
+  String get statisticsPeriodYesterday => 'Χθες';
 
   @override
-  String get statisticsPeriodWeek => 'Week';
+  String get statisticsPeriodWeek => 'Τελευταία εβδομάδα';
 
   @override
-  String get statisticsPeriodMonth => 'Month';
+  String get statisticsPeriodMonth => 'Τελευταίος μήνας';
 
   @override
   String get statisticsPeriodThreeMonths => '3 months';
 
   @override
-  String get statisticsPeriodYear => 'Year';
+  String get statisticsPeriodYear => 'Τελευταίο έτος';
 
   @override
-  String get statisticsPeriodAllTime => 'All time';
+  String get statisticsPeriodAllTime => 'Συνολικός χρόνος';
 
   @override
-  String get statisticsTypeLearning => 'Learning';
+  String get statisticsTypeLearning => 'Εκμάθηση';
 
   @override
-  String get statisticsTypeRelearning => 'Relearning';
+  String get statisticsTypeRelearning => 'Επανεκμάθηση';
 
   @override
-  String get statisticsTypeYoung => 'Young';
+  String get statisticsTypeYoung => 'Πρόσφατες';
 
   @override
-  String get statisticsTypeMature => 'Mature';
+  String get statisticsTypeMature => 'Ώριμες';
 
   @override
-  String get statisticsTypeFiltered => 'Filtered';
+  String get statisticsTypeFiltered => 'Φιλτραρισμένα';
 
   @override
-  String get statisticsHoursTotal => 'Total';
+  String get statisticsHoursTotal => 'Σύνολο';
 
   @override
   String get statisticsHoursCorrect => 'Correct';
 
   @override
-  String get statisticsRetentionPassed => 'Passed';
+  String get statisticsRetentionPassed => 'Pass';
 
   @override
-  String get statisticsRetentionFailed => 'Failed';
+  String get statisticsRetentionFailed => 'Fail';
 
   @override
   String statisticsReportDaysLabel(int days) {
@@ -3424,7 +3424,7 @@ class AppLocalizationsEl extends AppLocalizations {
       'Could not save graph preferences.';
 
   @override
-  String get statisticsSavePdf => 'Print statistics as PDF';
+  String get statisticsSavePdf => 'Αποθήκευση PDF';
 
   @override
   String get statisticsPrintFailed =>
@@ -3465,7 +3465,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get statisticsPrintSummary => 'Summary';
 
   @override
-  String get statisticsPrintAverage => 'Average';
+  String get statisticsPrintAverage => 'Μέσος';
 
   @override
   String get statisticsPrintSumByCard => 'Sum by card';
@@ -3502,33 +3502,33 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'Ναι';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'Όχι';
 
   @override
-  String get emptyCardsTitle => 'Empty cards';
+  String get emptyCardsTitle => 'Κενές κάρτες';
 
   @override
   String get emptyCardsFindingReport => 'Looking for empty cards…';
 
   @override
-  String get emptyCardsNotFound => 'No empty cards were found.';
+  String get emptyCardsNotFound => 'Καμία κενή κάρτα.';
 
   @override
   String get emptyCardsPreserveNotes =>
       'Keep one card for notes with no valid cards';
 
   @override
-  String get emptyCardsDelete => 'Delete empty cards';
+  String get emptyCardsDelete => 'Διαγραφή κενών καρτών';
 
   @override
   String get emptyCardsDeleteConfirmation =>
       'This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.';
 
   @override
-  String get emptyCardsDeleting => 'Deleting empty cards…';
+  String get emptyCardsDeleting => 'Διαγραφή...';
 
   @override
   String get emptyCardsLoadFailed => 'Could not load empty cards.';

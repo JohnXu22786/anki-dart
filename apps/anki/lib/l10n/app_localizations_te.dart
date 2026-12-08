@@ -3170,7 +3170,7 @@ class AppLocalizationsTe extends AppLocalizations {
   String get mediaCheck => 'Media Check';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => 'మీడియాను తనిఖీ చేస్తోంది…';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';
@@ -3256,7 +3256,7 @@ class AppLocalizationsTe extends AppLocalizations {
   String get statisticsIntervalsGraph => 'Intervals';
 
   @override
-  String get statisticsEaseGraph => 'Answer buttons';
+  String get statisticsEaseGraph => 'జవాబు బటన్లు';
 
   @override
   String get statisticsDifficultyGraph => 'Difficulty';
@@ -3472,10 +3472,10 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'అవును';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'నం';
 
   @override
   String get emptyCardsTitle => 'Empty cards';

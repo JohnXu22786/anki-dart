@@ -128,5 +128,9 @@
   "preferencesPositionHidden": "ಯಾವುದೂ",
   "preferencesCornerGestures": "9-ಪಾಯಿಂಟ್ ಸ್ಪರ್ಶ",
   "preferencesCornerGesturesSummary": "ಪರದೆಯ ಮೂಲೆಗಳಲ್ಲಿ ಸ್ಪರ್ಶ ಗೆಸ್ಚರ್‌ಗಳನ್ನು ಅನುಮತಿಸಿ",
-  "preferencesPositionTop": "ಟಾಪ್"
+  "preferencesPositionTop": "ಟಾಪ್",
+  "mediaCheckLoading": "ಮಾಧ್ಯಮವನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…",
+  "statisticsEaseGraph": "ಉತ್ತರ ಬಟನ್‌ಗಳು",
+  "statisticsPrintYes": "ಹೌದು",
+  "statisticsPrintNo": "ಸಂ"
 }

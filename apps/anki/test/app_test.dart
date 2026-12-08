@@ -13,6 +13,7 @@ import 'package:anki_app/app.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -294,6 +295,49 @@ void main() {
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
   });
+
+  testWidgets(
+    'startup and Profiles actions stay reachable at large text on a narrow screen',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.view.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.platformDispatcher.clearTextScaleFactorTestValue);
+      final events = <String>[];
+      final profiles = _Profiles(events);
+      await tester.pumpWidget(
+        AppRouter(
+          services: AppServices(
+            startup: _Startup(firstRun: true, events: events),
+            profiles: profiles,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final setup = find.text('Set up Anki');
+      await tester.ensureVisible(setup);
+      expect(tester.takeException(), isNull);
+      await tester.tap(setup);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Profiles'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Add profile'));
+      await tester.tap(find.byKey(const Key('add-profile')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('profile-name')), 'Keyboard');
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Keyboard'), findsOneWidget);
+      expect(profiles.items.any((item) => item.name == 'Keyboard'), isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'active profile opens the portable deck picker and returns home',

@@ -3123,40 +3123,40 @@ class AppLocalizationsSk extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'Pridané';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'Prvé opakovanie';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => 'Posledné opakovanie';
 
   @override
-  String get cardInfoDueDate => 'Due date';
+  String get cardInfoDueDate => 'Na skúšanie';
 
   @override
   String get cardInfoStatsInterval => 'Statistics interval';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'Jednoduchosť';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'Opakovania';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'Zabudnuté';
 
   @override
-  String get cardInfoAverageTime => 'Average answer time';
+  String get cardInfoAverageTime => 'Priemerný čas odpovede';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'Celkový čas';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => 'Typ karty';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => 'Typ poznámky';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
@@ -3201,10 +3201,10 @@ class AppLocalizationsSk extends AppLocalizations {
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
 
   @override
-  String get mediaCheck => 'Media Check';
+  String get mediaCheck => 'Kontrola médií';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => 'Kontrola multimédií…';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';
@@ -3229,7 +3229,7 @@ class AppLocalizationsSk extends AppLocalizations {
   String get mediaCheckDeleteUnused => 'Move unused files to trash';
 
   @override
-  String get mediaCheckConfirmTrash => 'Move all unused media files to trash?';
+  String get mediaCheckConfirmTrash => 'Odstrániť nevyužité médiá?';
 
   @override
   String get mediaCheckTrashAvailable => 'Deleted media is in the trash.';
@@ -3259,13 +3259,13 @@ class AppLocalizationsSk extends AppLocalizations {
   }
 
   @override
-  String get mediaCheckRetry => 'Check again';
+  String get mediaCheckRetry => 'Kontrola médií';
 
   @override
   String get statisticsReviewHistory => 'Review history';
 
   @override
-  String get statisticsToday => 'Today';
+  String get statisticsToday => 'Dnes';
 
   @override
   String get statisticsYesterday => 'Yesterday';
@@ -3290,7 +3290,7 @@ class AppLocalizationsSk extends AppLocalizations {
   String get statisticsIntervalsGraph => 'Intervals';
 
   @override
-  String get statisticsEaseGraph => 'Answer buttons';
+  String get statisticsEaseGraph => 'Tlačidlá odpovedí';
 
   @override
   String get statisticsDifficultyGraph => 'Difficulty';
@@ -3362,22 +3362,22 @@ class AppLocalizationsSk extends AppLocalizations {
   String get statisticsPeriodAllTime => 'All time';
 
   @override
-  String get statisticsTypeLearning => 'Learning';
+  String get statisticsTypeLearning => 'Na učenie';
 
   @override
   String get statisticsTypeRelearning => 'Relearning';
 
   @override
-  String get statisticsTypeYoung => 'Young';
+  String get statisticsTypeYoung => 'Mladé';
 
   @override
-  String get statisticsTypeMature => 'Mature';
+  String get statisticsTypeMature => 'Zrelé';
 
   @override
   String get statisticsTypeFiltered => 'Filtered';
 
   @override
-  String get statisticsHoursTotal => 'Total';
+  String get statisticsHoursTotal => 'Celkom';
 
   @override
   String get statisticsHoursCorrect => 'Correct';
@@ -3428,7 +3428,7 @@ class AppLocalizationsSk extends AppLocalizations {
       'Could not save graph preferences.';
 
   @override
-  String get statisticsSavePdf => 'Print statistics as PDF';
+  String get statisticsSavePdf => 'Uložiť PDF';
 
   @override
   String get statisticsPrintFailed =>
@@ -3469,7 +3469,7 @@ class AppLocalizationsSk extends AppLocalizations {
   String get statisticsPrintSummary => 'Summary';
 
   @override
-  String get statisticsPrintAverage => 'Average';
+  String get statisticsPrintAverage => 'Priemer';
 
   @override
   String get statisticsPrintSumByCard => 'Sum by card';
@@ -3506,10 +3506,10 @@ class AppLocalizationsSk extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'Áno';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'Nie';
 
   @override
   String get emptyCardsTitle => 'Empty cards';

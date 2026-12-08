@@ -3088,40 +3088,40 @@ class AppLocalizationsNn extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'Lagt til';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'Fyrste gjennomgang';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => 'Siste gjennomgang';
 
   @override
-  String get cardInfoDueDate => 'Due date';
+  String get cardInfoDueDate => 'Forfell';
 
   @override
-  String get cardInfoStatsInterval => 'Statistics interval';
+  String get cardInfoStatsInterval => 'Intervall';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'Einfelde';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'Gjennomgangar';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'Forfall';
 
   @override
   String get cardInfoAverageTime => 'Average answer time';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'Total tid';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => 'Korttype';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => 'Notattype';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
@@ -3230,7 +3230,7 @@ class AppLocalizationsNn extends AppLocalizations {
   String get statisticsReviewHistory => 'Review history';
 
   @override
-  String get statisticsToday => 'Today';
+  String get statisticsToday => 'I dag';
 
   @override
   String get statisticsYesterday => 'Yesterday';
@@ -3258,10 +3258,10 @@ class AppLocalizationsNn extends AppLocalizations {
   String get statisticsEaseGraph => 'Answer buttons';
 
   @override
-  String get statisticsDifficultyGraph => 'Difficulty';
+  String get statisticsDifficultyGraph => 'Vanskegrad';
 
   @override
-  String get statisticsRetrievabilityGraph => 'Retrievability';
+  String get statisticsRetrievabilityGraph => 'Minnestilgjenge';
 
   @override
   String get statisticsFutureDueGraph => 'Future due';
@@ -3276,7 +3276,7 @@ class AppLocalizationsNn extends AppLocalizations {
   String get statisticsReviewTimeGraph => 'Review time by day';
 
   @override
-  String get statisticsStabilityGraph => 'Stability';
+  String get statisticsStabilityGraph => 'Støleik';
 
   @override
   String get statisticsTrueRetentionGraph => 'True retention';
@@ -3471,10 +3471,10 @@ class AppLocalizationsNn extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'Ja';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'Nei';
 
   @override
   String get emptyCardsTitle => 'Empty cards';

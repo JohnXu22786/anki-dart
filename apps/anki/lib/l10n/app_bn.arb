@@ -126,5 +126,9 @@
   "preferencesPositionHidden": "তাদের কেউ না",
   "preferencesCornerGestures": "9-পয়েন্ট স্পর্শ",
   "preferencesCornerGesturesSummary": "স্ক্রিনের কোণে স্পর্শ অঙ্গভঙ্গির অনুমতি দিন",
-  "preferencesPositionTop": "শীর্ষ"
+  "preferencesPositionTop": "শীর্ষ",
+  "mediaCheckLoading": "মিডিয়া পরীক্ষা করা হচ্ছে…",
+  "statisticsEaseGraph": "উত্তর বোতাম",
+  "statisticsPrintYes": "জি",
+  "statisticsPrintNo": "না"
 }

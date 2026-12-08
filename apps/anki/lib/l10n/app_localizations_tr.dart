@@ -3109,40 +3109,40 @@ class AppLocalizationsTr extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'Eklendi';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'İlk Gözden Geçirme';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => 'Son Yapılan Gözden Geçirme';
 
   @override
-  String get cardInfoDueDate => 'Due date';
+  String get cardInfoDueDate => 'Vade';
 
   @override
-  String get cardInfoStatsInterval => 'Statistics interval';
+  String get cardInfoStatsInterval => 'Aralık';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'Kolaylık';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'Gözden Geçirmeler';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'Hatalar';
 
   @override
-  String get cardInfoAverageTime => 'Average answer time';
+  String get cardInfoAverageTime => 'Ortalama cevap süresi';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'Toplam Süre';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => 'Kart Türü';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => 'Not Türü';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
@@ -3187,10 +3187,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
 
   @override
-  String get mediaCheck => 'Media Check';
+  String get mediaCheck => 'Ortamı Kontrol Et';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => 'Medya kontrol ediliyor…';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';
@@ -3212,19 +3212,19 @@ class AppLocalizationsTr extends AppLocalizations {
   String get mediaCheckNoUnused => 'No unused media files.';
 
   @override
-  String get mediaCheckDeleteUnused => 'Move unused files to trash';
+  String get mediaCheckDeleteUnused => 'Kullanılmayanları Sil';
 
   @override
-  String get mediaCheckConfirmTrash => 'Move all unused media files to trash?';
+  String get mediaCheckConfirmTrash => 'Kullanılmayan ortamlar silinsin mi?';
 
   @override
   String get mediaCheckTrashAvailable => 'Deleted media is in the trash.';
 
   @override
-  String get mediaCheckRestoreTrash => 'Restore media trash';
+  String get mediaCheckRestoreTrash => 'Silinenleri Geri Yükle';
 
   @override
-  String get mediaCheckEmptyTrash => 'Empty media trash';
+  String get mediaCheckEmptyTrash => 'Çöp Kutusunu Boşalt';
 
   @override
   String get mediaCheckConfirmEmptyTrash =>
@@ -3245,16 +3245,16 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get mediaCheckRetry => 'Check again';
+  String get mediaCheckRetry => 'Ortamı Kontrol Et';
 
   @override
   String get statisticsReviewHistory => 'Review history';
 
   @override
-  String get statisticsToday => 'Today';
+  String get statisticsToday => 'Bugün';
 
   @override
-  String get statisticsYesterday => 'Yesterday';
+  String get statisticsYesterday => 'Dün';
 
   @override
   String statisticsDaysAgo(int days) {
@@ -3276,13 +3276,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get statisticsIntervalsGraph => 'Intervals';
 
   @override
-  String get statisticsEaseGraph => 'Answer buttons';
+  String get statisticsEaseGraph => 'Cevap düğmeleri';
 
   @override
-  String get statisticsDifficultyGraph => 'Difficulty';
+  String get statisticsDifficultyGraph => 'Zorluk';
 
   @override
-  String get statisticsRetrievabilityGraph => 'Retrievability';
+  String get statisticsRetrievabilityGraph => 'Hatırlanabilirlik';
 
   @override
   String get statisticsFutureDueGraph => 'Future due';
@@ -3297,7 +3297,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get statisticsReviewTimeGraph => 'Review time by day';
 
   @override
-  String get statisticsStabilityGraph => 'Stability';
+  String get statisticsStabilityGraph => 'İstikrar';
 
   @override
   String get statisticsTrueRetentionGraph => 'True retention';
@@ -3321,49 +3321,49 @@ class AppLocalizationsTr extends AppLocalizations {
   String get statisticsGraphSuspended => 'Suspended cards';
 
   @override
-  String get statisticsGraphDailyLoad => 'Daily load';
+  String get statisticsGraphDailyLoad => 'Günlük yük';
 
   @override
-  String get statisticsGraphBacklog => 'Backlog';
+  String get statisticsGraphBacklog => 'Birikmiş kart';
 
   @override
   String get statisticsPeriodToday => 'Today';
 
   @override
-  String get statisticsPeriodYesterday => 'Yesterday';
+  String get statisticsPeriodYesterday => 'Dün';
 
   @override
-  String get statisticsPeriodWeek => 'Week';
+  String get statisticsPeriodWeek => 'Geçen hafta';
 
   @override
-  String get statisticsPeriodMonth => 'Month';
+  String get statisticsPeriodMonth => 'Geçen ay';
 
   @override
   String get statisticsPeriodThreeMonths => '3 months';
 
   @override
-  String get statisticsPeriodYear => 'Year';
+  String get statisticsPeriodYear => 'Geçen yıl';
 
   @override
-  String get statisticsPeriodAllTime => 'All time';
+  String get statisticsPeriodAllTime => 'Tüm zamanlar';
 
   @override
-  String get statisticsTypeLearning => 'Learning';
+  String get statisticsTypeLearning => 'Öğrenme';
 
   @override
-  String get statisticsTypeRelearning => 'Relearning';
+  String get statisticsTypeRelearning => 'Yeniden öğrenme';
 
   @override
-  String get statisticsTypeYoung => 'Young';
+  String get statisticsTypeYoung => 'Genç';
 
   @override
-  String get statisticsTypeMature => 'Mature';
+  String get statisticsTypeMature => 'Olgun';
 
   @override
-  String get statisticsTypeFiltered => 'Filtered';
+  String get statisticsTypeFiltered => 'Filtrelenmiş';
 
   @override
-  String get statisticsHoursTotal => 'Total';
+  String get statisticsHoursTotal => 'Toplam';
 
   @override
   String get statisticsHoursCorrect => 'Correct';
@@ -3414,7 +3414,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'Could not save graph preferences.';
 
   @override
-  String get statisticsSavePdf => 'Print statistics as PDF';
+  String get statisticsSavePdf => 'PDF Kaydet';
 
   @override
   String get statisticsPrintFailed =>
@@ -3455,7 +3455,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get statisticsPrintSummary => 'Summary';
 
   @override
-  String get statisticsPrintAverage => 'Average';
+  String get statisticsPrintAverage => 'Ortalama';
 
   @override
   String get statisticsPrintSumByCard => 'Sum by card';
@@ -3492,33 +3492,33 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'Evet';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'Hayır';
 
   @override
-  String get emptyCardsTitle => 'Empty cards';
+  String get emptyCardsTitle => 'Boş Kartlar';
 
   @override
   String get emptyCardsFindingReport => 'Looking for empty cards…';
 
   @override
-  String get emptyCardsNotFound => 'No empty cards were found.';
+  String get emptyCardsNotFound => 'Boş kart yoktur.';
 
   @override
   String get emptyCardsPreserveNotes =>
       'Keep one card for notes with no valid cards';
 
   @override
-  String get emptyCardsDelete => 'Delete empty cards';
+  String get emptyCardsDelete => 'Boş Kartları Sil';
 
   @override
   String get emptyCardsDeleteConfirmation =>
       'This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.';
 
   @override
-  String get emptyCardsDeleting => 'Deleting empty cards…';
+  String get emptyCardsDeleting => 'Siliniyor...';
 
   @override
   String get emptyCardsLoadFailed => 'Could not load empty cards.';

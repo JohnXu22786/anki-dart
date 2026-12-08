@@ -83,5 +83,7 @@
   "preferencesThemeDark": "Караңгы",
   "preferencesLanguage": "Тел",
   "preferencesBrowser": "Кәрт браузеры",
-  "preferencesPositionTop": "Өске"
+  "preferencesPositionTop": "Өске",
+  "statisticsPrintYes": "Әйе",
+  "statisticsPrintNo": "Юк"
 }

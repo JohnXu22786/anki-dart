@@ -3089,10 +3089,10 @@ class AppLocalizationsEt extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'Lisatud';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'Esimene õppimine';
 
   @override
   String get cardInfoLatestReview => 'Latest review';
@@ -3104,19 +3104,19 @@ class AppLocalizationsEt extends AppLocalizations {
   String get cardInfoStatsInterval => 'Statistics interval';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'Kergus';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'Kordamised';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'Ajavahemik';
 
   @override
-  String get cardInfoAverageTime => 'Average answer time';
+  String get cardInfoAverageTime => 'Keskmine vastuse aeg';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'Aeg kokku';
 
   @override
   String get cardInfoStatsType => 'Card type';
@@ -3170,7 +3170,7 @@ class AppLocalizationsEt extends AppLocalizations {
   String get mediaCheck => 'Media Check';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => 'Meedia kontrollimine…';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';
@@ -3256,7 +3256,7 @@ class AppLocalizationsEt extends AppLocalizations {
   String get statisticsIntervalsGraph => 'Intervals';
 
   @override
-  String get statisticsEaseGraph => 'Answer buttons';
+  String get statisticsEaseGraph => 'Vastuse nupud';
 
   @override
   String get statisticsDifficultyGraph => 'Difficulty';
@@ -3334,10 +3334,10 @@ class AppLocalizationsEt extends AppLocalizations {
   String get statisticsTypeRelearning => 'Relearning';
 
   @override
-  String get statisticsTypeYoung => 'Young';
+  String get statisticsTypeYoung => 'Noor';
 
   @override
-  String get statisticsTypeMature => 'Mature';
+  String get statisticsTypeMature => 'Vana';
 
   @override
   String get statisticsTypeFiltered => 'Filtered';
@@ -3435,7 +3435,7 @@ class AppLocalizationsEt extends AppLocalizations {
   String get statisticsPrintSummary => 'Summary';
 
   @override
-  String get statisticsPrintAverage => 'Average';
+  String get statisticsPrintAverage => 'Keskmine';
 
   @override
   String get statisticsPrintSumByCard => 'Sum by card';
@@ -3472,10 +3472,10 @@ class AppLocalizationsEt extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'Jah';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'Ei';
 
   @override
   String get emptyCardsTitle => 'Empty cards';

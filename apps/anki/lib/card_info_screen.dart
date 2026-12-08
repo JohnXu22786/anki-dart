@@ -86,13 +86,13 @@ final class CardInfoReviewLog {
 typedef CardInfoLoader = Future<CardInfoData?> Function(BigInt cardId);
 
 String cardInfoDaysLabel(AppLocalizations strings, int days) => days == 1
-    ? strings.browserTimespanDay
-    : strings.browserTimespanDays('$days');
+    ? strings.browserTimespanDay('$days')
+    : strings.browserTimespanDays(days, '$days');
 
 String cardInfoSecondsLabel(AppLocalizations strings, num seconds) =>
     seconds == 1
-    ? strings.browserTimespanSecond
-    : strings.browserTimespanSeconds('$seconds');
+    ? strings.browserTimespanSecond('$seconds')
+    : strings.browserTimespanSeconds(seconds, '$seconds');
 
 String cardInfoDurationLabel(AppLocalizations strings, int seconds) {
   if (seconds >= 86400 && seconds % 86400 == 0) {
@@ -101,14 +101,14 @@ String cardInfoDurationLabel(AppLocalizations strings, int seconds) {
   if (seconds >= 3600 && seconds % 3600 == 0) {
     final hours = seconds ~/ 3600;
     return hours == 1
-        ? strings.browserTimespanHour
-        : strings.browserTimespanHours('$hours');
+        ? strings.browserTimespanHour('$hours')
+        : strings.browserTimespanHours(hours, '$hours');
   }
   if (seconds >= 60 && seconds % 60 == 0) {
     final minutes = seconds ~/ 60;
     return minutes == 1
-        ? strings.browserTimespanMinute
-        : strings.browserTimespanMinutes('$minutes');
+        ? strings.browserTimespanMinute('$minutes')
+        : strings.browserTimespanMinutes(minutes, '$minutes');
   }
   return cardInfoSecondsLabel(strings, seconds);
 }

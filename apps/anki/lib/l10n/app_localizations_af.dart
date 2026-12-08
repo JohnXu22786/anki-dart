@@ -3097,40 +3097,40 @@ class AppLocalizationsAf extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'Bygevoeg';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'Eerste hersienning';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => 'Laaste hersienning';
 
   @override
-  String get cardInfoDueDate => 'Due date';
+  String get cardInfoDueDate => 'Uitstaande';
 
   @override
   String get cardInfoStatsInterval => 'Statistics interval';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'Gemak';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'Hersienings';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'Vervalle';
 
   @override
-  String get cardInfoAverageTime => 'Average answer time';
+  String get cardInfoAverageTime => 'Gemiddelde antwoord tyd';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'Totale Tyd';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => 'Tipe kaart';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => 'Tipe Nota';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
@@ -3175,10 +3175,10 @@ class AppLocalizationsAf extends AppLocalizations {
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
 
   @override
-  String get mediaCheck => 'Media Check';
+  String get mediaCheck => 'Gaan Media Na';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => 'Media word nagegaan…';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';
@@ -3203,7 +3203,7 @@ class AppLocalizationsAf extends AppLocalizations {
   String get mediaCheckDeleteUnused => 'Move unused files to trash';
 
   @override
-  String get mediaCheckConfirmTrash => 'Move all unused media files to trash?';
+  String get mediaCheckConfirmTrash => 'Skrap ongebruikte media.';
 
   @override
   String get mediaCheckTrashAvailable => 'Deleted media is in the trash.';
@@ -3233,13 +3233,13 @@ class AppLocalizationsAf extends AppLocalizations {
   }
 
   @override
-  String get mediaCheckRetry => 'Check again';
+  String get mediaCheckRetry => 'Gaan Media Na';
 
   @override
   String get statisticsReviewHistory => 'Review history';
 
   @override
-  String get statisticsToday => 'Today';
+  String get statisticsToday => 'Vandag';
 
   @override
   String get statisticsYesterday => 'Yesterday';
@@ -3336,22 +3336,22 @@ class AppLocalizationsAf extends AppLocalizations {
   String get statisticsPeriodAllTime => 'All time';
 
   @override
-  String get statisticsTypeLearning => 'Learning';
+  String get statisticsTypeLearning => 'Leer';
 
   @override
   String get statisticsTypeRelearning => 'Relearning';
 
   @override
-  String get statisticsTypeYoung => 'Young';
+  String get statisticsTypeYoung => 'Jonk';
 
   @override
-  String get statisticsTypeMature => 'Mature';
+  String get statisticsTypeMature => 'Volwasse';
 
   @override
   String get statisticsTypeFiltered => 'Filtered';
 
   @override
-  String get statisticsHoursTotal => 'Total';
+  String get statisticsHoursTotal => 'Totaal';
 
   @override
   String get statisticsHoursCorrect => 'Correct';
@@ -3443,7 +3443,7 @@ class AppLocalizationsAf extends AppLocalizations {
   String get statisticsPrintSummary => 'Summary';
 
   @override
-  String get statisticsPrintAverage => 'Average';
+  String get statisticsPrintAverage => 'Gemiddeld';
 
   @override
   String get statisticsPrintSumByCard => 'Sum by card';
@@ -3480,10 +3480,10 @@ class AppLocalizationsAf extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'Ja';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'Nee';
 
   @override
   String get emptyCardsTitle => 'Empty cards';

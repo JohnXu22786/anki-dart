@@ -27,6 +27,7 @@ import 'package:anki_backend_protocol/anki/stats.pb.dart'
         GraphsResponse_ReviewCountsAndTimes_Reviews,
         GraphsResponse_FutureDue;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -216,6 +217,64 @@ void main() {
       tester.getSemantics(find.byTooltip('Refresh decks')).label,
       'Refresh decks',
     );
+  });
+
+  testWidgets(
+    'Statistics PDF actions stay named at large text on narrow and wide screens',
+    (tester) async {
+      tester.view.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final size in [const Size(320, 780), const Size(1200, 900)]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        final host = _FakeStatisticsPrintHost();
+        await tester.pumpWidget(
+          _app(
+            () async => const [],
+            loadReport: (_, _) async => GraphsResponse(),
+            loadGraphPreferences: () async => GraphPreferences(),
+            saveGraphPreferences: (_) async {},
+            printHost: host,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final export = find.byTooltip('Export statistics PDF');
+        final print = find.byTooltip('Print statistics as PDF');
+        expect(export, findsOneWidget);
+        expect(print, findsOneWidget);
+        expect(tester.getSemantics(export).label, 'Export statistics PDF');
+        expect(tester.getSemantics(print).label, 'Print statistics as PDF');
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    },
+  );
+
+  testWidgets('Statistics PDF export is reachable with keyboard traversal', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final delivery = _FakeStatisticsExportDelivery();
+    await tester.pumpWidget(
+      _app(
+        () async => const [],
+        loadReport: (_, _) async => GraphsResponse(),
+        exportDelivery: delivery,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.byType(TextExportReadyDialog), findsOneWidget);
   });
 
   testWidgets('loads and displays Core graph and review data', (tester) async {
@@ -574,6 +633,7 @@ Widget _app(
   Future<List<DeckPickerDeck>> Function() loadDecks, {
   Future<GraphsResponse> Function(String search, int days)? loadReport,
   Future<GraphPreferences> Function()? loadGraphPreferences,
+  Future<void> Function(GraphPreferences preferences)? saveGraphPreferences,
   StatisticsPrintHost? printHost,
   TextExportDelivery exportDelivery = const PlatformTextExportDelivery(),
   ValueChanged<String>? onSearch,
@@ -588,6 +648,7 @@ Widget _app(
     loadDecks: loadDecks,
     loadReport: loadReport,
     loadGraphPreferences: loadGraphPreferences,
+    saveGraphPreferences: saveGraphPreferences,
     printHost: printHost,
     exportDelivery: exportDelivery,
     onSearch: onSearch,

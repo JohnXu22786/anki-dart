@@ -3471,7 +3471,7 @@ class AppLocalizationsMy extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'ဟုတ်ကဲ့';
 
   @override
   String get statisticsPrintNo => 'No';

@@ -250,26 +250,38 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
         title: Text(strings.statistics),
         actions: [
           if (_report != null)
-            IconButton(
-              tooltip: strings.statisticsExportPdf,
-              onPressed: _exporting ? null : () => _exportReport(strings),
-              icon: _exporting
-                  ? const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.file_download_outlined),
+            MergeSemantics(
+              child: Semantics(
+                label: strings.statisticsExportPdf,
+                button: true,
+                child: IconButton(
+                  tooltip: strings.statisticsExportPdf,
+                  onPressed: _exporting ? null : () => _exportReport(strings),
+                  icon: _exporting
+                      ? const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.file_download_outlined),
+                ),
+              ),
             ),
           if (widget.printHost?.isSupported == true)
-            IconButton(
-              tooltip: strings.statisticsSavePdf,
-              onPressed: _printing ? null : () => _printReport(strings),
-              icon: _printing
-                  ? const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.picture_as_pdf_outlined),
+            MergeSemantics(
+              child: Semantics(
+                label: strings.statisticsSavePdf,
+                button: true,
+                child: IconButton(
+                  tooltip: strings.statisticsSavePdf,
+                  onPressed: _printing ? null : () => _printReport(strings),
+                  icon: _printing
+                      ? const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.picture_as_pdf_outlined),
+                ),
+              ),
             ),
           MergeSemantics(
             child: Semantics(
@@ -312,6 +324,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
               children: [
                 DropdownButtonFormField<GraphPreferences_Weekday>(
                   initialValue: preferences.calendarFirstDayOfWeek,
+                  isExpanded: true,
                   decoration: InputDecoration(
                     labelText: strings.statisticsCalendarFirstDay,
                   ),
@@ -367,6 +380,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
           if (decks == null) return const SizedBox.shrink();
           return DropdownButtonFormField<String>(
             initialValue: _selectedDeck ?? '',
+            isExpanded: true,
             decoration: InputDecoration(
               labelText: strings.statisticsDeckFilter,
             ),
@@ -404,6 +418,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
       ),
       DropdownButtonFormField<int>(
         initialValue: _days,
+        isExpanded: true,
         decoration: InputDecoration(labelText: strings.statisticsRangeFilter),
         items: [
           for (final days in const [7, 31, 365])

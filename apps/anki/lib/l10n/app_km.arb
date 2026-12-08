@@ -239,5 +239,22 @@
   "preferencesGeneral": "ទូទៅ",
   "preferencesPositionBottom": "ក្រោម",
   "preferencesPositionHidden": "គ្មាន",
-  "preferencesPositionTop": "លើ"
+  "preferencesPositionTop": "លើ",
+  "statisticsEaseGraph": "ប៊ូតុងចម្លើយ",
+  "statisticsPrintYes": "បាទ/ចាស",
+  "statisticsPrintNo": "ទេ",
+  "statisticsDifficultyGraph": "ភាពលំបាក",
+  "statisticsRetrievabilityGraph": "លទ្ធភាពទទួលបានមកវិញ",
+  "statisticsStabilityGraph": "ស្ថិរភាព",
+  "cardInfoFirstReview": "ការរំឭកលើកដំបូង",
+  "cardInfoLatestReview": "ការរំឭកលើកចុងក្រោយ",
+  "cardInfoDueDate": "ដល់កំណត់",
+  "cardInfoStatsInterval": "ចន្លោះពេល",
+  "cardInfoEase": "ភាពងាយស្រួល",
+  "cardInfoStatsReviews": "ការរំឭក",
+  "cardInfoStatsLapses": "កំហុស",
+  "cardInfoTotalTime": "រយៈពេលសរុប",
+  "cardInfoStatsType": "ប្រភេទកាត",
+  "cardInfoNotetype": "ប្រភេទកំណត់ត្រា",
+  "cardInfoAdded": "បានបន្ថែម"
 }

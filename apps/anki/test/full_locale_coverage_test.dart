@@ -1252,12 +1252,44 @@ void main() {
   });
 
   test('all shipped app keys are either source-mapped or explicitly owned', () {
-    expect(manifest['appKeyCount'], 872);
+    expect(manifest['appKeyCount'], 1001);
     expect(manifest['unresolvedKeyCount'], 0);
     expect(manifest['completionGate'], 'complete');
+    final coreMappings =
+        manifest['coreMessageMappings'] as Map<String, dynamic>;
+    for (final entry in const {
+      'cardInfoAdded': 'card-stats-added',
+      'cardInfoFirstReview': 'card-stats-first-review',
+      'mediaCheck': 'media-check-window-title',
+      'emptyCardsTitle': 'empty-cards-window-title',
+      'statisticsSavePdf': 'statistics-save-pdf',
+    }.entries) {
+      expect(
+        coreMappings[entry.key]['message'],
+        entry.value,
+        reason: entry.key,
+      );
+      expect(
+        coreMappings[entry.key]['manualReason'],
+        isNotEmpty,
+        reason: entry.key,
+      );
+    }
+    final flutterOwned =
+        manifest['knownFlutterOwnedKeys'] as Map<String, dynamic>;
+    for (final key in const [
+      'statisticsExportPdf',
+      'statisticsPdfExportFailed',
+    ]) {
+      expect(
+        flutterOwned[key]['reason'],
+        contains('Flutter-only PDF export action/error'),
+        reason: key,
+      );
+    }
     expect(manifest['ownershipCounts'], {
-      'mapped': 562,
-      'appOwned': 308,
+      'mapped': 613,
+      'appOwned': 386,
       'unused': 2,
       'missing': 0,
     });

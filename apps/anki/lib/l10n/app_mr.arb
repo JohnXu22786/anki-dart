@@ -171,5 +171,16 @@
   "preferencesPositionHidden": "काहीही नाही",
   "preferencesCornerGestures": "9-बिंदू स्पर्श",
   "preferencesCornerGesturesSummary": "स्क्रीन कोपर्यात स्पर्श जेश्चरला अनुमती द्या",
-  "preferencesPositionTop": "शीर्ष"
+  "preferencesPositionTop": "शीर्ष",
+  "mediaCheckLoading": "मीडिया तपासत आहे…",
+  "statisticsEaseGraph": "उत्तर बटणे",
+  "statisticsPrintYes": "होय",
+  "statisticsPrintNo": "नाही",
+  "cardInfoAverageTime": "मध्यामान उत्तर वेळ",
+  "statisticsPrintAverage": "सरासरी",
+  "cardInfoFirstReview": "पहिले पुनरावलोकन",
+  "cardInfoTotalTime": "अकूण वेळ",
+  "statisticsTypeLearning": "शिक्षण",
+  "statisticsHoursTotal": "एकूण",
+  "cardInfoAdded": "जोडले"
 }

@@ -3473,7 +3473,7 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'አዎ';
 
   @override
   String get statisticsPrintNo => 'No';

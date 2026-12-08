@@ -3121,40 +3121,40 @@ class AppLocalizationsKy extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'Кошулду';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'Биринчи кайталоо';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => 'Акыркы кайталоо';
 
   @override
   String get cardInfoDueDate => 'Due date';
 
   @override
-  String get cardInfoStatsInterval => 'Statistics interval';
+  String get cardInfoStatsInterval => 'Аралык';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'Оңойлук';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'Кайталоолор';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'Унутуп калуулар';
 
   @override
   String get cardInfoAverageTime => 'Average answer time';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'Жалпы убакыт';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => 'Картанын түрү';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => 'Эскертме түрү';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
@@ -3291,10 +3291,10 @@ class AppLocalizationsKy extends AppLocalizations {
   String get statisticsEaseGraph => 'Answer buttons';
 
   @override
-  String get statisticsDifficultyGraph => 'Difficulty';
+  String get statisticsDifficultyGraph => 'Кыйынчылык';
 
   @override
-  String get statisticsRetrievabilityGraph => 'Retrievability';
+  String get statisticsRetrievabilityGraph => 'Эске тутуу жөндөмү';
 
   @override
   String get statisticsFutureDueGraph => 'Future due';
@@ -3309,7 +3309,7 @@ class AppLocalizationsKy extends AppLocalizations {
   String get statisticsReviewTimeGraph => 'Review time by day';
 
   @override
-  String get statisticsStabilityGraph => 'Stability';
+  String get statisticsStabilityGraph => 'Туруктуулук';
 
   @override
   String get statisticsTrueRetentionGraph => 'True retention';
@@ -3504,33 +3504,33 @@ class AppLocalizationsKy extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'Ооба';
 
   @override
   String get statisticsPrintNo => 'No';
 
   @override
-  String get emptyCardsTitle => 'Empty cards';
+  String get emptyCardsTitle => 'Бош карталар';
 
   @override
   String get emptyCardsFindingReport => 'Looking for empty cards…';
 
   @override
-  String get emptyCardsNotFound => 'No empty cards were found.';
+  String get emptyCardsNotFound => 'Бош карталар жок.';
 
   @override
   String get emptyCardsPreserveNotes =>
       'Keep one card for notes with no valid cards';
 
   @override
-  String get emptyCardsDelete => 'Delete empty cards';
+  String get emptyCardsDelete => 'Бош карталарды өчүрүү';
 
   @override
   String get emptyCardsDeleteConfirmation =>
       'This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.';
 
   @override
-  String get emptyCardsDeleting => 'Deleting empty cards…';
+  String get emptyCardsDeleting => 'Өчүрүлүүдө...';
 
   @override
   String get emptyCardsLoadFailed => 'Could not load empty cards.';

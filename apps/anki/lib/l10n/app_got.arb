@@ -138,5 +138,9 @@
   "preferencesCenterVertically": "𐌻𐌰𐌲𐌾𐌰𐌽 𐌹𐌽 𐌼𐌹𐌳𐌿𐌼𐌰𐌹",
   "preferencesPositionBottom": "𐌸𐌰𐍄𐌰 𐌷𐌽𐌰𐌹𐍅𐌹𐍃𐍄𐍉",
   "preferencesPositionHidden": "𐌽𐌹",
-  "preferencesCornerGesturesSummary": "𐍄𐌴𐌺𐌰𐍄𐌰𐌹𐌺𐌽𐌹𐌽𐍃 𐌹𐌽 𐍅𐌰𐌹𐌷𐍃𐍄𐌰𐌼 𐍃𐌺𐌰𐌹𐍂𐌼𐌹𐍃 𐌰𐌽𐌳𐌻𐌴𐍄𐌰𐌽"
+  "preferencesCornerGesturesSummary": "𐍄𐌴𐌺𐌰𐍄𐌰𐌹𐌺𐌽𐌹𐌽𐍃 𐌹𐌽 𐍅𐌰𐌹𐌷𐍃𐍄𐌰𐌼 𐍃𐌺𐌰𐌹𐍂𐌼𐌹𐍃 𐌰𐌽𐌳𐌻𐌴𐍄𐌰𐌽",
+  "mediaCheckLoading": "𐌿𐍃𐍃𐍉𐌺𐌾𐌰𐌽𐌳𐌰 𐌼𐌰𐌹𐌳𐌾𐌰…",
+  "statisticsEaseGraph": "𐌷𐌰𐌿𐌱𐌹𐌳𐌹𐌻𐍉𐌽𐍃 𐌰𐌽𐌳𐌰𐌷𐌰𐍆𐍄𐌴",
+  "statisticsPrintYes": "𐌾𐌰𐌹",
+  "statisticsPrintNo": "𐌽𐌴"
 }

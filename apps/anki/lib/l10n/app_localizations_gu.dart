@@ -3169,7 +3169,7 @@ class AppLocalizationsGu extends AppLocalizations {
   String get mediaCheck => 'Media Check';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => 'મીડિયા તપાસી રહ્યું છે…';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';
@@ -3255,7 +3255,7 @@ class AppLocalizationsGu extends AppLocalizations {
   String get statisticsIntervalsGraph => 'Intervals';
 
   @override
-  String get statisticsEaseGraph => 'Answer buttons';
+  String get statisticsEaseGraph => 'જવાબ બટનો';
 
   @override
   String get statisticsDifficultyGraph => 'Difficulty';
@@ -3471,10 +3471,10 @@ class AppLocalizationsGu extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'નહી';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'ના';
 
   @override
   String get emptyCardsTitle => 'Empty cards';

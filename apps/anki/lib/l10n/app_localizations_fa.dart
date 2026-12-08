@@ -3101,40 +3101,40 @@ class AppLocalizationsFa extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'اضافه‌شده';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'نخستین مرور';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => 'آخرین مرور';
 
   @override
-  String get cardInfoDueDate => 'Due date';
+  String get cardInfoDueDate => 'مرور';
 
   @override
-  String get cardInfoStatsInterval => 'Statistics interval';
+  String get cardInfoStatsInterval => 'بازه زمانی';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'میزان آسانی';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'مرورها';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'دورهای سپری‌شده';
 
   @override
-  String get cardInfoAverageTime => 'Average answer time';
+  String get cardInfoAverageTime => 'میانگین زمان پاسخگویی';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'مجموع زمان';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => 'نوع کارت';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => 'نوع یادداشت';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
@@ -3179,10 +3179,10 @@ class AppLocalizationsFa extends AppLocalizations {
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
 
   @override
-  String get mediaCheck => 'Media Check';
+  String get mediaCheck => 'بررسی رسانه';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => 'در حال بررسی رسانه…';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';
@@ -3204,19 +3204,19 @@ class AppLocalizationsFa extends AppLocalizations {
   String get mediaCheckNoUnused => 'No unused media files.';
 
   @override
-  String get mediaCheckDeleteUnused => 'Move unused files to trash';
+  String get mediaCheckDeleteUnused => 'حذف استفاده نشده';
 
   @override
-  String get mediaCheckConfirmTrash => 'Move all unused media files to trash?';
+  String get mediaCheckConfirmTrash => 'حذف فایل‌های رسانه استفاده نشده؟';
 
   @override
   String get mediaCheckTrashAvailable => 'Deleted media is in the trash.';
 
   @override
-  String get mediaCheckRestoreTrash => 'Restore media trash';
+  String get mediaCheckRestoreTrash => 'بازگردانی حذف شده‌ها';
 
   @override
-  String get mediaCheckEmptyTrash => 'Empty media trash';
+  String get mediaCheckEmptyTrash => 'خالی کردن سطح زباله';
 
   @override
   String get mediaCheckConfirmEmptyTrash =>
@@ -3226,10 +3226,10 @@ class AppLocalizationsFa extends AppLocalizations {
   String get mediaCheckActionFailed => 'Media action failed.';
 
   @override
-  String get mediaCheckTagMissing => 'Tag notes with missing media';
+  String get mediaCheckTagMissing => 'تگ گم شده';
 
   @override
-  String get mediaCheckMissingTag => 'رسانه-از-دست-رفته';
+  String get mediaCheckMissingTag => 'رسانه از دست رفته';
 
   @override
   String mediaCheckTagged(int count) {
@@ -3237,13 +3237,13 @@ class AppLocalizationsFa extends AppLocalizations {
   }
 
   @override
-  String get mediaCheckRetry => 'Check again';
+  String get mediaCheckRetry => 'بررسی و رسانه';
 
   @override
   String get statisticsReviewHistory => 'Review history';
 
   @override
-  String get statisticsToday => 'Today';
+  String get statisticsToday => 'امروز';
 
   @override
   String get statisticsYesterday => 'Yesterday';
@@ -3268,13 +3268,13 @@ class AppLocalizationsFa extends AppLocalizations {
   String get statisticsIntervalsGraph => 'Intervals';
 
   @override
-  String get statisticsEaseGraph => 'Answer buttons';
+  String get statisticsEaseGraph => 'دکمه های پاسخ';
 
   @override
-  String get statisticsDifficultyGraph => 'Difficulty';
+  String get statisticsDifficultyGraph => 'سختی';
 
   @override
-  String get statisticsRetrievabilityGraph => 'Retrievability';
+  String get statisticsRetrievabilityGraph => 'بازیابی‌پذیری';
 
   @override
   String get statisticsFutureDueGraph => 'Future due';
@@ -3289,7 +3289,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get statisticsReviewTimeGraph => 'Review time by day';
 
   @override
-  String get statisticsStabilityGraph => 'Stability';
+  String get statisticsStabilityGraph => 'پایداری';
 
   @override
   String get statisticsTrueRetentionGraph => 'True retention';
@@ -3316,7 +3316,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get statisticsGraphDailyLoad => 'Daily load';
 
   @override
-  String get statisticsGraphBacklog => 'Backlog';
+  String get statisticsGraphBacklog => 'بک‌لاگ';
 
   @override
   String get statisticsPeriodToday => 'Today';
@@ -3340,22 +3340,22 @@ class AppLocalizationsFa extends AppLocalizations {
   String get statisticsPeriodAllTime => 'All time';
 
   @override
-  String get statisticsTypeLearning => 'Learning';
+  String get statisticsTypeLearning => 'در حال یادگیری';
 
   @override
-  String get statisticsTypeRelearning => 'Relearning';
+  String get statisticsTypeRelearning => 'بازآموزی';
 
   @override
-  String get statisticsTypeYoung => 'Young';
+  String get statisticsTypeYoung => 'موقت';
 
   @override
-  String get statisticsTypeMature => 'Mature';
+  String get statisticsTypeMature => 'دائم';
 
   @override
-  String get statisticsTypeFiltered => 'Filtered';
+  String get statisticsTypeFiltered => 'فیلتر شده';
 
   @override
-  String get statisticsHoursTotal => 'Total';
+  String get statisticsHoursTotal => 'کل';
 
   @override
   String get statisticsHoursCorrect => 'Correct';
@@ -3406,7 +3406,7 @@ class AppLocalizationsFa extends AppLocalizations {
       'Could not save graph preferences.';
 
   @override
-  String get statisticsSavePdf => 'Print statistics as PDF';
+  String get statisticsSavePdf => 'ذخیره PDF';
 
   @override
   String get statisticsPrintFailed =>
@@ -3447,7 +3447,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get statisticsPrintSummary => 'Summary';
 
   @override
-  String get statisticsPrintAverage => 'Average';
+  String get statisticsPrintAverage => 'میانگین';
 
   @override
   String get statisticsPrintSumByCard => 'Sum by card';
@@ -3484,33 +3484,33 @@ class AppLocalizationsFa extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'بله';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'خیر';
 
   @override
-  String get emptyCardsTitle => 'Empty cards';
+  String get emptyCardsTitle => 'کارت‌های خالی';
 
   @override
   String get emptyCardsFindingReport => 'Looking for empty cards…';
 
   @override
-  String get emptyCardsNotFound => 'No empty cards were found.';
+  String get emptyCardsNotFound => 'کارت خالی پیدا نشد.';
 
   @override
   String get emptyCardsPreserveNotes =>
       'Keep one card for notes with no valid cards';
 
   @override
-  String get emptyCardsDelete => 'Delete empty cards';
+  String get emptyCardsDelete => 'حذف کارت‌های خالی';
 
   @override
   String get emptyCardsDeleteConfirmation =>
       'This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.';
 
   @override
-  String get emptyCardsDeleting => 'Deleting empty cards…';
+  String get emptyCardsDeleting => 'در حال حذف...';
 
   @override
   String get emptyCardsLoadFailed => 'Could not load empty cards.';

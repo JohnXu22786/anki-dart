@@ -3118,40 +3118,40 @@ class AppLocalizationsLv extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'Pievienots';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'Pirmā pārskatīšana';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => 'Pēdējā pārskatīšana';
 
   @override
   String get cardInfoDueDate => 'Due date';
 
   @override
-  String get cardInfoStatsInterval => 'Statistics interval';
+  String get cardInfoStatsInterval => 'Starplaiks';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'Vienkāršība';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'Pārskati';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'Misēkļi';
 
   @override
   String get cardInfoAverageTime => 'Average answer time';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'Kopējais laiks';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => 'Kartītes veids';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => 'Piezīmes veids';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
@@ -3196,10 +3196,10 @@ class AppLocalizationsLv extends AppLocalizations {
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
 
   @override
-  String get mediaCheck => 'Media Check';
+  String get mediaCheck => 'Pārbaudīt informācijas nesējus';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => 'Pārbauda informācijas nesējus…';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';
@@ -3221,19 +3221,20 @@ class AppLocalizationsLv extends AppLocalizations {
   String get mediaCheckNoUnused => 'No unused media files.';
 
   @override
-  String get mediaCheckDeleteUnused => 'Move unused files to trash';
+  String get mediaCheckDeleteUnused => 'Izdzēst neizmantotos';
 
   @override
-  String get mediaCheckConfirmTrash => 'Move all unused media files to trash?';
+  String get mediaCheckConfirmTrash =>
+      'Izdzēst neizmantotos informācijas nesējus?';
 
   @override
   String get mediaCheckTrashAvailable => 'Deleted media is in the trash.';
 
   @override
-  String get mediaCheckRestoreTrash => 'Restore media trash';
+  String get mediaCheckRestoreTrash => 'Atjaunot izdzēstās';
 
   @override
-  String get mediaCheckEmptyTrash => 'Empty media trash';
+  String get mediaCheckEmptyTrash => 'Iztukšot atkritni';
 
   @override
   String get mediaCheckConfirmEmptyTrash =>
@@ -3243,7 +3244,7 @@ class AppLocalizationsLv extends AppLocalizations {
   String get mediaCheckActionFailed => 'Media action failed.';
 
   @override
-  String get mediaCheckTagMissing => 'Tag notes with missing media';
+  String get mediaCheckTagMissing => 'Trūkst birkas';
 
   @override
   String get mediaCheckMissingTag => 'trūkst-informācijas-nesēji';
@@ -3254,13 +3255,13 @@ class AppLocalizationsLv extends AppLocalizations {
   }
 
   @override
-  String get mediaCheckRetry => 'Check again';
+  String get mediaCheckRetry => 'Pārbaudīt informācijas nesējus';
 
   @override
   String get statisticsReviewHistory => 'Review history';
 
   @override
-  String get statisticsToday => 'Today';
+  String get statisticsToday => 'Šodien';
 
   @override
   String get statisticsYesterday => 'Yesterday';
@@ -3285,13 +3286,13 @@ class AppLocalizationsLv extends AppLocalizations {
   String get statisticsIntervalsGraph => 'Intervals';
 
   @override
-  String get statisticsEaseGraph => 'Answer buttons';
+  String get statisticsEaseGraph => 'Atbilžu pogas';
 
   @override
-  String get statisticsDifficultyGraph => 'Difficulty';
+  String get statisticsDifficultyGraph => 'Grūtība';
 
   @override
-  String get statisticsRetrievabilityGraph => 'Retrievability';
+  String get statisticsRetrievabilityGraph => 'Atgūstamība';
 
   @override
   String get statisticsFutureDueGraph => 'Future due';
@@ -3306,7 +3307,7 @@ class AppLocalizationsLv extends AppLocalizations {
   String get statisticsReviewTimeGraph => 'Review time by day';
 
   @override
-  String get statisticsStabilityGraph => 'Stability';
+  String get statisticsStabilityGraph => 'Noturība';
 
   @override
   String get statisticsTrueRetentionGraph => 'True retention';
@@ -3381,7 +3382,7 @@ class AppLocalizationsLv extends AppLocalizations {
   String get statisticsRetentionPassed => 'Passed';
 
   @override
-  String get statisticsRetentionFailed => 'Failed';
+  String get statisticsRetentionFailed => 'Atteice';
 
   @override
   String statisticsReportDaysLabel(int days) {
@@ -3464,7 +3465,7 @@ class AppLocalizationsLv extends AppLocalizations {
   String get statisticsPrintSummary => 'Summary';
 
   @override
-  String get statisticsPrintAverage => 'Average';
+  String get statisticsPrintAverage => 'Vidējais';
 
   @override
   String get statisticsPrintSumByCard => 'Sum by card';
@@ -3501,10 +3502,10 @@ class AppLocalizationsLv extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'Jā';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'Nē';
 
   @override
   String get emptyCardsTitle => 'Empty cards';
@@ -3520,7 +3521,7 @@ class AppLocalizationsLv extends AppLocalizations {
       'Keep one card for notes with no valid cards';
 
   @override
-  String get emptyCardsDelete => 'Delete empty cards';
+  String get emptyCardsDelete => 'Izdzēst tukšās kartītes';
 
   @override
   String get emptyCardsDeleteConfirmation =>

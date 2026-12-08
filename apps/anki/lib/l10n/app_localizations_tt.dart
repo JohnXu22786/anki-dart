@@ -3470,10 +3470,10 @@ class AppLocalizationsTt extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'Әйе';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'Юк';
 
   @override
   String get emptyCardsTitle => 'Empty cards';

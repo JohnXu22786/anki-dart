@@ -3103,40 +3103,40 @@ class AppLocalizationsFil extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'Nadagdag';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'Unang Review';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => 'Huling Review';
 
   @override
   String get cardInfoDueDate => 'Due date';
 
   @override
-  String get cardInfoStatsInterval => 'Statistics interval';
+  String get cardInfoStatsInterval => 'Pagitan';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'Kadalian';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'Mga Review';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'Mga Lapse';
 
   @override
   String get cardInfoAverageTime => 'Average answer time';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'Total na Oras';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => 'Card Type';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => 'Note Type';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
@@ -3181,10 +3181,10 @@ class AppLocalizationsFil extends AppLocalizations {
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
 
   @override
-  String get mediaCheck => 'Media Check';
+  String get mediaCheck => 'I-check ang media';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => 'Sinusuri ang media…';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';
@@ -3206,19 +3206,19 @@ class AppLocalizationsFil extends AppLocalizations {
   String get mediaCheckNoUnused => 'No unused media files.';
 
   @override
-  String get mediaCheckDeleteUnused => 'Move unused files to trash';
+  String get mediaCheckDeleteUnused => 'I-delete ang hindi gamít';
 
   @override
-  String get mediaCheckConfirmTrash => 'Move all unused media files to trash?';
+  String get mediaCheckConfirmTrash => 'I-delete ang hindi gamít na media?';
 
   @override
   String get mediaCheckTrashAvailable => 'Deleted media is in the trash.';
 
   @override
-  String get mediaCheckRestoreTrash => 'Restore media trash';
+  String get mediaCheckRestoreTrash => 'I-restore ang deleted';
 
   @override
-  String get mediaCheckEmptyTrash => 'Empty media trash';
+  String get mediaCheckEmptyTrash => 'I-empty ang trash';
 
   @override
   String get mediaCheckConfirmEmptyTrash =>
@@ -3228,7 +3228,7 @@ class AppLocalizationsFil extends AppLocalizations {
   String get mediaCheckActionFailed => 'Media action failed.';
 
   @override
-  String get mediaCheckTagMissing => 'Tag notes with missing media';
+  String get mediaCheckTagMissing => 'I-tag ang nawawala';
 
   @override
   String get mediaCheckMissingTag => 'nawawalang-media';
@@ -3239,7 +3239,7 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
-  String get mediaCheckRetry => 'Check again';
+  String get mediaCheckRetry => 'I-check ang media';
 
   @override
   String get statisticsReviewHistory => 'Review history';
@@ -3270,7 +3270,7 @@ class AppLocalizationsFil extends AppLocalizations {
   String get statisticsIntervalsGraph => 'Intervals';
 
   @override
-  String get statisticsEaseGraph => 'Answer buttons';
+  String get statisticsEaseGraph => 'Pindutan Pangsagot';
 
   @override
   String get statisticsDifficultyGraph => 'Difficulty';
@@ -3486,33 +3486,33 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'Oo';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'Hindi';
 
   @override
-  String get emptyCardsTitle => 'Empty cards';
+  String get emptyCardsTitle => 'Mga Card na walang laman';
 
   @override
   String get emptyCardsFindingReport => 'Looking for empty cards…';
 
   @override
-  String get emptyCardsNotFound => 'No empty cards were found.';
+  String get emptyCardsNotFound => 'Walang mga card na walang laman.';
 
   @override
   String get emptyCardsPreserveNotes =>
       'Keep one card for notes with no valid cards';
 
   @override
-  String get emptyCardsDelete => 'Delete empty cards';
+  String get emptyCardsDelete => 'I-delete ang mga Card na walang laman';
 
   @override
   String get emptyCardsDeleteConfirmation =>
       'This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.';
 
   @override
-  String get emptyCardsDeleting => 'Deleting empty cards…';
+  String get emptyCardsDeleting => 'Dini-delete...';
 
   @override
   String get emptyCardsLoadFailed => 'Could not load empty cards.';

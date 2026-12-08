@@ -192,5 +192,22 @@
   "preferencesPositionHidden": "Ingen",
   "preferencesCornerGestures": "9-punkts berøring",
   "preferencesCornerGesturesSummary": "Tillat berøringsbevegelser i skjermens hjørner",
-  "preferencesPositionTop": "Oppe"
+  "preferencesPositionTop": "Oppe",
+  "statisticsPrintYes": "Ja",
+  "statisticsPrintNo": "Nei",
+  "statisticsDifficultyGraph": "Vanskegrad",
+  "statisticsRetrievabilityGraph": "Minnestilgjenge",
+  "statisticsStabilityGraph": "Støleik",
+  "cardInfoFirstReview": "Fyrste gjennomgang",
+  "cardInfoLatestReview": "Siste gjennomgang",
+  "cardInfoDueDate": "Forfell",
+  "cardInfoStatsInterval": "Intervall",
+  "cardInfoEase": "Einfelde",
+  "cardInfoStatsReviews": "Gjennomgangar",
+  "cardInfoStatsLapses": "Forfall",
+  "cardInfoTotalTime": "Total tid",
+  "cardInfoStatsType": "Korttype",
+  "cardInfoNotetype": "Notattype",
+  "statisticsToday": "I dag",
+  "cardInfoAdded": "Lagt til"
 }

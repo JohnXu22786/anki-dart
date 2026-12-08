@@ -35,7 +35,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get collectionOpenFailed => 'Collection could not be opened';
 
   @override
-  String get collectionDefaultDeck => 'Default';
+  String get collectionDefaultDeck => '系统默认';
 
   @override
   String get collectionBasic => 'Basic';
@@ -44,38 +44,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String get collectionBasicTyping => 'Basic (type answer)';
 
   @override
-  String get collectionBasicReversed => 'Basic (and reversed card)';
+  String get collectionBasicReversed => '问答题（附翻转卡片）';
 
   @override
-  String get collectionBasicOptionalReversed =>
-      'Basic (optional reversed card)';
+  String get collectionBasicOptionalReversed => '问答题（可选附翻转卡片）';
 
   @override
-  String get collectionCloze => 'Cloze';
+  String get collectionCloze => '填空题';
 
   @override
-  String get collectionFront => 'Front';
+  String get collectionFront => '正面';
 
   @override
   String get collectionBack => 'Back';
 
   @override
-  String get collectionAddReverse => 'Add Reverse';
+  String get collectionAddReverse => '增加翻转的卡片';
 
   @override
   String get collectionText => 'Text';
 
   @override
-  String get collectionBackExtra => 'Back Extra';
+  String get collectionBackExtra => '背面额外';
 
   @override
-  String get collectionComments => 'Comments';
+  String get collectionComments => '注释';
 
   @override
-  String get collectionCardOne => 'Card 1';
+  String get collectionCardOne => '卡片 1';
 
   @override
-  String get collectionCardTwo => 'Card 2';
+  String get collectionCardTwo => '卡片 2';
 
   @override
   String get collectionImageOcclusion => 'Image Occlusion';
@@ -84,13 +83,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get collectionOcclusions => 'Occlusions';
 
   @override
-  String get collectionImage => 'Image';
+  String get collectionImage => '图片';
 
   @override
-  String get collectionHeader => 'Header';
+  String get collectionHeader => '标题';
 
   @override
-  String get collectionToggleMasks => 'Toggle Masks';
+  String get collectionToggleMasks => '切换遮罩';
 
   @override
   String get collectionImageOcclusionError => 'Error loading Image Occlusion';
@@ -105,7 +104,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeTitle => 'Anki';
 
   @override
-  String get preferencesTitle => 'Preferences';
+  String get preferencesTitle => '设置';
 
   @override
   String get preferencesLoading => 'Loading preferences';
@@ -217,7 +216,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get profiles => 'Profiles';
+  String get profiles => '账户';
 
   @override
   String get switchProfileTitle => 'Switch profile';
@@ -237,7 +236,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get add => 'Add';
+  String get add => '添加';
 
   @override
   String get deckPickerAdd => 'Add';
@@ -249,7 +248,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cardTemplateEditorTitle => 'Card types';
 
   @override
-  String get cardTemplate => 'Template';
+  String get cardTemplate => '内容模板';
 
   @override
   String get cardTemplateFrontTab => 'Question';
@@ -258,29 +257,45 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cardTemplateBackTab => 'Answer';
 
   @override
-  String get cardTemplateStylingTab => 'Styling';
+  String get cardTemplateStylingTab => '样式';
 
   @override
-  String get cardTemplateQuestion => 'Question template';
+  String get cardTemplateMoveUp => 'Move up';
 
   @override
-  String get cardTemplateAnswer => 'Answer template';
+  String get cardTemplateMoveDown => 'Move down';
 
   @override
-  String get cardTemplateCss => 'Template CSS';
+  String get cardTemplateInsertField => 'Insert field';
 
   @override
-  String get cardTemplateSaved => 'Card templates saved.';
+  String get cardTemplateRestoreStock => 'Restore stock templates';
 
   @override
-  String get cardTemplateDiscardTitle => 'Discard unsaved changes?';
+  String get cardTemplateRestoreStockConfirm =>
+      'Restore the original stock templates?';
+
+  @override
+  String get cardTemplateQuestion => '正面内容模版';
+
+  @override
+  String get cardTemplateAnswer => '背面内容模版';
+
+  @override
+  String get cardTemplateCss => '样式';
+
+  @override
+  String get cardTemplateSaved => '更改已保存';
+
+  @override
+  String get cardTemplateDiscardTitle => '放弃更改？';
 
   @override
   String get cardTemplateDiscardBody =>
       'Your card template edits have not been saved.';
 
   @override
-  String get discardChanges => 'Discard changes';
+  String get discardChanges => '放弃';
 
   @override
   String get editCardTemplates => 'Edit cards';
@@ -369,10 +384,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get close => 'Close';
 
   @override
-  String get deckPickerTitle => 'Decks';
+  String get deckPickerTitle => '牌组';
 
   @override
-  String get openDecks => 'Open decks';
+  String get deckPickerSyncAccount => 'Sync account';
+
+  @override
+  String get openDecks => '牌组';
 
   @override
   String get searchDecks => 'Search decks';
@@ -381,7 +399,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get clearSearch => 'Clear search';
 
   @override
-  String get closeSearch => 'Close search';
+  String get closeSearch => '关闭';
 
   @override
   String get refreshDecks => 'Refresh decks';
@@ -560,25 +578,25 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get checkDatabase => 'Check Database';
+  String get checkDatabase => '检查数据库';
 
   @override
-  String get databaseCheckProgressTitle => 'Checking database';
+  String get databaseCheckProgressTitle => '检查数据库';
 
   @override
-  String get databaseCheckStageIntegrity => 'Checking database integrity';
+  String get databaseCheckStageIntegrity => '正在检查集合…';
 
   @override
   String get databaseCheckStageOptimize => 'Optimizing database';
 
   @override
-  String get databaseCheckStageCards => 'Checking cards';
+  String get databaseCheckStageCards => '正在检查卡片…';
 
   @override
-  String get databaseCheckStageNotes => 'Checking notes';
+  String get databaseCheckStageNotes => '正在检查笔记…';
 
   @override
-  String get databaseCheckStageHistory => 'Checking review history';
+  String get databaseCheckStageHistory => '正在检查历史…';
 
   @override
   String databaseCheckNotesProgress(Object current, Object total) {
@@ -586,10 +604,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get databaseCheckRebuilt => 'Database rebuilt';
+  String get databaseCheckRebuilt => '已优化重建数据库。';
 
   @override
-  String get databaseCheckCorrupt => 'The collection database is corrupt.';
+  String get databaseCheckCorrupt => '集合文件已损坏。请从自动备份中恢复。';
 
   @override
   String databaseCheckFailed(Object error) {
@@ -607,28 +625,33 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String databaseCheckCardPropertiesFixed(Object count) {
-    return 'Repaired $count card property value(s)';
+  String databaseCheckCardPropertiesFixed(int count) {
+    return '已修复 $count 条无效的卡片属性。';
   }
 
   @override
-  String databaseCheckLastReviewTimeFixed(Object count) {
-    return 'Restored last review time on $count card(s)';
+  String databaseCheckLastReviewTimeFixed(int count) {
+    return '已为 $count 张卡片添加最后复习时间。';
   }
 
   @override
-  String databaseCheckOrphanCardsRemoved(Object count) {
-    return 'Removed $count card(s) with missing notes';
+  String databaseCheckOrphanCardsRemoved(int count) {
+    return '已删除 $count 张缺失笔记的卡片。';
   }
 
   @override
-  String databaseCheckDecksRecovered(Object count) {
-    return 'Recovered $count missing deck(s)';
+  String databaseCheckDecksRecovered(int count) {
+    return '已修复 $count 个缺失的牌组。';
   }
 
   @override
   String databaseCheckNoteFieldCountsFixed(int count) {
-    return 'Repaired field counts on $count note(s)';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已修复 $count 条字段数量有误的笔记。',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -638,32 +661,42 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String databaseCheckFutureNoteModificationTimesFixed(int count) {
-    return 'Corrected future modification times on $count note(s)';
+    return 'Corrected future modification times for $count notes';
   }
 
   @override
-  String databaseCheckDuplicateCardsRemoved(Object count) {
-    return 'Removed $count duplicate card(s)';
+  String databaseCheckDuplicateCardsRemoved(int count) {
+    return '已删除 $count 张内容模板重复的卡片。';
   }
 
   @override
-  String databaseCheckCardsWithoutTemplateRemoved(Object count) {
-    return 'Removed $count card(s) without templates';
+  String databaseCheckCardsWithoutTemplateRemoved(int count) {
+    return '已删除 $count 张缺失内容模板的卡片。';
   }
 
   @override
-  String databaseCheckRevlogFixed(Object count) {
-    return 'Repaired $count review log row(s)';
+  String databaseCheckRevlogFixed(int count) {
+    return '已修复 $count 张属性无效的复习卡片。';
   }
 
   @override
-  String databaseCheckInvalidUtf8Fixed(Object count) {
-    return 'Replaced invalid UTF-8 in $count note(s)';
+  String databaseCheckInvalidUtf8Fixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已修复 $count 条有无效 UTF-8 字符的笔记。',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckInvalidIdsFixed(Object count) {
-    return 'Repaired $count invalid ID(s)';
+  String databaseCheckInvalidIdsFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已修复 $count 个时间戳为未来的对象。',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -674,18 +707,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loadingDecks => 'Loading decks…';
 
   @override
-  String get statistics => 'Statistics';
+  String get statistics => '统计数据';
 
   @override
-  String get statisticsDecks => 'Decks';
+  String get statisticsDecks => '牌组';
 
   @override
   String get decksUnavailable =>
       'Decks are unavailable until a collection service is connected.';
 
   @override
-  String get browserDatabaseCheckRequired =>
-      'Please use the Check Database action, then try again.';
+  String get browserDatabaseCheckRequired => '请使用「检查数据库」功能，然后重试。';
 
   @override
   String get deckLoadFailed => 'Decks could not be loaded';
@@ -718,7 +750,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get newCards => 'New';
 
   @override
-  String get learningCards => 'Learning';
+  String get learningCards => '学习中';
 
   @override
   String get reviewCards => 'Due';
@@ -732,7 +764,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get addSharedDeck => 'Add shared deck';
 
   @override
-  String get createDeck => 'Create deck';
+  String get createDeck => '创建牌组';
 
   @override
   String get createFilteredDeck => 'Create filtered deck';
@@ -744,7 +776,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deckName => 'Deck name';
 
   @override
-  String get newDeckName => 'New name';
+  String get newDeckName => '新名称：';
 
   @override
   String get deckNameExists => 'A deck with this name already exists';
@@ -756,75 +788,73 @@ class AppLocalizationsZh extends AppLocalizations {
   String get filteredDeckOptions => 'Filtered deck options';
 
   @override
-  String get filteredDeckOrderOldestReviewedFirst => 'Oldest reviewed first';
+  String get filteredDeckOrderOldestReviewedFirst => '最早查看的优先';
 
   @override
-  String get filteredDeckOrderRandom => 'Random';
+  String get filteredDeckOrderRandom => '乱序';
 
   @override
-  String get filteredDeckOrderIntervalsAscending => 'Intervals ascending';
+  String get filteredDeckOrderIntervalsAscending => '间隔由小到大';
 
   @override
-  String get filteredDeckOrderIntervalsDescending => 'Intervals descending';
+  String get filteredDeckOrderIntervalsDescending => '间隔由大到小';
 
   @override
-  String get filteredDeckOrderLapses => 'Lapses';
+  String get filteredDeckOrderLapses => '遗忘次数由大到小';
 
   @override
-  String get filteredDeckOrderAdded => 'Added';
+  String get filteredDeckOrderAdded => '按添加顺序';
 
   @override
   String get filteredDeckOrderDue => 'Due';
 
   @override
-  String get filteredDeckOrderReverseAdded => 'Reverse added';
+  String get filteredDeckOrderReverseAdded => '最后添加的优先';
 
   @override
-  String get filteredDeckOrderRetrievabilityAscending =>
-      'Retrievability ascending';
+  String get filteredDeckOrderRetrievabilityAscending => '按记忆可保留性升序';
 
   @override
-  String get filteredDeckOrderRetrievabilityDescending =>
-      'Retrievability descending';
+  String get filteredDeckOrderRetrievabilityDescending => '按记忆可保留降序';
 
   @override
-  String get filteredDeckOrderRelativeOverdueness => 'Relative overdueness';
+  String get filteredDeckOrderRelativeOverdueness => '按相对超期程度';
 
   @override
-  String get filter => 'Filter';
+  String get filter => '筛选';
 
   @override
-  String get search => 'Search';
+  String get search => '搜索';
 
   @override
-  String get limitTo => 'Limit to';
+  String get limitTo => '上限';
 
   @override
-  String get cardsSelectedBy => 'Cards selected by';
+  String get cardsSelectedBy => '张卡片，选择方式';
 
   @override
-  String get orderAdded => 'Order added';
+  String get orderAdded => '按添加顺序';
 
   @override
-  String get orderDue => 'Order due';
+  String get orderDue => '按到期顺序';
 
   @override
-  String get orderRandom => 'Random order';
+  String get orderRandom => '乱序';
 
   @override
-  String get enableSecondFilter => 'Enable second filter';
+  String get enableSecondFilter => '启用第 2 筛选器';
 
   @override
-  String get secondSearch => 'Second search';
+  String get secondSearch => '第 2 筛选器';
 
   @override
-  String get secondLimit => 'Second limit';
+  String get secondLimit => '上限';
 
   @override
   String get options => 'Options';
 
   @override
-  String get rescheduleCards => 'Reschedule cards based on answers';
+  String get rescheduleCards => '基于此牌组的回答情况，对卡片重新排程。';
 
   @override
   String get delayAgain => 'Delay for again (seconds)';
@@ -836,76 +866,75 @@ class AppLocalizationsZh extends AppLocalizations {
   String get delayGood => 'Delay for good (seconds)';
 
   @override
-  String get createEvenIfEmpty => 'Create this deck even if empty';
+  String get createEvenIfEmpty => '创建/更新此牌组，即使其为空。';
 
   @override
-  String get build => 'Build';
+  String get build => '创建筛选牌组';
 
   @override
   String get filteredDeckBuildFailed => 'Filtered deck could not be built';
 
   @override
-  String get addCard => 'Add card';
+  String get addCard => '添加笔记';
 
   @override
   String get browseCards => 'Browse cards';
 
   @override
-  String get rebuildFilteredDeck => 'Rebuild filtered deck';
+  String get rebuildFilteredDeck => '重建';
 
   @override
   String get emptyFilteredDeck => 'Empty filtered deck';
 
   @override
-  String get renameDeck => 'Rename deck';
+  String get renameDeck => '重命名牌组';
 
   @override
   String get createSubdeck => 'Create subdeck';
 
   @override
-  String get deckOptions => 'Deck options';
+  String get deckOptions => '牌组选项';
 
   @override
-  String get deckOptionsNewLimit => 'New cards per day';
+  String get deckOptionsNewLimit => '每日新卡片的上限（张/天）';
 
   @override
-  String get deckOptionsReviewLimit => 'Review cards per day';
+  String get deckOptionsReviewLimit => '每日复习的上限（次/天）';
 
   @override
   String get deckOptionsDeckLimitOverrides => 'This deck\'s limit overrides';
 
   @override
-  String get deckOptionsNewDeckLimit => 'New cards for this deck';
+  String get deckOptionsNewDeckLimit => '每日新卡片的上限（张/天）';
 
   @override
-  String get deckOptionsReviewDeckLimit => 'Review cards for this deck';
+  String get deckOptionsReviewDeckLimit => '每日复习的上限（次/天）';
 
   @override
-  String get deckOptionsNewTodayLimit => 'New cards today';
+  String get deckOptionsNewTodayLimit => '每日新卡片的上限（张/天）';
 
   @override
-  String get deckOptionsReviewTodayLimit => 'Review cards today';
+  String get deckOptionsReviewTodayLimit => '每日复习的上限（次/天）';
 
   @override
-  String get deckOptionsNewCardsIgnoreReviewLimit =>
-      'New cards ignore review limit';
+  String get deckOptionsNewCardsIgnoreReviewLimit => '新卡片不受复习上限影响';
 
   @override
-  String get deckOptionsApplyAllParentLimits => 'Apply all parent limits';
+  String get deckOptionsApplyAllParentLimits => '使用顶层牌组的上限';
 
   @override
   String get deckOptionsTodayLimitsNotSaved =>
       'The collection day changed while saving, so today\'s limits were not applied.';
 
   @override
-  String get deckOptionsFsrsDesiredRetention => 'Desired retention';
+  String get deckOptionsFsrsDesiredRetention => '期望的记忆保留率';
 
   @override
-  String get deckOptionsIgnoreBeforeDate => 'Ignore cards reviewed before';
+  String get deckOptionsIgnoreBeforeDate => '忽略该日期前的复习记录';
 
   @override
   String get deckOptionsIgnoreBeforeDateDescription =>
-      'If set, cards reviewed before the provided date will be ignored when optimizing FSRS parameters. This can be useful if you imported someone else\'s scheduling data, or have changed the way you use the answer buttons.';
+      '设置后，优化 FSRS 参数将会忽略所给日期前复习过的卡片。\n此选项可以用于您导入了他人的排程数据，或改变了使用各回答按钮方式的情况。';
 
   @override
   String get deckOptionsIgnoreBeforeDateHint => 'YYYY-MM-DD';
@@ -914,158 +943,152 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deckOptionsClearIgnoreBeforeDate => 'Clear date';
 
   @override
-  String get deckOptionsFsrsRescheduleOnChange => 'Reschedule cards on change';
+  String get deckOptionsFsrsRescheduleOnChange => '更改时将卡片重新排程';
 
   @override
   String get deckOptionsFsrsRescheduleWarning =>
-      'Rescheduling adds a review entry to each affected card and may make many cards due. Use sparingly.';
+      '根据您设置的期望记忆保留率，这可能会导致大量卡片到期。因此首次从 SM-2 切换时不推荐开启该选项。\n\n请节制地使用该选项，因为启用该选项会为每一张卡片添加一条复习记录，并增加您集合的的大小。';
 
   @override
-  String get deckOptionsLearningStepsTitle => 'Learning steps';
+  String get deckOptionsLearningStepsTitle => '初学间隔';
 
   @override
   String get deckOptionsLearningStepsDescription =>
-      'Set the wait times for new cards while they are being learned. Use s for seconds, m for minutes, h for hours, and d for days.';
+      '间隔之间请用空格分隔。\n第一个间隔为学习新卡时，选择「重来」后卡片再次展示的间隔时间（默认 1 分钟）。\n第二个间隔为学习新卡时，选择「良好」后进入下一阶段的间隔时间（默认 10 分钟）。\n通过所有阶段都后，卡片将转为复习卡片择日展示。间隔时间通常应设为分钟（如 5m）或天（如 2d），但亦可设为小时（如 1h）或秒（如 30s）。';
 
   @override
-  String get deckOptionsLearningStepsRevert => 'Restore default learning steps';
+  String get deckOptionsLearningStepsRevert => '将此设置重置为默认值。';
 
   @override
   String get deckOptionsLearningStepsAboveGraduating =>
-      'The graduating interval should be longer than the final learning step.';
+      '毕业卡片再现间隔不应少于最后一个学习阶段的时长。';
 
   @override
-  String get deckOptionsGraduatingIntervalGood => 'Graduating interval (Good)';
+  String get deckOptionsGraduatingIntervalGood => '「毕业」卡片再现间隔';
 
   @override
-  String get deckOptionsGraduatingIntervalEasy => 'Graduating interval (Easy)';
+  String get deckOptionsGraduatingIntervalEasy => '「简单」卡片再现间隔';
 
   @override
-  String get deckOptionsGraduatingIntervalRevert => 'Restore default interval';
+  String get deckOptionsGraduatingIntervalRevert => '将此设置重置为默认值。';
 
   @override
-  String get deckOptionsBurySiblingsTitle => 'Bury related cards';
+  String get deckOptionsBurySiblingsTitle => '搁置';
 
   @override
   String get deckOptionsBurySiblingsDescription =>
-      'When you study a card, related cards of these types can be hidden until the next day.';
+      '关联卡片是指来自同一笔记的其他卡片（如正面/反面卡片、同一填空题笔记中的其他填空卡片）。\n此选项停用后，来自同一笔记的多张卡片可能会在同一日出现。\n此选项启用后，同一日内的关联卡片将被自动搁置。此选项还允许您选择回答后所搁置关联卡片的类型。\n当使用 V3 排程计划时，跨日学习卡片也可搁置。跨日学习卡片是指当前学习阶段为一天或多天的卡片。';
 
   @override
-  String get deckOptionsBurySiblingsRevert => 'Restore default bury settings';
+  String get deckOptionsBurySiblingsRevert => '将此设置重置为默认值。';
 
   @override
-  String get deckOptionsBuryNew => 'Bury new siblings';
+  String get deckOptionsBuryNew => '搁置新的关联卡片到次日';
 
   @override
-  String get deckOptionsBuryNewDescription =>
-      'Hide related new cards until the next day after studying a card.';
+  String get deckOptionsBuryNewDescription => '搁置相关新卡片到隔日';
 
   @override
-  String get deckOptionsBuryReviews => 'Bury review siblings';
+  String get deckOptionsBuryReviews => '搁置待复习的关联卡片到次日';
 
   @override
-  String get deckOptionsBuryReviewsDescription =>
-      'Hide related review cards until the next day after studying a card.';
+  String get deckOptionsBuryReviewsDescription => '搁置相关复习到隔日';
 
   @override
-  String get deckOptionsBuryInterdayLearning =>
-      'Bury interday learning siblings';
+  String get deckOptionsBuryInterdayLearning => '搁置跨日学习中的关联卡片到次日';
 
   @override
   String get deckOptionsBuryInterdayLearningDescription =>
-      'Hide related cards in interday learning until the next day after studying a card.';
+      '同一笔记中其他学习间隔大于 1 天的「学习中」卡片是否推迟到第二天。';
 
   @override
-  String get deckOptionsAudioTitle => 'Audio';
+  String get deckOptionsAudioTitle => '音频';
 
   @override
-  String get deckOptionsAudioRevert => 'Restore default audio settings';
+  String get deckOptionsAudioRevert => '将此设置重置为默认值。';
 
   @override
-  String get deckOptionsDisableAutoplay => 'Don\'t play audio automatically';
+  String get deckOptionsDisableAutoplay => '不自动播放音频';
 
   @override
   String get deckOptionsDisableAutoplayDescription =>
-      'When enabled, Anki will not play audio automatically. It can be played manually by clicking/tapping on an audio icon, or by using the Replay action.';
+      '启用后，音频将不会自动播放。\n可通过点击音频播放按钮或使用重播动作来手动播放音频。';
 
   @override
-  String get deckOptionsSkipQuestionWhenReplaying =>
-      'Skip question when replaying answer';
+  String get deckOptionsSkipQuestionWhenReplaying => '重播答案时跳过问题';
 
   @override
   String get deckOptionsSkipQuestionWhenReplayingDescription =>
-      'Whether the question audio should be included when the Replay action is used while looking at the answer side of a card.';
+      '如查看答案时进行了重播操作，是否需包含问题的音频。';
 
   @override
-  String get deckOptionsTimerTitle => 'Timers';
+  String get deckOptionsTimerTitle => '计时器';
 
   @override
-  String get deckOptionsTimerRevert => 'Restore default timer settings';
+  String get deckOptionsTimerRevert => '将此设置重置为默认值。';
 
   @override
-  String get deckOptionsMaximumAnswerSeconds => 'Maximum answer seconds';
+  String get deckOptionsMaximumAnswerSeconds => '回答时间记录上限（秒）';
 
   @override
   String get deckOptionsMaximumAnswerSecondsDescription =>
-      'The maximum number of seconds to record for a single review. If an answer exceeds this time (because you stepped away from the screen for example), the time taken will be recorded as the limit you have set.';
+      '单次复习可记录的最大秒数。\n若回答时间超此限制（如离开屏幕前），\n卡片的回答时长将记录为此项设置的时长。';
 
   @override
   String get deckOptionsMaximumAnswerSecondsInvalid =>
       'Enter a value between 1 and 7200 seconds.';
 
   @override
-  String get deckOptionsMaximumAnswerSecondsWarning =>
-      'Anki can schedule your reviews more efficiently when you keep each question short.';
+  String get deckOptionsMaximumAnswerSecondsWarning => '当保持问题均简短时，排程可更有效率。';
 
   @override
-  String get deckOptionsShowAnswerTimer => 'Show on-screen timer';
+  String get deckOptionsShowAnswerTimer => '显示屏幕计时器';
 
   @override
   String get deckOptionsShowAnswerTimerDescription =>
-      'On the Study screen, show a timer that counts the time you\'re taking to study each card.';
+      '在学习界面上显示一个计时器，\n记录学习每张卡片所用的时间。';
 
   @override
-  String get deckOptionsStopTimerOnAnswer => 'Stop on-screen timer on answer';
+  String get deckOptionsStopTimerOnAnswer => '显示答案后停止屏幕计时器';
 
   @override
   String get deckOptionsStopTimerOnAnswerDescription =>
-      'Whether to stop the on-screen timer when the answer is revealed. This doesn\'t affect statistics.';
+      '显示答案后是否停止屏幕计时器。不会影响统计数据。';
 
   @override
-  String get deckOptionsGoodIntervalAboveEasy =>
-      'The Good interval should not exceed the Easy interval.';
+  String get deckOptionsGoodIntervalAboveEasy => '「简单」卡片再现间隔不应少于毕业卡片再现间隔。';
 
   @override
   String get deckOptionsLearningStepsTooLargeForFsrs =>
-      'With FSRS enabled, learning steps of one day or longer are not recommended.';
+      'FSRS 启用时，不推荐设置超过一天的学习阶段间隔。';
 
   @override
-  String get deckOptionsLapsesTitle => 'Lapses';
+  String get deckOptionsLapsesTitle => '遗忘次数';
 
   @override
-  String get deckOptionsRelearningSteps => 'Relearning steps';
+  String get deckOptionsRelearningSteps => '重学间隔';
 
   @override
-  String get deckOptionsMinimumLapseInterval => 'Minimum interval';
+  String get deckOptionsMinimumLapseInterval => '最小间隔';
 
   @override
-  String get deckOptionsLeechThreshold => 'Leech threshold';
+  String get deckOptionsLeechThreshold => '记忆难点（leech）阈值';
 
   @override
-  String get deckOptionsLeechAction => 'Leech action';
+  String get deckOptionsLeechAction => '记忆难点（leech）处理';
 
   @override
-  String get deckOptionsLeechSuspendCard => 'Suspend Card';
+  String get deckOptionsLeechSuspendCard => '暂停卡片';
 
   @override
-  String get deckOptionsLeechTagOnly => 'Tag Only';
+  String get deckOptionsLeechTagOnly => '仅加标签';
 
   @override
-  String get deckOptionsLapseSettingsRevert => 'Restore default lapse settings';
+  String get deckOptionsLapseSettingsRevert => '将此设置重置为默认值。';
 
   @override
   String get deckOptionsRelearningStepsTooLargeForFsrs =>
-      'When FSRS is enabled, steps of 1 day or more are not recommended.';
+      'FSRS 启用时，不推荐设置超过一天的学习阶段间隔。';
 
   @override
   String get deckOptionsRelearningStepsInvalid =>
@@ -1073,20 +1096,20 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deckOptionsRelearningStepsAboveMinimumInterval =>
-      'The minimum lapse interval should be at least as long as your final relearning step.';
+      '最小遗忘间隔不应少于最后一个重学阶段的时长。';
 
   @override
-  String get deckOptionsNewCardOrderTitle => 'New-card insertion order';
+  String get deckOptionsNewCardOrderTitle => '插入位置';
 
   @override
-  String get deckOptionsNewCardOrderDue => 'Sequential (oldest cards first)';
+  String get deckOptionsNewCardOrderDue => '顺序插入（旧卡片在前）';
 
   @override
-  String get deckOptionsNewCardOrderRandom => 'Random';
+  String get deckOptionsNewCardOrderRandom => '随机插入';
 
   @override
   String get deckOptionsNewCardOrderRandomWarning =>
-      'Random insertion can conflict with the v3 scheduler. Sequential order is recommended.';
+      '使用 v3 排程算法时，建议设为「顺序插入」，并改用「展示顺序」>「新卡片抽取顺序」选项。';
 
   @override
   String deckOptionsNewCardOrderUnknown(int code) {
@@ -1094,49 +1117,48 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get deckOptionsEasyDaysTitle => 'Easy Days';
+  String get deckOptionsEasyDaysTitle => '轻松日';
 
   @override
   String get deckOptionsEasyDaysDescription =>
       'Choose how often cards are scheduled on each day of the week.';
 
   @override
-  String get deckOptionsEasyDayMonday => 'Monday';
+  String get deckOptionsEasyDayMonday => '周一';
 
   @override
-  String get deckOptionsEasyDayTuesday => 'Tuesday';
+  String get deckOptionsEasyDayTuesday => '周二';
 
   @override
-  String get deckOptionsEasyDayWednesday => 'Wednesday';
+  String get deckOptionsEasyDayWednesday => '周三';
 
   @override
-  String get deckOptionsEasyDayThursday => 'Thursday';
+  String get deckOptionsEasyDayThursday => '周四';
 
   @override
-  String get deckOptionsEasyDayFriday => 'Friday';
+  String get deckOptionsEasyDayFriday => '周五';
 
   @override
-  String get deckOptionsEasyDaySaturday => 'Saturday';
+  String get deckOptionsEasyDaySaturday => '周六';
 
   @override
-  String get deckOptionsEasyDaySunday => 'Sunday';
+  String get deckOptionsEasyDaySunday => '周日';
 
   @override
-  String get deckOptionsEasyDayMinimum => 'Minimum';
+  String get deckOptionsEasyDayMinimum => '最少';
 
   @override
-  String get deckOptionsEasyDayReduced => 'Reduced';
+  String get deckOptionsEasyDayReduced => '减少';
 
   @override
-  String get deckOptionsEasyDayNormal => 'Normal';
+  String get deckOptionsEasyDayNormal => '正常';
 
   @override
-  String get deckOptionsEasyDaysNoNormalWarning =>
-      'Set at least one day to Normal so reviews can be scheduled.';
+  String get deckOptionsEasyDaysNoNormalWarning => '至少一天应设置为「正常」。';
 
   @override
   String get deckOptionsEasyDaysRescheduleWarning =>
-      'Changing Easy Days can affect existing review schedules. To update them now, enable FSRS rescheduling before you save.';
+      '需在 FSRS 设置中启用「更改时将卡片重新排程」才会将已经复习过的卡片重新排程。';
 
   @override
   String get deckOptionsFsrsParamSearch => 'Parameter search';
@@ -1146,10 +1168,10 @@ class AppLocalizationsZh extends AppLocalizations {
       'Enter a desired retention between 70% and 99%.';
 
   @override
-  String get deckOptionsFsrsPresetTab => 'Preset';
+  String get deckOptionsFsrsPresetTab => '预设配置';
 
   @override
-  String get deckOptionsFsrsThisDeckTab => 'This deck';
+  String get deckOptionsFsrsThisDeckTab => '当前牌组';
 
   @override
   String get deckOptionsSaved => 'Deck options saved';
@@ -1158,11 +1180,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deckOptionsSaveFailed => 'Could not save deck options.';
 
   @override
-  String get deckOptionsFsrsOptimizeAll =>
-      'Optimize FSRS parameters for all presets';
+  String get deckOptionsFsrsOptimizeAll => '优化所有预设';
 
   @override
-  String get deckOptionsFsrsSaveAndOptimizeAll => 'Save and optimize all';
+  String get deckOptionsFsrsSaveAndOptimizeAll => '优化所有预设';
 
   @override
   String get deckOptionsFsrsOptimizeFailed =>
@@ -1173,7 +1194,7 @@ class AppLocalizationsZh extends AppLocalizations {
       'FSRS parameters optimized for all presets.';
 
   @override
-  String get deckOptionsFsrsUndoLabel => 'optimize FSRS parameters';
+  String get deckOptionsFsrsUndoLabel => '优化 FSRS 参数';
 
   @override
   String get deckOptionsFsrsOptimizationCancelled =>
@@ -1192,10 +1213,9 @@ class AppLocalizationsZh extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       reviews,
       locale: localeName,
-      other: '$reviews reviews',
-      one: '$reviews review',
+      other: '$reviews 次复习的 $percent%',
     );
-    return '$percent% of $_temp0';
+    return '$_temp0';
   }
 
   @override
@@ -1211,7 +1231,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String deckOptionsFsrsPresetProgress(int current, int total) {
-    return 'Preset $current of $total';
+    return '正在优化预设 $current/$total…';
   }
 
   @override
@@ -1219,18 +1239,16 @@ class AppLocalizationsZh extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       reviews,
       locale: localeName,
-      other: '$reviews reviews',
-      one: '$reviews review',
+      other: '$reviews 次复习',
     );
     return '$_temp0';
   }
 
   @override
-  String get deckOptionsFsrsComputeCurrent =>
-      'Compute FSRS parameters for this preset';
+  String get deckOptionsFsrsComputeCurrent => '优化 FSRS 参数';
 
   @override
-  String get deckOptionsFsrsParameters => 'FSRS parameters';
+  String get deckOptionsFsrsParameters => 'FSRS 参数';
 
   @override
   String get deckOptionsFsrsParametersHint =>
@@ -1252,16 +1270,14 @@ class AppLocalizationsZh extends AppLocalizations {
       'Enter 0, 17, 19, or 21 comma-separated FSRS parameters.';
 
   @override
-  String get deckOptionsFsrsInvalidValues =>
-      'FSRS parameters must be finite numbers that fit in Float32.';
+  String get deckOptionsFsrsInvalidValues => '提供的 FSRS 参数无效。可以将它们留空以使用默认参数。';
 
   @override
   String get deckOptionsFsrsComputeFailed =>
       'Could not compute FSRS parameters.';
 
   @override
-  String get deckOptionsFsrsHealthCheck =>
-      'Check health when computing current-preset parameters';
+  String get deckOptionsFsrsHealthCheck => '优化时检查健康状况';
 
   @override
   String get deckOptionsFsrsHealthCheckCollectionWide =>
@@ -1287,29 +1303,28 @@ class AppLocalizationsZh extends AppLocalizations {
       'FSRS parameter computation progress';
 
   @override
-  String get deckOptionsFsrsParamsOptimal =>
-      'FSRS parameters are already optimal.';
+  String get deckOptionsFsrsParamsOptimal => '当前 FSRS 参数已为最佳。';
 
   @override
   String get deckOptionsFsrsNoReviews =>
-      'No review history is available for FSRS computation.';
+      '未找到复习记录。确保此预设已分配给您想要优化的所有牌组（包括子牌组），然后重试。';
 
   @override
-  String get deckOptionsFsrsGoodFit => 'The FSRS health check passed.';
+  String get deckOptionsFsrsGoodFit => '健康检查：\nFSRS 已良好适配您的记忆。';
 
   @override
   String get deckOptionsFsrsBadFit =>
-      'The FSRS health check suggests a poor fit.';
+      '健康检查：\nFSRS 难以预测您的记忆规律。建议：\n\n- 暂停或重制您反复遗忘的卡片\n- 保持评分按钮使用一致性（「困难」表示通过而非失败）\n- 先理解后记忆\n\n遵循建议后，通常数月内会有改善。';
 
   @override
   String get deckOptionsFsrsParametersUnsaved =>
       'Computed FSRS parameters, unsaved';
 
   @override
-  String get deckOptionsFsrsLegacyEvaluate => 'Evaluate legacy FSRS parameters';
+  String get deckOptionsFsrsLegacyEvaluate => '评估';
 
   @override
-  String get deckOptionsFsrsLegacyCancel => 'Cancel legacy FSRS evaluation';
+  String get deckOptionsFsrsLegacyCancel => '取消';
 
   @override
   String get deckOptionsFsrsLegacyCancelling =>
@@ -1325,11 +1340,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsLegacyNoReviews =>
-      'No review history is available for legacy FSRS evaluation.';
+      '未找到复习记录。确保此预设已分配给您想要优化的所有牌组（包括子牌组），然后重试。';
 
   @override
-  String get deckOptionsFsrsLegacyNotEnoughData =>
-      'There is not enough review data to evaluate these FSRS parameters.';
+  String get deckOptionsFsrsLegacyNotEnoughData => '复习历史记录过少，无法执行该操作。';
 
   @override
   String get deckOptionsFsrsLegacyFailed =>
@@ -1349,40 +1363,40 @@ class AppLocalizationsZh extends AppLocalizations {
       'Enter whole numbers between 0 and 9999 and non-negative seconds.';
 
   @override
-  String get deckQuestionAction => 'Question action';
+  String get deckQuestionAction => '问题面操作';
 
   @override
-  String get deckAnswerAction => 'Answer action';
+  String get deckAnswerAction => '答案面操作';
 
   @override
-  String get deckSecondsToShowQuestion => 'Seconds to show question';
+  String get deckSecondsToShowQuestion => '自动显示答案前等待秒数';
 
   @override
-  String get deckSecondsToShowAnswer => 'Seconds to show answer';
+  String get deckSecondsToShowAnswer => '显示答案后自动操作前等待秒数';
 
   @override
-  String get deckWaitForAudio => 'Wait for audio';
+  String get deckWaitForAudio => '等待音频播放完毕';
 
   @override
   String get deckAutoAdvanceShowAnswer => 'Show answer';
 
   @override
-  String get deckAutoAdvanceShowReminder => 'Show reminder';
+  String get deckAutoAdvanceShowReminder => '显示提醒';
 
   @override
-  String get deckAutoAdvanceBuryCard => 'Bury card';
+  String get deckAutoAdvanceBuryCard => '搁置卡片';
 
   @override
-  String get deckAutoAdvanceAnswerAgain => 'Answer Again';
+  String get deckAutoAdvanceAnswerAgain => '回答「忘记」';
 
   @override
-  String get deckAutoAdvanceAnswerGood => 'Answer Good';
+  String get deckAutoAdvanceAnswerGood => '回答「良好」';
 
   @override
-  String get deckAutoAdvanceAnswerHard => 'Answer Hard';
+  String get deckAutoAdvanceAnswerHard => '回答「困难」';
 
   @override
-  String get deckOptionsDiscardTitle => 'Discard changes?';
+  String get deckOptionsDiscardTitle => '放弃更改？';
 
   @override
   String get deckOptionsDiscardMessage =>
@@ -1392,7 +1406,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deckOptionsDiscard => 'Discard';
 
   @override
-  String get customStudy => 'Custom study';
+  String get customStudy => '自定义学习';
 
   @override
   String get exportDeck => 'Export deck';
@@ -1401,41 +1415,41 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exportDialogTitle => 'Export deck';
 
   @override
-  String get exportFormat => 'Export format';
+  String get exportFormat => '导出格式';
 
   @override
-  String get exportScope => 'Decks';
+  String get exportScope => '牌组';
 
   @override
-  String get allDecks => 'All decks';
+  String get allDecks => '所有牌组';
 
   @override
-  String get exportCollection => 'Anki collection package (.colpkg)';
+  String get exportCollection => 'Anki 集合文件';
 
   @override
-  String get exportApkg => 'Anki deck package (.apkg)';
+  String get exportApkg => 'Anki 牌组包';
 
   @override
-  String get exportNotes => 'Notes in plain text (.txt)';
+  String get exportNotes => '纯文本格式的笔记';
 
   @override
-  String get exportCards => 'Cards in plain text (.txt)';
+  String get exportCards => '纯文本格式的卡片';
 
   @override
-  String get export => 'Export';
+  String get export => '导出';
 
   @override
   String get exportUnsupported => 'This export format is not supported yet.';
 
   @override
-  String get importDeck => 'Import';
+  String get importDeck => '导入';
 
   @override
   String get importUnavailable =>
       'Import is unavailable until the collection import service is connected.';
 
   @override
-  String get importInProgress => 'Importing file…';
+  String get importInProgress => '正在导入文件…';
 
   @override
   String importComplete(String summary) {
@@ -1478,34 +1492,34 @@ class AppLocalizationsZh extends AppLocalizations {
       'File sharing is unavailable on Linux for this export. Use Save instead.';
 
   @override
-  String get includeScheduling => 'Include scheduling information';
+  String get includeScheduling => '包含学习进度信息';
 
   @override
-  String get includeDeckConfigs => 'Include deck configurations';
+  String get includeDeckConfigs => '包含牌组预设配置';
 
   @override
-  String get includeMedia => 'Include media';
+  String get includeMedia => '包含媒体文件';
 
   @override
-  String get includeLegacy => 'Support older Anki versions';
+  String get includeLegacy => '支持较旧的 Anki 版本（较慢/导出文件较大）';
 
   @override
-  String get includeHtml => 'Include HTML and media references';
+  String get includeHtml => '包括 HTML 和引用的媒体';
 
   @override
-  String get includeTags => 'Include tags';
+  String get includeTags => '包含标签';
 
   @override
-  String get includeDeckName => 'Include deck';
+  String get includeDeckName => '包含牌组名称';
 
   @override
-  String get includeNotetypeName => 'Include note type';
+  String get includeNotetypeName => '包含模板名称';
 
   @override
-  String get includeGuid => 'Include GUID';
+  String get includeGuid => '包含唯一标识符';
 
   @override
-  String get unbury => 'Unbury cards';
+  String get unbury => '取消搁置/取消暂停';
 
   @override
   String get createShortcut => 'Create shortcut';
@@ -1541,11 +1555,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deckDescriptionSaved => 'Deck description saved';
 
   @override
-  String get deckDescriptionDiscardTitle => 'Discard changes?';
+  String get deckDescriptionDiscardTitle => '放弃更改？';
 
   @override
-  String get deckDescriptionDiscardMessage =>
-      'Your unsaved description changes will be lost.';
+  String get deckDescriptionDiscardMessage => '放弃更改？';
 
   @override
   String get deckDescriptionDiscard => 'Discard';
@@ -1557,7 +1570,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scheduleReminders => 'Schedule review reminders';
 
   @override
-  String get deleteDeck => 'Delete deck';
+  String get deleteDeck => '删除牌组';
 
   @override
   String expandDeck(String name) {
@@ -1656,7 +1669,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get browserFilters => 'Filters';
 
   @override
-  String get browserAllDecks => 'All decks';
+  String get browserAllDecks => '全部集合';
 
   @override
   String browserSelectedDeck(String name) {
@@ -1664,10 +1677,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get browserFilterDecks => 'Decks';
+  String get browserFilterDecks => '牌组';
 
   @override
-  String get browserFilterNoteTypes => 'Note types';
+  String get browserFilterNoteTypes => '笔记模板';
 
   @override
   String get browserFilterTags => 'Tags';
@@ -1676,46 +1689,46 @@ class AppLocalizationsZh extends AppLocalizations {
   String get browserFilterFlags => 'Flags';
 
   @override
-  String get browserFilterCardStates => 'Card states';
+  String get browserFilterCardStates => '卡片状态';
 
   @override
-  String get browserFilterFlagNone => 'None';
+  String get browserFilterFlagNone => '无旗标';
 
   @override
-  String get browserFilterFlagRed => 'Red';
+  String get browserFilterFlagRed => '红色';
 
   @override
-  String get browserFilterFlagOrange => 'Orange';
+  String get browserFilterFlagOrange => '橙色';
 
   @override
-  String get browserFilterFlagGreen => 'Green';
+  String get browserFilterFlagGreen => '绿色';
 
   @override
-  String get browserFilterFlagBlue => 'Blue';
+  String get browserFilterFlagBlue => '蓝色';
 
   @override
-  String get browserFilterFlagPink => 'Pink';
+  String get browserFilterFlagPink => '粉色';
 
   @override
-  String get browserFilterFlagTurquoise => 'Turquoise';
+  String get browserFilterFlagTurquoise => '青色';
 
   @override
-  String get browserFilterFlagPurple => 'Purple';
+  String get browserFilterFlagPurple => '紫色';
 
   @override
   String get browserFilterCardStateNew => 'New';
 
   @override
-  String get browserFilterCardStateLearning => 'Learning';
+  String get browserFilterCardStateLearning => '学习中';
 
   @override
-  String get browserFilterCardStateReview => 'Review';
+  String get browserFilterCardStateReview => '复习中';
 
   @override
-  String get browserFilterCardStateBuried => 'Buried';
+  String get browserFilterCardStateBuried => '已搁置';
 
   @override
-  String get browserFilterCardStateSuspended => 'Suspended';
+  String get browserFilterCardStateSuspended => '已暂停';
 
   @override
   String get browserSaveSearch => 'Save search';
@@ -1749,10 +1762,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get browserColumnAnswer => 'Answer';
 
   @override
-  String get browserColumnSortField => 'Sort field';
+  String get browserColumnSortField => '排序字段';
 
   @override
-  String get browserColumnDeck => 'Deck';
+  String get browserColumnDeck => '牌组';
 
   @override
   String get browserColumnTags => 'Tags';
@@ -1761,120 +1774,162 @@ class AppLocalizationsZh extends AppLocalizations {
   String get browserColumnCards => 'Cards';
 
   @override
-  String get browserColumnCardType => 'Card type';
+  String get browserColumnCardType => '卡片模板';
 
   @override
-  String get browserColumnNoteType => 'Note type';
+  String get browserColumnNoteType => '笔记模板';
 
   @override
   String get browserColumnDue => 'Due';
 
   @override
-  String get browserColumnEase => 'Ease';
+  String get browserColumnEase => '简易度';
 
   @override
-  String get browserColumnAverageEase => 'Average ease';
+  String get browserColumnAverageEase => '平均简易度';
 
   @override
-  String get browserColumnCardModified => 'Card modified';
+  String get browserColumnCardModified => '卡片修改日期';
 
   @override
-  String get browserColumnCreated => 'Created';
+  String get browserColumnCreated => '添加日期';
 
   @override
-  String get browserColumnNoteModified => 'Note modified';
+  String get browserColumnNoteModified => '笔记修改日期';
 
   @override
-  String get browserColumnInterval => 'Interval';
+  String get browserColumnInterval => '间隔';
 
   @override
-  String get browserColumnAverageInterval => 'Average interval';
+  String get browserColumnAverageInterval => '平均间隔';
 
   @override
-  String get browserColumnLapses => 'Lapses';
+  String get browserColumnLapses => '遗忘';
 
   @override
   String get browserColumnReviews => 'Reviews';
 
   @override
-  String get browserColumnFsrsDifficulty => 'FSRS difficulty';
+  String get browserColumnFsrsDifficulty => '难度';
 
   @override
-  String get browserColumnFsrsRetrievability => 'FSRS retrievability';
+  String get browserColumnFsrsRetrievability => '记忆可提取性';
 
   @override
-  String get browserColumnFsrsStability => 'FSRS stability';
+  String get browserColumnFsrsStability => '记忆稳定期';
 
   @override
-  String get browserColumnOriginalPosition => 'New card position';
+  String get browserColumnOriginalPosition => '所在位置';
 
   @override
-  String get browserDueFiltered => 'Filtered';
+  String get browserDueFiltered => '已筛选';
 
   @override
   String get browserNew => 'New';
 
   @override
   String browserDueNew(int count) {
-    return 'New $count';
+    return '新卡片 #$count';
   }
 
   @override
-  String get browserLearning => 'Learning';
+  String get browserLearning => '（学习中）';
 
   @override
-  String get browserTimespanSecond => '1 second';
-
-  @override
-  String browserTimespanSeconds(String amount) {
-    return '$amount seconds';
+  String browserTimespanSecond(String amount) {
+    return '$amount second';
   }
 
   @override
-  String get browserTimespanMinute => '1 minute';
-
-  @override
-  String browserTimespanMinutes(String amount) {
-    return '$amount minutes';
+  String browserTimespanSeconds(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count 秒',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanHour => '1 hour';
-
-  @override
-  String browserTimespanHours(String amount) {
-    return '$amount hours';
+  String browserTimespanMinute(String amount) {
+    return '$amount minute';
   }
 
   @override
-  String get browserTimespanDay => '1 day';
-
-  @override
-  String browserTimespanDays(String amount) {
-    return '$amount days';
+  String browserTimespanMinutes(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count 分钟',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanMonth => '1 month';
-
-  @override
-  String browserTimespanMonths(String amount) {
-    return '$amount months';
+  String browserTimespanHour(String amount) {
+    return '$amount hour';
   }
 
   @override
-  String get browserTimespanYear => '1 year';
+  String browserTimespanHours(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count 小时',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String browserTimespanYears(String amount) {
-    return '$amount years';
+  String browserTimespanDay(String amount) {
+    return '$amount day';
+  }
+
+  @override
+  String browserTimespanDays(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count 天',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanMonth(String amount) {
+    return '$amount month';
+  }
+
+  @override
+  String browserTimespanMonths(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count 个月',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanYear(String amount) {
+    return '$amount year';
+  }
+
+  @override
+  String browserTimespanYears(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count 年',
+    );
+    return '$_temp0';
   }
 
   @override
   String get browserNoNotes => 'No notes found';
 
   @override
-  String get browserMode => 'Browser mode';
+  String get browserMode => '切换显示卡片/笔记';
 
   @override
   String get browserModeCards => 'Cards';
@@ -1904,10 +1959,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reviewerAutoAdvanceDeactivated => 'Auto advance deactivated';
 
   @override
-  String get reviewerQuestionReminder => 'Question time elapsed';
+  String get reviewerQuestionReminder => '问题显示已超时';
 
   @override
-  String get reviewerAnswerReminder => 'Answer time elapsed';
+  String get reviewerAnswerReminder => '回答已超时';
 
   @override
   String reviewerAnswerTimerSemantics(String time) {
@@ -2035,7 +2090,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reviewerTimeboxContinue => 'Continue';
 
   @override
-  String get reviewerTimeboxFinish => 'Finish';
+  String get reviewerTimeboxFinish => '完成';
 
   @override
   String get backToDecks => 'Back to decks';
@@ -2051,10 +2106,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get browserPreviewRetry => 'Try again';
 
   @override
-  String get browserPreviewMark => 'Toggle mark';
+  String get browserPreviewMark => '添加/移除标记';
 
   @override
-  String get browserPreviewFlag => 'Set flag';
+  String get browserPreviewFlag => '旗标';
 
   @override
   String get browserPreviewEdit => 'Edit note';
@@ -2064,7 +2119,7 @@ class AppLocalizationsZh extends AppLocalizations {
       'The preview action could not be completed.';
 
   @override
-  String get browserPreviewFlagNone => 'No flag';
+  String get browserPreviewFlagNone => '无旗标';
 
   @override
   String get browserPreviewFlagRed => 'Red flag';
@@ -2108,7 +2163,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get browserPreview => 'Preview';
 
   @override
-  String get browserEdit => 'Edit selected';
+  String get browserEdit => '编辑';
 
   @override
   String get browserBulkActions => 'Actions for selected cards';
@@ -2176,17 +2231,17 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String browserCollectionOperationUndone(String action) {
-    return '$action undone';
+    return '已撤销$action';
   }
 
   @override
   String browserCollectionOperationUndo(String action) {
-    return 'Undo $action';
+    return '撤销$action';
   }
 
   @override
   String browserCollectionOperationRedo(String action) {
-    return 'Redo $action';
+    return '恢复$action';
   }
 
   @override
@@ -2196,7 +2251,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String collectionOperationUndone(String action) {
-    return '$action undone';
+    return '已撤销$action';
   }
 
   @override
@@ -2206,7 +2261,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String collectionOperationRedo(String action) {
-    return 'Redo $action';
+    return '恢复$action';
   }
 
   @override
@@ -2221,10 +2276,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get browserRedoBulkAction => 'Redo';
 
   @override
-  String get browserSuspend => 'Suspend';
+  String get browserSuspend => '暂停';
 
   @override
-  String get browserBury => 'Bury';
+  String get browserBury => '搁置';
 
   @override
   String get browserDelete => 'Delete';
@@ -2339,13 +2394,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noteEditorFilterTags => 'Filter tags';
 
   @override
-  String get noteEditorDeck => 'Deck';
+  String get noteEditorDeck => '牌组';
 
   @override
-  String get noteEditorNoteType => 'Note type';
+  String get noteEditorNoteType => '笔记模板';
 
   @override
-  String get noteEditorChooseDeck => 'Choose deck';
+  String get noteEditorChooseDeck => '选择牌组';
 
   @override
   String get noteEditorFilterDecks => 'Filter decks';
@@ -2363,11 +2418,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noteEditorValidationError => 'The note fields are invalid.';
 
   @override
-  String get noteEditorFirstFieldEmpty => 'The first field is empty.';
+  String get noteEditorFirstFieldEmpty => '首字段为空。';
 
   @override
-  String get noteEditorImageOcclusionEmpty =>
-      'Unable to add. Either you have not added any occlusions, or the first field is empty.';
+  String get noteEditorImageOcclusionEmpty => '无法添加笔记。因为您未添加任何图片遮盖或首字段为空。';
 
   @override
   String get noteEditorMissingCloze =>
@@ -2378,8 +2432,7 @@ class AppLocalizationsZh extends AppLocalizations {
       'Cloze deletions will only work on a Cloze note type';
 
   @override
-  String get noteEditorFieldNotCloze =>
-      'Cloze deletion can only be used in fields which use the \'cloze:\' filter. This is typically the first field.';
+  String get noteEditorFieldNotCloze => '仅含有「cloze:」筛选器的字段可以设置填空。一般是首字段。';
 
   @override
   String noteEditorAddedCards(int count) {
@@ -2436,19 +2489,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get redoDeckUnbury => 'Redo';
 
   @override
-  String get customStudyCardStateOrTag => 'Study by card state or tag';
+  String get customStudyCardStateOrTag => '按卡片状态或标签学习';
 
   @override
-  String get customStudyNewCardsOnly => 'New cards only';
+  String get customStudyNewCardsOnly => '仅新卡片';
 
   @override
-  String get customStudyDueCardsOnly => 'Due cards only';
+  String get customStudyDueCardsOnly => '仅到期卡片';
 
   @override
-  String get customStudyReviewCardsRandom => 'All review cards in random order';
+  String get customStudyReviewCardsRandom => '随机排列所有复习卡片';
 
   @override
-  String get customStudyAllCardsRandom => 'All cards in random order';
+  String get customStudyAllCardsRandom => '随机排列所有卡片（不重新排程）';
 
   @override
   String get customStudyCardsToStudy => 'Cards to study';
@@ -2476,40 +2529,46 @@ class AppLocalizationsZh extends AppLocalizations {
   String get customStudyExclude => 'Exclude';
 
   @override
-  String get reviewAhead => 'Review ahead';
+  String get reviewAhead => '提前复习';
 
   @override
-  String get reviewAheadDays => 'Days to review ahead';
+  String get reviewAheadDays => '提前复习。日数：';
 
   @override
   String get reviewAheadMinimumDays => 'Enter at least 1 day.';
 
   @override
-  String get forgottenCards => 'Review forgotten cards';
+  String get forgottenCards => '复习忘记的卡片';
 
   @override
-  String get forgottenCardsDays => 'Days to look back';
+  String get forgottenCardsDays => '复习近期忘记的卡片';
 
   @override
-  String get previewNewCards => 'Preview new cards';
+  String get previewNewCards => '预览新卡片';
 
   @override
-  String get previewNewCardsDays => 'Days since added';
+  String get previewNewCardsDays => '预览新添加的卡片。时间：近';
 
   @override
-  String get increaseTodaysNewLimit => 'Increase today\'s new card limit';
+  String get increaseTodaysNewLimit => '提升今日新卡片上限';
 
   @override
-  String get increaseTodaysReviewLimit => 'Increase today\'s review card limit';
+  String get increaseTodaysReviewLimit => '提升今日复习卡片上限';
 
   @override
-  String get availableNewCards => 'Available new cards';
+  String availableNewCards(String countString) {
+    return '可用的新卡片：$countString';
+  }
 
   @override
-  String get availableReviewCards => 'Available review cards';
+  String availableReviewCards(String countString) {
+    return '可用的复习卡片：$countString';
+  }
 
   @override
-  String get inSubdecks => 'in subdecks';
+  String inSubdecks(int count) {
+    return '（子牌组中 $count 张）';
+  }
 
   @override
   String get ok => 'OK';
@@ -2518,8 +2577,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deckPickerOk => 'OK';
 
   @override
-  String get customStudyNoCards =>
-      'No cards matched the criteria you provided.';
+  String get customStudyNoCards => '没有卡片符合筛选条件。';
 
   @override
   String get day => 'day';
@@ -2528,13 +2586,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get days => 'days';
 
   @override
-  String get fsrsSimulatorTitle => 'FSRS simulator';
+  String get fsrsSimulatorTitle => 'FSRS 模拟器（实验性）';
 
   @override
   String get fsrsSimulatorWorkloadTitle => 'Compare desired retention workload';
 
   @override
-  String get fsrsSimulatorOpen => 'Simulate retention';
+  String get fsrsSimulatorOpen => 'FSRS 期望记忆保留率模拟器（实验性）';
 
   @override
   String get fsrsSimulatorCompare => 'Compare workload';
@@ -2546,43 +2604,43 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fsrsSimulatorWorkloadMode => 'Workload comparison';
 
   @override
-  String get fsrsSimulatorDays => 'Simulation days';
+  String get fsrsSimulatorDays => '模拟天数';
 
   @override
-  String get fsrsSimulatorExtraCards => 'Additional new cards';
+  String get fsrsSimulatorExtraCards => '模拟中添加的新卡片数';
 
   @override
-  String get fsrsSimulatorDesiredRetention => 'Desired retention (%)';
+  String get fsrsSimulatorDesiredRetention => '期望的记忆保留率';
 
   @override
-  String get fsrsSimulatorAdvanced => 'Advanced settings';
+  String get fsrsSimulatorAdvanced => '高级设置';
 
   @override
-  String get fsrsSimulatorMaxInterval => 'Maximum interval (days)';
+  String get fsrsSimulatorMaxInterval => '复习卡片的最大间隔（天）';
 
   @override
-  String get fsrsSimulatorIgnoreReviewLimit => 'New cards ignore review limit';
+  String get fsrsSimulatorIgnoreReviewLimit => '新卡片不受复习上限影响';
 
   @override
-  String get fsrsSimulatorSuspendLeeches => 'Suspend leeches';
+  String get fsrsSimulatorSuspendLeeches => '暂停记忆难点卡片';
 
   @override
-  String get fsrsSimulatorLeechThreshold => 'Leech threshold';
+  String get fsrsSimulatorLeechThreshold => '记忆难点（leech）阈值';
 
   @override
-  String get fsrsSimulatorSmooth => 'Smooth graph';
+  String get fsrsSimulatorSmooth => '平滑图表';
 
   @override
-  String get fsrsSimulatorEasyDays => 'Easy day percentages';
+  String get fsrsSimulatorEasyDays => '轻松日';
 
   @override
   String get fsrsSimulatorDay => 'Day';
 
   @override
-  String get fsrsSimulatorRun => 'Simulate';
+  String get fsrsSimulatorRun => '开始模拟';
 
   @override
-  String get fsrsSimulatorClearLast => 'Clear last run';
+  String get fsrsSimulatorClearLast => '清除上次模拟';
 
   @override
   String get fsrsSimulatorRunning => 'Simulation in progress…';
@@ -2598,10 +2656,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fsrsSimulatorReviews => 'Reviews and new cards';
 
   @override
-  String get fsrsSimulatorTime => 'Time cost';
+  String get fsrsSimulatorTime => '复习时间/天';
 
   @override
-  String get fsrsSimulatorMemorized => 'Accumulated knowledge';
+  String get fsrsSimulatorMemorized => '已记忆卡片';
 
   @override
   String get fsrsSimulatorEfficiency => 'Efficiency';
@@ -2614,7 +2672,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fsrsSimulatorResults => 'Simulation results';
 
   @override
-  String get fsrsSimulatorRetentionAxis => 'Retention';
+  String get fsrsSimulatorRetentionAxis => '记忆保留率';
 
   @override
   String get fsrsSimulatorBaseline => 'Reviewless retention baseline';
@@ -2637,22 +2695,22 @@ class AppLocalizationsZh extends AppLocalizations {
       'Workload comparisons simulate with a high review limit.';
 
   @override
-  String get fsrsSimulatorReviewOrder => 'Review order';
+  String get fsrsSimulatorReviewOrder => '复习卡片排列顺序';
 
   @override
-  String get fsrsSimulatorOptimalRetention => 'Compute optimal retention';
+  String get fsrsSimulatorOptimalRetention => '计算推荐的最小记忆保留率';
 
   @override
-  String get fsrsSimulatorComputeOptimalRetention => 'Compute recommendation';
+  String get fsrsSimulatorComputeOptimalRetention => '计算推荐的最小记忆保留率';
 
   @override
   String fsrsSimulatorRetentionIterations(int count) {
-    return 'Iterations: $count';
+    return '迭代次数：$count…';
   }
 
   @override
   String fsrsSimulatorRecommendedRetention(String retention) {
-    return 'Recommended desired retention: $retention%';
+    return '推荐的最小记忆保留率：$retention';
   }
 
   @override
@@ -2662,153 +2720,145 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get fsrsSimulatorRetentionBelowRecommendation =>
-      'The selected deck\'s current desired retention is below the recommendation.';
+      '您期望的记忆保留率低于最佳记忆保留率，建议增加。';
 
   @override
-  String get fsrsSimulatorRetentionFailed =>
-      'Could not compute optimal retention.';
+  String get fsrsSimulatorRetentionFailed => '无法计算出推荐的最小记忆保留率';
 
   @override
-  String get fsrsReviewOrderDay => 'Due date';
+  String get fsrsReviewOrderDay => '先按到期日期排序，再随机排序';
 
   @override
-  String get fsrsReviewOrderDayThenDeck => 'Due date, then deck';
+  String get fsrsReviewOrderDayThenDeck => '先按到期日期排序，再按牌组排序';
 
   @override
-  String get fsrsReviewOrderDeckThenDay => 'Deck, then due date';
+  String get fsrsReviewOrderDeckThenDay => '先按牌组排序，再按到期日期排序';
 
   @override
-  String get fsrsReviewOrderIntervalsAscending => 'Interval, shortest first';
+  String get fsrsReviewOrderIntervalsAscending => '按间隔升序';
 
   @override
-  String get fsrsReviewOrderIntervalsDescending => 'Interval, longest first';
+  String get fsrsReviewOrderIntervalsDescending => '按间隔降序';
 
   @override
-  String get fsrsReviewOrderEaseAscending => 'Ease, lowest first';
+  String get fsrsReviewOrderEaseAscending => '按简易度升序';
 
   @override
-  String get fsrsReviewOrderEaseDescending => 'Ease, highest first';
+  String get fsrsReviewOrderEaseDescending => '按简易度降序';
 
   @override
-  String get fsrsReviewOrderRetrievabilityAscending =>
-      'Retrievability, lowest first';
+  String get fsrsReviewOrderRetrievabilityAscending => '按记忆可保留性升序';
 
   @override
-  String get fsrsReviewOrderRetrievabilityDescending =>
-      'Retrievability, highest first';
+  String get fsrsReviewOrderRetrievabilityDescending => '按记忆可保留降序';
 
   @override
-  String get fsrsReviewOrderRandom => 'Random';
+  String get fsrsReviewOrderRandom => '随机排列';
 
   @override
-  String get deckOptionsDisplayOrderTitle => 'Display order';
+  String get deckOptionsDisplayOrderTitle => '展示顺序';
 
   @override
-  String get deckOptionsNewGatherPriority => 'New card gather order';
+  String get deckOptionsNewGatherPriority => '新卡片抽取顺序';
 
   @override
-  String get deckOptionsGatherDeck => 'Deck';
+  String get deckOptionsGatherDeck => '按牌组顺序';
 
   @override
-  String get deckOptionsGatherDeckThenRandomNotes => 'Deck, then random notes';
+  String get deckOptionsGatherDeckThenRandomNotes => '按牌组顺序，再随机排列笔记';
 
   @override
-  String get deckOptionsGatherLowestPosition => 'Ascending position';
+  String get deckOptionsGatherLowestPosition => '按位置升序';
 
   @override
-  String get deckOptionsGatherHighestPosition => 'Descending position';
+  String get deckOptionsGatherHighestPosition => '按位置降序';
 
   @override
-  String get deckOptionsGatherRandomNotes => 'Random notes';
+  String get deckOptionsGatherRandomNotes => '随机排列笔记';
 
   @override
-  String get deckOptionsGatherRandomCards => 'Random cards';
+  String get deckOptionsGatherRandomCards => '随机排列卡片';
 
   @override
-  String get deckOptionsNewCardSortOrder => 'New card sort order';
+  String get deckOptionsNewCardSortOrder => '新卡片排列顺序';
 
   @override
-  String get deckOptionsSortTemplateThenGather =>
-      'Card type, then order gathered';
+  String get deckOptionsSortTemplateThenGather => '先按卡片模板，再按抽取顺序';
 
   @override
-  String get deckOptionsSortGather => 'Order gathered';
+  String get deckOptionsSortGather => '按抽取顺序';
 
   @override
-  String get deckOptionsSortTemplateThenRandom => 'Card type, then random';
+  String get deckOptionsSortTemplateThenRandom => '先按卡片模板顺序，再随机';
 
   @override
-  String get deckOptionsSortRandomNoteThenTemplate =>
-      'Random note, then card type';
+  String get deckOptionsSortRandomNoteThenTemplate => '先随机排列笔记，再按卡片模板顺序';
 
   @override
-  String get deckOptionsSortRandom => 'Random';
+  String get deckOptionsSortRandom => '随机排列';
 
   @override
-  String get deckOptionsNewReviewMix => 'New/review order';
+  String get deckOptionsNewReviewMix => '新学/复习的先后顺序';
 
   @override
-  String get deckOptionsInterdayLearningMix => 'Interday learning/review order';
+  String get deckOptionsInterdayLearningMix => '跨日卡片展示顺序';
 
   @override
-  String get deckOptionsMixWithReviews => 'Mix with reviews';
+  String get deckOptionsMixWithReviews => '学新与复习混合';
 
   @override
-  String get deckOptionsMixAfterReviews => 'Show after reviews';
+  String get deckOptionsMixAfterReviews => '先复习，后学新';
 
   @override
-  String get deckOptionsMixBeforeReviews => 'Show before reviews';
+  String get deckOptionsMixBeforeReviews => '先学新，后复习';
 
   @override
-  String get deckOptionsReviewOrder => 'Review sort order';
+  String get deckOptionsReviewOrder => '复习卡片排列顺序';
 
   @override
-  String get deckOptionsReviewDueDateThenRandom => 'Due date, then random';
+  String get deckOptionsReviewDueDateThenRandom => '先按到期日期排序，再随机排序';
 
   @override
-  String get deckOptionsReviewDueDateThenDeck => 'Due date, then deck';
+  String get deckOptionsReviewDueDateThenDeck => '先按到期日期排序，再按牌组排序';
 
   @override
-  String get deckOptionsReviewDeckThenDueDate => 'Deck, then due date';
+  String get deckOptionsReviewDeckThenDueDate => '先按牌组排序，再按到期日期排序';
 
   @override
-  String get deckOptionsReviewIntervalsAscending => 'Ascending intervals';
+  String get deckOptionsReviewIntervalsAscending => '按间隔升序';
 
   @override
-  String get deckOptionsReviewIntervalsDescending => 'Descending intervals';
+  String get deckOptionsReviewIntervalsDescending => '按间隔降序';
 
   @override
-  String get deckOptionsReviewEaseAscending => 'Ascending ease';
+  String get deckOptionsReviewEaseAscending => '按简易度升序';
 
   @override
-  String get deckOptionsReviewEaseDescending => 'Descending ease';
+  String get deckOptionsReviewEaseDescending => '按简易度降序';
 
   @override
-  String get deckOptionsReviewDifficultyEasyFirst => 'Easy cards first';
+  String get deckOptionsReviewDifficultyEasyFirst => '简单卡片优先';
 
   @override
-  String get deckOptionsReviewDifficultyDifficultFirst =>
-      'Difficult cards first';
+  String get deckOptionsReviewDifficultyDifficultFirst => '困难卡片优先';
 
   @override
-  String get deckOptionsReviewRetrievabilityAscending =>
-      'Ascending retrievability';
+  String get deckOptionsReviewRetrievabilityAscending => '按记忆可保留性升序';
 
   @override
-  String get deckOptionsReviewRetrievabilityDescending =>
-      'Descending retrievability';
+  String get deckOptionsReviewRetrievabilityDescending => '按记忆可保留降序';
 
   @override
-  String get deckOptionsReviewRelativeOverdueness => 'Relative overdueness';
+  String get deckOptionsReviewRelativeOverdueness => '按相对超期程度';
 
   @override
-  String get deckOptionsReviewRandom => 'Random';
+  String get deckOptionsReviewRandom => '随机排列';
 
   @override
-  String get deckOptionsReviewAdded => 'Order added';
+  String get deckOptionsReviewAdded => '按添加顺序';
 
   @override
-  String get deckOptionsReviewReverseAdded => 'Latest added first';
+  String get deckOptionsReviewReverseAdded => '最后添加的优先';
 
   @override
   String deckOptionsUnknownDisplayOrder(int value) {
@@ -2819,24 +2869,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deckOptionsAdvancedTitle => 'Advanced';
 
   @override
-  String get deckOptionsAdvancedRevert => 'Restore default advanced setting';
+  String get deckOptionsAdvancedRevert => '将此设置重置为默认值。';
 
   @override
-  String get deckOptionsCustomScheduling => 'Custom scheduling';
+  String get deckOptionsCustomScheduling => '自定义排程';
 
   @override
-  String get deckOptionsCustomSchedulingTooltip =>
-      'Affects the entire collection. Use at your own risk!';
+  String get deckOptionsCustomSchedulingTooltip => '该设置将影响所有集合。请务必谨慎使用！';
 
   @override
-  String get deckOptionsMaximumInterval => 'Maximum interval';
+  String get deckOptionsMaximumInterval => '复习卡片的最大间隔（天）';
 
   @override
-  String get deckOptionsHistoricalRetention => 'Historical retention';
+  String get deckOptionsHistoricalRetention => '历史记忆保留率';
 
   @override
   String get deckOptionsHistoricalRetentionDescription =>
-      'When some of your review history is missing, FSRS needs to fill in the gaps. By default, it will assume that when you did those old reviews, you remembered 90% of the material. If your old retention was appreciably higher or lower than 90%, adjusting this option will allow FSRS to better approximate the missing reviews.\n\nYour review history may be incomplete for two reasons:\n1. Because you\'re using the \'ignore cards reviewed before\' option.\n2. Because you previously deleted review logs to free up space, or imported material from a different SRS program.';
+      '当您的一些复习记录缺失时，FSRS 需要填补空白。默认情况下它会假设您在进行那些旧的复习时，记住了 90% 的材料。如果您之前的记忆保留率显著高于或低于 90%，更改此选项可以使 FSRS 更好地估计缺失的复习记录。\n\n您的复习记录不完整的原因可能有两种：\n1. 您之前使用过「忽略该日期前的复习记录」选项\n2. 您之前为释放空间删除过复习日志，或者从不同的间隔重复调度算法（SRS）程序导入过材料。\n\n后者非常罕见，因此除非您使用过前一个选项，否则您可能并不需要调整此选项。';
 
   @override
   String get deckOptionsHistoricalRetentionInvalid =>
@@ -2844,46 +2893,42 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deckOptionsMaximumIntervalDescription =>
-      'The maximum number of days a review card will wait. When reviews have reached the limit, `Hard`, `Good` and `Easy` will all give the same delay. The shorter you set this, the greater your workload will be.';
+      '复习卡片间隔的最大天数。\n当复习卡片的间隔达到此天数时，\n「困难」「良好」和「简单」的间隔将会一致。\n此间隔越短，工作量越多。';
 
   @override
-  String get deckOptionsMaximumIntervalTooShort =>
-      'A maximum interval less than 6 months is not recommended.';
+  String get deckOptionsMaximumIntervalTooShort => '不建议设置短于 6 个月的最大间隔';
 
   @override
-  String get deckOptionsStartingEase => 'Starting ease';
+  String get deckOptionsStartingEase => '初始简易度';
 
   @override
   String get deckOptionsStartingEaseDescription =>
-      'The ease multiplier new cards start with. By default, the `Good` button on a newly-learned card will delay the next review by 2.5x the previous delay.';
+      '新卡片的初始简易度乘数。\n默认设置下，在刚学完的卡片上选择「良好」后，下次复习的间隔将为上次的 2.5 倍。';
 
   @override
-  String get deckOptionsEasyBonus => 'Easy bonus';
+  String get deckOptionsEasyBonus => '「简单」复习间隔乘数';
 
   @override
-  String get deckOptionsEasyBonusDescription =>
-      'An extra multiplier that is applied to a review card\'s interval when you rate it `Easy`.';
+  String get deckOptionsEasyBonusDescription => '额外的乘数，用于设定复习卡片时选择「简单」后的间隔。';
 
   @override
-  String get deckOptionsIntervalModifier => 'Interval modifier';
+  String get deckOptionsIntervalModifier => '全局间隔乘数';
 
   @override
   String get deckOptionsIntervalModifierDescription =>
-      'This multiplier is applied to all reviews, and minor adjustments can be used to make Anki more conservative or aggressive in its scheduling. Please see the manual before changing this option.';
+      '此乘数应用于所有复习卡片，微调即可使 Anki 排程更加保守或激进。\n更改此选项前请务必参考帮助文档。';
 
   @override
-  String get deckOptionsHardInterval => 'Hard interval';
+  String get deckOptionsHardInterval => '「困难」复习间隔乘数';
 
   @override
-  String get deckOptionsHardIntervalDescription =>
-      'The multiplier applied to a review interval when answering `Hard`.';
+  String get deckOptionsHardIntervalDescription => '选择「困难」后的复习间隔乘数。';
 
   @override
-  String get deckOptionsNewInterval => 'New interval';
+  String get deckOptionsNewInterval => '「重来」复习间隔乘数';
 
   @override
-  String get deckOptionsNewIntervalDescription =>
-      'The multiplier applied to a review interval when answering `Again`.';
+  String get deckOptionsNewIntervalDescription => '选择「重来」后的复习间隔乘数。';
 
   @override
   String get noteEditorSave => 'Save';
@@ -2907,16 +2952,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cardInfoNotFound => 'Card not found';
 
   @override
-  String get cardInfoCardSection => 'Card';
+  String get cardInfoCardSection => '卡片模板';
 
   @override
-  String get cardInfoCardId => 'Card ID';
+  String get cardInfoCardId => '卡片编号';
 
   @override
-  String get cardInfoNoteId => 'Note ID';
+  String get cardInfoNoteId => '笔记编号';
 
   @override
-  String get cardInfoDeck => 'Deck';
+  String get cardInfoDeck => '所属牌组';
 
   @override
   String get cardInfoTemplate => 'Template index';
@@ -2931,13 +2976,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cardInfoDue => 'Due value';
 
   @override
-  String get cardInfoInterval => 'Interval value';
+  String get cardInfoInterval => '间隔';
 
   @override
   String get cardInfoReviews => 'Reviews';
 
   @override
-  String get cardInfoLapses => 'Lapses';
+  String get cardInfoLapses => '遗忘次数';
 
   @override
   String get cardInfoNoteSection => 'Note fields';
@@ -2957,46 +3002,46 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => '添加日期';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => '首次复习日期';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => '最后复习日期';
 
   @override
-  String get cardInfoDueDate => 'Due date';
+  String get cardInfoDueDate => '到期';
 
   @override
-  String get cardInfoStatsInterval => 'Statistics interval';
+  String get cardInfoStatsInterval => '间隔';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => '简易度';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => '复习次数';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => '遗忘次数';
 
   @override
-  String get cardInfoAverageTime => 'Average answer time';
+  String get cardInfoAverageTime => '平均回答用时';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => '总计用时';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => '卡片模板';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => '笔记模板';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
 
   @override
-  String get cardInfoRating => 'Rating';
+  String get cardInfoRating => '评分';
 
   @override
   String get reviewReminderIosUnavailable =>
@@ -3035,7 +3080,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
 
   @override
-  String get mediaCheck => 'Media Check';
+  String get mediaCheck => '检查媒体文件';
 
   @override
   String get mediaCheckLoading => 'Checking media…';
@@ -3060,19 +3105,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mediaCheckNoUnused => 'No unused media files.';
 
   @override
-  String get mediaCheckDeleteUnused => 'Move unused files to trash';
+  String get mediaCheckDeleteUnused => '删除未使用的文件';
 
   @override
-  String get mediaCheckConfirmTrash => 'Move all unused media files to trash?';
+  String get mediaCheckConfirmTrash => '确定删除未使用的媒体文件吗？';
 
   @override
   String get mediaCheckTrashAvailable => 'Deleted media is in the trash.';
 
   @override
-  String get mediaCheckRestoreTrash => 'Restore media trash';
+  String get mediaCheckRestoreTrash => '恢复已删除';
 
   @override
-  String get mediaCheckEmptyTrash => 'Empty media trash';
+  String get mediaCheckEmptyTrash => '清空回收站';
 
   @override
   String get mediaCheckConfirmEmptyTrash =>
@@ -3082,7 +3127,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mediaCheckActionFailed => 'Media action failed.';
 
   @override
-  String get mediaCheckTagMissing => 'Tag notes with missing media';
+  String get mediaCheckTagMissing => '标记缺失';
 
   @override
   String get mediaCheckMissingTag => '缺失媒体文件';
@@ -3093,16 +3138,16 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get mediaCheckRetry => 'Check again';
+  String get mediaCheckRetry => '检查媒体文件';
 
   @override
   String get statisticsReviewHistory => 'Review history';
 
   @override
-  String get statisticsToday => 'Today';
+  String get statisticsToday => '今天';
 
   @override
-  String get statisticsYesterday => 'Yesterday';
+  String get statisticsYesterday => '昨天';
 
   @override
   String statisticsDaysAgo(int days) {
@@ -3127,10 +3172,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get statisticsEaseGraph => 'Answer buttons';
 
   @override
-  String get statisticsDifficultyGraph => 'Difficulty';
+  String get statisticsDifficultyGraph => '难度';
 
   @override
-  String get statisticsRetrievabilityGraph => 'Retrievability';
+  String get statisticsRetrievabilityGraph => '记忆可提取性';
 
   @override
   String get statisticsFutureDueGraph => 'Future due';
@@ -3145,7 +3190,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get statisticsReviewTimeGraph => 'Review time by day';
 
   @override
-  String get statisticsStabilityGraph => 'Stability';
+  String get statisticsStabilityGraph => '记忆稳定期';
 
   @override
   String get statisticsTrueRetentionGraph => 'True retention';
@@ -3160,7 +3205,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get statisticsAllDecks => 'All decks';
 
   @override
-  String get statisticsRangeFilter => 'Range';
+  String get statisticsRangeFilter => '范围';
 
   @override
   String get statisticsGraphBuried => 'Buried cards';
@@ -3169,58 +3214,58 @@ class AppLocalizationsZh extends AppLocalizations {
   String get statisticsGraphSuspended => 'Suspended cards';
 
   @override
-  String get statisticsGraphDailyLoad => 'Daily load';
+  String get statisticsGraphDailyLoad => '每日工作量';
 
   @override
-  String get statisticsGraphBacklog => 'Backlog';
+  String get statisticsGraphBacklog => '积压';
 
   @override
   String get statisticsPeriodToday => 'Today';
 
   @override
-  String get statisticsPeriodYesterday => 'Yesterday';
+  String get statisticsPeriodYesterday => '昨天';
 
   @override
-  String get statisticsPeriodWeek => 'Week';
+  String get statisticsPeriodWeek => '上周';
 
   @override
-  String get statisticsPeriodMonth => 'Month';
+  String get statisticsPeriodMonth => '上个月';
 
   @override
   String get statisticsPeriodThreeMonths => '3 months';
 
   @override
-  String get statisticsPeriodYear => 'Year';
+  String get statisticsPeriodYear => '近一年';
 
   @override
-  String get statisticsPeriodAllTime => 'All time';
+  String get statisticsPeriodAllTime => '全部时间';
 
   @override
-  String get statisticsTypeLearning => 'Learning';
+  String get statisticsTypeLearning => '学习中';
 
   @override
-  String get statisticsTypeRelearning => 'Relearning';
+  String get statisticsTypeRelearning => '重学中';
 
   @override
-  String get statisticsTypeYoung => 'Young';
+  String get statisticsTypeYoung => '欠熟练';
 
   @override
-  String get statisticsTypeMature => 'Mature';
+  String get statisticsTypeMature => '已熟练';
 
   @override
-  String get statisticsTypeFiltered => 'Filtered';
+  String get statisticsTypeFiltered => '已筛选';
 
   @override
-  String get statisticsHoursTotal => 'Total';
+  String get statisticsHoursTotal => '总计';
 
   @override
   String get statisticsHoursCorrect => 'Correct';
 
   @override
-  String get statisticsRetentionPassed => 'Passed';
+  String get statisticsRetentionPassed => '通过';
 
   @override
-  String get statisticsRetentionFailed => 'Failed';
+  String get statisticsRetentionFailed => '失败';
 
   @override
   String statisticsReportDaysLabel(int days) {
@@ -3262,7 +3307,7 @@ class AppLocalizationsZh extends AppLocalizations {
       'Could not save graph preferences.';
 
   @override
-  String get statisticsSavePdf => 'Print statistics as PDF';
+  String get statisticsSavePdf => '保存为 PDF';
 
   @override
   String get statisticsPrintFailed =>
@@ -3303,7 +3348,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get statisticsPrintSummary => 'Summary';
 
   @override
-  String get statisticsPrintAverage => 'Average';
+  String get statisticsPrintAverage => '平均';
 
   @override
   String get statisticsPrintSumByCard => 'Sum by card';
@@ -3346,27 +3391,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get statisticsPrintNo => 'No';
 
   @override
-  String get emptyCardsTitle => 'Empty cards';
+  String get emptyCardsTitle => '空卡片';
 
   @override
   String get emptyCardsFindingReport => 'Looking for empty cards…';
 
   @override
-  String get emptyCardsNotFound => 'No empty cards were found.';
+  String get emptyCardsNotFound => '没有空卡片。';
 
   @override
   String get emptyCardsPreserveNotes =>
       'Keep one card for notes with no valid cards';
 
   @override
-  String get emptyCardsDelete => 'Delete empty cards';
+  String get emptyCardsDelete => '删除空卡片';
 
   @override
   String get emptyCardsDeleteConfirmation =>
       'This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.';
 
   @override
-  String get emptyCardsDeleting => 'Deleting empty cards…';
+  String get emptyCardsDeleting => '正在删除…';
 
   @override
   String get emptyCardsLoadFailed => 'Could not load empty cards.';
@@ -3393,28 +3438,898 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get reviewerBack => '返回';
 
   @override
+  String get setupAnki => '开始';
+
+  @override
   String get tryAgain => '请重试';
+
+  @override
+  String get collectionOpenFailed => '集合未打开';
+
+  @override
+  String get collectionDefaultDeck => '系统默认';
+
+  @override
+  String get collectionBasicReversed => '问答题（附翻转卡片）';
+
+  @override
+  String get collectionBasicOptionalReversed => '问答题（可选附翻转卡片）';
+
+  @override
+  String get collectionCloze => '填空题';
+
+  @override
+  String get collectionFront => '正面';
+
+  @override
+  String get collectionBack => '背面';
+
+  @override
+  String get collectionAddReverse => '增加翻转的卡片';
+
+  @override
+  String get collectionBackExtra => '背面额外';
+
+  @override
+  String get collectionComments => '注释';
+
+  @override
+  String get collectionCardOne => '卡片 1';
+
+  @override
+  String get collectionCardTwo => '卡片 2';
+
+  @override
+  String get collectionImageOcclusion => '图片遮挡';
+
+  @override
+  String get collectionImage => '图片';
+
+  @override
+  String get collectionHeader => '标题';
+
+  @override
+  String get collectionToggleMasks => '切换遮罩';
+
+  @override
+  String get preferencesTitle => '设置';
+
+  @override
+  String get preferencesGeneral => '常规';
+
+  @override
+  String get preferencesTheme => '主题';
+
+  @override
+  String get preferencesThemeLight => '亮色';
+
+  @override
+  String get preferencesThemeDark => '深色';
+
+  @override
+  String get preferencesLanguage => '语言';
+
+  @override
+  String get preferencesLanguageSystem => '系统语言';
+
+  @override
+  String get preferencesAccessibility => '无障碍功能';
+
+  @override
+  String get preferencesBrowser => '卡片浏览器';
+
+  @override
+  String get preferencesBrowserFontSize => '卡片浏览器字体缩放';
+
+  @override
+  String get preferencesShowBrowserMediaFilenames => '在卡牌浏览器中显示文件名';
+
+  @override
+  String get preferencesControls => '控制';
+
+  @override
+  String get preferencesGestures => '启用手势';
+
+  @override
+  String get preferencesGesturesSummary => '为回答或编辑卡片等动作指定手势。';
+
+  @override
+  String get preferencesReviewer => '学习界面';
+
+  @override
+  String get preferencesShowAnswerButtons => '显示回答按钮';
+
+  @override
+  String get preferencesHideHardAndEasy => '隐藏“困难”和“简单”按钮';
+
+  @override
+  String get preferencesCenterVertically => '居中对齐';
+
+  @override
+  String get preferencesAnswerButtonPosition => '显示答案按钮位置';
+
+  @override
+  String get preferencesPositionTop => '顶部';
+
+  @override
+  String get preferencesPositionBottom => '底部';
+
+  @override
+  String get preferencesPositionHidden => '无';
+
+  @override
+  String get preferencesCornerGestures => '9 点触摸';
+
+  @override
+  String get preferencesCornerGesturesSummary => '允许屏幕边缘的触摸手势';
+
+  @override
+  String get preferencesSwipeSensitivity => '滑动灵敏度';
+
+  @override
+  String get preferencesDoubleTapTimeout => '两次轻按时间间隔';
+
+  @override
+  String get profiles => '账户';
+
+  @override
+  String get switchProfileTitle => '切换配置文件';
+
+  @override
+  String get addProfile => '添加配置文件';
+
+  @override
+  String get profileName => '配置方案名称';
+
+  @override
+  String get profileNameEmptyError => '配置方案名称不能为空';
+
+  @override
+  String profileNameTooLongError(int limit) {
+    return '配置文件名称长度必须是 $limit 个字符或更短';
+  }
+
+  @override
+  String get add => '添加';
 
   @override
   String get deckPickerAdd => '添加';
 
   @override
+  String get save => '保存';
+
+  @override
   String get cardTemplateEditorTitle => '卡片类型';
+
+  @override
+  String get cardTemplate => '内容模板';
+
+  @override
+  String get cardTemplateFrontTab => '问题';
+
+  @override
+  String get cardTemplateBackTab => '答案';
+
+  @override
+  String get cardTemplateStylingTab => '样式';
+
+  @override
+  String get cardTemplateInsertField => '插入字段';
+
+  @override
+  String get cardTemplateQuestion => '正面内容模版';
+
+  @override
+  String get cardTemplateAnswer => '背面内容模版';
+
+  @override
+  String get cardTemplateCss => '样式';
+
+  @override
+  String get cardTemplateSaved => '更改已保存';
+
+  @override
+  String get cardTemplateDiscardTitle => '放弃更改？';
+
+  @override
+  String get discardChanges => '放弃';
 
   @override
   String get editCardTemplates => '编辑卡片';
 
   @override
+  String get cancel => '取消';
+
+  @override
   String get deckPickerCancel => '取消';
+
+  @override
+  String get rename => '重命名';
+
+  @override
+  String get close => '关闭';
+
+  @override
+  String get deckPickerTitle => '牌组';
+
+  @override
+  String get deckPickerSyncAccount => '同步帐户';
+
+  @override
+  String get openDecks => '牌组';
 
   @override
   String get searchDecks => '搜索牌组';
 
   @override
+  String get closeSearch => '关闭';
+
+  @override
+  String get addReminder => '添加提醒';
+
+  @override
+  String get editReminder => '编辑复习提醒';
+
+  @override
+  String get addDeckReminder => '添加提醒';
+
+  @override
+  String get addAllDecksReminder => '添加提醒';
+
+  @override
+  String get checkDatabase => '检查数据库';
+
+  @override
+  String get databaseCheckProgressTitle => '检查数据库';
+
+  @override
+  String get databaseCheckStageIntegrity => '正在检查集合…';
+
+  @override
+  String get databaseCheckStageCards => '正在检查卡片…';
+
+  @override
+  String get databaseCheckStageNotes => '正在检查笔记…';
+
+  @override
+  String get databaseCheckStageHistory => '正在检查历史…';
+
+  @override
+  String get databaseCheckRebuilt => '已优化重建数据库。';
+
+  @override
+  String get databaseCheckCorrupt => '集合文件已损坏。请从自动备份中恢复。';
+
+  @override
+  String databaseCheckCardPropertiesFixed(int count) {
+    return '已修复 $count 条无效的卡片属性。';
+  }
+
+  @override
+  String databaseCheckLastReviewTimeFixed(int count) {
+    return '已为 $count 张卡片添加最后复习时间。';
+  }
+
+  @override
+  String databaseCheckOrphanCardsRemoved(int count) {
+    return '已删除 $count 张缺失笔记的卡片。';
+  }
+
+  @override
+  String databaseCheckDecksRecovered(int count) {
+    return '已修复 $count 个缺失的牌组。';
+  }
+
+  @override
+  String databaseCheckNoteFieldCountsFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已修复 $count 条字段数量有误的笔记。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String databaseCheckDuplicateCardsRemoved(int count) {
+    return '已删除 $count 张内容模板重复的卡片。';
+  }
+
+  @override
+  String databaseCheckCardsWithoutTemplateRemoved(int count) {
+    return '已删除 $count 张缺失内容模板的卡片。';
+  }
+
+  @override
+  String databaseCheckRevlogFixed(int count) {
+    return '已修复 $count 张属性无效的复习卡片。';
+  }
+
+  @override
+  String databaseCheckInvalidUtf8Fixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已修复 $count 条有无效 UTF-8 字符的笔记。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String databaseCheckInvalidIdsFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已修复 $count 个时间戳为未来的对象。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statistics => '统计数据';
+
+  @override
+  String get statisticsDecks => '牌组';
+
+  @override
+  String get browserDatabaseCheckRequired => '请使用「检查数据库」功能，然后重试。';
+
+  @override
+  String get study => '开始学习';
+
+  @override
+  String get newCards => '新卡牌';
+
+  @override
+  String get learningCards => '学习中';
+
+  @override
+  String get reviewCards => '待复习';
+
+  @override
+  String get addSharedDeck => '获取共享牌组';
+
+  @override
+  String get createDeck => '创建牌组';
+
+  @override
   String get createFilteredDeck => '创建筛选牌组';
 
   @override
+  String get create => '创建';
+
+  @override
+  String get newDeckName => '新名称：';
+
+  @override
+  String get deckNameExists => '名称已存在';
+
+  @override
+  String get filteredDeckOrderOldestReviewedFirst => '最早查看的优先';
+
+  @override
+  String get filteredDeckOrderRandom => '乱序';
+
+  @override
+  String get filteredDeckOrderIntervalsAscending => '间隔由小到大';
+
+  @override
+  String get filteredDeckOrderIntervalsDescending => '间隔由大到小';
+
+  @override
+  String get filteredDeckOrderLapses => '遗忘次数由大到小';
+
+  @override
+  String get filteredDeckOrderAdded => '按添加顺序';
+
+  @override
+  String get filteredDeckOrderDue => '待复习';
+
+  @override
+  String get filteredDeckOrderReverseAdded => '最后添加的优先';
+
+  @override
+  String get filteredDeckOrderRetrievabilityAscending => '按记忆可保留性升序';
+
+  @override
+  String get filteredDeckOrderRetrievabilityDescending => '按记忆可保留降序';
+
+  @override
+  String get filteredDeckOrderRelativeOverdueness => '按相对超期程度';
+
+  @override
+  String get filter => '筛选';
+
+  @override
+  String get search => '搜索';
+
+  @override
+  String get limitTo => '上限';
+
+  @override
+  String get cardsSelectedBy => '张卡片，选择方式';
+
+  @override
+  String get orderAdded => '按添加顺序';
+
+  @override
+  String get orderDue => '按到期顺序';
+
+  @override
+  String get orderRandom => '乱序';
+
+  @override
+  String get enableSecondFilter => '启用第 2 筛选器';
+
+  @override
+  String get secondSearch => '第 2 筛选器';
+
+  @override
+  String get secondLimit => '上限';
+
+  @override
+  String get options => '选项';
+
+  @override
+  String get rescheduleCards => '基于此牌组的回答情况，对卡片重新排程。';
+
+  @override
+  String get createEvenIfEmpty => '创建/更新此牌组，即使其为空。';
+
+  @override
+  String get build => '创建筛选牌组';
+
+  @override
+  String get addCard => '添加笔记';
+
+  @override
+  String get browseCards => '浏览卡片';
+
+  @override
+  String get rebuildFilteredDeck => '重建';
+
+  @override
+  String get renameDeck => '重命名牌组';
+
+  @override
   String get createSubdeck => '创建子牌组';
+
+  @override
+  String get deckOptions => '牌组选项';
+
+  @override
+  String get deckOptionsNewLimit => '每日新卡片的上限（张/天）';
+
+  @override
+  String get deckOptionsReviewLimit => '每日复习的上限（次/天）';
+
+  @override
+  String get deckOptionsNewDeckLimit => '每日新卡片的上限（张/天）';
+
+  @override
+  String get deckOptionsReviewDeckLimit => '每日复习的上限（次/天）';
+
+  @override
+  String get deckOptionsNewTodayLimit => '每日新卡片的上限（张/天）';
+
+  @override
+  String get deckOptionsReviewTodayLimit => '每日复习的上限（次/天）';
+
+  @override
+  String get deckOptionsNewCardsIgnoreReviewLimit => '新卡片不受复习上限影响';
+
+  @override
+  String get deckOptionsApplyAllParentLimits => '使用顶层牌组的上限';
+
+  @override
+  String get deckOptionsFsrsDesiredRetention => '期望的记忆保留率';
+
+  @override
+  String get deckOptionsIgnoreBeforeDate => '忽略该日期前的复习记录';
+
+  @override
+  String get deckOptionsIgnoreBeforeDateDescription =>
+      '设置后，优化 FSRS 参数将会忽略所给日期前复习过的卡片。\n此选项可以用于您导入了他人的排程数据，或改变了使用各回答按钮方式的情况。';
+
+  @override
+  String get deckOptionsFsrsRescheduleOnChange => '更改时将卡片重新排程';
+
+  @override
+  String get deckOptionsFsrsRescheduleWarning =>
+      '根据您设置的期望记忆保留率，这可能会导致大量卡片到期。因此首次从 SM-2 切换时不推荐开启该选项。\n\n请节制地使用该选项，因为启用该选项会为每一张卡片添加一条复习记录，并增加您集合的的大小。';
+
+  @override
+  String get deckOptionsLearningStepsTitle => '初学间隔';
+
+  @override
+  String get deckOptionsLearningStepsDescription =>
+      '间隔之间请用空格分隔。\n第一个间隔为学习新卡时，选择「重来」后卡片再次展示的间隔时间（默认 1 分钟）。\n第二个间隔为学习新卡时，选择「良好」后进入下一阶段的间隔时间（默认 10 分钟）。\n通过所有阶段都后，卡片将转为复习卡片择日展示。间隔时间通常应设为分钟（如 5m）或天（如 2d），但亦可设为小时（如 1h）或秒（如 30s）。';
+
+  @override
+  String get deckOptionsLearningStepsRevert => '将此设置重置为默认值。';
+
+  @override
+  String get deckOptionsLearningStepsAboveGraduating =>
+      '毕业卡片再现间隔不应少于最后一个学习阶段的时长。';
+
+  @override
+  String get deckOptionsGraduatingIntervalGood => '「毕业」卡片再现间隔';
+
+  @override
+  String get deckOptionsGraduatingIntervalEasy => '「简单」卡片再现间隔';
+
+  @override
+  String get deckOptionsGraduatingIntervalRevert => '将此设置重置为默认值。';
+
+  @override
+  String get deckOptionsBurySiblingsTitle => '搁置';
+
+  @override
+  String get deckOptionsBurySiblingsDescription =>
+      '关联卡片是指来自同一笔记的其他卡片（如正面/反面卡片、同一填空题笔记中的其他填空卡片）。\n此选项停用后，来自同一笔记的多张卡片可能会在同一日出现。\n此选项启用后，同一日内的关联卡片将被自动搁置。此选项还允许您选择回答后所搁置关联卡片的类型。\n当使用 V3 排程计划时，跨日学习卡片也可搁置。跨日学习卡片是指当前学习阶段为一天或多天的卡片。';
+
+  @override
+  String get deckOptionsBurySiblingsRevert => '将此设置重置为默认值。';
+
+  @override
+  String get deckOptionsBuryNew => '搁置新的关联卡片到次日';
+
+  @override
+  String get deckOptionsBuryNewDescription => '搁置相关新卡片到隔日';
+
+  @override
+  String get deckOptionsBuryReviews => '搁置待复习的关联卡片到次日';
+
+  @override
+  String get deckOptionsBuryReviewsDescription => '搁置相关复习到隔日';
+
+  @override
+  String get deckOptionsBuryInterdayLearning => '搁置跨日学习中的关联卡片到次日';
+
+  @override
+  String get deckOptionsBuryInterdayLearningDescription =>
+      '同一笔记中其他学习间隔大于 1 天的「学习中」卡片是否推迟到第二天。';
+
+  @override
+  String get deckOptionsAudioTitle => '音频';
+
+  @override
+  String get deckOptionsAudioRevert => '将此设置重置为默认值。';
+
+  @override
+  String get deckOptionsDisableAutoplay => '不自动播放音频';
+
+  @override
+  String get deckOptionsDisableAutoplayDescription =>
+      '启用后，音频将不会自动播放。\n可通过点击音频播放按钮或使用重播动作来手动播放音频。';
+
+  @override
+  String get deckOptionsSkipQuestionWhenReplaying => '重播答案时跳过问题';
+
+  @override
+  String get deckOptionsSkipQuestionWhenReplayingDescription =>
+      '如查看答案时进行了重播操作，是否需包含问题的音频。';
+
+  @override
+  String get deckOptionsTimerTitle => '计时器';
+
+  @override
+  String get deckOptionsTimerRevert => '将此设置重置为默认值。';
+
+  @override
+  String get deckOptionsMaximumAnswerSeconds => '回答时间记录上限（秒）';
+
+  @override
+  String get deckOptionsMaximumAnswerSecondsDescription =>
+      '单次复习可记录的最大秒数。\n若回答时间超此限制（如离开屏幕前），\n卡片的回答时长将记录为此项设置的时长。';
+
+  @override
+  String get deckOptionsMaximumAnswerSecondsWarning => '当保持问题均简短时，排程可更有效率。';
+
+  @override
+  String get deckOptionsShowAnswerTimer => '显示屏幕计时器';
+
+  @override
+  String get deckOptionsShowAnswerTimerDescription =>
+      '在学习界面上显示一个计时器，\n记录学习每张卡片所用的时间。';
+
+  @override
+  String get deckOptionsStopTimerOnAnswer => '显示答案后停止屏幕计时器';
+
+  @override
+  String get deckOptionsStopTimerOnAnswerDescription =>
+      '显示答案后是否停止屏幕计时器。不会影响统计数据。';
+
+  @override
+  String get deckOptionsGoodIntervalAboveEasy => '「简单」卡片再现间隔不应少于毕业卡片再现间隔。';
+
+  @override
+  String get deckOptionsLearningStepsTooLargeForFsrs =>
+      'FSRS 启用时，不推荐设置超过一天的学习阶段间隔。';
+
+  @override
+  String get deckOptionsLapsesTitle => '遗忘次数';
+
+  @override
+  String get deckOptionsRelearningSteps => '重学间隔';
+
+  @override
+  String get deckOptionsMinimumLapseInterval => '最小间隔';
+
+  @override
+  String get deckOptionsLeechThreshold => '记忆难点（leech）阈值';
+
+  @override
+  String get deckOptionsLeechAction => '记忆难点（leech）处理';
+
+  @override
+  String get deckOptionsLeechSuspendCard => '暂停卡片';
+
+  @override
+  String get deckOptionsLeechTagOnly => '仅加标签';
+
+  @override
+  String get deckOptionsLapseSettingsRevert => '将此设置重置为默认值。';
+
+  @override
+  String get deckOptionsRelearningStepsTooLargeForFsrs =>
+      'FSRS 启用时，不推荐设置超过一天的学习阶段间隔。';
+
+  @override
+  String get deckOptionsRelearningStepsAboveMinimumInterval =>
+      '最小遗忘间隔不应少于最后一个重学阶段的时长。';
+
+  @override
+  String get deckOptionsNewCardOrderTitle => '插入位置';
+
+  @override
+  String get deckOptionsNewCardOrderDue => '顺序插入（旧卡片在前）';
+
+  @override
+  String get deckOptionsNewCardOrderRandom => '随机插入';
+
+  @override
+  String get deckOptionsNewCardOrderRandomWarning =>
+      '使用 v3 排程算法时，建议设为「顺序插入」，并改用「展示顺序」>「新卡片抽取顺序」选项。';
+
+  @override
+  String get deckOptionsEasyDaysTitle => '轻松日';
+
+  @override
+  String get deckOptionsEasyDayMonday => '周一';
+
+  @override
+  String get deckOptionsEasyDayTuesday => '周二';
+
+  @override
+  String get deckOptionsEasyDayWednesday => '周三';
+
+  @override
+  String get deckOptionsEasyDayThursday => '周四';
+
+  @override
+  String get deckOptionsEasyDayFriday => '周五';
+
+  @override
+  String get deckOptionsEasyDaySaturday => '周六';
+
+  @override
+  String get deckOptionsEasyDaySunday => '周日';
+
+  @override
+  String get deckOptionsEasyDayMinimum => '最少';
+
+  @override
+  String get deckOptionsEasyDayReduced => '减少';
+
+  @override
+  String get deckOptionsEasyDayNormal => '正常';
+
+  @override
+  String get deckOptionsEasyDaysNoNormalWarning => '至少一天应设置为「正常」。';
+
+  @override
+  String get deckOptionsEasyDaysRescheduleWarning =>
+      '需在 FSRS 设置中启用「更改时将卡片重新排程」才会将已经复习过的卡片重新排程。';
+
+  @override
+  String get deckOptionsFsrsPresetTab => '预设配置';
+
+  @override
+  String get deckOptionsFsrsThisDeckTab => '当前牌组';
+
+  @override
+  String get deckOptionsFsrsOptimizeAll => '优化所有预设';
+
+  @override
+  String get deckOptionsFsrsSaveAndOptimizeAll => '优化所有预设';
+
+  @override
+  String get deckOptionsFsrsUndoLabel => '优化 FSRS 参数';
+
+  @override
+  String deckOptionsFsrsProgressReviews(String percent, int reviews) {
+    String _temp0 = intl.Intl.pluralLogic(
+      reviews,
+      locale: localeName,
+      other: '$reviews 次复习的 $percent%',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deckOptionsFsrsPresetProgress(int current, int total) {
+    return '正在优化预设 $current/$total…';
+  }
+
+  @override
+  String deckOptionsFsrsReviewCount(int reviews) {
+    String _temp0 = intl.Intl.pluralLogic(
+      reviews,
+      locale: localeName,
+      other: '$reviews 次复习',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deckOptionsFsrsComputeCurrent => '优化 FSRS 参数';
+
+  @override
+  String get deckOptionsFsrsParameters => 'FSRS 参数';
+
+  @override
+  String get deckOptionsFsrsInvalidValues => '提供的 FSRS 参数无效。可以将它们留空以使用默认参数。';
+
+  @override
+  String get deckOptionsFsrsHealthCheck => '优化时检查健康状况';
+
+  @override
+  String get deckOptionsFsrsHealthCheckRetry => '重试';
+
+  @override
+  String get deckOptionsFsrsParamsOptimal => '当前 FSRS 参数已为最佳。';
+
+  @override
+  String get deckOptionsFsrsNoReviews =>
+      '未找到复习记录。确保此预设已分配给您想要优化的所有牌组（包括子牌组），然后重试。';
+
+  @override
+  String get deckOptionsFsrsGoodFit => '健康检查：\nFSRS 已良好适配您的记忆。';
+
+  @override
+  String get deckOptionsFsrsBadFit =>
+      '健康检查：\nFSRS 难以预测您的记忆规律。建议：\n\n- 暂停或重制您反复遗忘的卡片\n- 保持评分按钮使用一致性（「困难」表示通过而非失败）\n- 先理解后记忆\n\n遵循建议后，通常数月内会有改善。';
+
+  @override
+  String get deckOptionsFsrsLegacyEvaluate => '评估';
+
+  @override
+  String get deckOptionsFsrsLegacyCancel => '取消';
+
+  @override
+  String get deckOptionsFsrsLegacyNoReviews =>
+      '未找到复习记录。确保此预设已分配给您想要优化的所有牌组（包括子牌组），然后重试。';
+
+  @override
+  String get deckOptionsFsrsLegacyNotEnoughData => '复习历史记录过少，无法执行该操作。';
+
+  @override
+  String get deckQuestionAction => '问题面操作';
+
+  @override
+  String get deckAnswerAction => '答案面操作';
+
+  @override
+  String get deckSecondsToShowQuestion => '自动显示答案前等待秒数';
+
+  @override
+  String get deckSecondsToShowAnswer => '显示答案后自动操作前等待秒数';
+
+  @override
+  String get deckWaitForAudio => '等待音频播放完毕';
+
+  @override
+  String get deckAutoAdvanceShowAnswer => '显示答案';
+
+  @override
+  String get deckAutoAdvanceShowReminder => '显示提醒';
+
+  @override
+  String get deckAutoAdvanceBuryCard => '搁置卡片';
+
+  @override
+  String get deckAutoAdvanceAnswerAgain => '回答「忘记」';
+
+  @override
+  String get deckAutoAdvanceAnswerGood => '回答「良好」';
+
+  @override
+  String get deckAutoAdvanceAnswerHard => '回答「困难」';
+
+  @override
+  String get deckOptionsDiscardTitle => '放弃更改？';
+
+  @override
+  String get deckOptionsDiscard => '丢弃';
+
+  @override
+  String get customStudy => '自定义学习';
+
+  @override
+  String get exportDeck => '导出牌组';
+
+  @override
+  String get exportDialogTitle => '导出牌组';
+
+  @override
+  String get exportFormat => '导出格式';
+
+  @override
+  String get exportScope => '牌组';
+
+  @override
+  String get allDecks => '所有牌组';
+
+  @override
+  String get exportCollection => 'Anki 集合文件';
+
+  @override
+  String get exportApkg => 'Anki 牌组包';
+
+  @override
+  String get exportNotes => '纯文本格式的笔记';
+
+  @override
+  String get exportCards => '纯文本格式的卡片';
+
+  @override
+  String get export => '导出';
+
+  @override
+  String get importDeck => '导入';
+
+  @override
+  String get importInProgress => '正在导入文件…';
+
+  @override
+  String get exportReadyTitle => '已准备好导出';
+
+  @override
+  String get exportSave => '保存';
+
+  @override
+  String get exportShare => '分享';
+
+  @override
+  String get includeScheduling => '包含学习进度信息';
+
+  @override
+  String get includeDeckConfigs => '包含牌组预设配置';
+
+  @override
+  String get includeMedia => '包含媒体文件';
+
+  @override
+  String get includeLegacy => '支持较旧的 Anki 版本（较慢/导出文件较大）';
+
+  @override
+  String get includeHtml => '包括 HTML 和引用的媒体';
+
+  @override
+  String get includeTags => '包含标签';
+
+  @override
+  String get includeDeckName => '包含牌组名称';
+
+  @override
+  String get includeNotetypeName => '包含模板名称';
+
+  @override
+  String get includeGuid => '包含唯一标识符';
+
+  @override
+  String get unbury => '取消搁置/取消暂停';
 
   @override
   String get createShortcut => '创建快捷方式';
@@ -3428,7 +4343,279 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   }
 
   @override
+  String get editDeckDescription => '编辑描述';
+
+  @override
+  String get deckDescriptionLabel => '描述';
+
+  @override
+  String get deckDescriptionMarkdown => '转换为 Markdown 格式';
+
+  @override
+  String get deckDescriptionSaved => '描述已更新';
+
+  @override
+  String get deckDescriptionDiscardTitle => '放弃更改？';
+
+  @override
+  String get deckDescriptionDiscardMessage => '放弃更改？';
+
+  @override
+  String get deckDescriptionDiscard => '丢弃';
+
+  @override
+  String get deleteDeck => '删除牌组';
+
+  @override
+  String get browserSearchHint => '搜索';
+
+  @override
+  String get browserManageColumns => '管理列';
+
+  @override
+  String get browserColumnOptions => '管理列';
+
+  @override
+  String get browserRemoveColumn => '排除列';
+
+  @override
+  String get browserHistoryAllCards => '所有卡片';
+
+  @override
+  String get browserHistoryShowMore => '查看更多';
+
+  @override
+  String get browserHistoryShowLess => '查看较少';
+
+  @override
+  String get browserHistoryClear => '清除历史记录';
+
+  @override
+  String get browserAllDecks => '全部集合';
+
+  @override
+  String get browserFilterDecks => '牌组';
+
+  @override
+  String get browserFilterNoteTypes => '笔记模板';
+
+  @override
+  String get browserFilterTags => '标签';
+
+  @override
+  String get browserFilterFlags => '旗标';
+
+  @override
+  String get browserFilterCardStates => '卡片状态';
+
+  @override
+  String get browserFilterFlagNone => '无旗标';
+
+  @override
+  String get browserFilterFlagRed => '红色';
+
+  @override
+  String get browserFilterFlagOrange => '橙色';
+
+  @override
+  String get browserFilterFlagGreen => '绿色';
+
+  @override
+  String get browserFilterFlagBlue => '蓝色';
+
+  @override
+  String get browserFilterFlagPink => '粉色';
+
+  @override
+  String get browserFilterFlagTurquoise => '青色';
+
+  @override
+  String get browserFilterFlagPurple => '紫色';
+
+  @override
+  String get browserFilterCardStateNew => '新卡牌';
+
+  @override
+  String get browserFilterCardStateLearning => '学习中';
+
+  @override
+  String get browserFilterCardStateReview => '复习中';
+
+  @override
+  String get browserFilterCardStateBuried => '已搁置';
+
+  @override
+  String get browserFilterCardStateSuspended => '已暂停';
+
+  @override
+  String get browserSaveSearch => '保存搜索结果';
+
+  @override
+  String get browserSavedSearches => '我的搜索';
+
+  @override
+  String get browserSavedSearchName => '当前搜索的名称';
+
+  @override
+  String get browserSavedSearchDuplicate => '名称已存在';
+
+  @override
+  String get browserColumnQuestion => '问题';
+
+  @override
+  String get browserColumnAnswer => '答案';
+
+  @override
+  String get browserColumnSortField => '排序字段';
+
+  @override
+  String get browserColumnDeck => '牌组';
+
+  @override
+  String get browserColumnTags => '标签';
+
+  @override
+  String get browserColumnCards => '卡片';
+
+  @override
+  String get browserColumnCardType => '卡片模板';
+
+  @override
+  String get browserColumnNoteType => '笔记模板';
+
+  @override
+  String get browserColumnDue => '待复习';
+
+  @override
+  String get browserColumnEase => '简易度';
+
+  @override
+  String get browserColumnAverageEase => '平均简易度';
+
+  @override
+  String get browserColumnCardModified => '卡片修改日期';
+
+  @override
+  String get browserColumnCreated => '添加日期';
+
+  @override
+  String get browserColumnNoteModified => '笔记修改日期';
+
+  @override
+  String get browserColumnInterval => '间隔';
+
+  @override
+  String get browserColumnAverageInterval => '平均间隔';
+
+  @override
+  String get browserColumnLapses => '遗忘';
+
+  @override
+  String get browserColumnReviews => '复习';
+
+  @override
+  String get browserColumnFsrsDifficulty => '难度';
+
+  @override
+  String get browserColumnFsrsRetrievability => '记忆可提取性';
+
+  @override
+  String get browserColumnFsrsStability => '记忆稳定期';
+
+  @override
+  String get browserColumnOriginalPosition => '所在位置';
+
+  @override
+  String get browserDueFiltered => '已筛选';
+
+  @override
+  String get browserNew => '新卡牌';
+
+  @override
+  String browserDueNew(int count) {
+    return '新卡片 #$count';
+  }
+
+  @override
+  String get browserLearning => '（学习中）';
+
+  @override
+  String browserTimespanSeconds(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count 秒',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanMinutes(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count 分钟',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanHours(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count 小时',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanDays(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count 天',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanMonths(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count 个月',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanYears(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count 年',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get browserMode => '切换显示卡片/笔记';
+
+  @override
+  String get browserModeCards => '卡片';
+
+  @override
+  String get browserModeNotes => '笔记';
+
+  @override
   String get reviewerTitle => '开始学习';
+
+  @override
+  String get reviewerQuestionReminder => '问题显示已超时';
+
+  @override
+  String get reviewerAnswerReminder => '回答已超时';
 
   @override
   String get reviewerShowAnswer => '显示答案';
@@ -3484,6 +4671,123 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get reviewerTimeboxContinue => '继续';
 
   @override
+  String get reviewerTimeboxFinish => '完成';
+
+  @override
+  String get browserPreviewRetry => '请重试';
+
+  @override
+  String get browserPreviewMark => '添加/移除标记';
+
+  @override
+  String get browserPreviewFlag => '旗标';
+
+  @override
+  String get browserPreviewEdit => '编辑笔记';
+
+  @override
+  String get browserPreviewFlagNone => '无旗标';
+
+  @override
+  String get browserPreviewPrevious => '返回';
+
+  @override
+  String get browserPreviewNext => '下一个';
+
+  @override
+  String get browserPreviewShowAnswer => '显示答案';
+
+  @override
+  String get browserPreviewBackSideOnly => '仅切换背面';
+
+  @override
+  String browserPreviewProgress(int current, int total) {
+    return '$total 中的 $current';
+  }
+
+  @override
+  String get browserPreview => '预览';
+
+  @override
+  String get browserEdit => '编辑';
+
+  @override
+  String browserCollectionOperationUndone(String action) {
+    return '已撤销$action';
+  }
+
+  @override
+  String browserCollectionOperationUndo(String action) {
+    return '撤销$action';
+  }
+
+  @override
+  String browserCollectionOperationRedo(String action) {
+    return '恢复$action';
+  }
+
+  @override
+  String collectionOperationUndone(String action) {
+    return '已撤销$action';
+  }
+
+  @override
+  String collectionOperationRedo(String action) {
+    return '恢复$action';
+  }
+
+  @override
+  String get browserUndoBulkAction => '撤销';
+
+  @override
+  String get browserRedoBulkAction => '重做';
+
+  @override
+  String get browserSuspend => '暂停';
+
+  @override
+  String get browserBury => '搁置';
+
+  @override
+  String get browserDelete => '删除';
+
+  @override
+  String get browserSort => '排序方式';
+
+  @override
+  String get browserSortNoOrdering => '不排序';
+
+  @override
+  String get browserSortActiveSection => '活动';
+
+  @override
+  String get browserSortOtherSection => '可用';
+
+  @override
+  String get browserSortUnavailableSection => '不可用';
+
+  @override
+  String get browserSortUseField => '无法排序卡片内容。使用排序字段';
+
+  @override
+  String get browserSortCardsOnly => '仅在卡片模式下可用';
+
+  @override
+  String get browserSortTextAscending => 'A-Z';
+
+  @override
+  String get browserSortNumericAscending => '从低到高';
+
+  @override
+  String get browserSortNumericDescending => '从高到低';
+
+  @override
+  String get browserSortDateAscending => '最旧在前';
+
+  @override
+  String get browserSortDateDescending => '最新在前';
+
+  @override
   String get noteEditorTitle => '编辑笔记';
 
   @override
@@ -3494,6 +4798,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get noteEditorSaved => '已保存附注';
+
+  @override
+  String get noteEditorManageTypes => '笔记类型';
 
   @override
   String get noteEditorTags => '标签';
@@ -3511,13 +4818,385 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get noteEditorFilterTags => '过滤标签';
 
   @override
+  String get noteEditorDeck => '牌组';
+
+  @override
+  String get noteEditorNoteType => '笔记模板';
+
+  @override
+  String get noteEditorChooseDeck => '选择牌组';
+
+  @override
   String get noteEditorFilterDecks => '搜索牌组';
+
+  @override
+  String get noteEditorFirstFieldEmpty => '首字段为空。';
+
+  @override
+  String get noteEditorImageOcclusionEmpty => '无法添加笔记。因为您未添加任何图片遮盖或首字段为空。';
 
   @override
   String get noteEditorNoteTypeNotCloze => '填空题只能在填空题笔记模板上使用';
 
   @override
+  String get noteEditorFieldNotCloze => '仅含有「cloze:」筛选器的字段可以设置填空。一般是首字段。';
+
+  @override
+  String get done => '完成';
+
+  @override
+  String get deletingDeck => '删除牌组\n请稍等……';
+
+  @override
+  String get undoDeckDeletion => '撤销';
+
+  @override
+  String get redoDeckDeletion => '重做';
+
+  @override
+  String get undoDeckUnbury => '撤销';
+
+  @override
+  String get redoDeckUnbury => '重做';
+
+  @override
+  String get customStudyCardStateOrTag => '按卡片状态或标签学习';
+
+  @override
+  String get customStudyNewCardsOnly => '仅新卡片';
+
+  @override
+  String get customStudyDueCardsOnly => '仅到期卡片';
+
+  @override
+  String get customStudyReviewCardsRandom => '随机排列所有复习卡片';
+
+  @override
+  String get customStudyAllCardsRandom => '随机排列所有卡片（不重新排程）';
+
+  @override
+  String get reviewAhead => '提前复习';
+
+  @override
+  String get reviewAheadDays => '提前复习。日数：';
+
+  @override
+  String get forgottenCards => '复习忘记的卡片';
+
+  @override
+  String get forgottenCardsDays => '复习近期忘记的卡片';
+
+  @override
+  String get previewNewCards => '预览新卡片';
+
+  @override
+  String get previewNewCardsDays => '预览新添加的卡片。时间：近';
+
+  @override
+  String get increaseTodaysNewLimit => '提升今日新卡片上限';
+
+  @override
+  String get increaseTodaysReviewLimit => '提升今日复习卡片上限';
+
+  @override
+  String availableNewCards(String countString) {
+    return '可用的新卡片：$countString';
+  }
+
+  @override
+  String availableReviewCards(String countString) {
+    return '可用的复习卡片：$countString';
+  }
+
+  @override
+  String inSubdecks(int count) {
+    return '（子牌组中 $count 张）';
+  }
+
+  @override
+  String get ok => '确定';
+
+  @override
   String get deckPickerOk => '确定';
+
+  @override
+  String get customStudyNoCards => '没有卡片符合筛选条件。';
+
+  @override
+  String get days => '天';
+
+  @override
+  String get fsrsSimulatorTitle => 'FSRS 模拟器（实验性）';
+
+  @override
+  String get fsrsSimulatorOpen => 'FSRS 期望记忆保留率模拟器（实验性）';
+
+  @override
+  String get fsrsSimulatorDays => '模拟天数';
+
+  @override
+  String get fsrsSimulatorExtraCards => '模拟中添加的新卡片数';
+
+  @override
+  String get fsrsSimulatorDesiredRetention => '期望的记忆保留率';
+
+  @override
+  String get fsrsSimulatorAdvanced => '高级设置';
+
+  @override
+  String get fsrsSimulatorMaxInterval => '复习卡片的最大间隔（天）';
+
+  @override
+  String get fsrsSimulatorIgnoreReviewLimit => '新卡片不受复习上限影响';
+
+  @override
+  String get fsrsSimulatorSuspendLeeches => '暂停记忆难点卡片';
+
+  @override
+  String get fsrsSimulatorLeechThreshold => '记忆难点（leech）阈值';
+
+  @override
+  String get fsrsSimulatorSmooth => '平滑图表';
+
+  @override
+  String get fsrsSimulatorEasyDays => '轻松日';
+
+  @override
+  String get fsrsSimulatorRun => '开始模拟';
+
+  @override
+  String get fsrsSimulatorClearLast => '清除上次模拟';
+
+  @override
+  String get fsrsSimulatorTime => '复习时间/天';
+
+  @override
+  String get fsrsSimulatorMemorized => '已记忆卡片';
+
+  @override
+  String get fsrsSimulatorRetentionAxis => '记忆保留率';
+
+  @override
+  String get fsrsSimulatorReviewOrder => '复习卡片排列顺序';
+
+  @override
+  String get fsrsSimulatorOptimalRetention => '计算推荐的最小记忆保留率';
+
+  @override
+  String get fsrsSimulatorComputeOptimalRetention => '计算推荐的最小记忆保留率';
+
+  @override
+  String fsrsSimulatorRetentionIterations(int count) {
+    return '迭代次数：$count…';
+  }
+
+  @override
+  String fsrsSimulatorRecommendedRetention(String retention) {
+    return '推荐的最小记忆保留率：$retention';
+  }
+
+  @override
+  String get fsrsSimulatorRetentionBelowRecommendation =>
+      '您期望的记忆保留率低于最佳记忆保留率，建议增加。';
+
+  @override
+  String get fsrsSimulatorRetentionFailed => '无法计算出推荐的最小记忆保留率';
+
+  @override
+  String get fsrsReviewOrderDay => '先按到期日期排序，再随机排序';
+
+  @override
+  String get fsrsReviewOrderDayThenDeck => '先按到期日期排序，再按牌组排序';
+
+  @override
+  String get fsrsReviewOrderDeckThenDay => '先按牌组排序，再按到期日期排序';
+
+  @override
+  String get fsrsReviewOrderIntervalsAscending => '按间隔升序';
+
+  @override
+  String get fsrsReviewOrderIntervalsDescending => '按间隔降序';
+
+  @override
+  String get fsrsReviewOrderEaseAscending => '按简易度升序';
+
+  @override
+  String get fsrsReviewOrderEaseDescending => '按简易度降序';
+
+  @override
+  String get fsrsReviewOrderRetrievabilityAscending => '按记忆可保留性升序';
+
+  @override
+  String get fsrsReviewOrderRetrievabilityDescending => '按记忆可保留降序';
+
+  @override
+  String get fsrsReviewOrderRandom => '随机排列';
+
+  @override
+  String get deckOptionsDisplayOrderTitle => '展示顺序';
+
+  @override
+  String get deckOptionsNewGatherPriority => '新卡片抽取顺序';
+
+  @override
+  String get deckOptionsGatherDeck => '按牌组顺序';
+
+  @override
+  String get deckOptionsGatherDeckThenRandomNotes => '按牌组顺序，再随机排列笔记';
+
+  @override
+  String get deckOptionsGatherLowestPosition => '按位置升序';
+
+  @override
+  String get deckOptionsGatherHighestPosition => '按位置降序';
+
+  @override
+  String get deckOptionsGatherRandomNotes => '随机排列笔记';
+
+  @override
+  String get deckOptionsGatherRandomCards => '随机排列卡片';
+
+  @override
+  String get deckOptionsNewCardSortOrder => '新卡片排列顺序';
+
+  @override
+  String get deckOptionsSortTemplateThenGather => '先按卡片模板，再按抽取顺序';
+
+  @override
+  String get deckOptionsSortGather => '按抽取顺序';
+
+  @override
+  String get deckOptionsSortTemplateThenRandom => '先按卡片模板顺序，再随机';
+
+  @override
+  String get deckOptionsSortRandomNoteThenTemplate => '先随机排列笔记，再按卡片模板顺序';
+
+  @override
+  String get deckOptionsSortRandom => '随机排列';
+
+  @override
+  String get deckOptionsNewReviewMix => '新学/复习的先后顺序';
+
+  @override
+  String get deckOptionsInterdayLearningMix => '跨日卡片展示顺序';
+
+  @override
+  String get deckOptionsMixWithReviews => '学新与复习混合';
+
+  @override
+  String get deckOptionsMixAfterReviews => '先复习，后学新';
+
+  @override
+  String get deckOptionsMixBeforeReviews => '先学新，后复习';
+
+  @override
+  String get deckOptionsReviewOrder => '复习卡片排列顺序';
+
+  @override
+  String get deckOptionsReviewDueDateThenRandom => '先按到期日期排序，再随机排序';
+
+  @override
+  String get deckOptionsReviewDueDateThenDeck => '先按到期日期排序，再按牌组排序';
+
+  @override
+  String get deckOptionsReviewDeckThenDueDate => '先按牌组排序，再按到期日期排序';
+
+  @override
+  String get deckOptionsReviewIntervalsAscending => '按间隔升序';
+
+  @override
+  String get deckOptionsReviewIntervalsDescending => '按间隔降序';
+
+  @override
+  String get deckOptionsReviewEaseAscending => '按简易度升序';
+
+  @override
+  String get deckOptionsReviewEaseDescending => '按简易度降序';
+
+  @override
+  String get deckOptionsReviewDifficultyEasyFirst => '简单卡片优先';
+
+  @override
+  String get deckOptionsReviewDifficultyDifficultFirst => '困难卡片优先';
+
+  @override
+  String get deckOptionsReviewRetrievabilityAscending => '按记忆可保留性升序';
+
+  @override
+  String get deckOptionsReviewRetrievabilityDescending => '按记忆可保留降序';
+
+  @override
+  String get deckOptionsReviewRelativeOverdueness => '按相对超期程度';
+
+  @override
+  String get deckOptionsReviewRandom => '随机排列';
+
+  @override
+  String get deckOptionsReviewAdded => '按添加顺序';
+
+  @override
+  String get deckOptionsReviewReverseAdded => '最后添加的优先';
+
+  @override
+  String get deckOptionsAdvancedTitle => '高级设置';
+
+  @override
+  String get deckOptionsAdvancedRevert => '将此设置重置为默认值。';
+
+  @override
+  String get deckOptionsCustomScheduling => '自定义排程';
+
+  @override
+  String get deckOptionsCustomSchedulingTooltip => '该设置将影响所有集合。请务必谨慎使用！';
+
+  @override
+  String get deckOptionsMaximumInterval => '复习卡片的最大间隔（天）';
+
+  @override
+  String get deckOptionsHistoricalRetention => '历史记忆保留率';
+
+  @override
+  String get deckOptionsHistoricalRetentionDescription =>
+      '当您的一些复习记录缺失时，FSRS 需要填补空白。默认情况下它会假设您在进行那些旧的复习时，记住了 90% 的材料。如果您之前的记忆保留率显著高于或低于 90%，更改此选项可以使 FSRS 更好地估计缺失的复习记录。\n\n您的复习记录不完整的原因可能有两种：\n1. 您之前使用过「忽略该日期前的复习记录」选项\n2. 您之前为释放空间删除过复习日志，或者从不同的间隔重复调度算法（SRS）程序导入过材料。\n\n后者非常罕见，因此除非您使用过前一个选项，否则您可能并不需要调整此选项。';
+
+  @override
+  String get deckOptionsMaximumIntervalDescription =>
+      '复习卡片间隔的最大天数。\n当复习卡片的间隔达到此天数时，\n「困难」「良好」和「简单」的间隔将会一致。\n此间隔越短，工作量越多。';
+
+  @override
+  String get deckOptionsMaximumIntervalTooShort => '不建议设置短于 6 个月的最大间隔';
+
+  @override
+  String get deckOptionsStartingEase => '初始简易度';
+
+  @override
+  String get deckOptionsStartingEaseDescription =>
+      '新卡片的初始简易度乘数。\n默认设置下，在刚学完的卡片上选择「良好」后，下次复习的间隔将为上次的 2.5 倍。';
+
+  @override
+  String get deckOptionsEasyBonus => '「简单」复习间隔乘数';
+
+  @override
+  String get deckOptionsEasyBonusDescription => '额外的乘数，用于设定复习卡片时选择「简单」后的间隔。';
+
+  @override
+  String get deckOptionsIntervalModifier => '全局间隔乘数';
+
+  @override
+  String get deckOptionsIntervalModifierDescription =>
+      '此乘数应用于所有复习卡片，微调即可使 Anki 排程更加保守或激进。\n更改此选项前请务必参考帮助文档。';
+
+  @override
+  String get deckOptionsHardInterval => '「困难」复习间隔乘数';
+
+  @override
+  String get deckOptionsHardIntervalDescription => '选择「困难」后的复习间隔乘数。';
+
+  @override
+  String get deckOptionsNewInterval => '「重来」复习间隔乘数';
+
+  @override
+  String get deckOptionsNewIntervalDescription => '选择「重来」后的复习间隔乘数。';
 
   @override
   String get noteEditorSave => '保存';
@@ -3532,7 +5211,184 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get noteEditorDone => '确认';
 
   @override
+  String get cardInfoCardSection => '卡片模板';
+
+  @override
+  String get cardInfoCardId => '卡片编号';
+
+  @override
+  String get cardInfoNoteId => '笔记编号';
+
+  @override
+  String get cardInfoDeck => '所属牌组';
+
+  @override
+  String get cardInfoInterval => '间隔';
+
+  @override
+  String get cardInfoReviews => '复习';
+
+  @override
+  String get cardInfoLapses => '遗忘次数';
+
+  @override
+  String get cardInfoTags => '标签';
+
+  @override
+  String get cardInfoAdded => '添加日期';
+
+  @override
+  String get cardInfoFirstReview => '首次复习日期';
+
+  @override
+  String get cardInfoLatestReview => '最后复习日期';
+
+  @override
+  String get cardInfoDueDate => '到期';
+
+  @override
+  String get cardInfoStatsInterval => '间隔';
+
+  @override
+  String get cardInfoEase => '简易度';
+
+  @override
+  String get cardInfoStatsReviews => '复习次数';
+
+  @override
+  String get cardInfoStatsLapses => '遗忘次数';
+
+  @override
+  String get cardInfoAverageTime => '平均回答用时';
+
+  @override
+  String get cardInfoTotalTime => '总计用时';
+
+  @override
+  String get cardInfoStatsType => '卡片模板';
+
+  @override
+  String get cardInfoNotetype => '笔记模板';
+
+  @override
+  String get cardInfoRating => '评分';
+
+  @override
+  String get mediaCheck => '检查媒体文件';
+
+  @override
+  String get mediaCheckLoading => '正在检查媒体文件…';
+
+  @override
+  String get mediaCheckDeleteUnused => '删除未使用的文件';
+
+  @override
+  String get mediaCheckConfirmTrash => '确定删除未使用的媒体文件吗？';
+
+  @override
+  String get mediaCheckRestoreTrash => '恢复已删除';
+
+  @override
+  String get mediaCheckEmptyTrash => '清空回收站';
+
+  @override
+  String get mediaCheckTagMissing => '标记缺失';
+
+  @override
   String get mediaCheckMissingTag => '缺失媒体文件';
+
+  @override
+  String get mediaCheckRetry => '检查媒体文件';
+
+  @override
+  String get statisticsToday => '今天';
+
+  @override
+  String get statisticsYesterday => '昨天';
+
+  @override
+  String get statisticsEaseGraph => '回答按钮';
+
+  @override
+  String get statisticsDifficultyGraph => '难度';
+
+  @override
+  String get statisticsRetrievabilityGraph => '记忆可提取性';
+
+  @override
+  String get statisticsStabilityGraph => '记忆稳定期';
+
+  @override
+  String get statisticsRangeFilter => '范围';
+
+  @override
+  String get statisticsGraphDailyLoad => '每日工作量';
+
+  @override
+  String get statisticsGraphBacklog => '积压';
+
+  @override
+  String get statisticsPeriodYesterday => '昨天';
+
+  @override
+  String get statisticsPeriodWeek => '上周';
+
+  @override
+  String get statisticsPeriodMonth => '上个月';
+
+  @override
+  String get statisticsPeriodYear => '近一年';
+
+  @override
+  String get statisticsPeriodAllTime => '全部时间';
+
+  @override
+  String get statisticsTypeLearning => '学习中';
+
+  @override
+  String get statisticsTypeRelearning => '重学中';
+
+  @override
+  String get statisticsTypeYoung => '欠熟练';
+
+  @override
+  String get statisticsTypeMature => '已熟练';
+
+  @override
+  String get statisticsTypeFiltered => '已筛选';
+
+  @override
+  String get statisticsHoursTotal => '总计';
+
+  @override
+  String get statisticsRetentionPassed => '通过';
+
+  @override
+  String get statisticsRetentionFailed => '失败';
+
+  @override
+  String get statisticsSavePdf => '保存为 PDF';
+
+  @override
+  String get statisticsPrintAverage => '平均';
+
+  @override
+  String get statisticsPrintYes => '是';
+
+  @override
+  String get statisticsPrintNo => '否';
+
+  @override
+  String get emptyCardsTitle => '空卡片';
+
+  @override
+  String get emptyCardsNotFound => '没有空卡片。';
+
+  @override
+  String get emptyCardsDelete => '删除空卡片';
+
+  @override
+  String get emptyCardsDeleting => '正在删除…';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -3546,25 +5402,854 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get tryAgain => 'Try again';
 
   @override
+  String get collectionOpenFailed => '無法打開集合';
+
+  @override
+  String get collectionDefaultDeck => '預設';
+
+  @override
+  String get collectionBasicReversed => '基本型（含反向卡片）';
+
+  @override
+  String get collectionBasicOptionalReversed => '基本型（選擇性反向卡片）';
+
+  @override
+  String get collectionCloze => '克漏字';
+
+  @override
+  String get collectionFront => '正面';
+
+  @override
+  String get collectionBack => '背面';
+
+  @override
+  String get collectionAddReverse => '加入反向卡片';
+
+  @override
+  String get collectionBackExtra => '背面額外內容';
+
+  @override
+  String get collectionComments => '註解';
+
+  @override
+  String get collectionCardOne => '卡片 1';
+
+  @override
+  String get collectionCardTwo => '卡片 2';
+
+  @override
+  String get collectionImageOcclusion => '圖像遮蔽';
+
+  @override
+  String get collectionImage => '影像';
+
+  @override
+  String get collectionHeader => '頁首';
+
+  @override
+  String get collectionToggleMasks => '切換遮罩';
+
+  @override
+  String get preferencesTitle => '偏好設定';
+
+  @override
+  String get preferencesGeneral => '一般';
+
+  @override
+  String get preferencesTheme => '主題';
+
+  @override
+  String get preferencesThemeLight => '亮色';
+
+  @override
+  String get preferencesThemeDark => '暗色';
+
+  @override
+  String get preferencesLanguage => '語言';
+
+  @override
+  String get preferencesLanguageSystem => '系統語言';
+
+  @override
+  String get preferencesAccessibility => '無障礙功能';
+
+  @override
+  String get preferencesBrowser => '瀏覽卡片';
+
+  @override
+  String get preferencesBrowserFontSize => '卡片瀏覽器字型縮放';
+
+  @override
+  String get preferencesShowBrowserMediaFilenames => '在卡片瀏覽器展示檔案名';
+
+  @override
+  String get preferencesControls => '控制';
+
+  @override
+  String get preferencesGestures => '開啟手勢';
+
+  @override
+  String get preferencesGesturesSummary => '替動作設定手勢，像是回答問題和編輯卡片。';
+
+  @override
+  String get preferencesHideHardAndEasy => '隱藏\"難\"和\"簡單\"按鈕';
+
+  @override
+  String get preferencesCenterVertically => '置中';
+
+  @override
+  String get preferencesAnswerButtonPosition => '顯示答案按鈕位置';
+
+  @override
+  String get preferencesPositionTop => '頂部';
+
+  @override
+  String get preferencesPositionBottom => '底部';
+
+  @override
+  String get preferencesPositionHidden => '無';
+
+  @override
+  String get preferencesCornerGestures => '九點邊角觸控';
+
+  @override
+  String get preferencesCornerGesturesSummary => '允許在螢幕角落進行觸控';
+
+  @override
+  String get preferencesSwipeSensitivity => '滑動靈敏度';
+
+  @override
+  String get preferencesDoubleTapTimeout => '雙擊的時間間隔';
+
+  @override
+  String get profiles => '設定檔';
+
+  @override
+  String get add => '新增';
+
+  @override
   String get deckPickerAdd => '新增';
+
+  @override
+  String get save => '存儲';
 
   @override
   String get cardTemplateEditorTitle => '卡片種類';
 
   @override
+  String get cardTemplate => '模板';
+
+  @override
+  String get cardTemplateFrontTab => '問題';
+
+  @override
+  String get cardTemplateBackTab => '答案';
+
+  @override
+  String get cardTemplateStylingTab => '樣式';
+
+  @override
+  String get cardTemplateInsertField => '插入欄位';
+
+  @override
+  String get cardTemplateQuestion => '正面模板';
+
+  @override
+  String get cardTemplateAnswer => '背面模板';
+
+  @override
+  String get cardTemplateCss => '樣式';
+
+  @override
+  String get cardTemplateSaved => '已儲存更動。';
+
+  @override
+  String get cardTemplateDiscardTitle => '要捨棄所作更動嗎？';
+
+  @override
+  String get discardChanges => '捨棄';
+
+  @override
   String get editCardTemplates => '編輯卡片';
+
+  @override
+  String get cancel => '取消';
 
   @override
   String get deckPickerCancel => '取消';
 
   @override
+  String get rename => '重新命名';
+
+  @override
+  String get close => '關閉';
+
+  @override
+  String get deckPickerTitle => '牌組';
+
+  @override
+  String get deckPickerSyncAccount => '同步帳戶';
+
+  @override
+  String get openDecks => '牌組';
+
+  @override
   String get searchDecks => '搜尋牌組';
+
+  @override
+  String get closeSearch => '關閉';
+
+  @override
+  String get checkDatabase => '檢查資料庫';
+
+  @override
+  String get databaseCheckProgressTitle => '檢查資料庫';
+
+  @override
+  String get databaseCheckStageIntegrity => '檢查集合中...';
+
+  @override
+  String get databaseCheckStageCards => '檢查卡片中...';
+
+  @override
+  String get databaseCheckStageNotes => '檢查筆記中...';
+
+  @override
+  String get databaseCheckStageHistory => '正在檢查歷程記錄...';
+
+  @override
+  String get databaseCheckRebuilt => '已重建並最佳化資料庫。';
+
+  @override
+  String get databaseCheckCorrupt => '集合檔案已損毀。請回復自動備份。';
+
+  @override
+  String databaseCheckCardPropertiesFixed(int count) {
+    return '已修正 $count 項無效的卡片屬性。';
+  }
+
+  @override
+  String databaseCheckLastReviewTimeFixed(int count) {
+    return '已為 $count 張卡片加上最後複習時間。';
+  }
+
+  @override
+  String databaseCheckOrphanCardsRemoved(int count) {
+    return '已刪除 $count 張遺失筆記的卡片。';
+  }
+
+  @override
+  String databaseCheckDecksRecovered(int count) {
+    return '已修正 $count 個遺失的牌組。';
+  }
+
+  @override
+  String databaseCheckNoteFieldCountsFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已修正 $count 則欄位數量有誤的筆記。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String databaseCheckDuplicateCardsRemoved(int count) {
+    return '已刪除 $count 張模板重複的卡片。';
+  }
+
+  @override
+  String databaseCheckCardsWithoutTemplateRemoved(int count) {
+    return '已刪除 $count 張遺失模板的卡片。';
+  }
+
+  @override
+  String databaseCheckRevlogFixed(int count) {
+    return '已修正 $count 次包含無效屬性的複習。';
+  }
+
+  @override
+  String databaseCheckInvalidUtf8Fixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已修正 $count 則帶有無效 utf8 字元的筆記。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String databaseCheckInvalidIdsFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已修正 $count 個具有未來時間戳記的物件。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statistics => '統計資料';
+
+  @override
+  String get statisticsDecks => '牌組';
+
+  @override
+  String get browserDatabaseCheckRequired => '請執行「檢查資料庫」動作，然後再試一次。';
+
+  @override
+  String get study => '開始學習';
+
+  @override
+  String get newCards => '新增';
+
+  @override
+  String get learningCards => '學習中';
+
+  @override
+  String get reviewCards => '到期';
+
+  @override
+  String get addSharedDeck => '取得共享的牌組';
+
+  @override
+  String get createDeck => '建立牌組';
 
   @override
   String get createFilteredDeck => '新增篩選牌組';
 
   @override
+  String get create => '新增';
+
+  @override
+  String get newDeckName => '新名稱：';
+
+  @override
+  String get filteredDeckOrderOldestReviewedFirst => '最早查看的優先';
+
+  @override
+  String get filteredDeckOrderRandom => '隨機';
+
+  @override
+  String get filteredDeckOrderIntervalsAscending => '間隔由小到大';
+
+  @override
+  String get filteredDeckOrderIntervalsDescending => '間隔由大到小';
+
+  @override
+  String get filteredDeckOrderLapses => '最常遺忘';
+
+  @override
+  String get filteredDeckOrderAdded => '新增順序';
+
+  @override
+  String get filteredDeckOrderDue => '到期';
+
+  @override
+  String get filteredDeckOrderReverseAdded => '最近新增優先';
+
+  @override
+  String get filteredDeckOrderRetrievabilityAscending => '留存機率遞增';
+
+  @override
+  String get filteredDeckOrderRetrievabilityDescending => '留存機率遞減';
+
+  @override
+  String get filteredDeckOrderRelativeOverdueness => '相對逾期跨度';
+
+  @override
+  String get filter => '篩選器';
+
+  @override
+  String get search => '搜尋';
+
+  @override
+  String get limitTo => '上限為';
+
+  @override
+  String get cardsSelectedBy => '張卡片，選取方式：';
+
+  @override
+  String get orderAdded => '新增順序';
+
+  @override
+  String get orderDue => '到期順序';
+
+  @override
+  String get orderRandom => '隨機';
+
+  @override
+  String get enableSecondFilter => '啟用次要篩選器';
+
+  @override
+  String get secondSearch => '篩選器 2';
+
+  @override
+  String get secondLimit => '上限為';
+
+  @override
+  String get options => '選項';
+
+  @override
+  String get rescheduleCards => '依在此牌組做出的回答重新排程卡片';
+
+  @override
+  String get createEvenIfEmpty => '空白時仍建立/更新此牌組';
+
+  @override
+  String get build => '建立';
+
+  @override
+  String get addCard => '新增筆記';
+
+  @override
+  String get browseCards => '瀏覽卡片';
+
+  @override
+  String get rebuildFilteredDeck => '重新整理';
+
+  @override
+  String get renameDeck => '重新命名牌組';
+
+  @override
   String get createSubdeck => '建立子牌組';
+
+  @override
+  String get deckOptions => '牌組選項';
+
+  @override
+  String get deckOptionsNewLimit => '每日新卡片張數';
+
+  @override
+  String get deckOptionsReviewLimit => '每日複習上限';
+
+  @override
+  String get deckOptionsNewDeckLimit => '每日新卡片張數';
+
+  @override
+  String get deckOptionsReviewDeckLimit => '每日複習上限';
+
+  @override
+  String get deckOptionsNewTodayLimit => '每日新卡片張數';
+
+  @override
+  String get deckOptionsReviewTodayLimit => '每日複習上限';
+
+  @override
+  String get deckOptionsNewCardsIgnoreReviewLimit => '新卡片不受複習上限影響';
+
+  @override
+  String get deckOptionsApplyAllParentLimits => '套用頂層牌組上限';
+
+  @override
+  String get deckOptionsFsrsDesiredRetention => '期望留存比率';
+
+  @override
+  String get deckOptionsIgnoreBeforeDate => '複習歷程起始時間';
+
+  @override
+  String get deckOptionsIgnoreBeforeDateDescription =>
+      '設定後，最佳化 FSRS 參數時將無視在所選日期前做出複習的卡片。此選項在你匯入了他人的排程資料，或改變了各回答按鈕的用法時，相當實用。';
+
+  @override
+  String get deckOptionsFsrsRescheduleOnChange => '更改同時重新排程卡片';
+
+  @override
+  String get deckOptionsFsrsRescheduleWarning =>
+      '根據你的期望留存比率，這可能導致大量卡片到期，因此第一次從 FSRS 切換到 SM-2 時不建議使用。\n\n使用此選項會對每張卡片都加入一條複習記錄，使集合佔用更多空間，因此請勿過度使用。';
+
+  @override
+  String get deckOptionsLearningStepsTitle => '學習階段';
+
+  @override
+  String get deckOptionsLearningStepsDescription =>
+      '一或多段時長，以空格分隔。第一段時長是新卡片的 `重來` 按鈕延遲，預設值為 1 分鐘。按下 `良好` 按鈕將使卡片前進到下一階段，預設值為 10 分鐘。完成所有階段後，卡片即成為複習卡，並將在未來出現。延遲時間通常使用分鐘（如 `5m`）或天（如 `2d`），但也支援小時（如 `1h`）和秒（如 `30s`）。';
+
+  @override
+  String get deckOptionsLearningStepsRevert => '回復設定為預設值？';
+
+  @override
+  String get deckOptionsLearningStepsAboveGraduating => '畢業間隔不應短於最後一個學習階段。';
+
+  @override
+  String get deckOptionsGraduatingIntervalGood => '畢業間隔';
+
+  @override
+  String get deckOptionsGraduatingIntervalEasy => '「簡單」間隔';
+
+  @override
+  String get deckOptionsGraduatingIntervalRevert => '回復設定為預設值？';
+
+  @override
+  String get deckOptionsBurySiblingsTitle => '推遲';
+
+  @override
+  String get deckOptionsBurySiblingsDescription =>
+      '關聯卡片是指由同一則筆記建立的其他卡片（如正面/背面卡片，或同一則克漏字筆記的各個空格）。\n\n停用時，一則筆記的多張卡片有機會在同一天出現。啟用時，Anki 會自動*暫停*關聯卡片，直到下一天前都不會出現。此選項可讓你選擇在回答時要暫停哪些種類的卡片。\n\n使用 V3 排程器時，跨天學習卡片也可以被暫停。跨天學習卡片是指當前學習階段為一天或更多的卡片。';
+
+  @override
+  String get deckOptionsBurySiblingsRevert => '回復設定為預設值？';
+
+  @override
+  String get deckOptionsBuryNew => '推遲關聯的新卡片';
+
+  @override
+  String get deckOptionsBuryNewDescription => '明天前推遲關聯的新卡片';
+
+  @override
+  String get deckOptionsBuryReviews => '推遲關聯的複習卡';
+
+  @override
+  String get deckOptionsBuryReviewsDescription => '明天前推遲關聯的複習卡';
+
+  @override
+  String get deckOptionsBuryInterdayLearning => '推遲關聯的跨天學習卡片';
+
+  @override
+  String get deckOptionsBuryInterdayLearningDescription =>
+      '啟用後，暫停同一則筆記中其他 `學習中` 且間隔大於 1 天的卡片，推遲到第二天。';
+
+  @override
+  String get deckOptionsAudioTitle => '音訊';
+
+  @override
+  String get deckOptionsAudioRevert => '回復設定為預設值？';
+
+  @override
+  String get deckOptionsDisableAutoplay => '關閉音訊自動播放';
+
+  @override
+  String get deckOptionsDisableAutoplayDescription =>
+      '啟用後，Anki 不會自動播放音訊。你可以按下音訊按鈕或使用「重播」動作來手動播放。';
+
+  @override
+  String get deckOptionsSkipQuestionWhenReplaying => '重播答案時略過問題';
+
+  @override
+  String get deckOptionsSkipQuestionWhenReplayingDescription =>
+      '啟用後，在卡片答案面執行「重播音訊」動作時，將不會同時播放問題面上的音訊。';
+
+  @override
+  String get deckOptionsTimerTitle => '計時器';
+
+  @override
+  String get deckOptionsTimerRevert => '回復設定為預設值？';
+
+  @override
+  String get deckOptionsMaximumAnswerSeconds => '最大回答秒數';
+
+  @override
+  String get deckOptionsMaximumAnswerSecondsDescription =>
+      '記錄單次複習耗時的最大秒數。若回答超過此時間（例如可能你複習中途離開了螢幕一段時間），則耗時將被記錄為你設定的上限。';
+
+  @override
+  String get deckOptionsMaximumAnswerSecondsWarning =>
+      '請儘量保持問題簡潔，這樣 Anki 能更有效率地為你排程複習。';
+
+  @override
+  String get deckOptionsShowAnswerTimer => '顯示計時器';
+
+  @override
+  String get deckOptionsShowAnswerTimerDescription =>
+      '在學習畫面顯示一個計時器，計算每張卡片的學習耗時。';
+
+  @override
+  String get deckOptionsStopTimerOnAnswer => '顯示答案後停止螢幕上的計時器';
+
+  @override
+  String get deckOptionsStopTimerOnAnswerDescription =>
+      '顯示答案後是否停止螢幕上的計時器。不影響統計資料。';
+
+  @override
+  String get deckOptionsGoodIntervalAboveEasy => '「簡單」間隔不應短於畢業間隔。';
+
+  @override
+  String get deckOptionsLearningStepsTooLargeForFsrs =>
+      '啟用 FSRS 時，不建議設定超過一天的學習階段。';
+
+  @override
+  String get deckOptionsLapsesTitle => '遺忘次數';
+
+  @override
+  String get deckOptionsRelearningSteps => '重新學習階段';
+
+  @override
+  String get deckOptionsMinimumLapseInterval => '最短間隔';
+
+  @override
+  String get deckOptionsLeechThreshold => '低效卡臨界值';
+
+  @override
+  String get deckOptionsLeechAction => '低效卡動作';
+
+  @override
+  String get deckOptionsLeechSuspendCard => '擱置卡片';
+
+  @override
+  String get deckOptionsLeechTagOnly => '僅加上標籤';
+
+  @override
+  String get deckOptionsLapseSettingsRevert => '回復設定為預設值？';
+
+  @override
+  String get deckOptionsRelearningStepsTooLargeForFsrs =>
+      '啟用 FSRS 時，不建議設定超過一天的學習階段。';
+
+  @override
+  String get deckOptionsRelearningStepsAboveMinimumInterval =>
+      '最小遺忘間隔不應短於最後一個重新學習階段。';
+
+  @override
+  String get deckOptionsNewCardOrderTitle => '插入順序';
+
+  @override
+  String get deckOptionsNewCardOrderDue => '循序（最舊的卡片在前）';
+
+  @override
+  String get deckOptionsNewCardOrderRandom => '隨機';
+
+  @override
+  String get deckOptionsNewCardOrderRandomWarning =>
+      '使用 V3 排程器時，建議將此選項保留為「循序」，改用「新卡片收集順序」選項。';
+
+  @override
+  String get deckOptionsEasyDaysTitle => '放鬆日';
+
+  @override
+  String get deckOptionsEasyDayMonday => '星期一';
+
+  @override
+  String get deckOptionsEasyDayTuesday => '星期二';
+
+  @override
+  String get deckOptionsEasyDayWednesday => '星期三';
+
+  @override
+  String get deckOptionsEasyDayThursday => '星期四';
+
+  @override
+  String get deckOptionsEasyDayFriday => '星期五';
+
+  @override
+  String get deckOptionsEasyDaySaturday => '星期六';
+
+  @override
+  String get deckOptionsEasyDaySunday => '星期日';
+
+  @override
+  String get deckOptionsEasyDayMinimum => '最少';
+
+  @override
+  String get deckOptionsEasyDayReduced => '減少';
+
+  @override
+  String get deckOptionsEasyDayNormal => '正常';
+
+  @override
+  String get deckOptionsEasyDaysNoNormalWarning => '至少應有一天設定為「正常」。';
+
+  @override
+  String get deckOptionsEasyDaysRescheduleWarning =>
+      '需要在 FSRS 選項中啟用「更改同時重新排程卡片」才會重新排程現有的複習卡。';
+
+  @override
+  String get deckOptionsFsrsPresetTab => '預設組';
+
+  @override
+  String get deckOptionsFsrsThisDeckTab => '當前牌組';
+
+  @override
+  String get deckOptionsFsrsOptimizeAll => '最佳化所有預設組';
+
+  @override
+  String get deckOptionsFsrsSaveAndOptimizeAll => '最佳化所有預設組';
+
+  @override
+  String get deckOptionsFsrsUndoLabel => '最佳化 FSRS 參數';
+
+  @override
+  String deckOptionsFsrsProgressReviews(String percent, int reviews) {
+    String _temp0 = intl.Intl.pluralLogic(
+      reviews,
+      locale: localeName,
+      other: '進度：$percent%，共 $reviews 次複習',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deckOptionsFsrsPresetProgress(int current, int total) {
+    return '正在最佳化預設組 $current/$total...';
+  }
+
+  @override
+  String deckOptionsFsrsReviewCount(int reviews) {
+    String _temp0 = intl.Intl.pluralLogic(
+      reviews,
+      locale: localeName,
+      other: '$reviews 次複習',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deckOptionsFsrsComputeCurrent => '最佳化 FSRS 參數';
+
+  @override
+  String get deckOptionsFsrsParameters => 'FSRS 參數';
+
+  @override
+  String get deckOptionsFsrsInvalidValues => '提供的 FSRS 參數無效。留空以使用預設參數。';
+
+  @override
+  String get deckOptionsFsrsHealthCheck => '最佳化時檢查健康情況';
+
+  @override
+  String get deckOptionsFsrsHealthCheckRetry => '重試';
+
+  @override
+  String get deckOptionsFsrsParamsOptimal => '當前 FSRS 參數已為最佳。';
+
+  @override
+  String get deckOptionsFsrsNoReviews =>
+      '找不到複習記錄。請確保所有需要最佳化的牌組（含子牌組）都正在使用此預設組，然後再試一次。';
+
+  @override
+  String get deckOptionsFsrsGoodFit => '健康檢查：\nFSRS 可以良好地根據你的記憶情況進行調整。';
+
+  @override
+  String get deckOptionsFsrsBadFit =>
+      '健康檢查：FSRS 難以根據你的記憶情況進行預測。請嘗試：\n\n- 擱置或重寫總是反覆遺忘的卡片。\n- 不頻繁改變回答按鈕的用法。注意：回答「困難」表示答題正確，請勿在答題失敗時按下。\n- 理解內容後再記憶。\n\n做到這些建議之後，一般在幾個月內就能有所改善。';
+
+  @override
+  String get deckOptionsFsrsLegacyEvaluate => '評估';
+
+  @override
+  String get deckOptionsFsrsLegacyCancel => '取消';
+
+  @override
+  String get deckOptionsFsrsLegacyNoReviews =>
+      '找不到複習記錄。請確保所有需要最佳化的牌組（含子牌組）都正在使用此預設組，然後再試一次。';
+
+  @override
+  String get deckOptionsFsrsLegacyNotEnoughData => '複習歷程過少，無法執行此動作。';
+
+  @override
+  String get deckQuestionAction => '問題面動作';
+
+  @override
+  String get deckAnswerAction => '答案面動作';
+
+  @override
+  String get deckSecondsToShowQuestion => '問題面顯示時長（秒）';
+
+  @override
+  String get deckSecondsToShowAnswer => '答案面顯示時長（秒）';
+
+  @override
+  String get deckWaitForAudio => '等待音訊播放';
+
+  @override
+  String get deckAutoAdvanceShowAnswer => '顯示答案';
+
+  @override
+  String get deckAutoAdvanceShowReminder => '顯示提醒';
+
+  @override
+  String get deckAutoAdvanceBuryCard => '推遲卡片';
+
+  @override
+  String get deckAutoAdvanceAnswerAgain => '回答「重來」';
+
+  @override
+  String get deckAutoAdvanceAnswerGood => '回答「良好」';
+
+  @override
+  String get deckAutoAdvanceAnswerHard => '回答「困難」';
+
+  @override
+  String get deckOptionsDiscardTitle => '要捨棄所作更動嗎？';
+
+  @override
+  String get deckOptionsDiscard => '捨棄';
+
+  @override
+  String get customStudy => '自訂學習';
+
+  @override
+  String get exportDeck => '匯出牌組';
+
+  @override
+  String get exportDialogTitle => '匯出牌組';
+
+  @override
+  String get exportFormat => '匯出格式';
+
+  @override
+  String get exportScope => '牌組';
+
+  @override
+  String get allDecks => '所有牌組';
+
+  @override
+  String get exportCollection => 'Anki 集合檔';
+
+  @override
+  String get exportApkg => 'Anki 牌組檔';
+
+  @override
+  String get exportNotes => '純文字筆記';
+
+  @override
+  String get exportCards => '純文字卡片';
+
+  @override
+  String get export => '匯出';
+
+  @override
+  String get importDeck => '匯入';
+
+  @override
+  String get importInProgress => '匯入檔案中...';
+
+  @override
+  String get exportReadyTitle => '已準備好要匯出';
+
+  @override
+  String get exportSave => '存儲';
+
+  @override
+  String get exportShare => '分享';
+
+  @override
+  String get includeScheduling => '包含排程資訊';
+
+  @override
+  String get includeDeckConfigs => '包含牌組預設組';
+
+  @override
+  String get includeMedia => '包含媒體檔';
+
+  @override
+  String get includeLegacy => '舊版 Anki 支援（速度較慢/檔案更大）';
+
+  @override
+  String get includeHtml => '包含 HTML 和媒體引用';
+
+  @override
+  String get includeTags => '包含標籤';
+
+  @override
+  String get includeDeckName => '包含牌組名稱';
+
+  @override
+  String get includeNotetypeName => '包含卡片類型名稱';
+
+  @override
+  String get includeGuid => '包含唯一識別碼';
+
+  @override
+  String get unbury => '取消推遲/取消擱置';
 
   @override
   String get createShortcut => '創建捷徑';
@@ -3578,7 +6263,261 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get editDeckDescription => '編輯描述';
+
+  @override
+  String get deckDescriptionLabel => '描述';
+
+  @override
+  String get deckDescriptionSaved => '描述已更新';
+
+  @override
+  String get deckDescriptionDiscardTitle => '要捨棄所作更動嗎？';
+
+  @override
+  String get deckDescriptionDiscardMessage => '要捨棄所作更動嗎？';
+
+  @override
+  String get deckDescriptionDiscard => '捨棄';
+
+  @override
+  String get deleteDeck => '刪除牌組';
+
+  @override
+  String get browserSearchHint => '搜尋';
+
+  @override
+  String get browserHistoryAllCards => '所有卡片';
+
+  @override
+  String get browserHistoryClear => '清除歷史';
+
+  @override
+  String get browserAllDecks => '整個集合';
+
+  @override
+  String get browserFilterDecks => '牌組';
+
+  @override
+  String get browserFilterNoteTypes => '筆記類型';
+
+  @override
+  String get browserFilterTags => '標籤';
+
+  @override
+  String get browserFilterFlags => '標籤';
+
+  @override
+  String get browserFilterCardStates => '卡片狀態';
+
+  @override
+  String get browserFilterFlagNone => '沒有旗標';
+
+  @override
+  String get browserFilterFlagRed => '紅色';
+
+  @override
+  String get browserFilterFlagOrange => '橙色';
+
+  @override
+  String get browserFilterFlagGreen => '綠色';
+
+  @override
+  String get browserFilterFlagBlue => '藍色';
+
+  @override
+  String get browserFilterFlagPink => '粉紅色';
+
+  @override
+  String get browserFilterFlagTurquoise => '青綠色';
+
+  @override
+  String get browserFilterFlagPurple => '紫色';
+
+  @override
+  String get browserFilterCardStateNew => '新增';
+
+  @override
+  String get browserFilterCardStateLearning => '學習中';
+
+  @override
+  String get browserFilterCardStateReview => '複習卡';
+
+  @override
+  String get browserFilterCardStateBuried => '已推遲';
+
+  @override
+  String get browserFilterCardStateSuspended => '已擱置';
+
+  @override
+  String get browserSaveSearch => '儲存搜尋';
+
+  @override
+  String get browserSavedSearches => '我的搜尋';
+
+  @override
+  String get browserSavedSearchName => '目前搜尋的名稱';
+
+  @override
+  String get browserSavedSearchDuplicate => '名稱已存在';
+
+  @override
+  String get browserColumnQuestion => '問題';
+
+  @override
+  String get browserColumnAnswer => '答案';
+
+  @override
+  String get browserColumnSortField => '排序欄位';
+
+  @override
+  String get browserColumnDeck => '牌組';
+
+  @override
+  String get browserColumnTags => '標籤';
+
+  @override
+  String get browserColumnCards => '卡片';
+
+  @override
+  String get browserColumnCardType => '卡片類型';
+
+  @override
+  String get browserColumnNoteType => '筆記類型';
+
+  @override
+  String get browserColumnDue => '到期';
+
+  @override
+  String get browserColumnEase => '輕鬆度';
+
+  @override
+  String get browserColumnAverageEase => '平均輕鬆度';
+
+  @override
+  String get browserColumnCardModified => '卡片修改日期';
+
+  @override
+  String get browserColumnCreated => '建立日期';
+
+  @override
+  String get browserColumnNoteModified => '筆記修改日期';
+
+  @override
+  String get browserColumnInterval => '間隔';
+
+  @override
+  String get browserColumnAverageInterval => '平均間隔';
+
+  @override
+  String get browserColumnLapses => '遺忘';
+
+  @override
+  String get browserColumnReviews => '回顧';
+
+  @override
+  String get browserColumnFsrsDifficulty => '難度';
+
+  @override
+  String get browserColumnFsrsRetrievability => '留存機率';
+
+  @override
+  String get browserColumnFsrsStability => '穩固期';
+
+  @override
+  String get browserColumnOriginalPosition => '順序';
+
+  @override
+  String get browserDueFiltered => '（已篩選）';
+
+  @override
+  String get browserNew => '新增';
+
+  @override
+  String browserDueNew(int count) {
+    return '新 #$count';
+  }
+
+  @override
+  String get browserLearning => '（學習中）';
+
+  @override
+  String browserTimespanSeconds(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count 秒',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanMinutes(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count 分鐘',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanHours(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count 小時',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanDays(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count 天',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanMonths(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count 個月',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanYears(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count 年',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get browserMode => '切換卡片/筆記';
+
+  @override
+  String get browserModeCards => '卡片';
+
+  @override
+  String get browserModeNotes => '筆記';
+
+  @override
   String get reviewerTitle => '開始學習';
+
+  @override
+  String get reviewerQuestionReminder => '問題經過時間';
+
+  @override
+  String get reviewerAnswerReminder => '回答經過時間';
 
   @override
   String get reviewerShowAnswer => '顯示答案';
@@ -3631,6 +6570,84 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get reviewerTimeboxContinue => '繼續';
 
   @override
+  String get reviewerTimeboxFinish => '完成';
+
+  @override
+  String get browserPreviewMark => '切換標記';
+
+  @override
+  String get browserPreviewFlag => '旗標';
+
+  @override
+  String get browserPreviewEdit => '編輯筆記';
+
+  @override
+  String get browserPreviewFlagNone => '沒有旗標';
+
+  @override
+  String get browserPreviewPrevious => '上一個';
+
+  @override
+  String get browserPreviewNext => '下一個';
+
+  @override
+  String get browserPreviewShowAnswer => '顯示答案';
+
+  @override
+  String browserPreviewProgress(int current, int total) {
+    return '$current / $total';
+  }
+
+  @override
+  String get browserPreview => '預覽';
+
+  @override
+  String get browserEdit => '編輯';
+
+  @override
+  String browserCollectionOperationUndone(String action) {
+    return '已復原$action';
+  }
+
+  @override
+  String browserCollectionOperationUndo(String action) {
+    return '復原$action';
+  }
+
+  @override
+  String browserCollectionOperationRedo(String action) {
+    return '重做$action';
+  }
+
+  @override
+  String collectionOperationUndone(String action) {
+    return '已復原$action';
+  }
+
+  @override
+  String collectionOperationRedo(String action) {
+    return '重做$action';
+  }
+
+  @override
+  String get browserUndoBulkAction => '復原';
+
+  @override
+  String get browserRedoBulkAction => '重做';
+
+  @override
+  String get browserSuspend => '擱置';
+
+  @override
+  String get browserBury => '推遲';
+
+  @override
+  String get browserDelete => '刪除';
+
+  @override
+  String get browserSort => '選擇顯示順序';
+
+  @override
   String get noteEditorTitle => '編輯筆記';
 
   @override
@@ -3641,6 +6658,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get noteEditorSaved => '筆記已儲存';
+
+  @override
+  String get noteEditorManageTypes => '管理筆記類型';
 
   @override
   String get noteEditorTags => '標籤';
@@ -3655,13 +6675,385 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get noteEditorFilterTags => '篩選標籤';
 
   @override
+  String get noteEditorDeck => '牌組';
+
+  @override
+  String get noteEditorNoteType => '筆記類型';
+
+  @override
+  String get noteEditorChooseDeck => '選取牌組';
+
+  @override
   String get noteEditorFilterDecks => '搜尋牌組';
+
+  @override
+  String get noteEditorFirstFieldEmpty => '第一個欄位是空的。';
+
+  @override
+  String get noteEditorImageOcclusionEmpty => '無法新增。因為尚未加入遮擋或第一個欄位是空的。';
 
   @override
   String get noteEditorNoteTypeNotCloze => '克漏字測驗僅工作於克漏字筆記類型';
 
   @override
+  String get noteEditorFieldNotCloze => '克漏字空格只能用於使用了「cloze:」篩選器的欄位。通常為第一個欄位。';
+
+  @override
+  String get done => '完成';
+
+  @override
+  String get deletingDeck => '刪除牌組中…\n請稍候';
+
+  @override
+  String get undoDeckDeletion => '復原';
+
+  @override
+  String get redoDeckDeletion => '重做';
+
+  @override
+  String get undoDeckUnbury => '復原';
+
+  @override
+  String get redoDeckUnbury => '重做';
+
+  @override
+  String get customStudyCardStateOrTag => '依卡片狀態或標籤來學習';
+
+  @override
+  String get customStudyNewCardsOnly => '僅新卡片';
+
+  @override
+  String get customStudyDueCardsOnly => '僅到期的卡片';
+
+  @override
+  String get customStudyReviewCardsRandom => '所有複習卡（隨機排列）';
+
+  @override
+  String get customStudyAllCardsRandom => '所有卡片（隨機排列，不重新排程）';
+
+  @override
+  String get reviewAhead => '提早複習';
+
+  @override
+  String get reviewAheadDays => '提早複習';
+
+  @override
+  String get forgottenCards => '複習遺忘的卡片';
+
+  @override
+  String get forgottenCardsDays => '遺忘時間：過去';
+
+  @override
+  String get previewNewCards => '預習新卡片';
+
+  @override
+  String get previewNewCardsDays => '新增時間：過去';
+
+  @override
+  String get increaseTodaysNewLimit => '增加今天的新卡片上限';
+
+  @override
+  String get increaseTodaysReviewLimit => '增加今天的複習卡上限';
+
+  @override
+  String availableNewCards(String countString) {
+    return '可學習的新卡片數量：$countString';
+  }
+
+  @override
+  String availableReviewCards(String countString) {
+    return '可學習的複習卡數量：$countString';
+  }
+
+  @override
+  String inSubdecks(int count) {
+    return '（$count 張位於子牌組中）';
+  }
+
+  @override
+  String get ok => '確定';
+
+  @override
   String get deckPickerOk => '確定';
+
+  @override
+  String get customStudyNoCards => '沒有卡片符合你提供的標準。';
+
+  @override
+  String get days => '天';
+
+  @override
+  String get fsrsSimulatorTitle => 'FSRS 模擬器（實驗性）';
+
+  @override
+  String get fsrsSimulatorOpen => 'FSRS 期望留存比率模擬器（實驗性）';
+
+  @override
+  String get fsrsSimulatorDays => '模擬天數';
+
+  @override
+  String get fsrsSimulatorExtraCards => '模擬新增卡片數量';
+
+  @override
+  String get fsrsSimulatorDesiredRetention => '期望留存比率';
+
+  @override
+  String get fsrsSimulatorAdvanced => '進階設定';
+
+  @override
+  String get fsrsSimulatorMaxInterval => '最長間隔';
+
+  @override
+  String get fsrsSimulatorIgnoreReviewLimit => '新卡片不受複習上限影響';
+
+  @override
+  String get fsrsSimulatorSuspendLeeches => '擱置低效卡';
+
+  @override
+  String get fsrsSimulatorLeechThreshold => '低效卡臨界值';
+
+  @override
+  String get fsrsSimulatorSmooth => '平滑圖表';
+
+  @override
+  String get fsrsSimulatorEasyDays => '放鬆日';
+
+  @override
+  String get fsrsSimulatorRun => '模擬';
+
+  @override
+  String get fsrsSimulatorClearLast => '清除上一次模擬';
+
+  @override
+  String get fsrsSimulatorTime => '每日複習耗時';
+
+  @override
+  String get fsrsSimulatorMemorized => '記憶';
+
+  @override
+  String get fsrsSimulatorRetentionAxis => '留存比率';
+
+  @override
+  String get fsrsSimulatorReviewOrder => '複習卡排序順序';
+
+  @override
+  String get fsrsSimulatorOptimalRetention => '計算留存比率推薦最小值';
+
+  @override
+  String get fsrsSimulatorComputeOptimalRetention => '計算留存比率推薦最小值';
+
+  @override
+  String fsrsSimulatorRetentionIterations(int count) {
+    return '反覆運算次數：$count...';
+  }
+
+  @override
+  String fsrsSimulatorRecommendedRetention(String retention) {
+    return '留存比率推薦最小值：$retention';
+  }
+
+  @override
+  String get fsrsSimulatorRetentionBelowRecommendation =>
+      '你的期望留存比率低於最佳，建議提高數值。';
+
+  @override
+  String get fsrsSimulatorRetentionFailed => '無法計算出留存比率推薦最小值。';
+
+  @override
+  String get fsrsReviewOrderDay => '到期日期→隨機';
+
+  @override
+  String get fsrsReviewOrderDayThenDeck => '到期日期→牌組順序';
+
+  @override
+  String get fsrsReviewOrderDeckThenDay => '牌組順序→到期日期';
+
+  @override
+  String get fsrsReviewOrderIntervalsAscending => '間隔遞增';
+
+  @override
+  String get fsrsReviewOrderIntervalsDescending => '間隔遞減';
+
+  @override
+  String get fsrsReviewOrderEaseAscending => '輕鬆度遞增';
+
+  @override
+  String get fsrsReviewOrderEaseDescending => '輕鬆度遞減';
+
+  @override
+  String get fsrsReviewOrderRetrievabilityAscending => '留存機率遞增';
+
+  @override
+  String get fsrsReviewOrderRetrievabilityDescending => '留存機率遞減';
+
+  @override
+  String get fsrsReviewOrderRandom => '隨機';
+
+  @override
+  String get deckOptionsDisplayOrderTitle => '顯示順序';
+
+  @override
+  String get deckOptionsNewGatherPriority => '新卡片收集順序';
+
+  @override
+  String get deckOptionsGatherDeck => '牌組順序';
+
+  @override
+  String get deckOptionsGatherDeckThenRandomNotes => '牌組→隨機筆記';
+
+  @override
+  String get deckOptionsGatherLowestPosition => '順序遞增';
+
+  @override
+  String get deckOptionsGatherHighestPosition => '順序遞減';
+
+  @override
+  String get deckOptionsGatherRandomNotes => '隨機筆記';
+
+  @override
+  String get deckOptionsGatherRandomCards => '隨機卡片';
+
+  @override
+  String get deckOptionsNewCardSortOrder => '新卡片排序順序';
+
+  @override
+  String get deckOptionsSortTemplateThenGather => '卡片類型→收集順序';
+
+  @override
+  String get deckOptionsSortGather => '收集順序';
+
+  @override
+  String get deckOptionsSortTemplateThenRandom => '卡片類型→隨機';
+
+  @override
+  String get deckOptionsSortRandomNoteThenTemplate => '隨機筆記→卡片類型';
+
+  @override
+  String get deckOptionsSortRandom => '隨機';
+
+  @override
+  String get deckOptionsNewReviewMix => '新卡片/複習卡順序';
+
+  @override
+  String get deckOptionsInterdayLearningMix => '跨天學習/複習卡順序';
+
+  @override
+  String get deckOptionsMixWithReviews => '與複習卡混合';
+
+  @override
+  String get deckOptionsMixAfterReviews => '先顯示複習卡';
+
+  @override
+  String get deckOptionsMixBeforeReviews => '後顯示複習卡';
+
+  @override
+  String get deckOptionsReviewOrder => '複習卡排序順序';
+
+  @override
+  String get deckOptionsReviewDueDateThenRandom => '到期日期→隨機';
+
+  @override
+  String get deckOptionsReviewDueDateThenDeck => '到期日期→牌組順序';
+
+  @override
+  String get deckOptionsReviewDeckThenDueDate => '牌組順序→到期日期';
+
+  @override
+  String get deckOptionsReviewIntervalsAscending => '間隔遞增';
+
+  @override
+  String get deckOptionsReviewIntervalsDescending => '間隔遞減';
+
+  @override
+  String get deckOptionsReviewEaseAscending => '輕鬆度遞增';
+
+  @override
+  String get deckOptionsReviewEaseDescending => '輕鬆度遞減';
+
+  @override
+  String get deckOptionsReviewDifficultyEasyFirst => '簡單卡片優先';
+
+  @override
+  String get deckOptionsReviewDifficultyDifficultFirst => '困難卡片優先';
+
+  @override
+  String get deckOptionsReviewRetrievabilityAscending => '留存機率遞增';
+
+  @override
+  String get deckOptionsReviewRetrievabilityDescending => '留存機率遞減';
+
+  @override
+  String get deckOptionsReviewRelativeOverdueness => '相對逾期跨度';
+
+  @override
+  String get deckOptionsReviewRandom => '隨機';
+
+  @override
+  String get deckOptionsReviewAdded => '新增順序';
+
+  @override
+  String get deckOptionsReviewReverseAdded => '最近新增優先';
+
+  @override
+  String get deckOptionsAdvancedTitle => '進階設定';
+
+  @override
+  String get deckOptionsAdvancedRevert => '回復設定為預設值？';
+
+  @override
+  String get deckOptionsCustomScheduling => '自訂排程';
+
+  @override
+  String get deckOptionsCustomSchedulingTooltip => '影響整個集合。請謹慎使用！';
+
+  @override
+  String get deckOptionsMaximumInterval => '最長間隔';
+
+  @override
+  String get deckOptionsHistoricalRetention => '歷史留存比率';
+
+  @override
+  String get deckOptionsHistoricalRetentionDescription =>
+      '如果你的複習歷程有部分遺失，FSRS 需要補齊這些部分。根據預設，FSRS 將假設你在記憶留存機率為 90% 時做出了這些複習。若你先前的留存比率與 90% 相差過多，則可透過調整該選項來使 FSRS 更接近遺失的複習歷程。\n\n複習歷程不完整可能是因以下兩種原因：\n1. 你使用了「複習歷程起始時間」選項。\n2. 你先前刪除了複習記錄來清理空間，或匯入了另一個間隔重複程式的內容。\n\n後者較為罕見，因此若你未使用前者，則無需調整該設定。';
+
+  @override
+  String get deckOptionsMaximumIntervalDescription =>
+      '等待複習的最大天數。複習卡達到這個上限時，按下`困難`、`良好` 和 `簡單` 後的延遲相同。此選項設定得越短，你的學習量將會越多。';
+
+  @override
+  String get deckOptionsMaximumIntervalTooShort => '最長間隔不建議設定低於 6 個月。';
+
+  @override
+  String get deckOptionsStartingEase => '起始輕鬆度';
+
+  @override
+  String get deckOptionsStartingEaseDescription =>
+      '新卡片輕鬆度的起始乘數。根據預設，在一張剛學完的卡片按下 `良好` 按鈕後，下次複習前的延遲為上次的 2.5 倍。';
+
+  @override
+  String get deckOptionsEasyBonus => '「簡單」倍率';
+
+  @override
+  String get deckOptionsEasyBonusDescription => '回答 `簡單` 後，額外對複習間隔套用的乘數。';
+
+  @override
+  String get deckOptionsIntervalModifier => '間隔調節器';
+
+  @override
+  String get deckOptionsIntervalModifierDescription =>
+      '此乘數套用於所有複習卡，對其稍作修改能使 Anki 排程更為保守/激進。請在更改此選項前參閱使用手冊。';
+
+  @override
+  String get deckOptionsHardInterval => '「困難」間隔';
+
+  @override
+  String get deckOptionsHardIntervalDescription => '回答 `困難` 後，對複習間隔套用的乘數。';
+
+  @override
+  String get deckOptionsNewInterval => '新間隔';
+
+  @override
+  String get deckOptionsNewIntervalDescription => '回答 `重來` 後，對複習間隔套用的乘數。';
 
   @override
   String get noteEditorSave => '存儲';
@@ -3676,5 +7068,182 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get noteEditorDone => '確認';
 
   @override
+  String get cardInfoCardSection => '卡片';
+
+  @override
+  String get cardInfoCardId => '卡片 ID';
+
+  @override
+  String get cardInfoNoteId => '筆記 ID';
+
+  @override
+  String get cardInfoDeck => '牌組';
+
+  @override
+  String get cardInfoInterval => '間隔';
+
+  @override
+  String get cardInfoReviews => '回顧';
+
+  @override
+  String get cardInfoLapses => '遺忘次數';
+
+  @override
+  String get cardInfoTags => '標籤';
+
+  @override
+  String get cardInfoAdded => '新增日期';
+
+  @override
+  String get cardInfoFirstReview => '首次複習日期';
+
+  @override
+  String get cardInfoLatestReview => '最後複習日期';
+
+  @override
+  String get cardInfoDueDate => '到期日期';
+
+  @override
+  String get cardInfoStatsInterval => '間隔';
+
+  @override
+  String get cardInfoEase => '輕鬆度';
+
+  @override
+  String get cardInfoStatsReviews => '複習次數';
+
+  @override
+  String get cardInfoStatsLapses => '遺忘次數';
+
+  @override
+  String get cardInfoAverageTime => '平均回答耗時';
+
+  @override
+  String get cardInfoTotalTime => '總計耗時';
+
+  @override
+  String get cardInfoStatsType => '卡片類型';
+
+  @override
+  String get cardInfoNotetype => '筆記類型';
+
+  @override
+  String get cardInfoRating => '評等';
+
+  @override
+  String get mediaCheck => '檢查媒體檔';
+
+  @override
+  String get mediaCheckLoading => '正在檢查媒體…';
+
+  @override
+  String get mediaCheckDeleteUnused => '刪除未使用檔案';
+
+  @override
+  String get mediaCheckConfirmTrash => '要刪除未使用的媒體檔嗎？';
+
+  @override
+  String get mediaCheckRestoreTrash => '回復已刪除檔案';
+
+  @override
+  String get mediaCheckEmptyTrash => '清空垃圾桶';
+
+  @override
+  String get mediaCheckTagMissing => '為遺失媒體檔的筆記加上標籤';
+
+  @override
   String get mediaCheckMissingTag => '媒體檔遺失';
+
+  @override
+  String get mediaCheckRetry => '檢查媒體檔';
+
+  @override
+  String get statisticsToday => '今天';
+
+  @override
+  String get statisticsYesterday => '昨天';
+
+  @override
+  String get statisticsEaseGraph => '回答按鈕';
+
+  @override
+  String get statisticsDifficultyGraph => '難度';
+
+  @override
+  String get statisticsRetrievabilityGraph => '留存機率';
+
+  @override
+  String get statisticsStabilityGraph => '穩固期';
+
+  @override
+  String get statisticsRangeFilter => '範圍';
+
+  @override
+  String get statisticsGraphDailyLoad => '每日工作量';
+
+  @override
+  String get statisticsGraphBacklog => '顯示積壓卡片';
+
+  @override
+  String get statisticsPeriodYesterday => '昨天';
+
+  @override
+  String get statisticsPeriodWeek => '上週';
+
+  @override
+  String get statisticsPeriodMonth => '上個月';
+
+  @override
+  String get statisticsPeriodYear => '上一年';
+
+  @override
+  String get statisticsPeriodAllTime => '不限時間';
+
+  @override
+  String get statisticsTypeLearning => '學習中';
+
+  @override
+  String get statisticsTypeRelearning => '重新學習中';
+
+  @override
+  String get statisticsTypeYoung => '未熟練';
+
+  @override
+  String get statisticsTypeMature => '熟練';
+
+  @override
+  String get statisticsTypeFiltered => '篩選';
+
+  @override
+  String get statisticsHoursTotal => '總計';
+
+  @override
+  String get statisticsRetentionPassed => '通過';
+
+  @override
+  String get statisticsRetentionFailed => '失敗';
+
+  @override
+  String get statisticsSavePdf => '儲存為 PDF 檔';
+
+  @override
+  String get statisticsPrintAverage => '平均';
+
+  @override
+  String get statisticsPrintYes => '是';
+
+  @override
+  String get statisticsPrintNo => '否';
+
+  @override
+  String get emptyCardsTitle => '空白卡片';
+
+  @override
+  String get emptyCardsNotFound => '沒有空白卡片。';
+
+  @override
+  String get emptyCardsDelete => '刪除空白卡片';
+
+  @override
+  String get emptyCardsDeleting => '刪除中...';
 }

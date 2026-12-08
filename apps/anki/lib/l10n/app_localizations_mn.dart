@@ -3089,10 +3089,10 @@ class AppLocalizationsMn extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'Нэмсэн';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'Эхлэхийн давталт';
 
   @override
   String get cardInfoLatestReview => 'Latest review';
@@ -3104,19 +3104,19 @@ class AppLocalizationsMn extends AppLocalizations {
   String get cardInfoStatsInterval => 'Statistics interval';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'Амрын түвшин';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'Давталтууд';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'Цаг алдалт';
 
   @override
   String get cardInfoAverageTime => 'Average answer time';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'Нийт цаг';
 
   @override
   String get cardInfoStatsType => 'Card type';
@@ -3334,10 +3334,10 @@ class AppLocalizationsMn extends AppLocalizations {
   String get statisticsTypeRelearning => 'Relearning';
 
   @override
-  String get statisticsTypeYoung => 'Young';
+  String get statisticsTypeYoung => 'Залуу';
 
   @override
-  String get statisticsTypeMature => 'Mature';
+  String get statisticsTypeMature => 'Хуучин нь';
 
   @override
   String get statisticsTypeFiltered => 'Filtered';
@@ -3478,27 +3478,27 @@ class AppLocalizationsMn extends AppLocalizations {
   String get statisticsPrintNo => 'No';
 
   @override
-  String get emptyCardsTitle => 'Empty cards';
+  String get emptyCardsTitle => 'Хоосон картууд';
 
   @override
   String get emptyCardsFindingReport => 'Looking for empty cards…';
 
   @override
-  String get emptyCardsNotFound => 'No empty cards were found.';
+  String get emptyCardsNotFound => 'Хоосон картууд байхгүй.';
 
   @override
   String get emptyCardsPreserveNotes =>
       'Keep one card for notes with no valid cards';
 
   @override
-  String get emptyCardsDelete => 'Delete empty cards';
+  String get emptyCardsDelete => 'Хоосон картуудыг устгах';
 
   @override
   String get emptyCardsDeleteConfirmation =>
       'This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.';
 
   @override
-  String get emptyCardsDeleting => 'Deleting empty cards…';
+  String get emptyCardsDeleting => 'Устгаж байна';
 
   @override
   String get emptyCardsLoadFailed => 'Could not load empty cards.';

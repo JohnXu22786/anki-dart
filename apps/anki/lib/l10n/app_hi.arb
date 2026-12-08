@@ -215,5 +215,19 @@
   "preferencesPositionHidden": "कोई नही",
   "preferencesCornerGestures": "९-बिंदु स्पर्श",
   "preferencesCornerGesturesSummary": "स्क्रीन कोनों में स्पर्श इशारों की अनुमति दें",
-  "preferencesPositionTop": "सर्वोच्च"
+  "preferencesPositionTop": "सर्वोच्च",
+  "mediaCheckLoading": "मीडिया जांच कर रहा है.. ।",
+  "statisticsEaseGraph": "उत्तर बटन",
+  "statisticsPrintYes": "हाँ",
+  "statisticsPrintNo": "नहीं",
+  "cardInfoFirstReview": "पहली समीक्षा",
+  "cardInfoLatestReview": "सब से हाल का समीक्षा",
+  "cardInfoStatsInterval": "मध्यान्तर",
+  "cardInfoEase": "आसानी",
+  "cardInfoStatsReviews": "समीक्षाएँ",
+  "cardInfoStatsLapses": "लेपसेस",
+  "cardInfoTotalTime": "कुल समय",
+  "cardInfoStatsType": "कार्ड के प्रकार",
+  "cardInfoNotetype": "नोट के प्रकार",
+  "cardInfoAdded": "जोड़े गए"
 }

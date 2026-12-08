@@ -129,5 +129,9 @@
   "preferencesPositionHidden": "કોઈ નહિ",
   "preferencesCornerGestures": "9-પોઇન્ટ ટચ",
   "preferencesCornerGesturesSummary": "સ્ક્રીનના ખૂણામાં સ્પર્શ હાવભાવને મંજૂરી આપો",
-  "preferencesPositionTop": "ટોપ"
+  "preferencesPositionTop": "ટોપ",
+  "mediaCheckLoading": "મીડિયા તપાસી રહ્યું છે…",
+  "statisticsEaseGraph": "જવાબ બટનો",
+  "statisticsPrintYes": "નહી",
+  "statisticsPrintNo": "ના"
 }

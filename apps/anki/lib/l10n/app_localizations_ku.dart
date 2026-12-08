@@ -3170,7 +3170,7 @@ class AppLocalizationsKu extends AppLocalizations {
   String get mediaCheck => 'Media Check';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => '…Medyayê kontrol dike';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';

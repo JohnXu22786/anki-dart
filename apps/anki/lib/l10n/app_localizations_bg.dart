@@ -3100,40 +3100,40 @@ class AppLocalizationsBg extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'Добавени';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'Първи преговор';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => 'Най-скорошен преговор';
 
   @override
-  String get cardInfoDueDate => 'Due date';
+  String get cardInfoDueDate => 'Насрочено';
 
   @override
-  String get cardInfoStatsInterval => 'Statistics interval';
+  String get cardInfoStatsInterval => 'Интервал';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'Лекота';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'Прегледи';
 
   @override
   String get cardInfoStatsLapses => 'Statistics lapses';
 
   @override
-  String get cardInfoAverageTime => 'Average answer time';
+  String get cardInfoAverageTime => 'Средно време на отговаряне';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'Общо време';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => 'Тип карта';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => 'Тип бележка';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
@@ -3178,10 +3178,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
 
   @override
-  String get mediaCheck => 'Media Check';
+  String get mediaCheck => 'Проверка на медийните файлове';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => 'Проверка на медия…';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';
@@ -3206,7 +3206,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get mediaCheckDeleteUnused => 'Move unused files to trash';
 
   @override
-  String get mediaCheckConfirmTrash => 'Move all unused media files to trash?';
+  String get mediaCheckConfirmTrash =>
+      'Изтриване на неизползваните медийни файлове?';
 
   @override
   String get mediaCheckTrashAvailable => 'Deleted media is in the trash.';
@@ -3236,13 +3237,13 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get mediaCheckRetry => 'Check again';
+  String get mediaCheckRetry => 'Проверка на медийните файлове';
 
   @override
   String get statisticsReviewHistory => 'Review history';
 
   @override
-  String get statisticsToday => 'Today';
+  String get statisticsToday => 'Днес';
 
   @override
   String get statisticsYesterday => 'Yesterday';
@@ -3339,7 +3340,7 @@ class AppLocalizationsBg extends AppLocalizations {
   String get statisticsPeriodAllTime => 'All time';
 
   @override
-  String get statisticsTypeLearning => 'Learning';
+  String get statisticsTypeLearning => 'В процес на научаване';
 
   @override
   String get statisticsTypeRelearning => 'Relearning';
@@ -3348,13 +3349,13 @@ class AppLocalizationsBg extends AppLocalizations {
   String get statisticsTypeYoung => 'Young';
 
   @override
-  String get statisticsTypeMature => 'Mature';
+  String get statisticsTypeMature => 'Зрели';
 
   @override
   String get statisticsTypeFiltered => 'Filtered';
 
   @override
-  String get statisticsHoursTotal => 'Total';
+  String get statisticsHoursTotal => 'Общо';
 
   @override
   String get statisticsHoursCorrect => 'Correct';
@@ -3446,7 +3447,7 @@ class AppLocalizationsBg extends AppLocalizations {
   String get statisticsPrintSummary => 'Summary';
 
   @override
-  String get statisticsPrintAverage => 'Average';
+  String get statisticsPrintAverage => 'Средно';
 
   @override
   String get statisticsPrintSumByCard => 'Sum by card';
@@ -3483,10 +3484,10 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'Да';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'Не';
 
   @override
   String get emptyCardsTitle => 'Empty cards';

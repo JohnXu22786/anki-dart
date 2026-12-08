@@ -130,5 +130,9 @@
   "preferencesPositionHidden": "ఏదీ లేదు",
   "preferencesCornerGestures": "9-పాయింట్ టచ్",
   "preferencesCornerGesturesSummary": "స్క్రీన్ మూలల్లో టచ్ సంజ్ఞలను అనుమతించండి",
-  "preferencesPositionTop": "టాప్"
+  "preferencesPositionTop": "టాప్",
+  "mediaCheckLoading": "మీడియాను తనిఖీ చేస్తోంది…",
+  "statisticsEaseGraph": "జవాబు బటన్లు",
+  "statisticsPrintYes": "అవును",
+  "statisticsPrintNo": "నం"
 }

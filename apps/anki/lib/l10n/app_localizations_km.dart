@@ -3089,40 +3089,40 @@ class AppLocalizationsKm extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'បានបន្ថែម';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'ការរំឭកលើកដំបូង';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => 'ការរំឭកលើកចុងក្រោយ';
 
   @override
-  String get cardInfoDueDate => 'Due date';
+  String get cardInfoDueDate => 'ដល់កំណត់';
 
   @override
-  String get cardInfoStatsInterval => 'Statistics interval';
+  String get cardInfoStatsInterval => 'ចន្លោះពេល';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'ភាពងាយស្រួល';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'ការរំឭក';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'កំហុស';
 
   @override
   String get cardInfoAverageTime => 'Average answer time';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'រយៈពេលសរុប';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => 'ប្រភេទកាត';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => 'ប្រភេទកំណត់ត្រា';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
@@ -3256,13 +3256,13 @@ class AppLocalizationsKm extends AppLocalizations {
   String get statisticsIntervalsGraph => 'Intervals';
 
   @override
-  String get statisticsEaseGraph => 'Answer buttons';
+  String get statisticsEaseGraph => 'ប៊ូតុងចម្លើយ';
 
   @override
-  String get statisticsDifficultyGraph => 'Difficulty';
+  String get statisticsDifficultyGraph => 'ភាពលំបាក';
 
   @override
-  String get statisticsRetrievabilityGraph => 'Retrievability';
+  String get statisticsRetrievabilityGraph => 'លទ្ធភាពទទួលបានមកវិញ';
 
   @override
   String get statisticsFutureDueGraph => 'Future due';
@@ -3277,7 +3277,7 @@ class AppLocalizationsKm extends AppLocalizations {
   String get statisticsReviewTimeGraph => 'Review time by day';
 
   @override
-  String get statisticsStabilityGraph => 'Stability';
+  String get statisticsStabilityGraph => 'ស្ថិរភាព';
 
   @override
   String get statisticsTrueRetentionGraph => 'True retention';
@@ -3472,10 +3472,10 @@ class AppLocalizationsKm extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'បាទ/ចាស';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'ទេ';
 
   @override
   String get emptyCardsTitle => 'Empty cards';

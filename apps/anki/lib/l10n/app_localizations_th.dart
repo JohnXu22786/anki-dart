@@ -3064,40 +3064,40 @@ class AppLocalizationsTh extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'เพิ่มแล้ว';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'ทบทวนครั้งแรก';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => 'ทบทวนครั้งล่าสุด';
 
   @override
-  String get cardInfoDueDate => 'Due date';
+  String get cardInfoDueDate => 'วันที่ครบกำหนด';
 
   @override
-  String get cardInfoStatsInterval => 'Statistics interval';
+  String get cardInfoStatsInterval => 'ระยะห่างระหว่างการทบทวน';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'ค่าความง่ายในการจำ';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'ทบทวน';
 
   @override
   String get cardInfoStatsLapses => 'Statistics lapses';
 
   @override
-  String get cardInfoAverageTime => 'Average answer time';
+  String get cardInfoAverageTime => 'เวลาการตอบโดยเฉลี่ย';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'เวลารวม';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => 'ประเภทการ์ด';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => 'ประเภทโน้ต';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
@@ -3142,7 +3142,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
 
   @override
-  String get mediaCheck => 'Media Check';
+  String get mediaCheck => 'ตรวจสอบสื่อ';
 
   @override
   String get mediaCheckLoading => 'Checking media…';
@@ -3167,10 +3167,10 @@ class AppLocalizationsTh extends AppLocalizations {
   String get mediaCheckNoUnused => 'No unused media files.';
 
   @override
-  String get mediaCheckDeleteUnused => 'Move unused files to trash';
+  String get mediaCheckDeleteUnused => 'ลบถ้าไม่ได้ใช้';
 
   @override
-  String get mediaCheckConfirmTrash => 'Move all unused media files to trash?';
+  String get mediaCheckConfirmTrash => 'ลบสื่อที่ไม่ได้ใช้?';
 
   @override
   String get mediaCheckTrashAvailable => 'Deleted media is in the trash.';
@@ -3179,7 +3179,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get mediaCheckRestoreTrash => 'Restore media trash';
 
   @override
-  String get mediaCheckEmptyTrash => 'Empty media trash';
+  String get mediaCheckEmptyTrash => 'ลบไฟล์ทั้งหมดในถังขยะ';
 
   @override
   String get mediaCheckConfirmEmptyTrash =>
@@ -3200,16 +3200,16 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get mediaCheckRetry => 'Check again';
+  String get mediaCheckRetry => 'ตรวจสอบสื่อ';
 
   @override
   String get statisticsReviewHistory => 'Review history';
 
   @override
-  String get statisticsToday => 'Today';
+  String get statisticsToday => 'วันนี้';
 
   @override
-  String get statisticsYesterday => 'Yesterday';
+  String get statisticsYesterday => 'เมื่อวาน';
 
   @override
   String statisticsDaysAgo(int days) {
@@ -3234,7 +3234,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get statisticsEaseGraph => 'Answer buttons';
 
   @override
-  String get statisticsDifficultyGraph => 'Difficulty';
+  String get statisticsDifficultyGraph => 'ความยาก';
 
   @override
   String get statisticsRetrievabilityGraph => 'Retrievability';
@@ -3252,7 +3252,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get statisticsReviewTimeGraph => 'Review time by day';
 
   @override
-  String get statisticsStabilityGraph => 'Stability';
+  String get statisticsStabilityGraph => 'ความเสถียร';
 
   @override
   String get statisticsTrueRetentionGraph => 'True retention';
@@ -3285,40 +3285,40 @@ class AppLocalizationsTh extends AppLocalizations {
   String get statisticsPeriodToday => 'Today';
 
   @override
-  String get statisticsPeriodYesterday => 'Yesterday';
+  String get statisticsPeriodYesterday => 'เมื่อวาน';
 
   @override
-  String get statisticsPeriodWeek => 'Week';
+  String get statisticsPeriodWeek => 'สัปดาห์ที่แล้ว';
 
   @override
-  String get statisticsPeriodMonth => 'Month';
+  String get statisticsPeriodMonth => 'เดือนที่แล้ว';
 
   @override
   String get statisticsPeriodThreeMonths => '3 months';
 
   @override
-  String get statisticsPeriodYear => 'Year';
+  String get statisticsPeriodYear => 'ปีที่แล้ว';
 
   @override
-  String get statisticsPeriodAllTime => 'All time';
+  String get statisticsPeriodAllTime => 'ตลอดกาล';
 
   @override
-  String get statisticsTypeLearning => 'Learning';
+  String get statisticsTypeLearning => 'กำลังเรียน';
 
   @override
-  String get statisticsTypeRelearning => 'Relearning';
+  String get statisticsTypeRelearning => 'กำลังเรียนใหม่';
 
   @override
-  String get statisticsTypeYoung => 'Young';
+  String get statisticsTypeYoung => 'แบเบาะ';
 
   @override
-  String get statisticsTypeMature => 'Mature';
+  String get statisticsTypeMature => 'แก่กล้า';
 
   @override
-  String get statisticsTypeFiltered => 'Filtered';
+  String get statisticsTypeFiltered => 'กรองแล้ว';
 
   @override
-  String get statisticsHoursTotal => 'Total';
+  String get statisticsHoursTotal => 'ทั้งหมด';
 
   @override
   String get statisticsHoursCorrect => 'Correct';
@@ -3369,7 +3369,7 @@ class AppLocalizationsTh extends AppLocalizations {
       'Could not save graph preferences.';
 
   @override
-  String get statisticsSavePdf => 'Print statistics as PDF';
+  String get statisticsSavePdf => 'บันทึก PDF';
 
   @override
   String get statisticsPrintFailed =>
@@ -3410,7 +3410,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get statisticsPrintSummary => 'Summary';
 
   @override
-  String get statisticsPrintAverage => 'Average';
+  String get statisticsPrintAverage => 'เฉลี่ย';
 
   @override
   String get statisticsPrintSumByCard => 'Sum by card';
@@ -3453,27 +3453,27 @@ class AppLocalizationsTh extends AppLocalizations {
   String get statisticsPrintNo => 'No';
 
   @override
-  String get emptyCardsTitle => 'Empty cards';
+  String get emptyCardsTitle => 'การ์ดว่างเปล่า';
 
   @override
   String get emptyCardsFindingReport => 'Looking for empty cards…';
 
   @override
-  String get emptyCardsNotFound => 'No empty cards were found.';
+  String get emptyCardsNotFound => 'ไม่มีการ์ดว่างเปล่า';
 
   @override
   String get emptyCardsPreserveNotes =>
       'Keep one card for notes with no valid cards';
 
   @override
-  String get emptyCardsDelete => 'Delete empty cards';
+  String get emptyCardsDelete => 'ลบการ์ดเปล่า';
 
   @override
   String get emptyCardsDeleteConfirmation =>
       'This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.';
 
   @override
-  String get emptyCardsDeleting => 'Deleting empty cards…';
+  String get emptyCardsDeleting => 'กำลังลบ...';
 
   @override
   String get emptyCardsLoadFailed => 'Could not load empty cards.';

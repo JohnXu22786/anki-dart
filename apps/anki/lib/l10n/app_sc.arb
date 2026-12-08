@@ -129,5 +129,9 @@
   "preferencesPositionHidden": "Perunu",
   "preferencesCornerGestures": "Tocu a 9 puntos",
   "preferencesCornerGesturesSummary": "Permiti sos gestos tàtiles in sos àngulos de s'ischermu",
-  "preferencesPositionTop": "In bassu"
+  "preferencesPositionTop": "In bassu",
+  "mediaCheckLoading": "Vetifichende sos mèdios…",
+  "statisticsEaseGraph": "Butones de risposta",
+  "statisticsPrintYes": "Eja",
+  "statisticsPrintNo": "Nono"
 }

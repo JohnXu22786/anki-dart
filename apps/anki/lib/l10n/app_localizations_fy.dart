@@ -3473,7 +3473,7 @@ class AppLocalizationsFy extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'Ja';
 
   @override
   String get statisticsPrintNo => 'No';

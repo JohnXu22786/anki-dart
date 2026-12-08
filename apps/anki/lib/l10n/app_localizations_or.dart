@@ -3100,40 +3100,40 @@ class AppLocalizationsOr extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'ଯୋଗ କରାଯାଇଛି';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'ପ୍ରଥମ ସମୀକ୍ଷା';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => 'ସର୍ବଶେଷ ସମୀକ୍ଷା';
 
   @override
-  String get cardInfoDueDate => 'Due date';
+  String get cardInfoDueDate => 'ଧାର୍ଯ୍ୟ ତାରିଖ';
 
   @override
-  String get cardInfoStatsInterval => 'Statistics interval';
+  String get cardInfoStatsInterval => 'ଅନ୍ତରାଳ';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'ସହଜତା';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'ସମୀକ୍ଷା';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'ଲାପ୍ସ';
 
   @override
-  String get cardInfoAverageTime => 'Average answer time';
+  String get cardInfoAverageTime => 'ହାରାହାରି ଉତ୍ତର ସମୟ';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'ମୋଟ ସମୟ';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => 'ପତ୍ର ପ୍ରକାର';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => 'ନୋଟ୍ ପ୍ରକାର';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
@@ -3178,10 +3178,10 @@ class AppLocalizationsOr extends AppLocalizations {
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
 
   @override
-  String get mediaCheck => 'Media Check';
+  String get mediaCheck => 'ମିଡ଼ିଆ ଯାଞ୍ଚ';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => 'ମିଡ଼ିଆ ଯାଞ୍ଚ ଚାଲିଛି…';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';
@@ -3203,19 +3203,19 @@ class AppLocalizationsOr extends AppLocalizations {
   String get mediaCheckNoUnused => 'No unused media files.';
 
   @override
-  String get mediaCheckDeleteUnused => 'Move unused files to trash';
+  String get mediaCheckDeleteUnused => 'ଅବ୍ୟବହୃତ ବିଲୋପ କରନ୍ତୁ';
 
   @override
-  String get mediaCheckConfirmTrash => 'Move all unused media files to trash?';
+  String get mediaCheckConfirmTrash => 'ଅବ୍ୟବହୃତ ମିଡ଼ିଆ ବିଲୋପ କରିବେ କି?';
 
   @override
   String get mediaCheckTrashAvailable => 'Deleted media is in the trash.';
 
   @override
-  String get mediaCheckRestoreTrash => 'Restore media trash';
+  String get mediaCheckRestoreTrash => 'ବିଲୋପ ହୋଇଥିବା ପୁନରୁଦ୍ଧାର କରନ୍ତୁ';
 
   @override
-  String get mediaCheckEmptyTrash => 'Empty media trash';
+  String get mediaCheckEmptyTrash => 'ଆବର୍ଜନା ଖାଲି କରନ୍ତୁ';
 
   @override
   String get mediaCheckConfirmEmptyTrash =>
@@ -3236,13 +3236,13 @@ class AppLocalizationsOr extends AppLocalizations {
   }
 
   @override
-  String get mediaCheckRetry => 'Check again';
+  String get mediaCheckRetry => 'ମିଡ଼ିଆ ଯାଞ୍ଚ';
 
   @override
   String get statisticsReviewHistory => 'Review history';
 
   @override
-  String get statisticsToday => 'Today';
+  String get statisticsToday => 'ଆଜି';
 
   @override
   String get statisticsYesterday => 'Yesterday';
@@ -3267,7 +3267,7 @@ class AppLocalizationsOr extends AppLocalizations {
   String get statisticsIntervalsGraph => 'Intervals';
 
   @override
-  String get statisticsEaseGraph => 'Answer buttons';
+  String get statisticsEaseGraph => 'ଉତ୍ତର ବଟନ୍';
 
   @override
   String get statisticsDifficultyGraph => 'Difficulty';
@@ -3315,7 +3315,7 @@ class AppLocalizationsOr extends AppLocalizations {
   String get statisticsGraphDailyLoad => 'Daily load';
 
   @override
-  String get statisticsGraphBacklog => 'Backlog';
+  String get statisticsGraphBacklog => 'ବ୍ୟାକ୍‍‌ଲଗ୍';
 
   @override
   String get statisticsPeriodToday => 'Today';
@@ -3339,22 +3339,22 @@ class AppLocalizationsOr extends AppLocalizations {
   String get statisticsPeriodAllTime => 'All time';
 
   @override
-  String get statisticsTypeLearning => 'Learning';
+  String get statisticsTypeLearning => 'ଶିଖୁଛନ୍ତି';
 
   @override
-  String get statisticsTypeRelearning => 'Relearning';
+  String get statisticsTypeRelearning => 'ପୁନଃ ଶିକ୍ଷାଧିନ';
 
   @override
-  String get statisticsTypeYoung => 'Young';
+  String get statisticsTypeYoung => 'ଯୁବ';
 
   @override
-  String get statisticsTypeMature => 'Mature';
+  String get statisticsTypeMature => 'ପରିପକ୍ୱ';
 
   @override
-  String get statisticsTypeFiltered => 'Filtered';
+  String get statisticsTypeFiltered => 'ଶୋଧିତ';
 
   @override
-  String get statisticsHoursTotal => 'Total';
+  String get statisticsHoursTotal => 'ମୋଟ';
 
   @override
   String get statisticsHoursCorrect => 'Correct';
@@ -3405,7 +3405,7 @@ class AppLocalizationsOr extends AppLocalizations {
       'Could not save graph preferences.';
 
   @override
-  String get statisticsSavePdf => 'Print statistics as PDF';
+  String get statisticsSavePdf => 'PDF ସଂରକ୍ଷଣ କରନ୍ତୁ';
 
   @override
   String get statisticsPrintFailed =>
@@ -3446,7 +3446,7 @@ class AppLocalizationsOr extends AppLocalizations {
   String get statisticsPrintSummary => 'Summary';
 
   @override
-  String get statisticsPrintAverage => 'Average';
+  String get statisticsPrintAverage => 'ହାରାହାରି';
 
   @override
   String get statisticsPrintSumByCard => 'Sum by card';
@@ -3483,33 +3483,33 @@ class AppLocalizationsOr extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'ହଁ';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'ନା';
 
   @override
-  String get emptyCardsTitle => 'Empty cards';
+  String get emptyCardsTitle => 'ଖାଲି ପତ୍ରଗୁଡ଼ିକ';
 
   @override
   String get emptyCardsFindingReport => 'Looking for empty cards…';
 
   @override
-  String get emptyCardsNotFound => 'No empty cards were found.';
+  String get emptyCardsNotFound => 'କୌଣସି ଖାଲି ପତ୍ର ନାହିଁ।';
 
   @override
   String get emptyCardsPreserveNotes =>
       'Keep one card for notes with no valid cards';
 
   @override
-  String get emptyCardsDelete => 'Delete empty cards';
+  String get emptyCardsDelete => 'ଖାଲି ପତ୍ରଗୁଡ଼ିକୁ ଅପସାରଣ କରନ୍ତୁ';
 
   @override
   String get emptyCardsDeleteConfirmation =>
       'This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.';
 
   @override
-  String get emptyCardsDeleting => 'Deleting empty cards…';
+  String get emptyCardsDeleting => 'ଅପସାରଣ କରୁଅଛି...';
 
   @override
   String get emptyCardsLoadFailed => 'Could not load empty cards.';

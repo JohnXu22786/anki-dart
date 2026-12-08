@@ -731,6 +731,41 @@ void main() {
   });
 
   testWidgets(
+    'Reviewer answer and rating controls remain reachable at large text',
+    (tester) async {
+      tester.view.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final size in [const Size(320, 780), const Size(1200, 900)]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        final scheduler = _FakeReviewScheduler([
+          _state(41, queue: ReviewQueueKind.newCards),
+        ]);
+        final controller = ReviewSessionControllerAdapter(scheduler);
+        await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Show answer'));
+        expect(find.text('Question 41'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.text('Show answer'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('review-rating-good')),
+        );
+        expect(
+          find.byKey(const ValueKey('review-rating-good')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    },
+  );
+
+  testWidgets(
     'Reviewer type-answer field is isolated from gestures and reset per attempt',
     (tester) async {
       tester.view.physicalSize = const Size(320, 780);

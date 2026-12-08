@@ -3111,40 +3111,40 @@ class AppLocalizationsEu extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'Erantsita';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'Lehen berrikuspena';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => 'Azken berrikuspena';
 
   @override
-  String get cardInfoDueDate => 'Due date';
+  String get cardInfoDueDate => 'Zor izanda';
 
   @override
-  String get cardInfoStatsInterval => 'Statistics interval';
+  String get cardInfoStatsInterval => 'Denbora-tartea';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'Erraztasuna';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'Berrikuspenak';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'Hutsegiteak';
 
   @override
-  String get cardInfoAverageTime => 'Average answer time';
+  String get cardInfoAverageTime => 'Erantzuteko batez besteko denbora';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'Denbora guztira';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => 'Txartel-mota';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => 'Ohar-mota';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
@@ -3189,7 +3189,7 @@ class AppLocalizationsEu extends AppLocalizations {
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
 
   @override
-  String get mediaCheck => 'Media Check';
+  String get mediaCheck => 'Egiaztatu Media';
 
   @override
   String get mediaCheckLoading => 'Checking media…';
@@ -3217,7 +3217,7 @@ class AppLocalizationsEu extends AppLocalizations {
   String get mediaCheckDeleteUnused => 'Move unused files to trash';
 
   @override
-  String get mediaCheckConfirmTrash => 'Move all unused media files to trash?';
+  String get mediaCheckConfirmTrash => 'ez dena erabiltzen media kendu ?';
 
   @override
   String get mediaCheckTrashAvailable => 'Deleted media is in the trash.';
@@ -3247,13 +3247,13 @@ class AppLocalizationsEu extends AppLocalizations {
   }
 
   @override
-  String get mediaCheckRetry => 'Check again';
+  String get mediaCheckRetry => 'Egiaztatu Media';
 
   @override
   String get statisticsReviewHistory => 'Review history';
 
   @override
-  String get statisticsToday => 'Today';
+  String get statisticsToday => 'Gaur';
 
   @override
   String get statisticsYesterday => 'Yesterday';
@@ -3350,22 +3350,22 @@ class AppLocalizationsEu extends AppLocalizations {
   String get statisticsPeriodAllTime => 'All time';
 
   @override
-  String get statisticsTypeLearning => 'Learning';
+  String get statisticsTypeLearning => 'Ikasten';
 
   @override
   String get statisticsTypeRelearning => 'Relearning';
 
   @override
-  String get statisticsTypeYoung => 'Young';
+  String get statisticsTypeYoung => 'Gazte';
 
   @override
-  String get statisticsTypeMature => 'Mature';
+  String get statisticsTypeMature => 'heldua';
 
   @override
   String get statisticsTypeFiltered => 'Filtered';
 
   @override
-  String get statisticsHoursTotal => 'Total';
+  String get statisticsHoursTotal => 'Guztira';
 
   @override
   String get statisticsHoursCorrect => 'Correct';
@@ -3416,7 +3416,7 @@ class AppLocalizationsEu extends AppLocalizations {
       'Could not save graph preferences.';
 
   @override
-  String get statisticsSavePdf => 'Print statistics as PDF';
+  String get statisticsSavePdf => 'Gorde PDF';
 
   @override
   String get statisticsPrintFailed =>
@@ -3457,7 +3457,7 @@ class AppLocalizationsEu extends AppLocalizations {
   String get statisticsPrintSummary => 'Summary';
 
   @override
-  String get statisticsPrintAverage => 'Average';
+  String get statisticsPrintAverage => 'Batez bestekoa';
 
   @override
   String get statisticsPrintSumByCard => 'Sum by card';
@@ -3494,7 +3494,7 @@ class AppLocalizationsEu extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'Bai';
 
   @override
   String get statisticsPrintNo => 'No';

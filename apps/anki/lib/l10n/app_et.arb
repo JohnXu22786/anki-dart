@@ -161,5 +161,19 @@
   "preferencesCenterVertically": "Joonda keskele",
   "preferencesAnswerButtonPosition": "Vastuse nuppude asukoht",
   "preferencesPositionBottom": "All",
-  "preferencesPositionHidden": "Puudub"
+  "preferencesPositionHidden": "Puudub",
+  "mediaCheckLoading": "Meedia kontrollimine…",
+  "statisticsEaseGraph": "Vastuse nupud",
+  "statisticsPrintYes": "Jah",
+  "statisticsPrintNo": "Ei",
+  "cardInfoAverageTime": "Keskmine vastuse aeg",
+  "statisticsPrintAverage": "Keskmine",
+  "cardInfoFirstReview": "Esimene õppimine",
+  "cardInfoEase": "Kergus",
+  "cardInfoStatsReviews": "Kordamised",
+  "cardInfoStatsLapses": "Ajavahemik",
+  "cardInfoTotalTime": "Aeg kokku",
+  "statisticsTypeYoung": "Noor",
+  "statisticsTypeMature": "Vana",
+  "cardInfoAdded": "Lisatud"
 }

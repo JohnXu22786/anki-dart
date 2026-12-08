@@ -58,6 +58,178 @@ CORE_COMMIT = "e64c6b1aee3e8d668fb8bbe084beada8e070d985"
 CORE_I18N_COMMIT = "af7c60d7f1aa1b831eb3b893558e4c625309ac2b"
 CORE_BACKEND_VERSION = "0.1.68-anki26.05"
 CORE_MANUAL_MAPPINGS = {
+    # Unit16 additions for routes landed by the source migration. Each entry
+    # points at the pinned Core message used by the equivalent route concept.
+    "cardInfoFirstReview": {
+        "module": "card-stats.ftl",
+        "message": "card-stats-first-review",
+        "reason": "Flutter Card Info's first-review date is the same card statistic labeled First Review by Core card-stats.ftl; the only English difference is capitalization.",
+    },
+    "cardInfoAdded": {
+        "module": "card-stats.ftl",
+        "message": "card-stats-added",
+        "reason": "Flutter Card Info's added date is the same card statistic labeled Added by Core card-stats.ftl.",
+    },
+    "cardInfoLatestReview": {
+        "module": "card-stats.ftl",
+        "message": "card-stats-latest-review",
+        "reason": "Flutter Card Info's latest-review date is the same card statistic labeled Latest Review by Core card-stats.ftl; the only English difference is capitalization.",
+    },
+    "cardInfoDueDate": {
+        "module": "statistics.ftl",
+        "message": "statistics-due-date",
+        "reason": "Flutter Card Info labels the due date of this card; Core statistics.ftl uses Due for the same scheduling date concept. The adjacent value is formatted as a date in Flutter.",
+    },
+    "cardInfoStatsInterval": {
+        "module": "card-stats.ftl",
+        "message": "card-stats-interval",
+        "reason": "Flutter Card Info's Statistics interval field is Core card-stats.ftl's Interval statistic; Flutter adds Statistics to distinguish this table value from the scheduling interval above.",
+    },
+    "cardInfoEase": {
+        "module": "card-stats.ftl",
+        "message": "card-stats-ease",
+        "reason": "Flutter Card Info's ease field is the same per-card ease statistic labeled Ease by Core card-stats.ftl.",
+    },
+    "cardInfoStatsReviews": {
+        "module": "card-stats.ftl",
+        "message": "card-stats-review-count",
+        "reason": "Flutter Card Info's statistics review count is the same review-count field labeled Reviews by Core card-stats.ftl; Flutter adds Statistics to distinguish it from the history section.",
+    },
+    "cardInfoStatsLapses": {
+        "module": "card-stats.ftl",
+        "message": "card-stats-lapse-count",
+        "reason": "Flutter Card Info's statistics lapse count is the same lapse-count field labeled Lapses by Core card-stats.ftl; Flutter adds Statistics to distinguish it from the history section.",
+    },
+    "cardInfoTotalTime": {
+        "module": "card-stats.ftl",
+        "message": "card-stats-total-time",
+        "reason": "Flutter Card Info reports this card's total answer time, the same statistic labeled Total Time by Core card-stats.ftl. The Flutter wording makes explicit that the duration is answer time.",
+    },
+    "cardInfoStatsType": {
+        "module": "card-stats.ftl",
+        "message": "card-stats-card-template",
+        "reason": "Flutter Card Info displays the human-readable card template/type in this field; Core card-stats.ftl labels that same field Card Type.",
+    },
+    "cardInfoNotetype": {
+        "module": "card-stats.ftl",
+        "message": "card-stats-note-type",
+        "reason": "Flutter Card Info's note type field is the same card statistic labeled Note Type by Core card-stats.ftl.",
+    },
+    "mediaCheck": {
+        "module": "media-check.ftl",
+        "message": "media-check-window-title",
+        "reason": "Flutter's Media Check route is the same tool named Check Media by Core media-check.ftl; the feature name is inverted in English, while the localized tool title remains the same concept.",
+    },
+    "mediaCheckDeleteUnused": {
+        "module": "media-check.ftl",
+        "message": "media-check-delete-unused",
+        "reason": "Flutter's action moves unused media to trash; Core media-check.ftl's Delete Unused action is the equivalent source operation, which Core implements as moving those files to trash.",
+    },
+    "mediaCheckRestoreTrash": {
+        "module": "media-check.ftl",
+        "message": "media-check-restore-trash",
+        "reason": "Flutter's restore-trash action restores deleted media; Core media-check.ftl's Restore Deleted action is the same trash restoration operation.",
+    },
+    "mediaCheckEmptyTrash": {
+        "module": "media-check.ftl",
+        "message": "media-check-empty-trash",
+        "reason": "Flutter's empty-trash action permanently removes trashed media; Core media-check.ftl provides the same Empty Trash action.",
+    },
+    "mediaCheckTagMissing": {
+        "module": "media-check.ftl",
+        "message": "media-check-add-tag",
+        "reason": "Flutter's action tags notes that reference missing media; Core media-check.ftl labels the corresponding operation Tag Missing.",
+    },
+    "mediaCheckRetry": {
+        "module": "media-check.ftl",
+        "message": "media-check-check-media-action",
+        "reason": "Flutter's retry action reruns Media Check after an error; Core media-check.ftl uses Check Media for the same operation.",
+    },
+    "emptyCardsTitle": {
+        "module": "empty-cards.ftl",
+        "message": "empty-cards-window-title",
+        "reason": "Flutter's Empty Cards route is the same tool named Empty Cards by Core empty-cards.ftl.",
+    },
+    "emptyCardsNotFound": {
+        "module": "empty-cards.ftl",
+        "message": "empty-cards-not-found",
+        "reason": "Flutter's empty-result state reports that no empty cards were found; Core empty-cards.ftl has the same no-results state, with only terminal punctuation differing.",
+    },
+    "emptyCardsDelete": {
+        "module": "empty-cards.ftl",
+        "message": "empty-cards-delete-empty-cards",
+        "reason": "Flutter's destructive action deletes empty cards; Core empty-cards.ftl provides the same Delete Empty Cards action.",
+    },
+    "emptyCardsDeleting": {
+        "module": "empty-cards.ftl",
+        "message": "empty-cards-deleting",
+        "reason": "Flutter's progress state reports that empty cards are being deleted; Core empty-cards.ftl provides the same deleting state, with an ellipsis style difference.",
+    },
+    "statisticsToday": {
+        "module": "statistics.ftl",
+        "message": "statistics-today-title",
+        "reason": "Flutter's report period label Today is the same statistics period label in Core statistics.ftl.",
+    },
+    "statisticsPeriodWeek": {
+        "module": "statistics.ftl",
+        "message": "statistics-true-retention-week",
+        "reason": "Flutter's Week report period selects the same last-week range labeled Last week by Core statistics.ftl; the Flutter period selector supplies the time-window context.",
+    },
+    "statisticsPeriodMonth": {
+        "module": "statistics.ftl",
+        "message": "statistics-true-retention-month",
+        "reason": "Flutter's Month report period selects the same last-month range labeled Last month by Core statistics.ftl; the Flutter period selector supplies the time-window context.",
+    },
+    "statisticsPeriodYear": {
+        "module": "statistics.ftl",
+        "message": "statistics-true-retention-year",
+        "reason": "Flutter's Year report period selects the same last-year range labeled Last year by Core statistics.ftl; the Flutter period selector supplies the time-window context.",
+    },
+    "statisticsTypeLearning": {
+        "module": "statistics.ftl",
+        "message": "statistics-counts-learning-cards",
+        "reason": "Flutter's statistics type filter Learning uses the same card-state category labeled Learning by Core statistics.ftl.",
+    },
+    "statisticsTypeYoung": {
+        "module": "statistics.ftl",
+        "message": "statistics-counts-young-cards",
+        "reason": "Flutter's statistics type filter Young uses the same card-state category labeled Young by Core statistics.ftl.",
+    },
+    "statisticsTypeMature": {
+        "module": "statistics.ftl",
+        "message": "statistics-counts-mature-cards",
+        "reason": "Flutter's statistics type filter Mature uses the same card-state category labeled Mature by Core statistics.ftl.",
+    },
+    "statisticsTypeFiltered": {
+        "module": "statistics.ftl",
+        "message": "statistics-counts-filtered-cards",
+        "reason": "Flutter's statistics type filter Filtered uses the same card-state category labeled Filtered by Core statistics.ftl.",
+    },
+    "statisticsHoursTotal": {
+        "module": "statistics.ftl",
+        "message": "statistics-total",
+        "reason": "Flutter's hourly breakdown table uses Total as the aggregate column label, matching Core statistics.ftl's Total label for aggregate statistics.",
+    },
+    "statisticsRetentionPassed": {
+        "module": "statistics.ftl",
+        "message": "statistics-true-retention-pass",
+        "reason": "Flutter's retention summary labels successful answers Passed; Core statistics.ftl labels the same successful retention outcome Pass.",
+    },
+    "statisticsRetentionFailed": {
+        "module": "statistics.ftl",
+        "message": "statistics-true-retention-fail",
+        "reason": "Flutter's retention summary labels unsuccessful answers Failed; Core statistics.ftl labels the same unsuccessful retention outcome Fail.",
+    },
+    "statisticsSavePdf": {
+        "module": "statistics.ftl",
+        "message": "statistics-save-pdf",
+        "reason": "Flutter's print-to-PDF action exports the current statistics report; Core statistics.ftl uses Save PDF for the same report export operation.",
+    },
+    "mediaCheckConfirmTrash": {
+        "module": "media-check.ftl",
+        "message": "media-check-delete-unused-confirm",
+        "reason": "Flutter confirms moving unused media into trash; Core media-check.ftl's confirmation asks whether to delete unused media, whose implementation also moves files to trash.",
+    },
     "statisticsDecks": {
         "module": "actions.ftl",
         "message": "actions-decks",
@@ -2762,6 +2934,143 @@ APP_OWNED_EVIDENCE = {
         },
     },
 }
+
+# Unit16 source-parity review for the new base. These labels describe Flutter
+# states or report structures that have no equivalent source resource. Keep
+# each key explicit so a newly added string cannot silently inherit ownership.
+for key in (
+    "cardInfoStatsSection",
+):
+    APP_OWNED_EVIDENCE[key] = (
+        "Section heading for the Flutter-only statistics subsection in "
+        "apps/anki/lib/card_info_screen.dart. Pinned AnkiDroid delegates Card "
+        "Info rendering to Core, and card-stats.ftl provides field labels but "
+        "no matching section heading."
+    )
+
+for key in (
+    "mediaCheckFailed",
+    "mediaCheckUnavailable",
+    "mediaCheckMissing",
+    "mediaCheckUnused",
+    "mediaCheckNoMissing",
+    "mediaCheckNoUnused",
+    "mediaCheckTrashAvailable",
+    "mediaCheckConfirmEmptyTrash",
+    "mediaCheckActionFailed",
+    "mediaCheckTagged",
+):
+    APP_OWNED_EVIDENCE[key] = (
+        "Flutter Media Check state or feedback in "
+        "apps/anki/lib/media_check_screen.dart. The pinned Core "
+        "media-check.ftl contains the matching source actions and file-count "
+        "messages, but has no Flutter collection-service unavailable/error "
+        "state, section heading, trash-success banner, permanent-delete "
+        "confirmation, generic host-action error, or tagged-note result; "
+        "these strings report those Flutter-specific states."
+    )
+
+for key in (
+    "emptyCardsFindingReport",
+    "emptyCardsPreserveNotes",
+    "emptyCardsDeleteConfirmation",
+    "emptyCardsLoadFailed",
+    "emptyCardsDeleteFailed",
+    "emptyCardsDeletedCount",
+    "emptyCardsNoteSummary",
+):
+    APP_OWNED_EVIDENCE[key] = (
+        "Flutter Empty Cards loading, safety, or result copy in "
+        "apps/anki/lib/empty_cards_screen.dart. Pinned Core "
+        "empty-cards.ftl has the route title, action, and empty state, but "
+        "does not expose this client-side progress/error wording, Flutter's "
+        "note-preservation choice and irreversible-operation warning, or its "
+        "per-note result summary; the plural deletion result is generated by "
+        "the Flutter collection operation rather than a Core report."
+    )
+
+for key in (
+    "statisticsReport",
+    "statisticsAnswersToday",
+    "statisticsCorrectToday",
+    "statisticsReportUnavailable",
+    "statisticsReportFailed",
+    "statisticsReviewHistory",
+    "statisticsDaysAgo",
+    "statisticsDaysAhead",
+    "statisticsReviewCalendarGraph",
+    "statisticsAddedGraph",
+    "statisticsIntervalsGraph",
+    "statisticsFutureDueGraph",
+    "statisticsHoursGraph",
+    "statisticsReviewCountsGraph",
+    "statisticsReviewTimeGraph",
+    "statisticsTrueRetentionGraph",
+    "statisticsSearchHint",
+    "statisticsDeckFilter",
+    "statisticsAllDecks",
+    "statisticsGraphBuried",
+    "statisticsGraphSuspended",
+    "statisticsPeriodToday",
+    "statisticsPeriodThreeMonths",
+    "statisticsNewCards",
+    "statisticsLearningCards",
+    "statisticsYoungCards",
+    "statisticsMatureCards",
+    "statisticsHoursCorrect",
+    "statisticsReportDaysLabel",
+    "statisticsCalendarFirstDay",
+    "statisticsSeparateInactiveCards",
+    "statisticsShowFutureBacklog",
+    "statisticsSunday",
+    "statisticsMonday",
+    "statisticsTuesday",
+    "statisticsWednesday",
+    "statisticsThursday",
+    "statisticsFriday",
+    "statisticsSaturday",
+    "statisticsPreferenceSaveFailed",
+    "statisticsPrintFailed",
+    "statisticsGraphCardCounts",
+    "statisticsPrintItem",
+    "statisticsPrintValue",
+    "statisticsPrintAnswers",
+    "statisticsPrintAnswerTime",
+    "statisticsPrintMatureCorrect",
+    "statisticsPrintMatureReviewed",
+    "statisticsPrintEarlyReview",
+    "statisticsPrintSummary",
+    "statisticsPrintSumByCard",
+    "statisticsPrintSumByNote",
+    "statisticsPrintGraphOptions",
+    "statisticsPrintFsrs",
+    "statisticsPrintRolloverHour",
+    "statisticsPrintHour",
+    "statisticsPrintButton",
+    "statisticsPrintRetention",
+):
+    APP_OWNED_EVIDENCE[key] = (
+        "Flutter-generated report label/state in "
+        "apps/anki/lib/statistics_screen.dart. Pinned AnkiDroid's Statistics "
+        "route and Core statistics.ftl provide the underlying study concepts, "
+        "but no matching Flutter report loader/error status, chart accessible "
+        "name, client-side period/deck control, preference feedback, or PDF "
+        "table/print-dialog label with this wording. The PDF labels are built "
+        "from Flutter's local report model and platform print adapter, not "
+        "from Core's browser report resources."
+    )
+
+for key in ("statisticsExportPdf", "statisticsPdfExportFailed"):
+    APP_OWNED_EVIDENCE[key] = (
+        "Flutter-only PDF export action/error in "
+        "apps/anki/lib/statistics_screen.dart. The pinned AnkiDroid/Core "
+        "Statistics route exposes printing/saving a report as PDF, but does "
+        "not offer this separate Flutter file-export flow. Flutter builds the "
+        "PDF from its local Statistics report and sends it through the "
+        "platform export adapter; this failure text reports errors in that "
+        "Flutter-owned conversion/delivery path, which has no source catalog "
+        "equivalent."
+    )
 
 APP_UNUSED_EVIDENCE = {
     "browserBulkActionCompleted": (

@@ -55,6 +55,43 @@ void main() {
     expect(find.textContaining('1970-01-01'), findsOneWidget);
   });
 
+  testWidgets(
+    'card facts remain readable at large text on narrow and wide screens',
+    (tester) async {
+      tester.view.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final size in [const Size(320, 640), const Size(1200, 900)]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        await tester.pumpWidget(
+          _app(
+            CardInfoScreen(
+              cardId: BigInt.from(12),
+              controller: (_) async => _info(12),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(ListView), findsOneWidget);
+        await tester.drag(find.byType(ListView), const Offset(0, -10000));
+        await tester.pumpAndSettle();
+        final firstFact = find.byWidgetPredicate(
+          (widget) =>
+              widget is SelectableText &&
+              widget.data?.contains('Stored question') == true,
+        );
+        expect(firstFact, findsOneWidget);
+        await tester.ensureVisible(firstFact);
+
+        expect(find.text('Card info'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    },
+  );
+
   testWidgets('shows loading, error with retry, and not-found states', (
     tester,
   ) async {
@@ -89,28 +126,28 @@ final class _FrenchTimeStrings extends AppLocalizationsEn {
   _FrenchTimeStrings() : super('fr');
 
   @override
-  String get browserTimespanDay => '1 jour';
+  String browserTimespanDay(String amount) => '$amount jour';
 
   @override
-  String browserTimespanDays(String amount) => '$amount jours';
+  String browserTimespanDays(num amount, String count) => '$count jours';
 
   @override
-  String get browserTimespanSecond => '1 seconde';
+  String browserTimespanSecond(String amount) => '$amount seconde';
 
   @override
-  String browserTimespanSeconds(String amount) => '$amount secondes';
+  String browserTimespanSeconds(num amount, String count) => '$count secondes';
 
   @override
-  String get browserTimespanHour => '1 heure';
+  String browserTimespanHour(String amount) => '$amount heure';
 
   @override
-  String browserTimespanHours(String amount) => '$amount heures';
+  String browserTimespanHours(num amount, String count) => '$count heures';
 
   @override
-  String get browserTimespanMinute => '1 minute';
+  String browserTimespanMinute(String amount) => '$amount minute';
 
   @override
-  String browserTimespanMinutes(String amount) => '$amount minutes';
+  String browserTimespanMinutes(num amount, String count) => '$count minutes';
 }
 
 Widget _app(Widget child) => MaterialApp(

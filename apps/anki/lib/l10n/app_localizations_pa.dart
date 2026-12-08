@@ -3255,7 +3255,7 @@ class AppLocalizationsPa extends AppLocalizations {
   String get statisticsIntervalsGraph => 'Intervals';
 
   @override
-  String get statisticsEaseGraph => 'Answer buttons';
+  String get statisticsEaseGraph => 'ਜਵਾਬ ਬਟਨ';
 
   @override
   String get statisticsDifficultyGraph => 'Difficulty';
@@ -3471,10 +3471,10 @@ class AppLocalizationsPa extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'ਹਾ';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'نہیں';
 
   @override
   String get emptyCardsTitle => 'Empty cards';

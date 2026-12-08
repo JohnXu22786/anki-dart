@@ -70,5 +70,6 @@
   "preferencesShowBrowserMediaFilenames": "Прикажи имиња на фаилови во пребарувач на карти",
   "preferencesAnswerButtonPosition": "Место на копчиња за одговарање",
   "preferencesPositionBottom": "Долен дел",
-  "preferencesPositionTop": "Горен дел"
+  "preferencesPositionTop": "Горен дел",
+  "mediaCheckLoading": "Проверка на медиумит…"
 }

@@ -3097,40 +3097,40 @@ class AppLocalizationsSq extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'U shtua';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'Përsëritja e parë';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => 'Përsëritja e fundit';
 
   @override
-  String get cardInfoDueDate => 'Due date';
+  String get cardInfoDueDate => 'Për të mësuar';
 
   @override
-  String get cardInfoStatsInterval => 'Statistics interval';
+  String get cardInfoStatsInterval => 'Intervali';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'Lehtësia';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'Përsëritjet';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'Vonesat';
 
   @override
   String get cardInfoAverageTime => 'Average answer time';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'Koha e plotë';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => 'Lloji Kartës';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => 'Lloji Shënimit';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
@@ -3178,7 +3178,7 @@ class AppLocalizationsSq extends AppLocalizations {
   String get mediaCheck => 'Media Check';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => 'Po kontrollon median…';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';
@@ -3267,10 +3267,10 @@ class AppLocalizationsSq extends AppLocalizations {
   String get statisticsEaseGraph => 'Answer buttons';
 
   @override
-  String get statisticsDifficultyGraph => 'Difficulty';
+  String get statisticsDifficultyGraph => 'Vështirësia';
 
   @override
-  String get statisticsRetrievabilityGraph => 'Retrievability';
+  String get statisticsRetrievabilityGraph => 'Rikuperushmëria';
 
   @override
   String get statisticsFutureDueGraph => 'Future due';
@@ -3285,7 +3285,7 @@ class AppLocalizationsSq extends AppLocalizations {
   String get statisticsReviewTimeGraph => 'Review time by day';
 
   @override
-  String get statisticsStabilityGraph => 'Stability';
+  String get statisticsStabilityGraph => 'Stabiliteti';
 
   @override
   String get statisticsTrueRetentionGraph => 'True retention';
@@ -3348,7 +3348,7 @@ class AppLocalizationsSq extends AppLocalizations {
   String get statisticsTypeMature => 'Mature';
 
   @override
-  String get statisticsTypeFiltered => 'Filtered';
+  String get statisticsTypeFiltered => 'Të filtruara';
 
   @override
   String get statisticsHoursTotal => 'Total';
@@ -3480,10 +3480,10 @@ class AppLocalizationsSq extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'Po';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'Jo';
 
   @override
   String get emptyCardsTitle => 'Empty cards';

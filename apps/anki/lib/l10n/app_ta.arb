@@ -130,5 +130,9 @@
   "preferencesPositionHidden": "இல்லை",
   "preferencesCornerGestures": "9-புள்ளி தொடுதல்",
   "preferencesCornerGesturesSummary": "திரை மூலைகளில் தொடு சைகைகளை அனுமதிக்கவும்",
-  "preferencesPositionTop": "மேல்"
+  "preferencesPositionTop": "மேல்",
+  "mediaCheckLoading": "மீடியாவைச் சரிபார்க்கிறது…",
+  "statisticsEaseGraph": "பதில் பொத்தான்கள்",
+  "statisticsPrintYes": "ஆம்",
+  "statisticsPrintNo": "இல்லை"
 }

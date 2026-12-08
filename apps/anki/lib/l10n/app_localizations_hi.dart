@@ -3088,40 +3088,40 @@ class AppLocalizationsHi extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'जोड़े गए';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'पहली समीक्षा';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => 'सब से हाल का समीक्षा';
 
   @override
   String get cardInfoDueDate => 'Due date';
 
   @override
-  String get cardInfoStatsInterval => 'Statistics interval';
+  String get cardInfoStatsInterval => 'मध्यान्तर';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'आसानी';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'समीक्षाएँ';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'लेपसेस';
 
   @override
   String get cardInfoAverageTime => 'Average answer time';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'कुल समय';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => 'कार्ड के प्रकार';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => 'नोट के प्रकार';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
@@ -3169,7 +3169,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get mediaCheck => 'Media Check';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => 'मीडिया जांच कर रहा है.. ।';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';
@@ -3255,7 +3255,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get statisticsIntervalsGraph => 'Intervals';
 
   @override
-  String get statisticsEaseGraph => 'Answer buttons';
+  String get statisticsEaseGraph => 'उत्तर बटन';
 
   @override
   String get statisticsDifficultyGraph => 'Difficulty';
@@ -3471,10 +3471,10 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'हाँ';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'नहीं';
 
   @override
   String get emptyCardsTitle => 'Empty cards';

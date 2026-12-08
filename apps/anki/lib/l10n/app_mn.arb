@@ -143,5 +143,17 @@
   "statisticsDecks": "Багцууд",
   "preferencesBrowser": "Карт хайгч",
   "preferencesTitle": "Тохируулалтууд",
-  "preferencesGeneral": "Ерөнхий"
+  "preferencesGeneral": "Ерөнхий",
+  "cardInfoFirstReview": "Эхлэхийн давталт",
+  "cardInfoEase": "Амрын түвшин",
+  "cardInfoStatsReviews": "Давталтууд",
+  "cardInfoStatsLapses": "Цаг алдалт",
+  "cardInfoTotalTime": "Нийт цаг",
+  "statisticsTypeYoung": "Залуу",
+  "statisticsTypeMature": "Хуучин нь",
+  "emptyCardsTitle": "Хоосон картууд",
+  "emptyCardsNotFound": "Хоосон картууд байхгүй.",
+  "emptyCardsDelete": "Хоосон картуудыг устгах",
+  "emptyCardsDeleting": "Устгаж байна",
+  "cardInfoAdded": "Нэмсэн"
 }

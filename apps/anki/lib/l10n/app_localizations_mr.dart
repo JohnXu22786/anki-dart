@@ -3088,10 +3088,10 @@ class AppLocalizationsMr extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'जोडले';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'पहिले पुनरावलोकन';
 
   @override
   String get cardInfoLatestReview => 'Latest review';
@@ -3112,10 +3112,10 @@ class AppLocalizationsMr extends AppLocalizations {
   String get cardInfoStatsLapses => 'Statistics lapses';
 
   @override
-  String get cardInfoAverageTime => 'Average answer time';
+  String get cardInfoAverageTime => 'मध्यामान उत्तर वेळ';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'अकूण वेळ';
 
   @override
   String get cardInfoStatsType => 'Card type';
@@ -3169,7 +3169,7 @@ class AppLocalizationsMr extends AppLocalizations {
   String get mediaCheck => 'Media Check';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => 'मीडिया तपासत आहे…';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';
@@ -3255,7 +3255,7 @@ class AppLocalizationsMr extends AppLocalizations {
   String get statisticsIntervalsGraph => 'Intervals';
 
   @override
-  String get statisticsEaseGraph => 'Answer buttons';
+  String get statisticsEaseGraph => 'उत्तर बटणे';
 
   @override
   String get statisticsDifficultyGraph => 'Difficulty';
@@ -3327,7 +3327,7 @@ class AppLocalizationsMr extends AppLocalizations {
   String get statisticsPeriodAllTime => 'All time';
 
   @override
-  String get statisticsTypeLearning => 'Learning';
+  String get statisticsTypeLearning => 'शिक्षण';
 
   @override
   String get statisticsTypeRelearning => 'Relearning';
@@ -3342,7 +3342,7 @@ class AppLocalizationsMr extends AppLocalizations {
   String get statisticsTypeFiltered => 'Filtered';
 
   @override
-  String get statisticsHoursTotal => 'Total';
+  String get statisticsHoursTotal => 'एकूण';
 
   @override
   String get statisticsHoursCorrect => 'Correct';
@@ -3434,7 +3434,7 @@ class AppLocalizationsMr extends AppLocalizations {
   String get statisticsPrintSummary => 'Summary';
 
   @override
-  String get statisticsPrintAverage => 'Average';
+  String get statisticsPrintAverage => 'सरासरी';
 
   @override
   String get statisticsPrintSumByCard => 'Sum by card';
@@ -3471,10 +3471,10 @@ class AppLocalizationsMr extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'होय';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'नाही';
 
   @override
   String get emptyCardsTitle => 'Empty cards';

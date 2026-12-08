@@ -3169,7 +3169,7 @@ class AppLocalizationsUr extends AppLocalizations {
   String get mediaCheck => 'Media Check';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => 'میڈیا کو چیک کیا جا رہا ہے…';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';
@@ -3471,10 +3471,10 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'جی ہاں';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'نہیں';
 
   @override
   String get emptyCardsTitle => 'Empty cards';

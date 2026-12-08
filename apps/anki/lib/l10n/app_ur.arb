@@ -155,5 +155,8 @@
   "preferencesPositionHidden": "کوئی نہیں",
   "preferencesCornerGestures": "9 پوائنٹ ٹچ",
   "preferencesCornerGesturesSummary": "اسکرین کونوں میں ٹچ اشاروں کی اجازت دیں",
-  "preferencesPositionTop": "سب سے اوپر"
+  "preferencesPositionTop": "سب سے اوپر",
+  "mediaCheckLoading": "میڈیا کو چیک کیا جا رہا ہے…",
+  "statisticsPrintYes": "جی ہاں",
+  "statisticsPrintNo": "نہیں"
 }

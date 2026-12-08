@@ -3102,40 +3102,40 @@ class AppLocalizationsHy extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'Ավելացվել է';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'Առաջին ցուցադրություն';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => 'Վերջին կրկնություն';
 
   @override
-  String get cardInfoDueDate => 'Due date';
+  String get cardInfoDueDate => 'Կրկնելիք';
 
   @override
-  String get cardInfoStatsInterval => 'Statistics interval';
+  String get cardInfoStatsInterval => 'Ժամանակամիջոց';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'Հեշտություն';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'Կրկնություններ';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'Մոռացված';
 
   @override
-  String get cardInfoAverageTime => 'Average answer time';
+  String get cardInfoAverageTime => 'Պատասխանելու միջին ժամանակը';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'Ընդհանուր ժամանակը';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => 'Քարտի տեսակ';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => 'Գրառման տեսակ';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
@@ -3180,7 +3180,7 @@ class AppLocalizationsHy extends AppLocalizations {
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
 
   @override
-  String get mediaCheck => 'Media Check';
+  String get mediaCheck => 'Ստուգել մեդիան';
 
   @override
   String get mediaCheckLoading => 'Checking media…';
@@ -3205,10 +3205,10 @@ class AppLocalizationsHy extends AppLocalizations {
   String get mediaCheckNoUnused => 'No unused media files.';
 
   @override
-  String get mediaCheckDeleteUnused => 'Move unused files to trash';
+  String get mediaCheckDeleteUnused => 'Ջնջել չօգտագործվող նիշքերը';
 
   @override
-  String get mediaCheckConfirmTrash => 'Move all unused media files to trash?';
+  String get mediaCheckConfirmTrash => 'Ջնջե՞լ չօգտագործվող մեդիանիշքերը:';
 
   @override
   String get mediaCheckTrashAvailable => 'Deleted media is in the trash.';
@@ -3217,7 +3217,7 @@ class AppLocalizationsHy extends AppLocalizations {
   String get mediaCheckRestoreTrash => 'Restore media trash';
 
   @override
-  String get mediaCheckEmptyTrash => 'Empty media trash';
+  String get mediaCheckEmptyTrash => 'Դատարկել աղբամանը';
 
   @override
   String get mediaCheckConfirmEmptyTrash =>
@@ -3238,13 +3238,13 @@ class AppLocalizationsHy extends AppLocalizations {
   }
 
   @override
-  String get mediaCheckRetry => 'Check again';
+  String get mediaCheckRetry => 'Ստուգել մեդիան';
 
   @override
   String get statisticsReviewHistory => 'Review history';
 
   @override
-  String get statisticsToday => 'Today';
+  String get statisticsToday => 'Այսօր';
 
   @override
   String get statisticsYesterday => 'Yesterday';
@@ -3341,22 +3341,22 @@ class AppLocalizationsHy extends AppLocalizations {
   String get statisticsPeriodAllTime => 'All time';
 
   @override
-  String get statisticsTypeLearning => 'Learning';
+  String get statisticsTypeLearning => 'Սովորվող';
 
   @override
   String get statisticsTypeRelearning => 'Relearning';
 
   @override
-  String get statisticsTypeYoung => 'Young';
+  String get statisticsTypeYoung => 'Թարմերը';
 
   @override
-  String get statisticsTypeMature => 'Mature';
+  String get statisticsTypeMature => 'Հասունները';
 
   @override
   String get statisticsTypeFiltered => 'Filtered';
 
   @override
-  String get statisticsHoursTotal => 'Total';
+  String get statisticsHoursTotal => 'Ընդհանուր';
 
   @override
   String get statisticsHoursCorrect => 'Correct';
@@ -3407,7 +3407,7 @@ class AppLocalizationsHy extends AppLocalizations {
       'Could not save graph preferences.';
 
   @override
-  String get statisticsSavePdf => 'Print statistics as PDF';
+  String get statisticsSavePdf => 'Պահել PDF-ում';
 
   @override
   String get statisticsPrintFailed =>
@@ -3448,7 +3448,7 @@ class AppLocalizationsHy extends AppLocalizations {
   String get statisticsPrintSummary => 'Summary';
 
   @override
-  String get statisticsPrintAverage => 'Average';
+  String get statisticsPrintAverage => 'Միջինը';
 
   @override
   String get statisticsPrintSumByCard => 'Sum by card';
@@ -3485,19 +3485,19 @@ class AppLocalizationsHy extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'այո';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'Ոչ';
 
   @override
-  String get emptyCardsTitle => 'Empty cards';
+  String get emptyCardsTitle => 'Դատարկ քարտեր';
 
   @override
   String get emptyCardsFindingReport => 'Looking for empty cards…';
 
   @override
-  String get emptyCardsNotFound => 'No empty cards were found.';
+  String get emptyCardsNotFound => 'Դատարկ քարտեր չկան:';
 
   @override
   String get emptyCardsPreserveNotes =>

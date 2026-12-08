@@ -3174,7 +3174,7 @@ class AppLocalizationsLt extends AppLocalizations {
   String get mediaCheck => 'Media Check';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => 'Tikrinamos laikmenos…';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';
@@ -3260,7 +3260,7 @@ class AppLocalizationsLt extends AppLocalizations {
   String get statisticsIntervalsGraph => 'Intervals';
 
   @override
-  String get statisticsEaseGraph => 'Answer buttons';
+  String get statisticsEaseGraph => 'Atsakymų mygtukai';
 
   @override
   String get statisticsDifficultyGraph => 'Difficulty';
@@ -3476,10 +3476,10 @@ class AppLocalizationsLt extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'Taip';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'Ne';
 
   @override
   String get emptyCardsTitle => 'Empty cards';

@@ -3029,40 +3029,40 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => '추가됨';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => '첫 복습';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => '최근 복습';
 
   @override
-  String get cardInfoDueDate => 'Due date';
+  String get cardInfoDueDate => '만기';
 
   @override
-  String get cardInfoStatsInterval => 'Statistics interval';
+  String get cardInfoStatsInterval => '복습간격';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'ease';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => '복습횟수';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => '실패';
 
   @override
-  String get cardInfoAverageTime => 'Average answer time';
+  String get cardInfoAverageTime => '평균 답변 시간';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => '전체 시간';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => '카드 유형';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => '노트 유형';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
@@ -3107,10 +3107,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
 
   @override
-  String get mediaCheck => 'Media Check';
+  String get mediaCheck => '미디어 검사';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => '미디어 점검 중…';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';
@@ -3132,19 +3132,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get mediaCheckNoUnused => 'No unused media files.';
 
   @override
-  String get mediaCheckDeleteUnused => 'Move unused files to trash';
+  String get mediaCheckDeleteUnused => 'Delete Unused';
 
   @override
-  String get mediaCheckConfirmTrash => 'Move all unused media files to trash?';
+  String get mediaCheckConfirmTrash => '사용되지 않는 미디어 파일을 지울까요?';
 
   @override
   String get mediaCheckTrashAvailable => 'Deleted media is in the trash.';
 
   @override
-  String get mediaCheckRestoreTrash => 'Restore media trash';
+  String get mediaCheckRestoreTrash => '삭제 파일 복구';
 
   @override
-  String get mediaCheckEmptyTrash => 'Empty media trash';
+  String get mediaCheckEmptyTrash => 'Empty Trash';
 
   @override
   String get mediaCheckConfirmEmptyTrash =>
@@ -3154,10 +3154,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get mediaCheckActionFailed => 'Media action failed.';
 
   @override
-  String get mediaCheckTagMissing => 'Tag notes with missing media';
+  String get mediaCheckTagMissing => '태그 없음';
 
   @override
-  String get mediaCheckMissingTag => '찾을-수-없는-미디어';
+  String get mediaCheckMissingTag => '찾을 수 없는 미디어';
 
   @override
   String mediaCheckTagged(int count) {
@@ -3165,16 +3165,16 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get mediaCheckRetry => 'Check again';
+  String get mediaCheckRetry => '미디어 검사';
 
   @override
   String get statisticsReviewHistory => 'Review history';
 
   @override
-  String get statisticsToday => 'Today';
+  String get statisticsToday => '오늘';
 
   @override
-  String get statisticsYesterday => 'Yesterday';
+  String get statisticsYesterday => '어제';
 
   @override
   String statisticsDaysAgo(int days) {
@@ -3196,13 +3196,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get statisticsIntervalsGraph => 'Intervals';
 
   @override
-  String get statisticsEaseGraph => 'Answer buttons';
+  String get statisticsEaseGraph => '답변 버튼';
 
   @override
-  String get statisticsDifficultyGraph => 'Difficulty';
+  String get statisticsDifficultyGraph => '난이도';
 
   @override
-  String get statisticsRetrievabilityGraph => 'Retrievability';
+  String get statisticsRetrievabilityGraph => '검색 가능성';
 
   @override
   String get statisticsFutureDueGraph => 'Future due';
@@ -3217,7 +3217,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get statisticsReviewTimeGraph => 'Review time by day';
 
   @override
-  String get statisticsStabilityGraph => 'Stability';
+  String get statisticsStabilityGraph => '안정성';
 
   @override
   String get statisticsTrueRetentionGraph => 'True retention';
@@ -3232,7 +3232,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get statisticsAllDecks => 'All decks';
 
   @override
-  String get statisticsRangeFilter => 'Range';
+  String get statisticsRangeFilter => '범위';
 
   @override
   String get statisticsGraphBuried => 'Buried cards';
@@ -3244,46 +3244,46 @@ class AppLocalizationsKo extends AppLocalizations {
   String get statisticsGraphDailyLoad => 'Daily load';
 
   @override
-  String get statisticsGraphBacklog => 'Backlog';
+  String get statisticsGraphBacklog => '기일 초과';
 
   @override
   String get statisticsPeriodToday => 'Today';
 
   @override
-  String get statisticsPeriodYesterday => 'Yesterday';
+  String get statisticsPeriodYesterday => '어제';
 
   @override
-  String get statisticsPeriodWeek => 'Week';
+  String get statisticsPeriodWeek => '지난 주';
 
   @override
-  String get statisticsPeriodMonth => 'Month';
+  String get statisticsPeriodMonth => '지난 달';
 
   @override
   String get statisticsPeriodThreeMonths => '3 months';
 
   @override
-  String get statisticsPeriodYear => 'Year';
+  String get statisticsPeriodYear => '작년';
 
   @override
-  String get statisticsPeriodAllTime => 'All time';
+  String get statisticsPeriodAllTime => '전체';
 
   @override
-  String get statisticsTypeLearning => 'Learning';
+  String get statisticsTypeLearning => '학습 카드';
 
   @override
-  String get statisticsTypeRelearning => 'Relearning';
+  String get statisticsTypeRelearning => '재학습 카드';
 
   @override
-  String get statisticsTypeYoung => 'Young';
+  String get statisticsTypeYoung => '어린 카드';
 
   @override
-  String get statisticsTypeMature => 'Mature';
+  String get statisticsTypeMature => '성숙 카드';
 
   @override
-  String get statisticsTypeFiltered => 'Filtered';
+  String get statisticsTypeFiltered => '필터링됨';
 
   @override
-  String get statisticsHoursTotal => 'Total';
+  String get statisticsHoursTotal => '전체';
 
   @override
   String get statisticsHoursCorrect => 'Correct';
@@ -3292,7 +3292,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get statisticsRetentionPassed => 'Passed';
 
   @override
-  String get statisticsRetentionFailed => 'Failed';
+  String get statisticsRetentionFailed => '실패';
 
   @override
   String statisticsReportDaysLabel(int days) {
@@ -3334,7 +3334,7 @@ class AppLocalizationsKo extends AppLocalizations {
       'Could not save graph preferences.';
 
   @override
-  String get statisticsSavePdf => 'Print statistics as PDF';
+  String get statisticsSavePdf => 'PDF로 저장';
 
   @override
   String get statisticsPrintFailed =>
@@ -3375,7 +3375,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get statisticsPrintSummary => 'Summary';
 
   @override
-  String get statisticsPrintAverage => 'Average';
+  String get statisticsPrintAverage => '평균';
 
   @override
   String get statisticsPrintSumByCard => 'Sum by card';
@@ -3412,33 +3412,33 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => '예';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => '아니요';
 
   @override
-  String get emptyCardsTitle => 'Empty cards';
+  String get emptyCardsTitle => '빈 카드';
 
   @override
   String get emptyCardsFindingReport => 'Looking for empty cards…';
 
   @override
-  String get emptyCardsNotFound => 'No empty cards were found.';
+  String get emptyCardsNotFound => '빈 카드 없음.';
 
   @override
   String get emptyCardsPreserveNotes =>
       'Keep one card for notes with no valid cards';
 
   @override
-  String get emptyCardsDelete => 'Delete empty cards';
+  String get emptyCardsDelete => '빈 카드 삭제';
 
   @override
   String get emptyCardsDeleteConfirmation =>
       'This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.';
 
   @override
-  String get emptyCardsDeleting => 'Deleting empty cards…';
+  String get emptyCardsDeleting => '삭제 중...';
 
   @override
   String get emptyCardsLoadFailed => 'Could not load empty cards.';

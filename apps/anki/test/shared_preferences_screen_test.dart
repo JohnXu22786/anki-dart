@@ -113,11 +113,16 @@ void main() {
   testWidgets('preferences layout fits narrow and wide viewports', (
     tester,
   ) async {
+    tester.view.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.platformDispatcher.clearTextScaleFactorTestValue);
     for (final size in [const Size(320, 640), const Size(1200, 900)]) {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       await tester.pumpWidget(_app(const GlobalPreferencesScreen()));
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.byKey(const ValueKey('app-theme')));
+      expect(find.byKey(const ValueKey('app-language')), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     }

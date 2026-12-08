@@ -153,5 +153,9 @@
   "preferencesPositionHidden": "ᱪᱮᱫ ᱦᱚᱸ ᱵᱟᱝᱟ",
   "preferencesCornerGestures": "᱙ᱼᱤᱸᱪ ᱚᱛᱟ",
   "preferencesCornerGesturesSummary": "ᱥᱠᱨᱤᱱ ᱠᱩᱱᱟᱹ ᱠᱚᱨᱮ  ᱚᱛᱟ ᱜᱮᱥᱪᱚᱨᱠᱚ ᱮᱢ ᱪᱷᱚ",
-  "preferencesPositionTop": "ᱪᱚᱴ"
+  "preferencesPositionTop": "ᱪᱚᱴ",
+  "mediaCheckLoading": "ᱢᱮᱰᱤᱭᱟ ᱧᱮᱞ ᱵᱤᱰᱟᱣᱜ ᱠᱟᱱᱟ…",
+  "statisticsEaseGraph": "ᱛᱮᱞᱟ ᱵᱚᱴᱚᱱ",
+  "statisticsPrintYes": "ᱦᱮᱸ",
+  "statisticsPrintNo": "ᱵᱟᱝ"
 }

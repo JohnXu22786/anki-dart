@@ -138,5 +138,9 @@
   "preferencesPositionHidden": "Nieko",
   "preferencesCornerGestures": "9 taškų jutiklinis valdymas",
   "preferencesCornerGesturesSummary": "Leidimas naudoti jutiklinius gestus ekrano kampuose",
-  "preferencesPositionTop": "Viršuje"
+  "preferencesPositionTop": "Viršuje",
+  "mediaCheckLoading": "Tikrinamos laikmenos…",
+  "statisticsEaseGraph": "Atsakymų mygtukai",
+  "statisticsPrintYes": "Taip",
+  "statisticsPrintNo": "Ne"
 }

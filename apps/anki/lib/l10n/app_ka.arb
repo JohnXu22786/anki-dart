@@ -139,5 +139,9 @@
   "preferencesPositionHidden": "არცერთი",
   "preferencesCornerGestures": "9-წერტილიანი შეხება",
   "preferencesCornerGesturesSummary": "ეკრანის კუთხეებში შეხების ჟესტების დაშვება",
-  "preferencesPositionTop": "ზევით"
+  "preferencesPositionTop": "ზევით",
+  "mediaCheckLoading": "მედიაფაილების შემოწმება…",
+  "statisticsEaseGraph": "პასუხის ღილაკები",
+  "statisticsPrintYes": "კი",
+  "statisticsPrintNo": "არა"
 }

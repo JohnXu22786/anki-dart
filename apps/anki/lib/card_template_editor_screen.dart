@@ -629,8 +629,7 @@ final class _CardTemplateEditorScreenState
               vertical: 20,
             ),
             children: [
-              if (!_activePort.canSave &&
-                  _activePort.saveUnavailableMessage != null) ...[
+              if (_activePort.saveUnavailableMessage != null) ...[
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(12),
@@ -783,7 +782,7 @@ final class _CardTemplateEditorScreenState
                   child: PopupMenuButton<String>(
                     key: const Key('card-template-insert-field'),
                     tooltip: 'Insert field',
-                    enabled: !_saving,
+                    enabled: !_saving && document.canManageTemplates,
                     onSelected: _insertField,
                     itemBuilder: (context) => [
                       for (final field in document.fieldNames)

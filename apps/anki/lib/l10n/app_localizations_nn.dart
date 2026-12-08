@@ -180,7 +180,7 @@ class AppLocalizationsNn extends AppLocalizations {
 
   @override
   String get cardTemplateSaveUnavailable =>
-      'Saving templates is unavailable for this collection.';
+      'SQLite collections can save question, answer, and styling edits. Adding, removing, or reordering templates, inserting fields, and restoring stock templates require Core and are disabled here.';
 
   @override
   String get cardTemplateTargetChangedMessage =>

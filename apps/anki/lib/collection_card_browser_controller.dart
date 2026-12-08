@@ -96,6 +96,7 @@ final class CollectionCardBrowserController
         collections.runCoreServiceMethod(serviceId, methodId, request),
   );
   final Map<Int64, notetypes_proto.Notetype> _templateNotetypeSnapshots = {};
+  final Map<Int64, models.Notetype> _sqliteTemplateNotetypeSnapshots = {};
   SharedPreferencesAsync get _preferences =>
       _preferencesOverride ?? SharedPreferencesAsync();
   static const _cardsColumnsKey = 'activeCols';
@@ -1953,14 +1954,15 @@ final class CollectionCardBrowserController
       throw StateError('Note type $notetypeId does not exist.');
     }
     final notetype = notetypes.single;
+    _sqliteTemplateNotetypeSnapshots[notetypeId] = models.Notetype.fromProto(
+      notetype.toProto().deepCopy(),
+    );
     return CardTemplateEditorDocument(
       notetypeId: notetype.id.value,
       notetypeName: notetype.name,
       styling: notetype.config.css,
       fieldNames: notetype.fields.map((field) => field.name).toList(),
-      canManageTemplates:
-          notetype.config.kind ==
-          notetypes_proto.Notetype_Config_Kind.KIND_NORMAL,
+      canManageTemplates: false,
       canRestoreStock: false,
       templates: [
         for (final (index, template) in notetype.templates.indexed)
@@ -1975,16 +1977,76 @@ final class CollectionCardBrowserController
   }
 
   @override
-  bool get canSave => collections.coreOwnsCollection;
+  bool get canSave => true;
 
   @override
   String? get saveUnavailableMessage =>
-      canSave ? null : _l10n.cardTemplateSaveUnavailable;
+      collections.coreOwnsCollection ? null : _l10n.cardTemplateSaveUnavailable;
 
   @override
   Future<void> saveNotetypeTemplates(CardTemplateEditorDocument edited) async {
     if (!collections.coreOwnsCollection) {
-      throw UnsupportedError(_l10n.cardTemplateSaveUnavailable);
+      final original = _sqliteTemplateNotetypeSnapshots[edited.notetypeId];
+      if (original == null) {
+        throw StateError(
+          'The note type must be loaded before it can be saved.',
+        );
+      }
+      if (edited.templates.length != original.templates.length ||
+          edited.notetypeName != original.name) {
+        throw StateError(
+          'Only existing template formats and CSS can be edited.',
+        );
+      }
+      final currentTypes = await _storage.getNotetypesByIds([
+        models.NotetypeId(edited.notetypeId),
+      ]);
+      if (currentTypes.isEmpty) {
+        throw StateError('Note type ${edited.notetypeId} does not exist.');
+      }
+      final current = currentTypes.single;
+      if (!_sameSqliteNotetypeSnapshot(original, current)) {
+        throw StateError('The note type changed while it was being edited.');
+      }
+      final updated = models.Notetype.fromProto(original.toProto().deepCopy())
+        ..config.css = edited.styling;
+      for (var index = 0; index < edited.templates.length; index++) {
+        final template = edited.templates[index];
+        final source = original.templates[index];
+        if (template.sourceOrdinal != index || template.name != source.name) {
+          throw UnsupportedError(
+            'Adding, removing, or reordering templates requires Core.',
+          );
+        }
+        updated.templates[index].config
+          ..qFormat = template.question
+          ..aFormat = template.answer;
+      }
+      await _storage.updateNotetypeTemplateFormats(
+        expected: original,
+        edited: updated,
+      );
+      final savedTypes = await _storage.getNotetypesByIds([
+        models.NotetypeId(edited.notetypeId),
+      ]);
+      if (savedTypes.isEmpty) {
+        throw StateError('Saved note type ${edited.notetypeId} was not found.');
+      }
+      final saved = savedTypes.single;
+      if (saved.config.css != edited.styling ||
+          List.generate(
+            saved.templates.length,
+            (index) =>
+                saved.templates[index].config.qFormat !=
+                    edited.templates[index].question ||
+                saved.templates[index].config.aFormat !=
+                    edited.templates[index].answer,
+          ).any((changed) => changed)) {
+        throw StateError('Saved template formats did not match the editor.');
+      }
+      _sqliteTemplateNotetypeSnapshots[edited.notetypeId] =
+          models.Notetype.fromProto(saved.toProto().deepCopy());
+      return;
     }
     final original = _templateNotetypeSnapshots[edited.notetypeId];
     if (original == null) {
@@ -2005,7 +2067,63 @@ final class CollectionCardBrowserController
     int templateIndex,
   ) async {
     if (!collections.coreOwnsCollection) {
-      throw UnsupportedError('Core card preview is unavailable for SQLite.');
+      if (templateIndex < 0 || templateIndex >= edited.templates.length) {
+        throw RangeError.index(
+          templateIndex,
+          edited.templates,
+          'templateIndex',
+        );
+      }
+      final types = await _storage.getNotetypesByIds([
+        models.NotetypeId(edited.notetypeId),
+      ]);
+      if (types.isEmpty) {
+        throw StateError('Note type ${edited.notetypeId} does not exist.');
+      }
+      final source = types.single;
+      if (edited.templates.length != source.templates.length) {
+        throw UnsupportedError('Template structure preview requires Core.');
+      }
+      final updated = models.Notetype.fromProto(source.toProto().deepCopy())
+        ..config.css = edited.styling;
+      for (var index = 0; index < edited.templates.length; index++) {
+        final template = edited.templates[index];
+        if (template.sourceOrdinal != index ||
+            template.name != source.templates[index].name) {
+          throw UnsupportedError('Template structure preview requires Core.');
+        }
+        updated.templates[index].config
+          ..qFormat = template.question
+          ..aFormat = template.answer;
+      }
+      final noteQuery =
+          'SELECT CAST(id AS TEXT) FROM notes WHERE mid = ${edited.notetypeId} ORDER BY id LIMIT 1';
+      final note = await _storage.queryExists(noteQuery)
+          ? (await _storage.getNote(
+              Int64.parseInt(await _storage.queryString(noteQuery)),
+            ))!
+          : models.Note.newNote(source, randomU64: () => BigInt.one);
+      final card = models.Card(
+        noteId: note.id,
+        deckId: Int64.ONE,
+        templateIdx: templateIndex,
+      );
+      final rendered = const models.BrowserCardTemplateRenderer().render(
+        note: note,
+        card: card,
+        notetype: updated,
+      );
+      if (!rendered.isAvailable) {
+        throw UnsupportedError(
+          'The existing SQLite preview renderer cannot render this template '
+          '(${rendered.unavailableReason}).',
+        );
+      }
+      return CardTemplateEditorPreview(
+        question: rendered.questionHtml!,
+        answer: rendered.answerHtml!,
+        styling: edited.styling,
+      );
     }
     if (templateIndex < 0 || templateIndex >= edited.templates.length) {
       throw RangeError.index(templateIndex, edited.templates, 'templateIndex');
@@ -2055,6 +2173,52 @@ final class CollectionCardBrowserController
       // unsaved CSS changes. Apply the current draft stylesheet in preview.
       styling: edited.styling,
     );
+  }
+
+  bool _sameSqliteNotetypeSnapshot(
+    models.Notetype before,
+    models.Notetype after,
+  ) {
+    if (before.id.value != after.id.value ||
+        before.name != after.name ||
+        before.config.css != after.config.css ||
+        before.fields.length != after.fields.length ||
+        before.templates.length != after.templates.length) {
+      return false;
+    }
+    bool sameBytes(List<int> left, List<int> right) {
+      if (left.length != right.length) return false;
+      for (var index = 0; index < left.length; index++) {
+        if (left[index] != right[index]) return false;
+      }
+      return true;
+    }
+
+    for (var index = 0; index < before.fields.length; index++) {
+      final left = before.fields[index];
+      final right = after.fields[index];
+      if (left.ord != right.ord ||
+          left.name != right.name ||
+          !sameBytes(
+            left.config.writeToBuffer(),
+            right.config.writeToBuffer(),
+          )) {
+        return false;
+      }
+    }
+    for (var index = 0; index < before.templates.length; index++) {
+      final left = before.templates[index];
+      final right = after.templates[index];
+      if (left.ord != right.ord ||
+          left.name != right.name ||
+          !sameBytes(
+            left.config.writeToBuffer(),
+            right.config.writeToBuffer(),
+          )) {
+        return false;
+      }
+    }
+    return true;
   }
 
   @override

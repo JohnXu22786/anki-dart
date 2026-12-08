@@ -365,6 +365,35 @@ void main() {
     },
   );
 
+  testWidgets('SQLite capability disables structural template actions', (
+    tester,
+  ) async {
+    final port = _FakeCardTemplateEditorPort();
+    port.document = port.document.copyWith(
+      canManageTemplates: false,
+      fieldNames: const ['Front', 'Back'],
+    );
+    await tester.pumpWidget(_app(port));
+    await tester.pumpAndSettle();
+
+    for (final key in const [
+      Key('card-template-add'),
+      Key('card-template-remove'),
+      Key('card-template-move-up'),
+      Key('card-template-move-down'),
+    ]) {
+      expect(tester.widget<IconButton>(find.byKey(key)).onPressed, isNull);
+    }
+    expect(
+      tester
+          .widget<PopupMenuButton<String>>(
+            find.byKey(const Key('card-template-insert-field')),
+          )
+          .enabled,
+      isFalse,
+    );
+  });
+
   testWidgets('a newer target load wins when an older load completes last', (
     tester,
   ) async {

@@ -582,7 +582,7 @@ abstract class AppLocalizations {
   /// No description provided for @cardTemplateSaveUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Saving templates is unavailable for this collection.'**
+  /// **'SQLite collections can save question, answer, and styling edits. Adding, removing, or reordering templates, inserting fields, and restoring stock templates require Core and are disabled here.'**
   String get cardTemplateSaveUnavailable;
 
   /// No description provided for @cardTemplateTargetChangedMessage.

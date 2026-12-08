@@ -5232,3 +5232,42 @@ The exact pinned files and verified SHA-256 values are recorded in
 | AnkiDroid `libanki/src/main/java/com/ichi2/anki/libanki/Collection.kt` | `70410666e0545af8f051d113f3b3ccdbe99adf0b30e0ca4508eae5daa3ae4373` |
 | AnkiDroid `libanki/src/main/java/com/ichi2/anki/libanki/sched/Scheduler.kt` | `026afc6f75327add608cf4cef6183292b994f02432e17460b008150365e591a8` |
 | AnkiDroid `AnkiDroid/src/main/java/com/ichi2/anki/ui/windows/reviewer/ReviewerFragment.kt` | `9cc50a229c693357569c90b06edaf4588ac3e67aa2dae238e78fc97b44bc896f` |
+
+## Unit11 SQLite/Web template format persistence boundary
+
+AnkiDroid `CardTemplateNotetype.saveNoteType()` reads the persisted notetype,
+applies queued template additions/deletions through
+`Notetypes.addTemplate()` / `Notetypes.removeTemplate()`, then persists the
+updated notetype with `Notetypes.updateDict()`. `Notetypes.repositionTemplate()`
+also operates on the model and the backend update is the collection boundary.
+The pinned adapter therefore delegates structural template edits to Core,
+which owns card ordinal reconciliation and card generation. The SQLite/Web
+Flutter path does not reproduce those operations. It allows only existing
+template Q/A format and CSS changes, in a real SQLite transaction whose row
+changes are recorded by the collection undo journal and flushed before the
+controller confirms a readback. It preserves notetype/template identities and
+leaves card and review rows untouched. Add/remove/reorder, field insertion and
+stock restore are disabled with an explicit capability message.
+
+SQLite/Web preview uses `BrowserCardTemplateRenderer` against a real note when
+one exists (or a transient, uncommitted empty note otherwise) and the edited
+formats/CSS. This renderer is the app's existing bounded Card Browser
+renderer, not Core's full renderer. Unsupported template features return an
+explicit error instead of an approximate preview. Core-owned collections
+continue using `renderUncommittedCard`, `updateNotetype` and
+`restoreNotetypeToStock`.
+
+Focused coverage in
+`apps/anki/test/collection_card_browser_preview_test.dart` verifies format/CSS
+readback and stable card IDs, undo/redo without card changes, and preview of
+edited Q/A against real note content. The editor screen test verifies SQLite
+structural controls and field insertion are disabled. Source-derived behavior
+uses AnkiDroid 2.25.3 at pinned commit
+`d9bf072f814a0c37d30a694192593b31ff2df875`; no upstream implementation code
+was copied.
+
+| Source | SHA-256 |
+| --- | --- |
+| AnkiDroid `AnkiDroid/src/main/java/com/ichi2/anki/CardTemplateNotetype.kt` | `e6333aaf437bd2c1c5410a9adb537ce1f87b080e7d184399bac3a08bf3612663` |
+| AnkiDroid `libanki/src/main/java/com/ichi2/anki/libanki/Notetypes.kt` | `17da72de540b532564b4112b8242a4146b4eba6176c58340aa57e610d73ace70` |
+| Existing renderer `packages/anki_backend_models/lib/src/browser_card_template_renderer.dart` | `cbe3a396057cbec6e317c6f89bd99ff9f2db8144c54fbd8d3e0b71723b8ee470` |

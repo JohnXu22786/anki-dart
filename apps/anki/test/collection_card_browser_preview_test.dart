@@ -5,6 +5,7 @@
 
 import 'dart:async';
 import 'dart:io' as io;
+import 'dart:typed_data';
 
 import 'package:anki_app/app_collection_callbacks.dart';
 import 'package:anki_app/collection_card_browser_controller.dart';
@@ -12,6 +13,8 @@ import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/card_browser_screen.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_backend_models/anki_backend_models.dart' as models;
+import 'package:anki_backend_protocol/anki/notetypes.pb.dart'
+    as notetypes_proto;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_dart/anki_dart.dart';
 import 'package:fixnum/fixnum.dart';
@@ -28,6 +31,7 @@ void main() {
   late SharedPreferencesAsync preferences;
   late List<Int64> noteIds;
   late List<Int64> cardIds;
+  late models.Notetype basicNotetype;
   late sqlite.Database database;
 
   setUp(() async {
@@ -53,6 +57,7 @@ void main() {
     final notetypeIds = await storage.getAllNotetypeIds();
     final notetypes = await storage.getNotetypesByIds(notetypeIds);
     final basic = notetypes.firstWhere((value) => value.name == 'Basic');
+    basicNotetype = basic;
     noteIds = [];
     cardIds = [];
     for (var noteIndex = 0; noteIndex < 2; noteIndex++) {
@@ -80,6 +85,253 @@ void main() {
       }
     }
   });
+
+  test(
+    'SQLite template format edits persist without changing card identity',
+    () async {
+      var controller = CollectionCardBrowserController(
+        runtime,
+        preferences: preferences,
+      );
+      final original = await controller.loadNotetypeTemplates(
+        basicNotetype.id.value,
+      );
+      expect(controller.canSave, isTrue);
+      expect(controller.saveUnavailableMessage, contains('require Core'));
+      expect(original.canManageTemplates, isFalse);
+      expect(original.canRestoreStock, isFalse);
+
+      final cardsBefore = [
+        for (final noteId in noteIds) await storage.allCardsOfNote(noteId),
+      ].expand((cards) => cards).map((card) => card.id).toList();
+      final templateIdsBefore = basicNotetype.templates
+          .map((template) => template.config.id)
+          .toList();
+      final reviewCountBefore = await storage.queryInt(
+        'SELECT count(*) FROM revlog',
+      );
+      final edited = original.copyWith(
+        styling: '.card { color: purple; }',
+        templates: [
+          for (var index = 0; index < original.templates.length; index++)
+            original.templates[index].copyWith(
+              question: index == 0 ? '{{Front}} <b>edited</b>' : null,
+              answer: index == 0 ? '{{FrontSide}} {{Back}}' : null,
+            ),
+        ],
+      );
+      await controller.saveNotetypeTemplates(edited);
+
+      await runtime.close();
+      runtime = CollectionRuntime(
+        locationForProfile: (_) async => '${directory.path}/collection.anki2',
+        createDriver: () async => CollectionSqliteDriver(
+          openDatabase: (location) => database = sqlite.sqlite3.open(location),
+        ),
+      );
+      await runtime.openOrCreate(
+        ProfileId.defaultId,
+        callbacks: (storage) =>
+            appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+      );
+      storage = runtime.storage!;
+      controller = CollectionCardBrowserController(
+        runtime,
+        preferences: preferences,
+      );
+
+      final saved = await controller.loadNotetypeTemplates(
+        basicNotetype.id.value,
+      );
+      expect(saved.styling, '.card { color: purple; }');
+      expect(saved.templates.first.question, '{{Front}} <b>edited</b>');
+      expect(saved.templates.first.answer, '{{FrontSide}} {{Back}}');
+      expect(
+        (await storage.getNotetypesByIds([basicNotetype.id])).single.id.value,
+        basicNotetype.id.value,
+      );
+      expect(
+        (await storage.getNotetypesByIds([basicNotetype.id])).single.templates
+            .map((template) => template.config.id),
+        templateIdsBefore,
+      );
+      expect(
+        [for (final noteId in noteIds) await storage.allCardsOfNote(noteId)]
+            .expand((cards) => cards)
+            .map((card) => card.id)
+            .toList(),
+        cardsBefore,
+      );
+      expect(
+        await storage.queryInt('SELECT count(*) FROM revlog'),
+        reviewCountBefore,
+      );
+
+      database.execute('''
+CREATE TRIGGER fail_template_edit BEFORE UPDATE ON templates
+WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
+''');
+      final failedEdit = saved.copyWith(
+        styling: '.card { color: orange; }',
+        templates: [
+          saved.templates.first.copyWith(question: 'partial update'),
+          ...saved.templates.skip(1),
+        ],
+      );
+      await expectLater(
+        controller.saveNotetypeTemplates(failedEdit),
+        throwsA(isA<Exception>()),
+      );
+      database.execute('DROP TRIGGER fail_template_edit');
+      final afterRollback = await controller.loadNotetypeTemplates(
+        basicNotetype.id.value,
+      );
+      expect(afterRollback.styling, saved.styling);
+      expect(
+        afterRollback.templates.first.question,
+        saved.templates.first.question,
+      );
+
+      final expectedBeforeConcurrentEdit = (await storage.getNotetypesByIds([
+        basicNotetype.id,
+      ])).single;
+      final concurrentConfig = notetypes_proto.Notetype_Config.fromBuffer(
+        expectedBeforeConcurrentEdit.config.writeToBuffer(),
+      )..css = 'concurrent css';
+      final concurrentTemplate = expectedBeforeConcurrentEdit.templates.first;
+      final concurrentTemplateConfig =
+          notetypes_proto.Notetype_Template_Config.fromBuffer(
+            concurrentTemplate.config.writeToBuffer(),
+          )..qFormat = 'concurrent question';
+      database.execute('UPDATE notetypes SET config = ? WHERE id = ?', [
+        Uint8List.fromList(concurrentConfig.writeToBuffer()),
+        basicNotetype.id.value.toInt(),
+      ]);
+      database.execute(
+        'UPDATE templates SET config = ? WHERE ntid = ? AND ord = ?',
+        [
+          Uint8List.fromList(concurrentTemplateConfig.writeToBuffer()),
+          basicNotetype.id.value.toInt(),
+          concurrentTemplate.ord,
+        ],
+      );
+      final staleUpdate = models.Notetype.fromProto(
+        notetypes_proto.Notetype.fromBuffer(
+          expectedBeforeConcurrentEdit.toProto().writeToBuffer(),
+        ),
+      )..config.css = 'stale css';
+      staleUpdate.templates.first.config.qFormat = 'stale question';
+      await expectLater(
+        storage.updateNotetypeTemplateFormats(
+          expected: expectedBeforeConcurrentEdit,
+          edited: staleUpdate,
+        ),
+        throwsA(isA<StateError>()),
+      );
+      final preservedConcurrent = (await storage.getNotetypesByIds([
+        basicNotetype.id,
+      ])).single;
+      expect(preservedConcurrent.config.css, 'concurrent css');
+      expect(
+        preservedConcurrent.templates.first.config.qFormat,
+        'concurrent question',
+      );
+
+      database.execute('UPDATE notetypes SET name = ? WHERE id = ?', [
+        'Renamed elsewhere',
+        basicNotetype.id.value.toInt(),
+      ]);
+      await expectLater(
+        controller.saveNotetypeTemplates(afterRollback),
+        throwsA(isA<StateError>()),
+      );
+      database.execute('DELETE FROM notetypes WHERE id = ?', [
+        basicNotetype.id.value.toInt(),
+      ]);
+      await expectLater(
+        controller.saveNotetypeTemplates(afterRollback),
+        throwsA(isA<StateError>()),
+      );
+    },
+  );
+
+  test(
+    'SQLite format edits are undoable and redoable without card changes',
+    () async {
+      final controller = CollectionCardBrowserController(
+        runtime,
+        preferences: preferences,
+      );
+      final original = await controller.loadNotetypeTemplates(
+        basicNotetype.id.value,
+      );
+      final cardsBefore = [
+        for (final noteId in noteIds) await storage.allCardsOfNote(noteId),
+      ].expand((cards) => cards).map((card) => card.id).toList();
+      final edited = original.copyWith(styling: '.card { color: teal; }');
+
+      await controller.saveNotetypeTemplates(edited);
+      expect(storage.canUndoCollectionOperation, isTrue);
+      await storage.undoLastCollectionOperation();
+      expect(
+        (await controller.loadNotetypeTemplates(basicNotetype.id.value))
+            .styling,
+        original.styling,
+      );
+      await storage.redoLastCollectionOperation();
+      expect(
+        (await controller.loadNotetypeTemplates(basicNotetype.id.value))
+            .styling,
+        '.card { color: teal; }',
+      );
+      expect(
+        [for (final noteId in noteIds) await storage.allCardsOfNote(noteId)]
+            .expand((cards) => cards)
+            .map((card) => card.id)
+            .toList(),
+        cardsBefore,
+      );
+    },
+  );
+
+  test(
+    'SQLite preview renders the edited Q/A with existing renderer',
+    () async {
+      final controller = CollectionCardBrowserController(
+        runtime,
+        preferences: preferences,
+      );
+      final original = await controller.loadNotetypeTemplates(
+        basicNotetype.id.value,
+      );
+      final edited = original.copyWith(
+        styling: 'preview css',
+        templates: [
+          original.templates.first.copyWith(
+            question: '<b>{{Front}}</b>',
+            answer: '{{FrontSide}} <hr> {{Back}}',
+          ),
+          ...original.templates.skip(1),
+        ],
+      );
+
+      final preview = await controller.previewNotetypeTemplate(edited, 0);
+
+      expect(preview.question, '<b>Question 1</b>');
+      expect(preview.answer, contains('Answer 1'));
+      expect(preview.styling, 'preview css');
+      final unsupported = edited.copyWith(
+        templates: [
+          edited.templates.first.copyWith(question: '{{#Front}}oops'),
+          ...edited.templates.skip(1),
+        ],
+      );
+      await expectLater(
+        controller.previewNotetypeTemplate(unsupported, 0),
+        throwsA(isA<UnsupportedError>()),
+      );
+    },
+  );
 
   tearDown(() async {
     await runtime.close();

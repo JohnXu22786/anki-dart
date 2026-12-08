@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app_services.dart';
 import 'collection_runtime.dart';
 import 'review_reminder_notifications.dart';
+import 'review_reminder_background.dart';
 import 'review_reminder_service.dart';
 
 /// Minimal string storage boundary for the shared startup/profile runtime.
@@ -204,7 +205,7 @@ Future<AppServices> createDefaultAppServices() async {
   final store = SharedPreferencesKeyValueStore(SharedPreferencesAsync());
   final runtime = SharedProfileRuntime(store);
   final reminderNotifications = LocalReviewReminderNotifications();
-  return AppServices(
+  final services = AppServices(
     startup: runtime,
     profiles: runtime,
     collections: await createPlatformCollectionRuntime(),
@@ -212,6 +213,15 @@ Future<AppServices> createDefaultAppServices() async {
     deckShortcuts: MethodChannelDeckShortcutHost(),
     reviewReminders: ReviewReminderService(store, reminderNotifications),
   );
+  reminderNotifications.setOnAlarm((request) async {
+    final result = await const ReviewReminderCoreEvaluator().evaluate(
+      services,
+      request,
+      closeCollectionWhenFinished: false,
+    );
+    return result.name;
+  });
+  return services;
 }
 
 final class _StoredProfile {

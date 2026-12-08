@@ -9,6 +9,8 @@ import 'package:anki_dart/anki_dart.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_app/review_reminder_service.dart';
+import 'package:anki_app/review_reminder_background.dart'
+    show reviewReminderGenerationKey;
 import 'package:anki_app/review_reminder_localizations.dart';
 import 'package:anki_app/review_reminder_notifications.dart'
     show LocalReviewReminderNotifications, nextReviewReminderTime;
@@ -27,9 +29,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart'
     show AndroidFlutterLocalNotificationsPlugin;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:timezone/data/latest_all.dart' as timezone_data;
 import 'package:timezone/timezone.dart' as timezone;
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
   late _MemoryStore store;
@@ -327,12 +332,27 @@ void main() {
   });
 
   test(
-    'permission requests stay unavailable without a firing evaluator',
+    'Android permission requests initialize and ask the notification plugin',
     () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       AndroidFlutterLocalNotificationsPlugin.registerWith();
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      const pluginChannel = MethodChannel(
+        'dexterous.com/flutter/local_notifications',
+      );
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(pluginChannel, (call) async {
+            if (call.method == 'requestNotificationsPermission' ||
+                call.method == 'canScheduleExactNotifications') {
+              return true;
+            }
+            return null;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(pluginChannel, null),
+      );
       var initializationAttempts = 0;
       final adapter = LocalReviewReminderNotifications(
         initializePlugin: () async {
@@ -343,8 +363,9 @@ void main() {
         },
       );
 
-      expect(await adapter.requestPermission(), ReminderPermission.unsupported);
-      expect(initializationAttempts, 0);
+      await expectLater(adapter.requestPermission(), throwsStateError);
+      expect(await adapter.requestPermission(), ReminderPermission.granted);
+      expect(initializationAttempts, 2);
     },
   );
 
@@ -363,10 +384,7 @@ void main() {
       final strings = _LocalizedReminderStrings();
 
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      expect(
-        adapter.availabilityMessage,
-        strings.reviewReminderUnsupportedThreshold,
-      );
+      expect(adapter.availabilityMessage, strings.reviewReminderAvailable);
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
       expect(
         adapter.availabilityMessage,
@@ -376,6 +394,13 @@ void main() {
       expect(
         adapter.availabilityMessage,
         strings.reviewReminderWindowsUnavailable,
+      );
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      expect(adapter.availabilityMessage, strings.reviewReminderIosUnavailable);
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      expect(
+        adapter.availabilityMessage,
+        strings.reviewReminderMacosUnavailable,
       );
       debugDefaultTargetPlatformOverride = TargetPlatform.fuchsia;
       expect(adapter.availabilityMessage, strings.reviewReminderUnavailable);
@@ -390,46 +415,6 @@ void main() {
         ),
       );
 
-      debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      AndroidFlutterLocalNotificationsPlugin.registerWith();
-      const channel = MethodChannel(
-        'dexterous.com/flutter/local_notifications',
-      );
-      final calls = <MethodCall>[];
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async {
-            calls.add(call);
-            return true;
-          });
-      addTearDown(
-        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(channel, null),
-      );
-      for (final reminder in [
-        _reminder(profile, 90, const GlobalReminderScope()),
-        _reminder(profile, 91, const GlobalReminderScope(), threshold: 1),
-        ReviewReminder.createReviewReminder(
-          id: ReviewReminderId(92),
-          time: ReviewReminderTime(hour: 9, minute: 0),
-          scope: const GlobalReminderScope(),
-          latestNotifTime: BigInt.zero,
-          onlyNotifyIfNoReviews: true,
-          profileID: profile.value,
-        ),
-      ]) {
-        await expectLater(
-          adapter.schedule(profile.value, reminder),
-          throwsA(
-            isA<UnsupportedError>().having(
-              (error) => error.message,
-              'message',
-              strings.reviewReminderUnsupportedThreshold,
-            ),
-          ),
-        );
-      }
-      expect(calls.map((call) => call.method), everyElement('cancel'));
-      expect(calls, hasLength(3));
       debugDefaultTargetPlatformOverride = null;
     },
   );
@@ -470,45 +455,164 @@ void main() {
   });
 
   test(
-    'scheduled reminder clears stale alarm without creating a static alert',
+    'Android schedule creates an evaluator alarm with a generation',
     () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       AndroidFlutterLocalNotificationsPlugin.registerWith();
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      const channel = MethodChannel(
-        'dexterous.com/flutter/local_notifications',
+      const backgroundChannel = MethodChannel(
+        'net.anki/review_reminders_background',
       );
+      const timezoneChannel = MethodChannel('flutter_timezone');
       final calls = <MethodCall>[];
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async {
-            calls.add(call);
-            return true;
-          });
-      addTearDown(
-        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(channel, null),
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(backgroundChannel, (call) async {
+        calls.add(call);
+        return null;
+      });
+      messenger.setMockMethodCallHandler(
+        timezoneChannel,
+        (call) async => 'UTC',
       );
-      final strings = _LocalizedReminderStrings();
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(backgroundChannel, null);
+        messenger.setMockMethodCallHandler(timezoneChannel, null);
+      });
       final adapter = LocalReviewReminderNotifications(
-        initializePlugin: () async => throw StateError('must not initialize'),
-        localizationsForLocale: (_) => strings,
+        initializePlugin: () async {},
+        backgroundChannel: backgroundChannel,
       );
 
-      await expectLater(
-        adapter.schedule(
-          profile.value,
-          _reminder(profile, 91, const GlobalReminderScope()),
-        ),
-        throwsA(
-          isA<UnsupportedError>().having(
-            (error) => error.message,
-            'message',
-            strings.reviewReminderUnsupportedThreshold,
-          ),
-        ),
+      await adapter.schedule(
+        profile.value,
+        _reminder(profile, 91, const GlobalReminderScope()),
       );
-      expect(calls.map((call) => call.method), ['cancel']);
+      expect(calls.map((call) => call.method), ['schedule']);
+      expect(calls.single.arguments, containsPair('profileId', profile.value));
+      expect(calls.single.arguments, containsPair('reminderId', 91));
+      expect(calls.single.arguments, containsPair('generation', 1));
+      expect(calls.single.arguments, containsPair('hour', 9));
+      expect(calls.single.arguments, containsPair('minute', 15));
+      expect(calls.single.arguments, contains('atMillis'));
+    },
+  );
+
+  test(
+    'eligible Android delivery uses the existing reminder tap route',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      AndroidFlutterLocalNotificationsPlugin.registerWith();
+      const pluginChannel = MethodChannel(
+        'dexterous.com/flutter/local_notifications',
+      );
+      const timezoneChannel = MethodChannel('flutter_timezone');
+      final calls = <MethodCall>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(pluginChannel, (call) async {
+        calls.add(call);
+        return call.method == 'initialize' ||
+                call.method == 'areNotificationsEnabled'
+            ? true
+            : null;
+      });
+      messenger.setMockMethodCallHandler(
+        timezoneChannel,
+        (call) async => 'UTC',
+      );
+      addTearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+        messenger.setMockMethodCallHandler(pluginChannel, null);
+        messenger.setMockMethodCallHandler(timezoneChannel, null);
+      });
+
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.withData({
+            reviewReminderGenerationKey(profile.value, 93): '4',
+          });
+      final backgroundCalls = <MethodCall>[];
+      final postResults = <bool>[false, true, true];
+      const backgroundChannel = MethodChannel(
+        'net.anki/review_reminders_background',
+      );
+      messenger.setMockMethodCallHandler(backgroundChannel, (call) async {
+        backgroundCalls.add(call);
+        return postResults.removeAt(0);
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(backgroundChannel, null),
+      );
+      final adapter = LocalReviewReminderNotifications(
+        initializePlugin: () async {},
+        backgroundChannel: backgroundChannel,
+      );
+      final reminder = _reminder(profile, 93, const GlobalReminderScope());
+      expect(
+        await adapter.showEvaluated(
+          profileId: profile.value,
+          reminder: reminder,
+          generation: 4,
+          occurrenceAtMillis: 123456,
+        ),
+        isFalse,
+      );
+      final delivered = await adapter.showEvaluated(
+        profileId: profile.value,
+        reminder: reminder,
+        generation: 4,
+        occurrenceAtMillis: 123456,
+      );
+
+      expect(delivered, isTrue);
+      expect(backgroundCalls.map((call) => call.method), [
+        'deliver',
+        'deliver',
+      ]);
+      expect(
+        backgroundCalls.last.arguments,
+        containsPair('title', 'Review time'),
+      );
+      expect(
+        backgroundCalls.last.arguments,
+        containsPair('body', 'Open Anki to review your cards.'),
+      );
+      expect(
+        backgroundCalls.last.arguments,
+        containsPair('payload', '${profile.value}:93'),
+      );
+      expect(
+        backgroundCalls.last.arguments,
+        containsPair('occurrenceAtMillis', 123456),
+      );
+      expect(
+        calls.any((call) => call.method == 'areNotificationsEnabled'),
+        isTrue,
+      );
+      expect(calls.any((call) => call.method == 'show'), isFalse);
+      expect(
+        await adapter.showEvaluated(
+          profileId: profile.value,
+          reminder: reminder,
+          generation: 4,
+          occurrenceAtMillis: 123456,
+        ),
+        isFalse,
+      );
+      expect(
+        await adapter.showEvaluated(
+          profileId: profile.value,
+          reminder: reminder,
+          generation: 4,
+          occurrenceAtMillis: 123457,
+        ),
+        isTrue,
+      );
+      expect(backgroundCalls, hasLength(3));
     },
   );
 
@@ -551,6 +655,69 @@ void main() {
     );
     expect(find.text(strings.retryNotificationPermission), findsOneWidget);
   });
+
+  test(
+    'cancel invalidates a queued firing callback before host delivery',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      AndroidFlutterLocalNotificationsPlugin.registerWith();
+      const pluginChannel = MethodChannel(
+        'dexterous.com/flutter/local_notifications',
+      );
+      const backgroundChannel = MethodChannel(
+        'net.anki/review_reminders_background',
+      );
+      final pluginCalls = <MethodCall>[];
+      final hostCalls = <MethodCall>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(pluginChannel, (call) async {
+        pluginCalls.add(call);
+        return call.method == 'initialize' ||
+                call.method == 'areNotificationsEnabled'
+            ? true
+            : null;
+      });
+      messenger.setMockMethodCallHandler(backgroundChannel, (call) async {
+        hostCalls.add(call);
+        return true;
+      });
+      addTearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+        messenger.setMockMethodCallHandler(pluginChannel, null);
+        messenger.setMockMethodCallHandler(backgroundChannel, null);
+      });
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.withData({
+            reviewReminderGenerationKey(profile.value, 94): '4',
+          });
+      final adapter = LocalReviewReminderNotifications(
+        initializePlugin: () async {},
+        backgroundChannel: backgroundChannel,
+      );
+      final reminder = _reminder(profile, 94, const GlobalReminderScope());
+
+      final cancel = adapter.cancel(profile.value, reminder.id);
+      final queuedFire = adapter.showEvaluated(
+        profileId: profile.value,
+        reminder: reminder,
+        generation: 4,
+        occurrenceAtMillis: 123456,
+      );
+      await cancel;
+
+      expect(await queuedFire, isFalse);
+      expect(hostCalls.map((call) => call.method), ['cancel']);
+      expect(
+        await SharedPreferencesAsync().getString(
+          reviewReminderGenerationKey(profile.value, 94),
+        ),
+        '5',
+      );
+      expect(pluginCalls.any((call) => call.method == 'cancel'), isTrue);
+    },
+  );
 
   testWidgets('reminder edit and delete icons expose time-specific labels', (
     tester,
@@ -853,46 +1020,49 @@ void main() {
     },
   );
 
-  test('profile switch waits for an outgoing reminder save before canceling alarms', () async {
-    final outgoing = _reminder(profile, 37, const GlobalReminderScope());
-    final incoming = _reminder(otherProfile, 37, const GlobalReminderScope());
-    await service.save(profile, outgoing);
-    await service.save(otherProfile, incoming);
-    notifications.cancelled.clear();
-    notifications.cancelledProfiles.clear();
-    notifications.scheduled.clear();
-    notifications.scheduledProfiles.clear();
-    notifications.events.clear();
-    final permission = Completer<ReminderPermission>();
-    final permissionStarted = Completer<void>();
-    notifications.permissionCompleter = permission;
-    notifications.permissionRequestStarted = permissionStarted;
-    final updated = ReviewReminder.createReviewReminder(
-      id: outgoing.id,
-      time: ReviewReminderTime(hour: 10, minute: 0),
-      scope: outgoing.scope,
-      latestNotifTime: outgoing.latestNotifTime,
-      profileID: profile.value,
-    );
+  test(
+    'save invalidates the old alarm before permission and profile switch',
+    () async {
+      final outgoing = _reminder(profile, 37, const GlobalReminderScope());
+      final incoming = _reminder(otherProfile, 37, const GlobalReminderScope());
+      await service.save(profile, outgoing);
+      await service.save(otherProfile, incoming);
+      notifications.cancelled.clear();
+      notifications.cancelledProfiles.clear();
+      notifications.scheduled.clear();
+      notifications.scheduledProfiles.clear();
+      notifications.events.clear();
+      final permission = Completer<ReminderPermission>();
+      final permissionStarted = Completer<void>();
+      notifications.permissionCompleter = permission;
+      notifications.permissionRequestStarted = permissionStarted;
+      final updated = ReviewReminder.createReviewReminder(
+        id: outgoing.id,
+        time: ReviewReminderTime(hour: 10, minute: 0),
+        scope: outgoing.scope,
+        latestNotifTime: outgoing.latestNotifTime,
+        profileID: profile.value,
+      );
 
-    final save = service.save(profile, updated);
-    await permissionStarted.future;
-    final reconcile = service.reconcileProfileChange(
-      previousProfile: profile,
-      activeProfile: otherProfile,
-    );
-    await Future<void>.delayed(Duration.zero);
-    expect(notifications.events, isEmpty);
+      final save = service.save(profile, updated);
+      await permissionStarted.future;
+      final reconcile = service.reconcileProfileChange(
+        previousProfile: profile,
+        activeProfile: otherProfile,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(notifications.events, ['cancel:37']);
 
-    permission.complete(ReminderPermission.granted);
-    await Future.wait([save, reconcile]);
+      permission.complete(ReminderPermission.granted);
+      await Future.wait([save, reconcile]);
 
-    expect(notifications.cancelledProfiles, [profile.value, profile.value]);
-    expect(notifications.scheduledProfiles, [
-      profile.value,
-      otherProfile.value,
-    ]);
-  });
+      expect(notifications.cancelledProfiles, [profile.value, profile.value]);
+      expect(notifications.scheduledProfiles, [
+        profile.value,
+        otherProfile.value,
+      ]);
+    },
+  );
 
   testWidgets(
     'profile switch reconciles reminders even when collection opening fails',
@@ -1178,6 +1348,17 @@ final class _FakeNotifications implements ReviewReminderNotifications {
     cancelledProfiles.add(profileId);
     events.add('cancel:${id.value}');
   }
+
+  @override
+  Future<bool> notificationsEnabled() async => true;
+
+  @override
+  Future<bool> showEvaluated({
+    required String profileId,
+    required ReviewReminder reminder,
+    required int generation,
+    required int occurrenceAtMillis,
+  }) async => true;
 }
 
 final class _LocalizedReminderStrings extends AppLocalizationsEn {

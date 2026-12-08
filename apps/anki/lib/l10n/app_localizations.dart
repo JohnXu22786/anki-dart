@@ -843,7 +843,7 @@ abstract class AppLocalizations {
   /// No description provided for @reminderSavedPermissionDenied.
   ///
   /// In en, this message translates to:
-  /// **'Reminder saved. Notification permission was denied; enable notifications in system settings, then retry.'**
+  /// **'Reminder saved, but Android notification or exact-alarm access is off. Enable both in system settings, then retry.'**
   String get reminderSavedPermissionDenied;
 
   /// No description provided for @reminderSavedUnsupported.
@@ -951,7 +951,7 @@ abstract class AppLocalizations {
   /// No description provided for @reviewReminderAvailable.
   ///
   /// In en, this message translates to:
-  /// **'Reminders are saved, but alerts stay off because this app cannot evaluate due cards and review history in the background. Re-enable alerts once background collection evaluation is supported.'**
+  /// **'Android reminders check due cards and review history when they fire.'**
   String get reviewReminderAvailable;
 
   /// No description provided for @reviewReminderWebUnavailable.
@@ -5249,6 +5249,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Rating'**
   String get cardInfoRating;
+
+  /// No description provided for @reviewReminderIosUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'iOS reminders are saved, but scheduled alerts cannot check due cards and review history in the background.'**
+  String get reviewReminderIosUnavailable;
+
+  /// No description provided for @reviewReminderMacosUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'macOS reminders are saved, but scheduled alerts cannot check due cards and review history in the background.'**
+  String get reviewReminderMacosUnavailable;
 }
 
 class _AppLocalizationsDelegate

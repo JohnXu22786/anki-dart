@@ -217,7 +217,7 @@
   "addDeckReminder": "Add deck reminder",
   "addAllDecksReminder": "Add all-decks reminder",
   "reminderSavedScheduled": "Reminder saved and scheduled.",
-  "reminderSavedPermissionDenied": "Reminder saved. Notification permission was denied; enable notifications in system settings, then retry.",
+  "reminderSavedPermissionDenied": "Reminder saved, but Android notification or exact-alarm access is off. Enable both in system settings, then retry.",
   "reminderSavedUnsupported": "Reminder saved. {availability}",
   "@reminderSavedUnsupported": {
     "placeholders": {
@@ -291,7 +291,7 @@
   "reviewReminderNotificationBody": "Open Anki to review your cards.",
   "reviewReminderChannelName": "Review reminders",
   "reviewReminderChannelDescription": "Daily reminders to review cards.",
-  "reviewReminderAvailable": "Reminders are saved, but alerts stay off because this app cannot evaluate due cards and review history in the background. Re-enable alerts once background collection evaluation is supported.",
+  "reviewReminderAvailable": "Android reminders check due cards and review history when they fire.",
   "reviewReminderWebUnavailable": "Web reminders are saved, but browser background scheduling is not configured.",
   "reviewReminderLinuxUnavailable": "Linux reminders are saved, but scheduled notifications are unavailable because the desktop notification service has no scheduler API.",
   "reviewReminderWindowsUnavailable": "Windows reminders are saved, but this notification plugin cannot repeat daily notifications.",
@@ -1446,5 +1446,7 @@
   "cardInfoTags": "Tags",
   "cardInfoReviewHistory": "Review history",
   "cardInfoNoReviewHistory": "No review history",
-  "cardInfoRating": "Rating"
+  "cardInfoRating": "Rating",
+  "reviewReminderIosUnavailable": "iOS reminders are saved, but scheduled alerts cannot check due cards and review history in the background.",
+  "reviewReminderMacosUnavailable": "macOS reminders are saved, but scheduled alerts cannot check due cards and review history in the background."
 }

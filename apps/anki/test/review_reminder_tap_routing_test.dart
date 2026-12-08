@@ -414,4 +414,15 @@ final class _Notifications implements ReviewReminderNotifications {
 
   @override
   Future<void> cancel(String profileId, ReviewReminderId id) async {}
+
+  @override
+  Future<bool> notificationsEnabled() async => true;
+
+  @override
+  Future<bool> showEvaluated({
+    required String profileId,
+    required ReviewReminder reminder,
+    required int generation,
+    required int occurrenceAtMillis,
+  }) async => true;
 }

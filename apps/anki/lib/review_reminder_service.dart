@@ -31,6 +31,13 @@ abstract interface class ReviewReminderNotifications {
   Future<ReminderPermission> requestPermission();
   Future<void> schedule(String profileId, ReviewReminder reminder);
   Future<void> cancel(String profileId, ReviewReminderId id);
+  Future<bool> notificationsEnabled();
+  Future<bool> showEvaluated({
+    required String profileId,
+    required ReviewReminder reminder,
+    required int generation,
+    required int occurrenceAtMillis,
+  });
 }
 
 /// Honest default until a target has a native notification implementation.
@@ -58,6 +65,17 @@ final class UnavailableReviewReminderNotifications
 
   @override
   Future<void> cancel(String profileId, ReviewReminderId id) async {}
+
+  @override
+  Future<bool> notificationsEnabled() async => false;
+
+  @override
+  Future<bool> showEvaluated({
+    required String profileId,
+    required ReviewReminder reminder,
+    required int generation,
+    required int occurrenceAtMillis,
+  }) => Future.error(UnsupportedError(availabilityMessage));
 }
 
 /// Profile-isolated persistence and notification reconciliation for reminders.
@@ -129,9 +147,11 @@ final class ReviewReminderService {
           await _notifications.cancel(profile.value, reminder.id);
           return;
         }
+        // Invalidate any alarm for the previous schedule before an Android
+        // permission flow can leave it eligible to fire at its old time.
+        await _notifications.cancel(profile.value, reminder.id);
         final permission = await _notifications.requestPermission();
         permissionResult = permission;
-        await _notifications.cancel(profile.value, reminder.id);
         if (permission != ReminderPermission.granted) return;
         await _notifications.schedule(profile.value, reminder);
       } on Object catch (error, stackTrace) {
@@ -195,6 +215,20 @@ final class ReviewReminderService {
 
   Future<ReminderPermission> permissionForNewReminder() =>
       _notifications.requestPermission();
+
+  Future<bool> notificationsEnabled() => _notifications.notificationsEnabled();
+
+  Future<bool> showEvaluated({
+    required String profileId,
+    required ReviewReminder reminder,
+    required int generation,
+    required int occurrenceAtMillis,
+  }) => _notifications.showEvaluated(
+    profileId: profileId,
+    reminder: reminder,
+    generation: generation,
+    occurrenceAtMillis: occurrenceAtMillis,
+  );
 
   /// Removes outgoing-profile alarms and restores the target profile's alarms.
   /// No permission prompt is shown here; permission is requested when a user

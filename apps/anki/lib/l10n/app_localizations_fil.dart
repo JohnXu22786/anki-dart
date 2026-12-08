@@ -341,7 +341,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get reminderSavedPermissionDenied =>
-      'Reminder saved. Notification permission was denied; enable notifications in system settings, then retry.';
+      'Reminder saved, but Android notification or exact-alarm access is off. Enable both in system settings, then retry.';
 
   @override
   String reminderSavedUnsupported(String availability) {
@@ -417,7 +417,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get reviewReminderAvailable =>
-      'Reminders are saved, but alerts stay off because this app cannot evaluate due cards and review history in the background. Re-enable alerts once background collection evaluation is supported.';
+      'Android reminders check due cards and review history when they fire.';
 
   @override
   String get reviewReminderWebUnavailable =>
@@ -2851,4 +2851,12 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get cardInfoRating => 'Rating';
+
+  @override
+  String get reviewReminderIosUnavailable =>
+      'iOS reminders are saved, but scheduled alerts cannot check due cards and review history in the background.';
+
+  @override
+  String get reviewReminderMacosUnavailable =>
+      'macOS reminders are saved, but scheduled alerts cannot check due cards and review history in the background.';
 }

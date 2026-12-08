@@ -208,6 +208,7 @@ String statisticsPrintReportHtml({
   final cardCounts = preferences.cardCountsSeparateInactive
       ? report.cardCounts.excludingInactive
       : report.cardCounts.includingInactive;
+  final inactiveCounts = report.cardCounts.excludingInactive;
   sections.add(
     table('Report filters', [
       ('Search', search.isEmpty ? strings.statisticsAllDecks : search),
@@ -221,8 +222,8 @@ String statisticsPrintReportHtml({
       ('Relearning cards', cardCounts.relearn),
       ('Young cards', cardCounts.young),
       ('Mature cards', cardCounts.mature),
-      ('Suspended cards', cardCounts.suspended),
-      ('Buried cards', cardCounts.buried),
+      ('Suspended cards', inactiveCounts.suspended),
+      ('Buried cards', inactiveCounts.buried),
     ]),
   );
   sections.add(
@@ -232,8 +233,8 @@ String statisticsPrintReportHtml({
       ('Relearning', cardCounts.relearn),
       ('Young', cardCounts.young),
       ('Mature', cardCounts.mature),
-      ('Suspended', cardCounts.suspended),
-      ('Buried', cardCounts.buried),
+      ('Suspended', inactiveCounts.suspended),
+      ('Buried', inactiveCounts.buried),
     ]),
   );
   sections.add(

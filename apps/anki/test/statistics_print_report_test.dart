@@ -73,4 +73,45 @@ void main() {
     expect(html, isNot(contains('<b>')));
     expect(html, isNot(contains('>-1</span>')));
   });
+
+  test('prints inactive counts from Core when separate-inactive is off', () {
+    final html = statisticsPrintReportHtml(
+      title: 'Statistics',
+      strings: AppLocalizationsEn(),
+      report: GraphsResponse(
+        cardCounts: GraphsResponse_CardCounts(
+          includingInactive: GraphsResponse_CardCounts_Counts(
+            buried: 0,
+            suspended: 0,
+          ),
+          excludingInactive: GraphsResponse_CardCounts_Counts(
+            buried: 11,
+            suspended: 12,
+          ),
+        ),
+      ),
+      preferences: GraphPreferences(cardCountsSeparateInactive: false),
+      search: '',
+      days: 31,
+    );
+
+    expect(html, contains('Suspended cards</td><td class="number">12</td>'));
+    expect(html, contains('Buried cards</td><td class="number">11</td>'));
+    expect(
+      html,
+      contains(
+        '<span class="bar-label">Suspended cards</span><span class="bar-track">'
+        '<span class="bar" style="width:100%"></span></span>'
+        '<span class="bar-value">12</span>',
+      ),
+    );
+    expect(
+      html,
+      contains(
+        '<span class="bar-label">Buried cards</span><span class="bar-track">'
+        '<span class="bar" style="width:92%"></span></span>'
+        '<span class="bar-value">11</span>',
+      ),
+    );
+  });
 }

@@ -10,7 +10,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.json.JSONObject
 import java.time.Instant
 
 class DeckShortcutBridgeTest {
@@ -153,34 +152,62 @@ class DeckShortcutBridgeTest {
 
     @Test
     fun expiredWidgetSnapshotRequestsFreshCoreDataOnProviderUpdate() {
-        val fresh = JSONObject()
-            .put("status", "ready")
-            .put("snapshotAt", "2026-12-08T12:00:00Z")
-            .put("nextDayAt", 0L)
-        val failed = JSONObject()
-            .put("status", "refresh-needed")
-            .put("reason", "core-read-failed")
-
         assertFalse(
             homeWidgetSnapshotNeedsRefresh(
-                fresh,
+                "ready",
+                "2026-12-08T12:00:00Z",
+                0L,
                 Instant.parse("2026-12-08T12:20:00Z"),
             ),
         )
         assertFalse(
             homeWidgetSnapshotNeedsRefresh(
-                fresh,
+                "ready",
+                "2026-12-08T12:00:00Z",
+                0L,
                 Instant.parse("2026-12-08T12:24:00Z"),
             ),
         )
         assertTrue(
             homeWidgetSnapshotNeedsRefresh(
-                fresh,
+                "ready",
+                "2026-12-08T12:00:00Z",
+                0L,
                 Instant.parse("2026-12-08T12:25:00Z"),
             ),
         )
-        assertFalse(homeWidgetSnapshotNeedsRefresh(failed, Instant.parse("2026-12-08T12:20:00Z")))
-        assertFalse(homeWidgetSnapshotNeedsRefresh(null, Instant.parse("2026-12-08T12:20:00Z")))
+        assertTrue(
+            homeWidgetSnapshotNeedsRefresh(
+                "ready",
+                "2026-12-08T23:55:00Z",
+                Instant.parse("2026-12-09T00:00:00Z").epochSecond,
+                Instant.parse("2026-12-09T00:01:00Z"),
+            ),
+        )
+        assertTrue(
+            homeWidgetSnapshotNeedsRefresh(
+                "ready",
+                "invalid-timestamp",
+                0L,
+                Instant.parse("2026-12-08T12:20:00Z"),
+            ),
+        )
+        assertFalse(
+            homeWidgetSnapshotNeedsRefresh(
+                "refresh-needed",
+                "2026-12-08T12:00:00Z",
+                0L,
+                Instant.parse("2026-12-08T12:20:00Z"),
+            ),
+        )
+        assertFalse(
+            homeWidgetSnapshotNeedsRefresh(
+                null,
+                "",
+                0L,
+                Instant.parse("2026-12-08T12:20:00Z"),
+            ),
+        )
     }
 
     @Test
@@ -204,6 +231,17 @@ class DeckShortcutBridgeTest {
         assertTrue(hasHomeWidgetIds(intArrayOf(), intArrayOf(), intArrayOf(9)))
         assertTrue(hasHomeWidgetIds(intArrayOf(7), intArrayOf(8), intArrayOf(9)))
         assertFalse(hasHomeWidgetIds(intArrayOf(), intArrayOf(), intArrayOf()))
+    }
+
+    @Test
+    fun widgetRefreshJobIgnoresLateCallbacksAfterStopOrTimeout() {
+        val gate = HomeWidgetRefreshFinishGate()
+
+        assertFalse(gate.isFinished())
+        assertTrue(gate.claimFinish())
+        assertTrue(gate.isFinished())
+        assertFalse(gate.claimFinish())
+        assertFalse(gate.claimFinish())
     }
 
     @Test

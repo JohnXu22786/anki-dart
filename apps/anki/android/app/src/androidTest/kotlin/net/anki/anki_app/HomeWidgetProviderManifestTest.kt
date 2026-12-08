@@ -43,5 +43,12 @@ class HomeWidgetProviderManifestTest {
             0,
         )
         assertNotNull(refreshReceiver)
+
+        val refreshService = context.packageManager.getServiceInfo(
+            android.content.ComponentName(context, HomeWidgetRefreshJobService::class.java),
+            0,
+        )
+        assertNotNull(refreshService)
+        assertEquals("android.permission.BIND_JOB_SERVICE", refreshService.permission)
     }
 }

@@ -86,7 +86,10 @@ abstract class AnkiHomeWidgetProvider(
                 remove("deck_picker_selected_$id")
             }
         }.commit()
-        if (!hasInstalledHomeWidgets(context)) HomeWidgetDayRollover.cancel(context)
+        if (!hasInstalledHomeWidgets(context)) {
+            HomeWidgetDayRollover.cancel(context)
+            HomeWidgetRefreshJobService.cancel(context)
+        }
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -103,8 +106,14 @@ abstract class AnkiHomeWidgetProvider(
         manager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
+        val snapshot = readSnapshot(context)
         if (appWidgetIds.isNotEmpty() &&
-            homeWidgetSnapshotNeedsRefresh(readSnapshot(context), Instant.now())
+            homeWidgetSnapshotNeedsRefresh(
+                snapshot?.optString("status"),
+                snapshot?.optString("snapshotAt").orEmpty(),
+                snapshot?.optLong("nextDayAt") ?: 0L,
+                Instant.now(),
+            )
         ) {
             HomeWidgetRefreshReceiver.request(context, "widget-periodic-update")
         }
@@ -468,12 +477,16 @@ internal fun isHomeWidgetSnapshotFresh(
     !dayHasRolledOver && !age.isNegative && age <= Duration.ofMinutes(30)
 }.getOrDefault(false)
 
-internal fun homeWidgetSnapshotNeedsRefresh(snapshot: JSONObject?, now: Instant): Boolean {
-    if (snapshot == null || snapshot.optString("status") != "ready") return false
-    val capturedAt = runCatching { Instant.parse(snapshot.optString("snapshotAt")) }
+internal fun homeWidgetSnapshotNeedsRefresh(
+    status: String?,
+    snapshotAt: String,
+    nextDayAt: Long,
+    now: Instant,
+): Boolean {
+    if (status != "ready") return false
+    val capturedAt = runCatching { Instant.parse(snapshotAt) }
         .getOrNull() ?: return true
     val age = Duration.between(capturedAt, now)
-    val nextDayAt = snapshot.optLong("nextDayAt")
     val dayHasRolledOver = nextDayAt > 0 &&
         now.epochSecond >= nextDayAt && capturedAt.epochSecond < nextDayAt
     // Android may deliver updatePeriodMillis late; start refresh before the

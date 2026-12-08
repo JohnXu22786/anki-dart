@@ -97,6 +97,10 @@
         <receiver
             android:name=".HomeWidgetRefreshReceiver"
             android:exported="false" />
+        <service
+            android:name=".HomeWidgetRefreshJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
             <intent-filter>

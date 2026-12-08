@@ -85,6 +85,34 @@ final class CardInfoReviewLog {
 
 typedef CardInfoLoader = Future<CardInfoData?> Function(BigInt cardId);
 
+String cardInfoDaysLabel(AppLocalizations strings, int days) => days == 1
+    ? strings.browserTimespanDay
+    : strings.browserTimespanDays('$days');
+
+String cardInfoSecondsLabel(AppLocalizations strings, num seconds) =>
+    seconds == 1
+    ? strings.browserTimespanSecond
+    : strings.browserTimespanSeconds('$seconds');
+
+String cardInfoDurationLabel(AppLocalizations strings, int seconds) {
+  if (seconds >= 86400 && seconds % 86400 == 0) {
+    return cardInfoDaysLabel(strings, seconds ~/ 86400);
+  }
+  if (seconds >= 3600 && seconds % 3600 == 0) {
+    final hours = seconds ~/ 3600;
+    return hours == 1
+        ? strings.browserTimespanHour
+        : strings.browserTimespanHours('$hours');
+  }
+  if (seconds >= 60 && seconds % 60 == 0) {
+    final minutes = seconds ~/ 60;
+    return minutes == 1
+        ? strings.browserTimespanMinute
+        : strings.browserTimespanMinutes('$minutes');
+  }
+  return cardInfoSecondsLabel(strings, seconds);
+}
+
 /// Read-only view of facts persisted for one card in the active collection.
 final class CardInfoScreen extends StatefulWidget {
   const CardInfoScreen({
@@ -205,12 +233,21 @@ final class _CardInfoScreenState extends State<CardInfoScreen> {
             ),
           if (stats.dueDateSeconds != null)
             _fact(strings.cardInfoDueDate, _date(stats.dueDateSeconds!)),
-          _fact(strings.cardInfoStatsInterval, '${stats.intervalDays} days'),
+          _fact(
+            strings.cardInfoStatsInterval,
+            cardInfoDaysLabel(strings, stats.intervalDays),
+          ),
           _fact(strings.cardInfoEase, '${stats.easePermill / 10}%'),
           _fact(strings.cardInfoStatsReviews, stats.reviews.toString()),
           _fact(strings.cardInfoStatsLapses, stats.lapses.toString()),
-          _fact(strings.cardInfoAverageTime, '${stats.averageSecs}s'),
-          _fact(strings.cardInfoTotalTime, '${stats.totalSecs}s'),
+          _fact(
+            strings.cardInfoAverageTime,
+            cardInfoSecondsLabel(strings, stats.averageSecs),
+          ),
+          _fact(
+            strings.cardInfoTotalTime,
+            cardInfoSecondsLabel(strings, stats.totalSecs),
+          ),
           _fact(strings.cardInfoStatsType, stats.cardType),
           _fact(strings.cardInfoNotetype, stats.noteType),
         ]),
@@ -237,7 +274,8 @@ final class _CardInfoScreenState extends State<CardInfoScreen> {
                     ),
                     subtitle: Text(
                       '${strings.cardInfoRating}: ${entry.buttonChosen} · '
-                      '${strings.cardInfoInterval}: ${_duration(entry.intervalSeconds)}',
+                      '${strings.cardInfoInterval}: '
+                      '${cardInfoDurationLabel(strings, entry.intervalSeconds)}',
                     ),
                   ),
               ],
@@ -249,19 +287,6 @@ final class _CardInfoScreenState extends State<CardInfoScreen> {
       DateTime.fromMillisecondsSinceEpoch(timestampSeconds * 1000)
           .toLocal()
           .toString();
-
-  String _duration(int seconds) {
-    if (seconds >= 86400 && seconds % 86400 == 0) {
-      return '${seconds ~/ 86400} days';
-    }
-    if (seconds >= 3600 && seconds % 3600 == 0) {
-      return '${seconds ~/ 3600} hours';
-    }
-    if (seconds >= 60 && seconds % 60 == 0) {
-      return '${seconds ~/ 60} minutes';
-    }
-    return '$seconds seconds';
-  }
 
   Widget _section(String title, List<Widget> children) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,

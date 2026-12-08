@@ -4,10 +4,47 @@
  */
 
 import 'package:anki_app/statistics_graphs.dart';
+import 'package:anki_backend_protocol/anki/stats.pb.dart'
+    show GraphPreferences_Weekday;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('calendar day searches match Core prop:rated terms', () {
+    expect(statisticsReviewCalendarSearch(0), '"prop:rated=0"');
+    expect(statisticsReviewCalendarSearch(-12), '"prop:rated=-12"');
+  });
+
+  testWidgets('review calendar days with reviews open their Core search', (
+    tester,
+  ) async {
+    String? query;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatisticsReviewCalendar(
+            title: 'Reviews per day',
+            dayCounts: const {0: 3},
+            firstDayOfWeek: GraphPreferences_Weekday.MONDAY,
+            weekdayLabels: const [
+              'Sunday',
+              'Monday',
+              'Tuesday',
+              'Wednesday',
+              'Thursday',
+              'Friday',
+              'Saturday',
+            ],
+            onSearch: (value) => query = value,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byType(InkWell));
+    expect(query, '"prop:rated=0"');
+  });
+
   test('statistics bucket searches follow Core graph query syntax', () {
     expect(
       statisticsGraphBucketSearch(StatisticsSearchGraph.added, -6),

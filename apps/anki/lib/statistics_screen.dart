@@ -588,6 +588,10 @@ List<Widget> _graphWidgets(
     return [for (final entry in entries) MapEntry('${entry.key}', entry.value)];
   }
 
+  void dispatchSearch(String query) => onSearch?.call(
+    [searchPrefix, query].where((part) => part.isNotEmpty).join(' '),
+  );
+
   StatisticsBarChart chart(
     String title,
     List<MapEntry<String, num>> data, {
@@ -597,9 +601,7 @@ List<Widget> _graphWidgets(
     values: data,
     searchGraph: searchGraph,
     fsrs: report.fsrs,
-    onSearch: (query) => onSearch?.call(
-      [searchPrefix, query].where((part) => part.isNotEmpty).join(' '),
-    ),
+    onSearch: dispatchSearch,
   );
 
   void searchCount(StatisticsCardCountSearch type) {
@@ -607,9 +609,7 @@ List<Widget> _graphWidgets(
       type,
       separateInactive: preferences.cardCountsSeparateInactive,
     );
-    onSearch?.call(
-      [searchPrefix, query].where((part) => part.isNotEmpty).join(' '),
-    );
+    dispatchSearch(query);
   }
 
   final widgets = <Widget>[
@@ -634,6 +634,7 @@ List<Widget> _graphWidgets(
         strings.statisticsFriday,
         strings.statisticsSaturday,
       ],
+      onSearch: dispatchSearch,
     ),
     chart(
       strings.statisticsAddedGraph,

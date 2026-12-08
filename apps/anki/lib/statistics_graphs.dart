@@ -28,6 +28,9 @@ enum StatisticsCardCountSearch {
   buried,
 }
 
+String statisticsReviewCalendarSearch(int dayOffset) =>
+    '"prop:rated=$dayOffset"';
+
 /// Query projection from Core's `routes/graphs/card-counts.ts` count rows.
 String statisticsCardCountSearch(
   StatisticsCardCountSearch type, {
@@ -81,6 +84,7 @@ final class StatisticsReviewCalendar extends StatelessWidget {
     required this.dayCounts,
     required this.firstDayOfWeek,
     required this.weekdayLabels,
+    this.onSearch,
     super.key,
   });
 
@@ -88,6 +92,7 @@ final class StatisticsReviewCalendar extends StatelessWidget {
   final Map<int, int> dayCounts;
   final GraphPreferences_Weekday firstDayOfWeek;
   final List<String> weekdayLabels;
+  final ValueChanged<String>? onSearch;
 
   @override
   Widget build(BuildContext context) {
@@ -160,20 +165,28 @@ final class StatisticsReviewCalendar extends StatelessWidget {
                 return Tooltip(
                   message: '${date.year}-${date.month}-${date.day}: $count',
                   child: Semantics(
+                    button: count > 0 && onSearch != null,
                     label: '${date.year}-${date.month}-${date.day}: $count',
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Color.lerp(
-                          colors.surfaceContainerHighest,
-                          colors.primary,
-                          count == 0 ? 0.08 : 0.25 + intensity * 0.75,
+                    child: InkWell(
+                      onTap: count == 0 || onSearch == null
+                          ? null
+                          : () => onSearch!(
+                              statisticsReviewCalendarSearch(offset),
+                            ),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Color.lerp(
+                            colors.surfaceContainerHighest,
+                            colors.primary,
+                            count == 0 ? 0.08 : 0.25 + intensity * 0.75,
+                          ),
+                          borderRadius: BorderRadius.circular(3),
                         ),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                      child: Center(
-                        child: Text(
-                          '${date.day}',
-                          style: Theme.of(context).textTheme.labelSmall,
+                        child: Center(
+                          child: Text(
+                            '${date.day}',
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
                         ),
                       ),
                     ),

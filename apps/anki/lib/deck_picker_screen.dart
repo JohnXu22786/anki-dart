@@ -40,6 +40,7 @@ import 'deck_picker_export_dialog.dart';
 import 'text_export_delivery.dart';
 import 'import_file.dart';
 import 'text_export_ready_dialog.dart';
+import 'shared_decks.dart';
 import 'note_editor_screen.dart';
 import 'deck_description_editor.dart';
 import 'deck_options_editor.dart'
@@ -1819,6 +1820,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         _AddAction(label: s.importDeck, onPressed: _importDeck),
         const SizedBox(height: 8),
       ],
+      _AddAction(label: s.addSharedDeck, onPressed: _openSharedDecks),
       const SizedBox(height: 8),
       _AddAction(label: s.createDeck, onPressed: _createDeck),
       const SizedBox(height: 8),
@@ -3507,6 +3509,27 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   bool get _canImportFiles =>
       widget.repository is DeckPickerImportProvider &&
       (widget.repository as DeckPickerImportProvider).canImportFiles;
+
+  Future<void> _openSharedDecks() async {
+    setState(() => _showAddActions = false);
+    final repository = widget.repository;
+    if (repository is! DeckPickerImportProvider ||
+        !(repository as DeckPickerImportProvider).canImportFiles) {
+      final strings = AppLocalizations.of(context)!;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.importUnavailable)));
+      return;
+    }
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => SharedDecksScreen(
+          importer: repository as DeckPickerImportProvider,
+          importFilePicker: widget.importFilePicker,
+          onImported: _reload,
+        ),
+      ),
+    );
+  }
 
   Future<void> _importDeck() async {
     setState(() => _showAddActions = false);

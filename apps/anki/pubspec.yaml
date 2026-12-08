@@ -34,6 +34,7 @@ dependencies:
   flutter_html: ^3.0.0
   webview_all: ^1.5.5
   webview_all_wkwebview: ^1.5.5
+  url_launcher: ^6.3.2
   # flutter_html 3.0.0 uses html's internal selector API, removed in 0.15.7.
   html: 0.15.5
   intl: ^0.20.3

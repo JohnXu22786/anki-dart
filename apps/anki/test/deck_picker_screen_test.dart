@@ -681,6 +681,28 @@ void main() {
     expect(find.text('Import complete: 1 note added'), findsOneWidget);
   });
 
+  testWidgets('Shared decks is reachable and reports unavailable importer', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(_BasicDeckRepository(const DeckPickerDeck(id: 1, name: 'Default'))),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
+    await tester.pumpAndSettle();
+    expect(find.text('Add shared deck'), findsOneWidget);
+    await tester.tap(find.text('Add shared deck'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Import is unavailable until the collection import service is connected.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('Failed import offers retry and completes on a second attempt', (
     tester,
   ) async {

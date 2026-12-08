@@ -105,7 +105,7 @@ final class CoreCollectionFlows {
       };
       throw UnsupportedError(message);
     }
-    onProgress?.call(ImportProgress(completed: 0));
+    onProgress?.call(ImportProgress(completed: 0, total: 1));
     final response = await files.withStagedImportFile(file, (path) async {
       final presetBytes = await _call(
         CoreServiceMethod.getImportAnkiPackagePresets,

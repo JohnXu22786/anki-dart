@@ -739,6 +739,7 @@ final class _DeckOptionsOptimizationDraft {
     required this.updateDeckDesiredRetention,
     required this.deckDesiredRetention,
     required this.fsrsReschedule,
+    this.fsrsEnabled,
     required this.easyDaysPercentages,
     this.learnSteps,
     this.newCardInsertOrder,
@@ -793,6 +794,7 @@ final class _DeckOptionsOptimizationDraft {
   final bool updateDeckDesiredRetention;
   final double? deckDesiredRetention;
   final bool fsrsReschedule;
+  final bool? fsrsEnabled;
   final List<double>? easyDaysPercentages;
   final List<double>? learnSteps;
   final int? newCardInsertOrder;
@@ -3117,6 +3119,7 @@ GROUP BY deck_id
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
+    bool? fsrsEnabled,
     List<double>? easyDaysPercentages,
     List<double>? learnSteps,
     int? newCardInsertOrder,
@@ -3179,6 +3182,7 @@ GROUP BY deck_id
         updateDeckDesiredRetention: updateDeckDesiredRetention,
         deckDesiredRetention: deckDesiredRetention,
         fsrsReschedule: fsrsReschedule,
+        fsrsEnabled: fsrsEnabled,
         easyDaysPercentages: easyDaysPercentages,
         learnSteps: learnSteps,
         newCardInsertOrder: newCardInsertOrder,
@@ -3242,6 +3246,8 @@ GROUP BY deck_id
     var applyAllParentLimitsChanged = false;
     var selectedEasyDaysChanged = false;
     var fsrsEnabled = false;
+    Object? beforeFsrsEnabled;
+    var fsrsEnabledChanged = false;
     await runUndoableCollectionOperation(
       label: 'Optimize FSRS parameters',
       operation: CollectionUndoOperation.custom,
@@ -3258,7 +3264,11 @@ GROUP BY deck_id
           throw StateError('missing deck configuration: $configId');
         }
         capturedNow = now ?? DateTime.now();
-        fsrsEnabled = readCollectionConfig('fsrs') == true;
+        beforeFsrsEnabled = readCollectionConfig('fsrs');
+        fsrsEnabled = options?.fsrsEnabled ?? (beforeFsrsEnabled == true);
+        fsrsEnabledChanged =
+            options?.fsrsEnabled != null &&
+            options!.fsrsEnabled != (beforeFsrsEnabled == true);
         timing = timingTodayForNow(now: capturedNow);
         var selected = storedSelected;
         selectedConfigId = configId;
@@ -4188,6 +4198,9 @@ GROUP BY deck_id
             'applyAllParentLimits',
             jsonEncode(options!.applyAllParentLimits),
           );
+        }
+        if (fsrsEnabledChanged) {
+          _writeConfigValueSync('fsrs', jsonEncode(options!.fsrsEnabled));
         }
       },
     );
@@ -6773,6 +6786,7 @@ GROUP BY did
     bool updateDeckDesiredRetention = false,
     double? deckDesiredRetention,
     bool fsrsReschedule = false,
+    bool? fsrsEnabled,
     List<double>? easyDaysPercentages,
     List<double>? learnSteps,
     int? newCardInsertOrder,
@@ -7037,7 +7051,8 @@ GROUP BY did
         storedReviewOrder != null &&
             (current.reviewOrder != storedReviewOrder ||
                 current.unknownFields.getField(33)?.varints.isNotEmpty == true);
-    final fsrsEnabled = readCollectionConfig('fsrs') == true;
+    final fsrsEnabledForOptions =
+        fsrsEnabled ?? (readCollectionConfig('fsrs') == true);
     final normalDeck = (deck.kind as NormalDeckKind).value;
     final currentQuestion = current.hasQuestionAction()
         ? current.questionAction
@@ -7077,7 +7092,7 @@ GROUP BY did
         displayOrderChanged ||
         (storedMaximum != null &&
             current.maximumReviewInterval != storedMaximum) ||
-        (!fsrsEnabled &&
+        (!fsrsEnabledForOptions &&
             ((storedInitialEase != null &&
                     (current.hasInitialEase()
                             ? current.initialEase
@@ -7103,7 +7118,7 @@ GROUP BY did
                             ? current.lapseMultiplier
                             : defaults.lapseMultiplier) !=
                         storedLapseMultiplier))) ||
-        (!fsrsEnabled &&
+        (!fsrsEnabledForOptions &&
             ((graduatingIntervalGood != null &&
                     (current.hasGraduatingIntervalGood()
                             ? current.graduatingIntervalGood
@@ -7209,6 +7224,7 @@ GROUP BY did
     final beforeApplyAllParentLimits = readCollectionConfig(
       'applyAllParentLimits',
     );
+    final beforeFsrsEnabled = readCollectionConfig('fsrs');
     final cardStateCustomizerChanged =
         cardStateCustomizer != null &&
         cardStateCustomizer != (beforeCardStateCustomizer ?? '');
@@ -7220,12 +7236,15 @@ GROUP BY did
         applyAllParentLimits != null &&
         applyAllParentLimits !=
             (readCollectionConfig('applyAllParentLimits') == true);
+    final fsrsEnabledChanged =
+        fsrsEnabled != null && fsrsEnabled != (beforeFsrsEnabled == true);
     if (!configChanged &&
         !deckDesiredRetentionChanged &&
         !deckDailyLimitsChanged &&
         !cardStateCustomizerChanged &&
         !newCardsIgnoreReviewLimitChanged &&
-        !applyAllParentLimitsChanged) {
+        !applyAllParentLimitsChanged &&
+        !fsrsEnabledChanged) {
       // Retry a prior flush failure without adding another undo step.
       if (_database.autocommit) await _flush();
       return;
@@ -7278,23 +7297,23 @@ GROUP BY did
       updatedInner.unknownFields.clearField(33);
       updatedInner.reviewOrder = storedReviewOrder;
     }
-    if (!fsrsEnabled && graduatingIntervalGood != null) {
+    if (!fsrsEnabledForOptions && graduatingIntervalGood != null) {
       updatedInner.graduatingIntervalGood = graduatingIntervalGood;
     }
-    if (!fsrsEnabled && graduatingIntervalEasy != null) {
+    if (!fsrsEnabledForOptions && graduatingIntervalEasy != null) {
       updatedInner.graduatingIntervalEasy = graduatingIntervalEasy;
     }
     if (storedMaximum != null)
       updatedInner.maximumReviewInterval = storedMaximum;
-    if (!fsrsEnabled && storedInitialEase != null)
+    if (!fsrsEnabledForOptions && storedInitialEase != null)
       updatedInner.initialEase = storedInitialEase;
-    if (!fsrsEnabled && storedEasyMultiplier != null)
+    if (!fsrsEnabledForOptions && storedEasyMultiplier != null)
       updatedInner.easyMultiplier = storedEasyMultiplier;
-    if (!fsrsEnabled && storedIntervalMultiplier != null)
+    if (!fsrsEnabledForOptions && storedIntervalMultiplier != null)
       updatedInner.intervalMultiplier = storedIntervalMultiplier;
-    if (!fsrsEnabled && storedHardMultiplier != null)
+    if (!fsrsEnabledForOptions && storedHardMultiplier != null)
       updatedInner.hardMultiplier = storedHardMultiplier;
-    if (!fsrsEnabled && storedLapseMultiplier != null)
+    if (!fsrsEnabledForOptions && storedLapseMultiplier != null)
       updatedInner.lapseMultiplier = storedLapseMultiplier;
     if (buryNew != null) updatedInner.buryNew = buryNew;
     if (buryReviews != null) updatedInner.buryReviews = buryReviews;
@@ -7416,7 +7435,7 @@ GROUP BY did
     }
     final memoryDeckIds = <DeckId>{};
     if (fsrsConfigChanged ||
-        (easyDaysChanged && fsrsReschedule && fsrsEnabled)) {
+        (easyDaysChanged && fsrsReschedule && fsrsEnabledForOptions)) {
       memoryDeckIds.addAll(
         _deckStorage
             .getAllDecks()
@@ -7436,7 +7455,7 @@ GROUP BY did
           if (afterDeck != null) _deckStorage.updateDeck(afterDeck);
           memoryUpdate = await _prepareFsrsMemoryStateForDecks(
             memoryDeckIds,
-            reschedule: fsrsReschedule && fsrsEnabled,
+            reschedule: fsrsReschedule && fsrsEnabledForOptions,
           );
           return true;
         },
@@ -7456,6 +7475,9 @@ GROUP BY did
               'applyAllParentLimits',
               jsonEncode(applyAllParentLimits),
             );
+          }
+          if (fsrsEnabledChanged) {
+            _writeConfigValueSync('fsrs', jsonEncode(fsrsEnabled));
           }
         },
       );
@@ -7482,6 +7504,9 @@ GROUP BY did
             jsonEncode(applyAllParentLimits),
           );
         }
+        if (fsrsEnabledChanged) {
+          _writeConfigValueSync('fsrs', jsonEncode(fsrsEnabled));
+        }
       },
       undo: () async {
         if (configChanged) _deckConfigStorage.updateDeckConfig(before);
@@ -7501,6 +7526,9 @@ GROUP BY did
             beforeApplyAllParentLimits,
           );
         }
+        if (fsrsEnabledChanged) {
+          _restoreCollectionConfigSync('fsrs', beforeFsrsEnabled);
+        }
       },
       redo: () async {
         if (configChanged) _deckConfigStorage.updateDeckConfig(after);
@@ -7519,6 +7547,9 @@ GROUP BY did
             'applyAllParentLimits',
             jsonEncode(applyAllParentLimits),
           );
+        }
+        if (fsrsEnabledChanged) {
+          _writeConfigValueSync('fsrs', jsonEncode(fsrsEnabled));
         }
       },
     );

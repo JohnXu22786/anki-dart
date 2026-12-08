@@ -2626,3 +2626,24 @@ attribution are recorded in `apps/anki/ANKI_CORE_SOURCE.sha256`,
 `packages/anki_collection_sqlite/NOTICE.md`. The Unit269 custom scheduling gap
 is closed; remaining scheduler gaps are tracked by their individual entries
 above and below.
+
+### Unit 270 — global FSRS activation in shared Deck Options
+
+The shared Deck Options editor now exposes Core's collection-wide FSRS switch
+as a draft. Turning it on updates the visible scheduler-specific controls
+without persisting until Save; Discard leaves the stored setting unchanged.
+Save stores the compatible collection config key `fsrs` in the same undoable
+operation as other Deck Options changes, and collection undo/redo restores the
+switch. The switch is also included when Save-and-Optimize runs, so newly
+enabled FSRS is active for the optimizer transaction. FSRS parameter
+computation and optimizer capabilities remain available to a normal deck when
+FSRS is currently disabled, allowing the user to enable the draft and use the
+controls before committing it.
+
+Core behavior is mapped to `FsrsOptionsOuter.svelte`, which binds the global
+`state.fsrs` store and shows the FSRS controls when enabled, plus
+`DeckOptionsState.dataForSaving()` in `lib.ts`, which submits the value with the
+Deck Options save request. These sources are pinned to
+`e64c6b1aee3e8d668fb8bbe084beada8e070d985`; hashes are recorded in
+`apps/anki/ANKI_CORE_SOURCE.sha256`. Flutter does not implement Core's scheduler
+algorithms or generated protocol.

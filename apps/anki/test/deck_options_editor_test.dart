@@ -10,6 +10,11 @@ import 'package:anki_backend_models/anki_backend_models.dart'
         FsrsTrainingInterrupted,
         FsrsTrainingProgress,
         FsrsTrainingSplitProgress;
+import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
+    show
+        SimulateFsrsReviewRequest,
+        SimulateFsrsReviewResponse,
+        SimulateFsrsWorkloadResponse;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
     show FsrsCurrentPresetParametersResult;
 import 'package:flutter/material.dart';
@@ -52,6 +57,7 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: DeckOptionsEditor(
+            key: ValueKey(fsrsEnabled),
             deckName: 'Advanced',
             initialNewPerDay: 20,
             initialReviewsPerDay: 200,
@@ -251,6 +257,99 @@ void main() {
       find.byKey(const ValueKey('deck-options-lapse-multiplier')),
       findsNothing,
     );
+  });
+
+  testWidgets('FSRS scheduler toggle is a saveable Deck Options draft', (
+    tester,
+  ) async {
+    bool? savedFsrs;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DeckOptionsEditor(
+            deckName: 'FSRS',
+            initialNewPerDay: 20,
+            initialReviewsPerDay: 200,
+            initialAutoAdvance: _autoAdvance,
+            initialFsrsEnabled: false,
+            fsrsSimulatorRequest: SimulateFsrsReviewRequest(),
+            onSimulateFsrsReview: (_) async => SimulateFsrsReviewResponse(),
+            onSimulateFsrsWorkload: (_) async => SimulateFsrsWorkloadResponse(),
+            onSave: (
+              _,
+              _,
+              _, {
+              fsrsParameters,
+              fsrsParamSearch,
+              ignoreRevlogsBeforeDate,
+              desiredRetention,
+              historicalRetention,
+              updateDeckDesiredRetention,
+              deckDesiredRetention,
+              fsrsReschedule,
+              easyDaysPercentages,
+              learnSteps,
+              newCardInsertOrder,
+              newCardGatherPriority,
+              newCardSortOrder,
+              newMix,
+              interdayLearningMix,
+              reviewOrder,
+              graduatingIntervalGood,
+              graduatingIntervalEasy,
+              maximumReviewInterval,
+              initialEase,
+              easyMultiplier,
+              intervalMultiplier,
+              hardMultiplier,
+              lapseMultiplier,
+              buryNew,
+              buryReviews,
+              buryInterdayLearning,
+              disableAutoplay,
+              skipQuestionWhenReplayingAnswer,
+              relearnSteps,
+              minimumLapseInterval,
+              leechThreshold,
+              leechAction,
+            }) async {},
+            onCollectionSettingsChanged: (settings) {
+              savedFsrs = settings.fsrsEnabled;
+            },
+          ),
+        ),
+      ),
+    );
+
+    final toggle = find.byKey(const ValueKey('deck-fsrs-enabled'));
+    expect(find.byIcon(Icons.insights_outlined), findsNothing);
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+    await tester.tap(toggle);
+    await tester.pump();
+    expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+    expect(find.byIcon(Icons.insights_outlined), findsOneWidget);
+    expect(savedFsrs, isNull);
+
+    await Navigator.of(tester.element(toggle)).maybePop();
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+    expect(savedFsrs, isNull);
+
+    final save = find.text('Save');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(savedFsrs, isTrue);
   });
 
   testWidgets('deck and today limit overrides are guarded drafts and save', (
@@ -526,6 +625,7 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: DeckOptionsEditor(
+            key: ValueKey(fsrsEnabled),
             deckName: 'Advanced',
             initialNewPerDay: 20,
             initialReviewsPerDay: 200,
@@ -4250,6 +4350,7 @@ void main() {
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: DeckOptionsEditor(
+          key: ValueKey(fsrsEnabled),
           deckName: 'Warnings',
           initialNewPerDay: 20,
           initialReviewsPerDay: 200,

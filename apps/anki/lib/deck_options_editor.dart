@@ -225,10 +225,12 @@ final class DeckOptionsCollectionSettings {
   const DeckOptionsCollectionSettings({
     required this.newCardsIgnoreReviewLimit,
     required this.applyAllParentLimits,
+    required this.fsrsEnabled,
   });
 
   final bool newCardsIgnoreReviewLimit;
   final bool applyAllParentLimits;
+  final bool fsrsEnabled;
 }
 
 final class DeckAutoAdvanceOptions {
@@ -733,6 +735,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                 ),
         );
   bool _showDeckDesiredRetention = false;
+  late bool _fsrsEnabled = widget.initialFsrsEnabled;
+  late bool _savedFsrsEnabled = _fsrsEnabled;
   bool _fsrsReschedule = false;
   late final List<double> _easyDays = List<double>.of(
     widget.initialEasyDaysPercentages.length == 7
@@ -839,7 +843,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   }
 
   bool get _historicalRetentionChanged {
-    if (!widget.initialFsrsEnabled) return false;
+    if (!_fsrsEnabled) return false;
     final value = _historicalRetentionToSave;
     return value == null
         ? _historicalRetention.text !=
@@ -961,6 +965,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       _deckDailyLimitOverridesChanged ||
       _newCardsIgnoreReviewLimit != _savedNewCardsIgnoreReviewLimit ||
       _applyAllParentLimits != _savedApplyAllParentLimits ||
+      _fsrsEnabled != _savedFsrsEnabled ||
       !_sameEasyDays(_easyDays, _savedEasyDays) ||
       _learningSteps.text != _savedLearningSteps ||
       int.tryParse(_graduatingIntervalGood.text) !=
@@ -983,7 +988,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       _showTimer != _savedShowTimer ||
       _stopTimerOnAnswer != _savedStopTimerOnAnswer ||
       _relearningSteps.text != _savedRelearningSteps ||
-      (!widget.initialFsrsEnabled &&
+      (!_fsrsEnabled &&
           int.tryParse(_minimumLapseInterval.text) !=
               _savedMinimumLapseInterval) ||
       int.tryParse(_leechThreshold.text) != _savedLeechThreshold ||
@@ -991,7 +996,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
       int.tryParse(_maximumReviewInterval.text) !=
           _savedMaximumReviewInterval ||
       _cardStateCustomizer.text != _savedCardStateCustomizer ||
-      (!widget.initialFsrsEnabled &&
+      (!_fsrsEnabled &&
           (double.tryParse(_initialEase.text) != _savedInitialEase ||
               double.tryParse(_easyMultiplier.text) != _savedEasyMultiplier ||
               double.tryParse(_intervalMultiplier.text) !=
@@ -1134,7 +1139,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
     _manualFsrsParameters.addListener(_manualFsrsInputChanged);
     _fsrsParamSearch.addListener(_ignoreBeforeSearchChanged);
     _ignoreBeforeDate.addListener(_ignoreBeforeChanged);
-    if (widget.initialFsrsEnabled &&
+    if (_fsrsEnabled &&
         widget.initialIgnoreRevlogsBeforeDate.isNotEmpty &&
         widget.initialIgnoreRevlogsBeforeDate != '1970-01-01') {
       _scheduleIgnoreBeforeCount();
@@ -1586,7 +1591,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         reviewsPerDay < 0 ||
         reviewsPerDay > 9999 ||
         !dailyOverridesValid ||
-        (!widget.initialFsrsEnabled &&
+        (!_fsrsEnabled &&
             ((graduatingIntervalGood != _savedGraduatingIntervalGood &&
                     (graduatingIntervalGood == null ||
                         graduatingIntervalGood < 0 ||
@@ -1603,7 +1608,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
             (maximumReviewInterval == null ||
                 maximumReviewInterval < 1 ||
                 maximumReviewInterval > 36500)) ||
-        (!widget.initialFsrsEnabled &&
+        (!_fsrsEnabled &&
             ((initialEase != _savedInitialEase &&
                     (initialEase == null ||
                         !initialEase.isFinite ||
@@ -1686,6 +1691,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         DeckOptionsCollectionSettings(
           newCardsIgnoreReviewLimit: _newCardsIgnoreReviewLimit,
           applyAllParentLimits: _applyAllParentLimits,
+          fsrsEnabled: _fsrsEnabled,
         ),
       );
       if (optimize) {
@@ -1732,12 +1738,12 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
               : _interdayLearningMix,
           reviewOrder: _reviewOrder == _savedReviewOrder ? null : _reviewOrder,
           graduatingIntervalGood:
-              !widget.initialFsrsEnabled &&
+              !_fsrsEnabled &&
                   graduatingIntervalGood != _savedGraduatingIntervalGood
               ? graduatingIntervalGood
               : null,
           graduatingIntervalEasy:
-              !widget.initialFsrsEnabled &&
+              !_fsrsEnabled &&
                   graduatingIntervalEasy != _savedGraduatingIntervalEasy
               ? graduatingIntervalEasy
               : null,
@@ -1745,28 +1751,23 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
               maximumReviewInterval != _savedMaximumReviewInterval
               ? maximumReviewInterval
               : null,
-          initialEase:
-              !widget.initialFsrsEnabled && initialEase != _savedInitialEase
+          initialEase: !_fsrsEnabled && initialEase != _savedInitialEase
               ? initialEase
               : null,
           easyMultiplier:
-              !widget.initialFsrsEnabled &&
-                  easyMultiplier != _savedEasyMultiplier
+              !_fsrsEnabled && easyMultiplier != _savedEasyMultiplier
               ? easyMultiplier
               : null,
           intervalMultiplier:
-              !widget.initialFsrsEnabled &&
-                  intervalMultiplier != _savedIntervalMultiplier
+              !_fsrsEnabled && intervalMultiplier != _savedIntervalMultiplier
               ? intervalMultiplier
               : null,
           hardMultiplier:
-              !widget.initialFsrsEnabled &&
-                  hardMultiplier != _savedHardMultiplier
+              !_fsrsEnabled && hardMultiplier != _savedHardMultiplier
               ? hardMultiplier
               : null,
           lapseMultiplier:
-              !widget.initialFsrsEnabled &&
-                  lapseMultiplier != _savedLapseMultiplier
+              !_fsrsEnabled && lapseMultiplier != _savedLapseMultiplier
               ? lapseMultiplier
               : null,
           buryNew: _buryNew != _savedBuryNew ? _buryNew : null,
@@ -1787,7 +1788,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
               ? null
               : stringToSteps(_relearningSteps.text),
           minimumLapseInterval:
-              !widget.initialFsrsEnabled &&
+              !_fsrsEnabled &&
                   minimumLapseInterval != _savedMinimumLapseInterval
               ? minimumLapseInterval
               : null,
@@ -1828,6 +1829,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         DeckOptionsCollectionSettings(
           newCardsIgnoreReviewLimit: _newCardsIgnoreReviewLimit,
           applyAllParentLimits: _applyAllParentLimits,
+          fsrsEnabled: _fsrsEnabled,
         ),
       );
       await widget.onSave(
@@ -1870,12 +1872,12 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
             : _interdayLearningMix,
         reviewOrder: _reviewOrder == _savedReviewOrder ? null : _reviewOrder,
         graduatingIntervalGood:
-            !widget.initialFsrsEnabled &&
+            !_fsrsEnabled &&
                 graduatingIntervalGood != _savedGraduatingIntervalGood
             ? graduatingIntervalGood
             : null,
         graduatingIntervalEasy:
-            !widget.initialFsrsEnabled &&
+            !_fsrsEnabled &&
                 graduatingIntervalEasy != _savedGraduatingIntervalEasy
             ? graduatingIntervalEasy
             : null,
@@ -1883,26 +1885,21 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
             maximumReviewInterval != _savedMaximumReviewInterval
             ? maximumReviewInterval
             : null,
-        initialEase:
-            !widget.initialFsrsEnabled && initialEase != _savedInitialEase
+        initialEase: !_fsrsEnabled && initialEase != _savedInitialEase
             ? initialEase
             : null,
-        easyMultiplier:
-            !widget.initialFsrsEnabled && easyMultiplier != _savedEasyMultiplier
+        easyMultiplier: !_fsrsEnabled && easyMultiplier != _savedEasyMultiplier
             ? easyMultiplier
             : null,
         intervalMultiplier:
-            !widget.initialFsrsEnabled &&
-                intervalMultiplier != _savedIntervalMultiplier
+            !_fsrsEnabled && intervalMultiplier != _savedIntervalMultiplier
             ? intervalMultiplier
             : null,
-        hardMultiplier:
-            !widget.initialFsrsEnabled && hardMultiplier != _savedHardMultiplier
+        hardMultiplier: !_fsrsEnabled && hardMultiplier != _savedHardMultiplier
             ? hardMultiplier
             : null,
         lapseMultiplier:
-            !widget.initialFsrsEnabled &&
-                lapseMultiplier != _savedLapseMultiplier
+            !_fsrsEnabled && lapseMultiplier != _savedLapseMultiplier
             ? lapseMultiplier
             : null,
         buryNew: _buryNew != _savedBuryNew ? _buryNew : null,
@@ -1923,8 +1920,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
             ? null
             : stringToSteps(_relearningSteps.text),
         minimumLapseInterval:
-            !widget.initialFsrsEnabled &&
-                minimumLapseInterval != _savedMinimumLapseInterval
+            !_fsrsEnabled && minimumLapseInterval != _savedMinimumLapseInterval
             ? minimumLapseInterval
             : null,
         leechThreshold: leechThreshold != _savedLeechThreshold
@@ -1967,6 +1963,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         setState(() {
           _savedNewPerDay = newPerDay;
           _savedReviewsPerDay = reviewsPerDay;
+          _savedFsrsEnabled = _fsrsEnabled;
           _savedNewCardsIgnoreReviewLimit = _newCardsIgnoreReviewLimit;
           _savedApplyAllParentLimits = _applyAllParentLimits;
           if (_deckDailyLimitOverridesChanged) {
@@ -1987,7 +1984,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
             stringToSteps(_learningSteps.text),
           );
           _learningSteps.text = _savedLearningSteps;
-          if (!widget.initialFsrsEnabled) {
+          if (!_fsrsEnabled) {
             _savedGraduatingIntervalGood = graduatingIntervalGood!;
             _savedGraduatingIntervalEasy = graduatingIntervalEasy!;
           }
@@ -2010,7 +2007,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
             stringToSteps(_relearningSteps.text),
           );
           _relearningSteps.text = _savedRelearningSteps;
-          if (!widget.initialFsrsEnabled) {
+          if (!_fsrsEnabled) {
             _savedMinimumLapseInterval = minimumLapseInterval!;
           }
           _savedLeechThreshold = leechThreshold!;
@@ -2030,7 +2027,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           if (savingCardStateCustomizer) {
             _savedCardStateCustomizer = _cardStateCustomizer.text;
           }
-          if (!widget.initialFsrsEnabled) {
+          if (!_fsrsEnabled) {
             _savedInitialEase = initialEase!;
             _savedEasyMultiplier = easyMultiplier!;
             _savedIntervalMultiplier = intervalMultiplier!;
@@ -2272,11 +2269,11 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           .REVIEW_CARD_ORDER_INTERVALS_DESCENDING =>
         strings.deckOptionsReviewIntervalsDescending,
       DeckConfig_Config_ReviewCardOrder.REVIEW_CARD_ORDER_EASE_ASCENDING =>
-        widget.initialFsrsEnabled
+        _fsrsEnabled
             ? strings.deckOptionsReviewDifficultyDifficultFirst
             : strings.deckOptionsReviewEaseAscending,
       DeckConfig_Config_ReviewCardOrder.REVIEW_CARD_ORDER_EASE_DESCENDING =>
-        widget.initialFsrsEnabled
+        _fsrsEnabled
             ? strings.deckOptionsReviewDifficultyEasyFirst
             : strings.deckOptionsReviewEaseDescending,
       DeckConfig_Config_ReviewCardOrder
@@ -2463,7 +2460,20 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (widget.fsrsSimulatorRequest != null &&
+                SwitchListTile(
+                  key: const ValueKey('deck-fsrs-enabled'),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('FSRS'),
+                  value: _fsrsEnabled,
+                  onChanged: _saving || _optimizing || _computingParameters
+                      ? null
+                      : (value) => setState(() {
+                          _fsrsEnabled = value;
+                          _error = null;
+                        }),
+                ),
+                if (_fsrsEnabled &&
+                    widget.fsrsSimulatorRequest != null &&
                     widget.onSimulateFsrsReview != null &&
                     widget.onSimulateFsrsWorkload != null) ...[
                   Wrap(
@@ -3101,7 +3111,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                     ),
                   ],
                 ),
-                if (!widget.initialFsrsEnabled &&
+                if (!_fsrsEnabled &&
                     _lastLearningStepDays >
                         (int.tryParse(_graduatingIntervalGood.text) ??
                             widget.initialGraduatingIntervalGood))
@@ -3111,7 +3121,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                       strings.deckOptionsLearningStepsAboveGraduating,
                     ),
                   ),
-                if (widget.initialFsrsEnabled && _lastLearningStepDays >= 1)
+                if (_fsrsEnabled && _lastLearningStepDays >= 1)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
@@ -3154,7 +3164,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                           }
                         },
                 ),
-                if (!widget.initialFsrsEnabled) ...[
+                if (!_fsrsEnabled) ...[
                   const SizedBox(height: 8),
                   _graduatingIntervalRow(
                     controller: _graduatingIntervalGood,
@@ -3389,7 +3399,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                           .value,
                       strings.deckOptionsReviewIntervalsDescending,
                     ),
-                    if (widget.initialFsrsEnabled) ...[
+                    if (_fsrsEnabled) ...[
                       (
                         DeckConfig_Config_ReviewCardOrder
                             .REVIEW_CARD_ORDER_EASE_DESCENDING
@@ -3719,7 +3729,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                     ),
                   ],
                 ),
-                if (widget.initialFsrsEnabled) ...[
+                if (_fsrsEnabled) ...[
                   Padding(
                     padding: const EdgeInsets.only(top: 14),
                     child: TextField(
@@ -3775,7 +3785,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                       ),
                     ),
                 ],
-                if (!widget.initialFsrsEnabled) ...[
+                if (!_fsrsEnabled) ...[
                   _advancedNumberRow(
                     controller: _initialEase,
                     keyName: 'deck-options-initial-ease',
@@ -3826,7 +3836,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                     enabled: !_saving && !_optimizing,
                   ),
                 ],
-                if (widget.initialFsrsEnabled)
+                if (_fsrsEnabled)
                   _advancedNumberRow(
                     controller: _historicalRetention,
                     keyName: 'deck-options-historical-retention',
@@ -3870,14 +3880,14 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                     ),
                   ],
                 ),
-                if (widget.initialFsrsEnabled && _lastRelearningStepDays >= 1)
+                if (_fsrsEnabled && _lastRelearningStepDays >= 1)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
                       strings.deckOptionsRelearningStepsTooLargeForFsrs,
                     ),
                   ),
-                if (!widget.initialFsrsEnabled) ...[
+                if (!_fsrsEnabled) ...[
                   _lapseIntegerRow(
                     controller: _minimumLapseInterval,
                     keyName: 'deck-minimum-lapse-interval',
@@ -3886,7 +3896,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                     defaultValue: widget.initialDefaultMinimumLapseInterval,
                   ),
                 ],
-                if (!widget.initialFsrsEnabled &&
+                if (!_fsrsEnabled &&
                     _lastRelearningStepDays >
                         (int.tryParse(_minimumLapseInterval.text) ??
                             widget.initialMinimumLapseInterval))
@@ -4001,7 +4011,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                     child: Text(strings.deckOptionsEasyDaysNoNormalWarning),
                   ),
                 if (!_sameEasyDays(_easyDays, _savedEasyDays) &&
-                    !(widget.initialFsrsEnabled && _fsrsReschedule))
+                    !(_fsrsEnabled && _fsrsReschedule))
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(strings.deckOptionsEasyDaysRescheduleWarning),

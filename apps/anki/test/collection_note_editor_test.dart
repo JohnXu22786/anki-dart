@@ -338,7 +338,7 @@ void main() {
       );
 
       await storage.writeCollectionConfig('fsrs', false);
-      expect(repository.canOptimizeFsrsParameters(deck), isFalse);
+      expect(repository.canOptimizeFsrsParameters(deck), isTrue);
     },
   );
 
@@ -441,7 +441,7 @@ void main() {
           reason: 'Invalid Easy Days value $invalidPercentage should fall back',
         );
       }
-      expect(repository.canComputeCurrentPresetFsrsParameters(deck), isFalse);
+      expect(repository.canComputeCurrentPresetFsrsParameters(deck), isTrue);
       await storage.writeCollectionConfig('fsrs', true);
       expect(repository.canComputeCurrentPresetFsrsParameters(deck), isTrue);
       expect(
@@ -510,7 +510,7 @@ void main() {
         beforeOther.inner.writeToBuffer(),
       );
       await storage.writeCollectionConfig('fsrs', false);
-      expect(repository.canComputeCurrentPresetFsrsParameters(deck), isFalse);
+      expect(repository.canComputeCurrentPresetFsrsParameters(deck), isTrue);
     },
   );
 
@@ -557,6 +557,58 @@ void main() {
       expect(loaded.applyAllParentLimits, isTrue);
     },
   );
+
+  test('Deck Options saves global FSRS setting with undo history', () async {
+    final storage = runtime.storage!;
+    final repository = CollectionDeckPickerRepository(runtime);
+    final deck = DeckPickerDeck(id: 1, exactId: Int64.ONE, name: 'Default');
+    final initial = await repository.loadDeckOptions(deck);
+    expect(initial.fsrsEnabled, isFalse);
+    expect(initial.fsrsSimulatorRequest, isNotNull);
+
+    await repository.saveDeckOptions(
+      deck,
+      newPerDay: 20,
+      reviewsPerDay: 200,
+      autoAdvance: const DeckAutoAdvanceOptions(
+        questionAction: QuestionAction.showAnswer,
+        answerAction: AnswerAction.buryCard,
+        secondsToShowQuestion: 0,
+        secondsToShowAnswer: 0,
+        waitForAudio: true,
+      ),
+      fsrsEnabled: true,
+    );
+
+    expect((await repository.loadDeckOptions(deck)).fsrsEnabled, isTrue);
+    await storage.undoLastCollectionOperation();
+    expect((await repository.loadDeckOptions(deck)).fsrsEnabled, isFalse);
+    await storage.redoLastCollectionOperation();
+    expect((await repository.loadDeckOptions(deck)).fsrsEnabled, isTrue);
+    await storage.undoLastCollectionOperation();
+    expect((await repository.loadDeckOptions(deck)).fsrsEnabled, isFalse);
+
+    await repository.saveDeckOptionsAndOptimizeFsrsParametersForDeck(
+      deck,
+      newPerDay: 20,
+      reviewsPerDay: 200,
+      autoAdvance: const DeckAutoAdvanceOptions(
+        questionAction: QuestionAction.showAnswer,
+        answerAction: AnswerAction.buryCard,
+        secondsToShowQuestion: 0,
+        secondsToShowAnswer: 0,
+        waitForAudio: true,
+      ),
+      fsrsEnabled: true,
+      onProgress: (_) {},
+      shouldAbort: () => false,
+    );
+    expect((await repository.loadDeckOptions(deck)).fsrsEnabled, isTrue);
+    await storage.undoLastCollectionOperation();
+    expect((await repository.loadDeckOptions(deck)).fsrsEnabled, isFalse);
+    await storage.redoLastCollectionOperation();
+    expect((await repository.loadDeckOptions(deck)).fsrsEnabled, isTrue);
+  });
 
   test(
     'Deck Picker subdeck creation selects the child of the exact parent',

@@ -14,6 +14,8 @@ import 'package:anki_backend_protocol/anki/stats.pb.dart'
         GraphsResponse_CardCounts,
         GraphsResponse_CardCounts_Counts,
         GraphsResponse_FutureDue,
+        GraphsResponse_Hours,
+        GraphsResponse_Hours_Hour,
         GraphsResponse_ReviewCountsAndTimes,
         GraphsResponse_ReviewCountsAndTimes_Reviews;
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +41,12 @@ void main() {
         reviews: GraphsResponse_ReviewCountsAndTimes(
           count: {0: GraphsResponse_ReviewCountsAndTimes_Reviews(young: 3)},
         ),
+        hours: GraphsResponse_Hours(
+          oneMonth: [
+            GraphsResponse_Hours_Hour(total: 1, correct: 1),
+            GraphsResponse_Hours_Hour(total: 2, correct: 1),
+          ],
+        ),
       ),
       preferences: GraphPreferences(
         calendarFirstDayOfWeek: GraphPreferences_Weekday.MONDAY,
@@ -56,6 +64,9 @@ void main() {
     expect(html, contains('width:100%'));
     expect(html, contains('Today</td>'));
     expect(html, contains('Separate inactive cards'));
+    expect(html, contains('Hour 0</td>'));
+    expect(html, contains('Hour 1</td>'));
+    expect(html, isNot(contains('Hour 2</td>')));
     expect(html, contains('Range'));
     expect(html, contains('91'));
     expect(html, contains('deck:&quot;A &lt;b&gt;&quot;'));

@@ -325,7 +325,7 @@ String statisticsPrintReportHtml({
         'Study time · ${period.$1}',
         period.$2.indexed.map(
           (entry) => (
-            'Hour ${entry.$1 + 1}',
+            strings.statisticsPrintHour(entry.$1),
             'Total ${entry.$2.total}; correct ${entry.$2.correct}',
           ),
         ),

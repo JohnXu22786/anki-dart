@@ -4,6 +4,7 @@
  */
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -11,6 +12,9 @@ import 'package:anki_app/app.dart';
 import 'package:anki_app/collection_runtime_platform_native.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite_native.dart';
+import 'package:anki_backend_protocol/anki/card_rendering.pb.dart'
+    show CompareAnswerRequest;
+import 'package:anki_backend_protocol/anki/generic.pb.dart' as generic;
 import 'package:anki_dart/profile_onboarding.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as path;
@@ -157,6 +161,205 @@ void main() {
     expect(backends[second]!.closeCount, 1);
     expect(runtime.coreBackend, isNull);
   });
+
+  test(
+    'typed answer compares the active Core field with the pinned RPC',
+    () async {
+      final backend = _FakeCoreBackend()
+        ..dbResponse = Uint8List.fromList(
+          utf8.encode(
+            jsonEncode([
+              [0, 'front\x1fexpected', 1, 'Back'],
+            ]),
+          ),
+        )
+        ..serviceResponse = generic.String(val: '<span>typed comparison</span>')
+            .writeToBuffer();
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => 'typed-answer.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (_) async => backend,
+        openCoreCollectionForProfile: (_, backend, _) => backend.openCollection(
+          collectionPath: 'unused',
+          mediaFolderPath: 'unused',
+          mediaDbPath: 'unused',
+        ),
+      );
+      await runtime.openCore(ProfileId.defaultId);
+
+      expect(
+        await runtime.compareCoreTypeAnswerField(
+          cardId: 41,
+          fieldName: 'Back',
+          provided: 'typed value',
+          combining: true,
+          cloze: false,
+        ),
+        '<span>typed comparison</span>',
+      );
+      expect(backend.lastServiceId, 27);
+      expect(backend.lastMethodId, 15);
+      final expectedRequest = CompareAnswerRequest(
+        expected: 'expected',
+        provided: 'typed value',
+        combining: true,
+      );
+      expect(
+        backend.lastServiceRequest,
+        orderedEquals(expectedRequest.writeToBuffer()),
+      );
+      await runtime.close();
+    },
+  );
+
+  test('cloze typed answer compares only the selected card ordinal', () async {
+    final backend = _FakeCoreBackend()
+      ..dbResponse = Uint8List.fromList(
+        utf8.encode(
+          jsonEncode([
+            [1, 'front\x1f{{c1::first}} and {{c2::second::hint}}', 1, 'Back'],
+          ]),
+        ),
+      )
+      ..serviceResponse = generic.String(val: 'cloze comparison')
+          .writeToBuffer();
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => 'typed-answer-cloze.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async => backend,
+      openCoreCollectionForProfile: (_, backend, _) => backend.openCollection(
+        collectionPath: 'unused',
+        mediaFolderPath: 'unused',
+        mediaDbPath: 'unused',
+      ),
+    );
+    await runtime.openCore(ProfileId.defaultId);
+
+    expect(
+      await runtime.compareCoreTypeAnswerField(
+        cardId: 41,
+        fieldName: 'Back',
+        provided: 'second',
+        combining: true,
+        cloze: true,
+      ),
+      'cloze comparison',
+    );
+    expect(
+      backend.lastServiceRequest,
+      orderedEquals(
+        CompareAnswerRequest(
+          expected: 'second',
+          provided: 'second',
+          combining: true,
+        ).writeToBuffer(),
+      ),
+    );
+    await runtime.close();
+  });
+
+  test('Core close waits for a typed-answer comparison to finish', () async {
+    final backend = _FakeCoreBackend()
+      ..dbResponse = Uint8List.fromList(
+        utf8.encode(
+          jsonEncode([
+            [0, 'front\x1fexpected', 1, 'Back'],
+          ]),
+        ),
+      )
+      ..serviceStarted = Completer<void>()
+      ..serviceGate = Completer<Uint8List>();
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => 'typed-answer-close.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async => backend,
+      openCoreCollectionForProfile: (_, backend, _) => backend.openCollection(
+        collectionPath: 'unused',
+        mediaFolderPath: 'unused',
+        mediaDbPath: 'unused',
+      ),
+    );
+    await runtime.openCore(ProfileId.defaultId);
+
+    final comparison = runtime.compareCoreTypeAnswerField(
+      cardId: 41,
+      fieldName: 'Back',
+      provided: 'typed',
+      combining: false,
+      cloze: false,
+    );
+    await backend.serviceStarted!.future;
+    var closed = false;
+    final closing = runtime.close().then((_) => closed = true);
+    await Future<void>.delayed(Duration.zero);
+    expect(closed, isFalse);
+    await expectLater(
+      runtime.compareAnswer(expected: 'x', provided: 'x', combining: false),
+      throwsA(isA<StateError>()),
+    );
+    backend.serviceGate!.complete(
+      generic.String(val: 'matched').writeToBuffer(),
+    );
+    expect(await comparison, 'matched');
+    await closing;
+    expect(backend.closeCount, 1);
+  });
+
+  test(
+    'profile switch waits for the full typed-answer lookup and compare',
+    () async {
+      final backends = <ProfileId, _FakeCoreBackend>{};
+      final first = const ProfileId('first');
+      final second = const ProfileId('second');
+      final firstBackend = _FakeCoreBackend()
+        ..dbResponse = Uint8List.fromList(
+          utf8.encode(
+            jsonEncode([
+              [0, 'front\x1fexpected', 1, 'Back'],
+            ]),
+          ),
+        )
+        ..serviceStarted = Completer<void>()
+        ..serviceGate = Completer<Uint8List>();
+      final runtime = CollectionRuntime(
+        locationForProfile: (profile) async => '${profile.value}.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (profile) async => backends[profile] =
+            profile == first ? firstBackend : _FakeCoreBackend(),
+        openCoreCollectionForProfile: (_, backend, _) => backend.openCollection(
+          collectionPath: 'unused',
+          mediaFolderPath: 'unused',
+          mediaDbPath: 'unused',
+        ),
+      );
+      await runtime.openCore(first);
+      final comparison = runtime.compareCoreTypeAnswerField(
+        cardId: 41,
+        fieldName: 'Back',
+        provided: 'typed',
+        combining: false,
+        cloze: false,
+      );
+      await firstBackend.serviceStarted!.future;
+
+      final switching = runtime.switchProfile(second, () async {});
+      await Future<void>.delayed(Duration.zero);
+      expect(firstBackend.closeCount, 0);
+      await expectLater(
+        runtime.compareAnswer(expected: 'x', provided: 'x', combining: false),
+        throwsA(isA<StateError>()),
+      );
+      firstBackend.serviceGate!.complete(
+        generic.String(val: 'matched').writeToBuffer(),
+      );
+      expect(await comparison, 'matched');
+      await switching;
+      expect(firstBackend.closeCount, 1);
+      await runtime.openCore(second);
+      expect(runtime.coreBackend, same(backends[second]));
+      await runtime.close();
+    },
+  );
 
   test('failed Core collection opening closes its backend handle', () async {
     final backend = _FakeCoreBackend();
@@ -633,6 +836,13 @@ final class _FakeCoreBackend implements CoreBackendTransport {
   bool _collectionOpen = false;
   final closeError = StateError('Core collection close failed');
   final dropError = StateError('Core backend drop failed');
+  int? lastServiceId;
+  int? lastMethodId;
+  Uint8List? lastServiceRequest;
+  Uint8List serviceResponse = Uint8List(0);
+  Uint8List dbResponse = Uint8List(0);
+  Completer<void>? serviceStarted;
+  Completer<Uint8List>? serviceGate;
 
   @override
   Future<void> openCollection({
@@ -658,7 +868,7 @@ final class _FakeCoreBackend implements CoreBackendTransport {
   }
 
   @override
-  Future<Uint8List> runDbCommand(Uint8List jsonRequest) async => Uint8List(0);
+  Future<Uint8List> runDbCommand(Uint8List jsonRequest) async => dbResponse;
 
   @override
   Future<Uint8List> runServiceMethod(
@@ -666,7 +876,13 @@ final class _FakeCoreBackend implements CoreBackendTransport {
     int methodId,
     Uint8List protobufRequest, {
     bool allowConcurrent = false,
-  }) async => Uint8List(0);
+  }) async {
+    lastServiceId = serviceId;
+    lastMethodId = methodId;
+    lastServiceRequest = protobufRequest;
+    serviceStarted?.complete();
+    return serviceGate == null ? serviceResponse : serviceGate!.future;
+  }
 
   @override
   Future<void> close() async {

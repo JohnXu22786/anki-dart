@@ -767,7 +767,7 @@ void main() {
           questionHtml: '<p>Type [[type:Back]]</p>',
         ),
       ]);
-      final controller = ReviewSessionControllerAdapter(scheduler);
+      final controller = _TypedAnswerTestController(scheduler);
       await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
       await tester.pumpAndSettle();
 
@@ -815,6 +815,313 @@ void main() {
       expect(tester.widget<EditableText>(nextEditableText).controller.text, '');
     },
   );
+
+  testWidgets('typed answer failure is visible and a retry reveals comparison', (
+    tester,
+  ) async {
+    _setAsyncPreferences({});
+    var attempts = 0;
+    final controller = _TypedAnswerTestController(
+      _FakeReviewScheduler([
+        _state(
+          41,
+          queue: ReviewQueueKind.newCards,
+          questionHtml: '<p>Type [[type:Back]]</p>',
+          answerHtml: '<p>Answer [[type:Back]]</p>',
+        ),
+      ]),
+      compare: (_, provided) async {
+        attempts++;
+        if (attempts == 1) throw StateError('Core comparison failed');
+        return '<span class="typed-comparison">$provided</span>';
+      },
+    );
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'my answer');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(controller.phase, ReviewSessionPhase.question);
+    expect(
+      find.text(
+        'Typed answer checking failed. Please try again or reveal the answer.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byType(TextFormField));
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(attempts, 2);
+    expect(controller.phase, ReviewSessionPhase.answer);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is RichText &&
+            widget.text.toPlainText().contains('my answer'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('edited typed answer discards a pending stale comparison', (
+    tester,
+  ) async {
+    _setAsyncPreferences({});
+    final firstComparison = Completer<String>();
+    var attempts = 0;
+    final controller = _TypedAnswerTestController(
+      _FakeReviewScheduler([
+        _state(
+          41,
+          queue: ReviewQueueKind.newCards,
+          questionHtml: '<p>Type [[type:Back]]</p>',
+          answerHtml: '<p>Answer [[type:Back]]</p>',
+        ),
+      ]),
+      compare: (_, provided) {
+        attempts++;
+        return attempts == 1
+            ? firstComparison.future
+            : Future.value('<span class="typed-comparison">$provided</span>');
+      },
+    );
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField), 'answer A');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.enterText(find.byType(TextFormField), 'answer B');
+    firstComparison.complete('<span class="typed-comparison">answer A</span>');
+    await tester.pumpAndSettle();
+
+    expect(controller.phase, ReviewSessionPhase.question);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is RichText &&
+            widget.text.toPlainText().contains('answer A'),
+      ),
+      findsNothing,
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(attempts, 2);
+    expect(controller.phase, ReviewSessionPhase.answer);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is RichText &&
+            widget.text.toPlainText().contains('answer B'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('malformed type-answer marker does not block ordinary reveal', (
+    tester,
+  ) async {
+    _setAsyncPreferences({});
+    var comparisons = 0;
+    final controller = _TypedAnswerTestController(
+      _FakeReviewScheduler([
+        _state(
+          41,
+          queue: ReviewQueueKind.newCards,
+          questionHtml: '<p>Malformed [[type:]]</p>',
+          answerHtml: '<p>Answer 41</p>',
+        ),
+      ]),
+      compare: (_, _) async {
+        comparisons++;
+        return 'unexpected comparison';
+      },
+    );
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Show answer'));
+    await tester.pumpAndSettle();
+
+    expect(comparisons, 0);
+    expect(controller.phase, ReviewSessionPhase.answer);
+    expect(find.text('Answer 41'), findsOneWidget);
+    expect(
+      find.text('Typed answer checking is unavailable for this collection.'),
+      findsNothing,
+    );
+  });
+
+  testWidgets('restored answer side bypasses typed-answer comparison', (
+    tester,
+  ) async {
+    _setAsyncPreferences({});
+    var comparisons = 0;
+    final controller = _TypedAnswerTestController(
+      _FakeReviewScheduler([
+        _state(
+          41,
+          queue: ReviewQueueKind.newCards,
+          questionHtml: '<p>Type [[type:Back]]</p>',
+          answerHtml: '<p>Answer 41</p>',
+        ),
+      ]),
+      compare: (_, _) async {
+        comparisons++;
+        throw StateError('Restored answer sides do not compare typed input');
+      },
+    );
+    await tester.pumpWidget(
+      _app(ReviewerScreen(controller: controller, restoreAnswerSide: true)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(comparisons, 0);
+    expect(controller.phase, ReviewSessionPhase.answer);
+    expect(find.text('Answer 41'), findsOneWidget);
+  });
+
+  testWidgets('unsupported typed answer collection stays on question side', (
+    tester,
+  ) async {
+    _setAsyncPreferences({});
+    final controller = _TypedAnswerTestController(
+      _FakeReviewScheduler([
+        _state(
+          41,
+          queue: ReviewQueueKind.newCards,
+          questionHtml: '<p>Type [[type:Back]]</p>',
+        ),
+      ]),
+      compare: (_, _) async => throw UnsupportedError('Core unavailable'),
+    );
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'my answer');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(controller.phase, ReviewSessionPhase.question);
+    expect(
+      find.text('Typed answer checking is unavailable for this collection.'),
+      findsOneWidget,
+    );
+    expect(find.text('Answer 41'), findsNothing);
+  });
+
+  testWidgets('auto-advance reveal compares typed answer before showing back', (
+    tester,
+  ) async {
+    _setAsyncPreferences({});
+    var attempts = 0;
+    final scheduler =
+        _FakeReviewScheduler([
+            _state(
+              41,
+              queue: ReviewQueueKind.newCards,
+              questionHtml: '<p>Type [[type:Back]]</p>',
+              answerHtml: '<p>Expected: [[type:Back]]</p>',
+            ),
+          ])
+          ..autoAdvanceSettings = const AutoAdvanceSettings(
+            questionAction: QuestionAction.showAnswer,
+            answerAction: AnswerAction.showReminder,
+            durationToShowQuestionFor: Duration(milliseconds: 10),
+            durationToShowAnswerFor: Duration.zero,
+            waitForAudio: false,
+          );
+    final controller = _TypedAnswerTestController(
+      scheduler,
+      compare: (_, provided) async {
+        attempts++;
+        return '<span class="typed-comparison">$provided</span>';
+      },
+    );
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'typed value');
+    await controller.toggleAutoAdvance(
+      activatedMessage: 'enabled',
+      deactivatedMessage: 'disabled',
+    );
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pumpAndSettle();
+
+    expect(attempts, 1);
+    expect(controller.phase, ReviewSessionPhase.answer);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is RichText &&
+            widget.text.toPlainText().contains('typed value'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('controller without Core comparison can reveal after warning', (
+    tester,
+  ) async {
+    _setAsyncPreferences({});
+    final controller = ReviewSessionControllerAdapter(
+      _FakeReviewScheduler([
+        _state(
+          41,
+          queue: ReviewQueueKind.newCards,
+          questionHtml: '<p>Type [[type:Back]]</p>',
+        ),
+      ]),
+    );
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show answer'));
+    await tester.pumpAndSettle();
+    expect(controller.phase, ReviewSessionPhase.answer);
+    expect(find.text('Answer 41'), findsOneWidget);
+    expect(
+      find.text('Typed answer checking is unavailable for this collection.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('failed typed comparison still allows revealing the answer', (
+    tester,
+  ) async {
+    _setAsyncPreferences({});
+    var attempts = 0;
+    final controller = _TypedAnswerTestController(
+      _FakeReviewScheduler([
+        _state(
+          41,
+          queue: ReviewQueueKind.newCards,
+          questionHtml: '<p>Type [[type:Back]]</p>',
+          answerHtml: '<p>Answer [[type:Back]]</p>',
+        ),
+      ]),
+      compare: (_, _) async {
+        attempts++;
+        throw StateError('Core comparison failed');
+      },
+    );
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'my answer');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(controller.phase, ReviewSessionPhase.question);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show answer'));
+    await tester.pumpAndSettle();
+    expect(attempts, 1);
+    expect(controller.phase, ReviewSessionPhase.answer);
+    expect(find.text('Answer'), findsOneWidget);
+  });
 
   testWidgets('default reviewer keyboard binding answers on the answer side', (
     tester,
@@ -1598,6 +1905,21 @@ void main() {
     await tester.tap(find.text('Back to decks'));
     expect(closed, isTrue);
   });
+}
+
+final class _TypedAnswerTestController extends ReviewSessionControllerAdapter
+    implements ReviewerTypeAnswerSource {
+  _TypedAnswerTestController(super.scheduler, {this.compare});
+
+  final Future<String> Function(String question, String provided)? compare;
+
+  @override
+  Future<String> compareTypedAnswer({
+    required String question,
+    required String provided,
+  }) async =>
+      compare?.call(question, provided) ??
+      '<span class="typed-comparison">$provided</span>';
 }
 
 void _setAsyncPreferences(Map<String, Object> values) {

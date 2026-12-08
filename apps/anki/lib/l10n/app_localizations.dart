@@ -3420,6 +3420,18 @@ abstract class AppLocalizations {
   /// **'Voice recording is unavailable on this device.'**
   String get reviewerVoiceUnavailable;
 
+  /// No description provided for @reviewerTypeAnswerUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Typed answer checking is unavailable for this collection.'**
+  String get reviewerTypeAnswerUnavailable;
+
+  /// No description provided for @reviewerTypeAnswerFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Typed answer checking failed. Please try again or reveal the answer.'**
+  String get reviewerTypeAnswerFailed;
+
   /// No description provided for @reviewerAudioPlay.
   ///
   /// In en, this message translates to:

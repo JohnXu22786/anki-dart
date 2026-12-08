@@ -48,6 +48,7 @@ import 'package:anki_dart/anki_dart.dart'
         ReviewerAutoAdvanceFeedback,
         ReviewerAutoAdvanceSide,
         reviewerFlagToggleTarget,
+        typeAnswerDeclarationForQuestion,
         RequestAutoAdvanceScheduleEffect,
         SetAutoAdvanceEnabledEffect,
         PublishAutoAdvanceEnabledEffect,
@@ -398,9 +399,21 @@ abstract interface class ReviewerSessionController implements Listenable {
   void dispose();
 }
 
+abstract interface class ReviewerTypeAnswerSource {
+  Future<String> compareTypedAnswer({
+    required String question,
+    required String provided,
+  });
+}
+
+abstract interface class ReviewerAnswerRevealOverride {
+  void setAnswerRevealOverride(Future<void> Function()? override);
+  Future<void> revealAnswerWithoutOverride();
+}
+
 /// Collection-backed implementation shared by every Flutter target.
 class ReviewSessionControllerAdapter extends ChangeNotifier
-    implements ReviewerSessionController {
+    implements ReviewerSessionController, ReviewerAnswerRevealOverride {
   ReviewSessionControllerAdapter(ReviewScheduler<Int64> scheduler)
     : _session = ReviewSession<Int64>(scheduler),
       _timerSource = scheduler is ReviewerAnswerTimerSource
@@ -549,12 +562,27 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   }
 
   @override
-  Future<void> showAnswer() => _perform(() async {
+  Future<void> showAnswer() {
+    final override = _answerRevealOverride;
+    return override == null ? _showAnswerWithoutOverride() : override();
+  }
+
+  Future<void> _showAnswerWithoutOverride() => _perform(() async {
     await _session.showAnswer();
     _timerSource?.onReviewerAnswerShown();
     _audioSource?.onAnswerDisplayed();
     await _scheduleAutoAdvanceForVisibleSide();
   });
+
+  Future<void> Function()? _answerRevealOverride;
+
+  @override
+  void setAnswerRevealOverride(Future<void> Function()? override) {
+    _answerRevealOverride = override;
+  }
+
+  @override
+  Future<void> revealAnswerWithoutOverride() => _showAnswerWithoutOverride();
 
   @override
   Future<void> answerCard(ReviewRating rating) => _perform(() async {
@@ -983,7 +1011,8 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
 
 /// Collection-backed implementation shared by every Flutter target.
 final class CollectionReviewerSessionController
-    extends ReviewSessionControllerAdapter {
+    extends ReviewSessionControllerAdapter
+    implements ReviewerTypeAnswerSource {
   CollectionReviewerSessionController(
     this.collections,
     this.deckId, {
@@ -1000,6 +1029,33 @@ final class CollectionReviewerSessionController
 
   final CollectionRuntime collections;
   final Int64 deckId;
+
+  @override
+  Future<String> compareTypedAnswer({
+    required String question,
+    required String provided,
+  }) async {
+    final state = current;
+    if (state == null) {
+      throw StateError('The active review collection is unavailable.');
+    }
+    if (!collections.coreOwnsCollection) {
+      throw UnsupportedError(
+        'Typed answer comparison is unavailable until this target uses Anki Core.',
+      );
+    }
+    final declaration = typeAnswerDeclarationForQuestion(question, 0);
+    if (declaration == null) {
+      throw StateError('The current card has no type-answer field.');
+    }
+    return collections.compareCoreTypeAnswerField(
+      cardId: state.card.id,
+      fieldName: declaration.modifiers.fieldName,
+      provided: provided,
+      combining: declaration.modifiers.combining,
+      cloze: declaration.modifiers.cloze,
+    );
+  }
 }
 
 final class _ReviewerAudioNotifier extends ChangeNotifier {

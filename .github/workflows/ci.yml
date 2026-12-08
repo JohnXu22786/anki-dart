@@ -157,7 +157,7 @@ jobs:
         run: flutter build apk --debug
       - name: Run Android host adapter unit tests
         working-directory: apps/anki/android
-        run: gradle testDebugUnitTest
+        run: gradle :app:testDebugUnitTest
       - name: Verify Core bridge is packaged for each Android ABI
         working-directory: apps/anki
         run: |
@@ -174,7 +174,7 @@ jobs:
           disable-animations: false
           script: |
             timeout 180 sh -c 'until adb shell service check package | grep -Fx "Service package: found"; do sleep 5; done'
-            cd apps/anki/android && gradle connectedDebugAndroidTest
+            cd apps/anki/android && gradle :app:connectedDebugAndroidTest
 
   flutter-linux:
     name: Flutter Linux desktop build

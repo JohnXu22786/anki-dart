@@ -103,6 +103,11 @@ abstract class AnkiHomeWidgetProvider(
         manager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
+        if (appWidgetIds.isNotEmpty() &&
+            homeWidgetSnapshotNeedsRefresh(readSnapshot(), Instant.now())
+        ) {
+            HomeWidgetRefreshReceiver.request(context, "widget-periodic-update")
+        }
         appWidgetIds.forEach { id ->
             val views = RemoteViews(context.packageName, layoutId)
             val rootAction = when (action) {
@@ -462,6 +467,19 @@ internal fun isHomeWidgetSnapshotFresh(
         now.epochSecond >= nextDayAt && capturedAt.epochSecond < nextDayAt
     !dayHasRolledOver && !age.isNegative && age <= Duration.ofMinutes(30)
 }.getOrDefault(false)
+
+internal fun homeWidgetSnapshotNeedsRefresh(snapshot: JSONObject?, now: Instant): Boolean {
+    if (snapshot == null || snapshot.optString("status") != "ready") return false
+    val capturedAt = runCatching { Instant.parse(snapshot.optString("snapshotAt")) }
+        .getOrNull() ?: return true
+    val age = Duration.between(capturedAt, now)
+    val nextDayAt = snapshot.optLong("nextDayAt")
+    val dayHasRolledOver = nextDayAt > 0 &&
+        now.epochSecond >= nextDayAt && capturedAt.epochSecond < nextDayAt
+    // Android may deliver updatePeriodMillis late; start refresh before the
+    // displayed snapshot reaches its 30-minute freshness boundary.
+    return age.isNegative || dayHasRolledOver || age >= Duration.ofMinutes(25)
+}
 
 private fun updateAnkiWidgetProvider(context: Context, provider: AppWidgetProvider) {
     val manager = AppWidgetManager.getInstance(context)

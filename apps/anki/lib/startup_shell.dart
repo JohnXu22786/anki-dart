@@ -501,8 +501,7 @@ final class _StartupShellState extends State<StartupShell>
   void dispose() {
     _lifecycleDisposed = true;
     WidgetsBinding.instance.removeObserver(this);
-    _androidHomeWidgetHost.setOnLaunch(null);
-    _androidHomeWidgetHost.setRefreshHandler(null);
+    _androidHomeWidgetHost.dispose();
     widget.services.reminderTaps.setOnReminderTap(null);
     widget.services.deckShortcuts.setOnReviewDeckLaunch(null);
     super.dispose();
@@ -562,9 +561,9 @@ final class _StartupShellState extends State<StartupShell>
       );
     }
     await _takePendingRouteRequestIfReady();
+    await _takePendingReminderTapIfReady();
     await _takePendingHomeWidgetLaunchIfReady();
     await _refreshAndroidHomeWidgets();
-    await _takePendingReminderTapIfReady();
   }
 
   Future<void> _completeOnboarding() async {
@@ -611,9 +610,9 @@ final class _StartupShellState extends State<StartupShell>
         );
       }
       await _takePendingRouteRequestIfReady();
+      await _takePendingReminderTapIfReady();
       await _takePendingHomeWidgetLaunchIfReady();
       await _refreshAndroidHomeWidgets();
-      await _takePendingReminderTapIfReady();
     } on Object {
       if (!mounted) return;
       setState(() {
@@ -991,7 +990,6 @@ final class _StartupShellState extends State<StartupShell>
       });
       return;
     }
-    await _refreshAndroidHomeWidgets();
     if (mounted) {
       setState(() => _snapshot = snapshot);
       if (reminderFailure != null) {
@@ -1002,6 +1000,7 @@ final class _StartupShellState extends State<StartupShell>
         );
       }
     }
+    await _refreshAndroidHomeWidgets();
   }
 
   Future<void> _editName({ProfileItem? profile}) async {

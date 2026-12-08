@@ -10,6 +10,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.json.JSONObject
 import java.time.Instant
 
 class DeckShortcutBridgeTest {
@@ -148,6 +149,38 @@ class DeckShortcutBridgeTest {
         assertTrue(isHomeWidgetSnapshotFresh("2026-12-08T12:00:00Z", 0L, now))
         assertFalse(isHomeWidgetSnapshotFresh("2026-12-08T11:49:00Z", 0L, now))
         assertFalse(isHomeWidgetSnapshotFresh("2026-12-08T12:00:00", 0L, now))
+    }
+
+    @Test
+    fun expiredWidgetSnapshotRequestsFreshCoreDataOnProviderUpdate() {
+        val fresh = JSONObject()
+            .put("status", "ready")
+            .put("snapshotAt", "2026-12-08T12:00:00Z")
+            .put("nextDayAt", 0L)
+        val failed = JSONObject()
+            .put("status", "refresh-needed")
+            .put("reason", "core-read-failed")
+
+        assertFalse(
+            homeWidgetSnapshotNeedsRefresh(
+                fresh,
+                Instant.parse("2026-12-08T12:20:00Z"),
+            ),
+        )
+        assertFalse(
+            homeWidgetSnapshotNeedsRefresh(
+                fresh,
+                Instant.parse("2026-12-08T12:24:00Z"),
+            ),
+        )
+        assertTrue(
+            homeWidgetSnapshotNeedsRefresh(
+                fresh,
+                Instant.parse("2026-12-08T12:25:00Z"),
+            ),
+        )
+        assertFalse(homeWidgetSnapshotNeedsRefresh(failed, Instant.parse("2026-12-08T12:20:00Z")))
+        assertFalse(homeWidgetSnapshotNeedsRefresh(null, Instant.parse("2026-12-08T12:20:00Z")))
     }
 
     @Test

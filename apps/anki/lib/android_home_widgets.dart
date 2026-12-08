@@ -125,6 +125,12 @@ final class AndroidHomeWidgetHost {
     _refreshHandler = callback;
   }
 
+  void dispose() {
+    _onLaunch = null;
+    _refreshHandler = null;
+    _channel.setMethodCallHandler(null);
+  }
+
   Future<void> refreshFromCore(
     AppServices services, {
     bool collectionAlreadyOpen = false,

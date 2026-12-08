@@ -151,6 +151,12 @@ jobs:
         with:
           flutter-version: 3.47.9
           channel: stable
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: arduino/setup-protoc@v3
+        with:
+          version: 29.3
+      - name: Validate pinned Core bridge source hashes
+        run: sha256sum --check apps/anki/rust/anki_core_bridge/SOURCE.sha256
       - name: Install Linux desktop dependencies
         run: sudo apt-get update && sudo apt-get install --yes clang cmake libepoxy-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libgtk-3-dev liblzma-dev libmpv-dev libwebkit2gtk-4.1-dev mpv ninja-build pkg-config
       - name: Build Linux desktop

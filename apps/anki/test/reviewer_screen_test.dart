@@ -8,6 +8,7 @@ import 'dart:io' as io;
 
 import 'package:anki_app/app_collection_callbacks.dart';
 import 'package:anki_app/collection_runtime.dart';
+import 'package:anki_app/core_backend_transport.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/reviewer_screen.dart';
@@ -30,6 +31,40 @@ import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 void main() {
   setUp(() => _setAsyncPreferences({}));
+
+  test(
+    'Reviewer reports when Core-owned storage lacks a service adapter',
+    () async {
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => 'core-owned.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (_) async => _ReviewerTestCoreBackend(),
+        openCoreCollectionForProfile: (_, _, _) async {},
+      );
+      await runtime.openCore(ProfileId.defaultId);
+      expect(runtime.storage, isNull);
+      expect(runtime.isInitialized, isTrue);
+
+      final controller = CollectionReviewerSessionController(
+        runtime,
+        Int64.ONE,
+      );
+      addTearDown(() async {
+        controller.dispose();
+        await runtime.close();
+      });
+      await controller.start();
+
+      expect(
+        controller.error.toString(),
+        contains(runtime.sqliteStorageUnavailableMessage),
+      );
+      expect(
+        controller.error.toString(),
+        contains('Anki Core owns this collection'),
+      );
+    },
+  );
 
   test('records positive elapsed card time in milliseconds', () async {
     final timer = ReviewerAnswerTimer()
@@ -1949,4 +1984,30 @@ final class _FakeReviewScheduler extends ChangeNotifier
     answers.add((state.schedulingSnapshot, rating));
     await answerGate?.future;
   }
+}
+
+final class _ReviewerTestCoreBackend implements CoreBackendTransport {
+  @override
+  Future<Uint8List> runServiceMethod(
+    int serviceId,
+    int methodId,
+    Uint8List protobufRequest, {
+    bool allowConcurrent = false,
+  }) async => Uint8List(0);
+
+  @override
+  Future<Uint8List> runDbCommand(Uint8List jsonRequest) async => Uint8List(0);
+
+  @override
+  Future<void> openCollection({
+    required String collectionPath,
+    required String mediaFolderPath,
+    required String mediaDbPath,
+  }) async {}
+
+  @override
+  Future<void> closeCollection() async {}
+
+  @override
+  Future<void> close() async {}
 }

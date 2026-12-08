@@ -54,11 +54,45 @@ add_subdirectory(${FLUTTER_MANAGED_DIR})
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GTK REQUIRED IMPORTED_TARGET gtk+-3.0)
 
+# Build and bundle the pinned Core bridge used by the Linux collection runtime.
+find_program(CARGO_EXECUTABLE cargo)
+find_program(PROTOC_EXECUTABLE protoc)
+if(NOT CARGO_EXECUTABLE OR NOT PROTOC_EXECUTABLE)
+  message(FATAL_ERROR "Linux Core builds require Cargo and protoc on PATH.")
+endif()
+set(ANKI_CORE_BRIDGE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../rust/anki_core_bridge")
+if(DEFINED ENV{CARGO_TARGET_DIR})
+  set(ANKI_CORE_BRIDGE_TARGET_DIR "$ENV{CARGO_TARGET_DIR}")
+else()
+  set(ANKI_CORE_BRIDGE_TARGET_DIR "${CMAKE_BINARY_DIR}/anki_core_bridge")
+endif()
+set(ANKI_CORE_BRIDGE_LIBRARY
+  "${ANKI_CORE_BRIDGE_TARGET_DIR}/release/libanki_core_bridge.so")
+file(GLOB ANKI_CORE_BRIDGE_SOURCES CONFIGURE_DEPENDS
+  "${ANKI_CORE_BRIDGE_DIR}/src/*.rs")
+add_custom_command(
+  OUTPUT "${ANKI_CORE_BRIDGE_LIBRARY}"
+  COMMAND ${CMAKE_COMMAND} -E env
+    "CARGO_TARGET_DIR=${ANKI_CORE_BRIDGE_TARGET_DIR}"
+    "PROTOC=${PROTOC_EXECUTABLE}"
+    ${CARGO_EXECUTABLE} build --locked --release
+      --manifest-path "${ANKI_CORE_BRIDGE_DIR}/Cargo.toml"
+  DEPENDS
+    "${ANKI_CORE_BRIDGE_DIR}/Cargo.toml"
+    "${ANKI_CORE_BRIDGE_DIR}/Cargo.lock"
+    "${ANKI_CORE_BRIDGE_DIR}/anki_descriptors.bin"
+    ${ANKI_CORE_BRIDGE_SOURCES}
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.."
+  VERBATIM
+)
+add_custom_target(anki_core_bridge DEPENDS "${ANKI_CORE_BRIDGE_LIBRARY}")
+
 # Application build; see runner/CMakeLists.txt.
 add_subdirectory("runner")
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
+add_dependencies(${BINARY_NAME} anki_core_bridge)
 
 # Only the install-generated bundle's copy of the executable will launch
 # correctly, since the resources must in the right relative locations. To avoid
@@ -105,6 +139,10 @@ foreach(bundled_library ${PLUGIN_BUNDLED_LIBRARIES})
     DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
     COMPONENT Runtime)
 endforeach(bundled_library)
+
+install(FILES "${ANKI_CORE_BRIDGE_LIBRARY}"
+  DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  COMPONENT Runtime)
 
 # Copy the native assets provided by the build.dart from all packages.
 set(NATIVE_ASSETS_DIR "${PROJECT_BUILD_DIR}native_assets/linux/")

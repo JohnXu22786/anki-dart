@@ -13,6 +13,7 @@ import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite_native.dart';
 import 'package:anki_dart/profile_onboarding.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as path;
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -157,6 +158,136 @@ void main() {
     expect(runtime.coreBackend, isNull);
   });
 
+  test('failed Core collection opening closes its backend handle', () async {
+    final backend = _FakeCoreBackend();
+    final openingError = StateError('Core collection open failed');
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => 'failed-core-collection.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async => backend,
+      openCoreCollectionForProfile: (_, _, _) async => throw openingError,
+    );
+
+    await expectLater(
+      runtime.openCore(ProfileId.defaultId),
+      throwsA(same(openingError)),
+    );
+    expect(backend.closeCount, 1);
+    expect(runtime.coreBackend, isNull);
+    expect(runtime.isInitialized, isFalse);
+  });
+
+  test('failed Core open retains a handle when cleanup also fails', () async {
+    final backends = <_FakeCoreBackend>[];
+    final openingError = StateError('Core collection open failed');
+    var openAttempts = 0;
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => 'failed-core-cleanup.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async {
+        final backend = _FakeCoreBackend();
+        if (backends.isEmpty) backend.failNextBackendClose = true;
+        backends.add(backend);
+        return backend;
+      },
+      openCoreCollectionForProfile: (_, backend, _) async {
+        openAttempts++;
+        await backend.openCollection(
+          collectionPath: 'unused',
+          mediaFolderPath: 'unused',
+          mediaDbPath: 'unused',
+        );
+        if (openAttempts == 1) throw openingError;
+      },
+    );
+
+    await expectLater(
+      runtime.openCore(ProfileId.defaultId),
+      throwsA(same(openingError)),
+    );
+    expect(runtime.coreBackend, same(backends.single));
+    expect(runtime.isInitialized, isFalse);
+    expect(backends.single.closeCount, 1);
+
+    await runtime.close();
+    expect(backends.single.collectionCloseCount, 1);
+    expect(backends.single.closeCount, 2);
+    expect(backends.single.isClosed, isTrue);
+    expect(runtime.coreBackend, isNull);
+
+    await runtime.openCore(ProfileId.defaultId);
+    expect(backends, hasLength(2));
+    expect(runtime.coreBackend, same(backends[1]));
+    expect(runtime.isInitialized, isTrue);
+    await runtime.close();
+  });
+
+  test('Core collection close failures retain the handle for retry', () async {
+    final backend = _FakeCoreBackend()..failNextCollectionClose = true;
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => 'retry-core-collection.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async => backend,
+      openCoreCollectionForProfile: (_, _, _) async {},
+    );
+    await runtime.openCore(ProfileId.defaultId);
+
+    await expectLater(runtime.close(), throwsA(same(backend.closeError)));
+    expect(runtime.coreBackend, same(backend));
+    expect(runtime.isInitialized, isTrue);
+    expect(backend.closeCount, 0);
+
+    await runtime.close();
+    expect(runtime.coreBackend, isNull);
+    expect(runtime.isInitialized, isFalse);
+    expect(backend.closeCount, 1);
+  });
+
+  test('Core backend drop failure retries before switching profiles', () async {
+    final backends = <ProfileId, _FakeCoreBackend>{};
+    final runtime = CollectionRuntime(
+      locationForProfile: (profile) async => '${profile.value}.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (profile) async =>
+          backends[profile] = _FakeCoreBackend(),
+      openCoreCollectionForProfile: (_, backend, _) async =>
+          backend.openCollection(
+            collectionPath: 'unused',
+            mediaFolderPath: 'unused',
+            mediaDbPath: 'unused',
+          ),
+    );
+    const first = ProfileId('first');
+    const second = ProfileId('second');
+
+    await runtime.openCore(first);
+    final firstBackend = backends[first]!..failNextBackendClose = true;
+    await expectLater(runtime.close(), throwsA(same(firstBackend.dropError)));
+    expect(runtime.coreBackend, same(firstBackend));
+    expect(runtime.isInitialized, isTrue);
+    expect(firstBackend.collectionCloseCount, 1);
+    expect(firstBackend.closeCount, 1);
+
+    var selectionPersisted = false;
+    await runtime.switchProfile(second, () async {
+      expect(firstBackend.isClosed, isTrue);
+      selectionPersisted = true;
+    });
+    expect(selectionPersisted, isTrue);
+    expect(firstBackend.collectionCloseCount, 2);
+    expect(firstBackend.closeCount, 2);
+    expect(runtime.coreBackend, isNull);
+    expect(runtime.isInitialized, isFalse);
+
+    await runtime.openCore(second);
+    expect(runtime.coreBackend, same(backends[second]));
+    expect(runtime.coreBackend, isNot(same(firstBackend)));
+    expect(runtime.isInitialized, isTrue);
+    await runtime.close();
+    expect(runtime.coreBackend, isNull);
+    expect(runtime.isInitialized, isFalse);
+  });
+
   test(
     'profile media drivers are stable, isolated, and released on switch',
     () async {
@@ -298,6 +429,84 @@ void main() {
     },
   );
 
+  test('Core migration backup repairs an interrupted database-only backup', () async {
+    final root = await Directory.systemTemp.createTemp('anki-core-backup-');
+    try {
+      final collection = File('${root.path}/collection.anki2');
+      final sourceWal = File('${collection.path}-wal');
+      final backup = File('${collection.path}.pre-core-v1');
+      await collection.writeAsBytes([1, 2, 3]);
+      await sourceWal.writeAsBytes([4, 5, 6]);
+      // Model the previous process stopping after the database copy but before
+      // it copied the pending WAL.
+      await backup.writeAsBytes([1, 2, 3]);
+
+      await backupLegacyCollectionBeforeCoreMigration(collection);
+
+      expect(await backup.readAsBytes(), [1, 2, 3]);
+      expect(await File('${backup.path}-wal').readAsBytes(), [4, 5, 6]);
+      expect(await File('${backup.path}.complete').readAsString(), 'wal');
+
+      await collection.writeAsBytes([7, 8, 9, 10]);
+      await backupLegacyCollectionBeforeCoreMigration(collection);
+      expect(await backup.readAsBytes(), [1, 2, 3]);
+      expect(await File('${backup.path}-wal').readAsBytes(), [4, 5, 6]);
+
+      await sourceWal.delete();
+      await File('${backup.path}.pending').writeAsString('pending');
+      await backup.writeAsBytes([7]);
+      await backupLegacyCollectionBeforeCoreMigration(collection);
+      expect(await backup.readAsBytes(), [7, 8, 9, 10]);
+      expect(await File('${backup.path}.complete').readAsString(), 'no-wal');
+      expect(await File('${backup.path}.pending').exists(), isFalse);
+    } finally {
+      await root.delete(recursive: true);
+    }
+  });
+
+  test('Core migration replaces an unverified legacy backup safely', () async {
+    final root = await Directory.systemTemp.createTemp('anki-core-backup-');
+    try {
+      final collection = File('${root.path}/collection.anki2');
+      final sourceWal = File('${collection.path}-wal');
+      final backup = File('${collection.path}.pre-core-v1');
+      final backupWal = File('${backup.path}-wal');
+      await collection.writeAsBytes([4, 5, 6]);
+      await sourceWal.writeAsBytes([7, 8, 9]);
+      await backup.writeAsBytes([1, 2, 3]);
+      await backupWal.writeAsBytes([0, 0]);
+
+      await backupLegacyCollectionBeforeCoreMigration(collection);
+
+      expect(await backup.readAsBytes(), [4, 5, 6]);
+      expect(await backupWal.readAsBytes(), [7, 8, 9]);
+      expect(await File('${backup.path}.complete').readAsString(), 'wal');
+      final unverifiedDirectories = await root
+          .list()
+          .where(
+            (entity) =>
+                entity is Directory &&
+                path
+                    .basename(entity.path)
+                    .startsWith('.pre-core-v1-unverified-'),
+          )
+          .toList();
+      expect(unverifiedDirectories, hasLength(1));
+      final unverified = Directory(unverifiedDirectories.single.path);
+      expect(
+        await File('${unverified.path}/${path.basename(backup.path)}')
+            .readAsBytes(),
+        [1, 2, 3],
+      );
+      expect(
+        await File('${unverified.path}/STATUS').readAsString(),
+        contains('unverified'),
+      );
+    } finally {
+      await root.delete(recursive: true);
+    }
+  });
+
   test(
     'open and flush errors are preserved and leave no active connection',
     () async {
@@ -416,16 +625,37 @@ final class _TrackedMedia implements CollectionMediaStorage {
 
 final class _FakeCoreBackend implements CoreBackendTransport {
   int closeCount = 0;
+  int collectionCloseCount = 0;
+  bool failNextCollectionClose = false;
+  bool failNextBackendClose = false;
+  bool isClosed = false;
+  bool _closing = false;
+  bool _collectionOpen = false;
+  final closeError = StateError('Core collection close failed');
+  final dropError = StateError('Core backend drop failed');
 
   @override
   Future<void> openCollection({
     required String collectionPath,
     required String mediaFolderPath,
     required String mediaDbPath,
-  }) async {}
+  }) async {
+    if (isClosed || _collectionOpen) {
+      throw StateError('Cannot open Core collection.');
+    }
+    _collectionOpen = true;
+  }
 
   @override
-  Future<void> closeCollection() async {}
+  Future<void> closeCollection() async {
+    collectionCloseCount++;
+    if (_closing) throw StateError('Core backend is closed.');
+    if (failNextCollectionClose) {
+      failNextCollectionClose = false;
+      throw closeError;
+    }
+    _collectionOpen = false;
+  }
 
   @override
   Future<Uint8List> runDbCommand(Uint8List jsonRequest) async => Uint8List(0);
@@ -439,5 +669,16 @@ final class _FakeCoreBackend implements CoreBackendTransport {
   }) async => Uint8List(0);
 
   @override
-  Future<void> close() async => closeCount++;
+  Future<void> close() async {
+    closeCount++;
+    if (isClosed) return;
+    _closing = true;
+    if (failNextBackendClose) {
+      failNextBackendClose = false;
+      _closing = false;
+      throw dropError;
+    }
+    isClosed = true;
+    _collectionOpen = false;
+  }
 }

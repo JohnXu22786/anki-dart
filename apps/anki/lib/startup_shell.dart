@@ -528,6 +528,10 @@ final class _StartupShellState extends State<StartupShell>
     if (active == null) {
       throw StateError('Profile load returned no active profile.');
     }
+    if (widget.services.collections.coreOwnsCollection) {
+      await widget.services.collections.openCore(active.id);
+      return;
+    }
     final strings = AppLocalizations.of(context)!;
     await widget.services.collections.openOrCreate(
       active.id,

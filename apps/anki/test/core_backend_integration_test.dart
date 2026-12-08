@@ -9,10 +9,140 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:anki_app/core_backend_transport_native.dart';
+import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_backend_protocol/anki/backend.pb.dart';
+import 'package:anki_backend_protocol/anki/collection.pb.dart'
+    show Progress, Progress_Value;
+import 'package:anki_backend_protocol/anki/generic.pb.dart' show Empty;
+import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'native backend drop failure can be retried by concurrent closers',
+    () async {
+      final root = await Directory.systemTemp.createTemp(
+        'anki-core-close-retry-',
+      );
+      await Directory('${root.path}/media').create();
+      final dropStarted = Completer<void>();
+      final failDrop = Completer<void>();
+      var dropAttempts = 0;
+      final dropError = StateError('injected backend drop failure');
+      final backend = await NativeCoreBackendTransport.openForTesting(
+        initRequest: BackendInit().writeToBuffer(),
+        beforeDrop: () async {
+          dropAttempts++;
+          if (dropAttempts == 1) {
+            dropStarted.complete();
+            await failDrop.future;
+            throw dropError;
+          }
+        },
+      );
+      try {
+        await backend.openCollection(
+          collectionPath: '${root.path}/collection.anki2',
+          mediaFolderPath: '${root.path}/media',
+          mediaDbPath: '${root.path}/media.db',
+        );
+        await backend.closeCollection();
+
+        final firstClose = backend.close();
+        await dropStarted.future;
+        final concurrentClose = backend.close();
+        expect(concurrentClose, same(firstClose));
+        failDrop.complete();
+        await expectLater(firstClose, throwsA(same(dropError)));
+        await expectLater(concurrentClose, throwsA(same(dropError)));
+
+        // Runtime retries collection close before backend drop. That call must
+        // remain safe after Core already closed the collection.
+        await backend.closeCollection();
+        await backend.close();
+        expect(dropAttempts, 2);
+        await expectLater(
+          backend.runDbCommand(Uint8List(0)),
+          throwsA(isA<StateError>()),
+        );
+      } finally {
+        await backend.close();
+        await root.delete(recursive: true);
+      }
+    },
+  );
+
+  test(
+    'production Core collection runtime owns one profile at a time',
+    () async {
+      final root = await Directory.systemTemp.createTemp('anki-core-runtime-');
+      final firstId = const ProfileId('first');
+      final secondId = const ProfileId('second');
+      final runtime = CollectionRuntime(
+        locationForProfile: (profileId) async =>
+            '${root.path}/${profileId.value}/collection.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (_) => NativeCoreBackendTransport.open(
+          initRequest: BackendInit().writeToBuffer(),
+        ),
+        openCoreCollectionForProfile: (_, backend, location) async {
+          final profileDirectory = Directory(File(location).parent.path);
+          final mediaDirectory = Directory('${profileDirectory.path}/media');
+          await mediaDirectory.create(recursive: true);
+          await backend.openCollection(
+            collectionPath: location,
+            mediaFolderPath: mediaDirectory.path,
+            mediaDbPath: '${profileDirectory.path}/media.db',
+          );
+        },
+      );
+      try {
+        await runtime.openCore(firstId);
+        expect(runtime.storage, isNull);
+        expect(runtime.coreBackend, isNotNull);
+        final progress = Progress.fromBuffer(
+          await runtime.runCoreServiceMethod(
+            1,
+            4,
+            Empty().writeToBuffer(),
+            allowConcurrent: true,
+          ),
+        );
+        expect(progress.whichValue(), Progress_Value.notSet);
+        final initialCount = await _countTags(runtime.coreBackend!);
+        await runtime.runCoreDbCommand(
+          Uint8List.fromList(
+            utf8.encode(
+              '{"kind":"executemany","sql":"insert into tags (tag, usn, collapsed) values (?, ?, ?)","args":[["runtime-profile-one",-1,0]]}',
+            ),
+          ),
+        );
+        expect(await _countTags(runtime.coreBackend!), initialCount + 1);
+        await runtime.switchProfile(secondId, () async {});
+        await runtime.openCore(secondId);
+        expect(await _countTags(runtime.coreBackend!), initialCount);
+        final pendingRead = runtime.runCoreDbCommand(
+          Uint8List.fromList(
+            utf8.encode(
+              '{"kind":"query","sql":"with recursive seq(n) as (select 1 union all select n + 1 from seq where n < 1000000) select sum(n) from seq","args":[],"first_row_only":true}',
+            ),
+          ),
+        );
+        final closing = runtime.close();
+        await expectLater(
+          runtime.runCoreDbCommand(Uint8List(0)),
+          throwsA(isA<StateError>()),
+        );
+        await pendingRead;
+        await closing;
+        expect(runtime.coreBackend, isNull);
+      } finally {
+        await runtime.close();
+        await root.delete(recursive: true);
+      }
+    },
+  );
+
   test(
     'Dart FFI executes pinned Core against isolated real collections',
     () async {
@@ -122,7 +252,7 @@ void main() {
   );
 }
 
-Future<int> _countTags(NativeCoreBackendTransport backend) async {
+Future<int> _countTags(CoreBackendTransport backend) async {
   final response = await backend.runDbCommand(
     Uint8List.fromList(
       utf8.encode(
@@ -134,5 +264,5 @@ Future<int> _countTags(NativeCoreBackendTransport backend) async {
   return (rows.single as List<Object?>).single as int;
 }
 
-Future<Uint8List> _db(NativeCoreBackendTransport backend, String request) =>
+Future<Uint8List> _db(CoreBackendTransport backend, String request) =>
     backend.runDbCommand(Uint8List.fromList(utf8.encode(request)));

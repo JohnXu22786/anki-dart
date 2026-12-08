@@ -27,21 +27,30 @@ cargo test --manifest-path rust/anki_core_bridge/Cargo.toml
 cargo build --release --manifest-path rust/anki_core_bridge/Cargo.toml
 ```
 
-The build requires Rust, Cargo, and `protoc` on `PATH`. Android, iOS, macOS,
-Linux, and Windows Flutter packaging must build the corresponding target
-library and bundle it using the platform's native linker/asset mechanism. The
-Dart adapter resolves `libanki_core_bridge.so` on Android/Linux,
-`libanki_core_bridge.dylib` on macOS, `anki_core_bridge.dll` on Windows, and
-process symbols on iOS. The repository CI currently builds and executes the
-Linux host crate; other platform packaging remains a follow-up.
+The build requires Rust, Cargo, and `protoc` on `PATH`. The Linux Flutter build
+builds the host library and installs it in the app bundle's `lib/` directory;
+the Dart adapter loads that bundled library. The Linux CI job builds the app
+bundle, while the separate host-crate test exercises FFI integration. Android,
+iOS, macOS, and Windows still need cross-target builds and platform packaging;
+the adapter's platform library names do not establish support. Android and Linux use
+`libanki_core_bridge.so`, macOS uses `libanki_core_bridge.dylib`, Windows uses
+`anki_core_bridge.dll`, and iOS expects process symbols.
+
+The current bridge exposes only the service methods on Core's `Backend` type;
+`CollectionService` operations such as `Undo` are not exposed by that API. App
+undo flows must remain unavailable until an existing supported Core service
+provides the needed operation.
 
 Web is not supported by this native ABI. The pinned `anki` crate depends on
 filesystem-backed `rusqlite`, `dirs`, multi-threaded Tokio, and network/TLS
-services. Those APIs need a separate browser host design (virtual filesystem,
-web networking, and browser-compatible concurrency) before wasm can preserve
-Core collection ownership. The Web Dart factory returns an explicit
-`UnsupportedError`; it never substitutes a fake backend. A wasm compile check
-is recorded in the task delivery evidence.
+services. `cargo check --locked --manifest-path rust/anki_core_bridge/Cargo.toml
+--target wasm32-unknown-unknown` currently fails in the pinned dependency graph:
+`getrandom 0.3.3` emits a compile error because this target has no configured
+WebAssembly JavaScript backend. Enabling that backend alone is insufficient;
+the filesystem, path discovery, networking, and concurrency APIs also need a
+browser host design before wasm can preserve Core collection ownership. The
+Web Dart factory returns an explicit `UnsupportedError`; it never substitutes
+a fake backend.
 
 The Core crate and its generated protocol sources are distributed under
 AGPL-3.0-or-later; the upstream copyright and license header is retained in

@@ -3047,6 +3047,9 @@ class AppLocalizationsGot extends AppLocalizations {
   String get mediaCheckTagMissing => 'Tag notes with missing media';
 
   @override
+  String get mediaCheckMissingTag => 'missing';
+
+  @override
   String mediaCheckTagged(int count) {
     return 'Tagged $count notes with the missing media tag.';
   }

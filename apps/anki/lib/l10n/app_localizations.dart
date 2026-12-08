@@ -5610,6 +5610,12 @@ abstract class AppLocalizations {
   /// **'Tag notes with missing media'**
   String get mediaCheckTagMissing;
 
+  /// No description provided for @mediaCheckMissingTag.
+  ///
+  /// In en, this message translates to:
+  /// **'missing'**
+  String get mediaCheckMissingTag;
+
   /// No description provided for @mediaCheckTagged.
   ///
   /// In en, this message translates to:

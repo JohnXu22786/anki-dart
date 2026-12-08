@@ -105,6 +105,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(provider.taggedNotes, [11, 12]);
+    expect(provider.taggedTag, 'missing');
     expect(
       find.text('Tagged 2 notes with the missing media tag.'),
       findsOneWidget,
@@ -138,6 +139,7 @@ final class _Provider implements StatisticsMediaProvider {
   final Future<MediaCheckResponse> Function() load;
   final int taggedCount;
   List<int> taggedNotes = [];
+  String? taggedTag;
   @override
   Future<MediaCheckResponse> checkMedia() => load();
   @override
@@ -153,6 +155,7 @@ final class _Provider implements StatisticsMediaProvider {
     required String tag,
   }) async {
     taggedNotes = noteIds;
+    taggedTag = tag;
     return taggedCount;
   }
 

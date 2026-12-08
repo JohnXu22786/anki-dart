@@ -88,7 +88,7 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
     try {
       final count = await widget.provider.tagMissingMediaNotes(
         result.missingMediaNotes,
-        tag: 'missing',
+        tag: AppLocalizations.of(context)!.mediaCheckMissingTag,
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

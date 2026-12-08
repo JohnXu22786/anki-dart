@@ -255,7 +255,16 @@ String _libraryNameForPlatform() {
   final override = Platform.environment['ANKI_CORE_BRIDGE_LIBRARY'];
   if (override != null && override.isNotEmpty) return override;
   if (Platform.isIOS) return '';
-  if (Platform.isAndroid || Platform.isLinux) return 'libanki_core_bridge.so';
+  if (Platform.isLinux) {
+    final executableDirectory = File(Platform.resolvedExecutable).parent.path;
+    final bundledLibrary = File(
+      '$executableDirectory${Platform.pathSeparator}lib'
+      '${Platform.pathSeparator}libanki_core_bridge.so',
+    );
+    if (bundledLibrary.existsSync()) return bundledLibrary.path;
+    return 'libanki_core_bridge.so';
+  }
+  if (Platform.isAndroid) return 'libanki_core_bridge.so';
   if (Platform.isMacOS) return 'libanki_core_bridge.dylib';
   if (Platform.isWindows) return 'anki_core_bridge.dll';
   throw UnsupportedError('Anki Core host is unsupported on this platform.');

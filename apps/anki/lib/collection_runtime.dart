@@ -6,7 +6,9 @@
 // The public callback names intentionally differ from their private fields.
 // ignore_for_file: prefer_initializing_formals
 
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_dart/profile_onboarding.dart';
@@ -30,31 +32,107 @@ final class CollectionRuntime {
     Future<CollectionSqliteDriver> Function()? createDriver,
     Future<CollectionSqliteDriver> Function(ProfileId)? createDriverForProfile,
     Future<CoreBackendTransport> Function(ProfileId)? createCoreBackend,
+    Future<void> Function(ProfileId, CoreBackendTransport, String)?
+    openCoreCollectionForProfile,
+    this.coreOwnsCollection = false,
     CollectionOptionsForProfile? optionsForProfile,
-  }) : assert(createDriver != null || createDriverForProfile != null),
+  }) : assert(
+         coreOwnsCollection
+             ? createCoreBackend != null && openCoreCollectionForProfile != null
+             : createDriver != null || createDriverForProfile != null,
+       ),
        assert(createDriver == null || createDriverForProfile == null),
        _locationForProfile = locationForProfile,
-       _createDriver = createDriverForProfile ?? ((_) => createDriver!()),
+       _createDriver = coreOwnsCollection
+           ? null
+           : createDriverForProfile ?? ((_) => createDriver!()),
        _createCoreBackend = createCoreBackend,
+       _openCoreCollectionForProfile = openCoreCollectionForProfile,
        _optionsForProfile = optionsForProfile ?? _defaultOptions;
 
   final Future<String> Function(ProfileId) _locationForProfile;
-  final Future<CollectionSqliteDriver> Function(ProfileId) _createDriver;
+  final Future<CollectionSqliteDriver> Function(ProfileId)? _createDriver;
   final Future<CoreBackendTransport> Function(ProfileId)? _createCoreBackend;
+  final Future<void> Function(ProfileId, CoreBackendTransport, String)?
+  _openCoreCollectionForProfile;
   final CollectionOptionsForProfile _optionsForProfile;
+
+  /// Whether the pinned Core backend, rather than a Dart SQLite connection,
+  /// owns the active profile's collection.
+  final bool coreOwnsCollection;
   ProfileId? _selectedProfile;
   ProfileId? _openProfile;
   CollectionSqliteStorage? _storage;
   CoreBackendTransport? _coreBackend;
   bool _initialized = false;
   bool _closeNeedsRetry = false;
+  bool _coreCallsAccepted = false;
+  final Set<Future<void>> _activeCoreCalls = {};
   Future<void> _operationQueue = Future<void>.value();
 
   /// The open SQLite adapter, for collection repositories and services.
   CollectionSqliteStorage? get storage => _storage;
 
+  /// Explains why SQLite-backed app repositories cannot use the collection.
+  String get sqliteStorageUnavailableMessage => coreOwnsCollection
+      ? 'Anki Core owns this collection; this SQLite-backed service is not connected to Core yet.'
+      : 'The active profile collection is not open.';
+
   /// The active profile's pinned Anki Core transport, when configured.
   CoreBackendTransport? get coreBackend => _coreBackend;
+
+  /// Runs an existing generated protobuf backend method on the active Core
+  /// collection, preserving request and response bytes without ID conversion.
+  Future<Uint8List> runCoreServiceMethod(
+    int serviceId,
+    int methodId,
+    Uint8List protobufRequest, {
+    bool allowConcurrent = false,
+  }) => _runCoreCall(
+    (backend) => backend.runServiceMethod(
+      serviceId,
+      methodId,
+      protobufRequest,
+      allowConcurrent: allowConcurrent,
+    ),
+  );
+
+  /// Runs a Core collection DB command in its existing JSON byte format.
+  Future<Uint8List> runCoreDbCommand(Uint8List jsonRequest) =>
+      _runCoreCall((backend) => backend.runDbCommand(jsonRequest));
+
+  CoreBackendTransport _requireCoreBackend() {
+    final backend = _coreBackend;
+    if (!coreOwnsCollection || backend == null) {
+      throw StateError('No Anki Core collection is open.');
+    }
+    return backend;
+  }
+
+  Future<T> _runCoreCall<T>(
+    Future<T> Function(CoreBackendTransport) operation,
+  ) async {
+    if (!_coreCallsAccepted) {
+      throw StateError('The active Anki Core collection is changing profiles.');
+    }
+    final backend = _requireCoreBackend();
+    final completed = Completer<void>();
+    final call = completed.future;
+    _activeCoreCalls.add(call);
+    try {
+      return await operation(backend);
+    } finally {
+      completed.complete();
+      _activeCoreCalls.remove(call);
+    }
+  }
+
+  Future<void> _pauseCoreCalls() async {
+    _coreCallsAccepted = false;
+    while (_activeCoreCalls.isNotEmpty) {
+      await Future.wait(_activeCoreCalls.toList());
+    }
+  }
 
   /// Whether the active profile's schema and first-create callbacks completed.
   bool get isInitialized => _initialized;
@@ -72,6 +150,11 @@ final class CollectionRuntime {
     required CollectionOpenCallbacks Function(CollectionSqliteStorage storage)
     callbacks,
   }) => _serializeOperation(() async {
+    if (coreOwnsCollection) {
+      throw UnsupportedError(
+        'SQLite schema callbacks are unavailable when Anki Core owns the collection.',
+      );
+    }
     _initialized = false;
     final storage = await _open(profileId);
     final result = await openOrCreateCollection(
@@ -84,10 +167,69 @@ final class CollectionRuntime {
   });
 
   /// Flushes and closes the active collection connection, preserving its file.
-  Future<void> close() => _serializeOperation(_closeActive);
+  Future<void> close() {
+    _coreCallsAccepted = false;
+    return _serializeOperation(() async {
+      await _pauseCoreCalls();
+      await _closeActive();
+    });
+  }
+
+  /// Opens the active profile with pinned Core as the only writable collection
+  /// owner. SQLite-backed repositories remain unavailable until they use Core
+  /// service commands.
+  Future<void> openCore(ProfileId profileId) {
+    _coreCallsAccepted = false;
+    return _serializeOperation(() async {
+      await _pauseCoreCalls();
+      if (!coreOwnsCollection) {
+        throw StateError('This collection runtime is not Core-owned.');
+      }
+      if (_selectedProfile != null && _selectedProfile != profileId) {
+        throw StateError('Collection profile is not the active profile.');
+      }
+      if (_openProfile == profileId &&
+          _coreBackend != null &&
+          !_closeNeedsRetry) {
+        _coreCallsAccepted = true;
+        return;
+      }
+      await _closeActive();
+      final location = await _locationForProfile(profileId);
+      final backend = await _createCoreBackend!(profileId);
+      try {
+        await _openCoreCollectionForProfile!(profileId, backend, location);
+      } catch (_) {
+        try {
+          await backend.close();
+        } catch (_) {}
+        rethrow;
+      }
+      _selectedProfile ??= profileId;
+      _openProfile = profileId;
+      _coreBackend = backend;
+      _initialized = true;
+      _coreCallsAccepted = true;
+    });
+  }
 
   /// Flushes committed writes without racing a profile switch or close.
   Future<void> flushPendingWrites() => _serializeOperation(() async {
+    if (coreOwnsCollection) {
+      final backend = _coreBackend;
+      if (backend == null) return;
+      // The bridge executes commands serially and Core commits collection
+      // writes before returning. This read acts as a barrier for writes already
+      // submitted to the transport without opening another SQLite connection.
+      await backend.runDbCommand(
+        Uint8List.fromList(
+          utf8.encode(
+            '{"kind":"query","sql":"SELECT 1","args":[],"first_row_only":true}',
+          ),
+        ),
+      );
+      return;
+    }
     final storage = _storage;
     if (storage == null) return;
     await storage.flushPendingWrites();
@@ -98,14 +240,21 @@ final class CollectionRuntime {
   Future<void> switchProfile(
     ProfileId targetProfileId,
     Future<void> Function() persistSelection,
-  ) => _serializeOperation(() async {
-    if (_openProfile != null &&
-        (_openProfile != targetProfileId || _closeNeedsRetry)) {
-      await _closeActive();
-    }
-    await persistSelection();
-    _selectedProfile = targetProfileId;
-  });
+  ) {
+    _coreCallsAccepted = false;
+    return _serializeOperation(() async {
+      await _pauseCoreCalls();
+      if (_openProfile != null &&
+          (_openProfile != targetProfileId || _closeNeedsRetry)) {
+        await _closeActive();
+      }
+      await persistSelection();
+      _selectedProfile = targetProfileId;
+      if (_openProfile == targetProfileId && !_closeNeedsRetry) {
+        _coreCallsAccepted = true;
+      }
+    });
+  }
 
   Future<T> _serializeOperation<T>(Future<T> Function() operation) {
     final result = _operationQueue.then((_) => operation());
@@ -117,6 +266,11 @@ final class CollectionRuntime {
   }
 
   Future<CollectionSqliteStorage> _open(ProfileId profileId) async {
+    if (coreOwnsCollection) {
+      throw UnsupportedError(
+        'A SQLite storage adapter is unavailable when Anki Core owns the collection.',
+      );
+    }
     if (_selectedProfile != null && _selectedProfile != profileId) {
       throw StateError('Collection profile is not the active profile.');
     }
@@ -125,7 +279,7 @@ final class CollectionRuntime {
     }
     await _closeActive();
     final location = await _locationForProfile(profileId);
-    final driver = await _createDriver(profileId);
+    final driver = await _createDriver!(profileId);
     CoreBackendTransport? coreBackend;
     try {
       coreBackend = await _createCoreBackend?.call(profileId);
@@ -158,10 +312,14 @@ final class CollectionRuntime {
 
   Future<void> _closeActive() async {
     final storage = _storage;
-    if (storage == null) return;
+    final coreBackend = _coreBackend;
+    if (storage == null && coreBackend == null) return;
     try {
-      await storage.close();
-      await _coreBackend?.close();
+      if (storage != null) await storage.close();
+      if (coreBackend != null) {
+        await coreBackend.closeCollection();
+        await coreBackend.close();
+      }
     } catch (_) {
       _closeNeedsRetry = true;
       rethrow;

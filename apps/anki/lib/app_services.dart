@@ -108,7 +108,7 @@ Future<TextExportArtifact> _generateTextExport(
 ) async {
   final storage = collections.storage;
   if (storage == null || !collections.isInitialized) {
-    throw StateError('The active profile collection is not open.');
+    throw StateError(collections.sqliteStorageUnavailableMessage);
   }
   if (request.format == DeckPickerExportFormat.apkg) {
     final bytes = await generateDeckPickerApkgExport(storage, request);
@@ -204,7 +204,10 @@ final class CollectionAppLifecycleCoordinator
       AppLifecycleState.resumed => _flushPending,
     };
     if (!shouldFlush) return;
-    if (_collections.storage == null || !_collections.isInitialized) return;
+    if ((!_collections.coreOwnsCollection && _collections.storage == null) ||
+        !_collections.isInitialized) {
+      return;
+    }
     try {
       await _collections.flushPendingWrites();
       _flushPending = false;

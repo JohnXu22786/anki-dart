@@ -14,12 +14,14 @@ Dart; `apps/anki` depends on it through a local path dependency.
 `AppServices` injects storage/startup, profile, and deck picker repository
 boundaries. The Deck Picker renders deck trees, counts, and filtered-deck
 options; it delegates selection, study, deck operations, and filtered-deck
-building to the injected `DeckPickerRepository`. Default app services connect
-it to the active SQLite collection for deck hierarchy, due-count projection,
-selection, collapse, normal-deck creation, and several collection-backed
-actions. The shared Card Browser and Reviewer screens also exist, but the
-remaining work is to connect and complete their full collection-backed flows
-and platform integrations. Some unconfigured services and unsupported actions
+building to the injected `DeckPickerRepository`. On SQLite-backed targets,
+default app services connect it to the active SQLite collection for deck
+hierarchy, due-count projection, selection, collapse, normal-deck creation, and
+several collection-backed actions. Linux uses Core for its collection; the
+existing SQLite-backed app repositories report that they are unavailable there.
+The shared Card Browser and Reviewer screens also exist, but the remaining work
+is to connect and complete their full collection-backed flows and platform
+integrations. Some unconfigured services and unsupported actions
 still report explicit unavailable errors. See the
 [`AnkiDroid parity matrix`](../../docs/ANKIDROID_PARITY_MATRIX.md) for the
 current source-to-feature status and remaining feature queue.
@@ -38,10 +40,11 @@ IDs, and runs ordered profile-switch safety checks. The default app services
 persist onboarding completion, ordered profile records, and active-profile
 selection through `shared_preferences` on Android, iOS, macOS, Linux, Windows,
 and Web. Corrupt state and storage failures are surfaced instead of being
-treated as a fresh install. Startup opens or creates the active profile's
-collection, applies schema migrations and first-create defaults, and exposes a
-retry when opening fails. Profile switching flushes and closes the old
-collection before persisting the target, then opens the target collection.
+treated as a fresh install. Startup opens the active profile's collection and
+exposes a retry when opening fails. SQLite-backed targets apply schema
+migrations and first-create defaults; Linux lets Core open and migrate its
+collection. Profile switching flushes and closes the old collection before
+persisting the target, then opens the target collection.
 Corrupt or incompatible collection files are surfaced without deleting them.
 The repository reads each profile's open collection at the point of use, so
 profile switching changes the collection seen by the Deck Picker without
@@ -52,38 +55,42 @@ The profile flow follows AnkiDroid 2.25.3 at pinned commit
 [`ANKIDROID_UPSTREAM.md`](../../ANKIDROID_UPSTREAM.md) and
 [`NOTICE.md`](../../NOTICE.md) for source and license provenance.
 
-`AppServices.collections` owns one initialized, profile-scoped
-`CollectionSqliteStorage` connection. Native platforms use the app support
-directory and bundled SQLite; Web uses the `sqlite3.wasm` asset and an
+`AppServices.collections` owns one initialized, profile-scoped collection.
+Linux uses pinned Anki Core in the app support directory. Android, iOS, macOS,
+and Windows continue using the native SQLite adapter until the Core library is
+packaged for each target. Web uses the `sqlite3.wasm` asset and an
 IndexedDB-backed virtual file system. The stable location is derived from the
-profile ID, not its editable display name. Closing or switching profiles
-flushes and closes the prior connection without deleting its database. The
-default lifecycle coordinator flushes committed writes when the app becomes
-inactive, hidden, paused, or detached; a failed flush is reported by the shell
-and retried on the next lifecycle event. The Web IndexedDB driver is
-experimental and does not guarantee crash durability.
+profile ID, not its editable display name.
+Closing or switching profiles preserves the database. On Web, the SQLite
+runtime flushes committed writes when the app becomes inactive, hidden, paused,
+or detached; the IndexedDB driver is experimental and does not guarantee crash
+durability. Linux Core commands are awaited through the backend transport.
 The pinned Core host bridge is in `rust/anki_core_bridge`, with its Dart
 transport in `lib/core_backend_transport.dart`. It forwards protobuf service
 bytes and JSON DB-command bytes unchanged and owns backend and collection
-lifetime through a panic-contained C ABI. `CollectionRuntime` can own a
-separate backend handle per profile; it does not open Core against the same
-file while the existing SQLite adapter is still connected. The Linux bridge
-has real Rust and Dart FFI integration checks. Flutter native packaging for
-Android, iOS, macOS, and Windows still needs platform linker integration. Web
-returns an explicit unsupported result because the pinned Core build fails
-for `wasm32-unknown-unknown` and its backend uses native SQLite/filesystem,
-multi-thread Tokio, and native networking. The bridge README records the
-compile evidence and follow-up Web architecture. The default platform runtime
-does not yet create this bridge or connect app services to Core; no app feature
-uses it by default. Runtime ownership remains available through the optional
-per-profile factory until collection ownership is transferred safely.
-Collection schema opening and first-create callbacks follow Anki Core's
-pinned `rslib/src/storage/sqlite.rs`; the app supplies localized default names
-and timezone/ID callbacks to the schema and SQLite packages. The default
-`CollectionDeckPickerRepository` connects deck operations to that collection,
-and its `CollectionReviewerSessionController` builds a review queue and writes
-ratings through the collection answer transaction. Remaining picker actions,
-reviewer settings and session recovery still need their complete app flows.
+lifetime through a panic-contained C ABI. On Linux, `CollectionRuntime` opens
+Core as the only collection owner and preserves a one-time copy of an existing
+Dart-owned collection before Core can migrate it in place. Core service and DB
+command bytes are available through the runtime. Linux SQLite-backed app
+repositories remain explicitly unavailable until their operations are
+connected to Core; they never open a second writer against the Core-owned
+collection. The pinned Backend API exposed by the bridge does not include the
+CollectionService Undo operation, so app undo is unavailable on Linux for now.
+The Linux Flutter bundle builds and includes the bridge library.
+Android, iOS, macOS, and Windows remain on their SQLite runtime until target
+libraries and packaging are implemented and verified. Web remains on the
+experimental SQLite path and the Core transport returns an explicit unsupported
+result. The pinned Core build depends on native SQLite/filesystem, multi-thread
+Tokio, and native networking, so Web needs a separate browser host design. The
+bridge README records build evidence and the Web follow-up architecture.
+The SQLite runtime's schema opening and first-create callbacks follow
+Anki Core's pinned `rslib/src/storage/sqlite.rs`; it supplies localized default
+names and timezone/ID callbacks to the schema and SQLite packages. The current
+deck-picker and Reviewer repositories use those SQLite APIs and remain
+available on SQLite-backed platforms. On Linux, those repositories remain
+unavailable until Core service operations replace their SQLite calls. Remaining
+picker actions, Reviewer settings and session recovery still need their complete
+app flows.
 The source file hashes and exact AnkiDroid/Core references are in
 [`ANKIDROID_SOURCE.sha256`](ANKIDROID_SOURCE.sha256) and the root
 [`ANKIDROID_UPSTREAM.md`](../../ANKIDROID_UPSTREAM.md).
@@ -193,9 +200,10 @@ Build commands are `flutter build apk --debug`, `flutter build web`,
 
 Platform builds need the matching host tooling: Android SDK and JDK for
 Android, Xcode on macOS for iOS and macOS, GTK 3 development libraries plus
-Clang/CMake/Ninja for Linux, and Visual Studio with the Desktop development
-with C++ workload for Windows. GitHub Actions uses matching hosted runners;
-Linux installs its GTK and build dependencies in the workflow.
+Clang/CMake/Ninja, Rust/Cargo, and `protoc` for Linux, and Visual Studio with
+the Desktop development with C++ workload for Windows. GitHub Actions uses
+matching hosted runners; Linux installs its GTK, Rust and protobuf build
+dependencies in the workflow.
 
 To exercise the sandboxed Web card-script renderer in Chromium, start
 `flutter run -d web-server --target tool/previewer_js_smoke.dart --web-port 8787`

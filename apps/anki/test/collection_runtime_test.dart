@@ -157,6 +157,46 @@ void main() {
     expect(runtime.coreBackend, isNull);
   });
 
+  test('failed Core collection opening closes its backend handle', () async {
+    final backend = _FakeCoreBackend();
+    final openingError = StateError('Core collection open failed');
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => 'failed-core-collection.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async => backend,
+      openCoreCollectionForProfile: (_, _, _) async => throw openingError,
+    );
+
+    await expectLater(
+      runtime.openCore(ProfileId.defaultId),
+      throwsA(same(openingError)),
+    );
+    expect(backend.closeCount, 1);
+    expect(runtime.coreBackend, isNull);
+    expect(runtime.isInitialized, isFalse);
+  });
+
+  test('Core collection close failures retain the handle for retry', () async {
+    final backend = _FakeCoreBackend()..failNextCollectionClose = true;
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => 'retry-core-collection.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async => backend,
+      openCoreCollectionForProfile: (_, _, _) async {},
+    );
+    await runtime.openCore(ProfileId.defaultId);
+
+    await expectLater(runtime.close(), throwsA(same(backend.closeError)));
+    expect(runtime.coreBackend, same(backend));
+    expect(runtime.isInitialized, isTrue);
+    expect(backend.closeCount, 0);
+
+    await runtime.close();
+    expect(runtime.coreBackend, isNull);
+    expect(runtime.isInitialized, isFalse);
+    expect(backend.closeCount, 1);
+  });
+
   test(
     'profile media drivers are stable, isolated, and released on switch',
     () async {
@@ -416,6 +456,8 @@ final class _TrackedMedia implements CollectionMediaStorage {
 
 final class _FakeCoreBackend implements CoreBackendTransport {
   int closeCount = 0;
+  bool failNextCollectionClose = false;
+  final closeError = StateError('Core collection close failed');
 
   @override
   Future<void> openCollection({
@@ -425,7 +467,12 @@ final class _FakeCoreBackend implements CoreBackendTransport {
   }) async {}
 
   @override
-  Future<void> closeCollection() async {}
+  Future<void> closeCollection() async {
+    if (failNextCollectionClose) {
+      failNextCollectionClose = false;
+      throw closeError;
+    }
+  }
 
   @override
   Future<Uint8List> runDbCommand(Uint8List jsonRequest) async => Uint8List(0);

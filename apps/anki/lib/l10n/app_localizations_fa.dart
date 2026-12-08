@@ -1368,7 +1368,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get unbury => 'Unbury cards';
 
   @override
-  String get createShortcut => 'Create shortcut';
+  String get createShortcut => 'ایجاد میان‌بر';
 
   @override
   String get deckShortcutRequestSent =>
@@ -1376,11 +1376,11 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get deckShortcutUnsupported =>
-      'Pinned shortcuts are not supported on this device.';
+      'صفحه اصلی شما به AnkiDroid اجازه میانبور اضافه کردن نمیدهد';
 
   @override
   String deckShortcutRequestFailed(String error) {
-    return 'Shortcut could not be requested: $error';
+    return 'خطا در افزودن میانبُر: $error';
   }
 
   @override

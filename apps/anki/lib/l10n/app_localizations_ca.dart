@@ -1368,7 +1368,7 @@ class AppLocalizationsCa extends AppLocalizations {
   String get unbury => 'Unbury cards';
 
   @override
-  String get createShortcut => 'Create shortcut';
+  String get createShortcut => 'Crea una drecera';
 
   @override
   String get deckShortcutRequestSent =>
@@ -1376,11 +1376,11 @@ class AppLocalizationsCa extends AppLocalizations {
 
   @override
   String get deckShortcutUnsupported =>
-      'Pinned shortcuts are not supported on this device.';
+      'La pantalla d\'inici no permet que AnkiDroid afegeixi dreceres';
 
   @override
   String deckShortcutRequestFailed(String error) {
-    return 'Shortcut could not be requested: $error';
+    return 'Error afegint drecera: $error';
   }
 
   @override

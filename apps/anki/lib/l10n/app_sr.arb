@@ -26,5 +26,6 @@
   "noteEditorEditTags": "Уреди ознаке",
   "noteEditorAddTag": "Додај ознаку",
   "noteEditorFilterTags": "Филтрирај ознаке",
-  "noteEditorCancel": "Откажи"
+  "noteEditorCancel": "Откажи",
+  "createShortcut": "Направи пречицу"
 }

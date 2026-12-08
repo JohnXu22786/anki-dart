@@ -34,5 +34,8 @@
   "noteEditorSave": "Jatana karā",
   "noteEditorCancel": "रद्द करा",
   "noteEditorDone": "पुष्टी",
-  "noteEditorNoteTypeNotCloze": "क्लोझ हटविणे केवळ क्लोज नोट प्रकारावरच कार्य करेल"
+  "noteEditorNoteTypeNotCloze": "क्लोझ हटविणे केवळ क्लोज नोट प्रकारावरच कार्य करेल",
+  "createShortcut": "शॉर्टकट तयार करा",
+  "deckShortcutUnsupported": "आपली मुख्य स्क्रीन AnkiDroid ला शॉर्टकट जोडण्याची परवानगी देत ​​नाही",
+  "deckShortcutRequestFailed": "शॉर्टकट जोडताना त्रुटी:{error}"
 }

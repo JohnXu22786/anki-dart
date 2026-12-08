@@ -1368,7 +1368,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get unbury => 'Unbury cards';
 
   @override
-  String get createShortcut => 'Create shortcut';
+  String get createShortcut => 'Verknüpfung erstellen';
 
   @override
   String get deckShortcutRequestSent =>
@@ -1376,11 +1376,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deckShortcutUnsupported =>
-      'Pinned shortcuts are not supported on this device.';
+      'Ihr Startbildschirm erlaubt AnkiDroid nicht, Verknüpfungen hinzuzufügen';
 
   @override
   String deckShortcutRequestFailed(String error) {
-    return 'Shortcut could not be requested: $error';
+    return 'Fehler beim Hinzufügen der Verknüpfung: $error';
   }
 
   @override

@@ -21,5 +21,6 @@
   "noteEditorEditTags": "Шошгийг солих",
   "noteEditorAddTag": "Шошго нэмэх",
   "noteEditorFilterTags": "Шошгуудыг ангилах",
-  "noteEditorSave": "Хадгалах"
+  "noteEditorSave": "Хадгалах",
+  "createShortcut": "Товчлол үүсгэх"
 }

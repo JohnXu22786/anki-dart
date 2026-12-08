@@ -34,5 +34,8 @@
   "noteEditorSave": "Guardar",
   "noteEditorCancel": "Cancelar",
   "noteEditorDone": "Confirmar",
-  "noteEditorNoteTypeNotCloze": "Omissões só funcionam em notas do tipo Omissão"
+  "noteEditorNoteTypeNotCloze": "Omissões só funcionam em notas do tipo Omissão",
+  "createShortcut": "Criar atalho",
+  "deckShortcutUnsupported": "O seu ecrã de início não permite que o AnkiDroid adicione atalhos.",
+  "deckShortcutRequestFailed": "Erro ao adicionar atalho: {error}"
 }

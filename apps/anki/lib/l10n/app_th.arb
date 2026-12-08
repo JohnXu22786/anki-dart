@@ -25,5 +25,6 @@
   "noteEditorAddTag": "เพิ่มเเท็ก",
   "noteEditorFilterTags": "กรองป้ายกำกับ",
   "noteEditorSave": "บันทึก",
-  "noteEditorNoteTypeNotCloze": "การเติมคำในช่องว่าง (Cloze) จะใช้ได้กับชนิดโน้ตแบบ Cloze เท่านั้น"
+  "noteEditorNoteTypeNotCloze": "การเติมคำในช่องว่าง (Cloze) จะใช้ได้กับชนิดโน้ตแบบ Cloze เท่านั้น",
+  "createShortcut": "สร้างทางลัด"
 }

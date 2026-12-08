@@ -35,5 +35,8 @@
   "noteEditorCancel": "منسوخ کریں",
   "noteEditorAdd": "شامل کریں",
   "noteEditorDone": "تصدیق کریں",
-  "noteEditorNoteTypeNotCloze": "کلوز کو حذف کرنا صرف کلوز نوٹ کی قسم پر کام کرے گا۔"
+  "noteEditorNoteTypeNotCloze": "کلوز کو حذف کرنا صرف کلوز نوٹ کی قسم پر کام کرے گا۔",
+  "createShortcut": "شارٹ کٹ بنائیں",
+  "deckShortcutUnsupported": "آپ کی ہوم اسکرین AnkiDroid کو شارٹ کٹ شامل کرنے کی اجازت نہیں دیتی ہے۔",
+  "deckShortcutRequestFailed": "شارٹ کٹ شامل کرنے میں خرابی: {error}"
 }

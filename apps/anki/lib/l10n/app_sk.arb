@@ -34,5 +34,8 @@
   "noteEditorSave": "Uložiť",
   "noteEditorCancel": "Zrušiť",
   "noteEditorDone": "Potvrdiť",
-  "noteEditorNoteTypeNotCloze": "Doplňovačka bude fungovať iba na poznámkach typu doplňovačka"
+  "noteEditorNoteTypeNotCloze": "Doplňovačka bude fungovať iba na poznámkach typu doplňovačka",
+  "createShortcut": "Vytvoriť skratku",
+  "deckShortcutUnsupported": "Vaša domovská obrazovka neumožňuje, aby AnkiDroid pridal zástupcov",
+  "deckShortcutRequestFailed": "Chyba pri pridávaní odkazu: {error}"
 }

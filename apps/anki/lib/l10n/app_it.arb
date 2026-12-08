@@ -35,5 +35,8 @@
   "noteEditorCancel": "Annulla",
   "noteEditorAdd": "Aggiungi",
   "noteEditorDone": "Conferma",
-  "noteEditorNoteTypeNotCloze": "I cloze deletions funzionano solo sui tipi di nota Cloze"
+  "noteEditorNoteTypeNotCloze": "I cloze deletions funzionano solo sui tipi di nota Cloze",
+  "createShortcut": "Crea scorciatoia",
+  "deckShortcutUnsupported": "La tua schermata iniziale non consente ad AnkiDroid di aggiungere scorciatoie",
+  "deckShortcutRequestFailed": "Errore nell'aggiunta della scorciatoia: {error}"
 }

@@ -35,5 +35,8 @@
   "noteEditorSave": "Spremi",
   "noteEditorCancel": "Otkaži",
   "noteEditorDone": "Potvrdi",
-  "noteEditorNoteTypeNotCloze": "Nadopunjavanja funkcioniraju samo na tipu bilješke na nadopunjavanje"
+  "noteEditorNoteTypeNotCloze": "Nadopunjavanja funkcioniraju samo na tipu bilješke na nadopunjavanje",
+  "createShortcut": "Kreiraj prečac",
+  "deckShortcutUnsupported": "Vaš kućni ekran ne dozvoljava da AnkiDroid stvara prečace",
+  "deckShortcutRequestFailed": "Greška pri dodavanju prečaca: {error}"
 }

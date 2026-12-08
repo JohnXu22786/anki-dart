@@ -1368,7 +1368,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get unbury => 'Unbury cards';
 
   @override
-  String get createShortcut => 'Create shortcut';
+  String get createShortcut => 'Kısayol oluştur';
 
   @override
   String get deckShortcutRequestSent =>
@@ -1376,11 +1376,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get deckShortcutUnsupported =>
-      'Pinned shortcuts are not supported on this device.';
+      'Ana ekranın, kısayol ekleyebilmesi için AnkiDroid\'e izin vermiyor';
 
   @override
   String deckShortcutRequestFailed(String error) {
-    return 'Shortcut could not be requested: $error';
+    return 'Kısayolu eklerken hata: $error';
   }
 
   @override

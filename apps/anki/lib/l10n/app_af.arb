@@ -31,5 +31,8 @@
   "noteEditorSave": "Stoor",
   "noteEditorCancel": "Kanselleer",
   "noteEditorDone": "Bevestig",
-  "noteEditorNoteTypeNotCloze": "Cloze-verwydering sal slegs op 'n cloze-nota-tipe werk"
+  "noteEditorNoteTypeNotCloze": "Cloze-verwydering sal slegs op 'n cloze-nota-tipe werk",
+  "createShortcut": "Maak kortpad",
+  "deckShortcutUnsupported": "Jou tuisskerm laat nie toe dat AnkiDroid kortpaaie byvoeg nie",
+  "deckShortcutRequestFailed": "Fout met byvoeging van kortpad: {error}"
 }

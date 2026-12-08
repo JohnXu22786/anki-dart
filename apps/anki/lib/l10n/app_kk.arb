@@ -13,5 +13,6 @@
   "reviewerTimeboxContinue": "Continue",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} card studied in {duration}} other{{reps} cards studied in {duration}}}",
   "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}",
-  "noteEditorAddTitle": "Жазба қосу"
+  "noteEditorAddTitle": "Жазба қосу",
+  "createShortcut": "Лақап жасау"
 }

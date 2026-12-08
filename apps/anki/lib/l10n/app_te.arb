@@ -34,5 +34,8 @@
   "noteEditorSave": "సేవ్",
   "noteEditorCancel": "రద్దు చేయు",
   "noteEditorDone": "నిర్ధారించండి",
-  "noteEditorNoteTypeNotCloze": "క్లోజ్ డిలీట్‌లు క్లోజ్ నోట్ రకంపై మాత్రమే పని చేస్తాయి"
+  "noteEditorNoteTypeNotCloze": "క్లోజ్ డిలీట్‌లు క్లోజ్ నోట్ రకంపై మాత్రమే పని చేస్తాయి",
+  "createShortcut": "షార్ట్ కట్ సృష్టించు",
+  "deckShortcutUnsupported": "మీ హోమ్ స్క్రీన్‌కి సత్వరమార్గాలను జోడించడానికి AnkiDroid మిమ్మల్ని అనుమతించదు",
+  "deckShortcutRequestFailed": "సత్వరమార్గాన్ని జోడించడంలో లోపం: {error}"
 }

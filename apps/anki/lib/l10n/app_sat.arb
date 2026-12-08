@@ -34,5 +34,8 @@
   "noteEditorSave": "ᱥᱟᱝᱪᱚᱣ",
   "noteEditorCancel": "ᱵᱟᱰᱨᱟ",
   "noteEditorDone": "ᱴᱷᱟᱹᱣᱠᱟᱹ",
-  "noteEditorNoteTypeNotCloze": "ᱠᱞᱚᱡ ᱢᱮᱴᱟᱹᱣ ᱫᱚ ᱠᱞᱚᱡ ᱱᱚᱴ ᱯᱨᱚᱠᱟᱨ ᱴᱷᱮᱱ ᱮ ᱠᱟᱹᱢᱤ ᱟ"
+  "noteEditorNoteTypeNotCloze": "ᱠᱞᱚᱡ ᱢᱮᱴᱟᱹᱣ ᱫᱚ ᱠᱞᱚᱡ ᱱᱚᱴ ᱯᱨᱚᱠᱟᱨ ᱴᱷᱮᱱ ᱮ ᱠᱟᱹᱢᱤ ᱟ",
+  "createShortcut": "ᱥᱚᱴᱠᱚᱴ ᱛᱮᱭᱟᱨ ᱢᱮ",
+  "deckShortcutUnsupported": "ᱟᱢᱟᱜ ᱚᱲᱟᱜ ᱥᱠᱨᱤᱱ AnkiDroid ᱥᱚᱴᱠᱚᱴ ᱵᱟᱝ ᱥᱮᱞᱮᱫ ᱪᱷᱚᱭᱟᱭ",
+  "deckShortcutRequestFailed": "ᱥᱚᱴᱠᱚᱴ ᱥᱮᱞᱮᱫ ᱵᱷᱩᱞ: {error}"
 }

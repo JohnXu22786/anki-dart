@@ -1,0 +1,3184 @@
+{
+  "englishSourceFiles": {
+    "01-core.xml": {
+      "path": "values/01-core.xml",
+      "sha256": "ee67e906f3c47802e9c2dea0c7878651053a028e607eea123527fd9ca39f36de"
+    },
+    "02-strings.xml": {
+      "path": "values/02-strings.xml",
+      "sha256": "c5aee972f67614a4eb9d6b652897e86b7b4b0baa24b0e5f70777595a029a65af"
+    }
+  },
+  "source": "AnkiDroid 2.25.3",
+  "commit": "d9bf072f814a0c37d30a694192593b31ff2df875",
+  "resourceMappings": {
+    "createShortcut": {
+      "project": "AnkiDroid 2.25.3",
+      "file": "01-core.xml",
+      "name": "create_shortcut",
+      "englishValue": "Create shortcut",
+      "coverage": "deck_picker_shortcut_localization_test.dart"
+    },
+    "deckShortcutUnsupported": {
+      "project": "AnkiDroid 2.25.3",
+      "file": "02-strings.xml",
+      "name": "create_shortcut_failed",
+      "englishValue": "Your home screen does not allow AnkiDroid to add shortcuts",
+      "coverage": "deck_picker_shortcut_localization_test.dart"
+    },
+    "deckShortcutRequestFailed": {
+      "project": "AnkiDroid 2.25.3",
+      "file": "02-strings.xml",
+      "name": "create_shortcut_error",
+      "englishValue": "Error adding shortcut: {error}",
+      "coverage": "deck_picker_shortcut_localization_test.dart"
+    },
+    "deckShortcutRequestSent": {
+      "project": "Flutter-owned",
+      "reason": "Flutter host request confirmation; AnkiDroid reports the platform request but has no matching success confirmation string."
+    },
+    "deckShortcutSupportFailed": {
+      "project": "Flutter-owned",
+      "reason": "Flutter host capability-probe error; no matching AnkiDroid resource."
+    }
+  },
+  "englishSourceValues": {
+    "createShortcut": "Create shortcut",
+    "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+    "deckShortcutRequestFailed": "Error adding shortcut: {error}",
+    "deckShortcutRequestSent": "Shortcut request sent. Complete the confirmation on your launcher to add it.",
+    "deckShortcutSupportFailed": "Shortcut support could not be checked: {error}"
+  },
+  "locales": [
+    {
+      "locale": "af",
+      "arb": "app_af.arb",
+      "sourceQualifier": "values-af",
+      "sourceValues": {
+        "createShortcut": "Maak kortpad",
+        "deckShortcutUnsupported": "Jou tuisskerm laat nie toe dat AnkiDroid kortpaaie byvoeg nie",
+        "deckShortcutRequestFailed": "Fout met byvoeging van kortpad: %s"
+      },
+      "values": {
+        "createShortcut": "Maak kortpad",
+        "deckShortcutUnsupported": "Jou tuisskerm laat nie toe dat AnkiDroid kortpaaie byvoeg nie",
+        "deckShortcutRequestFailed": "Fout met byvoeging van kortpad: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-af/01-core.xml",
+          "sha256": "cb43f8d8a3174ec07bacb2f24b558d855af208996305260245e8fe65bb4ba430"
+        },
+        "02-strings.xml": {
+          "path": "values-af/02-strings.xml",
+          "sha256": "40d43f986f8f8d696b3f5c2f82f1d50dd5ae1ec113d87e2a232de78b07762297"
+        }
+      }
+    },
+    {
+      "locale": "am",
+      "arb": "app_am.arb",
+      "sourceQualifier": "values-am",
+      "sourceValues": {
+        "createShortcut": "Create shortcut",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "createShortcut",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-am/01-core.xml",
+          "sha256": "0864a219cd75ed7d7312a064ee6092c2de8bdbebef050d46305dabcb4d417bd6"
+        },
+        "02-strings.xml": {
+          "path": "values-am/02-strings.xml",
+          "sha256": "9d94196678ea7e4f5f97e6f02579bf8262798818beffef7f8bbebe2e9846a690"
+        }
+      }
+    },
+    {
+      "locale": "ar",
+      "arb": "app_ar.arb",
+      "sourceQualifier": "values-ar",
+      "sourceValues": {
+        "createShortcut": "إنشاء اختصار",
+        "deckShortcutUnsupported": "لا تسمح شاشتك الرئيسة لآنكي درويد بإضافة اختصارات",
+        "deckShortcutRequestFailed": "خلل في إضافة الاختصار: %s"
+      },
+      "values": {
+        "createShortcut": "إنشاء اختصار",
+        "deckShortcutUnsupported": "لا تسمح شاشتك الرئيسة لآنكي درويد بإضافة اختصارات",
+        "deckShortcutRequestFailed": "خلل في إضافة الاختصار: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ar/01-core.xml",
+          "sha256": "422a11fd1460a4b8459dbc193c627b8c95f2b4ba5846873966fe5817f2943a90"
+        },
+        "02-strings.xml": {
+          "path": "values-ar/02-strings.xml",
+          "sha256": "62268db442aa90812cf2c6f55c240b06a67a2b1b6d592042a4fdb94923892104"
+        }
+      }
+    },
+    {
+      "locale": "az",
+      "arb": "app_az.arb",
+      "sourceQualifier": "values-az",
+      "sourceValues": {
+        "createShortcut": "Qısayol yarat",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {
+        "createShortcut": "Qısayol yarat"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-az/01-core.xml",
+          "sha256": "8149b7973403b0449c1c94c8321242294a6b5eda641b5e1eb1314e3000a03665"
+        },
+        "02-strings.xml": {
+          "path": "values-az/02-strings.xml",
+          "sha256": "a740dd0d2a2b3efa446206e8aea3875f3b60c0c683263caf84bf8b239caf06c8"
+        }
+      }
+    },
+    {
+      "locale": "be",
+      "arb": "app_be.arb",
+      "sourceQualifier": "values-be",
+      "sourceValues": {
+        "createShortcut": "Стварыць ярлык",
+        "deckShortcutUnsupported": "Ваш галоўны экран не дазваляе праграме дадаваць ярлыкі",
+        "deckShortcutRequestFailed": "Памылка дадавання ярлыка: %s"
+      },
+      "values": {
+        "createShortcut": "Стварыць ярлык",
+        "deckShortcutUnsupported": "Ваш галоўны экран не дазваляе праграме дадаваць ярлыкі",
+        "deckShortcutRequestFailed": "Памылка дадавання ярлыка: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-be/01-core.xml",
+          "sha256": "d1e75cc39e9378bac170b7196208b648150a91d6f9b18b5024fc870e31554dd8"
+        },
+        "02-strings.xml": {
+          "path": "values-be/02-strings.xml",
+          "sha256": "ad8e51aeea7a9b593717fabeacece98b5b9430ccef30fd0301081237e0f974a1"
+        }
+      }
+    },
+    {
+      "locale": "bg",
+      "arb": "app_bg.arb",
+      "sourceQualifier": "values-bg",
+      "sourceValues": {
+        "createShortcut": "Създай пряк път",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Грешка, добавяйки пряк път: %s"
+      },
+      "values": {
+        "createShortcut": "Създай пряк път",
+        "deckShortcutRequestFailed": "Грешка, добавяйки пряк път: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-bg/01-core.xml",
+          "sha256": "462d222916efe98a397b099119dfb01d3dc89d112d7b620459ead61bfb035b82"
+        },
+        "02-strings.xml": {
+          "path": "values-bg/02-strings.xml",
+          "sha256": "d49d1c519d0ed1a7ee3b3264c2861182f6cd0c2ea000a76af7503033359da503"
+        }
+      }
+    },
+    {
+      "locale": "bn",
+      "arb": "app_bn.arb",
+      "sourceQualifier": "values-bn",
+      "sourceValues": {
+        "createShortcut": "শর্টকাট তৈরী করুন",
+        "deckShortcutUnsupported": "আপনার হোম স্ক্রীন AnkiDroid-কে শর্টকাট যোগ করার অনুমতি দেয় না",
+        "deckShortcutRequestFailed": "শর্টকাট যোগ করার সময় ত্রুটি: %s"
+      },
+      "values": {
+        "createShortcut": "শর্টকাট তৈরী করুন",
+        "deckShortcutUnsupported": "আপনার হোম স্ক্রীন AnkiDroid-কে শর্টকাট যোগ করার অনুমতি দেয় না",
+        "deckShortcutRequestFailed": "শর্টকাট যোগ করার সময় ত্রুটি: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-bn/01-core.xml",
+          "sha256": "6ee6555de638d59c088683cec315f105d3199e9da43583776b05ce4267dae9ec"
+        },
+        "02-strings.xml": {
+          "path": "values-bn/02-strings.xml",
+          "sha256": "06f44168397ac5c747bb58ccb0620d9559f16f9655c4dcdcc5e9885afd9418bd"
+        }
+      }
+    },
+    {
+      "locale": "ca",
+      "arb": "app_ca.arb",
+      "sourceQualifier": "values-ca",
+      "sourceValues": {
+        "createShortcut": "Crea una drecera",
+        "deckShortcutUnsupported": "La pantalla d'inici no permet que AnkiDroid afegeixi dreceres",
+        "deckShortcutRequestFailed": "Error afegint drecera: %s"
+      },
+      "values": {
+        "createShortcut": "Crea una drecera",
+        "deckShortcutUnsupported": "La pantalla d'inici no permet que AnkiDroid afegeixi dreceres",
+        "deckShortcutRequestFailed": "Error afegint drecera: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ca/01-core.xml",
+          "sha256": "3023a9d07a94422f484152d4ab18ccf64425a599f87900f690320a0c244a8f55"
+        },
+        "02-strings.xml": {
+          "path": "values-ca/02-strings.xml",
+          "sha256": "18dcd6959b608a3efd0cc4b29f56022447eefe6a265b662fc809a476f4230523"
+        }
+      }
+    },
+    {
+      "locale": "ckb",
+      "arb": "app_ckb.arb",
+      "sourceQualifier": "values-ckb",
+      "sourceValues": {
+        "createShortcut": "دروستکردنی قەدبڕ",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {
+        "createShortcut": "دروستکردنی قەدبڕ"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ckb/01-core.xml",
+          "sha256": "f45357d912ac22b8d58801b079d2da74dd5facbe4496b04a61f3d14e223f0f21"
+        },
+        "02-strings.xml": {
+          "path": "values-ckb/02-strings.xml",
+          "sha256": "31ea26b4a34b493903780a12fd2e4ff3bcaff559d520317346068cbe98462086"
+        }
+      }
+    },
+    {
+      "locale": "cs",
+      "arb": "app_cs.arb",
+      "sourceQualifier": "values-cs",
+      "sourceValues": {
+        "createShortcut": "Vytvořit zástupce",
+        "deckShortcutUnsupported": "Vaše domovská obrazovka neumožňuje AnkiDroidu přidávat zástupce",
+        "deckShortcutRequestFailed": "Chyba při přidávání zástupce: %s"
+      },
+      "values": {
+        "createShortcut": "Vytvořit zástupce",
+        "deckShortcutUnsupported": "Vaše domovská obrazovka neumožňuje AnkiDroidu přidávat zástupce",
+        "deckShortcutRequestFailed": "Chyba při přidávání zástupce: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-cs/01-core.xml",
+          "sha256": "beafda0cf6d49e7fbba970fea52c5131cd1312a5985065c03d8083168fd071d3"
+        },
+        "02-strings.xml": {
+          "path": "values-cs/02-strings.xml",
+          "sha256": "fcfa8562d62d52852c0da80ff0d6c65498b25b432dc3ebb8f0102fe21e34bc62"
+        }
+      }
+    },
+    {
+      "locale": "da",
+      "arb": "app_da.arb",
+      "sourceQualifier": "values-da",
+      "sourceValues": {
+        "createShortcut": "Opret genvej",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {
+        "createShortcut": "Opret genvej"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-da/01-core.xml",
+          "sha256": "f6b93ade0ba0140335e9f12f3832d81143cc0a885469936e68e0d93429466fe5"
+        },
+        "02-strings.xml": {
+          "path": "values-da/02-strings.xml",
+          "sha256": "f94530c67f91a0e62e168d65916b741cdce021b21130b1b801dfd8adfd623070"
+        }
+      }
+    },
+    {
+      "locale": "de",
+      "arb": "app_de.arb",
+      "sourceQualifier": "values-de",
+      "sourceValues": {
+        "createShortcut": "Verknüpfung erstellen",
+        "deckShortcutUnsupported": "Ihr Startbildschirm erlaubt AnkiDroid nicht, Verknüpfungen hinzuzufügen",
+        "deckShortcutRequestFailed": "Fehler beim Hinzufügen der Verknüpfung: %s"
+      },
+      "values": {
+        "createShortcut": "Verknüpfung erstellen",
+        "deckShortcutUnsupported": "Ihr Startbildschirm erlaubt AnkiDroid nicht, Verknüpfungen hinzuzufügen",
+        "deckShortcutRequestFailed": "Fehler beim Hinzufügen der Verknüpfung: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-de/01-core.xml",
+          "sha256": "e936ebdd4a032e075c9e86e5bd2b3ba5411664e573935c7bf4d49841e9d051e8"
+        },
+        "02-strings.xml": {
+          "path": "values-de/02-strings.xml",
+          "sha256": "f86779880fd735e36a5d64d83ed478d740af0d0a60d153af66999d0aaa78466b"
+        }
+      }
+    },
+    {
+      "locale": "el",
+      "arb": "app_el.arb",
+      "sourceQualifier": "values-el",
+      "sourceValues": {
+        "createShortcut": "Δημιουργία συντόμευσης",
+        "deckShortcutUnsupported": "Η αρχική σας οθόνη δεν επιτρέπει στο AnkiDroid να προσθέσει συντομεύσεις",
+        "deckShortcutRequestFailed": "Σφάλμα κατά την προσθήκη συντόμευσης: %s"
+      },
+      "values": {
+        "createShortcut": "Δημιουργία συντόμευσης",
+        "deckShortcutUnsupported": "Η αρχική σας οθόνη δεν επιτρέπει στο AnkiDroid να προσθέσει συντομεύσεις",
+        "deckShortcutRequestFailed": "Σφάλμα κατά την προσθήκη συντόμευσης: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-el/01-core.xml",
+          "sha256": "ecef7f66be9282757b8296170feb514ddea8003fcaf6f0efef53a2eb539a2026"
+        },
+        "02-strings.xml": {
+          "path": "values-el/02-strings.xml",
+          "sha256": "d012af429d53b1a63ccc3a7ae5301482a37f5b013b03b1a986c5731c9028bd0a"
+        }
+      }
+    },
+    {
+      "locale": "en",
+      "arb": "app_en.arb",
+      "sourceQualifier": "values",
+      "sourceValues": {
+        "createShortcut": "Create shortcut",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {},
+      "fallbacks": [],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values/01-core.xml",
+          "sha256": "ee67e906f3c47802e9c2dea0c7878651053a028e607eea123527fd9ca39f36de"
+        },
+        "02-strings.xml": {
+          "path": "values/02-strings.xml",
+          "sha256": "c5aee972f67614a4eb9d6b652897e86b7b4b0baa24b0e5f70777595a029a65af"
+        }
+      }
+    },
+    {
+      "locale": "eo",
+      "arb": "app_eo.arb",
+      "sourceQualifier": "values-eo",
+      "sourceValues": {
+        "createShortcut": "Krei fenestraĵon",
+        "deckShortcutUnsupported": "Via aplikaĵlanĉilo ne permesas al AnkiDroid krei fenestraĵojn",
+        "deckShortcutRequestFailed": "Eraro dum krei fenestraĵon: %s"
+      },
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "createShortcut",
+          "reason": "pinned source translation refers to widgets, not shortcuts"
+        },
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned source translation refers to widgets, not shortcuts"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned source translation refers to widgets, not shortcuts"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-eo/01-core.xml",
+          "sha256": "126ec3043fe38917840b24c9819d0d07fa8df377855560bae72a306c93177d4a"
+        },
+        "02-strings.xml": {
+          "path": "values-eo/02-strings.xml",
+          "sha256": "bffc55e0f4a7c32719b17770495dad2b0a0f14e1867e0b2bee7223147cb07f77"
+        }
+      }
+    },
+    {
+      "locale": "es",
+      "arb": "app_es.arb",
+      "sourceQualifier": null,
+      "sourceValues": {},
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "createShortcut",
+          "reason": "pinned source has no exact locale resource; regional or related translations are not substituted"
+        },
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned source has no exact locale resource; regional or related translations are not substituted"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned source has no exact locale resource; regional or related translations are not substituted"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {}
+    },
+    {
+      "locale": "es_AR",
+      "arb": "app_es_AR.arb",
+      "sourceQualifier": "values-es-rAR",
+      "sourceValues": {
+        "createShortcut": "Crear acceso directo",
+        "deckShortcutUnsupported": "Tu pantalla de inicio no permite que AnkiDroid añada accesos directos",
+        "deckShortcutRequestFailed": "Error al añadir acceso directo: %s"
+      },
+      "values": {
+        "createShortcut": "Crear acceso directo",
+        "deckShortcutUnsupported": "Tu pantalla de inicio no permite que AnkiDroid añada accesos directos",
+        "deckShortcutRequestFailed": "Error al añadir acceso directo: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-es-rAR/01-core.xml",
+          "sha256": "662dad5e330c7e018aba5bf367087426c00ac69b2c7230ee45932f03f315c3cd"
+        },
+        "02-strings.xml": {
+          "path": "values-es-rAR/02-strings.xml",
+          "sha256": "7e1d4274dc5ad3fbe1181db6f212e619f24992228a29ab502c14cc85cf6904f8"
+        }
+      }
+    },
+    {
+      "locale": "es_ES",
+      "arb": "app_es_ES.arb",
+      "sourceQualifier": "values-es-rES",
+      "sourceValues": {
+        "createShortcut": "Crear acceso directo",
+        "deckShortcutUnsupported": "Tu pantalla de inicio no permite que AnkiDroid añada accesos directos",
+        "deckShortcutRequestFailed": "Error al añadir acceso directo: %s"
+      },
+      "values": {
+        "createShortcut": "Crear acceso directo",
+        "deckShortcutUnsupported": "Tu pantalla de inicio no permite que AnkiDroid añada accesos directos",
+        "deckShortcutRequestFailed": "Error al añadir acceso directo: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-es-rES/01-core.xml",
+          "sha256": "cbf4a9dfdd95557c9266cfffaae0cb72811bae0fd9b0965a540e81b00ddeae79"
+        },
+        "02-strings.xml": {
+          "path": "values-es-rES/02-strings.xml",
+          "sha256": "b75a4f064f699979580ebd3b6bb34c2254bb7246e3a99a7007b0a164ce010575"
+        }
+      }
+    },
+    {
+      "locale": "et",
+      "arb": "app_et.arb",
+      "sourceQualifier": "values-et",
+      "sourceValues": {
+        "createShortcut": "Loo otsetee",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {
+        "createShortcut": "Loo otsetee"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-et/01-core.xml",
+          "sha256": "e3975f60d7c190c50862d98287b9ac52ba137a13f023b09efb6bd82a373fc151"
+        },
+        "02-strings.xml": {
+          "path": "values-et/02-strings.xml",
+          "sha256": "b6e66d46c2f1805450e056343bf1862aad09f9b8d8a3cc60bba944415921fcb8"
+        }
+      }
+    },
+    {
+      "locale": "eu",
+      "arb": "app_eu.arb",
+      "sourceQualifier": "values-eu",
+      "sourceValues": {
+        "createShortcut": "Create shortcut",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "createShortcut",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-eu/01-core.xml",
+          "sha256": "0850b8ade33f9a533793f18ee299d59d4cdaccf840b0dea54bc4c72e7ee743a1"
+        },
+        "02-strings.xml": {
+          "path": "values-eu/02-strings.xml",
+          "sha256": "f947ced97b02a3a8085b7bf726bbbc4d0cfe44368a190c52b8ed669c6cb8a21b"
+        }
+      }
+    },
+    {
+      "locale": "fa",
+      "arb": "app_fa.arb",
+      "sourceQualifier": "values-fa",
+      "sourceValues": {
+        "createShortcut": "ایجاد میان‌بر",
+        "deckShortcutUnsupported": "صفحه اصلی شما به AnkiDroid اجازه میانبور اضافه کردن نمیدهد",
+        "deckShortcutRequestFailed": "خطا در افزودن میانبُر: %s"
+      },
+      "values": {
+        "createShortcut": "ایجاد میان‌بر",
+        "deckShortcutUnsupported": "صفحه اصلی شما به AnkiDroid اجازه میانبور اضافه کردن نمیدهد",
+        "deckShortcutRequestFailed": "خطا در افزودن میانبُر: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-fa/01-core.xml",
+          "sha256": "6ed5669483b57e67eab62d1eab9ba7f1115002420df952b2d926de12df75dcb3"
+        },
+        "02-strings.xml": {
+          "path": "values-fa/02-strings.xml",
+          "sha256": "163793857c23aa85df696e3962d3e6fba62674c10a6899804caf26621de2911a"
+        }
+      }
+    },
+    {
+      "locale": "fi",
+      "arb": "app_fi.arb",
+      "sourceQualifier": "values-fi",
+      "sourceValues": {
+        "createShortcut": "Luo pikakuvake",
+        "deckShortcutUnsupported": "Aloitusnäyttösi ei salli AnkiDroidin lisätä pikakuvakkeita",
+        "deckShortcutRequestFailed": "Virhe lisättäessä pikakuvaketta: %s"
+      },
+      "values": {
+        "createShortcut": "Luo pikakuvake",
+        "deckShortcutUnsupported": "Aloitusnäyttösi ei salli AnkiDroidin lisätä pikakuvakkeita",
+        "deckShortcutRequestFailed": "Virhe lisättäessä pikakuvaketta: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-fi/01-core.xml",
+          "sha256": "55bf41e2397aae640a5cf7a7e2ba9a9e2f1f6cb95ce45674fb2cb1b48d68b49c"
+        },
+        "02-strings.xml": {
+          "path": "values-fi/02-strings.xml",
+          "sha256": "5899dae8faa5225ebc3965a6be6e05f8a92c7e35714f1875d5c5868b220a4003"
+        }
+      }
+    },
+    {
+      "locale": "fil",
+      "arb": "app_fil.arb",
+      "sourceQualifier": "values-fil",
+      "sourceValues": {
+        "createShortcut": "Lumikha ng gitis",
+        "deckShortcutUnsupported": "Hindi pinpayagan ang AnkiDroid na maglagay ng gitis sa iyong home screen.",
+        "deckShortcutRequestFailed": "Kamalian sa pagdagdag ng gitis: %s"
+      },
+      "values": {
+        "createShortcut": "Lumikha ng gitis",
+        "deckShortcutUnsupported": "Hindi pinpayagan ang AnkiDroid na maglagay ng gitis sa iyong home screen.",
+        "deckShortcutRequestFailed": "Kamalian sa pagdagdag ng gitis: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-fil/01-core.xml",
+          "sha256": "26ef5044444410266747831181ea5166b26d9139de5c50ebf469d9ec3db950e5"
+        },
+        "02-strings.xml": {
+          "path": "values-fil/02-strings.xml",
+          "sha256": "8b5bd2913476c97538995cce78ff2cf7714ca5795582a73e08b9cb4e79ba81e0"
+        }
+      }
+    },
+    {
+      "locale": "fr",
+      "arb": "app_fr.arb",
+      "sourceQualifier": "values-fr",
+      "sourceValues": {
+        "createShortcut": "Créer un raccourci",
+        "deckShortcutUnsupported": "Votre écran d'accueil ne permet pas à AnkiDroid d'ajouter des raccourcis",
+        "deckShortcutRequestFailed": "Erreur lors de l'ajout du raccourci : %s"
+      },
+      "values": {
+        "createShortcut": "Créer un raccourci",
+        "deckShortcutUnsupported": "Votre écran d'accueil ne permet pas à AnkiDroid d'ajouter des raccourcis",
+        "deckShortcutRequestFailed": "Erreur lors de l'ajout du raccourci : {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-fr/01-core.xml",
+          "sha256": "613c7a3d59905321057bc0ac4499afb129a1680564b3b9c96911fa53bc60b70f"
+        },
+        "02-strings.xml": {
+          "path": "values-fr/02-strings.xml",
+          "sha256": "7d89a2d4afa45109fcd6e8f55ddc5f914a00a3a9de32302a8c96481c136ccfd8"
+        }
+      }
+    },
+    {
+      "locale": "fy",
+      "arb": "app_fy.arb",
+      "sourceQualifier": "values-fy",
+      "sourceValues": {
+        "createShortcut": "Create shortcut",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "createShortcut",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-fy/01-core.xml",
+          "sha256": "abd50748da2cf0c7f8ff0bd900a9e4a766743a61741f693ecd9c1ff99d6a98fc"
+        },
+        "02-strings.xml": {
+          "path": "values-fy/02-strings.xml",
+          "sha256": "d180e10bbebfa2212ab6be62c4aca4dacf304219b7abe531632bcd9f6bbfb14d"
+        }
+      }
+    },
+    {
+      "locale": "ga",
+      "arb": "app_ga.arb",
+      "sourceQualifier": "values-ga",
+      "sourceValues": {
+        "createShortcut": "Cruthaigh aicearra",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {
+        "createShortcut": "Cruthaigh aicearra"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ga/01-core.xml",
+          "sha256": "13d10e52482986fffec00770c0d0beaa60a7c1b8987b562c313a4666c05681b0"
+        },
+        "02-strings.xml": {
+          "path": "values-ga/02-strings.xml",
+          "sha256": "26355495eccdb4df92e1353a8d6fadcbb25a19531a6447225f71918b373f2ba2"
+        }
+      }
+    },
+    {
+      "locale": "gl",
+      "arb": "app_gl.arb",
+      "sourceQualifier": "values-gl",
+      "sourceValues": {
+        "createShortcut": "Crear atallo",
+        "deckShortcutUnsupported": "A túa pantalla de inicio non permite que AnkiDroid engada atallos",
+        "deckShortcutRequestFailed": "Erro ao engadir atallo: %s"
+      },
+      "values": {
+        "createShortcut": "Crear atallo",
+        "deckShortcutUnsupported": "A túa pantalla de inicio non permite que AnkiDroid engada atallos",
+        "deckShortcutRequestFailed": "Erro ao engadir atallo: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-gl/01-core.xml",
+          "sha256": "6fda7ae01f41a60db15b47a147b47f9868143afd5f830bfa7a26625874181b9b"
+        },
+        "02-strings.xml": {
+          "path": "values-gl/02-strings.xml",
+          "sha256": "e7c91bb9436580c5f158fd861bf35e5026ef8a3e04846e3e47d91aa0be729b10"
+        }
+      }
+    },
+    {
+      "locale": "got",
+      "arb": "app_got.arb",
+      "sourceQualifier": "values-got",
+      "sourceValues": {
+        "createShortcut": "𐌼𐌰𐌿𐍂𐌲𐌿𐍅𐌹𐌲 𐍃𐌺𐌰𐍀𐌾𐌰𐌽",
+        "deckShortcutUnsupported": "𐌲𐌰𐍂𐌳𐌰𐍃𐌺𐌰𐌹𐍂𐌼𐍃 𐌸𐌴𐌹𐌽𐍃 𐌽𐌹 𐌰𐌽𐌳𐌻𐌴𐍄𐌹𐌸 𐌰𐌽𐌺𐌴𐌹𐌳𐍂𐌰𐌿𐌳 𐌱𐌹𐌰𐌿𐌺𐌰𐌽 𐌼𐌰𐌿𐍂𐌲𐌹𐍅𐌹𐌲𐌰𐌽𐍃",
+        "deckShortcutRequestFailed": "𐌰𐌹𐍂𐌶𐌴𐌹 𐍅𐌰𐍂𐌸 𐌱𐌹𐌰𐌿𐌺𐌰𐌽 𐌼𐌰𐌿𐍂𐌲𐌿𐍅𐌹𐌲: %s"
+      },
+      "values": {
+        "createShortcut": "𐌼𐌰𐌿𐍂𐌲𐌿𐍅𐌹𐌲 𐍃𐌺𐌰𐍀𐌾𐌰𐌽",
+        "deckShortcutUnsupported": "𐌲𐌰𐍂𐌳𐌰𐍃𐌺𐌰𐌹𐍂𐌼𐍃 𐌸𐌴𐌹𐌽𐍃 𐌽𐌹 𐌰𐌽𐌳𐌻𐌴𐍄𐌹𐌸 𐌰𐌽𐌺𐌴𐌹𐌳𐍂𐌰𐌿𐌳 𐌱𐌹𐌰𐌿𐌺𐌰𐌽 𐌼𐌰𐌿𐍂𐌲𐌹𐍅𐌹𐌲𐌰𐌽𐍃",
+        "deckShortcutRequestFailed": "𐌰𐌹𐍂𐌶𐌴𐌹 𐍅𐌰𐍂𐌸 𐌱𐌹𐌰𐌿𐌺𐌰𐌽 𐌼𐌰𐌿𐍂𐌲𐌿𐍅𐌹𐌲: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-got/01-core.xml",
+          "sha256": "39d200be12ef4aa9a835dfc164801aafc2beb42f4253603435ad45f1bcd87a69"
+        },
+        "02-strings.xml": {
+          "path": "values-got/02-strings.xml",
+          "sha256": "c3f2b0f95d0314f4c3db5d435ba4831821a7730ee506da2c3e9071fa1da84063"
+        }
+      }
+    },
+    {
+      "locale": "gu",
+      "arb": "app_gu.arb",
+      "sourceQualifier": "values-gu",
+      "sourceValues": {
+        "createShortcut": "ટૂંકો રસ્તો બનાવો",
+        "deckShortcutUnsupported": "તમારી હોમ સ્ક્રીન AnkiDroid ને શોર્ટકટ ઉમેરવાની મંજૂરી આપતી નથી",
+        "deckShortcutRequestFailed": "શૉર્ટકટ ઉમેરવામાં ભૂલ: %s"
+      },
+      "values": {
+        "createShortcut": "ટૂંકો રસ્તો બનાવો",
+        "deckShortcutUnsupported": "તમારી હોમ સ્ક્રીન AnkiDroid ને શોર્ટકટ ઉમેરવાની મંજૂરી આપતી નથી",
+        "deckShortcutRequestFailed": "શૉર્ટકટ ઉમેરવામાં ભૂલ: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-gu/01-core.xml",
+          "sha256": "3c092bc970881ed28e2bb97882034c456afc0ecf35f56c8e58d023c2b7c2a209"
+        },
+        "02-strings.xml": {
+          "path": "values-gu/02-strings.xml",
+          "sha256": "3117a93e6c8173a653b73f736652882e4a7c9014a2669c4f59db4198527ed4e3"
+        }
+      }
+    },
+    {
+      "locale": "he",
+      "arb": "app_he.arb",
+      "sourceQualifier": "values-iw",
+      "sourceValues": {
+        "createShortcut": "צור קיצור דרך",
+        "deckShortcutUnsupported": "מסך הבית שלך אינו מאפשר ל- AnkiDroid להוסיף קיצורי דרך",
+        "deckShortcutRequestFailed": "שגיאה בהוספת קיצור הדרך: %s"
+      },
+      "values": {
+        "createShortcut": "צור קיצור דרך",
+        "deckShortcutUnsupported": "מסך הבית שלך אינו מאפשר ל- AnkiDroid להוסיף קיצורי דרך",
+        "deckShortcutRequestFailed": "שגיאה בהוספת קיצור הדרך: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-iw/01-core.xml",
+          "sha256": "d0e9aa5e5025c436c399db969b8a52a5b09d8563a8c5ff0c874676170cc445b6"
+        },
+        "02-strings.xml": {
+          "path": "values-iw/02-strings.xml",
+          "sha256": "fb026fe44e9fdd43bdbc9361bcc145e9ddfe94897b875c3fc2121a8c10ce4a11"
+        }
+      }
+    },
+    {
+      "locale": "hi",
+      "arb": "app_hi.arb",
+      "sourceQualifier": "values-hi",
+      "sourceValues": {
+        "createShortcut": "क्षुद्र मार्ग बनाएँ",
+        "deckShortcutUnsupported": "आपकी होम स्क्रीन अंकीड्रॉइड को शॉर्टकट जोड़ने की अनुमति नहीं देती है",
+        "deckShortcutRequestFailed": "शॉर्टकट जोड़ने में त्रुटि: %s"
+      },
+      "values": {
+        "createShortcut": "क्षुद्र मार्ग बनाएँ",
+        "deckShortcutUnsupported": "आपकी होम स्क्रीन अंकीड्रॉइड को शॉर्टकट जोड़ने की अनुमति नहीं देती है",
+        "deckShortcutRequestFailed": "शॉर्टकट जोड़ने में त्रुटि: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-hi/01-core.xml",
+          "sha256": "18e001bc53df60bfc5d7163a0bea98b95751d86b9b37c2f810343a94de79033d"
+        },
+        "02-strings.xml": {
+          "path": "values-hi/02-strings.xml",
+          "sha256": "4cc68adb9b9a4c75bcbd4f37777640afd40fc8c3800984a8abe4a9af372f3f1c"
+        }
+      }
+    },
+    {
+      "locale": "hr",
+      "arb": "app_hr.arb",
+      "sourceQualifier": "values-hr",
+      "sourceValues": {
+        "createShortcut": "Kreiraj prečac",
+        "deckShortcutUnsupported": "Vaš kućni ekran ne dozvoljava da AnkiDroid stvara prečace",
+        "deckShortcutRequestFailed": "Greška pri dodavanju prečaca: %s"
+      },
+      "values": {
+        "createShortcut": "Kreiraj prečac",
+        "deckShortcutUnsupported": "Vaš kućni ekran ne dozvoljava da AnkiDroid stvara prečace",
+        "deckShortcutRequestFailed": "Greška pri dodavanju prečaca: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-hr/01-core.xml",
+          "sha256": "6aa3936e430b359363a345e77a58aebeb191c177690fec53aaf4890ff3b76c40"
+        },
+        "02-strings.xml": {
+          "path": "values-hr/02-strings.xml",
+          "sha256": "846e228851c0552a74c92d599e47457a5d99c0e0ecf6d2b9979b0dd08e9b29e6"
+        }
+      }
+    },
+    {
+      "locale": "hu",
+      "arb": "app_hu.arb",
+      "sourceQualifier": "values-hu",
+      "sourceValues": {
+        "createShortcut": "Kezdőképernyőre",
+        "deckShortcutUnsupported": "A Kezdőképernyőd nem engedi AnkiDroid közvetlen elérések elhelyezését",
+        "deckShortcutRequestFailed": "Hiba történt a közvetlen elérés hozzáadásakor: %s"
+      },
+      "values": {
+        "createShortcut": "Kezdőképernyőre",
+        "deckShortcutUnsupported": "A Kezdőképernyőd nem engedi AnkiDroid közvetlen elérések elhelyezését",
+        "deckShortcutRequestFailed": "Hiba történt a közvetlen elérés hozzáadásakor: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-hu/01-core.xml",
+          "sha256": "0cb12a540ffea396b2cdd458e04efc22ab446767a60469653310a1290ca385db"
+        },
+        "02-strings.xml": {
+          "path": "values-hu/02-strings.xml",
+          "sha256": "50040d32ff6eb69550168ce2dff64047de215237be982eeda7b5ed151cb55f82"
+        }
+      }
+    },
+    {
+      "locale": "hy",
+      "arb": "app_hy.arb",
+      "sourceQualifier": "values-hy",
+      "sourceValues": {
+        "createShortcut": "Ստեղծել պիտակ",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {
+        "createShortcut": "Ստեղծել պիտակ"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-hy/01-core.xml",
+          "sha256": "31b52dcba3e51b55f6300aca926f6a3790344e30bc4ca4d2608ba691b511ecd1"
+        },
+        "02-strings.xml": {
+          "path": "values-hy/02-strings.xml",
+          "sha256": "13ae49fecf5420e0c9ae6a652482fd133851f0f4b457b20aee4986a1c790d6ec"
+        }
+      }
+    },
+    {
+      "locale": "id",
+      "arb": "app_id.arb",
+      "sourceQualifier": "values-ind",
+      "sourceValues": {
+        "createShortcut": "Buat shortcut",
+        "deckShortcutUnsupported": "Layar utama Anda tidak memperbolehkan AnkiDroid untuk menambah pintasan",
+        "deckShortcutRequestFailed": "Gagal menambah shortcut: %s"
+      },
+      "values": {
+        "createShortcut": "Buat shortcut",
+        "deckShortcutUnsupported": "Layar utama Anda tidak memperbolehkan AnkiDroid untuk menambah pintasan",
+        "deckShortcutRequestFailed": "Gagal menambah shortcut: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ind/01-core.xml",
+          "sha256": "fee2b111c981bfc2adf35038f54105fbcf6500e51f7e3c4dc4c7eab58590aa5d"
+        },
+        "02-strings.xml": {
+          "path": "values-ind/02-strings.xml",
+          "sha256": "178e2af405e6907963f752c550a94e6a67c08237d0465f611063207916c815cf"
+        }
+      }
+    },
+    {
+      "locale": "it",
+      "arb": "app_it.arb",
+      "sourceQualifier": "values-it",
+      "sourceValues": {
+        "createShortcut": "Crea scorciatoia",
+        "deckShortcutUnsupported": "La tua schermata iniziale non consente ad AnkiDroid di aggiungere scorciatoie",
+        "deckShortcutRequestFailed": "Errore nell'aggiunta della scorciatoia: %s"
+      },
+      "values": {
+        "createShortcut": "Crea scorciatoia",
+        "deckShortcutUnsupported": "La tua schermata iniziale non consente ad AnkiDroid di aggiungere scorciatoie",
+        "deckShortcutRequestFailed": "Errore nell'aggiunta della scorciatoia: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-it/01-core.xml",
+          "sha256": "730dcd262285cda57a4aedc1fb6590351ffe42c89432b0c1f7c063baaa348429"
+        },
+        "02-strings.xml": {
+          "path": "values-it/02-strings.xml",
+          "sha256": "563efd09165bb69894b8ebeba746091c9b72584d60e76fdaae65e876ca0a75e0"
+        }
+      }
+    },
+    {
+      "locale": "ja",
+      "arb": "app_ja.arb",
+      "sourceQualifier": "values-ja",
+      "sourceValues": {
+        "createShortcut": "ショートカットを作成",
+        "deckShortcutUnsupported": "ホーム画面へのショートカットの追加が許可されませんでした",
+        "deckShortcutRequestFailed": "ショートカット追加のエラー: %s"
+      },
+      "values": {
+        "createShortcut": "ショートカットを作成",
+        "deckShortcutUnsupported": "ホーム画面へのショートカットの追加が許可されませんでした",
+        "deckShortcutRequestFailed": "ショートカット追加のエラー: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ja/01-core.xml",
+          "sha256": "66fa3819e4d43b14a144e57f052b8f5732abf5551af11f1c0e28a9a3c118abd4"
+        },
+        "02-strings.xml": {
+          "path": "values-ja/02-strings.xml",
+          "sha256": "65c900df42abafdf5376cc5235afb3df939b34887c26f4565042775dc4270a93"
+        }
+      }
+    },
+    {
+      "locale": "ka",
+      "arb": "app_ka.arb",
+      "sourceQualifier": "values-ka",
+      "sourceValues": {
+        "createShortcut": "სწრაფი ბმულის შექმნა",
+        "deckShortcutUnsupported": "თქვენი საწყისი ეკრანი არ აძლევს AnkiDroid-ს სწრაფი ბმულის დამატების უფლებას",
+        "deckShortcutRequestFailed": "შეცდომა სწრაფი ბმულის დამატებისას: %s"
+      },
+      "values": {
+        "createShortcut": "სწრაფი ბმულის შექმნა",
+        "deckShortcutUnsupported": "თქვენი საწყისი ეკრანი არ აძლევს AnkiDroid-ს სწრაფი ბმულის დამატების უფლებას",
+        "deckShortcutRequestFailed": "შეცდომა სწრაფი ბმულის დამატებისას: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ka/01-core.xml",
+          "sha256": "bf71cab1519bb41c3f371deb2e329f044dd8d13a7fc995715406da60e246cbdf"
+        },
+        "02-strings.xml": {
+          "path": "values-ka/02-strings.xml",
+          "sha256": "c1b9cf90a7839412e983292f77ddf0e7ae2fa5404405243cb1d80e2770e8cb09"
+        }
+      }
+    },
+    {
+      "locale": "kk",
+      "arb": "app_kk.arb",
+      "sourceQualifier": "values-kk",
+      "sourceValues": {
+        "createShortcut": "Лақап жасау",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {
+        "createShortcut": "Лақап жасау"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-kk/01-core.xml",
+          "sha256": "3cbf2efa3dcd59a352cdee79a580f846bf70719ef47dc0bb3bbbd6c5b6e90f3d"
+        },
+        "02-strings.xml": {
+          "path": "values-kk/02-strings.xml",
+          "sha256": "9d94196678ea7e4f5f97e6f02579bf8262798818beffef7f8bbebe2e9846a690"
+        }
+      }
+    },
+    {
+      "locale": "km",
+      "arb": "app_km.arb",
+      "sourceQualifier": "values-km",
+      "sourceValues": {
+        "createShortcut": "បង្កើតផ្លូវកាត់",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {
+        "createShortcut": "បង្កើតផ្លូវកាត់"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-km/01-core.xml",
+          "sha256": "821878c4e00c579b85316b2acbf4ec31c87ca2ed97c2e12d698319c4f490e8cb"
+        },
+        "02-strings.xml": {
+          "path": "values-km/02-strings.xml",
+          "sha256": "72ad420a635219d1c7d17f242e6587223672e14f0a66688f0ace29c729175733"
+        }
+      }
+    },
+    {
+      "locale": "kn",
+      "arb": "app_kn.arb",
+      "sourceQualifier": "values-kn",
+      "sourceValues": {
+        "createShortcut": "ಕಿರುದಾರಿ ರಚಿಸಿ",
+        "deckShortcutUnsupported": "ಶಾರ್ಟ್‌ಕಟ್‌ಗಳನ್ನು ಸೇರಿಸಲು ನಿಮ್ಮ ಮುಖಪುಟವು ಆಂಕಿಡ್ರಾಯ್ಡ್‌ಗೆ ಅನುಮತಿಸುವುದಿಲ್ಲ",
+        "deckShortcutRequestFailed": "ಶಾರ್ಟ್‌ಕಟ್ ಸೇರಿಸುವಲ್ಲಿ ದೋಷ:%s"
+      },
+      "values": {
+        "createShortcut": "ಕಿರುದಾರಿ ರಚಿಸಿ",
+        "deckShortcutUnsupported": "ಶಾರ್ಟ್‌ಕಟ್‌ಗಳನ್ನು ಸೇರಿಸಲು ನಿಮ್ಮ ಮುಖಪುಟವು ಆಂಕಿಡ್ರಾಯ್ಡ್‌ಗೆ ಅನುಮತಿಸುವುದಿಲ್ಲ",
+        "deckShortcutRequestFailed": "ಶಾರ್ಟ್‌ಕಟ್ ಸೇರಿಸುವಲ್ಲಿ ದೋಷ:{error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-kn/01-core.xml",
+          "sha256": "3a568aae1f35378f3d2570c00599acbc32173bd27134db46943b781a42a99a75"
+        },
+        "02-strings.xml": {
+          "path": "values-kn/02-strings.xml",
+          "sha256": "715c8ccaebce20075f75f867da33a44aea7bc962ad343286d6cde371185b4d08"
+        }
+      }
+    },
+    {
+      "locale": "ko",
+      "arb": "app_ko.arb",
+      "sourceQualifier": "values-ko",
+      "sourceValues": {
+        "createShortcut": "바로가기 만들기",
+        "deckShortcutUnsupported": "홈 화면에 AnkiDroid 바로 가기를 추가할 수 없습니다.",
+        "deckShortcutRequestFailed": "바로가기 생성 오류: %s"
+      },
+      "values": {
+        "createShortcut": "바로가기 만들기",
+        "deckShortcutUnsupported": "홈 화면에 AnkiDroid 바로 가기를 추가할 수 없습니다.",
+        "deckShortcutRequestFailed": "바로가기 생성 오류: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ko/01-core.xml",
+          "sha256": "95aa64233fcb9c8b63eba94cbfb5084e4c53c392d904837d8fb05faaf2efae0c"
+        },
+        "02-strings.xml": {
+          "path": "values-ko/02-strings.xml",
+          "sha256": "1c300ec682b4c39f53b6d00be2ff3ae2be1bb31baa373f7c594d7f9fdbab5f5d"
+        }
+      }
+    },
+    {
+      "locale": "ku",
+      "arb": "app_ku.arb",
+      "sourceQualifier": "values-ku",
+      "sourceValues": {
+        "createShortcut": "دروستکردنی کورتە ڕێگایەک",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {
+        "createShortcut": "دروستکردنی کورتە ڕێگایەک"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ku/01-core.xml",
+          "sha256": "24873b42c43c28e1781d6ec59522dedff485bcce155242d804900d11a38cc16c"
+        },
+        "02-strings.xml": {
+          "path": "values-ku/02-strings.xml",
+          "sha256": "7cf30c2b2f979a844f49fb62f2c38ad8fecd52bd85551ccde37702001bb61c90"
+        }
+      }
+    },
+    {
+      "locale": "ky",
+      "arb": "app_ky.arb",
+      "sourceQualifier": "values-ky",
+      "sourceValues": {
+        "createShortcut": "Create shortcut",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "createShortcut",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ky/01-core.xml",
+          "sha256": "a03ddd726432207529bfc8eb9fcb15a1884a757f7a38b5234f8fdfc17dc98c5f"
+        },
+        "02-strings.xml": {
+          "path": "values-ky/02-strings.xml",
+          "sha256": "9d94196678ea7e4f5f97e6f02579bf8262798818beffef7f8bbebe2e9846a690"
+        }
+      }
+    },
+    {
+      "locale": "lt",
+      "arb": "app_lt.arb",
+      "sourceQualifier": "values-lt",
+      "sourceValues": {
+        "createShortcut": "Sukurti trumpinį",
+        "deckShortcutUnsupported": "Jūsų pagrindinis ekranas neleidžia \"AnkiDroid\" pridėti nuorodų",
+        "deckShortcutRequestFailed": "Klaida pridedant nuorodą: %s"
+      },
+      "values": {
+        "createShortcut": "Sukurti trumpinį",
+        "deckShortcutUnsupported": "Jūsų pagrindinis ekranas neleidžia \"AnkiDroid\" pridėti nuorodų",
+        "deckShortcutRequestFailed": "Klaida pridedant nuorodą: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-lt/01-core.xml",
+          "sha256": "a3bfbd9480d9123f5543a833754ab7b76757be8aa7d7892ec6e919f843f01e9e"
+        },
+        "02-strings.xml": {
+          "path": "values-lt/02-strings.xml",
+          "sha256": "f33f87edf96f735cdb40dbe3838193b37df334110786de6016267ba9c18911fa"
+        }
+      }
+    },
+    {
+      "locale": "lv",
+      "arb": "app_lv.arb",
+      "sourceQualifier": "values-lv",
+      "sourceValues": {
+        "createShortcut": "Izveidot saīsni",
+        "deckShortcutUnsupported": "Sākuma ekrāns neļauj AnkiDroid pievienot saīsnes",
+        "deckShortcutRequestFailed": "Kļūda saīsnes pievienošanā: %s"
+      },
+      "values": {
+        "createShortcut": "Izveidot saīsni",
+        "deckShortcutUnsupported": "Sākuma ekrāns neļauj AnkiDroid pievienot saīsnes",
+        "deckShortcutRequestFailed": "Kļūda saīsnes pievienošanā: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-lv/01-core.xml",
+          "sha256": "751e2233bafd452a2e6467ec65d424c840e471acf6872eeb9821ced603f221c7"
+        },
+        "02-strings.xml": {
+          "path": "values-lv/02-strings.xml",
+          "sha256": "6c77ffd6ec36f4d9841f1ed6c8cc587db588e058dabe4946f5fbdb15aa4d81e4"
+        }
+      }
+    },
+    {
+      "locale": "mk",
+      "arb": "app_mk.arb",
+      "sourceQualifier": "values-mk",
+      "sourceValues": {
+        "createShortcut": "Create shortcut",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "createShortcut",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-mk/01-core.xml",
+          "sha256": "43ab339a95fba4c0323b3a875e8b38c4a8567434d156ae6811bd63ce64176cc7"
+        },
+        "02-strings.xml": {
+          "path": "values-mk/02-strings.xml",
+          "sha256": "056a00855a3d6abdac804af25f8e743e2c03abca52d0d9366b6b311abed92a27"
+        }
+      }
+    },
+    {
+      "locale": "ml",
+      "arb": "app_ml.arb",
+      "sourceQualifier": "values-ml",
+      "sourceValues": {
+        "createShortcut": "കുറുക്കുവഴി സൃഷ്ടിക്കുക",
+        "deckShortcutUnsupported": "കുറുക്കുവഴികൾ ചേർക്കാൻ നിങ്ങളുടെ ഹോം സ്‌ക്രീൻ AnkiDroid-നെ അനുവദിക്കുന്നില്ല",
+        "deckShortcutRequestFailed": "കുറുക്കുവഴി ചേർക്കുന്നതിൽ പിശക്: %s"
+      },
+      "values": {
+        "createShortcut": "കുറുക്കുവഴി സൃഷ്ടിക്കുക",
+        "deckShortcutUnsupported": "കുറുക്കുവഴികൾ ചേർക്കാൻ നിങ്ങളുടെ ഹോം സ്‌ക്രീൻ AnkiDroid-നെ അനുവദിക്കുന്നില്ല",
+        "deckShortcutRequestFailed": "കുറുക്കുവഴി ചേർക്കുന്നതിൽ പിശക്: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ml/01-core.xml",
+          "sha256": "fa8154aa79fddaa5860570b80a37d22c5a51ce5968f40cce3ae8991b1d65bf04"
+        },
+        "02-strings.xml": {
+          "path": "values-ml/02-strings.xml",
+          "sha256": "c9afa8310beb53ef1ed7618f7f99679582882ddb070883971f20952e7148df1f"
+        }
+      }
+    },
+    {
+      "locale": "mn",
+      "arb": "app_mn.arb",
+      "sourceQualifier": "values-mn",
+      "sourceValues": {
+        "createShortcut": "Товчлол үүсгэх",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {
+        "createShortcut": "Товчлол үүсгэх"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-mn/01-core.xml",
+          "sha256": "d3a7b006e9a68e2167c7466afdbac75c0b29778e8eefdf951b9f2fe65057473d"
+        },
+        "02-strings.xml": {
+          "path": "values-mn/02-strings.xml",
+          "sha256": "3e189e1555418b60c78d8708f38fba85fcff6b85f80a614947d485415dc0f7ba"
+        }
+      }
+    },
+    {
+      "locale": "mr",
+      "arb": "app_mr.arb",
+      "sourceQualifier": "values-mr",
+      "sourceValues": {
+        "createShortcut": "शॉर्टकट तयार करा",
+        "deckShortcutUnsupported": "आपली मुख्य स्क्रीन AnkiDroid ला शॉर्टकट जोडण्याची परवानगी देत ​​नाही",
+        "deckShortcutRequestFailed": "शॉर्टकट जोडताना त्रुटी:%s"
+      },
+      "values": {
+        "createShortcut": "शॉर्टकट तयार करा",
+        "deckShortcutUnsupported": "आपली मुख्य स्क्रीन AnkiDroid ला शॉर्टकट जोडण्याची परवानगी देत ​​नाही",
+        "deckShortcutRequestFailed": "शॉर्टकट जोडताना त्रुटी:{error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-mr/01-core.xml",
+          "sha256": "87c52b2ebded6e1335e991f77bc584fa450c2d7e3e960431490076f8f80d00ea"
+        },
+        "02-strings.xml": {
+          "path": "values-mr/02-strings.xml",
+          "sha256": "ef61a46f30a26b74b161fc1648f2a0e95d7b98129532f2bec4dba160622352ce"
+        }
+      }
+    },
+    {
+      "locale": "ms",
+      "arb": "app_ms.arb",
+      "sourceQualifier": "values-ms",
+      "sourceValues": {
+        "createShortcut": "Cipta pintasan",
+        "deckShortcutUnsupported": "Skrin laman utama anda melarang AnkiDroid menambah pintasan",
+        "deckShortcutRequestFailed": "Ralat menambah pintasan: %s"
+      },
+      "values": {
+        "createShortcut": "Cipta pintasan",
+        "deckShortcutUnsupported": "Skrin laman utama anda melarang AnkiDroid menambah pintasan",
+        "deckShortcutRequestFailed": "Ralat menambah pintasan: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ms/01-core.xml",
+          "sha256": "cb070ad2912727b4db04fc7f76c5adda14284732afa7bfead9142b50d12353b1"
+        },
+        "02-strings.xml": {
+          "path": "values-ms/02-strings.xml",
+          "sha256": "29f9d9e64186905ae438294ea25bfebec4bda5e9f7ea65c75b5c790f6da8809a"
+        }
+      }
+    },
+    {
+      "locale": "my",
+      "arb": "app_my.arb",
+      "sourceQualifier": "values-my",
+      "sourceValues": {
+        "createShortcut": "ဖြတ်လမ်းဖန်တီ",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {
+        "createShortcut": "ဖြတ်လမ်းဖန်တီ"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-my/01-core.xml",
+          "sha256": "dce2f4495b5fb349ad57de9596b35ec06675c52b1f0fa5b2a903b44d70b5ae76"
+        },
+        "02-strings.xml": {
+          "path": "values-my/02-strings.xml",
+          "sha256": "ea9ad5f223a8f665ee8d089590ea0b3373a670c24f010c2ad1e8cdb4ed9c43e9"
+        }
+      }
+    },
+    {
+      "locale": "nl",
+      "arb": "app_nl.arb",
+      "sourceQualifier": "values-nl",
+      "sourceValues": {
+        "createShortcut": "Snelkoppeling maken",
+        "deckShortcutUnsupported": "Uw startscherm staat niet toe dat AnkiDroid snelkoppelingen toevoegt",
+        "deckShortcutRequestFailed": "Fout bij het toevoegen van de snelkoppeling: %s"
+      },
+      "values": {
+        "createShortcut": "Snelkoppeling maken",
+        "deckShortcutUnsupported": "Uw startscherm staat niet toe dat AnkiDroid snelkoppelingen toevoegt",
+        "deckShortcutRequestFailed": "Fout bij het toevoegen van de snelkoppeling: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-nl/01-core.xml",
+          "sha256": "6bf4275b2f6f7aeb9df997a7dfcf144ec1b4515067c063bd2cba511c13fe3460"
+        },
+        "02-strings.xml": {
+          "path": "values-nl/02-strings.xml",
+          "sha256": "3543ba9edafa02ef3e75504c54c2d29af24f7fbee501a4bb739bf3206b2faca1"
+        }
+      }
+    },
+    {
+      "locale": "nn",
+      "arb": "app_nn.arb",
+      "sourceQualifier": "values-nn",
+      "sourceValues": {
+        "createShortcut": "Lag ein snarveg",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {
+        "createShortcut": "Lag ein snarveg"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-nn/01-core.xml",
+          "sha256": "289671e2fa3fea5eca78e0b4c7691e36ea361f03c3de872742ba0e00eaf0cf48"
+        },
+        "02-strings.xml": {
+          "path": "values-nn/02-strings.xml",
+          "sha256": "cff4199b00a8cbbb57dd48eeeb2deeecd6dd32e5e3061039cbbcb24e673474d9"
+        }
+      }
+    },
+    {
+      "locale": "no",
+      "arb": "app_no.arb",
+      "sourceQualifier": "values-no",
+      "sourceValues": {
+        "createShortcut": "Opprett snarvei",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {
+        "createShortcut": "Opprett snarvei"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-no/01-core.xml",
+          "sha256": "7b3de3605147edf6abc0f854d950dab783e855fa15d5929bf3c7cb6309811386"
+        },
+        "02-strings.xml": {
+          "path": "values-no/02-strings.xml",
+          "sha256": "eb6ba1ddd746b0cc059ab5ad2f9ed52ab6c50de1421004532e6bfa84e82bcf61"
+        }
+      }
+    },
+    {
+      "locale": "or",
+      "arb": "app_or.arb",
+      "sourceQualifier": "values-or",
+      "sourceValues": {
+        "createShortcut": "ସର୍ଟ୍‌କଟ୍ ସୃଷ୍ଟି କରିବା",
+        "deckShortcutUnsupported": "ଆପଣଙ୍କ ଗୃହସ୍କ୍ରୀନ୍ AnkiDroidକୁ ସର୍ଟ୍‌କଟ୍ ଯୋଡ଼ିବାର ଅନୁମତି ଦିଏ ନାହିଁ",
+        "deckShortcutRequestFailed": "ସର୍ଟ୍‌କଟ୍ ଯୋଡ଼ିବାରେ ତ୍ରୁଟି: %s"
+      },
+      "values": {
+        "createShortcut": "ସର୍ଟ୍‌କଟ୍ ସୃଷ୍ଟି କରିବା",
+        "deckShortcutUnsupported": "ଆପଣଙ୍କ ଗୃହସ୍କ୍ରୀନ୍ AnkiDroidକୁ ସର୍ଟ୍‌କଟ୍ ଯୋଡ଼ିବାର ଅନୁମତି ଦିଏ ନାହିଁ",
+        "deckShortcutRequestFailed": "ସର୍ଟ୍‌କଟ୍ ଯୋଡ଼ିବାରେ ତ୍ରୁଟି: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-or/01-core.xml",
+          "sha256": "d299c951b7a6926a4f286302d3c84757cdf775ead247c79a02acb1b82cef533d"
+        },
+        "02-strings.xml": {
+          "path": "values-or/02-strings.xml",
+          "sha256": "9afe548e46264382b8454fc8403b6c93602dd071e803c90feb5a4c189656c423"
+        }
+      }
+    },
+    {
+      "locale": "pa",
+      "arb": "app_pa.arb",
+      "sourceQualifier": "values-pa",
+      "sourceValues": {
+        "createShortcut": "ਸ਼ਾਰਟਕੱਟ ਬਣਾਓ",
+        "deckShortcutUnsupported": "ਤੁਹਾਡੀ ਹੋਮ ਸਕ੍ਰੀਨ AnkiDroid ਨੂੰ ਸ਼ਾਰਟਕੱਟ ਜੋੜਨ ਦੀ ਇਜਾਜ਼ਤ ਨਹੀਂ ਦਿੰਦੀ",
+        "deckShortcutRequestFailed": "ਸ਼ਾਰਟਕੱਟ ਜੋੜਨ ਵਿੱਚ ਤਰੁੱਟੀ: %s"
+      },
+      "values": {
+        "createShortcut": "ਸ਼ਾਰਟਕੱਟ ਬਣਾਓ",
+        "deckShortcutUnsupported": "ਤੁਹਾਡੀ ਹੋਮ ਸਕ੍ਰੀਨ AnkiDroid ਨੂੰ ਸ਼ਾਰਟਕੱਟ ਜੋੜਨ ਦੀ ਇਜਾਜ਼ਤ ਨਹੀਂ ਦਿੰਦੀ",
+        "deckShortcutRequestFailed": "ਸ਼ਾਰਟਕੱਟ ਜੋੜਨ ਵਿੱਚ ਤਰੁੱਟੀ: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-pa/01-core.xml",
+          "sha256": "d6340e6211ab9aa0905975e39b4ba1588c7f57f8a43871398166729b8468f859"
+        },
+        "02-strings.xml": {
+          "path": "values-pa/02-strings.xml",
+          "sha256": "71b529643f0ca06e4bc0de7325d446a1ba77ad438532847110436d44e300ff38"
+        }
+      }
+    },
+    {
+      "locale": "pl",
+      "arb": "app_pl.arb",
+      "sourceQualifier": "values-pl",
+      "sourceValues": {
+        "createShortcut": "Utwórz skrót",
+        "deckShortcutUnsupported": "Twój launcher nie pozwala AnkiDroid dodawać skrótów",
+        "deckShortcutRequestFailed": "Błąd dodawania skrótu: %s"
+      },
+      "values": {
+        "createShortcut": "Utwórz skrót",
+        "deckShortcutUnsupported": "Twój launcher nie pozwala AnkiDroid dodawać skrótów",
+        "deckShortcutRequestFailed": "Błąd dodawania skrótu: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-pl/01-core.xml",
+          "sha256": "c1d8f2fd60d39d5870f16ce0ad0a84db9df68ae587eb335565603c3d407cac39"
+        },
+        "02-strings.xml": {
+          "path": "values-pl/02-strings.xml",
+          "sha256": "e45692cd4275d9202e4b0f6d4b8d4086ca0e5960fa3a0c1e5176a5e50ed12e86"
+        }
+      }
+    },
+    {
+      "locale": "pt",
+      "arb": "app_pt.arb",
+      "sourceQualifier": null,
+      "sourceValues": {},
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "createShortcut",
+          "reason": "pinned source has no exact locale resource; regional or related translations are not substituted"
+        },
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned source has no exact locale resource; regional or related translations are not substituted"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned source has no exact locale resource; regional or related translations are not substituted"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {}
+    },
+    {
+      "locale": "pt_BR",
+      "arb": "app_pt_BR.arb",
+      "sourceQualifier": "values-pt-rBR",
+      "sourceValues": {
+        "createShortcut": "Criar atalho",
+        "deckShortcutUnsupported": "Sua tela de início não permite que AnkiDroid adicione atalhos",
+        "deckShortcutRequestFailed": "Erro ao adicionar atalho: %s"
+      },
+      "values": {
+        "createShortcut": "Criar atalho",
+        "deckShortcutUnsupported": "Sua tela de início não permite que AnkiDroid adicione atalhos",
+        "deckShortcutRequestFailed": "Erro ao adicionar atalho: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-pt-rBR/01-core.xml",
+          "sha256": "0c5e95656655ab416b588bd51260afe128199bafd134effecc44b67ddcc2d829"
+        },
+        "02-strings.xml": {
+          "path": "values-pt-rBR/02-strings.xml",
+          "sha256": "70e1004065c27644f3d72501a4e6dafdc0c2a1ae03f28f4f1fa6c0c207d48f0a"
+        }
+      }
+    },
+    {
+      "locale": "pt_PT",
+      "arb": "app_pt_PT.arb",
+      "sourceQualifier": "values-pt-rPT",
+      "sourceValues": {
+        "createShortcut": "Criar atalho",
+        "deckShortcutUnsupported": "O seu ecrã de início não permite que o AnkiDroid adicione atalhos.",
+        "deckShortcutRequestFailed": "Erro ao adicionar atalho: %s"
+      },
+      "values": {
+        "createShortcut": "Criar atalho",
+        "deckShortcutUnsupported": "O seu ecrã de início não permite que o AnkiDroid adicione atalhos.",
+        "deckShortcutRequestFailed": "Erro ao adicionar atalho: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-pt-rPT/01-core.xml",
+          "sha256": "9ee6d72e1b5e698f25457b04a15b0a1412ba945620911a6a58ca8075499ccb9e"
+        },
+        "02-strings.xml": {
+          "path": "values-pt-rPT/02-strings.xml",
+          "sha256": "3959a1b5af0313c851d5e197387f8c56fdcd6f8eff8f81781dd5db14691c907d"
+        }
+      }
+    },
+    {
+      "locale": "ro",
+      "arb": "app_ro.arb",
+      "sourceQualifier": "values-ro",
+      "sourceValues": {
+        "createShortcut": "Creați o scurtătură",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {
+        "createShortcut": "Creați o scurtătură"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ro/01-core.xml",
+          "sha256": "90ca3124412d9664a0618b64c242bd16d142460d9cc8387070c0529b9404778e"
+        },
+        "02-strings.xml": {
+          "path": "values-ro/02-strings.xml",
+          "sha256": "1b898594a1c8d108354ac187a3594c554a848fb714475918ba7b73c00587041c"
+        }
+      }
+    },
+    {
+      "locale": "ru",
+      "arb": "app_ru.arb",
+      "sourceQualifier": "values-ru",
+      "sourceValues": {
+        "createShortcut": "Создать ярлык",
+        "deckShortcutUnsupported": "Ваш домашний экран не позволяет AnkiDroid добавлять ярлыки",
+        "deckShortcutRequestFailed": "Ошибка при добавлении ярлыка: %s"
+      },
+      "values": {
+        "createShortcut": "Создать ярлык",
+        "deckShortcutUnsupported": "Ваш домашний экран не позволяет AnkiDroid добавлять ярлыки",
+        "deckShortcutRequestFailed": "Ошибка при добавлении ярлыка: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ru/01-core.xml",
+          "sha256": "9622a8c4629a32d826404829c444717842e487b41283a614c1abc197341f6f30"
+        },
+        "02-strings.xml": {
+          "path": "values-ru/02-strings.xml",
+          "sha256": "a629e5c8aa901e5a964ebe53dd39f6a7eaa92dfeac29e83bb5422429a1b7345c"
+        }
+      }
+    },
+    {
+      "locale": "sat",
+      "arb": "app_sat.arb",
+      "sourceQualifier": "values-sat",
+      "sourceValues": {
+        "createShortcut": "ᱥᱚᱴᱠᱚᱴ ᱛᱮᱭᱟᱨ ᱢᱮ",
+        "deckShortcutUnsupported": "ᱟᱢᱟᱜ ᱚᱲᱟᱜ ᱥᱠᱨᱤᱱ AnkiDroid ᱥᱚᱴᱠᱚᱴ ᱵᱟᱝ ᱥᱮᱞᱮᱫ ᱪᱷᱚᱭᱟᱭ",
+        "deckShortcutRequestFailed": "ᱥᱚᱴᱠᱚᱴ ᱥᱮᱞᱮᱫ ᱵᱷᱩᱞ: %s"
+      },
+      "values": {
+        "createShortcut": "ᱥᱚᱴᱠᱚᱴ ᱛᱮᱭᱟᱨ ᱢᱮ",
+        "deckShortcutUnsupported": "ᱟᱢᱟᱜ ᱚᱲᱟᱜ ᱥᱠᱨᱤᱱ AnkiDroid ᱥᱚᱴᱠᱚᱴ ᱵᱟᱝ ᱥᱮᱞᱮᱫ ᱪᱷᱚᱭᱟᱭ",
+        "deckShortcutRequestFailed": "ᱥᱚᱴᱠᱚᱴ ᱥᱮᱞᱮᱫ ᱵᱷᱩᱞ: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-sat/01-core.xml",
+          "sha256": "6d3486547a78ef96dd16d013a467d1b0d00b72b2628750525657bbf0fdc4c0b1"
+        },
+        "02-strings.xml": {
+          "path": "values-sat/02-strings.xml",
+          "sha256": "946c7ef9913561c686ccbc1cfb37614ccebc9fc09992a583600be88205bedd80"
+        }
+      }
+    },
+    {
+      "locale": "sc",
+      "arb": "app_sc.arb",
+      "sourceQualifier": "values-sc",
+      "sourceValues": {
+        "createShortcut": "Crea un'incurtzada",
+        "deckShortcutUnsupported": "S'ischermada printzipale tua non permitet a AnkiDroid de annànghere incurtzadas",
+        "deckShortcutRequestFailed": "Errore annanghende s'incurtzada: %s"
+      },
+      "values": {
+        "createShortcut": "Crea un'incurtzada",
+        "deckShortcutUnsupported": "S'ischermada printzipale tua non permitet a AnkiDroid de annànghere incurtzadas",
+        "deckShortcutRequestFailed": "Errore annanghende s'incurtzada: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-sc/01-core.xml",
+          "sha256": "eca7cb02136a96f240987f373ffda88e6db7d500c659e681f5566edfe45477a9"
+        },
+        "02-strings.xml": {
+          "path": "values-sc/02-strings.xml",
+          "sha256": "22942abdae509ee31a8217a1866bcfe2a0f814ab3f39408f8dadce697fae1c2c"
+        }
+      }
+    },
+    {
+      "locale": "sk",
+      "arb": "app_sk.arb",
+      "sourceQualifier": "values-sk",
+      "sourceValues": {
+        "createShortcut": "Vytvoriť skratku",
+        "deckShortcutUnsupported": "Vaša domovská obrazovka neumožňuje, aby AnkiDroid pridal zástupcov",
+        "deckShortcutRequestFailed": "Chyba pri pridávaní odkazu: %s"
+      },
+      "values": {
+        "createShortcut": "Vytvoriť skratku",
+        "deckShortcutUnsupported": "Vaša domovská obrazovka neumožňuje, aby AnkiDroid pridal zástupcov",
+        "deckShortcutRequestFailed": "Chyba pri pridávaní odkazu: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-sk/01-core.xml",
+          "sha256": "22c6d1c1b285454c36bd7a9d9ef3886097a532f1945905622fb5774870059a16"
+        },
+        "02-strings.xml": {
+          "path": "values-sk/02-strings.xml",
+          "sha256": "1800b883cd1973fe8db725de5edd92209ea0f8ace7f0ef425ad9f43dd6b3fe71"
+        }
+      }
+    },
+    {
+      "locale": "sl",
+      "arb": "app_sl.arb",
+      "sourceQualifier": "values-sl",
+      "sourceValues": {
+        "createShortcut": "Create shortcut",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "createShortcut",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-sl/01-core.xml",
+          "sha256": "f9b93eeece056142bca242dfa3ae0e0ea8a3970d2516293a0cf719a700854f1c"
+        },
+        "02-strings.xml": {
+          "path": "values-sl/02-strings.xml",
+          "sha256": "c99a5eafc2eb80126cc3a39a502488e387e14b0f146a6107fcccd01f925049a9"
+        }
+      }
+    },
+    {
+      "locale": "sq",
+      "arb": "app_sq.arb",
+      "sourceQualifier": "values-sq",
+      "sourceValues": {
+        "createShortcut": "Krijo nje rrugë të shkurter",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {
+        "createShortcut": "Krijo nje rrugë të shkurter"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-sq/01-core.xml",
+          "sha256": "60a80439a3ee5660daa353ef08715e1a12c7eb506a31876515c7f515a4cc7352"
+        },
+        "02-strings.xml": {
+          "path": "values-sq/02-strings.xml",
+          "sha256": "852eebe3c16fb9eeb27962d33a9cadf99a51063fee2b0435d9f53ab49a358921"
+        }
+      }
+    },
+    {
+      "locale": "sr",
+      "arb": "app_sr.arb",
+      "sourceQualifier": "values-sr",
+      "sourceValues": {
+        "createShortcut": "Направи пречицу",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {
+        "createShortcut": "Направи пречицу"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-sr/01-core.xml",
+          "sha256": "f63ca0a85407902f900395895173ba131646dc2398372431613788d278d8e64e"
+        },
+        "02-strings.xml": {
+          "path": "values-sr/02-strings.xml",
+          "sha256": "bc730c4a6483434313c91221469a474f6bd7c461347c15b8a15f0da1fdb3135a"
+        }
+      }
+    },
+    {
+      "locale": "sv",
+      "arb": "app_sv.arb",
+      "sourceQualifier": "values-sv",
+      "sourceValues": {
+        "createShortcut": "Skapa genväg",
+        "deckShortcutUnsupported": "Din startskärm tillåter inte AnkiDroid att lägga till genvägar",
+        "deckShortcutRequestFailed": "Kunde inte lägga till genväg: %s"
+      },
+      "values": {
+        "createShortcut": "Skapa genväg",
+        "deckShortcutUnsupported": "Din startskärm tillåter inte AnkiDroid att lägga till genvägar",
+        "deckShortcutRequestFailed": "Kunde inte lägga till genväg: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-sv/01-core.xml",
+          "sha256": "e5992c13381819ae4defa11a428b888991933be393c2b4dc52f77489cae539f8"
+        },
+        "02-strings.xml": {
+          "path": "values-sv/02-strings.xml",
+          "sha256": "839a35f01a9a7697d21a3ca1d3d042c76df6fd66cf7d4890162ca5a8d8287632"
+        }
+      }
+    },
+    {
+      "locale": "ta",
+      "arb": "app_ta.arb",
+      "sourceQualifier": "values-ta",
+      "sourceValues": {
+        "createShortcut": "குறுக்குவழி சேர்",
+        "deckShortcutUnsupported": "உங்கள் முகப்புத் திரை AnkiDroid குறுக்குவழிகளைச் சேர்க்க அனுமதிக்காது",
+        "deckShortcutRequestFailed": "குறுக்குவழியைச் சேர்ப்பதில் பிழை: %s"
+      },
+      "values": {
+        "createShortcut": "குறுக்குவழி சேர்",
+        "deckShortcutUnsupported": "உங்கள் முகப்புத் திரை AnkiDroid குறுக்குவழிகளைச் சேர்க்க அனுமதிக்காது",
+        "deckShortcutRequestFailed": "குறுக்குவழியைச் சேர்ப்பதில் பிழை: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ta/01-core.xml",
+          "sha256": "a0af7ac03625cf5faca2ba0279b5fbaf00b83b1d7c8ad0f146a10a98bbac5392"
+        },
+        "02-strings.xml": {
+          "path": "values-ta/02-strings.xml",
+          "sha256": "b217183aa44a98a482992a6291b273769dd752ae7c853d5871dec8957d34753e"
+        }
+      }
+    },
+    {
+      "locale": "te",
+      "arb": "app_te.arb",
+      "sourceQualifier": "values-te",
+      "sourceValues": {
+        "createShortcut": "షార్ట్ కట్ సృష్టించు",
+        "deckShortcutUnsupported": "మీ హోమ్ స్క్రీన్‌కి సత్వరమార్గాలను జోడించడానికి AnkiDroid మిమ్మల్ని అనుమతించదు",
+        "deckShortcutRequestFailed": "సత్వరమార్గాన్ని జోడించడంలో లోపం: %s"
+      },
+      "values": {
+        "createShortcut": "షార్ట్ కట్ సృష్టించు",
+        "deckShortcutUnsupported": "మీ హోమ్ స్క్రీన్‌కి సత్వరమార్గాలను జోడించడానికి AnkiDroid మిమ్మల్ని అనుమతించదు",
+        "deckShortcutRequestFailed": "సత్వరమార్గాన్ని జోడించడంలో లోపం: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-te/01-core.xml",
+          "sha256": "06c924d01edbc823ea1dd9ac7483e88d225436851181fad45575b942c70fb2cb"
+        },
+        "02-strings.xml": {
+          "path": "values-te/02-strings.xml",
+          "sha256": "247ea0eaab06a7022344b1cc236795f2b418e3be6eacc2af1b649a5f1558bf7e"
+        }
+      }
+    },
+    {
+      "locale": "th",
+      "arb": "app_th.arb",
+      "sourceQualifier": "values-th",
+      "sourceValues": {
+        "createShortcut": "สร้างทางลัด",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {
+        "createShortcut": "สร้างทางลัด"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-th/01-core.xml",
+          "sha256": "ef6eb5c193626181a175f4d909431b4c249b976943191bcc46f97cc181935c71"
+        },
+        "02-strings.xml": {
+          "path": "values-th/02-strings.xml",
+          "sha256": "b68bbc53e76d9c958c3eaad5a6870e9e7e42ed8c234f345fc289a5d324f18776"
+        }
+      }
+    },
+    {
+      "locale": "ti",
+      "arb": "app_ti.arb",
+      "sourceQualifier": "values-ti",
+      "sourceValues": {
+        "createShortcut": "Create shortcut",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "createShortcut",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ti/01-core.xml",
+          "sha256": "46e7e2814b9b1a2175fcf65618ca89228441d204e7689136b583d28f0ee128a8"
+        },
+        "02-strings.xml": {
+          "path": "values-ti/02-strings.xml",
+          "sha256": "9d94196678ea7e4f5f97e6f02579bf8262798818beffef7f8bbebe2e9846a690"
+        }
+      }
+    },
+    {
+      "locale": "tl",
+      "arb": "app_tl.arb",
+      "sourceQualifier": "values-tgl",
+      "sourceValues": {
+        "createShortcut": "Create shortcut",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "createShortcut",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-tgl/01-core.xml",
+          "sha256": "f934239104dded04b6d1c1c54f7124276c3e9d976f85114f50aa85a551bc6c25"
+        },
+        "02-strings.xml": {
+          "path": "values-tgl/02-strings.xml",
+          "sha256": "5c1d6cd8bff0560603389ceabf9a848313d19363a46e4326d0f801752b113d79"
+        }
+      }
+    },
+    {
+      "locale": "tr",
+      "arb": "app_tr.arb",
+      "sourceQualifier": "values-tr",
+      "sourceValues": {
+        "createShortcut": "Kısayol oluştur",
+        "deckShortcutUnsupported": "Ana ekranın, kısayol ekleyebilmesi için AnkiDroid'e izin vermiyor",
+        "deckShortcutRequestFailed": "Kısayolu eklerken hata: %s"
+      },
+      "values": {
+        "createShortcut": "Kısayol oluştur",
+        "deckShortcutUnsupported": "Ana ekranın, kısayol ekleyebilmesi için AnkiDroid'e izin vermiyor",
+        "deckShortcutRequestFailed": "Kısayolu eklerken hata: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-tr/01-core.xml",
+          "sha256": "bd693c4126ebb875c0af0c2cfeda6b3d6a8bc5849d6ffb50582f71488061233d"
+        },
+        "02-strings.xml": {
+          "path": "values-tr/02-strings.xml",
+          "sha256": "0ad85c190f65deb1b9a654ae0d9c6eb08d125acc22a8145512c839a814458063"
+        }
+      }
+    },
+    {
+      "locale": "tt",
+      "arb": "app_tt.arb",
+      "sourceQualifier": "values-tt",
+      "sourceValues": {
+        "createShortcut": "Тамга ясау",
+        "deckShortcutUnsupported": "Your home screen does not allow AnkiDroid to add shortcuts",
+        "deckShortcutRequestFailed": "Error adding shortcut: %s"
+      },
+      "values": {
+        "createShortcut": "Тамга ясау"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned resource value is the English fallback"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-tt/01-core.xml",
+          "sha256": "58215ee9cb6156f9ef8281a755e39f1bd1c2ffa9c8dde6ef10f68ee166935ef6"
+        },
+        "02-strings.xml": {
+          "path": "values-tt/02-strings.xml",
+          "sha256": "f268abfb9a34bf82a8f6dc4c29275378aeb303885874d26d4f0ad4c26c3c60b6"
+        }
+      }
+    },
+    {
+      "locale": "ug",
+      "arb": "app_ug.arb",
+      "sourceQualifier": "values-ug",
+      "sourceValues": {
+        "createShortcut": "تېزلەتمە قۇر",
+        "deckShortcutUnsupported": "باش ئېكرانىڭىز AnkiDroid نىڭ تېزلەتمە قوشۇشىغا يول قويمايدۇ",
+        "deckShortcutRequestFailed": "تېزلەتمە قوشۇش خاتالىقى: %s"
+      },
+      "values": {
+        "createShortcut": "تېزلەتمە قۇر",
+        "deckShortcutUnsupported": "باش ئېكرانىڭىز AnkiDroid نىڭ تېزلەتمە قوشۇشىغا يول قويمايدۇ",
+        "deckShortcutRequestFailed": "تېزلەتمە قوشۇش خاتالىقى: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ug/01-core.xml",
+          "sha256": "1e6b3160f145f813d3300fb6b4839bac1f530e21121eb9abbb23e2403dd9335c"
+        },
+        "02-strings.xml": {
+          "path": "values-ug/02-strings.xml",
+          "sha256": "acbd014781fa42f468161003de8cfa3fc290545b9f5790c0827d5c6c01355018"
+        }
+      }
+    },
+    {
+      "locale": "uk",
+      "arb": "app_uk.arb",
+      "sourceQualifier": "values-uk",
+      "sourceValues": {
+        "createShortcut": "Створити значок",
+        "deckShortcutUnsupported": "Ваш головний екран не дозволяє AnkiDroid додати ярлики",
+        "deckShortcutRequestFailed": "Помилка при створенні ярлика: %s"
+      },
+      "values": {
+        "createShortcut": "Створити значок",
+        "deckShortcutUnsupported": "Ваш головний екран не дозволяє AnkiDroid додати ярлики",
+        "deckShortcutRequestFailed": "Помилка при створенні ярлика: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-uk/01-core.xml",
+          "sha256": "4b018e784787762dc5930cf08b7594aa370695da2be4a4dd99215614855ffaf8"
+        },
+        "02-strings.xml": {
+          "path": "values-uk/02-strings.xml",
+          "sha256": "1d3c9da4198291f33caf1c7cba262571db4bd0c10d34a2bdcf1a18b51fdb581a"
+        }
+      }
+    },
+    {
+      "locale": "ur",
+      "arb": "app_ur.arb",
+      "sourceQualifier": "values-ur",
+      "sourceValues": {
+        "createShortcut": "شارٹ کٹ بنائیں",
+        "deckShortcutUnsupported": "آپ کی ہوم اسکرین AnkiDroid کو شارٹ کٹ شامل کرنے کی اجازت نہیں دیتی ہے۔",
+        "deckShortcutRequestFailed": "شارٹ کٹ شامل کرنے میں خرابی: %s"
+      },
+      "values": {
+        "createShortcut": "شارٹ کٹ بنائیں",
+        "deckShortcutUnsupported": "آپ کی ہوم اسکرین AnkiDroid کو شارٹ کٹ شامل کرنے کی اجازت نہیں دیتی ہے۔",
+        "deckShortcutRequestFailed": "شارٹ کٹ شامل کرنے میں خرابی: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-ur/01-core.xml",
+          "sha256": "ec706af38aaa6e6f78e8a2e0c21f666f00f45113dbb2d76b851788c8c3275ac9"
+        },
+        "02-strings.xml": {
+          "path": "values-ur/02-strings.xml",
+          "sha256": "03ef87178ca9cd19932cbb4fe865f6bf96ef5e1f022fe364f7ff86768ee29fb7"
+        }
+      }
+    },
+    {
+      "locale": "uz",
+      "arb": "app_uz.arb",
+      "sourceQualifier": "values-uz",
+      "sourceValues": {
+        "createShortcut": "Yorliq yaratish",
+        "deckShortcutUnsupported": "Asosiy ekraningiz AnkiDroidʼga yorliqlar qoʻshishga ruxsat bermaydi",
+        "deckShortcutRequestFailed": "Yorliq qoʻshishda xatolik: %s"
+      },
+      "values": {
+        "createShortcut": "Yorliq yaratish",
+        "deckShortcutUnsupported": "Asosiy ekraningiz AnkiDroidʼga yorliqlar qoʻshishga ruxsat bermaydi",
+        "deckShortcutRequestFailed": "Yorliq qoʻshishda xatolik: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-uz/01-core.xml",
+          "sha256": "ccc09ebc6e7b3e37ab60465cfe2592e3b512673001ed39a06f02ca9304fb1a1d"
+        },
+        "02-strings.xml": {
+          "path": "values-uz/02-strings.xml",
+          "sha256": "7b0516726809a63777ebe413489cacb1c0f3b34e635f1eaa7164a40ebbe50153"
+        }
+      }
+    },
+    {
+      "locale": "vi",
+      "arb": "app_vi.arb",
+      "sourceQualifier": "values-vi",
+      "sourceValues": {
+        "createShortcut": "Tạo lối tắt",
+        "deckShortcutUnsupported": "Màn hình chính của bạn không cho phép AnkiDroid thêm phím tắt",
+        "deckShortcutRequestFailed": "Không thể thêm shortcut: %s"
+      },
+      "values": {
+        "createShortcut": "Tạo lối tắt",
+        "deckShortcutUnsupported": "Màn hình chính của bạn không cho phép AnkiDroid thêm phím tắt",
+        "deckShortcutRequestFailed": "Không thể thêm shortcut: {error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-vi/01-core.xml",
+          "sha256": "1b2819983efed649ce9cc679f67a5c3b3322c58effd90391e9a1fd6e0c84b114"
+        },
+        "02-strings.xml": {
+          "path": "values-vi/02-strings.xml",
+          "sha256": "9522d489ad84e7940db885d788a2c3c65c26dab8eb73db95785c16e28a8b0149"
+        }
+      }
+    },
+    {
+      "locale": "zh",
+      "arb": "app_zh.arb",
+      "sourceQualifier": null,
+      "sourceValues": {},
+      "values": {},
+      "fallbacks": [
+        {
+          "key": "createShortcut",
+          "reason": "pinned source has no exact locale resource; regional or related translations are not substituted"
+        },
+        {
+          "key": "deckShortcutUnsupported",
+          "reason": "pinned source has no exact locale resource; regional or related translations are not substituted"
+        },
+        {
+          "key": "deckShortcutRequestFailed",
+          "reason": "pinned source has no exact locale resource; regional or related translations are not substituted"
+        },
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {}
+    },
+    {
+      "locale": "zh_CN",
+      "arb": "app_zh_CN.arb",
+      "sourceQualifier": "values-zh-rCN",
+      "sourceValues": {
+        "createShortcut": "创建快捷方式",
+        "deckShortcutUnsupported": "您的主屏幕不允许 AnkiDroid 添加快捷方式",
+        "deckShortcutRequestFailed": "添加快捷方式时出错：%s"
+      },
+      "values": {
+        "createShortcut": "创建快捷方式",
+        "deckShortcutUnsupported": "您的主屏幕不允许 AnkiDroid 添加快捷方式",
+        "deckShortcutRequestFailed": "添加快捷方式时出错：{error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-zh-rCN/01-core.xml",
+          "sha256": "7cdc6dbc23c51ff60923ce6819ee8c5beb83f195a6ef4da7e333d7ca98fed5b7"
+        },
+        "02-strings.xml": {
+          "path": "values-zh-rCN/02-strings.xml",
+          "sha256": "714dbfb6ced4359facc8c0653e8a23292b4e8c26362e13dc9cc431ad39eab696"
+        }
+      }
+    },
+    {
+      "locale": "zh_TW",
+      "arb": "app_zh_TW.arb",
+      "sourceQualifier": "values-zh-rTW",
+      "sourceValues": {
+        "createShortcut": "創建捷徑",
+        "deckShortcutUnsupported": "您的主畫面不允許 AnkiDroid 新增捷徑",
+        "deckShortcutRequestFailed": "新增捷徑時發生錯誤：%s"
+      },
+      "values": {
+        "createShortcut": "創建捷徑",
+        "deckShortcutUnsupported": "您的主畫面不允許 AnkiDroid 新增捷徑",
+        "deckShortcutRequestFailed": "新增捷徑時發生錯誤：{error}"
+      },
+      "fallbacks": [
+        {
+          "key": "deckShortcutRequestSent",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        },
+        {
+          "key": "deckShortcutSupportFailed",
+          "reason": "Flutter-owned copy has no semantically equivalent pinned AnkiDroid resource"
+        }
+      ],
+      "sourceFiles": {
+        "01-core.xml": {
+          "path": "values-zh-rTW/01-core.xml",
+          "sha256": "a98646fb21ee7ea698e1fbeb5a333680941652dd14ee9cdbd57d56315d2adeb6"
+        },
+        "02-strings.xml": {
+          "path": "values-zh-rTW/02-strings.xml",
+          "sha256": "ced2546b51caeb151e467b3eacd316b1f0a5326aa04c8f359ddf53db16986659"
+        }
+      }
+    }
+  ]
+}

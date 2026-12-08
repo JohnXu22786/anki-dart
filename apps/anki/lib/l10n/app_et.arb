@@ -32,5 +32,6 @@
   "noteEditorFilterDecks": "Otsi kaardipakke",
   "noteEditorSave": "Salvesta",
   "noteEditorCancel": "Loobu",
-  "noteEditorDone": "Kinnita"
+  "noteEditorDone": "Kinnita",
+  "createShortcut": "Loo otsetee"
 }

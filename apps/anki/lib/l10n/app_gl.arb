@@ -38,5 +38,8 @@
   "noteEditorCancel": "Cancelar",
   "noteEditorAdd": "Engadir",
   "noteEditorDone": "Confirmar",
-  "noteEditorNoteTypeNotCloze": "Os ocos só funcionan en notas de tipo ocos"
+  "noteEditorNoteTypeNotCloze": "Os ocos só funcionan en notas de tipo ocos",
+  "createShortcut": "Crear atallo",
+  "deckShortcutUnsupported": "A túa pantalla de inicio non permite que AnkiDroid engada atallos",
+  "deckShortcutRequestFailed": "Erro ao engadir atallo: {error}"
 }

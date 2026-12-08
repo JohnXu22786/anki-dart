@@ -37,5 +37,8 @@
   "noteEditorCancel": "Annuler",
   "noteEditorAdd": "Ajouter",
   "noteEditorDone": "Confirmer",
-  "noteEditorNoteTypeNotCloze": "Les textes à trous ne fonctionneront que sur une carte de type Cloze"
+  "noteEditorNoteTypeNotCloze": "Les textes à trous ne fonctionneront que sur une carte de type Cloze",
+  "createShortcut": "Créer un raccourci",
+  "deckShortcutUnsupported": "Votre écran d'accueil ne permet pas à AnkiDroid d'ajouter des raccourcis",
+  "deckShortcutRequestFailed": "Erreur lors de l'ajout du raccourci : {error}"
 }

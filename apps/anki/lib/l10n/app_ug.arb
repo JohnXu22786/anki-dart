@@ -38,5 +38,8 @@
   "noteEditorCancel": "ۋاز كەچ",
   "noteEditorAdd": "قوش",
   "noteEditorDone": "جەزملە",
-  "noteEditorNoteTypeNotCloze": "بوش ئورۇننى تولدۇرۇش پەقەت بوش ئورۇننى تولدۇرۇش خاتىرە تۈرىدىلا ئىشلەيدۇ"
+  "noteEditorNoteTypeNotCloze": "بوش ئورۇننى تولدۇرۇش پەقەت بوش ئورۇننى تولدۇرۇش خاتىرە تۈرىدىلا ئىشلەيدۇ",
+  "createShortcut": "تېزلەتمە قۇر",
+  "deckShortcutUnsupported": "باش ئېكرانىڭىز AnkiDroid نىڭ تېزلەتمە قوشۇشىغا يول قويمايدۇ",
+  "deckShortcutRequestFailed": "تېزلەتمە قوشۇش خاتالىقى: {error}"
 }

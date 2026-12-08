@@ -1368,7 +1368,7 @@ class AppLocalizationsAf extends AppLocalizations {
   String get unbury => 'Unbury cards';
 
   @override
-  String get createShortcut => 'Create shortcut';
+  String get createShortcut => 'Maak kortpad';
 
   @override
   String get deckShortcutRequestSent =>
@@ -1376,11 +1376,11 @@ class AppLocalizationsAf extends AppLocalizations {
 
   @override
   String get deckShortcutUnsupported =>
-      'Pinned shortcuts are not supported on this device.';
+      'Jou tuisskerm laat nie toe dat AnkiDroid kortpaaie byvoeg nie';
 
   @override
   String deckShortcutRequestFailed(String error) {
-    return 'Shortcut could not be requested: $error';
+    return 'Fout met byvoeging van kortpad: $error';
   }
 
   @override

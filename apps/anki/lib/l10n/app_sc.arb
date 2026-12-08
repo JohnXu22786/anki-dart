@@ -34,5 +34,8 @@
   "noteEditorSave": "Sarva",
   "noteEditorCancel": "Annulla",
   "noteEditorDone": "Cunfirma",
-  "noteEditorNoteTypeNotCloze": "Sos iscantzellamentos partziales de paràulas ant a funtzionare petzi in sas castas de notas de omissione de paràulas"
+  "noteEditorNoteTypeNotCloze": "Sos iscantzellamentos partziales de paràulas ant a funtzionare petzi in sas castas de notas de omissione de paràulas",
+  "createShortcut": "Crea un'incurtzada",
+  "deckShortcutUnsupported": "S'ischermada printzipale tua non permitet a AnkiDroid de annànghere incurtzadas",
+  "deckShortcutRequestFailed": "Errore annanghende s'incurtzada: {error}"
 }

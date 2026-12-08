@@ -1368,7 +1368,7 @@ class AppLocalizationsHu extends AppLocalizations {
   String get unbury => 'Unbury cards';
 
   @override
-  String get createShortcut => 'Create shortcut';
+  String get createShortcut => 'Kezdőképernyőre';
 
   @override
   String get deckShortcutRequestSent =>
@@ -1376,11 +1376,11 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get deckShortcutUnsupported =>
-      'Pinned shortcuts are not supported on this device.';
+      'A Kezdőképernyőd nem engedi AnkiDroid közvetlen elérések elhelyezését';
 
   @override
   String deckShortcutRequestFailed(String error) {
-    return 'Shortcut could not be requested: $error';
+    return 'Hiba történt a közvetlen elérés hozzáadásakor: $error';
   }
 
   @override

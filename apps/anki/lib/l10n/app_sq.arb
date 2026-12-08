@@ -23,5 +23,6 @@
   "noteEditorAddTag": "Shto etiketë",
   "noteEditorFilterTags": "Filtro etiketat",
   "noteEditorCancel": "Anulo",
-  "noteEditorDone": "Konfirmo"
+  "noteEditorDone": "Konfirmo",
+  "createShortcut": "Krijo nje rrugë të shkurter"
 }

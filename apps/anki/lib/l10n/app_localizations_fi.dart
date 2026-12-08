@@ -1368,7 +1368,7 @@ class AppLocalizationsFi extends AppLocalizations {
   String get unbury => 'Unbury cards';
 
   @override
-  String get createShortcut => 'Create shortcut';
+  String get createShortcut => 'Luo pikakuvake';
 
   @override
   String get deckShortcutRequestSent =>
@@ -1376,11 +1376,11 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get deckShortcutUnsupported =>
-      'Pinned shortcuts are not supported on this device.';
+      'Aloitusnäyttösi ei salli AnkiDroidin lisätä pikakuvakkeita';
 
   @override
   String deckShortcutRequestFailed(String error) {
-    return 'Shortcut could not be requested: $error';
+    return 'Virhe lisättäessä pikakuvaketta: $error';
   }
 
   @override

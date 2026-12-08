@@ -1376,11 +1376,11 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get deckShortcutUnsupported =>
-      'Pinned shortcuts are not supported on this device.';
+      'Your home screen does not allow AnkiDroid to add shortcuts';
 
   @override
   String deckShortcutRequestFailed(String error) {
-    return 'Shortcut could not be requested: $error';
+    return 'Error adding shortcut: $error';
   }
 
   @override
@@ -2826,6 +2826,18 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get createSubdeck => 'Criar sub-baralho';
 
   @override
+  String get createShortcut => 'Criar atalho';
+
+  @override
+  String get deckShortcutUnsupported =>
+      'Sua tela de início não permite que AnkiDroid adicione atalhos';
+
+  @override
+  String deckShortcutRequestFailed(String error) {
+    return 'Erro ao adicionar atalho: $error';
+  }
+
+  @override
   String get reviewerTitle => 'Estudar';
 
   @override
@@ -2954,6 +2966,18 @@ class AppLocalizationsPtPt extends AppLocalizationsPt {
 
   @override
   String get createSubdeck => 'Criar sub-baralho';
+
+  @override
+  String get createShortcut => 'Criar atalho';
+
+  @override
+  String get deckShortcutUnsupported =>
+      'O seu ecrã de início não permite que o AnkiDroid adicione atalhos.';
+
+  @override
+  String deckShortcutRequestFailed(String error) {
+    return 'Erro ao adicionar atalho: $error';
+  }
 
   @override
   String get reviewerTitle => 'Estudar';

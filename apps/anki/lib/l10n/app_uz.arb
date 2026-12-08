@@ -36,5 +36,8 @@
   "noteEditorCancel": "Bekor qilish",
   "noteEditorAdd": "Qoʻshish",
   "noteEditorDone": "Tasdiqlash",
-  "noteEditorNoteTypeNotCloze": "Boʻshliqlarni toʻldirish faqat boʻshliqli qayd turlarida ishlaydi"
+  "noteEditorNoteTypeNotCloze": "Boʻshliqlarni toʻldirish faqat boʻshliqli qayd turlarida ishlaydi",
+  "createShortcut": "Yorliq yaratish",
+  "deckShortcutUnsupported": "Asosiy ekraningiz AnkiDroidʼga yorliqlar qoʻshishga ruxsat bermaydi",
+  "deckShortcutRequestFailed": "Yorliq qoʻshishda xatolik: {error}"
 }

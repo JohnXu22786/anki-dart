@@ -34,5 +34,8 @@
   "noteEditorSave": "രക്ഷിക്കും",
   "noteEditorCancel": "റദ്ദാക്കുക",
   "noteEditorDone": "സ്ഥിരീകരിക്കുക",
-  "noteEditorNoteTypeNotCloze": "ക്ലോസ് ഇല്ലാതാക്കലുകൾ ഒരു ക്ലോസ് കുറിപ്പ് തരത്തിൽ മാത്രമേ പ്രവർത്തിക്കൂ"
+  "noteEditorNoteTypeNotCloze": "ക്ലോസ് ഇല്ലാതാക്കലുകൾ ഒരു ക്ലോസ് കുറിപ്പ് തരത്തിൽ മാത്രമേ പ്രവർത്തിക്കൂ",
+  "createShortcut": "കുറുക്കുവഴി സൃഷ്ടിക്കുക",
+  "deckShortcutUnsupported": "കുറുക്കുവഴികൾ ചേർക്കാൻ നിങ്ങളുടെ ഹോം സ്‌ക്രീൻ AnkiDroid-നെ അനുവദിക്കുന്നില്ല",
+  "deckShortcutRequestFailed": "കുറുക്കുവഴി ചേർക്കുന്നതിൽ പിശക്: {error}"
 }

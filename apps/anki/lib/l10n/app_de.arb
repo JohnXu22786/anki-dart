@@ -35,5 +35,8 @@
   "noteEditorCancel": "Abbrechen",
   "noteEditorAdd": "Hinzufügen",
   "noteEditorDone": "Bestätigen",
-  "noteEditorNoteTypeNotCloze": "Auslassungen funktionieren nur beim Notiztyp »Lückentext«"
+  "noteEditorNoteTypeNotCloze": "Auslassungen funktionieren nur beim Notiztyp »Lückentext«",
+  "createShortcut": "Verknüpfung erstellen",
+  "deckShortcutUnsupported": "Ihr Startbildschirm erlaubt AnkiDroid nicht, Verknüpfungen hinzuzufügen",
+  "deckShortcutRequestFailed": "Fehler beim Hinzufügen der Verknüpfung: {error}"
 }

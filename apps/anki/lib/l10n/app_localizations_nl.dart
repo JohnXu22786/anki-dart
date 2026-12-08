@@ -1368,7 +1368,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get unbury => 'Unbury cards';
 
   @override
-  String get createShortcut => 'Create shortcut';
+  String get createShortcut => 'Snelkoppeling maken';
 
   @override
   String get deckShortcutRequestSent =>
@@ -1376,11 +1376,11 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get deckShortcutUnsupported =>
-      'Pinned shortcuts are not supported on this device.';
+      'Uw startscherm staat niet toe dat AnkiDroid snelkoppelingen toevoegt';
 
   @override
   String deckShortcutRequestFailed(String error) {
-    return 'Shortcut could not be requested: $error';
+    return 'Fout bij het toevoegen van de snelkoppeling: $error';
   }
 
   @override

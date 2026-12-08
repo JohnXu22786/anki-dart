@@ -26,5 +26,6 @@
   "noteEditorAddTag": "បន្ថែមស្លាក",
   "noteEditorSave": "រក្សាទុក",
   "noteEditorCancel": "បោះបង់",
-  "noteEditorDone": "បញ្ជាក់"
+  "noteEditorDone": "បញ្ជាក់",
+  "createShortcut": "បង្កើតផ្លូវកាត់"
 }

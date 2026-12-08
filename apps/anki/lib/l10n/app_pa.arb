@@ -33,5 +33,8 @@
   "noteEditorFilterDecks": "ਖੋਜ ਡੈੱਕ",
   "noteEditorSave": "ਬਚਾਓ",
   "noteEditorCancel": "ਰੱਦ ਕਰੋ",
-  "noteEditorDone": "ਪੁਸ਼ਟੀ ਕਰੋ"
+  "noteEditorDone": "ਪੁਸ਼ਟੀ ਕਰੋ",
+  "createShortcut": "ਸ਼ਾਰਟਕੱਟ ਬਣਾਓ",
+  "deckShortcutUnsupported": "ਤੁਹਾਡੀ ਹੋਮ ਸਕ੍ਰੀਨ AnkiDroid ਨੂੰ ਸ਼ਾਰਟਕੱਟ ਜੋੜਨ ਦੀ ਇਜਾਜ਼ਤ ਨਹੀਂ ਦਿੰਦੀ",
+  "deckShortcutRequestFailed": "ਸ਼ਾਰਟਕੱਟ ਜੋੜਨ ਵਿੱਚ ਤਰੁੱਟੀ: {error}"
 }

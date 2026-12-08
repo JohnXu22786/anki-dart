@@ -38,5 +38,8 @@
   "noteEditorCancel": "取消",
   "noteEditorAdd": "添加",
   "noteEditorDone": "确认",
-  "noteEditorNoteTypeNotCloze": "填空题只能在填空题笔记模板上使用"
+  "noteEditorNoteTypeNotCloze": "填空题只能在填空题笔记模板上使用",
+  "createShortcut": "创建快捷方式",
+  "deckShortcutUnsupported": "您的主屏幕不允许 AnkiDroid 添加快捷方式",
+  "deckShortcutRequestFailed": "添加快捷方式时出错：{error}"
 }

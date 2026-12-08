@@ -29,5 +29,6 @@
   "noteEditorSave": "Lagre",
   "noteEditorCancel": "Avbryt",
   "noteEditorDone": "Bekreft",
-  "noteEditorNoteTypeNotCloze": "Fylling av hulltekst fungerer ikke i en hulltekstnotat."
+  "noteEditorNoteTypeNotCloze": "Fylling av hulltekst fungerer ikke i en hulltekstnotat.",
+  "createShortcut": "Opprett snarvei"
 }

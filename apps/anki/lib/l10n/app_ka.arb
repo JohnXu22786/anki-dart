@@ -34,5 +34,8 @@
   "noteEditorSave": "შენახვა",
   "noteEditorCancel": "გაუქმება",
   "noteEditorDone": "დადასტურება",
-  "noteEditorNoteTypeNotCloze": "გამოტოვებული ადგილები მხოლოდ გამოტოვებული ადგილებიანი ტიპის შენიშვნებში იმუშავებს"
+  "noteEditorNoteTypeNotCloze": "გამოტოვებული ადგილები მხოლოდ გამოტოვებული ადგილებიანი ტიპის შენიშვნებში იმუშავებს",
+  "createShortcut": "სწრაფი ბმულის შექმნა",
+  "deckShortcutUnsupported": "თქვენი საწყისი ეკრანი არ აძლევს AnkiDroid-ს სწრაფი ბმულის დამატების უფლებას",
+  "deckShortcutRequestFailed": "შეცდომა სწრაფი ბმულის დამატებისას: {error}"
 }

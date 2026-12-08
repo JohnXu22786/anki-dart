@@ -19,5 +19,6 @@
   "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}",
   "noteEditorTitle": "Nîşeyê biguherîne",
   "noteEditorFilterTags": "Nîşanan fîlître bike",
-  "noteEditorCancel": "Betal bike"
+  "noteEditorCancel": "Betal bike",
+  "createShortcut": "دروستکردنی کورتە ڕێگایەک"
 }

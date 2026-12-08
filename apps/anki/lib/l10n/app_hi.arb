@@ -35,5 +35,8 @@
   "noteEditorSave": "सेव",
   "noteEditorCancel": "रद्द करें",
   "noteEditorDone": "पुष्टि करें",
-  "noteEditorNoteTypeNotCloze": "क्लोज डिलीट केवल क्लोज नोट टाइप पर काम करेगा"
+  "noteEditorNoteTypeNotCloze": "क्लोज डिलीट केवल क्लोज नोट टाइप पर काम करेगा",
+  "createShortcut": "क्षुद्र मार्ग बनाएँ",
+  "deckShortcutUnsupported": "आपकी होम स्क्रीन अंकीड्रॉइड को शॉर्टकट जोड़ने की अनुमति नहीं देती है",
+  "deckShortcutRequestFailed": "शॉर्टकट जोड़ने में त्रुटि: {error}"
 }

@@ -30,5 +30,8 @@
   "noteEditorSave": "Simpan",
   "noteEditorCancel": "Batal",
   "noteEditorDone": "Pasti",
-  "noteEditorNoteTypeNotCloze": "Penghapusan kloz hanya akan berhasil dalam jenis nota Cloze."
+  "noteEditorNoteTypeNotCloze": "Penghapusan kloz hanya akan berhasil dalam jenis nota Cloze.",
+  "createShortcut": "Cipta pintasan",
+  "deckShortcutUnsupported": "Skrin laman utama anda melarang AnkiDroid menambah pintasan",
+  "deckShortcutRequestFailed": "Ralat menambah pintasan: {error}"
 }

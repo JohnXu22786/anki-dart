@@ -37,5 +37,8 @@
   "noteEditorCancel": "Zrušit",
   "noteEditorAdd": "Přidat",
   "noteEditorDone": "Potvrdit",
-  "noteEditorNoteTypeNotCloze": "Doplňovačky budou fungovat pouze na typu poznámky Doplňovačka"
+  "noteEditorNoteTypeNotCloze": "Doplňovačky budou fungovat pouze na typu poznámky Doplňovačka",
+  "createShortcut": "Vytvořit zástupce",
+  "deckShortcutUnsupported": "Vaše domovská obrazovka neumožňuje AnkiDroidu přidávat zástupce",
+  "deckShortcutRequestFailed": "Chyba při přidávání zástupce: {error}"
 }

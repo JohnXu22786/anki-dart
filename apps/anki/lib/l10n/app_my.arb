@@ -16,5 +16,6 @@
   "reviewerTimeboxBody": "{reps, plural, other{{reps} cards studied in {duration}}}",
   "reviewerTimeboxDuration": "{minutes, plural, other{{minutes} minutes}}",
   "noteEditorAddTitle": "မှတ်ချက်ထည့်ပါ",
-  "noteEditorEditTags": "ကတ်ပြားပြင်ဆင်"
+  "noteEditorEditTags": "ကတ်ပြားပြင်ဆင်",
+  "createShortcut": "ဖြတ်လမ်းဖန်တီ"
 }

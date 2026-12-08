@@ -2565,7 +2565,7 @@ abstract class AppLocalizations {
   /// **'Unbury cards'**
   String get unbury;
 
-  /// No description provided for @createShortcut.
+  /// AnkiDroid 2.25.3 resource create_shortcut from 01-core.xml.
   ///
   /// In en, this message translates to:
   /// **'Create shortcut'**
@@ -2577,16 +2577,16 @@ abstract class AppLocalizations {
   /// **'Shortcut request sent. Complete the confirmation on your launcher to add it.'**
   String get deckShortcutRequestSent;
 
-  /// The shortcut host reports that pinned shortcuts are unsupported.
+  /// AnkiDroid 2.25.3 resource create_shortcut_failed from 02-strings.xml.
   ///
   /// In en, this message translates to:
-  /// **'Pinned shortcuts are not supported on this device.'**
+  /// **'Your home screen does not allow AnkiDroid to add shortcuts'**
   String get deckShortcutUnsupported;
 
-  /// A pinned-shortcut request failed.
+  /// AnkiDroid 2.25.3 resource create_shortcut_error from 02-strings.xml; the Android %s error detail maps to {error}.
   ///
   /// In en, this message translates to:
-  /// **'Shortcut could not be requested: {error}'**
+  /// **'Error adding shortcut: {error}'**
   String deckShortcutRequestFailed(String error);
 
   /// Checking whether pinned shortcuts are supported failed.

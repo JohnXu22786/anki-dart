@@ -34,5 +34,8 @@
   "noteEditorFilterDecks": "𐌺𐌰𐍂𐍄𐌰𐌷𐌿𐌶𐌳𐌰 𐍃𐍉𐌺𐌾𐌰𐌽",
   "noteEditorSave": "𐌲𐌰𐍆𐌰𐍃𐍄𐌰𐌽",
   "noteEditorCancel": "𐌱𐌹𐍅𐌰𐌽𐌳𐌾𐌰𐌽",
-  "noteEditorDone": "𐌲𐌰𐍄𐌿𐌻𐌲𐌾𐌰𐌽"
+  "noteEditorDone": "𐌲𐌰𐍄𐌿𐌻𐌲𐌾𐌰𐌽",
+  "createShortcut": "𐌼𐌰𐌿𐍂𐌲𐌿𐍅𐌹𐌲 𐍃𐌺𐌰𐍀𐌾𐌰𐌽",
+  "deckShortcutUnsupported": "𐌲𐌰𐍂𐌳𐌰𐍃𐌺𐌰𐌹𐍂𐌼𐍃 𐌸𐌴𐌹𐌽𐍃 𐌽𐌹 𐌰𐌽𐌳𐌻𐌴𐍄𐌹𐌸 𐌰𐌽𐌺𐌴𐌹𐌳𐍂𐌰𐌿𐌳 𐌱𐌹𐌰𐌿𐌺𐌰𐌽 𐌼𐌰𐌿𐍂𐌲𐌹𐍅𐌹𐌲𐌰𐌽𐍃",
+  "deckShortcutRequestFailed": "𐌰𐌹𐍂𐌶𐌴𐌹 𐍅𐌰𐍂𐌸 𐌱𐌹𐌰𐌿𐌺𐌰𐌽 𐌼𐌰𐌿𐍂𐌲𐌿𐍅𐌹𐌲: {error}"
 }

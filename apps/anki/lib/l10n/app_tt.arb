@@ -30,5 +30,6 @@
   "noteEditorSave": "Саклау",
   "noteEditorCancel": "Баш тарту",
   "noteEditorDone": "Раслау",
-  "noteEditorNoteTypeNotCloze": "Буш юллар белән күнегүләр буш юллар белән язулар төрендә генә эшләячәк"
+  "noteEditorNoteTypeNotCloze": "Буш юллар белән күнегүләр буш юллар белән язулар төрендә генә эшләячәк",
+  "createShortcut": "Тамга ясау"
 }

@@ -3267,6 +3267,13 @@ class AppLocalizationsId extends AppLocalizations {
       'Could not open the Android print dialog.';
 
   @override
+  String get statisticsExportPdf => 'Export statistics PDF';
+
+  @override
+  String get statisticsPdfExportFailed =>
+      'Could not create the statistics PDF.';
+
+  @override
   String get statisticsGraphCardCounts => 'Card counts';
 
   @override

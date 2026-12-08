@@ -1616,6 +1616,8 @@
   "statisticsPreferenceSaveFailed": "Could not save graph preferences.",
   "statisticsSavePdf": "Print statistics as PDF",
   "statisticsPrintFailed": "Could not open the Android print dialog.",
+  "statisticsExportPdf": "Export statistics PDF",
+  "statisticsPdfExportFailed": "Could not create the statistics PDF.",
   "statisticsGraphCardCounts": "Card counts",
   "statisticsPrintItem": "Item",
   "statisticsPrintValue": "Value",

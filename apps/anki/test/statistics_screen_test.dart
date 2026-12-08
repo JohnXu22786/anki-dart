@@ -4,12 +4,15 @@
  */
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:anki_app/deck_picker_screen.dart' show DeckPickerDeck;
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/statistics_screen.dart';
 import 'package:anki_app/statistics_graphs.dart';
 import 'package:anki_app/statistics_print_host.dart';
+import 'package:anki_app/text_export_delivery.dart';
+import 'package:anki_app/text_export_ready_dialog.dart';
 import 'package:anki_backend_protocol/anki/stats.pb.dart'
     show
         GraphPreferences,
@@ -446,6 +449,56 @@ void main() {
     expect(host.html, contains('True retention'));
   });
 
+  testWidgets('exports the loaded Core report and keeps save retry available', (
+    tester,
+  ) async {
+    final delivery = _FakeStatisticsExportDelivery()
+      ..shareResult = false
+      ..saveError = StateError('save failed');
+    await tester.pumpWidget(
+      _app(
+        () async => const [],
+        loadReport: (_, _) async => GraphsResponse(
+          cardCounts: GraphsResponse_CardCounts(
+            excludingInactive: GraphsResponse_CardCounts_Counts(newCards: 17),
+          ),
+          added: GraphsResponse_Added(added: {0: 4}),
+        ),
+        exportDelivery: delivery,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Unsubmitted search text must not label a PDF generated from the prior
+    // loaded report response.
+    await tester.enterText(find.byType(TextField), 'zzzz');
+    await tester.tap(find.byTooltip('Export statistics PDF'));
+    // The export indicator stays active underneath the ready dialog until the
+    // user finishes or dismisses delivery, so pump through its entrance only.
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('.pdf'), findsOneWidget);
+
+    await tester.tap(find.text('Share'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(TextExportReadyDialog), findsOneWidget);
+    expect(delivery.shared, isNotNull);
+
+    await tester.tap(find.text('Save'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey('export-delivery-error')), findsOneWidget);
+    expect(find.byType(TextExportReadyDialog), findsOneWidget);
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(delivery.saved, isNotNull);
+    expect(delivery.saved!.mimeType, 'application/pdf');
+    expect(delivery.saved!.fileName, endsWith('.pdf'));
+    expect(delivery.saved!.bytes.take(4).toList(), [0x25, 0x50, 0x44, 0x46]);
+    final savedPdf = latin1.decode(delivery.saved!.bytes, allowInvalid: true);
+    expect(savedPdf, isNot(contains('<007A>')));
+    expect(find.byType(TextExportReadyDialog), findsNothing);
+  });
+
   testWidgets('Android printing waits for saved graph preferences', (
     tester,
   ) async {
@@ -522,6 +575,7 @@ Widget _app(
   Future<GraphsResponse> Function(String search, int days)? loadReport,
   Future<GraphPreferences> Function()? loadGraphPreferences,
   StatisticsPrintHost? printHost,
+  TextExportDelivery exportDelivery = const PlatformTextExportDelivery(),
   ValueChanged<String>? onSearch,
 }) => MaterialApp(
   localizationsDelegates: const [
@@ -535,6 +589,7 @@ Widget _app(
     loadReport: loadReport,
     loadGraphPreferences: loadGraphPreferences,
     printHost: printHost,
+    exportDelivery: exportDelivery,
     onSearch: onSearch,
   ),
 );
@@ -557,5 +612,29 @@ final class _FakeStatisticsPrintHost implements StatisticsPrintHost {
     this.jobName = jobName;
     this.html = html;
     await pending?.future;
+  }
+}
+
+final class _FakeStatisticsExportDelivery implements TextExportDelivery {
+  TextExportArtifact? saved;
+  TextExportArtifact? shared;
+  Object? saveError;
+  bool shareResult = true;
+
+  @override
+  Future<bool> save(TextExportArtifact artifact) async {
+    saved = artifact;
+    final error = saveError;
+    if (error != null) {
+      saveError = null;
+      throw error;
+    }
+    return true;
+  }
+
+  @override
+  Future<bool> share(TextExportArtifact artifact) async {
+    shared = artifact;
+    return shareResult;
   }
 }

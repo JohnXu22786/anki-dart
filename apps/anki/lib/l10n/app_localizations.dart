@@ -6036,6 +6036,18 @@ abstract class AppLocalizations {
   /// **'Could not open the Android print dialog.'**
   String get statisticsPrintFailed;
 
+  /// No description provided for @statisticsExportPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Export statistics PDF'**
+  String get statisticsExportPdf;
+
+  /// No description provided for @statisticsPdfExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not create the statistics PDF.'**
+  String get statisticsPdfExportFailed;
+
   /// No description provided for @statisticsGraphCardCounts.
   ///
   /// In en, this message translates to:

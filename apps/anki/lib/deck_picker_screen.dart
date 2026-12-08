@@ -2006,6 +2006,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       MaterialPageRoute<void>(
         builder: (_) => StatisticsScreen(
           loadDecks: widget.repository.loadDecks,
+          exportDelivery: widget.exportDelivery,
           printHost: provider == null
               ? null
               : MethodChannelStatisticsPrintHost(),

@@ -1322,7 +1322,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 ),
               ),
             ),
-            if (widget.repository is StatisticsMediaProvider)
+            if (_statisticsMediaProvider != null)
               IconButton(
                 key: const ValueKey('deck-picker-media-check'),
                 tooltip: s.mediaCheck,
@@ -1993,34 +1993,40 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     );
   }
 
-  Future<void> _openStatistics() => Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(
-      builder: (_) => StatisticsScreen(
-        loadDecks: widget.repository.loadDecks,
-        printHost: widget.repository is StatisticsMediaProvider
-            ? MethodChannelStatisticsPrintHost()
-            : null,
-        loadReport: widget.repository is StatisticsMediaProvider
-            ? (search, days) => (widget.repository as StatisticsMediaProvider)
-                  .loadStatisticsReport(search: search, days: days)
-            : null,
-        loadGraphPreferences: widget.repository is StatisticsMediaProvider
-            ? (widget.repository as StatisticsMediaProvider)
-                  .loadGraphPreferences
-            : null,
-        saveGraphPreferences: widget.repository is StatisticsMediaProvider
-            ? (widget.repository as StatisticsMediaProvider)
-                  .saveGraphPreferences
-            : null,
-        onSearch: widget.onStatisticsSearch,
+  StatisticsMediaProvider? get _statisticsMediaProvider {
+    final repository = widget.repository;
+    if (repository is! StatisticsMediaProvider) return null;
+    final provider = repository as StatisticsMediaProvider;
+    return provider.isCoreStatisticsAvailable ? provider : null;
+  }
+
+  Future<void> _openStatistics() {
+    final provider = _statisticsMediaProvider;
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => StatisticsScreen(
+          loadDecks: widget.repository.loadDecks,
+          printHost: provider == null
+              ? null
+              : MethodChannelStatisticsPrintHost(),
+          loadReport: provider == null
+              ? null
+              : (search, days) =>
+                    provider.loadStatisticsReport(search: search, days: days),
+          loadGraphPreferences: provider?.loadGraphPreferences,
+          saveGraphPreferences: provider?.saveGraphPreferences,
+          onSearch: widget.onStatisticsSearch,
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Future<void> _openMediaCheck() {
     final repository = widget.repository;
-    if (repository is! StatisticsMediaProvider) return Future.value();
-    final provider = repository as StatisticsMediaProvider;
+    final provider = _statisticsMediaProvider;
+    if (repository is! StatisticsMediaProvider || provider == null) {
+      return Future.value();
+    }
     return Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => MediaCheckScreen(provider: provider),

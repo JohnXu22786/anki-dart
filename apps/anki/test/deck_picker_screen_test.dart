@@ -135,6 +135,27 @@ void main() {
     expect(find.text('All decks'), findsOneWidget);
   });
 
+  testWidgets(
+    'SQLite-backed collections hide Core-only report and Media Check actions',
+    (tester) async {
+      final repository = _BasicDeckRepository(
+        const DeckPickerDeck(id: 1, name: 'Default'),
+        isCoreStatisticsAvailable: false,
+      );
+      await tester.pumpWidget(_app(repository));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('deck-picker-media-check')),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const ValueKey('deck-picker-statistics')));
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.picture_as_pdf_outlined), findsNothing);
+    },
+  );
+
   testWidgets('Preferences is reachable from the Deck Picker toolbar', (
     tester,
   ) async {
@@ -3408,9 +3429,11 @@ final class _RecordingExportDelivery implements TextExportDelivery {
 
 final class _BasicDeckRepository
     implements DeckPickerRepository, StatisticsMediaProvider {
-  _BasicDeckRepository(this.deck);
+  _BasicDeckRepository(this.deck, {this.isCoreStatisticsAvailable = true});
 
   final DeckPickerDeck deck;
+  @override
+  final bool isCoreStatisticsAvailable;
   final List<(DeckPickerAction, int)> actions = [];
 
   @override

@@ -133,6 +133,9 @@ final class CollectionDeckPickerRepository
         StatisticsMediaProvider,
         EmptyCardsProvider {
   @override
+  bool get isCoreStatisticsAvailable => collections.coreOwnsCollection;
+
+  @override
   Future<GraphsResponse> loadStatisticsReport({
     String search = '',
     int days = 31,

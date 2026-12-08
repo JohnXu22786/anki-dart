@@ -29,6 +29,24 @@ import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('Core report availability follows collection ownership', () async {
+    final sqliteRuntime = CollectionRuntime(
+      locationForProfile: (_) async => '/tmp/sqlite-collection.anki2',
+      createDriverForProfile: (_) async =>
+          throw StateError('No collection driver is needed by this check.'),
+    );
+    expect(
+      CollectionStatisticsMediaProvider(sqliteRuntime)
+          .isCoreStatisticsAvailable,
+      isFalse,
+    );
+
+    final coreRepository = await _repository(
+      _FakeCoreBackend((_, _, _) => Uint8List(0)),
+    );
+    expect(coreRepository.isCoreStatisticsAvailable, isTrue);
+  });
+
   test('statistics graph preferences map Core settings RPCs', () async {
     final backend = _FakeCoreBackend((serviceId, methodId, request) {
       expect(serviceId, 43);

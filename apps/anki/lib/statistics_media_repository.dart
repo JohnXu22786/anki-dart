@@ -20,6 +20,8 @@ import 'collection_runtime.dart';
 
 /// Collection reports supported by the pinned Anki Core protocol.
 abstract interface class StatisticsMediaProvider {
+  bool get isCoreStatisticsAvailable;
+
   Future<GraphsResponse> loadStatisticsReport({String search, int days});
 
   Future<GraphPreferences> loadGraphPreferences();
@@ -61,6 +63,9 @@ final class CollectionStatisticsMediaProvider
   const CollectionStatisticsMediaProvider(this._collections);
 
   final CollectionRuntime _collections;
+
+  @override
+  bool get isCoreStatisticsAvailable => _collections.coreOwnsCollection;
 
   static const _backendMediaServiceId = 41;
   static const _backendStatsServiceId = 43;

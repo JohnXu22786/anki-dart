@@ -197,6 +197,8 @@ final class _Provider implements StatisticsMediaProvider {
   List<int> taggedNotes = [];
   String? taggedTag;
   @override
+  bool get isCoreStatisticsAvailable => true;
+  @override
   Future<MediaCheckResponse> checkMedia() => load();
   @override
   Future<GraphsResponse> loadStatisticsReport({

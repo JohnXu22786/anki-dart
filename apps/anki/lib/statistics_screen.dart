@@ -12,6 +12,7 @@ import 'package:anki_backend_protocol/anki/stats.pb.dart'
         GraphsResponse_ReviewCountsAndTimes_Reviews,
         GraphsResponse_Buttons_ButtonCounts,
         GraphsResponse_TrueRetentionStats_TrueRetention;
+import 'package:anki_search_parser/anki_search_parser.dart' show deckSearch;
 import 'package:flutter/material.dart';
 import 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
@@ -124,9 +125,9 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
 
   String get _reportSearch {
     final deck = _selectedDeck;
-    final deckSearch = deck == null ? '' : 'deck:"$deck"';
+    final deckTerm = deck == null ? '' : deckSearch(deck);
     return [
-      deckSearch,
+      deckTerm,
       _searchController.text.trim(),
     ].where((part) => part.isNotEmpty).join(' ');
   }

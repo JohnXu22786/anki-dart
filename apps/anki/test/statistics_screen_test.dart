@@ -241,7 +241,7 @@ void main() {
           DeckPickerDeck(
             id: 1,
             name: 'Languages',
-            children: [DeckPickerDeck(id: 2, name: 'Languages::Spanish')],
+            children: [DeckPickerDeck(id: 2, name: 'Languages * "Spanish"')],
           ),
         ],
         loadReport: (search, days) async {
@@ -255,20 +255,20 @@ void main() {
 
     await tester.tap(find.byType(DropdownButtonFormField<String>).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Languages::Spanish').last);
+    await tester.tap(find.text('Languages * "Spanish"').last);
     await tester.pumpAndSettle();
-    expect(requests.last, ('deck:"Languages::Spanish"', 31));
+    expect(requests.last, (r'"deck:Languages \* \"Spanish\""', 31));
 
     await tester.enterText(find.byType(TextField), 'is:due');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(requests.last, ('deck:"Languages::Spanish" is:due', 31));
+    expect(requests.last, (r'"deck:Languages \* \"Spanish\"" is:due', 31));
 
     await tester.tap(find.byType(DropdownButtonFormField<int>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Last 7 days').last);
     await tester.pumpAndSettle();
-    expect(requests.last, ('deck:"Languages::Spanish" is:due', 7));
+    expect(requests.last, (r'"deck:Languages \* \"Spanish\"" is:due', 7));
   });
 
   testWidgets('keeps the Core report visible when deck loading fails', (

@@ -257,7 +257,7 @@ jobs:
           ANKI_CORE_BRIDGE_LIBRARY="$PWD/$bridge" flutter test test/core_backend_integration_test.dart
 
   flutter-ios:
-    name: Flutter iOS Core runtime smoke
+    name: Flutter iOS build
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4

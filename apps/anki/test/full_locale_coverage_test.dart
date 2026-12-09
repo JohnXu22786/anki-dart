@@ -45,23 +45,23 @@ void main() {
       const Locale('en'),
     );
     expect(
-      englishStrings.databaseCheckFutureNoteModificationTimesFixed(1),
-      'Corrected future modification times for 1 note(s)',
+      englishStrings.databaseCheckFutureNoteModificationTimesFixed('1'),
+      'Corrected future modification times for one note',
     );
     expect(
-      englishStrings.databaseCheckFutureNoteModificationTimesFixed(3),
+      englishStrings.databaseCheckFutureNoteModificationTimesFixed('3'),
       'Corrected future modification times for 3 notes',
     );
     final russianFallback = await AppLocalizations.delegate.load(
       const Locale('ru'),
     );
     expect(
-      russianFallback.databaseCheckFutureNoteModificationTimesFixed(1),
-      'Corrected future modification times for 1 note(s)',
+      russianFallback.databaseCheckFutureNoteModificationTimesFixed('1'),
+      'Corrected future modification times for one note',
     );
     expect(
-      russianFallback.databaseCheckFutureNoteModificationTimesFixed(21),
-      'Corrected future modification times for 21 note(s)',
+      russianFallback.databaseCheckFutureNoteModificationTimesFixed('21'),
+      'Corrected future modification times for 21 notes',
     );
   });
 

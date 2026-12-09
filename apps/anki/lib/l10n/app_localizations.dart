@@ -1353,8 +1353,8 @@ abstract class AppLocalizations {
   /// No description provided for @databaseCheckFutureNoteModificationTimesFixed.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, one{Corrected future modification times for {count} note(s)} other{Corrected future modification times for {count} notes}}'**
-  String databaseCheckFutureNoteModificationTimesFixed(int count);
+  /// **'{count, select, 1{Corrected future modification times for one note} other{Corrected future modification times for {count} notes}}'**
+  String databaseCheckFutureNoteModificationTimesFixed(String count);
 
   /// No description provided for @databaseCheckDuplicateCardsRemoved.
   ///

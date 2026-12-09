@@ -1104,7 +1104,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       add(result.noteTagsFixed, strings.databaseCheckNoteTagsFixed);
       add(
         result.futureNoteModificationTimesFixed,
-        strings.databaseCheckFutureNoteModificationTimesFixed,
+        (count) => strings.databaseCheckFutureNoteModificationTimesFixed(
+          '$count',
+        ),
       );
       add(
         result.missingCardsRegenerated,

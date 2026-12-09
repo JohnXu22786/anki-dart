@@ -23,7 +23,7 @@ class AppLocalizationsCs extends AppLocalizations {
       'Set up storage to create your first profile and begin using Anki.';
 
   @override
-  String get setupAnki => 'Set up Anki';
+  String get setupAnki => 'Začínáme';
 
   @override
   String get tryAgain => 'Zkusit znovu';
@@ -32,10 +32,10 @@ class AppLocalizationsCs extends AppLocalizations {
   String get storageSetupFailed => 'Storage setup failed';
 
   @override
-  String get collectionOpenFailed => 'Collection could not be opened';
+  String get collectionOpenFailed => 'Kolekce není otevřena';
 
   @override
-  String get collectionDefaultDeck => 'Default';
+  String get collectionDefaultDeck => 'Výchozí';
 
   @override
   String get collectionBasic => 'Basic';
@@ -44,53 +44,53 @@ class AppLocalizationsCs extends AppLocalizations {
   String get collectionBasicTyping => 'Basic (type answer)';
 
   @override
-  String get collectionBasicReversed => 'Basic (and reversed card)';
+  String get collectionBasicReversed => 'Základní (plus obrácená karta)';
 
   @override
   String get collectionBasicOptionalReversed =>
-      'Basic (optional reversed card)';
+      'Základní (plus volitelná obrácená karta)';
 
   @override
-  String get collectionCloze => 'Cloze';
+  String get collectionCloze => 'Doplňovačka';
 
   @override
-  String get collectionFront => 'Front';
+  String get collectionFront => 'Líc';
 
   @override
-  String get collectionBack => 'Back';
+  String get collectionBack => 'Rub';
 
   @override
-  String get collectionAddReverse => 'Add Reverse';
+  String get collectionAddReverse => 'Přidat rub karty';
 
   @override
   String get collectionText => 'Text';
 
   @override
-  String get collectionBackExtra => 'Back Extra';
+  String get collectionBackExtra => 'Rub extra';
 
   @override
-  String get collectionComments => 'Comments';
+  String get collectionComments => 'Komentář';
 
   @override
-  String get collectionCardOne => 'Card 1';
+  String get collectionCardOne => 'Karta 1';
 
   @override
-  String get collectionCardTwo => 'Card 2';
+  String get collectionCardTwo => 'Karta 2';
 
   @override
-  String get collectionImageOcclusion => 'Image Occlusion';
+  String get collectionImageOcclusion => 'Okluze obrázku';
 
   @override
   String get collectionOcclusions => 'Occlusions';
 
   @override
-  String get collectionImage => 'Image';
+  String get collectionImage => 'Obrázek';
 
   @override
-  String get collectionHeader => 'Header';
+  String get collectionHeader => 'Záhlaví';
 
   @override
-  String get collectionToggleMasks => 'Toggle Masks';
+  String get collectionToggleMasks => 'Přepnout masky';
 
   @override
   String get collectionImageOcclusionError => 'Error loading Image Occlusion';
@@ -105,7 +105,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get homeTitle => 'Anki';
 
   @override
-  String get preferencesTitle => 'Preferences';
+  String get preferencesTitle => 'Předvolby';
 
   @override
   String get preferencesLoading => 'Loading preferences';
@@ -121,51 +121,51 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get preferencesGeneral => 'General';
+  String get preferencesGeneral => 'Obecné';
 
   @override
-  String get preferencesTheme => 'Theme';
+  String get preferencesTheme => 'Motiv';
 
   @override
   String get preferencesThemeSystem => 'System default';
 
   @override
-  String get preferencesThemeLight => 'Light';
+  String get preferencesThemeLight => 'Světlý';
 
   @override
-  String get preferencesThemeDark => 'Dark';
+  String get preferencesThemeDark => 'Tmavý';
 
   @override
-  String get preferencesLanguage => 'Language';
+  String get preferencesLanguage => 'Jazyk';
 
   @override
-  String get preferencesLanguageSystem => 'System language';
+  String get preferencesLanguageSystem => 'Jazyk systému';
 
   @override
-  String get preferencesAccessibility => 'Accessibility';
+  String get preferencesAccessibility => 'Usnadnění přístupu';
 
   @override
-  String get preferencesBrowser => 'Card Browser';
+  String get preferencesBrowser => 'Prohlížeč karet';
 
   @override
-  String get preferencesBrowserFontSize => 'Browser font size';
+  String get preferencesBrowserFontSize => 'Velikost písma v prohlížení';
 
   @override
   String get preferencesShowBrowserMediaFilenames =>
-      'Display media filenames in Browser fields';
+      'Zobrazit názvy souborů v prohlížeči karet';
 
   @override
-  String get preferencesControls => 'Controls';
+  String get preferencesControls => 'Ovládání';
 
   @override
-  String get preferencesGestures => 'Enable gestures';
+  String get preferencesGestures => 'Povolit gesta';
 
   @override
   String get preferencesGesturesSummary =>
-      'Use configured touch gestures to operate the Reviewer.';
+      'Přiřazení gest akcím, jako je odpovídání a úprava karet';
 
   @override
-  String get preferencesReviewer => 'Study screen';
+  String get preferencesReviewer => 'Obrazovka učení';
 
   @override
   String get preferencesShowAudioPlayButtons => 'Show audio replay control';
@@ -175,41 +175,41 @@ class AppLocalizationsCs extends AppLocalizations {
       'Show the replay control when the current card side has audio.';
 
   @override
-  String get preferencesShowAnswerButtons => 'Show answer buttons';
+  String get preferencesShowAnswerButtons => 'Zobrazit tlačítka odpovědí';
 
   @override
-  String get preferencesHideHardAndEasy => 'Hide Hard and Easy buttons';
+  String get preferencesHideHardAndEasy => 'Skrýt tlačítka „Těžké“ a „Snadné“';
 
   @override
-  String get preferencesCenterVertically => 'Center card content vertically';
+  String get preferencesCenterVertically => 'Zarovnání na střed';
 
   @override
-  String get preferencesAnswerButtonPosition => 'Answer button position';
+  String get preferencesAnswerButtonPosition => 'Pozice tlačítek odpovědí';
 
   @override
-  String get preferencesPositionTop => 'Top';
+  String get preferencesPositionTop => 'Nahoře';
 
   @override
-  String get preferencesPositionBottom => 'Bottom';
+  String get preferencesPositionBottom => 'Dole';
 
   @override
-  String get preferencesPositionHidden => 'Hidden';
+  String get preferencesPositionHidden => 'Žádné';
 
   @override
   String get preferencesShowTopbar => 'Show Reviewer toolbar';
 
   @override
-  String get preferencesCornerGestures => 'Nine-point touch gestures';
+  String get preferencesCornerGestures => 'Devítibodový dotyk';
 
   @override
   String get preferencesCornerGesturesSummary =>
-      'Enable tap gestures in the corners and center of the card.';
+      'Povolí dotyková gesta v rozích obrazovky';
 
   @override
-  String get preferencesSwipeSensitivity => 'Swipe sensitivity';
+  String get preferencesSwipeSensitivity => 'Citlivost tažení';
 
   @override
-  String get preferencesDoubleTapTimeout => 'Double tap time interval';
+  String get preferencesDoubleTapTimeout => 'Čas dvojklepnutí';
 
   @override
   String activeProfile(String name) {
@@ -217,13 +217,13 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get profiles => 'Profiles';
+  String get profiles => 'Profily';
 
   @override
   String get switchProfileTitle => 'Switch profile';
 
   @override
-  String get addProfile => 'Add profile';
+  String get addProfile => 'Přidat profil';
 
   @override
   String get profileName => 'Profile name';
@@ -237,50 +237,66 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get add => 'Add';
+  String get add => 'Přidat';
 
   @override
   String get deckPickerAdd => 'Přidat';
 
   @override
-  String get save => 'Save';
+  String get save => 'Uložit';
 
   @override
   String get cardTemplateEditorTitle => 'Typ karet';
 
   @override
-  String get cardTemplate => 'Template';
+  String get cardTemplate => 'Šablona';
 
   @override
-  String get cardTemplateFrontTab => 'Question';
+  String get cardTemplateFrontTab => 'Otázka';
 
   @override
-  String get cardTemplateBackTab => 'Answer';
+  String get cardTemplateBackTab => 'Odpověď';
 
   @override
-  String get cardTemplateStylingTab => 'Styling';
+  String get cardTemplateStylingTab => 'Styl';
 
   @override
-  String get cardTemplateQuestion => 'Question template';
+  String get cardTemplateMoveUp => 'Move up';
 
   @override
-  String get cardTemplateAnswer => 'Answer template';
+  String get cardTemplateMoveDown => 'Move down';
 
   @override
-  String get cardTemplateCss => 'Template CSS';
+  String get cardTemplateInsertField => 'Vložit pole';
 
   @override
-  String get cardTemplateSaved => 'Card templates saved.';
+  String get cardTemplateRestoreStock => 'Restore stock templates';
 
   @override
-  String get cardTemplateDiscardTitle => 'Discard unsaved changes?';
+  String get cardTemplateRestoreStockConfirm =>
+      'Restore the original stock templates?';
+
+  @override
+  String get cardTemplateQuestion => 'Šablona líce';
+
+  @override
+  String get cardTemplateAnswer => 'Šablona rubu';
+
+  @override
+  String get cardTemplateCss => 'Styl';
+
+  @override
+  String get cardTemplateSaved => 'Změny uloženy.';
+
+  @override
+  String get cardTemplateDiscardTitle => 'Zahodit změny?';
 
   @override
   String get cardTemplateDiscardBody =>
       'Your card template edits have not been saved.';
 
   @override
-  String get discardChanges => 'Discard changes';
+  String get discardChanges => 'Zahodit';
 
   @override
   String get editCardTemplates => 'Upravit karty';
@@ -294,13 +310,13 @@ class AppLocalizationsCs extends AppLocalizations {
       'The selected note type changed while you had unsaved edits. Your current draft is kept; close the editor to switch.';
 
   @override
-  String get cancel => 'Cancel';
+  String get cancel => 'Zrušit';
 
   @override
   String get deckPickerCancel => 'Zrušit';
 
   @override
-  String get rename => 'Rename';
+  String get rename => 'Přejmenovat';
 
   @override
   String editProfile(String name) {
@@ -366,13 +382,16 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get close => 'Close';
+  String get close => 'Zavřít';
 
   @override
-  String get deckPickerTitle => 'Decks';
+  String get deckPickerTitle => 'Balíčky';
 
   @override
-  String get openDecks => 'Open decks';
+  String get deckPickerSyncAccount => 'Synchronizovat účet';
+
+  @override
+  String get openDecks => 'Balíčky';
 
   @override
   String get searchDecks => 'Hledat balíčky';
@@ -381,7 +400,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get clearSearch => 'Clear search';
 
   @override
-  String get closeSearch => 'Close search';
+  String get closeSearch => 'Zavřít';
 
   @override
   String get refreshDecks => 'Refresh decks';
@@ -408,10 +427,10 @@ class AppLocalizationsCs extends AppLocalizations {
   String get reminderTimePickerHelp => 'Choose reminder time';
 
   @override
-  String get addReminder => 'Add reminder';
+  String get addReminder => 'Přidat upomínku';
 
   @override
-  String get editReminder => 'Edit reminder';
+  String get editReminder => 'Upravit upomínku opakování';
 
   @override
   String get minimumDueCards => 'Minimum due cards';
@@ -438,10 +457,10 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get addDeckReminder => 'Add deck reminder';
+  String get addDeckReminder => 'Přidat upomínku';
 
   @override
-  String get addAllDecksReminder => 'Add all-decks reminder';
+  String get addAllDecksReminder => 'Přidat upomínku';
 
   @override
   String get reminderSavedScheduled => 'Reminder saved and scheduled.';
@@ -560,25 +579,25 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get checkDatabase => 'Check Database';
+  String get checkDatabase => 'Zkontrolovat databázi';
 
   @override
-  String get databaseCheckProgressTitle => 'Checking database';
+  String get databaseCheckProgressTitle => 'Zkontrolovat databázi';
 
   @override
-  String get databaseCheckStageIntegrity => 'Checking database integrity';
+  String get databaseCheckStageIntegrity => 'Kontroluje se kolekce…';
 
   @override
   String get databaseCheckStageOptimize => 'Optimizing database';
 
   @override
-  String get databaseCheckStageCards => 'Checking cards';
+  String get databaseCheckStageCards => 'Kontrolují se karty…';
 
   @override
-  String get databaseCheckStageNotes => 'Checking notes';
+  String get databaseCheckStageNotes => 'Kontrolují se poznámky…';
 
   @override
-  String get databaseCheckStageHistory => 'Checking review history';
+  String get databaseCheckStageHistory => 'Kontroluje se historie…';
 
   @override
   String databaseCheckNotesProgress(Object current, Object total) {
@@ -586,10 +605,12 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get databaseCheckRebuilt => 'Database rebuilt';
+  String get databaseCheckRebuilt =>
+      'Databáze zrekonstruována a optimalizována.';
 
   @override
-  String get databaseCheckCorrupt => 'The collection database is corrupt.';
+  String get databaseCheckCorrupt =>
+      'Kolekce je poškozena. Nahlédněte prosím do manuálu.';
 
   @override
   String databaseCheckFailed(Object error) {
@@ -607,28 +628,64 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String databaseCheckCardPropertiesFixed(Object count) {
-    return 'Repaired $count card property value(s)';
+  String databaseCheckCardPropertiesFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Opraveno $count karet s nesprávnými vlastnostmi.',
+      many: 'Opraveno $count karty s nesprávnými vlastnostmi.',
+      few: 'Opraveny $count karty s nesprávnými vlastnostmi.',
+      one: 'Opravena $count karta s nesprávnými vlastnostmi.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckLastReviewTimeFixed(Object count) {
-    return 'Restored last review time on $count card(s)';
+  String databaseCheckLastReviewTimeFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Added last review time to $count cards.',
+      one: 'Added last review time to $count card.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckOrphanCardsRemoved(Object count) {
-    return 'Removed $count card(s) with missing notes';
+  String databaseCheckOrphanCardsRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Odstraněno $count karet s chybějící poznámkou.',
+      many: 'Odstraněno $count karet s chybějící poznámkou.',
+      few: 'Odstraněny $count karty s chybějící poznámkou.',
+      one: 'Odstraněna $count karta s chybějící poznámkou.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckDecksRecovered(Object count) {
-    return 'Recovered $count missing deck(s)';
+  String databaseCheckDecksRecovered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Opraveno $count chybějících balíčků.',
+      few: 'Opraveny $count chybějící balíčky.',
+      one: 'Opraven $count chybějící balíček.',
+    );
+    return '$_temp0';
   }
 
   @override
   String databaseCheckNoteFieldCountsFixed(int count) {
-    return 'Repaired field counts on $count note(s)';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Opraveno $count poznámek se špatným počtem polí.',
+      few: 'Opraveny $count poznámky se špatným počtem polí.',
+      one: 'Opravena $count poznámka se špatným počtem polí.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -637,33 +694,73 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String databaseCheckFutureNoteModificationTimesFixed(int count) {
-    return 'Corrected future modification times on $count note(s)';
+  String databaseCheckFutureNoteModificationTimesFixed(String count) {
+    String _temp0 = intl.Intl.selectLogic(count, {
+      '1': 'Corrected future modification times for one note',
+      'other': 'Corrected future modification times for $count notes',
+    });
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckDuplicateCardsRemoved(Object count) {
-    return 'Removed $count duplicate card(s)';
+  String databaseCheckDuplicateCardsRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Odstraněno $count karet s duplicitní šablonou.',
+      few: 'Odstraněny $count karty s duplicitní šablonou.',
+      one: 'Odstraněna $count karta s duplicitní šablonou.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckCardsWithoutTemplateRemoved(Object count) {
-    return 'Removed $count card(s) without templates';
+  String databaseCheckCardsWithoutTemplateRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Odstraněno $count karet s chybějící šablonou.',
+      many: 'Odstraněno $count karet s chybějící šablonou.',
+      few: 'Odstraněny $count karty s chybějící šablonou.',
+      one: 'Odstraněna $count karta s chybějící šablonou.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckRevlogFixed(Object count) {
-    return 'Repaired $count review log row(s)';
+  String databaseCheckRevlogFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Opraveno $count zápisů opakování s nesprávnými vlastnostmi.',
+      few: 'Opraveny $count zápisy opakování s nesprávnými vlastnostmi.',
+      one: 'Opraven $count zápis opakování s nesprávnými vlastnostmi.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckInvalidUtf8Fixed(Object count) {
-    return 'Replaced invalid UTF-8 in $count note(s)';
+  String databaseCheckInvalidUtf8Fixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Opraveno $count poznámek s neplatnými znaky utf8.',
+      few: 'Opraveny $count poznámky s neplatnými znaky utf8.',
+      one: 'Opravena $count poznámka s neplatnými znaky utf8.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckInvalidIdsFixed(Object count) {
-    return 'Repaired $count invalid ID(s)';
+  String databaseCheckInvalidIdsFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Opraveno $count objektů s časovým razítkem v budoucnosti.',
+      few: 'Opraveny $count objekty s časovým razítkem v budoucnosti.',
+      one: 'Opraven $count objekt s časovým razítkem v budoucnosti.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -674,10 +771,10 @@ class AppLocalizationsCs extends AppLocalizations {
   String get loadingDecks => 'Loading decks…';
 
   @override
-  String get statistics => 'Statistics';
+  String get statistics => 'Statistiky';
 
   @override
-  String get statisticsDecks => 'Decks';
+  String get statisticsDecks => 'Balíčky';
 
   @override
   String get decksUnavailable =>
@@ -685,7 +782,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get browserDatabaseCheckRequired =>
-      'Please use the Check Database action, then try again.';
+      'Prosím použijte funkci Zkontrolovat databázi, poté to zkuste znovu.';
 
   @override
   String get deckLoadFailed => 'Decks could not be loaded';
@@ -697,7 +794,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get noDeckMatches => 'No decks match this search';
 
   @override
-  String get study => 'Study';
+  String get study => 'Studovat';
 
   @override
   String studyDeck(String name) {
@@ -715,13 +812,13 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get newCards => 'New';
+  String get newCards => 'Nové';
 
   @override
-  String get learningCards => 'Learning';
+  String get learningCards => 'Učení';
 
   @override
-  String get reviewCards => 'Due';
+  String get reviewCards => 'Ke zkoušení';
 
   @override
   String deckActions(String name) {
@@ -729,25 +826,25 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get addSharedDeck => 'Add shared deck';
+  String get addSharedDeck => 'Získat sdílené balíčky';
 
   @override
-  String get createDeck => 'Create deck';
+  String get createDeck => 'Vytvořit balíček';
 
   @override
   String get createFilteredDeck => 'Vytvořit filtrovaný balíček';
 
   @override
-  String get create => 'Create';
+  String get create => 'Vytvořit';
 
   @override
   String get deckName => 'Deck name';
 
   @override
-  String get newDeckName => 'New name';
+  String get newDeckName => 'Nový název:';
 
   @override
-  String get deckNameExists => 'A deck with this name already exists';
+  String get deckNameExists => 'Název již existuje';
 
   @override
   String get deckActionFailed => 'Deck action could not be completed';
@@ -756,75 +853,77 @@ class AppLocalizationsCs extends AppLocalizations {
   String get filteredDeckOptions => 'Filtered deck options';
 
   @override
-  String get filteredDeckOrderOldestReviewedFirst => 'Oldest reviewed first';
+  String get filteredDeckOrderOldestReviewedFirst =>
+      'Nejstarší zobrazit nejdříve';
 
   @override
-  String get filteredDeckOrderRandom => 'Random';
+  String get filteredDeckOrderRandom => 'Náhodně';
 
   @override
-  String get filteredDeckOrderIntervalsAscending => 'Intervals ascending';
+  String get filteredDeckOrderIntervalsAscending => 'Zvyšujícího se intervalu';
 
   @override
-  String get filteredDeckOrderIntervalsDescending => 'Intervals descending';
+  String get filteredDeckOrderIntervalsDescending => 'Snižujícího se intervalu';
 
   @override
-  String get filteredDeckOrderLapses => 'Lapses';
+  String get filteredDeckOrderLapses => 'Nejvíce zapomínaných';
 
   @override
-  String get filteredDeckOrderAdded => 'Added';
+  String get filteredDeckOrderAdded => 'Pořadí přidání';
 
   @override
-  String get filteredDeckOrderDue => 'Due';
+  String get filteredDeckOrderDue => 'Ke zkoušení';
 
   @override
-  String get filteredDeckOrderReverseAdded => 'Reverse added';
+  String get filteredDeckOrderReverseAdded => 'Poslední přidané nejdříve';
 
   @override
   String get filteredDeckOrderRetrievabilityAscending =>
-      'Retrievability ascending';
+      'Zapamatování vzestupně';
 
   @override
   String get filteredDeckOrderRetrievabilityDescending =>
-      'Retrievability descending';
+      'Zapamatování sestupně';
 
   @override
-  String get filteredDeckOrderRelativeOverdueness => 'Relative overdueness';
+  String get filteredDeckOrderRelativeOverdueness => 'Relativní zpožděnost';
 
   @override
-  String get filter => 'Filter';
+  String get filter => 'Filtrovat';
 
   @override
-  String get search => 'Search';
+  String get search => 'Hledat';
 
   @override
-  String get limitTo => 'Limit to';
+  String get limitTo => 'Omezit na';
 
   @override
-  String get cardsSelectedBy => 'Cards selected by';
+  String get cardsSelectedBy => 'karet setříděných podle';
 
   @override
-  String get orderAdded => 'Order added';
+  String get orderAdded => 'Pořadí přidání';
 
   @override
-  String get orderDue => 'Order due';
+  String get orderDue => 'Pořadí opakování';
 
   @override
-  String get orderRandom => 'Random order';
+  String get orderRandom => 'Náhodně';
 
   @override
-  String get enableSecondFilter => 'Enable second filter';
+  String get enableSecondFilter => 'Zapnout druhý filtr';
 
   @override
-  String get secondSearch => 'Second search';
+  String get secondSearch => 'Filtr 2';
 
   @override
-  String get secondLimit => 'Second limit';
+  String get secondLimit => 'Omezit na';
 
   @override
-  String get options => 'Options';
+  String get options => 'Možnosti';
 
   @override
-  String get rescheduleCards => 'Reschedule cards based on answers';
+  String get rescheduleCards =>
+      'Přeplánování karet založené na mých odpovědích v tomto balíčku';
 
   @override
   String get delayAgain => 'Delay for again (seconds)';
@@ -836,76 +935,77 @@ class AppLocalizationsCs extends AppLocalizations {
   String get delayGood => 'Delay for good (seconds)';
 
   @override
-  String get createEvenIfEmpty => 'Create this deck even if empty';
+  String get createEvenIfEmpty =>
+      'Vytvořit/aktualizovat tento balíček i když je prázdný';
 
   @override
-  String get build => 'Build';
+  String get build => 'Sestavit';
 
   @override
   String get filteredDeckBuildFailed => 'Filtered deck could not be built';
 
   @override
-  String get addCard => 'Add card';
+  String get addCard => 'Přidat poznámku';
 
   @override
-  String get browseCards => 'Browse cards';
+  String get browseCards => 'Procházet karty';
 
   @override
-  String get rebuildFilteredDeck => 'Rebuild filtered deck';
+  String get rebuildFilteredDeck => 'Znovu sestavit';
 
   @override
   String get emptyFilteredDeck => 'Empty filtered deck';
 
   @override
-  String get renameDeck => 'Rename deck';
+  String get renameDeck => 'Přejmenovat balíček';
 
   @override
   String get createSubdeck => 'Vytvořit podřízený balíček';
 
   @override
-  String get deckOptions => 'Deck options';
+  String get deckOptions => 'Možnosti balíčku';
 
   @override
-  String get deckOptionsNewLimit => 'New cards per day';
+  String get deckOptionsNewLimit => 'Nové karty za den';
 
   @override
-  String get deckOptionsReviewLimit => 'Review cards per day';
+  String get deckOptionsReviewLimit => 'Maximum opakování za den';
 
   @override
   String get deckOptionsDeckLimitOverrides => 'This deck\'s limit overrides';
 
   @override
-  String get deckOptionsNewDeckLimit => 'New cards for this deck';
+  String get deckOptionsNewDeckLimit => 'Nové karty za den';
 
   @override
-  String get deckOptionsReviewDeckLimit => 'Review cards for this deck';
+  String get deckOptionsReviewDeckLimit => 'Maximum opakování za den';
 
   @override
-  String get deckOptionsNewTodayLimit => 'New cards today';
+  String get deckOptionsNewTodayLimit => 'Nové karty za den';
 
   @override
-  String get deckOptionsReviewTodayLimit => 'Review cards today';
+  String get deckOptionsReviewTodayLimit => 'Maximum opakování za den';
 
   @override
   String get deckOptionsNewCardsIgnoreReviewLimit =>
-      'New cards ignore review limit';
+      'Nové karty ignorují limit opakování';
 
   @override
-  String get deckOptionsApplyAllParentLimits => 'Apply all parent limits';
+  String get deckOptionsApplyAllParentLimits => 'Limity začínají odshora';
 
   @override
   String get deckOptionsTodayLimitsNotSaved =>
       'The collection day changed while saving, so today\'s limits were not applied.';
 
   @override
-  String get deckOptionsFsrsDesiredRetention => 'Desired retention';
+  String get deckOptionsFsrsDesiredRetention => 'Požadovaná retence';
 
   @override
-  String get deckOptionsIgnoreBeforeDate => 'Ignore cards reviewed before';
+  String get deckOptionsIgnoreBeforeDate => 'Ignorovat opakování před';
 
   @override
   String get deckOptionsIgnoreBeforeDateDescription =>
-      'If set, cards reviewed before the provided date will be ignored when optimizing FSRS parameters. This can be useful if you imported someone else\'s scheduling data, or have changed the way you use the answer buttons.';
+      'Je-li nastaveno, karty opakované před uvedeným datem budou ignorovány při optimalizaci FSRS parametrů.\nTo může být užitečné, pokud jste importovali data plánování někoho jiného nebo jste změnili způsob, jakým používáte tlačítka odpovědí.';
 
   @override
   String get deckOptionsIgnoreBeforeDateHint => 'YYYY-MM-DD';
@@ -914,100 +1014,107 @@ class AppLocalizationsCs extends AppLocalizations {
   String get deckOptionsClearIgnoreBeforeDate => 'Clear date';
 
   @override
-  String get deckOptionsFsrsRescheduleOnChange => 'Reschedule cards on change';
+  String get deckOptionsFsrsRescheduleOnChange => 'Přeplánovat karty po změně';
 
   @override
   String get deckOptionsFsrsRescheduleWarning =>
-      'Rescheduling adds a review entry to each affected card and may make many cards due. Use sparingly.';
+      'V závislosti na vaší požadované retenci může toto vyústit ve velké množství karet, které budou ke zkoušení, takže toto není doporučeno, když poprvé přepínáte ze SM2.';
 
   @override
-  String get deckOptionsLearningStepsTitle => 'Learning steps';
+  String get deckOptionsLearningStepsTitle => 'Kroky učení';
 
   @override
   String get deckOptionsLearningStepsDescription =>
-      'Set the wait times for new cards while they are being learned. Use s for seconds, m for minutes, h for hours, and d for days.';
+      'Jedna nebo více prodlev oddělených mezerami. První prodleva se použije,\nkdyž na nové kartě stisknete tlačítko `Znovu`, a ve výchozím nastavení je 1 minuta.\nTlačítko `Dobré` posune kartu do dalšího kroku, který je ve výchozím nastavení 10 minut.\nJakmile se projdou všechny kroky, karta se stane opakovanou kartou a\nobjeví se v jiný den. Prodlevy jsou obvykle v minutách (např. `1m`) nebo dnech (např. `2d`), ale hodiny (např `1h`) a sekundy (např. `30s`) jsou také podporovány.';
 
   @override
-  String get deckOptionsLearningStepsRevert => 'Restore default learning steps';
+  String get deckOptionsLearningStepsRevert =>
+      'Obnovit toto nastavení na výchozí hodnotu.';
 
   @override
   String get deckOptionsLearningStepsAboveGraduating =>
-      'The graduating interval should be longer than the final learning step.';
+      'Interval absolvování by měl být nejméně stejně dlouhý jako poslední krok učení.';
 
   @override
-  String get deckOptionsGraduatingIntervalGood => 'Graduating interval (Good)';
+  String get deckOptionsGraduatingIntervalGood => 'Interval absolvování';
 
   @override
-  String get deckOptionsGraduatingIntervalEasy => 'Graduating interval (Easy)';
+  String get deckOptionsGraduatingIntervalEasy => 'Interval pro snadné';
 
   @override
-  String get deckOptionsGraduatingIntervalRevert => 'Restore default interval';
+  String get deckOptionsGraduatingIntervalRevert =>
+      'Obnovit toto nastavení na výchozí hodnotu.';
 
   @override
-  String get deckOptionsBurySiblingsTitle => 'Bury related cards';
+  String get deckOptionsBurySiblingsTitle => 'Přeskakování';
 
   @override
   String get deckOptionsBurySiblingsDescription =>
       'When you study a card, related cards of these types can be hidden until the next day.';
 
   @override
-  String get deckOptionsBurySiblingsRevert => 'Restore default bury settings';
+  String get deckOptionsBurySiblingsRevert =>
+      'Obnovit toto nastavení na výchozí hodnotu.';
 
   @override
-  String get deckOptionsBuryNew => 'Bury new siblings';
+  String get deckOptionsBuryNew => 'Odložit nové příbuzné karty na další den';
 
   @override
   String get deckOptionsBuryNewDescription =>
-      'Hide related new cards until the next day after studying a card.';
+      'Přeskočit příbuzné nové karty do příštího dne';
 
   @override
-  String get deckOptionsBuryReviews => 'Bury review siblings';
+  String get deckOptionsBuryReviews =>
+      'Odložit opakované příbuzné karty na další den';
 
   @override
   String get deckOptionsBuryReviewsDescription =>
-      'Hide related review cards until the next day after studying a card.';
+      'Přeskočit příbuzná opakování do příštího dne';
 
   @override
   String get deckOptionsBuryInterdayLearning =>
-      'Bury interday learning siblings';
+      'Odložit učené příbuzné karty na další den';
 
   @override
   String get deckOptionsBuryInterdayLearningDescription =>
-      'Hide related cards in interday learning until the next day after studying a card.';
+      'Jestli ostatní `učené` karty stejné poznámky s intervalem >1 den\nbudou odloženy na další den.';
 
   @override
-  String get deckOptionsAudioTitle => 'Audio';
+  String get deckOptionsAudioTitle => 'Zvuk';
 
   @override
-  String get deckOptionsAudioRevert => 'Restore default audio settings';
+  String get deckOptionsAudioRevert =>
+      'Obnovit toto nastavení na výchozí hodnotu.';
 
   @override
-  String get deckOptionsDisableAutoplay => 'Don\'t play audio automatically';
+  String get deckOptionsDisableAutoplay => 'Nepřehrávat zvuk automaticky';
 
   @override
   String get deckOptionsDisableAutoplayDescription =>
-      'When enabled, Anki will not play audio automatically. It can be played manually by clicking/tapping on an audio icon, or by using the Replay action.';
+      'Je-li povoleno, Anki nepřehraje zvuk automaticky.\nJe možné ho přehrát ručně kliknutím/stisknutím ikony zvuku nebo použitím akce přehrát zvuk.';
 
   @override
   String get deckOptionsSkipQuestionWhenReplaying =>
-      'Skip question when replaying answer';
+      'Přeskočit otázku, když se přehrává odpověď';
 
   @override
   String get deckOptionsSkipQuestionWhenReplayingDescription =>
-      'Whether the question audio should be included when the Replay action is used while looking at the answer side of a card.';
+      'Zda má být zvuk v otázce přehrán, když se zvuk přehrává znovu během\nprohlížení strany karty s odpovědí.';
 
   @override
-  String get deckOptionsTimerTitle => 'Timers';
+  String get deckOptionsTimerTitle => 'Časovač';
 
   @override
-  String get deckOptionsTimerRevert => 'Restore default timer settings';
+  String get deckOptionsTimerRevert =>
+      'Obnovit toto nastavení na výchozí hodnotu.';
 
   @override
-  String get deckOptionsMaximumAnswerSeconds => 'Maximum answer seconds';
+  String get deckOptionsMaximumAnswerSeconds =>
+      'Maximální čas odpovědi v sekundách';
 
   @override
   String get deckOptionsMaximumAnswerSecondsDescription =>
-      'The maximum number of seconds to record for a single review. If an answer exceeds this time (because you stepped away from the screen for example), the time taken will be recorded as the limit you have set.';
+      'Maximální počet sekund, které se zaznamenají u jednoho opakování.\nJestliže odpověď přesahuje tento čas (protože například odejdete od\nobrazovky), bude zaznamenán nastavený limit.';
 
   @override
   String get deckOptionsMaximumAnswerSecondsInvalid =>
@@ -1015,57 +1122,58 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get deckOptionsMaximumAnswerSecondsWarning =>
-      'Anki can schedule your reviews more efficiently when you keep each question short.';
+      'Anki může plánovat Vaše opakování účinněji, když máte krátké otázky.';
 
   @override
-  String get deckOptionsShowAnswerTimer => 'Show on-screen timer';
+  String get deckOptionsShowAnswerTimer => 'Zobrazovat čas odpovědi';
 
   @override
   String get deckOptionsShowAnswerTimerDescription =>
-      'On the Study screen, show a timer that counts the time you\'re taking to study each card.';
+      'Na obrazovce opakování zobrazit časovač, který počítá sekundy\nstrávené opakováním každé karty.';
 
   @override
-  String get deckOptionsStopTimerOnAnswer => 'Stop on-screen timer on answer';
+  String get deckOptionsStopTimerOnAnswer => 'Zastavit časovač po odpovědi';
 
   @override
   String get deckOptionsStopTimerOnAnswerDescription =>
-      'Whether to stop the on-screen timer when the answer is revealed. This doesn\'t affect statistics.';
+      'Jestli se má časovač zastavit, když se zobrazí odpověď.\nNeovlivní to statistiky.';
 
   @override
   String get deckOptionsGoodIntervalAboveEasy =>
-      'The Good interval should not exceed the Easy interval.';
+      'Interval pro snadné by měl být nejméně stejně dlouhý jako interval absolvování.';
 
   @override
   String get deckOptionsLearningStepsTooLargeForFsrs =>
-      'With FSRS enabled, learning steps of one day or longer are not recommended.';
+      'Je-li FSRS povoleno, kroky učení delší než 1 den nejsou doporučeny.';
 
   @override
-  String get deckOptionsLapsesTitle => 'Lapses';
+  String get deckOptionsLapsesTitle => 'chyb';
 
   @override
-  String get deckOptionsRelearningSteps => 'Relearning steps';
+  String get deckOptionsRelearningSteps => 'Kroky znovu učených';
 
   @override
-  String get deckOptionsMinimumLapseInterval => 'Minimum interval';
+  String get deckOptionsMinimumLapseInterval => 'Minimální interval';
 
   @override
-  String get deckOptionsLeechThreshold => 'Leech threshold';
+  String get deckOptionsLeechThreshold => 'Práh pro pijavice';
 
   @override
-  String get deckOptionsLeechAction => 'Leech action';
+  String get deckOptionsLeechAction => 'Akce pro pijavice';
 
   @override
-  String get deckOptionsLeechSuspendCard => 'Suspend Card';
+  String get deckOptionsLeechSuspendCard => 'Vyřadit kartu';
 
   @override
-  String get deckOptionsLeechTagOnly => 'Tag Only';
+  String get deckOptionsLeechTagOnly => 'Pouze označit štítkem';
 
   @override
-  String get deckOptionsLapseSettingsRevert => 'Restore default lapse settings';
+  String get deckOptionsLapseSettingsRevert =>
+      'Obnovit toto nastavení na výchozí hodnotu.';
 
   @override
   String get deckOptionsRelearningStepsTooLargeForFsrs =>
-      'When FSRS is enabled, steps of 1 day or more are not recommended.';
+      'Je-li FSRS povoleno, kroky učení delší než 1 den nejsou doporučeny.';
 
   @override
   String get deckOptionsRelearningStepsInvalid =>
@@ -1073,20 +1181,20 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get deckOptionsRelearningStepsAboveMinimumInterval =>
-      'The minimum lapse interval should be at least as long as your final relearning step.';
+      'Minimální interval chyby by měl být nejméně stejně dlouhý jako poslední krok znovu učených.';
 
   @override
-  String get deckOptionsNewCardOrderTitle => 'New-card insertion order';
+  String get deckOptionsNewCardOrderTitle => 'Pořadí vkládání';
 
   @override
-  String get deckOptionsNewCardOrderDue => 'Sequential (oldest cards first)';
+  String get deckOptionsNewCardOrderDue => 'Postupně (nejstarší karty první)';
 
   @override
-  String get deckOptionsNewCardOrderRandom => 'Random';
+  String get deckOptionsNewCardOrderRandom => 'Náhodně';
 
   @override
   String get deckOptionsNewCardOrderRandomWarning =>
-      'Random insertion can conflict with the v3 scheduler. Sequential order is recommended.';
+      'S V3 plánovačem je lepší nechat toto nastavení na postupně\na upravit místo toho pořadí nabíraní nových karet.';
 
   @override
   String deckOptionsNewCardOrderUnknown(int code) {
@@ -1094,49 +1202,49 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get deckOptionsEasyDaysTitle => 'Easy Days';
+  String get deckOptionsEasyDaysTitle => 'Snadné dny';
 
   @override
   String get deckOptionsEasyDaysDescription =>
       'Choose how often cards are scheduled on each day of the week.';
 
   @override
-  String get deckOptionsEasyDayMonday => 'Monday';
+  String get deckOptionsEasyDayMonday => 'Pondělí';
 
   @override
-  String get deckOptionsEasyDayTuesday => 'Tuesday';
+  String get deckOptionsEasyDayTuesday => 'Úterý';
 
   @override
-  String get deckOptionsEasyDayWednesday => 'Wednesday';
+  String get deckOptionsEasyDayWednesday => 'Středa';
 
   @override
-  String get deckOptionsEasyDayThursday => 'Thursday';
+  String get deckOptionsEasyDayThursday => 'Čtvrtek';
 
   @override
-  String get deckOptionsEasyDayFriday => 'Friday';
+  String get deckOptionsEasyDayFriday => 'Pátek';
 
   @override
-  String get deckOptionsEasyDaySaturday => 'Saturday';
+  String get deckOptionsEasyDaySaturday => 'Sobota';
 
   @override
-  String get deckOptionsEasyDaySunday => 'Sunday';
+  String get deckOptionsEasyDaySunday => 'Neděle';
 
   @override
-  String get deckOptionsEasyDayMinimum => 'Minimum';
+  String get deckOptionsEasyDayMinimum => 'Minimální';
 
   @override
-  String get deckOptionsEasyDayReduced => 'Reduced';
+  String get deckOptionsEasyDayReduced => 'Snížené';
 
   @override
-  String get deckOptionsEasyDayNormal => 'Normal';
+  String get deckOptionsEasyDayNormal => 'Normální';
 
   @override
   String get deckOptionsEasyDaysNoNormalWarning =>
-      'Set at least one day to Normal so reviews can be scheduled.';
+      'Alespoň jeden den by měl být nastaven na \'Normální\'.';
 
   @override
   String get deckOptionsEasyDaysRescheduleWarning =>
-      'Changing Easy Days can affect existing review schedules. To update them now, enable FSRS rescheduling before you save.';
+      'Stávající opakování nebudou přeplánována, pokud \'Přeplánovat karty po změně\' není povoleno v nastavení FSRS.';
 
   @override
   String get deckOptionsFsrsParamSearch => 'Parameter search';
@@ -1146,10 +1254,10 @@ class AppLocalizationsCs extends AppLocalizations {
       'Enter a desired retention between 70% and 99%.';
 
   @override
-  String get deckOptionsFsrsPresetTab => 'Preset';
+  String get deckOptionsFsrsPresetTab => 'Předvolba';
 
   @override
-  String get deckOptionsFsrsThisDeckTab => 'This deck';
+  String get deckOptionsFsrsThisDeckTab => 'Tento balíček';
 
   @override
   String get deckOptionsSaved => 'Deck options saved';
@@ -1158,11 +1266,11 @@ class AppLocalizationsCs extends AppLocalizations {
   String get deckOptionsSaveFailed => 'Could not save deck options.';
 
   @override
-  String get deckOptionsFsrsOptimizeAll =>
-      'Optimize FSRS parameters for all presets';
+  String get deckOptionsFsrsOptimizeAll => 'Optimalizovat všechny předvolby';
 
   @override
-  String get deckOptionsFsrsSaveAndOptimizeAll => 'Save and optimize all';
+  String get deckOptionsFsrsSaveAndOptimizeAll =>
+      'Optimalizovat všechny předvolby';
 
   @override
   String get deckOptionsFsrsOptimizeFailed =>
@@ -1173,7 +1281,7 @@ class AppLocalizationsCs extends AppLocalizations {
       'FSRS parameters optimized for all presets.';
 
   @override
-  String get deckOptionsFsrsUndoLabel => 'optimize FSRS parameters';
+  String get deckOptionsFsrsUndoLabel => 'Optimalizovat FSRS váhy';
 
   @override
   String get deckOptionsFsrsOptimizationCancelled =>
@@ -1192,10 +1300,11 @@ class AppLocalizationsCs extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       reviews,
       locale: localeName,
-      other: '$reviews reviews',
-      one: '$reviews review',
+      other: '$percent% z $reviews opakování',
+      few: '$percent% ze $reviews opakování',
+      one: '$percent% z $reviews opakování',
     );
-    return '$percent% of $_temp0';
+    return '$_temp0';
   }
 
   @override
@@ -1211,7 +1320,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String deckOptionsFsrsPresetProgress(int current, int total) {
-    return 'Preset $current of $total';
+    return 'Optimalizuje se předvolba $current/$total...';
   }
 
   @override
@@ -1219,18 +1328,19 @@ class AppLocalizationsCs extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       reviews,
       locale: localeName,
-      other: '$reviews reviews',
-      one: '$reviews review',
+      other: '$reviews opakování',
+      many: '$reviews opakování',
+      few: '$reviews opakování',
+      one: '$reviews opakování',
     );
     return '$_temp0';
   }
 
   @override
-  String get deckOptionsFsrsComputeCurrent =>
-      'Compute FSRS parameters for this preset';
+  String get deckOptionsFsrsComputeCurrent => 'Optimalizovat FSRS váhy';
 
   @override
-  String get deckOptionsFsrsParameters => 'FSRS parameters';
+  String get deckOptionsFsrsParameters => 'Váhy modelu';
 
   @override
   String get deckOptionsFsrsParametersHint =>
@@ -1253,7 +1363,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsInvalidValues =>
-      'FSRS parameters must be finite numbers that fit in Float32.';
+      'Zadané parametry FSRS jsou neplatné. Ponechte je prázdné, použijí se tak výchozí parametry.';
 
   @override
   String get deckOptionsFsrsComputeFailed =>
@@ -1261,7 +1371,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsHealthCheck =>
-      'Check health when computing current-preset parameters';
+      'Při optimalizaci zkontrolovat zdraví';
 
   @override
   String get deckOptionsFsrsHealthCheckCollectionWide =>
@@ -1272,7 +1382,7 @@ class AppLocalizationsCs extends AppLocalizations {
       'Could not save the FSRS health-check setting.';
 
   @override
-  String get deckOptionsFsrsHealthCheckRetry => 'Retry';
+  String get deckOptionsFsrsHealthCheckRetry => 'Opakovat';
 
   @override
   String get deckOptionsFsrsComputeCancelled =>
@@ -1288,28 +1398,29 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsParamsOptimal =>
-      'FSRS parameters are already optimal.';
+      'FSRS parametry se nyní zdají být optimální.';
 
   @override
   String get deckOptionsFsrsNoReviews =>
-      'No review history is available for FSRS computation.';
+      'Nebyla nalezena žádná opakování. Ujistěte se, že je toto předvolba přiřazena ke všem balíčkům (včetně podřízených balíčků), které chcete optimalizovat, a zkuste to znovu.';
 
   @override
-  String get deckOptionsFsrsGoodFit => 'The FSRS health check passed.';
+  String get deckOptionsFsrsGoodFit =>
+      'Kontrola zdraví:\nFSRS se může dobře přizpůsobit vaší paměti.';
 
   @override
   String get deckOptionsFsrsBadFit =>
-      'The FSRS health check suggests a poor fit.';
+      'Kontrola zdraví:\nPro FSRS je obtížné předvídat vaši paměť. Doporučení:\n\n- Vyřaďte pijavice nebo změňte jejich formulace.\n- Tlačítka odpovědí používejte důsledně. Mějte na paměti, že „těžké“ je známka správné odpovědi, nikoliv špatné odpovědi.\n- Než se budete učit nazpaměť, porozumějte.\n\nPokud se budete řídit těmito doporučeními, výkon se v průběhu několika následujících měsíců obvykle zlepší.';
 
   @override
   String get deckOptionsFsrsParametersUnsaved =>
       'Computed FSRS parameters, unsaved';
 
   @override
-  String get deckOptionsFsrsLegacyEvaluate => 'Evaluate legacy FSRS parameters';
+  String get deckOptionsFsrsLegacyEvaluate => 'Vyhodnotit';
 
   @override
-  String get deckOptionsFsrsLegacyCancel => 'Cancel legacy FSRS evaluation';
+  String get deckOptionsFsrsLegacyCancel => 'Zrušit';
 
   @override
   String get deckOptionsFsrsLegacyCancelling =>
@@ -1325,11 +1436,11 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsLegacyNoReviews =>
-      'No review history is available for legacy FSRS evaluation.';
+      'Nebyla nalezena žádná opakování. Ujistěte se, že je toto předvolba přiřazena ke všem balíčkům (včetně podřízených balíčků), které chcete optimalizovat, a zkuste to znovu.';
 
   @override
   String get deckOptionsFsrsLegacyNotEnoughData =>
-      'There is not enough review data to evaluate these FSRS parameters.';
+      'K provedení této operace není dostatečná historie opakování.';
 
   @override
   String get deckOptionsFsrsLegacyFailed =>
@@ -1349,93 +1460,95 @@ class AppLocalizationsCs extends AppLocalizations {
       'Enter whole numbers between 0 and 9999 and non-negative seconds.';
 
   @override
-  String get deckQuestionAction => 'Question action';
+  String get deckQuestionAction => 'Akce po otázce';
 
   @override
-  String get deckAnswerAction => 'Answer action';
+  String get deckAnswerAction => 'Akce po odpovědi';
 
   @override
-  String get deckSecondsToShowQuestion => 'Seconds to show question';
+  String get deckSecondsToShowQuestion =>
+      'Počet sekund, po které je zobrazena otázka';
 
   @override
-  String get deckSecondsToShowAnswer => 'Seconds to show answer';
+  String get deckSecondsToShowAnswer =>
+      'Počet sekund, po které je zobrazena odpověď';
 
   @override
-  String get deckWaitForAudio => 'Wait for audio';
+  String get deckWaitForAudio => 'Čekat na zvukovou stopu';
 
   @override
-  String get deckAutoAdvanceShowAnswer => 'Show answer';
+  String get deckAutoAdvanceShowAnswer => 'Zobrazit odpověď';
 
   @override
-  String get deckAutoAdvanceShowReminder => 'Show reminder';
+  String get deckAutoAdvanceShowReminder => 'Zobrazit upomínku';
 
   @override
-  String get deckAutoAdvanceBuryCard => 'Bury card';
+  String get deckAutoAdvanceBuryCard => 'Přeskočit kartu';
 
   @override
-  String get deckAutoAdvanceAnswerAgain => 'Answer Again';
+  String get deckAutoAdvanceAnswerAgain => 'Odpovědět znovu';
 
   @override
-  String get deckAutoAdvanceAnswerGood => 'Answer Good';
+  String get deckAutoAdvanceAnswerGood => 'Odpovědět dobré';
 
   @override
-  String get deckAutoAdvanceAnswerHard => 'Answer Hard';
+  String get deckAutoAdvanceAnswerHard => 'Odpovědět těžké';
 
   @override
-  String get deckOptionsDiscardTitle => 'Discard changes?';
+  String get deckOptionsDiscardTitle => 'Zahodit změny?';
 
   @override
   String get deckOptionsDiscardMessage =>
       'Your deck option changes have not been saved.';
 
   @override
-  String get deckOptionsDiscard => 'Discard';
+  String get deckOptionsDiscard => 'Zahodit';
 
   @override
-  String get customStudy => 'Custom study';
+  String get customStudy => 'Vlastní studium';
 
   @override
-  String get exportDeck => 'Export deck';
+  String get exportDeck => 'Export balíčku';
 
   @override
-  String get exportDialogTitle => 'Export deck';
+  String get exportDialogTitle => 'Export balíčku';
 
   @override
-  String get exportFormat => 'Export format';
+  String get exportFormat => 'Formát pro Export';
 
   @override
-  String get exportScope => 'Decks';
+  String get exportScope => 'Balíčky';
 
   @override
-  String get allDecks => 'All decks';
+  String get allDecks => 'Všechny balíčky';
 
   @override
-  String get exportCollection => 'Anki collection package (.colpkg)';
+  String get exportCollection => 'Balík Anki kolekce';
 
   @override
-  String get exportApkg => 'Anki deck package (.apkg)';
+  String get exportApkg => 'Balíček Anki';
 
   @override
-  String get exportNotes => 'Notes in plain text (.txt)';
+  String get exportNotes => 'Poznámky jako prostý text';
 
   @override
-  String get exportCards => 'Cards in plain text (.txt)';
+  String get exportCards => 'Karty jako prostý text';
 
   @override
-  String get export => 'Export';
+  String get export => 'Exportovat';
 
   @override
   String get exportUnsupported => 'This export format is not supported yet.';
 
   @override
-  String get importDeck => 'Import';
+  String get importDeck => 'Importovat';
 
   @override
   String get importUnavailable =>
       'Import is unavailable until the collection import service is connected.';
 
   @override
-  String get importInProgress => 'Importing file…';
+  String get importInProgress => 'Importuje se soubor...';
 
   @override
   String importComplete(String summary) {
@@ -1450,13 +1563,13 @@ class AppLocalizationsCs extends AppLocalizations {
   String get importRetry => 'Choose file again';
 
   @override
-  String get exportReadyTitle => 'Export ready';
+  String get exportReadyTitle => 'Export připraven';
 
   @override
-  String get exportSave => 'Save';
+  String get exportSave => 'Uložit';
 
   @override
-  String get exportShare => 'Share';
+  String get exportShare => 'Sdílet';
 
   @override
   String get exportDeliveryFailed => 'Could not deliver the export. Try again.';
@@ -1478,34 +1591,35 @@ class AppLocalizationsCs extends AppLocalizations {
       'File sharing is unavailable on Linux for this export. Use Save instead.';
 
   @override
-  String get includeScheduling => 'Include scheduling information';
+  String get includeScheduling => 'Zachovat informace o plánování';
 
   @override
-  String get includeDeckConfigs => 'Include deck configurations';
+  String get includeDeckConfigs => 'Zahrnout předvolby balíčku';
 
   @override
-  String get includeMedia => 'Include media';
+  String get includeMedia => 'Zahrnout multimédia';
 
   @override
-  String get includeLegacy => 'Support older Anki versions';
+  String get includeLegacy =>
+      'Podporovat starší verze Anki (pomalejší/větší soubory)';
 
   @override
-  String get includeHtml => 'Include HTML and media references';
+  String get includeHtml => 'Zahrnout HTML a odkazy na multimédia';
 
   @override
-  String get includeTags => 'Include tags';
+  String get includeTags => 'Zahrnout štítky';
 
   @override
-  String get includeDeckName => 'Include deck';
+  String get includeDeckName => 'Zahrnout název balíčku';
 
   @override
-  String get includeNotetypeName => 'Include note type';
+  String get includeNotetypeName => 'Zahrnout název typu poznámky';
 
   @override
-  String get includeGuid => 'Include GUID';
+  String get includeGuid => 'Zahrnout unikátní identifikátor';
 
   @override
-  String get unbury => 'Unbury cards';
+  String get unbury => 'Zrušit přeskočení/vyřazení';
 
   @override
   String get createShortcut => 'Vytvořit zástupce';
@@ -1529,26 +1643,25 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get editDeckDescription => 'Edit deck description';
+  String get editDeckDescription => 'Upravit popisek';
 
   @override
-  String get deckDescriptionLabel => 'Description';
+  String get deckDescriptionLabel => 'Popisek';
 
   @override
-  String get deckDescriptionMarkdown => 'Format as Markdown';
+  String get deckDescriptionMarkdown => 'Formátovat jako Markdown';
 
   @override
-  String get deckDescriptionSaved => 'Deck description saved';
+  String get deckDescriptionSaved => 'Popis aktualizován';
 
   @override
-  String get deckDescriptionDiscardTitle => 'Discard changes?';
+  String get deckDescriptionDiscardTitle => 'Zahodit změny?';
 
   @override
-  String get deckDescriptionDiscardMessage =>
-      'Your unsaved description changes will be lost.';
+  String get deckDescriptionDiscardMessage => 'Zahodit změny?';
 
   @override
-  String get deckDescriptionDiscard => 'Discard';
+  String get deckDescriptionDiscard => 'Zahodit';
 
   @override
   String get deckDescriptionSaveFailed => 'Deck description could not be saved';
@@ -1557,7 +1670,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get scheduleReminders => 'Schedule review reminders';
 
   @override
-  String get deleteDeck => 'Delete deck';
+  String get deleteDeck => 'Odstranit balíček';
 
   @override
   String expandDeck(String name) {
@@ -1573,13 +1686,13 @@ class AppLocalizationsCs extends AppLocalizations {
   String get cardBrowserTitle => 'Browse';
 
   @override
-  String get browserSearchHint => 'Search cards';
+  String get browserSearchHint => 'Hledat';
 
   @override
-  String get browserManageColumns => 'Manage columns';
+  String get browserManageColumns => 'Spravovat sloupce';
 
   @override
-  String get browserColumnOptions => 'Column options';
+  String get browserColumnOptions => 'Spravovat sloupce';
 
   @override
   String browserColumnOptionsForColumn(String column) {
@@ -1587,7 +1700,7 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get browserRemoveColumn => 'Remove column';
+  String get browserRemoveColumn => 'Odebrat sloupec';
 
   @override
   String get browserMoveColumnUp => 'Move up';
@@ -1632,7 +1745,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get browserApply => 'Apply';
 
   @override
-  String get browserHistoryAllCards => 'All cards';
+  String get browserHistoryAllCards => 'Všechny karty';
 
   @override
   String get browserHistoryFiltered => 'Filtered search';
@@ -1644,19 +1757,19 @@ class AppLocalizationsCs extends AppLocalizations {
   String get browserHistoryRemove => 'Remove from history';
 
   @override
-  String get browserHistoryShowMore => 'Show more';
+  String get browserHistoryShowMore => 'Zobrazit více';
 
   @override
-  String get browserHistoryShowLess => 'Show less';
+  String get browserHistoryShowLess => 'Zobrazit méně';
 
   @override
-  String get browserHistoryClear => 'Clear history';
+  String get browserHistoryClear => 'Vymazat historii';
 
   @override
   String get browserFilters => 'Filters';
 
   @override
-  String get browserAllDecks => 'All decks';
+  String get browserAllDecks => 'Celá kolekce';
 
   @override
   String browserSelectedDeck(String name) {
@@ -1664,71 +1777,70 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get browserFilterDecks => 'Decks';
+  String get browserFilterDecks => 'Balíčky';
 
   @override
-  String get browserFilterNoteTypes => 'Note types';
+  String get browserFilterNoteTypes => 'Typy poznámek';
 
   @override
-  String get browserFilterTags => 'Tags';
+  String get browserFilterTags => 'Štítky';
 
   @override
-  String get browserFilterFlags => 'Flags';
+  String get browserFilterFlags => 'Příznaky';
 
   @override
-  String get browserFilterCardStates => 'Card states';
+  String get browserFilterCardStates => 'Stav karty';
 
   @override
-  String get browserFilterFlagNone => 'None';
+  String get browserFilterFlagNone => 'Žádný příznak';
 
   @override
-  String get browserFilterFlagRed => 'Red';
+  String get browserFilterFlagRed => 'Červený';
 
   @override
-  String get browserFilterFlagOrange => 'Orange';
+  String get browserFilterFlagOrange => 'Oranžový';
 
   @override
-  String get browserFilterFlagGreen => 'Green';
+  String get browserFilterFlagGreen => 'Zelený';
 
   @override
-  String get browserFilterFlagBlue => 'Blue';
+  String get browserFilterFlagBlue => 'Modrý';
 
   @override
-  String get browserFilterFlagPink => 'Pink';
+  String get browserFilterFlagPink => 'Růžový';
 
   @override
-  String get browserFilterFlagTurquoise => 'Turquoise';
+  String get browserFilterFlagTurquoise => 'Tyrkysový';
 
   @override
-  String get browserFilterFlagPurple => 'Purple';
+  String get browserFilterFlagPurple => 'Purpurový';
 
   @override
-  String get browserFilterCardStateNew => 'New';
+  String get browserFilterCardStateNew => 'Nové';
 
   @override
-  String get browserFilterCardStateLearning => 'Learning';
+  String get browserFilterCardStateLearning => 'Učení';
 
   @override
-  String get browserFilterCardStateReview => 'Review';
+  String get browserFilterCardStateReview => 'Opakování';
 
   @override
-  String get browserFilterCardStateBuried => 'Buried';
+  String get browserFilterCardStateBuried => 'Přeskočené';
 
   @override
-  String get browserFilterCardStateSuspended => 'Suspended';
+  String get browserFilterCardStateSuspended => 'Vyřazené';
 
   @override
-  String get browserSaveSearch => 'Save search';
+  String get browserSaveSearch => 'Uložit hledání';
 
   @override
-  String get browserSavedSearches => 'Saved searches';
+  String get browserSavedSearches => 'Moje hledání';
 
   @override
-  String get browserSavedSearchName => 'Search name';
+  String get browserSavedSearchName => 'Název aktuálního hledání';
 
   @override
-  String get browserSavedSearchDuplicate =>
-      'A saved search already has that name';
+  String get browserSavedSearchDuplicate => 'Název již existuje';
 
   @override
   String get browserNoSavedSearches => 'No saved searches';
@@ -1743,144 +1855,204 @@ class AppLocalizationsCs extends AppLocalizations {
   String get browserNoCards => 'No cards found';
 
   @override
-  String get browserColumnQuestion => 'Question';
+  String get browserColumnQuestion => 'Otázka';
 
   @override
-  String get browserColumnAnswer => 'Answer';
+  String get browserColumnAnswer => 'Odpověď';
 
   @override
-  String get browserColumnSortField => 'Sort field';
+  String get browserColumnSortField => 'Pole třídění';
 
   @override
-  String get browserColumnDeck => 'Deck';
+  String get browserColumnDeck => 'Balíček';
 
   @override
-  String get browserColumnTags => 'Tags';
+  String get browserColumnTags => 'Štítky';
 
   @override
-  String get browserColumnCards => 'Cards';
+  String get browserColumnCards => 'Karty';
 
   @override
-  String get browserColumnCardType => 'Card type';
+  String get browserColumnCardType => 'Typ karty';
 
   @override
-  String get browserColumnNoteType => 'Note type';
+  String get browserColumnNoteType => 'Typ poznámky';
 
   @override
-  String get browserColumnDue => 'Due';
+  String get browserColumnDue => 'Ke zkoušení';
 
   @override
-  String get browserColumnEase => 'Ease';
+  String get browserColumnEase => 'Snadnost';
 
   @override
-  String get browserColumnAverageEase => 'Average ease';
+  String get browserColumnAverageEase => 'Průměrná snadnost';
 
   @override
-  String get browserColumnCardModified => 'Card modified';
+  String get browserColumnCardModified => 'Karta upravena';
 
   @override
-  String get browserColumnCreated => 'Created';
+  String get browserColumnCreated => 'Vytvořeno';
 
   @override
-  String get browserColumnNoteModified => 'Note modified';
+  String get browserColumnNoteModified => 'Poznámka upravena';
 
   @override
   String get browserColumnInterval => 'Interval';
 
   @override
-  String get browserColumnAverageInterval => 'Average interval';
+  String get browserColumnAverageInterval => 'Průměrný interval';
 
   @override
-  String get browserColumnLapses => 'Lapses';
+  String get browserColumnLapses => 'Chyby';
 
   @override
-  String get browserColumnReviews => 'Reviews';
+  String get browserColumnReviews => 'Opakování';
 
   @override
-  String get browserColumnFsrsDifficulty => 'FSRS difficulty';
+  String get browserColumnFsrsDifficulty => 'Obtížnost';
 
   @override
-  String get browserColumnFsrsRetrievability => 'FSRS retrievability';
+  String get browserColumnFsrsRetrievability => 'Zapamatování';
 
   @override
-  String get browserColumnFsrsStability => 'FSRS stability';
+  String get browserColumnFsrsStability => 'Stabilita';
 
   @override
-  String get browserColumnOriginalPosition => 'New card position';
+  String get browserColumnOriginalPosition => 'Umístění';
 
   @override
-  String get browserDueFiltered => 'Filtered';
+  String get browserDueFiltered => '(filtrováno)';
 
   @override
-  String get browserNew => 'New';
+  String get browserNew => 'Nové';
 
   @override
   String browserDueNew(int count) {
-    return 'New $count';
+    return 'Nové #$count';
   }
 
   @override
-  String get browserLearning => 'Learning';
+  String get browserLearning => '(učí se)';
 
   @override
-  String get browserTimespanSecond => '1 second';
-
-  @override
-  String browserTimespanSeconds(String amount) {
-    return '$amount seconds';
+  String browserTimespanSecond(String amount) {
+    return '$amount sekunda';
   }
 
   @override
-  String get browserTimespanMinute => '1 minute';
-
-  @override
-  String browserTimespanMinutes(String amount) {
-    return '$amount minutes';
+  String browserTimespanSeconds(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count sekund',
+      many: '$count sekundy',
+      few: '$count sekundy',
+      one: '$count sekunda',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanHour => '1 hour';
-
-  @override
-  String browserTimespanHours(String amount) {
-    return '$amount hours';
+  String browserTimespanMinute(String amount) {
+    return '$amount minuta';
   }
 
   @override
-  String get browserTimespanDay => '1 day';
-
-  @override
-  String browserTimespanDays(String amount) {
-    return '$amount days';
+  String browserTimespanMinutes(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count minut',
+      many: '$count minuty',
+      few: '$count minuty',
+      one: '$count minuta',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanMonth => '1 month';
-
-  @override
-  String browserTimespanMonths(String amount) {
-    return '$amount months';
+  String browserTimespanHour(String amount) {
+    return '$amount hodina';
   }
 
   @override
-  String get browserTimespanYear => '1 year';
+  String browserTimespanHours(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count hodin',
+      many: '$count hodiny',
+      few: '$count hodiny',
+      one: '$count hodina',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String browserTimespanYears(String amount) {
-    return '$amount years';
+  String browserTimespanDay(String amount) {
+    return '$amount den';
+  }
+
+  @override
+  String browserTimespanDays(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count dní',
+      many: '$count dne',
+      few: '$count dny',
+      one: '$count den',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanMonth(String amount) {
+    return '$amount měsíc';
+  }
+
+  @override
+  String browserTimespanMonths(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count měsíců',
+      many: '$count měsíce',
+      few: '$count měsíce',
+      one: '$count měsíc',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanYear(String amount) {
+    return '$amount rok';
+  }
+
+  @override
+  String browserTimespanYears(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count let',
+      many: '$count roku',
+      few: '$count roky',
+      one: '$count rok',
+    );
+    return '$_temp0';
   }
 
   @override
   String get browserNoNotes => 'No notes found';
 
   @override
-  String get browserMode => 'Browser mode';
+  String get browserMode => 'Přepnout zobrazení Karet/Poznámek';
 
   @override
-  String get browserModeCards => 'Cards';
+  String get browserModeCards => 'Karty';
 
   @override
-  String get browserModeNotes => 'Notes';
+  String get browserModeNotes => 'Poznámky';
 
   @override
   String get browserLoadFailed => 'Could not load cards';
@@ -1904,10 +2076,10 @@ class AppLocalizationsCs extends AppLocalizations {
   String get reviewerAutoAdvanceDeactivated => 'Auto advance deactivated';
 
   @override
-  String get reviewerQuestionReminder => 'Question time elapsed';
+  String get reviewerQuestionReminder => 'Čas otázky vypršel';
 
   @override
-  String get reviewerAnswerReminder => 'Answer time elapsed';
+  String get reviewerAnswerReminder => 'Čas odpovědi vypršel';
 
   @override
   String reviewerAnswerTimerSemantics(String time) {
@@ -2039,7 +2211,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get reviewerTimeboxContinue => 'Pokračovat';
 
   @override
-  String get reviewerTimeboxFinish => 'Finish';
+  String get reviewerTimeboxFinish => 'Skončit';
 
   @override
   String get backToDecks => 'Back to decks';
@@ -2052,23 +2224,23 @@ class AppLocalizationsCs extends AppLocalizations {
       'This preview could not be loaded. The card or collection may have changed.';
 
   @override
-  String get browserPreviewRetry => 'Try again';
+  String get browserPreviewRetry => 'Zkusit znovu';
 
   @override
-  String get browserPreviewMark => 'Toggle mark';
+  String get browserPreviewMark => 'Přepnout označení';
 
   @override
-  String get browserPreviewFlag => 'Set flag';
+  String get browserPreviewFlag => 'Příznak';
 
   @override
-  String get browserPreviewEdit => 'Edit note';
+  String get browserPreviewEdit => 'Upravit poznámku';
 
   @override
   String get browserPreviewActionFailed =>
       'The preview action could not be completed.';
 
   @override
-  String get browserPreviewFlagNone => 'No flag';
+  String get browserPreviewFlagNone => 'Žádný příznak';
 
   @override
   String get browserPreviewFlagRed => 'Red flag';
@@ -2092,27 +2264,27 @@ class AppLocalizationsCs extends AppLocalizations {
   String get browserPreviewFlagPurple => 'Purple flag';
 
   @override
-  String get browserPreviewPrevious => 'Previous card';
+  String get browserPreviewPrevious => 'Zpět';
 
   @override
-  String get browserPreviewNext => 'Next card';
+  String get browserPreviewNext => 'Další';
 
   @override
-  String get browserPreviewShowAnswer => 'Show answer';
+  String get browserPreviewShowAnswer => 'Zobrazit odpověď';
 
   @override
-  String get browserPreviewBackSideOnly => 'Show answers only';
+  String get browserPreviewBackSideOnly => 'Přepnout pouze zadní stranu';
 
   @override
   String browserPreviewProgress(int current, int total) {
-    return '$current of $total';
+    return '$current z $total';
   }
 
   @override
-  String get browserPreview => 'Preview';
+  String get browserPreview => 'Náhled';
 
   @override
-  String get browserEdit => 'Edit selected';
+  String get browserEdit => 'Upravit';
 
   @override
   String get browserBulkActions => 'Actions for selected cards';
@@ -2180,17 +2352,17 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String browserCollectionOperationUndone(String action) {
-    return '$action undone';
+    return '$action vráceno';
   }
 
   @override
   String browserCollectionOperationUndo(String action) {
-    return 'Undo $action';
+    return 'Zpět $action';
   }
 
   @override
   String browserCollectionOperationRedo(String action) {
-    return 'Redo $action';
+    return 'Znovu $action';
   }
 
   @override
@@ -2200,7 +2372,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String collectionOperationUndone(String action) {
-    return '$action undone';
+    return '$action vráceno';
   }
 
   @override
@@ -2210,7 +2382,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String collectionOperationRedo(String action) {
-    return 'Redo $action';
+    return 'Znovu $action';
   }
 
   @override
@@ -2219,19 +2391,19 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get browserUndoBulkAction => 'Undo';
+  String get browserUndoBulkAction => 'Vrátit zpět';
 
   @override
-  String get browserRedoBulkAction => 'Redo';
+  String get browserRedoBulkAction => 'Znovu';
 
   @override
-  String get browserSuspend => 'Suspend';
+  String get browserSuspend => 'Vyřadit';
 
   @override
-  String get browserBury => 'Bury';
+  String get browserBury => 'Přeskočit';
 
   @override
-  String get browserDelete => 'Delete';
+  String get browserDelete => 'Odstranit';
 
   @override
   String browserSelectRow(String name) {
@@ -2242,25 +2414,26 @@ class AppLocalizationsCs extends AppLocalizations {
   String get browserLoading => 'Loading cards…';
 
   @override
-  String get browserSort => 'Sort cards';
+  String get browserSort => 'Zvolte řazení';
 
   @override
-  String get browserSortNoOrdering => 'No sorting';
+  String get browserSortNoOrdering => 'Žádné řazení';
 
   @override
-  String get browserSortActiveSection => 'Active columns';
+  String get browserSortActiveSection => 'Aktivní';
 
   @override
-  String get browserSortOtherSection => 'Other sortable columns';
+  String get browserSortOtherSection => 'Dostupné';
 
   @override
-  String get browserSortUnavailableSection => 'Unavailable';
+  String get browserSortUnavailableSection => 'Nedostupné';
 
   @override
-  String get browserSortUseField => 'Use Sort Field instead';
+  String get browserSortUseField =>
+      'Obsah karet nelze seřadit. Použijte pole třídění';
 
   @override
-  String get browserSortCardsOnly => 'Available in Cards mode only';
+  String get browserSortCardsOnly => 'Dostupné pouze v zobrazení karet';
 
   @override
   String get browserSortTextAscending => 'A to Z';
@@ -2304,7 +2477,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get noteEditorSaved => 'Poznámka uložena';
 
   @override
-  String get noteEditorManageTypes => 'Manage note types';
+  String get noteEditorManageTypes => 'Spravovat typy poznámek';
 
   @override
   String get noteEditorAddBasicType => 'Add Basic note type';
@@ -2343,13 +2516,13 @@ class AppLocalizationsCs extends AppLocalizations {
   String get noteEditorFilterTags => 'Filtrovat štítky';
 
   @override
-  String get noteEditorDeck => 'Deck';
+  String get noteEditorDeck => 'Balíček';
 
   @override
-  String get noteEditorNoteType => 'Note type';
+  String get noteEditorNoteType => 'Typ poznámky';
 
   @override
-  String get noteEditorChooseDeck => 'Choose deck';
+  String get noteEditorChooseDeck => 'Vybrat balíček';
 
   @override
   String get noteEditorFilterDecks => 'Hledat balíčky';
@@ -2367,11 +2540,11 @@ class AppLocalizationsCs extends AppLocalizations {
   String get noteEditorValidationError => 'The note fields are invalid.';
 
   @override
-  String get noteEditorFirstFieldEmpty => 'The first field is empty.';
+  String get noteEditorFirstFieldEmpty => 'První pole je prázdné.';
 
   @override
   String get noteEditorImageOcclusionEmpty =>
-      'Unable to add. Either you have not added any occlusions, or the first field is empty.';
+      'Nelze přidat. Buď jste nepřidali žádnou okluzi, nebo je první pole prázdné.';
 
   @override
   String get noteEditorMissingCloze =>
@@ -2383,7 +2556,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get noteEditorFieldNotCloze =>
-      'Cloze deletion can only be used in fields which use the \'cloze:\' filter. This is typically the first field.';
+      'Doplňovačka se může použít pouze v polích, které používají filtr „cloze:“. To je obvykle první pole.';
 
   @override
   String noteEditorAddedCards(int count) {
@@ -2391,13 +2564,13 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get done => 'Done';
+  String get done => 'Hotovo';
 
   @override
   String get browserUndoNoteEdit => 'Undo note edit';
 
   @override
-  String get deletingDeck => 'Deleting deck…';
+  String get deletingDeck => 'Odstraňuje se balíček…';
 
   @override
   String deckDeletionResult(int cardsDeleted, String deckName) {
@@ -2414,10 +2587,10 @@ class AppLocalizationsCs extends AppLocalizations {
   String get deckDeletionFlushWarning => 'Storage could not be synced.';
 
   @override
-  String get undoDeckDeletion => 'Undo';
+  String get undoDeckDeletion => 'Vrátit zpět';
 
   @override
-  String get redoDeckDeletion => 'Redo';
+  String get redoDeckDeletion => 'Znovu';
 
   @override
   String get unburyingDeck => 'Unburying cards…';
@@ -2434,25 +2607,28 @@ class AppLocalizationsCs extends AppLocalizations {
   String get deckUnburyRedone => 'Deck unbury redone';
 
   @override
-  String get undoDeckUnbury => 'Undo';
+  String get undoDeckUnbury => 'Vrátit zpět';
 
   @override
-  String get redoDeckUnbury => 'Redo';
+  String get redoDeckUnbury => 'Znovu';
 
   @override
-  String get customStudyCardStateOrTag => 'Study by card state or tag';
+  String get customStudyCardStateOrTag =>
+      'Studovat podle stavu karty nebo štítku';
 
   @override
-  String get customStudyNewCardsOnly => 'New cards only';
+  String get customStudyNewCardsOnly => 'Jen nové karty';
 
   @override
-  String get customStudyDueCardsOnly => 'Due cards only';
+  String get customStudyDueCardsOnly => 'Jen karty ke zkoušení';
 
   @override
-  String get customStudyReviewCardsRandom => 'All review cards in random order';
+  String get customStudyReviewCardsRandom =>
+      'Všechny opakované karty v náhodném pořadí';
 
   @override
-  String get customStudyAllCardsRandom => 'All cards in random order';
+  String get customStudyAllCardsRandom =>
+      'Všechny karty v náhodném pořadí (nepřeplánovat)';
 
   @override
   String get customStudyCardsToStudy => 'Cards to study';
@@ -2480,65 +2656,73 @@ class AppLocalizationsCs extends AppLocalizations {
   String get customStudyExclude => 'Exclude';
 
   @override
-  String get reviewAhead => 'Review ahead';
+  String get reviewAhead => 'Opakovat dopředu';
 
   @override
-  String get reviewAheadDays => 'Days to review ahead';
+  String get reviewAheadDays => 'Opakovat dopředu o';
 
   @override
   String get reviewAheadMinimumDays => 'Enter at least 1 day.';
 
   @override
-  String get forgottenCards => 'Review forgotten cards';
+  String get forgottenCards => 'Opakovat zapomenuté karty';
 
   @override
-  String get forgottenCardsDays => 'Days to look back';
+  String get forgottenCardsDays => 'Zopakujte karty zapomenuté v minulých';
 
   @override
-  String get previewNewCards => 'Preview new cards';
+  String get previewNewCards => 'Náhled nových karet';
 
   @override
-  String get previewNewCardsDays => 'Days since added';
+  String get previewNewCardsDays => 'Náhled nových karet přidaných nejpozději';
 
   @override
-  String get increaseTodaysNewLimit => 'Increase today\'s new card limit';
+  String get increaseTodaysNewLimit => 'Zvýšit dnešní limit nových karet';
 
   @override
-  String get increaseTodaysReviewLimit => 'Increase today\'s review card limit';
+  String get increaseTodaysReviewLimit =>
+      'Zvýšit dnešní limit opakovaných karet';
 
   @override
-  String get availableNewCards => 'Available new cards';
+  String availableNewCards(String countString) {
+    return 'Dostupné nové karty: $countString';
+  }
 
   @override
-  String get availableReviewCards => 'Available review cards';
+  String availableReviewCards(String countString) {
+    return 'Dostupné opakované karty: $countString';
+  }
 
   @override
-  String get inSubdecks => 'in subdecks';
+  String inSubdecks(int count) {
+    return '($count v podřízených balíčcích)';
+  }
 
   @override
-  String get ok => 'OK';
+  String get ok => 'Ok';
 
   @override
   String get deckPickerOk => 'Ok';
 
   @override
   String get customStudyNoCards =>
-      'No cards matched the criteria you provided.';
+      'Žádná karta neodpovídá kritériu, které jste zadali.';
 
   @override
-  String get day => 'day';
+  String get day => 'den';
 
   @override
-  String get days => 'days';
+  String get days => 'dní';
 
   @override
-  String get fsrsSimulatorTitle => 'FSRS simulator';
+  String get fsrsSimulatorTitle => 'FSRS simulátor (experimentální)';
 
   @override
   String get fsrsSimulatorWorkloadTitle => 'Compare desired retention workload';
 
   @override
-  String get fsrsSimulatorOpen => 'Simulate retention';
+  String get fsrsSimulatorOpen =>
+      'FSRS simulátor požadované retence (experimentální)';
 
   @override
   String get fsrsSimulatorCompare => 'Compare workload';
@@ -2550,43 +2734,44 @@ class AppLocalizationsCs extends AppLocalizations {
   String get fsrsSimulatorWorkloadMode => 'Workload comparison';
 
   @override
-  String get fsrsSimulatorDays => 'Simulation days';
+  String get fsrsSimulatorDays => 'Simulovat dní';
 
   @override
-  String get fsrsSimulatorExtraCards => 'Additional new cards';
+  String get fsrsSimulatorExtraCards => 'Další nové karty pro simulaci';
 
   @override
-  String get fsrsSimulatorDesiredRetention => 'Desired retention (%)';
+  String get fsrsSimulatorDesiredRetention => 'Požadovaná retence';
 
   @override
-  String get fsrsSimulatorAdvanced => 'Advanced settings';
+  String get fsrsSimulatorAdvanced => 'Pokročilé nastavení';
 
   @override
-  String get fsrsSimulatorMaxInterval => 'Maximum interval (days)';
+  String get fsrsSimulatorMaxInterval => 'Maximální interval';
 
   @override
-  String get fsrsSimulatorIgnoreReviewLimit => 'New cards ignore review limit';
+  String get fsrsSimulatorIgnoreReviewLimit =>
+      'Nové karty ignorují limit opakování';
 
   @override
-  String get fsrsSimulatorSuspendLeeches => 'Suspend leeches';
+  String get fsrsSimulatorSuspendLeeches => 'Vyřadit pijavice';
 
   @override
-  String get fsrsSimulatorLeechThreshold => 'Leech threshold';
+  String get fsrsSimulatorLeechThreshold => 'Práh pro pijavice';
 
   @override
   String get fsrsSimulatorSmooth => 'Smooth graph';
 
   @override
-  String get fsrsSimulatorEasyDays => 'Easy day percentages';
+  String get fsrsSimulatorEasyDays => 'Snadné dny';
 
   @override
   String get fsrsSimulatorDay => 'Day';
 
   @override
-  String get fsrsSimulatorRun => 'Simulate';
+  String get fsrsSimulatorRun => 'Simulovat';
 
   @override
-  String get fsrsSimulatorClearLast => 'Clear last run';
+  String get fsrsSimulatorClearLast => 'Vymazat poslední simulaci';
 
   @override
   String get fsrsSimulatorRunning => 'Simulation in progress…';
@@ -2605,7 +2790,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get fsrsSimulatorTime => 'Time cost';
 
   @override
-  String get fsrsSimulatorMemorized => 'Accumulated knowledge';
+  String get fsrsSimulatorMemorized => 'Zapamatováno';
 
   @override
   String get fsrsSimulatorEfficiency => 'Efficiency';
@@ -2618,7 +2803,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get fsrsSimulatorResults => 'Simulation results';
 
   @override
-  String get fsrsSimulatorRetentionAxis => 'Retention';
+  String get fsrsSimulatorRetentionAxis => 'Skutečná retence';
 
   @override
   String get fsrsSimulatorBaseline => 'Reviewless retention baseline';
@@ -2641,22 +2826,23 @@ class AppLocalizationsCs extends AppLocalizations {
       'Workload comparisons simulate with a high review limit.';
 
   @override
-  String get fsrsSimulatorReviewOrder => 'Review order';
+  String get fsrsSimulatorReviewOrder => 'Pořadí řazení opakování';
 
   @override
-  String get fsrsSimulatorOptimalRetention => 'Compute optimal retention';
+  String get fsrsSimulatorOptimalRetention => 'Vypočítat optimální retenci';
 
   @override
-  String get fsrsSimulatorComputeOptimalRetention => 'Compute recommendation';
+  String get fsrsSimulatorComputeOptimalRetention =>
+      'Vypočítat optimální retenci';
 
   @override
   String fsrsSimulatorRetentionIterations(int count) {
-    return 'Iterations: $count';
+    return 'Iterace: $count...';
   }
 
   @override
   String fsrsSimulatorRecommendedRetention(String retention) {
-    return 'Recommended desired retention: $retention%';
+    return 'Minimální doporučená retence: $retention';
   }
 
   @override
@@ -2666,153 +2852,152 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get fsrsSimulatorRetentionBelowRecommendation =>
-      'The selected deck\'s current desired retention is below the recommendation.';
+      'Vaše požadovaná retence není optimální. Je doporučeno ji zvýšit.';
 
   @override
-  String get fsrsSimulatorRetentionFailed =>
-      'Could not compute optimal retention.';
+  String get fsrsSimulatorRetentionFailed => 'Nelze určit optimální retenci.';
 
   @override
-  String get fsrsReviewOrderDay => 'Due date';
+  String get fsrsReviewOrderDay => 'Datum zkoušení, poté náhodně';
 
   @override
-  String get fsrsReviewOrderDayThenDeck => 'Due date, then deck';
+  String get fsrsReviewOrderDayThenDeck => 'Datum zkoušení, poté balíček';
 
   @override
-  String get fsrsReviewOrderDeckThenDay => 'Deck, then due date';
+  String get fsrsReviewOrderDeckThenDay => 'Balíček, poté datum zkoušení';
 
   @override
-  String get fsrsReviewOrderIntervalsAscending => 'Interval, shortest first';
+  String get fsrsReviewOrderIntervalsAscending => 'Intervaly vzestupně';
 
   @override
-  String get fsrsReviewOrderIntervalsDescending => 'Interval, longest first';
+  String get fsrsReviewOrderIntervalsDescending => 'Intervaly sestupně';
 
   @override
-  String get fsrsReviewOrderEaseAscending => 'Ease, lowest first';
+  String get fsrsReviewOrderEaseAscending => 'Snadnost vzestupně';
 
   @override
-  String get fsrsReviewOrderEaseDescending => 'Ease, highest first';
+  String get fsrsReviewOrderEaseDescending => 'Snadnost sestupně';
 
   @override
-  String get fsrsReviewOrderRetrievabilityAscending =>
-      'Retrievability, lowest first';
+  String get fsrsReviewOrderRetrievabilityAscending => 'Zapamatování vzestupně';
 
   @override
-  String get fsrsReviewOrderRetrievabilityDescending =>
-      'Retrievability, highest first';
+  String get fsrsReviewOrderRetrievabilityDescending => 'Zapamatování sestupně';
 
   @override
-  String get fsrsReviewOrderRandom => 'Random';
+  String get fsrsReviewOrderRandom => 'Náhodně';
 
   @override
-  String get deckOptionsDisplayOrderTitle => 'Display order';
+  String get deckOptionsDisplayOrderTitle => 'Pořadí zobrazování';
 
   @override
-  String get deckOptionsNewGatherPriority => 'New card gather order';
+  String get deckOptionsNewGatherPriority => 'Pořadí nabírání nových karet';
 
   @override
-  String get deckOptionsGatherDeck => 'Deck';
+  String get deckOptionsGatherDeck => 'Balíček';
 
   @override
-  String get deckOptionsGatherDeckThenRandomNotes => 'Deck, then random notes';
+  String get deckOptionsGatherDeckThenRandomNotes =>
+      'Balíček, poté poznámky náhodně';
 
   @override
-  String get deckOptionsGatherLowestPosition => 'Ascending position';
+  String get deckOptionsGatherLowestPosition => 'Umístění vzestupně';
 
   @override
-  String get deckOptionsGatherHighestPosition => 'Descending position';
+  String get deckOptionsGatherHighestPosition => 'Umístění sestupně';
 
   @override
-  String get deckOptionsGatherRandomNotes => 'Random notes';
+  String get deckOptionsGatherRandomNotes => 'Poznámky náhodně';
 
   @override
-  String get deckOptionsGatherRandomCards => 'Random cards';
+  String get deckOptionsGatherRandomCards => 'Karty náhodně';
 
   @override
-  String get deckOptionsNewCardSortOrder => 'New card sort order';
+  String get deckOptionsNewCardSortOrder => 'Pořadí řazení nových karet';
 
   @override
-  String get deckOptionsSortTemplateThenGather =>
-      'Card type, then order gathered';
+  String get deckOptionsSortTemplateThenGather => 'Typ karty';
 
   @override
-  String get deckOptionsSortGather => 'Order gathered';
+  String get deckOptionsSortGather => 'V pořadí nabrání';
 
   @override
-  String get deckOptionsSortTemplateThenRandom => 'Card type, then random';
+  String get deckOptionsSortTemplateThenRandom => 'Typ karty, poté náhodně';
 
   @override
   String get deckOptionsSortRandomNoteThenTemplate =>
-      'Random note, then card type';
+      'Poznámky náhodně, poté typ karty';
 
   @override
-  String get deckOptionsSortRandom => 'Random';
+  String get deckOptionsSortRandom => 'Náhodně';
 
   @override
-  String get deckOptionsNewReviewMix => 'New/review order';
+  String get deckOptionsNewReviewMix => 'Pořadí nové/opakování';
 
   @override
-  String get deckOptionsInterdayLearningMix => 'Interday learning/review order';
+  String get deckOptionsInterdayLearningMix =>
+      'Pořadí učení/opakování mezi dny';
 
   @override
-  String get deckOptionsMixWithReviews => 'Mix with reviews';
+  String get deckOptionsMixWithReviews => 'Smíchat s opakováním';
 
   @override
-  String get deckOptionsMixAfterReviews => 'Show after reviews';
+  String get deckOptionsMixAfterReviews => 'Zobrazit po opakování';
 
   @override
-  String get deckOptionsMixBeforeReviews => 'Show before reviews';
+  String get deckOptionsMixBeforeReviews => 'Zobrazit před opakováním';
 
   @override
-  String get deckOptionsReviewOrder => 'Review sort order';
+  String get deckOptionsReviewOrder => 'Pořadí řazení opakování';
 
   @override
-  String get deckOptionsReviewDueDateThenRandom => 'Due date, then random';
+  String get deckOptionsReviewDueDateThenRandom =>
+      'Datum zkoušení, poté náhodně';
 
   @override
-  String get deckOptionsReviewDueDateThenDeck => 'Due date, then deck';
+  String get deckOptionsReviewDueDateThenDeck => 'Datum zkoušení, poté balíček';
 
   @override
-  String get deckOptionsReviewDeckThenDueDate => 'Deck, then due date';
+  String get deckOptionsReviewDeckThenDueDate => 'Balíček, poté datum zkoušení';
 
   @override
-  String get deckOptionsReviewIntervalsAscending => 'Ascending intervals';
+  String get deckOptionsReviewIntervalsAscending => 'Intervaly vzestupně';
 
   @override
-  String get deckOptionsReviewIntervalsDescending => 'Descending intervals';
+  String get deckOptionsReviewIntervalsDescending => 'Intervaly sestupně';
 
   @override
-  String get deckOptionsReviewEaseAscending => 'Ascending ease';
+  String get deckOptionsReviewEaseAscending => 'Snadnost vzestupně';
 
   @override
-  String get deckOptionsReviewEaseDescending => 'Descending ease';
+  String get deckOptionsReviewEaseDescending => 'Snadnost sestupně';
 
   @override
-  String get deckOptionsReviewDifficultyEasyFirst => 'Easy cards first';
+  String get deckOptionsReviewDifficultyEasyFirst => 'Snadné karty nejdříve';
 
   @override
   String get deckOptionsReviewDifficultyDifficultFirst =>
-      'Difficult cards first';
+      'Obtížné karty nejdříve';
 
   @override
   String get deckOptionsReviewRetrievabilityAscending =>
-      'Ascending retrievability';
+      'Zapamatování vzestupně';
 
   @override
   String get deckOptionsReviewRetrievabilityDescending =>
-      'Descending retrievability';
+      'Zapamatování sestupně';
 
   @override
-  String get deckOptionsReviewRelativeOverdueness => 'Relative overdueness';
+  String get deckOptionsReviewRelativeOverdueness => 'Relativní zpožděnost';
 
   @override
-  String get deckOptionsReviewRandom => 'Random';
+  String get deckOptionsReviewRandom => 'Náhodně';
 
   @override
-  String get deckOptionsReviewAdded => 'Order added';
+  String get deckOptionsReviewAdded => 'Pořadí přidání';
 
   @override
-  String get deckOptionsReviewReverseAdded => 'Latest added first';
+  String get deckOptionsReviewReverseAdded => 'Poslední přidané nejdříve';
 
   @override
   String deckOptionsUnknownDisplayOrder(int value) {
@@ -2820,27 +3005,28 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get deckOptionsAdvancedTitle => 'Advanced';
+  String get deckOptionsAdvancedTitle => 'Pokročilé';
 
   @override
-  String get deckOptionsAdvancedRevert => 'Restore default advanced setting';
+  String get deckOptionsAdvancedRevert =>
+      'Obnovit toto nastavení na výchozí hodnotu.';
 
   @override
-  String get deckOptionsCustomScheduling => 'Custom scheduling';
+  String get deckOptionsCustomScheduling => 'Vlastní plánování';
 
   @override
   String get deckOptionsCustomSchedulingTooltip =>
-      'Affects the entire collection. Use at your own risk!';
+      'Ovlivní celou kolekci. Používejte na vlastní nebezpečí!';
 
   @override
-  String get deckOptionsMaximumInterval => 'Maximum interval';
+  String get deckOptionsMaximumInterval => 'Maximální interval';
 
   @override
-  String get deckOptionsHistoricalRetention => 'Historical retention';
+  String get deckOptionsHistoricalRetention => 'Historická retence';
 
   @override
   String get deckOptionsHistoricalRetentionDescription =>
-      'When some of your review history is missing, FSRS needs to fill in the gaps. By default, it will assume that when you did those old reviews, you remembered 90% of the material. If your old retention was appreciably higher or lower than 90%, adjusting this option will allow FSRS to better approximate the missing reviews.\n\nYour review history may be incomplete for two reasons:\n1. Because you\'re using the \'ignore cards reviewed before\' option.\n2. Because you previously deleted review logs to free up space, or imported material from a different SRS program.';
+      'Jestliže chybí část vaší historie opakování, FSRS musí vyplnit mezery. Ve výchozím nastavení bude předpokládat, že když jste dělali tato stará opakování, pamatovali jste si 90 % materiálu. Pokud vaše stará retence byla znatelně vyšší nebo nižší než 90 %, změna tohoto nastavení umožní FSRS lépe aproximovat chybějící opakování.\n\nVaše historie opakování může být neúplná ze dvou důvodů:\n1. Protože jste již dříve použili volbu \'ignorovat opakování před\'.\n2. Protože jste dříve smazali záznamy opakování, abyste uvolnili místo, nebo jste importovali materiál z jiného SRS programu.\n\nTo druhé je poměrně vzácné, takže pokud jste nepoužili první možnost, pravděpodobně nebudete muset toto nastavení upravovat.';
 
   @override
   String get deckOptionsHistoricalRetentionInvalid =>
@@ -2848,46 +3034,46 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get deckOptionsMaximumIntervalDescription =>
-      'The maximum number of days a review card will wait. When reviews have reached the limit, `Hard`, `Good` and `Easy` will all give the same delay. The shorter you set this, the greater your workload will be.';
+      'Maximální počet dní, po které bude opakovaná karta čekat. Když opakování\ndosáhne limitu, `Těžké`, `Dobré` a `Snadné` udělí stejnou prodlevu.\nČím kratší tento limit bude, tím větší bude pracovní zátěž.';
 
   @override
   String get deckOptionsMaximumIntervalTooShort =>
-      'A maximum interval less than 6 months is not recommended.';
+      'Maximální interval kratší než 6 měsíců se nedoporučuje.';
 
   @override
-  String get deckOptionsStartingEase => 'Starting ease';
+  String get deckOptionsStartingEase => 'Počáteční \'snadnost\'';
 
   @override
   String get deckOptionsStartingEaseDescription =>
-      'The ease multiplier new cards start with. By default, the `Good` button on a newly-learned card will delay the next review by 2.5x the previous delay.';
+      'Snadnost coby násobitel, se kterým nové karty začínají. Ve výchozím nastavení,\ntlačítko `Dobré` na nově naučené kartě přesune následující opakování\no 2,5 × předchozí prodleva.';
 
   @override
-  String get deckOptionsEasyBonus => 'Easy bonus';
+  String get deckOptionsEasyBonus => 'Bonus pro snadné';
 
   @override
   String get deckOptionsEasyBonusDescription =>
-      'An extra multiplier that is applied to a review card\'s interval when you rate it `Easy`.';
+      'Extra násobitel, který se aplikuje na interval opakovaných karet, když je\nhodnotíte jako `Snadné`.';
 
   @override
-  String get deckOptionsIntervalModifier => 'Interval modifier';
+  String get deckOptionsIntervalModifier => 'Modifikátor intervalu';
 
   @override
   String get deckOptionsIntervalModifierDescription =>
-      'This multiplier is applied to all reviews, and minor adjustments can be used to make Anki more conservative or aggressive in its scheduling. Please see the manual before changing this option.';
+      'Tento násobitel se aplikuje na všechna opakování a menší přenastavení lze\npoužít k tomu, aby byl Anki více konzervativní nebo agresivní ve svém\nplánování. Prosím prostudujte si manuál před změnou tohoto nastavení.';
 
   @override
-  String get deckOptionsHardInterval => 'Hard interval';
+  String get deckOptionsHardInterval => 'Interval pro těžké';
 
   @override
   String get deckOptionsHardIntervalDescription =>
-      'The multiplier applied to a review interval when answering `Hard`.';
+      'Násobitel, který se aplikuje na interval opakování, když se odpoví `Těžké`.';
 
   @override
-  String get deckOptionsNewInterval => 'New interval';
+  String get deckOptionsNewInterval => 'Nový interval';
 
   @override
   String get deckOptionsNewIntervalDescription =>
-      'The multiplier applied to a review interval when answering `Again`.';
+      'Násobitel, který se aplikuje na interval opakování, když se odpoví `Znovu`.';
 
   @override
   String get noteEditorSave => 'Uložit';
@@ -2911,16 +3097,16 @@ class AppLocalizationsCs extends AppLocalizations {
   String get cardInfoNotFound => 'Card not found';
 
   @override
-  String get cardInfoCardSection => 'Card';
+  String get cardInfoCardSection => 'Karta';
 
   @override
-  String get cardInfoCardId => 'Card ID';
+  String get cardInfoCardId => 'ID karty';
 
   @override
-  String get cardInfoNoteId => 'Note ID';
+  String get cardInfoNoteId => 'ID poznámky';
 
   @override
-  String get cardInfoDeck => 'Deck';
+  String get cardInfoDeck => 'Balíček';
 
   @override
   String get cardInfoTemplate => 'Template index';
@@ -2935,13 +3121,13 @@ class AppLocalizationsCs extends AppLocalizations {
   String get cardInfoDue => 'Due value';
 
   @override
-  String get cardInfoInterval => 'Interval value';
+  String get cardInfoInterval => 'Interval';
 
   @override
-  String get cardInfoReviews => 'Reviews';
+  String get cardInfoReviews => 'Opakování';
 
   @override
-  String get cardInfoLapses => 'Lapses';
+  String get cardInfoLapses => 'Chyby';
 
   @override
   String get cardInfoNoteSection => 'Note fields';
@@ -2952,7 +3138,7 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get cardInfoTags => 'Tags';
+  String get cardInfoTags => 'Štítky';
 
   @override
   String get cardInfoReviewHistory => 'Review history';
@@ -2961,46 +3147,46 @@ class AppLocalizationsCs extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'Přidáno';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'První opakování';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => 'Poslední opakování';
 
   @override
-  String get cardInfoDueDate => 'Due date';
+  String get cardInfoDueDate => 'Ke zkoušení';
 
   @override
-  String get cardInfoStatsInterval => 'Statistics interval';
+  String get cardInfoStatsInterval => 'Interval';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'Snadnost';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'Počet opakování';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'Chyby';
 
   @override
-  String get cardInfoAverageTime => 'Average answer time';
+  String get cardInfoAverageTime => 'Průměrný čas odpovědi';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'Celkový čas';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => 'Typ karty';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => 'Typ poznámky';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
 
   @override
-  String get cardInfoRating => 'Rating';
+  String get cardInfoRating => 'Hodnocení';
 
   @override
   String get reviewReminderIosUnavailable =>
@@ -3039,10 +3225,10 @@ class AppLocalizationsCs extends AppLocalizations {
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
 
   @override
-  String get mediaCheck => 'Media Check';
+  String get mediaCheck => 'Zkontrolovat multimédia';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => 'Kontrolují se multimédia…';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';
@@ -3064,19 +3250,19 @@ class AppLocalizationsCs extends AppLocalizations {
   String get mediaCheckNoUnused => 'No unused media files.';
 
   @override
-  String get mediaCheckDeleteUnused => 'Move unused files to trash';
+  String get mediaCheckDeleteUnused => 'Odstranit nepoužívané';
 
   @override
-  String get mediaCheckConfirmTrash => 'Move all unused media files to trash?';
+  String get mediaCheckConfirmTrash => 'Odstranit nepoužívaná multimédia?';
 
   @override
   String get mediaCheckTrashAvailable => 'Deleted media is in the trash.';
 
   @override
-  String get mediaCheckRestoreTrash => 'Restore media trash';
+  String get mediaCheckRestoreTrash => 'Obnovit odstraněné';
 
   @override
-  String get mediaCheckEmptyTrash => 'Empty media trash';
+  String get mediaCheckEmptyTrash => 'Vysypat koš';
 
   @override
   String get mediaCheckConfirmEmptyTrash =>
@@ -3086,7 +3272,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get mediaCheckActionFailed => 'Media action failed.';
 
   @override
-  String get mediaCheckTagMissing => 'Tag notes with missing media';
+  String get mediaCheckTagMissing => 'Označit chybějící';
 
   @override
   String get mediaCheckMissingTag => 'chybějící-multimédia';
@@ -3097,16 +3283,16 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get mediaCheckRetry => 'Check again';
+  String get mediaCheckRetry => 'Zkontrolovat multimédia';
 
   @override
   String get statisticsReviewHistory => 'Review history';
 
   @override
-  String get statisticsToday => 'Today';
+  String get statisticsToday => 'Dnes';
 
   @override
-  String get statisticsYesterday => 'Yesterday';
+  String get statisticsYesterday => 'Včera';
 
   @override
   String statisticsDaysAgo(int days) {
@@ -3128,13 +3314,13 @@ class AppLocalizationsCs extends AppLocalizations {
   String get statisticsIntervalsGraph => 'Intervals';
 
   @override
-  String get statisticsEaseGraph => 'Answer buttons';
+  String get statisticsEaseGraph => 'Tlačítka odpovědí';
 
   @override
-  String get statisticsDifficultyGraph => 'Difficulty';
+  String get statisticsDifficultyGraph => 'Obtížnost';
 
   @override
-  String get statisticsRetrievabilityGraph => 'Retrievability';
+  String get statisticsRetrievabilityGraph => 'Zapamatování';
 
   @override
   String get statisticsFutureDueGraph => 'Future due';
@@ -3149,7 +3335,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get statisticsReviewTimeGraph => 'Review time by day';
 
   @override
-  String get statisticsStabilityGraph => 'Stability';
+  String get statisticsStabilityGraph => 'Stabilita';
 
   @override
   String get statisticsTrueRetentionGraph => 'True retention';
@@ -3173,58 +3359,58 @@ class AppLocalizationsCs extends AppLocalizations {
   String get statisticsGraphSuspended => 'Suspended cards';
 
   @override
-  String get statisticsGraphDailyLoad => 'Daily load';
+  String get statisticsGraphDailyLoad => 'Denní zátěž';
 
   @override
-  String get statisticsGraphBacklog => 'Backlog';
+  String get statisticsGraphBacklog => 'Resty';
 
   @override
   String get statisticsPeriodToday => 'Today';
 
   @override
-  String get statisticsPeriodYesterday => 'Yesterday';
+  String get statisticsPeriodYesterday => 'Včera';
 
   @override
-  String get statisticsPeriodWeek => 'Week';
+  String get statisticsPeriodWeek => 'Minulý týden';
 
   @override
-  String get statisticsPeriodMonth => 'Month';
+  String get statisticsPeriodMonth => 'Minulý měsíc';
 
   @override
   String get statisticsPeriodThreeMonths => '3 months';
 
   @override
-  String get statisticsPeriodYear => 'Year';
+  String get statisticsPeriodYear => 'Minulý rok';
 
   @override
-  String get statisticsPeriodAllTime => 'All time';
+  String get statisticsPeriodAllTime => 'Za celou dobu';
 
   @override
-  String get statisticsTypeLearning => 'Learning';
+  String get statisticsTypeLearning => 'Učení';
 
   @override
-  String get statisticsTypeRelearning => 'Relearning';
+  String get statisticsTypeRelearning => 'Znovu učené';
 
   @override
-  String get statisticsTypeYoung => 'Young';
+  String get statisticsTypeYoung => 'Mladé';
 
   @override
-  String get statisticsTypeMature => 'Mature';
+  String get statisticsTypeMature => 'Zralé';
 
   @override
-  String get statisticsTypeFiltered => 'Filtered';
+  String get statisticsTypeFiltered => 'Filtrováno';
 
   @override
-  String get statisticsHoursTotal => 'Total';
+  String get statisticsHoursTotal => 'Celkem';
 
   @override
   String get statisticsHoursCorrect => 'Correct';
 
   @override
-  String get statisticsRetentionPassed => 'Passed';
+  String get statisticsRetentionPassed => 'Správně';
 
   @override
-  String get statisticsRetentionFailed => 'Failed';
+  String get statisticsRetentionFailed => 'Špatně';
 
   @override
   String statisticsReportDaysLabel(int days) {
@@ -3266,7 +3452,7 @@ class AppLocalizationsCs extends AppLocalizations {
       'Could not save graph preferences.';
 
   @override
-  String get statisticsSavePdf => 'Print statistics as PDF';
+  String get statisticsSavePdf => 'Uložit PDF';
 
   @override
   String get statisticsPrintFailed =>
@@ -3307,7 +3493,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get statisticsPrintSummary => 'Summary';
 
   @override
-  String get statisticsPrintAverage => 'Average';
+  String get statisticsPrintAverage => 'Průměr';
 
   @override
   String get statisticsPrintSumByCard => 'Sum by card';
@@ -3344,33 +3530,33 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'Ano';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'Ne';
 
   @override
-  String get emptyCardsTitle => 'Empty cards';
+  String get emptyCardsTitle => 'Prázdné karty';
 
   @override
   String get emptyCardsFindingReport => 'Looking for empty cards…';
 
   @override
-  String get emptyCardsNotFound => 'No empty cards were found.';
+  String get emptyCardsNotFound => 'Žádné prázdné karty.';
 
   @override
   String get emptyCardsPreserveNotes =>
       'Keep one card for notes with no valid cards';
 
   @override
-  String get emptyCardsDelete => 'Delete empty cards';
+  String get emptyCardsDelete => 'Odstranit prázdné karty';
 
   @override
   String get emptyCardsDeleteConfirmation =>
       'This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.';
 
   @override
-  String get emptyCardsDeleting => 'Deleting empty cards…';
+  String get emptyCardsDeleting => 'Odstraňuje se...';
 
   @override
   String get emptyCardsLoadFailed => 'Could not load empty cards.';

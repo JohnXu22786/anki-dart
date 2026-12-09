@@ -56,6 +56,50 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets(
+    'preview navigation stays reachable at large text on both widths',
+    (tester) async {
+      tester.view.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final size in [const Size(320, 640), const Size(1200, 900)]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        await tester.pumpWidget(
+          _app(
+            () => _session([
+              CardBrowserPreviewCard(
+                id: BigInt.one,
+                questionHtml: 'First question',
+                answerHtml: 'First answer',
+              ),
+              CardBrowserPreviewCard(
+                id: BigInt.two,
+                questionHtml: 'Second question',
+                answerHtml: 'Second answer',
+              ),
+            ]),
+            actions: _FakePreviewActions(),
+            onEditCard: (_) async {},
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('First question'), findsOneWidget);
+        expect(find.byTooltip('Next card'), findsOneWidget);
+        expect(find.text('Show answer'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.ensureVisible(find.text('Show answer'));
+        await tester.tap(find.text('Show answer'));
+        await tester.pumpAndSettle();
+        expect(find.text('First answer'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    },
+  );
+
   testWidgets('one-card preview renders HTML and hides progress controls', (
     tester,
   ) async {

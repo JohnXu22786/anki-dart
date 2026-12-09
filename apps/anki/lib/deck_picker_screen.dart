@@ -1104,7 +1104,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       add(result.noteTagsFixed, strings.databaseCheckNoteTagsFixed);
       add(
         result.futureNoteModificationTimesFixed,
-        strings.databaseCheckFutureNoteModificationTimesFixed,
+        (count) =>
+            strings.databaseCheckFutureNoteModificationTimesFixed('$count'),
       );
       add(
         result.missingCardsRegenerated,
@@ -1295,7 +1296,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 (widget.repository as DeckPickerSyncAccountProvider).canSync)
               IconButton(
                 key: const ValueKey('deck-picker-sync'),
-                tooltip: 'Sync account',
+                tooltip: s.deckPickerSyncAccount,
                 onPressed: () => _showSyncAccount(
                   widget.repository as DeckPickerSyncAccountProvider,
                 ),
@@ -2689,9 +2690,11 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           availableInChildren: isNew
               ? defaults.availableNewInChildren
               : defaults.availableReviewInChildren,
-          availableLabel: isNew
-              ? AppLocalizations.of(context)!.availableNewCards
-              : AppLocalizations.of(context)!.availableReviewCards,
+          availableText: isNew
+              ? AppLocalizations.of(context)!
+                    .availableNewCards(defaults.availableNew.toString())
+              : AppLocalizations.of(context)!
+                    .availableReviewCards(defaults.availableReview.toString()),
         ),
       );
       if (value == null) return;
@@ -4899,9 +4902,9 @@ final class _ExtendTodayLimitDialog extends StatefulWidget {
     required this.initialValue,
     required this.available,
     required this.availableInChildren,
-    required this.availableLabel,
+    required this.availableText,
   });
-  final String title, availableLabel;
+  final String title, availableText;
   final int initialValue, available, availableInChildren;
   @override
   State<_ExtendTodayLimitDialog> createState() =>
@@ -4927,8 +4930,8 @@ class _ExtendTodayLimitDialogState extends State<_ExtendTodayLimitDialog> {
       children: [
         Text(
           widget.availableInChildren == 0
-              ? '${widget.availableLabel}: ${widget.available}'
-              : '${widget.availableLabel}: ${widget.available} (${widget.availableInChildren} ${AppLocalizations.of(context)!.inSubdecks})',
+              ? widget.availableText
+              : '${widget.availableText} ${AppLocalizations.of(context)!.inSubdecks(widget.availableInChildren)}',
         ),
         TextField(
           key: const ValueKey('custom-study-limit-delta'),

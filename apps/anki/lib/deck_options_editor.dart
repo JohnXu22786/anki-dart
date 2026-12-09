@@ -2453,10 +2453,12 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         }
       },
       child: AlertDialog(
+        scrollable: true,
         title: Text('${strings.deckOptions}: ${widget.deckName}'),
         content: SizedBox(
           width: 480,
           child: SingleChildScrollView(
+            key: const ValueKey('deck-options-content-scroll'),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

@@ -501,7 +501,7 @@ final class _CardTemplateEditorScreenState
         context: context,
         builder: (context) => AlertDialog(
           title: Text(strings.cardTemplateDiscardTitle),
-          content: const Text('Restore the original stock templates?'),
+          content: Text(strings.cardTemplateRestoreStockConfirm),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -662,7 +662,7 @@ final class _CardTemplateEditorScreenState
                     key: const Key('card-template-restore-stock'),
                     onPressed: _saving ? null : () => _restoreStock(strings),
                     icon: const Icon(Icons.restore),
-                    label: const Text('Restore stock templates'),
+                    label: Text(strings.cardTemplateRestoreStock),
                   ),
                 ),
               if (document.templates.isNotEmpty) ...[
@@ -714,7 +714,7 @@ final class _CardTemplateEditorScreenState
                           ),
                           IconButton(
                             key: const Key('card-template-move-up'),
-                            tooltip: 'Move up',
+                            tooltip: strings.cardTemplateMoveUp,
                             onPressed:
                                 _saving ||
                                     !document.canManageTemplates ||
@@ -725,7 +725,7 @@ final class _CardTemplateEditorScreenState
                           ),
                           IconButton(
                             key: const Key('card-template-move-down'),
-                            tooltip: 'Move down',
+                            tooltip: strings.cardTemplateMoveDown,
                             onPressed:
                                 _saving ||
                                     !document.canManageTemplates ||
@@ -781,7 +781,7 @@ final class _CardTemplateEditorScreenState
                   alignment: Alignment.centerRight,
                   child: PopupMenuButton<String>(
                     key: const Key('card-template-insert-field'),
-                    tooltip: 'Insert field',
+                    tooltip: strings.cardTemplateInsertField,
                     enabled: !_saving && document.canManageTemplates,
                     onSelected: _insertField,
                     itemBuilder: (context) => [
@@ -791,7 +791,7 @@ final class _CardTemplateEditorScreenState
                     child: TextButton.icon(
                       onPressed: null,
                       icon: Icon(Icons.input),
-                      label: Text('Insert field'),
+                      label: Text(strings.cardTemplateInsertField),
                     ),
                   ),
                 ),

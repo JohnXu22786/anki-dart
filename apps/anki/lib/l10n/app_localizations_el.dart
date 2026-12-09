@@ -32,10 +32,10 @@ class AppLocalizationsEl extends AppLocalizations {
   String get storageSetupFailed => 'Storage setup failed';
 
   @override
-  String get collectionOpenFailed => 'Collection could not be opened';
+  String get collectionOpenFailed => 'Η συλλογή δεν άνοιξε';
 
   @override
-  String get collectionDefaultDeck => 'Default';
+  String get collectionDefaultDeck => 'Προεπιλογή';
 
   @override
   String get collectionBasic => 'Basic';
@@ -44,23 +44,23 @@ class AppLocalizationsEl extends AppLocalizations {
   String get collectionBasicTyping => 'Basic (type answer)';
 
   @override
-  String get collectionBasicReversed => 'Basic (and reversed card)';
+  String get collectionBasicReversed => 'Βασική (και αντεστραμμένη κάρτα)';
 
   @override
   String get collectionBasicOptionalReversed =>
-      'Basic (optional reversed card)';
+      'Βασική (κατ\'επιλογή αντεστραμμένη κάρτα)';
 
   @override
-  String get collectionCloze => 'Cloze';
+  String get collectionCloze => 'Κλείσιμο';
 
   @override
-  String get collectionFront => 'Front';
+  String get collectionFront => 'Μπροστά';
 
   @override
-  String get collectionBack => 'Back';
+  String get collectionBack => 'Πίσω';
 
   @override
-  String get collectionAddReverse => 'Add Reverse';
+  String get collectionAddReverse => 'Προσθήκη αναστροφής';
 
   @override
   String get collectionText => 'Text';
@@ -69,25 +69,25 @@ class AppLocalizationsEl extends AppLocalizations {
   String get collectionBackExtra => 'Back Extra';
 
   @override
-  String get collectionComments => 'Comments';
+  String get collectionComments => 'Σχόλια';
 
   @override
-  String get collectionCardOne => 'Card 1';
+  String get collectionCardOne => 'Κάρτα 1';
 
   @override
-  String get collectionCardTwo => 'Card 2';
+  String get collectionCardTwo => 'Κάρτα 2';
 
   @override
-  String get collectionImageOcclusion => 'Image Occlusion';
+  String get collectionImageOcclusion => 'Επικάλυψη εικόνας';
 
   @override
   String get collectionOcclusions => 'Occlusions';
 
   @override
-  String get collectionImage => 'Image';
+  String get collectionImage => 'Εικόνα';
 
   @override
-  String get collectionHeader => 'Header';
+  String get collectionHeader => 'Επικεφαλίδα';
 
   @override
   String get collectionToggleMasks => 'Toggle Masks';
@@ -105,7 +105,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get homeTitle => 'Anki';
 
   @override
-  String get preferencesTitle => 'Preferences';
+  String get preferencesTitle => 'Προτιμήσεις';
 
   @override
   String get preferencesLoading => 'Loading preferences';
@@ -121,31 +121,31 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get preferencesGeneral => 'General';
+  String get preferencesGeneral => 'Γενικά';
 
   @override
-  String get preferencesTheme => 'Theme';
+  String get preferencesTheme => 'Θέμα';
 
   @override
   String get preferencesThemeSystem => 'System default';
 
   @override
-  String get preferencesThemeLight => 'Light';
+  String get preferencesThemeLight => 'Φωτεινό';
 
   @override
-  String get preferencesThemeDark => 'Dark';
+  String get preferencesThemeDark => 'Σκοτεινό';
 
   @override
-  String get preferencesLanguage => 'Language';
+  String get preferencesLanguage => 'Γλώσσα';
 
   @override
-  String get preferencesLanguageSystem => 'System language';
+  String get preferencesLanguageSystem => 'Γλώσσα συστήματος';
 
   @override
-  String get preferencesAccessibility => 'Accessibility';
+  String get preferencesAccessibility => 'Προσβασιμότητα';
 
   @override
-  String get preferencesBrowser => 'Card Browser';
+  String get preferencesBrowser => 'Ευρετήριο καρτών';
 
   @override
   String get preferencesBrowserFontSize => 'Browser font size';
@@ -155,17 +155,17 @@ class AppLocalizationsEl extends AppLocalizations {
       'Display media filenames in Browser fields';
 
   @override
-  String get preferencesControls => 'Controls';
+  String get preferencesControls => 'Στοιχεία ελέγχου';
 
   @override
-  String get preferencesGestures => 'Enable gestures';
+  String get preferencesGestures => 'Ενεργοποίηση χειρονομιών';
 
   @override
   String get preferencesGesturesSummary =>
       'Use configured touch gestures to operate the Reviewer.';
 
   @override
-  String get preferencesReviewer => 'Study screen';
+  String get preferencesReviewer => 'Οθόνη μελέτης';
 
   @override
   String get preferencesShowAudioPlayButtons => 'Show audio replay control';
@@ -178,35 +178,36 @@ class AppLocalizationsEl extends AppLocalizations {
   String get preferencesShowAnswerButtons => 'Show answer buttons';
 
   @override
-  String get preferencesHideHardAndEasy => 'Hide Hard and Easy buttons';
+  String get preferencesHideHardAndEasy =>
+      'Απόκρυψη κουμπιών «Hard» και «Easy»';
 
   @override
-  String get preferencesCenterVertically => 'Center card content vertically';
+  String get preferencesCenterVertically => 'Στοίχιση στο κέντρο';
 
   @override
-  String get preferencesAnswerButtonPosition => 'Answer button position';
+  String get preferencesAnswerButtonPosition => 'Θέση κουμπιών απάντησης';
 
   @override
-  String get preferencesPositionTop => 'Top';
+  String get preferencesPositionTop => 'Πάνω';
 
   @override
-  String get preferencesPositionBottom => 'Bottom';
+  String get preferencesPositionBottom => 'Κάτω';
 
   @override
-  String get preferencesPositionHidden => 'Hidden';
+  String get preferencesPositionHidden => 'Καμία';
 
   @override
   String get preferencesShowTopbar => 'Show Reviewer toolbar';
 
   @override
-  String get preferencesCornerGestures => 'Nine-point touch gestures';
+  String get preferencesCornerGestures => 'Αφή 9 σημείων';
 
   @override
   String get preferencesCornerGesturesSummary =>
       'Enable tap gestures in the corners and center of the card.';
 
   @override
-  String get preferencesSwipeSensitivity => 'Swipe sensitivity';
+  String get preferencesSwipeSensitivity => 'Ευαισθησία ολίσθησης';
 
   @override
   String get preferencesDoubleTapTimeout => 'Double tap time interval';
@@ -217,7 +218,7 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get profiles => 'Profiles';
+  String get profiles => 'Προφίλ';
 
   @override
   String get switchProfileTitle => 'Switch profile';
@@ -237,50 +238,66 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get add => 'Add';
+  String get add => 'Προσθήκη';
 
   @override
   String get deckPickerAdd => 'Προσθήκη';
 
   @override
-  String get save => 'Save';
+  String get save => 'Αποθήκευση';
 
   @override
   String get cardTemplateEditorTitle => 'Τύποι κάρτας';
 
   @override
-  String get cardTemplate => 'Template';
+  String get cardTemplate => 'Πρότυπο';
 
   @override
-  String get cardTemplateFrontTab => 'Question';
+  String get cardTemplateFrontTab => 'Ερώτηση';
 
   @override
-  String get cardTemplateBackTab => 'Answer';
+  String get cardTemplateBackTab => 'Απάντηση';
 
   @override
-  String get cardTemplateStylingTab => 'Styling';
+  String get cardTemplateStylingTab => 'Μορφοποίηση';
 
   @override
-  String get cardTemplateQuestion => 'Question template';
+  String get cardTemplateMoveUp => 'Move up';
 
   @override
-  String get cardTemplateAnswer => 'Answer template';
+  String get cardTemplateMoveDown => 'Move down';
 
   @override
-  String get cardTemplateCss => 'Template CSS';
+  String get cardTemplateInsertField => 'Εισάγετε πεδίο';
 
   @override
-  String get cardTemplateSaved => 'Card templates saved.';
+  String get cardTemplateRestoreStock => 'Restore stock templates';
 
   @override
-  String get cardTemplateDiscardTitle => 'Discard unsaved changes?';
+  String get cardTemplateRestoreStockConfirm =>
+      'Restore the original stock templates?';
+
+  @override
+  String get cardTemplateQuestion => 'Πρόσθιο πρότυπο';
+
+  @override
+  String get cardTemplateAnswer => 'Οπίσθιο πρότυπο';
+
+  @override
+  String get cardTemplateCss => 'Μορφοποίηση';
+
+  @override
+  String get cardTemplateSaved => 'Οι αλλαγές αποθηκεύτηκαν.';
+
+  @override
+  String get cardTemplateDiscardTitle => 'Απόρριψη αλλαγών;';
 
   @override
   String get cardTemplateDiscardBody =>
       'Your card template edits have not been saved.';
 
   @override
-  String get discardChanges => 'Discard changes';
+  String get discardChanges => 'Απόρριψη';
 
   @override
   String get editCardTemplates => 'Επεξεργασία καρτών';
@@ -294,13 +311,13 @@ class AppLocalizationsEl extends AppLocalizations {
       'The selected note type changed while you had unsaved edits. Your current draft is kept; close the editor to switch.';
 
   @override
-  String get cancel => 'Cancel';
+  String get cancel => 'Ακύρωση';
 
   @override
   String get deckPickerCancel => 'Ακύρωση';
 
   @override
-  String get rename => 'Rename';
+  String get rename => 'Μετονομασία';
 
   @override
   String editProfile(String name) {
@@ -366,13 +383,16 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get close => 'Close';
+  String get close => 'Κλείσιμο';
 
   @override
-  String get deckPickerTitle => 'Decks';
+  String get deckPickerTitle => 'Τράπουλες';
 
   @override
-  String get openDecks => 'Open decks';
+  String get deckPickerSyncAccount => 'Συγχρονισμός λογαριασμού';
+
+  @override
+  String get openDecks => 'Τράπουλες';
 
   @override
   String get searchDecks => 'Αναζήτηση τραπουλών';
@@ -381,7 +401,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get clearSearch => 'Clear search';
 
   @override
-  String get closeSearch => 'Close search';
+  String get closeSearch => 'Κλείσιμο';
 
   @override
   String get refreshDecks => 'Refresh decks';
@@ -560,25 +580,25 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get checkDatabase => 'Check Database';
+  String get checkDatabase => 'Έλεγχος βάσης δεδομένων';
 
   @override
-  String get databaseCheckProgressTitle => 'Checking database';
+  String get databaseCheckProgressTitle => 'Έλεγχος βάσης δεδομένων';
 
   @override
-  String get databaseCheckStageIntegrity => 'Checking database integrity';
+  String get databaseCheckStageIntegrity => 'Έλεγχος συλλογής...';
 
   @override
   String get databaseCheckStageOptimize => 'Optimizing database';
 
   @override
-  String get databaseCheckStageCards => 'Checking cards';
+  String get databaseCheckStageCards => 'Έλεγχος καρτών...';
 
   @override
-  String get databaseCheckStageNotes => 'Checking notes';
+  String get databaseCheckStageNotes => 'Έλεγχος σημειώσεων...';
 
   @override
-  String get databaseCheckStageHistory => 'Checking review history';
+  String get databaseCheckStageHistory => 'Έλεγχος ιστορικού...';
 
   @override
   String databaseCheckNotesProgress(Object current, Object total) {
@@ -586,10 +606,12 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get databaseCheckRebuilt => 'Database rebuilt';
+  String get databaseCheckRebuilt =>
+      'Η βάση δεδομένων ξαναδημιουργήθηκε και βελτιώθηκε.';
 
   @override
-  String get databaseCheckCorrupt => 'The collection database is corrupt.';
+  String get databaseCheckCorrupt =>
+      'Η συλλογή είναι κατεστραμμένη. Παρακαλώ αντικαταστήστε την από ένα αυτόματο αντίγραφο ασφαλείας.';
 
   @override
   String databaseCheckFailed(Object error) {
@@ -607,28 +629,58 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String databaseCheckCardPropertiesFixed(Object count) {
-    return 'Repaired $count card property value(s)';
+  String databaseCheckCardPropertiesFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Διορθώθηκαν $count μη έγκυρες ιδιότητες κάρτας.',
+      one: 'Διορθώθηκε $count μη έγκυρη ιδιότητα κάρτας.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckLastReviewTimeFixed(Object count) {
-    return 'Restored last review time on $count card(s)';
+  String databaseCheckLastReviewTimeFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Προστέθηκε η τελευταία ώρα αξιολόγησης σε $count κάρτες.',
+      one: 'Προστέθηκε η τελευταία ώρα αξιολόγησης σε $count κάρτα .',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckOrphanCardsRemoved(Object count) {
-    return 'Removed $count card(s) with missing notes';
+  String databaseCheckOrphanCardsRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Διαγράφηκαν $count κάρτες με ελλείπουσα σημείωση.',
+      one: 'Διαγράφηκε $count κάρτα με ελλείπουσα σημείωση.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckDecksRecovered(Object count) {
-    return 'Recovered $count missing deck(s)';
+  String databaseCheckDecksRecovered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Διορθώθηκαν $count ελλείπουσες τράπουλες.',
+      one: 'Διορθώθηκε $count ελλείπουσα τράπουλα.',
+    );
+    return '$_temp0';
   }
 
   @override
   String databaseCheckNoteFieldCountsFixed(int count) {
-    return 'Repaired field counts on $count note(s)';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Διορθώθηκαν $count σημείωσεις με λανθασμένο αριθμό πεδίων.',
+      one: 'Διορθώθηκε μια σημείωση με λανθασμένο αριθμό πεδίων.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -637,33 +689,68 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String databaseCheckFutureNoteModificationTimesFixed(int count) {
-    return 'Corrected future modification times on $count note(s)';
+  String databaseCheckFutureNoteModificationTimesFixed(String count) {
+    String _temp0 = intl.Intl.selectLogic(count, {
+      '1': 'Corrected future modification times for one note',
+      'other': 'Corrected future modification times for $count notes',
+    });
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckDuplicateCardsRemoved(Object count) {
-    return 'Removed $count duplicate card(s)';
+  String databaseCheckDuplicateCardsRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Διαγράφηκαν $count κάρτες με διπλό πρότυπο.',
+      one: 'Διαγράφηκε $count κάρτα με διπλό πρότυπο.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckCardsWithoutTemplateRemoved(Object count) {
-    return 'Removed $count card(s) without templates';
+  String databaseCheckCardsWithoutTemplateRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Διαγράφηκαν $count κάρτες με ελλείπον πρότυπο.',
+      one: 'Διαγράφηκε $count κάρτα με ελλείπον πρότυπο.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckRevlogFixed(Object count) {
-    return 'Repaired $count review log row(s)';
+  String databaseCheckRevlogFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Διορθώθηκαν $count καταχώρησεις επανάληψεων με μη έγκυρες ιδιότητες.',
+      one: 'Διορθώθηκε $count καταχώρηση επανάληψης με μη έγκυρες ιδιότητες.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckInvalidUtf8Fixed(Object count) {
-    return 'Replaced invalid UTF-8 in $count note(s)';
+  String databaseCheckInvalidUtf8Fixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Διορθώθηκαν $count σημειώσεις με μη έγκυρους utf8 χαρακτήρες.',
+      one: 'Διορθώθηκε μια σημείωση με μη έγκυρους utf8 χαρακτήρες.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckInvalidIdsFixed(Object count) {
-    return 'Repaired $count invalid ID(s)';
+  String databaseCheckInvalidIdsFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Διορθώθηκαν $count αντικείμενα με χρονικά σημεία στο μέλλον.',
+      one: 'Διορθώθηκε $count αντικείμενο με χρονικά σημεία στο μέλλον.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -674,10 +761,10 @@ class AppLocalizationsEl extends AppLocalizations {
   String get loadingDecks => 'Loading decks…';
 
   @override
-  String get statistics => 'Statistics';
+  String get statistics => 'Στατιστικά';
 
   @override
-  String get statisticsDecks => 'Decks';
+  String get statisticsDecks => 'Τράπουλες';
 
   @override
   String get decksUnavailable =>
@@ -685,7 +772,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get browserDatabaseCheckRequired =>
-      'Please use the Check Database action, then try again.';
+      'Παρακαλώ ελέγξτε τη βάση δεδομένων και μετά ξαναπροσπαθήστε.';
 
   @override
   String get deckLoadFailed => 'Decks could not be loaded';
@@ -697,7 +784,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get noDeckMatches => 'No decks match this search';
 
   @override
-  String get study => 'Study';
+  String get study => 'Μελέτη';
 
   @override
   String studyDeck(String name) {
@@ -715,10 +802,10 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get newCards => 'New';
+  String get newCards => 'Νέο';
 
   @override
-  String get learningCards => 'Learning';
+  String get learningCards => 'Εκμάθηση';
 
   @override
   String get reviewCards => 'Due';
@@ -729,22 +816,22 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get addSharedDeck => 'Add shared deck';
+  String get addSharedDeck => 'Λήψη κοινόχρηστων τραπουλών';
 
   @override
-  String get createDeck => 'Create deck';
+  String get createDeck => 'Δημιουργία τράπουλας';
 
   @override
   String get createFilteredDeck => 'Δημιουργία φιλτραρισμένης τράπουλας';
 
   @override
-  String get create => 'Create';
+  String get create => 'Δημιουργία';
 
   @override
   String get deckName => 'Deck name';
 
   @override
-  String get newDeckName => 'New name';
+  String get newDeckName => 'Νέο όνομα:';
 
   @override
   String get deckNameExists => 'A deck with this name already exists';
@@ -756,75 +843,77 @@ class AppLocalizationsEl extends AppLocalizations {
   String get filteredDeckOptions => 'Filtered deck options';
 
   @override
-  String get filteredDeckOrderOldestReviewedFirst => 'Oldest reviewed first';
+  String get filteredDeckOrderOldestReviewedFirst =>
+      'Παλαιότερες εμφανίζονται πρώτα';
 
   @override
-  String get filteredDeckOrderRandom => 'Random';
+  String get filteredDeckOrderRandom => 'Τυχαία';
 
   @override
-  String get filteredDeckOrderIntervalsAscending => 'Intervals ascending';
+  String get filteredDeckOrderIntervalsAscending => 'Αύξοντα διαστήματα';
 
   @override
-  String get filteredDeckOrderIntervalsDescending => 'Intervals descending';
+  String get filteredDeckOrderIntervalsDescending => 'Φθίνοντα διαστήματα';
 
   @override
-  String get filteredDeckOrderLapses => 'Lapses';
+  String get filteredDeckOrderLapses => 'Περισσότερα ολισθήματα';
 
   @override
-  String get filteredDeckOrderAdded => 'Added';
+  String get filteredDeckOrderAdded => 'Σειρά που προστέθηκε';
 
   @override
   String get filteredDeckOrderDue => 'Due';
 
   @override
-  String get filteredDeckOrderReverseAdded => 'Reverse added';
+  String get filteredDeckOrderReverseAdded => 'Οι τελευταίες προσθήκες πρώτα';
 
   @override
   String get filteredDeckOrderRetrievabilityAscending =>
-      'Retrievability ascending';
+      'Αύξουσα ανακτησιμότητα';
 
   @override
   String get filteredDeckOrderRetrievabilityDescending =>
-      'Retrievability descending';
+      'Φθίνουσα ανακτησιμότητα';
 
   @override
   String get filteredDeckOrderRelativeOverdueness => 'Relative overdueness';
 
   @override
-  String get filter => 'Filter';
+  String get filter => 'Φίλτρο';
 
   @override
-  String get search => 'Search';
+  String get search => 'Αναζήτηση';
 
   @override
-  String get limitTo => 'Limit to';
+  String get limitTo => 'Περιορισμός σε';
 
   @override
-  String get cardsSelectedBy => 'Cards selected by';
+  String get cardsSelectedBy => 'κάρτες επελεγμένες κατά';
 
   @override
-  String get orderAdded => 'Order added';
+  String get orderAdded => 'Σειρά που προστέθηκε';
 
   @override
   String get orderDue => 'Order due';
 
   @override
-  String get orderRandom => 'Random order';
+  String get orderRandom => 'Τυχαία';
 
   @override
-  String get enableSecondFilter => 'Enable second filter';
+  String get enableSecondFilter => 'Ενεργοποίηση δεύτερου φίλτρου';
 
   @override
-  String get secondSearch => 'Second search';
+  String get secondSearch => 'Φίλτρο 2';
 
   @override
-  String get secondLimit => 'Second limit';
+  String get secondLimit => 'Περιορισμός σε';
 
   @override
-  String get options => 'Options';
+  String get options => 'Επιλογές';
 
   @override
-  String get rescheduleCards => 'Reschedule cards based on answers';
+  String get rescheduleCards =>
+      'Επαναπρογραμματισμός καρτών βάσει των απαντήσεων μου σε αυτή την τράπουλα';
 
   @override
   String get delayAgain => 'Delay for again (seconds)';
@@ -836,76 +925,78 @@ class AppLocalizationsEl extends AppLocalizations {
   String get delayGood => 'Delay for good (seconds)';
 
   @override
-  String get createEvenIfEmpty => 'Create this deck even if empty';
+  String get createEvenIfEmpty =>
+      'Δημιουργία/ενημέρωση αυτής της τράπουλας ακόμα και αν είναι κενή';
 
   @override
-  String get build => 'Build';
+  String get build => 'Χτίσιμο';
 
   @override
   String get filteredDeckBuildFailed => 'Filtered deck could not be built';
 
   @override
-  String get addCard => 'Add card';
+  String get addCard => 'Προσθήκη σημείωσης';
 
   @override
-  String get browseCards => 'Browse cards';
+  String get browseCards => 'Περιήγηση καρτών';
 
   @override
-  String get rebuildFilteredDeck => 'Rebuild filtered deck';
+  String get rebuildFilteredDeck => 'Ανακατασκευή';
 
   @override
   String get emptyFilteredDeck => 'Empty filtered deck';
 
   @override
-  String get renameDeck => 'Rename deck';
+  String get renameDeck => 'Μετονομασία τράπουλας';
 
   @override
   String get createSubdeck => 'Δημιουργία υποτράπουλας';
 
   @override
-  String get deckOptions => 'Deck options';
+  String get deckOptions => 'Επιλογές τράπουλας';
 
   @override
-  String get deckOptionsNewLimit => 'New cards per day';
+  String get deckOptionsNewLimit => 'Νέες κάρτες ανά ημέρα';
 
   @override
-  String get deckOptionsReviewLimit => 'Review cards per day';
+  String get deckOptionsReviewLimit => 'Μέγιστες επαναλήψεις ανά ημέρα';
 
   @override
   String get deckOptionsDeckLimitOverrides => 'This deck\'s limit overrides';
 
   @override
-  String get deckOptionsNewDeckLimit => 'New cards for this deck';
+  String get deckOptionsNewDeckLimit => 'Νέες κάρτες ανά ημέρα';
 
   @override
-  String get deckOptionsReviewDeckLimit => 'Review cards for this deck';
+  String get deckOptionsReviewDeckLimit => 'Μέγιστες επαναλήψεις ανά ημέρα';
 
   @override
-  String get deckOptionsNewTodayLimit => 'New cards today';
+  String get deckOptionsNewTodayLimit => 'Νέες κάρτες ανά ημέρα';
 
   @override
-  String get deckOptionsReviewTodayLimit => 'Review cards today';
+  String get deckOptionsReviewTodayLimit => 'Μέγιστες επαναλήψεις ανά ημέρα';
 
   @override
   String get deckOptionsNewCardsIgnoreReviewLimit =>
-      'New cards ignore review limit';
+      'Οι νέες κάρτες αγνοούν το όριο επαναλήψεων';
 
   @override
-  String get deckOptionsApplyAllParentLimits => 'Apply all parent limits';
+  String get deckOptionsApplyAllParentLimits =>
+      'Τα όρια ξεκινούν από την κορυφή';
 
   @override
   String get deckOptionsTodayLimitsNotSaved =>
       'The collection day changed while saving, so today\'s limits were not applied.';
 
   @override
-  String get deckOptionsFsrsDesiredRetention => 'Desired retention';
+  String get deckOptionsFsrsDesiredRetention => 'Επιθυμητή ανάκληση';
 
   @override
-  String get deckOptionsIgnoreBeforeDate => 'Ignore cards reviewed before';
+  String get deckOptionsIgnoreBeforeDate => 'Παράλειψη επαναλήψεων πριν';
 
   @override
   String get deckOptionsIgnoreBeforeDateDescription =>
-      'If set, cards reviewed before the provided date will be ignored when optimizing FSRS parameters. This can be useful if you imported someone else\'s scheduling data, or have changed the way you use the answer buttons.';
+      'Εάν οριστεί, οι κάρτες που έχουν γίνει επανάληψη πριν από την προβλεπόμενη ημερομηνία θα αγνοηθούν κατά τη βελτιστοποίηση των παραμέτρων FSRS.\nΑυτό μπορεί να είναι χρήσιμο εάν έχετε εισάγει δεδομένα χρονοπρογραμματισμού κάποιου άλλου ή έχετε αλλάξει τον τρόπο με τον οποίο χρησιμοποιείτε τα κουμπιά απαντήσεων.';
 
   @override
   String get deckOptionsIgnoreBeforeDateHint => 'YYYY-MM-DD';
@@ -914,58 +1005,62 @@ class AppLocalizationsEl extends AppLocalizations {
   String get deckOptionsClearIgnoreBeforeDate => 'Clear date';
 
   @override
-  String get deckOptionsFsrsRescheduleOnChange => 'Reschedule cards on change';
+  String get deckOptionsFsrsRescheduleOnChange =>
+      'Επαναπρογραμματισμός καρτών σε αλλαγή';
 
   @override
   String get deckOptionsFsrsRescheduleWarning =>
-      'Rescheduling adds a review entry to each affected card and may make many cards due. Use sparingly.';
+      'Ανάλογα με την επιθυμητή ανάκληση, μπορεί να οδηγήσει σε μεγάλο αριθμό καρτών που θα γίνουν due, οπότε δεν συνιστάται κατά την πρώτη μετάβαση από το SM2. Χρησιμοποιήστε αυτή την επιλογή με φειδώ, καθώς θα προσθέσει μια εγγραφή επανάληψης σε κάθε κάρτα σας και θα αυξήσει το μέγεθος της συλλογής σας.';
 
   @override
-  String get deckOptionsLearningStepsTitle => 'Learning steps';
+  String get deckOptionsLearningStepsTitle => 'Βήματα εκμάθησης';
 
   @override
   String get deckOptionsLearningStepsDescription =>
-      'Set the wait times for new cards while they are being learned. Use s for seconds, m for minutes, h for hours, and d for days.';
+      'Μία ή περισσότερες καθυστερήσεις, διαχωρισμένες με κενά. Θα χρησιμοποιηθεί η πρώτη καθυστέρηση\nόταν πατάτε το κουμπί «ξανά» σε μια νέα κάρτα, και είναι 1 λεπτό από προεπιλογή.\nΤο κουμπί `Καλό` θα προχωρήσει στο επόμενο βήμα, το οποίο είναι 10 λεπτά από προεπιλογή.\nΜόλις περάσουν όλα τα βήματα, η κάρτα θα γίνει κάρτα για επανάληψη και\nθα εμφανιστεί σε διαφορετική ημέρα. Οι καθυστερήσεις είναι τυπικά σε λεπτά (π.χ. \'1m\') ή μέρες (π.χ. \'2d\'), αλλά ώρες (π.χ. \'1h\') ή δευτερόλεπτα (π.χ. \'30s\') υποστηρίζονται επίσης.';
 
   @override
-  String get deckOptionsLearningStepsRevert => 'Restore default learning steps';
+  String get deckOptionsLearningStepsRevert =>
+      'Επαναφορά αυτής της ρύθμισης στην προεπιλεγμένη της τιμή.';
 
   @override
   String get deckOptionsLearningStepsAboveGraduating =>
       'The graduating interval should be longer than the final learning step.';
 
   @override
-  String get deckOptionsGraduatingIntervalGood => 'Graduating interval (Good)';
+  String get deckOptionsGraduatingIntervalGood => 'Διάστημα αποφοίτησης';
 
   @override
-  String get deckOptionsGraduatingIntervalEasy => 'Graduating interval (Easy)';
+  String get deckOptionsGraduatingIntervalEasy => 'Διάστημα για \"Εύκολο\"';
 
   @override
-  String get deckOptionsGraduatingIntervalRevert => 'Restore default interval';
+  String get deckOptionsGraduatingIntervalRevert =>
+      'Επαναφορά αυτής της ρύθμισης στην προεπιλεγμένη της τιμή.';
 
   @override
-  String get deckOptionsBurySiblingsTitle => 'Bury related cards';
+  String get deckOptionsBurySiblingsTitle => 'Αναβολή';
 
   @override
   String get deckOptionsBurySiblingsDescription =>
       'When you study a card, related cards of these types can be hidden until the next day.';
 
   @override
-  String get deckOptionsBurySiblingsRevert => 'Restore default bury settings';
+  String get deckOptionsBurySiblingsRevert =>
+      'Επαναφορά αυτής της ρύθμισης στην προεπιλεγμένη της τιμή.';
 
   @override
-  String get deckOptionsBuryNew => 'Bury new siblings';
+  String get deckOptionsBuryNew => 'Αναβολή νέων ομοειδών';
 
   @override
   String get deckOptionsBuryNewDescription =>
-      'Hide related new cards until the next day after studying a card.';
+      'Αναβολή σχετικών νέων καρτών μέχρι την επόμενη ημέρα';
 
   @override
-  String get deckOptionsBuryReviews => 'Bury review siblings';
+  String get deckOptionsBuryReviews => 'Αναβολή ομοειδών επαναλήψεων';
 
   @override
   String get deckOptionsBuryReviewsDescription =>
-      'Hide related review cards until the next day after studying a card.';
+      'Αναβολή σχετικών επαναλήψεων μέχρι την επόμενη ημέρα';
 
   @override
   String get deckOptionsBuryInterdayLearning =>
@@ -973,41 +1068,44 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get deckOptionsBuryInterdayLearningDescription =>
-      'Hide related cards in interday learning until the next day after studying a card.';
+      'Αν άλλες κάρτες \"προς εκμάθηση\" της ίδιας σημείωσης με διαστήματα > 1 μέρα\nθα καθυστερήσουν έως την επόμενη ημέρα.';
 
   @override
-  String get deckOptionsAudioTitle => 'Audio';
+  String get deckOptionsAudioTitle => 'Ήχος';
 
   @override
-  String get deckOptionsAudioRevert => 'Restore default audio settings';
+  String get deckOptionsAudioRevert =>
+      'Επαναφορά αυτής της ρύθμισης στην προεπιλεγμένη της τιμή.';
 
   @override
-  String get deckOptionsDisableAutoplay => 'Don\'t play audio automatically';
+  String get deckOptionsDisableAutoplay => 'Μη αυτόματη αναπαραγωγή ήχου';
 
   @override
   String get deckOptionsDisableAutoplayDescription =>
-      'When enabled, Anki will not play audio automatically. It can be played manually by clicking/tapping on an audio icon, or by using the Replay action.';
+      'Όταν ενεργοποιηθεί, το Anki δεν θα παίζει τον ήχο αυτόματα.\nΜπορεί να παίζει χειροκίνητα με το πάτημα ενός εικονιδίου ήχου ή χρησιμοποιώντας την ενέργεια επανέναρξης.';
 
   @override
   String get deckOptionsSkipQuestionWhenReplaying =>
-      'Skip question when replaying answer';
+      'Παράλειψη της ερώτησης κατά την επανεμφάνιση της απάντησης';
 
   @override
   String get deckOptionsSkipQuestionWhenReplayingDescription =>
-      'Whether the question audio should be included when the Replay action is used while looking at the answer side of a card.';
+      'Εάν ο ήχος της ερώτησης θα πρέπει να συμπεριλαμβάνεται όταν η ενέργεια Αναπαραγωγή χρησιμοποιείται ενώ κοιτάτε την πλευρά της απάντησης μιας κάρτας.';
 
   @override
-  String get deckOptionsTimerTitle => 'Timers';
+  String get deckOptionsTimerTitle => 'Χρονόμετρο';
 
   @override
-  String get deckOptionsTimerRevert => 'Restore default timer settings';
+  String get deckOptionsTimerRevert =>
+      'Επαναφορά αυτής της ρύθμισης στην προεπιλεγμένη της τιμή.';
 
   @override
-  String get deckOptionsMaximumAnswerSeconds => 'Maximum answer seconds';
+  String get deckOptionsMaximumAnswerSeconds =>
+      'Μέγιστος χρόνος απάντησης σε δευτερόλεπτα';
 
   @override
   String get deckOptionsMaximumAnswerSecondsDescription =>
-      'The maximum number of seconds to record for a single review. If an answer exceeds this time (because you stepped away from the screen for example), the time taken will be recorded as the limit you have set.';
+      'Ο μέγιστος αριθμός δευτερολέπτων που καταγράφονται σε μια επανάληψη. Αν η απάντηση υπερβαίνει αυτόν τον χρόνο (επειδή φύγατε για παράδειγμα από την οθόνη),\nο χρόνος που θα καταγραφεί θα είναι το όριο που θέσατε.';
 
   @override
   String get deckOptionsMaximumAnswerSecondsInvalid =>
@@ -1015,57 +1113,59 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get deckOptionsMaximumAnswerSecondsWarning =>
-      'Anki can schedule your reviews more efficiently when you keep each question short.';
+      'Το Anki μπορεί να προγραμματίσει τις επαναλήψεις πιο αποτελεσματικά όταν κρατάτε την κάθε ερώτηση σύντομη.';
 
   @override
-  String get deckOptionsShowAnswerTimer => 'Show on-screen timer';
+  String get deckOptionsShowAnswerTimer => 'Εμφάνιση χρονόμετρου απάντησης';
 
   @override
   String get deckOptionsShowAnswerTimerDescription =>
-      'On the Study screen, show a timer that counts the time you\'re taking to study each card.';
+      'Εμφάνιση στην οθόνη επαναλήψεων ενός χρονομετρητή που μετρά τα δευτερόλεπτα που\nχρειάζεστε για να κάνετε επανάληψη κάθε κάρτας.';
 
   @override
-  String get deckOptionsStopTimerOnAnswer => 'Stop on-screen timer on answer';
+  String get deckOptionsStopTimerOnAnswer =>
+      'Παύση χρονόμετρου κατά την απάντηση';
 
   @override
   String get deckOptionsStopTimerOnAnswerDescription =>
-      'Whether to stop the on-screen timer when the answer is revealed. This doesn\'t affect statistics.';
+      'Αν ο χρόνος σταματάει όταν αποκαλύπτεται η απάντηση.\nΔεν επηρεάζει τα στατιστικά.';
 
   @override
   String get deckOptionsGoodIntervalAboveEasy =>
-      'The Good interval should not exceed the Easy interval.';
+      'Το εύκολο διάστημα θα πρέπει να είναι τουλάχιστον όσο και το διάστημα αποφοίτησης.';
 
   @override
   String get deckOptionsLearningStepsTooLargeForFsrs =>
-      'With FSRS enabled, learning steps of one day or longer are not recommended.';
+      'Όταν το FSRS είναι ενεργοποιημένο, βήματα εκμάθησης μίας ή περισσότερων ημερών δεν προτείνονται.';
 
   @override
-  String get deckOptionsLapsesTitle => 'Lapses';
+  String get deckOptionsLapsesTitle => 'ολισθήματα';
 
   @override
-  String get deckOptionsRelearningSteps => 'Relearning steps';
+  String get deckOptionsRelearningSteps => 'Βήματα επανεκμάθησης';
 
   @override
-  String get deckOptionsMinimumLapseInterval => 'Minimum interval';
+  String get deckOptionsMinimumLapseInterval => 'Ελάχιστο διάστημα';
 
   @override
-  String get deckOptionsLeechThreshold => 'Leech threshold';
+  String get deckOptionsLeechThreshold => 'Όριο leech';
 
   @override
-  String get deckOptionsLeechAction => 'Leech action';
+  String get deckOptionsLeechAction => 'Ενέργεια για leech';
 
   @override
-  String get deckOptionsLeechSuspendCard => 'Suspend Card';
+  String get deckOptionsLeechSuspendCard => 'Αναστολή κάρτας';
 
   @override
-  String get deckOptionsLeechTagOnly => 'Tag Only';
+  String get deckOptionsLeechTagOnly => 'Ετικέτα μόνο';
 
   @override
-  String get deckOptionsLapseSettingsRevert => 'Restore default lapse settings';
+  String get deckOptionsLapseSettingsRevert =>
+      'Επαναφορά αυτής της ρύθμισης στην προεπιλεγμένη της τιμή.';
 
   @override
   String get deckOptionsRelearningStepsTooLargeForFsrs =>
-      'When FSRS is enabled, steps of 1 day or more are not recommended.';
+      'Όταν το FSRS είναι ενεργοποιημένο, βήματα εκμάθησης μίας ή περισσότερων ημερών δεν προτείνονται.';
 
   @override
   String get deckOptionsRelearningStepsInvalid =>
@@ -1073,20 +1173,21 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get deckOptionsRelearningStepsAboveMinimumInterval =>
-      'The minimum lapse interval should be at least as long as your final relearning step.';
+      'Το ελάχιστο διάστημα παρέλευσης πρέπει να είναι τουλάχιστον όσο και το τελικό βήμα επανεκμάθησης.';
 
   @override
-  String get deckOptionsNewCardOrderTitle => 'New-card insertion order';
+  String get deckOptionsNewCardOrderTitle => 'Σειρά εισαγωγής';
 
   @override
-  String get deckOptionsNewCardOrderDue => 'Sequential (oldest cards first)';
+  String get deckOptionsNewCardOrderDue =>
+      'Διαδοχικά (παλαιότερες κάρτες πρώτα)';
 
   @override
-  String get deckOptionsNewCardOrderRandom => 'Random';
+  String get deckOptionsNewCardOrderRandom => 'Τυχαία';
 
   @override
   String get deckOptionsNewCardOrderRandomWarning =>
-      'Random insertion can conflict with the v3 scheduler. Sequential order is recommended.';
+      'Με τον προγραμματιστή V3, είναι καλύτερο να αφήσετε αυτή την προεπιλογή ως διαδοχική και να προσαρμόσετε την σειρά συγκέντρωσης νέων καρτών.';
 
   @override
   String deckOptionsNewCardOrderUnknown(int code) {
@@ -1094,49 +1195,49 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get deckOptionsEasyDaysTitle => 'Easy Days';
+  String get deckOptionsEasyDaysTitle => 'Εύκολες Ημέρες';
 
   @override
   String get deckOptionsEasyDaysDescription =>
       'Choose how often cards are scheduled on each day of the week.';
 
   @override
-  String get deckOptionsEasyDayMonday => 'Monday';
+  String get deckOptionsEasyDayMonday => 'Δευτέρα';
 
   @override
-  String get deckOptionsEasyDayTuesday => 'Tuesday';
+  String get deckOptionsEasyDayTuesday => 'Τρίτη';
 
   @override
-  String get deckOptionsEasyDayWednesday => 'Wednesday';
+  String get deckOptionsEasyDayWednesday => 'Τετάρτη';
 
   @override
-  String get deckOptionsEasyDayThursday => 'Thursday';
+  String get deckOptionsEasyDayThursday => 'Πέμπτη';
 
   @override
-  String get deckOptionsEasyDayFriday => 'Friday';
+  String get deckOptionsEasyDayFriday => 'Παρασκευή';
 
   @override
-  String get deckOptionsEasyDaySaturday => 'Saturday';
+  String get deckOptionsEasyDaySaturday => 'Σάββατο';
 
   @override
-  String get deckOptionsEasyDaySunday => 'Sunday';
+  String get deckOptionsEasyDaySunday => 'Κυριακή';
 
   @override
-  String get deckOptionsEasyDayMinimum => 'Minimum';
+  String get deckOptionsEasyDayMinimum => 'Ελάχιστο';
 
   @override
-  String get deckOptionsEasyDayReduced => 'Reduced';
+  String get deckOptionsEasyDayReduced => 'Μειωμένο';
 
   @override
-  String get deckOptionsEasyDayNormal => 'Normal';
+  String get deckOptionsEasyDayNormal => 'Κανονικό';
 
   @override
   String get deckOptionsEasyDaysNoNormalWarning =>
-      'Set at least one day to Normal so reviews can be scheduled.';
+      'Τουλάχιστον μία ημέρα θα πρέπει να έχει οριστεί σε \'Κανονικό\'.';
 
   @override
   String get deckOptionsEasyDaysRescheduleWarning =>
-      'Changing Easy Days can affect existing review schedules. To update them now, enable FSRS rescheduling before you save.';
+      'Οι υπάρχουσες επαναλήψεις δεν θα επαναπρογραμματιστούν, εκτός εάν το \'Επαναπρογραμματισμός καρτών σε αλλαγή\' είναι ενεργοποιημένο στις επιλογές FSRS.';
 
   @override
   String get deckOptionsFsrsParamSearch => 'Parameter search';
@@ -1146,10 +1247,10 @@ class AppLocalizationsEl extends AppLocalizations {
       'Enter a desired retention between 70% and 99%.';
 
   @override
-  String get deckOptionsFsrsPresetTab => 'Preset';
+  String get deckOptionsFsrsPresetTab => 'Προεπιλογή';
 
   @override
-  String get deckOptionsFsrsThisDeckTab => 'This deck';
+  String get deckOptionsFsrsThisDeckTab => 'Αυτή η τράπουλα';
 
   @override
   String get deckOptionsSaved => 'Deck options saved';
@@ -1159,10 +1260,11 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsOptimizeAll =>
-      'Optimize FSRS parameters for all presets';
+      'Βελτιστοποίηση όλων των προεπιλογών';
 
   @override
-  String get deckOptionsFsrsSaveAndOptimizeAll => 'Save and optimize all';
+  String get deckOptionsFsrsSaveAndOptimizeAll =>
+      'Βελτιστοποίηση όλων των προεπιλογών';
 
   @override
   String get deckOptionsFsrsOptimizeFailed =>
@@ -1173,7 +1275,7 @@ class AppLocalizationsEl extends AppLocalizations {
       'FSRS parameters optimized for all presets.';
 
   @override
-  String get deckOptionsFsrsUndoLabel => 'optimize FSRS parameters';
+  String get deckOptionsFsrsUndoLabel => 'Βελτιστοποίηση παραμέτρων FSRS';
 
   @override
   String get deckOptionsFsrsOptimizationCancelled =>
@@ -1192,10 +1294,10 @@ class AppLocalizationsEl extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       reviews,
       locale: localeName,
-      other: '$reviews reviews',
-      one: '$reviews review',
+      other: '$percent% από $reviews επαναλήψεις',
+      one: '$percent% από $reviews επανάληψη',
     );
-    return '$percent% of $_temp0';
+    return '$_temp0';
   }
 
   @override
@@ -1211,7 +1313,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String deckOptionsFsrsPresetProgress(int current, int total) {
-    return 'Preset $current of $total';
+    return 'Βελτιστοποίηση προεπιλογής $current/$total...';
   }
 
   @override
@@ -1219,18 +1321,17 @@ class AppLocalizationsEl extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       reviews,
       locale: localeName,
-      other: '$reviews reviews',
-      one: '$reviews review',
+      other: '$reviews επαναλήψεις',
+      one: '$reviews επανάληψη',
     );
     return '$_temp0';
   }
 
   @override
-  String get deckOptionsFsrsComputeCurrent =>
-      'Compute FSRS parameters for this preset';
+  String get deckOptionsFsrsComputeCurrent => 'Βελτιστοποίηση παραμέτρων FSRS';
 
   @override
-  String get deckOptionsFsrsParameters => 'FSRS parameters';
+  String get deckOptionsFsrsParameters => 'Παράμετροι FSRS';
 
   @override
   String get deckOptionsFsrsParametersHint =>
@@ -1253,7 +1354,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsInvalidValues =>
-      'FSRS parameters must be finite numbers that fit in Float32.';
+      'Οι παρεχόμενες παράμετροι FSRS δεν είναι έγκυρες. Αφήστε τις κενές για να χρησιμοποιήσετε τις προεπιλεγμένες παραμέτρους.';
 
   @override
   String get deckOptionsFsrsComputeFailed =>
@@ -1261,7 +1362,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsHealthCheck =>
-      'Check health when computing current-preset parameters';
+      'Έλεγχος υγείας κατά τη βελτιστοποίηση';
 
   @override
   String get deckOptionsFsrsHealthCheckCollectionWide =>
@@ -1272,7 +1373,7 @@ class AppLocalizationsEl extends AppLocalizations {
       'Could not save the FSRS health-check setting.';
 
   @override
-  String get deckOptionsFsrsHealthCheckRetry => 'Retry';
+  String get deckOptionsFsrsHealthCheckRetry => 'Ξαναδοκίμασε';
 
   @override
   String get deckOptionsFsrsComputeCancelled =>
@@ -1288,14 +1389,15 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsParamsOptimal =>
-      'FSRS parameters are already optimal.';
+      'Οι τρέχουσες ρυθμίσεις FSRS είναι βέλτιστες.';
 
   @override
   String get deckOptionsFsrsNoReviews =>
-      'No review history is available for FSRS computation.';
+      'Δεν βρέθηκαν επαναλήψεις. Παρακαλούμε ελέγξτε ότι αυτή η προεπιλογή έχει εκχωρηθεί σε όλες τις τράπουλες που θέλετε να βελτιστοποιήσετε (συμπεριλαμβανομένων των υποενοτήτων) και δοκιμάστε ξανά.';
 
   @override
-  String get deckOptionsFsrsGoodFit => 'The FSRS health check passed.';
+  String get deckOptionsFsrsGoodFit =>
+      'Το FSRS είναι καλά προσαρμοσμένο στη μνήμη σας.';
 
   @override
   String get deckOptionsFsrsBadFit =>
@@ -1306,10 +1408,10 @@ class AppLocalizationsEl extends AppLocalizations {
       'Computed FSRS parameters, unsaved';
 
   @override
-  String get deckOptionsFsrsLegacyEvaluate => 'Evaluate legacy FSRS parameters';
+  String get deckOptionsFsrsLegacyEvaluate => 'Εκτίμηση';
 
   @override
-  String get deckOptionsFsrsLegacyCancel => 'Cancel legacy FSRS evaluation';
+  String get deckOptionsFsrsLegacyCancel => 'Άκυρο';
 
   @override
   String get deckOptionsFsrsLegacyCancelling =>
@@ -1325,11 +1427,11 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsLegacyNoReviews =>
-      'No review history is available for legacy FSRS evaluation.';
+      'Δεν βρέθηκαν επαναλήψεις. Παρακαλούμε ελέγξτε ότι αυτή η προεπιλογή έχει εκχωρηθεί σε όλες τις τράπουλες που θέλετε να βελτιστοποιήσετε (συμπεριλαμβανομένων των υποενοτήτων) και δοκιμάστε ξανά.';
 
   @override
   String get deckOptionsFsrsLegacyNotEnoughData =>
-      'There is not enough review data to evaluate these FSRS parameters.';
+      'Το ιστορικό των επαναλήψεων δεν είναι αρκετό για τη διενέργεια αυτής της λειτουργίας.';
 
   @override
   String get deckOptionsFsrsLegacyFailed =>
@@ -1349,93 +1451,93 @@ class AppLocalizationsEl extends AppLocalizations {
       'Enter whole numbers between 0 and 9999 and non-negative seconds.';
 
   @override
-  String get deckQuestionAction => 'Question action';
+  String get deckQuestionAction => 'Ενέργεια κατά την ερώτηση';
 
   @override
-  String get deckAnswerAction => 'Answer action';
+  String get deckAnswerAction => 'Ενέργεια απάντησης';
 
   @override
-  String get deckSecondsToShowQuestion => 'Seconds to show question';
+  String get deckSecondsToShowQuestion => 'Δευτερόλεπτα για εμφάνιση ερώτησης';
 
   @override
-  String get deckSecondsToShowAnswer => 'Seconds to show answer';
+  String get deckSecondsToShowAnswer => 'Δευτερόλεπτα για εμφάνιση απάντησης';
 
   @override
-  String get deckWaitForAudio => 'Wait for audio';
+  String get deckWaitForAudio => 'Αναμονή για ήχο';
 
   @override
-  String get deckAutoAdvanceShowAnswer => 'Show answer';
+  String get deckAutoAdvanceShowAnswer => 'Εμφάνιση Απάντησης';
 
   @override
-  String get deckAutoAdvanceShowReminder => 'Show reminder';
+  String get deckAutoAdvanceShowReminder => 'Εμφάνιση Υπενθύμισης';
 
   @override
-  String get deckAutoAdvanceBuryCard => 'Bury card';
+  String get deckAutoAdvanceBuryCard => 'Αναβολή κάρτας';
 
   @override
-  String get deckAutoAdvanceAnswerAgain => 'Answer Again';
+  String get deckAutoAdvanceAnswerAgain => 'Απαντήστε \"Ξανά\"';
 
   @override
-  String get deckAutoAdvanceAnswerGood => 'Answer Good';
+  String get deckAutoAdvanceAnswerGood => 'Απαντήστε \"Καλά\"';
 
   @override
-  String get deckAutoAdvanceAnswerHard => 'Answer Hard';
+  String get deckAutoAdvanceAnswerHard => 'Απαντήστε \"Δύσκολο\"';
 
   @override
-  String get deckOptionsDiscardTitle => 'Discard changes?';
+  String get deckOptionsDiscardTitle => 'Απόρριψη αλλαγών;';
 
   @override
   String get deckOptionsDiscardMessage =>
       'Your deck option changes have not been saved.';
 
   @override
-  String get deckOptionsDiscard => 'Discard';
+  String get deckOptionsDiscard => 'Απόρριψη';
 
   @override
-  String get customStudy => 'Custom study';
+  String get customStudy => 'Προσαρμοσμένη Μελέτη';
 
   @override
-  String get exportDeck => 'Export deck';
+  String get exportDeck => 'Εξαγωγή τράπουλας';
 
   @override
-  String get exportDialogTitle => 'Export deck';
+  String get exportDialogTitle => 'Εξαγωγή τράπουλας';
 
   @override
-  String get exportFormat => 'Export format';
+  String get exportFormat => 'Μορφή εξαγωγής';
 
   @override
-  String get exportScope => 'Decks';
+  String get exportScope => 'Τράπουλες';
 
   @override
-  String get allDecks => 'All decks';
+  String get allDecks => 'Όλες οι τράπουλες';
 
   @override
-  String get exportCollection => 'Anki collection package (.colpkg)';
+  String get exportCollection => 'Πακέτο Συλλογής Anki';
 
   @override
-  String get exportApkg => 'Anki deck package (.apkg)';
+  String get exportApkg => 'Πακέτο Τραπουλών Anki';
 
   @override
-  String get exportNotes => 'Notes in plain text (.txt)';
+  String get exportNotes => 'Σημειώσεις σε απλό κείμενο';
 
   @override
-  String get exportCards => 'Cards in plain text (.txt)';
+  String get exportCards => 'Κάρτες σε απλό κείμενο';
 
   @override
-  String get export => 'Export';
+  String get export => 'Εξαγωγή';
 
   @override
   String get exportUnsupported => 'This export format is not supported yet.';
 
   @override
-  String get importDeck => 'Import';
+  String get importDeck => 'Εισαγωγή';
 
   @override
   String get importUnavailable =>
       'Import is unavailable until the collection import service is connected.';
 
   @override
-  String get importInProgress => 'Importing file…';
+  String get importInProgress => 'Εισαγωγή αρχείου...';
 
   @override
   String importComplete(String summary) {
@@ -1450,13 +1552,13 @@ class AppLocalizationsEl extends AppLocalizations {
   String get importRetry => 'Choose file again';
 
   @override
-  String get exportReadyTitle => 'Export ready';
+  String get exportReadyTitle => 'Εξαγωγή έτοιμη';
 
   @override
-  String get exportSave => 'Save';
+  String get exportSave => 'Αποθήκευση';
 
   @override
-  String get exportShare => 'Share';
+  String get exportShare => 'Κοινοποίηση';
 
   @override
   String get exportDeliveryFailed => 'Could not deliver the export. Try again.';
@@ -1478,34 +1580,35 @@ class AppLocalizationsEl extends AppLocalizations {
       'File sharing is unavailable on Linux for this export. Use Save instead.';
 
   @override
-  String get includeScheduling => 'Include scheduling information';
+  String get includeScheduling => 'Συμπερίληψη πληροφοριών προγραμματισμού';
 
   @override
-  String get includeDeckConfigs => 'Include deck configurations';
+  String get includeDeckConfigs => 'Συμπερίληψη προεπιλογών τραπουλών';
 
   @override
-  String get includeMedia => 'Include media';
+  String get includeMedia => 'Συμπερίληψη πολυμέσων';
 
   @override
-  String get includeLegacy => 'Support older Anki versions';
+  String get includeLegacy =>
+      'Υποστήριξη παλαιότερων εκδόσεων Anki (πιο αργό/μεγαλύτερα αρχεία)';
 
   @override
-  String get includeHtml => 'Include HTML and media references';
+  String get includeHtml => 'Συμπερίληψη HTML και αναφορών πολυμέσων';
 
   @override
-  String get includeTags => 'Include tags';
+  String get includeTags => 'Συμπερίληψη ετικετών';
 
   @override
-  String get includeDeckName => 'Include deck';
+  String get includeDeckName => 'Συμπερίληψη ονόματος τράπουλας';
 
   @override
-  String get includeNotetypeName => 'Include note type';
+  String get includeNotetypeName => 'Συμπερίληψη ονόματος τύπου σημείωσης';
 
   @override
-  String get includeGuid => 'Include GUID';
+  String get includeGuid => 'Συμπερίληψη μοναδικού αναγνωριστικού';
 
   @override
-  String get unbury => 'Unbury cards';
+  String get unbury => 'Άρση αναβολής/αναστολής';
 
   @override
   String get createShortcut => 'Δημιουργία συντόμευσης';
@@ -1529,10 +1632,10 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get editDeckDescription => 'Edit deck description';
+  String get editDeckDescription => 'Επεξεργασία περιγραφής';
 
   @override
-  String get deckDescriptionLabel => 'Description';
+  String get deckDescriptionLabel => 'Περιγραφή';
 
   @override
   String get deckDescriptionMarkdown => 'Format as Markdown';
@@ -1541,14 +1644,13 @@ class AppLocalizationsEl extends AppLocalizations {
   String get deckDescriptionSaved => 'Deck description saved';
 
   @override
-  String get deckDescriptionDiscardTitle => 'Discard changes?';
+  String get deckDescriptionDiscardTitle => 'Απόρριψη αλλαγών;';
 
   @override
-  String get deckDescriptionDiscardMessage =>
-      'Your unsaved description changes will be lost.';
+  String get deckDescriptionDiscardMessage => 'Απόρριψη αλλαγών;';
 
   @override
-  String get deckDescriptionDiscard => 'Discard';
+  String get deckDescriptionDiscard => 'Απόρριψη';
 
   @override
   String get deckDescriptionSaveFailed => 'Deck description could not be saved';
@@ -1557,7 +1659,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get scheduleReminders => 'Schedule review reminders';
 
   @override
-  String get deleteDeck => 'Delete deck';
+  String get deleteDeck => 'Διαγραφή Τράπουλας';
 
   @override
   String expandDeck(String name) {
@@ -1573,13 +1675,13 @@ class AppLocalizationsEl extends AppLocalizations {
   String get cardBrowserTitle => 'Browse';
 
   @override
-  String get browserSearchHint => 'Search cards';
+  String get browserSearchHint => 'Αναζήτηση';
 
   @override
-  String get browserManageColumns => 'Manage columns';
+  String get browserManageColumns => 'Διαχείριση στηλών';
 
   @override
-  String get browserColumnOptions => 'Column options';
+  String get browserColumnOptions => 'Διαχείριση στηλών';
 
   @override
   String browserColumnOptionsForColumn(String column) {
@@ -1587,7 +1689,7 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get browserRemoveColumn => 'Remove column';
+  String get browserRemoveColumn => 'Εξαίρεση στήλης';
 
   @override
   String get browserMoveColumnUp => 'Move up';
@@ -1632,7 +1734,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get browserApply => 'Apply';
 
   @override
-  String get browserHistoryAllCards => 'All cards';
+  String get browserHistoryAllCards => 'Όλες οι κάρτες';
 
   @override
   String get browserHistoryFiltered => 'Filtered search';
@@ -1650,13 +1752,13 @@ class AppLocalizationsEl extends AppLocalizations {
   String get browserHistoryShowLess => 'Show less';
 
   @override
-  String get browserHistoryClear => 'Clear history';
+  String get browserHistoryClear => 'Εκκαθάριση ιστορικού';
 
   @override
   String get browserFilters => 'Filters';
 
   @override
-  String get browserAllDecks => 'All decks';
+  String get browserAllDecks => 'Πλήρης συλλογή';
 
   @override
   String browserSelectedDeck(String name) {
@@ -1664,71 +1766,70 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get browserFilterDecks => 'Decks';
+  String get browserFilterDecks => 'Τράπουλες';
 
   @override
-  String get browserFilterNoteTypes => 'Note types';
+  String get browserFilterNoteTypes => 'Τύποι σημειώσεων';
 
   @override
-  String get browserFilterTags => 'Tags';
+  String get browserFilterTags => 'Ετικέτες';
 
   @override
-  String get browserFilterFlags => 'Flags';
+  String get browserFilterFlags => 'Σημαίες';
 
   @override
-  String get browserFilterCardStates => 'Card states';
+  String get browserFilterCardStates => 'Κατάσταση κάρτας';
 
   @override
-  String get browserFilterFlagNone => 'None';
+  String get browserFilterFlagNone => 'Χωρίς σήμανση';
 
   @override
-  String get browserFilterFlagRed => 'Red';
+  String get browserFilterFlagRed => 'Κόκκινο';
 
   @override
-  String get browserFilterFlagOrange => 'Orange';
+  String get browserFilterFlagOrange => 'Πορτοκαλί';
 
   @override
-  String get browserFilterFlagGreen => 'Green';
+  String get browserFilterFlagGreen => 'Πράσινο';
 
   @override
-  String get browserFilterFlagBlue => 'Blue';
+  String get browserFilterFlagBlue => 'Μπλε';
 
   @override
-  String get browserFilterFlagPink => 'Pink';
+  String get browserFilterFlagPink => 'Ροζ';
 
   @override
-  String get browserFilterFlagTurquoise => 'Turquoise';
+  String get browserFilterFlagTurquoise => 'Τυρκουάζ';
 
   @override
-  String get browserFilterFlagPurple => 'Purple';
+  String get browserFilterFlagPurple => 'Μωβ';
 
   @override
-  String get browserFilterCardStateNew => 'New';
+  String get browserFilterCardStateNew => 'Νέο';
 
   @override
-  String get browserFilterCardStateLearning => 'Learning';
+  String get browserFilterCardStateLearning => 'Εκμάθηση';
 
   @override
-  String get browserFilterCardStateReview => 'Review';
+  String get browserFilterCardStateReview => 'Επανάληψη';
 
   @override
-  String get browserFilterCardStateBuried => 'Buried';
+  String get browserFilterCardStateBuried => 'Σε αναβολή';
 
   @override
-  String get browserFilterCardStateSuspended => 'Suspended';
+  String get browserFilterCardStateSuspended => 'Σε αναστολή';
 
   @override
-  String get browserSaveSearch => 'Save search';
+  String get browserSaveSearch => 'Αποθήκευση αναζήτησης';
 
   @override
-  String get browserSavedSearches => 'Saved searches';
+  String get browserSavedSearches => 'Οι αναζητήσεις μου';
 
   @override
-  String get browserSavedSearchName => 'Search name';
+  String get browserSavedSearchName => 'Όνομα για την τρέχουσα αναζήτηση';
 
   @override
-  String get browserSavedSearchDuplicate =>
-      'A saved search already has that name';
+  String get browserSavedSearchDuplicate => 'Το όνομα υπάρχει';
 
   @override
   String get browserNoSavedSearches => 'No saved searches';
@@ -1743,144 +1844,192 @@ class AppLocalizationsEl extends AppLocalizations {
   String get browserNoCards => 'No cards found';
 
   @override
-  String get browserColumnQuestion => 'Question';
+  String get browserColumnQuestion => 'Ερώτηση';
 
   @override
-  String get browserColumnAnswer => 'Answer';
+  String get browserColumnAnswer => 'Απάντηση';
 
   @override
-  String get browserColumnSortField => 'Sort field';
+  String get browserColumnSortField => 'Ταξινόμηση κατά πεδίο';
 
   @override
-  String get browserColumnDeck => 'Deck';
+  String get browserColumnDeck => 'Τράπουλα';
 
   @override
-  String get browserColumnTags => 'Tags';
+  String get browserColumnTags => 'Ετικέτες';
 
   @override
-  String get browserColumnCards => 'Cards';
+  String get browserColumnCards => 'Κάρτες';
 
   @override
-  String get browserColumnCardType => 'Card type';
+  String get browserColumnCardType => 'Τύπος κάρτας';
 
   @override
-  String get browserColumnNoteType => 'Note type';
+  String get browserColumnNoteType => 'Τύπος σημείωσης';
 
   @override
   String get browserColumnDue => 'Due';
 
   @override
-  String get browserColumnEase => 'Ease';
+  String get browserColumnEase => 'Ευκολία';
 
   @override
-  String get browserColumnAverageEase => 'Average ease';
+  String get browserColumnAverageEase => 'Μέσος όρος ευκολίας';
 
   @override
-  String get browserColumnCardModified => 'Card modified';
+  String get browserColumnCardModified => 'Τροποποιήθηκε (κάρτα)';
 
   @override
-  String get browserColumnCreated => 'Created';
+  String get browserColumnCreated => 'Δημιουργήθηκε';
 
   @override
-  String get browserColumnNoteModified => 'Note modified';
+  String get browserColumnNoteModified => 'Τροποποιήθηκε (σημείωση)';
 
   @override
-  String get browserColumnInterval => 'Interval';
+  String get browserColumnInterval => 'Διάστημα';
 
   @override
-  String get browserColumnAverageInterval => 'Average interval';
+  String get browserColumnAverageInterval => 'Μέσο ενδιάμεσο διάστημα';
 
   @override
-  String get browserColumnLapses => 'Lapses';
+  String get browserColumnLapses => 'Ολισθήματα';
 
   @override
-  String get browserColumnReviews => 'Reviews';
+  String get browserColumnReviews => 'Κριτικές';
 
   @override
-  String get browserColumnFsrsDifficulty => 'FSRS difficulty';
+  String get browserColumnFsrsDifficulty => 'Δυσκολία';
 
   @override
-  String get browserColumnFsrsRetrievability => 'FSRS retrievability';
+  String get browserColumnFsrsRetrievability => 'Ανακτησιμότητα';
 
   @override
-  String get browserColumnFsrsStability => 'FSRS stability';
+  String get browserColumnFsrsStability => 'Σταθερότητα';
 
   @override
-  String get browserColumnOriginalPosition => 'New card position';
+  String get browserColumnOriginalPosition => 'Θέση';
 
   @override
-  String get browserDueFiltered => 'Filtered';
+  String get browserDueFiltered => '(φιλτραρίστηκε)';
 
   @override
-  String get browserNew => 'New';
+  String get browserNew => 'Νέο';
 
   @override
   String browserDueNew(int count) {
-    return 'New $count';
+    return 'Νέες #$count';
   }
 
   @override
-  String get browserLearning => 'Learning';
+  String get browserLearning => '(μελέτη)';
 
   @override
-  String get browserTimespanSecond => '1 second';
-
-  @override
-  String browserTimespanSeconds(String amount) {
-    return '$amount seconds';
+  String browserTimespanSecond(String amount) {
+    return '$amount δευτερόλεπτο';
   }
 
   @override
-  String get browserTimespanMinute => '1 minute';
-
-  @override
-  String browserTimespanMinutes(String amount) {
-    return '$amount minutes';
+  String browserTimespanSeconds(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count δευτερόλεπτα',
+      one: '$count δευτερόλεπτο',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanHour => '1 hour';
-
-  @override
-  String browserTimespanHours(String amount) {
-    return '$amount hours';
+  String browserTimespanMinute(String amount) {
+    return '$amount λεπτό';
   }
 
   @override
-  String get browserTimespanDay => '1 day';
-
-  @override
-  String browserTimespanDays(String amount) {
-    return '$amount days';
+  String browserTimespanMinutes(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count λεπτά',
+      one: '$count λεπτό',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanMonth => '1 month';
-
-  @override
-  String browserTimespanMonths(String amount) {
-    return '$amount months';
+  String browserTimespanHour(String amount) {
+    return '$amount ώρα';
   }
 
   @override
-  String get browserTimespanYear => '1 year';
+  String browserTimespanHours(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count ώρες',
+      one: '$count ώρα',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String browserTimespanYears(String amount) {
-    return '$amount years';
+  String browserTimespanDay(String amount) {
+    return '$amount ημέρα';
+  }
+
+  @override
+  String browserTimespanDays(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count ημέρες',
+      one: '$count ημέρα',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanMonth(String amount) {
+    return '$amount μήνας';
+  }
+
+  @override
+  String browserTimespanMonths(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count μήνες',
+      one: '$count μήνας',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanYear(String amount) {
+    return '$amount χρόνος';
+  }
+
+  @override
+  String browserTimespanYears(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count χρόνια',
+      one: '$count χρόνος',
+    );
+    return '$_temp0';
   }
 
   @override
   String get browserNoNotes => 'No notes found';
 
   @override
-  String get browserMode => 'Browser mode';
+  String get browserMode => 'Εναλλαγή καρτών/σημειώσεων';
 
   @override
-  String get browserModeCards => 'Cards';
+  String get browserModeCards => 'Κάρτες';
 
   @override
-  String get browserModeNotes => 'Notes';
+  String get browserModeNotes => 'Σημειώσεις';
 
   @override
   String get browserLoadFailed => 'Could not load cards';
@@ -1904,10 +2053,10 @@ class AppLocalizationsEl extends AppLocalizations {
   String get reviewerAutoAdvanceDeactivated => 'Auto advance deactivated';
 
   @override
-  String get reviewerQuestionReminder => 'Question time elapsed';
+  String get reviewerQuestionReminder => 'O χρόνος ερώτησης παρήλθε';
 
   @override
-  String get reviewerAnswerReminder => 'Answer time elapsed';
+  String get reviewerAnswerReminder => 'Χρόνος απάντησης';
 
   @override
   String reviewerAnswerTimerSemantics(String time) {
@@ -2035,7 +2184,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get reviewerTimeboxContinue => 'Συνέχεια';
 
   @override
-  String get reviewerTimeboxFinish => 'Finish';
+  String get reviewerTimeboxFinish => 'Τέλος';
 
   @override
   String get backToDecks => 'Back to decks';
@@ -2051,20 +2200,20 @@ class AppLocalizationsEl extends AppLocalizations {
   String get browserPreviewRetry => 'Try again';
 
   @override
-  String get browserPreviewMark => 'Toggle mark';
+  String get browserPreviewMark => 'Μαρκάρισμα';
 
   @override
-  String get browserPreviewFlag => 'Set flag';
+  String get browserPreviewFlag => 'Σήμανση';
 
   @override
-  String get browserPreviewEdit => 'Edit note';
+  String get browserPreviewEdit => 'Σύνταξη Σημείωσης';
 
   @override
   String get browserPreviewActionFailed =>
       'The preview action could not be completed.';
 
   @override
-  String get browserPreviewFlagNone => 'No flag';
+  String get browserPreviewFlagNone => 'Χωρίς σήμανση';
 
   @override
   String get browserPreviewFlagRed => 'Red flag';
@@ -2088,27 +2237,27 @@ class AppLocalizationsEl extends AppLocalizations {
   String get browserPreviewFlagPurple => 'Purple flag';
 
   @override
-  String get browserPreviewPrevious => 'Previous card';
+  String get browserPreviewPrevious => 'Πίσω';
 
   @override
-  String get browserPreviewNext => 'Next card';
+  String get browserPreviewNext => 'Επόμενο';
 
   @override
-  String get browserPreviewShowAnswer => 'Show answer';
+  String get browserPreviewShowAnswer => 'Εμφάνιση Απάντησης';
 
   @override
   String get browserPreviewBackSideOnly => 'Show answers only';
 
   @override
   String browserPreviewProgress(int current, int total) {
-    return '$current of $total';
+    return '$current από $total';
   }
 
   @override
-  String get browserPreview => 'Preview';
+  String get browserPreview => 'Προεπισκόπιση';
 
   @override
-  String get browserEdit => 'Edit selected';
+  String get browserEdit => 'Επεξεργασία';
 
   @override
   String get browserBulkActions => 'Actions for selected cards';
@@ -2176,17 +2325,17 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String browserCollectionOperationUndone(String action) {
-    return '$action undone';
+    return '$action αναιρέθηκε';
   }
 
   @override
   String browserCollectionOperationUndo(String action) {
-    return 'Undo $action';
+    return 'Αναίρεση $action';
   }
 
   @override
   String browserCollectionOperationRedo(String action) {
-    return 'Redo $action';
+    return 'Ακύρωση αναίρεσης $action';
   }
 
   @override
@@ -2196,7 +2345,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String collectionOperationUndone(String action) {
-    return '$action undone';
+    return '$action αναιρέθηκε';
   }
 
   @override
@@ -2206,7 +2355,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String collectionOperationRedo(String action) {
-    return 'Redo $action';
+    return 'Ακύρωση αναίρεσης $action';
   }
 
   @override
@@ -2215,19 +2364,19 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get browserUndoBulkAction => 'Undo';
+  String get browserUndoBulkAction => 'Αναίρεση';
 
   @override
-  String get browserRedoBulkAction => 'Redo';
+  String get browserRedoBulkAction => 'Επανεκτέλεση';
 
   @override
-  String get browserSuspend => 'Suspend';
+  String get browserSuspend => 'Αναστολή';
 
   @override
-  String get browserBury => 'Bury';
+  String get browserBury => 'Αναβολή';
 
   @override
-  String get browserDelete => 'Delete';
+  String get browserDelete => 'Διαγραφή';
 
   @override
   String browserSelectRow(String name) {
@@ -2238,16 +2387,16 @@ class AppLocalizationsEl extends AppLocalizations {
   String get browserLoading => 'Loading cards…';
 
   @override
-  String get browserSort => 'Sort cards';
+  String get browserSort => 'Επιλέξτε τη σειρά εμφάνισης';
 
   @override
   String get browserSortNoOrdering => 'No sorting';
 
   @override
-  String get browserSortActiveSection => 'Active columns';
+  String get browserSortActiveSection => 'Ενεργές';
 
   @override
-  String get browserSortOtherSection => 'Other sortable columns';
+  String get browserSortOtherSection => 'Διαθέσιμες';
 
   @override
   String get browserSortUnavailableSection => 'Unavailable';
@@ -2300,7 +2449,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get noteEditorSaved => 'Saved';
 
   @override
-  String get noteEditorManageTypes => 'Manage note types';
+  String get noteEditorManageTypes => 'Διαχείριση τύπων σημειώσεων';
 
   @override
   String get noteEditorAddBasicType => 'Add Basic note type';
@@ -2339,13 +2488,13 @@ class AppLocalizationsEl extends AppLocalizations {
   String get noteEditorFilterTags => 'Φιλτράρισμα ετικετών';
 
   @override
-  String get noteEditorDeck => 'Deck';
+  String get noteEditorDeck => 'Τράπουλα';
 
   @override
-  String get noteEditorNoteType => 'Note type';
+  String get noteEditorNoteType => 'Τύπος σημείωσης';
 
   @override
-  String get noteEditorChooseDeck => 'Choose deck';
+  String get noteEditorChooseDeck => 'Επιλογή Τράπουλας';
 
   @override
   String get noteEditorFilterDecks => 'Αναζήτηση τραπουλών';
@@ -2363,11 +2512,11 @@ class AppLocalizationsEl extends AppLocalizations {
   String get noteEditorValidationError => 'The note fields are invalid.';
 
   @override
-  String get noteEditorFirstFieldEmpty => 'The first field is empty.';
+  String get noteEditorFirstFieldEmpty => 'Το πρώτο πεδίο είναι κενό.';
 
   @override
   String get noteEditorImageOcclusionEmpty =>
-      'Unable to add. Either you have not added any occlusions, or the first field is empty.';
+      'Αδυναμία προσθήκης. Δεν έχετε προσθέσει απόκρυψη ή το πρώτο πεδίο είναι κενό.';
 
   @override
   String get noteEditorMissingCloze =>
@@ -2379,7 +2528,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get noteEditorFieldNotCloze =>
-      'Cloze deletion can only be used in fields which use the \'cloze:\' filter. This is typically the first field.';
+      'Η συμπλήρωση κενού μπορεί να χρησιμοποιηθεί σε πεδία που έχουν το φίλτρο \'cloze:\'. Αυτό είναι τυπικά το πρώτο πεδίο.';
 
   @override
   String noteEditorAddedCards(int count) {
@@ -2387,13 +2536,13 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get done => 'Done';
+  String get done => 'Τέλος';
 
   @override
   String get browserUndoNoteEdit => 'Undo note edit';
 
   @override
-  String get deletingDeck => 'Deleting deck…';
+  String get deletingDeck => 'Διαγραφή τράπουλας…\nΠαρακαλούμε περιμένετε.';
 
   @override
   String deckDeletionResult(int cardsDeleted, String deckName) {
@@ -2410,10 +2559,10 @@ class AppLocalizationsEl extends AppLocalizations {
   String get deckDeletionFlushWarning => 'Storage could not be synced.';
 
   @override
-  String get undoDeckDeletion => 'Undo';
+  String get undoDeckDeletion => 'Αναίρεση';
 
   @override
-  String get redoDeckDeletion => 'Redo';
+  String get redoDeckDeletion => 'Επανεκτέλεση';
 
   @override
   String get unburyingDeck => 'Unburying cards…';
@@ -2430,25 +2579,28 @@ class AppLocalizationsEl extends AppLocalizations {
   String get deckUnburyRedone => 'Deck unbury redone';
 
   @override
-  String get undoDeckUnbury => 'Undo';
+  String get undoDeckUnbury => 'Αναίρεση';
 
   @override
-  String get redoDeckUnbury => 'Redo';
+  String get redoDeckUnbury => 'Επανεκτέλεση';
 
   @override
-  String get customStudyCardStateOrTag => 'Study by card state or tag';
+  String get customStudyCardStateOrTag =>
+      'Μελέτη ανά κατάσταση κάρτας ή ανά ετικέτα';
 
   @override
-  String get customStudyNewCardsOnly => 'New cards only';
+  String get customStudyNewCardsOnly => 'Μόνο νέες κάρτες';
 
   @override
-  String get customStudyDueCardsOnly => 'Due cards only';
+  String get customStudyDueCardsOnly => 'Μόνο κάρτες με προθεσμία';
 
   @override
-  String get customStudyReviewCardsRandom => 'All review cards in random order';
+  String get customStudyReviewCardsRandom =>
+      'Όλες οι κάρτες προς επανάληψη σε τυχαία σειρά';
 
   @override
-  String get customStudyAllCardsRandom => 'All cards in random order';
+  String get customStudyAllCardsRandom =>
+      'Όλες οι κάρτες σε τυχαία σειρά (χωρίς επαναπρογραμματισμό)';
 
   @override
   String get customStudyCardsToStudy => 'Cards to study';
@@ -2476,40 +2628,49 @@ class AppLocalizationsEl extends AppLocalizations {
   String get customStudyExclude => 'Exclude';
 
   @override
-  String get reviewAhead => 'Review ahead';
+  String get reviewAhead => 'Επανάληψη εκ των προτέρων';
 
   @override
-  String get reviewAheadDays => 'Days to review ahead';
+  String get reviewAheadDays => 'Επανάληψη εκ των προτέρων κατά';
 
   @override
   String get reviewAheadMinimumDays => 'Enter at least 1 day.';
 
   @override
-  String get forgottenCards => 'Review forgotten cards';
+  String get forgottenCards => 'Επανάληψη ξεχασμένων καρτών';
 
   @override
-  String get forgottenCardsDays => 'Days to look back';
+  String get forgottenCardsDays =>
+      'Επανάληψη καρτών που ξεχάσατε την τελευταία φορά';
 
   @override
-  String get previewNewCards => 'Preview new cards';
+  String get previewNewCards => 'Προεπισκόπηση νέων καρτών';
 
   @override
-  String get previewNewCardsDays => 'Days since added';
+  String get previewNewCardsDays =>
+      'Επανάληψη νέων καρτών που προστέθηκαν την τελευταία φορά';
 
   @override
-  String get increaseTodaysNewLimit => 'Increase today\'s new card limit';
+  String get increaseTodaysNewLimit => 'Αυξήση του σημερινού ορίου νέων καρτών';
 
   @override
-  String get increaseTodaysReviewLimit => 'Increase today\'s review card limit';
+  String get increaseTodaysReviewLimit =>
+      'Αυξήση του σημερινού ορίου επαναλήψεων';
 
   @override
-  String get availableNewCards => 'Available new cards';
+  String availableNewCards(String countString) {
+    return 'Διαθέσιμες νέες κάρτες: $countString';
+  }
 
   @override
-  String get availableReviewCards => 'Available review cards';
+  String availableReviewCards(String countString) {
+    return 'Διαθέσιμες κάρτες προς επανάληψη: $countString';
+  }
 
   @override
-  String get inSubdecks => 'in subdecks';
+  String inSubdecks(int count) {
+    return '($count σε υπο-τράπουλες)';
+  }
 
   @override
   String get ok => 'OK';
@@ -2519,22 +2680,23 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get customStudyNoCards =>
-      'No cards matched the criteria you provided.';
+      'Καμία κάρτα δεν ταιριάζει με τα κριτήρια που δώσατε.';
 
   @override
-  String get day => 'day';
+  String get day => 'ημέρα';
 
   @override
-  String get days => 'days';
+  String get days => 'ημέρες';
 
   @override
-  String get fsrsSimulatorTitle => 'FSRS simulator';
+  String get fsrsSimulatorTitle => 'Προσομοιωτής FSRS (πειραματικό)';
 
   @override
   String get fsrsSimulatorWorkloadTitle => 'Compare desired retention workload';
 
   @override
-  String get fsrsSimulatorOpen => 'Simulate retention';
+  String get fsrsSimulatorOpen =>
+      'FSRS Προσομοιωτής επιθυμητής ανάκλησης (πειραματικός)';
 
   @override
   String get fsrsSimulatorCompare => 'Compare workload';
@@ -2546,43 +2708,45 @@ class AppLocalizationsEl extends AppLocalizations {
   String get fsrsSimulatorWorkloadMode => 'Workload comparison';
 
   @override
-  String get fsrsSimulatorDays => 'Simulation days';
+  String get fsrsSimulatorDays => 'Ημέρες για προσομοίωση';
 
   @override
-  String get fsrsSimulatorExtraCards => 'Additional new cards';
+  String get fsrsSimulatorExtraCards =>
+      'Επιπρόσθετες νέες κάρτες για προσομοίωση';
 
   @override
-  String get fsrsSimulatorDesiredRetention => 'Desired retention (%)';
+  String get fsrsSimulatorDesiredRetention => 'Επιθυμητή ανάκληση';
 
   @override
-  String get fsrsSimulatorAdvanced => 'Advanced settings';
+  String get fsrsSimulatorAdvanced => 'Ρυθμίσεις για προχωρημένους';
 
   @override
-  String get fsrsSimulatorMaxInterval => 'Maximum interval (days)';
+  String get fsrsSimulatorMaxInterval => 'Μέγιστο διάστημα';
 
   @override
-  String get fsrsSimulatorIgnoreReviewLimit => 'New cards ignore review limit';
+  String get fsrsSimulatorIgnoreReviewLimit =>
+      'Οι νέες κάρτες αγνοούν το όριο επαναλήψεων';
 
   @override
   String get fsrsSimulatorSuspendLeeches => 'Suspend leeches';
 
   @override
-  String get fsrsSimulatorLeechThreshold => 'Leech threshold';
+  String get fsrsSimulatorLeechThreshold => 'Όριο leech';
 
   @override
-  String get fsrsSimulatorSmooth => 'Smooth graph';
+  String get fsrsSimulatorSmooth => 'Ομαλό γράφημα';
 
   @override
-  String get fsrsSimulatorEasyDays => 'Easy day percentages';
+  String get fsrsSimulatorEasyDays => 'Εύκολες Ημέρες';
 
   @override
   String get fsrsSimulatorDay => 'Day';
 
   @override
-  String get fsrsSimulatorRun => 'Simulate';
+  String get fsrsSimulatorRun => 'Προσομοίωση';
 
   @override
-  String get fsrsSimulatorClearLast => 'Clear last run';
+  String get fsrsSimulatorClearLast => 'Εκκαθάριση προηγούμενης προσομοίωσης';
 
   @override
   String get fsrsSimulatorRunning => 'Simulation in progress…';
@@ -2598,10 +2762,10 @@ class AppLocalizationsEl extends AppLocalizations {
   String get fsrsSimulatorReviews => 'Reviews and new cards';
 
   @override
-  String get fsrsSimulatorTime => 'Time cost';
+  String get fsrsSimulatorTime => 'Χρόνος επαναλήψεων/μέρα';
 
   @override
-  String get fsrsSimulatorMemorized => 'Accumulated knowledge';
+  String get fsrsSimulatorMemorized => 'Απομνημονευμένα';
 
   @override
   String get fsrsSimulatorEfficiency => 'Efficiency';
@@ -2614,7 +2778,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get fsrsSimulatorResults => 'Simulation results';
 
   @override
-  String get fsrsSimulatorRetentionAxis => 'Retention';
+  String get fsrsSimulatorRetentionAxis => 'Πραγματική Ανάκληση';
 
   @override
   String get fsrsSimulatorBaseline => 'Reviewless retention baseline';
@@ -2637,22 +2801,24 @@ class AppLocalizationsEl extends AppLocalizations {
       'Workload comparisons simulate with a high review limit.';
 
   @override
-  String get fsrsSimulatorReviewOrder => 'Review order';
+  String get fsrsSimulatorReviewOrder => 'Σειρά ταξινόμησης επαναλήψεων';
 
   @override
-  String get fsrsSimulatorOptimalRetention => 'Compute optimal retention';
+  String get fsrsSimulatorOptimalRetention =>
+      'Υπολογισμός βέλτιστης ανάκλησης.';
 
   @override
-  String get fsrsSimulatorComputeOptimalRetention => 'Compute recommendation';
+  String get fsrsSimulatorComputeOptimalRetention =>
+      'Υπολογισμός βέλτιστης ανάκλησης.';
 
   @override
   String fsrsSimulatorRetentionIterations(int count) {
-    return 'Iterations: $count';
+    return 'Επανάληψη: $count...';
   }
 
   @override
   String fsrsSimulatorRecommendedRetention(String retention) {
-    return 'Recommended desired retention: $retention%';
+    return 'Ελάχιστη προτεινόμενη ανάκληση: $retention';
   }
 
   @override
@@ -2662,153 +2828,152 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get fsrsSimulatorRetentionBelowRecommendation =>
-      'The selected deck\'s current desired retention is below the recommendation.';
+      'Η επιθυμητή ανάκληση είναι χαμηλότερη της βέλτιστης. Συνιστάται η αύξησή της.';
 
   @override
   String get fsrsSimulatorRetentionFailed =>
-      'Could not compute optimal retention.';
+      'Αδύνατη η εκτίμηση της βέλτιστης ανάκλησης.';
 
   @override
-  String get fsrsReviewOrderDay => 'Due date';
+  String get fsrsReviewOrderDay => 'Προθεσμία, μετά τυχαία';
 
   @override
-  String get fsrsReviewOrderDayThenDeck => 'Due date, then deck';
+  String get fsrsReviewOrderDayThenDeck => 'Προθεσμία, μετά τράπουλα';
 
   @override
-  String get fsrsReviewOrderDeckThenDay => 'Deck, then due date';
+  String get fsrsReviewOrderDeckThenDay => 'Τράπουλα, μετά προθεσμία';
 
   @override
-  String get fsrsReviewOrderIntervalsAscending => 'Interval, shortest first';
+  String get fsrsReviewOrderIntervalsAscending => 'Αύξοντα διαστήματα';
 
   @override
-  String get fsrsReviewOrderIntervalsDescending => 'Interval, longest first';
+  String get fsrsReviewOrderIntervalsDescending => 'Φθίνοντα διαστήματα';
 
   @override
-  String get fsrsReviewOrderEaseAscending => 'Ease, lowest first';
+  String get fsrsReviewOrderEaseAscending => 'Αύξουσα ευκολία';
 
   @override
-  String get fsrsReviewOrderEaseDescending => 'Ease, highest first';
+  String get fsrsReviewOrderEaseDescending => 'Φθίνουσα ευκολία';
 
   @override
-  String get fsrsReviewOrderRetrievabilityAscending =>
-      'Retrievability, lowest first';
+  String get fsrsReviewOrderRetrievabilityAscending => 'Αύξουσα ανακτησιμότητα';
 
   @override
   String get fsrsReviewOrderRetrievabilityDescending =>
-      'Retrievability, highest first';
+      'Φθίνουσα ανακτησιμότητα';
 
   @override
-  String get fsrsReviewOrderRandom => 'Random';
+  String get fsrsReviewOrderRandom => 'Τυχαία';
 
   @override
-  String get deckOptionsDisplayOrderTitle => 'Display order';
+  String get deckOptionsDisplayOrderTitle => 'Σειρά εμφάνισης';
 
   @override
-  String get deckOptionsNewGatherPriority => 'New card gather order';
+  String get deckOptionsNewGatherPriority => 'Σειρά συγκέντρωσης νέων καρτών';
 
   @override
-  String get deckOptionsGatherDeck => 'Deck';
+  String get deckOptionsGatherDeck => 'Τράπουλα';
 
   @override
-  String get deckOptionsGatherDeckThenRandomNotes => 'Deck, then random notes';
+  String get deckOptionsGatherDeckThenRandomNotes =>
+      'Τράπουλα, μετά τυχαίες σημειώσεις';
 
   @override
-  String get deckOptionsGatherLowestPosition => 'Ascending position';
+  String get deckOptionsGatherLowestPosition => 'Αύξουσα θέση';
 
   @override
-  String get deckOptionsGatherHighestPosition => 'Descending position';
+  String get deckOptionsGatherHighestPosition => 'Φθίνουσα θέση';
 
   @override
-  String get deckOptionsGatherRandomNotes => 'Random notes';
+  String get deckOptionsGatherRandomNotes => 'Τυχαίες σημειώσεις';
 
   @override
-  String get deckOptionsGatherRandomCards => 'Random cards';
+  String get deckOptionsGatherRandomCards => 'Τυχαίες κάρτες';
 
   @override
-  String get deckOptionsNewCardSortOrder => 'New card sort order';
+  String get deckOptionsNewCardSortOrder => 'Σειρά ταξινόμησης νέων καρτών';
 
   @override
-  String get deckOptionsSortTemplateThenGather =>
-      'Card type, then order gathered';
+  String get deckOptionsSortTemplateThenGather => 'Τύπος κάρτας';
 
   @override
-  String get deckOptionsSortGather => 'Order gathered';
+  String get deckOptionsSortGather => 'Σειρά συγκέντρωσης';
 
   @override
-  String get deckOptionsSortTemplateThenRandom => 'Card type, then random';
+  String get deckOptionsSortTemplateThenRandom => 'Τύπος κάρτας, μετά τυχαία';
 
   @override
   String get deckOptionsSortRandomNoteThenTemplate =>
-      'Random note, then card type';
+      'Τυχαία σημείωση, μετά τύπος κάρτας';
 
   @override
-  String get deckOptionsSortRandom => 'Random';
+  String get deckOptionsSortRandom => 'Τυχαία';
 
   @override
-  String get deckOptionsNewReviewMix => 'New/review order';
+  String get deckOptionsNewReviewMix => 'Σειρά νέων/επαναλήψεων';
 
   @override
-  String get deckOptionsInterdayLearningMix => 'Interday learning/review order';
+  String get deckOptionsInterdayLearningMix =>
+      'Ενδοημερήσια σειρά εκμάθησης/επανάληψης';
 
   @override
-  String get deckOptionsMixWithReviews => 'Mix with reviews';
+  String get deckOptionsMixWithReviews => 'Ανάμιξη με επαναλήψεις';
 
   @override
-  String get deckOptionsMixAfterReviews => 'Show after reviews';
+  String get deckOptionsMixAfterReviews => 'Εμφάνιση μετά από επαναλήψεις';
 
   @override
-  String get deckOptionsMixBeforeReviews => 'Show before reviews';
+  String get deckOptionsMixBeforeReviews => 'Εμφάνιση πριν από επαναλήψεις';
 
   @override
-  String get deckOptionsReviewOrder => 'Review sort order';
+  String get deckOptionsReviewOrder => 'Σειρά ταξινόμησης επαναλήψεων';
 
   @override
-  String get deckOptionsReviewDueDateThenRandom => 'Due date, then random';
+  String get deckOptionsReviewDueDateThenRandom => 'Προθεσμία, μετά τυχαία';
 
   @override
-  String get deckOptionsReviewDueDateThenDeck => 'Due date, then deck';
+  String get deckOptionsReviewDueDateThenDeck => 'Προθεσμία, μετά τράπουλα';
 
   @override
-  String get deckOptionsReviewDeckThenDueDate => 'Deck, then due date';
+  String get deckOptionsReviewDeckThenDueDate => 'Τράπουλα, μετά προθεσμία';
 
   @override
-  String get deckOptionsReviewIntervalsAscending => 'Ascending intervals';
+  String get deckOptionsReviewIntervalsAscending => 'Αύξοντα διαστήματα';
 
   @override
-  String get deckOptionsReviewIntervalsDescending => 'Descending intervals';
+  String get deckOptionsReviewIntervalsDescending => 'Φθίνοντα διαστήματα';
 
   @override
-  String get deckOptionsReviewEaseAscending => 'Ascending ease';
+  String get deckOptionsReviewEaseAscending => 'Αύξουσα ευκολία';
 
   @override
-  String get deckOptionsReviewEaseDescending => 'Descending ease';
+  String get deckOptionsReviewEaseDescending => 'Φθίνουσα ευκολία';
 
   @override
-  String get deckOptionsReviewDifficultyEasyFirst => 'Easy cards first';
+  String get deckOptionsReviewDifficultyEasyFirst => 'Αύξουσα δυσκολία';
 
   @override
-  String get deckOptionsReviewDifficultyDifficultFirst =>
-      'Difficult cards first';
+  String get deckOptionsReviewDifficultyDifficultFirst => 'Φθίνουσα δυσκολία';
 
   @override
   String get deckOptionsReviewRetrievabilityAscending =>
-      'Ascending retrievability';
+      'Αύξουσα ανακτησιμότητα';
 
   @override
   String get deckOptionsReviewRetrievabilityDescending =>
-      'Descending retrievability';
+      'Φθίνουσα ανακτησιμότητα';
 
   @override
   String get deckOptionsReviewRelativeOverdueness => 'Relative overdueness';
 
   @override
-  String get deckOptionsReviewRandom => 'Random';
+  String get deckOptionsReviewRandom => 'Τυχαία';
 
   @override
-  String get deckOptionsReviewAdded => 'Order added';
+  String get deckOptionsReviewAdded => 'Σειρά που προστέθηκε';
 
   @override
-  String get deckOptionsReviewReverseAdded => 'Latest added first';
+  String get deckOptionsReviewReverseAdded => 'Οι τελευταίες προσθήκες πρώτα';
 
   @override
   String deckOptionsUnknownDisplayOrder(int value) {
@@ -2816,27 +2981,28 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get deckOptionsAdvancedTitle => 'Advanced';
+  String get deckOptionsAdvancedTitle => 'Σύνθετα';
 
   @override
-  String get deckOptionsAdvancedRevert => 'Restore default advanced setting';
+  String get deckOptionsAdvancedRevert =>
+      'Επαναφορά αυτής της ρύθμισης στην προεπιλεγμένη της τιμή.';
 
   @override
-  String get deckOptionsCustomScheduling => 'Custom scheduling';
+  String get deckOptionsCustomScheduling => 'Προσαρμοσμένος προγραμματισμός';
 
   @override
   String get deckOptionsCustomSchedulingTooltip =>
-      'Affects the entire collection. Use at your own risk!';
+      'Επηρεάζει ολόκληρη την συλλογή. Χρησιμοποιήστε με δική σας ευθύνη!';
 
   @override
-  String get deckOptionsMaximumInterval => 'Maximum interval';
+  String get deckOptionsMaximumInterval => 'Μέγιστο διάστημα';
 
   @override
-  String get deckOptionsHistoricalRetention => 'Historical retention';
+  String get deckOptionsHistoricalRetention => 'Ιστορικό ανάκλησης';
 
   @override
   String get deckOptionsHistoricalRetentionDescription =>
-      'When some of your review history is missing, FSRS needs to fill in the gaps. By default, it will assume that when you did those old reviews, you remembered 90% of the material. If your old retention was appreciably higher or lower than 90%, adjusting this option will allow FSRS to better approximate the missing reviews.\n\nYour review history may be incomplete for two reasons:\n1. Because you\'re using the \'ignore cards reviewed before\' option.\n2. Because you previously deleted review logs to free up space, or imported material from a different SRS program.';
+      'Όταν λείπει κάποιο από το ιστορικό των επαναλήψεών σας, το FSRS πρέπει να συμπληρώσει τα κενά. Από προεπιλογή, υποθέτει ότι όταν κάνατε αυτές τις παλιές επαναλήψεις, θυμόσασταν το 90% του υλικού. Εάν η παλιά σας ανάκληση ήταν αισθητά υψηλότερη ή χαμηλότερη από το 90%, η προσαρμογή αυτής της επιλογής θα επιτρέψει στο FSRS να προσεγγίσει καλύτερα τις επαναλήψεις που λείπουν. Το ιστορικό των επαναλήψεών σας μπορεί να είναι ελλιπές για δύο λόγους: 1. Επειδή έχετε χρησιμοποιήσει την επιλογή \"αγνόηση επαναλήψεων στο παρελθόν\". 2. Επειδή διαγράψατε προηγουμένως τα αρχεία καταγραφής επαναλήψεων για να ελευθερώσετε χώρο ή εισάγετε υλικό από διαφορετικό πρόγραμμα SRS. Το τελευταίο είναι αρκετά σπάνιο, οπότε αν δεν έχετε χρησιμοποιήσει την πρώτη επιλογή, πιθανώς δεν χρειάζεται να προσαρμόσετε αυτή τη ρύθμιση.';
 
   @override
   String get deckOptionsHistoricalRetentionInvalid =>
@@ -2844,46 +3010,46 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get deckOptionsMaximumIntervalDescription =>
-      'The maximum number of days a review card will wait. When reviews have reached the limit, `Hard`, `Good` and `Easy` will all give the same delay. The shorter you set this, the greater your workload will be.';
+      'Ο μέγιστος αριθμός ημερών που θα περιμένει μια κάρτα για επανάληψη. Όταν οι επαναλήψεις έχουν φτάσει το όριο, τα \"Δύσκολο\", \"Καλώς\" και \"Εύκολο\" θα δίνουν ίδια διαστήματα.\nΌσο μικρότερος είναι, τόσο μεγαλύτερος θα είναι ο φόρτος εργασίας.';
 
   @override
   String get deckOptionsMaximumIntervalTooShort =>
-      'A maximum interval less than 6 months is not recommended.';
+      'Δεν συνιστάται μέγιστο διάστημα μικρότερο των 6 μηνών.';
 
   @override
-  String get deckOptionsStartingEase => 'Starting ease';
+  String get deckOptionsStartingEase => 'Αρχική ευκολία';
 
   @override
   String get deckOptionsStartingEaseDescription =>
-      'The ease multiplier new cards start with. By default, the `Good` button on a newly-learned card will delay the next review by 2.5x the previous delay.';
+      'Ο πολλαπλασιαστής ευκολίας με τον οποίο ξεκινάνε οι νέες κάρτες. Ως προεπιλογή, το κουμπί \"Καλά\" σε μία νέα κάρτα που έχετε μελετήσει, θα καθυστερήσει την επόμενη επανάληψη κατά 2.5x σχετικά με το προηγούμενο διάστημα.';
 
   @override
-  String get deckOptionsEasyBonus => 'Easy bonus';
+  String get deckOptionsEasyBonus => 'Βonus ευκολίας';
 
   @override
   String get deckOptionsEasyBonusDescription =>
-      'An extra multiplier that is applied to a review card\'s interval when you rate it `Easy`.';
+      'Ένας πρόσθετος πολλαπλασιαστής πουεφαρμόζεται στο διάστημα επανάληψης μιας κάρτας όταν την αξιολογείτε ως \'Εύκολη\'';
 
   @override
-  String get deckOptionsIntervalModifier => 'Interval modifier';
+  String get deckOptionsIntervalModifier => 'Tροποποιητής διαστήματος';
 
   @override
   String get deckOptionsIntervalModifierDescription =>
-      'This multiplier is applied to all reviews, and minor adjustments can be used to make Anki more conservative or aggressive in its scheduling. Please see the manual before changing this option.';
+      'Ο πολλαπλασιαστής εφαρμόζεται σε όλες τις επαναλήψεις και μικρές αλλαγές του μπορούν να χρησιμοποιηθούν για να κάνουν το Anki πιο συντηρητικό ή επιθετικό στον προγραμματισμό του. Παρακαλώ δείτε το εγχειρίδιο πριν αλλάξετε αυτή την ρύθμιση.';
 
   @override
-  String get deckOptionsHardInterval => 'Hard interval';
+  String get deckOptionsHardInterval => 'Διάστημα για \"Δύσκολο\"';
 
   @override
   String get deckOptionsHardIntervalDescription =>
-      'The multiplier applied to a review interval when answering `Hard`.';
+      'Ο πολλαπλασιαστής που εφαρμόζεται στο διάστημα επανάληψης μετά από απάντηση \'Δύσκολο\'.';
 
   @override
-  String get deckOptionsNewInterval => 'New interval';
+  String get deckOptionsNewInterval => 'Νέο διάστημα';
 
   @override
   String get deckOptionsNewIntervalDescription =>
-      'The multiplier applied to a review interval when answering `Again`.';
+      'Ο πολλαπλασιαστής που εφαρμόζεται στο διάστημα επανάληψης μετά από απάντηση \'Ξανά\'.';
 
   @override
   String get noteEditorSave => 'Αποθήκευση';
@@ -2907,16 +3073,16 @@ class AppLocalizationsEl extends AppLocalizations {
   String get cardInfoNotFound => 'Card not found';
 
   @override
-  String get cardInfoCardSection => 'Card';
+  String get cardInfoCardSection => 'Κάρτα';
 
   @override
-  String get cardInfoCardId => 'Card ID';
+  String get cardInfoCardId => 'ID κάρτας';
 
   @override
-  String get cardInfoNoteId => 'Note ID';
+  String get cardInfoNoteId => 'ID σημείωσης';
 
   @override
-  String get cardInfoDeck => 'Deck';
+  String get cardInfoDeck => 'Τράπουλα';
 
   @override
   String get cardInfoTemplate => 'Template index';
@@ -2931,13 +3097,13 @@ class AppLocalizationsEl extends AppLocalizations {
   String get cardInfoDue => 'Due value';
 
   @override
-  String get cardInfoInterval => 'Interval value';
+  String get cardInfoInterval => 'Διάστημα';
 
   @override
-  String get cardInfoReviews => 'Reviews';
+  String get cardInfoReviews => 'Κριτικές';
 
   @override
-  String get cardInfoLapses => 'Lapses';
+  String get cardInfoLapses => 'Ολισθήματα';
 
   @override
   String get cardInfoNoteSection => 'Note fields';
@@ -2948,7 +3114,7 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get cardInfoTags => 'Tags';
+  String get cardInfoTags => 'Ετικέτες';
 
   @override
   String get cardInfoReviewHistory => 'Review history';
@@ -2957,46 +3123,46 @@ class AppLocalizationsEl extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'Προστέθηκε';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'Πρώτη επανάληψη';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => 'Τελευταία επανάληψη';
 
   @override
-  String get cardInfoDueDate => 'Due date';
+  String get cardInfoDueDate => 'Προθεσμία';
 
   @override
-  String get cardInfoStatsInterval => 'Statistics interval';
+  String get cardInfoStatsInterval => 'Διάστημα';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'Ευκολία';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'Επαναλήψεις';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'Ολισθήματα';
 
   @override
-  String get cardInfoAverageTime => 'Average answer time';
+  String get cardInfoAverageTime => 'Μέσος χρόνος απάντησης';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'Συνολικός χρόνος';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => 'Τύπος κάρτας';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => 'Τύπος σημείωσης';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
 
   @override
-  String get cardInfoRating => 'Rating';
+  String get cardInfoRating => 'Αξιολόγηση';
 
   @override
   String get reviewReminderIosUnavailable =>
@@ -3035,10 +3201,10 @@ class AppLocalizationsEl extends AppLocalizations {
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
 
   @override
-  String get mediaCheck => 'Media Check';
+  String get mediaCheck => 'Έλεγχος πολυμέσων';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => 'Έλεγχος πολυμέσων…';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';
@@ -3060,19 +3226,19 @@ class AppLocalizationsEl extends AppLocalizations {
   String get mediaCheckNoUnused => 'No unused media files.';
 
   @override
-  String get mediaCheckDeleteUnused => 'Move unused files to trash';
+  String get mediaCheckDeleteUnused => 'Διαγραφή αχρησιμοποίητων';
 
   @override
-  String get mediaCheckConfirmTrash => 'Move all unused media files to trash?';
+  String get mediaCheckConfirmTrash => 'Διαγραφή αχρησιμοποίητων πολυμέσων;';
 
   @override
   String get mediaCheckTrashAvailable => 'Deleted media is in the trash.';
 
   @override
-  String get mediaCheckRestoreTrash => 'Restore media trash';
+  String get mediaCheckRestoreTrash => 'Επαναφορά διαγραμμένων';
 
   @override
-  String get mediaCheckEmptyTrash => 'Empty media trash';
+  String get mediaCheckEmptyTrash => 'Άδειασμα Κάδου Ανακύκλωσης';
 
   @override
   String get mediaCheckConfirmEmptyTrash =>
@@ -3082,7 +3248,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get mediaCheckActionFailed => 'Media action failed.';
 
   @override
-  String get mediaCheckTagMissing => 'Tag notes with missing media';
+  String get mediaCheckTagMissing => 'Ετικέτα σε ελλείποντα';
 
   @override
   String get mediaCheckMissingTag => 'ελλείποντα-πολυμέσα';
@@ -3093,16 +3259,16 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get mediaCheckRetry => 'Check again';
+  String get mediaCheckRetry => 'Έλεγχος πολυμέσων';
 
   @override
   String get statisticsReviewHistory => 'Review history';
 
   @override
-  String get statisticsToday => 'Today';
+  String get statisticsToday => 'Σήμερα';
 
   @override
-  String get statisticsYesterday => 'Yesterday';
+  String get statisticsYesterday => 'Χθες';
 
   @override
   String statisticsDaysAgo(int days) {
@@ -3124,13 +3290,13 @@ class AppLocalizationsEl extends AppLocalizations {
   String get statisticsIntervalsGraph => 'Intervals';
 
   @override
-  String get statisticsEaseGraph => 'Answer buttons';
+  String get statisticsEaseGraph => 'Κουμπιά απάντησης';
 
   @override
-  String get statisticsDifficultyGraph => 'Difficulty';
+  String get statisticsDifficultyGraph => 'Δυσκολία';
 
   @override
-  String get statisticsRetrievabilityGraph => 'Retrievability';
+  String get statisticsRetrievabilityGraph => 'Ανακτησιμότητα';
 
   @override
   String get statisticsFutureDueGraph => 'Future due';
@@ -3145,7 +3311,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get statisticsReviewTimeGraph => 'Review time by day';
 
   @override
-  String get statisticsStabilityGraph => 'Stability';
+  String get statisticsStabilityGraph => 'Σταθερότητα';
 
   @override
   String get statisticsTrueRetentionGraph => 'True retention';
@@ -3160,7 +3326,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get statisticsAllDecks => 'All decks';
 
   @override
-  String get statisticsRangeFilter => 'Range';
+  String get statisticsRangeFilter => 'Εύρος';
 
   @override
   String get statisticsGraphBuried => 'Buried cards';
@@ -3169,7 +3335,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get statisticsGraphSuspended => 'Suspended cards';
 
   @override
-  String get statisticsGraphDailyLoad => 'Daily load';
+  String get statisticsGraphDailyLoad => 'Καθημερινός φόρτος';
 
   @override
   String get statisticsGraphBacklog => 'Backlog';
@@ -3178,49 +3344,49 @@ class AppLocalizationsEl extends AppLocalizations {
   String get statisticsPeriodToday => 'Today';
 
   @override
-  String get statisticsPeriodYesterday => 'Yesterday';
+  String get statisticsPeriodYesterday => 'Χθες';
 
   @override
-  String get statisticsPeriodWeek => 'Week';
+  String get statisticsPeriodWeek => 'Τελευταία εβδομάδα';
 
   @override
-  String get statisticsPeriodMonth => 'Month';
+  String get statisticsPeriodMonth => 'Τελευταίος μήνας';
 
   @override
   String get statisticsPeriodThreeMonths => '3 months';
 
   @override
-  String get statisticsPeriodYear => 'Year';
+  String get statisticsPeriodYear => 'Τελευταίο έτος';
 
   @override
-  String get statisticsPeriodAllTime => 'All time';
+  String get statisticsPeriodAllTime => 'Συνολικός χρόνος';
 
   @override
-  String get statisticsTypeLearning => 'Learning';
+  String get statisticsTypeLearning => 'Εκμάθηση';
 
   @override
-  String get statisticsTypeRelearning => 'Relearning';
+  String get statisticsTypeRelearning => 'Επανεκμάθηση';
 
   @override
-  String get statisticsTypeYoung => 'Young';
+  String get statisticsTypeYoung => 'Πρόσφατες';
 
   @override
-  String get statisticsTypeMature => 'Mature';
+  String get statisticsTypeMature => 'Ώριμες';
 
   @override
-  String get statisticsTypeFiltered => 'Filtered';
+  String get statisticsTypeFiltered => 'Φιλτραρισμένα';
 
   @override
-  String get statisticsHoursTotal => 'Total';
+  String get statisticsHoursTotal => 'Σύνολο';
 
   @override
   String get statisticsHoursCorrect => 'Correct';
 
   @override
-  String get statisticsRetentionPassed => 'Passed';
+  String get statisticsRetentionPassed => 'Pass';
 
   @override
-  String get statisticsRetentionFailed => 'Failed';
+  String get statisticsRetentionFailed => 'Fail';
 
   @override
   String statisticsReportDaysLabel(int days) {
@@ -3262,7 +3428,7 @@ class AppLocalizationsEl extends AppLocalizations {
       'Could not save graph preferences.';
 
   @override
-  String get statisticsSavePdf => 'Print statistics as PDF';
+  String get statisticsSavePdf => 'Αποθήκευση PDF';
 
   @override
   String get statisticsPrintFailed =>
@@ -3303,7 +3469,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get statisticsPrintSummary => 'Summary';
 
   @override
-  String get statisticsPrintAverage => 'Average';
+  String get statisticsPrintAverage => 'Μέσος';
 
   @override
   String get statisticsPrintSumByCard => 'Sum by card';
@@ -3340,33 +3506,33 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'Ναι';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'Όχι';
 
   @override
-  String get emptyCardsTitle => 'Empty cards';
+  String get emptyCardsTitle => 'Κενές κάρτες';
 
   @override
   String get emptyCardsFindingReport => 'Looking for empty cards…';
 
   @override
-  String get emptyCardsNotFound => 'No empty cards were found.';
+  String get emptyCardsNotFound => 'Καμία κενή κάρτα.';
 
   @override
   String get emptyCardsPreserveNotes =>
       'Keep one card for notes with no valid cards';
 
   @override
-  String get emptyCardsDelete => 'Delete empty cards';
+  String get emptyCardsDelete => 'Διαγραφή κενών καρτών';
 
   @override
   String get emptyCardsDeleteConfirmation =>
       'This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.';
 
   @override
-  String get emptyCardsDeleting => 'Deleting empty cards…';
+  String get emptyCardsDeleting => 'Διαγραφή...';
 
   @override
   String get emptyCardsLoadFailed => 'Could not load empty cards.';

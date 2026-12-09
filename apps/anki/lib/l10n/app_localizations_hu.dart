@@ -32,10 +32,10 @@ class AppLocalizationsHu extends AppLocalizations {
   String get storageSetupFailed => 'Storage setup failed';
 
   @override
-  String get collectionOpenFailed => 'Collection could not be opened';
+  String get collectionOpenFailed => 'A gyűjtemény nincs megnyitva';
 
   @override
-  String get collectionDefaultDeck => 'Default';
+  String get collectionDefaultDeck => 'Alapértelmezett';
 
   @override
   String get collectionBasic => 'Basic';
@@ -44,53 +44,53 @@ class AppLocalizationsHu extends AppLocalizations {
   String get collectionBasicTyping => 'Basic (type answer)';
 
   @override
-  String get collectionBasicReversed => 'Basic (and reversed card)';
+  String get collectionBasicReversed => 'Alap (mindkét irányban)';
 
   @override
   String get collectionBasicOptionalReversed =>
-      'Basic (optional reversed card)';
+      'Alap (egyik vagy mindkét irányban)';
 
   @override
-  String get collectionCloze => 'Cloze';
+  String get collectionCloze => 'Lyukas szöveg';
 
   @override
-  String get collectionFront => 'Front';
+  String get collectionFront => 'Előlap';
 
   @override
-  String get collectionBack => 'Back';
+  String get collectionBack => 'Hátsó';
 
   @override
-  String get collectionAddReverse => 'Add Reverse';
+  String get collectionAddReverse => 'Ellenkező irány hozzáadása';
 
   @override
   String get collectionText => 'Text';
 
   @override
-  String get collectionBackExtra => 'Back Extra';
+  String get collectionBackExtra => 'Hátlap Extra';
 
   @override
-  String get collectionComments => 'Comments';
+  String get collectionComments => 'Megjegyzések';
 
   @override
-  String get collectionCardOne => 'Card 1';
+  String get collectionCardOne => '1. kártya';
 
   @override
-  String get collectionCardTwo => 'Card 2';
+  String get collectionCardTwo => '2. kártya';
 
   @override
-  String get collectionImageOcclusion => 'Image Occlusion';
+  String get collectionImageOcclusion => 'Kép kitakarás';
 
   @override
   String get collectionOcclusions => 'Occlusions';
 
   @override
-  String get collectionImage => 'Image';
+  String get collectionImage => 'Kép';
 
   @override
-  String get collectionHeader => 'Header';
+  String get collectionHeader => 'Fejléc';
 
   @override
-  String get collectionToggleMasks => 'Toggle Masks';
+  String get collectionToggleMasks => 'Maszkok kapcsolása';
 
   @override
   String get collectionImageOcclusionError => 'Error loading Image Occlusion';
@@ -105,7 +105,7 @@ class AppLocalizationsHu extends AppLocalizations {
   String get homeTitle => 'Anki';
 
   @override
-  String get preferencesTitle => 'Preferences';
+  String get preferencesTitle => 'Beállítások';
 
   @override
   String get preferencesLoading => 'Loading preferences';
@@ -121,48 +121,48 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
-  String get preferencesGeneral => 'General';
+  String get preferencesGeneral => 'Általános';
 
   @override
-  String get preferencesTheme => 'Theme';
+  String get preferencesTheme => 'Sablon';
 
   @override
   String get preferencesThemeSystem => 'System default';
 
   @override
-  String get preferencesThemeLight => 'Light';
+  String get preferencesThemeLight => 'Világos';
 
   @override
-  String get preferencesThemeDark => 'Dark';
+  String get preferencesThemeDark => 'Sötét';
 
   @override
-  String get preferencesLanguage => 'Language';
+  String get preferencesLanguage => 'Nyelv';
 
   @override
-  String get preferencesLanguageSystem => 'System language';
+  String get preferencesLanguageSystem => 'Rendszer nyelvének használata';
 
   @override
-  String get preferencesAccessibility => 'Accessibility';
+  String get preferencesAccessibility => 'Kisegítő lehetőségek';
 
   @override
-  String get preferencesBrowser => 'Card Browser';
+  String get preferencesBrowser => 'Kártya böngésző';
 
   @override
-  String get preferencesBrowserFontSize => 'Browser font size';
+  String get preferencesBrowserFontSize => 'Kártya böngésző betűméretezése';
 
   @override
   String get preferencesShowBrowserMediaFilenames =>
-      'Display media filenames in Browser fields';
+      'Fájlnevek megjelenítése a kártya böngészőben.';
 
   @override
-  String get preferencesControls => 'Controls';
+  String get preferencesControls => 'Kezelőszervek';
 
   @override
-  String get preferencesGestures => 'Enable gestures';
+  String get preferencesGestures => 'Gesztusvezérlés engedélyezése';
 
   @override
   String get preferencesGesturesSummary =>
-      'Use configured touch gestures to operate the Reviewer.';
+      'Gesztusok hozzárendelése olyan műveletekhez, mint a kártyák megválaszolása és szerkesztése.';
 
   @override
   String get preferencesReviewer => 'Study screen';
@@ -178,38 +178,40 @@ class AppLocalizationsHu extends AppLocalizations {
   String get preferencesShowAnswerButtons => 'Show answer buttons';
 
   @override
-  String get preferencesHideHardAndEasy => 'Hide Hard and Easy buttons';
+  String get preferencesHideHardAndEasy =>
+      '\'Nehéz\' és \'Könnyű\' gombok elrejtése';
 
   @override
-  String get preferencesCenterVertically => 'Center card content vertically';
+  String get preferencesCenterVertically => 'Középre igazítás';
 
   @override
-  String get preferencesAnswerButtonPosition => 'Answer button position';
+  String get preferencesAnswerButtonPosition =>
+      'A válasz gombok elhelyezkedése';
 
   @override
-  String get preferencesPositionTop => 'Top';
+  String get preferencesPositionTop => 'Oldal teteje';
 
   @override
-  String get preferencesPositionBottom => 'Bottom';
+  String get preferencesPositionBottom => 'Oldal alján';
 
   @override
-  String get preferencesPositionHidden => 'Hidden';
+  String get preferencesPositionHidden => 'Egyik sem';
 
   @override
   String get preferencesShowTopbar => 'Show Reviewer toolbar';
 
   @override
-  String get preferencesCornerGestures => 'Nine-point touch gestures';
+  String get preferencesCornerGestures => 'Érintési gesztusok beállítása';
 
   @override
   String get preferencesCornerGesturesSummary =>
-      'Enable tap gestures in the corners and center of the card.';
+      'Érintési gesztusok engedélyezése a képernyő sarkaiban';
 
   @override
-  String get preferencesSwipeSensitivity => 'Swipe sensitivity';
+  String get preferencesSwipeSensitivity => 'Törlés érzékenysége';
 
   @override
-  String get preferencesDoubleTapTimeout => 'Double tap time interval';
+  String get preferencesDoubleTapTimeout => 'Két érintés időzítése';
 
   @override
   String activeProfile(String name) {
@@ -217,7 +219,7 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
-  String get profiles => 'Profiles';
+  String get profiles => 'Profilok';
 
   @override
   String get switchProfileTitle => 'Switch profile';
@@ -237,50 +239,66 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
-  String get add => 'Add';
+  String get add => 'Hozzáadás';
 
   @override
   String get deckPickerAdd => 'Hozzáadás';
 
   @override
-  String get save => 'Save';
+  String get save => 'Mentés';
 
   @override
   String get cardTemplateEditorTitle => 'Kártyatípusok';
 
   @override
-  String get cardTemplate => 'Template';
+  String get cardTemplate => 'Sablon';
 
   @override
-  String get cardTemplateFrontTab => 'Question';
+  String get cardTemplateFrontTab => 'Kérdés';
 
   @override
-  String get cardTemplateBackTab => 'Answer';
+  String get cardTemplateBackTab => 'Válasz';
 
   @override
-  String get cardTemplateStylingTab => 'Styling';
+  String get cardTemplateStylingTab => 'Stílus';
 
   @override
-  String get cardTemplateQuestion => 'Question template';
+  String get cardTemplateMoveUp => 'Move up';
 
   @override
-  String get cardTemplateAnswer => 'Answer template';
+  String get cardTemplateMoveDown => 'Move down';
 
   @override
-  String get cardTemplateCss => 'Template CSS';
+  String get cardTemplateInsertField => 'Mező beszúrása';
 
   @override
-  String get cardTemplateSaved => 'Card templates saved.';
+  String get cardTemplateRestoreStock => 'Restore stock templates';
 
   @override
-  String get cardTemplateDiscardTitle => 'Discard unsaved changes?';
+  String get cardTemplateRestoreStockConfirm =>
+      'Restore the original stock templates?';
+
+  @override
+  String get cardTemplateQuestion => 'Előlapsablon';
+
+  @override
+  String get cardTemplateAnswer => 'Hátlapsablon';
+
+  @override
+  String get cardTemplateCss => 'Stílus';
+
+  @override
+  String get cardTemplateSaved => 'Módosítások elmentve.';
+
+  @override
+  String get cardTemplateDiscardTitle => 'Módosítások elvetése?';
 
   @override
   String get cardTemplateDiscardBody =>
       'Your card template edits have not been saved.';
 
   @override
-  String get discardChanges => 'Discard changes';
+  String get discardChanges => 'Elvetés';
 
   @override
   String get editCardTemplates => 'Kártya szerkesztése';
@@ -294,13 +312,13 @@ class AppLocalizationsHu extends AppLocalizations {
       'The selected note type changed while you had unsaved edits. Your current draft is kept; close the editor to switch.';
 
   @override
-  String get cancel => 'Cancel';
+  String get cancel => 'Mégsem';
 
   @override
   String get deckPickerCancel => 'Mégsem';
 
   @override
-  String get rename => 'Rename';
+  String get rename => 'Átnevezés';
 
   @override
   String editProfile(String name) {
@@ -366,13 +384,16 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
-  String get close => 'Close';
+  String get close => 'Bezárás';
 
   @override
-  String get deckPickerTitle => 'Decks';
+  String get deckPickerTitle => 'Paklik';
 
   @override
-  String get openDecks => 'Open decks';
+  String get deckPickerSyncAccount => 'Fiók szinkronizálása';
+
+  @override
+  String get openDecks => 'Paklik';
 
   @override
   String get searchDecks => 'Keresés a paklikban';
@@ -381,7 +402,7 @@ class AppLocalizationsHu extends AppLocalizations {
   String get clearSearch => 'Clear search';
 
   @override
-  String get closeSearch => 'Close search';
+  String get closeSearch => 'Bezárás';
 
   @override
   String get refreshDecks => 'Refresh decks';
@@ -560,25 +581,25 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
-  String get checkDatabase => 'Check Database';
+  String get checkDatabase => 'Adatbázis ellenőrzése';
 
   @override
-  String get databaseCheckProgressTitle => 'Checking database';
+  String get databaseCheckProgressTitle => 'Adatbázis ellenőrzése';
 
   @override
-  String get databaseCheckStageIntegrity => 'Checking database integrity';
+  String get databaseCheckStageIntegrity => 'Gyűjtemény ellenőrzése...';
 
   @override
   String get databaseCheckStageOptimize => 'Optimizing database';
 
   @override
-  String get databaseCheckStageCards => 'Checking cards';
+  String get databaseCheckStageCards => 'Kártyák ellenőrzése...';
 
   @override
-  String get databaseCheckStageNotes => 'Checking notes';
+  String get databaseCheckStageNotes => 'Jegyzetek ellenőrzése...';
 
   @override
-  String get databaseCheckStageHistory => 'Checking review history';
+  String get databaseCheckStageHistory => 'Előzmények ellenőrzése...';
 
   @override
   String databaseCheckNotesProgress(Object current, Object total) {
@@ -586,10 +607,11 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
-  String get databaseCheckRebuilt => 'Database rebuilt';
+  String get databaseCheckRebuilt => 'Adatbázis újraépítve és optimalizálva.';
 
   @override
-  String get databaseCheckCorrupt => 'The collection database is corrupt.';
+  String get databaseCheckCorrupt =>
+      'A gyűjtemény sérült. Állítsd vissza egy automatikus biztonsági mentésből!';
 
   @override
   String databaseCheckFailed(Object error) {
@@ -607,28 +629,54 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
-  String databaseCheckCardPropertiesFixed(Object count) {
-    return 'Repaired $count card property value(s)';
+  String databaseCheckCardPropertiesFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count érvénytelen tulajdonságú kártya javítva.',
+      one: '$count érvénytelen tulajdonságú kártya javítva.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckLastReviewTimeFixed(Object count) {
-    return 'Restored last review time on $count card(s)';
+  String databaseCheckLastReviewTimeFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Utolsó ismétlés hozzáadva $count kártyához',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckOrphanCardsRemoved(Object count) {
-    return 'Removed $count card(s) with missing notes';
+  String databaseCheckOrphanCardsRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count jegyzet nélküli kártya törölve',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckDecksRecovered(Object count) {
-    return 'Recovered $count missing deck(s)';
+  String databaseCheckDecksRecovered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hiányzó pakli kijavítva.',
+    );
+    return '$_temp0';
   }
 
   @override
   String databaseCheckNoteFieldCountsFixed(int count) {
-    return 'Repaired field counts on $count note(s)';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hibás mezőszámú jegyzet kijavítva.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -637,33 +685,63 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
-  String databaseCheckFutureNoteModificationTimesFixed(int count) {
-    return 'Corrected future modification times on $count note(s)';
+  String databaseCheckFutureNoteModificationTimesFixed(String count) {
+    String _temp0 = intl.Intl.selectLogic(count, {
+      '1': 'Corrected future modification times for one note',
+      'other': 'Corrected future modification times for $count notes',
+    });
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckDuplicateCardsRemoved(Object count) {
-    return 'Removed $count duplicate card(s)';
+  String databaseCheckDuplicateCardsRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count duplikált sablonú kártya törölve.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckCardsWithoutTemplateRemoved(Object count) {
-    return 'Removed $count card(s) without templates';
+  String databaseCheckCardsWithoutTemplateRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sablon nélküli kártya törölve.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckRevlogFixed(Object count) {
-    return 'Repaired $count review log row(s)';
+  String databaseCheckRevlogFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count érvénytelen tulajdonságokkal rendelkező áttekintési bejegyzés javítva.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckInvalidUtf8Fixed(Object count) {
-    return 'Replaced invalid UTF-8 in $count note(s)';
+  String databaseCheckInvalidUtf8Fixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count érvénytelen utf-8 karaktert tartalmazó jegyzet javítva.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckInvalidIdsFixed(Object count) {
-    return 'Repaired $count invalid ID(s)';
+  String databaseCheckInvalidIdsFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count jövőbeni időbélyegű objektum javítva.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -674,10 +752,10 @@ class AppLocalizationsHu extends AppLocalizations {
   String get loadingDecks => 'Loading decks…';
 
   @override
-  String get statistics => 'Statistics';
+  String get statistics => 'Statisztika';
 
   @override
-  String get statisticsDecks => 'Decks';
+  String get statisticsDecks => 'Paklik';
 
   @override
   String get decksUnavailable =>
@@ -685,7 +763,7 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get browserDatabaseCheckRequired =>
-      'Please use the Check Database action, then try again.';
+      'Használd az Adatbázis ellenőrzése funkciót, majd próbáld újra!';
 
   @override
   String get deckLoadFailed => 'Decks could not be loaded';
@@ -697,7 +775,7 @@ class AppLocalizationsHu extends AppLocalizations {
   String get noDeckMatches => 'No decks match this search';
 
   @override
-  String get study => 'Study';
+  String get study => 'Gyakorlás';
 
   @override
   String studyDeck(String name) {
@@ -715,13 +793,13 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
-  String get newCards => 'New';
+  String get newCards => 'Új';
 
   @override
-  String get learningCards => 'Learning';
+  String get learningCards => 'Tanulás';
 
   @override
-  String get reviewCards => 'Due';
+  String get reviewCards => 'Esedékes';
 
   @override
   String deckActions(String name) {
@@ -729,22 +807,22 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
-  String get addSharedDeck => 'Add shared deck';
+  String get addSharedDeck => 'Megosztott paklik';
 
   @override
-  String get createDeck => 'Create deck';
+  String get createDeck => 'Pakli létrehozása';
 
   @override
   String get createFilteredDeck => 'Szűrt pakli létrehozása';
 
   @override
-  String get create => 'Create';
+  String get create => 'Létrehoz';
 
   @override
   String get deckName => 'Deck name';
 
   @override
-  String get newDeckName => 'New name';
+  String get newDeckName => 'Új név:';
 
   @override
   String get deckNameExists => 'A deck with this name already exists';
@@ -756,75 +834,79 @@ class AppLocalizationsHu extends AppLocalizations {
   String get filteredDeckOptions => 'Filtered deck options';
 
   @override
-  String get filteredDeckOrderOldestReviewedFirst => 'Oldest reviewed first';
+  String get filteredDeckOrderOldestReviewedFirst =>
+      'a legrégebben látottak előre';
 
   @override
-  String get filteredDeckOrderRandom => 'Random';
+  String get filteredDeckOrderRandom => 'véletlenszerűen';
 
   @override
-  String get filteredDeckOrderIntervalsAscending => 'Intervals ascending';
+  String get filteredDeckOrderIntervalsAscending =>
+      'időközök emelkedő sorrendjében';
 
   @override
-  String get filteredDeckOrderIntervalsDescending => 'Intervals descending';
+  String get filteredDeckOrderIntervalsDescending =>
+      'időközök csökkenő sorrendjében';
 
   @override
-  String get filteredDeckOrderLapses => 'Lapses';
+  String get filteredDeckOrderLapses => 'a legtöbb elakadás';
 
   @override
-  String get filteredDeckOrderAdded => 'Added';
+  String get filteredDeckOrderAdded => 'a hozzáadás sorrendjében';
 
   @override
-  String get filteredDeckOrderDue => 'Due';
+  String get filteredDeckOrderDue => 'Esedékes';
 
   @override
-  String get filteredDeckOrderReverseAdded => 'Reverse added';
+  String get filteredDeckOrderReverseAdded => 'a legutóbb hozzáadottak előre';
 
   @override
   String get filteredDeckOrderRetrievabilityAscending =>
-      'Retrievability ascending';
+      'Növekvő előhívási arány';
 
   @override
   String get filteredDeckOrderRetrievabilityDescending =>
-      'Retrievability descending';
+      'Csökkenő előhívási arány';
 
   @override
-  String get filteredDeckOrderRelativeOverdueness => 'Relative overdueness';
+  String get filteredDeckOrderRelativeOverdueness => 'relatív elmaradás';
 
   @override
-  String get filter => 'Filter';
+  String get filter => 'Szűrő';
 
   @override
-  String get search => 'Search';
+  String get search => 'Keresés';
 
   @override
-  String get limitTo => 'Limit to';
+  String get limitTo => 'Legfeljebb';
 
   @override
-  String get cardsSelectedBy => 'Cards selected by';
+  String get cardsSelectedBy => 'kártya, kiválasztásuk alapja:';
 
   @override
-  String get orderAdded => 'Order added';
+  String get orderAdded => 'a hozzáadás sorrendjében';
 
   @override
-  String get orderDue => 'Order due';
+  String get orderDue => 'esedékesség ideje szerint';
 
   @override
-  String get orderRandom => 'Random order';
+  String get orderRandom => 'véletlenszerűen';
 
   @override
-  String get enableSecondFilter => 'Enable second filter';
+  String get enableSecondFilter => 'A második szűrő engedélyezése';
 
   @override
-  String get secondSearch => 'Second search';
+  String get secondSearch => 'Szűrő 2';
 
   @override
-  String get secondLimit => 'Second limit';
+  String get secondLimit => 'Legfeljebb';
 
   @override
-  String get options => 'Options';
+  String get options => 'Beállítások';
 
   @override
-  String get rescheduleCards => 'Reschedule cards based on answers';
+  String get rescheduleCards =>
+      'Kártyák átütemezése az e pakliban adott válaszaimnak megfelelően';
 
   @override
   String get delayAgain => 'Delay for again (seconds)';
@@ -836,76 +918,78 @@ class AppLocalizationsHu extends AppLocalizations {
   String get delayGood => 'Delay for good (seconds)';
 
   @override
-  String get createEvenIfEmpty => 'Create this deck even if empty';
+  String get createEvenIfEmpty =>
+      'Pakli létrehozása/frissítése akkor is, ha üres';
 
   @override
-  String get build => 'Build';
+  String get build => 'Létrehozás';
 
   @override
   String get filteredDeckBuildFailed => 'Filtered deck could not be built';
 
   @override
-  String get addCard => 'Add card';
+  String get addCard => 'Jegyzet hozzáadása';
 
   @override
-  String get browseCards => 'Browse cards';
+  String get browseCards => 'Kártyák átnézése';
 
   @override
-  String get rebuildFilteredDeck => 'Rebuild filtered deck';
+  String get rebuildFilteredDeck => 'Újraépítés';
 
   @override
   String get emptyFilteredDeck => 'Empty filtered deck';
 
   @override
-  String get renameDeck => 'Rename deck';
+  String get renameDeck => 'Pakli átnevezése';
 
   @override
   String get createSubdeck => 'Alcsoportok létrehozása';
 
   @override
-  String get deckOptions => 'Deck options';
+  String get deckOptions => 'Pakli Beállítások';
 
   @override
-  String get deckOptionsNewLimit => 'New cards per day';
+  String get deckOptionsNewLimit => 'Napi új kártyák száma';
 
   @override
-  String get deckOptionsReviewLimit => 'Review cards per day';
+  String get deckOptionsReviewLimit => 'Napi maximális ismétlések száma';
 
   @override
   String get deckOptionsDeckLimitOverrides => 'This deck\'s limit overrides';
 
   @override
-  String get deckOptionsNewDeckLimit => 'New cards for this deck';
+  String get deckOptionsNewDeckLimit => 'Napi új kártyák száma';
 
   @override
-  String get deckOptionsReviewDeckLimit => 'Review cards for this deck';
+  String get deckOptionsReviewDeckLimit => 'Napi maximális ismétlések száma';
 
   @override
-  String get deckOptionsNewTodayLimit => 'New cards today';
+  String get deckOptionsNewTodayLimit => 'Napi új kártyák száma';
 
   @override
-  String get deckOptionsReviewTodayLimit => 'Review cards today';
+  String get deckOptionsReviewTodayLimit => 'Napi maximális ismétlések száma';
 
   @override
   String get deckOptionsNewCardsIgnoreReviewLimit =>
-      'New cards ignore review limit';
+      'Az ismétlési limitbe ne számítsanak bele az új kártyák';
 
   @override
-  String get deckOptionsApplyAllParentLimits => 'Apply all parent limits';
+  String get deckOptionsApplyAllParentLimits => 'Fentről jövő limitek';
 
   @override
   String get deckOptionsTodayLimitsNotSaved =>
       'The collection day changed while saving, so today\'s limits were not applied.';
 
   @override
-  String get deckOptionsFsrsDesiredRetention => 'Desired retention';
+  String get deckOptionsFsrsDesiredRetention => 'Ideális megtartás';
 
   @override
-  String get deckOptionsIgnoreBeforeDate => 'Ignore cards reviewed before';
+  String get deckOptionsIgnoreBeforeDate =>
+      'Korábban ismételt kártyák figyelmen kívül hagyása';
 
   @override
   String get deckOptionsIgnoreBeforeDateDescription =>
-      'If set, cards reviewed before the provided date will be ignored when optimizing FSRS parameters. This can be useful if you imported someone else\'s scheduling data, or have changed the way you use the answer buttons.';
+      'Ha be van állítva, a megadott dátum előtt ismételt kártyákat az FSRS paraméterek optimalizálásakor figyelmen kívül hagyja.\nEz hasznos lehet, ha valaki más ütemezési adatait importáltad, vagy megváltoztattad a válaszgombok használatának módját.';
 
   @override
   String get deckOptionsIgnoreBeforeDateHint => 'YYYY-MM-DD';
@@ -914,100 +998,105 @@ class AppLocalizationsHu extends AppLocalizations {
   String get deckOptionsClearIgnoreBeforeDate => 'Clear date';
 
   @override
-  String get deckOptionsFsrsRescheduleOnChange => 'Reschedule cards on change';
+  String get deckOptionsFsrsRescheduleOnChange => 'Kártyák átütemezése';
 
   @override
   String get deckOptionsFsrsRescheduleWarning =>
-      'Rescheduling adds a review entry to each affected card and may make many cards due. Use sparingly.';
+      'A kívánt megtartás mértékétől függően előfordulhat, hogy ettől sok kártya lesz egyszerre esedékes.\nEmiatt nem ajánlott engedélyezni, ha először váltaz SM-2-ről.\n\nÓvatosan használd ezt a beállítást, mert ez új ismétlést ad hozzá minden kártyához, és ezzel megnöveli a gyűjteményed méretét.';
 
   @override
-  String get deckOptionsLearningStepsTitle => 'Learning steps';
+  String get deckOptionsLearningStepsTitle => 'Tanulási lépések';
 
   @override
   String get deckOptionsLearningStepsDescription =>
-      'Set the wait times for new cards while they are being learned. Use s for seconds, m for minutes, h for hours, and d for days.';
+      'Egy vagy több késleltetés, szóközzel elválasztva. Amikor egy új kártyán az \"Újra\" gombra nyomsz,\naz első késleltetés lesz alkalmazva, alapértelmezés szerint 1 perc.\nA `Jó` gomb megnyomásával a következő lépésre lép, ami alapértelmezés szerint 10 perc.\nHa az összes lépést megtette, a kártya ismétlőkártyává válik, és egy\nmásik napon jelenik meg. A késleltetések jellemzően percek (pl. `1m`) vagy napok (pl. `2d`), de órák (pl. `1h`) és másodpercek (pl. `30s`) is lehetnek.';
 
   @override
-  String get deckOptionsLearningStepsRevert => 'Restore default learning steps';
+  String get deckOptionsLearningStepsRevert =>
+      'Visszaállítás alapértelmezett értékre';
 
   @override
   String get deckOptionsLearningStepsAboveGraduating =>
-      'The graduating interval should be longer than the final learning step.';
+      'Az előrelépési időköz nem lehet rövidebb az utolsó tanulási lépésnél.';
 
   @override
-  String get deckOptionsGraduatingIntervalGood => 'Graduating interval (Good)';
+  String get deckOptionsGraduatingIntervalGood => 'Előrelépési időköz';
 
   @override
-  String get deckOptionsGraduatingIntervalEasy => 'Graduating interval (Easy)';
+  String get deckOptionsGraduatingIntervalEasy => 'Könnyű válasz időköze';
 
   @override
-  String get deckOptionsGraduatingIntervalRevert => 'Restore default interval';
+  String get deckOptionsGraduatingIntervalRevert =>
+      'Visszaállítás alapértelmezett értékre';
 
   @override
-  String get deckOptionsBurySiblingsTitle => 'Bury related cards';
+  String get deckOptionsBurySiblingsTitle => 'Félretevés';
 
   @override
   String get deckOptionsBurySiblingsDescription =>
       'When you study a card, related cards of these types can be hidden until the next day.';
 
   @override
-  String get deckOptionsBurySiblingsRevert => 'Restore default bury settings';
+  String get deckOptionsBurySiblingsRevert =>
+      'Visszaállítás alapértelmezett értékre';
 
   @override
-  String get deckOptionsBuryNew => 'Bury new siblings';
+  String get deckOptionsBuryNew => 'Új testvérek félretevése';
 
   @override
   String get deckOptionsBuryNewDescription =>
-      'Hide related new cards until the next day after studying a card.';
+      'Kapcsolódó új kártyák félretevése másnapig';
 
   @override
-  String get deckOptionsBuryReviews => 'Bury review siblings';
+  String get deckOptionsBuryReviews => 'Ismétlő testvérek félretevése';
 
   @override
   String get deckOptionsBuryReviewsDescription =>
-      'Hide related review cards until the next day after studying a card.';
+      'Kapcsolódó ismétlőkártyák félretevése másnapig';
 
   @override
   String get deckOptionsBuryInterdayLearning =>
-      'Bury interday learning siblings';
+      'Napközi tanulási testvérek félretevése';
 
   @override
   String get deckOptionsBuryInterdayLearningDescription =>
-      'Hide related cards in interday learning until the next day after studying a card.';
+      'Ugyanahhoz a jegyzethez tartozó, 1 napnál hosszabb időközzel rendelkező tanulókártyák másnapra halasztása.';
 
   @override
-  String get deckOptionsAudioTitle => 'Audio';
+  String get deckOptionsAudioTitle => 'Hang';
 
   @override
-  String get deckOptionsAudioRevert => 'Restore default audio settings';
+  String get deckOptionsAudioRevert => 'Visszaállítás alapértelmezett értékre';
 
   @override
-  String get deckOptionsDisableAutoplay => 'Don\'t play audio automatically';
+  String get deckOptionsDisableAutoplay =>
+      'Ne játssza le automatikusan a hangot';
 
   @override
   String get deckOptionsDisableAutoplayDescription =>
-      'When enabled, Anki will not play audio automatically. It can be played manually by clicking/tapping on an audio icon, or by using the Replay action.';
+      'Ha engedélyezve van, az Anki nem játszik le automatikusan hangot.\nA hangot manuálisan lehet lejátszani a hang ikonra kattintva/tapintva, vagy az Újrajátszás művelettel.';
 
   @override
   String get deckOptionsSkipQuestionWhenReplaying =>
-      'Skip question when replaying answer';
+      'Kérdés kihagyása a válasz újrajátszásakor';
 
   @override
   String get deckOptionsSkipQuestionWhenReplayingDescription =>
-      'Whether the question audio should be included when the Replay action is used while looking at the answer side of a card.';
+      'Ne játssza le a kérdést hangját az Újrajátszás művelettel a kártya hátoldalán.';
 
   @override
-  String get deckOptionsTimerTitle => 'Timers';
+  String get deckOptionsTimerTitle => 'Időmérő';
 
   @override
-  String get deckOptionsTimerRevert => 'Restore default timer settings';
+  String get deckOptionsTimerRevert => 'Visszaállítás alapértelmezett értékre';
 
   @override
-  String get deckOptionsMaximumAnswerSeconds => 'Maximum answer seconds';
+  String get deckOptionsMaximumAnswerSeconds =>
+      'Maximális válaszadási idő (mp)';
 
   @override
   String get deckOptionsMaximumAnswerSecondsDescription =>
-      'The maximum number of seconds to record for a single review. If an answer exceeds this time (because you stepped away from the screen for example), the time taken will be recorded as the limit you have set.';
+      'Egy ismétléssel rögzített maximális idő mésodpercben.\nHa egy válasz túllépi ezt az időt (például azért, mert eltávolodtál a képernyőtől),\naz eltelt idő helyett az itt beállított határérték kerül rögzítésre.';
 
   @override
   String get deckOptionsMaximumAnswerSecondsInvalid =>
@@ -1015,57 +1104,59 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get deckOptionsMaximumAnswerSecondsWarning =>
-      'Anki can schedule your reviews more efficiently when you keep each question short.';
+      'Az Anki hatékonyabban tudja ütemezni az ismétléseket, ha a kérdések egyenként rövidebbek.';
 
   @override
-  String get deckOptionsShowAnswerTimer => 'Show on-screen timer';
+  String get deckOptionsShowAnswerTimer => 'Időmérés kijelzése válaszadáskor';
 
   @override
   String get deckOptionsShowAnswerTimerDescription =>
-      'On the Study screen, show a timer that counts the time you\'re taking to study each card.';
+      'Az tanulási képernyőn megjelenik egy óra, ami a kártyán\neltöltött időt méri.';
 
   @override
-  String get deckOptionsStopTimerOnAnswer => 'Stop on-screen timer on answer';
+  String get deckOptionsStopTimerOnAnswer =>
+      'Időmérő megállítása a válaszoldalon';
 
   @override
   String get deckOptionsStopTimerOnAnswerDescription =>
-      'Whether to stop the on-screen timer when the answer is revealed. This doesn\'t affect statistics.';
+      'Az időmérő leállítása, amikor a válasz kiderül.\nEz nem befolyásolja a statisztikát.';
 
   @override
   String get deckOptionsGoodIntervalAboveEasy =>
-      'The Good interval should not exceed the Easy interval.';
+      'A könnyű időköz nem lehet rövidebb az előrelépési időköznél.';
 
   @override
   String get deckOptionsLearningStepsTooLargeForFsrs =>
-      'With FSRS enabled, learning steps of one day or longer are not recommended.';
+      'Engedélyezett FSRS mellett az 1 napos vagy annál hosszabb lépések használata nem ajánlott.';
 
   @override
-  String get deckOptionsLapsesTitle => 'Lapses';
+  String get deckOptionsLapsesTitle => 'elakadás';
 
   @override
-  String get deckOptionsRelearningSteps => 'Relearning steps';
+  String get deckOptionsRelearningSteps => 'Újratanulási lépések';
 
   @override
-  String get deckOptionsMinimumLapseInterval => 'Minimum interval';
+  String get deckOptionsMinimumLapseInterval => 'Minimális időköz';
 
   @override
-  String get deckOptionsLeechThreshold => 'Leech threshold';
+  String get deckOptionsLeechThreshold => 'Mumus-szavak küszöbértéke';
 
   @override
-  String get deckOptionsLeechAction => 'Leech action';
+  String get deckOptionsLeechAction => 'Mumus-szavak kezelése';
 
   @override
-  String get deckOptionsLeechSuspendCard => 'Suspend Card';
+  String get deckOptionsLeechSuspendCard => 'Kártya felfüggesztése';
 
   @override
-  String get deckOptionsLeechTagOnly => 'Tag Only';
+  String get deckOptionsLeechTagOnly => 'Csak címke';
 
   @override
-  String get deckOptionsLapseSettingsRevert => 'Restore default lapse settings';
+  String get deckOptionsLapseSettingsRevert =>
+      'Visszaállítás alapértelmezett értékre';
 
   @override
   String get deckOptionsRelearningStepsTooLargeForFsrs =>
-      'When FSRS is enabled, steps of 1 day or more are not recommended.';
+      'Engedélyezett FSRS mellett az 1 napos vagy annál hosszabb lépések használata nem ajánlott.';
 
   @override
   String get deckOptionsRelearningStepsInvalid =>
@@ -1073,20 +1164,21 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get deckOptionsRelearningStepsAboveMinimumInterval =>
-      'The minimum lapse interval should be at least as long as your final relearning step.';
+      'A minimális elakadási időköz nem lehet rövidebb az utolsó újratanulási lépésnél.';
 
   @override
-  String get deckOptionsNewCardOrderTitle => 'New-card insertion order';
+  String get deckOptionsNewCardOrderTitle => 'Beillesztési sorrend';
 
   @override
-  String get deckOptionsNewCardOrderDue => 'Sequential (oldest cards first)';
+  String get deckOptionsNewCardOrderDue =>
+      'Időrendben (legrégebbi kártyák elöl)';
 
   @override
-  String get deckOptionsNewCardOrderRandom => 'Random';
+  String get deckOptionsNewCardOrderRandom => 'véletlenszerűen';
 
   @override
   String get deckOptionsNewCardOrderRandomWarning =>
-      'Random insertion can conflict with the v3 scheduler. Sequential order is recommended.';
+      'A V3 ütemezővel jobb ezt időrendre állítani, és az új kártyák\nbegyűjtésének sorrendjét beállítani helyette.';
 
   @override
   String deckOptionsNewCardOrderUnknown(int code) {
@@ -1094,49 +1186,49 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
-  String get deckOptionsEasyDaysTitle => 'Easy Days';
+  String get deckOptionsEasyDaysTitle => 'Lusta napok';
 
   @override
   String get deckOptionsEasyDaysDescription =>
       'Choose how often cards are scheduled on each day of the week.';
 
   @override
-  String get deckOptionsEasyDayMonday => 'Monday';
+  String get deckOptionsEasyDayMonday => 'H';
 
   @override
-  String get deckOptionsEasyDayTuesday => 'Tuesday';
+  String get deckOptionsEasyDayTuesday => 'K';
 
   @override
-  String get deckOptionsEasyDayWednesday => 'Wednesday';
+  String get deckOptionsEasyDayWednesday => 'Sze';
 
   @override
-  String get deckOptionsEasyDayThursday => 'Thursday';
+  String get deckOptionsEasyDayThursday => 'Cs';
 
   @override
-  String get deckOptionsEasyDayFriday => 'Friday';
+  String get deckOptionsEasyDayFriday => 'P';
 
   @override
-  String get deckOptionsEasyDaySaturday => 'Saturday';
+  String get deckOptionsEasyDaySaturday => 'Szo';
 
   @override
-  String get deckOptionsEasyDaySunday => 'Sunday';
+  String get deckOptionsEasyDaySunday => 'V';
 
   @override
-  String get deckOptionsEasyDayMinimum => 'Minimum';
+  String get deckOptionsEasyDayMinimum => 'Minimális';
 
   @override
-  String get deckOptionsEasyDayReduced => 'Reduced';
+  String get deckOptionsEasyDayReduced => 'Csökkentett';
 
   @override
-  String get deckOptionsEasyDayNormal => 'Normal';
+  String get deckOptionsEasyDayNormal => 'Normál';
 
   @override
   String get deckOptionsEasyDaysNoNormalWarning =>
-      'Set at least one day to Normal so reviews can be scheduled.';
+      'Legalább egy napot \"Normál\"-ra kell állítani.';
 
   @override
   String get deckOptionsEasyDaysRescheduleWarning =>
-      'Changing Easy Days can affect existing review schedules. To update them now, enable FSRS rescheduling before you save.';
+      'A meglévő ismétlőkártyák nem lesznek átütemezve, csak ha a \"Kártyák átütemezése\" beállítás engedélyzeve van.';
 
   @override
   String get deckOptionsFsrsParamSearch => 'Parameter search';
@@ -1146,10 +1238,10 @@ class AppLocalizationsHu extends AppLocalizations {
       'Enter a desired retention between 70% and 99%.';
 
   @override
-  String get deckOptionsFsrsPresetTab => 'Preset';
+  String get deckOptionsFsrsPresetTab => 'Előbeállítás';
 
   @override
-  String get deckOptionsFsrsThisDeckTab => 'This deck';
+  String get deckOptionsFsrsThisDeckTab => 'Ez a pakli';
 
   @override
   String get deckOptionsSaved => 'Deck options saved';
@@ -1158,11 +1250,11 @@ class AppLocalizationsHu extends AppLocalizations {
   String get deckOptionsSaveFailed => 'Could not save deck options.';
 
   @override
-  String get deckOptionsFsrsOptimizeAll =>
-      'Optimize FSRS parameters for all presets';
+  String get deckOptionsFsrsOptimizeAll => 'Minden előbeállítás optimalizálása';
 
   @override
-  String get deckOptionsFsrsSaveAndOptimizeAll => 'Save and optimize all';
+  String get deckOptionsFsrsSaveAndOptimizeAll =>
+      'Minden előbeállítás optimalizálása';
 
   @override
   String get deckOptionsFsrsOptimizeFailed =>
@@ -1173,7 +1265,7 @@ class AppLocalizationsHu extends AppLocalizations {
       'FSRS parameters optimized for all presets.';
 
   @override
-  String get deckOptionsFsrsUndoLabel => 'optimize FSRS parameters';
+  String get deckOptionsFsrsUndoLabel => 'FSRS paraméterek optimalizálása';
 
   @override
   String get deckOptionsFsrsOptimizationCancelled =>
@@ -1192,10 +1284,9 @@ class AppLocalizationsHu extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       reviews,
       locale: localeName,
-      other: '$reviews reviews',
-      one: '$reviews review',
+      other: '$reviews ismétlés $percent%-a',
     );
-    return '$percent% of $_temp0';
+    return '$_temp0';
   }
 
   @override
@@ -1211,7 +1302,7 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String deckOptionsFsrsPresetProgress(int current, int total) {
-    return 'Preset $current of $total';
+    return 'Optimalizálás $current/$total...';
   }
 
   @override
@@ -1219,18 +1310,17 @@ class AppLocalizationsHu extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       reviews,
       locale: localeName,
-      other: '$reviews reviews',
-      one: '$reviews review',
+      other: '$reviews ismétlés',
+      one: '$reviews ismétlés',
     );
     return '$_temp0';
   }
 
   @override
-  String get deckOptionsFsrsComputeCurrent =>
-      'Compute FSRS parameters for this preset';
+  String get deckOptionsFsrsComputeCurrent => 'FSRS paraméterek optimalizálása';
 
   @override
-  String get deckOptionsFsrsParameters => 'FSRS parameters';
+  String get deckOptionsFsrsParameters => 'FSRS paraméterek';
 
   @override
   String get deckOptionsFsrsParametersHint =>
@@ -1253,7 +1343,7 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsInvalidValues =>
-      'FSRS parameters must be finite numbers that fit in Float32.';
+      'Érvénytelen FSRS paraméterek. Alapértelmezett paraméterek használatához hagyd üresen.';
 
   @override
   String get deckOptionsFsrsComputeFailed =>
@@ -1261,7 +1351,7 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsHealthCheck =>
-      'Check health when computing current-preset parameters';
+      'Korreláció ellenőrzése optimalizálás alatt';
 
   @override
   String get deckOptionsFsrsHealthCheckCollectionWide =>
@@ -1272,7 +1362,7 @@ class AppLocalizationsHu extends AppLocalizations {
       'Could not save the FSRS health-check setting.';
 
   @override
-  String get deckOptionsFsrsHealthCheckRetry => 'Retry';
+  String get deckOptionsFsrsHealthCheckRetry => 'Újra';
 
   @override
   String get deckOptionsFsrsComputeCancelled =>
@@ -1288,28 +1378,29 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsParamsOptimal =>
-      'FSRS parameters are already optimal.';
+      'Az FSRS paraméterei optimálisnak tűnnek.';
 
   @override
   String get deckOptionsFsrsNoReviews =>
-      'No review history is available for FSRS computation.';
+      'Nincs ismétlés. Állítsd be ezt az előbeállítást minden paklira (és alpaklira), amit optimalizálni szeretnél, majd próbáld újra!';
 
   @override
-  String get deckOptionsFsrsGoodFit => 'The FSRS health check passed.';
+  String get deckOptionsFsrsGoodFit =>
+      'Korrelációellenőrzés:\nAz FSRS jól tud alkalmazkodni a tanulásodhoz.';
 
   @override
   String get deckOptionsFsrsBadFit =>
-      'The FSRS health check suggests a poor fit.';
+      'Korrelációellenőrzés:\nA tanulásodat nehéz előrejelezni. Javaslatok:\n\n- Függeszd fel vagy írd át azokat a kártyákat, amiket gyakran elfelejtesz!\n- Hasnzáld a válaszgombokat következetesen! Ne feledd, hogy a \"Nehéz\" is jó választ jelent.\n- Törekedj a megértésre a magolás helyett!\n\nHa követed ezeket az elveket, a teljesítményed javulására számíthatsz néhány hónapon belül.';
 
   @override
   String get deckOptionsFsrsParametersUnsaved =>
       'Computed FSRS parameters, unsaved';
 
   @override
-  String get deckOptionsFsrsLegacyEvaluate => 'Evaluate legacy FSRS parameters';
+  String get deckOptionsFsrsLegacyEvaluate => 'Kiértékelés';
 
   @override
-  String get deckOptionsFsrsLegacyCancel => 'Cancel legacy FSRS evaluation';
+  String get deckOptionsFsrsLegacyCancel => 'Mégsem';
 
   @override
   String get deckOptionsFsrsLegacyCancelling =>
@@ -1325,11 +1416,11 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsLegacyNoReviews =>
-      'No review history is available for legacy FSRS evaluation.';
+      'Nincs ismétlés. Állítsd be ezt az előbeállítást minden paklira (és alpaklira), amit optimalizálni szeretnél, majd próbáld újra!';
 
   @override
   String get deckOptionsFsrsLegacyNotEnoughData =>
-      'There is not enough review data to evaluate these FSRS parameters.';
+      'Nincs elegendő ismétlési előzmény a művelet elvégzéséhez.';
 
   @override
   String get deckOptionsFsrsLegacyFailed =>
@@ -1349,93 +1440,93 @@ class AppLocalizationsHu extends AppLocalizations {
       'Enter whole numbers between 0 and 9999 and non-negative seconds.';
 
   @override
-  String get deckQuestionAction => 'Question action';
+  String get deckQuestionAction => 'Kérdés művelet';
 
   @override
-  String get deckAnswerAction => 'Answer action';
+  String get deckAnswerAction => 'Válasz művelet';
 
   @override
-  String get deckSecondsToShowQuestion => 'Seconds to show question';
+  String get deckSecondsToShowQuestion => 'Kérdés időtartama (mp)';
 
   @override
-  String get deckSecondsToShowAnswer => 'Seconds to show answer';
+  String get deckSecondsToShowAnswer => 'Válasz időtartama (mp)';
 
   @override
-  String get deckWaitForAudio => 'Wait for audio';
+  String get deckWaitForAudio => 'Várjon a hangra';
 
   @override
-  String get deckAutoAdvanceShowAnswer => 'Show answer';
+  String get deckAutoAdvanceShowAnswer => 'Válasz mutatása';
 
   @override
-  String get deckAutoAdvanceShowReminder => 'Show reminder';
+  String get deckAutoAdvanceShowReminder => 'Emlékeztető megjelenítése';
 
   @override
-  String get deckAutoAdvanceBuryCard => 'Bury card';
+  String get deckAutoAdvanceBuryCard => 'Kártya félretevése';
 
   @override
-  String get deckAutoAdvanceAnswerAgain => 'Answer Again';
+  String get deckAutoAdvanceAnswerAgain => 'Új válasz';
 
   @override
-  String get deckAutoAdvanceAnswerGood => 'Answer Good';
+  String get deckAutoAdvanceAnswerGood => '\"Jó\" válasz';
 
   @override
-  String get deckAutoAdvanceAnswerHard => 'Answer Hard';
+  String get deckAutoAdvanceAnswerHard => '\"Nehéz\" válasz';
 
   @override
-  String get deckOptionsDiscardTitle => 'Discard changes?';
+  String get deckOptionsDiscardTitle => 'Módosítások elvetése?';
 
   @override
   String get deckOptionsDiscardMessage =>
       'Your deck option changes have not been saved.';
 
   @override
-  String get deckOptionsDiscard => 'Discard';
+  String get deckOptionsDiscard => 'Elvetés';
 
   @override
-  String get customStudy => 'Custom study';
+  String get customStudy => 'Egyéni tanulás';
 
   @override
-  String get exportDeck => 'Export deck';
+  String get exportDeck => 'Pakli exportálása';
 
   @override
-  String get exportDialogTitle => 'Export deck';
+  String get exportDialogTitle => 'Pakli exportálása';
 
   @override
-  String get exportFormat => 'Export format';
+  String get exportFormat => 'Exportálás formátuma';
 
   @override
-  String get exportScope => 'Decks';
+  String get exportScope => 'Paklik';
 
   @override
-  String get allDecks => 'All decks';
+  String get allDecks => 'Minden pakli';
 
   @override
-  String get exportCollection => 'Anki collection package (.colpkg)';
+  String get exportCollection => 'Anki-gyűjteménycsomag';
 
   @override
-  String get exportApkg => 'Anki deck package (.apkg)';
+  String get exportApkg => 'Anki-paklicsomag';
 
   @override
-  String get exportNotes => 'Notes in plain text (.txt)';
+  String get exportNotes => 'Jegyzetek formázatlan szövegként';
 
   @override
-  String get exportCards => 'Cards in plain text (.txt)';
+  String get exportCards => 'Kártyák egyszerű szövegként';
 
   @override
-  String get export => 'Export';
+  String get export => 'Exportálás';
 
   @override
   String get exportUnsupported => 'This export format is not supported yet.';
 
   @override
-  String get importDeck => 'Import';
+  String get importDeck => 'Importálás';
 
   @override
   String get importUnavailable =>
       'Import is unavailable until the collection import service is connected.';
 
   @override
-  String get importInProgress => 'Importing file…';
+  String get importInProgress => 'Importálás...';
 
   @override
   String importComplete(String summary) {
@@ -1450,13 +1541,13 @@ class AppLocalizationsHu extends AppLocalizations {
   String get importRetry => 'Choose file again';
 
   @override
-  String get exportReadyTitle => 'Export ready';
+  String get exportReadyTitle => 'Exportálás kész';
 
   @override
-  String get exportSave => 'Save';
+  String get exportSave => 'Mentés';
 
   @override
-  String get exportShare => 'Share';
+  String get exportShare => 'Megosztás';
 
   @override
   String get exportDeliveryFailed => 'Could not deliver the export. Try again.';
@@ -1478,34 +1569,35 @@ class AppLocalizationsHu extends AppLocalizations {
       'File sharing is unavailable on Linux for this export. Use Save instead.';
 
   @override
-  String get includeScheduling => 'Include scheduling information';
+  String get includeScheduling => 'Ütemezési adatokkal együtt';
 
   @override
-  String get includeDeckConfigs => 'Include deck configurations';
+  String get includeDeckConfigs => 'Pakli-előbeállításokkal együtt';
 
   @override
-  String get includeMedia => 'Include media';
+  String get includeMedia => 'Médiaállománnyal együtt';
 
   @override
-  String get includeLegacy => 'Support older Anki versions';
+  String get includeLegacy =>
+      'Régebbi Anki-verziók támogatása (lassabb/nagyobb fájlok)';
 
   @override
-  String get includeHtml => 'Include HTML and media references';
+  String get includeHtml => 'HTML-lel és médiahivatkozásokkal együtt';
 
   @override
-  String get includeTags => 'Include tags';
+  String get includeTags => 'Címkékkel együtt';
 
   @override
-  String get includeDeckName => 'Include deck';
+  String get includeDeckName => 'Pakli nevével együtt';
 
   @override
-  String get includeNotetypeName => 'Include note type';
+  String get includeNotetypeName => 'Jegyzettípus nevével együtt';
 
   @override
-  String get includeGuid => 'Include GUID';
+  String get includeGuid => 'Egyedi azonosítóval együtt';
 
   @override
-  String get unbury => 'Unbury cards';
+  String get unbury => 'Félretevés/felfüggesztés megszüntetése';
 
   @override
   String get createShortcut => 'Kezdőképernyőre';
@@ -1529,10 +1621,10 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
-  String get editDeckDescription => 'Edit deck description';
+  String get editDeckDescription => 'Megjegyzés szerkesztése';
 
   @override
-  String get deckDescriptionLabel => 'Description';
+  String get deckDescriptionLabel => 'Megjegyzés';
 
   @override
   String get deckDescriptionMarkdown => 'Format as Markdown';
@@ -1541,14 +1633,13 @@ class AppLocalizationsHu extends AppLocalizations {
   String get deckDescriptionSaved => 'Deck description saved';
 
   @override
-  String get deckDescriptionDiscardTitle => 'Discard changes?';
+  String get deckDescriptionDiscardTitle => 'Módosítások elvetése?';
 
   @override
-  String get deckDescriptionDiscardMessage =>
-      'Your unsaved description changes will be lost.';
+  String get deckDescriptionDiscardMessage => 'Módosítások elvetése?';
 
   @override
-  String get deckDescriptionDiscard => 'Discard';
+  String get deckDescriptionDiscard => 'Elvetés';
 
   @override
   String get deckDescriptionSaveFailed => 'Deck description could not be saved';
@@ -1557,7 +1648,7 @@ class AppLocalizationsHu extends AppLocalizations {
   String get scheduleReminders => 'Schedule review reminders';
 
   @override
-  String get deleteDeck => 'Delete deck';
+  String get deleteDeck => 'Pakli törlése';
 
   @override
   String expandDeck(String name) {
@@ -1573,13 +1664,13 @@ class AppLocalizationsHu extends AppLocalizations {
   String get cardBrowserTitle => 'Browse';
 
   @override
-  String get browserSearchHint => 'Search cards';
+  String get browserSearchHint => 'Keresés';
 
   @override
-  String get browserManageColumns => 'Manage columns';
+  String get browserManageColumns => 'Oszlopok kezelése';
 
   @override
-  String get browserColumnOptions => 'Column options';
+  String get browserColumnOptions => 'Oszlopok kezelése';
 
   @override
   String browserColumnOptionsForColumn(String column) {
@@ -1587,7 +1678,7 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
-  String get browserRemoveColumn => 'Remove column';
+  String get browserRemoveColumn => 'Oszlop eltávolítása';
 
   @override
   String get browserMoveColumnUp => 'Move up';
@@ -1632,7 +1723,7 @@ class AppLocalizationsHu extends AppLocalizations {
   String get browserApply => 'Apply';
 
   @override
-  String get browserHistoryAllCards => 'All cards';
+  String get browserHistoryAllCards => 'Minden kártya';
 
   @override
   String get browserHistoryFiltered => 'Filtered search';
@@ -1650,13 +1741,13 @@ class AppLocalizationsHu extends AppLocalizations {
   String get browserHistoryShowLess => 'Show less';
 
   @override
-  String get browserHistoryClear => 'Clear history';
+  String get browserHistoryClear => 'Előzmények törlése';
 
   @override
   String get browserFilters => 'Filters';
 
   @override
-  String get browserAllDecks => 'All decks';
+  String get browserAllDecks => 'Teljes gyűjtemény';
 
   @override
   String browserSelectedDeck(String name) {
@@ -1664,71 +1755,70 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
-  String get browserFilterDecks => 'Decks';
+  String get browserFilterDecks => 'Paklik';
 
   @override
-  String get browserFilterNoteTypes => 'Note types';
+  String get browserFilterNoteTypes => 'Jegyzettípusok';
 
   @override
-  String get browserFilterTags => 'Tags';
+  String get browserFilterTags => 'Címkék';
 
   @override
-  String get browserFilterFlags => 'Flags';
+  String get browserFilterFlags => 'Zászlók';
 
   @override
-  String get browserFilterCardStates => 'Card states';
+  String get browserFilterCardStates => 'Kártyaállapot';
 
   @override
-  String get browserFilterFlagNone => 'None';
+  String get browserFilterFlagNone => 'Nincs jelölés';
 
   @override
-  String get browserFilterFlagRed => 'Red';
+  String get browserFilterFlagRed => 'Piros';
 
   @override
-  String get browserFilterFlagOrange => 'Orange';
+  String get browserFilterFlagOrange => 'Narancssárga';
 
   @override
-  String get browserFilterFlagGreen => 'Green';
+  String get browserFilterFlagGreen => 'Zöld';
 
   @override
-  String get browserFilterFlagBlue => 'Blue';
+  String get browserFilterFlagBlue => 'Kék';
 
   @override
-  String get browserFilterFlagPink => 'Pink';
+  String get browserFilterFlagPink => 'Rózsaszin';
 
   @override
-  String get browserFilterFlagTurquoise => 'Turquoise';
+  String get browserFilterFlagTurquoise => 'Türkiz';
 
   @override
-  String get browserFilterFlagPurple => 'Purple';
+  String get browserFilterFlagPurple => 'Lila';
 
   @override
-  String get browserFilterCardStateNew => 'New';
+  String get browserFilterCardStateNew => 'Új';
 
   @override
-  String get browserFilterCardStateLearning => 'Learning';
+  String get browserFilterCardStateLearning => 'Tanulás';
 
   @override
-  String get browserFilterCardStateReview => 'Review';
+  String get browserFilterCardStateReview => 'Ismétlés';
 
   @override
-  String get browserFilterCardStateBuried => 'Buried';
+  String get browserFilterCardStateBuried => 'Félretéve';
 
   @override
-  String get browserFilterCardStateSuspended => 'Suspended';
+  String get browserFilterCardStateSuspended => 'Felfüggesztve';
 
   @override
-  String get browserSaveSearch => 'Save search';
+  String get browserSaveSearch => 'Keresés mentése';
 
   @override
-  String get browserSavedSearches => 'Saved searches';
+  String get browserSavedSearches => 'Kereséseim';
 
   @override
-  String get browserSavedSearchName => 'Search name';
+  String get browserSavedSearchName => 'Jelenlegi keresés neve';
 
   @override
-  String get browserSavedSearchDuplicate =>
-      'A saved search already has that name';
+  String get browserSavedSearchDuplicate => 'A név már létezik';
 
   @override
   String get browserNoSavedSearches => 'No saved searches';
@@ -1743,144 +1833,192 @@ class AppLocalizationsHu extends AppLocalizations {
   String get browserNoCards => 'No cards found';
 
   @override
-  String get browserColumnQuestion => 'Question';
+  String get browserColumnQuestion => 'Kérdés';
 
   @override
-  String get browserColumnAnswer => 'Answer';
+  String get browserColumnAnswer => 'Válasz';
 
   @override
-  String get browserColumnSortField => 'Sort field';
+  String get browserColumnSortField => 'Rendezési mező';
 
   @override
-  String get browserColumnDeck => 'Deck';
+  String get browserColumnDeck => 'Pakli';
 
   @override
-  String get browserColumnTags => 'Tags';
+  String get browserColumnTags => 'Címkék';
 
   @override
-  String get browserColumnCards => 'Cards';
+  String get browserColumnCards => 'Kártyák';
 
   @override
-  String get browserColumnCardType => 'Card type';
+  String get browserColumnCardType => 'Kártyatípus';
 
   @override
-  String get browserColumnNoteType => 'Note type';
+  String get browserColumnNoteType => 'Jegyzettípus';
 
   @override
-  String get browserColumnDue => 'Due';
+  String get browserColumnDue => 'Esedékes';
 
   @override
-  String get browserColumnEase => 'Ease';
+  String get browserColumnEase => 'Könnyűség';
 
   @override
-  String get browserColumnAverageEase => 'Average ease';
+  String get browserColumnAverageEase => 'Átlagos könnyűség';
 
   @override
-  String get browserColumnCardModified => 'Card modified';
+  String get browserColumnCardModified => 'Módosítva';
 
   @override
-  String get browserColumnCreated => 'Created';
+  String get browserColumnCreated => 'Létrehozva';
 
   @override
-  String get browserColumnNoteModified => 'Note modified';
+  String get browserColumnNoteModified => 'Szerkesztve';
 
   @override
-  String get browserColumnInterval => 'Interval';
+  String get browserColumnInterval => 'Időköz';
 
   @override
-  String get browserColumnAverageInterval => 'Average interval';
+  String get browserColumnAverageInterval => 'Átlagos időköz';
 
   @override
-  String get browserColumnLapses => 'Lapses';
+  String get browserColumnLapses => 'Elakadások';
 
   @override
   String get browserColumnReviews => 'Reviews';
 
   @override
-  String get browserColumnFsrsDifficulty => 'FSRS difficulty';
+  String get browserColumnFsrsDifficulty => 'Nehézség';
 
   @override
-  String get browserColumnFsrsRetrievability => 'FSRS retrievability';
+  String get browserColumnFsrsRetrievability => 'Előhívás';
 
   @override
-  String get browserColumnFsrsStability => 'FSRS stability';
+  String get browserColumnFsrsStability => 'Stabilitás';
 
   @override
-  String get browserColumnOriginalPosition => 'New card position';
+  String get browserColumnOriginalPosition => 'Sorrendi hely';
 
   @override
-  String get browserDueFiltered => 'Filtered';
+  String get browserDueFiltered => '(szűrt)';
 
   @override
-  String get browserNew => 'New';
+  String get browserNew => 'Új';
 
   @override
   String browserDueNew(int count) {
-    return 'New $count';
+    return 'Új #$count';
   }
 
   @override
-  String get browserLearning => 'Learning';
+  String get browserLearning => '(tanulás)';
 
   @override
-  String get browserTimespanSecond => '1 second';
-
-  @override
-  String browserTimespanSeconds(String amount) {
-    return '$amount seconds';
+  String browserTimespanSecond(String amount) {
+    return '$amount mp';
   }
 
   @override
-  String get browserTimespanMinute => '1 minute';
-
-  @override
-  String browserTimespanMinutes(String amount) {
-    return '$amount minutes';
+  String browserTimespanSeconds(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count mp',
+      one: '$count mp',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanHour => '1 hour';
-
-  @override
-  String browserTimespanHours(String amount) {
-    return '$amount hours';
+  String browserTimespanMinute(String amount) {
+    return '$amount perc';
   }
 
   @override
-  String get browserTimespanDay => '1 day';
-
-  @override
-  String browserTimespanDays(String amount) {
-    return '$amount days';
+  String browserTimespanMinutes(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count perc',
+      one: '$count perc',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanMonth => '1 month';
-
-  @override
-  String browserTimespanMonths(String amount) {
-    return '$amount months';
+  String browserTimespanHour(String amount) {
+    return '$amount óra';
   }
 
   @override
-  String get browserTimespanYear => '1 year';
+  String browserTimespanHours(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count óra',
+      one: '$count óra',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String browserTimespanYears(String amount) {
-    return '$amount years';
+  String browserTimespanDay(String amount) {
+    return '$amount nap';
+  }
+
+  @override
+  String browserTimespanDays(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count nap',
+      one: '$count nap',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanMonth(String amount) {
+    return '$amount hónap';
+  }
+
+  @override
+  String browserTimespanMonths(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count hónap',
+      one: '$count hónap',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanYear(String amount) {
+    return '$amount év';
+  }
+
+  @override
+  String browserTimespanYears(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count év',
+      one: '$count év',
+    );
+    return '$_temp0';
   }
 
   @override
   String get browserNoNotes => 'No notes found';
 
   @override
-  String get browserMode => 'Browser mode';
+  String get browserMode => 'Kártyák/jegyzetek átkapcsolása';
 
   @override
-  String get browserModeCards => 'Cards';
+  String get browserModeCards => 'Kártyák';
 
   @override
-  String get browserModeNotes => 'Notes';
+  String get browserModeNotes => 'Jegyzetek';
 
   @override
   String get browserLoadFailed => 'Could not load cards';
@@ -1904,10 +2042,10 @@ class AppLocalizationsHu extends AppLocalizations {
   String get reviewerAutoAdvanceDeactivated => 'Auto advance deactivated';
 
   @override
-  String get reviewerQuestionReminder => 'Question time elapsed';
+  String get reviewerQuestionReminder => 'A kérdésidő letelt';
 
   @override
-  String get reviewerAnswerReminder => 'Answer time elapsed';
+  String get reviewerAnswerReminder => 'A válaszidő letelt';
 
   @override
   String reviewerAnswerTimerSemantics(String time) {
@@ -2035,7 +2173,7 @@ class AppLocalizationsHu extends AppLocalizations {
   String get reviewerTimeboxContinue => 'Folytatás';
 
   @override
-  String get reviewerTimeboxFinish => 'Finish';
+  String get reviewerTimeboxFinish => 'Befejezés';
 
   @override
   String get backToDecks => 'Back to decks';
@@ -2051,20 +2189,20 @@ class AppLocalizationsHu extends AppLocalizations {
   String get browserPreviewRetry => 'Try again';
 
   @override
-  String get browserPreviewMark => 'Toggle mark';
+  String get browserPreviewMark => 'Megjelölés átváltása';
 
   @override
-  String get browserPreviewFlag => 'Set flag';
+  String get browserPreviewFlag => 'Jelölés';
 
   @override
-  String get browserPreviewEdit => 'Edit note';
+  String get browserPreviewEdit => 'Jegyzet szerkesztése';
 
   @override
   String get browserPreviewActionFailed =>
       'The preview action could not be completed.';
 
   @override
-  String get browserPreviewFlagNone => 'No flag';
+  String get browserPreviewFlagNone => 'Nincs jelölés';
 
   @override
   String get browserPreviewFlagRed => 'Red flag';
@@ -2088,27 +2226,27 @@ class AppLocalizationsHu extends AppLocalizations {
   String get browserPreviewFlagPurple => 'Purple flag';
 
   @override
-  String get browserPreviewPrevious => 'Previous card';
+  String get browserPreviewPrevious => 'Előző';
 
   @override
-  String get browserPreviewNext => 'Next card';
+  String get browserPreviewNext => 'Következő';
 
   @override
-  String get browserPreviewShowAnswer => 'Show answer';
+  String get browserPreviewShowAnswer => 'Válasz mutatása';
 
   @override
   String get browserPreviewBackSideOnly => 'Show answers only';
 
   @override
   String browserPreviewProgress(int current, int total) {
-    return '$current of $total';
+    return '$current ennyiből $total';
   }
 
   @override
-  String get browserPreview => 'Preview';
+  String get browserPreview => 'Előnézet';
 
   @override
-  String get browserEdit => 'Edit selected';
+  String get browserEdit => 'Szerkesztés';
 
   @override
   String get browserBulkActions => 'Actions for selected cards';
@@ -2176,17 +2314,17 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String browserCollectionOperationUndone(String action) {
-    return '$action undone';
+    return '$action visszavonva';
   }
 
   @override
   String browserCollectionOperationUndo(String action) {
-    return 'Undo $action';
+    return 'Visszavonás: $action';
   }
 
   @override
   String browserCollectionOperationRedo(String action) {
-    return 'Redo $action';
+    return 'Mégis $action';
   }
 
   @override
@@ -2196,7 +2334,7 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String collectionOperationUndone(String action) {
-    return '$action undone';
+    return '$action visszavonva';
   }
 
   @override
@@ -2206,7 +2344,7 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String collectionOperationRedo(String action) {
-    return 'Redo $action';
+    return 'Mégis $action';
   }
 
   @override
@@ -2215,19 +2353,19 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
-  String get browserUndoBulkAction => 'Undo';
+  String get browserUndoBulkAction => 'Visszavonás';
 
   @override
-  String get browserRedoBulkAction => 'Redo';
+  String get browserRedoBulkAction => 'Mégis';
 
   @override
-  String get browserSuspend => 'Suspend';
+  String get browserSuspend => 'Felfüggesztés';
 
   @override
-  String get browserBury => 'Bury';
+  String get browserBury => 'Félretevés';
 
   @override
-  String get browserDelete => 'Delete';
+  String get browserDelete => 'Töröl';
 
   @override
   String browserSelectRow(String name) {
@@ -2238,16 +2376,16 @@ class AppLocalizationsHu extends AppLocalizations {
   String get browserLoading => 'Loading cards…';
 
   @override
-  String get browserSort => 'Sort cards';
+  String get browserSort => 'Válassz megjelenítési sorrendet';
 
   @override
   String get browserSortNoOrdering => 'No sorting';
 
   @override
-  String get browserSortActiveSection => 'Active columns';
+  String get browserSortActiveSection => 'Aktív';
 
   @override
-  String get browserSortOtherSection => 'Other sortable columns';
+  String get browserSortOtherSection => 'Elérhető';
 
   @override
   String get browserSortUnavailableSection => 'Unavailable';
@@ -2300,7 +2438,7 @@ class AppLocalizationsHu extends AppLocalizations {
   String get noteEditorSaved => 'Jegyzet elmentve';
 
   @override
-  String get noteEditorManageTypes => 'Manage note types';
+  String get noteEditorManageTypes => 'Jegyzettípusok kezelése';
 
   @override
   String get noteEditorAddBasicType => 'Add Basic note type';
@@ -2339,13 +2477,13 @@ class AppLocalizationsHu extends AppLocalizations {
   String get noteEditorFilterTags => 'Címkék szűrése';
 
   @override
-  String get noteEditorDeck => 'Deck';
+  String get noteEditorDeck => 'Pakli';
 
   @override
-  String get noteEditorNoteType => 'Note type';
+  String get noteEditorNoteType => 'Jegyzettípus';
 
   @override
-  String get noteEditorChooseDeck => 'Choose deck';
+  String get noteEditorChooseDeck => 'Pakli kiválasztása';
 
   @override
   String get noteEditorFilterDecks => 'Keresés a paklikban';
@@ -2363,11 +2501,11 @@ class AppLocalizationsHu extends AppLocalizations {
   String get noteEditorValidationError => 'The note fields are invalid.';
 
   @override
-  String get noteEditorFirstFieldEmpty => 'The first field is empty.';
+  String get noteEditorFirstFieldEmpty => 'Az első mező üres.';
 
   @override
   String get noteEditorImageOcclusionEmpty =>
-      'Unable to add. Either you have not added any occlusions, or the first field is empty.';
+      'Nem lehet hozzáadni. Vagy nem adtál hozzá egyetlen fedést sem, vagy az első mező üres.';
 
   @override
   String get noteEditorMissingCloze =>
@@ -2379,7 +2517,7 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get noteEditorFieldNotCloze =>
-      'Cloze deletion can only be used in fields which use the \'cloze:\' filter. This is typically the first field.';
+      'A lyukas törlés csak olyan mezőkben használható, amelyek a \'cloze:\' szűrőt használják. Ez jellemzően az első mező.';
 
   @override
   String noteEditorAddedCards(int count) {
@@ -2387,13 +2525,13 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
-  String get done => 'Done';
+  String get done => 'Kész';
 
   @override
   String get browserUndoNoteEdit => 'Undo note edit';
 
   @override
-  String get deletingDeck => 'Deleting deck…';
+  String get deletingDeck => 'Pakli törlése…\nKérlek, várj…';
 
   @override
   String deckDeletionResult(int cardsDeleted, String deckName) {
@@ -2410,10 +2548,10 @@ class AppLocalizationsHu extends AppLocalizations {
   String get deckDeletionFlushWarning => 'Storage could not be synced.';
 
   @override
-  String get undoDeckDeletion => 'Undo';
+  String get undoDeckDeletion => 'Visszavonás';
 
   @override
-  String get redoDeckDeletion => 'Redo';
+  String get redoDeckDeletion => 'Mégis';
 
   @override
   String get unburyingDeck => 'Unburying cards…';
@@ -2430,25 +2568,28 @@ class AppLocalizationsHu extends AppLocalizations {
   String get deckUnburyRedone => 'Deck unbury redone';
 
   @override
-  String get undoDeckUnbury => 'Undo';
+  String get undoDeckUnbury => 'Visszavonás';
 
   @override
-  String get redoDeckUnbury => 'Redo';
+  String get redoDeckUnbury => 'Mégis';
 
   @override
-  String get customStudyCardStateOrTag => 'Study by card state or tag';
+  String get customStudyCardStateOrTag =>
+      'Tanulás a kártyák állapota vagy címkéje szerint';
 
   @override
-  String get customStudyNewCardsOnly => 'New cards only';
+  String get customStudyNewCardsOnly => 'Csak az új kártyák';
 
   @override
-  String get customStudyDueCardsOnly => 'Due cards only';
+  String get customStudyDueCardsOnly => 'Csak az esedékes kártyák';
 
   @override
-  String get customStudyReviewCardsRandom => 'All review cards in random order';
+  String get customStudyReviewCardsRandom =>
+      'Az összes ismétlőkártya véletlenszerű sorrendben';
 
   @override
-  String get customStudyAllCardsRandom => 'All cards in random order';
+  String get customStudyAllCardsRandom =>
+      'Az összes kártya véletlenszerű sorrendben (ne ütemezze újra)';
 
   @override
   String get customStudyCardsToStudy => 'Cards to study';
@@ -2476,40 +2617,49 @@ class AppLocalizationsHu extends AppLocalizations {
   String get customStudyExclude => 'Exclude';
 
   @override
-  String get reviewAhead => 'Review ahead';
+  String get reviewAhead => 'Előrehozott ismétlés';
 
   @override
-  String get reviewAheadDays => 'Days to review ahead';
+  String get reviewAheadDays => 'Előrehozott ismétlés erre az időszakra:';
 
   @override
   String get reviewAheadMinimumDays => 'Enter at least 1 day.';
 
   @override
-  String get forgottenCards => 'Review forgotten cards';
+  String get forgottenCards => 'Elfelejtett kártyák ismétlése';
 
   @override
-  String get forgottenCardsDays => 'Days to look back';
+  String get forgottenCardsDays =>
+      'Az elmúlt időszakban elfelejtett ismétlőkártyák:';
 
   @override
-  String get previewNewCards => 'Preview new cards';
+  String get previewNewCards => 'Új kártyák előnézete';
 
   @override
-  String get previewNewCardsDays => 'Days since added';
+  String get previewNewCardsDays =>
+      'Az elmúlt időszakban hozzáadott új kártyák előnézete:';
 
   @override
-  String get increaseTodaysNewLimit => 'Increase today\'s new card limit';
+  String get increaseTodaysNewLimit => 'Új kártyák mai limitjének növelése';
 
   @override
-  String get increaseTodaysReviewLimit => 'Increase today\'s review card limit';
+  String get increaseTodaysReviewLimit =>
+      'Ismétlőkártyák mai limitjének növelése';
 
   @override
-  String get availableNewCards => 'Available new cards';
+  String availableNewCards(String countString) {
+    return '$countString elérhető új kártya';
+  }
 
   @override
-  String get availableReviewCards => 'Available review cards';
+  String availableReviewCards(String countString) {
+    return '$countString elérhető ismétlőkártya';
+  }
 
   @override
-  String get inSubdecks => 'in subdecks';
+  String inSubdecks(int count) {
+    return '($count az alpaklikban)';
+  }
 
   @override
   String get ok => 'OK';
@@ -2519,22 +2669,23 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get customStudyNoCards =>
-      'No cards matched the criteria you provided.';
+      'A megadott feltételeknek egyetlen kártya sem felelt meg.';
 
   @override
-  String get day => 'day';
+  String get day => 'nap';
 
   @override
-  String get days => 'days';
+  String get days => 'nap';
 
   @override
-  String get fsrsSimulatorTitle => 'FSRS simulator';
+  String get fsrsSimulatorTitle => 'FSRS szimulátor (kísérleti)';
 
   @override
   String get fsrsSimulatorWorkloadTitle => 'Compare desired retention workload';
 
   @override
-  String get fsrsSimulatorOpen => 'Simulate retention';
+  String get fsrsSimulatorOpen =>
+      'FSRS ideális megtartás szimulátor (kísérleti)';
 
   @override
   String get fsrsSimulatorCompare => 'Compare workload';
@@ -2546,43 +2697,44 @@ class AppLocalizationsHu extends AppLocalizations {
   String get fsrsSimulatorWorkloadMode => 'Workload comparison';
 
   @override
-  String get fsrsSimulatorDays => 'Simulation days';
+  String get fsrsSimulatorDays => 'Szimulálandó napok száma';
 
   @override
-  String get fsrsSimulatorExtraCards => 'Additional new cards';
+  String get fsrsSimulatorExtraCards => 'További új kártyák a szimulációhoz';
 
   @override
-  String get fsrsSimulatorDesiredRetention => 'Desired retention (%)';
+  String get fsrsSimulatorDesiredRetention => 'Ideális megtartás';
 
   @override
-  String get fsrsSimulatorAdvanced => 'Advanced settings';
+  String get fsrsSimulatorAdvanced => 'Haladó beállítások';
 
   @override
-  String get fsrsSimulatorMaxInterval => 'Maximum interval (days)';
+  String get fsrsSimulatorMaxInterval => 'Maximális időköz';
 
   @override
-  String get fsrsSimulatorIgnoreReviewLimit => 'New cards ignore review limit';
+  String get fsrsSimulatorIgnoreReviewLimit =>
+      'Az ismétlési limitbe ne számítsanak bele az új kártyák';
 
   @override
-  String get fsrsSimulatorSuspendLeeches => 'Suspend leeches';
+  String get fsrsSimulatorSuspendLeeches => 'Mumusok felfüggesztése';
 
   @override
-  String get fsrsSimulatorLeechThreshold => 'Leech threshold';
+  String get fsrsSimulatorLeechThreshold => 'Mumus-szavak küszöbértéke';
 
   @override
-  String get fsrsSimulatorSmooth => 'Smooth graph';
+  String get fsrsSimulatorSmooth => 'Grafikon kisimítása';
 
   @override
-  String get fsrsSimulatorEasyDays => 'Easy day percentages';
+  String get fsrsSimulatorEasyDays => 'Lusta napok';
 
   @override
   String get fsrsSimulatorDay => 'Day';
 
   @override
-  String get fsrsSimulatorRun => 'Simulate';
+  String get fsrsSimulatorRun => 'Szimuláció';
 
   @override
-  String get fsrsSimulatorClearLast => 'Clear last run';
+  String get fsrsSimulatorClearLast => 'Legutóbbi szimuláció törlése';
 
   @override
   String get fsrsSimulatorRunning => 'Simulation in progress…';
@@ -2601,7 +2753,7 @@ class AppLocalizationsHu extends AppLocalizations {
   String get fsrsSimulatorTime => 'Time cost';
 
   @override
-  String get fsrsSimulatorMemorized => 'Accumulated knowledge';
+  String get fsrsSimulatorMemorized => 'Megtanult';
 
   @override
   String get fsrsSimulatorEfficiency => 'Efficiency';
@@ -2614,7 +2766,7 @@ class AppLocalizationsHu extends AppLocalizations {
   String get fsrsSimulatorResults => 'Simulation results';
 
   @override
-  String get fsrsSimulatorRetentionAxis => 'Retention';
+  String get fsrsSimulatorRetentionAxis => 'Megtartás';
 
   @override
   String get fsrsSimulatorBaseline => 'Reviewless retention baseline';
@@ -2637,7 +2789,7 @@ class AppLocalizationsHu extends AppLocalizations {
       'Workload comparisons simulate with a high review limit.';
 
   @override
-  String get fsrsSimulatorReviewOrder => 'Review order';
+  String get fsrsSimulatorReviewOrder => 'Ismétlőkártyák sorrendje';
 
   @override
   String get fsrsSimulatorOptimalRetention => 'Compute optimal retention';
@@ -2647,12 +2799,12 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String fsrsSimulatorRetentionIterations(int count) {
-    return 'Iterations: $count';
+    return '$count. iteráció...';
   }
 
   @override
   String fsrsSimulatorRecommendedRetention(String retention) {
-    return 'Recommended desired retention: $retention%';
+    return 'Minimális ajánlott megtartás: $retention';
   }
 
   @override
@@ -2662,153 +2814,156 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get fsrsSimulatorRetentionBelowRecommendation =>
-      'The selected deck\'s current desired retention is below the recommendation.';
+      'A kívánt megtartás túl alacsony. Érdemes megnövelni.';
 
   @override
   String get fsrsSimulatorRetentionFailed =>
-      'Could not compute optimal retention.';
+      'Nem sikerült meghatározni a minimálisan ajánlott megtartási időt.';
 
   @override
-  String get fsrsReviewOrderDay => 'Due date';
+  String get fsrsReviewOrderDay => 'Esedékesség, majd véletlenszerű';
 
   @override
-  String get fsrsReviewOrderDayThenDeck => 'Due date, then deck';
+  String get fsrsReviewOrderDayThenDeck => 'Esedékesség, majd pakli';
 
   @override
-  String get fsrsReviewOrderDeckThenDay => 'Deck, then due date';
+  String get fsrsReviewOrderDeckThenDay => 'Pakli, majd esedékesség';
 
   @override
-  String get fsrsReviewOrderIntervalsAscending => 'Interval, shortest first';
+  String get fsrsReviewOrderIntervalsAscending => 'Növekvő időköz';
 
   @override
-  String get fsrsReviewOrderIntervalsDescending => 'Interval, longest first';
+  String get fsrsReviewOrderIntervalsDescending => 'Csökkenő időköz';
 
   @override
-  String get fsrsReviewOrderEaseAscending => 'Ease, lowest first';
+  String get fsrsReviewOrderEaseAscending => 'Növekvő könnyűség';
 
   @override
-  String get fsrsReviewOrderEaseDescending => 'Ease, highest first';
+  String get fsrsReviewOrderEaseDescending => 'Csökkenő könnyűség';
 
   @override
   String get fsrsReviewOrderRetrievabilityAscending =>
-      'Retrievability, lowest first';
+      'Növekvő előhívási arány';
 
   @override
   String get fsrsReviewOrderRetrievabilityDescending =>
-      'Retrievability, highest first';
+      'Csökkenő előhívási arány';
 
   @override
-  String get fsrsReviewOrderRandom => 'Random';
+  String get fsrsReviewOrderRandom => 'Véletlenszerű';
 
   @override
-  String get deckOptionsDisplayOrderTitle => 'Display order';
+  String get deckOptionsDisplayOrderTitle => 'Megjelenítés sorrendje';
 
   @override
-  String get deckOptionsNewGatherPriority => 'New card gather order';
+  String get deckOptionsNewGatherPriority => 'Új kártyák gyűjtésének sorrendje';
 
   @override
-  String get deckOptionsGatherDeck => 'Deck';
+  String get deckOptionsGatherDeck => 'Pakli';
 
   @override
-  String get deckOptionsGatherDeckThenRandomNotes => 'Deck, then random notes';
+  String get deckOptionsGatherDeckThenRandomNotes =>
+      'Pakli majd véletlenszerű jegyzetek';
 
   @override
-  String get deckOptionsGatherLowestPosition => 'Ascending position';
+  String get deckOptionsGatherLowestPosition => 'Növekvő sorrend';
 
   @override
-  String get deckOptionsGatherHighestPosition => 'Descending position';
+  String get deckOptionsGatherHighestPosition => 'Csökkenő sorrend';
 
   @override
-  String get deckOptionsGatherRandomNotes => 'Random notes';
+  String get deckOptionsGatherRandomNotes => 'Véletlenszerű jegyzetek';
 
   @override
-  String get deckOptionsGatherRandomCards => 'Random cards';
+  String get deckOptionsGatherRandomCards => 'Véletlenszerű Kártyák';
 
   @override
-  String get deckOptionsNewCardSortOrder => 'New card sort order';
+  String get deckOptionsNewCardSortOrder => 'Új kártyák rendezési sorrendje';
 
   @override
   String get deckOptionsSortTemplateThenGather =>
-      'Card type, then order gathered';
+      'Kártya típusa, majd összegyűjtés sorrendje';
 
   @override
-  String get deckOptionsSortGather => 'Order gathered';
+  String get deckOptionsSortGather => 'Összegyűjtés sorrendje';
 
   @override
-  String get deckOptionsSortTemplateThenRandom => 'Card type, then random';
+  String get deckOptionsSortTemplateThenRandom =>
+      'Kártya típusa, majd véletlenszerű';
 
   @override
   String get deckOptionsSortRandomNoteThenTemplate =>
-      'Random note, then card type';
+      'Véletlenszerű jegyzet, majd kártyatípus';
 
   @override
-  String get deckOptionsSortRandom => 'Random';
+  String get deckOptionsSortRandom => 'Véletlenszerű';
 
   @override
-  String get deckOptionsNewReviewMix => 'New/review order';
+  String get deckOptionsNewReviewMix => 'Új és ismétlőkártyák rendje';
 
   @override
-  String get deckOptionsInterdayLearningMix => 'Interday learning/review order';
+  String get deckOptionsInterdayLearningMix =>
+      'Napközi tanulókártyák és ismétlőkártyák rendje';
 
   @override
-  String get deckOptionsMixWithReviews => 'Mix with reviews';
+  String get deckOptionsMixWithReviews => 'Ismétlőkártyákkal együtt';
 
   @override
-  String get deckOptionsMixAfterReviews => 'Show after reviews';
+  String get deckOptionsMixAfterReviews => 'Ismétlőkártyák után';
 
   @override
-  String get deckOptionsMixBeforeReviews => 'Show before reviews';
+  String get deckOptionsMixBeforeReviews => 'Ismétlőkártyák előtt';
 
   @override
-  String get deckOptionsReviewOrder => 'Review sort order';
+  String get deckOptionsReviewOrder => 'Ismétlőkártyák sorrendje';
 
   @override
-  String get deckOptionsReviewDueDateThenRandom => 'Due date, then random';
+  String get deckOptionsReviewDueDateThenRandom =>
+      'Esedékesség, majd véletlenszerű';
 
   @override
-  String get deckOptionsReviewDueDateThenDeck => 'Due date, then deck';
+  String get deckOptionsReviewDueDateThenDeck => 'Esedékesség, majd pakli';
 
   @override
-  String get deckOptionsReviewDeckThenDueDate => 'Deck, then due date';
+  String get deckOptionsReviewDeckThenDueDate => 'Pakli, majd esedékesség';
 
   @override
-  String get deckOptionsReviewIntervalsAscending => 'Ascending intervals';
+  String get deckOptionsReviewIntervalsAscending => 'Növekvő időköz';
 
   @override
-  String get deckOptionsReviewIntervalsDescending => 'Descending intervals';
+  String get deckOptionsReviewIntervalsDescending => 'Csökkenő időköz';
 
   @override
-  String get deckOptionsReviewEaseAscending => 'Ascending ease';
+  String get deckOptionsReviewEaseAscending => 'Növekvő könnyűség';
 
   @override
-  String get deckOptionsReviewEaseDescending => 'Descending ease';
+  String get deckOptionsReviewEaseDescending => 'Csökkenő könnyűség';
 
   @override
-  String get deckOptionsReviewDifficultyEasyFirst => 'Easy cards first';
+  String get deckOptionsReviewDifficultyEasyFirst => 'Növekvő nehézség';
 
   @override
-  String get deckOptionsReviewDifficultyDifficultFirst =>
-      'Difficult cards first';
+  String get deckOptionsReviewDifficultyDifficultFirst => 'Csökkenő nehézség';
 
   @override
   String get deckOptionsReviewRetrievabilityAscending =>
-      'Ascending retrievability';
+      'Növekvő előhívási arány';
 
   @override
   String get deckOptionsReviewRetrievabilityDescending =>
-      'Descending retrievability';
+      'Csökkenő előhívási arány';
 
   @override
-  String get deckOptionsReviewRelativeOverdueness => 'Relative overdueness';
+  String get deckOptionsReviewRelativeOverdueness => 'relatív elmaradás';
 
   @override
-  String get deckOptionsReviewRandom => 'Random';
+  String get deckOptionsReviewRandom => 'Véletlenszerű';
 
   @override
-  String get deckOptionsReviewAdded => 'Order added';
+  String get deckOptionsReviewAdded => 'a hozzáadás sorrendjében';
 
   @override
-  String get deckOptionsReviewReverseAdded => 'Latest added first';
+  String get deckOptionsReviewReverseAdded => 'a legutóbb hozzáadottak előre';
 
   @override
   String deckOptionsUnknownDisplayOrder(int value) {
@@ -2816,27 +2971,28 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
-  String get deckOptionsAdvancedTitle => 'Advanced';
+  String get deckOptionsAdvancedTitle => 'Haladó';
 
   @override
-  String get deckOptionsAdvancedRevert => 'Restore default advanced setting';
+  String get deckOptionsAdvancedRevert =>
+      'Visszaállítás alapértelmezett értékre';
 
   @override
-  String get deckOptionsCustomScheduling => 'Custom scheduling';
+  String get deckOptionsCustomScheduling => 'Egyedi ütemezés';
 
   @override
   String get deckOptionsCustomSchedulingTooltip =>
-      'Affects the entire collection. Use at your own risk!';
+      'Az egész gyűjteményre hatással van. Csak saját felelősségre!';
 
   @override
-  String get deckOptionsMaximumInterval => 'Maximum interval';
+  String get deckOptionsMaximumInterval => 'Maximális időköz';
 
   @override
-  String get deckOptionsHistoricalRetention => 'Historical retention';
+  String get deckOptionsHistoricalRetention => 'Múltbeli megtartás';
 
   @override
   String get deckOptionsHistoricalRetentionDescription =>
-      'When some of your review history is missing, FSRS needs to fill in the gaps. By default, it will assume that when you did those old reviews, you remembered 90% of the material. If your old retention was appreciably higher or lower than 90%, adjusting this option will allow FSRS to better approximate the missing reviews.\n\nYour review history may be incomplete for two reasons:\n1. Because you\'re using the \'ignore cards reviewed before\' option.\n2. Because you previously deleted review logs to free up space, or imported material from a different SRS program.';
+      'Ha az ismétlési előzményeid hiányosak, az FSRS megtippeli a hiányzó értékeket. Alapértelemezés szerint\nazt feltételezi, hogy minden ismétlésnél a kártyák 90%-ára emlékeztél. Ha a valóság ettőől jelentősen eltért,\nennek a beállításnak a módosításával pontosabb közelítést kaphatsz.\n\nAz előzmények két okból lehetnek hiányosak:\n1. A \"Korábban ismételt kártyák figyelmen kívül hagyása\" beállítás engedélyezve van.\n2. Korábban törölted az előzményeket, vagy más SRS programból importáltál anyagot.\n\nAz utóbbi ritkán fordul elő, így hacsak nem engedélyezted a fent említett beállítást, ezt az értéket változatlanul hagyhatod.';
 
   @override
   String get deckOptionsHistoricalRetentionInvalid =>
@@ -2844,46 +3000,46 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get deckOptionsMaximumIntervalDescription =>
-      'The maximum number of days a review card will wait. When reviews have reached the limit, `Hard`, `Good` and `Easy` will all give the same delay. The shorter you set this, the greater your workload will be.';
+      'Egy ismétlőkártya egymást követő megjelenéi közötti maximális időtartam napokban.\nHa egy kártya eléri ezt a a limitet, a \"Nehéz\", a \"Jó\" és a \"Könnyű\" gombok ugyanolyan késleltetést adnak.\nMinél rövidebbre ez, annál nagyobb lesz a munkaterhelés.';
 
   @override
   String get deckOptionsMaximumIntervalTooShort =>
-      'A maximum interval less than 6 months is not recommended.';
+      'Nem ajánlott 6 hónapnál rövidebb maximális időközt megadni.';
 
   @override
-  String get deckOptionsStartingEase => 'Starting ease';
+  String get deckOptionsStartingEase => 'Kiindulási könnyűség';
 
   @override
   String get deckOptionsStartingEaseDescription =>
-      'The ease multiplier new cards start with. By default, the `Good` button on a newly-learned card will delay the next review by 2.5x the previous delay.';
+      'Az új kártyák könnyűségi szorzója. Alapértelmezés szerint az újonnan megtanult kártyák\n\"Jó\" gombja a következő ismétlést az előző késleltetés 2,5-szeresével késlelteti.';
 
   @override
-  String get deckOptionsEasyBonus => 'Easy bonus';
+  String get deckOptionsEasyBonus => 'Könnyű válasznál adott bónusz';
 
   @override
   String get deckOptionsEasyBonusDescription =>
-      'An extra multiplier that is applied to a review card\'s interval when you rate it `Easy`.';
+      'A \"könnyűnek\" minősített ismétlőkártyák késleltetésére alkalmazott szorzó.';
 
   @override
-  String get deckOptionsIntervalModifier => 'Interval modifier';
+  String get deckOptionsIntervalModifier => 'Időköz módosító';
 
   @override
   String get deckOptionsIntervalModifierDescription =>
-      'This multiplier is applied to all reviews, and minor adjustments can be used to make Anki more conservative or aggressive in its scheduling. Please see the manual before changing this option.';
+      'Minden ismétlésre vonatkozó szorzó. Kisebb módosításokkal\naz Anki ütemezése sűrűbbé vagy ritkábbá tehető.\nOlvasd el a kézikönyvet, mielőtt ezt az opciót megváltoztatnád!';
 
   @override
-  String get deckOptionsHardInterval => 'Hard interval';
+  String get deckOptionsHardInterval => 'Nehéz válasz időköze';
 
   @override
   String get deckOptionsHardIntervalDescription =>
-      'The multiplier applied to a review interval when answering `Hard`.';
+      'A \"Nehéz\" válasz esetén az időközre alkalmazott szorzó.';
 
   @override
-  String get deckOptionsNewInterval => 'New interval';
+  String get deckOptionsNewInterval => 'Új időköz';
 
   @override
   String get deckOptionsNewIntervalDescription =>
-      'The multiplier applied to a review interval when answering `Again`.';
+      'Az \"Újra\" válasz esetén az időközre alkalmazott szorzó.';
 
   @override
   String get noteEditorSave => 'Mentés';
@@ -2907,16 +3063,16 @@ class AppLocalizationsHu extends AppLocalizations {
   String get cardInfoNotFound => 'Card not found';
 
   @override
-  String get cardInfoCardSection => 'Card';
+  String get cardInfoCardSection => 'Kártya';
 
   @override
-  String get cardInfoCardId => 'Card ID';
+  String get cardInfoCardId => 'Kártyaazonosító';
 
   @override
-  String get cardInfoNoteId => 'Note ID';
+  String get cardInfoNoteId => 'Jegyzetazonosító';
 
   @override
-  String get cardInfoDeck => 'Deck';
+  String get cardInfoDeck => 'Pakli';
 
   @override
   String get cardInfoTemplate => 'Template index';
@@ -2931,13 +3087,13 @@ class AppLocalizationsHu extends AppLocalizations {
   String get cardInfoDue => 'Due value';
 
   @override
-  String get cardInfoInterval => 'Interval value';
+  String get cardInfoInterval => 'Időköz';
 
   @override
   String get cardInfoReviews => 'Reviews';
 
   @override
-  String get cardInfoLapses => 'Lapses';
+  String get cardInfoLapses => 'Elakadások';
 
   @override
   String get cardInfoNoteSection => 'Note fields';
@@ -2948,7 +3104,7 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
-  String get cardInfoTags => 'Tags';
+  String get cardInfoTags => 'Címkék';
 
   @override
   String get cardInfoReviewHistory => 'Review history';
@@ -2957,46 +3113,46 @@ class AppLocalizationsHu extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'Hozzáadva';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'Első ismétlés';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => 'Legutóbbi ismétlés';
 
   @override
-  String get cardInfoDueDate => 'Due date';
+  String get cardInfoDueDate => 'Esedékes';
 
   @override
-  String get cardInfoStatsInterval => 'Statistics interval';
+  String get cardInfoStatsInterval => 'Időköz';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'Könnyűség';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'Ismétlések';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'Elakadások';
 
   @override
-  String get cardInfoAverageTime => 'Average answer time';
+  String get cardInfoAverageTime => 'Átlagos válaszadási idő';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'Időráfordítás összesen';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => 'Kártyatípus';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => 'Jegyzettípus';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
 
   @override
-  String get cardInfoRating => 'Rating';
+  String get cardInfoRating => 'Értékelés';
 
   @override
   String get reviewReminderIosUnavailable =>
@@ -3035,10 +3191,10 @@ class AppLocalizationsHu extends AppLocalizations {
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
 
   @override
-  String get mediaCheck => 'Media Check';
+  String get mediaCheck => 'Média ellenőrzése';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => 'Média ellenőrzése…';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';
@@ -3060,19 +3216,20 @@ class AppLocalizationsHu extends AppLocalizations {
   String get mediaCheckNoUnused => 'No unused media files.';
 
   @override
-  String get mediaCheckDeleteUnused => 'Move unused files to trash';
+  String get mediaCheckDeleteUnused => 'Törölje a nem használtat';
 
   @override
-  String get mediaCheckConfirmTrash => 'Move all unused media files to trash?';
+  String get mediaCheckConfirmTrash =>
+      'Törlöd a nem használt médiaállományokat?';
 
   @override
   String get mediaCheckTrashAvailable => 'Deleted media is in the trash.';
 
   @override
-  String get mediaCheckRestoreTrash => 'Restore media trash';
+  String get mediaCheckRestoreTrash => 'Törölt fájlok visszaállítása';
 
   @override
-  String get mediaCheckEmptyTrash => 'Empty media trash';
+  String get mediaCheckEmptyTrash => 'Lomtár ürítése';
 
   @override
   String get mediaCheckConfirmEmptyTrash =>
@@ -3082,7 +3239,7 @@ class AppLocalizationsHu extends AppLocalizations {
   String get mediaCheckActionFailed => 'Media action failed.';
 
   @override
-  String get mediaCheckTagMissing => 'Tag notes with missing media';
+  String get mediaCheckTagMissing => 'Hiányos jegyzetek felcímkézése';
 
   @override
   String get mediaCheckMissingTag => 'hiányzó-média';
@@ -3093,16 +3250,16 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
-  String get mediaCheckRetry => 'Check again';
+  String get mediaCheckRetry => 'Média ellenőrzése';
 
   @override
   String get statisticsReviewHistory => 'Review history';
 
   @override
-  String get statisticsToday => 'Today';
+  String get statisticsToday => 'Ma';
 
   @override
-  String get statisticsYesterday => 'Yesterday';
+  String get statisticsYesterday => 'Tegnap';
 
   @override
   String statisticsDaysAgo(int days) {
@@ -3124,13 +3281,13 @@ class AppLocalizationsHu extends AppLocalizations {
   String get statisticsIntervalsGraph => 'Intervals';
 
   @override
-  String get statisticsEaseGraph => 'Answer buttons';
+  String get statisticsEaseGraph => 'Válasz gombok';
 
   @override
-  String get statisticsDifficultyGraph => 'Difficulty';
+  String get statisticsDifficultyGraph => 'Nehézség';
 
   @override
-  String get statisticsRetrievabilityGraph => 'Retrievability';
+  String get statisticsRetrievabilityGraph => 'Előhívás';
 
   @override
   String get statisticsFutureDueGraph => 'Future due';
@@ -3145,7 +3302,7 @@ class AppLocalizationsHu extends AppLocalizations {
   String get statisticsReviewTimeGraph => 'Review time by day';
 
   @override
-  String get statisticsStabilityGraph => 'Stability';
+  String get statisticsStabilityGraph => 'Stabilitás';
 
   @override
   String get statisticsTrueRetentionGraph => 'True retention';
@@ -3169,58 +3326,58 @@ class AppLocalizationsHu extends AppLocalizations {
   String get statisticsGraphSuspended => 'Suspended cards';
 
   @override
-  String get statisticsGraphDailyLoad => 'Daily load';
+  String get statisticsGraphDailyLoad => 'Várható terhelés';
 
   @override
-  String get statisticsGraphBacklog => 'Backlog';
+  String get statisticsGraphBacklog => 'Hátralék';
 
   @override
   String get statisticsPeriodToday => 'Today';
 
   @override
-  String get statisticsPeriodYesterday => 'Yesterday';
+  String get statisticsPeriodYesterday => 'Tegnap';
 
   @override
-  String get statisticsPeriodWeek => 'Week';
+  String get statisticsPeriodWeek => 'Az elmúlt héten';
 
   @override
-  String get statisticsPeriodMonth => 'Month';
+  String get statisticsPeriodMonth => 'Az elmúlt hónapban';
 
   @override
   String get statisticsPeriodThreeMonths => '3 months';
 
   @override
-  String get statisticsPeriodYear => 'Year';
+  String get statisticsPeriodYear => 'Az elmúlt évben';
 
   @override
-  String get statisticsPeriodAllTime => 'All time';
+  String get statisticsPeriodAllTime => 'Kezdetektől';
 
   @override
-  String get statisticsTypeLearning => 'Learning';
+  String get statisticsTypeLearning => 'Tanulás';
 
   @override
-  String get statisticsTypeRelearning => 'Relearning';
+  String get statisticsTypeRelearning => 'Újratanulás';
 
   @override
-  String get statisticsTypeYoung => 'Young';
+  String get statisticsTypeYoung => 'Friss';
 
   @override
-  String get statisticsTypeMature => 'Mature';
+  String get statisticsTypeMature => 'Veterán';
 
   @override
-  String get statisticsTypeFiltered => 'Filtered';
+  String get statisticsTypeFiltered => 'Szűrt';
 
   @override
-  String get statisticsHoursTotal => 'Total';
+  String get statisticsHoursTotal => 'Összesen';
 
   @override
   String get statisticsHoursCorrect => 'Correct';
 
   @override
-  String get statisticsRetentionPassed => 'Passed';
+  String get statisticsRetentionPassed => 'Helyes válasz';
 
   @override
-  String get statisticsRetentionFailed => 'Failed';
+  String get statisticsRetentionFailed => 'Rossz válasz';
 
   @override
   String statisticsReportDaysLabel(int days) {
@@ -3262,7 +3419,7 @@ class AppLocalizationsHu extends AppLocalizations {
       'Could not save graph preferences.';
 
   @override
-  String get statisticsSavePdf => 'Print statistics as PDF';
+  String get statisticsSavePdf => 'Mentés PDF-ként';
 
   @override
   String get statisticsPrintFailed =>
@@ -3303,7 +3460,7 @@ class AppLocalizationsHu extends AppLocalizations {
   String get statisticsPrintSummary => 'Summary';
 
   @override
-  String get statisticsPrintAverage => 'Average';
+  String get statisticsPrintAverage => 'Átlag';
 
   @override
   String get statisticsPrintSumByCard => 'Sum by card';
@@ -3340,33 +3497,33 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'Igen';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'Nem';
 
   @override
-  String get emptyCardsTitle => 'Empty cards';
+  String get emptyCardsTitle => 'Üres kártyák';
 
   @override
   String get emptyCardsFindingReport => 'Looking for empty cards…';
 
   @override
-  String get emptyCardsNotFound => 'No empty cards were found.';
+  String get emptyCardsNotFound => 'Nincs üres kártya';
 
   @override
   String get emptyCardsPreserveNotes =>
       'Keep one card for notes with no valid cards';
 
   @override
-  String get emptyCardsDelete => 'Delete empty cards';
+  String get emptyCardsDelete => 'Üres kártyák törlése';
 
   @override
   String get emptyCardsDeleteConfirmation =>
       'This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.';
 
   @override
-  String get emptyCardsDeleting => 'Deleting empty cards…';
+  String get emptyCardsDeleting => 'Törlés...';
 
   @override
   String get emptyCardsLoadFailed => 'Could not load empty cards.';

@@ -757,6 +757,42 @@ void main() {
     );
   });
 
+  testWidgets(
+    'Reminder actions remain named and reachable at large text widths',
+    (tester) async {
+      await service.save(
+        profile,
+        _reminder(profile, 41, DeckSpecificReminderScope(BigInt.from(4))),
+      );
+      tester.view.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final size in [const Size(320, 640), const Size(1200, 900)]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        final screen = ReviewRemindersScreen(
+          profileId: profile,
+          deckId: BigInt.from(4),
+          service: service,
+          onClose: () {},
+        );
+        await tester.pumpWidget(_reminderApp(screen));
+        await tester.pumpAndSettle();
+        final strings = _screenStrings(tester);
+
+        final edit = find.byTooltip(strings.editReminderAtTime('09:15'));
+        expect(
+          tester.getSemantics(edit).label,
+          strings.editReminderAtTime('09:15'),
+        );
+        await tester.ensureVisible(edit);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    },
+  );
+
   testWidgets('threshold dialog explains invalid due-card counts', (
     tester,
   ) async {

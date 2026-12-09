@@ -32,10 +32,10 @@ class AppLocalizationsLv extends AppLocalizations {
   String get storageSetupFailed => 'Storage setup failed';
 
   @override
-  String get collectionOpenFailed => 'Collection could not be opened';
+  String get collectionOpenFailed => 'Krājums nav atvērts';
 
   @override
-  String get collectionDefaultDeck => 'Default';
+  String get collectionDefaultDeck => 'Noklusējums';
 
   @override
   String get collectionBasic => 'Basic';
@@ -44,23 +44,23 @@ class AppLocalizationsLv extends AppLocalizations {
   String get collectionBasicTyping => 'Basic (type answer)';
 
   @override
-  String get collectionBasicReversed => 'Basic (and reversed card)';
+  String get collectionBasicReversed => 'Pamata (un apvērstā kartīte)';
 
   @override
   String get collectionBasicOptionalReversed =>
-      'Basic (optional reversed card)';
+      'Pamata (izvēles apvērstā kartīte)';
 
   @override
-  String get collectionCloze => 'Cloze';
+  String get collectionCloze => 'Aizpilde';
 
   @override
   String get collectionFront => 'Front';
 
   @override
-  String get collectionBack => 'Back';
+  String get collectionBack => 'Aizmugure';
 
   @override
-  String get collectionAddReverse => 'Add Reverse';
+  String get collectionAddReverse => 'Pievienot apvērsto';
 
   @override
   String get collectionText => 'Text';
@@ -69,7 +69,7 @@ class AppLocalizationsLv extends AppLocalizations {
   String get collectionBackExtra => 'Back Extra';
 
   @override
-  String get collectionComments => 'Comments';
+  String get collectionComments => 'Piebildes';
 
   @override
   String get collectionCardOne => 'Card 1';
@@ -78,19 +78,19 @@ class AppLocalizationsLv extends AppLocalizations {
   String get collectionCardTwo => 'Card 2';
 
   @override
-  String get collectionImageOcclusion => 'Image Occlusion';
+  String get collectionImageOcclusion => 'Attēla aizklāšana';
 
   @override
   String get collectionOcclusions => 'Occlusions';
 
   @override
-  String get collectionImage => 'Image';
+  String get collectionImage => 'Attēls';
 
   @override
   String get collectionHeader => 'Header';
 
   @override
-  String get collectionToggleMasks => 'Toggle Masks';
+  String get collectionToggleMasks => 'Pārslēgt maskas';
 
   @override
   String get collectionImageOcclusionError => 'Error loading Image Occlusion';
@@ -121,51 +121,51 @@ class AppLocalizationsLv extends AppLocalizations {
   }
 
   @override
-  String get preferencesGeneral => 'General';
+  String get preferencesGeneral => 'Vispārīgi';
 
   @override
-  String get preferencesTheme => 'Theme';
+  String get preferencesTheme => 'Izskats';
 
   @override
   String get preferencesThemeSystem => 'System default';
 
   @override
-  String get preferencesThemeLight => 'Light';
+  String get preferencesThemeLight => 'Gaišs';
 
   @override
-  String get preferencesThemeDark => 'Dark';
+  String get preferencesThemeDark => 'Tumšs';
 
   @override
-  String get preferencesLanguage => 'Language';
+  String get preferencesLanguage => 'Valoda';
 
   @override
-  String get preferencesLanguageSystem => 'System language';
+  String get preferencesLanguageSystem => 'Sistēmas valoda';
 
   @override
-  String get preferencesAccessibility => 'Accessibility';
+  String get preferencesAccessibility => 'Pieejamība';
 
   @override
-  String get preferencesBrowser => 'Card Browser';
+  String get preferencesBrowser => 'Kartīšu pārlūks';
 
   @override
-  String get preferencesBrowserFontSize => 'Browser font size';
+  String get preferencesBrowserFontSize => 'Kartīšu pārlūka fonta mērogošana';
 
   @override
   String get preferencesShowBrowserMediaFilenames =>
-      'Display media filenames in Browser fields';
+      'Kartīšu pārlūkā attēlot datņu nosaukumus';
 
   @override
-  String get preferencesControls => 'Controls';
+  String get preferencesControls => 'Vadība';
 
   @override
-  String get preferencesGestures => 'Enable gestures';
+  String get preferencesGestures => 'Iespējot kustības';
 
   @override
   String get preferencesGesturesSummary =>
-      'Use configured touch gestures to operate the Reviewer.';
+      'Piešķirt kustības noteiktām darbībām, piemēram, kartīšu atbildēšanai vai labošanai.';
 
   @override
-  String get preferencesReviewer => 'Study screen';
+  String get preferencesReviewer => 'Apgūšanas ekrāns';
 
   @override
   String get preferencesShowAudioPlayButtons => 'Show audio replay control';
@@ -178,38 +178,39 @@ class AppLocalizationsLv extends AppLocalizations {
   String get preferencesShowAnswerButtons => 'Show answer buttons';
 
   @override
-  String get preferencesHideHardAndEasy => 'Hide Hard and Easy buttons';
+  String get preferencesHideHardAndEasy =>
+      'Paslēpt \"Grūti\" un \"Viegli\" pogas';
 
   @override
-  String get preferencesCenterVertically => 'Center card content vertically';
+  String get preferencesCenterVertically => 'Centrēt';
 
   @override
-  String get preferencesAnswerButtonPosition => 'Answer button position';
+  String get preferencesAnswerButtonPosition => 'Atbilžu pogu novietojums';
 
   @override
-  String get preferencesPositionTop => 'Top';
+  String get preferencesPositionTop => 'Augšā';
 
   @override
-  String get preferencesPositionBottom => 'Bottom';
+  String get preferencesPositionBottom => 'Apakšā';
 
   @override
-  String get preferencesPositionHidden => 'Hidden';
+  String get preferencesPositionHidden => 'Nekur';
 
   @override
   String get preferencesShowTopbar => 'Show Reviewer toolbar';
 
   @override
-  String get preferencesCornerGestures => 'Nine-point touch gestures';
+  String get preferencesCornerGestures => '9 punktu pieskāriens';
 
   @override
   String get preferencesCornerGesturesSummary =>
-      'Enable tap gestures in the corners and center of the card.';
+      'Ļaut pieskārienu kustības ekrāna stūros';
 
   @override
-  String get preferencesSwipeSensitivity => 'Swipe sensitivity';
+  String get preferencesSwipeSensitivity => 'Pavilkšanas jutīgums';
 
   @override
-  String get preferencesDoubleTapTimeout => 'Double tap time interval';
+  String get preferencesDoubleTapTimeout => 'Divkārša piesitiena starplaiks';
 
   @override
   String activeProfile(String name) {
@@ -237,50 +238,66 @@ class AppLocalizationsLv extends AppLocalizations {
   }
 
   @override
-  String get add => 'Add';
+  String get add => 'Pievienot';
 
   @override
   String get deckPickerAdd => 'Pievienot';
 
   @override
-  String get save => 'Save';
+  String get save => 'Saglabāt';
 
   @override
   String get cardTemplateEditorTitle => 'Kartīšu veidi';
 
   @override
-  String get cardTemplate => 'Template';
+  String get cardTemplate => 'Veidne';
 
   @override
-  String get cardTemplateFrontTab => 'Question';
+  String get cardTemplateFrontTab => 'Jautājums';
 
   @override
-  String get cardTemplateBackTab => 'Answer';
+  String get cardTemplateBackTab => 'Atbilde';
 
   @override
-  String get cardTemplateStylingTab => 'Styling';
+  String get cardTemplateStylingTab => 'Izskata pielāgošana';
 
   @override
-  String get cardTemplateQuestion => 'Question template';
+  String get cardTemplateMoveUp => 'Move up';
 
   @override
-  String get cardTemplateAnswer => 'Answer template';
+  String get cardTemplateMoveDown => 'Move down';
 
   @override
-  String get cardTemplateCss => 'Template CSS';
+  String get cardTemplateInsertField => 'Ievietot lauku';
 
   @override
-  String get cardTemplateSaved => 'Card templates saved.';
+  String get cardTemplateRestoreStock => 'Restore stock templates';
 
   @override
-  String get cardTemplateDiscardTitle => 'Discard unsaved changes?';
+  String get cardTemplateRestoreStockConfirm =>
+      'Restore the original stock templates?';
+
+  @override
+  String get cardTemplateQuestion => 'Priekšpuses veidne';
+
+  @override
+  String get cardTemplateAnswer => 'Aizmugures veidne';
+
+  @override
+  String get cardTemplateCss => 'Izskata pielāgošana';
+
+  @override
+  String get cardTemplateSaved => 'Izmaiņas saglabātas.';
+
+  @override
+  String get cardTemplateDiscardTitle => 'Atmest izmaiņas?';
 
   @override
   String get cardTemplateDiscardBody =>
       'Your card template edits have not been saved.';
 
   @override
-  String get discardChanges => 'Discard changes';
+  String get discardChanges => 'Atmest';
 
   @override
   String get editCardTemplates => 'Labot kartītes';
@@ -294,13 +311,13 @@ class AppLocalizationsLv extends AppLocalizations {
       'The selected note type changed while you had unsaved edits. Your current draft is kept; close the editor to switch.';
 
   @override
-  String get cancel => 'Cancel';
+  String get cancel => 'Atcelt';
 
   @override
   String get deckPickerCancel => 'Atcelt';
 
   @override
-  String get rename => 'Rename';
+  String get rename => 'Pārdēvēt';
 
   @override
   String editProfile(String name) {
@@ -366,13 +383,16 @@ class AppLocalizationsLv extends AppLocalizations {
   }
 
   @override
-  String get close => 'Close';
+  String get close => 'Aizvērt';
 
   @override
-  String get deckPickerTitle => 'Decks';
+  String get deckPickerTitle => 'Kavas';
 
   @override
-  String get openDecks => 'Open decks';
+  String get deckPickerSyncAccount => 'Vienādot kontu';
+
+  @override
+  String get openDecks => 'Kavas';
 
   @override
   String get searchDecks => 'Meklēt kavas';
@@ -381,7 +401,7 @@ class AppLocalizationsLv extends AppLocalizations {
   String get clearSearch => 'Clear search';
 
   @override
-  String get closeSearch => 'Close search';
+  String get closeSearch => 'Aizvērt';
 
   @override
   String get refreshDecks => 'Refresh decks';
@@ -560,25 +580,25 @@ class AppLocalizationsLv extends AppLocalizations {
   }
 
   @override
-  String get checkDatabase => 'Check Database';
+  String get checkDatabase => 'Pārbaudīt datubāzi';
 
   @override
-  String get databaseCheckProgressTitle => 'Checking database';
+  String get databaseCheckProgressTitle => 'Pārbaudīt datubāzi';
 
   @override
-  String get databaseCheckStageIntegrity => 'Checking database integrity';
+  String get databaseCheckStageIntegrity => 'Pārbauda krājumu...';
 
   @override
   String get databaseCheckStageOptimize => 'Optimizing database';
 
   @override
-  String get databaseCheckStageCards => 'Checking cards';
+  String get databaseCheckStageCards => 'Pārbauda kartītes...';
 
   @override
-  String get databaseCheckStageNotes => 'Checking notes';
+  String get databaseCheckStageNotes => 'Pārbauda piezīmes...';
 
   @override
-  String get databaseCheckStageHistory => 'Checking review history';
+  String get databaseCheckStageHistory => 'Pārbauda vēsturi...';
 
   @override
   String databaseCheckNotesProgress(Object current, Object total) {
@@ -586,10 +606,11 @@ class AppLocalizationsLv extends AppLocalizations {
   }
 
   @override
-  String get databaseCheckRebuilt => 'Database rebuilt';
+  String get databaseCheckRebuilt => 'Datubāze ir pārbūvēta un optimizēta.';
 
   @override
-  String get databaseCheckCorrupt => 'The collection database is corrupt.';
+  String get databaseCheckCorrupt =>
+      'Krājuma datne ir bojāta. Lūgums atjaunot no automātiskās rezerves kopijas.';
 
   @override
   String databaseCheckFailed(Object error) {
@@ -607,28 +628,63 @@ class AppLocalizationsLv extends AppLocalizations {
   }
 
   @override
-  String databaseCheckCardPropertiesFixed(Object count) {
-    return 'Repaired $count card property value(s)';
+  String databaseCheckCardPropertiesFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Salabotas $count nederīgas kartīšu īpašības.',
+      one: 'Salabota $count nederīga kartīšu īpašība.',
+      zero: 'Salabotas $count nederīgas kartīšu īpašības.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckLastReviewTimeFixed(Object count) {
-    return 'Restored last review time on $count card(s)';
+  String databaseCheckLastReviewTimeFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Pievienots pēdējais pārskata laiks $count kartītē(s).',
+      one: 'Pievienots pēdējais pārskata laiks $count kartītē.',
+      zero: 'Pievienots pēdējais pārskata laiks $count kartītēs.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckOrphanCardsRemoved(Object count) {
-    return 'Removed $count card(s) with missing notes';
+  String databaseCheckOrphanCardsRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Izdzēstas $count kartītes bez piezīmes.',
+      one: 'Izdzēsta $count kartīte bez piezīmes.',
+      zero: 'Izdzēstas $count kartītes bez piezīmes.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckDecksRecovered(Object count) {
-    return 'Recovered $count missing deck(s)';
+  String databaseCheckDecksRecovered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Salabotas $count trūkstošas kavas.',
+      one: 'Salabota $count trūkstoša kava.',
+      zero: 'Salabotas $count trūkstošās kavas.',
+    );
+    return '$_temp0';
   }
 
   @override
   String databaseCheckNoteFieldCountsFixed(int count) {
-    return 'Repaired field counts on $count note(s)';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Salabotas $count piezīmes ar nepareizu lauku skaitu.',
+      one: 'Salabota $count piezīme ar nepareizu lauku skaitu.',
+      zero: 'Salabotas $count piezīmes ar nepareizu lauku skaitu.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -637,33 +693,72 @@ class AppLocalizationsLv extends AppLocalizations {
   }
 
   @override
-  String databaseCheckFutureNoteModificationTimesFixed(int count) {
-    return 'Corrected future modification times on $count note(s)';
+  String databaseCheckFutureNoteModificationTimesFixed(String count) {
+    String _temp0 = intl.Intl.selectLogic(count, {
+      '1': 'Corrected future modification times for one note',
+      'other': 'Corrected future modification times for $count notes',
+    });
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckDuplicateCardsRemoved(Object count) {
-    return 'Removed $count duplicate card(s)';
+  String databaseCheckDuplicateCardsRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Izdzēstas $count kartītes ar divkāršu veidni.',
+      one: 'Izdzēsta $count kartīte ar divkāršu veidni.',
+      zero: 'Izdzēstas $count kartītes ar divkāršu veidni.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckCardsWithoutTemplateRemoved(Object count) {
-    return 'Removed $count card(s) without templates';
+  String databaseCheckCardsWithoutTemplateRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Izdzēstas $count kartītes bez veidnes.',
+      one: 'Izdzēsta $count kartīte bez veidnes.',
+      zero: 'Izdzēstas $count kartīšu bez veidnes.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckRevlogFixed(Object count) {
-    return 'Repaired $count review log row(s)';
+  String databaseCheckRevlogFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Salaboti $count pārskatīšanas ieraksti ar nederīgām īpašībām.',
+      one: 'Salabots $count pārskatīšanas ieraksts ar nederīgām īpašībām.',
+      zero: 'Salaboti $count pārskatīšanas ierakstu ar nederīgām īpašībām.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckInvalidUtf8Fixed(Object count) {
-    return 'Replaced invalid UTF-8 in $count note(s)';
+  String databaseCheckInvalidUtf8Fixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Salabotas $count piezīmes ar nederīgām UTF8 rakstzīmēm.',
+      one: 'Salabota $count piezīme ar nederīgām UTF8 rakstzīmēm.',
+      zero: 'Salabotas $count piezīmes ar nederīgām UTF8 rakstzīmēm.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckInvalidIdsFixed(Object count) {
-    return 'Repaired $count invalid ID(s)';
+  String databaseCheckInvalidIdsFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Salaboti $count objekti ar laikspiedoliem nākotnē.',
+      one: 'Salabots $count objekts ar laikspiedoliem nākotnē.',
+      zero: 'Salaboti $count objektu ar laikspiedoliem nākotnē.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -674,10 +769,10 @@ class AppLocalizationsLv extends AppLocalizations {
   String get loadingDecks => 'Loading decks…';
 
   @override
-  String get statistics => 'Statistics';
+  String get statistics => 'Statistika';
 
   @override
-  String get statisticsDecks => 'Decks';
+  String get statisticsDecks => 'Kavas';
 
   @override
   String get decksUnavailable =>
@@ -685,7 +780,7 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get browserDatabaseCheckRequired =>
-      'Please use the Check Database action, then try again.';
+      'Lūgums izmantot darbību \"Pārbaudīt datubāzi\", tad mēģināt vēlreiz.';
 
   @override
   String get deckLoadFailed => 'Decks could not be loaded';
@@ -697,7 +792,7 @@ class AppLocalizationsLv extends AppLocalizations {
   String get noDeckMatches => 'No decks match this search';
 
   @override
-  String get study => 'Study';
+  String get study => 'Mācīties';
 
   @override
   String studyDeck(String name) {
@@ -715,13 +810,13 @@ class AppLocalizationsLv extends AppLocalizations {
   }
 
   @override
-  String get newCards => 'New';
+  String get newCards => 'Jauns';
 
   @override
   String get learningCards => 'Learning';
 
   @override
-  String get reviewCards => 'Due';
+  String get reviewCards => 'Pienācis laiks';
 
   @override
   String deckActions(String name) {
@@ -729,7 +824,7 @@ class AppLocalizationsLv extends AppLocalizations {
   }
 
   @override
-  String get addSharedDeck => 'Add shared deck';
+  String get addSharedDeck => 'Iegūt kopīgotās kavas';
 
   @override
   String get createDeck => 'Create deck';
@@ -738,13 +833,13 @@ class AppLocalizationsLv extends AppLocalizations {
   String get createFilteredDeck => 'Izveidot pielāgotu kavu';
 
   @override
-  String get create => 'Create';
+  String get create => 'Izveidot';
 
   @override
   String get deckName => 'Deck name';
 
   @override
-  String get newDeckName => 'New name';
+  String get newDeckName => 'Jauns nosaukums:';
 
   @override
   String get deckNameExists => 'A deck with this name already exists';
@@ -768,13 +863,13 @@ class AppLocalizationsLv extends AppLocalizations {
   String get filteredDeckOrderIntervalsDescending => 'Intervals descending';
 
   @override
-  String get filteredDeckOrderLapses => 'Lapses';
+  String get filteredDeckOrderLapses => 'Visvairāk misēkļu';
 
   @override
   String get filteredDeckOrderAdded => 'Added';
 
   @override
-  String get filteredDeckOrderDue => 'Due';
+  String get filteredDeckOrderDue => 'Pienācis laiks';
 
   @override
   String get filteredDeckOrderReverseAdded => 'Reverse added';
@@ -791,10 +886,10 @@ class AppLocalizationsLv extends AppLocalizations {
   String get filteredDeckOrderRelativeOverdueness => 'Relative overdueness';
 
   @override
-  String get filter => 'Filter';
+  String get filter => 'Atlasīt';
 
   @override
-  String get search => 'Search';
+  String get search => 'Meklēt';
 
   @override
   String get limitTo => 'Limit to';
@@ -821,7 +916,7 @@ class AppLocalizationsLv extends AppLocalizations {
   String get secondLimit => 'Second limit';
 
   @override
-  String get options => 'Options';
+  String get options => 'Iespējas';
 
   @override
   String get rescheduleCards => 'Reschedule cards based on answers';
@@ -845,25 +940,25 @@ class AppLocalizationsLv extends AppLocalizations {
   String get filteredDeckBuildFailed => 'Filtered deck could not be built';
 
   @override
-  String get addCard => 'Add card';
+  String get addCard => 'Pievienot piezīmi';
 
   @override
-  String get browseCards => 'Browse cards';
+  String get browseCards => 'Pārlūkot kartītes';
 
   @override
-  String get rebuildFilteredDeck => 'Rebuild filtered deck';
+  String get rebuildFilteredDeck => 'Atjaunot';
 
   @override
   String get emptyFilteredDeck => 'Empty filtered deck';
 
   @override
-  String get renameDeck => 'Rename deck';
+  String get renameDeck => 'Pārdēvēt kavu';
 
   @override
   String get createSubdeck => 'Izveidot apakškavu';
 
   @override
-  String get deckOptions => 'Deck options';
+  String get deckOptions => 'Kavu iespējas';
 
   @override
   String get deckOptionsNewLimit => 'New cards per day';
@@ -888,10 +983,10 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get deckOptionsNewCardsIgnoreReviewLimit =>
-      'New cards ignore review limit';
+      'Jaunās kārtis ignorē pārskatīšanas ierobežojumus';
 
   @override
-  String get deckOptionsApplyAllParentLimits => 'Apply all parent limits';
+  String get deckOptionsApplyAllParentLimits => 'Ierobežojumi sākas no augšas';
 
   @override
   String get deckOptionsTodayLimitsNotSaved =>
@@ -918,14 +1013,14 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsRescheduleWarning =>
-      'Rescheduling adds a review entry to each affected card and may make many cards due. Use sparingly.';
+      'Atkarībā no vēlamā saglabāšanas laika tas var beigties ar liela daudzuma kartīšu laika pienākšanu, tādēļ nav ieteicams, kad pirmoreiz notiek pārslēgšanāš no SM-2.\n\nŠī iespēja ir jāizmanto piesardzīgi, jo tā pievienos jaunu pārskatīšanas ierakstu katrai kartītei un palielinās krājuma izmēru.';
 
   @override
-  String get deckOptionsLearningStepsTitle => 'Learning steps';
+  String get deckOptionsLearningStepsTitle => 'Mācību soļi';
 
   @override
   String get deckOptionsLearningStepsDescription =>
-      'Set the wait times for new cards while they are being learned. Use s for seconds, m for minutes, h for hours, and d for days.';
+      'Viena vai vairākas aizkaves, atdalītas ar atstarpēm. Pirmā aizkave tiks piemērota,\nkad jaunā kartīte tiek nospiesta poga „Vēlreiz”, un pēc noklusējuma tā ir 1 minūte.\nPoga „Labi” pāries uz nākamo soli, kas pēc noklusējuma ir 10 minūtes.\nTiklīdz visi soļi būs izieti, kartīte kļūs par pārskatāmo kartīti, un tā parādīsies\ncitā dienā. Aizkaves parasti tiek norādītas minūtēs (piem. „1 min”) vai dienās (piem. „2 d”), taču tiek atbalstītas arī stundas (piem. „1 st.”) un sekundes (piem. „30 s”).';
 
   @override
   String get deckOptionsLearningStepsRevert => 'Restore default learning steps';
@@ -944,24 +1039,24 @@ class AppLocalizationsLv extends AppLocalizations {
   String get deckOptionsGraduatingIntervalRevert => 'Restore default interval';
 
   @override
-  String get deckOptionsBurySiblingsTitle => 'Bury related cards';
+  String get deckOptionsBurySiblingsTitle => 'Paslēpšana';
 
   @override
   String get deckOptionsBurySiblingsDescription =>
-      'When you study a card, related cards of these types can be hidden until the next day.';
+      'Līdzkartītes ir citas vienas piezīmes kartītes (piem., priekšējās/apvērstās kartītes\nvai citas aizpildes izdzēšanas tajā pašā tekstā).\n\nKad šī iespēja ir izslēgta, vairākas vienas piezīmes kartītes var tikt parādītas tajā pašā\ndienā. Kad iespējota, Anki automātiski *noraks* līdzkartītes, paslēpjot tās līdz nākamajai\ndienai. Šī iespēja ļauj izvēlēties, kura veida kartītes var tikt paslēptas, kad tiek atbildēts\nuz vienu no to līdzkartītēm.\n\nKad tiek izmantots V3 plānotājs, var paslēpt arī starpdienu mācīšanās kartītes. Starpdienu\nmācīšanās kartītes ir kartītes ar pašreizējo mācīšanās soli, kas ir viena vai vairākas dienas.';
 
   @override
   String get deckOptionsBurySiblingsRevert => 'Restore default bury settings';
 
   @override
-  String get deckOptionsBuryNew => 'Bury new siblings';
+  String get deckOptionsBuryNew => 'Paslēpt jaunās saistītās kārtis';
 
   @override
   String get deckOptionsBuryNewDescription =>
       'Hide related new cards until the next day after studying a card.';
 
   @override
-  String get deckOptionsBuryReviews => 'Bury review siblings';
+  String get deckOptionsBuryReviews => 'Paslēpt saistītās pārskatīšanas kārtis';
 
   @override
   String get deckOptionsBuryReviewsDescription =>
@@ -969,11 +1064,11 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get deckOptionsBuryInterdayLearning =>
-      'Bury interday learning siblings';
+      'Paslēpt starpdienu mācīšanās kārtis';
 
   @override
   String get deckOptionsBuryInterdayLearningDescription =>
-      'Hide related cards in interday learning until the next day after studying a card.';
+      'Vai citas „mācīšanās” kārtis no tās pašas piezīmes ar intervāliem > 1 dienu tiks atliktas līdz nākamajai dienai.';
 
   @override
   String get deckOptionsAudioTitle => 'Audio';
@@ -1040,22 +1135,22 @@ class AppLocalizationsLv extends AppLocalizations {
       'With FSRS enabled, learning steps of one day or longer are not recommended.';
 
   @override
-  String get deckOptionsLapsesTitle => 'Lapses';
+  String get deckOptionsLapsesTitle => 'misēkļi';
 
   @override
-  String get deckOptionsRelearningSteps => 'Relearning steps';
+  String get deckOptionsRelearningSteps => 'Pārapguves soļi';
 
   @override
   String get deckOptionsMinimumLapseInterval => 'Minimum interval';
 
   @override
-  String get deckOptionsLeechThreshold => 'Leech threshold';
+  String get deckOptionsLeechThreshold => 'Izsūcošo kartīšu slieksnis';
 
   @override
-  String get deckOptionsLeechAction => 'Leech action';
+  String get deckOptionsLeechAction => 'Izsūcošo kartīšu darbība';
 
   @override
-  String get deckOptionsLeechSuspendCard => 'Suspend Card';
+  String get deckOptionsLeechSuspendCard => 'Atlikt kartīti';
 
   @override
   String get deckOptionsLeechTagOnly => 'Tag Only';
@@ -1073,20 +1168,20 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get deckOptionsRelearningStepsAboveMinimumInterval =>
-      'The minimum lapse interval should be at least as long as your final relearning step.';
+      'Mazākajam pieļaujamajam misēkļu starplaikam ir jābūt vismaz tikpat ilgam kā pēdējam pārapguves solim.';
 
   @override
-  String get deckOptionsNewCardOrderTitle => 'New-card insertion order';
+  String get deckOptionsNewCardOrderTitle => 'Ievietošanas secība';
 
   @override
-  String get deckOptionsNewCardOrderDue => 'Sequential (oldest cards first)';
+  String get deckOptionsNewCardOrderDue => 'Pēc kārtas (vecākais vispirms)';
 
   @override
-  String get deckOptionsNewCardOrderRandom => 'Random';
+  String get deckOptionsNewCardOrderRandom => 'Pēc nejaušības';
 
   @override
   String get deckOptionsNewCardOrderRandomWarning =>
-      'Random insertion can conflict with the v3 scheduler. Sequential order is recommended.';
+      'Ar v3 grafika veidotāju labāk ir atstāt šo iestatījumu uz „Pēc kārtas”\nun pielāgot jaunās kārts apkopojuma secību.';
 
   @override
   String deckOptionsNewCardOrderUnknown(int code) {
@@ -1101,25 +1196,25 @@ class AppLocalizationsLv extends AppLocalizations {
       'Choose how often cards are scheduled on each day of the week.';
 
   @override
-  String get deckOptionsEasyDayMonday => 'Monday';
+  String get deckOptionsEasyDayMonday => 'Pirmdiena';
 
   @override
-  String get deckOptionsEasyDayTuesday => 'Tuesday';
+  String get deckOptionsEasyDayTuesday => 'Otrdiena';
 
   @override
-  String get deckOptionsEasyDayWednesday => 'Wednesday';
+  String get deckOptionsEasyDayWednesday => 'Trešdiena';
 
   @override
-  String get deckOptionsEasyDayThursday => 'Thursday';
+  String get deckOptionsEasyDayThursday => 'Ceturtdiena';
 
   @override
-  String get deckOptionsEasyDayFriday => 'Friday';
+  String get deckOptionsEasyDayFriday => 'Piektdiena';
 
   @override
-  String get deckOptionsEasyDaySaturday => 'Saturday';
+  String get deckOptionsEasyDaySaturday => 'Sestdiena';
 
   @override
-  String get deckOptionsEasyDaySunday => 'Sunday';
+  String get deckOptionsEasyDaySunday => 'Svētdiena';
 
   @override
   String get deckOptionsEasyDayMinimum => 'Minimum';
@@ -1146,10 +1241,10 @@ class AppLocalizationsLv extends AppLocalizations {
       'Enter a desired retention between 70% and 99%.';
 
   @override
-  String get deckOptionsFsrsPresetTab => 'Preset';
+  String get deckOptionsFsrsPresetTab => 'Iepriekš iestatītais';
 
   @override
-  String get deckOptionsFsrsThisDeckTab => 'This deck';
+  String get deckOptionsFsrsThisDeckTab => 'Šī kava';
 
   @override
   String get deckOptionsSaved => 'Deck options saved';
@@ -1272,7 +1367,7 @@ class AppLocalizationsLv extends AppLocalizations {
       'Could not save the FSRS health-check setting.';
 
   @override
-  String get deckOptionsFsrsHealthCheckRetry => 'Retry';
+  String get deckOptionsFsrsHealthCheckRetry => 'Mēģināt vēlreiz';
 
   @override
   String get deckOptionsFsrsComputeCancelled =>
@@ -1292,7 +1387,7 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsNoReviews =>
-      'No review history is available for FSRS computation.';
+      'Nav atrasta neviena pārskatīšana. Lūgums pārbaudīt, ka šis priekšiestatījums ir piešķirts visām optimizējamajām kavām (tajā skaitā apakškavām), un mēģināt vēlreiz.';
 
   @override
   String get deckOptionsFsrsGoodFit => 'The FSRS health check passed.';
@@ -1309,7 +1404,7 @@ class AppLocalizationsLv extends AppLocalizations {
   String get deckOptionsFsrsLegacyEvaluate => 'Evaluate legacy FSRS parameters';
 
   @override
-  String get deckOptionsFsrsLegacyCancel => 'Cancel legacy FSRS evaluation';
+  String get deckOptionsFsrsLegacyCancel => 'Atcelt';
 
   @override
   String get deckOptionsFsrsLegacyCancelling =>
@@ -1325,7 +1420,7 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get deckOptionsFsrsLegacyNoReviews =>
-      'No review history is available for legacy FSRS evaluation.';
+      'Nav atrasta neviena pārskatīšana. Lūgums pārbaudīt, ka šis priekšiestatījums ir piešķirts visām optimizējamajām kavām (tajā skaitā apakškavām), un mēģināt vēlreiz.';
 
   @override
   String get deckOptionsFsrsLegacyNotEnoughData =>
@@ -1364,7 +1459,7 @@ class AppLocalizationsLv extends AppLocalizations {
   String get deckWaitForAudio => 'Wait for audio';
 
   @override
-  String get deckAutoAdvanceShowAnswer => 'Show answer';
+  String get deckAutoAdvanceShowAnswer => 'Parādīt atbildi';
 
   @override
   String get deckAutoAdvanceShowReminder => 'Show reminder';
@@ -1373,7 +1468,7 @@ class AppLocalizationsLv extends AppLocalizations {
   String get deckAutoAdvanceBuryCard => 'Bury card';
 
   @override
-  String get deckAutoAdvanceAnswerAgain => 'Answer Again';
+  String get deckAutoAdvanceAnswerAgain => 'Atbildēt vēlreiz';
 
   @override
   String get deckAutoAdvanceAnswerGood => 'Answer Good';
@@ -1382,53 +1477,53 @@ class AppLocalizationsLv extends AppLocalizations {
   String get deckAutoAdvanceAnswerHard => 'Answer Hard';
 
   @override
-  String get deckOptionsDiscardTitle => 'Discard changes?';
+  String get deckOptionsDiscardTitle => 'Atmest izmaiņas?';
 
   @override
   String get deckOptionsDiscardMessage =>
       'Your deck option changes have not been saved.';
 
   @override
-  String get deckOptionsDiscard => 'Discard';
+  String get deckOptionsDiscard => 'Atmest';
 
   @override
-  String get customStudy => 'Custom study';
+  String get customStudy => 'Pielāgota mācīšanās';
 
   @override
-  String get exportDeck => 'Export deck';
+  String get exportDeck => 'Izgūt kavu';
 
   @override
-  String get exportDialogTitle => 'Export deck';
+  String get exportDialogTitle => 'Izgūt kavu';
 
   @override
-  String get exportFormat => 'Export format';
+  String get exportFormat => 'Izgūšanas veidols';
 
   @override
-  String get exportScope => 'Decks';
+  String get exportScope => 'Kavas';
 
   @override
-  String get allDecks => 'All decks';
+  String get allDecks => 'Visas kavas';
 
   @override
-  String get exportCollection => 'Anki collection package (.colpkg)';
+  String get exportCollection => 'Anki krājumu pakotne';
 
   @override
-  String get exportApkg => 'Anki deck package (.apkg)';
+  String get exportApkg => 'Anki kavu pakotne';
 
   @override
-  String get exportNotes => 'Notes in plain text (.txt)';
+  String get exportNotes => 'Piezīmes kā vienkāršu tekstu';
 
   @override
-  String get exportCards => 'Cards in plain text (.txt)';
+  String get exportCards => 'Kartītes kā vienkāršu tekstu';
 
   @override
-  String get export => 'Export';
+  String get export => 'Izgūt';
 
   @override
   String get exportUnsupported => 'This export format is not supported yet.';
 
   @override
-  String get importDeck => 'Import';
+  String get importDeck => 'Ievietot';
 
   @override
   String get importUnavailable =>
@@ -1450,13 +1545,13 @@ class AppLocalizationsLv extends AppLocalizations {
   String get importRetry => 'Choose file again';
 
   @override
-  String get exportReadyTitle => 'Export ready';
+  String get exportReadyTitle => 'Izguve gatava';
 
   @override
-  String get exportSave => 'Save';
+  String get exportSave => 'Saglabāt';
 
   @override
-  String get exportShare => 'Share';
+  String get exportShare => 'Kopīgot';
 
   @override
   String get exportDeliveryFailed => 'Could not deliver the export. Try again.';
@@ -1478,34 +1573,35 @@ class AppLocalizationsLv extends AppLocalizations {
       'File sharing is unavailable on Linux for this export. Use Save instead.';
 
   @override
-  String get includeScheduling => 'Include scheduling information';
+  String get includeScheduling => 'Iekļaut plānošanas informāciju';
 
   @override
-  String get includeDeckConfigs => 'Include deck configurations';
+  String get includeDeckConfigs => 'Iekļaut kavu priekšiestatījumus';
 
   @override
-  String get includeMedia => 'Include media';
+  String get includeMedia => 'Iekļaut informācijas nesējus';
 
   @override
-  String get includeLegacy => 'Support older Anki versions';
+  String get includeLegacy =>
+      'Atbalstīt vecākas Anki versijas (lēnāk / lielākas datnes)';
 
   @override
-  String get includeHtml => 'Include HTML and media references';
+  String get includeHtml => 'Iekļaut HTML un atsauces uz informācijas nesējiem';
 
   @override
-  String get includeTags => 'Include tags';
+  String get includeTags => 'Iekļaut birkas';
 
   @override
-  String get includeDeckName => 'Include deck';
+  String get includeDeckName => 'Iekļaut kavas nosaukumu';
 
   @override
-  String get includeNotetypeName => 'Include note type';
+  String get includeNotetypeName => 'Iekļaut piezīmju veida nosaukumu';
 
   @override
-  String get includeGuid => 'Include GUID';
+  String get includeGuid => 'Iekļaut neatkārtojamo identifikatoru';
 
   @override
-  String get unbury => 'Unbury cards';
+  String get unbury => 'Atcelt paslēpšanu/atlikšanu';
 
   @override
   String get createShortcut => 'Izveidot saīsni';
@@ -1529,10 +1625,10 @@ class AppLocalizationsLv extends AppLocalizations {
   }
 
   @override
-  String get editDeckDescription => 'Edit deck description';
+  String get editDeckDescription => 'Labot aprakstu';
 
   @override
-  String get deckDescriptionLabel => 'Description';
+  String get deckDescriptionLabel => 'Apraksts';
 
   @override
   String get deckDescriptionMarkdown => 'Format as Markdown';
@@ -1541,14 +1637,13 @@ class AppLocalizationsLv extends AppLocalizations {
   String get deckDescriptionSaved => 'Deck description saved';
 
   @override
-  String get deckDescriptionDiscardTitle => 'Discard changes?';
+  String get deckDescriptionDiscardTitle => 'Atmest izmaiņas?';
 
   @override
-  String get deckDescriptionDiscardMessage =>
-      'Your unsaved description changes will be lost.';
+  String get deckDescriptionDiscardMessage => 'Atmest izmaiņas?';
 
   @override
-  String get deckDescriptionDiscard => 'Discard';
+  String get deckDescriptionDiscard => 'Atmest';
 
   @override
   String get deckDescriptionSaveFailed => 'Deck description could not be saved';
@@ -1557,7 +1652,7 @@ class AppLocalizationsLv extends AppLocalizations {
   String get scheduleReminders => 'Schedule review reminders';
 
   @override
-  String get deleteDeck => 'Delete deck';
+  String get deleteDeck => 'Izdzēst kavu';
 
   @override
   String expandDeck(String name) {
@@ -1573,13 +1668,13 @@ class AppLocalizationsLv extends AppLocalizations {
   String get cardBrowserTitle => 'Browse';
 
   @override
-  String get browserSearchHint => 'Search cards';
+  String get browserSearchHint => 'Meklēt';
 
   @override
-  String get browserManageColumns => 'Manage columns';
+  String get browserManageColumns => 'Pārvaldīt slejas';
 
   @override
-  String get browserColumnOptions => 'Column options';
+  String get browserColumnOptions => 'Pārvaldīt slejas';
 
   @override
   String browserColumnOptionsForColumn(String column) {
@@ -1587,7 +1682,7 @@ class AppLocalizationsLv extends AppLocalizations {
   }
 
   @override
-  String get browserRemoveColumn => 'Remove column';
+  String get browserRemoveColumn => 'Izslēgt sleju';
 
   @override
   String get browserMoveColumnUp => 'Move up';
@@ -1632,7 +1727,7 @@ class AppLocalizationsLv extends AppLocalizations {
   String get browserApply => 'Apply';
 
   @override
-  String get browserHistoryAllCards => 'All cards';
+  String get browserHistoryAllCards => 'Visas kartītes';
 
   @override
   String get browserHistoryFiltered => 'Filtered search';
@@ -1644,19 +1739,19 @@ class AppLocalizationsLv extends AppLocalizations {
   String get browserHistoryRemove => 'Remove from history';
 
   @override
-  String get browserHistoryShowMore => 'Show more';
+  String get browserHistoryShowMore => 'Skatīt vairāk';
 
   @override
-  String get browserHistoryShowLess => 'Show less';
+  String get browserHistoryShowLess => 'Skatīt mazāk';
 
   @override
-  String get browserHistoryClear => 'Clear history';
+  String get browserHistoryClear => 'Notīrīt vēsturi';
 
   @override
   String get browserFilters => 'Filters';
 
   @override
-  String get browserAllDecks => 'All decks';
+  String get browserAllDecks => 'Viss krājums';
 
   @override
   String browserSelectedDeck(String name) {
@@ -1664,71 +1759,70 @@ class AppLocalizationsLv extends AppLocalizations {
   }
 
   @override
-  String get browserFilterDecks => 'Decks';
+  String get browserFilterDecks => 'Kavas';
 
   @override
-  String get browserFilterNoteTypes => 'Note types';
+  String get browserFilterNoteTypes => 'Piezīmju veidi';
 
   @override
-  String get browserFilterTags => 'Tags';
+  String get browserFilterTags => 'Birkas';
 
   @override
-  String get browserFilterFlags => 'Flags';
+  String get browserFilterFlags => 'Karogi';
 
   @override
-  String get browserFilterCardStates => 'Card states';
+  String get browserFilterCardStates => 'Kartītes stāvoklis';
 
   @override
-  String get browserFilterFlagNone => 'None';
+  String get browserFilterFlagNone => 'Nav karoga';
 
   @override
-  String get browserFilterFlagRed => 'Red';
+  String get browserFilterFlagRed => 'Sarkans';
 
   @override
-  String get browserFilterFlagOrange => 'Orange';
+  String get browserFilterFlagOrange => 'Oranžs';
 
   @override
-  String get browserFilterFlagGreen => 'Green';
+  String get browserFilterFlagGreen => 'Zaļš';
 
   @override
-  String get browserFilterFlagBlue => 'Blue';
+  String get browserFilterFlagBlue => 'Zils';
 
   @override
-  String get browserFilterFlagPink => 'Pink';
+  String get browserFilterFlagPink => 'Rozā';
 
   @override
-  String get browserFilterFlagTurquoise => 'Turquoise';
+  String get browserFilterFlagTurquoise => 'Tirkīzs';
 
   @override
-  String get browserFilterFlagPurple => 'Purple';
+  String get browserFilterFlagPurple => 'Violets';
 
   @override
-  String get browserFilterCardStateNew => 'New';
+  String get browserFilterCardStateNew => 'Jauns';
 
   @override
   String get browserFilterCardStateLearning => 'Learning';
 
   @override
-  String get browserFilterCardStateReview => 'Review';
+  String get browserFilterCardStateReview => 'Pārskatīt';
 
   @override
   String get browserFilterCardStateBuried => 'Buried';
 
   @override
-  String get browserFilterCardStateSuspended => 'Suspended';
+  String get browserFilterCardStateSuspended => 'Atliktās';
 
   @override
-  String get browserSaveSearch => 'Save search';
+  String get browserSaveSearch => 'Saglabāt meklējumu';
 
   @override
-  String get browserSavedSearches => 'Saved searches';
+  String get browserSavedSearches => 'Mani meklējumi';
 
   @override
-  String get browserSavedSearchName => 'Search name';
+  String get browserSavedSearchName => 'Pašreizējā meklējuma nosaukums';
 
   @override
-  String get browserSavedSearchDuplicate =>
-      'A saved search already has that name';
+  String get browserSavedSearchDuplicate => 'Nosaukums pastāv';
 
   @override
   String get browserNoSavedSearches => 'No saved searches';
@@ -1743,76 +1837,76 @@ class AppLocalizationsLv extends AppLocalizations {
   String get browserNoCards => 'No cards found';
 
   @override
-  String get browserColumnQuestion => 'Question';
+  String get browserColumnQuestion => 'Jautājums';
 
   @override
-  String get browserColumnAnswer => 'Answer';
+  String get browserColumnAnswer => 'Atbilde';
 
   @override
-  String get browserColumnSortField => 'Sort field';
+  String get browserColumnSortField => 'Kārtošanas lauks';
 
   @override
   String get browserColumnDeck => 'Deck';
 
   @override
-  String get browserColumnTags => 'Tags';
+  String get browserColumnTags => 'Birkas';
 
   @override
-  String get browserColumnCards => 'Cards';
+  String get browserColumnCards => 'Kartītes';
 
   @override
-  String get browserColumnCardType => 'Card type';
+  String get browserColumnCardType => 'Kartītes veids';
 
   @override
-  String get browserColumnNoteType => 'Note type';
+  String get browserColumnNoteType => 'Piezīmes veids';
 
   @override
-  String get browserColumnDue => 'Due';
+  String get browserColumnDue => 'Pienācis laiks';
 
   @override
-  String get browserColumnEase => 'Ease';
+  String get browserColumnEase => 'Vienkāršība';
 
   @override
   String get browserColumnAverageEase => 'Average ease';
 
   @override
-  String get browserColumnCardModified => 'Card modified';
+  String get browserColumnCardModified => 'Karte mainīta';
 
   @override
-  String get browserColumnCreated => 'Created';
+  String get browserColumnCreated => 'Izveidots/a';
 
   @override
-  String get browserColumnNoteModified => 'Note modified';
+  String get browserColumnNoteModified => 'Piezīme mainīta';
 
   @override
-  String get browserColumnInterval => 'Interval';
+  String get browserColumnInterval => 'Intervāls';
 
   @override
   String get browserColumnAverageInterval => 'Average interval';
 
   @override
-  String get browserColumnLapses => 'Lapses';
+  String get browserColumnLapses => 'Misēkļi';
 
   @override
-  String get browserColumnReviews => 'Reviews';
+  String get browserColumnReviews => 'Pārskatīšanas';
 
   @override
-  String get browserColumnFsrsDifficulty => 'FSRS difficulty';
+  String get browserColumnFsrsDifficulty => 'Grūtība';
 
   @override
-  String get browserColumnFsrsRetrievability => 'FSRS retrievability';
+  String get browserColumnFsrsRetrievability => 'Atgūstamība';
 
   @override
-  String get browserColumnFsrsStability => 'FSRS stability';
+  String get browserColumnFsrsStability => 'Noturība';
 
   @override
-  String get browserColumnOriginalPosition => 'New card position';
+  String get browserColumnOriginalPosition => 'Vieta';
 
   @override
-  String get browserDueFiltered => 'Filtered';
+  String get browserDueFiltered => '(filtrēts)';
 
   @override
-  String get browserNew => 'New';
+  String get browserNew => 'Jauns';
 
   @override
   String browserDueNew(int count) {
@@ -1820,67 +1914,121 @@ class AppLocalizationsLv extends AppLocalizations {
   }
 
   @override
-  String get browserLearning => 'Learning';
+  String get browserLearning => '(mācos)';
 
   @override
-  String get browserTimespanSecond => '1 second';
-
-  @override
-  String browserTimespanSeconds(String amount) {
-    return '$amount seconds';
+  String browserTimespanSecond(String amount) {
+    return '$amount sekunde';
   }
 
   @override
-  String get browserTimespanMinute => '1 minute';
-
-  @override
-  String browserTimespanMinutes(String amount) {
-    return '$amount minutes';
+  String browserTimespanSeconds(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count sekundes',
+      one: '$count sekunde',
+      zero: '$count sekunžu',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanHour => '1 hour';
-
-  @override
-  String browserTimespanHours(String amount) {
-    return '$amount hours';
+  String browserTimespanMinute(String amount) {
+    return '$amount minūte';
   }
 
   @override
-  String get browserTimespanDay => '1 day';
-
-  @override
-  String browserTimespanDays(String amount) {
-    return '$amount days';
+  String browserTimespanMinutes(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count minūtes',
+      one: '$count minūte',
+      zero: '$count minūšu',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanMonth => '1 month';
-
-  @override
-  String browserTimespanMonths(String amount) {
-    return '$amount months';
+  String browserTimespanHour(String amount) {
+    return '$amount stunda';
   }
 
   @override
-  String get browserTimespanYear => '1 year';
+  String browserTimespanHours(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count stundas',
+      one: '$count stunda',
+      zero: '$count stundu',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String browserTimespanYears(String amount) {
-    return '$amount years';
+  String browserTimespanDay(String amount) {
+    return '$amount diena';
+  }
+
+  @override
+  String browserTimespanDays(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count dienas',
+      one: '$count diena',
+      zero: '$count dienu',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanMonth(String amount) {
+    return '$amount mēnesis';
+  }
+
+  @override
+  String browserTimespanMonths(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count mēneši',
+      one: '$count mēnesis',
+      zero: '$count mēnešu',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanYear(String amount) {
+    return '$amount gads';
+  }
+
+  @override
+  String browserTimespanYears(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count gadi',
+      one: '$count gads',
+      zero: '$count gadu',
+    );
+    return '$_temp0';
   }
 
   @override
   String get browserNoNotes => 'No notes found';
 
   @override
-  String get browserMode => 'Browser mode';
+  String get browserMode => 'Pārslēgt kartītes/piezīmes';
 
   @override
-  String get browserModeCards => 'Cards';
+  String get browserModeCards => 'Kartītes';
 
   @override
-  String get browserModeNotes => 'Notes';
+  String get browserModeNotes => 'Piezīmes';
 
   @override
   String get browserLoadFailed => 'Could not load cards';
@@ -1904,10 +2052,10 @@ class AppLocalizationsLv extends AppLocalizations {
   String get reviewerAutoAdvanceDeactivated => 'Auto advance deactivated';
 
   @override
-  String get reviewerQuestionReminder => 'Question time elapsed';
+  String get reviewerQuestionReminder => 'Jautājuma laiks beidzies';
 
   @override
-  String get reviewerAnswerReminder => 'Answer time elapsed';
+  String get reviewerAnswerReminder => 'Atbildes laiks beidzies';
 
   @override
   String reviewerAnswerTimerSemantics(String time) {
@@ -2037,7 +2185,7 @@ class AppLocalizationsLv extends AppLocalizations {
   String get reviewerTimeboxContinue => 'Turpināt';
 
   @override
-  String get reviewerTimeboxFinish => 'Finish';
+  String get reviewerTimeboxFinish => 'Pabeigt';
 
   @override
   String get backToDecks => 'Back to decks';
@@ -2053,20 +2201,20 @@ class AppLocalizationsLv extends AppLocalizations {
   String get browserPreviewRetry => 'Try again';
 
   @override
-  String get browserPreviewMark => 'Toggle mark';
+  String get browserPreviewMark => 'Atzīmēt';
 
   @override
-  String get browserPreviewFlag => 'Set flag';
+  String get browserPreviewFlag => 'Karogs';
 
   @override
-  String get browserPreviewEdit => 'Edit note';
+  String get browserPreviewEdit => 'Labot piezīmi';
 
   @override
   String get browserPreviewActionFailed =>
       'The preview action could not be completed.';
 
   @override
-  String get browserPreviewFlagNone => 'No flag';
+  String get browserPreviewFlagNone => 'Nav karoga';
 
   @override
   String get browserPreviewFlagRed => 'Red flag';
@@ -2090,27 +2238,27 @@ class AppLocalizationsLv extends AppLocalizations {
   String get browserPreviewFlagPurple => 'Purple flag';
 
   @override
-  String get browserPreviewPrevious => 'Previous card';
+  String get browserPreviewPrevious => 'Atpakaļ';
 
   @override
-  String get browserPreviewNext => 'Next card';
+  String get browserPreviewNext => 'Nākamais';
 
   @override
-  String get browserPreviewShowAnswer => 'Show answer';
+  String get browserPreviewShowAnswer => 'Parādīt atbildi';
 
   @override
-  String get browserPreviewBackSideOnly => 'Show answers only';
+  String get browserPreviewBackSideOnly => 'Pārslēgt tikai aizmugurējo pusi';
 
   @override
   String browserPreviewProgress(int current, int total) {
-    return '$current of $total';
+    return '$current no $total';
   }
 
   @override
-  String get browserPreview => 'Preview';
+  String get browserPreview => 'Priekšskatīt';
 
   @override
-  String get browserEdit => 'Edit selected';
+  String get browserEdit => 'Labot';
 
   @override
   String get browserBulkActions => 'Actions for selected cards';
@@ -2178,17 +2326,17 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String browserCollectionOperationUndone(String action) {
-    return '$action undone';
+    return '$action atsaukts';
   }
 
   @override
   String browserCollectionOperationUndo(String action) {
-    return 'Undo $action';
+    return 'Atsaukt $action';
   }
 
   @override
   String browserCollectionOperationRedo(String action) {
-    return 'Redo $action';
+    return 'Atcelt atsaukšanu $action';
   }
 
   @override
@@ -2198,7 +2346,7 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String collectionOperationUndone(String action) {
-    return '$action undone';
+    return '$action atsaukts';
   }
 
   @override
@@ -2208,7 +2356,7 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String collectionOperationRedo(String action) {
-    return 'Redo $action';
+    return 'Atcelt atsaukšanu $action';
   }
 
   @override
@@ -2217,19 +2365,19 @@ class AppLocalizationsLv extends AppLocalizations {
   }
 
   @override
-  String get browserUndoBulkAction => 'Undo';
+  String get browserUndoBulkAction => 'Atsaukt';
 
   @override
-  String get browserRedoBulkAction => 'Redo';
+  String get browserRedoBulkAction => 'Atatsaukt';
 
   @override
-  String get browserSuspend => 'Suspend';
+  String get browserSuspend => 'Atlikt';
 
   @override
   String get browserBury => 'Bury';
 
   @override
-  String get browserDelete => 'Delete';
+  String get browserDelete => 'Izdzēst';
 
   @override
   String browserSelectRow(String name) {
@@ -2240,16 +2388,16 @@ class AppLocalizationsLv extends AppLocalizations {
   String get browserLoading => 'Loading cards…';
 
   @override
-  String get browserSort => 'Sort cards';
+  String get browserSort => 'Izvēlēties attēlošanas secību';
 
   @override
   String get browserSortNoOrdering => 'No sorting';
 
   @override
-  String get browserSortActiveSection => 'Active columns';
+  String get browserSortActiveSection => 'Izvēlētas';
 
   @override
-  String get browserSortOtherSection => 'Other sortable columns';
+  String get browserSortOtherSection => 'PIeejamas';
 
   @override
   String get browserSortUnavailableSection => 'Unavailable';
@@ -2302,7 +2450,7 @@ class AppLocalizationsLv extends AppLocalizations {
   String get noteEditorSaved => 'Saved';
 
   @override
-  String get noteEditorManageTypes => 'Manage note types';
+  String get noteEditorManageTypes => 'Pārvaldīt piezīmju veidus';
 
   @override
   String get noteEditorAddBasicType => 'Add Basic note type';
@@ -2347,7 +2495,7 @@ class AppLocalizationsLv extends AppLocalizations {
   String get noteEditorNoteType => 'Note type';
 
   @override
-  String get noteEditorChooseDeck => 'Choose deck';
+  String get noteEditorChooseDeck => 'Atlasītā kava';
 
   @override
   String get noteEditorFilterDecks => 'Meklēt kavas';
@@ -2365,11 +2513,11 @@ class AppLocalizationsLv extends AppLocalizations {
   String get noteEditorValidationError => 'The note fields are invalid.';
 
   @override
-  String get noteEditorFirstFieldEmpty => 'The first field is empty.';
+  String get noteEditorFirstFieldEmpty => 'Pirmais lauks ir tukšs.';
 
   @override
   String get noteEditorImageOcclusionEmpty =>
-      'Unable to add. Either you have not added any occlusions, or the first field is empty.';
+      'Nav iespējams pievienot. Vai nu nav pievienota neviena aizklāšana, vai arī pirmais lauks ir tukšs.';
 
   @override
   String get noteEditorMissingCloze =>
@@ -2381,7 +2529,7 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get noteEditorFieldNotCloze =>
-      'Cloze deletion can only be used in fields which use the \'cloze:\' filter. This is typically the first field.';
+      'Atstarpju aizpildīšanu (cloze) var izmantot tikai laukos ar „cloze:” filtru. Parasti tas ir pirmais lauks.';
 
   @override
   String noteEditorAddedCards(int count) {
@@ -2389,13 +2537,13 @@ class AppLocalizationsLv extends AppLocalizations {
   }
 
   @override
-  String get done => 'Done';
+  String get done => 'Gatavs';
 
   @override
   String get browserUndoNoteEdit => 'Undo note edit';
 
   @override
-  String get deletingDeck => 'Deleting deck…';
+  String get deletingDeck => 'Izdzēš kavu…';
 
   @override
   String deckDeletionResult(int cardsDeleted, String deckName) {
@@ -2412,10 +2560,10 @@ class AppLocalizationsLv extends AppLocalizations {
   String get deckDeletionFlushWarning => 'Storage could not be synced.';
 
   @override
-  String get undoDeckDeletion => 'Undo';
+  String get undoDeckDeletion => 'Atsaukt';
 
   @override
-  String get redoDeckDeletion => 'Redo';
+  String get redoDeckDeletion => 'Atatsaukt';
 
   @override
   String get unburyingDeck => 'Unburying cards…';
@@ -2432,25 +2580,28 @@ class AppLocalizationsLv extends AppLocalizations {
   String get deckUnburyRedone => 'Deck unbury redone';
 
   @override
-  String get undoDeckUnbury => 'Undo';
+  String get undoDeckUnbury => 'Atsaukt';
 
   @override
-  String get redoDeckUnbury => 'Redo';
+  String get redoDeckUnbury => 'Atatsaukt';
 
   @override
-  String get customStudyCardStateOrTag => 'Study by card state or tag';
+  String get customStudyCardStateOrTag =>
+      'Mācīties pēc kartīšu stāvokļa vai birkas';
 
   @override
-  String get customStudyNewCardsOnly => 'New cards only';
+  String get customStudyNewCardsOnly => 'Tikai jaunās kartītes';
 
   @override
-  String get customStudyDueCardsOnly => 'Due cards only';
+  String get customStudyDueCardsOnly => 'Tikai paredzētās kartītes';
 
   @override
-  String get customStudyReviewCardsRandom => 'All review cards in random order';
+  String get customStudyReviewCardsRandom =>
+      'Visas pārskatāmās kartītes nejaušā secībā';
 
   @override
-  String get customStudyAllCardsRandom => 'All cards in random order';
+  String get customStudyAllCardsRandom =>
+      'Visas kartītes nejaušā secībā (nepārplānot)';
 
   @override
   String get customStudyCardsToStudy => 'Cards to study';
@@ -2478,56 +2629,66 @@ class AppLocalizationsLv extends AppLocalizations {
   String get customStudyExclude => 'Exclude';
 
   @override
-  String get reviewAhead => 'Review ahead';
+  String get reviewAhead => 'Pārskatīt uz priekšu';
 
   @override
-  String get reviewAheadDays => 'Days to review ahead';
+  String get reviewAheadDays => 'Pārskatīt uz priekšu par';
 
   @override
   String get reviewAheadMinimumDays => 'Enter at least 1 day.';
 
   @override
-  String get forgottenCards => 'Review forgotten cards';
+  String get forgottenCards => 'Pārskatīt aizmirstās kartītes';
 
   @override
-  String get forgottenCardsDays => 'Days to look back';
+  String get forgottenCardsDays =>
+      'Pārskatīt kartītes, kas aizmirstas pēdējā(s)';
 
   @override
-  String get previewNewCards => 'Preview new cards';
+  String get previewNewCards => 'Priekšskatīt jaunās kartītes';
 
   @override
-  String get previewNewCardsDays => 'Days since added';
+  String get previewNewCardsDays =>
+      'Priekšskatīt jaunās kartītes, kas pievienotas pēdējā(s)';
 
   @override
-  String get increaseTodaysNewLimit => 'Increase today\'s new card limit';
+  String get increaseTodaysNewLimit =>
+      'Palielināt šodienas jauno kartīšu skaitu';
 
   @override
-  String get increaseTodaysReviewLimit => 'Increase today\'s review card limit';
+  String get increaseTodaysReviewLimit =>
+      'Palielināt šodienas pārskatāmo kartīšu skaitu';
 
   @override
-  String get availableNewCards => 'Available new cards';
+  String availableNewCards(String countString) {
+    return 'Pieejamās jaunās kartītes: $countString';
+  }
 
   @override
-  String get availableReviewCards => 'Available review cards';
+  String availableReviewCards(String countString) {
+    return 'Pieejamās pārskatāmās kartītes: $countString';
+  }
 
   @override
-  String get inSubdecks => 'in subdecks';
+  String inSubdecks(int count) {
+    return '($count apakškavās)';
+  }
 
   @override
-  String get ok => 'OK';
+  String get ok => 'Labi';
 
   @override
   String get deckPickerOk => 'Labi';
 
   @override
   String get customStudyNoCards =>
-      'No cards matched the criteria you provided.';
+      'Neviena kartīte neatbilda norādītajām vērtībām.';
 
   @override
-  String get day => 'day';
+  String get day => 'dienas';
 
   @override
-  String get days => 'days';
+  String get days => 'dienām';
 
   @override
   String get fsrsSimulatorTitle => 'FSRS simulator';
@@ -2563,13 +2724,14 @@ class AppLocalizationsLv extends AppLocalizations {
   String get fsrsSimulatorMaxInterval => 'Maximum interval (days)';
 
   @override
-  String get fsrsSimulatorIgnoreReviewLimit => 'New cards ignore review limit';
+  String get fsrsSimulatorIgnoreReviewLimit =>
+      'Jaunās kārtis ignorē pārskatīšanas ierobežojumus';
 
   @override
-  String get fsrsSimulatorSuspendLeeches => 'Suspend leeches';
+  String get fsrsSimulatorSuspendLeeches => 'Atlikt izsūcošās kartītes';
 
   @override
-  String get fsrsSimulatorLeechThreshold => 'Leech threshold';
+  String get fsrsSimulatorLeechThreshold => 'Izsūcošo kartīšu slieksnis';
 
   @override
   String get fsrsSimulatorSmooth => 'Smooth graph';
@@ -2703,31 +2865,32 @@ class AppLocalizationsLv extends AppLocalizations {
   String get fsrsReviewOrderRandom => 'Random';
 
   @override
-  String get deckOptionsDisplayOrderTitle => 'Display order';
+  String get deckOptionsDisplayOrderTitle => 'Attēlošanas secība';
 
   @override
-  String get deckOptionsNewGatherPriority => 'New card gather order';
+  String get deckOptionsNewGatherPriority => 'Jauno kāršu vākšanas secība';
 
   @override
-  String get deckOptionsGatherDeck => 'Deck';
+  String get deckOptionsGatherDeck => 'Kava';
 
   @override
-  String get deckOptionsGatherDeckThenRandomNotes => 'Deck, then random notes';
+  String get deckOptionsGatherDeckThenRandomNotes =>
+      'Kava, pēc tam nejaušas piezīmes';
 
   @override
-  String get deckOptionsGatherLowestPosition => 'Ascending position';
+  String get deckOptionsGatherLowestPosition => 'Augoša pozīcija';
 
   @override
-  String get deckOptionsGatherHighestPosition => 'Descending position';
+  String get deckOptionsGatherHighestPosition => 'Dilstoša pozīcija';
 
   @override
-  String get deckOptionsGatherRandomNotes => 'Random notes';
+  String get deckOptionsGatherRandomNotes => 'Nejaušas piezīmes';
 
   @override
-  String get deckOptionsGatherRandomCards => 'Random cards';
+  String get deckOptionsGatherRandomCards => 'Nejaušas kārtis';
 
   @override
-  String get deckOptionsNewCardSortOrder => 'New card sort order';
+  String get deckOptionsNewCardSortOrder => 'Jauna kāršu šķirošanas secība';
 
   @override
   String get deckOptionsSortTemplateThenGather =>
@@ -2818,7 +2981,7 @@ class AppLocalizationsLv extends AppLocalizations {
   }
 
   @override
-  String get deckOptionsAdvancedTitle => 'Advanced';
+  String get deckOptionsAdvancedTitle => 'Papildu';
 
   @override
   String get deckOptionsAdvancedRevert => 'Restore default advanced setting';
@@ -2828,7 +2991,7 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get deckOptionsCustomSchedulingTooltip =>
-      'Affects the entire collection. Use at your own risk!';
+      'Ietekmē visu krājumu. Jāizmanto uz savu atbildību.';
 
   @override
   String get deckOptionsMaximumInterval => 'Maximum interval';
@@ -2838,7 +3001,7 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get deckOptionsHistoricalRetentionDescription =>
-      'When some of your review history is missing, FSRS needs to fill in the gaps. By default, it will assume that when you did those old reviews, you remembered 90% of the material. If your old retention was appreciably higher or lower than 90%, adjusting this option will allow FSRS to better approximate the missing reviews.\n\nYour review history may be incomplete for two reasons:\n1. Because you\'re using the \'ignore cards reviewed before\' option.\n2. Because you previously deleted review logs to free up space, or imported material from a different SRS program.';
+      'Kad trūkst daļa no pārskatīšanas vēstures, FSRS ir nepieciešams aizpildīt robus. Pēc noklusējuma tas\npieņems, ka, kad tika veiktas vecās pārskatīšanas, Tu atcerējies 90% no vielas. Ja prātā tika paturēts\nvērā ņemami vairāk vai mazāk nekā 90%, šīs iespējas pielāgošana ļaus FSRS labāk novērtēt\ntrūkstošās pārskatīšanas.\n\nPārskatīšanu vēsture var būt nepilnīga divu iemeslu dēļ:\n1. jo Tu izmanto iespēju \"Neņemt vērāk kartītes, kas pārskatītas prims\";\n2. jo Tu iepriekš izdzēsi pārskatīšanas žurnālus, lai atbrīvotu vietu, vai ievietoji vielu no citas\nSRS programmas.\n\nPēdējais iemesls ir diezgan rets, tā ka, ja vien neizmanto pirmo, visdrīzāk nav nepieciešams pielāgot\nšo iespēju.';
 
   @override
   String get deckOptionsHistoricalRetentionInvalid =>
@@ -2885,7 +3048,7 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get deckOptionsNewIntervalDescription =>
-      'The multiplier applied to a review interval when answering `Again`.';
+      'Reizinātājs, kas tiek pielietots pārskatīšanas starplaikam, kad tiek atbildēts ar \"Vēlreiz\".';
 
   @override
   String get noteEditorSave => 'Saglabāt';
@@ -2909,16 +3072,16 @@ class AppLocalizationsLv extends AppLocalizations {
   String get cardInfoNotFound => 'Card not found';
 
   @override
-  String get cardInfoCardSection => 'Card';
+  String get cardInfoCardSection => 'Karte';
 
   @override
-  String get cardInfoCardId => 'Card ID';
+  String get cardInfoCardId => 'Kartītes identifikators';
 
   @override
-  String get cardInfoNoteId => 'Note ID';
+  String get cardInfoNoteId => 'Piezīmes identifikators';
 
   @override
-  String get cardInfoDeck => 'Deck';
+  String get cardInfoDeck => 'Kava';
 
   @override
   String get cardInfoTemplate => 'Template index';
@@ -2933,13 +3096,13 @@ class AppLocalizationsLv extends AppLocalizations {
   String get cardInfoDue => 'Due value';
 
   @override
-  String get cardInfoInterval => 'Interval value';
+  String get cardInfoInterval => 'Starplaiks';
 
   @override
-  String get cardInfoReviews => 'Reviews';
+  String get cardInfoReviews => 'Pārskatīšanas';
 
   @override
-  String get cardInfoLapses => 'Lapses';
+  String get cardInfoLapses => 'Misēkļi';
 
   @override
   String get cardInfoNoteSection => 'Note fields';
@@ -2950,7 +3113,7 @@ class AppLocalizationsLv extends AppLocalizations {
   }
 
   @override
-  String get cardInfoTags => 'Tags';
+  String get cardInfoTags => 'Birkas';
 
   @override
   String get cardInfoReviewHistory => 'Review history';
@@ -2959,46 +3122,46 @@ class AppLocalizationsLv extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'Pievienots';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'Pirmā pārskatīšana';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => 'Pēdējā pārskatīšana';
 
   @override
   String get cardInfoDueDate => 'Due date';
 
   @override
-  String get cardInfoStatsInterval => 'Statistics interval';
+  String get cardInfoStatsInterval => 'Starplaiks';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'Vienkāršība';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'Pārskati';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'Misēkļi';
 
   @override
   String get cardInfoAverageTime => 'Average answer time';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'Kopējais laiks';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => 'Kartītes veids';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => 'Piezīmes veids';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
 
   @override
-  String get cardInfoRating => 'Rating';
+  String get cardInfoRating => 'Novērtējums';
 
   @override
   String get reviewReminderIosUnavailable =>
@@ -3037,10 +3200,10 @@ class AppLocalizationsLv extends AppLocalizations {
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
 
   @override
-  String get mediaCheck => 'Media Check';
+  String get mediaCheck => 'Pārbaudīt informācijas nesējus';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => 'Pārbauda informācijas nesējus…';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';
@@ -3062,19 +3225,20 @@ class AppLocalizationsLv extends AppLocalizations {
   String get mediaCheckNoUnused => 'No unused media files.';
 
   @override
-  String get mediaCheckDeleteUnused => 'Move unused files to trash';
+  String get mediaCheckDeleteUnused => 'Izdzēst neizmantotos';
 
   @override
-  String get mediaCheckConfirmTrash => 'Move all unused media files to trash?';
+  String get mediaCheckConfirmTrash =>
+      'Izdzēst neizmantotos informācijas nesējus?';
 
   @override
   String get mediaCheckTrashAvailable => 'Deleted media is in the trash.';
 
   @override
-  String get mediaCheckRestoreTrash => 'Restore media trash';
+  String get mediaCheckRestoreTrash => 'Atjaunot izdzēstās';
 
   @override
-  String get mediaCheckEmptyTrash => 'Empty media trash';
+  String get mediaCheckEmptyTrash => 'Iztukšot atkritni';
 
   @override
   String get mediaCheckConfirmEmptyTrash =>
@@ -3084,7 +3248,7 @@ class AppLocalizationsLv extends AppLocalizations {
   String get mediaCheckActionFailed => 'Media action failed.';
 
   @override
-  String get mediaCheckTagMissing => 'Tag notes with missing media';
+  String get mediaCheckTagMissing => 'Trūkst birkas';
 
   @override
   String get mediaCheckMissingTag => 'trūkst-informācijas-nesēji';
@@ -3095,13 +3259,13 @@ class AppLocalizationsLv extends AppLocalizations {
   }
 
   @override
-  String get mediaCheckRetry => 'Check again';
+  String get mediaCheckRetry => 'Pārbaudīt informācijas nesējus';
 
   @override
   String get statisticsReviewHistory => 'Review history';
 
   @override
-  String get statisticsToday => 'Today';
+  String get statisticsToday => 'Šodien';
 
   @override
   String get statisticsYesterday => 'Yesterday';
@@ -3126,13 +3290,13 @@ class AppLocalizationsLv extends AppLocalizations {
   String get statisticsIntervalsGraph => 'Intervals';
 
   @override
-  String get statisticsEaseGraph => 'Answer buttons';
+  String get statisticsEaseGraph => 'Atbilžu pogas';
 
   @override
-  String get statisticsDifficultyGraph => 'Difficulty';
+  String get statisticsDifficultyGraph => 'Grūtība';
 
   @override
-  String get statisticsRetrievabilityGraph => 'Retrievability';
+  String get statisticsRetrievabilityGraph => 'Atgūstamība';
 
   @override
   String get statisticsFutureDueGraph => 'Future due';
@@ -3147,7 +3311,7 @@ class AppLocalizationsLv extends AppLocalizations {
   String get statisticsReviewTimeGraph => 'Review time by day';
 
   @override
-  String get statisticsStabilityGraph => 'Stability';
+  String get statisticsStabilityGraph => 'Noturība';
 
   @override
   String get statisticsTrueRetentionGraph => 'True retention';
@@ -3222,7 +3386,7 @@ class AppLocalizationsLv extends AppLocalizations {
   String get statisticsRetentionPassed => 'Passed';
 
   @override
-  String get statisticsRetentionFailed => 'Failed';
+  String get statisticsRetentionFailed => 'Atteice';
 
   @override
   String statisticsReportDaysLabel(int days) {
@@ -3305,7 +3469,7 @@ class AppLocalizationsLv extends AppLocalizations {
   String get statisticsPrintSummary => 'Summary';
 
   @override
-  String get statisticsPrintAverage => 'Average';
+  String get statisticsPrintAverage => 'Vidējais';
 
   @override
   String get statisticsPrintSumByCard => 'Sum by card';
@@ -3342,10 +3506,10 @@ class AppLocalizationsLv extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'Jā';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'Nē';
 
   @override
   String get emptyCardsTitle => 'Empty cards';
@@ -3361,7 +3525,7 @@ class AppLocalizationsLv extends AppLocalizations {
       'Keep one card for notes with no valid cards';
 
   @override
-  String get emptyCardsDelete => 'Delete empty cards';
+  String get emptyCardsDelete => 'Izdzēst tukšās kartītes';
 
   @override
   String get emptyCardsDeleteConfirmation =>

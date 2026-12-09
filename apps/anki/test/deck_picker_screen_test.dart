@@ -80,16 +80,17 @@ void main() {
     expect(find.text('Checking review history'), findsOneWidget);
     repository.databaseCheckCompleter!.complete(_databaseCheckResult());
     await tester.pumpAndSettle();
+    final strings = await AppLocalizations.delegate.load(const Locale('en'));
     expect(
-      find.textContaining('Recovered 1 missing note type(s)'),
+      find.textContaining(strings.databaseCheckNotetypesRecovered(1)),
       findsOneWidget,
     );
     expect(
-      find.textContaining('Removed 2 card(s) with missing notes'),
+      find.textContaining(strings.databaseCheckOrphanCardsRemoved(2)),
       findsOneWidget,
     );
     expect(
-      find.textContaining('Regenerated 3 missing card(s)'),
+      find.textContaining(strings.databaseCheckMissingCardsRegenerated(3)),
       findsOneWidget,
     );
     await tester.tap(find.text('Close'));
@@ -410,7 +411,10 @@ void main() {
 
     expect(find.byTooltip('Buscar mazos'), findsOneWidget);
     expect(find.byTooltip('Añadir'), findsOneWidget);
-    expect(find.text('Decks'), findsOneWidget);
+    final strings = await AppLocalizations.delegate.load(
+      const Locale('es', 'ES'),
+    );
+    expect(find.text(strings.deckPickerTitle), findsOneWidget);
   });
 
   testWidgets('Deck Picker uses Portuguese copy for the generic locale', (
@@ -2433,6 +2437,38 @@ void main() {
     expect(actions.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
   });
 
+  testWidgets('deck row actions and context menu remain usable at large text', (
+    tester,
+  ) async {
+    tester.view.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final size in [const Size(360, 780), const Size(1200, 800)]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpWidget(
+        _app(
+          _DeckRepository([
+            const DeckPickerDeck(id: 8, name: 'Biology', newCount: 1),
+          ]),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final actions = find.byTooltip('More actions for Biology');
+      expect(tester.getSemantics(actions).label, 'More actions for Biology');
+      await tester.tap(actions);
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView).last, const Offset(0, -10000));
+      await tester.pumpAndSettle();
+      final strings = await AppLocalizations.delegate.load(const Locale('en'));
+      expect(find.text(strings.deckOptions), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+
   testWidgets('search uses source deck matching and keeps matching ancestors', (
     tester,
   ) async {
@@ -2882,6 +2918,7 @@ void main() {
     }
 
     await openExtendChoice("Increase today's new card limit");
+    expect(find.text('Available new cards: 2 (1 in subdecks)'), findsOneWidget);
     await tester.enterText(
       find.byKey(const ValueKey('custom-study-limit-delta')),
       '2147483648',
@@ -2909,6 +2946,7 @@ void main() {
     expect(repository.customStudyLimitRequests.single.$2.delta, 2147483647);
 
     await openExtendChoice("Increase today's review card limit");
+    expect(find.text('Available review cards: 5'), findsOneWidget);
     await tester.enterText(
       find.byKey(const ValueKey('custom-study-limit-delta')),
       '-2147483648',
@@ -3326,7 +3364,7 @@ Widget _app(
   String? initialDeckOptionsId,
   int deckOptionsLaunchGeneration = 0,
 }) => MaterialApp(
-  locale: locale,
+  locale: locale ?? const Locale('en'),
   restorationScopeId: restorationScopeId,
   localizationsDelegates: appLocalizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,

@@ -414,6 +414,7 @@ final class _GlobalPreferencesScreenState
   ) => DropdownButtonFormField<String>(
     key: const ValueKey('app-theme'),
     initialValue: _themeValue(_themeMode),
+    isExpanded: true,
     decoration: InputDecoration(labelText: strings.preferencesTheme),
     items: [
       DropdownMenuItem(value: '0', child: Text(strings.preferencesThemeSystem)),
@@ -441,6 +442,7 @@ final class _GlobalPreferencesScreenState
     return DropdownButtonFormField<String>(
       key: const ValueKey('app-language'),
       initialValue: selection,
+      isExpanded: true,
       decoration: InputDecoration(labelText: strings.preferencesLanguage),
       items: [
         DropdownMenuItem(

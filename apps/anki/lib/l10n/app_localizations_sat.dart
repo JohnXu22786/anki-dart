@@ -32,7 +32,7 @@ class AppLocalizationsSat extends AppLocalizations {
   String get storageSetupFailed => 'Storage setup failed';
 
   @override
-  String get collectionOpenFailed => 'Collection could not be opened';
+  String get collectionOpenFailed => 'ᱴᱩᱢᱟᱹᱞ ᱵᱟᱝ ᱠᱷᱩᱞᱟᱹᱜ ᱠᱟᱱᱟ';
 
   @override
   String get collectionDefaultDeck => 'Default';
@@ -57,7 +57,7 @@ class AppLocalizationsSat extends AppLocalizations {
   String get collectionFront => 'Front';
 
   @override
-  String get collectionBack => 'Back';
+  String get collectionBack => 'ᱛᱟᱭᱚᱢ';
 
   @override
   String get collectionAddReverse => 'Add Reverse';
@@ -78,7 +78,7 @@ class AppLocalizationsSat extends AppLocalizations {
   String get collectionCardTwo => 'Card 2';
 
   @override
-  String get collectionImageOcclusion => 'Image Occlusion';
+  String get collectionImageOcclusion => 'ᱪᱤᱛᱟᱹᱨ ᱚᱠᱞᱩᱥᱚᱱ';
 
   @override
   String get collectionOcclusions => 'Occlusions';
@@ -121,48 +121,48 @@ class AppLocalizationsSat extends AppLocalizations {
   }
 
   @override
-  String get preferencesGeneral => 'General';
+  String get preferencesGeneral => 'ᱡᱚᱡᱚᱱᱟ';
 
   @override
-  String get preferencesTheme => 'Theme';
+  String get preferencesTheme => 'ᱛᱷᱤᱢ';
 
   @override
   String get preferencesThemeSystem => 'System default';
 
   @override
-  String get preferencesThemeLight => 'Light';
+  String get preferencesThemeLight => 'ᱟᱨᱥᱟᱞ';
 
   @override
-  String get preferencesThemeDark => 'Dark';
+  String get preferencesThemeDark => 'ᱧᱩᱛ';
 
   @override
-  String get preferencesLanguage => 'Language';
+  String get preferencesLanguage => 'ᱯᱟᱹᱨᱥᱤ';
 
   @override
-  String get preferencesLanguageSystem => 'System language';
+  String get preferencesLanguageSystem => 'ᱥᱭᱥᱚᱴᱚᱢ ᱟᱲᱟᱝ';
 
   @override
-  String get preferencesAccessibility => 'Accessibility';
+  String get preferencesAccessibility => 'ᱥᱮᱴᱮᱨᱚᱜ';
 
   @override
-  String get preferencesBrowser => 'Card Browser';
+  String get preferencesBrowser => 'ᱠᱟᱰ ᱵᱨᱟᱩᱡᱚᱨ';
 
   @override
-  String get preferencesBrowserFontSize => 'Browser font size';
+  String get preferencesBrowserFontSize => 'ᱠᱟᱰ ᱵᱨᱟᱣᱡᱚᱨ ᱪᱤᱠᱤ ᱢᱟᱯ';
 
   @override
   String get preferencesShowBrowserMediaFilenames =>
-      'Display media filenames in Browser fields';
+      'ᱠᱟᱰ ᱵᱨᱟᱣᱡᱚᱨ ᱨᱮ ᱨᱮᱫᱼᱧᱩᱛᱩᱢ ᱫᱮᱠᱷᱟᱣᱢᱮ';
 
   @override
-  String get preferencesControls => 'Controls';
+  String get preferencesControls => 'ᱠᱳᱸᱴᱨᱳᱞ';
 
   @override
-  String get preferencesGestures => 'Enable gestures';
+  String get preferencesGestures => 'ᱪᱤᱱᱦᱟ ᱮᱢᱚᱜᱢᱮ';
 
   @override
   String get preferencesGesturesSummary =>
-      'Use configured touch gestures to operate the Reviewer.';
+      'ᱛᱮᱞᱟ ᱮᱢ ᱟᱨ ᱠᱟᱰᱥ ᱥᱟᱯᱰᱟᱣ ᱞᱟᱹᱜᱤᱫ ᱜᱮᱥᱪᱚᱨ ᱠᱚ ᱴᱷᱤᱠ ᱢᱮ ᱾';
 
   @override
   String get preferencesReviewer => 'Study screen';
@@ -181,35 +181,35 @@ class AppLocalizationsSat extends AppLocalizations {
   String get preferencesHideHardAndEasy => 'Hide Hard and Easy buttons';
 
   @override
-  String get preferencesCenterVertically => 'Center card content vertically';
+  String get preferencesCenterVertically => 'ᱛᱟᱞᱟ ᱥᱟᱡᱟᱣ';
 
   @override
-  String get preferencesAnswerButtonPosition => 'Answer button position';
+  String get preferencesAnswerButtonPosition => 'ᱛᱮᱞᱟ ᱵᱚᱴᱚᱱ ᱡᱟᱭᱜᱟ';
 
   @override
-  String get preferencesPositionTop => 'Top';
+  String get preferencesPositionTop => 'ᱪᱚᱴ';
 
   @override
-  String get preferencesPositionBottom => 'Bottom';
+  String get preferencesPositionBottom => 'ᱞᱟᱛᱟᱨ';
 
   @override
-  String get preferencesPositionHidden => 'Hidden';
+  String get preferencesPositionHidden => 'ᱪᱮᱫ ᱦᱚᱸ ᱵᱟᱝᱟ';
 
   @override
   String get preferencesShowTopbar => 'Show Reviewer toolbar';
 
   @override
-  String get preferencesCornerGestures => 'Nine-point touch gestures';
+  String get preferencesCornerGestures => '᱙ᱼᱤᱸᱪ ᱚᱛᱟ';
 
   @override
   String get preferencesCornerGesturesSummary =>
-      'Enable tap gestures in the corners and center of the card.';
+      'ᱥᱠᱨᱤᱱ ᱠᱩᱱᱟᱹ ᱠᱚᱨᱮ  ᱚᱛᱟ ᱜᱮᱥᱪᱚᱨᱠᱚ ᱮᱢ ᱪᱷᱚ';
 
   @override
-  String get preferencesSwipeSensitivity => 'Swipe sensitivity';
+  String get preferencesSwipeSensitivity => 'ᱥᱮᱱᱥᱴᱤᱵᱷᱤᱴᱭ ᱴᱷᱮᱞᱟᱣ';
 
   @override
-  String get preferencesDoubleTapTimeout => 'Double tap time interval';
+  String get preferencesDoubleTapTimeout => 'ᱵᱟᱨᱫᱷᱟᱣ ᱞᱭᱟᱯ ᱚᱠᱛᱚ ᱤᱱᱴᱟᱹᱨᱵᱷᱟᱞ';
 
   @override
   String activeProfile(String name) {
@@ -237,13 +237,13 @@ class AppLocalizationsSat extends AppLocalizations {
   }
 
   @override
-  String get add => 'Add';
+  String get add => 'ᱥᱮᱞᱮᱫᱽ ᱢᱮ';
 
   @override
   String get deckPickerAdd => 'ᱥᱮᱞᱮᱫ';
 
   @override
-  String get save => 'Save';
+  String get save => 'ᱥᱟᱝᱪᱚᱣ';
 
   @override
   String get cardTemplateEditorTitle => 'ᱠᱟᱰ ᱨᱮᱭᱟᱜ ᱯᱨᱚᱠᱟᱨ';
@@ -252,13 +252,29 @@ class AppLocalizationsSat extends AppLocalizations {
   String get cardTemplate => 'Template';
 
   @override
-  String get cardTemplateFrontTab => 'Question';
+  String get cardTemplateFrontTab => 'ᱠᱩᱠᱞᱤ';
 
   @override
-  String get cardTemplateBackTab => 'Answer';
+  String get cardTemplateBackTab => 'ᱞᱟᱹᱱᱟᱹᱭ';
 
   @override
   String get cardTemplateStylingTab => 'Styling';
+
+  @override
+  String get cardTemplateMoveUp => 'Move up';
+
+  @override
+  String get cardTemplateMoveDown => 'Move down';
+
+  @override
+  String get cardTemplateInsertField => 'ᱡᱟᱭᱜᱟ ᱠᱷᱚᱧᱡᱟᱭ ᱢᱮ';
+
+  @override
+  String get cardTemplateRestoreStock => 'Restore stock templates';
+
+  @override
+  String get cardTemplateRestoreStockConfirm =>
+      'Restore the original stock templates?';
 
   @override
   String get cardTemplateQuestion => 'Question template';
@@ -294,13 +310,13 @@ class AppLocalizationsSat extends AppLocalizations {
       'The selected note type changed while you had unsaved edits. Your current draft is kept; close the editor to switch.';
 
   @override
-  String get cancel => 'Cancel';
+  String get cancel => 'ᱵᱟᱰᱨᱟ';
 
   @override
   String get deckPickerCancel => 'ᱵᱟᱰᱨᱟ';
 
   @override
-  String get rename => 'Rename';
+  String get rename => 'ᱫᱚᱦᱲᱟ ᱧᱩᱛᱩᱢ';
 
   @override
   String editProfile(String name) {
@@ -366,13 +382,16 @@ class AppLocalizationsSat extends AppLocalizations {
   }
 
   @override
-  String get close => 'Close';
+  String get close => 'ᱵᱚᱫᱽ';
 
   @override
-  String get deckPickerTitle => 'Decks';
+  String get deckPickerTitle => 'ᱰᱮᱠᱥ';
 
   @override
-  String get openDecks => 'Open decks';
+  String get deckPickerSyncAccount => 'ᱠᱷᱟᱛᱟ ᱟᱹᱭᱩᱨ ᱢᱤᱫ ᱢᱮ';
+
+  @override
+  String get openDecks => 'ᱰᱮᱠᱥ';
 
   @override
   String get searchDecks => 'ᱰᱮᱠ ᱠᱚ ᱥᱮᱸᱫᱽᱨᱟ';
@@ -381,7 +400,7 @@ class AppLocalizationsSat extends AppLocalizations {
   String get clearSearch => 'Clear search';
 
   @override
-  String get closeSearch => 'Close search';
+  String get closeSearch => 'ᱵᱚᱸᱫᱚᱭ ᱢᱮ';
 
   @override
   String get refreshDecks => 'Refresh decks';
@@ -607,28 +626,58 @@ class AppLocalizationsSat extends AppLocalizations {
   }
 
   @override
-  String databaseCheckCardPropertiesFixed(Object count) {
-    return 'Repaired $count card property value(s)';
+  String databaseCheckCardPropertiesFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Fixed $count invalid card properties.',
+      one: 'Fixed $count invalid card property.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckLastReviewTimeFixed(Object count) {
-    return 'Restored last review time on $count card(s)';
+  String databaseCheckLastReviewTimeFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Added last review time to $count cards.',
+      one: 'Added last review time to $count card.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckOrphanCardsRemoved(Object count) {
-    return 'Removed $count card(s) with missing notes';
+  String databaseCheckOrphanCardsRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Deleted $count cards with missing note.',
+      one: 'Deleted $count card with missing note.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckDecksRecovered(Object count) {
-    return 'Recovered $count missing deck(s)';
+  String databaseCheckDecksRecovered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Fixed $count missing decks.',
+      one: 'Fixed $count missing deck.',
+    );
+    return '$_temp0';
   }
 
   @override
   String databaseCheckNoteFieldCountsFixed(int count) {
-    return 'Repaired field counts on $count note(s)';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Fixed $count notes with wrong field count.',
+      one: 'Fixed $count note with wrong field count.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -637,33 +686,67 @@ class AppLocalizationsSat extends AppLocalizations {
   }
 
   @override
-  String databaseCheckFutureNoteModificationTimesFixed(int count) {
-    return 'Corrected future modification times on $count note(s)';
+  String databaseCheckFutureNoteModificationTimesFixed(String count) {
+    String _temp0 = intl.Intl.selectLogic(count, {
+      '1': 'Corrected future modification times for one note',
+      'other': 'Corrected future modification times for $count notes',
+    });
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckDuplicateCardsRemoved(Object count) {
-    return 'Removed $count duplicate card(s)';
+  String databaseCheckDuplicateCardsRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Deleted $count cards with duplicate template.',
+      one: 'Deleted $count card with duplicate template.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckCardsWithoutTemplateRemoved(Object count) {
-    return 'Removed $count card(s) without templates';
+  String databaseCheckCardsWithoutTemplateRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Deleted $count cards with missing template.',
+      one: 'Deleted $count card with missing template.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckRevlogFixed(Object count) {
-    return 'Repaired $count review log row(s)';
+  String databaseCheckRevlogFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Fixed $count review entries with invalid properties.',
+      one: 'Fixed $count review entry with invalid properties.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckInvalidUtf8Fixed(Object count) {
-    return 'Replaced invalid UTF-8 in $count note(s)';
+  String databaseCheckInvalidUtf8Fixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Fixed $count notes with invalid utf8 characters.',
+      one: 'Fixed $count note with invalid utf8 characters.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckInvalidIdsFixed(Object count) {
-    return 'Repaired $count invalid ID(s)';
+  String databaseCheckInvalidIdsFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Repaired $count objects with future timestamps.',
+      one: 'Repaired one object with a future timestamp.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -677,7 +760,7 @@ class AppLocalizationsSat extends AppLocalizations {
   String get statistics => 'Statistics';
 
   @override
-  String get statisticsDecks => 'Decks';
+  String get statisticsDecks => 'ᱰᱮᱠᱥ';
 
   @override
   String get decksUnavailable =>
@@ -697,7 +780,7 @@ class AppLocalizationsSat extends AppLocalizations {
   String get noDeckMatches => 'No decks match this search';
 
   @override
-  String get study => 'Study';
+  String get study => 'ᱯᱟᱲᱦᱟᱣ';
 
   @override
   String studyDeck(String name) {
@@ -715,13 +798,13 @@ class AppLocalizationsSat extends AppLocalizations {
   }
 
   @override
-  String get newCards => 'New';
+  String get newCards => 'ᱱᱟᱶᱟ';
 
   @override
   String get learningCards => 'Learning';
 
   @override
-  String get reviewCards => 'Due';
+  String get reviewCards => 'ᱮᱢᱚᱜ ᱥᱚᱢᱚᱭ';
 
   @override
   String deckActions(String name) {
@@ -729,7 +812,7 @@ class AppLocalizationsSat extends AppLocalizations {
   }
 
   @override
-  String get addSharedDeck => 'Add shared deck';
+  String get addSharedDeck => 'ᱥᱟᱡᱟᱣᱟ ᱠᱟᱱ ᱰᱮᱠ ᱠᱚ ᱧᱟᱢ ᱢᱮ';
 
   @override
   String get createDeck => 'Create deck';
@@ -738,13 +821,13 @@ class AppLocalizationsSat extends AppLocalizations {
   String get createFilteredDeck => 'ᱯᱷᱤᱞᱴᱚᱨ ᱰᱮᱠ ᱛᱮᱭᱟᱨ ᱢᱮ';
 
   @override
-  String get create => 'Create';
+  String get create => 'ᱛᱮᱭᱟᱨ';
 
   @override
   String get deckName => 'Deck name';
 
   @override
-  String get newDeckName => 'New name';
+  String get newDeckName => 'ᱱᱟᱶᱟ ᱧᱩᱛᱩᱢ:';
 
   @override
   String get deckNameExists => 'A deck with this name already exists';
@@ -774,7 +857,7 @@ class AppLocalizationsSat extends AppLocalizations {
   String get filteredDeckOrderAdded => 'Added';
 
   @override
-  String get filteredDeckOrderDue => 'Due';
+  String get filteredDeckOrderDue => 'ᱮᱢᱚᱜ ᱥᱚᱢᱚᱭ';
 
   @override
   String get filteredDeckOrderReverseAdded => 'Reverse added';
@@ -791,10 +874,10 @@ class AppLocalizationsSat extends AppLocalizations {
   String get filteredDeckOrderRelativeOverdueness => 'Relative overdueness';
 
   @override
-  String get filter => 'Filter';
+  String get filter => 'ᱪᱷᱟᱹᱱᱤ';
 
   @override
-  String get search => 'Search';
+  String get search => 'ᱥᱮᱸᱫᱽᱨᱟ';
 
   @override
   String get limitTo => 'Limit to';
@@ -821,7 +904,7 @@ class AppLocalizationsSat extends AppLocalizations {
   String get secondLimit => 'Second limit';
 
   @override
-  String get options => 'Options';
+  String get options => 'ᱚᱯᱥᱚᱱᱠᱚ';
 
   @override
   String get rescheduleCards => 'Reschedule cards based on answers';
@@ -845,19 +928,19 @@ class AppLocalizationsSat extends AppLocalizations {
   String get filteredDeckBuildFailed => 'Filtered deck could not be built';
 
   @override
-  String get addCard => 'Add card';
+  String get addCard => 'ᱱᱚᱴ ᱥᱮᱞᱮᱫᱽ ᱢᱮ';
 
   @override
-  String get browseCards => 'Browse cards';
+  String get browseCards => 'ᱠᱟᱰ ᱠᱚ ᱵᱨᱟᱩᱡᱽ ᱢᱮ';
 
   @override
-  String get rebuildFilteredDeck => 'Rebuild filtered deck';
+  String get rebuildFilteredDeck => 'ᱫᱩᱦᱲᱟᱹ ᱛᱮᱭᱟᱨ';
 
   @override
   String get emptyFilteredDeck => 'Empty filtered deck';
 
   @override
-  String get renameDeck => 'Rename deck';
+  String get renameDeck => 'ᱰᱮᱠ ᱟ ᱧᱩᱛᱩᱢ ᱵᱚᱫᱚᱞ‌ ᱢᱮ';
 
   @override
   String get createSubdeck => 'ᱥᱚᱵᱰᱮᱠ ᱛᱮᱭᱟᱨ ᱢᱮ';
@@ -1055,7 +1138,7 @@ class AppLocalizationsSat extends AppLocalizations {
   String get deckOptionsLeechAction => 'Leech action';
 
   @override
-  String get deckOptionsLeechSuspendCard => 'Suspend Card';
+  String get deckOptionsLeechSuspendCard => 'ᱠᱟᱰ ᱵᱚᱸᱫᱚᱭ ᱢᱮ';
 
   @override
   String get deckOptionsLeechTagOnly => 'Tag Only';
@@ -1272,7 +1355,7 @@ class AppLocalizationsSat extends AppLocalizations {
       'Could not save the FSRS health-check setting.';
 
   @override
-  String get deckOptionsFsrsHealthCheckRetry => 'Retry';
+  String get deckOptionsFsrsHealthCheckRetry => 'ᱫᱼᱪᱮᱥᱴᱟ';
 
   @override
   String get deckOptionsFsrsComputeCancelled =>
@@ -1309,7 +1392,7 @@ class AppLocalizationsSat extends AppLocalizations {
   String get deckOptionsFsrsLegacyEvaluate => 'Evaluate legacy FSRS parameters';
 
   @override
-  String get deckOptionsFsrsLegacyCancel => 'Cancel legacy FSRS evaluation';
+  String get deckOptionsFsrsLegacyCancel => 'ᱵᱟᱹᱰᱨᱟᱹ';
 
   @override
   String get deckOptionsFsrsLegacyCancelling =>
@@ -1364,7 +1447,7 @@ class AppLocalizationsSat extends AppLocalizations {
   String get deckWaitForAudio => 'Wait for audio';
 
   @override
-  String get deckAutoAdvanceShowAnswer => 'Show answer';
+  String get deckAutoAdvanceShowAnswer => 'ᱛᱮᱞᱟ ᱫᱮᱠᱷᱟᱣᱢᱮ';
 
   @override
   String get deckAutoAdvanceShowReminder => 'Show reminder';
@@ -1389,22 +1472,22 @@ class AppLocalizationsSat extends AppLocalizations {
       'Your deck option changes have not been saved.';
 
   @override
-  String get deckOptionsDiscard => 'Discard';
+  String get deckOptionsDiscard => 'ᱵᱟᱧᱪᱟᱣ ᱢᱮ';
 
   @override
-  String get customStudy => 'Custom study';
+  String get customStudy => 'ᱱᱤᱡᱮᱛᱮ ᱯᱟᱲᱦᱟᱣ';
 
   @override
-  String get exportDeck => 'Export deck';
+  String get exportDeck => 'ᱰᱮᱠ ᱵᱷᱮᱡᱟᱭ ᱢᱮ';
 
   @override
-  String get exportDialogTitle => 'Export deck';
+  String get exportDialogTitle => 'ᱰᱮᱠ ᱵᱷᱮᱡᱟᱭ ᱢᱮ';
 
   @override
   String get exportFormat => 'Export format';
 
   @override
-  String get exportScope => 'Decks';
+  String get exportScope => 'ᱰᱮᱠᱥ';
 
   @override
   String get allDecks => 'All decks';
@@ -1422,13 +1505,13 @@ class AppLocalizationsSat extends AppLocalizations {
   String get exportCards => 'Cards in plain text (.txt)';
 
   @override
-  String get export => 'Export';
+  String get export => 'ᱠᱩᱞ ᱢᱮ';
 
   @override
   String get exportUnsupported => 'This export format is not supported yet.';
 
   @override
-  String get importDeck => 'Import';
+  String get importDeck => 'ᱟᱹᱜᱩ';
 
   @override
   String get importUnavailable =>
@@ -1450,13 +1533,13 @@ class AppLocalizationsSat extends AppLocalizations {
   String get importRetry => 'Choose file again';
 
   @override
-  String get exportReadyTitle => 'Export ready';
+  String get exportReadyTitle => 'ᱮᱠᱥᱯᱳᱨᱴ ᱞᱟᱹᱜᱤᱫ ᱥᱟᱹᱛ';
 
   @override
-  String get exportSave => 'Save';
+  String get exportSave => 'ᱥᱟᱝᱪᱚᱣ';
 
   @override
-  String get exportShare => 'Share';
+  String get exportShare => 'ᱦᱟᱹᱴᱤᱧ';
 
   @override
   String get exportDeliveryFailed => 'Could not deliver the export. Try again.';
@@ -1505,7 +1588,7 @@ class AppLocalizationsSat extends AppLocalizations {
   String get includeGuid => 'Include GUID';
 
   @override
-  String get unbury => 'Unbury cards';
+  String get unbury => 'ᱛᱚᱯᱟ ᱚᱰᱚᱠ ᱢᱮ/ᱠᱷᱩᱞᱟᱹ ᱨᱩᱣᱟᱹᱲ ᱢᱮ';
 
   @override
   String get createShortcut => 'ᱥᱚᱴᱠᱚᱴ ᱛᱮᱭᱟᱨ ᱢᱮ';
@@ -1529,10 +1612,10 @@ class AppLocalizationsSat extends AppLocalizations {
   }
 
   @override
-  String get editDeckDescription => 'Edit deck description';
+  String get editDeckDescription => 'ᱥᱟᱯᱲᱟᱣ ᱞᱤᱥᱴᱤ';
 
   @override
-  String get deckDescriptionLabel => 'Description';
+  String get deckDescriptionLabel => 'ᱞᱟᱹᱱᱟᱹᱤ';
 
   @override
   String get deckDescriptionMarkdown => 'Format as Markdown';
@@ -1548,7 +1631,7 @@ class AppLocalizationsSat extends AppLocalizations {
       'Your unsaved description changes will be lost.';
 
   @override
-  String get deckDescriptionDiscard => 'Discard';
+  String get deckDescriptionDiscard => 'ᱵᱟᱧᱪᱟᱣ ᱢᱮ';
 
   @override
   String get deckDescriptionSaveFailed => 'Deck description could not be saved';
@@ -1573,7 +1656,7 @@ class AppLocalizationsSat extends AppLocalizations {
   String get cardBrowserTitle => 'Browse';
 
   @override
-  String get browserSearchHint => 'Search cards';
+  String get browserSearchHint => 'ᱛᱚᱨᱡᱚᱢᱟ';
 
   @override
   String get browserManageColumns => 'Manage columns';
@@ -1632,7 +1715,7 @@ class AppLocalizationsSat extends AppLocalizations {
   String get browserApply => 'Apply';
 
   @override
-  String get browserHistoryAllCards => 'All cards';
+  String get browserHistoryAllCards => 'ᱡᱷᱚᱛᱚ ᱠᱟᱰ ᱠᱚ';
 
   @override
   String get browserHistoryFiltered => 'Filtered search';
@@ -1670,10 +1753,10 @@ class AppLocalizationsSat extends AppLocalizations {
   String get browserFilterNoteTypes => 'Note types';
 
   @override
-  String get browserFilterTags => 'Tags';
+  String get browserFilterTags => 'ᱴᱮᱜᱥ';
 
   @override
-  String get browserFilterFlags => 'Flags';
+  String get browserFilterFlags => 'ᱯᱚᱛᱠᱟ ᱠᱚ';
 
   @override
   String get browserFilterCardStates => 'Card states';
@@ -1682,28 +1765,28 @@ class AppLocalizationsSat extends AppLocalizations {
   String get browserFilterFlagNone => 'None';
 
   @override
-  String get browserFilterFlagRed => 'Red';
+  String get browserFilterFlagRed => 'ᱟᱨᱟᱜ';
 
   @override
-  String get browserFilterFlagOrange => 'Orange';
+  String get browserFilterFlagOrange => 'ᱜᱮᱨᱩᱟ';
 
   @override
-  String get browserFilterFlagGreen => 'Green';
+  String get browserFilterFlagGreen => 'ᱦᱟᱹᱨᱤᱭᱟᱹᱲ';
 
   @override
-  String get browserFilterFlagBlue => 'Blue';
+  String get browserFilterFlagBlue => 'ᱞᱤᱞ';
 
   @override
-  String get browserFilterFlagPink => 'Pink';
+  String get browserFilterFlagPink => 'ᱯᱤᱝᱠ';
 
   @override
-  String get browserFilterFlagTurquoise => 'Turquoise';
+  String get browserFilterFlagTurquoise => 'ᱦᱟᱹᱨᱤᱭᱟᱹᱲ ᱢᱮᱥᱟ ᱞᱤᱞ';
 
   @override
-  String get browserFilterFlagPurple => 'Purple';
+  String get browserFilterFlagPurple => 'ᱵᱮᱝᱜᱩᱱᱤ';
 
   @override
-  String get browserFilterCardStateNew => 'New';
+  String get browserFilterCardStateNew => 'ᱱᱟᱶᱟ';
 
   @override
   String get browserFilterCardStateLearning => 'Learning';
@@ -1718,17 +1801,16 @@ class AppLocalizationsSat extends AppLocalizations {
   String get browserFilterCardStateSuspended => 'Suspended';
 
   @override
-  String get browserSaveSearch => 'Save search';
+  String get browserSaveSearch => 'ᱥᱮᱸᱫᱽᱨᱟ ᱥᱟᱧᱪᱟᱣ';
 
   @override
-  String get browserSavedSearches => 'Saved searches';
+  String get browserSavedSearches => 'ᱤᱧᱟᱜ ᱥᱮᱸᱫᱽᱨᱟ';
 
   @override
-  String get browserSavedSearchName => 'Search name';
+  String get browserSavedSearchName => 'ᱱᱤᱛᱚᱜᱼᱟ ᱥᱮᱸᱫᱽᱨᱟ ᱧᱩᱛᱩᱢᱟᱼᱜ ᱢᱮ';
 
   @override
-  String get browserSavedSearchDuplicate =>
-      'A saved search already has that name';
+  String get browserSavedSearchDuplicate => 'ᱧᱩᱛᱩᱢ ᱞᱟᱦᱟ ᱠᱷᱚᱱ ᱢᱮᱱᱟᱜᱼᱟ';
 
   @override
   String get browserNoSavedSearches => 'No saved searches';
@@ -1743,10 +1825,10 @@ class AppLocalizationsSat extends AppLocalizations {
   String get browserNoCards => 'No cards found';
 
   @override
-  String get browserColumnQuestion => 'Question';
+  String get browserColumnQuestion => 'ᱠᱩᱠᱞᱤ';
 
   @override
-  String get browserColumnAnswer => 'Answer';
+  String get browserColumnAnswer => 'ᱞᱟᱹᱱᱟᱹᱭ';
 
   @override
   String get browserColumnSortField => 'Sort field';
@@ -1755,10 +1837,10 @@ class AppLocalizationsSat extends AppLocalizations {
   String get browserColumnDeck => 'Deck';
 
   @override
-  String get browserColumnTags => 'Tags';
+  String get browserColumnTags => 'ᱴᱮᱜᱥ';
 
   @override
-  String get browserColumnCards => 'Cards';
+  String get browserColumnCards => 'ᱠᱮᱰᱠᱚ';
 
   @override
   String get browserColumnCardType => 'Card type';
@@ -1767,7 +1849,7 @@ class AppLocalizationsSat extends AppLocalizations {
   String get browserColumnNoteType => 'Note type';
 
   @override
-  String get browserColumnDue => 'Due';
+  String get browserColumnDue => 'ᱮᱢᱚᱜ ᱥᱚᱢᱚᱭ';
 
   @override
   String get browserColumnEase => 'Ease';
@@ -1812,7 +1894,7 @@ class AppLocalizationsSat extends AppLocalizations {
   String get browserDueFiltered => 'Filtered';
 
   @override
-  String get browserNew => 'New';
+  String get browserNew => 'ᱱᱟᱶᱟ';
 
   @override
   String browserDueNew(int count) {
@@ -1823,51 +1905,98 @@ class AppLocalizationsSat extends AppLocalizations {
   String get browserLearning => 'Learning';
 
   @override
-  String get browserTimespanSecond => '1 second';
-
-  @override
-  String browserTimespanSeconds(String amount) {
-    return '$amount seconds';
+  String browserTimespanSecond(String amount) {
+    return '$amount second';
   }
 
   @override
-  String get browserTimespanMinute => '1 minute';
-
-  @override
-  String browserTimespanMinutes(String amount) {
-    return '$amount minutes';
+  String browserTimespanSeconds(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count seconds',
+      one: '$count second',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanHour => '1 hour';
-
-  @override
-  String browserTimespanHours(String amount) {
-    return '$amount hours';
+  String browserTimespanMinute(String amount) {
+    return '$amount ᱴᱤᱯᱤᱡ';
   }
 
   @override
-  String get browserTimespanDay => '1 day';
-
-  @override
-  String browserTimespanDays(String amount) {
-    return '$amount days';
+  String browserTimespanMinutes(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count ᱴᱤᱯᱤᱡ',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanMonth => '1 month';
-
-  @override
-  String browserTimespanMonths(String amount) {
-    return '$amount months';
+  String browserTimespanHour(String amount) {
+    return '$amount hour';
   }
 
   @override
-  String get browserTimespanYear => '1 year';
+  String browserTimespanHours(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count hours',
+      one: '$count hour',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String browserTimespanYears(String amount) {
-    return '$amount years';
+  String browserTimespanDay(String amount) {
+    return '$amount day';
+  }
+
+  @override
+  String browserTimespanDays(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count days',
+      one: '$count day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanMonth(String amount) {
+    return '$amount month';
+  }
+
+  @override
+  String browserTimespanMonths(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count months',
+      one: '$count month',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanYear(String amount) {
+    return '$amount year';
+  }
+
+  @override
+  String browserTimespanYears(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count years',
+      one: '$count year',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1877,10 +2006,10 @@ class AppLocalizationsSat extends AppLocalizations {
   String get browserMode => 'Browser mode';
 
   @override
-  String get browserModeCards => 'Cards';
+  String get browserModeCards => 'ᱠᱮᱰᱠᱚ';
 
   @override
-  String get browserModeNotes => 'Notes';
+  String get browserModeNotes => 'ᱱᱳᱴᱠᱚ';
 
   @override
   String get browserLoadFailed => 'Could not load cards';
@@ -2057,7 +2186,7 @@ class AppLocalizationsSat extends AppLocalizations {
   String get browserPreviewFlag => 'Set flag';
 
   @override
-  String get browserPreviewEdit => 'Edit note';
+  String get browserPreviewEdit => 'ᱠᱷᱟᱴᱚ ᱵᱤᱪᱟᱹᱨ ᱥᱟᱯᱲᱟᱣ';
 
   @override
   String get browserPreviewActionFailed =>
@@ -2094,18 +2223,18 @@ class AppLocalizationsSat extends AppLocalizations {
   String get browserPreviewNext => 'Next card';
 
   @override
-  String get browserPreviewShowAnswer => 'Show answer';
+  String get browserPreviewShowAnswer => 'ᱛᱮᱞᱟ ᱫᱮᱠᱷᱟᱣᱢᱮ';
 
   @override
   String get browserPreviewBackSideOnly => 'Show answers only';
 
   @override
   String browserPreviewProgress(int current, int total) {
-    return '$current of $total';
+    return '$total ᱨᱮᱱᱟᱜ $current';
   }
 
   @override
-  String get browserPreview => 'Preview';
+  String get browserPreview => 'ᱞᱟᱦᱟᱛᱮᱭᱟᱜ ᱧᱮᱞ';
 
   @override
   String get browserEdit => 'Edit selected';
@@ -2215,10 +2344,10 @@ class AppLocalizationsSat extends AppLocalizations {
   }
 
   @override
-  String get browserUndoBulkAction => 'Undo';
+  String get browserUndoBulkAction => 'ᱢᱟᱲᱟᱝᱟᱜ';
 
   @override
-  String get browserRedoBulkAction => 'Redo';
+  String get browserRedoBulkAction => 'ᱯᱟᱹᱪᱷᱞᱟᱹ';
 
   @override
   String get browserSuspend => 'Suspend';
@@ -2227,7 +2356,7 @@ class AppLocalizationsSat extends AppLocalizations {
   String get browserBury => 'Bury';
 
   @override
-  String get browserDelete => 'Delete';
+  String get browserDelete => 'ᱜᱮᱫ ᱜᱤᱰᱤ';
 
   @override
   String browserSelectRow(String name) {
@@ -2238,7 +2367,7 @@ class AppLocalizationsSat extends AppLocalizations {
   String get browserLoading => 'Loading cards…';
 
   @override
-  String get browserSort => 'Sort cards';
+  String get browserSort => 'ᱧᱮᱞᱚᱜ ᱵᱚᱫᱚᱞ ᱛᱷᱟᱨ';
 
   @override
   String get browserSortNoOrdering => 'No sorting';
@@ -2300,7 +2429,7 @@ class AppLocalizationsSat extends AppLocalizations {
   String get noteEditorSaved => 'Saved';
 
   @override
-  String get noteEditorManageTypes => 'Manage note types';
+  String get noteEditorManageTypes => 'ᱠᱷᱟᱴᱚ ᱵᱤᱪᱟᱹᱨ ᱯᱨᱚᱠᱟᱨ ᱛᱩᱠᱟᱣ ᱢᱮ';
 
   @override
   String get noteEditorAddBasicType => 'Add Basic note type';
@@ -2387,13 +2516,13 @@ class AppLocalizationsSat extends AppLocalizations {
   }
 
   @override
-  String get done => 'Done';
+  String get done => 'ᱦᱩᱭᱮᱱᱟ';
 
   @override
   String get browserUndoNoteEdit => 'Undo note edit';
 
   @override
-  String get deletingDeck => 'Deleting deck…';
+  String get deletingDeck => 'ᱰᱮᱠ ᱢᱮᱴᱟᱣᱚᱜ ᱠᱟᱱᱟ…';
 
   @override
   String deckDeletionResult(int cardsDeleted, String deckName) {
@@ -2410,10 +2539,10 @@ class AppLocalizationsSat extends AppLocalizations {
   String get deckDeletionFlushWarning => 'Storage could not be synced.';
 
   @override
-  String get undoDeckDeletion => 'Undo';
+  String get undoDeckDeletion => 'ᱢᱟᱲᱟᱝᱟᱜ';
 
   @override
-  String get redoDeckDeletion => 'Redo';
+  String get redoDeckDeletion => 'ᱯᱟᱹᱪᱷᱞᱟᱹ';
 
   @override
   String get unburyingDeck => 'Unburying cards…';
@@ -2430,10 +2559,10 @@ class AppLocalizationsSat extends AppLocalizations {
   String get deckUnburyRedone => 'Deck unbury redone';
 
   @override
-  String get undoDeckUnbury => 'Undo';
+  String get undoDeckUnbury => 'ᱢᱟᱲᱟᱝᱟᱜ';
 
   @override
-  String get redoDeckUnbury => 'Redo';
+  String get redoDeckUnbury => 'ᱯᱟᱹᱪᱷᱞᱟᱹ';
 
   @override
   String get customStudyCardStateOrTag => 'Study by card state or tag';
@@ -2503,16 +2632,22 @@ class AppLocalizationsSat extends AppLocalizations {
   String get increaseTodaysReviewLimit => 'Increase today\'s review card limit';
 
   @override
-  String get availableNewCards => 'Available new cards';
+  String availableNewCards(String countString) {
+    return 'Available new cards: $countString';
+  }
 
   @override
-  String get availableReviewCards => 'Available review cards';
+  String availableReviewCards(String countString) {
+    return 'Available review cards: $countString';
+  }
 
   @override
-  String get inSubdecks => 'in subdecks';
+  String inSubdecks(int count) {
+    return '($count in subdecks)';
+  }
 
   @override
-  String get ok => 'OK';
+  String get ok => 'ᱴᱷᱤᱠ';
 
   @override
   String get deckPickerOk => 'ᱴᱷᱤᱠ';
@@ -2522,10 +2657,10 @@ class AppLocalizationsSat extends AppLocalizations {
       'No cards matched the criteria you provided.';
 
   @override
-  String get day => 'day';
+  String get day => 'ᱫᱤᱱ';
 
   @override
-  String get days => 'days';
+  String get days => 'ᱫᱤᱱ';
 
   @override
   String get fsrsSimulatorTitle => 'FSRS simulator';
@@ -2816,7 +2951,7 @@ class AppLocalizationsSat extends AppLocalizations {
   }
 
   @override
-  String get deckOptionsAdvancedTitle => 'Advanced';
+  String get deckOptionsAdvancedTitle => 'ᱞᱟᱦᱟ ᱦᱚᱪᱚ';
 
   @override
   String get deckOptionsAdvancedRevert => 'Restore default advanced setting';
@@ -2948,7 +3083,7 @@ class AppLocalizationsSat extends AppLocalizations {
   }
 
   @override
-  String get cardInfoTags => 'Tags';
+  String get cardInfoTags => 'ᱴᱮᱜᱥ';
 
   @override
   String get cardInfoReviewHistory => 'Review history';
@@ -3038,7 +3173,7 @@ class AppLocalizationsSat extends AppLocalizations {
   String get mediaCheck => 'Media Check';
 
   @override
-  String get mediaCheckLoading => 'Checking media…';
+  String get mediaCheckLoading => 'ᱢᱮᱰᱤᱭᱟ ᱧᱮᱞ ᱵᱤᱰᱟᱣᱜ ᱠᱟᱱᱟ…';
 
   @override
   String get mediaCheckFailed => 'Media Check could not be loaded.';
@@ -3124,7 +3259,7 @@ class AppLocalizationsSat extends AppLocalizations {
   String get statisticsIntervalsGraph => 'Intervals';
 
   @override
-  String get statisticsEaseGraph => 'Answer buttons';
+  String get statisticsEaseGraph => 'ᱛᱮᱞᱟ ᱵᱚᱴᱚᱱ';
 
   @override
   String get statisticsDifficultyGraph => 'Difficulty';
@@ -3340,10 +3475,10 @@ class AppLocalizationsSat extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'ᱦᱮᱸ';
 
   @override
-  String get statisticsPrintNo => 'No';
+  String get statisticsPrintNo => 'ᱵᱟᱝ';
 
   @override
   String get emptyCardsTitle => 'Empty cards';

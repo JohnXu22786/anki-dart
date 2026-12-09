@@ -44,6 +44,27 @@ void main() {
     expect(searchScale.textScaler.scale(10), 10);
   });
 
+  testWidgets('Card Browser controls remain available at large text widths', (
+    tester,
+  ) async {
+    for (final size in [const Size(360, 800), const Size(1200, 900)]) {
+      final controller = _Controller(_sample());
+      await tester.pumpWidget(
+        _app(controller, size, textScaler: const TextScaler.linear(2)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('browser-search')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('browser-manage-columns')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('browser-row-41')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   testWidgets('opens Card Info for one selected card with the exact ID', (
     tester,
   ) async {
@@ -2107,6 +2128,7 @@ Widget _app(
   Size size, {
   ThemeData? theme,
   Int64? launchDeckId,
+  TextScaler textScaler = TextScaler.noScaling,
 }) => MaterialApp(
   theme: theme,
   localizationsDelegates: const [
@@ -2117,7 +2139,7 @@ Widget _app(
   ],
   supportedLocales: AppLocalizations.supportedLocales,
   home: MediaQuery(
-    data: MediaQueryData(size: size),
+    data: MediaQueryData(size: size, textScaler: textScaler),
     child: CardBrowserScreen(
       controller: controller,
       launchDeckId: launchDeckId,

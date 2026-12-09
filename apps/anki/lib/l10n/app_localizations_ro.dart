@@ -35,7 +35,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get collectionOpenFailed => 'Collection could not be opened';
 
   @override
-  String get collectionDefaultDeck => 'Default';
+  String get collectionDefaultDeck => 'Implicit';
 
   @override
   String get collectionBasic => 'Basic';
@@ -44,29 +44,29 @@ class AppLocalizationsRo extends AppLocalizations {
   String get collectionBasicTyping => 'Basic (type answer)';
 
   @override
-  String get collectionBasicReversed => 'Basic (and reversed card)';
+  String get collectionBasicReversed => 'De bază (și cu card întors)';
 
   @override
   String get collectionBasicOptionalReversed =>
-      'Basic (optional reversed card)';
+      'De bază (opțional cu card întors)';
 
   @override
-  String get collectionCloze => 'Cloze';
+  String get collectionCloze => 'Test cu cuvinte lipsă';
 
   @override
-  String get collectionFront => 'Front';
+  String get collectionFront => 'Față';
 
   @override
-  String get collectionBack => 'Back';
+  String get collectionBack => 'Spate';
 
   @override
-  String get collectionAddReverse => 'Add Reverse';
+  String get collectionAddReverse => 'Adaugă verso';
 
   @override
   String get collectionText => 'Text';
 
   @override
-  String get collectionBackExtra => 'Back Extra';
+  String get collectionBackExtra => 'Verso adițional';
 
   @override
   String get collectionComments => 'Comments';
@@ -78,7 +78,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get collectionCardTwo => 'Card 2';
 
   @override
-  String get collectionImageOcclusion => 'Image Occlusion';
+  String get collectionImageOcclusion => 'Ocluzie imagine';
 
   @override
   String get collectionOcclusions => 'Occlusions';
@@ -87,7 +87,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get collectionImage => 'Image';
 
   @override
-  String get collectionHeader => 'Header';
+  String get collectionHeader => 'Antet';
 
   @override
   String get collectionToggleMasks => 'Toggle Masks';
@@ -105,7 +105,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get homeTitle => 'Anki';
 
   @override
-  String get preferencesTitle => 'Preferences';
+  String get preferencesTitle => 'Preferințe';
 
   @override
   String get preferencesLoading => 'Loading preferences';
@@ -145,7 +145,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get preferencesAccessibility => 'Accessibility';
 
   @override
-  String get preferencesBrowser => 'Card Browser';
+  String get preferencesBrowser => 'Browser de cărți';
 
   @override
   String get preferencesBrowserFontSize => 'Browser font size';
@@ -217,13 +217,13 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String get profiles => 'Profiles';
+  String get profiles => 'Profiluri';
 
   @override
   String get switchProfileTitle => 'Switch profile';
 
   @override
-  String get addProfile => 'Add profile';
+  String get addProfile => 'Adăugare profil';
 
   @override
   String get profileName => 'Profile name';
@@ -237,19 +237,19 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String get add => 'Add';
+  String get add => 'Adaugă';
 
   @override
   String get deckPickerAdd => 'Adaugă';
 
   @override
-  String get save => 'Save';
+  String get save => 'Salvează';
 
   @override
   String get cardTemplateEditorTitle => 'Tipuri de cartonașe';
 
   @override
-  String get cardTemplate => 'Template';
+  String get cardTemplate => 'Șablon';
 
   @override
   String get cardTemplateFrontTab => 'Question';
@@ -258,22 +258,38 @@ class AppLocalizationsRo extends AppLocalizations {
   String get cardTemplateBackTab => 'Answer';
 
   @override
-  String get cardTemplateStylingTab => 'Styling';
+  String get cardTemplateStylingTab => 'Stilizare';
 
   @override
-  String get cardTemplateQuestion => 'Question template';
+  String get cardTemplateMoveUp => 'Move up';
 
   @override
-  String get cardTemplateAnswer => 'Answer template';
+  String get cardTemplateMoveDown => 'Move down';
 
   @override
-  String get cardTemplateCss => 'Template CSS';
+  String get cardTemplateInsertField => 'Adaugă câmp';
 
   @override
-  String get cardTemplateSaved => 'Card templates saved.';
+  String get cardTemplateRestoreStock => 'Restore stock templates';
 
   @override
-  String get cardTemplateDiscardTitle => 'Discard unsaved changes?';
+  String get cardTemplateRestoreStockConfirm =>
+      'Restore the original stock templates?';
+
+  @override
+  String get cardTemplateQuestion => 'Șablon față';
+
+  @override
+  String get cardTemplateAnswer => 'Șablon verso';
+
+  @override
+  String get cardTemplateCss => 'Stilizare';
+
+  @override
+  String get cardTemplateSaved => 'Modificări salvate.';
+
+  @override
+  String get cardTemplateDiscardTitle => 'Anulezi modificările?';
 
   @override
   String get cardTemplateDiscardBody =>
@@ -294,13 +310,13 @@ class AppLocalizationsRo extends AppLocalizations {
       'The selected note type changed while you had unsaved edits. Your current draft is kept; close the editor to switch.';
 
   @override
-  String get cancel => 'Cancel';
+  String get cancel => 'Anulează';
 
   @override
   String get deckPickerCancel => 'Anulează';
 
   @override
-  String get rename => 'Rename';
+  String get rename => 'Redenumire';
 
   @override
   String editProfile(String name) {
@@ -366,13 +382,16 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String get close => 'Close';
+  String get close => 'Închide';
 
   @override
-  String get deckPickerTitle => 'Decks';
+  String get deckPickerTitle => 'Pachete';
 
   @override
-  String get openDecks => 'Open decks';
+  String get deckPickerSyncAccount => 'Sincronizare cont';
+
+  @override
+  String get openDecks => 'Pachete';
 
   @override
   String get searchDecks => 'Search decks';
@@ -381,7 +400,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get clearSearch => 'Clear search';
 
   @override
-  String get closeSearch => 'Close search';
+  String get closeSearch => 'Închide';
 
   @override
   String get refreshDecks => 'Refresh decks';
@@ -560,25 +579,25 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String get checkDatabase => 'Check Database';
+  String get checkDatabase => 'Verificare bază de date';
 
   @override
-  String get databaseCheckProgressTitle => 'Checking database';
+  String get databaseCheckProgressTitle => 'Verificare bază de date';
 
   @override
-  String get databaseCheckStageIntegrity => 'Checking database integrity';
+  String get databaseCheckStageIntegrity => 'Verificare colecţie...';
 
   @override
   String get databaseCheckStageOptimize => 'Optimizing database';
 
   @override
-  String get databaseCheckStageCards => 'Checking cards';
+  String get databaseCheckStageCards => 'Verificare carduri...';
 
   @override
-  String get databaseCheckStageNotes => 'Checking notes';
+  String get databaseCheckStageNotes => 'Verificare notiţe...';
 
   @override
-  String get databaseCheckStageHistory => 'Checking review history';
+  String get databaseCheckStageHistory => 'Verificare istoric...';
 
   @override
   String databaseCheckNotesProgress(Object current, Object total) {
@@ -586,10 +605,11 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String get databaseCheckRebuilt => 'Database rebuilt';
+  String get databaseCheckRebuilt => 'Bază de date reconstruită și optimizată.';
 
   @override
-  String get databaseCheckCorrupt => 'The collection database is corrupt.';
+  String get databaseCheckCorrupt =>
+      'Colecția este coruptă. Restaurează dintr-o copie de rezervă automată.';
 
   @override
   String databaseCheckFailed(Object error) {
@@ -607,28 +627,62 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String databaseCheckCardPropertiesFixed(Object count) {
-    return 'Repaired $count card property value(s)';
+  String databaseCheckCardPropertiesFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Am remediat $count carduri cu proprietăți nevalide.',
+      few: 'Am remediat $count carduri cu proprietăți nevalide.',
+      one: 'Am remediat $count card cu proprietăți nevalide.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckLastReviewTimeFixed(Object count) {
-    return 'Restored last review time on $count card(s)';
+  String databaseCheckLastReviewTimeFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Added last review time to $count cards.',
+      one: 'Added last review time to $count card.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckOrphanCardsRemoved(Object count) {
-    return 'Removed $count card(s) with missing notes';
+  String databaseCheckOrphanCardsRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Au fost șterse $count carduri cu notiţe lipsă.',
+      few: 'Au fost șterse $count carduri cu notiţe lipsă.',
+      one: 'A fost șters $count card cu notiţa lipsă.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckDecksRecovered(Object count) {
-    return 'Recovered $count missing deck(s)';
+  String databaseCheckDecksRecovered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'S-a remediat lipsa a $count pachete.',
+      few: 'S-a remediat lipsa a $count pachete.',
+      one: 'S-a rezolvat lipsa unui pachet.',
+    );
+    return '$_temp0';
   }
 
   @override
   String databaseCheckNoteFieldCountsFixed(int count) {
-    return 'Repaired field counts on $count note(s)';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Am remediat $count notiţe cu numerotarea gresită a câmpurilor.',
+      few: 'Am remediat $count notiţe cu numerotarea gresită a câmpurilor.',
+      one: 'Am remediat $count notiţă cu numerotarea gresită a câmpurilor.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -637,33 +691,71 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String databaseCheckFutureNoteModificationTimesFixed(int count) {
-    return 'Corrected future modification times on $count note(s)';
+  String databaseCheckFutureNoteModificationTimesFixed(String count) {
+    String _temp0 = intl.Intl.selectLogic(count, {
+      '1': 'Corrected future modification times for one note',
+      'other': 'Corrected future modification times for $count notes',
+    });
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckDuplicateCardsRemoved(Object count) {
-    return 'Removed $count duplicate card(s)';
+  String databaseCheckDuplicateCardsRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'S-au șters $count carduri cu șablon duplicat.',
+      few: 'S-au șters $count carduri cu șablon duplicat.',
+      one: 'S-a șters un card cu șablon duplicat.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckCardsWithoutTemplateRemoved(Object count) {
-    return 'Removed $count card(s) without templates';
+  String databaseCheckCardsWithoutTemplateRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Au fost șterse $count carduri cu șablonul lipsă.',
+      few: 'Au fost șterse $count carduri cu șablonul lipsă.',
+      one: 'A fost șters $count card cu șablonul lipsă.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckRevlogFixed(Object count) {
-    return 'Repaired $count review log row(s)';
+  String databaseCheckRevlogFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'S-au remediat $count intrări de repetat cu proprietăți nevalide.',
+      few: 'S-au remediat $count intrări de repetat cu proprietăți nevalide.',
+      one: 'S-a remediat $count intrare de repetat cu proprietăți nevalide.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckInvalidUtf8Fixed(Object count) {
-    return 'Replaced invalid UTF-8 in $count note(s)';
+  String databaseCheckInvalidUtf8Fixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'S-au remediat $count notiţe cu caractere utf8 nevalide.',
+      few: 'S-au remediat $count notiţe cu caractere utf8 nevalide.',
+      one: 'S-a remediat $count notiţă cu caractere utf8 nevalide.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckInvalidIdsFixed(Object count) {
-    return 'Repaired $count invalid ID(s)';
+  String databaseCheckInvalidIdsFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Repaired $count objects with future timestamps.',
+      one: 'Repaired one object with a future timestamp.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -677,7 +769,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get statistics => 'Statistics';
 
   @override
-  String get statisticsDecks => 'Decks';
+  String get statisticsDecks => 'Pachete';
 
   @override
   String get decksUnavailable =>
@@ -685,7 +777,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get browserDatabaseCheckRequired =>
-      'Please use the Check Database action, then try again.';
+      'Te rog să utilizezi opţiunea ”Verifică baza de date”, apoi să încerci din nou.';
 
   @override
   String get deckLoadFailed => 'Decks could not be loaded';
@@ -697,7 +789,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get noDeckMatches => 'No decks match this search';
 
   @override
-  String get study => 'Study';
+  String get study => 'Studiază Acum';
 
   @override
   String studyDeck(String name) {
@@ -718,7 +810,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get newCards => 'New';
 
   @override
-  String get learningCards => 'Learning';
+  String get learningCards => 'În învățare';
 
   @override
   String get reviewCards => 'Due';
@@ -729,10 +821,10 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String get addSharedDeck => 'Add shared deck';
+  String get addSharedDeck => 'Obține pachete partajate';
 
   @override
-  String get createDeck => 'Create deck';
+  String get createDeck => 'Creează pachet';
 
   @override
   String get createFilteredDeck => 'Crează punte filtrată';
@@ -744,7 +836,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get deckName => 'Deck name';
 
   @override
-  String get newDeckName => 'New name';
+  String get newDeckName => 'Nume nou:';
 
   @override
   String get deckNameExists => 'A deck with this name already exists';
@@ -756,28 +848,29 @@ class AppLocalizationsRo extends AppLocalizations {
   String get filteredDeckOptions => 'Filtered deck options';
 
   @override
-  String get filteredDeckOrderOldestReviewedFirst => 'Oldest reviewed first';
+  String get filteredDeckOrderOldestReviewedFirst =>
+      'Cele mai vechi văzute primele';
 
   @override
-  String get filteredDeckOrderRandom => 'Random';
+  String get filteredDeckOrderRandom => 'Aleator';
 
   @override
-  String get filteredDeckOrderIntervalsAscending => 'Intervals ascending';
+  String get filteredDeckOrderIntervalsAscending => 'Intervale crescătoare';
 
   @override
-  String get filteredDeckOrderIntervalsDescending => 'Intervals descending';
+  String get filteredDeckOrderIntervalsDescending => 'Intervale descrescătoare';
 
   @override
-  String get filteredDeckOrderLapses => 'Lapses';
+  String get filteredDeckOrderLapses => 'Cele mai multe greșeli';
 
   @override
-  String get filteredDeckOrderAdded => 'Added';
+  String get filteredDeckOrderAdded => 'Ordine de adăugare';
 
   @override
   String get filteredDeckOrderDue => 'Due';
 
   @override
-  String get filteredDeckOrderReverseAdded => 'Reverse added';
+  String get filteredDeckOrderReverseAdded => 'Ultimele adăugate mai întâi';
 
   @override
   String get filteredDeckOrderRetrievabilityAscending =>
@@ -788,43 +881,44 @@ class AppLocalizationsRo extends AppLocalizations {
       'Retrievability descending';
 
   @override
-  String get filteredDeckOrderRelativeOverdueness => 'Relative overdueness';
+  String get filteredDeckOrderRelativeOverdueness => 'Întârziere relativă';
 
   @override
-  String get filter => 'Filter';
+  String get filter => 'Filtrează';
 
   @override
-  String get search => 'Search';
+  String get search => 'Caută';
 
   @override
-  String get limitTo => 'Limit to';
+  String get limitTo => 'Limitează la';
 
   @override
-  String get cardsSelectedBy => 'Cards selected by';
+  String get cardsSelectedBy => 'carduri selectate de';
 
   @override
-  String get orderAdded => 'Order added';
+  String get orderAdded => 'Ordine de adăugare';
 
   @override
-  String get orderDue => 'Order due';
+  String get orderDue => 'Ordine dată scadentă';
 
   @override
-  String get orderRandom => 'Random order';
+  String get orderRandom => 'Aleator';
 
   @override
-  String get enableSecondFilter => 'Enable second filter';
+  String get enableSecondFilter => 'Activează al doilea filtru';
 
   @override
-  String get secondSearch => 'Second search';
+  String get secondSearch => 'Filtru 2';
 
   @override
-  String get secondLimit => 'Second limit';
+  String get secondLimit => 'Limitează la';
 
   @override
-  String get options => 'Options';
+  String get options => 'Opţiuni';
 
   @override
-  String get rescheduleCards => 'Reschedule cards based on answers';
+  String get rescheduleCards =>
+      'Reprogramează cărțile pe baza răspunsurilor mele din acest pachet';
 
   @override
   String get delayAgain => 'Delay for again (seconds)';
@@ -839,52 +933,52 @@ class AppLocalizationsRo extends AppLocalizations {
   String get createEvenIfEmpty => 'Create this deck even if empty';
 
   @override
-  String get build => 'Build';
+  String get build => 'Construieşte';
 
   @override
   String get filteredDeckBuildFailed => 'Filtered deck could not be built';
 
   @override
-  String get addCard => 'Add card';
+  String get addCard => 'Adaugă Notiță';
 
   @override
-  String get browseCards => 'Browse cards';
+  String get browseCards => 'Răsfoiește carduri';
 
   @override
-  String get rebuildFilteredDeck => 'Rebuild filtered deck';
+  String get rebuildFilteredDeck => 'Reconstruiește';
 
   @override
   String get emptyFilteredDeck => 'Empty filtered deck';
 
   @override
-  String get renameDeck => 'Rename deck';
+  String get renameDeck => 'Redenumește pachet';
 
   @override
   String get createSubdeck => 'Creați sub-pachet';
 
   @override
-  String get deckOptions => 'Deck options';
+  String get deckOptions => 'Opţiuni pachet';
 
   @override
-  String get deckOptionsNewLimit => 'New cards per day';
+  String get deckOptionsNewLimit => 'Carduri noi/zi';
 
   @override
-  String get deckOptionsReviewLimit => 'Review cards per day';
+  String get deckOptionsReviewLimit => 'Repetiții maxime/zi';
 
   @override
   String get deckOptionsDeckLimitOverrides => 'This deck\'s limit overrides';
 
   @override
-  String get deckOptionsNewDeckLimit => 'New cards for this deck';
+  String get deckOptionsNewDeckLimit => 'Carduri noi/zi';
 
   @override
-  String get deckOptionsReviewDeckLimit => 'Review cards for this deck';
+  String get deckOptionsReviewDeckLimit => 'Repetiții maxime/zi';
 
   @override
-  String get deckOptionsNewTodayLimit => 'New cards today';
+  String get deckOptionsNewTodayLimit => 'Carduri noi/zi';
 
   @override
-  String get deckOptionsReviewTodayLimit => 'Review cards today';
+  String get deckOptionsReviewTodayLimit => 'Repetiții maxime/zi';
 
   @override
   String get deckOptionsNewCardsIgnoreReviewLimit =>
@@ -921,55 +1015,60 @@ class AppLocalizationsRo extends AppLocalizations {
       'Rescheduling adds a review entry to each affected card and may make many cards due. Use sparingly.';
 
   @override
-  String get deckOptionsLearningStepsTitle => 'Learning steps';
+  String get deckOptionsLearningStepsTitle => 'Pașii de învățare';
 
   @override
   String get deckOptionsLearningStepsDescription =>
-      'Set the wait times for new cards while they are being learned. Use s for seconds, m for minutes, h for hours, and d for days.';
+      'Una sau mai multe întârzieri, separate prin spații. Prima întârziere va fi folosită\natunci când apeşi butonul „Din nou” de pe un card nou, și este de 1 minut în mod implicit.\nButonul „Bine” va trece la pasul următor, care este de 10 minute în mod implicit.\nOdată ce toți pașii au fost parcurși, cardul va deveni un card de repetare și\nva apărea într-o altă zi. Întârzierile sunt de obicei minute (de exemplu, `1m`) sau zile (de exemplu, `2d`), dar sunt acceptate și ore (de exemplu, `1h`) și secunde (de exemplu, `30s`).';
 
   @override
-  String get deckOptionsLearningStepsRevert => 'Restore default learning steps';
+  String get deckOptionsLearningStepsRevert =>
+      'Restabileşte această setare la valoarea implicită.';
 
   @override
   String get deckOptionsLearningStepsAboveGraduating =>
-      'The graduating interval should be longer than the final learning step.';
+      'Intervalul de gradare ar trebui să fie cel puțin la fel de lung ca etapa finală de învățare.';
 
   @override
-  String get deckOptionsGraduatingIntervalGood => 'Graduating interval (Good)';
+  String get deckOptionsGraduatingIntervalGood => 'Intervalul gradual';
 
   @override
-  String get deckOptionsGraduatingIntervalEasy => 'Graduating interval (Easy)';
+  String get deckOptionsGraduatingIntervalEasy => 'Interval ușor';
 
   @override
-  String get deckOptionsGraduatingIntervalRevert => 'Restore default interval';
+  String get deckOptionsGraduatingIntervalRevert =>
+      'Restabileşte această setare la valoarea implicită.';
 
   @override
-  String get deckOptionsBurySiblingsTitle => 'Bury related cards';
+  String get deckOptionsBurySiblingsTitle => 'Îngropare';
 
   @override
   String get deckOptionsBurySiblingsDescription =>
-      'When you study a card, related cards of these types can be hidden until the next day.';
+      'Dacă alte carduri care aparţin de aceeași notiţă\n(de exemplu carduri inversate, carduri cloze adiacente)\nvor fi amânate până a doua zi.';
 
   @override
-  String get deckOptionsBurySiblingsRevert => 'Restore default bury settings';
+  String get deckOptionsBurySiblingsRevert =>
+      'Restabileşte această setare la valoarea implicită.';
 
   @override
-  String get deckOptionsBuryNew => 'Bury new siblings';
+  String get deckOptionsBuryNew =>
+      'Îngroapă carduri frați ”noi” până a doua zi';
 
   @override
   String get deckOptionsBuryNewDescription =>
-      'Hide related new cards until the next day after studying a card.';
+      'Ascunde cardurile noi până în ziua următoare';
 
   @override
-  String get deckOptionsBuryReviews => 'Bury review siblings';
+  String get deckOptionsBuryReviews =>
+      'Îngroapă carduri frați ”în repetare” până a doua zi';
 
   @override
   String get deckOptionsBuryReviewsDescription =>
-      'Hide related review cards until the next day after studying a card.';
+      'Ascunde recapitulările asociate până în ziua următoare';
 
   @override
   String get deckOptionsBuryInterdayLearning =>
-      'Bury interday learning siblings';
+      'Îngroapă cardurile frați în învățare dintre zile';
 
   @override
   String get deckOptionsBuryInterdayLearningDescription =>
@@ -979,10 +1078,12 @@ class AppLocalizationsRo extends AppLocalizations {
   String get deckOptionsAudioTitle => 'Audio';
 
   @override
-  String get deckOptionsAudioRevert => 'Restore default audio settings';
+  String get deckOptionsAudioRevert =>
+      'Restabileşte această setare la valoarea implicită.';
 
   @override
-  String get deckOptionsDisableAutoplay => 'Don\'t play audio automatically';
+  String get deckOptionsDisableAutoplay =>
+      'Nu rula fişierul audio în mod automat.';
 
   @override
   String get deckOptionsDisableAutoplayDescription =>
@@ -990,24 +1091,26 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get deckOptionsSkipQuestionWhenReplaying =>
-      'Skip question when replaying answer';
+      'Omite întrebarea când revezi răspunsul';
 
   @override
   String get deckOptionsSkipQuestionWhenReplayingDescription =>
-      'Whether the question audio should be included when the Replay action is used while looking at the answer side of a card.';
+      'Dacă întrebarea audio ar trebui inclusă atunci când acțiunea Replay este\nfolosită în timp ce te uiţi la răspunsul unui card.';
 
   @override
-  String get deckOptionsTimerTitle => 'Timers';
+  String get deckOptionsTimerTitle => 'Temporizator';
 
   @override
-  String get deckOptionsTimerRevert => 'Restore default timer settings';
+  String get deckOptionsTimerRevert =>
+      'Restabileşte această setare la valoarea implicită.';
 
   @override
-  String get deckOptionsMaximumAnswerSeconds => 'Maximum answer seconds';
+  String get deckOptionsMaximumAnswerSeconds =>
+      'Nr. maxim de secunde pentru răspuns';
 
   @override
   String get deckOptionsMaximumAnswerSecondsDescription =>
-      'The maximum number of seconds to record for a single review. If an answer exceeds this time (because you stepped away from the screen for example), the time taken will be recorded as the limit you have set.';
+      'Numărul maxim de secunde de contorizat pentru o singură repetare. Dacă un răspuns\ndepășește acest timp (pentru că te-ai îndepărtat de ecran, de exemplu),\ntimpul necesar va fi înregistrat conform limitei pe care ai stabilit-o.';
 
   @override
   String get deckOptionsMaximumAnswerSecondsInvalid =>
@@ -1018,11 +1121,11 @@ class AppLocalizationsRo extends AppLocalizations {
       'Anki can schedule your reviews more efficiently when you keep each question short.';
 
   @override
-  String get deckOptionsShowAnswerTimer => 'Show on-screen timer';
+  String get deckOptionsShowAnswerTimer => 'Afișează temporizatorul de răspuns';
 
   @override
   String get deckOptionsShowAnswerTimerDescription =>
-      'On the Study screen, show a timer that counts the time you\'re taking to study each card.';
+      'În ecranul de repetare, afișează un cronometru care numără de câte secunde ai nevoie pentru a răspunde la fiecare card.';
 
   @override
   String get deckOptionsStopTimerOnAnswer => 'Stop on-screen timer on answer';
@@ -1033,35 +1136,36 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get deckOptionsGoodIntervalAboveEasy =>
-      'The Good interval should not exceed the Easy interval.';
+      'Intervalul uşurinţă ar trebui să fie cel puțin la fel de lung ca intervalul de gradare.';
 
   @override
   String get deckOptionsLearningStepsTooLargeForFsrs =>
       'With FSRS enabled, learning steps of one day or longer are not recommended.';
 
   @override
-  String get deckOptionsLapsesTitle => 'Lapses';
+  String get deckOptionsLapsesTitle => 'rateuri';
 
   @override
-  String get deckOptionsRelearningSteps => 'Relearning steps';
+  String get deckOptionsRelearningSteps => 'Paşi de reînvăţare';
 
   @override
-  String get deckOptionsMinimumLapseInterval => 'Minimum interval';
+  String get deckOptionsMinimumLapseInterval => 'Interval minim';
 
   @override
-  String get deckOptionsLeechThreshold => 'Leech threshold';
+  String get deckOptionsLeechThreshold => 'Prag pentru lipitoare';
 
   @override
-  String get deckOptionsLeechAction => 'Leech action';
+  String get deckOptionsLeechAction => 'Acțiune pentru lipitoare';
 
   @override
-  String get deckOptionsLeechSuspendCard => 'Suspend Card';
+  String get deckOptionsLeechSuspendCard => 'Suspendă cadrul';
 
   @override
-  String get deckOptionsLeechTagOnly => 'Tag Only';
+  String get deckOptionsLeechTagOnly => 'Doar marcaj';
 
   @override
-  String get deckOptionsLapseSettingsRevert => 'Restore default lapse settings';
+  String get deckOptionsLapseSettingsRevert =>
+      'Restabileşte această setare la valoarea implicită.';
 
   @override
   String get deckOptionsRelearningStepsTooLargeForFsrs =>
@@ -1073,20 +1177,21 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get deckOptionsRelearningStepsAboveMinimumInterval =>
-      'The minimum lapse interval should be at least as long as your final relearning step.';
+      'Intervalul minim de interval ar trebui să fie cel puțin la fel de lung ca pasul final de reînvățare.';
 
   @override
-  String get deckOptionsNewCardOrderTitle => 'New-card insertion order';
+  String get deckOptionsNewCardOrderTitle => 'Ordinea de introducere';
 
   @override
-  String get deckOptionsNewCardOrderDue => 'Sequential (oldest cards first)';
+  String get deckOptionsNewCardOrderDue =>
+      'Secvenţial (cele mai vechi carduri mai întâi)';
 
   @override
-  String get deckOptionsNewCardOrderRandom => 'Random';
+  String get deckOptionsNewCardOrderRandom => 'Aleatoriu';
 
   @override
   String get deckOptionsNewCardOrderRandomWarning =>
-      'Random insertion can conflict with the v3 scheduler. Sequential order is recommended.';
+      'Cu planificatorul V3, este mai bine să lași acest set la secvențial și\nîn schimb, să ajustezi noua ordine de colectare a cardurilor.';
 
   @override
   String deckOptionsNewCardOrderUnknown(int code) {
@@ -1219,8 +1324,9 @@ class AppLocalizationsRo extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       reviews,
       locale: localeName,
-      other: '$reviews reviews',
-      one: '$reviews review',
+      other: '$reviews repetiții',
+      few: '$reviews repetiții',
+      one: '$reviews repetiție',
     );
     return '$_temp0';
   }
@@ -1272,7 +1378,7 @@ class AppLocalizationsRo extends AppLocalizations {
       'Could not save the FSRS health-check setting.';
 
   @override
-  String get deckOptionsFsrsHealthCheckRetry => 'Retry';
+  String get deckOptionsFsrsHealthCheckRetry => 'Reincearca';
 
   @override
   String get deckOptionsFsrsComputeCancelled =>
@@ -1309,7 +1415,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get deckOptionsFsrsLegacyEvaluate => 'Evaluate legacy FSRS parameters';
 
   @override
-  String get deckOptionsFsrsLegacyCancel => 'Cancel legacy FSRS evaluation';
+  String get deckOptionsFsrsLegacyCancel => 'Anulare';
 
   @override
   String get deckOptionsFsrsLegacyCancelling =>
@@ -1361,28 +1467,28 @@ class AppLocalizationsRo extends AppLocalizations {
   String get deckSecondsToShowAnswer => 'Seconds to show answer';
 
   @override
-  String get deckWaitForAudio => 'Wait for audio';
+  String get deckWaitForAudio => 'Așteaptă audio';
 
   @override
-  String get deckAutoAdvanceShowAnswer => 'Show answer';
+  String get deckAutoAdvanceShowAnswer => 'Arată răspuns';
 
   @override
   String get deckAutoAdvanceShowReminder => 'Show reminder';
 
   @override
-  String get deckAutoAdvanceBuryCard => 'Bury card';
+  String get deckAutoAdvanceBuryCard => 'Ascunde card';
 
   @override
-  String get deckAutoAdvanceAnswerAgain => 'Answer Again';
+  String get deckAutoAdvanceAnswerAgain => 'Răspuns încă o dată';
 
   @override
-  String get deckAutoAdvanceAnswerGood => 'Answer Good';
+  String get deckAutoAdvanceAnswerGood => 'Răspuns bun';
 
   @override
-  String get deckAutoAdvanceAnswerHard => 'Answer Hard';
+  String get deckAutoAdvanceAnswerHard => 'Răspuns greu';
 
   @override
-  String get deckOptionsDiscardTitle => 'Discard changes?';
+  String get deckOptionsDiscardTitle => 'Anulezi modificările?';
 
   @override
   String get deckOptionsDiscardMessage =>
@@ -1392,43 +1498,43 @@ class AppLocalizationsRo extends AppLocalizations {
   String get deckOptionsDiscard => 'Discard';
 
   @override
-  String get customStudy => 'Custom study';
+  String get customStudy => 'Studiu personalizat';
 
   @override
-  String get exportDeck => 'Export deck';
+  String get exportDeck => 'Exportați pachetul';
 
   @override
-  String get exportDialogTitle => 'Export deck';
+  String get exportDialogTitle => 'Exportați pachetul';
 
   @override
-  String get exportFormat => 'Export format';
+  String get exportFormat => 'Format export';
 
   @override
-  String get exportScope => 'Decks';
+  String get exportScope => 'Pachete';
 
   @override
-  String get allDecks => 'All decks';
+  String get allDecks => 'Toate pachetele';
 
   @override
-  String get exportCollection => 'Anki collection package (.colpkg)';
+  String get exportCollection => 'Colecţie de pachete Anki';
 
   @override
-  String get exportApkg => 'Anki deck package (.apkg)';
+  String get exportApkg => 'Grup de pachete Anki';
 
   @override
-  String get exportNotes => 'Notes in plain text (.txt)';
+  String get exportNotes => 'Notiţe cu text simplu';
 
   @override
-  String get exportCards => 'Cards in plain text (.txt)';
+  String get exportCards => 'Carduri în  Text simplu';
 
   @override
-  String get export => 'Export';
+  String get export => 'Exportă';
 
   @override
   String get exportUnsupported => 'This export format is not supported yet.';
 
   @override
-  String get importDeck => 'Import';
+  String get importDeck => 'Importă';
 
   @override
   String get importUnavailable =>
@@ -1453,7 +1559,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get exportReadyTitle => 'Export ready';
 
   @override
-  String get exportSave => 'Save';
+  String get exportSave => 'Salvează';
 
   @override
   String get exportShare => 'Share';
@@ -1478,7 +1584,7 @@ class AppLocalizationsRo extends AppLocalizations {
       'File sharing is unavailable on Linux for this export. Use Save instead.';
 
   @override
-  String get includeScheduling => 'Include scheduling information';
+  String get includeScheduling => 'Include informații despre programare';
 
   @override
   String get includeDeckConfigs => 'Include deck configurations';
@@ -1490,10 +1596,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get includeLegacy => 'Support older Anki versions';
 
   @override
-  String get includeHtml => 'Include HTML and media references';
+  String get includeHtml => 'Include referințe HTML și media';
 
   @override
-  String get includeTags => 'Include tags';
+  String get includeTags => 'Include marcaje';
 
   @override
   String get includeDeckName => 'Include deck';
@@ -1505,7 +1611,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get includeGuid => 'Include GUID';
 
   @override
-  String get unbury => 'Unbury cards';
+  String get unbury => 'Dezgroapă/Anulează Suspendarea';
 
   @override
   String get createShortcut => 'Creați o scurtătură';
@@ -1529,7 +1635,7 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String get editDeckDescription => 'Edit deck description';
+  String get editDeckDescription => 'Modifică descrierea';
 
   @override
   String get deckDescriptionLabel => 'Description';
@@ -1541,11 +1647,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get deckDescriptionSaved => 'Deck description saved';
 
   @override
-  String get deckDescriptionDiscardTitle => 'Discard changes?';
+  String get deckDescriptionDiscardTitle => 'Anulezi modificările?';
 
   @override
-  String get deckDescriptionDiscardMessage =>
-      'Your unsaved description changes will be lost.';
+  String get deckDescriptionDiscardMessage => 'Anulezi modificările?';
 
   @override
   String get deckDescriptionDiscard => 'Discard';
@@ -1557,7 +1662,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get scheduleReminders => 'Schedule review reminders';
 
   @override
-  String get deleteDeck => 'Delete deck';
+  String get deleteDeck => 'Ştergere pachet';
 
   @override
   String expandDeck(String name) {
@@ -1650,13 +1755,13 @@ class AppLocalizationsRo extends AppLocalizations {
   String get browserHistoryShowLess => 'Show less';
 
   @override
-  String get browserHistoryClear => 'Clear history';
+  String get browserHistoryClear => 'Șterge istoria';
 
   @override
   String get browserFilters => 'Filters';
 
   @override
-  String get browserAllDecks => 'All decks';
+  String get browserAllDecks => 'Întreaga colecție';
 
   @override
   String browserSelectedDeck(String name) {
@@ -1664,10 +1769,10 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String get browserFilterDecks => 'Decks';
+  String get browserFilterDecks => 'Pachete';
 
   @override
-  String get browserFilterNoteTypes => 'Note types';
+  String get browserFilterNoteTypes => 'Tipuri de notițe';
 
   @override
   String get browserFilterTags => 'Tags';
@@ -1676,46 +1781,46 @@ class AppLocalizationsRo extends AppLocalizations {
   String get browserFilterFlags => 'Flags';
 
   @override
-  String get browserFilterCardStates => 'Card states';
+  String get browserFilterCardStates => 'Starea cardului';
 
   @override
-  String get browserFilterFlagNone => 'None';
+  String get browserFilterFlagNone => 'Fără fanion';
 
   @override
-  String get browserFilterFlagRed => 'Red';
+  String get browserFilterFlagRed => 'Roșu';
 
   @override
-  String get browserFilterFlagOrange => 'Orange';
+  String get browserFilterFlagOrange => 'Portocaliu';
 
   @override
-  String get browserFilterFlagGreen => 'Green';
+  String get browserFilterFlagGreen => 'Verde';
 
   @override
-  String get browserFilterFlagBlue => 'Blue';
+  String get browserFilterFlagBlue => 'Albastru';
 
   @override
-  String get browserFilterFlagPink => 'Pink';
+  String get browserFilterFlagPink => 'Roz';
 
   @override
-  String get browserFilterFlagTurquoise => 'Turquoise';
+  String get browserFilterFlagTurquoise => 'Turcoaz';
 
   @override
-  String get browserFilterFlagPurple => 'Purple';
+  String get browserFilterFlagPurple => 'Violet';
 
   @override
   String get browserFilterCardStateNew => 'New';
 
   @override
-  String get browserFilterCardStateLearning => 'Learning';
+  String get browserFilterCardStateLearning => 'În învățare';
 
   @override
-  String get browserFilterCardStateReview => 'Review';
+  String get browserFilterCardStateReview => 'Revedere';
 
   @override
-  String get browserFilterCardStateBuried => 'Buried';
+  String get browserFilterCardStateBuried => 'Îngropate';
 
   @override
-  String get browserFilterCardStateSuspended => 'Suspended';
+  String get browserFilterCardStateSuspended => 'Suspendat(e)';
 
   @override
   String get browserSaveSearch => 'Save search';
@@ -1749,10 +1854,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get browserColumnAnswer => 'Answer';
 
   @override
-  String get browserColumnSortField => 'Sort field';
+  String get browserColumnSortField => 'Sortează câmp';
 
   @override
-  String get browserColumnDeck => 'Deck';
+  String get browserColumnDeck => 'Pachet';
 
   @override
   String get browserColumnTags => 'Tags';
@@ -1761,37 +1866,37 @@ class AppLocalizationsRo extends AppLocalizations {
   String get browserColumnCards => 'Cards';
 
   @override
-  String get browserColumnCardType => 'Card type';
+  String get browserColumnCardType => 'Tip card';
 
   @override
-  String get browserColumnNoteType => 'Note type';
+  String get browserColumnNoteType => 'Tip notiță';
 
   @override
   String get browserColumnDue => 'Due';
 
   @override
-  String get browserColumnEase => 'Ease';
+  String get browserColumnEase => 'Ușurință';
 
   @override
-  String get browserColumnAverageEase => 'Average ease';
+  String get browserColumnAverageEase => 'Ușurință medie';
 
   @override
-  String get browserColumnCardModified => 'Card modified';
+  String get browserColumnCardModified => 'Schimbat';
 
   @override
-  String get browserColumnCreated => 'Created';
+  String get browserColumnCreated => 'Creat(ă)';
 
   @override
-  String get browserColumnNoteModified => 'Note modified';
+  String get browserColumnNoteModified => 'Notiță modificată';
 
   @override
   String get browserColumnInterval => 'Interval';
 
   @override
-  String get browserColumnAverageInterval => 'Average interval';
+  String get browserColumnAverageInterval => 'Interval mediu';
 
   @override
-  String get browserColumnLapses => 'Lapses';
+  String get browserColumnLapses => 'Rateuri';
 
   @override
   String get browserColumnReviews => 'Reviews';
@@ -1806,75 +1911,130 @@ class AppLocalizationsRo extends AppLocalizations {
   String get browserColumnFsrsStability => 'FSRS stability';
 
   @override
-  String get browserColumnOriginalPosition => 'New card position';
+  String get browserColumnOriginalPosition => 'Poziție';
 
   @override
-  String get browserDueFiltered => 'Filtered';
+  String get browserDueFiltered => '(filtrate)';
 
   @override
   String get browserNew => 'New';
 
   @override
   String browserDueNew(int count) {
-    return 'New $count';
+    return 'Noi $count';
   }
 
   @override
-  String get browserLearning => 'Learning';
+  String get browserLearning => '(învățare)';
 
   @override
-  String get browserTimespanSecond => '1 second';
-
-  @override
-  String browserTimespanSeconds(String amount) {
-    return '$amount seconds';
+  String browserTimespanSecond(String amount) {
+    return '$amount secundă';
   }
 
   @override
-  String get browserTimespanMinute => '1 minute';
-
-  @override
-  String browserTimespanMinutes(String amount) {
-    return '$amount minutes';
+  String browserTimespanSeconds(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count de secunde',
+      few: '$count secunde',
+      one: '$count secundă',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanHour => '1 hour';
-
-  @override
-  String browserTimespanHours(String amount) {
-    return '$amount hours';
+  String browserTimespanMinute(String amount) {
+    return '$amount minut';
   }
 
   @override
-  String get browserTimespanDay => '1 day';
-
-  @override
-  String browserTimespanDays(String amount) {
-    return '$amount days';
+  String browserTimespanMinutes(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count de minute',
+      few: '$count minute',
+      one: '$count minut',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanMonth => '1 month';
-
-  @override
-  String browserTimespanMonths(String amount) {
-    return '$amount months';
+  String browserTimespanHour(String amount) {
+    return '$amount oră';
   }
 
   @override
-  String get browserTimespanYear => '1 year';
+  String browserTimespanHours(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count de ore',
+      few: '$count ore',
+      one: '$count oră',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String browserTimespanYears(String amount) {
-    return '$amount years';
+  String browserTimespanDay(String amount) {
+    return '$amount zi';
+  }
+
+  @override
+  String browserTimespanDays(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count de zile',
+      few: '$count zile',
+      one: '$count zi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanMonth(String amount) {
+    return '$amount lună';
+  }
+
+  @override
+  String browserTimespanMonths(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count de luni',
+      few: '$count luni',
+      one: '$count lună',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanYear(String amount) {
+    return '$amount an';
+  }
+
+  @override
+  String browserTimespanYears(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count de ani',
+      few: '$count ani',
+      one: '$count an',
+    );
+    return '$_temp0';
   }
 
   @override
   String get browserNoNotes => 'No notes found';
 
   @override
-  String get browserMode => 'Browser mode';
+  String get browserMode =>
+      'Activează/dezactivează afișarea cardurilor/notițelor';
 
   @override
   String get browserModeCards => 'Cards';
@@ -2037,7 +2197,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get reviewerTimeboxContinue => 'Continue';
 
   @override
-  String get reviewerTimeboxFinish => 'Finish';
+  String get reviewerTimeboxFinish => 'Sfârșit';
 
   @override
   String get backToDecks => 'Back to decks';
@@ -2053,20 +2213,20 @@ class AppLocalizationsRo extends AppLocalizations {
   String get browserPreviewRetry => 'Try again';
 
   @override
-  String get browserPreviewMark => 'Toggle mark';
+  String get browserPreviewMark => 'Activează/dezactivează marcarea';
 
   @override
-  String get browserPreviewFlag => 'Set flag';
+  String get browserPreviewFlag => 'Fanion';
 
   @override
-  String get browserPreviewEdit => 'Edit note';
+  String get browserPreviewEdit => 'Editare notă';
 
   @override
   String get browserPreviewActionFailed =>
       'The preview action could not be completed.';
 
   @override
-  String get browserPreviewFlagNone => 'No flag';
+  String get browserPreviewFlagNone => 'Fără fanion';
 
   @override
   String get browserPreviewFlagRed => 'Red flag';
@@ -2096,7 +2256,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get browserPreviewNext => 'Next card';
 
   @override
-  String get browserPreviewShowAnswer => 'Show answer';
+  String get browserPreviewShowAnswer => 'Arată răspuns';
 
   @override
   String get browserPreviewBackSideOnly => 'Show answers only';
@@ -2107,10 +2267,10 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String get browserPreview => 'Preview';
+  String get browserPreview => 'Previzualizare';
 
   @override
-  String get browserEdit => 'Edit selected';
+  String get browserEdit => 'Editează';
 
   @override
   String get browserBulkActions => 'Actions for selected cards';
@@ -2178,17 +2338,17 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String browserCollectionOperationUndone(String action) {
-    return '$action undone';
+    return '$action anulate';
   }
 
   @override
   String browserCollectionOperationUndo(String action) {
-    return 'Undo $action';
+    return 'Refă $action';
   }
 
   @override
   String browserCollectionOperationRedo(String action) {
-    return 'Redo $action';
+    return 'Refă $action';
   }
 
   @override
@@ -2198,7 +2358,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String collectionOperationUndone(String action) {
-    return '$action undone';
+    return '$action anulate';
   }
 
   @override
@@ -2208,7 +2368,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String collectionOperationRedo(String action) {
-    return 'Redo $action';
+    return 'Refă $action';
   }
 
   @override
@@ -2217,16 +2377,16 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String get browserUndoBulkAction => 'Undo';
+  String get browserUndoBulkAction => 'Anulare';
 
   @override
-  String get browserRedoBulkAction => 'Redo';
+  String get browserRedoBulkAction => 'Refacere';
 
   @override
-  String get browserSuspend => 'Suspend';
+  String get browserSuspend => 'Suspendă';
 
   @override
-  String get browserBury => 'Bury';
+  String get browserBury => 'Îngroapă';
 
   @override
   String get browserDelete => 'Delete';
@@ -2341,7 +2501,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get noteEditorFilterTags => 'Filtrare etichete';
 
   @override
-  String get noteEditorDeck => 'Deck';
+  String get noteEditorDeck => 'Pachet';
 
   @override
   String get noteEditorNoteType => 'Note type';
@@ -2365,7 +2525,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get noteEditorValidationError => 'The note fields are invalid.';
 
   @override
-  String get noteEditorFirstFieldEmpty => 'The first field is empty.';
+  String get noteEditorFirstFieldEmpty => 'Primul câmp este gol.';
 
   @override
   String get noteEditorImageOcclusionEmpty =>
@@ -2381,7 +2541,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get noteEditorFieldNotCloze =>
-      'Cloze deletion can only be used in fields which use the \'cloze:\' filter. This is typically the first field.';
+      'Ascunderea tip cloze poate fi utilizată numai în câmpurile care folosesc filtrul „cloze:”. Acesta este de obicei primul câmp.';
 
   @override
   String noteEditorAddedCards(int count) {
@@ -2395,7 +2555,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get browserUndoNoteEdit => 'Undo note edit';
 
   @override
-  String get deletingDeck => 'Deleting deck…';
+  String get deletingDeck => 'Ştergerea pachet…\nVa rugam aşteptaţi.';
 
   @override
   String deckDeletionResult(int cardsDeleted, String deckName) {
@@ -2412,10 +2572,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get deckDeletionFlushWarning => 'Storage could not be synced.';
 
   @override
-  String get undoDeckDeletion => 'Undo';
+  String get undoDeckDeletion => 'Anulare';
 
   @override
-  String get redoDeckDeletion => 'Redo';
+  String get redoDeckDeletion => 'Refacere';
 
   @override
   String get unburyingDeck => 'Unburying cards…';
@@ -2432,25 +2592,28 @@ class AppLocalizationsRo extends AppLocalizations {
   String get deckUnburyRedone => 'Deck unbury redone';
 
   @override
-  String get undoDeckUnbury => 'Undo';
+  String get undoDeckUnbury => 'Anulare';
 
   @override
-  String get redoDeckUnbury => 'Redo';
+  String get redoDeckUnbury => 'Refacere';
 
   @override
-  String get customStudyCardStateOrTag => 'Study by card state or tag';
+  String get customStudyCardStateOrTag =>
+      'Studiază după starea cardului sau marcaj';
 
   @override
-  String get customStudyNewCardsOnly => 'New cards only';
+  String get customStudyNewCardsOnly => 'Doar carduri noi';
 
   @override
-  String get customStudyDueCardsOnly => 'Due cards only';
+  String get customStudyDueCardsOnly => 'Doar cardurile programate';
 
   @override
-  String get customStudyReviewCardsRandom => 'All review cards in random order';
+  String get customStudyReviewCardsRandom =>
+      'Toate cardurile de recapitulat în ordine aleatorie';
 
   @override
-  String get customStudyAllCardsRandom => 'All cards in random order';
+  String get customStudyAllCardsRandom =>
+      'Toate cardurile în ordine aleatorie (nu reprograma)';
 
   @override
   String get customStudyCardsToStudy => 'Cards to study';
@@ -2478,40 +2641,48 @@ class AppLocalizationsRo extends AppLocalizations {
   String get customStudyExclude => 'Exclude';
 
   @override
-  String get reviewAhead => 'Review ahead';
+  String get reviewAhead => 'Repetă în avans';
 
   @override
-  String get reviewAheadDays => 'Days to review ahead';
+  String get reviewAheadDays => 'Repetă în avans cu';
 
   @override
   String get reviewAheadMinimumDays => 'Enter at least 1 day.';
 
   @override
-  String get forgottenCards => 'Review forgotten cards';
+  String get forgottenCards => 'Repetă carduri uitate';
 
   @override
-  String get forgottenCardsDays => 'Days to look back';
+  String get forgottenCardsDays => 'Repetă carduri uitate în ultimele';
 
   @override
-  String get previewNewCards => 'Preview new cards';
+  String get previewNewCards => 'Previzualizare carduri noi';
 
   @override
-  String get previewNewCardsDays => 'Days since added';
+  String get previewNewCardsDays =>
+      'Previzualizare carduri noi adăugate în ultima/ultimele';
 
   @override
-  String get increaseTodaysNewLimit => 'Increase today\'s new card limit';
+  String get increaseTodaysNewLimit => 'Crește limita cardurilor noi de astăzi';
 
   @override
-  String get increaseTodaysReviewLimit => 'Increase today\'s review card limit';
+  String get increaseTodaysReviewLimit =>
+      'Mărește limita cardurilor repetate astăzi';
 
   @override
-  String get availableNewCards => 'Available new cards';
+  String availableNewCards(String countString) {
+    return 'Available new cards: $countString';
+  }
 
   @override
-  String get availableReviewCards => 'Available review cards';
+  String availableReviewCards(String countString) {
+    return 'Available review cards: $countString';
+  }
 
   @override
-  String get inSubdecks => 'in subdecks';
+  String inSubdecks(int count) {
+    return '($count in subdecks)';
+  }
 
   @override
   String get ok => 'OK';
@@ -2521,7 +2692,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get customStudyNoCards =>
-      'No cards matched the criteria you provided.';
+      'Niciun card nu s-a potrivit cu criteriul pe care l-ai oferit';
 
   @override
   String get day => 'day';
@@ -2560,7 +2731,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get fsrsSimulatorAdvanced => 'Advanced settings';
 
   @override
-  String get fsrsSimulatorMaxInterval => 'Maximum interval (days)';
+  String get fsrsSimulatorMaxInterval => 'Interval maxim';
 
   @override
   String get fsrsSimulatorIgnoreReviewLimit => 'New cards ignore review limit';
@@ -2569,7 +2740,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get fsrsSimulatorSuspendLeeches => 'Suspend leeches';
 
   @override
-  String get fsrsSimulatorLeechThreshold => 'Leech threshold';
+  String get fsrsSimulatorLeechThreshold => 'Prag pentru lipitoare';
 
   @override
   String get fsrsSimulatorSmooth => 'Smooth graph';
@@ -2639,7 +2810,8 @@ class AppLocalizationsRo extends AppLocalizations {
       'Workload comparisons simulate with a high review limit.';
 
   @override
-  String get fsrsSimulatorReviewOrder => 'Review order';
+  String get fsrsSimulatorReviewOrder =>
+      'Ordine de sortare după cardurile de repetat';
 
   @override
   String get fsrsSimulatorOptimalRetention => 'Compute optimal retention';
@@ -2671,25 +2843,25 @@ class AppLocalizationsRo extends AppLocalizations {
       'Could not compute optimal retention.';
 
   @override
-  String get fsrsReviewOrderDay => 'Due date';
+  String get fsrsReviewOrderDay => 'Data scadentă, apoi aleatoriu';
 
   @override
-  String get fsrsReviewOrderDayThenDeck => 'Due date, then deck';
+  String get fsrsReviewOrderDayThenDeck => 'Data scadentă, apoi pachetul';
 
   @override
-  String get fsrsReviewOrderDeckThenDay => 'Deck, then due date';
+  String get fsrsReviewOrderDeckThenDay => 'Pachetul, apoi data scadentă';
 
   @override
-  String get fsrsReviewOrderIntervalsAscending => 'Interval, shortest first';
+  String get fsrsReviewOrderIntervalsAscending => 'Intervale ascendente';
 
   @override
-  String get fsrsReviewOrderIntervalsDescending => 'Interval, longest first';
+  String get fsrsReviewOrderIntervalsDescending => 'Intervale descendente';
 
   @override
-  String get fsrsReviewOrderEaseAscending => 'Ease, lowest first';
+  String get fsrsReviewOrderEaseAscending => 'Uşurinţă ascendentă';
 
   @override
-  String get fsrsReviewOrderEaseDescending => 'Ease, highest first';
+  String get fsrsReviewOrderEaseDescending => 'Uşurinţă descendentă';
 
   @override
   String get fsrsReviewOrderRetrievabilityAscending =>
@@ -2700,90 +2872,97 @@ class AppLocalizationsRo extends AppLocalizations {
       'Retrievability, highest first';
 
   @override
-  String get fsrsReviewOrderRandom => 'Random';
+  String get fsrsReviewOrderRandom => 'Aleatoriu';
 
   @override
-  String get deckOptionsDisplayOrderTitle => 'Display order';
+  String get deckOptionsDisplayOrderTitle => 'Ordine de afişare';
 
   @override
-  String get deckOptionsNewGatherPriority => 'New card gather order';
+  String get deckOptionsNewGatherPriority =>
+      'Ordine nouă de plasare a cardurilor';
 
   @override
-  String get deckOptionsGatherDeck => 'Deck';
+  String get deckOptionsGatherDeck => 'Pachet';
 
   @override
   String get deckOptionsGatherDeckThenRandomNotes => 'Deck, then random notes';
 
   @override
-  String get deckOptionsGatherLowestPosition => 'Ascending position';
+  String get deckOptionsGatherLowestPosition => 'Poziție ascendentă';
 
   @override
-  String get deckOptionsGatherHighestPosition => 'Descending position';
+  String get deckOptionsGatherHighestPosition => 'Poziție descendentă';
 
   @override
-  String get deckOptionsGatherRandomNotes => 'Random notes';
+  String get deckOptionsGatherRandomNotes => 'Notițe aleatorii';
 
   @override
-  String get deckOptionsGatherRandomCards => 'Random cards';
+  String get deckOptionsGatherRandomCards => 'Carduri aleatorii';
 
   @override
-  String get deckOptionsNewCardSortOrder => 'New card sort order';
+  String get deckOptionsNewCardSortOrder =>
+      'Ordine de sortare după carduri noi';
 
   @override
   String get deckOptionsSortTemplateThenGather =>
-      'Card type, then order gathered';
+      'Șablon de card, apoi ordinea de colectare';
 
   @override
-  String get deckOptionsSortGather => 'Order gathered';
+  String get deckOptionsSortGather => 'Ordinea de colectare';
 
   @override
-  String get deckOptionsSortTemplateThenRandom => 'Card type, then random';
+  String get deckOptionsSortTemplateThenRandom =>
+      'Șablon de card, apoi aleatoriu';
 
   @override
   String get deckOptionsSortRandomNoteThenTemplate =>
-      'Random note, then card type';
+      'Notiță aleatorie, apoi șablon de card';
 
   @override
-  String get deckOptionsSortRandom => 'Random';
+  String get deckOptionsSortRandom => 'Aleatoriu';
 
   @override
-  String get deckOptionsNewReviewMix => 'New/review order';
+  String get deckOptionsNewReviewMix => 'Ordine noi/în revizuire';
 
   @override
-  String get deckOptionsInterdayLearningMix => 'Interday learning/review order';
+  String get deckOptionsInterdayLearningMix =>
+      'Ordine de învățare/revizuire între zile';
 
   @override
-  String get deckOptionsMixWithReviews => 'Mix with reviews';
+  String get deckOptionsMixWithReviews => 'Amestecă cu cele de repetat';
 
   @override
-  String get deckOptionsMixAfterReviews => 'Show after reviews';
+  String get deckOptionsMixAfterReviews => 'Arată după cardurile de repetat';
 
   @override
-  String get deckOptionsMixBeforeReviews => 'Show before reviews';
+  String get deckOptionsMixBeforeReviews =>
+      'Arată înainte de cardurile de repetat';
 
   @override
-  String get deckOptionsReviewOrder => 'Review sort order';
+  String get deckOptionsReviewOrder =>
+      'Ordine de sortare după cardurile de repetat';
 
   @override
-  String get deckOptionsReviewDueDateThenRandom => 'Due date, then random';
+  String get deckOptionsReviewDueDateThenRandom =>
+      'Data scadentă, apoi aleatoriu';
 
   @override
-  String get deckOptionsReviewDueDateThenDeck => 'Due date, then deck';
+  String get deckOptionsReviewDueDateThenDeck => 'Data scadentă, apoi pachetul';
 
   @override
-  String get deckOptionsReviewDeckThenDueDate => 'Deck, then due date';
+  String get deckOptionsReviewDeckThenDueDate => 'Pachetul, apoi data scadentă';
 
   @override
-  String get deckOptionsReviewIntervalsAscending => 'Ascending intervals';
+  String get deckOptionsReviewIntervalsAscending => 'Intervale ascendente';
 
   @override
-  String get deckOptionsReviewIntervalsDescending => 'Descending intervals';
+  String get deckOptionsReviewIntervalsDescending => 'Intervale descendente';
 
   @override
-  String get deckOptionsReviewEaseAscending => 'Ascending ease';
+  String get deckOptionsReviewEaseAscending => 'Uşurinţă ascendentă';
 
   @override
-  String get deckOptionsReviewEaseDescending => 'Descending ease';
+  String get deckOptionsReviewEaseDescending => 'Uşurinţă descendentă';
 
   @override
   String get deckOptionsReviewDifficultyEasyFirst => 'Easy cards first';
@@ -2801,16 +2980,16 @@ class AppLocalizationsRo extends AppLocalizations {
       'Descending retrievability';
 
   @override
-  String get deckOptionsReviewRelativeOverdueness => 'Relative overdueness';
+  String get deckOptionsReviewRelativeOverdueness => 'Întârziere relativă';
 
   @override
-  String get deckOptionsReviewRandom => 'Random';
+  String get deckOptionsReviewRandom => 'Aleatoriu';
 
   @override
-  String get deckOptionsReviewAdded => 'Order added';
+  String get deckOptionsReviewAdded => 'Ordine de adăugare';
 
   @override
-  String get deckOptionsReviewReverseAdded => 'Latest added first';
+  String get deckOptionsReviewReverseAdded => 'Ultimele adăugate mai întâi';
 
   @override
   String deckOptionsUnknownDisplayOrder(int value) {
@@ -2818,20 +2997,21 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String get deckOptionsAdvancedTitle => 'Advanced';
+  String get deckOptionsAdvancedTitle => 'Avansat';
 
   @override
-  String get deckOptionsAdvancedRevert => 'Restore default advanced setting';
+  String get deckOptionsAdvancedRevert =>
+      'Restabileşte această setare la valoarea implicită.';
 
   @override
-  String get deckOptionsCustomScheduling => 'Custom scheduling';
+  String get deckOptionsCustomScheduling => 'Programare personalizată';
 
   @override
   String get deckOptionsCustomSchedulingTooltip =>
-      'Affects the entire collection. Use at your own risk!';
+      'Aceasta afectează întreaga colecție. Foloseşte pe propria răspundere!';
 
   @override
-  String get deckOptionsMaximumInterval => 'Maximum interval';
+  String get deckOptionsMaximumInterval => 'Interval maxim';
 
   @override
   String get deckOptionsHistoricalRetention => 'Historical retention';
@@ -2846,46 +3026,46 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get deckOptionsMaximumIntervalDescription =>
-      'The maximum number of days a review card will wait. When reviews have reached the limit, `Hard`, `Good` and `Easy` will all give the same delay. The shorter you set this, the greater your workload will be.';
+      'Numărul maxim de zile pe care un card de repetat îl va aștepta. Când numărul de repetări\nau atins limita, `Greu`, `Bine` și `Ușor`, toate vor avea aceeași întârziere.\nCu cât setezi acest lucru mai scurt, cu atât volumul tău de lucru va fi mai mare.';
 
   @override
   String get deckOptionsMaximumIntervalTooShort =>
       'A maximum interval less than 6 months is not recommended.';
 
   @override
-  String get deckOptionsStartingEase => 'Starting ease';
+  String get deckOptionsStartingEase => 'Start ușurință';
 
   @override
   String get deckOptionsStartingEaseDescription =>
-      'The ease multiplier new cards start with. By default, the `Good` button on a newly-learned card will delay the next review by 2.5x the previous delay.';
+      'Multiplicatorul de ușurință cu care încep cardurile noi. În mod implicit, butonul „Bine” de pe\nun card nou de memorat va întârzia următoarea revizuire cu de 2,5 ori întârzierea anterioară.';
 
   @override
-  String get deckOptionsEasyBonus => 'Easy bonus';
+  String get deckOptionsEasyBonus => 'Bonus ușor';
 
   @override
   String get deckOptionsEasyBonusDescription =>
-      'An extra multiplier that is applied to a review card\'s interval when you rate it `Easy`.';
+      'Un multiplicator suplimentar care se aplică intervalului de revedere al unui card  atunci când îl evaluezi ca `Ușor`.';
 
   @override
-  String get deckOptionsIntervalModifier => 'Interval modifier';
+  String get deckOptionsIntervalModifier => 'Modificator interval';
 
   @override
   String get deckOptionsIntervalModifierDescription =>
-      'This multiplier is applied to all reviews, and minor adjustments can be used to make Anki more conservative or aggressive in its scheduling. Please see the manual before changing this option.';
+      'Acest multiplicator se aplică tuturor repetărilor și pot fi utilizate ajustări minore\npentru a-l face pe Anki mai conservator sau mai agresiv în programarea sa.\nTe rog să consulţi manualul înainte de a schimba această opțiune.';
 
   @override
   String get deckOptionsHardInterval => 'Hard interval';
 
   @override
   String get deckOptionsHardIntervalDescription =>
-      'The multiplier applied to a review interval when answering `Hard`.';
+      'Multiplicatorul aplicat unui interval de repetare atunci când răspunzi „Greu”.';
 
   @override
-  String get deckOptionsNewInterval => 'New interval';
+  String get deckOptionsNewInterval => 'Interval nou';
 
   @override
   String get deckOptionsNewIntervalDescription =>
-      'The multiplier applied to a review interval when answering `Again`.';
+      'Multiplicatorul aplicat unui interval de repetare atunci când răspunzi „Din nou”.';
 
   @override
   String get noteEditorSave => 'Salvează';
@@ -2912,13 +3092,13 @@ class AppLocalizationsRo extends AppLocalizations {
   String get cardInfoCardSection => 'Card';
 
   @override
-  String get cardInfoCardId => 'Card ID';
+  String get cardInfoCardId => 'ID card';
 
   @override
-  String get cardInfoNoteId => 'Note ID';
+  String get cardInfoNoteId => 'ID notiță';
 
   @override
-  String get cardInfoDeck => 'Deck';
+  String get cardInfoDeck => 'Pachet';
 
   @override
   String get cardInfoTemplate => 'Template index';
@@ -2933,13 +3113,13 @@ class AppLocalizationsRo extends AppLocalizations {
   String get cardInfoDue => 'Due value';
 
   @override
-  String get cardInfoInterval => 'Interval value';
+  String get cardInfoInterval => 'Interval';
 
   @override
   String get cardInfoReviews => 'Reviews';
 
   @override
-  String get cardInfoLapses => 'Lapses';
+  String get cardInfoLapses => 'Rateuri';
 
   @override
   String get cardInfoNoteSection => 'Note fields';
@@ -2959,40 +3139,40 @@ class AppLocalizationsRo extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'Adăugat(e)';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'Prima trecere';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => 'Ultimele repetiții';
 
   @override
-  String get cardInfoDueDate => 'Due date';
+  String get cardInfoDueDate => 'Programate';
 
   @override
-  String get cardInfoStatsInterval => 'Statistics interval';
+  String get cardInfoStatsInterval => 'Interval';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'Ușurință';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'Repetiții';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'Rateuri';
 
   @override
-  String get cardInfoAverageTime => 'Average answer time';
+  String get cardInfoAverageTime => 'Timp mediu de răspuns';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'Timp total';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => 'Tip card';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => 'Tip notiță';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
@@ -3037,7 +3217,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
 
   @override
-  String get mediaCheck => 'Media Check';
+  String get mediaCheck => 'Verificare Media';
 
   @override
   String get mediaCheckLoading => 'Checking media…';
@@ -3062,19 +3242,19 @@ class AppLocalizationsRo extends AppLocalizations {
   String get mediaCheckNoUnused => 'No unused media files.';
 
   @override
-  String get mediaCheckDeleteUnused => 'Move unused files to trash';
+  String get mediaCheckDeleteUnused => 'Șterge fișierele neutilizate';
 
   @override
-  String get mediaCheckConfirmTrash => 'Move all unused media files to trash?';
+  String get mediaCheckConfirmTrash => 'Ștergi fișierele media nefolosite?';
 
   @override
   String get mediaCheckTrashAvailable => 'Deleted media is in the trash.';
 
   @override
-  String get mediaCheckRestoreTrash => 'Restore media trash';
+  String get mediaCheckRestoreTrash => 'Restabilește elementele șterse';
 
   @override
-  String get mediaCheckEmptyTrash => 'Empty media trash';
+  String get mediaCheckEmptyTrash => 'Golește gunoiul';
 
   @override
   String get mediaCheckConfirmEmptyTrash =>
@@ -3095,13 +3275,13 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String get mediaCheckRetry => 'Check again';
+  String get mediaCheckRetry => 'Verifică Media';
 
   @override
   String get statisticsReviewHistory => 'Review history';
 
   @override
-  String get statisticsToday => 'Today';
+  String get statisticsToday => 'Astăzi';
 
   @override
   String get statisticsYesterday => 'Yesterday';
@@ -3174,7 +3354,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get statisticsGraphDailyLoad => 'Daily load';
 
   @override
-  String get statisticsGraphBacklog => 'Backlog';
+  String get statisticsGraphBacklog => 'Restanțe';
 
   @override
   String get statisticsPeriodToday => 'Today';
@@ -3198,19 +3378,19 @@ class AppLocalizationsRo extends AppLocalizations {
   String get statisticsPeriodAllTime => 'All time';
 
   @override
-  String get statisticsTypeLearning => 'Learning';
+  String get statisticsTypeLearning => 'În învățare';
 
   @override
-  String get statisticsTypeRelearning => 'Relearning';
+  String get statisticsTypeRelearning => 'În reînvățare';
 
   @override
-  String get statisticsTypeYoung => 'Young';
+  String get statisticsTypeYoung => 'Tinere';
 
   @override
-  String get statisticsTypeMature => 'Mature';
+  String get statisticsTypeMature => 'Matur(e)';
 
   @override
-  String get statisticsTypeFiltered => 'Filtered';
+  String get statisticsTypeFiltered => 'Filtrate';
 
   @override
   String get statisticsHoursTotal => 'Total';
@@ -3264,7 +3444,7 @@ class AppLocalizationsRo extends AppLocalizations {
       'Could not save graph preferences.';
 
   @override
-  String get statisticsSavePdf => 'Print statistics as PDF';
+  String get statisticsSavePdf => 'Salvează pdf';
 
   @override
   String get statisticsPrintFailed =>
@@ -3305,7 +3485,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get statisticsPrintSummary => 'Summary';
 
   @override
-  String get statisticsPrintAverage => 'Average';
+  String get statisticsPrintAverage => 'Medie';
 
   @override
   String get statisticsPrintSumByCard => 'Sum by card';
@@ -3342,33 +3522,33 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'Da';
 
   @override
   String get statisticsPrintNo => 'No';
 
   @override
-  String get emptyCardsTitle => 'Empty cards';
+  String get emptyCardsTitle => 'Carduri goale';
 
   @override
   String get emptyCardsFindingReport => 'Looking for empty cards…';
 
   @override
-  String get emptyCardsNotFound => 'No empty cards were found.';
+  String get emptyCardsNotFound => 'Nu există carduri goale.';
 
   @override
   String get emptyCardsPreserveNotes =>
       'Keep one card for notes with no valid cards';
 
   @override
-  String get emptyCardsDelete => 'Delete empty cards';
+  String get emptyCardsDelete => 'Șterge carduri goale';
 
   @override
   String get emptyCardsDeleteConfirmation =>
       'This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.';
 
   @override
-  String get emptyCardsDeleting => 'Deleting empty cards…';
+  String get emptyCardsDeleting => 'Se șterge...';
 
   @override
   String get emptyCardsLoadFailed => 'Could not load empty cards.';

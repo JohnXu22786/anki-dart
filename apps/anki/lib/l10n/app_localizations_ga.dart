@@ -35,7 +35,7 @@ class AppLocalizationsGa extends AppLocalizations {
   String get collectionOpenFailed => 'Collection could not be opened';
 
   @override
-  String get collectionDefaultDeck => 'Default';
+  String get collectionDefaultDeck => 'Réamhshocrú';
 
   @override
   String get collectionBasic => 'Basic';
@@ -44,38 +44,38 @@ class AppLocalizationsGa extends AppLocalizations {
   String get collectionBasicTyping => 'Basic (type answer)';
 
   @override
-  String get collectionBasicReversed => 'Basic (and reversed card)';
+  String get collectionBasicReversed => 'Bunúsach (le malairt an chárta)';
 
   @override
   String get collectionBasicOptionalReversed =>
-      'Basic (optional reversed card)';
+      'Bunúsach (le malairt an chárta mar rogha)';
 
   @override
-  String get collectionCloze => 'Cloze';
+  String get collectionCloze => 'Iomlánú';
 
   @override
-  String get collectionFront => 'Front';
+  String get collectionFront => 'Tosach';
 
   @override
-  String get collectionBack => 'Back';
+  String get collectionBack => 'Cúl';
 
   @override
-  String get collectionAddReverse => 'Add Reverse';
+  String get collectionAddReverse => 'Cuir le Cúl';
 
   @override
   String get collectionText => 'Text';
 
   @override
-  String get collectionBackExtra => 'Back Extra';
+  String get collectionBackExtra => 'Cúl Breise';
 
   @override
-  String get collectionComments => 'Comments';
+  String get collectionComments => 'Tráchta';
 
   @override
-  String get collectionCardOne => 'Card 1';
+  String get collectionCardOne => 'Cárta 1';
 
   @override
-  String get collectionCardTwo => 'Card 2';
+  String get collectionCardTwo => 'Cárta 2';
 
   @override
   String get collectionImageOcclusion => 'Image Occlusion';
@@ -84,10 +84,10 @@ class AppLocalizationsGa extends AppLocalizations {
   String get collectionOcclusions => 'Occlusions';
 
   @override
-  String get collectionImage => 'Image';
+  String get collectionImage => 'Íomhá';
 
   @override
-  String get collectionHeader => 'Header';
+  String get collectionHeader => 'Ceanntásc';
 
   @override
   String get collectionToggleMasks => 'Toggle Masks';
@@ -105,7 +105,7 @@ class AppLocalizationsGa extends AppLocalizations {
   String get homeTitle => 'Anki';
 
   @override
-  String get preferencesTitle => 'Preferences';
+  String get preferencesTitle => 'Roghanna';
 
   @override
   String get preferencesLoading => 'Loading preferences';
@@ -145,7 +145,7 @@ class AppLocalizationsGa extends AppLocalizations {
   String get preferencesAccessibility => 'Accessibility';
 
   @override
-  String get preferencesBrowser => 'Card Browser';
+  String get preferencesBrowser => 'Brabhsálaí Cártaí';
 
   @override
   String get preferencesBrowserFontSize => 'Browser font size';
@@ -217,7 +217,7 @@ class AppLocalizationsGa extends AppLocalizations {
   }
 
   @override
-  String get profiles => 'Profiles';
+  String get profiles => 'Próifílí';
 
   @override
   String get switchProfileTitle => 'Switch profile';
@@ -237,7 +237,7 @@ class AppLocalizationsGa extends AppLocalizations {
   }
 
   @override
-  String get add => 'Add';
+  String get add => 'Cuir Leis';
 
   @override
   String get deckPickerAdd => 'Cuir leis';
@@ -249,7 +249,7 @@ class AppLocalizationsGa extends AppLocalizations {
   String get cardTemplateEditorTitle => 'Card types';
 
   @override
-  String get cardTemplate => 'Template';
+  String get cardTemplate => 'Teimpléad';
 
   @override
   String get cardTemplateFrontTab => 'Question';
@@ -258,22 +258,38 @@ class AppLocalizationsGa extends AppLocalizations {
   String get cardTemplateBackTab => 'Answer';
 
   @override
-  String get cardTemplateStylingTab => 'Styling';
+  String get cardTemplateStylingTab => 'Stíleáil';
 
   @override
-  String get cardTemplateQuestion => 'Question template';
+  String get cardTemplateMoveUp => 'Move up';
 
   @override
-  String get cardTemplateAnswer => 'Answer template';
+  String get cardTemplateMoveDown => 'Move down';
 
   @override
-  String get cardTemplateCss => 'Template CSS';
+  String get cardTemplateInsertField => 'Insert field';
 
   @override
-  String get cardTemplateSaved => 'Card templates saved.';
+  String get cardTemplateRestoreStock => 'Restore stock templates';
 
   @override
-  String get cardTemplateDiscardTitle => 'Discard unsaved changes?';
+  String get cardTemplateRestoreStockConfirm =>
+      'Restore the original stock templates?';
+
+  @override
+  String get cardTemplateQuestion => 'Téimpléad Tosaigh';
+
+  @override
+  String get cardTemplateAnswer => 'Teimpléad Cúil';
+
+  @override
+  String get cardTemplateCss => 'Stíleáil';
+
+  @override
+  String get cardTemplateSaved => 'Athruithe sábhailte.';
+
+  @override
+  String get cardTemplateDiscardTitle => 'Caith uait na hathruithe?';
 
   @override
   String get cardTemplateDiscardBody =>
@@ -369,10 +385,13 @@ class AppLocalizationsGa extends AppLocalizations {
   String get close => 'Close';
 
   @override
-  String get deckPickerTitle => 'Decks';
+  String get deckPickerTitle => 'Pacaí';
 
   @override
-  String get openDecks => 'Open decks';
+  String get deckPickerSyncAccount => 'Sync account';
+
+  @override
+  String get openDecks => 'Pacaí';
 
   @override
   String get searchDecks => 'Search decks';
@@ -381,7 +400,7 @@ class AppLocalizationsGa extends AppLocalizations {
   String get clearSearch => 'Clear search';
 
   @override
-  String get closeSearch => 'Close search';
+  String get closeSearch => 'Dún';
 
   @override
   String get refreshDecks => 'Refresh decks';
@@ -560,25 +579,25 @@ class AppLocalizationsGa extends AppLocalizations {
   }
 
   @override
-  String get checkDatabase => 'Check Database';
+  String get checkDatabase => 'Seiceáil an Bunachar Sonraí';
 
   @override
-  String get databaseCheckProgressTitle => 'Checking database';
+  String get databaseCheckProgressTitle => 'Seiceáil an Bunachar Sonraí';
 
   @override
-  String get databaseCheckStageIntegrity => 'Checking database integrity';
+  String get databaseCheckStageIntegrity => 'An cnuasach á sheiceáil...';
 
   @override
   String get databaseCheckStageOptimize => 'Optimizing database';
 
   @override
-  String get databaseCheckStageCards => 'Checking cards';
+  String get databaseCheckStageCards => 'Cártaí á seiceáil...';
 
   @override
-  String get databaseCheckStageNotes => 'Checking notes';
+  String get databaseCheckStageNotes => 'Nótaí á seiceáil...';
 
   @override
-  String get databaseCheckStageHistory => 'Checking review history';
+  String get databaseCheckStageHistory => 'Stair á seiceáil...';
 
   @override
   String databaseCheckNotesProgress(Object current, Object total) {
@@ -586,10 +605,11 @@ class AppLocalizationsGa extends AppLocalizations {
   }
 
   @override
-  String get databaseCheckRebuilt => 'Database rebuilt';
+  String get databaseCheckRebuilt => 'Bunachar sonraí atógtha agus optamaithe.';
 
   @override
-  String get databaseCheckCorrupt => 'The collection database is corrupt.';
+  String get databaseCheckCorrupt =>
+      'Tá comhad an chnuasaigh truaillithe. Déan aischur ó chúltaca uathoibríoch.';
 
   @override
   String databaseCheckFailed(Object error) {
@@ -607,28 +627,70 @@ class AppLocalizationsGa extends AppLocalizations {
   }
 
   @override
-  String databaseCheckCardPropertiesFixed(Object count) {
-    return 'Repaired $count card property value(s)';
+  String databaseCheckCardPropertiesFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Deisíodh $count airí cárta neamhbhailí.',
+      many: 'Deisíodh $count n-airí cárta neamhbhailí.',
+      few: 'Deisíodh $count airí cárta neamhbhailí.',
+      two: 'Deisíodh $count airí cárta neamhbhailí.',
+      one: 'Deisíodh $count airí cárta neamhbhailí.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckLastReviewTimeFixed(Object count) {
-    return 'Restored last review time on $count card(s)';
+  String databaseCheckLastReviewTimeFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Added last review time to $count cards.',
+      one: 'Added last review time to $count card.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckOrphanCardsRemoved(Object count) {
-    return 'Removed $count card(s) with missing notes';
+  String databaseCheckOrphanCardsRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Scriosadh $count cárta a raibh a nóta ar iarraidh',
+      many: 'Scriosadh $count gcárta a raibh a nóta ar iarraidh',
+      few: 'Scriosadh $count chárta a raibh a nóta ar iarraidh',
+      two: 'Scriosadh $count chárta a raibh a nóta ar iarraidh',
+      one: 'Scriosadh $count chárta amháin a raibh a nóta ar iarraidh',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckDecksRecovered(Object count) {
-    return 'Recovered $count missing deck(s)';
+  String databaseCheckDecksRecovered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Deisíodh $count paca a bhí ar iarraidh.',
+      many: 'Deisíodh $count bpaca a bhí ar iarraidh.',
+      few: 'Deisíodh $count phaca a bhí ar iarraidh.',
+      two: 'Deisíodh $count phaca a bhí ar iarraidh.',
+      one: 'Deisíodh $count phaca amháin a bhí ar iarraidh.',
+    );
+    return '$_temp0';
   }
 
   @override
   String databaseCheckNoteFieldCountsFixed(int count) {
-    return 'Repaired field counts on $count note(s)';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Deisíodh $count nóta agus líon mícheart de réimsí acu.',
+      many: 'Deisíodh $count nóta agus líon mícheart de réimsí acu.',
+      few: 'Deisíodh $count nóta agus líon mícheart de réimsí acu.',
+      two: 'Deisíodh $count nóta agus líon mícheart de réimsí acu.',
+      one: 'Deisíodh $count nóta amháin agus líon mícheart de réimsí aige.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -637,33 +699,85 @@ class AppLocalizationsGa extends AppLocalizations {
   }
 
   @override
-  String databaseCheckFutureNoteModificationTimesFixed(int count) {
-    return 'Corrected future modification times on $count note(s)';
+  String databaseCheckFutureNoteModificationTimesFixed(String count) {
+    String _temp0 = intl.Intl.selectLogic(count, {
+      '1': 'Corrected future modification times for one note',
+      'other': 'Corrected future modification times for $count notes',
+    });
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckDuplicateCardsRemoved(Object count) {
-    return 'Removed $count duplicate card(s)';
+  String databaseCheckDuplicateCardsRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Scriosadh $count cárta a raibh teimpléad dúblach acu.',
+      many: 'Scriosadh $count gcárta a raibh teimpléad dúblach acu.',
+      few: 'Scriosadh $count chárta a raibh teimpléad dúblach acu.',
+      two: 'Scriosadh $count chárta a raibh teimpléad dúblach acu.',
+      one: 'Scriosadh $count chárta amháin a raibh teimpléad dúblach aige.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckCardsWithoutTemplateRemoved(Object count) {
-    return 'Removed $count card(s) without templates';
+  String databaseCheckCardsWithoutTemplateRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cárta a raibh a dteimpléad ar iarraidh',
+      many: '$count gcárta a raibh a dteimpléad ar iarraidh',
+      few: '$count chárta a raibh a dteimpléad ar iarraidh',
+      two: '$count chárta a raibh a dteimpléad ar iarraidh',
+      one: '$count chárta amháin a raibh a theimpléad ar iarraidh',
+    );
+    return 'Scriosadh\n$_temp0';
   }
 
   @override
-  String databaseCheckRevlogFixed(Object count) {
-    return 'Repaired $count review log row(s)';
+  String databaseCheckRevlogFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Deisíodh $count iontráil athbhreithnithe a raibh a n-airí neamhbhailí.',
+      many:
+          'Deisíodh $count n-iontráil athbhreithnithe a raibh a n-airí neamhbhailí.',
+      few:
+          'Deisíodh $count iontráil athbhreithnithe a raibh a n-airí neamhbhailí.',
+      two:
+          'Deisíodh $count iontráil athbhreithnithe a raibh a n-airí neamhbhailí.',
+      one:
+          'Deisíodh $count iontráil athbhreithnithe amháin a raibh a airí neamhbhailí.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckInvalidUtf8Fixed(Object count) {
-    return 'Replaced invalid UTF-8 in $count note(s)';
+  String databaseCheckInvalidUtf8Fixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Deisíodh $count nóta a raibh carachtair neamhbhailí utf8 iontu.',
+      many: 'Deisíodh $count nóta a raibh carachtair neamhbhailí utf8 iontu.',
+      few: 'Deisíodh $count nóta a raibh carachtair neamhbhailí utf8 iontu.',
+      two: 'Deisíodh $count nóta a raibh carachtair neamhbhailí utf8 iontu.',
+      one:
+          'Deisíodh $count nóta amháin a raibh carachtair neamhbhailí utf8 ann.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckInvalidIdsFixed(Object count) {
-    return 'Repaired $count invalid ID(s)';
+  String databaseCheckInvalidIdsFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Repaired $count objects with future timestamps.',
+      one: 'Repaired one object with a future timestamp.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -674,10 +788,10 @@ class AppLocalizationsGa extends AppLocalizations {
   String get loadingDecks => 'Loading decks…';
 
   @override
-  String get statistics => 'Statistics';
+  String get statistics => 'Staitisticí';
 
   @override
-  String get statisticsDecks => 'Decks';
+  String get statisticsDecks => 'Pacaí';
 
   @override
   String get decksUnavailable =>
@@ -685,7 +799,7 @@ class AppLocalizationsGa extends AppLocalizations {
 
   @override
   String get browserDatabaseCheckRequired =>
-      'Please use the Check Database action, then try again.';
+      'Sula mbaine tú triail eile as, Seiceáil an Bunachar Sonraí.';
 
   @override
   String get deckLoadFailed => 'Decks could not be loaded';
@@ -697,7 +811,7 @@ class AppLocalizationsGa extends AppLocalizations {
   String get noDeckMatches => 'No decks match this search';
 
   @override
-  String get study => 'Study';
+  String get study => 'Staidéar';
 
   @override
   String studyDeck(String name) {
@@ -718,7 +832,7 @@ class AppLocalizationsGa extends AppLocalizations {
   String get newCards => 'New';
 
   @override
-  String get learningCards => 'Learning';
+  String get learningCards => 'Á bhfoghlaim';
 
   @override
   String get reviewCards => 'Due';
@@ -732,7 +846,7 @@ class AppLocalizationsGa extends AppLocalizations {
   String get addSharedDeck => 'Add shared deck';
 
   @override
-  String get createDeck => 'Create deck';
+  String get createDeck => 'Cruthaigh Paca';
 
   @override
   String get createFilteredDeck => 'Create filtered deck';
@@ -744,7 +858,7 @@ class AppLocalizationsGa extends AppLocalizations {
   String get deckName => 'Deck name';
 
   @override
-  String get newDeckName => 'New name';
+  String get newDeckName => 'Ainm nua:';
 
   @override
   String get deckNameExists => 'A deck with this name already exists';
@@ -756,28 +870,29 @@ class AppLocalizationsGa extends AppLocalizations {
   String get filteredDeckOptions => 'Filtered deck options';
 
   @override
-  String get filteredDeckOrderOldestReviewedFirst => 'Oldest reviewed first';
+  String get filteredDeckOrderOldestReviewedFirst => 'Is sine i dtosach';
 
   @override
-  String get filteredDeckOrderRandom => 'Random';
+  String get filteredDeckOrderRandom => 'Randamach';
 
   @override
-  String get filteredDeckOrderIntervalsAscending => 'Intervals ascending';
+  String get filteredDeckOrderIntervalsAscending => 'Eatraimh ag dul i méid';
 
   @override
-  String get filteredDeckOrderIntervalsDescending => 'Intervals descending';
+  String get filteredDeckOrderIntervalsDescending => 'Eatraimh ag dul i laghad';
 
   @override
-  String get filteredDeckOrderLapses => 'Lapses';
+  String get filteredDeckOrderLapses => 'Líon is mó de chlistí';
 
   @override
-  String get filteredDeckOrderAdded => 'Added';
+  String get filteredDeckOrderAdded => 'Ord úire';
 
   @override
   String get filteredDeckOrderDue => 'Due';
 
   @override
-  String get filteredDeckOrderReverseAdded => 'Reverse added';
+  String get filteredDeckOrderReverseAdded =>
+      'Taispeáin cártaí is úire i dtosach';
 
   @override
   String get filteredDeckOrderRetrievabilityAscending =>
@@ -788,43 +903,44 @@ class AppLocalizationsGa extends AppLocalizations {
       'Retrievability descending';
 
   @override
-  String get filteredDeckOrderRelativeOverdueness => 'Relative overdueness';
+  String get filteredDeckOrderRelativeOverdueness => 'De réir deireanaí';
 
   @override
-  String get filter => 'Filter';
+  String get filter => 'Scagaire';
 
   @override
-  String get search => 'Search';
+  String get search => 'Cuardaigh';
 
   @override
-  String get limitTo => 'Limit to';
+  String get limitTo => 'Srian:';
 
   @override
-  String get cardsSelectedBy => 'Cards selected by';
+  String get cardsSelectedBy => 'cártaí roghnaithe de réir';
 
   @override
-  String get orderAdded => 'Order added';
+  String get orderAdded => 'Ord úire';
 
   @override
-  String get orderDue => 'Order due';
+  String get orderDue => 'Ord \'le staidéar\'';
 
   @override
-  String get orderRandom => 'Random order';
+  String get orderRandom => 'Randamach';
 
   @override
-  String get enableSecondFilter => 'Enable second filter';
+  String get enableSecondFilter => 'Cur scagaire eile i bhfeidhm';
 
   @override
-  String get secondSearch => 'Second search';
+  String get secondSearch => 'Scagaire 2';
 
   @override
-  String get secondLimit => 'Second limit';
+  String get secondLimit => 'Srian:';
 
   @override
   String get options => 'Options';
 
   @override
-  String get rescheduleCards => 'Reschedule cards based on answers';
+  String get rescheduleCards =>
+      'Athsceidealaigh cártaí de réir freagraí don phaca seo';
 
   @override
   String get delayAgain => 'Delay for again (seconds)';
@@ -839,56 +955,56 @@ class AppLocalizationsGa extends AppLocalizations {
   String get createEvenIfEmpty => 'Create this deck even if empty';
 
   @override
-  String get build => 'Build';
+  String get build => 'Leagan';
 
   @override
   String get filteredDeckBuildFailed => 'Filtered deck could not be built';
 
   @override
-  String get addCard => 'Add card';
+  String get addCard => 'Cuir Nóta leis';
 
   @override
-  String get browseCards => 'Browse cards';
+  String get browseCards => 'Brabhsáil cártaí';
 
   @override
-  String get rebuildFilteredDeck => 'Rebuild filtered deck';
+  String get rebuildFilteredDeck => 'Tóg arís';
 
   @override
   String get emptyFilteredDeck => 'Empty filtered deck';
 
   @override
-  String get renameDeck => 'Rename deck';
+  String get renameDeck => 'Athainmnigh Paca';
 
   @override
   String get createSubdeck => 'Create subdeck';
 
   @override
-  String get deckOptions => 'Deck options';
+  String get deckOptions => 'Sainroghanna Paca';
 
   @override
-  String get deckOptionsNewLimit => 'New cards per day';
+  String get deckOptionsNewLimit => 'Cártaí nua/lá';
 
   @override
-  String get deckOptionsReviewLimit => 'Review cards per day';
+  String get deckOptionsReviewLimit => 'Athbhreithniú/lá is airde';
 
   @override
   String get deckOptionsDeckLimitOverrides => 'This deck\'s limit overrides';
 
   @override
-  String get deckOptionsNewDeckLimit => 'New cards for this deck';
+  String get deckOptionsNewDeckLimit => 'Cártaí nua/lá';
 
   @override
-  String get deckOptionsReviewDeckLimit => 'Review cards for this deck';
+  String get deckOptionsReviewDeckLimit => 'Athbhreithniú/lá is airde';
 
   @override
-  String get deckOptionsNewTodayLimit => 'New cards today';
+  String get deckOptionsNewTodayLimit => 'Cártaí nua/lá';
 
   @override
-  String get deckOptionsReviewTodayLimit => 'Review cards today';
+  String get deckOptionsReviewTodayLimit => 'Athbhreithniú/lá is airde';
 
   @override
   String get deckOptionsNewCardsIgnoreReviewLimit =>
-      'New cards ignore review limit';
+      'Ní bhacann cártaí nua leis an uasmhéid athbhreithnithe cártaí';
 
   @override
   String get deckOptionsApplyAllParentLimits => 'Apply all parent limits';
@@ -921,68 +1037,74 @@ class AppLocalizationsGa extends AppLocalizations {
       'Rescheduling adds a review entry to each affected card and may make many cards due. Use sparingly.';
 
   @override
-  String get deckOptionsLearningStepsTitle => 'Learning steps';
+  String get deckOptionsLearningStepsTitle => 'Céimeanna foghlamtha';
 
   @override
   String get deckOptionsLearningStepsDescription =>
-      'Set the wait times for new cards while they are being learned. Use s for seconds, m for minutes, h for hours, and d for days.';
+      'Eatramh nó eatraimh agus spás curtha eatarthu. Oibreofar an chéad eatramh\nnuair a roghnaítear an cnaipe \'Arís\' agus cárta nua á fhoghlaim - 1 nóiméad amháin\nan t-eatramh sin de ghnáth. Cuirfeadh an cnaipe \'Go maith\' ar aghaidh thú go dtí\nan chéad eatramh eile - 10 nóiméad de ghnáth. Tar éis duit na céimeanna uile a\nbhaint amach, athróidh an cárta nua ina chárta athbhreithnithe, agus feicfear\narís é lá éigin eile. Féadtar eatraimh a scríobh le nóiméid (.i. \"5m\") nó le laethanta (.i. \"2d\").';
 
   @override
-  String get deckOptionsLearningStepsRevert => 'Restore default learning steps';
+  String get deckOptionsLearningStepsRevert =>
+      'Fill ar réamhshocrú sa chás seo.';
 
   @override
   String get deckOptionsLearningStepsAboveGraduating =>
-      'The graduating interval should be longer than the final learning step.';
+      'Bíodh an t-eatramh comhlíonta ar a laghad ar comhfhad leis an eatramh deiridh foghlamtha.';
 
   @override
-  String get deckOptionsGraduatingIntervalGood => 'Graduating interval (Good)';
+  String get deckOptionsGraduatingIntervalGood => 'Eatramh comhlíonta';
 
   @override
-  String get deckOptionsGraduatingIntervalEasy => 'Graduating interval (Easy)';
+  String get deckOptionsGraduatingIntervalEasy => 'Eatramh \'Éasca\'';
 
   @override
-  String get deckOptionsGraduatingIntervalRevert => 'Restore default interval';
+  String get deckOptionsGraduatingIntervalRevert =>
+      'Fill ar réamhshocrú sa chás seo.';
 
   @override
-  String get deckOptionsBurySiblingsTitle => 'Bury related cards';
+  String get deckOptionsBurySiblingsTitle => 'Cur i bhFolach';
 
   @override
   String get deckOptionsBurySiblingsDescription =>
-      'When you study a card, related cards of these types can be hidden until the next day.';
+      'Roghnaigh cé acu an bhfágfar aon chárta atá bainteach leis an nóta\ncéanna (.i. cártaí malartacha, sleachta eile iomlánaithe) go dtí lá eile.';
 
   @override
-  String get deckOptionsBurySiblingsRevert => 'Restore default bury settings';
+  String get deckOptionsBurySiblingsRevert =>
+      'Fill ar réamhshocrú sa chás seo.';
 
   @override
-  String get deckOptionsBuryNew => 'Bury new siblings';
+  String get deckOptionsBuryNew =>
+      'Cuir deirfiúrchártaí nua i bhfolach go dtí an lá arna mhárach';
 
   @override
   String get deckOptionsBuryNewDescription =>
-      'Hide related new cards until the next day after studying a card.';
+      'Cuir cartaí nua gaolmhara i bhfolach go dtí an lá dar gcionn';
 
   @override
-  String get deckOptionsBuryReviews => 'Bury review siblings';
+  String get deckOptionsBuryReviews =>
+      'Cuir deirfiúrchártaí athbhreithnithe i bhfolach go dtí an lá arna mhárach';
 
   @override
   String get deckOptionsBuryReviewsDescription =>
-      'Hide related review cards until the next day after studying a card.';
+      'Cuir athbhreithnithe gaolmhara i bhfolach go dtí an lá dar gcionn';
 
   @override
   String get deckOptionsBuryInterdayLearning =>
-      'Bury interday learning siblings';
+      'Cuir deirfiúrchártaí foghlamtha ile-lae i bhfolach go dtí an lá arna mhárach';
 
   @override
   String get deckOptionsBuryInterdayLearningDescription =>
       'Hide related cards in interday learning until the next day after studying a card.';
 
   @override
-  String get deckOptionsAudioTitle => 'Audio';
+  String get deckOptionsAudioTitle => 'Fuaim';
 
   @override
-  String get deckOptionsAudioRevert => 'Restore default audio settings';
+  String get deckOptionsAudioRevert => 'Fill ar réamhshocrú sa chás seo.';
 
   @override
-  String get deckOptionsDisableAutoplay => 'Don\'t play audio automatically';
+  String get deckOptionsDisableAutoplay =>
+      'Ná seinntear fuaim go huathoibríoch';
 
   @override
   String get deckOptionsDisableAutoplayDescription =>
@@ -990,24 +1112,24 @@ class AppLocalizationsGa extends AppLocalizations {
 
   @override
   String get deckOptionsSkipQuestionWhenReplaying =>
-      'Skip question when replaying answer';
+      'Ná bac leis an gceist nuair atá an freagra á athsheinm';
 
   @override
   String get deckOptionsSkipQuestionWhenReplayingDescription =>
-      'Whether the question audio should be included when the Replay action is used while looking at the answer side of a card.';
+      'Cé acu an seinnfear fuaim na ceiste arís nó nach seinnfear nuair a\nchastar arís fuaim an fhreagra.';
 
   @override
-  String get deckOptionsTimerTitle => 'Timers';
+  String get deckOptionsTimerTitle => 'Clog';
 
   @override
-  String get deckOptionsTimerRevert => 'Restore default timer settings';
+  String get deckOptionsTimerRevert => 'Fill ar réamhshocrú sa chás seo.';
 
   @override
-  String get deckOptionsMaximumAnswerSeconds => 'Maximum answer seconds';
+  String get deckOptionsMaximumAnswerSeconds => 'Srian ar shoicind fhreagartha';
 
   @override
   String get deckOptionsMaximumAnswerSecondsDescription =>
-      'The maximum number of seconds to record for a single review. If an answer exceeds this time (because you stepped away from the screen for example), the time taken will be recorded as the limit you have set.';
+      'Srian ar an méid soicind is féidir a chaitheamh ar aon athbhreithniú amháin. Má\nthógann sé níos mó ama ná sin ort (de bharr thú a bheith ag déanamh gnó eile,\ncuir i gcás), stopfar ag comhaireamh tar éis an méid seo ama.';
 
   @override
   String get deckOptionsMaximumAnswerSecondsInvalid =>
@@ -1015,14 +1137,14 @@ class AppLocalizationsGa extends AppLocalizations {
 
   @override
   String get deckOptionsMaximumAnswerSecondsWarning =>
-      'Anki can schedule your reviews more efficiently when you keep each question short.';
+      'Dá ghiorra do chuid ceisteanna is amhlaidh is éifeachtaí an aiste athbhreithnithe a shocróidh Anki.';
 
   @override
-  String get deckOptionsShowAnswerTimer => 'Show on-screen timer';
+  String get deckOptionsShowAnswerTimer => 'Taispeáin clog';
 
   @override
   String get deckOptionsShowAnswerTimerDescription =>
-      'On the Study screen, show a timer that counts the time you\'re taking to study each card.';
+      'Agus tú i mbun athbhreithnithe, bíodh clog ag taispeáint duit cé\nmhéad soicind atá caite agat ar an gcárta seo.';
 
   @override
   String get deckOptionsStopTimerOnAnswer => 'Stop on-screen timer on answer';
@@ -1033,35 +1155,36 @@ class AppLocalizationsGa extends AppLocalizations {
 
   @override
   String get deckOptionsGoodIntervalAboveEasy =>
-      'The Good interval should not exceed the Easy interval.';
+      'Bíodh an t-eatramh \'Éasca\' ar a laghad ar comhfhad leis an eatramh comhlíonta.';
 
   @override
   String get deckOptionsLearningStepsTooLargeForFsrs =>
       'With FSRS enabled, learning steps of one day or longer are not recommended.';
 
   @override
-  String get deckOptionsLapsesTitle => 'Lapses';
+  String get deckOptionsLapsesTitle => 'clistí';
 
   @override
-  String get deckOptionsRelearningSteps => 'Relearning steps';
+  String get deckOptionsRelearningSteps => 'Céimeanna athfhoghlamtha';
 
   @override
-  String get deckOptionsMinimumLapseInterval => 'Minimum interval';
+  String get deckOptionsMinimumLapseInterval => 'Eatramh is giorra is féidir';
 
   @override
-  String get deckOptionsLeechThreshold => 'Leech threshold';
+  String get deckOptionsLeechThreshold => 'Tairseach na súmaireachta';
 
   @override
-  String get deckOptionsLeechAction => 'Leech action';
+  String get deckOptionsLeechAction => 'Le déanamh le súmairí';
 
   @override
-  String get deckOptionsLeechSuspendCard => 'Suspend Card';
+  String get deckOptionsLeechSuspendCard => 'Cuir Cárta ar Fionraí';
 
   @override
-  String get deckOptionsLeechTagOnly => 'Tag Only';
+  String get deckOptionsLeechTagOnly => 'Clibeáil Amháin';
 
   @override
-  String get deckOptionsLapseSettingsRevert => 'Restore default lapse settings';
+  String get deckOptionsLapseSettingsRevert =>
+      'Fill ar réamhshocrú sa chás seo.';
 
   @override
   String get deckOptionsRelearningStepsTooLargeForFsrs =>
@@ -1073,20 +1196,20 @@ class AppLocalizationsGa extends AppLocalizations {
 
   @override
   String get deckOptionsRelearningStepsAboveMinimumInterval =>
-      'The minimum lapse interval should be at least as long as your final relearning step.';
+      'Bíodh an t-eatramh is giorra is féidir i gcás an chliste ar a laghad ar comhfhad leis an eatramh deiridh athfhoghlamtha.';
 
   @override
-  String get deckOptionsNewCardOrderTitle => 'New-card insertion order';
+  String get deckOptionsNewCardOrderTitle => 'Ord ionsáite';
 
   @override
-  String get deckOptionsNewCardOrderDue => 'Sequential (oldest cards first)';
+  String get deckOptionsNewCardOrderDue => 'In ord (is sine i dtosach)';
 
   @override
-  String get deckOptionsNewCardOrderRandom => 'Random';
+  String get deckOptionsNewCardOrderRandom => 'Gan ord (ord randamach)';
 
   @override
   String get deckOptionsNewCardOrderRandomWarning =>
-      'Random insertion can conflict with the v3 scheduler. Sequential order is recommended.';
+      'Anois agus Sceidealú LGN3 i bhfeidhm, is fearr é seo a fhágáil mar atá\n(is sine i dtosach), agus ord tagtha na gcártaí nua a athrú ina ionad.';
 
   @override
   String deckOptionsNewCardOrderUnknown(int code) {
@@ -1146,10 +1269,10 @@ class AppLocalizationsGa extends AppLocalizations {
       'Enter a desired retention between 70% and 99%.';
 
   @override
-  String get deckOptionsFsrsPresetTab => 'Preset';
+  String get deckOptionsFsrsPresetTab => 'Grúpa';
 
   @override
-  String get deckOptionsFsrsThisDeckTab => 'This deck';
+  String get deckOptionsFsrsThisDeckTab => 'An paca seo';
 
   @override
   String get deckOptionsSaved => 'Deck options saved';
@@ -1219,8 +1342,11 @@ class AppLocalizationsGa extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       reviews,
       locale: localeName,
-      other: '$reviews reviews',
-      one: '$reviews review',
+      other: '$reviews athbhreithniú',
+      many: '$reviews n-athbhreithniú',
+      few: '$reviews athbhreithniú',
+      two: '$reviews athbhreithniú',
+      one: '$reviews athbhreithniú amháin',
     );
     return '$_temp0';
   }
@@ -1309,7 +1435,7 @@ class AppLocalizationsGa extends AppLocalizations {
   String get deckOptionsFsrsLegacyEvaluate => 'Evaluate legacy FSRS parameters';
 
   @override
-  String get deckOptionsFsrsLegacyCancel => 'Cancel legacy FSRS evaluation';
+  String get deckOptionsFsrsLegacyCancel => 'Cealaigh';
 
   @override
   String get deckOptionsFsrsLegacyCancelling =>
@@ -1361,28 +1487,28 @@ class AppLocalizationsGa extends AppLocalizations {
   String get deckSecondsToShowAnswer => 'Seconds to show answer';
 
   @override
-  String get deckWaitForAudio => 'Wait for audio';
+  String get deckWaitForAudio => 'Fantar leis an bhFuaim';
 
   @override
-  String get deckAutoAdvanceShowAnswer => 'Show answer';
+  String get deckAutoAdvanceShowAnswer => 'Taispeáin freagra';
 
   @override
   String get deckAutoAdvanceShowReminder => 'Show reminder';
 
   @override
-  String get deckAutoAdvanceBuryCard => 'Bury card';
+  String get deckAutoAdvanceBuryCard => 'Cuir Cárta i bhFolach';
 
   @override
-  String get deckAutoAdvanceAnswerAgain => 'Answer Again';
+  String get deckAutoAdvanceAnswerAgain => 'Freagair \'Arís\'';
 
   @override
-  String get deckAutoAdvanceAnswerGood => 'Answer Good';
+  String get deckAutoAdvanceAnswerGood => 'Freagair \'Go Maith\'';
 
   @override
-  String get deckAutoAdvanceAnswerHard => 'Answer Hard';
+  String get deckAutoAdvanceAnswerHard => 'Freagair \'Deacair\'';
 
   @override
-  String get deckOptionsDiscardTitle => 'Discard changes?';
+  String get deckOptionsDiscardTitle => 'Caith uait na hathruithe?';
 
   @override
   String get deckOptionsDiscardMessage =>
@@ -1392,7 +1518,7 @@ class AppLocalizationsGa extends AppLocalizations {
   String get deckOptionsDiscard => 'Discard';
 
   @override
-  String get customStudy => 'Custom study';
+  String get customStudy => 'Staidéar ar Leith';
 
   @override
   String get exportDeck => 'Export deck';
@@ -1401,41 +1527,41 @@ class AppLocalizationsGa extends AppLocalizations {
   String get exportDialogTitle => 'Export deck';
 
   @override
-  String get exportFormat => 'Export format';
+  String get exportFormat => 'Formáid easpórtála';
 
   @override
-  String get exportScope => 'Decks';
+  String get exportScope => 'Pacaí';
 
   @override
-  String get allDecks => 'All decks';
+  String get allDecks => 'Gach Paca';
 
   @override
-  String get exportCollection => 'Anki collection package (.colpkg)';
+  String get exportCollection => 'Pacáiste Cnuasaigh Anki';
 
   @override
-  String get exportApkg => 'Anki deck package (.apkg)';
+  String get exportApkg => 'Pacáiste Paca Anki';
 
   @override
-  String get exportNotes => 'Notes in plain text (.txt)';
+  String get exportNotes => 'Nótaí gnáth-théacs';
 
   @override
-  String get exportCards => 'Cards in plain text (.txt)';
+  String get exportCards => 'Cártaí i ngnáth-théacs';
 
   @override
-  String get export => 'Export';
+  String get export => 'Easpórtáil';
 
   @override
   String get exportUnsupported => 'This export format is not supported yet.';
 
   @override
-  String get importDeck => 'Import';
+  String get importDeck => 'Iompórtáil';
 
   @override
   String get importUnavailable =>
       'Import is unavailable until the collection import service is connected.';
 
   @override
-  String get importInProgress => 'Importing file…';
+  String get importInProgress => 'Comhad á iompórtáil...';
 
   @override
   String importComplete(String summary) {
@@ -1478,34 +1604,35 @@ class AppLocalizationsGa extends AppLocalizations {
       'File sharing is unavailable on Linux for this export. Use Save instead.';
 
   @override
-  String get includeScheduling => 'Include scheduling information';
+  String get includeScheduling => 'Sonraí sceidealaithe san áireamh';
 
   @override
   String get includeDeckConfigs => 'Include deck configurations';
 
   @override
-  String get includeMedia => 'Include media';
+  String get includeMedia => 'Meáin san áireamh';
 
   @override
-  String get includeLegacy => 'Support older Anki versions';
+  String get includeLegacy =>
+      'Oiriúnach do leaganacha níos sine de Anki (beidh an comhad níos mó)';
 
   @override
-  String get includeHtml => 'Include HTML and media references';
+  String get includeHtml => 'HTML agus tagairt meán san áireamh';
 
   @override
-  String get includeTags => 'Include tags';
+  String get includeTags => 'Clibeanna san áireamh';
 
   @override
-  String get includeDeckName => 'Include deck';
+  String get includeDeckName => 'Ainm an phaca san áireamh';
 
   @override
-  String get includeNotetypeName => 'Include note type';
+  String get includeNotetypeName => 'Ainm an chineál nótaí san áireamh';
 
   @override
-  String get includeGuid => 'Include GUID';
+  String get includeGuid => 'Aitheantóir uathúil domhanda san áireamh';
 
   @override
-  String get unbury => 'Unbury cards';
+  String get unbury => 'Tarraing Amach/Bain as Fionraí';
 
   @override
   String get createShortcut => 'Cruthaigh aicearra';
@@ -1541,11 +1668,10 @@ class AppLocalizationsGa extends AppLocalizations {
   String get deckDescriptionSaved => 'Deck description saved';
 
   @override
-  String get deckDescriptionDiscardTitle => 'Discard changes?';
+  String get deckDescriptionDiscardTitle => 'Caith uait na hathruithe?';
 
   @override
-  String get deckDescriptionDiscardMessage =>
-      'Your unsaved description changes will be lost.';
+  String get deckDescriptionDiscardMessage => 'Caith uait na hathruithe?';
 
   @override
   String get deckDescriptionDiscard => 'Discard';
@@ -1557,7 +1683,7 @@ class AppLocalizationsGa extends AppLocalizations {
   String get scheduleReminders => 'Schedule review reminders';
 
   @override
-  String get deleteDeck => 'Delete deck';
+  String get deleteDeck => 'Scrios Paca';
 
   @override
   String expandDeck(String name) {
@@ -1656,7 +1782,7 @@ class AppLocalizationsGa extends AppLocalizations {
   String get browserFilters => 'Filters';
 
   @override
-  String get browserAllDecks => 'All decks';
+  String get browserAllDecks => 'Cnuasach Iomlán';
 
   @override
   String browserSelectedDeck(String name) {
@@ -1664,10 +1790,10 @@ class AppLocalizationsGa extends AppLocalizations {
   }
 
   @override
-  String get browserFilterDecks => 'Decks';
+  String get browserFilterDecks => 'Pacaí';
 
   @override
-  String get browserFilterNoteTypes => 'Note types';
+  String get browserFilterNoteTypes => 'Cineálacha Nótaí';
 
   @override
   String get browserFilterTags => 'Tags';
@@ -1676,46 +1802,46 @@ class AppLocalizationsGa extends AppLocalizations {
   String get browserFilterFlags => 'Flags';
 
   @override
-  String get browserFilterCardStates => 'Card states';
+  String get browserFilterCardStates => 'Staid Chárta';
 
   @override
-  String get browserFilterFlagNone => 'None';
+  String get browserFilterFlagNone => 'Gan Bhratach';
 
   @override
-  String get browserFilterFlagRed => 'Red';
+  String get browserFilterFlagRed => 'Dearg';
 
   @override
-  String get browserFilterFlagOrange => 'Orange';
+  String get browserFilterFlagOrange => 'Buí';
 
   @override
-  String get browserFilterFlagGreen => 'Green';
+  String get browserFilterFlagGreen => 'Glas uaine';
 
   @override
-  String get browserFilterFlagBlue => 'Blue';
+  String get browserFilterFlagBlue => 'Gorm';
 
   @override
-  String get browserFilterFlagPink => 'Pink';
+  String get browserFilterFlagPink => 'Bándearg';
 
   @override
-  String get browserFilterFlagTurquoise => 'Turquoise';
+  String get browserFilterFlagTurquoise => 'Gormghlas';
 
   @override
-  String get browserFilterFlagPurple => 'Purple';
+  String get browserFilterFlagPurple => 'Corcra';
 
   @override
   String get browserFilterCardStateNew => 'New';
 
   @override
-  String get browserFilterCardStateLearning => 'Learning';
+  String get browserFilterCardStateLearning => 'Á bhfoghlaim';
 
   @override
-  String get browserFilterCardStateReview => 'Review';
+  String get browserFilterCardStateReview => 'Athbhreithniú';
 
   @override
-  String get browserFilterCardStateBuried => 'Buried';
+  String get browserFilterCardStateBuried => 'I bhfolach';
 
   @override
-  String get browserFilterCardStateSuspended => 'Suspended';
+  String get browserFilterCardStateSuspended => 'Ar fionraí';
 
   @override
   String get browserSaveSearch => 'Save search';
@@ -1749,10 +1875,10 @@ class AppLocalizationsGa extends AppLocalizations {
   String get browserColumnAnswer => 'Answer';
 
   @override
-  String get browserColumnSortField => 'Sort field';
+  String get browserColumnSortField => 'Réimse Sórtála';
 
   @override
-  String get browserColumnDeck => 'Deck';
+  String get browserColumnDeck => 'Paca';
 
   @override
   String get browserColumnTags => 'Tags';
@@ -1761,37 +1887,37 @@ class AppLocalizationsGa extends AppLocalizations {
   String get browserColumnCards => 'Cards';
 
   @override
-  String get browserColumnCardType => 'Card type';
+  String get browserColumnCardType => 'Cineál Cárta';
 
   @override
-  String get browserColumnNoteType => 'Note type';
+  String get browserColumnNoteType => 'Cineál Nóta';
 
   @override
   String get browserColumnDue => 'Due';
 
   @override
-  String get browserColumnEase => 'Ease';
+  String get browserColumnEase => 'Éascaíocht';
 
   @override
-  String get browserColumnAverageEase => 'Average ease';
+  String get browserColumnAverageEase => 'Méanéascaíocht';
 
   @override
-  String get browserColumnCardModified => 'Card modified';
+  String get browserColumnCardModified => 'Cárta Athraithe';
 
   @override
-  String get browserColumnCreated => 'Created';
+  String get browserColumnCreated => 'Cruthaithe';
 
   @override
-  String get browserColumnNoteModified => 'Note modified';
+  String get browserColumnNoteModified => 'Nóta Athraithe';
 
   @override
-  String get browserColumnInterval => 'Interval';
+  String get browserColumnInterval => 'Eatramh';
 
   @override
-  String get browserColumnAverageInterval => 'Average interval';
+  String get browserColumnAverageInterval => 'Meáneatramh';
 
   @override
-  String get browserColumnLapses => 'Lapses';
+  String get browserColumnLapses => 'Clistí';
 
   @override
   String get browserColumnReviews => 'Reviews';
@@ -1806,75 +1932,141 @@ class AppLocalizationsGa extends AppLocalizations {
   String get browserColumnFsrsStability => 'FSRS stability';
 
   @override
-  String get browserColumnOriginalPosition => 'New card position';
+  String get browserColumnOriginalPosition => 'Áit';
 
   @override
-  String get browserDueFiltered => 'Filtered';
+  String get browserDueFiltered => '(scagtha)';
 
   @override
   String get browserNew => 'New';
 
   @override
   String browserDueNew(int count) {
-    return 'New $count';
+    return 'Nua #$count';
   }
 
   @override
-  String get browserLearning => 'Learning';
+  String get browserLearning => '(á bhfoghlaim)';
 
   @override
-  String get browserTimespanSecond => '1 second';
-
-  @override
-  String browserTimespanSeconds(String amount) {
-    return '$amount seconds';
+  String browserTimespanSecond(String amount) {
+    return '$amount shoicind amháin';
   }
 
   @override
-  String get browserTimespanMinute => '1 minute';
-
-  @override
-  String browserTimespanMinutes(String amount) {
-    return '$amount minutes';
+  String browserTimespanSeconds(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count soicind',
+      many: '$count soicind',
+      few: '$count shoicind',
+      two: '$count shoicind',
+      one: '$count shoicind amháin',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanHour => '1 hour';
-
-  @override
-  String browserTimespanHours(String amount) {
-    return '$amount hours';
+  String browserTimespanMinute(String amount) {
+    return '$amount nóiméad amháin';
   }
 
   @override
-  String get browserTimespanDay => '1 day';
-
-  @override
-  String browserTimespanDays(String amount) {
-    return '$amount days';
+  String browserTimespanMinutes(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count nóiméad',
+      many: '$count nóiméad',
+      few: '$count nóiméad',
+      two: '$count nóiméad',
+      one: '$count nóiméad amháin',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanMonth => '1 month';
-
-  @override
-  String browserTimespanMonths(String amount) {
-    return '$amount months';
+  String browserTimespanHour(String amount) {
+    return '$amount uair amháin';
   }
 
   @override
-  String get browserTimespanYear => '1 year';
+  String browserTimespanHours(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count uair',
+      many: '$count n-uaire',
+      few: '$count huaire',
+      two: '$count uair',
+      one: '$count uair amháin',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String browserTimespanYears(String amount) {
-    return '$amount years';
+  String browserTimespanDay(String amount) {
+    return '$amount lá amháin';
+  }
+
+  @override
+  String browserTimespanDays(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count lá',
+      many: '$count lá',
+      few: '$count lá',
+      two: '$count lá',
+      one: '$count lá amháin',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanMonth(String amount) {
+    return '$amount mhí amháin';
+  }
+
+  @override
+  String browserTimespanMonths(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count mí',
+      many: '$count mí',
+      few: '$count mhí',
+      two: '$count mhí',
+      one: '$count mhí amháin',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanYear(String amount) {
+    return '$amount bhliain amháin';
+  }
+
+  @override
+  String browserTimespanYears(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count bliain',
+      many: '$count mbliana',
+      few: '$count bliana',
+      two: '$count bhliain',
+      one: '$count bhliain amháin',
+    );
+    return '$_temp0';
   }
 
   @override
   String get browserNoNotes => 'No notes found';
 
   @override
-  String get browserMode => 'Browser mode';
+  String get browserMode => 'Taispeáin/Ná Taispeáin Cártaí/Nótaí';
 
   @override
   String get browserModeCards => 'Cards';
@@ -2041,7 +2233,7 @@ class AppLocalizationsGa extends AppLocalizations {
   String get reviewerTimeboxContinue => 'Continue';
 
   @override
-  String get reviewerTimeboxFinish => 'Finish';
+  String get reviewerTimeboxFinish => 'Críochnaigh';
 
   @override
   String get backToDecks => 'Back to decks';
@@ -2057,10 +2249,10 @@ class AppLocalizationsGa extends AppLocalizations {
   String get browserPreviewRetry => 'Try again';
 
   @override
-  String get browserPreviewMark => 'Toggle mark';
+  String get browserPreviewMark => 'Scoránaigh Marc';
 
   @override
-  String get browserPreviewFlag => 'Set flag';
+  String get browserPreviewFlag => 'Bratach';
 
   @override
   String get browserPreviewEdit => 'Edit note';
@@ -2070,7 +2262,7 @@ class AppLocalizationsGa extends AppLocalizations {
       'The preview action could not be completed.';
 
   @override
-  String get browserPreviewFlagNone => 'No flag';
+  String get browserPreviewFlagNone => 'Gan Bhratach';
 
   @override
   String get browserPreviewFlagRed => 'Red flag';
@@ -2100,7 +2292,7 @@ class AppLocalizationsGa extends AppLocalizations {
   String get browserPreviewNext => 'Next card';
 
   @override
-  String get browserPreviewShowAnswer => 'Show answer';
+  String get browserPreviewShowAnswer => 'Taispeáin freagra';
 
   @override
   String get browserPreviewBackSideOnly => 'Show answers only';
@@ -2114,7 +2306,7 @@ class AppLocalizationsGa extends AppLocalizations {
   String get browserPreview => 'Preview';
 
   @override
-  String get browserEdit => 'Edit selected';
+  String get browserEdit => 'Cuir in eagar';
 
   @override
   String get browserBulkActions => 'Actions for selected cards';
@@ -2182,17 +2374,17 @@ class AppLocalizationsGa extends AppLocalizations {
 
   @override
   String browserCollectionOperationUndone(String action) {
-    return '$action undone';
+    return '$action ar ceal';
   }
 
   @override
   String browserCollectionOperationUndo(String action) {
-    return 'Undo $action';
+    return 'Cealaigh $action';
   }
 
   @override
   String browserCollectionOperationRedo(String action) {
-    return 'Redo $action';
+    return '$action arís';
   }
 
   @override
@@ -2202,7 +2394,7 @@ class AppLocalizationsGa extends AppLocalizations {
 
   @override
   String collectionOperationUndone(String action) {
-    return '$action undone';
+    return '$action ar ceal';
   }
 
   @override
@@ -2212,7 +2404,7 @@ class AppLocalizationsGa extends AppLocalizations {
 
   @override
   String collectionOperationRedo(String action) {
-    return 'Redo $action';
+    return '$action arís';
   }
 
   @override
@@ -2221,16 +2413,16 @@ class AppLocalizationsGa extends AppLocalizations {
   }
 
   @override
-  String get browserUndoBulkAction => 'Undo';
+  String get browserUndoBulkAction => 'Cealaigh';
 
   @override
-  String get browserRedoBulkAction => 'Redo';
+  String get browserRedoBulkAction => 'Athdhéan';
 
   @override
-  String get browserSuspend => 'Suspend';
+  String get browserSuspend => 'Cuir ar fionraí';
 
   @override
-  String get browserBury => 'Bury';
+  String get browserBury => 'Cuir i bhFolach';
 
   @override
   String get browserDelete => 'Delete';
@@ -2345,10 +2537,10 @@ class AppLocalizationsGa extends AppLocalizations {
   String get noteEditorFilterTags => 'Filter tags';
 
   @override
-  String get noteEditorDeck => 'Deck';
+  String get noteEditorDeck => 'Paca';
 
   @override
-  String get noteEditorNoteType => 'Note type';
+  String get noteEditorNoteType => 'Cineál Nótaí';
 
   @override
   String get noteEditorChooseDeck => 'Choose deck';
@@ -2369,7 +2561,7 @@ class AppLocalizationsGa extends AppLocalizations {
   String get noteEditorValidationError => 'The note fields are invalid.';
 
   @override
-  String get noteEditorFirstFieldEmpty => 'The first field is empty.';
+  String get noteEditorFirstFieldEmpty => 'Tá an chéad réimse folamh.';
 
   @override
   String get noteEditorImageOcclusionEmpty =>
@@ -2385,7 +2577,7 @@ class AppLocalizationsGa extends AppLocalizations {
 
   @override
   String get noteEditorFieldNotCloze =>
-      'Cloze deletion can only be used in fields which use the \'cloze:\' filter. This is typically the first field.';
+      'Ní féidir iomlánú a chur ach amháin i réimse a dtéann a n-oibrítear an scagaire \'cloze:\' leis. SIn an chéad réimse de ghnáth.';
 
   @override
   String noteEditorAddedCards(int count) {
@@ -2416,10 +2608,10 @@ class AppLocalizationsGa extends AppLocalizations {
   String get deckDeletionFlushWarning => 'Storage could not be synced.';
 
   @override
-  String get undoDeckDeletion => 'Undo';
+  String get undoDeckDeletion => 'Cealaigh';
 
   @override
-  String get redoDeckDeletion => 'Redo';
+  String get redoDeckDeletion => 'Athdhéan';
 
   @override
   String get unburyingDeck => 'Unburying cards…';
@@ -2436,25 +2628,28 @@ class AppLocalizationsGa extends AppLocalizations {
   String get deckUnburyRedone => 'Deck unbury redone';
 
   @override
-  String get undoDeckUnbury => 'Undo';
+  String get undoDeckUnbury => 'Cealaigh';
 
   @override
-  String get redoDeckUnbury => 'Redo';
+  String get redoDeckUnbury => 'Athdhéan';
 
   @override
-  String get customStudyCardStateOrTag => 'Study by card state or tag';
+  String get customStudyCardStateOrTag =>
+      'Déan staidéar de réir staid chárta nó de réir clibe';
 
   @override
-  String get customStudyNewCardsOnly => 'New cards only';
+  String get customStudyNewCardsOnly => 'Cártaí nua amháin';
 
   @override
-  String get customStudyDueCardsOnly => 'Due cards only';
+  String get customStudyDueCardsOnly => 'Cártaí \'le staidéar\' amháin';
 
   @override
-  String get customStudyReviewCardsRandom => 'All review cards in random order';
+  String get customStudyReviewCardsRandom =>
+      'Cártaí athbhreithnithe ar fad, in ord randamach';
 
   @override
-  String get customStudyAllCardsRandom => 'All cards in random order';
+  String get customStudyAllCardsRandom =>
+      'Cártaí ar fad, in ord randamach (ná déan athsceidealú)';
 
   @override
   String get customStudyCardsToStudy => 'Cards to study';
@@ -2482,40 +2677,48 @@ class AppLocalizationsGa extends AppLocalizations {
   String get customStudyExclude => 'Exclude';
 
   @override
-  String get reviewAhead => 'Review ahead';
+  String get reviewAhead => 'Athbhreithnigh roimh am';
 
   @override
-  String get reviewAheadDays => 'Days to review ahead';
+  String get reviewAheadDays => 'Athbhreithnigh roimh am go ceann';
 
   @override
   String get reviewAheadMinimumDays => 'Enter at least 1 day.';
 
   @override
-  String get forgottenCards => 'Review forgotten cards';
+  String get forgottenCards => 'Athbhreithnigh ar chártaí dearmadta';
 
   @override
-  String get forgottenCardsDays => 'Days to look back';
+  String get forgottenCardsDays => 'Athbhreithnigh cártaí atá dearmadta le';
 
   @override
-  String get previewNewCards => 'Preview new cards';
+  String get previewNewCards => 'Réamhamharc ar chártaí nua';
 
   @override
-  String get previewNewCardsDays => 'Days since added';
+  String get previewNewCardsDays => 'Réamhamharc ar chártaí a cuireadh leis le';
 
   @override
-  String get increaseTodaysNewLimit => 'Increase today\'s new card limit';
+  String get increaseTodaysNewLimit =>
+      'Ardaigh uasmhéid cártaí nua an lae inniu';
 
   @override
-  String get increaseTodaysReviewLimit => 'Increase today\'s review card limit';
+  String get increaseTodaysReviewLimit =>
+      'Ardaigh uasmhéid athbhreithnithe cártaí an lae inniu';
 
   @override
-  String get availableNewCards => 'Available new cards';
+  String availableNewCards(String countString) {
+    return 'Cártaí nua ar fáil: $countString';
+  }
 
   @override
-  String get availableReviewCards => 'Available review cards';
+  String availableReviewCards(String countString) {
+    return 'Cártaí athbhreithnithe ar fáil: $countString';
+  }
 
   @override
-  String get inSubdecks => 'in subdecks';
+  String inSubdecks(int count) {
+    return '($count in subdecks)';
+  }
 
   @override
   String get ok => 'OK';
@@ -2525,7 +2728,7 @@ class AppLocalizationsGa extends AppLocalizations {
 
   @override
   String get customStudyNoCards =>
-      'No cards matched the criteria you provided.';
+      'Níl aon cárta ann a thagann leis na sainithe a luaigh tú.';
 
   @override
   String get day => 'day';
@@ -2564,16 +2767,17 @@ class AppLocalizationsGa extends AppLocalizations {
   String get fsrsSimulatorAdvanced => 'Advanced settings';
 
   @override
-  String get fsrsSimulatorMaxInterval => 'Maximum interval (days)';
+  String get fsrsSimulatorMaxInterval => 'Eatramh is faide is féidir';
 
   @override
-  String get fsrsSimulatorIgnoreReviewLimit => 'New cards ignore review limit';
+  String get fsrsSimulatorIgnoreReviewLimit =>
+      'Ní bhacann cártaí nua leis an uasmhéid athbhreithnithe cártaí';
 
   @override
   String get fsrsSimulatorSuspendLeeches => 'Suspend leeches';
 
   @override
-  String get fsrsSimulatorLeechThreshold => 'Leech threshold';
+  String get fsrsSimulatorLeechThreshold => 'Tairseach na súmaireachta';
 
   @override
   String get fsrsSimulatorSmooth => 'Smooth graph';
@@ -2643,7 +2847,7 @@ class AppLocalizationsGa extends AppLocalizations {
       'Workload comparisons simulate with a high review limit.';
 
   @override
-  String get fsrsSimulatorReviewOrder => 'Review order';
+  String get fsrsSimulatorReviewOrder => 'Ord scagtha na n-athbhreithnithe';
 
   @override
   String get fsrsSimulatorOptimalRetention => 'Compute optimal retention';
@@ -2675,25 +2879,30 @@ class AppLocalizationsGa extends AppLocalizations {
       'Could not compute optimal retention.';
 
   @override
-  String get fsrsReviewOrderDay => 'Due date';
+  String get fsrsReviewOrderDay =>
+      'De réir dáta staidéir, ansin in ord randamach';
 
   @override
-  String get fsrsReviewOrderDayThenDeck => 'Due date, then deck';
+  String get fsrsReviewOrderDayThenDeck =>
+      'De réir dáta staidéir, ansin de réir (fo)paca';
 
   @override
-  String get fsrsReviewOrderDeckThenDay => 'Deck, then due date';
+  String get fsrsReviewOrderDeckThenDay =>
+      'De réir (fo)paca, ansin de réir dáta staidéir';
 
   @override
-  String get fsrsReviewOrderIntervalsAscending => 'Interval, shortest first';
+  String get fsrsReviewOrderIntervalsAscending =>
+      'De réir eatraimh (is lú ar dtús)';
 
   @override
-  String get fsrsReviewOrderIntervalsDescending => 'Interval, longest first';
+  String get fsrsReviewOrderIntervalsDescending =>
+      'De réir eatraimh (is mó ar dtús)';
 
   @override
-  String get fsrsReviewOrderEaseAscending => 'Ease, lowest first';
+  String get fsrsReviewOrderEaseAscending => 'Ag dul i ndeacracht';
 
   @override
-  String get fsrsReviewOrderEaseDescending => 'Ease, highest first';
+  String get fsrsReviewOrderEaseDescending => 'Ag dul in éascaíocht';
 
   @override
   String get fsrsReviewOrderRetrievabilityAscending =>
@@ -2704,90 +2913,98 @@ class AppLocalizationsGa extends AppLocalizations {
       'Retrievability, highest first';
 
   @override
-  String get fsrsReviewOrderRandom => 'Random';
+  String get fsrsReviewOrderRandom => 'Ord randamach';
 
   @override
-  String get deckOptionsDisplayOrderTitle => 'Display order';
+  String get deckOptionsDisplayOrderTitle => 'Ord Taispeána';
 
   @override
-  String get deckOptionsNewGatherPriority => 'New card gather order';
+  String get deckOptionsNewGatherPriority => 'Tosaíocht tagtha na gcártaí nua';
 
   @override
-  String get deckOptionsGatherDeck => 'Deck';
+  String get deckOptionsGatherDeck => 'Paca';
 
   @override
   String get deckOptionsGatherDeckThenRandomNotes => 'Deck, then random notes';
 
   @override
-  String get deckOptionsGatherLowestPosition => 'Ascending position';
+  String get deckOptionsGatherLowestPosition => 'Suíomh (is ísle i dtosach)';
 
   @override
-  String get deckOptionsGatherHighestPosition => 'Descending position';
+  String get deckOptionsGatherHighestPosition => 'Suíomh (is uaisle i dtosach)';
 
   @override
-  String get deckOptionsGatherRandomNotes => 'Random notes';
+  String get deckOptionsGatherRandomNotes => 'Nótaí randamacha';
 
   @override
-  String get deckOptionsGatherRandomCards => 'Random cards';
+  String get deckOptionsGatherRandomCards => 'Cártaí randamacha';
 
   @override
-  String get deckOptionsNewCardSortOrder => 'New card sort order';
+  String get deckOptionsNewCardSortOrder => 'Ord scagtha cártaí nua';
 
   @override
   String get deckOptionsSortTemplateThenGather =>
-      'Card type, then order gathered';
+      'Teimpléad cárta, ansin ord bailithe';
 
   @override
-  String get deckOptionsSortGather => 'Order gathered';
+  String get deckOptionsSortGather => 'Ord tagtha';
 
   @override
-  String get deckOptionsSortTemplateThenRandom => 'Card type, then random';
+  String get deckOptionsSortTemplateThenRandom =>
+      'Teimpléad cárta, ansin ord randamach';
 
   @override
   String get deckOptionsSortRandomNoteThenTemplate =>
-      'Random note, then card type';
+      'Nóta randamach, ansin de réir theimpléad an chárta';
 
   @override
-  String get deckOptionsSortRandom => 'Random';
+  String get deckOptionsSortRandom => 'Ord randamach';
 
   @override
-  String get deckOptionsNewReviewMix => 'New/review order';
+  String get deckOptionsNewReviewMix => 'Tosaíocht do nua/athbhreithniú';
 
   @override
-  String get deckOptionsInterdayLearningMix => 'Interday learning/review order';
+  String get deckOptionsInterdayLearningMix =>
+      'Tosaíocht an fhoghlamtha/athbhreithnithe ile-lae';
 
   @override
-  String get deckOptionsMixWithReviews => 'Mix with reviews';
+  String get deckOptionsMixWithReviews => 'Measctha tríd na hathbhreithnithe';
 
   @override
-  String get deckOptionsMixAfterReviews => 'Show after reviews';
+  String get deckOptionsMixAfterReviews => 'Chun cúil ar na hathbhreithnithe';
 
   @override
-  String get deckOptionsMixBeforeReviews => 'Show before reviews';
+  String get deckOptionsMixBeforeReviews =>
+      'Chun tosaigh ar na hathbhreithnithe';
 
   @override
-  String get deckOptionsReviewOrder => 'Review sort order';
+  String get deckOptionsReviewOrder => 'Ord scagtha na n-athbhreithnithe';
 
   @override
-  String get deckOptionsReviewDueDateThenRandom => 'Due date, then random';
+  String get deckOptionsReviewDueDateThenRandom =>
+      'De réir dáta staidéir, ansin in ord randamach';
 
   @override
-  String get deckOptionsReviewDueDateThenDeck => 'Due date, then deck';
+  String get deckOptionsReviewDueDateThenDeck =>
+      'De réir dáta staidéir, ansin de réir (fo)paca';
 
   @override
-  String get deckOptionsReviewDeckThenDueDate => 'Deck, then due date';
+  String get deckOptionsReviewDeckThenDueDate =>
+      'De réir (fo)paca, ansin de réir dáta staidéir';
 
   @override
-  String get deckOptionsReviewIntervalsAscending => 'Ascending intervals';
+  String get deckOptionsReviewIntervalsAscending =>
+      'De réir eatraimh (is lú ar dtús)';
 
   @override
-  String get deckOptionsReviewIntervalsDescending => 'Descending intervals';
+  String get deckOptionsReviewIntervalsDescending =>
+      'De réir eatraimh (is mó ar dtús)';
 
   @override
-  String get deckOptionsReviewEaseAscending => 'Ascending ease';
+  String get deckOptionsReviewEaseAscending => 'Ag dul i ndeacracht';
 
   @override
-  String get deckOptionsReviewEaseDescending => 'Descending ease';
+  String get deckOptionsReviewEaseDescending => 'Ag dul in éascaíocht';
 
   @override
   String get deckOptionsReviewDifficultyEasyFirst => 'Easy cards first';
@@ -2805,16 +3022,17 @@ class AppLocalizationsGa extends AppLocalizations {
       'Descending retrievability';
 
   @override
-  String get deckOptionsReviewRelativeOverdueness => 'Relative overdueness';
+  String get deckOptionsReviewRelativeOverdueness => 'De réir deireanaí';
 
   @override
-  String get deckOptionsReviewRandom => 'Random';
+  String get deckOptionsReviewRandom => 'Ord randamach';
 
   @override
-  String get deckOptionsReviewAdded => 'Order added';
+  String get deckOptionsReviewAdded => 'Ord úire';
 
   @override
-  String get deckOptionsReviewReverseAdded => 'Latest added first';
+  String get deckOptionsReviewReverseAdded =>
+      'Taispeáin cártaí is úire i dtosach';
 
   @override
   String deckOptionsUnknownDisplayOrder(int value) {
@@ -2825,17 +3043,17 @@ class AppLocalizationsGa extends AppLocalizations {
   String get deckOptionsAdvancedTitle => 'Advanced';
 
   @override
-  String get deckOptionsAdvancedRevert => 'Restore default advanced setting';
+  String get deckOptionsAdvancedRevert => 'Fill ar réamhshocrú sa chás seo.';
 
   @override
-  String get deckOptionsCustomScheduling => 'Custom scheduling';
+  String get deckOptionsCustomScheduling => 'Sceidealú saincheaptha';
 
   @override
   String get deckOptionsCustomSchedulingTooltip =>
-      'Affects the entire collection. Use at your own risk!';
+      'Téann sé seo i bhfeidhm ar an gcnuasach uile. Ar do phriacal féin a dhéanann!';
 
   @override
-  String get deckOptionsMaximumInterval => 'Maximum interval';
+  String get deckOptionsMaximumInterval => 'Eatramh is faide is féidir';
 
   @override
   String get deckOptionsHistoricalRetention => 'Historical retention';
@@ -2850,46 +3068,46 @@ class AppLocalizationsGa extends AppLocalizations {
 
   @override
   String get deckOptionsMaximumIntervalDescription =>
-      'The maximum number of days a review card will wait. When reviews have reached the limit, `Hard`, `Good` and `Easy` will all give the same delay. The shorter you set this, the greater your workload will be.';
+      'Srian ar a eatramh is faide is féidir gan cárta áirithe a fheiceáil. Nuair atá an\nt-eatramh seo bainte amach ag cárta, is cuma cé acu Deacair, Go maith, nó\nÉasca a roghnaíonn tú cloífear fós leis an eatramh seo. Dá ghiorra an t-eatramh\nseo is amhlaidh is mó a bheidh an t-ualach oibre.';
 
   @override
   String get deckOptionsMaximumIntervalTooShort =>
       'A maximum interval less than 6 months is not recommended.';
 
   @override
-  String get deckOptionsStartingEase => 'Starting ease';
+  String get deckOptionsStartingEase => 'Éascacht thosaigh';
 
   @override
   String get deckOptionsStartingEaseDescription =>
-      'The ease multiplier new cards start with. By default, the `Good` button on a newly-learned card will delay the next review by 2.5x the previous delay.';
+      'An t-iolrú éascaíochta a bhaineann le cártaí nua. De ghnáth, cuirtear fad 2.5x\nan tseaneatraimh mar eatramh nua tar éis duit an cnaipe Go maith a roghnú\nagus tú tar éis cárta nua a fhoghlaim.';
 
   @override
-  String get deckOptionsEasyBonus => 'Easy bonus';
+  String get deckOptionsEasyBonus => 'Bónas \'Éasca\'';
 
   @override
   String get deckOptionsEasyBonusDescription =>
-      'An extra multiplier that is applied to a review card\'s interval when you rate it `Easy`.';
+      'Iolrú breise a chuirtear le heatramh athbhreithnithe an chárta tar éis duit\nan cnaipe Éasca a oibriú leis.';
 
   @override
-  String get deckOptionsIntervalModifier => 'Interval modifier';
+  String get deckOptionsIntervalModifier => 'Athraitheoir eatraimh';
 
   @override
   String get deckOptionsIntervalModifierDescription =>
-      'This multiplier is applied to all reviews, and minor adjustments can be used to make Anki more conservative or aggressive in its scheduling. Please see the manual before changing this option.';
+      'Is é seo an t-iolrú a oibrítear i gcás gach uile athbhreithnithe. Féadtar athraithe beaga a dhéanamh chun go mbeidh uaillmhian Anki níos mó nó níos lú agus eatraimh á socrú. Ná déantar aon athrú air seo gan an lámhleabhar a bhreathnú.';
 
   @override
-  String get deckOptionsHardInterval => 'Hard interval';
+  String get deckOptionsHardInterval => 'Eatramh \'Deacair\'';
 
   @override
   String get deckOptionsHardIntervalDescription =>
-      'The multiplier applied to a review interval when answering `Hard`.';
+      'An t-iolrú ar eatraimh athbhreithnithe tar éis duit Deacair a roghnú.';
 
   @override
-  String get deckOptionsNewInterval => 'New interval';
+  String get deckOptionsNewInterval => 'Eatramh \'Nua\'';
 
   @override
   String get deckOptionsNewIntervalDescription =>
-      'The multiplier applied to a review interval when answering `Again`.';
+      'An t-iolrú ar eatraimh athbhreithnithe tar éis duit Arís a roghnú.';
 
   @override
   String get noteEditorSave => 'Save';
@@ -2913,16 +3131,16 @@ class AppLocalizationsGa extends AppLocalizations {
   String get cardInfoNotFound => 'Card not found';
 
   @override
-  String get cardInfoCardSection => 'Card';
+  String get cardInfoCardSection => 'Cárta';
 
   @override
-  String get cardInfoCardId => 'Card ID';
+  String get cardInfoCardId => 'Uimhir Chárta';
 
   @override
-  String get cardInfoNoteId => 'Note ID';
+  String get cardInfoNoteId => 'Uimhir Nóta';
 
   @override
-  String get cardInfoDeck => 'Deck';
+  String get cardInfoDeck => 'Paca';
 
   @override
   String get cardInfoTemplate => 'Template index';
@@ -2937,13 +3155,13 @@ class AppLocalizationsGa extends AppLocalizations {
   String get cardInfoDue => 'Due value';
 
   @override
-  String get cardInfoInterval => 'Interval value';
+  String get cardInfoInterval => 'Eatramh';
 
   @override
   String get cardInfoReviews => 'Reviews';
 
   @override
-  String get cardInfoLapses => 'Lapses';
+  String get cardInfoLapses => 'Clistí';
 
   @override
   String get cardInfoNoteSection => 'Note fields';
@@ -2963,46 +3181,46 @@ class AppLocalizationsGa extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'Curtha leis';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'Chéad Athbhreithniú';
 
   @override
-  String get cardInfoLatestReview => 'Latest review';
+  String get cardInfoLatestReview => 'Athbhreithniú is Déanaí';
 
   @override
-  String get cardInfoDueDate => 'Due date';
+  String get cardInfoDueDate => 'Le staidéar';
 
   @override
-  String get cardInfoStatsInterval => 'Statistics interval';
+  String get cardInfoStatsInterval => 'Eatramh';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'Éascaíocht';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'Athbhreithnithe';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'Clistí';
 
   @override
-  String get cardInfoAverageTime => 'Average answer time';
+  String get cardInfoAverageTime => 'Am meánach chun freagra a thabhairt';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'Fad iomlán';
 
   @override
-  String get cardInfoStatsType => 'Card type';
+  String get cardInfoStatsType => 'Cineál Cárta';
 
   @override
-  String get cardInfoNotetype => 'Note type';
+  String get cardInfoNotetype => 'Cineál Nóta';
 
   @override
   String get cardInfoNoReviewHistory => 'No review history';
 
   @override
-  String get cardInfoRating => 'Rating';
+  String get cardInfoRating => 'Rátáil';
 
   @override
   String get reviewReminderIosUnavailable =>
@@ -3041,7 +3259,7 @@ class AppLocalizationsGa extends AppLocalizations {
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
 
   @override
-  String get mediaCheck => 'Media Check';
+  String get mediaCheck => 'Seiceáil Meáin';
 
   @override
   String get mediaCheckLoading => 'Checking media…';
@@ -3066,19 +3284,19 @@ class AppLocalizationsGa extends AppLocalizations {
   String get mediaCheckNoUnused => 'No unused media files.';
 
   @override
-  String get mediaCheckDeleteUnused => 'Move unused files to trash';
+  String get mediaCheckDeleteUnused => 'Scrios ábhar gan úsáid';
 
   @override
-  String get mediaCheckConfirmTrash => 'Move all unused media files to trash?';
+  String get mediaCheckConfirmTrash => 'Scrios meáin gan úsáid?';
 
   @override
   String get mediaCheckTrashAvailable => 'Deleted media is in the trash.';
 
   @override
-  String get mediaCheckRestoreTrash => 'Restore media trash';
+  String get mediaCheckRestoreTrash => 'Aischuir ábhar a scriosadh';
 
   @override
-  String get mediaCheckEmptyTrash => 'Empty media trash';
+  String get mediaCheckEmptyTrash => 'Folmhaigh bruscar';
 
   @override
   String get mediaCheckConfirmEmptyTrash =>
@@ -3088,7 +3306,7 @@ class AppLocalizationsGa extends AppLocalizations {
   String get mediaCheckActionFailed => 'Media action failed.';
 
   @override
-  String get mediaCheckTagMissing => 'Tag notes with missing media';
+  String get mediaCheckTagMissing => 'Cuir Clib le Meáin ar Iarraidh';
 
   @override
   String get mediaCheckMissingTag => 'meáin-ar-iarraidh';
@@ -3099,13 +3317,13 @@ class AppLocalizationsGa extends AppLocalizations {
   }
 
   @override
-  String get mediaCheckRetry => 'Check again';
+  String get mediaCheckRetry => 'Seiceáil Meáin';
 
   @override
   String get statisticsReviewHistory => 'Review history';
 
   @override
-  String get statisticsToday => 'Today';
+  String get statisticsToday => 'Inniu';
 
   @override
   String get statisticsYesterday => 'Yesterday';
@@ -3178,7 +3396,7 @@ class AppLocalizationsGa extends AppLocalizations {
   String get statisticsGraphDailyLoad => 'Daily load';
 
   @override
-  String get statisticsGraphBacklog => 'Backlog';
+  String get statisticsGraphBacklog => 'Riaráiste';
 
   @override
   String get statisticsPeriodToday => 'Today';
@@ -3202,22 +3420,22 @@ class AppLocalizationsGa extends AppLocalizations {
   String get statisticsPeriodAllTime => 'All time';
 
   @override
-  String get statisticsTypeLearning => 'Learning';
+  String get statisticsTypeLearning => 'Á bhfoghlaim';
 
   @override
-  String get statisticsTypeRelearning => 'Relearning';
+  String get statisticsTypeRelearning => 'Á n-athfhoghlaim';
 
   @override
-  String get statisticsTypeYoung => 'Young';
+  String get statisticsTypeYoung => 'Óg';
 
   @override
-  String get statisticsTypeMature => 'Mature';
+  String get statisticsTypeMature => 'Aibí';
 
   @override
-  String get statisticsTypeFiltered => 'Filtered';
+  String get statisticsTypeFiltered => 'Scagtha';
 
   @override
-  String get statisticsHoursTotal => 'Total';
+  String get statisticsHoursTotal => 'Iomlán';
 
   @override
   String get statisticsHoursCorrect => 'Correct';
@@ -3268,7 +3486,7 @@ class AppLocalizationsGa extends AppLocalizations {
       'Could not save graph preferences.';
 
   @override
-  String get statisticsSavePdf => 'Print statistics as PDF';
+  String get statisticsSavePdf => 'Sábháil PDF';
 
   @override
   String get statisticsPrintFailed =>
@@ -3309,7 +3527,7 @@ class AppLocalizationsGa extends AppLocalizations {
   String get statisticsPrintSummary => 'Summary';
 
   @override
-  String get statisticsPrintAverage => 'Average';
+  String get statisticsPrintAverage => 'Meán';
 
   @override
   String get statisticsPrintSumByCard => 'Sum by card';
@@ -3346,33 +3564,33 @@ class AppLocalizationsGa extends AppLocalizations {
   }
 
   @override
-  String get statisticsPrintYes => 'Yes';
+  String get statisticsPrintYes => 'Tá';
 
   @override
   String get statisticsPrintNo => 'No';
 
   @override
-  String get emptyCardsTitle => 'Empty cards';
+  String get emptyCardsTitle => 'Cártaí Folmha';
 
   @override
   String get emptyCardsFindingReport => 'Looking for empty cards…';
 
   @override
-  String get emptyCardsNotFound => 'No empty cards were found.';
+  String get emptyCardsNotFound => 'Níl aon chárta folamh.';
 
   @override
   String get emptyCardsPreserveNotes =>
       'Keep one card for notes with no valid cards';
 
   @override
-  String get emptyCardsDelete => 'Delete empty cards';
+  String get emptyCardsDelete => 'Scrios Cártaí Folmha';
 
   @override
   String get emptyCardsDeleteConfirmation =>
       'This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.';
 
   @override
-  String get emptyCardsDeleting => 'Deleting empty cards…';
+  String get emptyCardsDeleting => 'Ag scriosadh...';
 
   @override
   String get emptyCardsLoadFailed => 'Could not load empty cards.';

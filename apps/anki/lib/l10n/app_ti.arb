@@ -15,5 +15,14 @@
   "reviewerTimeboxContinue": "Continue",
   "reviewerTimeboxBody": "{reps, plural, one{{reps} card studied in {duration}} other{{reps} cards studied in {duration}}}",
   "reviewerTimeboxDuration": "{minutes, plural, one{{minutes} minute} other{{minutes} minutes}}",
-  "noteEditorAddTitle": "ጽሑፍ ወስኽ"
+  "noteEditorAddTitle": "ጽሑፍ ወስኽ",
+  "deckPickerSyncAccount": "ኣካውንት ኣወሃህድ",
+  "study": "መጽናዕቲ",
+  "deckAutoAdvanceShowAnswer": "መልሲ ርአ",
+  "exportDeck": "ባይታ ስደድ",
+  "exportDialogTitle": "ባይታ ስደድ",
+  "browserPreviewShowAnswer": "መልሲ ርአ",
+  "browserUndoBulkAction": "ንድሕሪት ተመለስ",
+  "undoDeckDeletion": "ንድሕሪት ተመለስ",
+  "undoDeckUnbury": "ንድሕሪት ተመለስ"
 }

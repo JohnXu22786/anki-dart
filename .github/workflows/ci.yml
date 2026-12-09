@@ -171,9 +171,10 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
+          emulator-boot-timeout: 1200
           disable-animations: false
           script: |
-            timeout 180 sh -c 'until adb shell service check package | grep -Fx "Service package: found"; do sleep 5; done'
+            timeout 300 sh -c 'until adb shell service check package | grep -Fx "Service package: found" && adb shell service check activity | grep -Fx "Service activity: found"; do sleep 5; done'
             cd apps/anki/android && gradle :app:connectedDebugAndroidTest
 
   flutter-linux:

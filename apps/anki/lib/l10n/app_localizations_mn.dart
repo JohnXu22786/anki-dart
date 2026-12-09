@@ -35,7 +35,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get collectionOpenFailed => 'Collection could not be opened';
 
   @override
-  String get collectionDefaultDeck => 'Default';
+  String get collectionDefaultDeck => 'Анхдагч';
 
   @override
   String get collectionBasic => 'Basic';
@@ -105,7 +105,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get homeTitle => 'Anki';
 
   @override
-  String get preferencesTitle => 'Preferences';
+  String get preferencesTitle => 'Тохируулалтууд';
 
   @override
   String get preferencesLoading => 'Loading preferences';
@@ -121,7 +121,7 @@ class AppLocalizationsMn extends AppLocalizations {
   }
 
   @override
-  String get preferencesGeneral => 'General';
+  String get preferencesGeneral => 'Ерөнхий';
 
   @override
   String get preferencesTheme => 'Theme';
@@ -145,7 +145,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get preferencesAccessibility => 'Accessibility';
 
   @override
-  String get preferencesBrowser => 'Card Browser';
+  String get preferencesBrowser => 'Карт хайгч';
 
   @override
   String get preferencesBrowserFontSize => 'Browser font size';
@@ -237,19 +237,19 @@ class AppLocalizationsMn extends AppLocalizations {
   }
 
   @override
-  String get add => 'Add';
+  String get add => 'Нэмэх';
 
   @override
   String get deckPickerAdd => 'Нэмэх';
 
   @override
-  String get save => 'Save';
+  String get save => 'Хадгалах';
 
   @override
   String get cardTemplateEditorTitle => 'Картын төрлүүд';
 
   @override
-  String get cardTemplate => 'Template';
+  String get cardTemplate => 'Загвар';
 
   @override
   String get cardTemplateFrontTab => 'Question';
@@ -261,26 +261,42 @@ class AppLocalizationsMn extends AppLocalizations {
   String get cardTemplateStylingTab => 'Styling';
 
   @override
-  String get cardTemplateQuestion => 'Question template';
+  String get cardTemplateMoveUp => 'Move up';
 
   @override
-  String get cardTemplateAnswer => 'Answer template';
+  String get cardTemplateMoveDown => 'Move down';
+
+  @override
+  String get cardTemplateInsertField => 'Талбар оруулах';
+
+  @override
+  String get cardTemplateRestoreStock => 'Restore stock templates';
+
+  @override
+  String get cardTemplateRestoreStockConfirm =>
+      'Restore the original stock templates?';
+
+  @override
+  String get cardTemplateQuestion => 'Урд талын загвар';
+
+  @override
+  String get cardTemplateAnswer => 'Ар талын загвар';
 
   @override
   String get cardTemplateCss => 'Template CSS';
 
   @override
-  String get cardTemplateSaved => 'Card templates saved.';
+  String get cardTemplateSaved => 'Өөрялөлтүүд хадгалагдсан.';
 
   @override
-  String get cardTemplateDiscardTitle => 'Discard unsaved changes?';
+  String get cardTemplateDiscardTitle => 'Өөрчлөлтүүдийг хаях уу?';
 
   @override
   String get cardTemplateDiscardBody =>
       'Your card template edits have not been saved.';
 
   @override
-  String get discardChanges => 'Discard changes';
+  String get discardChanges => 'Хаях';
 
   @override
   String get editCardTemplates => 'Edit cards';
@@ -300,7 +316,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get deckPickerCancel => 'Cancel';
 
   @override
-  String get rename => 'Rename';
+  String get rename => 'Дахин нэрлэх';
 
   @override
   String editProfile(String name) {
@@ -366,13 +382,16 @@ class AppLocalizationsMn extends AppLocalizations {
   }
 
   @override
-  String get close => 'Close';
+  String get close => 'Буцах';
 
   @override
-  String get deckPickerTitle => 'Decks';
+  String get deckPickerTitle => 'Багцууд';
 
   @override
-  String get openDecks => 'Open decks';
+  String get deckPickerSyncAccount => 'Бүртгэл(аккаунт)- ээ тааруулах';
+
+  @override
+  String get openDecks => 'Багцууд';
 
   @override
   String get searchDecks => 'Search decks';
@@ -381,7 +400,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get clearSearch => 'Clear search';
 
   @override
-  String get closeSearch => 'Close search';
+  String get closeSearch => 'Хаах';
 
   @override
   String get refreshDecks => 'Refresh decks';
@@ -560,10 +579,10 @@ class AppLocalizationsMn extends AppLocalizations {
   }
 
   @override
-  String get checkDatabase => 'Check Database';
+  String get checkDatabase => 'Өгөгдлийн санг шалгах';
 
   @override
-  String get databaseCheckProgressTitle => 'Checking database';
+  String get databaseCheckProgressTitle => 'Өгөгдлийн санг шалгах';
 
   @override
   String get databaseCheckStageIntegrity => 'Checking database integrity';
@@ -572,13 +591,13 @@ class AppLocalizationsMn extends AppLocalizations {
   String get databaseCheckStageOptimize => 'Optimizing database';
 
   @override
-  String get databaseCheckStageCards => 'Checking cards';
+  String get databaseCheckStageCards => 'Картуудыг шалгаж байна...';
 
   @override
-  String get databaseCheckStageNotes => 'Checking notes';
+  String get databaseCheckStageNotes => 'Тэмдэглэлүүдийг шалгаж байна...';
 
   @override
-  String get databaseCheckStageHistory => 'Checking review history';
+  String get databaseCheckStageHistory => 'Түүхийг шалгаж байна...';
 
   @override
   String databaseCheckNotesProgress(Object current, Object total) {
@@ -607,28 +626,58 @@ class AppLocalizationsMn extends AppLocalizations {
   }
 
   @override
-  String databaseCheckCardPropertiesFixed(Object count) {
-    return 'Repaired $count card property value(s)';
+  String databaseCheckCardPropertiesFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Fixed $count invalid card properties.',
+      one: 'Fixed $count invalid card property.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckLastReviewTimeFixed(Object count) {
-    return 'Restored last review time on $count card(s)';
+  String databaseCheckLastReviewTimeFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Added last review time to $count cards.',
+      one: 'Added last review time to $count card.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckOrphanCardsRemoved(Object count) {
-    return 'Removed $count card(s) with missing notes';
+  String databaseCheckOrphanCardsRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Deleted $count cards with missing note.',
+      one: 'Deleted $count card with missing note.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckDecksRecovered(Object count) {
-    return 'Recovered $count missing deck(s)';
+  String databaseCheckDecksRecovered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Fixed $count missing decks.',
+      one: 'Fixed $count missing deck.',
+    );
+    return '$_temp0';
   }
 
   @override
   String databaseCheckNoteFieldCountsFixed(int count) {
-    return 'Repaired field counts on $count note(s)';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Fixed $count notes with wrong field count.',
+      one: 'Fixed $count note with wrong field count.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -637,33 +686,67 @@ class AppLocalizationsMn extends AppLocalizations {
   }
 
   @override
-  String databaseCheckFutureNoteModificationTimesFixed(int count) {
-    return 'Corrected future modification times on $count note(s)';
+  String databaseCheckFutureNoteModificationTimesFixed(String count) {
+    String _temp0 = intl.Intl.selectLogic(count, {
+      '1': 'Corrected future modification times for one note',
+      'other': 'Corrected future modification times for $count notes',
+    });
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckDuplicateCardsRemoved(Object count) {
-    return 'Removed $count duplicate card(s)';
+  String databaseCheckDuplicateCardsRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Deleted $count cards with duplicate template.',
+      one: 'Deleted $count card with duplicate template.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckCardsWithoutTemplateRemoved(Object count) {
-    return 'Removed $count card(s) without templates';
+  String databaseCheckCardsWithoutTemplateRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Deleted $count cards with missing template.',
+      one: 'Deleted $count card with missing template.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckRevlogFixed(Object count) {
-    return 'Repaired $count review log row(s)';
+  String databaseCheckRevlogFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Fixed $count review entries with invalid properties.',
+      one: 'Fixed $count review entry with invalid properties.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckInvalidUtf8Fixed(Object count) {
-    return 'Replaced invalid UTF-8 in $count note(s)';
+  String databaseCheckInvalidUtf8Fixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Fixed $count notes with invalid utf8 characters.',
+      one: 'Fixed $count note with invalid utf8 characters.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String databaseCheckInvalidIdsFixed(Object count) {
-    return 'Repaired $count invalid ID(s)';
+  String databaseCheckInvalidIdsFixed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Repaired $count objects with future timestamps.',
+      one: 'Repaired one object with a future timestamp.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -677,7 +760,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get statistics => 'Statistics';
 
   @override
-  String get statisticsDecks => 'Decks';
+  String get statisticsDecks => 'Багцууд';
 
   @override
   String get decksUnavailable =>
@@ -697,7 +780,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get noDeckMatches => 'No decks match this search';
 
   @override
-  String get study => 'Study';
+  String get study => 'Эхлэх';
 
   @override
   String studyDeck(String name) {
@@ -732,7 +815,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get addSharedDeck => 'Add shared deck';
 
   @override
-  String get createDeck => 'Create deck';
+  String get createDeck => 'Тавиур бүтээх';
 
   @override
   String get createFilteredDeck => 'Ангилсан багц бүтээх';
@@ -744,7 +827,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get deckName => 'Deck name';
 
   @override
-  String get newDeckName => 'New name';
+  String get newDeckName => 'Шинэ нэр:';
 
   @override
   String get deckNameExists => 'A deck with this name already exists';
@@ -759,7 +842,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get filteredDeckOrderOldestReviewedFirst => 'Oldest reviewed first';
 
   @override
-  String get filteredDeckOrderRandom => 'Random';
+  String get filteredDeckOrderRandom => 'Санамсаргүй';
 
   @override
   String get filteredDeckOrderIntervalsAscending => 'Intervals ascending';
@@ -771,7 +854,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get filteredDeckOrderLapses => 'Lapses';
 
   @override
-  String get filteredDeckOrderAdded => 'Added';
+  String get filteredDeckOrderAdded => 'Дараалал нэмэгдсэн';
 
   @override
   String get filteredDeckOrderDue => 'Due';
@@ -791,37 +874,37 @@ class AppLocalizationsMn extends AppLocalizations {
   String get filteredDeckOrderRelativeOverdueness => 'Relative overdueness';
 
   @override
-  String get filter => 'Filter';
+  String get filter => 'Шүүх';
 
   @override
-  String get search => 'Search';
+  String get search => 'Хайх';
 
   @override
   String get limitTo => 'Limit to';
 
   @override
-  String get cardsSelectedBy => 'Cards selected by';
+  String get cardsSelectedBy => 'картуудынг сонгосон хүн:';
 
   @override
-  String get orderAdded => 'Order added';
+  String get orderAdded => 'Дараалал нэмэгдсэн';
 
   @override
   String get orderDue => 'Order due';
 
   @override
-  String get orderRandom => 'Random order';
+  String get orderRandom => 'Санамсаргүй';
 
   @override
-  String get enableSecondFilter => 'Enable second filter';
+  String get enableSecondFilter => 'Хоёрдох шүүлтыг идэвхжүүлэх';
 
   @override
-  String get secondSearch => 'Second search';
+  String get secondSearch => 'Шүүлт 2';
 
   @override
   String get secondLimit => 'Second limit';
 
   @override
-  String get options => 'Options';
+  String get options => 'Тохиргоо';
 
   @override
   String get rescheduleCards => 'Reschedule cards based on answers';
@@ -836,10 +919,10 @@ class AppLocalizationsMn extends AppLocalizations {
   String get delayGood => 'Delay for good (seconds)';
 
   @override
-  String get createEvenIfEmpty => 'Create this deck even if empty';
+  String get createEvenIfEmpty => 'Хоосон байсан ч тавиурыг бүтээх/шинэчлэх';
 
   @override
-  String get build => 'Build';
+  String get build => 'Барих';
 
   @override
   String get filteredDeckBuildFailed => 'Filtered deck could not be built';
@@ -848,10 +931,10 @@ class AppLocalizationsMn extends AppLocalizations {
   String get addCard => 'Add card';
 
   @override
-  String get browseCards => 'Browse cards';
+  String get browseCards => 'Картуудаа ухах';
 
   @override
-  String get rebuildFilteredDeck => 'Rebuild filtered deck';
+  String get rebuildFilteredDeck => 'Дахин бүтээх';
 
   @override
   String get emptyFilteredDeck => 'Empty filtered deck';
@@ -863,7 +946,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get createSubdeck => 'Дэд багц үүсгэх';
 
   @override
-  String get deckOptions => 'Deck options';
+  String get deckOptions => 'Тавиурын тохиргоо';
 
   @override
   String get deckOptionsNewLimit => 'New cards per day';
@@ -944,7 +1027,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get deckOptionsGraduatingIntervalRevert => 'Restore default interval';
 
   @override
-  String get deckOptionsBurySiblingsTitle => 'Bury related cards';
+  String get deckOptionsBurySiblingsTitle => 'Булалт';
 
   @override
   String get deckOptionsBurySiblingsDescription =>
@@ -954,7 +1037,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get deckOptionsBurySiblingsRevert => 'Restore default bury settings';
 
   @override
-  String get deckOptionsBuryNew => 'Bury new siblings';
+  String get deckOptionsBuryNew => 'Шинэ ах дүүсээ булах';
 
   @override
   String get deckOptionsBuryNewDescription =>
@@ -976,13 +1059,13 @@ class AppLocalizationsMn extends AppLocalizations {
       'Hide related cards in interday learning until the next day after studying a card.';
 
   @override
-  String get deckOptionsAudioTitle => 'Audio';
+  String get deckOptionsAudioTitle => 'Аудио';
 
   @override
   String get deckOptionsAudioRevert => 'Restore default audio settings';
 
   @override
-  String get deckOptionsDisableAutoplay => 'Don\'t play audio automatically';
+  String get deckOptionsDisableAutoplay => 'Автоматаар аудио битгий тоглуул.';
 
   @override
   String get deckOptionsDisableAutoplayDescription =>
@@ -997,7 +1080,7 @@ class AppLocalizationsMn extends AppLocalizations {
       'Whether the question audio should be included when the Replay action is used while looking at the answer side of a card.';
 
   @override
-  String get deckOptionsTimerTitle => 'Timers';
+  String get deckOptionsTimerTitle => 'Цаг';
 
   @override
   String get deckOptionsTimerRevert => 'Restore default timer settings';
@@ -1082,7 +1165,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get deckOptionsNewCardOrderDue => 'Sequential (oldest cards first)';
 
   @override
-  String get deckOptionsNewCardOrderRandom => 'Random';
+  String get deckOptionsNewCardOrderRandom => 'Санамсаргүй';
 
   @override
   String get deckOptionsNewCardOrderRandomWarning =>
@@ -1149,7 +1232,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get deckOptionsFsrsPresetTab => 'Preset';
 
   @override
-  String get deckOptionsFsrsThisDeckTab => 'This deck';
+  String get deckOptionsFsrsThisDeckTab => 'Энэ тавиур';
 
   @override
   String get deckOptionsSaved => 'Deck options saved';
@@ -1309,7 +1392,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get deckOptionsFsrsLegacyEvaluate => 'Evaluate legacy FSRS parameters';
 
   @override
-  String get deckOptionsFsrsLegacyCancel => 'Cancel legacy FSRS evaluation';
+  String get deckOptionsFsrsLegacyCancel => 'Цуцлах';
 
   @override
   String get deckOptionsFsrsLegacyCancelling =>
@@ -1364,10 +1447,10 @@ class AppLocalizationsMn extends AppLocalizations {
   String get deckWaitForAudio => 'Wait for audio';
 
   @override
-  String get deckAutoAdvanceShowAnswer => 'Show answer';
+  String get deckAutoAdvanceShowAnswer => 'Хариултыг харуулах';
 
   @override
-  String get deckAutoAdvanceShowReminder => 'Show reminder';
+  String get deckAutoAdvanceShowReminder => 'Сануулгыг үзүүлэх';
 
   @override
   String get deckAutoAdvanceBuryCard => 'Bury card';
@@ -1382,7 +1465,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get deckAutoAdvanceAnswerHard => 'Answer Hard';
 
   @override
-  String get deckOptionsDiscardTitle => 'Discard changes?';
+  String get deckOptionsDiscardTitle => 'Өөрчлөлтүүдийг хаях уу?';
 
   @override
   String get deckOptionsDiscardMessage =>
@@ -1392,19 +1475,19 @@ class AppLocalizationsMn extends AppLocalizations {
   String get deckOptionsDiscard => 'Discard';
 
   @override
-  String get customStudy => 'Custom study';
+  String get customStudy => 'Тусгай судалгаа';
 
   @override
-  String get exportDeck => 'Export deck';
+  String get exportDeck => 'Багцыг экспортлох';
 
   @override
-  String get exportDialogTitle => 'Export deck';
+  String get exportDialogTitle => 'Багцыг экспортлох';
 
   @override
-  String get exportFormat => 'Export format';
+  String get exportFormat => 'Экспорт формат';
 
   @override
-  String get exportScope => 'Decks';
+  String get exportScope => 'Багцууд';
 
   @override
   String get allDecks => 'All decks';
@@ -1422,13 +1505,13 @@ class AppLocalizationsMn extends AppLocalizations {
   String get exportCards => 'Cards in plain text (.txt)';
 
   @override
-  String get export => 'Export';
+  String get export => 'Экспортлох';
 
   @override
   String get exportUnsupported => 'This export format is not supported yet.';
 
   @override
-  String get importDeck => 'Import';
+  String get importDeck => 'Импорт хий';
 
   @override
   String get importUnavailable =>
@@ -1453,7 +1536,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get exportReadyTitle => 'Export ready';
 
   @override
-  String get exportSave => 'Save';
+  String get exportSave => 'Хадгалах';
 
   @override
   String get exportShare => 'Share';
@@ -1478,7 +1561,7 @@ class AppLocalizationsMn extends AppLocalizations {
       'File sharing is unavailable on Linux for this export. Use Save instead.';
 
   @override
-  String get includeScheduling => 'Include scheduling information';
+  String get includeScheduling => 'Төлөвлөлтийн мэдээллийг хамрах';
 
   @override
   String get includeDeckConfigs => 'Include deck configurations';
@@ -1493,7 +1576,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get includeHtml => 'Include HTML and media references';
 
   @override
-  String get includeTags => 'Include tags';
+  String get includeTags => 'Шошгуудыг оруулах';
 
   @override
   String get includeDeckName => 'Include deck';
@@ -1541,11 +1624,10 @@ class AppLocalizationsMn extends AppLocalizations {
   String get deckDescriptionSaved => 'Deck description saved';
 
   @override
-  String get deckDescriptionDiscardTitle => 'Discard changes?';
+  String get deckDescriptionDiscardTitle => 'Өөрчлөлтүүдийг хаях уу?';
 
   @override
-  String get deckDescriptionDiscardMessage =>
-      'Your unsaved description changes will be lost.';
+  String get deckDescriptionDiscardMessage => 'Өөрчлөлтүүдийг хаях уу?';
 
   @override
   String get deckDescriptionDiscard => 'Discard';
@@ -1557,7 +1639,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get scheduleReminders => 'Schedule review reminders';
 
   @override
-  String get deleteDeck => 'Delete deck';
+  String get deleteDeck => 'Тавиурынг устгахь';
 
   @override
   String expandDeck(String name) {
@@ -1673,34 +1755,34 @@ class AppLocalizationsMn extends AppLocalizations {
   String get browserFilterTags => 'Tags';
 
   @override
-  String get browserFilterFlags => 'Flags';
+  String get browserFilterFlags => 'Дарцагнууд';
 
   @override
   String get browserFilterCardStates => 'Card states';
 
   @override
-  String get browserFilterFlagNone => 'None';
+  String get browserFilterFlagNone => 'Туг байхгүй';
 
   @override
-  String get browserFilterFlagRed => 'Red';
+  String get browserFilterFlagRed => 'Улаан';
 
   @override
-  String get browserFilterFlagOrange => 'Orange';
+  String get browserFilterFlagOrange => 'Улбар шар';
 
   @override
-  String get browserFilterFlagGreen => 'Green';
+  String get browserFilterFlagGreen => 'Ногоон';
 
   @override
-  String get browserFilterFlagBlue => 'Blue';
+  String get browserFilterFlagBlue => 'Цэнхэр';
 
   @override
-  String get browserFilterFlagPink => 'Pink';
+  String get browserFilterFlagPink => 'Ягаан';
 
   @override
-  String get browserFilterFlagTurquoise => 'Turquoise';
+  String get browserFilterFlagTurquoise => 'Оюу ногоон';
 
   @override
-  String get browserFilterFlagPurple => 'Purple';
+  String get browserFilterFlagPurple => 'Нил ягаан';
 
   @override
   String get browserFilterCardStateNew => 'New';
@@ -1709,13 +1791,13 @@ class AppLocalizationsMn extends AppLocalizations {
   String get browserFilterCardStateLearning => 'Learning';
 
   @override
-  String get browserFilterCardStateReview => 'Review';
+  String get browserFilterCardStateReview => 'Давталт';
 
   @override
   String get browserFilterCardStateBuried => 'Buried';
 
   @override
-  String get browserFilterCardStateSuspended => 'Suspended';
+  String get browserFilterCardStateSuspended => 'Түдгэлзсэн';
 
   @override
   String get browserSaveSearch => 'Save search';
@@ -1749,10 +1831,10 @@ class AppLocalizationsMn extends AppLocalizations {
   String get browserColumnAnswer => 'Answer';
 
   @override
-  String get browserColumnSortField => 'Sort field';
+  String get browserColumnSortField => 'Эрэмбэлэх талбар';
 
   @override
-  String get browserColumnDeck => 'Deck';
+  String get browserColumnDeck => 'Тавиур';
 
   @override
   String get browserColumnTags => 'Tags';
@@ -1770,7 +1852,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get browserColumnDue => 'Due';
 
   @override
-  String get browserColumnEase => 'Ease';
+  String get browserColumnEase => 'Амрын түвшин';
 
   @override
   String get browserColumnAverageEase => 'Average ease';
@@ -1779,7 +1861,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get browserColumnCardModified => 'Card modified';
 
   @override
-  String get browserColumnCreated => 'Created';
+  String get browserColumnCreated => 'Үүсгэсэн';
 
   @override
   String get browserColumnNoteModified => 'Note modified';
@@ -1791,7 +1873,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get browserColumnAverageInterval => 'Average interval';
 
   @override
-  String get browserColumnLapses => 'Lapses';
+  String get browserColumnLapses => 'Цаг алдалт';
 
   @override
   String get browserColumnReviews => 'Reviews';
@@ -1809,7 +1891,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get browserColumnOriginalPosition => 'New card position';
 
   @override
-  String get browserDueFiltered => 'Filtered';
+  String get browserDueFiltered => '(шүүгдсэн)';
 
   @override
   String get browserNew => 'New';
@@ -1820,54 +1902,102 @@ class AppLocalizationsMn extends AppLocalizations {
   }
 
   @override
-  String get browserLearning => 'Learning';
+  String get browserLearning => '(сурж байна)';
 
   @override
-  String get browserTimespanSecond => '1 second';
-
-  @override
-  String browserTimespanSeconds(String amount) {
-    return '$amount seconds';
+  String browserTimespanSecond(String amount) {
+    return '$amount секунд';
   }
 
   @override
-  String get browserTimespanMinute => '1 minute';
-
-  @override
-  String browserTimespanMinutes(String amount) {
-    return '$amount minutes';
+  String browserTimespanSeconds(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count секунд',
+      one: '$count секунд',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanHour => '1 hour';
-
-  @override
-  String browserTimespanHours(String amount) {
-    return '$amount hours';
+  String browserTimespanMinute(String amount) {
+    return '$amount минут';
   }
 
   @override
-  String get browserTimespanDay => '1 day';
-
-  @override
-  String browserTimespanDays(String amount) {
-    return '$amount days';
+  String browserTimespanMinutes(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count минут',
+      one: '$count минут',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get browserTimespanMonth => '1 month';
-
-  @override
-  String browserTimespanMonths(String amount) {
-    return '$amount months';
+  String browserTimespanHour(String amount) {
+    return '$amount цаг';
   }
 
   @override
-  String get browserTimespanYear => '1 year';
+  String browserTimespanHours(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count цаг',
+      one: '$count цаг',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String browserTimespanYears(String amount) {
-    return '$amount years';
+  String browserTimespanDay(String amount) {
+    return '$amount өдөр';
+  }
+
+  @override
+  String browserTimespanDays(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count өдөр',
+      one: '$count өдөр',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanMonth(String amount) {
+    return '$amount сар';
+  }
+
+  @override
+  String browserTimespanMonths(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count сар',
+      one: '$count сар',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browserTimespanYear(String amount) {
+    return '$amount жил';
+  }
+
+  @override
+  String browserTimespanYears(num amount, String count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: '$count жил',
+      one: '$count жил',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2054,7 +2184,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get browserPreviewMark => 'Toggle mark';
 
   @override
-  String get browserPreviewFlag => 'Set flag';
+  String get browserPreviewFlag => 'Туг';
 
   @override
   String get browserPreviewEdit => 'Edit note';
@@ -2064,7 +2194,7 @@ class AppLocalizationsMn extends AppLocalizations {
       'The preview action could not be completed.';
 
   @override
-  String get browserPreviewFlagNone => 'No flag';
+  String get browserPreviewFlagNone => 'Туг байхгүй';
 
   @override
   String get browserPreviewFlagRed => 'Red flag';
@@ -2094,21 +2224,21 @@ class AppLocalizationsMn extends AppLocalizations {
   String get browserPreviewNext => 'Next card';
 
   @override
-  String get browserPreviewShowAnswer => 'Show answer';
+  String get browserPreviewShowAnswer => 'Хариултыг харуулах';
 
   @override
   String get browserPreviewBackSideOnly => 'Show answers only';
 
   @override
   String browserPreviewProgress(int current, int total) {
-    return '$current of $total';
+    return '$total-н $current нь уншсан байна';
   }
 
   @override
-  String get browserPreview => 'Preview';
+  String get browserPreview => 'Туршиж үзэх';
 
   @override
-  String get browserEdit => 'Edit selected';
+  String get browserEdit => 'Засварла';
 
   @override
   String get browserBulkActions => 'Actions for selected cards';
@@ -2181,7 +2311,7 @@ class AppLocalizationsMn extends AppLocalizations {
 
   @override
   String browserCollectionOperationUndo(String action) {
-    return 'Undo $action';
+    return '$action-г тайлах';
   }
 
   @override
@@ -2215,16 +2345,16 @@ class AppLocalizationsMn extends AppLocalizations {
   }
 
   @override
-  String get browserUndoBulkAction => 'Undo';
+  String get browserUndoBulkAction => 'Буцаах';
 
   @override
   String get browserRedoBulkAction => 'Redo';
 
   @override
-  String get browserSuspend => 'Suspend';
+  String get browserSuspend => 'Түдгэлзэх';
 
   @override
-  String get browserBury => 'Bury';
+  String get browserBury => 'Булах';
 
   @override
   String get browserDelete => 'Delete';
@@ -2339,13 +2469,13 @@ class AppLocalizationsMn extends AppLocalizations {
   String get noteEditorFilterTags => 'Шошгуудыг ангилах';
 
   @override
-  String get noteEditorDeck => 'Deck';
+  String get noteEditorDeck => 'Тавиур';
 
   @override
   String get noteEditorNoteType => 'Note type';
 
   @override
-  String get noteEditorChooseDeck => 'Choose deck';
+  String get noteEditorChooseDeck => 'Тавиурыг сонгох';
 
   @override
   String get noteEditorFilterDecks => 'Filter decks';
@@ -2410,7 +2540,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get deckDeletionFlushWarning => 'Storage could not be synced.';
 
   @override
-  String get undoDeckDeletion => 'Undo';
+  String get undoDeckDeletion => 'Буцаах';
 
   @override
   String get redoDeckDeletion => 'Redo';
@@ -2430,7 +2560,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get deckUnburyRedone => 'Deck unbury redone';
 
   @override
-  String get undoDeckUnbury => 'Undo';
+  String get undoDeckUnbury => 'Буцаах';
 
   @override
   String get redoDeckUnbury => 'Redo';
@@ -2503,13 +2633,19 @@ class AppLocalizationsMn extends AppLocalizations {
   String get increaseTodaysReviewLimit => 'Increase today\'s review card limit';
 
   @override
-  String get availableNewCards => 'Available new cards';
+  String availableNewCards(String countString) {
+    return 'Available new cards: $countString';
+  }
 
   @override
-  String get availableReviewCards => 'Available review cards';
+  String availableReviewCards(String countString) {
+    return 'Available review cards: $countString';
+  }
 
   @override
-  String get inSubdecks => 'in subdecks';
+  String inSubdecks(int count) {
+    return '($count in subdecks)';
+  }
 
   @override
   String get ok => 'OK';
@@ -2698,16 +2834,16 @@ class AppLocalizationsMn extends AppLocalizations {
       'Retrievability, highest first';
 
   @override
-  String get fsrsReviewOrderRandom => 'Random';
+  String get fsrsReviewOrderRandom => 'Санамсаргүй';
 
   @override
-  String get deckOptionsDisplayOrderTitle => 'Display order';
+  String get deckOptionsDisplayOrderTitle => 'Дарааллыг үзүүлэх';
 
   @override
   String get deckOptionsNewGatherPriority => 'New card gather order';
 
   @override
-  String get deckOptionsGatherDeck => 'Deck';
+  String get deckOptionsGatherDeck => 'Тавиур';
 
   @override
   String get deckOptionsGatherDeckThenRandomNotes => 'Deck, then random notes';
@@ -2719,10 +2855,10 @@ class AppLocalizationsMn extends AppLocalizations {
   String get deckOptionsGatherHighestPosition => 'Descending position';
 
   @override
-  String get deckOptionsGatherRandomNotes => 'Random notes';
+  String get deckOptionsGatherRandomNotes => 'Санамсаргүй тэмдэглэлүүд';
 
   @override
-  String get deckOptionsGatherRandomCards => 'Random cards';
+  String get deckOptionsGatherRandomCards => 'Санамсаргүй картууд';
 
   @override
   String get deckOptionsNewCardSortOrder => 'New card sort order';
@@ -2742,7 +2878,7 @@ class AppLocalizationsMn extends AppLocalizations {
       'Random note, then card type';
 
   @override
-  String get deckOptionsSortRandom => 'Random';
+  String get deckOptionsSortRandom => 'Санамсаргүй';
 
   @override
   String get deckOptionsNewReviewMix => 'New/review order';
@@ -2802,10 +2938,10 @@ class AppLocalizationsMn extends AppLocalizations {
   String get deckOptionsReviewRelativeOverdueness => 'Relative overdueness';
 
   @override
-  String get deckOptionsReviewRandom => 'Random';
+  String get deckOptionsReviewRandom => 'Санамсаргүй';
 
   @override
-  String get deckOptionsReviewAdded => 'Order added';
+  String get deckOptionsReviewAdded => 'Дараалал нэмэгдсэн';
 
   @override
   String get deckOptionsReviewReverseAdded => 'Latest added first';
@@ -2907,7 +3043,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get cardInfoNotFound => 'Card not found';
 
   @override
-  String get cardInfoCardSection => 'Card';
+  String get cardInfoCardSection => 'Хөзөр';
 
   @override
   String get cardInfoCardId => 'Card ID';
@@ -2937,7 +3073,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get cardInfoReviews => 'Reviews';
 
   @override
-  String get cardInfoLapses => 'Lapses';
+  String get cardInfoLapses => 'Цаг алдалт';
 
   @override
   String get cardInfoNoteSection => 'Note fields';
@@ -2957,10 +3093,10 @@ class AppLocalizationsMn extends AppLocalizations {
   String get cardInfoStatsSection => 'Core card statistics';
 
   @override
-  String get cardInfoAdded => 'Added';
+  String get cardInfoAdded => 'Нэмсэн';
 
   @override
-  String get cardInfoFirstReview => 'First review';
+  String get cardInfoFirstReview => 'Эхлэхийн давталт';
 
   @override
   String get cardInfoLatestReview => 'Latest review';
@@ -2972,19 +3108,19 @@ class AppLocalizationsMn extends AppLocalizations {
   String get cardInfoStatsInterval => 'Statistics interval';
 
   @override
-  String get cardInfoEase => 'Ease';
+  String get cardInfoEase => 'Амрын түвшин';
 
   @override
-  String get cardInfoStatsReviews => 'Statistics reviews';
+  String get cardInfoStatsReviews => 'Давталтууд';
 
   @override
-  String get cardInfoStatsLapses => 'Statistics lapses';
+  String get cardInfoStatsLapses => 'Цаг алдалт';
 
   @override
   String get cardInfoAverageTime => 'Average answer time';
 
   @override
-  String get cardInfoTotalTime => 'Total answer time';
+  String get cardInfoTotalTime => 'Нийт цаг';
 
   @override
   String get cardInfoStatsType => 'Card type';
@@ -3202,10 +3338,10 @@ class AppLocalizationsMn extends AppLocalizations {
   String get statisticsTypeRelearning => 'Relearning';
 
   @override
-  String get statisticsTypeYoung => 'Young';
+  String get statisticsTypeYoung => 'Залуу';
 
   @override
-  String get statisticsTypeMature => 'Mature';
+  String get statisticsTypeMature => 'Хуучин нь';
 
   @override
   String get statisticsTypeFiltered => 'Filtered';
@@ -3346,27 +3482,27 @@ class AppLocalizationsMn extends AppLocalizations {
   String get statisticsPrintNo => 'No';
 
   @override
-  String get emptyCardsTitle => 'Empty cards';
+  String get emptyCardsTitle => 'Хоосон картууд';
 
   @override
   String get emptyCardsFindingReport => 'Looking for empty cards…';
 
   @override
-  String get emptyCardsNotFound => 'No empty cards were found.';
+  String get emptyCardsNotFound => 'Хоосон картууд байхгүй.';
 
   @override
   String get emptyCardsPreserveNotes =>
       'Keep one card for notes with no valid cards';
 
   @override
-  String get emptyCardsDelete => 'Delete empty cards';
+  String get emptyCardsDelete => 'Хоосон картуудыг устгах';
 
   @override
   String get emptyCardsDeleteConfirmation =>
       'This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.';
 
   @override
-  String get emptyCardsDeleting => 'Deleting empty cards…';
+  String get emptyCardsDeleting => 'Устгаж байна';
 
   @override
   String get emptyCardsLoadFailed => 'Could not load empty cards.';

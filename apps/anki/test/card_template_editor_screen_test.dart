@@ -56,6 +56,63 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('template ordering and field controls expose localized names', (
+    tester,
+  ) async {
+    final port = _FakeCardTemplateEditorPort()
+      ..document = CardTemplateEditorDocument(
+        notetypeId: Int64(12),
+        notetypeName: 'Basic',
+        styling: '.card { color: black; }',
+        fieldNames: const ['Front'],
+        templates: const [
+          CardTemplateEditorTemplate(
+            name: 'First',
+            question: '{{Front}}',
+            answer: '{{FrontSide}}<hr>{{Back}}',
+            sourceOrdinal: 0,
+          ),
+          CardTemplateEditorTemplate(
+            name: 'Second',
+            question: '{{Front}} 2',
+            answer: '{{Back}} 2',
+            sourceOrdinal: 1,
+          ),
+        ],
+      );
+    await tester.pumpWidget(_app(port));
+    await tester.pumpAndSettle();
+    final semantics = tester.ensureSemantics();
+    final strings = AppLocalizations.of(
+      tester.element(find.byKey(const Key('card-template-move-up'))),
+    )!;
+
+    for (final control in [
+      (
+        key: const Key('card-template-move-up'),
+        label: strings.cardTemplateMoveUp,
+        enabled: false,
+      ),
+      (
+        key: const Key('card-template-move-down'),
+        label: strings.cardTemplateMoveDown,
+        enabled: true,
+      ),
+      (
+        key: const Key('card-template-insert-field'),
+        label: strings.cardTemplateInsertField,
+        enabled: true,
+      ),
+    ]) {
+      final data = tester
+          .getSemantics(find.byKey(control.key))
+          .getSemanticsData();
+      expect(data.tooltip, control.label);
+      expect(data.hasAction(SemanticsAction.tap), control.enabled);
+    }
+    semantics.dispose();
+  });
+
   testWidgets('template editor remains laid out on a narrow scaled screen', (
     tester,
   ) async {
@@ -79,6 +136,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(tester.takeException(), isNull);
+    expect(find.text('Question'), findsOneWidget);
+    expect(find.text('Answer'), findsOneWidget);
+    expect(find.text('Styling'), findsOneWidget);
+
+    tester.view.physicalSize = const Size(1280, 780);
+    await tester.pump();
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Question'), findsOneWidget);
     expect(find.text('Answer'), findsOneWidget);

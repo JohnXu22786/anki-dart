@@ -866,8 +866,10 @@ final class _CardBrowserPreviewScreenState
                       top: false,
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          runAlignment: WrapAlignment.center,
+                          runSpacing: 8,
                           children: [
                             IconButton(
                               tooltip: strings.browserPreviewPrevious,

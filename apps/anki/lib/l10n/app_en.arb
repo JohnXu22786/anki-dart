@@ -108,6 +108,26 @@
   "cardTemplateFrontTab": "Question",
   "cardTemplateBackTab": "Answer",
   "cardTemplateStylingTab": "Styling",
+  "cardTemplateMoveUp": "Move up",
+  "@cardTemplateMoveUp": {
+    "description": "Flutter-owned template ordering control; no exact matching AnkiDroid source resource."
+  },
+  "cardTemplateMoveDown": "Move down",
+  "@cardTemplateMoveDown": {
+    "description": "Flutter-owned template ordering control; no exact matching AnkiDroid source resource."
+  },
+  "cardTemplateInsertField": "Insert field",
+  "@cardTemplateInsertField": {
+    "description": "AnkiDroid 2.25.3 resource card_template_editor_insert_field from 01-core.xml."
+  },
+  "cardTemplateRestoreStock": "Restore stock templates",
+  "@cardTemplateRestoreStock": {
+    "description": "Flutter-owned template editor action; no exact matching AnkiDroid source resource."
+  },
+  "cardTemplateRestoreStockConfirm": "Restore the original stock templates?",
+  "@cardTemplateRestoreStockConfirm": {
+    "description": "Flutter-owned confirmation copy for the template editor."
+  },
   "cardTemplateQuestion": "Question template",
   "cardTemplateAnswer": "Answer template",
   "cardTemplateCss": "Template CSS",
@@ -204,6 +224,10 @@
   },
   "close": "Close",
   "deckPickerTitle": "Decks",
+  "deckPickerSyncAccount": "Sync account",
+  "@deckPickerSyncAccount": {
+    "description": "AnkiDroid 2.25.3 resource menu_my_account from 01-core.xml."
+  },
   "openDecks": "Open decks",
   "searchDecks": "Search decks",
   "@searchDecks": {
@@ -363,11 +387,39 @@
   "databaseCheckFailed": "Database check failed: {error}",
   "databaseCheckNotetypesRecovered": "Recovered {count} missing note type(s)",
   "databaseCheckNewCardsFixed": "Corrected due positions for {count} new card(s)",
-  "databaseCheckCardPropertiesFixed": "Repaired {count} card property value(s)",
-  "databaseCheckLastReviewTimeFixed": "Restored last review time on {count} card(s)",
-  "databaseCheckOrphanCardsRemoved": "Removed {count} card(s) with missing notes",
-  "databaseCheckDecksRecovered": "Recovered {count} missing deck(s)",
-  "databaseCheckNoteFieldCountsFixed": "Repaired field counts on {count} note(s)",
+  "databaseCheckCardPropertiesFixed": "{count, plural, one{Fixed {count} invalid card property.} other{Fixed {count} invalid card properties.}}",
+  "@databaseCheckCardPropertiesFixed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "databaseCheckLastReviewTimeFixed": "{count, plural, one{Added last review time to {count} card.} other{Added last review time to {count} cards.}}",
+  "@databaseCheckLastReviewTimeFixed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "databaseCheckOrphanCardsRemoved": "{count, plural, one{Deleted {count} card with missing note.} other{Deleted {count} cards with missing note.}}",
+  "@databaseCheckOrphanCardsRemoved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "databaseCheckDecksRecovered": "{count, plural, one{Fixed {count} missing deck.} other{Fixed {count} missing decks.}}",
+  "@databaseCheckDecksRecovered": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "databaseCheckNoteFieldCountsFixed": "{count, plural, one{Fixed {count} note with wrong field count.} other{Fixed {count} notes with wrong field count.}}",
   "@databaseCheckNoteFieldCountsFixed": {
     "placeholders": {
       "count": {
@@ -383,19 +435,54 @@
       }
     }
   },
-  "databaseCheckFutureNoteModificationTimesFixed": "Corrected future modification times on {count} note(s)",
+  "databaseCheckFutureNoteModificationTimesFixed": "{count, select, 1{Corrected future modification times for one note} other{Corrected future modification times for {count} notes}}",
   "@databaseCheckFutureNoteModificationTimesFixed": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "databaseCheckDuplicateCardsRemoved": "{count, plural, one{Deleted {count} card with duplicate template.} other{Deleted {count} cards with duplicate template.}}",
+  "@databaseCheckDuplicateCardsRemoved": {
     "placeholders": {
       "count": {
         "type": "int"
       }
     }
   },
-  "databaseCheckDuplicateCardsRemoved": "Removed {count} duplicate card(s)",
-  "databaseCheckCardsWithoutTemplateRemoved": "Removed {count} card(s) without templates",
-  "databaseCheckRevlogFixed": "Repaired {count} review log row(s)",
-  "databaseCheckInvalidUtf8Fixed": "Replaced invalid UTF-8 in {count} note(s)",
-  "databaseCheckInvalidIdsFixed": "Repaired {count} invalid ID(s)",
+  "databaseCheckCardsWithoutTemplateRemoved": "{count, plural, one{Deleted {count} card with missing template.} other{Deleted {count} cards with missing template.}}",
+  "@databaseCheckCardsWithoutTemplateRemoved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "databaseCheckRevlogFixed": "{count, plural, one{Fixed {count} review entry with invalid properties.} other{Fixed {count} review entries with invalid properties.}}",
+  "@databaseCheckRevlogFixed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "databaseCheckInvalidUtf8Fixed": "{count, plural, one{Fixed {count} note with invalid utf8 characters.} other{Fixed {count} notes with invalid utf8 characters.}}",
+  "@databaseCheckInvalidUtf8Fixed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "databaseCheckInvalidIdsFixed": "{count, plural, one{Repaired one object with a future timestamp.} other{Repaired {count} objects with future timestamps.}}",
+  "@databaseCheckInvalidIdsFixed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "databaseCheckNextPositionFixed": "Corrected the next new card position",
   "loadingDecks": "Loading decks…",
   "statistics": "Statistics",
@@ -901,56 +988,116 @@
     }
   },
   "browserLearning": "Learning",
-  "browserTimespanSecond": "1 second",
-  "browserTimespanSeconds": "{amount} seconds",
+  "browserTimespanSecond": "{amount} second",
+  "@browserTimespanSecond": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "browserTimespanSeconds": "{amount, plural, one{{count} second} other{{count} seconds}}",
   "@browserTimespanSeconds": {
     "placeholders": {
       "amount": {
+        "type": "num"
+      },
+      "count": {
         "type": "String"
       }
     }
   },
-  "browserTimespanMinute": "1 minute",
-  "browserTimespanMinutes": "{amount} minutes",
+  "browserTimespanMinute": "{amount} minute",
+  "@browserTimespanMinute": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "browserTimespanMinutes": "{amount, plural, one{{count} minute} other{{count} minutes}}",
   "@browserTimespanMinutes": {
     "placeholders": {
       "amount": {
+        "type": "num"
+      },
+      "count": {
         "type": "String"
       }
     }
   },
-  "browserTimespanHour": "1 hour",
-  "browserTimespanHours": "{amount} hours",
+  "browserTimespanHour": "{amount} hour",
+  "@browserTimespanHour": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "browserTimespanHours": "{amount, plural, one{{count} hour} other{{count} hours}}",
   "@browserTimespanHours": {
     "placeholders": {
       "amount": {
+        "type": "num"
+      },
+      "count": {
         "type": "String"
       }
     }
   },
-  "browserTimespanDay": "1 day",
-  "browserTimespanDays": "{amount} days",
+  "browserTimespanDay": "{amount} day",
+  "@browserTimespanDay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "browserTimespanDays": "{amount, plural, one{{count} day} other{{count} days}}",
   "@browserTimespanDays": {
     "placeholders": {
       "amount": {
+        "type": "num"
+      },
+      "count": {
         "type": "String"
       }
     }
   },
-  "browserTimespanMonth": "1 month",
-  "browserTimespanMonths": "{amount} months",
+  "browserTimespanMonth": "{amount} month",
+  "@browserTimespanMonth": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "browserTimespanMonths": "{amount, plural, one{{count} month} other{{count} months}}",
   "@browserTimespanMonths": {
     "placeholders": {
       "amount": {
+        "type": "num"
+      },
+      "count": {
         "type": "String"
       }
     }
   },
-  "browserTimespanYear": "1 year",
-  "browserTimespanYears": "{amount} years",
+  "browserTimespanYear": "{amount} year",
+  "@browserTimespanYear": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "browserTimespanYears": "{amount, plural, one{{count} year} other{{count} years}}",
   "@browserTimespanYears": {
     "placeholders": {
       "amount": {
+        "type": "num"
+      },
+      "count": {
         "type": "String"
       }
     }
@@ -1311,9 +1458,30 @@
   "previewNewCardsDays": "Days since added",
   "increaseTodaysNewLimit": "Increase today's new card limit",
   "increaseTodaysReviewLimit": "Increase today's review card limit",
-  "availableNewCards": "Available new cards",
-  "availableReviewCards": "Available review cards",
-  "inSubdecks": "in subdecks",
+  "availableNewCards": "Available new cards: {countString}",
+  "@availableNewCards": {
+    "placeholders": {
+      "countString": {
+        "type": "String"
+      }
+    }
+  },
+  "availableReviewCards": "Available review cards: {countString}",
+  "@availableReviewCards": {
+    "placeholders": {
+      "countString": {
+        "type": "String"
+      }
+    }
+  },
+  "inSubdecks": "({count} in subdecks)",
+  "@inSubdecks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "ok": "OK",
   "deckPickerOk": "OK",
   "@deckPickerOk": {

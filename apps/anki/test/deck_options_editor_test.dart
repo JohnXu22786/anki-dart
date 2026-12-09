@@ -2675,12 +2675,15 @@ void main() {
   ) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
+    tester.view.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.platformDispatcher.clearTextScaleFactorTestValue);
     DeckAutoAdvanceOptions? saved;
     var saves = 0;
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('en'),
         localizationsDelegates: const [
           AppLocalizations.delegate,
           GlobalMaterialLocalizations.delegate,
@@ -2741,11 +2744,23 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
-    await tester.tap(find.byKey(const ValueKey('deck-question-action')));
+    final questionAction = find.byKey(const ValueKey('deck-question-action'));
+    await Scrollable.ensureVisible(
+      tester.element(questionAction),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(questionAction);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Show reminder').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('deck-answer-action')));
+    final answerAction = find.byKey(const ValueKey('deck-answer-action'));
+    await Scrollable.ensureVisible(
+      tester.element(answerAction),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(answerAction);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Answer Good').last);
     await tester.pumpAndSettle();
@@ -2757,8 +2772,10 @@ void main() {
       find.byKey(const ValueKey('deck-answer-seconds')),
       '2.25',
     );
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('deck-wait-for-audio')),
+    final waitForAudio = find.byKey(const ValueKey('deck-wait-for-audio'));
+    await Scrollable.ensureVisible(
+      tester.element(waitForAudio),
+      alignment: 0.5,
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('deck-wait-for-audio')));
@@ -2809,6 +2826,12 @@ void main() {
   testWidgets('shows limits, saves edits, and reports storage failures', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    tester.view.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.platformDispatcher.clearTextScaleFactorTestValue);
     var newLimit = 32;
     var reviewLimit = 215;
     var fail = false;
@@ -3260,15 +3283,8 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('deck-new-limit')), '32');
     await tester.pump();
     expect(tester.widget<TextButton>(compute).onPressed, isNotNull);
-    await tester.drag(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.byType(SingleChildScrollView),
-      ),
-      const Offset(0, -360),
-    );
-    await tester.pumpAndSettle();
     await tester.ensureVisible(compute);
+    await tester.pumpAndSettle();
     await tester.tap(compute);
     await tester.pumpAndSettle();
     expect(find.textContaining('1.2346'), findsOneWidget);
@@ -3296,9 +3312,8 @@ void main() {
       contains('1.23456'),
     );
     final unlock = find.byKey(const ValueKey('deck-fsrs-unlock-editing'));
-    final dialogScrollView = find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.byType(SingleChildScrollView),
+    final dialogScrollView = find.byKey(
+      const ValueKey('deck-options-content-scroll'),
     );
     final dialogScrollable = find
         .descendant(of: dialogScrollView, matching: find.byType(Scrollable))

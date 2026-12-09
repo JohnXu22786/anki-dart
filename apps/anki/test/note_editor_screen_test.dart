@@ -12,6 +12,7 @@ import 'package:anki_backend_models/anki_backend_models.dart' as models;
 import 'package:anki_dart/anki_dart.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -126,6 +127,50 @@ void main() {
       isEmpty,
     );
   });
+
+  testWidgets(
+    'Note Editor fields and Save stay reachable at large text widths',
+    (tester) async {
+      tester.view.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final size in [const Size(320, 640), const Size(1200, 900)]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        final port = _FakeNewNoteEditorPort();
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: NoteEditorScreen.newNote(newNotePort: port)),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(port.loadedDrafts, 1);
+        expect(find.byKey(const Key('note-field-0')), findsOneWidget);
+        await tester.drag(find.byType(ListView), const Offset(0, -10000));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const Key('note-editor-save')));
+
+        expect(find.byKey(const Key('note-editor-save')), findsOneWidget);
+        final firstField = find.byKey(const Key('note-field-0'));
+        final secondField = find.byKey(const Key('note-field-1'));
+        await tester.tap(firstField);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        final secondEditableText = find.descendant(
+          of: secondField,
+          matching: find.byType(EditableText),
+        );
+        expect(
+          tester.widget<EditableText>(secondEditableText).focusNode.hasFocus,
+          isTrue,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    },
+  );
 
   testWidgets('new-note flow opens the selected note type template editor', (
     tester,

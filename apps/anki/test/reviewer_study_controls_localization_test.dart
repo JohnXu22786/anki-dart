@@ -66,54 +66,54 @@ void main() {
     );
   });
 
+  test('Core-backed reminder copy translates and unmatched Reviewer copy falls back', () async {
+    final french = await AppLocalizations.delegate.load(const Locale('fr'));
+    final portuguese = await AppLocalizations.delegate.load(const Locale('pt'));
+
+    expect(
+      french.reviewerNoCards,
+      'No cards are available to study in this deck.',
+    );
+    expect(french.reviewerQuestionReminder, 'Temps écoulé pour la question');
+    expect(
+      french.reviewerActionFailed,
+      'The review action could not be completed.',
+    );
+    expect(portuguese.reviewerTitle, 'Study');
+    expect(portuguese.reviewerShowAnswer, 'Show answer');
+  });
+
   test(
-    'Reviewer copy without exact source matches keeps English fallback',
+    'localized Timebox duration morphology does not repeat its unit',
     () async {
-      final french = await AppLocalizations.delegate.load(const Locale('fr'));
-      final portuguese = await AppLocalizations.delegate.load(
-        const Locale('pt'),
+      final bengali = await AppLocalizations.delegate.load(const Locale('bn'));
+      expect(
+        bengali.reviewerTimeboxBody(4, bengali.reviewerTimeboxDuration(2)),
+        '4 টি কার্ড অধ্যয়িত হয়েছে 2 মিনিটে',
       );
 
+      final turkish = await AppLocalizations.delegate.load(const Locale('tr'));
       expect(
-        french.reviewerNoCards,
-        'No cards are available to study in this deck.',
+        turkish.reviewerTimeboxBody(4, turkish.reviewerTimeboxDuration(2)),
+        '2 dakikada 4 kart çalışıldı',
       );
-      expect(french.reviewerQuestionReminder, 'Question time elapsed');
+
+      final uzbek = await AppLocalizations.delegate.load(const Locale('uz'));
       expect(
-        french.reviewerActionFailed,
-        'The review action could not be completed.',
+        uzbek.reviewerTimeboxBody(4, uzbek.reviewerTimeboxDuration(2)),
+        '2 daqiqada 4 ta karta oʻrganildi',
       );
-      expect(portuguese.reviewerTitle, 'Study');
-      expect(portuguese.reviewerShowAnswer, 'Show answer');
+
+      final macedonian = await AppLocalizations.delegate.load(
+        const Locale('mk'),
+      );
+      expect(
+        macedonian.reviewerTimeboxBody(
+          2,
+          macedonian.reviewerTimeboxDuration(2),
+        ),
+        '2 картичка проучена во 2 minutes',
+      );
     },
   );
-
-  test('localized Timebox duration morphology does not repeat its unit', () async {
-    final bengali = await AppLocalizations.delegate.load(const Locale('bn'));
-    expect(
-      bengali.reviewerTimeboxBody(4, bengali.reviewerTimeboxDuration(2)),
-      '4 টি কার্ড অধ্যয়িত হয়েছে 2 মিনিটে',
-    );
-
-    final turkish = await AppLocalizations.delegate.load(const Locale('tr'));
-    expect(
-      turkish.reviewerTimeboxBody(4, turkish.reviewerTimeboxDuration(2)),
-      '2 dakikada 4 kart çalışıldı',
-    );
-
-    final uzbek = await AppLocalizations.delegate.load(const Locale('uz'));
-    expect(
-      uzbek.reviewerTimeboxBody(4, uzbek.reviewerTimeboxDuration(2)),
-      '2 daqiqada 4 ta karta oʻrganildi',
-    );
-
-    final macedonian = await AppLocalizations.delegate.load(const Locale('mk'));
-    expect(
-      macedonian.reviewerTimeboxBody(
-        2,
-        macedonian.reviewerTimeboxDuration(2),
-      ),
-      '2 картичка проучена во 2 minutes',
-    );
-  });
 }

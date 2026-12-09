@@ -36,8 +36,10 @@ The platform evidence differs by target:
   library.
 - Android runs `:app:connectedDebugAndroidTest` on the API 35 emulator and
   exercises the packaged Core bridge.
-- iOS builds unsigned and verifies the Core bridge symbols are linked into the
-  app binary. CI does not run an iOS simulator UI or Core runtime flow.
+- In this PR #420 workflow pair, iOS built unsigned and verified that Core
+  bridge symbols were linked into the app binary. PR #423 later added a focused
+  iOS simulator Core-runtime smoke; see its evidence below. Neither check
+  establishes full iOS user-facing parity.
 - Web's CI job builds the app. The browser lifecycle and Previewer behaviors
   listed below have separate local Playwright/Chromium smoke evidence.
 
@@ -63,6 +65,22 @@ The merge-triggered main push run `48253713768` completed SUCCESS on merge SHA
 `4d70ecffef99b83691e05c1aaf519f66f853e1d2`; all jobs passed, including the
 Android API 35 packaged Core bridge emulator test.
 
+## PR #423 iOS simulator Core-runtime smoke
+
+PR #423 (`81f652ddcfb6b3035f71b28923a8a7a976fc993f`) merged to `main` at
+`55143ad3dcddfd13477d3c142467023d0794b56a`; the candidate and merge trees are
+identical. Exact-head push run `48290722185` and PR run `48290735741` both
+succeeded with all jobs passed. In each run, CI built and launched the app on an
+iPhone 17 / iOS 26.2 simulator, verified Core symbols, built the
+`aarch64-apple-ios-sim` archive, and passed `iOS simulator opens and uses a
+Core-owned collection` (1 test passed). Android API 35 packaged-Core
+instrumentation also passed in both runs.
+
+This verifies a focused iOS Core-owned collection smoke. It does not establish
+full iOS UI parity or verify every user-facing flow. The separate merge-triggered
+main run `48300624839` on the merge SHA was still in progress at the time of this
+documentation update; its terminal result is not asserted here.
+
 The merged app routes native Deck Picker collapse, undo/redo, create/subdeck,
 rename, delete, description, filtered-deck build/empty/rebuild, and unbury
 through pinned Core Decks, Scheduler, and Collection services. Browser preview,
@@ -87,9 +105,9 @@ prove browser Core execution.
 - Web still uses SQLite/WASM with IndexedDB; the pinned Core WASM dependency and
   browser-host blockers documented below leave its Core architecture decision
   unresolved. This is the reason Unit 17 and PLAN2AUTO are not marked complete.
-- iOS's exact-head CI only builds the unsigned app and verifies linked Core
-  bridge symbols. No iOS simulator UI or Core runtime flow is exercised by that
-  workflow. Treat iOS user-facing and runtime integration as unverified.
+- PR #423's exact-head workflows verify the focused iOS simulator Core-runtime
+  smoke described above. Broader iOS user-facing parity and untested flows
+  remain unverified.
 - The pinned source-family/current-app reconciliation is recorded in
   [`UNIT1_FULL_SOURCE_INVENTORY.md`](UNIT1_FULL_SOURCE_INVENTORY.md). Core
   desktop bridge integration, Android API 35 bridge instrumentation, app test

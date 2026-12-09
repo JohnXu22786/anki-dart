@@ -96,8 +96,8 @@ its exact-head implementation is reviewed, merged, and verified.
   legacy evaluation dispatch to Core. The Core Browser preview, media reader,
   mark/flag actions, and bulk operations have regression tests. FSRS
   optimization against non-empty review history and changed preference
-  readbacks are covered by PR #421. PRs #420 and #421 exact-head CI passed;
-  the merge-triggered default-branch run for #421 is tracked separately below.
+  readbacks are covered by PR #421. PRs #420–#423 exact-head CI passed; the
+  merge-triggered default-branch run for #423 is tracked separately below.
 
 ### Unit 17 evidence on current `main`
 
@@ -124,11 +124,19 @@ its exact-head implementation is reviewed, merged, and verified.
   health check and preset values back through Core.
 - The merge-triggered default-branch push run `48253713768` completed SUCCESS
   on merge SHA `4d70ecffef99b83691e05c1aaf519f66f853e1d2`; every job passed,
-  including Android API 35 packaged Core bridge instrumentation. Unit 17 and
+  including Android API 35 packaged Core bridge instrumentation.
+- PR #423 (`81f652ddcfb6b3035f71b28923a8a7a976fc993f`) merged at
+  `55143ad3dcddfd13477d3c142467023d0794b56a`; candidate and merge trees are
+  identical. Exact-head push run `48290722185` and PR run `48290735741` both
+  passed. Their iOS jobs built and launched the app on an iPhone 17 / iOS 26.2
+  simulator, verified Core symbols, built the `aarch64-apple-ios-sim` archive,
+  and passed `iOS simulator opens and uses a Core-owned collection` (1 test
+  passed). Android API 35 packaged-Core instrumentation also passed in both
+  runs. This is focused Core-runtime evidence, not proof of all iOS UI or
+  user-facing parity. Merge-triggered main run `48300624839` was still in
+  progress when this was recorded; no terminal result is claimed. Unit 17 and
   the overall plan remain incomplete because Web still has no pinned-Core
-  browser host. The remaining platform UI/runtime gap is iOS: its CI evidence
-  is an unsigned build and linked-symbol check, with no simulator UI/Core-runtime
-  exercise. See the final gate for the exact CI job map and Web architecture
+  browser host. See the final gate for the exact CI job map and Web architecture
   boundary.
 
 ### Material Web architecture decision

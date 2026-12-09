@@ -129,7 +129,7 @@ void main() {
     await tester.pumpWidget(_app(provider, locale: const Locale('fr')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Tag notes with missing media'));
+    await tester.tap(find.text(_mediaCheckTagMissing(tester)));
     await tester.pumpAndSettle();
 
     expect(provider.taggedTag, 'média-manquant');
@@ -158,7 +158,7 @@ void main() {
       await tester.pumpWidget(_app(provider, locale: Locale(entry.key)));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Tag notes with missing media'));
+      await tester.tap(find.text(_mediaCheckTagMissing(tester)));
       await tester.pumpAndSettle();
 
       expect(provider.taggedTag, entry.value, reason: entry.key);
@@ -189,6 +189,10 @@ Widget _app(StatisticsMediaProvider provider, {Locale? locale}) => MaterialApp(
   supportedLocales: AppLocalizations.supportedLocales,
   home: MediaCheckScreen(provider: provider),
 );
+
+String _mediaCheckTagMissing(WidgetTester tester) =>
+    AppLocalizations.of(tester.element(find.byType(Scaffold).first))!
+        .mediaCheckTagMissing;
 
 final class _Provider implements StatisticsMediaProvider {
   _Provider(this.load, {this.taggedCount = 0});

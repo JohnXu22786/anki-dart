@@ -309,7 +309,8 @@ void main() {
     expect(find.text('Answers today'), findsOneWidget);
     expect(find.text('5'), findsOneWidget);
     expect(find.text('80%'), findsOneWidget);
-    expect(find.text('9'), findsOneWidget);
+    // The count and the chart's axis can both label a value as 9.
+    expect(find.text('9'), findsWidgets);
     expect(find.text('Today'), findsWidgets);
     expect(find.text('Yesterday'), findsWidgets);
     expect(find.text('Cards added'), findsOneWidget);

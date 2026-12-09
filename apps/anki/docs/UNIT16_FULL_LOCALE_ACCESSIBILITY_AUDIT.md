@@ -113,6 +113,7 @@ export were audited after PR #418 merged into `c5136d9`.
 | Card Template Editor | `card_template_editor_screen_test.dart`: `back control and icon tabs expose localized names`; `template editor remains laid out on a narrow scaled screen`; `keyboard traversal can activate the editor back control` | 320×780 and 1280×780 dp at 2× text; Tab/Enter activation and narrow/wide layouts. |
 | Deck Options | `deck_options_editor_test.dart`: `edits every Auto Advance field and rejects invalid durations`; `shows limits, saves edits, and reports storage failures` | 320×640 and 1200×900 dp at 2× text; dialog content scrolls above fixed actions; settings and Save controls stay reachable. |
 | Statistics and PDF | `statistics_screen_test.dart`: `Statistics PDF actions stay named at large text on narrow and wide screens`; `Statistics PDF export is reachable with keyboard traversal`; `Android print action uses the loaded Core report`; `exports the loaded Core report and keeps save retry available` | 320×780 and 1200×900 dp at 2× text; PDF action semantics labels, Tab/Enter activation, narrow/wide dropdowns, Android print and PDF save/share recovery. |
+| Media Check | `media_check_screen_test.dart`: `uses the active locale Core missing-media tag`; `keeps localized Core missing-media tags whitespace-free` | Uses the localized action label and keeps translated Core tag words intact while replacing whitespace with hyphens for Farsi, Hebrew, Korean, Uyghur, and Ukrainian. |
 | Review Reminders | `review_reminder_service_test.dart`: `Reminder actions remain named and reachable at large text widths` | 320×640 and 1200×900 dp at 2× text; reminder action names and navigation. |
 | Card Info | `card_info_screen_test.dart`: `card facts remain readable at large text on narrow and wide screens` | 320×640 and 1200×900 dp at 2× text; scrollable card facts and accessible SelectableText fields. |
 
@@ -123,12 +124,18 @@ field” maps to `card_template_editor_insert_field`, and “Sync account” map
 `menu_my_account`. The move and stock-template restore labels remain
 Flutter-owned because no exact source resources are established.
 
+Media Check passes its translated missing-media label to Core as a tag. Core
+requires tags to contain no whitespace, so the route replaces each run of
+whitespace in the localized tag with a hyphen while retaining its translated
+words. The locale tests cover the active French action label and tag values in
+Farsi, Hebrew, Korean, Uyghur, and Ukrainian.
+
 ## Verification performed on the current base
 
 - `python3 tool/build_full_locale_coverage.py --require-complete` passed on `c5136d9299956bce05c29e966318112677f34b21`: 1001 user-facing keys across 85 locales, 613 source-owned keys (167 Android, 435 Core, 11 existing-manifest), 386 explicitly Flutter-owned, 2 unused, 0 unresolved.
 - `flutter gen-l10n` completed from the rebuilt ARBs.
 - `flutter test test/full_locale_coverage_test.dart` passed all 12 tests, including mapping provenance checks and the updated 1001-key ownership partition.
-- The final route suite passed 417 tests with 0 failures across these 12 files: `app_test.dart`, `shared_preferences_screen_test.dart`, `deck_picker_screen_test.dart`, `card_browser_screen_test.dart`, `card_browser_preview_screen_test.dart`, `reviewer_screen_test.dart`, `note_editor_screen_test.dart`, `card_template_editor_screen_test.dart`, `deck_options_editor_test.dart`, `review_reminder_service_test.dart`, `card_info_screen_test.dart`, and `statistics_screen_test.dart`.
+- The final 13-file route suite passed 424 tests with 0 failures. The Statistics test now accepts both the count and chart-axis text when they display the same value; this corrects an assertion that failed identically against the exact `c5136d9` base. The suite covered `app_test.dart`, `shared_preferences_screen_test.dart`, `deck_picker_screen_test.dart`, `card_browser_screen_test.dart`, `card_browser_preview_screen_test.dart`, `reviewer_screen_test.dart`, `note_editor_screen_test.dart`, `card_template_editor_screen_test.dart`, `deck_options_editor_test.dart`, `review_reminder_service_test.dart`, `card_info_screen_test.dart`, `statistics_screen_test.dart`, and `media_check_screen_test.dart`.
 - `flutter analyze` on the 17 changed application and test files reported no issues.
 - `dart format --set-exit-if-changed` on the formatted changed Dart files passed. The changed Deck Options hunk was verified by formatting temporary copies of exact-base and candidate files; their formatted diff contains only the dialog scrollability and stable content-scroll key lines.
 - `python3 -m py_compile tool/build_full_locale_coverage.py`, `python3 tool/check_licenses.py`, and `git diff --check` passed.

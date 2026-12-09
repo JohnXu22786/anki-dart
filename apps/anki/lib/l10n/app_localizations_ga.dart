@@ -704,7 +704,7 @@ class AppLocalizationsGa extends AppLocalizations {
       count,
       locale: localeName,
       other: 'Corrected future modification times for $count notes',
-      one: 'Corrected future modification times for one note',
+      one: 'Corrected future modification times for $count note(s)',
     );
     return '$_temp0';
   }

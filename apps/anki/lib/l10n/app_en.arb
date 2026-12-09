@@ -435,7 +435,7 @@
       }
     }
   },
-  "databaseCheckFutureNoteModificationTimesFixed": "{count, plural, one{Corrected future modification times for one note} other{Corrected future modification times for {count} notes}}",
+  "databaseCheckFutureNoteModificationTimesFixed": "{count, plural, one{Corrected future modification times for {count} note(s)} other{Corrected future modification times for {count} notes}}",
   "@databaseCheckFutureNoteModificationTimesFixed": {
     "placeholders": {
       "count": {

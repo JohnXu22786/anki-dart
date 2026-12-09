@@ -40,17 +40,28 @@ void main() {
     );
   }
 
-  test('future note mtime repair uses singular and plural English copy', () async {
+  test('future note mtime repair preserves counts across locale plural rules', () async {
     final englishStrings = await AppLocalizations.delegate.load(
       const Locale('en'),
     );
     expect(
       englishStrings.databaseCheckFutureNoteModificationTimesFixed(1),
-      'Corrected future modification times for one note',
+      'Corrected future modification times for 1 note(s)',
     );
     expect(
       englishStrings.databaseCheckFutureNoteModificationTimesFixed(3),
       'Corrected future modification times for 3 notes',
+    );
+    final russianFallback = await AppLocalizations.delegate.load(
+      const Locale('ru'),
+    );
+    expect(
+      russianFallback.databaseCheckFutureNoteModificationTimesFixed(1),
+      'Corrected future modification times for 1 note(s)',
+    );
+    expect(
+      russianFallback.databaseCheckFutureNoteModificationTimesFixed(21),
+      'Corrected future modification times for 21 note(s)',
     );
   });
 

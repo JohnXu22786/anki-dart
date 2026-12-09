@@ -1,78 +1,135 @@
 # Unit 17 cross-platform parity gate
 
-Status: **in progress**. The implementation below is an unmerged candidate on
-`feat/unit17-core-deckpicker-undo-20261209`, based on Unit 16 merge
-`ac89a2259e83f1eeba89199f717c9900023a0187`. Do not mark PLAN2AUTO complete
-until its review, exact-head CI, and merge readback are recorded.
+Status: **in progress**. Native Core routing merged as PR #420 at
+`8f7e428726d35226d4122ccfcaefce3184657e59`; the real-history FSRS and
+preference-readback continuation merged as PR #421 at
+`4d70ecffef99b83691e05c1aaf519f66f853e1d2` on 2026-12-09. The history and
+readback acceptance is verified. Unit 17 and PLAN2AUTO remain incomplete while
+the Web Core architecture decision is unresolved. PR #202 is excluded.
 
 ## Platform ownership
 
 | Target | Collection owner | Verified boundary |
 | --- | --- | --- |
-| Android, iOS, macOS, Windows, Linux | Pinned Anki Core native bridge | Core is the only collection owner; platform packages and bridges are built by the main workflow. |
-| Web | `anki_collection_sqlite` with `sqlite3.wasm` and IndexedDB | Pinned Core cannot target Web in its current native filesystem, SQLite, Tokio, and network dependency graph. Core-only import/export/sync actions are unavailable. |
+| Android, iOS, macOS, Windows, Linux | Pinned Anki Core native bridge | Core is the sole collection owner. Main push and PR workflows build the native targets; Android API 35 emulator instrumentation loads the packaged Core bridge. |
+| Web | `anki_collection_sqlite` with `sqlite3.wasm` and IndexedDB | Release build and browser profile lifecycle pass, but Web still uses SQLite. Pinned Core has no current browser host; its build/runtime blockers and needed architecture split are recorded below. |
 
 Pinned sources are AnkiDroid `d9bf072f814a0c37d30a694192593b31ff2df875` and
 Anki Core `e64c6b1aee3e8d668fb8bbe084beada8e070d985`. The source hash manifests
-were checked against those full source checkouts during this gate. Locale
-ownership passed at 1,001 keys / 85 locales / 0 unresolved. The release Web
-build, profile lifecycle browser smoke, and Previewer JS/MathJax smoke passed
-on current main.
+were checked against those full source checkouts. The merged Unit 16 locale gate
+reported 1,001 keys / 85 locales / 0 unresolved; this is its string-ownership
+gate, not proof that every Android resource family is a Flutter product string.
 
-## Unit 17 implementation
+## Merged native Core integration slice
 
-The final integration review found native Core collection paths that still
-called SQLite from shared app repositories:
+PR #420 (`fix(anki): route native Deck Picker flows through Core`) is merged.
+The exact-head push and pull-request workflow runs `48240198525` and
+`48240248519` both passed on the candidate tree, which is identical to the
+squash-merge tree. Each app suite reported 876 passed and 1 skipped. Web,
+Android, iOS, macOS, Windows, Linux, package/provenance checks, and the Android
+API 35 packaged Core bridge instrumentation passed in both workflows.
 
-- Deck Picker collapse and undo/redo read or wrote SQLite even when Core owned
-  the collection. These actions now use Core Decks and Collection services.
-- Filtered-deck empty/rebuild UI callbacks bypassed the Core scheduler service.
-  Both callbacks now route through the Core Scheduler RPCs.
-- Native Deck Picker create, subdeck, rename, delete, description, filtered-deck
-  build, unbury, collapse, and undo paths now dispatch through pinned Core Decks,
-  Scheduler, and Collection services. Empty/rebuild and CRUD method indices
-  are verified by a native Core integration test.
-- Card Browser preview, preview mark/flag, and bulk mark/flag used SQLite. Core
-  preview now calls `RenderExistingCard`; Core card/note reads and updates,
-  Core bulk operations, and collection media reads stay within the active Core
-  profile.
-- A failed optional Core undo-status read no longer makes the Deck Picker
-  unavailable. Successful mutations retain a generic undo entry until Core
-  returns its status again.
+The platform evidence differs by target:
 
-These paths have focused Core fake-backend regression tests in
-`test/deck_picker_core_repository_test.dart` and
-`test/core_collection_note_editor_test.dart`; typed RPC dispatch is also
-covered by `test/core_collection_services_test.dart`. The native Core bridge
-integration test `native Core Deck Picker RPCs use pinned method indices`
-creates, renames, reads, unburies, builds, empties, rebuilds, and removes decks.
+- Linux, Windows, and macOS build the app, verify the packaged native bridge,
+  and run `test/core_backend_integration_test.dart` against that bundled
+  library.
+- Android runs `:app:connectedDebugAndroidTest` on the API 35 emulator and
+  exercises the packaged Core bridge.
+- iOS builds unsigned and verifies the Core bridge symbols are linked into the
+  app binary. CI does not run an iOS simulator UI or Core runtime flow.
+- Web's CI job builds the app. The browser lifecycle and Previewer behaviors
+  listed below have separate local Playwright/Chromium smoke evidence.
 
-## Required remaining work
+These commands are defined in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 
-- Verify FSRS parameter compute/optimization against a collection with review
-  history, and exercise every changed collection preference through readback.
-  Deck Options loading and saving now use DeckConfig and collection-config Core
-  services; simulation, workload, optimal retention, legacy evaluation, and
-  parameter compute call Core Scheduler services. The native integration test
-  saves a limit and toggles the health check. Add exact results before claiming
-  full parity.
-- Exercise representative Android, iOS, macOS, Windows, Linux, and Web flows on
-  the exact candidate commit, including install/upgrade persistence, profile
-  switching, review-answer data, imports/exports/sync, media, database checks,
-  notifications, and accessibility routes.
-- Record exact-head PR and push workflow results, fresh review results,
-  attribution, and merge SHA here and in the task ledger.
+## PR #421 real-history and preference-readback evidence
 
-Collection reset remains unsupported because pinned Core exposes no safe
-close/reset/reopen contract. Web remains on the SQLite runtime and does not
-provide native Core sync/import/export. Card Preview JavaScript support remains
-bounded to the documented bridge contract; Android-specific `AnkiDroidJS`
-commands are not advertised as available on other hosts.
+PR #421 head `2941cb312e24decbfefabebce7b6091d8d265ac2` merged at
+`4d70ecffef99b83691e05c1aaf519f66f853e1d2`. The candidate tree and merge tree
+are identical at `de6d0083361f928e8bf6090129d18e901516d636`. Exact-head push run
+`48248810131` and PR run `48248844609` both succeeded; every job passed. The PR
+app-test job `148113938950` reported 877 passed / 1 skipped.
 
-## Current main CI baseline
+The native Core integration creates review history through Core Scheduler
+`AnswerCard`, verifies empty and non-empty FSRS parameter computation, and
+exercises FSRS simulation, workload, optimal retention, legacy evaluation and
+optimization. It also saves and reads back the changed daily limits, FSRS
+settings, health-check setting and preset values through Core after reload.
+This closes the assigned Unit 17 history-backed FSRS and preference-readback
+acceptance; it does not imply full AnkiDroid parity on Web or every host UI.
 
-Before the Unit 17 candidate edits, main SHA
-`ac89a2259e83f1eeba89199f717c9900023a0187` completed workflow run
-`48227891702` with SUCCESS. This run covered package checks, the full app test
-job, Web/iOS/Windows/macOS/Linux builds, Android build, and packaged Core bridge
-emulator loading. It is baseline evidence, not candidate-head CI.
+The merged app routes native Deck Picker collapse, undo/redo, create/subdeck,
+rename, delete, description, filtered-deck build/empty/rebuild, and unbury
+through pinned Core Decks, Scheduler, and Collection services. Browser preview,
+mark/flag, bulk operations, and media reads also use the active Core profile.
+Deck Options load/save, simulation, workload, optimal retention, legacy
+evaluation, and FSRS compute/optimization dispatch use Core services. These
+routes and RPCs are now backed by PR #421's real-history and save/readback
+integration evidence above.
+
+## Verified Web behavior on merged main
+
+On `8f7e428726d35226d4122ccfcaefce3184657e59`, `flutter build web --release`
+passed. The Playwright/Chromium `tool/web_lifecycle_smoke.cjs` passed first-run
+collection creation, profile switch, and reopening the selected profile after
+reload using IndexedDB storage. `tool/previewer_js_smoke.cjs` passed card-script
+execution, DOM change, MathJax rendering, and signaling `show_answer`. These
+prove the existing SQLite Web runtime and Previewer bridge paths; they do not
+prove browser Core execution.
+
+## Remaining acceptance work
+
+- The merge-triggered main push run `48253713768` is **in progress** on
+  `4d70ecffef99b83691e05c1aaf519f66f853e1d2` at this documentation checkpoint.
+  Keep its state pending until GitHub reports a final conclusion; do not count
+  it as a passed run yet.
+- Web still uses SQLite/WASM with IndexedDB; the pinned Core WASM dependency and
+  browser-host blockers documented below leave its Core architecture decision
+  unresolved. This is the reason Unit 17 and PLAN2AUTO are not marked complete.
+- iOS's exact-head CI only builds the unsigned app and verifies linked Core
+  bridge symbols. No iOS simulator UI or Core runtime flow is exercised by that
+  workflow. Treat iOS user-facing and runtime integration as unverified.
+- The pinned source-family/current-app reconciliation is recorded in
+  [`UNIT1_FULL_SOURCE_INVENTORY.md`](UNIT1_FULL_SOURCE_INVENTORY.md). Core
+  desktop bridge integration, Android API 35 bridge instrumentation, app test
+  suites, and the local Web lifecycle/Previewer smokes are recorded above.
+
+## Product and platform boundaries
+
+- Native Core APKG/COLPKG/CSV import, APKG/text export, account login, sync,
+  media sync, full upload/download, progress, and abort are documented in
+  [`UNIT13_IMPORT_SYNC_AUDIT.md`](UNIT13_IMPORT_SYNC_AUDIT.md). Web does not
+  provide these Core-only operations while it uses SQLite.
+- Pinned AnkiDroid 2.25.3 contains reset-card-progress actions, but no
+  user-facing whole-collection reset flow. The pinned Core API has no safe
+  close/reset/reopen contract. Whole-collection reset is therefore not a
+  missing source product feature; keep it distinct from reset-card-progress.
+- Previewer JavaScript supports the documented typed bridge. The pinned
+  AnkiDroid Previewer invokes Reviewer-only JavaScript requests in
+  default-value/no-mutation mode, so absent JS-triggered Reviewer mutations are
+  expected source behavior. Separate Previewer UI actions such as marking and
+  flagging remain available. The Chromium smoke verifies supported card-script
+  behavior.
+- Web remains on SQLite/WASM and IndexedDB. A pinned Core wasm check fails in
+  `getrandom 0.3.3`; selecting its JavaScript randomness backend alone is
+  blocked by the pinned feature graph and `mio`. Core also depends on
+  filesystem-backed SQLite/path discovery, multi-thread Tokio, and networking,
+  and lacks a browser VFS, profile/media host, JS networking and async service
+  bridge. Running Core on Web needs a target-specific Core dependency/runtime
+  split plus browser storage/network/async integration. This is a material
+  architecture decision outside the current host-only integration boundary;
+  exact attempts and dependency evidence are in the PLAN2AUTO task ledger.
+
+## Current-main evidence references
+
+The Unit 17 CI test inventory includes collection lifecycle and Core backend
+integration, import/export and sync, Reviewer, reminders/background work,
+statistics/database/media/PDF, and Core repository/service tests. PR #421's
+exact-head push and PR workflows succeeded (`48248810131`, `48248844609`), and
+its app suite reported 877 passed / 1 skipped. The separate default-branch run
+`48253713768` is still in progress as noted above. Exact commands, per-target
+steps and the earlier Web smoke details are recorded in the PLAN2AUTO ledger.
+The complete pinned source-family reconciliation is in
+[`UNIT1_FULL_SOURCE_INVENTORY.md`](UNIT1_FULL_SOURCE_INVENTORY.md), with the
+current high-level status in [`ANKIDROID_PARITY_MATRIX.md`](ANKIDROID_PARITY_MATRIX.md).

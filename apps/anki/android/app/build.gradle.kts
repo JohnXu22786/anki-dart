@@ -72,6 +72,9 @@ tasks.named("preBuild").configure {
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     testImplementation("junit:junit:4.13.2")
+    // Match AndroidX runner versions across debug and instrumentation classpaths;
+    // AGP requires consistent versions across these configurations.
+    debugImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

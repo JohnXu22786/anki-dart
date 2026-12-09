@@ -258,7 +258,7 @@ jobs:
 
   flutter-ios:
     name: Flutter iOS build
-    runs-on: macos-15
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2

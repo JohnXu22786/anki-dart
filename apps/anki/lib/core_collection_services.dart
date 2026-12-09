@@ -14,6 +14,7 @@ import 'package:anki_backend_protocol/anki/collection.pb.dart' as collection;
 import 'package:anki_backend_protocol/anki/cards.pb.dart' as cards;
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart' as scheduler;
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as decks;
+import 'package:anki_backend_protocol/anki/deck_config.pb.dart' as deck_config;
 import 'package:anki_backend_protocol/anki/generic.pb.dart' as generic;
 import 'package:anki_backend_protocol/anki/search.pb.dart' as search;
 import 'package:fixnum/fixnum.dart';
@@ -35,10 +36,24 @@ final class CoreCollectionServices {
   _run;
 
   static const backendNotesServiceId = 25;
+  static const backendNotesRemoveNotesMethodId = 7;
   static const backendNotetypesServiceId = 23;
+  static const backendNotetypesGetMethodId = 6;
   static const backendImageOcclusionServiceId = 37;
   static const backendDecksServiceId = 7;
+  static const backendDeckConfigServiceId = 11;
+  static const backendDeckConfigGetMethodId = 1;
+  static const backendDeckConfigGetForUpdateMethodId = 6;
+  static const backendDeckConfigUpdateMethodId = 7;
+  static const backendDeckConfigGetIgnoredBeforeCountMethodId = 8;
+  static const backendDeckNewMethodId = 0;
+  static const backendDeckAddMethodId = 1;
+  static const backendDeckUpdateMethodId = 9;
   static const backendDeckTreeMethodId = 4;
+  static const backendDeckGetMethodId = 8;
+  static const backendDeckRemoveMethodId = 16;
+  static const backendDeckRenameMethodId = 18;
+  static const backendDeckAddOrUpdateFilteredMethodId = 20;
   static const backendDeckSetCollapsedMethodId = 11;
   static const backendDeckSetCurrentMethodId = 22;
   static const backendDeckGetCurrentMethodId = 23;
@@ -53,14 +68,27 @@ final class CoreCollectionServices {
   static const backendCollectionRedoMethodId = 9;
   static const backendTagsServiceId = 45;
   static const backendCardsServiceId = 5;
+  static const backendCardsUpdateMethodId = 1;
   static const backendSchedulerServiceId = 13;
   // BackendSchedulerService declares three methods before delegating the
   // SchedulerService RPCs. CustomStudy is SchedulerService method 24.
   static const backendSchedulerCustomStudyMethodId = 27;
   static const backendSchedulerCustomStudyDefaultsMethodId = 28;
+  static const backendSchedulerEmptyFilteredDeckMethodId = 15;
+  static const backendSchedulerRebuildFilteredDeckMethodId = 16;
+  static const backendSchedulerUnburyDeckMethodId = 13;
+  static const backendSchedulerTimingTodayMethodId = 5;
+  static const backendSchedulerOptimalRetentionParamsMethodId = 31;
+  static const backendSchedulerComputeOptimalRetentionMethodId = 32;
+  static const backendSchedulerSimulateFsrsReviewMethodId = 33;
+  static const backendSchedulerSimulateFsrsWorkloadMethodId = 34;
+  static const backendSchedulerEvaluateFsrsLegacyMethodId = 36;
+  static const backendSchedulerComputeFsrsParamsMethodId = 30;
   static const backendSearchServiceId = 29;
   static const backendCardRenderingServiceId = 27;
   static const backendCardRenderingGetEmptyCardsMethodId = 5;
+  static const backendCardRenderingRenderExistingCardMethodId = 6;
+  static const backendCardRenderingRenderUncommittedCardMethodId = 7;
   static const backendCardsRemoveCardsMethodId = 2;
   final Map<Int64, Uint8List> _pendingAfterUpdates = {};
 
@@ -90,6 +118,13 @@ final class CoreCollectionServices {
     0,
     cards.CardId(cid: cardId),
     cards.Card.fromBuffer,
+  );
+
+  Future<collection.OpChanges> updateCard(cards.Card card) => _call(
+    backendCardsServiceId,
+    backendCardsUpdateMethodId,
+    cards.UpdateCardsRequest(cards: [card]),
+    collection.OpChanges.fromBuffer,
   );
 
   Future<card_rendering.EmptyCardsReport> getEmptyCards() => _call(
@@ -124,6 +159,31 @@ final class CoreCollectionServices {
     collection.OpChangesWithCount.fromBuffer,
   );
 
+  Future<collection.OpChanges> emptyFilteredDeck(Int64 deckId) => _call(
+    backendSchedulerServiceId,
+    backendSchedulerEmptyFilteredDeckMethodId,
+    decks.DeckId(did: deckId),
+    collection.OpChanges.fromBuffer,
+  );
+
+  Future<collection.OpChangesWithCount> rebuildFilteredDeck(Int64 deckId) =>
+      _call(
+        backendSchedulerServiceId,
+        backendSchedulerRebuildFilteredDeckMethodId,
+        decks.DeckId(did: deckId),
+        collection.OpChangesWithCount.fromBuffer,
+      );
+
+  Future<collection.OpChanges> unburyDeck(Int64 deckId) => _call(
+    backendSchedulerServiceId,
+    backendSchedulerUnburyDeckMethodId,
+    scheduler.UnburyDeckRequest(
+      deckId: deckId,
+      mode: scheduler.UnburyDeckRequest_Mode.ALL,
+    ),
+    collection.OpChanges.fromBuffer,
+  );
+
   Future<collection.OpChanges> customStudy(
     scheduler.CustomStudyRequest request,
   ) => _call(
@@ -155,7 +215,7 @@ final class CoreCollectionServices {
     notes.RemoveNotesRequest request,
   ) => _call(
     backendNotesServiceId,
-    7,
+    backendNotesRemoveNotesMethodId,
     request,
     collection.OpChangesWithCount.fromBuffer,
   );
@@ -209,6 +269,154 @@ final class CoreCollectionServices {
     backendDeckTreeMethodId,
     request,
     decks.DeckTreeNode.fromBuffer,
+  );
+
+  Future<decks.Deck> newDeck() => _call(
+    backendDecksServiceId,
+    backendDeckNewMethodId,
+    generic.Empty(),
+    decks.Deck.fromBuffer,
+  );
+
+  Future<collection.OpChangesWithId> addDeck(decks.Deck deck) => _call(
+    backendDecksServiceId,
+    backendDeckAddMethodId,
+    deck,
+    collection.OpChangesWithId.fromBuffer,
+  );
+
+  Future<decks.Deck> getDeck(Int64 deckId) => _call(
+    backendDecksServiceId,
+    backendDeckGetMethodId,
+    decks.DeckId(did: deckId),
+    decks.Deck.fromBuffer,
+  );
+
+  Future<deck_config.DeckConfig> getDeckConfig(Int64 configId) => _call(
+    backendDeckConfigServiceId,
+    backendDeckConfigGetMethodId,
+    deck_config.DeckConfigId(dcid: configId),
+    deck_config.DeckConfig.fromBuffer,
+  );
+
+  Future<deck_config.DeckConfigsForUpdate> getDeckConfigsForUpdate(
+    Int64 deckId,
+  ) => _call(
+    backendDeckConfigServiceId,
+    backendDeckConfigGetForUpdateMethodId,
+    decks.DeckId(did: deckId),
+    deck_config.DeckConfigsForUpdate.fromBuffer,
+  );
+
+  Future<collection.OpChanges> updateDeckConfigs(
+    deck_config.UpdateDeckConfigsRequest request,
+  ) => _call(
+    backendDeckConfigServiceId,
+    backendDeckConfigUpdateMethodId,
+    request,
+    collection.OpChanges.fromBuffer,
+  );
+
+  Future<deck_config.GetIgnoredBeforeCountResponse> getIgnoredBeforeCount(
+    deck_config.GetIgnoredBeforeCountRequest request,
+  ) => _call(
+    backendDeckConfigServiceId,
+    backendDeckConfigGetIgnoredBeforeCountMethodId,
+    request,
+    deck_config.GetIgnoredBeforeCountResponse.fromBuffer,
+  );
+
+  Future<scheduler.SchedTimingTodayResponse> schedulerTimingToday() => _call(
+    backendSchedulerServiceId,
+    backendSchedulerTimingTodayMethodId,
+    generic.Empty(),
+    scheduler.SchedTimingTodayResponse.fromBuffer,
+  );
+
+  Future<scheduler.GetOptimalRetentionParametersResponse>
+  getOptimalRetentionParameters(
+    scheduler.GetOptimalRetentionParametersRequest request,
+  ) => _call(
+    backendSchedulerServiceId,
+    backendSchedulerOptimalRetentionParamsMethodId,
+    request,
+    scheduler.GetOptimalRetentionParametersResponse.fromBuffer,
+  );
+
+  Future<scheduler.ComputeOptimalRetentionResponse> computeOptimalRetention(
+    scheduler.SimulateFsrsReviewRequest request,
+  ) => _call(
+    backendSchedulerServiceId,
+    backendSchedulerComputeOptimalRetentionMethodId,
+    request,
+    scheduler.ComputeOptimalRetentionResponse.fromBuffer,
+  );
+
+  Future<scheduler.SimulateFsrsReviewResponse> simulateFsrsReview(
+    scheduler.SimulateFsrsReviewRequest request,
+  ) => _call(
+    backendSchedulerServiceId,
+    backendSchedulerSimulateFsrsReviewMethodId,
+    request,
+    scheduler.SimulateFsrsReviewResponse.fromBuffer,
+  );
+
+  Future<scheduler.SimulateFsrsWorkloadResponse> simulateFsrsWorkload(
+    scheduler.SimulateFsrsReviewRequest request,
+  ) => _call(
+    backendSchedulerServiceId,
+    backendSchedulerSimulateFsrsWorkloadMethodId,
+    request,
+    scheduler.SimulateFsrsWorkloadResponse.fromBuffer,
+  );
+
+  Future<scheduler.EvaluateParamsResponse> evaluateFsrsParametersLegacy(
+    scheduler.EvaluateParamsLegacyRequest request,
+  ) => _call(
+    backendSchedulerServiceId,
+    backendSchedulerEvaluateFsrsLegacyMethodId,
+    request,
+    scheduler.EvaluateParamsResponse.fromBuffer,
+  );
+
+  Future<scheduler.ComputeFsrsParamsResponse> computeFsrsParameters(
+    scheduler.ComputeFsrsParamsRequest request,
+  ) => _call(
+    backendSchedulerServiceId,
+    backendSchedulerComputeFsrsParamsMethodId,
+    request,
+    scheduler.ComputeFsrsParamsResponse.fromBuffer,
+  );
+
+  Future<collection.OpChangesWithCount> removeDecks(List<Int64> deckIds) =>
+      _call(
+        backendDecksServiceId,
+        backendDeckRemoveMethodId,
+        decks.DeckIds(dids: deckIds),
+        collection.OpChangesWithCount.fromBuffer,
+      );
+
+  Future<collection.OpChanges> renameDeck(Int64 deckId, String name) => _call(
+    backendDecksServiceId,
+    backendDeckRenameMethodId,
+    decks.RenameDeckRequest(deckId: deckId, newName: name),
+    collection.OpChanges.fromBuffer,
+  );
+
+  Future<collection.OpChanges> updateDeck(decks.Deck deck) => _call(
+    backendDecksServiceId,
+    backendDeckUpdateMethodId,
+    deck,
+    collection.OpChanges.fromBuffer,
+  );
+
+  Future<collection.OpChangesWithId> addOrUpdateFilteredDeck(
+    decks.FilteredDeckForUpdate request,
+  ) => _call(
+    backendDecksServiceId,
+    backendDeckAddOrUpdateFilteredMethodId,
+    request,
+    collection.OpChangesWithId.fromBuffer,
   );
 
   Future<decks.Deck> getCurrentDeck() => _call(
@@ -346,7 +554,7 @@ final class CoreCollectionServices {
   // BackendNotetypesService dispatches NotetypesService RPCs in proto order.
   Future<notetypes.Notetype> getNotetype(Int64 id) => _call(
     backendNotetypesServiceId,
-    6,
+    backendNotetypesGetMethodId,
     notetypes.NotetypeId(ntid: id),
     notetypes.Notetype.fromBuffer,
   );
@@ -425,8 +633,19 @@ final class CoreCollectionServices {
     card_rendering.RenderUncommittedCardRequest request,
   ) => _call(
     backendCardRenderingServiceId,
-    // Three backend-owned methods precede CardRenderingService's method 4.
+    // Two backend-owned methods precede CardRenderingService's method 5.
     7,
+    request,
+    card_rendering.RenderCardResponse.fromBuffer,
+  );
+
+  Future<card_rendering.RenderCardResponse> renderExistingCard(
+    card_rendering.RenderExistingCardRequest request,
+  ) => _call(
+    backendCardRenderingServiceId,
+    // RenderExistingCard follows the two backend-owned methods and
+    // GetEmptyCards in CardRenderingService's method order.
+    6,
     request,
     card_rendering.RenderCardResponse.fromBuffer,
   );

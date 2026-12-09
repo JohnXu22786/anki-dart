@@ -1,5 +1,13 @@
 # AnkiDroid 2.25.3 parity ledger
 
+> **Current-state note (2026-12-09):** The detailed table below is the source
+> inventory frozen at the Unit 1 baseline commit. Its per-row implementation
+> and “Remaining concrete work” cells are historical snapshots and must not be
+> read as the current queue. Units 1–16 have since been delivered in merged
+> migration PRs. See [Current completion checkpoint](#current-completion-checkpoint)
+> for present evidence, current Unit 17 work, and the remaining platform
+> boundaries. PR #202 is excluded from the active migration plan.
+
 ## Baseline and how to read this ledger
 
 This ledger compares the repository at `origin/main` commit
@@ -36,13 +44,13 @@ of the shared product target. Mixed rows list each ownership boundary.
 | AnkiDroid source area / evidence | Current Dart/Flutter implementation and evidence | Status | Remaining concrete work | Ownership / boundary |
 | --- | --- | --- | --- | --- |
 | Startup, profiles, Deck Picker entry: `DeckPicker.kt` and `DeckPickerViewModel.kt` (individually hash-listed); profile/common source paths cited in the existing source map | `apps/anki/lib/startup_shell.dart`, `app_router.dart`, `profile_manager.dart`, `shared_profile_runtime.dart`, `deck_picker_screen.dart`; app README documents active profile collection open/switch | **partial** | Complete lifecycle restoration, deep-link/intent routing, recovery and remaining global preference parity; keep all feature routes reachable | Shared Flutter owns navigation and product state; OS lifecycle and native route handoffs use adapters |
-| Deck Picker and deck operations: `DeckPicker.kt`, `DeckPickerViewModel.kt`, custom-study, deck-option and export source families cited in the existing source map | `apps/anki/lib/deck_picker_screen.dart`, `deck_picker_repository.dart`, `deck_options_editor.dart`, `custom_study_*`; root map documents deck CRUD, tree/counts, custom study, filtered-deck build, description and export option slices | **partial** | Retain the connected normal review and filtered-deck option/build flows; complete remaining picker actions, last-deck persistence, import/export delivery, progress and error recovery | Flutter owns shared UI and orchestration; scheduling algorithms, generated requests and Rust operations remain backend-owned |
+| Deck Picker and deck operations: `DeckPicker.kt`, `DeckPickerViewModel.kt`, custom-study, deck-option and export source families cited in the existing source map | `apps/anki/lib/deck_picker_screen.dart`, `deck_picker_repository.dart`, `deck_options_editor.dart`, `custom_study_*`; root map documents deck CRUD, tree/counts, custom study, filtered-deck build, description and export option slices | **partial** | Complete Deck Options and FSRS settings against the native Core collection path; verify last-deck persistence, import/export delivery, progress and error recovery | Flutter owns shared UI and orchestration; scheduling algorithms, generated requests and Rust operations remain backend-owned |
 | Reviewer queue/session: `ReviewerViewModel.kt`, `ReviewerFragment.kt`, `AutoAdvance.kt`, `Scheduler.kt` | `apps/anki/lib/reviewer_screen.dart` and `reviewer_session_controller.dart` create a collection-backed session from Deck Picker, load the scheduler queue/cards, render the card and persist ratings through the collection answer transaction; see the detailed queue and answer mappings in the root [source map](../ANKIDROID_UPSTREAM.md) | **partial** | Complete undo/redo, session suspend/restore, lifecycle-safe navigation, and remaining reviewer settings/effects; the mapped queue-and-rating loop is already connected | Flutter owns session UI/state; Core scheduler and generated protocol behavior stay behind backend boundary |
 | Reviewer rendering/media/input: Reviewer, `CardMediaPlayer.kt`, `CardSoundConfig.kt`, `VideoPlayer.kt`, `SoundUtils.kt`, binding/gesture sources in the hash manifest | `apps/anki/lib/reviewer_card_audio.dart`, `reviewer_video.dart`, `reviewer_screen.dart`; corresponding source mappings in `ANKIDROID_UPSTREAM.md` | **partial** | Finish collection-backed rendering and media paths, answer/type-answer bridge, button/input wiring, localization and native lifecycle/media adapters; projections alone do not complete these flows | Flutter-compatible rendering and narrow platform adapters; Android WebView/KeyEvent/MotionEvent are host-specific; scheduler answer algorithm is Core/backend-owned |
 | Card Browser and Previewer: `CardBrowserFragment.kt`, `CardBrowserViewModel.kt`, search sources, `PreviewerFragment.kt`/`PreviewerViewModel.kt` | `apps/anki/lib/card_browser_screen.dart`, `collection_card_browser_controller.dart`, `card_browser_preview*.dart`; `docs/CARD_BROWSER_GAP_REPORT.md`; mapped search, history, rows, operations and preferences in root map | **partial** | Complete launch arguments/navigation, persisted platform settings, advanced-field UI, column configuration and row refresh/sorting; complete reviewer actions and full JavaScript/media parity | Flutter owns shared Browser UI; Android resource/Intent details use adapters; query parsing/execution and collection data operations remain backend-owned |
 | Note Editor and note types: `NoteEditorFragment.kt`, `NoteEditorDestination.kt`, `NoteFieldsCheckResult.kt`; matching source hashes | `apps/anki/lib/note_editor_screen.dart`; `docs/NOTE_ADD_GAP_REPORT.md`, `docs/NOTE_UPDATE_GAP_REPORT.md`; root map covers note validation/add/update/tag slices | **partial** | Connect complete create/edit routes and note-type operations, field/tag/media UI, change-note-type, duplicate handling and collection undo/redo | Flutter owns editor flow; Core owns note normalization and backend models; collection operations remain storage/backend calls |
 | Card Template Editor: `CardTemplateEditor.kt`, `CardTemplateNotetype.kt` and related tests cited in the existing source map at the pinned commit | `apps/anki/lib/card_template_editor_screen.dart` and `collection_card_browser_controller.dart`; Core-owned collections use the Core update/preview/restore services; SQLite/Web now persist existing Q/A formats and CSS through an undoable SQLite transaction and use the existing bounded Browser renderer | **partial** | SQLite/Web add/remove/reorder, field insertion and stock restore remain disabled pending Core's card reconciliation service; Core preview covers full Core semantics, while SQLite preview explicitly reports templates the bounded renderer cannot render | Flutter owns shared editor; Core owns structural template changes, generated card reconciliation and full preview semantics; SQLite owns format-only transactional persistence |
-| Deck Options and scheduler configuration: `DeckOptions.kt`, `DeckOptionsDestination.kt`, `FilteredDeckOptions*`, `DeckConfig.kt` | `apps/anki/lib/deck_options_editor.dart`; root map documents daily limits and filtered-deck option projections; scheduler work through Unit 269 is on the baseline | **partial** | Compare every 2.25.3 option and finish remaining settings UI, defaults, validation, persistence, advanced controls and rescheduling effects | UI and orchestration in Flutter; scheduling algorithms/config protocol owned by Core/backend |
+| Deck Options and scheduler configuration: `DeckOptions.kt`, `DeckOptionsDestination.kt`, `FilteredDeckOptions*`, `DeckConfig.kt` | `apps/anki/lib/deck_options_editor.dart`; native Core DeckConfig and collection settings load/save, simulation, workload, optimal retention and legacy evaluation use Core services | **partial** | Finish FSRS parameter optimization, remaining collection preferences, and verify rescheduling effects and every 2.25.3 control | UI and orchestration in Flutter; scheduling algorithms/config protocol owned by Core/backend |
 | Collection schema, notes/cards/decks, search and scheduling: pinned Core `rslib` sources and generated schema/protocol manifests | `packages/anki_collection_schema`, `anki_collection_sqlite`, `anki_backend_storage`, `anki_backend_models`, `anki_search_parser`, `anki_search_sql`, `anki_scheduler_timing`; package READMEs and `SOURCE.sha256` files enumerate implemented subsets | **partial / Core-backend** | Finish connecting Flutter features to existing storage and backend APIs; implement only host integration called for by approved units. Preserve gaps in Core algorithms and generated protocol as Core-owned, not Dart-port work | Anki Core Rust algorithms and generated protocol remain backend-owned; Dart packages may provide source-derived host contracts and independent helpers |
 | Import, export, sync, reset and account: `Import.kt`, `BackendExporting.kt`, `Collection.kt` and sync source families cited in the existing source map | Root map records raw callback contracts, export option model and sync/reset projections; app README describes remaining delivery/backend integration | **partial** | Connect file/URI import and export, progress/results, login/auth, conflict/retry/error flows, synchronization and reset to app routes on supported targets | Flutter owns user flow; file/credential/URI access via platform adapters; Core handles generated requests and backend behavior |
 | Statistics, database integrity and ancillary tools: `DatabaseCheck.kt`, custom-study and related source paths cited in the existing source map at the pinned commit | `docs/DATABASE_CHECK_PORTING_MAP.md`; Deck Picker exposes database-check progress/result; custom-study projections and routes are documented in root map | **partial** | Connect remaining reports/tools to Flutter routes with collection loading, progress, results and error behavior; verify which tools are actual product scope from the complete source inventory | Flutter owns shared presentation; Core owns maintenance algorithms and backend work |
@@ -50,39 +58,55 @@ of the shared product target. Mixed rows list each ownership boundary.
 | Localization, accessibility and responsive presentation: pinned Android resources and UI source references | `apps/anki/lib/l10n`; `apps/anki/README.md` and existing port maps document responsive surfaces | **partial** | Add pinned source translations, complete screen-reader semantics, focus/keyboard behavior and large-text/layout review across migrated flows | Shared strings and UI in Flutter; Android resource resolution is not the cross-platform localization layer |
 | Android-only lifecycle, framework widgets, Activity/Fragment, Bundle/Intent, RecyclerView, WebView, SharedPreferences and Android key/device APIs | Many pure projections model callback order and values; root map names these host responsibilities explicitly | **host-only / out of scope** | Implement only the narrow equivalent host adapter required by a scheduled Flutter feature; do not port Android framework code itself | Android APIs remain platform host details. Cross-platform product behavior is in scope; Android implementation mechanics are not |
 
-## Remaining approved feature queue
+## Current completion checkpoint
 
-The queue below is the approved 17-unit plan, reconciled against this baseline.
-Unit 1 freezes this ledger. Units 2–17 remain the only planned feature units;
-no additional feature or plan delta is proposed here. Rows marked partial above
-are intentionally not counted as complete because projection/model coverage
-does not establish an end-to-end app flow.
+The approved PLAN2AUTO plan has 17 units. Units 1–16 have landed on `main` in
+the migration PR series (#403, #408–#419); PR #202 remains excluded from this
+work. Unit 17 is the final cross-platform parity gate and remains open until
+its exact-head implementation is reviewed, merged, and verified.
 
-| Unit | Feature work still required | Matrix areas | Dependency / observable completion |
-| --- | --- | --- | --- |
-| 1 | Freeze this full parity ledger | All rows | Complete with source-linked inventory of pinned Gradle modules, app components/routes, package groups and locale resource families |
-| 2 | App shell, navigation, lifecycle | Startup; Android lifecycle | All migrated routes reachable and lifecycle-safe on supported targets |
-| 3 | Profiles, collection runtime, global preferences | Startup; collection/Core | Existing profile/preferences/data survive restart, upgrade, reset and switch |
-| 4 | Deck Picker completion | Deck Picker | The existing normal review route remains connected; every other in-scope picker action has a collection-backed Flutter flow |
-| 5 | Reviewer session and navigation | Reviewer queue/session | Extend the connected queue-and-rating route with remaining session handoffs, restoration and lifecycle recovery |
-| 6 | Reviewer rendering and media | Reviewer rendering/media | Representative text, cloze, HTML, image, audio, video and supported math work end-to-end |
-| 7 | Reviewer answer and input flows | Reviewer session; rendering/input | Complete study-answer loop persists source-compatible card answer and scheduling data |
-| 8 | Reviewer settings and session effects | Reviewer session; preferences | Timer, auto advance, audio/voice, flags, leeches, bury/suspend and counts act on session state |
-| 9 | Card Browser completion | Card Browser | Finish launch/state/settings and advanced-field/column parity; complete reviewer actions and JavaScript/media parity, and retain the connected collection-backed question/answer preview with local audio playback |
-| 10 | Note editing and note-type management | Note Editor | Add/edit/convert/manage notes and note types with compatible fields, tags and undo |
-| 11 | Card Template Editor | Template Editor | Mapped template operations available from Flutter with compatible persisted notetype JSON |
-| 12 | Deck Options and collection settings | Deck Options; Core/backend | No supported source option missing from shared editor; config saves and effects are correct |
-| 13 | Import, export, sync and account | Import/export/sync | Import/export/sync/recovery flows work on supported platforms through adapters and Core |
-| 14 | Statistics, reports, maintenance and tools | Ancillary tools | Every in-scope tool has a real app route, collection loading, progress and result |
-| 15 | Notifications, background work, permissions and platform services | Preferences/host services | Consuming features work through narrow adapters with point-of-use permission handling |
-| 16 | Localization, accessibility and interaction parity | Localization/accessibility | Pinned source copy and accessible interactions cover all migrated flows |
-| 17 | Cross-platform integration and parity gate | All rows | Supported platform builds and end-to-end/data checks pass; final matrix verified |
+| Unit | Current state | Evidence / remaining gate |
+| --- | --- | --- |
+| 1–16 | Delivered and merged to `main` | The task ledger records PR heads, reviews, author attribution, workflow runs, and merge SHAs. The final route/accessibility and locale gate is documented at 1,001 keys across 85 locales with 0 unresolved keys. |
+| 17 | In progress | Reconcile the pinned inventory against current code, verify exact-main CI and representative native/Web flows, fix discovered Core-owned app-path gaps, refresh this matrix and README, then pass review and exact-head CI before merge. |
 
-Units 2–17 retain the approved plan's dependencies and architecture decisions
-in the Batch requirements record. Any unsupported platform or new product
-boundary discovered during execution requires a primary-reviewed plan delta;
-the completed source inventory provides evidence for that gate, not permission
-to silently narrow the target.
+### Unit 17 verified platform and product boundaries
+
+- Android, iOS, macOS, Windows, and Linux use the pinned native Core bridge as
+  the sole collection owner. Web uses SQLite/WASM with IndexedDB because the
+  pinned Core host requires native filesystem, SQLite, multithreaded Tokio, and
+  native networking.
+- Native Core import/export/sync/account flows are connected through the
+  Deck Picker. The pinned Core API does not expose a safe collection reset
+  lifecycle, so reset remains unsupported; Web does not have the Core-only
+  import/export/sync services.
+- Card Browser's native Core preview and actions use Core render, note, card,
+  and media services. The Previewer JavaScript bridge remains narrower than
+  AnkiDroid's Android `AnkiDroidJS` surface; unsupported JS commands are
+  surfaced instead of forwarded or simulated.
+- Unit 17 routes native Deck Picker collapse, undo/redo, CRUD, unbury,
+  descriptions, filtered-deck operations, and Deck Options load/save through
+  pinned Core services. FSRS simulation, workload, optimal retention, and
+  legacy evaluation dispatch to Core. The Core Browser preview, media reader,
+  mark/flag actions, and bulk operations have regression tests. FSRS
+  optimization and candidate CI remain open.
+
+### Unit 17 evidence on current `main`
+
+- Current main: `ac89a2259e83f1eeba89199f717c9900023a0187` (Unit 16 merge).
+- Main workflow run `48227891702` completed successfully for this SHA, including
+  app tests, package checks, Web and native desktop builds, iOS build, and the
+  Android packaged Core bridge emulator job.
+- Separate local checks on current main passed the Core full-locale gate
+  (1,001 keys / 85 locales / 0 unresolved), all seven package gates, source
+  SHA-256 manifests, Web release build, profile lifecycle smoke, and Previewer
+  JavaScript/MathJax smoke. Exact commands and results are in the PLAN2AUTO task
+  ledger.
+- Unit 17 changes are an unmerged candidate; their exact-head CI, reviews, and
+  merge evidence must be added here before the plan is complete.
+
+The source inventory provides evidence for the final gate. Unsupported target
+boundaries remain explicit in this matrix and the user-facing documentation.
 
 ## Evidence and known unknowns
 

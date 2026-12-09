@@ -98,6 +98,18 @@ final class CollectionRuntime {
     return _locationForProfile(_openProfile!);
   }
 
+  /// Reads media beside the active Core-owned collection without opening a
+  /// second collection or media database connection.
+  Future<Stream<List<int>>?> readCoreMedia(String filename) async {
+    if (!coreOwnsCollection) {
+      throw StateError('The active collection is not owned by Anki Core.');
+    }
+    return platform.readCoreMedia(
+      await currentCoreCollectionLocation(),
+      filename,
+    );
+  }
+
   /// Runs an existing generated protobuf backend method on the active Core
   /// collection, preserving request and response bytes without ID conversion.
   Future<Uint8List> runCoreServiceMethod(

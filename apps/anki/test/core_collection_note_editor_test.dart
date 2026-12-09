@@ -11,6 +11,7 @@ import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/core_backend_transport.dart';
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as decks;
 import 'package:anki_backend_protocol/anki/cards.pb.dart' as cards;
+import 'package:anki_backend_protocol/anki/card_rendering.pb.dart' as rendering;
 import 'package:anki_backend_protocol/anki/collection.pb.dart' as collection;
 import 'package:anki_backend_protocol/anki/generic.pb.dart' as generic;
 import 'package:anki_backend_protocol/anki/image_occlusion.pb.dart' as image_io;
@@ -26,7 +27,8 @@ import 'package:anki_dart/anki_dart.dart'
         BrowserSearchFilters,
         BrowserSearchRequest,
         BrowserSearchHistoryEntry,
-        BrowserSortCollectionOrdering;
+        BrowserSortCollectionOrdering,
+        PreviewerFlag;
 import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,6 +108,53 @@ void main() {
     expect(searchRequest.search, contains('is:new'));
     expect(searchRequest.search, contains('is:buried'));
     expect(searchRequest.search, contains('is:suspended'));
+  });
+
+  test('Core Card Browser preview and bulk edits use Core RPCs', () async {
+    final backend = _NoteEditorCoreBackend();
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => 'collection.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async => backend,
+      openCoreCollectionForProfile: (_, _, _) async {},
+    );
+    await runtime.openCore(ProfileId.defaultId);
+    addTearDown(runtime.close);
+    final controller = CollectionCardBrowserController(runtime);
+    final snapshot = await controller.load();
+    expect(controller.canPreview, isTrue);
+
+    final preview = await controller.loadPreview(selectedRows: const []);
+    expect(preview.cards.single.questionHtml, contains('front'));
+    final renderCall = backend.calls.singleWhere(
+      (call) => call.$1 == 27 && call.$2 == 6,
+    );
+    final request = rendering.RenderExistingCardRequest.fromBuffer(
+      renderCall.$3,
+    );
+    expect(request.cardId, Int64(42));
+    expect(request.browser, isTrue);
+
+    await controller.performBulkFlagAction([
+      snapshot.rows.single.id,
+    ], PreviewerFlag.red);
+    final updateCardCall = backend.calls.singleWhere(
+      (call) => call.$1 == 5 && call.$2 == 1,
+    );
+    expect(
+      cards.UpdateCardsRequest.fromBuffer(updateCardCall.$3).cards.single.flags,
+      PreviewerFlag.red.code,
+    );
+
+    await controller.performBulkMarkAction([snapshot.rows.single.id]);
+    final updateNoteCall = backend.calls.lastWhere(
+      (call) => call.$1 == 25 && call.$2 == 5,
+    );
+    expect(
+      notes.UpdateNotesRequest.fromBuffer(updateNoteCall.$3).notes.single.tags,
+      contains('marked'),
+    );
+    expect(backend.calls.any((call) => call.$1 == 0), isFalse);
   });
 
   test(
@@ -666,6 +715,7 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
         noteId: Int64(9),
         queue: cardQueue,
       ).writeToBuffer(),
+      (5, 1) => collection.OpChanges().writeToBuffer(),
       (25, 12) => cards.CardIds(
         cids: notes.NoteId.fromBuffer(protobufRequest).nid == Int64(91)
             ? const []
@@ -756,6 +806,10 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
       (25, 0) => notes.Note(
         notetypeId: Int64(2),
         fields: imageOcclusion ? ['', '', '', ''] : [''],
+      ).writeToBuffer(),
+      (27, 6) => rendering.RenderCardResponse(
+        questionNodes: [rendering.RenderedTemplateNode(text: 'front')],
+        answerNodes: [rendering.RenderedTemplateNode(text: 'back')],
       ).writeToBuffer(),
       (7, 13) => decks.DeckNames(
         entries: [decks.DeckNameId(id: Int64.ONE, name: 'Default')],

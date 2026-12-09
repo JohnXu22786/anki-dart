@@ -59,6 +59,10 @@ settings, health-check setting and preset values through Core after reload.
 This closes the assigned Unit 17 history-backed FSRS and preference-readback
 acceptance; it does not imply full AnkiDroid parity on Web or every host UI.
 
+The merge-triggered main push run `48253713768` completed SUCCESS on merge SHA
+`4d70ecffef99b83691e05c1aaf519f66f853e1d2`; all jobs passed, including the
+Android API 35 packaged Core bridge emulator test.
+
 The merged app routes native Deck Picker collapse, undo/redo, create/subdeck,
 rename, delete, description, filtered-deck build/empty/rebuild, and unbury
 through pinned Core Decks, Scheduler, and Collection services. Browser preview,
@@ -80,10 +84,6 @@ prove browser Core execution.
 
 ## Remaining acceptance work
 
-- The merge-triggered main push run `48253713768` is **in progress** on
-  `4d70ecffef99b83691e05c1aaf519f66f853e1d2` at this documentation checkpoint.
-  Keep its state pending until GitHub reports a final conclusion; do not count
-  it as a passed run yet.
 - Web still uses SQLite/WASM with IndexedDB; the pinned Core WASM dependency and
   browser-host blockers documented below leave its Core architecture decision
   unresolved. This is the reason Unit 17 and PLAN2AUTO are not marked complete.
@@ -128,8 +128,9 @@ integration, import/export and sync, Reviewer, reminders/background work,
 statistics/database/media/PDF, and Core repository/service tests. PR #421's
 exact-head push and PR workflows succeeded (`48248810131`, `48248844609`), and
 its app suite reported 877 passed / 1 skipped. The separate default-branch run
-`48253713768` is still in progress as noted above. Exact commands, per-target
-steps and the earlier Web smoke details are recorded in the PLAN2AUTO ledger.
+`48253713768` also completed SUCCESS on the merge SHA, including all platform
+and Android emulator jobs. Exact commands, per-target steps and the earlier Web
+smoke details are recorded in the PLAN2AUTO ledger.
 The complete pinned source-family reconciliation is in
 [`UNIT1_FULL_SOURCE_INVENTORY.md`](UNIT1_FULL_SOURCE_INVENTORY.md), with the
 current high-level status in [`ANKIDROID_PARITY_MATRIX.md`](ANKIDROID_PARITY_MATRIX.md).

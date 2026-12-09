@@ -122,12 +122,12 @@ its exact-head implementation is reviewed, merged, and verified.
   non-empty FSRS computation, simulation, workload, optimal retention, legacy
   evaluation and optimization, then reads saved daily limits, FSRS settings,
   health check and preset values back through Core.
-- The merge-triggered default-branch push run `48253713768` is **in progress**
-  on merge SHA `4d70ecffef99b83691e05c1aaf519f66f853e1d2` as of this checkpoint;
-  do not count it as completed CI until GitHub reports success. Unit 17 and the
-  overall plan remain incomplete because Web still has no pinned-Core browser
-  host. The remaining platform UI/runtime gap is iOS: its CI evidence is an
-  unsigned build and linked-symbol check, with no simulator UI/Core-runtime
+- The merge-triggered default-branch push run `48253713768` completed SUCCESS
+  on merge SHA `4d70ecffef99b83691e05c1aaf519f66f853e1d2`; every job passed,
+  including Android API 35 packaged Core bridge instrumentation. Unit 17 and
+  the overall plan remain incomplete because Web still has no pinned-Core
+  browser host. The remaining platform UI/runtime gap is iOS: its CI evidence
+  is an unsigned build and linked-symbol check, with no simulator UI/Core-runtime
   exercise. See the final gate for the exact CI job map and Web architecture
   boundary.
 

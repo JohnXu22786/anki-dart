@@ -185,9 +185,10 @@ builds plus Android packaged Core bridge instrumentation passed). PR #421 then
 merged the real-history and preference-readback integration at
 `4d70ecffef99b83691e05c1aaf519f66f853e1d2`; its push and PR workflows
 `48248810131` / `48248844609` both passed, with 877 app tests passed and 1
-skipped. The merge-triggered main push run `48253713768` is still in progress at
-this documentation checkpoint. Unit 17 history/readback acceptance is now
-verified, but the Web Core architecture decision remains unresolved. See
+skipped. The merge-triggered main push run `48253713768` completed SUCCESS on
+the merge SHA, with all jobs including Android API 35 emulator instrumentation
+passing. Unit 17 history/readback acceptance is now verified, but the Web Core
+architecture decision remains unresolved. See
 [`UNIT17_FINAL_PARITY_GATE.md`](UNIT17_FINAL_PARITY_GATE.md).
 
 ## Major AnkiDroid source package groups

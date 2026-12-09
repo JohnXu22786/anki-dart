@@ -36,6 +36,10 @@ void main() {
             questionNodes: [card_rendering.RenderedTemplateNode(text: 'front')],
             answerNodes: [card_rendering.RenderedTemplateNode(text: 'back')],
           ).writeToBuffer(),
+        (CoreCollectionServices.backendCardRenderingServiceId, 6) =>
+          card_rendering.RenderCardResponse(
+            questionNodes: [card_rendering.RenderedTemplateNode(text: 'saved')],
+          ).writeToBuffer(),
         _ => throw StateError('Unexpected Core RPC $serviceId:$methodId'),
       };
     });
@@ -49,19 +53,32 @@ void main() {
         fillEmpty: true,
       ),
     );
+    final existing = await service.renderExistingCard(
+      card_rendering.RenderExistingCardRequest(
+        cardId: Int64(99),
+        browser: true,
+      ),
+    );
 
     expect(calls.map((call) => (call.$1, call.$2)), [
       (CoreCollectionServices.backendNotetypesServiceId, 1),
       (CoreCollectionServices.backendCardRenderingServiceId, 7),
+      (CoreCollectionServices.backendCardRenderingServiceId, 6),
     ]);
     expect(notetypes.Notetype.fromBuffer(calls.first.$3).name, 'Updated');
     final preview = card_rendering.RenderUncommittedCardRequest.fromBuffer(
-      calls.last.$3,
+      calls[1].$3,
     );
     expect(preview.note.notetypeId, Int64(41));
     expect(preview.template.name, 'Card 1');
     expect(response.questionNodes.single.text, 'front');
     expect(response.answerNodes.single.text, 'back');
+    final existingRequest = card_rendering.RenderExistingCardRequest.fromBuffer(
+      calls.last.$3,
+    );
+    expect(existingRequest.cardId, Int64(99));
+    expect(existingRequest.browser, isTrue);
+    expect(existing.questionNodes.single.text, 'saved');
   });
 
   test(

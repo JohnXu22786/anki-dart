@@ -12,16 +12,120 @@ import 'package:anki_app/core_collection_services.dart';
 import 'package:anki_app/core_backend_transport_native.dart';
 import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/statistics_media_repository.dart';
+import 'package:anki_app/deck_picker_repository.dart';
+import 'package:anki_app/deck_picker_screen.dart' show DeckPickerDeck;
 import 'package:anki_backend_protocol/anki/backend.pb.dart';
 import 'package:anki_backend_protocol/anki/collection.pb.dart'
     show Progress, Progress_Value;
 import 'package:anki_backend_protocol/anki/generic.pb.dart' show Empty;
+import 'package:anki_backend_protocol/anki/decks.pb.dart' as decks;
 import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes;
 import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('native Core Deck Picker RPCs use pinned method indices', () async {
+    final root = await Directory.systemTemp.createTemp('anki-core-decks-');
+    final runtime = CollectionRuntime(
+      locationForProfile: (profileId) async =>
+          '${root.path}/${profileId.value}/collection.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) => NativeCoreBackendTransport.open(
+        initRequest: BackendInit().writeToBuffer(),
+      ),
+      openCoreCollectionForProfile: (_, backend, location) async {
+        final profileDirectory = Directory(File(location).parent.path);
+        final mediaDirectory = Directory('${profileDirectory.path}/media');
+        await mediaDirectory.create(recursive: true);
+        await backend.openCollection(
+          collectionPath: location,
+          mediaFolderPath: mediaDirectory.path,
+          mediaDbPath: '${profileDirectory.path}/media.db',
+        );
+      },
+    );
+    try {
+      await runtime.openCore(ProfileId.defaultId);
+      final services = CoreCollectionServices(
+        (serviceId, methodId, request) =>
+            runtime.coreBackend!.runServiceMethod(serviceId, methodId, request),
+      );
+      final deck = await services.newDeck();
+      deck.name = 'Unit17 RPC Deck';
+      final added = await services.addDeck(deck);
+      expect(added.id, greaterThan(Int64.ZERO));
+      final savedDeck = await services.getDeck(added.id);
+      expect(
+        (await services.getDeckConfig(savedDeck.normal.configId)).id,
+        savedDeck.normal.configId,
+      );
+      expect(
+        (await services.getDeckConfigsForUpdate(added.id)).currentDeck.name,
+        'Unit17 RPC Deck',
+      );
+      expect(
+        (await services.schedulerTimingToday()).daysElapsed,
+        greaterThanOrEqualTo(0),
+      );
+      final repository = CollectionDeckPickerRepository(runtime);
+      await repository.loadDecks();
+      final pickerDeck = DeckPickerDeck(
+        id: added.id.toInt(),
+        name: 'Unit17 RPC Deck',
+        exactId: added.id,
+      );
+      final initialOptions = await repository.loadDeckOptions(pickerDeck);
+      await repository.saveDeckOptions(
+        pickerDeck,
+        newPerDay: initialOptions.newPerDay + 1,
+        reviewsPerDay: initialOptions.reviewsPerDay,
+        autoAdvance: initialOptions.autoAdvance,
+      );
+      expect(
+        (await repository.loadDeckOptions(pickerDeck)).newPerDay,
+        initialOptions.newPerDay + 1,
+      );
+      await repository.saveDescription(
+        pickerDeck,
+        description: 'Core backed description',
+        markdownDescription: true,
+      );
+      final description = await repository.loadDescription(pickerDeck);
+      expect(description.description, 'Core backed description');
+      expect(description.markdown, isTrue);
+      try {
+        await repository.saveFsrsHealthCheckEnabled(false);
+      } on CoreBackendException catch (error) {
+        fail(String.fromCharCodes(error.bytes));
+      }
+      expect(repository.fsrsHealthCheckEnabled, isFalse);
+      await repository.loadDeckOptions(pickerDeck);
+      expect(repository.fsrsHealthCheckEnabled, isFalse);
+      await repository.saveFsrsHealthCheckEnabled(true);
+      await services.renameDeck(added.id, 'Unit17 RPC Deck Renamed');
+      expect(
+        (await services.getDeck(added.id)).name,
+        'Unit17 RPC Deck Renamed',
+      );
+      await services.unburyDeck(added.id);
+
+      final filtered = await services.addOrUpdateFilteredDeck(
+        decks.FilteredDeckForUpdate(
+          name: 'Unit17 RPC Filtered',
+          allowEmpty: true,
+          config: decks.Deck_Filtered(),
+        ),
+      );
+      await services.emptyFilteredDeck(filtered.id);
+      await services.rebuildFilteredDeck(filtered.id);
+      await services.removeDecks([filtered.id, added.id]);
+    } finally {
+      await runtime.close();
+      await root.delete(recursive: true);
+    }
+  });
+
   test(
     'native backend drop failure can be retried by concurrent closers',
     () async {
@@ -147,71 +251,68 @@ void main() {
     },
   );
 
-  test(
-    'pinned Core comparison, Statistics, and Media Check reach backend services',
-    () async {
-      final root = await Directory.systemTemp.createTemp(
-        'anki-core-media-stats-',
+  test('pinned Core comparison, Statistics, and Media Check reach backend services', () async {
+    final root = await Directory.systemTemp.createTemp(
+      'anki-core-media-stats-',
+    );
+    final runtime = CollectionRuntime(
+      locationForProfile: (profileId) async =>
+          '${root.path}/${profileId.value}/collection.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) => NativeCoreBackendTransport.open(
+        initRequest: BackendInit().writeToBuffer(),
+      ),
+      openCoreCollectionForProfile: (_, backend, location) async {
+        final profileDirectory = Directory(File(location).parent.path);
+        final mediaDirectory = Directory('${profileDirectory.path}/media');
+        await mediaDirectory.create(recursive: true);
+        await backend.openCollection(
+          collectionPath: location,
+          mediaFolderPath: mediaDirectory.path,
+          mediaDbPath: '${profileDirectory.path}/media.db',
+        );
+      },
+    );
+    try {
+      await runtime.openCore(ProfileId.defaultId);
+      final accentWithoutCombining = await runtime.compareAnswer(
+        expected: '<b>café</b>',
+        provided: 'cafe',
+        combining: false,
       );
-      final runtime = CollectionRuntime(
-        locationForProfile: (profileId) async =>
-            '${root.path}/${profileId.value}/collection.anki2',
-        coreOwnsCollection: true,
-        createCoreBackend: (_) => NativeCoreBackendTransport.open(
-          initRequest: BackendInit().writeToBuffer(),
-        ),
-        openCoreCollectionForProfile: (_, backend, location) async {
-          final profileDirectory = Directory(File(location).parent.path);
-          final mediaDirectory = Directory('${profileDirectory.path}/media');
-          await mediaDirectory.create(recursive: true);
-          await backend.openCollection(
-            collectionPath: location,
-            mediaFolderPath: mediaDirectory.path,
-            mediaDbPath: '${profileDirectory.path}/media.db',
-          );
-        },
+      expect(accentWithoutCombining, contains('class=typeGood>café</span>'));
+      expect(accentWithoutCombining, isNot(contains('class=typeBad')));
+
+      final accentWithCombining = await runtime.compareAnswer(
+        expected: 'café',
+        provided: 'cafe',
+        combining: true,
       );
-      try {
-        await runtime.openCore(ProfileId.defaultId);
-        final accentWithoutCombining = await runtime.compareAnswer(
-          expected: '<b>café</b>',
-          provided: 'cafe',
-          combining: false,
-        );
-        expect(accentWithoutCombining, contains('class=typeGood>café</span>'));
-        expect(accentWithoutCombining, isNot(contains('class=typeBad')));
+      expect(accentWithCombining, contains('class=typeMissed>é</span>'));
 
-        final accentWithCombining = await runtime.compareAnswer(
-          expected: 'café',
-          provided: 'cafe',
-          combining: true,
-        );
-        expect(accentWithCombining, contains('class=typeMissed>é</span>'));
+      final differentCase = await runtime.compareAnswer(
+        expected: 'Word',
+        provided: 'word',
+        combining: false,
+      );
+      expect(differentCase, contains('class=typeBad'));
+      expect(differentCase, contains('class=typeMissed'));
 
-        final differentCase = await runtime.compareAnswer(
-          expected: 'Word',
-          provided: 'word',
-          combining: false,
-        );
-        expect(differentCase, contains('class=typeBad'));
-        expect(differentCase, contains('class=typeMissed'));
+      final extraWhitespace = await runtime.compareAnswer(
+        expected: 'word',
+        provided: 'word ',
+        combining: false,
+      );
+      expect(extraWhitespace, contains('class=typeBad'));
 
-        final extraWhitespace = await runtime.compareAnswer(
-          expected: 'word',
-          provided: 'word ',
-          combining: false,
-        );
-        expect(extraWhitespace, contains('class=typeBad'));
-
-        final provider = CollectionStatisticsMediaProvider(runtime);
-        expect(await provider.loadStatisticsReport(days: 31), isNotNull);
-        expect(await provider.checkMedia(), isA<MediaCheckResponse>());
-      } finally {
-        await runtime.close();
-        await root.delete(recursive: true);
-      }
-    },
-  );
+      final provider = CollectionStatisticsMediaProvider(runtime);
+      expect(await provider.loadStatisticsReport(days: 31), isNotNull);
+      expect(await provider.checkMedia(), isA<MediaCheckResponse>());
+    } finally {
+      await runtime.close();
+      await root.delete(recursive: true);
+    }
+  });
 
   test(
     'Dart FFI executes pinned Core against isolated real collections',

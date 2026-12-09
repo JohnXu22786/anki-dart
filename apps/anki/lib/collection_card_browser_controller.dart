@@ -1465,7 +1465,7 @@ final class CollectionCardBrowserController
   }
 
   @override
-  bool get canPreview => !collections.coreOwnsCollection;
+  bool get canPreview => true;
 
   @override
   bool get canPerformBulkActions => true;
@@ -1486,11 +1486,83 @@ final class CollectionCardBrowserController
     if (snapshot == null) {
       return Future.error(StateError('Card Browser results are unavailable.'));
     }
+    if (collections.coreOwnsCollection) {
+      return _loadCorePreview(snapshot, selectedRows);
+    }
     final rows = snapshot.rows.map((row) => row.id).toList(growable: false);
     return _previewLoader.load(
       mode: snapshot.mode,
       rowIds: rows,
       selectedRows: selectedRows,
+    );
+  }
+
+  Future<CardBrowserPreviewSession> _loadCorePreview(
+    CardBrowserSnapshot snapshot,
+    List<BrowserRowId> selectedRows,
+  ) async {
+    final rowIds = snapshot.rows.map((row) => row.id).toList(growable: false);
+    final cardsByNoteId = <String, List<BigInt>>{};
+    if (snapshot.mode == BrowserColumnMode.notes) {
+      final noteIds = <BigInt>{
+        for (final row in rowIds) row.bigValue,
+        for (final row in selectedRows) row.bigValue,
+      };
+      for (final noteId in noteIds) {
+        final cards = await _core.cardsOfNote(
+          Int64.parseInt(noteId.toString()),
+        );
+        cardsByNoteId[noteId.toString()] = cards.cids
+            .map((id) => BigInt.parse(id.toString()))
+            .toList(growable: false);
+      }
+    }
+    final payload = cardBrowserPreviewPayload(
+      mode: snapshot.mode,
+      rowIds: rowIds,
+      selectedRows: selectedRows,
+      cardsByNoteId: cardsByNoteId,
+    );
+    if (payload.cardIds.isEmpty) {
+      throw StateError('The Card Browser has no cards to preview.');
+    }
+    if (payload.currentIndex < 0 ||
+        payload.currentIndex >= payload.cardIds.length) {
+      throw StateError('The selected Card Browser row is no longer available.');
+    }
+    final cards = <CardBrowserPreviewCard>[];
+    for (final cardId in payload.cardIds) {
+      final rendered = await _core.renderExistingCard(
+        rendering_proto.RenderExistingCardRequest(
+          cardId: Int64.parseInt(cardId.toString()),
+          browser: true,
+        ),
+      );
+      String renderNodes(
+        Iterable<rendering_proto.RenderedTemplateNode> nodes,
+      ) => nodes
+          .map(
+            (node) => node.hasText()
+                ? node.text
+                : node.hasReplacement()
+                ? node.replacement.currentText
+                : '',
+          )
+          .join();
+      final style = rendered.css.isEmpty
+          ? ''
+          : '<style>\n${rendered.css}\n</style>';
+      cards.add(
+        CardBrowserPreviewCard(
+          id: cardId,
+          questionHtml: '$style${renderNodes(rendered.questionNodes)}',
+          answerHtml: '$style${renderNodes(rendered.answerNodes)}',
+        ),
+      );
+    }
+    return CardBrowserPreviewSession(
+      cards: cards,
+      currentIndex: payload.currentIndex,
     );
   }
 
@@ -1500,6 +1572,11 @@ final class CollectionCardBrowserController
 
   @override
   Future<bool> isMarked(BigInt cardId) async {
+    if (collections.coreOwnsCollection) {
+      final card = await _core.getCard(Int64.parseInt(cardId.toString()));
+      final note = await _core.getNote(card.noteId);
+      return note.tags.any((tag) => tag.toLowerCase() == 'marked');
+    }
     final card = await _storage.getCard(Int64.parseInt(cardId.toString()));
     if (card == null) throw StateError('The preview card no longer exists.');
     final note = await _storage.getNote(card.noteId);
@@ -1509,6 +1586,10 @@ final class CollectionCardBrowserController
 
   @override
   Future<PreviewerFlag> flagFor(BigInt cardId) async {
+    if (collections.coreOwnsCollection) {
+      final card = await _core.getCard(Int64.parseInt(cardId.toString()));
+      return previewerCardFlag(() => card.flags);
+    }
     final card = await _storage.getCard(Int64.parseInt(cardId.toString()));
     if (card == null) throw StateError('The preview card no longer exists.');
     return previewerCardFlag(() => card.flags);
@@ -1516,6 +1597,19 @@ final class CollectionCardBrowserController
 
   @override
   Future<void> toggleMark(BigInt cardId) async {
+    if (collections.coreOwnsCollection) {
+      final card = await _core.getCard(Int64.parseInt(cardId.toString()));
+      final note = await _core.getNote(card.noteId);
+      final marked = note.tags.any((tag) => tag.toLowerCase() == 'marked');
+      if (marked) {
+        note.tags.removeWhere((tag) => tag.toLowerCase() == 'marked');
+      } else {
+        note.tags.add('marked');
+      }
+      await _core.updateNote(note);
+      await _recordCoreCollectionMutation();
+      return;
+    }
     final storage = _storage;
     final exactCardId = Int64.parseInt(cardId.toString());
     final card = await storage.getCard(exactCardId);
@@ -1533,6 +1627,13 @@ final class CollectionCardBrowserController
 
   @override
   Future<void> setFlag(BigInt cardId, PreviewerFlag flag) async {
+    if (collections.coreOwnsCollection) {
+      final card = await _core.getCard(Int64.parseInt(cardId.toString()));
+      card.flags = flag.code;
+      await _core.updateCard(card);
+      await _recordCoreCollectionMutation();
+      return;
+    }
     final storage = _storage;
     final exactCardId = Int64.parseInt(cardId.toString());
     await storage.runUndoableCollectionOperation(
@@ -1552,6 +1653,34 @@ final class CollectionCardBrowserController
 
   @override
   Future<void> performBulkMarkAction(List<BrowserRowId> selectedRows) async {
+    if (collections.coreOwnsCollection) {
+      if (selectedRows.isEmpty) return;
+      final cardIds = await _selectedCoreCardIds(selectedRows);
+      if (cardIds.isEmpty) return;
+      final noteIds = <Int64>{};
+      for (final cardId in cardIds) {
+        noteIds.add((await _core.getCard(cardId)).noteId);
+      }
+      final notes = <notes_proto.Note>[];
+      for (final noteId in noteIds) {
+        notes.add(await _core.getNote(noteId));
+      }
+      final wantMark = !notes.every(
+        (note) => note.tags.any((tag) => tag.toLowerCase() == 'marked'),
+      );
+      var changed = false;
+      for (final note in notes) {
+        final wasMarked = note.tags.any((tag) => tag.toLowerCase() == 'marked');
+        if (wasMarked == wantMark) continue;
+        note.tags.removeWhere((tag) => tag.toLowerCase() == 'marked');
+        if (wantMark) note.tags.add('marked');
+        await _core.updateNote(note);
+        changed = true;
+      }
+      _lastBulkActionChanged = changed;
+      if (changed) await _recordCoreCollectionMutation();
+      return;
+    }
     final storage = _storage;
     if (selectedRows.isEmpty) return;
     late List<models.Note> before;
@@ -1616,6 +1745,21 @@ final class CollectionCardBrowserController
     List<BrowserRowId> selectedRows,
     PreviewerFlag flag,
   ) async {
+    if (collections.coreOwnsCollection) {
+      if (selectedRows.isEmpty) return;
+      final cardIds = await _selectedCoreCardIds(selectedRows);
+      var changed = false;
+      for (final cardId in cardIds) {
+        final card = await _core.getCard(cardId);
+        if (card.flags == flag.code) continue;
+        card.flags = flag.code;
+        await _core.updateCard(card);
+        changed = true;
+      }
+      _lastBulkActionChanged = changed;
+      if (changed) await _recordCoreCollectionMutation();
+      return;
+    }
     final storage = _storage;
     if (selectedRows.isEmpty) return;
     late List<models.Card> before;
@@ -1675,10 +1819,16 @@ final class CollectionCardBrowserController
 
   @override
   Future<Stream<List<int>>?> readPreviewMedia(String filename) =>
-      _storage.readMedia(filename);
+      collections.coreOwnsCollection
+      ? collections.readCoreMedia(filename)
+      : _storage.readMedia(filename);
 
   @override
   Future<Int64> resolveNoteIdForPreviewCard(BigInt cardId) async {
+    if (collections.coreOwnsCollection) {
+      final card = await _core.getCard(Int64.parseInt(cardId.toString()));
+      return (await _core.getNote(card.noteId)).id;
+    }
     final card = await _storage.getCard(Int64.parseInt(cardId.toString()));
     if (card == null || await _storage.getNote(card.noteId) == null) {
       throw StateError('The preview card no longer has a note.');
@@ -3176,6 +3326,25 @@ final class CollectionCardBrowserController
         for (final card in cardsByNote[noteId] ?? const <models.Card>[])
           card.id,
     ];
+  }
+
+  Future<List<Int64>> _selectedCoreCardIds(
+    List<BrowserRowId> selectedRows,
+  ) async {
+    if (_mode == BrowserColumnMode.cards) {
+      return selectedRows
+          .map((row) => Int64.parseInt(row.bigValue.toString()))
+          .toSet()
+          .toList(growable: false);
+    }
+    final noteIds = selectedRows
+        .map((row) => Int64.parseInt(row.bigValue.toString()))
+        .toSet();
+    final cardIds = <Int64>{};
+    for (final noteId in noteIds) {
+      cardIds.addAll((await _core.cardsOfNote(noteId)).cids);
+    }
+    return cardIds.toList(growable: false);
   }
 
   models.CardQueue _queueForType(models.Card card) => switch (card.ctype) {

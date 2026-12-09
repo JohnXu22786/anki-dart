@@ -20,6 +20,7 @@ import 'package:anki_backend_protocol/anki/generic.pb.dart' as generic;
 import 'package:anki_backend_protocol/anki/import_export.pb.dart' as io;
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
 import 'package:anki_backend_protocol/anki/sync.pb.dart' as sync;
+import 'package:anki_backend_protocol/anki/search.pb.dart' as search;
 import 'package:anki_dart/deck_picker.dart';
 import 'package:anki_dart/profile_onboarding.dart'
     show ProfileId, ProfileName, ProfileSwitchBlockReason;
@@ -510,6 +511,11 @@ void main() {
           CoreServiceMethod.backendDecksService,
           CoreCollectionServices.backendDeckGetCurrentMethodId,
         ),
+        (
+          CoreCollectionServices.backendCollectionServiceId,
+          CoreCollectionServices.backendCollectionGetUndoStatusMethodId,
+        ),
+        (29, 1),
       ]);
       expect(
         deck_proto.DeckTreeRequest.fromBuffer(transport.calls.first.$3).now,
@@ -703,6 +709,9 @@ final class _Transport implements CoreBackendTransport {
     if (serviceId == CoreServiceMethod.backendDecksService &&
         methodId == CoreCollectionServices.backendDeckGetCurrentMethodId) {
       return deck_proto.Deck(id: Int64(42), name: 'After sync').writeToBuffer();
+    }
+    if (serviceId == 29 && methodId == 1) {
+      return search.SearchResponse().writeToBuffer();
     }
     if (serviceId == CoreServiceMethod.backendImportExportService &&
         methodId == CoreServiceMethod.exportAnkiPackage) {

@@ -5,6 +5,7 @@
 
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as decks;
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart' as scheduler;
+import 'package:anki_backend_protocol/anki/search.pb.dart' as search;
 import 'package:anki_app/android_home_widgets.dart';
 import 'package:anki_app/app_services.dart';
 import 'package:anki_app/collection_runtime.dart';
@@ -283,6 +284,9 @@ final class _WidgetCoreBackend implements CoreBackendTransport {
     }
     if (serviceId == 7 && methodId == 23) {
       return decks.Deck(id: Int64.ONE, name: 'Default').writeToBuffer();
+    }
+    if (serviceId == 29 && methodId == 1) {
+      return search.SearchResponse().writeToBuffer();
     }
     if (serviceId == 13 && methodId == 2) {
       return scheduler.SchedTimingTodayResponse(

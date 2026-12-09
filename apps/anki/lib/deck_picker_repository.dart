@@ -17,6 +17,8 @@ import 'package:anki_backend_protocol/anki/collection.pb.dart'
     as collection_proto;
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
     show DeckConfig_Config_LeechAction;
+import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
+    as deck_config_proto;
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart' as scheduler;
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
     show
@@ -27,9 +29,11 @@ import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_backend_models/anki_backend_models.dart'
     show
         DeckConfig,
+        FsrsLegacyEvaluationMetrics,
         FilteredDeckKind,
         FsrsComputeRetentionProgress,
         FsrsTrainingProgress,
+        FsrsTrainingSplitProgress,
         NormalDeckKind,
         checkAndFillFsrsSimulationParameters,
         normalizeDeckName;
@@ -54,6 +58,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:protobuf/protobuf.dart';
 
 import 'collection_runtime.dart';
+import 'core_backend_transport.dart';
 import 'core_collection_flows.dart';
 import 'core_collection_services.dart';
 import 'collection_card_browser_controller.dart';
@@ -236,6 +241,33 @@ final class CollectionDeckPickerRepository
   importFileHandler;
 
   Int64? _coreCurrentStudyDeckId;
+  String? _coreCurrentStudyDeckName;
+  bool _coreCurrentStudyDeckFiltered = false;
+  bool? _coreFsrsHealthCheck;
+  int _coreCurrentCollectionDay = 0;
+  Int64? _coreDeckOptionsDeckId;
+  collection_proto.UndoStatus? _coreUndoStatus;
+  int _coreUndoGeneration = 0;
+
+  CoreCollectionServices _coreServices(CoreBackendTransport backend) =>
+      CoreCollectionServices(
+        (serviceId, methodId, request) =>
+            backend.runServiceMethod(serviceId, methodId, request),
+      );
+
+  Future<void> _refreshCoreUndoStatus({bool mutation = false}) async {
+    if (!collections.coreOwnsCollection) return;
+    try {
+      _coreUndoStatus = await collections.withCoreCollection(
+        (backend, _) => _coreServices(backend).getUndoStatus(),
+      );
+    } on Object {
+      _coreUndoStatus = mutation
+          ? collection_proto.UndoStatus(undo: 'Collection operation')
+          : null;
+    }
+    if (mutation) _coreUndoGeneration++;
+  }
 
   @override
   bool get canImportFiles => importFileHandler != null;
@@ -318,8 +350,9 @@ final class CollectionDeckPickerRepository
   );
 
   @override
-  int get currentCollectionDay =>
-      _storage.timingTodayForNow().daysElapsed.toInt();
+  int get currentCollectionDay => collections.coreOwnsCollection
+      ? _coreCurrentCollectionDay
+      : _storage.timingTodayForNow().daysElapsed.toInt();
 
   @override
   Future<DatabaseCheckResult> checkDatabase({
@@ -393,7 +426,7 @@ final class CollectionDeckPickerRepository
       if (!_containsCoreDeck(tree, id)) {
         throw StateError('deck not found: $id');
       }
-      await _setCoreCurrentDeck(id);
+      await _setCoreCurrentDeck(id, name: deck.name, filtered: deck.filtered);
       return CollectionCardBrowserController(
         collections,
         selectedNewNoteDeckId: () => id,
@@ -432,7 +465,7 @@ final class CollectionDeckPickerRepository
       if (!_containsCoreDeck(tree, id)) {
         throw StateError('deck not found: $id');
       }
-      await _setCoreCurrentDeck(id);
+      await _setCoreCurrentDeck(id, name: deck.name, filtered: deck.filtered);
       return;
     }
     if (_storage.decks.getDeck(id) == null) {
@@ -465,10 +498,17 @@ final class CollectionDeckPickerRepository
   FilteredDeckOptions get newFilteredDeckOptions {
     final now = DateTime.now();
     final storage = collections.storage;
-    final deck = collections.isInitialized && storage != null
+    final deck =
+        !collections.coreOwnsCollection &&
+            collections.isInitialized &&
+            storage != null
         ? storage.decks.getDeck(storage.currentDeckId)
         : null;
-    final defaultSearch = deck == null || deck.kind is FilteredDeckKind
+    final defaultSearch = collections.coreOwnsCollection
+        ? (_coreCurrentStudyDeckName == null || _coreCurrentStudyDeckFiltered
+              ? ''
+              : deckSearch(_coreCurrentStudyDeckName!))
+        : deck == null || deck.kind is FilteredDeckKind
         ? ''
         : deckSearch(deck.name);
     final defaultName =
@@ -518,15 +558,35 @@ final class CollectionDeckPickerRepository
         return services.getCurrentDeck();
       });
       _coreCurrentStudyDeckId = currentDeck.id;
-      return tree.children.map((node) => _projectCore(node, '')).toList();
+      _coreCurrentStudyDeckName = currentDeck.name;
+      _coreCurrentStudyDeckFiltered = currentDeck.hasFiltered();
+      // Deck tree rendering does not depend on the optional undo toolbar
+      // status, so keep the picker available if that RPC is unavailable.
+      await _refreshCoreUndoStatus();
+      final services = await collections.withCoreCollection(
+        (backend, _) async => _coreServices(backend),
+      );
+      return Future.wait(
+        tree.children.map((node) => _projectCore(node, '', services)),
+      );
     }
     final tree = await _storage.deckTreeForNow();
     return tree.children.map((node) => _project(node, '')).toList();
   }
 
-  DeckPickerDeck _projectCore(DeckTreeNode node, String parentName) {
+  Future<DeckPickerDeck> _projectCore(
+    DeckTreeNode node,
+    String parentName,
+    CoreCollectionServices services,
+  ) async {
     final name = parentName.isEmpty ? node.name : '$parentName::${node.name}';
     final id = node.deckId;
+    final hasBuried = (await services.searchCards(
+      '${deckSearch(name)} is:buried',
+    )).ids.isNotEmpty;
+    final children = await Future.wait(
+      node.children.map((child) => _projectCore(child, name, services)),
+    );
     return DeckPickerDeck(
       id: id.toInt(),
       exactId: id,
@@ -536,9 +596,8 @@ final class CollectionDeckPickerRepository
       reviewCount: node.reviewCount,
       collapsed: node.collapsed,
       filtered: node.filtered,
-      children: node.children
-          .map((child) => _projectCore(child, name))
-          .toList(growable: false),
+      hasBuried: hasBuried,
+      children: children,
     );
   }
 
@@ -592,19 +651,27 @@ final class CollectionDeckPickerRepository
   Future<void> selectStudyDeck(DeckPickerDeck deck) {
     final id = deck.exactId ?? Int64(deck.id);
     return collections.coreOwnsCollection
-        ? _setCoreCurrentDeck(id)
+        ? _setCoreCurrentDeck(id, name: deck.name, filtered: deck.filtered)
         : _storage.selectDeck(id);
   }
 
-  Future<void> _setCoreCurrentDeck(Int64 id) async {
-    await collections.withCoreCollection((backend, _) {
+  Future<void> _setCoreCurrentDeck(
+    Int64 id, {
+    String? name,
+    bool? filtered,
+  }) async {
+    final current = await collections.withCoreCollection((backend, _) async {
       final services = CoreCollectionServices(
         (serviceId, methodId, request) =>
             backend.runServiceMethod(serviceId, methodId, request),
       );
-      return services.setCurrentDeck(deck_proto.DeckId(did: id));
+      await services.setCurrentDeck(deck_proto.DeckId(did: id));
+      if (name != null && filtered != null) return null;
+      return services.getDeck(id);
     });
     _coreCurrentStudyDeckId = id;
+    _coreCurrentStudyDeckName = name ?? current?.name;
+    _coreCurrentStudyDeckFiltered = filtered ?? current?.hasFiltered() ?? false;
   }
 
   @override
@@ -618,6 +685,22 @@ final class CollectionDeckPickerRepository
 
   @override
   Future<void> toggleDeckExpand(int deckId) async {
+    if (collections.coreOwnsCollection) {
+      final tree = await _coreFlows.deckTree();
+      final node = _findCoreDeck(tree.children, Int64(deckId));
+      if (node == null) throw StateError('deck not found: $deckId');
+      await collections.withCoreCollection((backend, _) async {
+        await _coreServices(backend).setDeckCollapsed(
+          deck_proto.SetDeckCollapsedRequest(
+            deckId: node.deckId,
+            collapsed: !node.collapsed,
+            scope: deck_proto.SetDeckCollapsedRequest_Scope.REVIEWER,
+          ),
+        );
+      });
+      await _refreshCoreUndoStatus(mutation: true);
+      return;
+    }
     final deck = _storage.decks.getDeck(Int64(deckId));
     if (deck == null) throw StateError('deck not found: $deckId');
     await _storage.setDeckCollapsed(
@@ -626,8 +709,45 @@ final class CollectionDeckPickerRepository
     );
   }
 
+  DeckTreeNode? _findCoreDeck(Iterable<DeckTreeNode> nodes, Int64 id) {
+    for (final node in nodes) {
+      if (node.deckId == id) return node;
+      final child = _findCoreDeck(node.children, id);
+      if (child != null) return child;
+    }
+    return null;
+  }
+
   @override
   Future<void> performAction(DeckPickerAction action, int deckId) async {
+    if (collections.coreOwnsCollection) {
+      if (action == DeckPickerAction.rebuildFilteredDeck) {
+        final result = await collections.withCoreCollection(
+          (backend, _) =>
+              _coreServices(backend).rebuildFilteredDeck(Int64(deckId)),
+        );
+        if (result.count > 0 ||
+            result.changes.card ||
+            result.changes.deck ||
+            result.changes.studyQueues) {
+          await _refreshCoreUndoStatus(mutation: true);
+        }
+        return;
+      }
+      if (action == DeckPickerAction.emptyFilteredDeck) {
+        final result = await collections.withCoreCollection(
+          (backend, _) =>
+              _coreServices(backend).emptyFilteredDeck(Int64(deckId)),
+        );
+        if (result.card || result.note || result.deck || result.studyQueues) {
+          await _refreshCoreUndoStatus(mutation: true);
+        }
+        return;
+      }
+      throw UnsupportedError(
+        'Deck action ${action.name} is not implemented for Core.',
+      );
+    }
     if (action == DeckPickerAction.rebuildFilteredDeck) {
       final id = Int64(deckId);
       final deck = _storage.decks.getDeck(id);
@@ -953,6 +1073,16 @@ final class CollectionDeckPickerRepository
   @override
   Future<DeckDescription> loadDescription(DeckPickerDeck deck) async {
     final id = deck.exactId ?? Int64(deck.id);
+    if (collections.coreOwnsCollection) {
+      final stored = await collections.withCoreCollection(
+        (backend, _) => _coreServices(backend).getDeck(id),
+      );
+      if (!stored.hasNormal()) throw StateError('normal deck required: $id');
+      return DeckDescription(
+        description: stored.normal.description,
+        markdown: stored.normal.markdownDescription,
+      );
+    }
     final stored = _storage.decks.getDeck(id);
     if (stored == null) throw StateError('deck not found: $id');
     if (stored.kind is! NormalDeckKind) {
@@ -970,11 +1100,27 @@ final class CollectionDeckPickerRepository
     DeckPickerDeck deck, {
     required String description,
     required bool markdownDescription,
-  }) => _storage.updateDeckDescription(
-    deck.exactId ?? Int64(deck.id),
-    description: description,
-    markdownDescription: markdownDescription,
-  );
+  }) async {
+    final id = deck.exactId ?? Int64(deck.id);
+    if (collections.coreOwnsCollection) {
+      await collections.withCoreCollection((backend, _) async {
+        final services = _coreServices(backend);
+        final stored = await services.getDeck(id);
+        if (!stored.hasNormal()) throw StateError('normal deck required: $id');
+        stored.normal
+          ..description = description
+          ..markdownDescription = markdownDescription;
+        await services.updateDeck(stored);
+      });
+      await _refreshCoreUndoStatus(mutation: true);
+      return;
+    }
+    await _storage.updateDeckDescription(
+      id,
+      description: description,
+      markdownDescription: markdownDescription,
+    );
+  }
 
   @override
   Future<CustomStudyLimitDefaults> customStudyLimitDefaults(
@@ -1054,16 +1200,67 @@ final class CollectionDeckPickerRepository
   @override
   Future<DeckOptionsValues> loadDeckOptions(DeckPickerDeck deck) async {
     final id = deck.exactId ?? Int64(deck.id);
-    final stored = _storage.decks.getDeck(id);
-    if (stored == null) throw StateError('deck not found: $id');
-    final configId = stored.configId;
-    if (configId == null) throw StateError('normal deck required: $id');
-    final config = _storage.deckConfigs.getDeckConfig(configId);
-    if (config == null) {
-      throw StateError('missing deck configuration: $configId');
+    late final DeckConfig config;
+    late final deck_proto.Deck_Normal normal;
+    late final int today;
+    late final bool fsrsEnabled;
+    late final bool newCardsIgnoreReviewLimit;
+    late final bool applyAllParentLimits;
+    late final String cardStateCustomizer;
+    late final bool fsrsLegacyEvaluateEnabled;
+    if (collections.coreOwnsCollection) {
+      _coreDeckOptionsDeckId = id;
+      final values = await collections.withCoreCollection((backend, _) async {
+        final services = _coreServices(backend);
+        final stored = await services.getDeck(id);
+        if (!stored.hasNormal()) throw StateError('normal deck required: $id');
+        final coreConfigId = stored.normal.configId;
+        final response = await services.getDeckConfig(coreConfigId);
+        final configForUpdate = await services.getDeckConfigsForUpdate(id);
+        final timing = await services.schedulerTimingToday();
+        return (
+          DeckConfig.fromProto(response),
+          stored.normal,
+          timing.daysElapsed,
+          configForUpdate.fsrs,
+          configForUpdate.newCardsIgnoreReviewLimit,
+          configForUpdate.applyAllParentLimits,
+          configForUpdate.cardStateCustomizer,
+          configForUpdate.fsrsLegacyEvaluate,
+          configForUpdate.fsrsHealthCheck,
+        );
+      });
+      config = values.$1;
+      normal = values.$2;
+      today = values.$3;
+      _coreCurrentCollectionDay = today;
+      fsrsEnabled = values.$4;
+      newCardsIgnoreReviewLimit = values.$5;
+      applyAllParentLimits = values.$6;
+      cardStateCustomizer = values.$7;
+      fsrsLegacyEvaluateEnabled = values.$8;
+      _coreFsrsHealthCheck = values.$9;
+    } else {
+      final stored = _storage.decks.getDeck(id);
+      if (stored == null) throw StateError('deck not found: $id');
+      final sqliteConfigId = stored.configId;
+      if (sqliteConfigId == null) throw StateError('normal deck required: $id');
+      final sqliteConfig = _storage.deckConfigs.getDeckConfig(sqliteConfigId);
+      if (sqliteConfig == null) {
+        throw StateError('missing deck configuration: $sqliteConfigId');
+      }
+      config = sqliteConfig;
+      normal = (stored.kind as NormalDeckKind).value;
+      today = currentCollectionDay;
+      fsrsEnabled = _storage.readCollectionConfig('fsrs') == true;
+      newCardsIgnoreReviewLimit =
+          _storage.readCollectionConfig('newCardsIgnoreReviewLimit') == true;
+      applyAllParentLimits =
+          _storage.readCollectionConfig('applyAllParentLimits') == true;
+      cardStateCustomizer = _storage.readCardStateCustomizer();
+      fsrsLegacyEvaluateEnabled =
+          _storage.readCollectionConfig('fsrsLegacyEvaluate') == true;
     }
-    final normal = (stored.kind as NormalDeckKind).value;
-    final today = currentCollectionDay;
     int? activeTodayLimit(
       bool present,
       deck_proto.Deck_Normal_DayLimit limit,
@@ -1080,7 +1277,6 @@ final class CollectionDeckPickerRepository
             )
         ? storedEasyDaysPercentages
         : defaults.easyDaysPercentages;
-    final fsrsEnabled = _storage.readCollectionConfig('fsrs') == true;
     final insertionOrderUnknown = config.inner.unknownFields
         .getField(20)
         ?.varints;
@@ -1103,10 +1299,8 @@ final class CollectionDeckPickerRepository
     return DeckOptionsValues(
       newPerDay: config.inner.newPerDay,
       reviewsPerDay: config.inner.reviewsPerDay,
-      newCardsIgnoreReviewLimit:
-          _storage.readCollectionConfig('newCardsIgnoreReviewLimit') == true,
-      applyAllParentLimits:
-          _storage.readCollectionConfig('applyAllParentLimits') == true,
+      newCardsIgnoreReviewLimit: newCardsIgnoreReviewLimit,
+      applyAllParentLimits: applyAllParentLimits,
       deckDailyLimitOverrides: DeckDailyLimitOverrides(
         newLimit: normal.hasNewLimit() ? normal.newLimit : null,
         reviewLimit: normal.hasReviewLimit() ? normal.reviewLimit : null,
@@ -1123,10 +1317,9 @@ final class CollectionDeckPickerRepository
       fsrsParameters: config.fsrsParams,
       fsrsParamSearch: config.inner.paramSearch,
       ignoreRevlogsBeforeDate: config.inner.ignoreRevlogsBeforeDate,
-      cardStateCustomizer: _storage.readCardStateCustomizer(),
+      cardStateCustomizer: cardStateCustomizer,
       fsrsParamSearchPlaceholder: 'preset:"$escapedPresetName" -is:suspended',
-      fsrsLegacyEvaluateEnabled:
-          _storage.readCollectionConfig('fsrsLegacyEvaluate') == true,
+      fsrsLegacyEvaluateEnabled: fsrsLegacyEvaluateEnabled,
       autoAdvance: DeckAutoAdvanceOptions(
         questionAction: QuestionAction.fromCode(
           config.inner.hasQuestionAction()
@@ -1281,8 +1474,7 @@ final class CollectionDeckPickerRepository
         reviewLimit: config.inner.reviewsPerDay,
         maxInterval: config.inner.maximumReviewInterval,
         search: 'preset:"$escapedPresetName" -is:suspended',
-        newCardsIgnoreReviewLimit:
-            _storage.readCollectionConfig('newCardsIgnoreReviewLimit') == true,
+        newCardsIgnoreReviewLimit: newCardsIgnoreReviewLimit,
         easyDaysPercentages: easyDaysPercentages,
         reviewOrder: config.inner.reviewOrder,
         suspendAfterLapseCount: config.inner.leechAction.value == 0
@@ -1301,6 +1493,20 @@ final class CollectionDeckPickerRepository
     String date,
     String search,
   ) async {
+    if (collections.coreOwnsCollection) {
+      final response = await collections.withCoreCollection(
+        (backend, _) => _coreServices(backend).getIgnoredBeforeCount(
+          deck_config_proto.GetIgnoredBeforeCountRequest(
+            ignoreRevlogsBeforeDate: date,
+            search: search,
+          ),
+        ),
+      );
+      return IgnoredBeforeCount(
+        included: BigInt.from(response.included.toInt()),
+        total: BigInt.from(response.total.toInt()),
+      );
+    }
     final result = await _storage.ignoredBeforeCardCountForDeck(
       deck.exactId ?? Int64(deck.id),
       date,
@@ -1319,6 +1525,63 @@ final class CollectionDeckPickerRepository
     required bool Function() shouldAbort,
   }) async {
     final id = deck.exactId ?? Int64(deck.id);
+    if (collections.coreOwnsCollection) {
+      if (deck.filtered) {
+        throw StateError('legacy FSRS evaluation requires a normal deck');
+      }
+      if (shouldAbort()) throw StateError('FSRS evaluation was cancelled.');
+      final result = await collections.withCoreCollection((backend, _) async {
+        final services = _coreServices(backend);
+        final stored = await services.getDeck(id);
+        if (!stored.hasNormal()) {
+          throw StateError('legacy FSRS evaluation requires a normal deck');
+        }
+        final config = await services.getDeckConfig(stored.normal.configId);
+        final query = search.trim().isEmpty
+            ? 'preset:"${config.name.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}" -is:suspended'
+            : search;
+        final ignoreBefore = config.hasConfig()
+            ? config.config.ignoreRevlogsBeforeDate
+            : '';
+        final ignoreBeforeMs = _fsrsIgnoreRevlogsBefore(ignoreBefore);
+        final metrics = await services.evaluateFsrsParametersLegacy(
+          scheduler.EvaluateParamsLegacyRequest(
+            params: checkAndFillFsrsSimulationParameters(parameters),
+            search: query,
+            ignoreRevlogsBeforeMs: ignoreBeforeMs,
+          ),
+        );
+        final count = await services.getIgnoredBeforeCount(
+          deck_config_proto.GetIgnoredBeforeCountRequest(
+            ignoreRevlogsBeforeDate: ignoreBefore,
+            search: query,
+          ),
+        );
+        return (metrics, count.total.toInt());
+      });
+      if (shouldAbort()) throw StateError('FSRS evaluation was cancelled.');
+      onProgress(
+        FsrsTrainingProgress(
+          splits: [
+            FsrsTrainingSplitProgress(
+              epoch: 1,
+              epochTotal: 1,
+              itemsProcessed: result.$2,
+              itemsTotal: result.$2,
+            ),
+          ],
+          finished: true,
+          reviews: result.$2,
+        ),
+      );
+      return FsrsLegacyCollectionEvaluationResult(
+        metrics: FsrsLegacyEvaluationMetrics(
+          logLoss: result.$1.logLoss,
+          rmseBins: result.$1.rmseBins,
+        ),
+        reviewCount: result.$2,
+      );
+    }
     final stored = _storage.decks.getDeck(id);
     if (deck.filtered || stored == null || stored.kind is! NormalDeckKind) {
       throw StateError('legacy FSRS evaluation requires a normal deck');
@@ -1355,6 +1618,11 @@ final class CollectionDeckPickerRepository
     if (deck.filtered) {
       throw StateError('FSRS simulation requires a normal deck.');
     }
+    if (collections.coreOwnsCollection) {
+      return collections.withCoreCollection(
+        (backend, _) => _coreServices(backend).simulateFsrsReview(request),
+      );
+    }
     return _storage.simulateFsrsReview(request);
   }
 
@@ -1365,6 +1633,11 @@ final class CollectionDeckPickerRepository
   ) {
     if (deck.filtered) {
       throw StateError('FSRS simulation requires a normal deck.');
+    }
+    if (collections.coreOwnsCollection) {
+      return collections.withCoreCollection(
+        (backend, _) => _coreServices(backend).simulateFsrsWorkload(request),
+      );
     }
     return _storage.simulateFsrsWorkload(request);
   }
@@ -1379,6 +1652,19 @@ final class CollectionDeckPickerRepository
     if (deck.filtered) {
       throw StateError('FSRS retention computation requires a normal deck.');
     }
+    if (collections.coreOwnsCollection) {
+      return collections.withCoreCollection((backend, _) async {
+        if (shouldAbort?.call() == true) {
+          throw StateError('FSRS retention computation was cancelled.');
+        }
+        final result = await _coreServices(backend)
+            .computeOptimalRetention(request);
+        if (shouldAbort?.call() == true) {
+          throw StateError('FSRS retention computation was cancelled.');
+        }
+        return result.optimalRetention;
+      });
+    }
     return _storage.computeOptimalRetention(
       request,
       onProgress: onProgress,
@@ -1389,6 +1675,7 @@ final class CollectionDeckPickerRepository
   @override
   bool canOptimizeFsrsParameters(DeckPickerDeck deck) {
     if (deck.filtered || deck.exactId == null) return false;
+    if (collections.coreOwnsCollection) return true;
     final storage = _storage;
     final stored = storage.decks.getDeck(deck.exactId!);
     final configId = stored?.configId;
@@ -1400,6 +1687,7 @@ final class CollectionDeckPickerRepository
   @override
   bool canComputeCurrentPresetFsrsParameters(DeckPickerDeck deck) {
     if (deck.filtered || deck.exactId == null) return false;
+    if (collections.coreOwnsCollection) return true;
     final storage = _storage;
     final stored = storage.decks.getDeck(deck.exactId!);
     final configId = stored?.configId;
@@ -1412,12 +1700,47 @@ final class CollectionDeckPickerRepository
   bool get currentPresetFsrsHealthCheckEnabled => fsrsHealthCheckEnabled;
 
   @override
-  bool get fsrsHealthCheckEnabled =>
-      _storage.readCollectionConfig('fsrsHealthCheck') != false;
+  bool get fsrsHealthCheckEnabled => collections.coreOwnsCollection
+      ? (_coreFsrsHealthCheck ?? true)
+      : _storage.readCollectionConfig('fsrsHealthCheck') != false;
 
   @override
-  Future<void> saveFsrsHealthCheckEnabled(bool enabled) =>
-      _storage.writeCollectionConfig('fsrsHealthCheck', enabled);
+  Future<void> saveFsrsHealthCheckEnabled(bool enabled) async {
+    if (collections.coreOwnsCollection) {
+      await collections.withCoreCollection((backend, _) async {
+        final services = _coreServices(backend);
+        final deckId =
+            _coreDeckOptionsDeckId ??
+            _coreCurrentStudyDeckId ??
+            (await services.getCurrentDeck()).id;
+        final state = await services.getDeckConfigsForUpdate(deckId);
+        final storedDeck = await services.getDeck(deckId);
+        if (!storedDeck.hasNormal()) {
+          throw StateError('FSRS health check requires a normal deck');
+        }
+        final config = await services.getDeckConfig(storedDeck.normal.configId);
+        await services.updateDeckConfigs(
+          deck_config_proto.UpdateDeckConfigsRequest(
+            targetDeckId: deckId,
+            configs: [config],
+            mode: deck_config_proto
+                .UpdateDeckConfigsMode
+                .UPDATE_DECK_CONFIGS_MODE_NORMAL,
+            cardStateCustomizer: state.cardStateCustomizer,
+            fsrs: state.fsrs,
+            fsrsHealthCheck: enabled,
+            applyAllParentLimits: state.applyAllParentLimits,
+            newCardsIgnoreReviewLimit: state.newCardsIgnoreReviewLimit,
+            limits: state.currentDeck.limits,
+          ),
+        );
+      });
+      _coreFsrsHealthCheck = enabled;
+      await _refreshCoreUndoStatus(mutation: true);
+      return;
+    }
+    await _storage.writeCollectionConfig('fsrsHealthCheck', enabled);
+  }
 
   @override
   Future<FsrsCurrentPresetParametersResult>
@@ -1430,6 +1753,63 @@ final class CollectionDeckPickerRepository
       throw StateError(
         'Current-preset FSRS computation is unavailable for this deck.',
       );
+    }
+    if (collections.coreOwnsCollection) {
+      return collections.withCoreCollection((backend, _) async {
+        if (shouldAbort()) throw StateError('FSRS computation was cancelled.');
+        final services = _coreServices(backend);
+        final stored = await services.getDeck(deck.exactId!);
+        if (!stored.hasNormal()) {
+          throw StateError(
+            'Current-preset FSRS computation requires a normal deck.',
+          );
+        }
+        final config = await services.getDeckConfig(stored.normal.configId);
+        final inner = config.hasConfig()
+            ? config.config
+            : deck_config_proto.DeckConfig_Config();
+        final search =
+            'preset:"${config.name.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}" -is:suspended';
+        final response = await services.computeFsrsParameters(
+          scheduler.ComputeFsrsParamsRequest(
+            search: search,
+            currentParams: DeckConfig.fromProto(config).fsrsParams,
+            ignoreRevlogsBeforeMs: _fsrsIgnoreRevlogsBefore(
+              inner.ignoreRevlogsBeforeDate,
+            ),
+            numOfRelearningSteps: inner.relearnSteps.length,
+            healthCheck: currentPresetFsrsHealthCheckEnabled,
+          ),
+        );
+        if (shouldAbort()) throw StateError('FSRS computation was cancelled.');
+        final reviewCount = (await services.getIgnoredBeforeCount(
+          deck_config_proto.GetIgnoredBeforeCountRequest(
+            ignoreRevlogsBeforeDate: inner.ignoreRevlogsBeforeDate,
+            search: search,
+          ),
+        )).total.toInt();
+        final progress = FsrsTrainingProgress(
+          splits: [
+            FsrsTrainingSplitProgress(
+              epoch: 1,
+              epochTotal: 1,
+              itemsProcessed: response.fsrsItems,
+              itemsTotal: response.fsrsItems,
+            ),
+          ],
+          finished: true,
+          reviews: reviewCount,
+        );
+        onProgress(progress);
+        return FsrsCurrentPresetParametersResult(
+          parameters: response.params,
+          fsrsItems: response.fsrsItems,
+          healthCheckPassed: response.hasHealthCheckPassed()
+              ? response.healthCheckPassed
+              : null,
+          progress: progress,
+        );
+      });
     }
     return _storage.computeCurrentPresetFsrsParametersForDeck(
       deck.exactId!,
@@ -1447,6 +1827,45 @@ final class CollectionDeckPickerRepository
   }) async {
     if (!canOptimizeFsrsParameters(deck)) {
       throw StateError('FSRS optimization is unavailable for this deck.');
+    }
+    if (collections.coreOwnsCollection) {
+      final result = await computeCurrentPresetFsrsParametersForDeck(
+        deck,
+        onProgress: onProgress,
+        shouldAbort: shouldAbort,
+      );
+      if (shouldAbort()) throw StateError('FSRS optimization was cancelled.');
+      await collections.withCoreCollection((backend, _) async {
+        final services = _coreServices(backend);
+        final stored = await services.getDeck(deck.exactId!);
+        final config = await services.getDeckConfig(stored.normal.configId);
+        if (!config.hasConfig()) {
+          config.config = deck_config_proto.DeckConfig_Config();
+        }
+        config.config.fsrsParams4.clear();
+        config.config.fsrsParams5.clear();
+        config.config.fsrsParams6
+          ..clear()
+          ..addAll(result.parameters);
+        final state = await services.getDeckConfigsForUpdate(deck.exactId!);
+        await services.updateDeckConfigs(
+          deck_config_proto.UpdateDeckConfigsRequest(
+            targetDeckId: deck.exactId!,
+            configs: [config],
+            mode: deck_config_proto
+                .UpdateDeckConfigsMode
+                .UPDATE_DECK_CONFIGS_MODE_NORMAL,
+            cardStateCustomizer: state.cardStateCustomizer,
+            fsrs: state.fsrs,
+            fsrsHealthCheck: state.fsrsHealthCheck,
+            newCardsIgnoreReviewLimit: state.newCardsIgnoreReviewLimit,
+            applyAllParentLimits: state.applyAllParentLimits,
+            limits: state.currentDeck.limits,
+          ),
+        );
+      });
+      await _refreshCoreUndoStatus(mutation: true);
+      return;
     }
     await _storage.optimizeFsrsParametersForDeck(
       deck.exactId!,
@@ -1503,6 +1922,57 @@ final class CollectionDeckPickerRepository
   }) async {
     if (!canOptimizeFsrsParameters(deck)) {
       throw StateError('FSRS optimization is unavailable for this deck.');
+    }
+    if (collections.coreOwnsCollection) {
+      await saveDeckOptions(
+        deck,
+        newPerDay: newPerDay,
+        reviewsPerDay: reviewsPerDay,
+        autoAdvance: autoAdvance,
+        fsrsParameters: fsrsParameters,
+        fsrsParamSearch: fsrsParamSearch,
+        ignoreRevlogsBeforeDate: ignoreRevlogsBeforeDate,
+        cardStateCustomizer: cardStateCustomizer,
+        desiredRetention: desiredRetention,
+        historicalRetention: historicalRetention,
+        updateDeckDesiredRetention: updateDeckDesiredRetention,
+        deckDesiredRetention: deckDesiredRetention,
+        fsrsReschedule: fsrsReschedule,
+        fsrsEnabled: fsrsEnabled,
+        easyDaysPercentages: easyDaysPercentages,
+        learnSteps: learnSteps,
+        newCardInsertOrder: newCardInsertOrder,
+        newCardGatherPriority: newCardGatherPriority,
+        newCardSortOrder: newCardSortOrder,
+        newMix: newMix,
+        interdayLearningMix: interdayLearningMix,
+        reviewOrder: reviewOrder,
+        graduatingIntervalGood: graduatingIntervalGood,
+        graduatingIntervalEasy: graduatingIntervalEasy,
+        maximumReviewInterval: maximumReviewInterval,
+        initialEase: initialEase,
+        easyMultiplier: easyMultiplier,
+        intervalMultiplier: intervalMultiplier,
+        hardMultiplier: hardMultiplier,
+        lapseMultiplier: lapseMultiplier,
+        buryNew: buryNew,
+        buryReviews: buryReviews,
+        buryInterdayLearning: buryInterdayLearning,
+        newCardsIgnoreReviewLimit: newCardsIgnoreReviewLimit,
+        applyAllParentLimits: applyAllParentLimits,
+        disableAutoplay: disableAutoplay,
+        skipQuestionWhenReplayingAnswer: skipQuestionWhenReplayingAnswer,
+        relearnSteps: relearnSteps,
+        minimumLapseInterval: minimumLapseInterval,
+        leechThreshold: leechThreshold,
+        leechAction: leechAction,
+      );
+      await optimizeFsrsParametersForDeck(
+        deck,
+        onProgress: onProgress,
+        shouldAbort: shouldAbort,
+      );
+      return;
     }
     await _storage.saveDeckOptionsAndOptimizeFsrsParametersForDeck(
       deck.exactId!,
@@ -1609,8 +2079,215 @@ final class CollectionDeckPickerRepository
     int? minimumLapseInterval,
     int? leechThreshold,
     DeckConfig_Config_LeechAction? leechAction,
-  }) {
-    return _storage.updateDeckOptions(
+  }) async {
+    if (collections.coreOwnsCollection) {
+      final id = deck.exactId ?? Int64(deck.id);
+      await collections.withCoreCollection((backend, _) async {
+        final services = _coreServices(backend);
+        final storedDeck = await services.getDeck(id);
+        if (!storedDeck.hasNormal()) {
+          throw StateError('normal deck required: $id');
+        }
+        final configId = storedDeck.normal.configId;
+        final config = await services.getDeckConfig(configId);
+        if (!config.hasConfig()) {
+          config.config = deck_config_proto.DeckConfig_Config();
+        }
+        final inner = config.config;
+        final update = await services.getDeckConfigsForUpdate(id);
+        inner
+          ..newPerDay = newPerDay
+          ..reviewsPerDay = reviewsPerDay
+          ..questionAction =
+              deck_config_proto.DeckConfig_Config_QuestionAction.valueOf(
+                autoAdvance.questionAction.code,
+              ) ??
+              (throw ArgumentError('unsupported question action'))
+          ..answerAction =
+              deck_config_proto.DeckConfig_Config_AnswerAction.valueOf(
+                autoAdvance.answerAction.code,
+              ) ??
+              (throw ArgumentError('unsupported answer action'))
+          ..secondsToShowQuestion = autoAdvance.secondsToShowQuestion
+          ..secondsToShowAnswer = autoAdvance.secondsToShowAnswer
+          ..waitForAudio = autoAdvance.waitForAudio;
+        if (fsrsParameters != null) {
+          inner.fsrsParams4.clear();
+          inner.fsrsParams5.clear();
+          inner.fsrsParams6.clear();
+          switch (fsrsParameters.length) {
+            case 4:
+              inner.fsrsParams4.addAll(fsrsParameters);
+            case 5:
+              inner.fsrsParams5.addAll(fsrsParameters);
+            case 6:
+              inner.fsrsParams6.addAll(fsrsParameters);
+            default:
+              throw ArgumentError.value(fsrsParameters, 'fsrsParameters');
+          }
+        }
+        if (fsrsParamSearch != null) inner.paramSearch = fsrsParamSearch;
+        if (ignoreRevlogsBeforeDate != null) {
+          _fsrsIgnoreRevlogsBefore(ignoreRevlogsBeforeDate);
+          inner.ignoreRevlogsBeforeDate = ignoreRevlogsBeforeDate;
+        }
+        if (desiredRetention != null) inner.desiredRetention = desiredRetention;
+        if (historicalRetention != null) {
+          inner.historicalRetention = historicalRetention;
+        }
+        if (easyDaysPercentages != null) {
+          if (easyDaysPercentages.length != 7 ||
+              easyDaysPercentages.any(
+                (value) => !value.isFinite || value < 0 || value > 1,
+              )) {
+            throw ArgumentError.value(
+              easyDaysPercentages,
+              'easyDaysPercentages',
+            );
+          }
+          inner.easyDaysPercentages
+            ..clear()
+            ..addAll(easyDaysPercentages);
+        }
+        if (learnSteps != null) {
+          inner.learnSteps
+            ..clear()
+            ..addAll(learnSteps);
+        }
+        if (relearnSteps != null) {
+          inner.relearnSteps
+            ..clear()
+            ..addAll(relearnSteps);
+        }
+        if (newCardInsertOrder != null) {
+          final value = deck_config_proto
+              .DeckConfig_Config_NewCardInsertOrder.valueOf(newCardInsertOrder);
+          if (value == null) throw ArgumentError.value(newCardInsertOrder);
+          inner.newCardInsertOrder = value;
+        }
+        if (newCardGatherPriority != null) {
+          final value =
+              deck_config_proto.DeckConfig_Config_NewCardGatherPriority.valueOf(
+                newCardGatherPriority,
+              );
+          if (value == null) throw ArgumentError.value(newCardGatherPriority);
+          inner.newCardGatherPriority = value;
+        }
+        if (newCardSortOrder != null) {
+          final value = deck_config_proto
+              .DeckConfig_Config_NewCardSortOrder.valueOf(newCardSortOrder);
+          if (value == null) throw ArgumentError.value(newCardSortOrder);
+          inner.newCardSortOrder = value;
+        }
+        if (newMix != null) {
+          final value = deck_config_proto.DeckConfig_Config_ReviewMix.valueOf(
+            newMix,
+          );
+          if (value == null) throw ArgumentError.value(newMix);
+          inner.newMix = value;
+        }
+        if (interdayLearningMix != null) {
+          final value = deck_config_proto.DeckConfig_Config_ReviewMix.valueOf(
+            interdayLearningMix,
+          );
+          if (value == null) throw ArgumentError.value(interdayLearningMix);
+          inner.interdayLearningMix = value;
+        }
+        if (reviewOrder != null) {
+          final value = deck_config_proto
+              .DeckConfig_Config_ReviewCardOrder.valueOf(reviewOrder);
+          if (value == null) throw ArgumentError.value(reviewOrder);
+          inner.reviewOrder = value;
+        }
+        if (graduatingIntervalGood != null) {
+          inner.graduatingIntervalGood = graduatingIntervalGood;
+        }
+        if (graduatingIntervalEasy != null) {
+          inner.graduatingIntervalEasy = graduatingIntervalEasy;
+        }
+        if (maximumReviewInterval != null) {
+          inner.maximumReviewInterval = maximumReviewInterval;
+        }
+        if (initialEase != null) inner.initialEase = initialEase;
+        if (easyMultiplier != null) inner.easyMultiplier = easyMultiplier;
+        if (intervalMultiplier != null) {
+          inner.intervalMultiplier = intervalMultiplier;
+        }
+        if (hardMultiplier != null) inner.hardMultiplier = hardMultiplier;
+        if (lapseMultiplier != null) inner.lapseMultiplier = lapseMultiplier;
+        if (buryNew != null) inner.buryNew = buryNew;
+        if (buryReviews != null) inner.buryReviews = buryReviews;
+        if (buryInterdayLearning != null) {
+          inner.buryInterdayLearning = buryInterdayLearning;
+        }
+        if (disableAutoplay != null) inner.disableAutoplay = disableAutoplay;
+        if (skipQuestionWhenReplayingAnswer != null) {
+          inner.skipQuestionWhenReplayingAnswer =
+              skipQuestionWhenReplayingAnswer;
+        }
+        if (autoAdvance.timerOptions case final timer?) {
+          inner
+            ..capAnswerTimeToSecs = timer.capAnswerTimeToSecs
+            ..showTimer = timer.showTimer
+            ..stopTimerOnAnswer = timer.stopTimerOnAnswer;
+        }
+        if (minimumLapseInterval != null) {
+          inner.minimumLapseInterval = minimumLapseInterval;
+        }
+        if (leechThreshold != null) inner.leechThreshold = leechThreshold;
+        if (leechAction != null) inner.leechAction = leechAction;
+        final overrides = autoAdvance.deckDailyLimitOverrides;
+        final currentLimits = update.currentDeck.limits;
+        final limits =
+            deck_config_proto.DeckConfigsForUpdate_CurrentDeck_Limits(
+              review: overrides == null
+                  ? currentLimits.review
+                  : overrides.reviewLimit,
+              new_2: overrides == null
+                  ? currentLimits.new_2
+                  : overrides.newLimit,
+              reviewToday: overrides == null
+                  ? currentLimits.reviewToday
+                  : overrides.reviewLimitToday,
+              newToday: overrides == null
+                  ? currentLimits.newToday
+                  : overrides.newLimitToday,
+              reviewTodayActive: overrides != null
+                  ? overrides.reviewLimitToday != null
+                  : currentLimits.reviewTodayActive,
+              newTodayActive: overrides != null
+                  ? overrides.newLimitToday != null
+                  : currentLimits.newTodayActive,
+              desiredRetention: updateDeckDesiredRetention
+                  ? deckDesiredRetention
+                  : (storedDeck.normal.hasDesiredRetention()
+                        ? storedDeck.normal.desiredRetention
+                        : null),
+            );
+        await services.updateDeckConfigs(
+          deck_config_proto.UpdateDeckConfigsRequest(
+            targetDeckId: id,
+            configs: [config],
+            mode: deck_config_proto
+                .UpdateDeckConfigsMode
+                .UPDATE_DECK_CONFIGS_MODE_NORMAL,
+            cardStateCustomizer:
+                cardStateCustomizer ?? update.cardStateCustomizer,
+            limits: limits,
+            newCardsIgnoreReviewLimit:
+                newCardsIgnoreReviewLimit ?? update.newCardsIgnoreReviewLimit,
+            fsrs: fsrsEnabled ?? update.fsrs,
+            applyAllParentLimits:
+                applyAllParentLimits ?? update.applyAllParentLimits,
+            fsrsReschedule: fsrsReschedule,
+            fsrsHealthCheck: update.fsrsHealthCheck,
+          ),
+        );
+      });
+      await _refreshCoreUndoStatus(mutation: true);
+      return;
+    }
+    await _storage.updateDeckOptions(
       deck.exactId ?? Int64(deck.id),
       newPerDay: newPerDay,
       reviewsPerDay: reviewsPerDay,
@@ -1665,43 +2342,89 @@ final class CollectionDeckPickerRepository
   }
 
   @override
-  bool get canUndoCollectionOperation => _storage.canUndoCollectionOperation;
+  bool get canUndoCollectionOperation => collections.coreOwnsCollection
+      ? (_coreUndoStatus?.undo.isNotEmpty ?? false)
+      : _storage.canUndoCollectionOperation;
 
   @override
-  bool get canRedoCollectionOperation => _storage.canRedoCollectionOperation;
+  bool get canRedoCollectionOperation => collections.coreOwnsCollection
+      ? (_coreUndoStatus?.redo.isNotEmpty ?? false)
+      : _storage.canRedoCollectionOperation;
 
   @override
-  String? get collectionUndoLabel => _storage.collectionUndoLabel;
+  String? get collectionUndoLabel => collections.coreOwnsCollection
+      ? (_coreUndoStatus?.undo.isEmpty ?? true ? null : _coreUndoStatus!.undo)
+      : _storage.collectionUndoLabel;
 
   @override
-  String? get collectionRedoLabel => _storage.collectionRedoLabel;
+  String? get collectionRedoLabel => collections.coreOwnsCollection
+      ? (_coreUndoStatus?.redo.isEmpty ?? true ? null : _coreUndoStatus!.redo)
+      : _storage.collectionRedoLabel;
 
   @override
-  bool get collectionUndoIsCustom => _storage.collectionUndoIsCustom;
+  bool get collectionUndoIsCustom =>
+      collections.coreOwnsCollection ? false : _storage.collectionUndoIsCustom;
 
   @override
-  bool get collectionRedoIsCustom => _storage.collectionRedoIsCustom;
+  bool get collectionRedoIsCustom =>
+      collections.coreOwnsCollection ? false : _storage.collectionRedoIsCustom;
 
   @override
-  int get collectionUndoGeneration => _storage.collectionUndoGeneration;
+  int get collectionUndoGeneration => collections.coreOwnsCollection
+      ? _coreUndoGeneration
+      : _storage.collectionUndoGeneration;
 
   @override
   bool get collectionUndoHasEntryAtCurrentGeneration =>
-      _storage.collectionUndoHasEntryAtCurrentGeneration;
+      collections.coreOwnsCollection
+      ? (_coreUndoStatus?.undo.isNotEmpty ?? false)
+      : _storage.collectionUndoHasEntryAtCurrentGeneration;
 
   @override
-  Future<void> undoLastCollectionOperation() =>
-      _storage.undoLastCollectionOperation();
+  Future<void> undoLastCollectionOperation() async {
+    if (!collections.coreOwnsCollection) {
+      await _storage.undoLastCollectionOperation();
+      return;
+    }
+    final result = await collections.withCoreCollection(
+      (backend, _) => _coreServices(backend).undoCollection(),
+    );
+    _coreUndoStatus = result.newStatus;
+    _coreUndoGeneration++;
+  }
 
   @override
-  Future<void> redoLastCollectionOperation() =>
-      _storage.redoLastCollectionOperation();
+  Future<void> redoLastCollectionOperation() async {
+    if (!collections.coreOwnsCollection) {
+      await _storage.redoLastCollectionOperation();
+      return;
+    }
+    final result = await collections.withCoreCollection(
+      (backend, _) => _coreServices(backend).redoCollection(),
+    );
+    _coreUndoStatus = result.newStatus;
+    _coreUndoGeneration++;
+  }
 
   @override
   Future<DeckPickerDeletionResult> deleteDeck(
     DeckPickerDeck deck, {
     required String defaultDeckName,
   }) async {
+    if (collections.coreOwnsCollection) {
+      final deckId = deck.exactId ?? Int64(deck.id);
+      final result = await collections.withCoreCollection(
+        (backend, _) => _coreServices(backend).removeDecks([deckId]),
+      );
+      if (result.count > 0 || result.changes.deck || result.changes.card) {
+        await _refreshCoreUndoStatus(mutation: true);
+      }
+      return DeckPickerDeletionResult(
+        deckName: deck.name,
+        cardsDeleted: result.count,
+        collectionUndoGeneration: _coreUndoGeneration,
+      );
+    }
     final result = await _storage.removeDeckAndChildren(
       deck.exactId ?? Int64(deck.id),
       defaultDeckName: defaultDeckName,
@@ -1716,6 +2439,23 @@ final class CollectionDeckPickerRepository
 
   @override
   Future<DeckPickerUnburyResult> unburyDeck(DeckPickerDeck deck) async {
+    if (collections.coreOwnsCollection) {
+      final deckId = deck.exactId ?? Int64(deck.id);
+      final unburied = await collections.withCoreCollection((backend, _) async {
+        final services = _coreServices(backend);
+        final matching = await services.searchCards(
+          '${deckSearch(deck.name)} is:buried',
+        );
+        await services.unburyDeck(deckId);
+        return matching.ids.length;
+      });
+      if (unburied > 0) await _refreshCoreUndoStatus(mutation: true);
+      return DeckPickerUnburyResult(
+        deckName: deck.name,
+        cardsUnburied: unburied,
+        collectionUndoGeneration: _coreUndoGeneration,
+      );
+    }
     final result = await _storage.unburyDeck(deck.exactId ?? Int64(deck.id));
     return DeckPickerUnburyResult(
       deckName: result.deckName,
@@ -1727,12 +2467,19 @@ final class CollectionDeckPickerRepository
 
   @override
   Future<void> emptyFilteredDeck(DeckPickerDeck deck) async {
-    await _storage.emptyFilteredDeck(deck.exactId ?? Int64(deck.id));
+    await performAction(
+      DeckPickerAction.emptyFilteredDeck,
+      (deck.exactId ?? Int64(deck.id)).toInt(),
+    );
   }
 
   @override
   Future<void> rebuildFilteredDeck(DeckPickerDeck deck) async {
     final id = deck.exactId ?? Int64(deck.id);
+    if (collections.coreOwnsCollection) {
+      await performAction(DeckPickerAction.rebuildFilteredDeck, id.toInt());
+      return;
+    }
     final stored = _storage.decks.getDeck(id);
     if (stored == null) throw StateError('deck not found: $id');
     if (stored.kind case FilteredDeckKind(:final value)) {
@@ -1752,6 +2499,7 @@ final class CollectionDeckPickerRepository
   @override
   bool isDeckNameAvailable(DeckPickerDeck deck, String name) {
     if (name.trim().isEmpty) return false;
+    if (collections.coreOwnsCollection) return true;
     final storage = _storage;
     final normalized = normalizeDeckName(name).replaceAll('::', '\x1f');
     final existingId = storage.decks.getDeckId(normalized);
@@ -1762,12 +2510,20 @@ final class CollectionDeckPickerRepository
   @override
   Future<void> renameDeck(DeckPickerDeck deck, String name) async {
     final deckId = deck.exactId ?? Int64(deck.id);
+    if (collections.coreOwnsCollection) {
+      await collections.withCoreCollection(
+        (backend, _) => _coreServices(backend).renameDeck(deckId, name),
+      );
+      await _refreshCoreUndoStatus(mutation: true);
+      return;
+    }
     await _storage.renameDeck(deckId, name);
   }
 
   @override
   bool isSubdeckNameAvailable(DeckPickerDeck parent, String name) {
     if (name.isEmpty || name.replaceAll('"', '').isEmpty) return false;
+    if (collections.coreOwnsCollection) return true;
     final storage = _storage;
     final parentDeck = storage.decks.getDeck(
       parent.exactId ?? Int64(parent.id),
@@ -1780,12 +2536,33 @@ final class CollectionDeckPickerRepository
 
   @override
   Future<void> createSubdeck(DeckPickerDeck parent, String name) async {
+    if (collections.coreOwnsCollection) {
+      final fullName = normalizeDeckName('${parent.name}::$name');
+      await collections.withCoreCollection((backend, _) async {
+        final services = _coreServices(backend);
+        final deck = await services.newDeck();
+        deck.name = fullName;
+        await services.addDeck(deck);
+      });
+      await _refreshCoreUndoStatus(mutation: true);
+      return;
+    }
     await _storage.createSubdeck(parent.exactId ?? Int64(parent.id), name);
   }
 
   @override
   Future<void> createDeck(String name) async {
     if (name.trim().isEmpty) throw ArgumentError.value(name, 'name');
+    if (collections.coreOwnsCollection) {
+      await collections.withCoreCollection((backend, _) async {
+        final services = _coreServices(backend);
+        final deck = await services.newDeck();
+        deck.name = normalizeDeckName(name);
+        await services.addDeck(deck);
+      });
+      await _refreshCoreUndoStatus(mutation: true);
+      return;
+    }
     await _storage.getOrCreateNormalDeckUndoable(name);
   }
 
@@ -1829,19 +2606,26 @@ final class CollectionDeckPickerRepository
         ),
       );
     }
-    await _storage.buildFilteredDeck(
-      deck_proto.FilteredDeckForUpdate(
-        id: Int64.ZERO,
-        name: request.name,
-        allowEmpty: request.allowEmpty,
-        config: deck_proto.Deck_Filtered(
-          reschedule: request.shouldReschedule,
-          searchTerms: terms,
-          previewAgainSecs: int.tryParse(request.delayAgain) ?? 60,
-          previewHardSecs: int.tryParse(request.delayHard) ?? 600,
-          previewGoodSecs: int.tryParse(request.delayGood) ?? 0,
-        ),
+    final coreRequest = deck_proto.FilteredDeckForUpdate(
+      id: Int64.ZERO,
+      name: request.name,
+      allowEmpty: request.allowEmpty,
+      config: deck_proto.Deck_Filtered(
+        reschedule: request.shouldReschedule,
+        searchTerms: terms,
+        previewAgainSecs: int.tryParse(request.delayAgain) ?? 60,
+        previewHardSecs: int.tryParse(request.delayHard) ?? 600,
+        previewGoodSecs: int.tryParse(request.delayGood) ?? 0,
       ),
     );
+    if (collections.coreOwnsCollection) {
+      await collections.withCoreCollection(
+        (backend, _) =>
+            _coreServices(backend).addOrUpdateFilteredDeck(coreRequest),
+      );
+      await _refreshCoreUndoStatus(mutation: true);
+      return;
+    }
+    await _storage.buildFilteredDeck(coreRequest);
   }
 }

@@ -1,0 +1,184 @@
+/*
+ * Copyright (c) 2026 John Tsui <110079544+JohnXu22786@users.noreply.github.com>
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+import 'dart:typed_data';
+
+import 'package:anki_app/collection_runtime.dart';
+import 'package:anki_app/core_backend_transport.dart';
+import 'package:anki_app/core_collection_services.dart';
+import 'package:anki_app/deck_picker_repository.dart';
+import 'package:anki_app/deck_picker_screen.dart' show DeckPickerDeck;
+import 'package:anki_backend_protocol/anki/collection.pb.dart' as collection;
+import 'package:anki_backend_protocol/anki/decks.pb.dart' as decks;
+import 'package:anki_backend_protocol/anki/generic.pb.dart' as generic;
+import 'package:anki_backend_protocol/anki/search.pb.dart' as search;
+import 'package:anki_dart/profile_onboarding.dart';
+import 'package:fixnum/fixnum.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test(
+    'Core Deck Picker collapse and undo actions use Core services',
+    () async {
+      final calls = <(int, int, Uint8List)>[];
+      var undoStatus = collection.UndoStatus(undo: 'Create Deck');
+      final backend = _FakeCoreBackend((serviceId, methodId, request) async {
+        calls.add((serviceId, methodId, request));
+        if (serviceId == CoreCollectionServices.backendDecksServiceId &&
+            methodId == CoreCollectionServices.backendDeckTreeMethodId) {
+          return decks.DeckTreeNode(
+            children: [
+              decks.DeckTreeNode(deckId: Int64(41), name: 'Core deck'),
+            ],
+          ).writeToBuffer();
+        }
+        if (serviceId == CoreCollectionServices.backendDecksServiceId &&
+            methodId == CoreCollectionServices.backendDeckGetCurrentMethodId) {
+          return decks.Deck(id: Int64(1), name: 'Default').writeToBuffer();
+        }
+        if (serviceId == CoreCollectionServices.backendSearchServiceId &&
+            methodId == 1) {
+          return search.SearchResponse().writeToBuffer();
+        }
+        if (serviceId == CoreCollectionServices.backendCollectionServiceId &&
+            methodId ==
+                CoreCollectionServices.backendCollectionGetUndoStatusMethodId) {
+          return undoStatus.writeToBuffer();
+        }
+        if (serviceId == CoreCollectionServices.backendDecksServiceId &&
+            methodId ==
+                CoreCollectionServices.backendDeckSetCollapsedMethodId) {
+          undoStatus = collection.UndoStatus(undo: 'Change deck collapse');
+          return generic.Empty().writeToBuffer();
+        }
+        if (serviceId == CoreCollectionServices.backendSchedulerServiceId &&
+            methodId ==
+                CoreCollectionServices
+                    .backendSchedulerEmptyFilteredDeckMethodId) {
+          undoStatus = collection.UndoStatus(undo: 'Empty Filtered Deck');
+          return collection.OpChanges(card: true).writeToBuffer();
+        }
+        if (serviceId == CoreCollectionServices.backendSchedulerServiceId &&
+            methodId ==
+                CoreCollectionServices
+                    .backendSchedulerRebuildFilteredDeckMethodId) {
+          undoStatus = collection.UndoStatus(undo: 'Rebuild Filtered Deck');
+          return collection.OpChangesWithCount(count: 2).writeToBuffer();
+        }
+        if (serviceId == CoreCollectionServices.backendCollectionServiceId &&
+            methodId == CoreCollectionServices.backendCollectionUndoMethodId) {
+          undoStatus = collection.UndoStatus(redo: 'Change deck collapse');
+          return collection.OpChangesAfterUndo(newStatus: undoStatus)
+              .writeToBuffer();
+        }
+        if (serviceId == CoreCollectionServices.backendCollectionServiceId &&
+            methodId == CoreCollectionServices.backendCollectionRedoMethodId) {
+          undoStatus = collection.UndoStatus(undo: 'Change deck collapse');
+          return collection.OpChangesAfterUndo(newStatus: undoStatus)
+              .writeToBuffer();
+        }
+        throw StateError('Unexpected Core RPC $serviceId:$methodId');
+      });
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => '/tmp/core-deck-picker.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (_) async => backend,
+        openCoreCollectionForProfile: (_, _, _) async {},
+      );
+      await runtime.openCore(const ProfileId('active'));
+      addTearDown(runtime.close);
+      final repository = CollectionDeckPickerRepository(runtime);
+
+      final decksBefore = await repository.loadDecks();
+      expect(decksBefore.single.name, 'Core deck');
+      expect(repository.canUndoCollectionOperation, isTrue);
+      expect(repository.collectionUndoLabel, 'Create Deck');
+
+      await repository.toggleDeckExpand(41);
+      final collapseCall = calls.lastWhere(
+        (call) =>
+            call.$1 == CoreCollectionServices.backendDecksServiceId &&
+            call.$2 == CoreCollectionServices.backendDeckSetCollapsedMethodId,
+      );
+      final collapseRequest = decks.SetDeckCollapsedRequest.fromBuffer(
+        collapseCall.$3,
+      );
+      expect(collapseRequest.deckId, Int64(41));
+      expect(collapseRequest.collapsed, isTrue);
+      expect(
+        collapseRequest.scope,
+        decks.SetDeckCollapsedRequest_Scope.REVIEWER,
+      );
+      expect(repository.collectionUndoGeneration, 1);
+      expect(repository.collectionUndoLabel, 'Change deck collapse');
+
+      await repository.undoLastCollectionOperation();
+      expect(repository.canUndoCollectionOperation, isFalse);
+      expect(repository.canRedoCollectionOperation, isTrue);
+      expect(repository.collectionRedoLabel, 'Change deck collapse');
+      await repository.redoLastCollectionOperation();
+      expect(repository.canUndoCollectionOperation, isTrue);
+      expect(repository.canRedoCollectionOperation, isFalse);
+      expect(repository.collectionUndoGeneration, 3);
+
+      await repository.emptyFilteredDeck(
+        const DeckPickerDeck(id: 52, name: 'Filtered', filtered: true),
+      );
+      final emptyCall = calls.lastWhere(
+        (call) =>
+            call.$1 == CoreCollectionServices.backendSchedulerServiceId &&
+            call.$2 ==
+                CoreCollectionServices
+                    .backendSchedulerEmptyFilteredDeckMethodId,
+      );
+      expect(decks.DeckId.fromBuffer(emptyCall.$3).did, Int64(52));
+      expect(repository.collectionUndoLabel, 'Empty Filtered Deck');
+
+      await repository.rebuildFilteredDeck(
+        const DeckPickerDeck(id: 52, name: 'Filtered', filtered: true),
+      );
+      final rebuildCall = calls.lastWhere(
+        (call) =>
+            call.$1 == CoreCollectionServices.backendSchedulerServiceId &&
+            call.$2 ==
+                CoreCollectionServices
+                    .backendSchedulerRebuildFilteredDeckMethodId,
+      );
+      expect(decks.DeckId.fromBuffer(rebuildCall.$3).did, Int64(52));
+      expect(repository.collectionUndoLabel, 'Rebuild Filtered Deck');
+    },
+  );
+}
+
+final class _FakeCoreBackend implements CoreBackendTransport {
+  _FakeCoreBackend(this.handler);
+
+  final Future<Uint8List> Function(int, int, Uint8List) handler;
+
+  @override
+  Future<Uint8List> runServiceMethod(
+    int serviceId,
+    int methodId,
+    Uint8List protobufRequest, {
+    bool allowConcurrent = false,
+  }) => handler(serviceId, methodId, protobufRequest);
+
+  @override
+  Future<Uint8List> runDbCommand(Uint8List jsonRequest) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> openCollection({
+    required String collectionPath,
+    required String mediaFolderPath,
+    required String mediaDbPath,
+  }) async {}
+
+  @override
+  Future<void> closeCollection() async {}
+
+  @override
+  Future<void> close() async {}
+}

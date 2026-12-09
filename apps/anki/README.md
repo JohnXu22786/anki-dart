@@ -12,38 +12,32 @@ Windows, macOS, and Linux. The root `anki_dart` package remains headless pure
 Dart; `apps/anki` depends on it through a local path dependency.
 
 `AppServices` injects storage/startup, profile, and deck picker repository
-boundaries. The Deck Picker renders deck trees, counts, and filtered-deck
-options; it delegates selection, study, deck operations, and filtered-deck
-building to the injected `DeckPickerRepository`. On SQLite-backed targets,
-default app services connect it to the active SQLite collection for deck
-hierarchy, due-count projection, selection, collapse, normal-deck creation, and
-several collection-backed actions. Linux uses Core for its collection; the
-existing SQLite-backed app repositories report that they are unavailable there.
-The shared Card Browser and Reviewer screens also exist, but the remaining work
-is to connect and complete their full collection-backed flows and platform
-integrations. Some unconfigured services and unsupported actions
-still report explicit unavailable errors. See the
-[`AnkiDroid parity matrix`](../../docs/ANKIDROID_PARITY_MATRIX.md) for the
-current source-to-feature status and remaining feature queue.
+boundaries. The shared Flutter UI includes Deck Picker, Reviewer, Card Browser,
+note/template editors, statistics, and maintenance tools, with collection
+operations wired through the active profile runtime where supported. Android,
+iOS, macOS, Windows, and Linux use the pinned Anki Core native bridge as the
+sole collection owner; Web uses the SQLite/WASM adapter with IndexedDB. Core
+owns collection operations on native targets, while Flutter owns shared
+presentation and navigation. Unsupported actions return explicit errors. The
+[`AnkiDroid parity matrix`](../../docs/ANKIDROID_PARITY_MATRIX.md) records
+verified migration areas and remaining platform or product gaps.
 
-The Deck Picker can select APKG, COLPKG, CSV, and text files through the
-cross-platform file picker and forwards the selected file as a single-use byte
-stream through the optional `AppServices.importFile` callback. The callback
-must consume that stream once. A host connected to the active collection's
-import backend must supply the callback; the default collection SQLite adapter
-does not implement package/CSV import. Canceling the picker leaves the
-collection unchanged; callback and file-read errors are shown with a retry
-action. Sync/account/reset backend gaps are documented in
-[`UNIT13_IMPORT_SYNC_AUDIT.md`](../../docs/UNIT13_IMPORT_SYNC_AUDIT.md).
+Native Core targets connect APKG, COLPKG, CSV, and text imports to Anki Core;
+exports use Core's APKG and text export services. Sync and media sync use Core
+RPCs and persist session tokens/endpoints with the platform secure-storage
+plugin. Web's SQLite runtime does not provide these Core operations. Collection
+reset remains unavailable because the pinned Core API has no safe reset
+contract. See [`UNIT13_IMPORT_SYNC_AUDIT.md`](../../docs/UNIT13_IMPORT_SYNC_AUDIT.md)
+for the exact boundaries.
 The shared Dart profile manager chooses the default profile, generates unique
 IDs, and runs ordered profile-switch safety checks. The default app services
 persist onboarding completion, ordered profile records, and active-profile
 selection through `shared_preferences` on Android, iOS, macOS, Linux, Windows,
 and Web. Corrupt state and storage failures are surfaced instead of being
 treated as a fresh install. Startup opens the active profile's collection and
-exposes a retry when opening fails. SQLite-backed targets apply schema
-migrations and first-create defaults; Linux lets Core open and migrate its
-collection. Profile switching flushes and closes the old collection before
+exposes a retry when opening fails. Web SQLite applies schema migrations and
+first-create defaults; native targets let Core open and migrate the collection.
+Profile switching flushes and closes the old collection before
 persisting the target, then opens the target collection.
 Corrupt or incompatible collection files are surfaced without deleting them.
 The repository reads each profile's open collection at the point of use, so
@@ -56,41 +50,28 @@ The profile flow follows AnkiDroid 2.25.3 at pinned commit
 [`NOTICE.md`](../../NOTICE.md) for source and license provenance.
 
 `AppServices.collections` owns one initialized, profile-scoped collection.
-Linux uses pinned Anki Core in the app support directory. Android, iOS, macOS,
-and Windows continue using the native SQLite adapter until the Core library is
-packaged for each target. Web uses the `sqlite3.wasm` asset and an
-IndexedDB-backed virtual file system. The stable location is derived from the
-profile ID, not its editable display name.
+Native targets package pinned Anki Core in the app support directory. Web uses
+the `sqlite3.wasm` asset and an IndexedDB-backed virtual file system. The stable
+location is derived from the profile ID, not its editable display name.
 Closing or switching profiles preserves the database. On Web, the SQLite
 runtime flushes committed writes when the app becomes inactive, hidden, paused,
 or detached; the IndexedDB driver is experimental and does not guarantee crash
-durability. Linux Core commands are awaited through the backend transport.
-The pinned Core host bridge is in `rust/anki_core_bridge`, with its Dart
-transport in `lib/core_backend_transport.dart`. It forwards protobuf service
-bytes and JSON DB-command bytes unchanged and owns backend and collection
-lifetime through a panic-contained C ABI. On Linux, `CollectionRuntime` opens
+durability. The pinned Core host bridge is in `rust/anki_core_bridge`, with its
+Dart transport in `lib/core_backend_transport.dart`. It forwards protobuf
+service bytes and JSON DB-command bytes unchanged and owns backend and
+collection lifetime through a panic-contained C ABI. Each native target opens
 Core as the only collection owner and preserves a one-time copy of an existing
-Dart-owned collection before Core can migrate it in place. Core service and DB
-command bytes are available through the runtime. Linux SQLite-backed app
-repositories remain explicitly unavailable until their operations are
-connected to Core; they never open a second writer against the Core-owned
-collection. The pinned Backend API exposed by the bridge does not include the
-CollectionService Undo operation, so app undo is unavailable on Linux for now.
-The Linux Flutter bundle builds and includes the bridge library.
-Android, iOS, macOS, and Windows remain on their SQLite runtime until target
-libraries and packaging are implemented and verified. Web remains on the
-experimental SQLite path and the Core transport returns an explicit unsupported
-result. The pinned Core build depends on native SQLite/filesystem, multi-thread
-Tokio, and native networking, so Web needs a separate browser host design. The
-bridge README records build evidence and the Web follow-up architecture.
+Dart-owned collection before Core can migrate it in place. Web remains on the
+experimental SQLite path: the pinned Core build depends on native
+SQLite/filesystem, multi-thread Tokio, and native networking, so Web needs a
+separate browser host design. The bridge README records native build evidence
+and the Web follow-up architecture.
 The SQLite runtime's schema opening and first-create callbacks follow
 Anki Core's pinned `rslib/src/storage/sqlite.rs`; it supplies localized default
-names and timezone/ID callbacks to the schema and SQLite packages. The current
-deck-picker and Reviewer repositories use those SQLite APIs and remain
-available on SQLite-backed platforms. On Linux, those repositories remain
-unavailable until Core service operations replace their SQLite calls. Remaining
-picker actions, Reviewer settings and session recovery still need their complete
-app flows.
+names and timezone/ID callbacks to the schema and SQLite packages used by Web.
+Native Deck Picker and Browser actions use Core services, including collection
+undo/redo, filtered-deck actions, card preview and bulk changes. Remaining
+unsupported items are listed in the parity matrix with their platform boundary.
 The source file hashes and exact AnkiDroid/Core references are in
 [`ANKIDROID_SOURCE.sha256`](ANKIDROID_SOURCE.sha256) and the root
 [`ANKIDROID_UPSTREAM.md`](../../ANKIDROID_UPSTREAM.md).

@@ -69,6 +69,18 @@ Future<CollectionRuntime> createPlatformCollectionRuntime() async {
   );
 }
 
+Future<Stream<List<int>>?> readCoreMedia(
+  String collectionLocation,
+  String filename,
+) async {
+  if (filename.isEmpty || path.basename(filename) != filename) return null;
+  final mediaFile = File(
+    path.join(path.dirname(collectionLocation), 'media', filename),
+  );
+  if (!await mediaFile.exists()) return null;
+  return mediaFile.openRead();
+}
+
 /// Retains the Dart-owned collection before Core can migrate it in place.
 Future<void> backupLegacyCollectionBeforeCoreMigration(
   File collectionFile,

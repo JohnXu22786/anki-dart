@@ -8,3 +8,10 @@ import 'collection_runtime.dart';
 Future<CollectionRuntime> createPlatformCollectionRuntime() => Future.error(
   UnsupportedError('Collection SQLite is unsupported on this platform.'),
 );
+
+Future<Stream<List<int>>?> readCoreMedia(
+  String collectionLocation,
+  String filename,
+) => Future.error(
+  UnsupportedError('Anki Core media files are unsupported on this platform.'),
+);

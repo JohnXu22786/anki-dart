@@ -31,3 +31,10 @@ Future<CollectionRuntime> createPlatformCollectionRuntime() async =>
         }
       },
     );
+
+Future<Stream<List<int>>?> readCoreMedia(
+  String collectionLocation,
+  String filename,
+) => Future.error(
+  UnsupportedError('Anki Core media files are unavailable on Web.'),
+);

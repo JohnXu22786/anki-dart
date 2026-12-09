@@ -694,7 +694,13 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String databaseCheckFutureNoteModificationTimesFixed(int count) {
-    return 'Corrected future modification times for $count notes';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Corrected future modification times for $count notes',
+      one: 'Corrected future modification times for one note',
+    );
+    return '$_temp0';
   }
 
   @override

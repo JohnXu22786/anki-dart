@@ -40,6 +40,20 @@ void main() {
     );
   }
 
+  test('future note mtime repair uses singular and plural English copy', () async {
+    final englishStrings = await AppLocalizations.delegate.load(
+      const Locale('en'),
+    );
+    expect(
+      englishStrings.databaseCheckFutureNoteModificationTimesFixed(1),
+      'Corrected future modification times for one note',
+    );
+    expect(
+      englishStrings.databaseCheckFutureNoteModificationTimesFixed(3),
+      'Corrected future modification times for 3 notes',
+    );
+  });
+
   test('every mapped locale key matches the pinned source catalog', () async {
     expect(manifest['source'], 'AnkiDroid 2.25.3 and Anki Core');
     expect(

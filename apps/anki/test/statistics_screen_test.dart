@@ -309,8 +309,17 @@ void main() {
     expect(find.text('Answers today'), findsOneWidget);
     expect(find.text('5'), findsOneWidget);
     expect(find.text('80%'), findsOneWidget);
-    // The count and the chart's axis can both label a value as 9.
-    expect(find.text('9'), findsWidgets);
+    final matureLabel = AppLocalizations.of(
+      tester.element(find.byType(StatisticsScreen)),
+    )!.statisticsMatureCards;
+    final matureCountRow = find.ancestor(
+      of: find.text(matureLabel),
+      matching: find.byType(ListTile),
+    );
+    expect(
+      find.descendant(of: matureCountRow, matching: find.text('9')),
+      findsOneWidget,
+    );
     expect(find.text('Today'), findsWidgets);
     expect(find.text('Yesterday'), findsWidgets);
     expect(find.text('Cards added'), findsOneWidget);

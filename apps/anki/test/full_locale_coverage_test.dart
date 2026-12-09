@@ -40,30 +40,33 @@ void main() {
     );
   }
 
-  test('future note mtime repair preserves counts across locale plural rules', () async {
-    final englishStrings = await AppLocalizations.delegate.load(
-      const Locale('en'),
-    );
-    expect(
-      englishStrings.databaseCheckFutureNoteModificationTimesFixed('1'),
-      'Corrected future modification times for one note',
-    );
-    expect(
-      englishStrings.databaseCheckFutureNoteModificationTimesFixed('3'),
-      'Corrected future modification times for 3 notes',
-    );
-    final russianFallback = await AppLocalizations.delegate.load(
-      const Locale('ru'),
-    );
-    expect(
-      russianFallback.databaseCheckFutureNoteModificationTimesFixed('1'),
-      'Corrected future modification times for one note',
-    );
-    expect(
-      russianFallback.databaseCheckFutureNoteModificationTimesFixed('21'),
-      'Corrected future modification times for 21 notes',
-    );
-  });
+  test(
+    'future note mtime repair preserves counts across locale plural rules',
+    () async {
+      final englishStrings = await AppLocalizations.delegate.load(
+        const Locale('en'),
+      );
+      expect(
+        englishStrings.databaseCheckFutureNoteModificationTimesFixed('1'),
+        'Corrected future modification times for one note',
+      );
+      expect(
+        englishStrings.databaseCheckFutureNoteModificationTimesFixed('3'),
+        'Corrected future modification times for 3 notes',
+      );
+      final russianFallback = await AppLocalizations.delegate.load(
+        const Locale('ru'),
+      );
+      expect(
+        russianFallback.databaseCheckFutureNoteModificationTimesFixed('1'),
+        'Corrected future modification times for one note',
+      );
+      expect(
+        russianFallback.databaseCheckFutureNoteModificationTimesFixed('21'),
+        'Corrected future modification times for 21 notes',
+      );
+    },
+  );
 
   test('every mapped locale key matches the pinned source catalog', () async {
     expect(manifest['source'], 'AnkiDroid 2.25.3 and Anki Core');

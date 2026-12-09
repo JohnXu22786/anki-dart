@@ -14,12 +14,16 @@ import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/statistics_media_repository.dart';
 import 'package:anki_app/deck_picker_repository.dart';
 import 'package:anki_app/deck_picker_screen.dart' show DeckPickerDeck;
+import 'package:anki_app/deck_options_editor.dart'
+    show DeckDailyLimitOverrides, DeckAutoAdvanceOptions;
 import 'package:anki_backend_protocol/anki/backend.pb.dart';
 import 'package:anki_backend_protocol/anki/collection.pb.dart'
     show Progress, Progress_Value;
 import 'package:anki_backend_protocol/anki/generic.pb.dart' show Empty;
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as decks;
+import 'package:anki_backend_protocol/anki/cards.pb.dart' as cards;
 import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes;
+import 'package:anki_backend_protocol/anki/scheduler.pb.dart' as scheduler;
 import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -125,6 +129,244 @@ void main() {
       await root.delete(recursive: true);
     }
   });
+
+  test(
+    'native Core FSRS routes consume review history and persist options',
+    () async {
+      final root = await Directory.systemTemp.createTemp('anki-core-fsrs-');
+      final runtime = CollectionRuntime(
+        locationForProfile: (profileId) async =>
+            '${root.path}/${profileId.value}/collection.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (_) => NativeCoreBackendTransport.open(
+          initRequest: BackendInit().writeToBuffer(),
+        ),
+        openCoreCollectionForProfile: (_, backend, location) async {
+          final profileDirectory = Directory(File(location).parent.path);
+          final mediaDirectory = Directory('${profileDirectory.path}/media');
+          await mediaDirectory.create(recursive: true);
+          await backend.openCollection(
+            collectionPath: location,
+            mediaFolderPath: mediaDirectory.path,
+            mediaDbPath: '${profileDirectory.path}/media.db',
+          );
+        },
+      );
+      try {
+        await runtime.openCore(ProfileId.defaultId);
+        final services = CoreCollectionServices(
+          (serviceId, methodId, request) => runtime.coreBackend!
+              .runServiceMethod(serviceId, methodId, request),
+        );
+        final deck = await services.newDeck();
+        deck.name = 'Unit17 FSRS History';
+        final addedDeck = await services.addDeck(deck);
+        final pickerDeck = DeckPickerDeck(
+          id: addedDeck.id.toInt(),
+          name: deck.name,
+          exactId: addedDeck.id,
+        );
+        final repository = CollectionDeckPickerRepository(runtime);
+        final options = await repository.loadDeckOptions(pickerDeck);
+        final coreDefaults = await services.getDeckConfigsForUpdate(
+          addedDeck.id,
+        );
+        final defaultFsrsParams = coreDefaults.defaults.config.fsrsParams6;
+        expect(defaultFsrsParams, hasLength(21));
+        final overrides = DeckDailyLimitOverrides(
+          newLimit: 27,
+          reviewLimit: 47,
+          newLimitToday: 17,
+          reviewLimitToday: 37,
+          collectionDay: options.deckDailyLimitOverrides.collectionDay,
+        );
+        await repository.saveDeckOptions(
+          pickerDeck,
+          newPerDay: 19,
+          reviewsPerDay: 39,
+          autoAdvance: DeckAutoAdvanceOptions(
+            questionAction: options.autoAdvance.questionAction,
+            answerAction: options.autoAdvance.answerAction,
+            secondsToShowQuestion: options.autoAdvance.secondsToShowQuestion,
+            secondsToShowAnswer: options.autoAdvance.secondsToShowAnswer,
+            waitForAudio: options.autoAdvance.waitForAudio,
+            timerOptions: options.autoAdvance.timerOptions,
+            deckDailyLimitOverrides: overrides,
+          ),
+          fsrsEnabled: true,
+          fsrsParameters: defaultFsrsParams,
+          newCardsIgnoreReviewLimit: true,
+          applyAllParentLimits: true,
+          learnSteps: const [],
+          desiredRetention: 0.88,
+          historicalRetention: 0.91,
+          fsrsParamSearch: 'deck:"Unit17 FSRS History"',
+          ignoreRevlogsBeforeDate: '',
+        );
+        await repository.saveFsrsHealthCheckEnabled(false);
+        final savedCoreOptions = await services.getDeckConfigsForUpdate(
+          addedDeck.id,
+        );
+        expect(savedCoreOptions.currentDeck.limits.newToday, 17);
+        expect(savedCoreOptions.currentDeck.limits.reviewToday, 37);
+        final reloaded = await repository.loadDeckOptions(pickerDeck);
+        expect(reloaded.newPerDay, 19);
+        expect(reloaded.reviewsPerDay, 39);
+        expect(reloaded.deckDailyLimitOverrides.newLimit, 27);
+        expect(reloaded.deckDailyLimitOverrides.reviewLimit, 47);
+        expect(reloaded.deckDailyLimitOverrides.newLimitToday, 17);
+        expect(reloaded.deckDailyLimitOverrides.reviewLimitToday, 37);
+        expect(repository.fsrsHealthCheckEnabled, isFalse);
+        expect(reloaded.fsrsEnabled, isTrue);
+        expect(reloaded.newCardsIgnoreReviewLimit, isTrue);
+        expect(reloaded.applyAllParentLimits, isTrue);
+        expect(reloaded.fsrsParameters, hasLength(21));
+        expect(reloaded.fsrsParamSearch, 'deck:"Unit17 FSRS History"');
+        expect(reloaded.desiredRetention, closeTo(0.88, 1e-6));
+        expect(reloaded.historicalRetention, closeTo(0.91, 1e-6));
+        final search = 'deck:"Unit17 FSRS History"';
+        final currentParams = reloaded.fsrsParameters;
+        final emptyHistory = await services.computeFsrsParameters(
+          scheduler.ComputeFsrsParamsRequest(
+            search: search,
+            currentParams: currentParams,
+            healthCheck: false,
+          ),
+        );
+        expect(emptyHistory.fsrsItems, 0);
+
+        // Create cards and answer them through Core's scheduler RPC so its own
+        // review service writes the revlogs consumed by FSRS operations.
+        final defaults = await services.defaultsForAdding();
+        for (var i = 0; i < 8; i++) {
+          final note = await services.newNote(defaults.notetypeId);
+          note.fields[0] = 'Core FSRS history $i';
+          final addedNote = await services.addNote(
+            notes.AddNoteRequest(note: note, deckId: addedDeck.id),
+          );
+          final cardIds = (await services.cardsOfNote(addedNote.noteId)).cids;
+          expect(cardIds, hasLength(1));
+          final cardId = cardIds.single;
+          final firstState = scheduler.SchedulingStates.fromBuffer(
+            await runtime.coreBackend!.runServiceMethod(
+              CoreCollectionServices.backendSchedulerServiceId,
+              23, // BackendSchedulerService.GetSchedulingStates
+              cards.CardId(cid: cardId).writeToBuffer(),
+            ),
+          );
+          final firstReviewAt = DateTime.now().subtract(Duration(days: i + 2));
+          await runtime.coreBackend!.runServiceMethod(
+            CoreCollectionServices.backendSchedulerServiceId,
+            4, // BackendSchedulerService.AnswerCard
+            scheduler.CardAnswer(
+              cardId: cardId,
+              currentState: firstState.current,
+              newState: firstState.easy,
+              rating: scheduler.CardAnswer_Rating.EASY,
+              answeredAtMillis: Int64(firstReviewAt.millisecondsSinceEpoch),
+              millisecondsTaken: 1200,
+            ).writeToBuffer(),
+          );
+          final dueState = scheduler.SchedulingStates.fromBuffer(
+            await runtime.coreBackend!.runServiceMethod(
+              CoreCollectionServices.backendSchedulerServiceId,
+              23,
+              cards.CardId(cid: cardId).writeToBuffer(),
+            ),
+          );
+          await runtime.coreBackend!.runServiceMethod(
+            CoreCollectionServices.backendSchedulerServiceId,
+            4,
+            scheduler.CardAnswer(
+              cardId: cardId,
+              currentState: dueState.current,
+              newState: dueState.good,
+              rating: scheduler.CardAnswer_Rating.GOOD,
+              answeredAtMillis: Int64(DateTime.now().millisecondsSinceEpoch),
+              millisecondsTaken: 1200,
+            ).writeToBuffer(),
+          );
+        }
+        final reviewCount = jsonDecode(
+          utf8.decode(
+            await _db(
+              runtime.coreBackend!,
+              '{"kind":"query","sql":"select count(*) from revlog where type = 1","args":[],"first_row_only":true}',
+            ),
+          ),
+        ) as List<Object?>;
+        expect((reviewCount.single as List<Object?>).single, greaterThan(0));
+
+        final computed = await services.computeFsrsParameters(
+          scheduler.ComputeFsrsParamsRequest(
+            search: search,
+            currentParams: currentParams,
+            healthCheck: false,
+          ),
+        );
+        expect(computed.fsrsItems, greaterThan(0));
+        expect(computed.params, hasLength(21));
+        final params = computed.params;
+        final request = scheduler.SimulateFsrsReviewRequest(
+          params: params,
+          desiredRetention: 0.88,
+          deckSize: 20,
+          daysToSimulate: 7,
+          newLimit: 10,
+          reviewLimit: 50,
+          maxInterval: 36500,
+          search: search,
+          historicalRetention: 0.91,
+        );
+        final simulation = await repository.simulateFsrsReviewForDeck(
+          pickerDeck,
+          request,
+        );
+        expect(simulation.dailyReviewCount, hasLength(7));
+        expect(simulation.accumulatedKnowledgeAcquisition, isNotEmpty);
+        final workload = await repository.simulateFsrsWorkloadForDeck(
+          pickerDeck,
+          request,
+        );
+        expect(workload.cost, isNotEmpty);
+        final optimal = await repository.computeOptimalRetentionForDeck(
+          pickerDeck,
+          request,
+          onProgress: (_) => true,
+        );
+        expect(optimal, inInclusiveRange(0.7, 0.99));
+        final evaluation = await repository.evaluateFsrsParametersLegacyForDeck(
+          pickerDeck,
+          search: search,
+          parameters: params,
+          onProgress: (_) {},
+          shouldAbort: () => false,
+        );
+        expect(evaluation.metrics.logLoss.isFinite, isTrue);
+
+        final optimized = await repository
+            .computeCurrentPresetFsrsParametersForDeck(
+              pickerDeck,
+              onProgress: (_) {},
+              shouldAbort: () => false,
+            );
+        expect(optimized.fsrsItems, greaterThan(0));
+        await repository.optimizeFsrsParametersForDeck(
+          pickerDeck,
+          onProgress: (_) {},
+          shouldAbort: () => false,
+        );
+        final storedConfig = await services.getDeckConfig(
+          (await services.getDeck(addedDeck.id)).normal.configId,
+        );
+        expect(storedConfig.config.fsrsParams6, isNotEmpty);
+        await services.removeDecks([addedDeck.id]);
+      } finally {
+        await runtime.close();
+        await root.delete(recursive: true);
+      }
+    },
+  );
 
   test(
     'native backend drop failure can be retried by concurrent closers',

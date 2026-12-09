@@ -24,11 +24,14 @@ the Core-only import, sync, or account operations.
 
 ## Remaining boundary
 
-The pinned Core API does not expose a safe collection reset operation with a
-close/reset/reopen lifecycle. The app therefore does not offer reset by
-deleting a profile or collection file. Web has no Core/WASM transport; its
-SQLite adapter does not implement package/CSV import, Core export, or sync.
-These are explicit target gaps, not unconnected native callbacks.
+The pinned AnkiDroid 2.25.3 app source contains reset-card-progress actions but
+no user-facing whole-collection reset flow. The pinned Core API also exposes no
+safe whole-collection close/reset/reopen lifecycle, so the app does not offer
+that unsupported operation by deleting a profile or collection file. This is
+not a missing source product feature; card-progress reset remains a separate
+feature. Web has no Core/WASM transport; its SQLite adapter does not implement
+package/CSV import, Core export, or sync. These are explicit target gaps, not
+unconnected native callbacks.
 
 ## Evidence
 

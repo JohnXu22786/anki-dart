@@ -22,13 +22,14 @@ presentation and navigation. Unsupported actions return explicit errors. The
 [`AnkiDroid parity matrix`](../../docs/ANKIDROID_PARITY_MATRIX.md) records
 verified migration areas and remaining platform or product gaps.
 
-Native Core targets connect APKG, COLPKG, CSV, and text imports to Anki Core;
-exports use Core's APKG and text export services. Sync and media sync use Core
-RPCs and persist session tokens/endpoints with the platform secure-storage
-plugin. Web's SQLite runtime does not provide these Core operations. Collection
-reset remains unavailable because the pinned Core API has no safe reset
-contract. See [`UNIT13_IMPORT_SYNC_AUDIT.md`](../../docs/UNIT13_IMPORT_SYNC_AUDIT.md)
-for the exact boundaries.
+Native Core targets connect APKG, COLPKG, and CSV imports and APKG/text exports
+to Anki Core. Sync and media sync use Core RPCs and persist session
+tokens/endpoints with the platform secure-storage plugin. Web's SQLite runtime
+does not provide these Core operations. Pinned AnkiDroid 2.25.3 includes
+reset-card-progress actions but no user-facing whole-collection reset flow; the
+pinned Core API also has no safe whole-collection reset contract. See
+[`UNIT13_IMPORT_SYNC_AUDIT.md`](../../docs/UNIT13_IMPORT_SYNC_AUDIT.md) for the
+exact boundaries.
 The shared Dart profile manager chooses the default profile, generates unique
 IDs, and runs ordered profile-switch safety checks. The default app services
 persist onboarding completion, ordered profile records, and active-profile
@@ -72,6 +73,17 @@ names and timezone/ID callbacks to the schema and SQLite packages used by Web.
 Native Deck Picker and Browser actions use Core services, including collection
 undo/redo, filtered-deck actions, card preview and bulk changes. Remaining
 unsupported items are listed in the parity matrix with their platform boundary.
+PR #420's native Core routing slice is merged on main at
+`8f7e428726d35226d4122ccfcaefce3184657e59`. Exact-head push and PR CI both
+passed, including app tests (876 passed, 1 skipped), Web and native platform
+builds, and Android packaged Core bridge instrumentation. Unit 17 remains in
+progress after PR #421 verified FSRS computation/optimization against real Core
+review history and saved Deck Options readback. Its exact-head push and PR CI
+both passed at head `2941cb312e24decbfefabebce7b6091d8d265ac2` (877 app tests
+passed, 1 skipped); PR #421 merged on main at
+`4d70ecffef99b83691e05c1aaf519f66f853e1d2`. The Web Core host architecture
+decision remains unresolved; see
+[`UNIT17_FINAL_PARITY_GATE.md`](../../docs/UNIT17_FINAL_PARITY_GATE.md).
 The source file hashes and exact AnkiDroid/Core references are in
 [`ANKIDROID_SOURCE.sha256`](ANKIDROID_SOURCE.sha256) and the root
 [`ANKIDROID_UPSTREAM.md`](../../ANKIDROID_UPSTREAM.md).
@@ -94,13 +106,16 @@ Card Browser previews use the `webview_all` platform adapter for card sides
 containing scripts. The Previewer bridge permits only `signal:show_answer`,
 `ankidroid://show-answer`, and existing `playsound:q:<index>` /
 `playsound:a:<index>` audio links. Hints and ordinary DOM changes run inside
-the isolated card document. The AnkiDroid `AnkiDroidJS`
-API is not installed in this Previewer: card/deck metadata queries, mark and
-flag changes, TTS/STT, answer ratings, bury/suspend/reset/set-due, note tag
-changes, and Reviewer UI actions are unavailable. `pycmd`, reviewer answer
-ease, type-answer focus/input, reload-card, and Android intent commands are
-also unavailable; none are forwarded to the Reviewer or simulated. The
-renderer is pinned to `webview_all` 1.5.5. Linux builds use WebKitGTK 4.1 and
+the isolated card document. The AnkiDroid `AnkiDroidJS` Reviewer API is not
+installed in this Previewer. Pinned AnkiDroid's
+`AbstractFlashcardViewer.handlePostRequest()` invokes Reviewer-only JS requests
+in default-value/no-mutation mode when displaying a Previewer card. This
+describes JavaScript requests only; separate Previewer UI actions such as
+marking or flagging a card remain available through
+`previewer/PreviewerFragment.kt::processAction()` and its view model. `pycmd`, reviewer answer ease,
+type-answer focus/input, reload-card, and Android intent commands are not part
+of the shared bridge and are not forwarded to the Reviewer. The renderer is pinned to
+`webview_all` 1.5.5. Linux builds use WebKitGTK 4.1 and
 require `libwebkit2gtk-4.1-dev` to build; the matching WebKitGTK runtime library
 is required to run. Windows script previews use the system Microsoft Edge
 WebView2 runtime. Script cards containing

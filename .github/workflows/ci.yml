@@ -305,6 +305,9 @@ jobs:
           echo "SIMULATOR_UDID=$simulator_udid" >> "$GITHUB_ENV"
           xcrun simctl boot "$simulator_udid"
           xcrun simctl bootstatus "$simulator_udid" -b
+      - name: Prebuild Core bridge for the iOS simulator
+        working-directory: apps/anki
+        run: PLATFORM_NAME=iphonesimulator CURRENT_ARCH=arm64 /bin/sh rust/anki_core_bridge/build_ios_bridge.sh
       - name: Run Core-backed iOS simulator smoke
         working-directory: apps/anki
         run: flutter test integration_test/ios_core_runtime_smoke_test.dart --device-id "$SIMULATOR_UDID"

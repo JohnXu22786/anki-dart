@@ -279,7 +279,7 @@ jobs:
         working-directory: apps/anki
         run: |
           nm -gU build/ios/iphoneos/Runner.app/Runner | grep -F '_anki_core_backend_create'
-      - name: Boot pinned iOS 18.5 simulator
+      - name: Boot pinned iOS 26.2 simulator
         run: |
           simulator_udid=$(python3 - <<'PY'
           import json
@@ -289,14 +289,14 @@ jobs:
           devices = json.loads(subprocess.check_output([
               "xcrun", "simctl", "list", "devices", "available", "--json"
           ]))
-          runtime = "com.apple.CoreSimulator.SimRuntime.iOS-18-5"
+          runtime = "com.apple.CoreSimulator.SimRuntime.iOS-26-2"
           matches = [
               device["udid"]
               for device in devices["devices"].get(runtime, [])
-              if device["name"] == "iPhone 16"
+              if device["name"] == "iPhone 17"
           ]
           if len(matches) != 1:
-              print("Expected one iPhone 16 on the pinned iOS 18.5 runtime; "
+              print("Expected one iPhone 17 on the pinned iOS 26.2 runtime; "
                     f"found {len(matches)}.", file=sys.stderr)
               sys.exit(1)
           print(matches[0])

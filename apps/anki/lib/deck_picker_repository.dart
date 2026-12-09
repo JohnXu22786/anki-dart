@@ -1208,6 +1208,7 @@ final class CollectionDeckPickerRepository
     late final bool applyAllParentLimits;
     late final String cardStateCustomizer;
     late final bool fsrsLegacyEvaluateEnabled;
+    deck_config_proto.DeckConfigsForUpdate_CurrentDeck_Limits? coreLimits;
     if (collections.coreOwnsCollection) {
       _coreDeckOptionsDeckId = id;
       final values = await collections.withCoreCollection((backend, _) async {
@@ -1228,6 +1229,7 @@ final class CollectionDeckPickerRepository
           configForUpdate.cardStateCustomizer,
           configForUpdate.fsrsLegacyEvaluate,
           configForUpdate.fsrsHealthCheck,
+          configForUpdate.currentDeck.limits,
         );
       });
       config = values.$1;
@@ -1240,6 +1242,7 @@ final class CollectionDeckPickerRepository
       cardStateCustomizer = values.$7;
       fsrsLegacyEvaluateEnabled = values.$8;
       _coreFsrsHealthCheck = values.$9;
+      coreLimits = values.$10;
     } else {
       final stored = _storage.decks.getDeck(id);
       if (stored == null) throw StateError('deck not found: $id');
@@ -1304,14 +1307,19 @@ final class CollectionDeckPickerRepository
       deckDailyLimitOverrides: DeckDailyLimitOverrides(
         newLimit: normal.hasNewLimit() ? normal.newLimit : null,
         reviewLimit: normal.hasReviewLimit() ? normal.reviewLimit : null,
-        newLimitToday: activeTodayLimit(
-          normal.hasNewLimitToday(),
-          normal.newLimitToday,
-        ),
-        reviewLimitToday: activeTodayLimit(
-          normal.hasReviewLimitToday(),
-          normal.reviewLimitToday,
-        ),
+        newLimitToday: coreLimits == null
+            ? activeTodayLimit(normal.hasNewLimitToday(), normal.newLimitToday)
+            : coreLimits.newTodayActive
+            ? coreLimits.newToday
+            : null,
+        reviewLimitToday: coreLimits == null
+            ? activeTodayLimit(
+                normal.hasReviewLimitToday(),
+                normal.reviewLimitToday,
+              )
+            : coreLimits.reviewTodayActive
+            ? coreLimits.reviewToday
+            : null,
         collectionDay: today,
       ),
       fsrsParameters: config.fsrsParams,
@@ -2116,11 +2124,11 @@ final class CollectionDeckPickerRepository
           inner.fsrsParams5.clear();
           inner.fsrsParams6.clear();
           switch (fsrsParameters.length) {
-            case 4:
+            case 17:
               inner.fsrsParams4.addAll(fsrsParameters);
-            case 5:
+            case 19:
               inner.fsrsParams5.addAll(fsrsParameters);
-            case 6:
+            case 21:
               inner.fsrsParams6.addAll(fsrsParameters);
             default:
               throw ArgumentError.value(fsrsParameters, 'fsrsParameters');

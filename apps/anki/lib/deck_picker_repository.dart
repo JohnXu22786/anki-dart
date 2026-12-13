@@ -322,6 +322,11 @@ final class CollectionDeckPickerRepository
     ImportFile file, {
     void Function(ImportProgress progress)? onProgress,
   }) {
+    if (file.kind == ImportFileKind.ankiPackage && !canImportPackages) {
+      return Future.error(
+        UnsupportedError('Package import is not supported by this host.'),
+      );
+    }
     final handler = importFileHandler;
     if (handler == null) {
       // PARTIAL: import needs both Core's import/export service and a host file

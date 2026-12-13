@@ -640,6 +640,28 @@ void main() {
     expect(repository.importedFiles, isEmpty);
   });
 
+  testWidgets('SQLite-only host rejects APKG before import dispatch', (
+    tester,
+  ) async {
+    final repository = _DeckRepository([
+      const DeckPickerDeck(id: 1, name: 'Default'),
+    ])..canImportFiles = true;
+    final picker = _FakeImportFilePicker([
+      ImportFile.fromBytes(name: 'deck.apkg', bytes: [1, 2, 3]),
+    ]);
+    await tester.pumpWidget(_app(repository, importFilePicker: picker));
+    await tester.pumpAndSettle();
+
+    await _openImportAction(tester);
+    await tester.pumpAndSettle();
+
+    expect(repository.importedFiles, isEmpty);
+    expect(
+      find.text('Collection package import is not supported by this host.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets(
     'Core sync account actions route login and sync from Deck Picker',
     (tester) async {
@@ -1104,9 +1126,10 @@ void main() {
   ) async {
     final file = ImportFile.fromBytes(name: 'deck.apkg', bytes: [65, 44, 66]);
     final picker = _FakeImportFilePicker([null, file]);
-    final repository = _DeckRepository([
-      const DeckPickerDeck(id: 1, name: 'Default'),
-    ])..canImportFiles = true;
+    final repository =
+        _DeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
+          ..canImportFiles = true
+          ..canImportPackages = true;
     await tester.pumpWidget(_app(repository, importFilePicker: picker));
     await tester.pumpAndSettle();
 
@@ -1132,6 +1155,7 @@ void main() {
     final repository =
         _DeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
           ..canImportFiles = true
+          ..canImportPackages = true
           ..failImportCount = 1;
     await tester.pumpWidget(_app(repository, importFilePicker: picker));
     await tester.pumpAndSettle();
@@ -1209,10 +1233,9 @@ void main() {
     final repository = _DeckRepository([
       const DeckPickerDeck(id: 1, name: 'Default'),
     ])..canImportFiles = true;
-    repository.csvImportError =
-        CollectionCsvImportCommittedFlushException(
-          StateError('write failed'),
-        );
+    repository.csvImportError = CollectionCsvImportCommittedFlushException(
+      StateError('write failed'),
+    );
     await tester.pumpWidget(_app(repository, importFilePicker: picker));
     await tester.pumpAndSettle();
 

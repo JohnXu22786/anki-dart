@@ -3895,19 +3895,20 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     try {
       final file = await widget.importFilePicker.pickImportFile();
       if (!mounted || file == null) return;
-      if (file.name.toLowerCase().endsWith('.colpkg')) {
-        if (repository is! DeckPickerPackageImportProvider ||
-            !(repository as DeckPickerPackageImportProvider)
-                .canImportPackages) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Collection package import is not supported by this host.',
-              ),
+      if (file.kind == ImportFileKind.ankiPackage &&
+          (repository is! DeckPickerPackageImportProvider ||
+              !(repository as DeckPickerPackageImportProvider)
+                  .canImportPackages)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Collection package import is not supported by this host.',
             ),
-          );
-          return;
-        }
+          ),
+        );
+        return;
+      }
+      if (file.name.toLowerCase().endsWith('.colpkg')) {
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(

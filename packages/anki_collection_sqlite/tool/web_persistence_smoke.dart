@@ -8,6 +8,8 @@ import 'package:anki_backend_protocol/anki/import_export.pb.dart'
     as import_export;
 import 'package:anki_backend_protocol/anki/import_export.pbenum.dart'
     as import_export_enum;
+import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
+    as scheduler_proto;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite_web.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite_web_media.dart';
@@ -166,6 +168,39 @@ Future<void> main() async {
     );
     exportNote.prepareForUpdate(basic, normalizeText: false);
     await exportCollection.addNoteToDeck(exportNote, Int64.ONE);
+    final searchNote = Note(
+      id: Int64.ZERO,
+      guid: 'web-search',
+      notetypeId: basic.id.value,
+      mtimeSecs: Int64(2),
+      fields: ['web-search-marker', 'answer'],
+    );
+    searchNote.prepareForUpdate(basic, normalizeText: false);
+    await exportCollection.addNoteToDeck(searchNote, Int64.ONE);
+    if (!await exportCollection.hasCardsMatchingSearch('is:new') ||
+        await exportCollection.hasCardsMatchingSearch('is:review')) {
+      throw StateError('Web collection search did not match the card state');
+    }
+    final cardId = CardId(
+      await exportCollection.queryInt(
+        'SELECT id FROM cards WHERE nid = ${searchNote.id}',
+      ),
+    );
+    final reviewedCard = await exportCollection.answerCard(
+      cardId: cardId,
+      rating: scheduler_proto.CardAnswer_Rating.GOOD,
+      millisecondsTaken: 300,
+      baseContext: const ReviewSchedulingContext(),
+      loadBalancerEnabled: false,
+      answerTiming: exportCollection.answerTimingForNow(),
+    );
+    if (reviewedCard.reps != 1 ||
+        await exportCollection.queryInt(
+              'SELECT COUNT(*) FROM revlog WHERE cid = ${cardId.toInt()}',
+            ) !=
+            1) {
+      throw StateError('Web review did not save the answer and review log');
+    }
     phase = 'added export note';
     final apkgBytes = await exportCollection.exportApkg();
     phase = 'exported APKG';
@@ -223,6 +258,36 @@ Future<void> main() async {
     }
     await first.close();
     mediaStorage.close();
+
+    final secondProfile = await CollectionSqliteStorage.open(
+      driver: driver,
+      location: 'profiles/second/collection.anki2',
+      nowMillis: () => generatedNoteId,
+    );
+    await secondProfile.executeBatch(
+      'CREATE TABLE profile_marker (value TEXT);'
+      "INSERT INTO profile_marker VALUES ('second profile');",
+    );
+    final firstProfileMarker = await CollectionSqliteStorage.open(
+      driver: driver,
+      location: 'profiles/first/collection.anki2',
+      nowMillis: () => generatedNoteId,
+    );
+    await firstProfileMarker.executeBatch(
+      'CREATE TABLE profile_marker (value TEXT);'
+      "INSERT INTO profile_marker VALUES ('first profile');",
+    );
+    if (await secondProfile.queryString('SELECT value FROM profile_marker') !=
+            'second profile' ||
+        await firstProfileMarker.queryString(
+              'SELECT value FROM profile_marker',
+            ) !=
+            'first profile') {
+      throw StateError('Web profile collection files were not isolated');
+    }
+    await firstProfileMarker.close();
+    await secondProfile.close();
+
     mediaStorage = await IndexedDbCollectionMediaStorage.openForCollection(
       store,
     );
@@ -257,7 +322,7 @@ Future<void> main() async {
       throw StateError('Web profile media stores are not isolated');
     }
     await secondProfileMedia.close();
-    mediaStorage.close();
+    await mediaStorage.close();
 
     final reopened = await CollectionSqliteStorage.open(
       driver: driver,

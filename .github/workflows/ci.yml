@@ -126,9 +126,36 @@ jobs:
         with:
           flutter-version: 3.47.9
           channel: stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/playwright" --no-save playwright@1.62.1
+          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium
       - name: Build web
         working-directory: apps/anki
         run: flutter build web
+      - name: Serve Web build
+        run: |
+          python3 -m http.server 8099 --directory apps/anki/build/web > "$RUNNER_TEMP/web-server.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/web-server.pid"
+          curl --fail --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:8099/ > /dev/null
+      - name: Run Flutter Web lifecycle browser smoke
+        working-directory: apps/anki
+        env:
+          NODE_PATH: ${{ runner.temp }}/playwright/node_modules
+        run: node tool/web_lifecycle_smoke.cjs
+      - name: Compile Web SQLite persistence acceptance
+        working-directory: packages/anki_collection_sqlite
+        run: |
+          dart pub get
+          dart compile js tool/web_persistence_smoke.dart -o ../../apps/anki/build/web/web_persistence_smoke.js
+      - name: Run Web SQLite browser smoke
+        working-directory: apps/anki
+        env:
+          NODE_PATH: ${{ runner.temp }}/playwright/node_modules
+        run: node tool/web_persistence_browser_smoke.cjs
 
   flutter-android:
     name: Flutter Android build

@@ -2822,7 +2822,11 @@ INSERT OR REPLACE INTO cards (
       discardExistingNoteUpdateUndoHistory();
       // A flush failure happens after SQLite committed, so history must already
       // be invalidated before the error is surfaced to the caller.
-      await _flush();
+      try {
+        await _flush();
+      } catch (error) {
+        throw CollectionCsvImportCommittedFlushException(error);
+      }
       return result;
     });
   }

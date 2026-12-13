@@ -31,6 +31,7 @@ import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
 import 'package:anki_dart/anki_dart.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
     show
+        CollectionCsvImportCommittedFlushException,
         DatabaseCheckProgress,
         DatabaseCheckResult,
         DatabaseCheckStage,
@@ -1197,6 +1198,39 @@ void main() {
       repository.configuredCsvMetadata?.dupeResolution,
       import_proto.CsvMetadata_DupeResolution.PRESERVE,
     );
+  });
+
+  testWidgets('committed CSV flush failure reloads without offering retry', (
+    tester,
+  ) async {
+    final picker = _FakeImportFilePicker([
+      ImportFile.fromBytes(name: 'notes.csv', bytes: [65, 44, 66]),
+    ]);
+    final repository = _DeckRepository([
+      const DeckPickerDeck(id: 1, name: 'Default'),
+    ])..canImportFiles = true;
+    repository.csvImportError =
+        CollectionCsvImportCommittedFlushException(
+          StateError('write failed'),
+        );
+    await tester.pumpWidget(_app(repository, importFilePicker: picker));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Import').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining(
+        'The import committed, but saving browser storage failed.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Choose file again'), findsNothing);
+    expect(repository.loadCalls, 2);
   });
 
   testWidgets(
@@ -3923,6 +3957,7 @@ class _DeckRepository
   final importedBytes = <List<int>>[];
   import_proto.CsvMetadata? configuredCsvMetadata;
   int failImportCount = 0;
+  Object? csvImportError;
   final List<DeckPickerExportDeckRequest> exportRequests = [];
   Object? exportError;
   NewNoteEditorPort? editorPort;
@@ -4268,6 +4303,8 @@ class _DeckRepository
     configuredCsvMetadata = approved;
     if (approved == null) return null;
     onProgress?.call(ImportProgress(completed: 1, total: 1));
+    final error = csvImportError;
+    if (error != null) throw error;
     return '1 note added';
   }
 

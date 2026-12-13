@@ -14,6 +14,18 @@ final class CollectionCsvImportResult {
   final int preserved;
 }
 
+/// Signals that an import committed to SQLite, but flushing the committed
+/// collection to its backing store failed. Callers must reload before offering
+/// another import because retrying may add the same rows again.
+final class CollectionCsvImportCommittedFlushException implements Exception {
+  const CollectionCsvImportCommittedFlushException(this.cause);
+
+  final Object cause;
+
+  @override
+  String toString() => 'CSV import committed, but persistence failed: $cause';
+}
+
 final class _CsvImportNoteState {
   _CsvImportNoteState._(
     this.note,

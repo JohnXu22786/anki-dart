@@ -433,7 +433,7 @@ void main() {
             fields: ['committed import update', 'back'],
           ),
         ], deckId: Int64.ONE),
-        throwsStateError,
+        throwsA(isA<CollectionCsvImportCommittedFlushException>()),
       );
       flushFails = false;
 

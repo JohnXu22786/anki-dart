@@ -17,6 +17,7 @@ import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
         SimulateFsrsWorkloadResponse;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
     show
+        CollectionCsvImportCommittedFlushException,
         CollectionIntegrityException,
         DatabaseCheckProgress,
         DatabaseCheckResult,
@@ -3977,6 +3978,21 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         _reload();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(strings.importComplete(summary))),
+        );
+      } on CollectionCsvImportCommittedFlushException {
+        if (!mounted) return;
+        Navigator.of(context).pop();
+        await progress;
+        if (!mounted) return;
+        _reload();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'The import committed, but saving browser storage failed. '
+              'The collection was reloaded; some rows may already exist. '
+              'Review the collection before importing again.',
+            ),
+          ),
         );
       } on Object {
         if (!mounted) return;

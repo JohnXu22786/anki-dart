@@ -32,14 +32,18 @@ String webProfileLockSupportMessage({
 }) {
   if (!isSecureContext) {
     return 'Anki Web needs a secure browser origin (HTTPS or localhost) to '
-        'safely open browser-local collection data. Reopen this URL using '
-        'HTTPS, or open localhost on the same device. Your collection remains '
+        'safely open browser-local collection data. Browser storage is scoped '
+        'to the exact scheme, host, and port, so opening this app at a '
+        'different URL will not move your collection. Keep this origin’s site '
+        'data intact until you have a migration plan; your collection remains '
         'stored in this browser profile.';
   }
   if (!hasLockManager) {
     return 'This browser does not support the tab locks Anki Web needs to '
-        'protect browser-local collection data. Use a current browser on '
-        'HTTPS or localhost. Your collection remains stored in this browser '
+        'protect browser-local collection data. Use a current browser on the '
+        'same secure origin. Browser storage is scoped to the exact scheme, '
+        'host, and port; keep this origin’s site data intact until you have a '
+        'migration plan. Your collection remains stored in this browser '
         'profile.';
   }
   throw ArgumentError('A supported secure browser context has no error');

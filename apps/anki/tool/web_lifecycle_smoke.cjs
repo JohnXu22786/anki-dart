@@ -67,6 +67,28 @@ if (executablePath) launchOptions.executablePath = executablePath;
     await page.getByText('Active profile: Default').waitFor({ timeout: 60000 });
     assertCollectionDatabase(await page.evaluate(() => indexedDB.databases()));
 
+    const alternateOriginUrl = new URL(baseUrl);
+    alternateOriginUrl.hostname = alternateOriginUrl.hostname === 'localhost'
+      ? '127.0.0.1'
+      : 'localhost';
+    const alternateOriginPage = await context.newPage();
+    await alternateOriginPage.goto(alternateOriginUrl.toString(), {
+      waitUntil: 'networkidle',
+    });
+    await waitForFlutterFirstFrame(alternateOriginPage);
+    await alternateOriginPage.locator('flt-semantics-placeholder').press('Enter');
+    await alternateOriginPage.getByText('Welcome to Anki').waitFor({
+      timeout: 30000,
+    });
+    const alternateOriginDatabases = await alternateOriginPage.evaluate(() =>
+      indexedDB.databases(),
+    );
+    if (alternateOriginDatabases.some((database) =>
+      database.name === 'anki.collection.sqlite.v1')) {
+      throw new Error('Collection storage crossed into a different origin');
+    }
+    await alternateOriginPage.close();
+
     const secondTab = await context.newPage();
     await secondTab.goto(baseUrl, { waitUntil: 'networkidle' });
     await waitForFlutterFirstFrame(secondTab);
@@ -239,6 +261,7 @@ if (executablePath) launchOptions.executablePath = executablePath;
     console.log(JSON.stringify({
       firstRunCreated: true,
       insecureOriginExplained: true,
+      collectionStorageIsOriginScoped: true,
       blockedConcurrentProfileTab: true,
       switchedProfile: true,
       reopenedAfterReload: true,

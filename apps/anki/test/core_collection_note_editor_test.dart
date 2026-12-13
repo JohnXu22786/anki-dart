@@ -160,6 +160,8 @@ void main() {
   test(
     'Core card-mode bulk suspend dispatches exact card IDs and toggles',
     () async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
       final backend = _NoteEditorCoreBackend();
       final runtime = CollectionRuntime(
         locationForProfile: (_) async => 'collection.anki2',
@@ -183,7 +185,7 @@ void main() {
       final suspend = scheduler.BuryOrSuspendCardsRequest.fromBuffer(
         suspendCall.$3,
       );
-      expect((suspendCall.$1, suspendCall.$2), (13, 10));
+      expect((suspendCall.$1, suspendCall.$2), (13, 14));
       expect(suspend.cardIds, [Int64(42)]);
       expect(suspend.noteIds, isEmpty);
       expect(suspend.mode, scheduler.BuryOrSuspendCardsRequest_Mode.SUSPEND);
@@ -228,6 +230,8 @@ void main() {
   test(
     'Core note-mode bury uses note IDs and delete expands to card IDs',
     () async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
       final backend = _NoteEditorCoreBackend();
       final runtime = CollectionRuntime(
         locationForProfile: (_) async => 'collection.anki2',
@@ -247,7 +251,7 @@ void main() {
       await controller.performBulkAction(CardBrowserBulkAction.bury, selection);
       final buryCall = backend.calls.lastWhere((call) => call.$1 == 13);
       final bury = scheduler.BuryOrSuspendCardsRequest.fromBuffer(buryCall.$3);
-      expect((buryCall.$1, buryCall.$2), (13, 10));
+      expect((buryCall.$1, buryCall.$2), (13, 14));
       expect(bury.cardIds, isEmpty);
       expect(bury.noteIds, [Int64(9)]);
       expect(bury.mode, scheduler.BuryOrSuspendCardsRequest_Mode.BURY_USER);
@@ -674,7 +678,7 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
     if (failBulkAction && serviceId == 13) {
       throw StateError('injected Core bulk failure');
     }
-    if (serviceId == 13 && methodId == 10) {
+    if (serviceId == 13 && methodId == 14) {
       final request = scheduler.BuryOrSuspendCardsRequest.fromBuffer(
         protobufRequest,
       );
@@ -748,7 +752,7 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
         newStatus: collection.UndoStatus(undo: undoLabel, redo: redoLabel),
       ).writeToBuffer(),
       (13, 8) => collection.OpChanges(card: true).writeToBuffer(),
-      (13, 10) => collection.OpChangesWithCount(
+      (13, 14) => collection.OpChangesWithCount(
         count: bulkActionCount,
       ).writeToBuffer(),
       (25, 7) => collection.OpChangesWithCount(

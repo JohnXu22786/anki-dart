@@ -16,6 +16,8 @@ import 'package:anki_app/deck_picker_repository.dart';
 import 'package:anki_app/deck_picker_screen.dart' show DeckPickerDeck;
 import 'package:anki_app/deck_options_editor.dart'
     show DeckDailyLimitOverrides, DeckAutoAdvanceOptions;
+import 'package:anki_app/reviewer_session_controller.dart'
+    show ReviewerSessionController;
 import 'package:anki_backend_protocol/anki/backend.pb.dart';
 import 'package:anki_backend_protocol/anki/collection.pb.dart'
     show Progress, Progress_Value;
@@ -26,9 +28,125 @@ import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes;
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart' as scheduler;
 import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 import 'package:fixnum/fixnum.dart';
+import 'package:anki_dart/anki_dart.dart'
+    show PreviewerFlag, ReviewRating, ReviewSessionPhase;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('Core Reviewer presents, grades, persists, and undoes a card', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final root = await Directory.systemTemp.createTemp('anki-core-reviewer-');
+    final runtime = CollectionRuntime(
+      locationForProfile: (profileId) async =>
+          '${root.path}/${profileId.value}/collection.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) => NativeCoreBackendTransport.open(
+        initRequest: BackendInit().writeToBuffer(),
+      ),
+      openCoreCollectionForProfile: (_, backend, location) async {
+        final profileDirectory = Directory(File(location).parent.path);
+        final mediaDirectory = Directory('${profileDirectory.path}/media');
+        await mediaDirectory.create(recursive: true);
+        await backend.openCollection(
+          collectionPath: location,
+          mediaFolderPath: mediaDirectory.path,
+          mediaDbPath: '${profileDirectory.path}/media.db',
+        );
+      },
+    );
+    ReviewerSessionController? session;
+    try {
+      await runtime.openCore(ProfileId.defaultId);
+      final services = CoreCollectionServices(
+        (serviceId, methodId, request) =>
+            runtime.coreBackend!.runServiceMethod(serviceId, methodId, request),
+      );
+      final preferences = await services.getPreferences();
+      preferences.reviewing.timeLimitSecs = 1;
+      await services.setPreferences(preferences);
+      final defaults = await services.defaultsForAdding();
+      final cardIds = <Int64>[];
+      for (final text in [
+        'Core reviewer first',
+        'Core reviewer next',
+        'Core reviewer buried',
+        'Core reviewer final',
+      ]) {
+        final note = await services.newNote(defaults.notetypeId);
+        note.fields[0] = text;
+        final added = await services.addNote(
+          notes.AddNoteRequest(note: note, deckId: defaults.deckId),
+        );
+        cardIds.addAll((await services.cardsOfNote(added.noteId)).cids);
+      }
+      expect(cardIds, hasLength(4));
+
+      final repository = CollectionDeckPickerRepository(runtime);
+      final deck = DeckPickerDeck(
+        id: defaults.deckId.toInt(),
+        name: (await services.getDeck(defaults.deckId)).name,
+        exactId: defaults.deckId,
+      );
+      await repository.selectStudyDeck(deck);
+      session = repository.createReviewSession(deck);
+      await session.start();
+      expect(
+        session.current?.schedulingSnapshot,
+        cardIds.first,
+        reason: 'phase=${session.phase}, error=${session.error}',
+      );
+      expect(
+        session.current?.card.questionHtml,
+        contains('Core reviewer first'),
+      );
+      await session.setFlag(PreviewerFlag.red);
+      expect(
+        (await services.getCard(cardIds.first)).flags,
+        PreviewerFlag.red.code,
+      );
+      await session.toggleMark();
+      final firstNote = await services.getNote(
+        (await services.getCard(cardIds.first)).noteId,
+      );
+      expect(firstNote.tags, contains('marked'));
+      await Future<void>.delayed(const Duration(milliseconds: 2100));
+      await session.showAnswer();
+      await session.answerCard(ReviewRating.easy);
+
+      final gradedCard = await services.getCard(cardIds.first);
+      expect(gradedCard.queue, isNot(0));
+      expect((await services.getUndoStatus()).undo, isNotEmpty);
+      expect(session.phase, ReviewSessionPhase.timeboxReached);
+      expect(session.timeboxReached?.secs, 1);
+
+      await session.continueAfterTimebox();
+      expect(session.current?.schedulingSnapshot, cardIds[1]);
+
+      await session.suspendNote();
+      expect((await services.getCard(cardIds[1])).queue, -1);
+      expect(session.current?.schedulingSnapshot, cardIds[2]);
+      await session.buryCard();
+      expect((await services.getCard(cardIds[2])).queue, -3);
+      expect(session.current?.schedulingSnapshot, cardIds[3]);
+
+      await session.showAnswer();
+      await session.answerCard(ReviewRating.easy);
+      expect(session.phase, ReviewSessionPhase.finished);
+
+      await session.undo();
+      expect((await services.getCard(cardIds[3])).queue, 0);
+      expect(session.current, isNotNull);
+      expect((await services.getUndoStatus()).redo, isNotEmpty);
+
+      await session.redo();
+      expect((await services.getCard(cardIds[3])).queue, isNot(0));
+    } finally {
+      session?.dispose();
+      await runtime.close();
+      await root.delete(recursive: true);
+    }
+  });
+
   test('native Core Deck Picker RPCs use pinned method indices', () async {
     final root = await Directory.systemTemp.createTemp('anki-core-decks-');
     final runtime = CollectionRuntime(

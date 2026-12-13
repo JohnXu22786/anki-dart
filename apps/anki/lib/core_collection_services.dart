@@ -11,6 +11,7 @@ import 'package:anki_backend_protocol/anki/notetypes.pb.dart' as notetypes;
 import 'package:anki_backend_protocol/anki/card_rendering.pb.dart'
     as card_rendering;
 import 'package:anki_backend_protocol/anki/collection.pb.dart' as collection;
+import 'package:anki_backend_protocol/anki/config.pb.dart' as config;
 import 'package:anki_backend_protocol/anki/cards.pb.dart' as cards;
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart' as scheduler;
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as decks;
@@ -68,6 +69,10 @@ final class CoreCollectionServices {
   static const backendCollectionRedoMethodId = 9;
   static const backendTagsServiceId = 45;
   static const backendCardsServiceId = 5;
+  static const backendCardsSetFlagMethodId = 4;
+  static const backendConfigServiceId = 9;
+  static const backendConfigGetPreferencesMethodId = 9;
+  static const backendConfigSetPreferencesMethodId = 10;
   static const backendCardsUpdateMethodId = 1;
   static const backendSchedulerServiceId = 13;
   // BackendSchedulerService declares three methods before delegating the
@@ -77,6 +82,7 @@ final class CoreCollectionServices {
   static const backendSchedulerEmptyFilteredDeckMethodId = 15;
   static const backendSchedulerRebuildFilteredDeckMethodId = 16;
   static const backendSchedulerUnburyDeckMethodId = 13;
+  static const backendSchedulerBuryOrSuspendCardsMethodId = 14;
   static const backendSchedulerTimingTodayMethodId = 5;
   static const backendSchedulerOptimalRetentionParamsMethodId = 31;
   static const backendSchedulerComputeOptimalRetentionMethodId = 32;
@@ -84,6 +90,8 @@ final class CoreCollectionServices {
   static const backendSchedulerSimulateFsrsWorkloadMethodId = 34;
   static const backendSchedulerEvaluateFsrsLegacyMethodId = 36;
   static const backendSchedulerComputeFsrsParamsMethodId = 30;
+  static const backendSchedulerGetQueuedCardsMethodId = 3;
+  static const backendSchedulerAnswerCardMethodId = 4;
   static const backendSearchServiceId = 29;
   static const backendCardRenderingServiceId = 27;
   static const backendCardRenderingGetEmptyCardsMethodId = 5;
@@ -127,6 +135,15 @@ final class CoreCollectionServices {
     collection.OpChanges.fromBuffer,
   );
 
+  Future<collection.OpChangesWithCount> setCardFlag(
+    cards.SetFlagRequest request,
+  ) => _call(
+    backendCardsServiceId,
+    backendCardsSetFlagMethodId,
+    request,
+    collection.OpChangesWithCount.fromBuffer,
+  );
+
   Future<card_rendering.EmptyCardsReport> getEmptyCards() => _call(
     backendCardRenderingServiceId,
     backendCardRenderingGetEmptyCardsMethodId,
@@ -154,7 +171,7 @@ final class CoreCollectionServices {
     scheduler.BuryOrSuspendCardsRequest request,
   ) => _call(
     backendSchedulerServiceId,
-    10,
+    backendSchedulerBuryOrSuspendCardsMethodId,
     request,
     collection.OpChangesWithCount.fromBuffer,
   );
@@ -192,6 +209,38 @@ final class CoreCollectionServices {
     request,
     collection.OpChanges.fromBuffer,
   );
+
+  Future<scheduler.QueuedCards> getQueuedCards(
+    scheduler.GetQueuedCardsRequest request,
+  ) => _call(
+    backendSchedulerServiceId,
+    backendSchedulerGetQueuedCardsMethodId,
+    request,
+    scheduler.QueuedCards.fromBuffer,
+  );
+
+  Future<collection.OpChanges> answerCard(scheduler.CardAnswer request) =>
+      _call(
+        backendSchedulerServiceId,
+        backendSchedulerAnswerCardMethodId,
+        request,
+        collection.OpChanges.fromBuffer,
+      );
+
+  Future<config.Preferences> getPreferences() => _call(
+    backendConfigServiceId,
+    backendConfigGetPreferencesMethodId,
+    generic.Empty(),
+    config.Preferences.fromBuffer,
+  );
+
+  Future<collection.OpChanges> setPreferences(config.Preferences request) =>
+      _call(
+        backendConfigServiceId,
+        backendConfigSetPreferencesMethodId,
+        request,
+        collection.OpChanges.fromBuffer,
+      );
 
   Future<scheduler.CustomStudyDefaultsResponse> customStudyDefaults(
     scheduler.CustomStudyDefaultsRequest request,

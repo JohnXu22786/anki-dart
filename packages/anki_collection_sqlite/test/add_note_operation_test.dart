@@ -144,6 +144,26 @@ void main() {
     },
   );
 
+  test('concurrent CSV imports cannot restore a committed note ID', () async {
+    final note = _newNote(fields: ['one front', 'one back']);
+    final firstImport = storage.importNotesAtomically([
+      note,
+    ], deckId: Int64.ONE);
+    final secondImport = storage.importNotesAtomically([
+      note,
+    ], deckId: Int64.ONE);
+
+    final result = await firstImport;
+    final committedId = note.id;
+    expect(result.added, 1);
+    expect(committedId, isNot(Int64.ZERO));
+    await expectLater(secondImport, throwsStateError);
+
+    expect(note.id, committedId);
+    expect(await storage.queryInt('SELECT COUNT(*) FROM notes'), 1);
+    expect(await storage.queryInt('SELECT COUNT(*) FROM cards'), 2);
+  });
+
   test(
     'CSV import resolves repeated GUIDs within a preserving batch',
     () async {

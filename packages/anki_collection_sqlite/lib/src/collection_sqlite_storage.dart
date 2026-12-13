@@ -2667,7 +2667,6 @@ INSERT OR REPLACE INTO cards (
       throw ArgumentError.value(notes.length, 'notes', 'exceeds import limit');
     }
     if (notes.isEmpty) return const CollectionCsvImportResult();
-    final originalStates = notes.map(_CsvImportNoteState.capture).toList();
     return _withExternalCollectionMutation(() async {
       if (_closing || _connectionClosed || _closed) {
         throw StateError('collection storage is closing');
@@ -2680,6 +2679,15 @@ INSERT OR REPLACE INTO cards (
           'must identify an existing normal deck',
         );
       }
+      // Validate and snapshot only after acquiring the collection mutation
+      // lock. A concurrent import of the same caller-owned Note may have
+      // committed and assigned its ID while this call was waiting.
+      for (final note in notes) {
+        if (note.id != Int64.ZERO) {
+          throw StateError('imported note ID must be zero');
+        }
+      }
+      final originalStates = notes.map(_CsvImportNoteState.capture).toList();
       final result = await runZoned(() async {
         await beginExclusive();
         var added = 0;
@@ -2699,9 +2707,6 @@ INSERT OR REPLACE INTO cards (
               : const <String, List<NoteChecksumMatch>>{};
           final notetypeCache = <String, Notetype>{};
           for (final note in notes) {
-            if (note.id != Int64.ZERO) {
-              throw StateError('imported note ID must be zero');
-            }
             final notetypeKey = note.notetypeId.toString();
             var notetype = notetypeCache[notetypeKey];
             if (notetype == null) {

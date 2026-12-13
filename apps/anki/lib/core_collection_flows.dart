@@ -59,6 +59,7 @@ abstract final class CoreServiceMethod {
 typedef CoreBackupHistoryEntry = ({String path, int size, DateTime modified});
 
 abstract interface class BackupHistoryActions {
+  bool get isBrowserLocal;
   Future<List<CoreBackupHistoryEntry>> listBackupHistory();
   Future<bool> createBackup({bool force = false});
   Future<void> restoreBackup(CoreBackupHistoryEntry selectedBackup);
@@ -68,6 +69,9 @@ final class CoreCollectionFlows implements BackupHistoryActions {
   const CoreCollectionFlows(this.collections);
 
   final CollectionRuntime collections;
+
+  @override
+  bool get isBrowserLocal => false;
 
   bool get isAvailable =>
       collections.coreOwnsCollection && collections.coreBackend != null;

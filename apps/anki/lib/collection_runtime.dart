@@ -523,13 +523,20 @@ final class CollectionRuntime {
     }
     _initialized = false;
     final storage = await _open(profileId);
-    final result = await openOrCreateCollection(
-      storage,
-      callbacks(storage),
-      serverMode: false,
-    );
-    _initialized = true;
-    return result;
+    try {
+      final result = await openOrCreateCollection(
+        storage,
+        callbacks(storage),
+        serverMode: false,
+      );
+      _initialized = true;
+      return result;
+    } catch (_) {
+      try {
+        await _closeActive();
+      } catch (_) {}
+      rethrow;
+    }
   });
 
   /// Flushes and closes the active collection connection, preserving its file.
@@ -540,6 +547,53 @@ final class CollectionRuntime {
       await _closeActive();
     });
   }
+
+  /// Runs a profile replacement while blocking profile switches. The
+  /// callbacks do not re-enter the lifecycle queue, so callers can atomically
+  /// prepare, switch, or roll back the active profile's storage generation.
+  Future<T> withActiveProfileLifecycle<T>(
+    ProfileId profileId,
+    CollectionOpenCallbacks Function(CollectionSqliteStorage) callbacks,
+    Future<T> Function(
+      Future<void> Function() closeCurrent,
+      Future<void> Function() reopenCurrent,
+    )
+    operation,
+  ) => _serializeOperation(() async {
+    if (coreOwnsCollection ||
+        _selectedProfile != profileId ||
+        _openProfile != profileId ||
+        _storage == null ||
+        !_initialized ||
+        _closeNeedsRetry) {
+      throw StateError('The requested profile is not the active collection.');
+    }
+
+    Future<void> closeCurrent() async {
+      await _pauseCoreCalls();
+      await _closeActive();
+    }
+
+    Future<void> reopenCurrent() async {
+      _initialized = false;
+      final storage = await _open(profileId);
+      try {
+        await openOrCreateCollection(
+          storage,
+          callbacks(storage),
+          serverMode: false,
+        );
+        _initialized = true;
+      } catch (_) {
+        try {
+          await _closeActive();
+        } catch (_) {}
+        rethrow;
+      }
+    }
+
+    return operation(closeCurrent, reopenCurrent);
+  });
 
   /// Opens the active profile with pinned Core as the only writable collection
   /// owner. SQLite-backed repositories remain unavailable until they use Core

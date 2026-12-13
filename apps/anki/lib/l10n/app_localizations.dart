@@ -321,6 +321,18 @@ abstract class AppLocalizations {
   /// **'View and create collection backups'**
   String get backupHistorySummary;
 
+  /// No description provided for @backupWebSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser-local collection snapshots'**
+  String get backupWebSummary;
+
+  /// No description provided for @backupWebNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Snapshots stay in this browser profile and contain no media. Browser storage quotas and memory limits apply; large collections may fail to snapshot or restore. .colpkg files are not supported in this browser backup flow. Keep another backup outside this browser.'**
+  String get backupWebNotice;
+
   /// No description provided for @backupCreateNow.
   ///
   /// In en, this message translates to:

@@ -85,6 +85,9 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    messenger.removeCurrentSnackBar();
     setState(() => _restoring = true);
     final onRestoreCompleted = widget.onRestoreCompleted;
     try {
@@ -107,61 +110,77 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
-    return Scaffold(
-      appBar: AppBar(title: Text(strings.backupHistoryTitle)),
-      body: FutureBuilder<List<CoreBackupHistoryEntry>>(
-        future: _history,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  strings.backupHistoryLoadFailed('${snapshot.error}'),
+    return PopScope<void>(
+      canPop: !_restoring,
+      child: Scaffold(
+        appBar: AppBar(title: Text(strings.backupHistoryTitle)),
+        body: FutureBuilder<List<CoreBackupHistoryEntry>>(
+          future: _history,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    strings.backupHistoryLoadFailed('${snapshot.error}'),
+                  ),
                 ),
-              ),
-            );
-          }
-          final backups = snapshot.data!;
-          return ListView(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: FilledButton.icon(
-                  onPressed: _creating || _restoring ? null : _createBackup,
-                  icon: _creating || _restoring
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.backup),
-                  label: Text(strings.backupCreateNow),
+              );
+            }
+            final backups = snapshot.data!;
+            return ListView(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (widget.flows.isBrowserLocal) ...[
+                        Text(strings.backupWebNotice),
+                        const SizedBox(height: 12),
+                      ],
+                      FilledButton.icon(
+                        onPressed: _creating || _restoring
+                            ? null
+                            : _createBackup,
+                        icon: _creating || _restoring
+                            ? const SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.backup),
+                        label: Text(strings.backupCreateNow),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              if (backups.isEmpty)
-                ListTile(title: Text(strings.backupHistoryEmpty))
-              else
-                for (final backup in backups)
-                  ListTile(
-                    onTap: _creating || _restoring
-                        ? null
-                        : () => _confirmRestore(backup),
-                    leading: const Icon(Icons.archive_outlined),
-                    title: Text(path.basename(backup.path)),
-                    subtitle: Text(
-                      strings.backupFileSize(
-                        MaterialLocalizations.of(context)
-                            .formatMediumDate(backup.modified),
-                        _formatBytes(backup.size),
+                if (backups.isEmpty)
+                  ListTile(title: Text(strings.backupHistoryEmpty))
+                else
+                  for (final backup in backups)
+                    ListTile(
+                      onTap: _creating || _restoring
+                          ? null
+                          : () => _confirmRestore(backup),
+                      leading: const Icon(Icons.archive_outlined),
+                      title: Text(path.basename(backup.path)),
+                      subtitle: Text(
+                        strings.backupFileSize(
+                          MaterialLocalizations.of(context)
+                              .formatMediumDate(backup.modified),
+                          _formatBytes(backup.size),
+                        ),
                       ),
                     ),
-                  ),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
     );
   }

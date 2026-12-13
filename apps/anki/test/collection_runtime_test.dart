@@ -112,6 +112,51 @@ void main() {
     expect(() => openingDatabase.select('SELECT 1'), throwsA(anything));
   });
 
+  test(
+    'failed profile reinitialization closes storage and rejects snapshots',
+    () async {
+      final profile = ProfileId.defaultId;
+      final callbacks = _RuntimeOpenCallbacks();
+      final openedDatabases = <Database>[];
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => 'reinitialize.anki2',
+        createDriver: () async => CollectionSqliteDriver(
+          openDatabase: (_) {
+            final database = sqlite3.openInMemory();
+            database.execute('CREATE TABLE col (ver INTEGER NOT NULL)');
+            database.execute(
+              'INSERT INTO col VALUES (${openedDatabases.isEmpty ? 18 : 15})',
+            );
+            openedDatabases.add(database);
+            return database;
+          },
+        ),
+      );
+      await runtime.openOrCreate(profile, callbacks: (_) => callbacks);
+      callbacks.failMigration = true;
+
+      await runtime.withActiveProfileLifecycle(profile, (_) => callbacks, (
+        closeCurrent,
+        reopenCurrent,
+      ) async {
+        await closeCurrent();
+        await expectLater(reopenCurrent(), throwsA(isA<StateError>()));
+      });
+
+      expect(runtime.storage, isNull);
+      expect(runtime.isInitialized, isFalse);
+      expect(() => openedDatabases.last.select('SELECT 1'), throwsA(anything));
+      await expectLater(
+        runtime.withActiveProfileLifecycle(
+          profile,
+          (_) => callbacks,
+          (_, _) async {},
+        ),
+        throwsA(isA<StateError>()),
+      );
+    },
+  );
+
   test('lifecycle flush waits for serialized collection close', () async {
     final media = _TrackedMedia()
       ..closeGate = Completer<void>()
@@ -896,5 +941,26 @@ final class _FakeCoreBackend implements CoreBackendTransport {
     }
     isClosed = true;
     _collectionOpen = false;
+  }
+}
+
+final class _RuntimeOpenCallbacks implements CollectionOpenCallbacks {
+  bool failMigration = false;
+
+  @override
+  Future<void> addDefaultDeck() async {}
+
+  @override
+  Future<void> addDefaultDeckConfig() async {}
+
+  @override
+  Future<void> addStockNoteTypes() async {}
+
+  @override
+  Future<void> initializeCollectionMetadata({required bool serverMode}) async {}
+
+  @override
+  Future<void> run(String name, {bool? serverMode}) async {
+    if (failMigration) throw StateError('Migration failed');
   }
 }

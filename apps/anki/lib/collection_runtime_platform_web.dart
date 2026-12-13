@@ -3,30 +3,289 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import 'dart:async';
+import 'dart:js_interop';
+import 'dart:typed_data';
+
+import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite_web.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite_web_media.dart';
+import 'package:web/web.dart' as web;
 
 import 'collection_runtime.dart';
+import 'core_collection_flows.dart';
+import 'web_backup_identity.dart';
+import 'web_backup_lifecycle.dart';
+
+import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 
 const _webSqliteAsset = 'sqlite3.wasm';
 const _webIndexedDbName = 'anki.collection.sqlite.v1';
+const _webBackupStoreName = 'snapshots';
+const _webBackupMetadataStoreName = 'metadata';
+const _webActiveGenerationMetadataKey = 'active-generation';
+
+const _webCurrentSchemaColumns = <String, List<String>>{
+  'col': [
+    'id',
+    'crt',
+    'mod',
+    'scm',
+    'ver',
+    'dty',
+    'usn',
+    'ls',
+    'conf',
+    'models',
+    'decks',
+    'dconf',
+    'tags',
+  ],
+  'notes': [
+    'id',
+    'guid',
+    'mid',
+    'mod',
+    'usn',
+    'tags',
+    'flds',
+    'sfld',
+    'csum',
+    'flags',
+    'data',
+  ],
+  'cards': [
+    'id',
+    'nid',
+    'did',
+    'ord',
+    'mod',
+    'usn',
+    'type',
+    'queue',
+    'due',
+    'ivl',
+    'factor',
+    'reps',
+    'lapses',
+    'left',
+    'odue',
+    'odid',
+    'flags',
+    'data',
+  ],
+  'revlog': [
+    'id',
+    'cid',
+    'usn',
+    'ease',
+    'ivl',
+    'lastIvl',
+    'factor',
+    'time',
+    'type',
+  ],
+  'graves': ['oid', 'type', 'usn'],
+  'deck_config': ['id', 'name', 'mtime_secs', 'usn', 'config'],
+  'config': ['KEY', 'usn', 'mtime_secs', 'val'],
+  'tags': ['tag', 'usn', 'collapsed', 'config'],
+  'fields': ['ntid', 'ord', 'name', 'config'],
+  'templates': ['ntid', 'ord', 'name', 'mtime_secs', 'usn', 'config'],
+  'notetypes': ['id', 'name', 'mtime_secs', 'usn', 'config'],
+  'decks': ['id', 'name', 'mtime_secs', 'usn', 'common', 'kind'],
+};
+
+String _backupDatabaseName(ProfileId id) =>
+    'anki.collection.backups.${collectionProfileKey(id)}';
+
+String _collectionLocation(ProfileId id) =>
+    'profiles/${collectionProfileKey(id)}/collection.anki2';
+
+Future<web.IDBDatabase> _openProfileBackupDatabase(ProfileId id) async {
+  final request = web.window.indexedDB.open(_backupDatabaseName(id), 2);
+  request.onupgradeneeded = ((web.Event _) {
+    final database = request.result as web.IDBDatabase;
+    if (!database.objectStoreNames.contains(_webBackupStoreName)) {
+      database.createObjectStore(_webBackupStoreName);
+    }
+    if (!database.objectStoreNames.contains(_webBackupMetadataStoreName)) {
+      database.createObjectStore(_webBackupMetadataStoreName);
+    }
+  }).toJS;
+  return await _webRequest(request) as web.IDBDatabase;
+}
+
+Future<String> _activeDatabaseName(ProfileId profileId) async {
+  final database = await _openProfileBackupDatabase(profileId);
+  String? selected;
+  try {
+    final transaction = database.transaction(
+      _webBackupMetadataStoreName.toJS,
+      'readonly',
+    );
+    final complete = _webTransaction(transaction);
+    selected = (await _requestsAndTransaction(
+      _webRequest(
+        transaction
+            .objectStore(_webBackupMetadataStoreName)
+            .get(_webActiveGenerationMetadataKey.toJS),
+      ),
+      complete,
+    ) as JSString?)?.toDart;
+  } finally {
+    database.close();
+  }
+
+  if (selected == null) {
+    selected = web.window.localStorage.getItem(
+      'anki.collection.active.${collectionProfileKey(profileId)}',
+    );
+    if (selected == null) return _webIndexedDbName;
+    await _writeActiveDatabaseName(profileId, selected);
+  }
+
+  if (!await webCollectionGenerationContainsCollection(
+    databaseName: selected,
+    collectionLocation: _collectionLocation(profileId),
+  )) {
+    throw StateError('The selected browser collection generation is missing.');
+  }
+  return selected;
+}
+
+Future<void> _writeActiveDatabaseName(
+  ProfileId profileId,
+  String? databaseName,
+) async {
+  final database = await _openProfileBackupDatabase(profileId);
+  try {
+    final transaction = database.transaction(
+      _webBackupMetadataStoreName.toJS,
+      'readwrite',
+    );
+    final complete = _webTransaction(transaction);
+    final store = transaction.objectStore(_webBackupMetadataStoreName);
+    if (databaseName == null) {
+      store.delete(_webActiveGenerationMetadataKey.toJS);
+    } else {
+      store.put(databaseName.toJS, _webActiveGenerationMetadataKey.toJS);
+    }
+    await complete;
+  } finally {
+    database.close();
+  }
+  try {
+    final key = 'anki.collection.active.${collectionProfileKey(profileId)}';
+    if (databaseName == null) {
+      web.window.localStorage.removeItem(key);
+    } else {
+      web.window.localStorage.setItem(key, databaseName);
+    }
+  } catch (_) {
+    // IndexedDB metadata is authoritative; this only mirrors older builds.
+  }
+}
+
+final Map<String, _WebProfileLease> _webProfileLeases = {};
+
+final class _WebProfileLease {
+  _WebProfileLease(this.profileKey, this._released);
+
+  final String profileKey;
+  final Completer<void> _released;
+  var _references = 1;
+
+  void retain() => _references++;
+
+  void release() {
+    if (_references == 0) return;
+    _references--;
+    if (_references == 0) {
+      if (identical(_webProfileLeases[profileKey], this)) {
+        _webProfileLeases.remove(profileKey);
+      }
+      _released.complete();
+    }
+  }
+}
+
+Future<_WebProfileLease> _acquireWebProfileLease(ProfileId profileId) async {
+  final profileKey = collectionProfileKey(profileId);
+  final existing = _webProfileLeases[profileKey];
+  if (existing != null) {
+    existing.retain();
+    return existing;
+  }
+  final acquired = Completer<_WebProfileLease>();
+  final released = Completer<void>();
+  final callback = ((web.Lock? lock) {
+    if (lock == null) {
+      acquired.completeError(
+        StateError(
+          'This profile is already open in another browser tab. Close that tab before opening the collection here.',
+        ),
+      );
+      return Future<JSAny?>.value(null).toJS;
+    }
+    final lease = _WebProfileLease(profileKey, released);
+    _webProfileLeases[profileKey] = lease;
+    acquired.complete(lease);
+    return released.future.then<JSAny?>((_) => null).toJS;
+  }).toJS;
+  try {
+    final request = web.window.navigator.locks.request(
+      'anki.collection.profile.$profileKey',
+      web.LockOptions(ifAvailable: true),
+      callback,
+    );
+    unawaited(
+      request.toDart.then<void>(
+        (_) {},
+        onError: (Object error, StackTrace stackTrace) {
+          if (!acquired.isCompleted) {
+            acquired.completeError(error, stackTrace);
+          }
+        },
+      ),
+    );
+    return await acquired.future;
+  } on Object catch (error, stackTrace) {
+    if (!acquired.isCompleted) acquired.completeError(error, stackTrace);
+    return acquired.future;
+  }
+}
+
+_WebProfileLease _retainWebProfileLease(ProfileId profileId) {
+  final key = collectionProfileKey(profileId);
+  final lease = _webProfileLeases[key];
+  if (lease == null) {
+    throw StateError('The active Web profile lease is missing');
+  }
+  lease.retain();
+  return lease;
+}
 
 Future<CollectionRuntime> createPlatformCollectionRuntime() async =>
     CollectionRuntime(
-      locationForProfile: (profileId) async =>
-          'profiles/${collectionProfileKey(profileId)}/collection.anki2',
+      locationForProfile: (profileId) async => _collectionLocation(profileId),
       createDriverForProfile: (profileId) async {
-        final mediaStorage = await IndexedDbCollectionMediaStorage.open(
-          collectionMediaDatabaseName(profileId),
-        );
+        final lease = await _acquireWebProfileLease(profileId);
+        IndexedDbCollectionMediaStorage? mediaStorage;
         try {
+          mediaStorage = await IndexedDbCollectionMediaStorage.open(
+            collectionMediaDatabaseName(profileId),
+          );
+          final databaseName = await _activeDatabaseName(profileId);
           return await experimentalWebCollectionSqliteDriver(
             sqliteWasmUrl: _webSqliteAsset,
-            indexedDbName: _webIndexedDbName,
+            indexedDbName: databaseName,
             mediaStorage: mediaStorage,
+            closeDriverOnStorageClose: true,
+            onClose: () async => lease.release(),
           );
         } catch (_) {
-          await mediaStorage.close();
+          await mediaStorage?.close();
+          lease.release();
           rethrow;
         }
       },
@@ -44,7 +303,324 @@ Future<Stream<List<int>>?> readCoreMedia(
 Future<String> ensureCoreBackupDirectory(String collectionLocation) =>
     Future.error(UnsupportedError('Anki Core backups are unavailable on Web.'));
 
-// REQUIRES_NATIVE: Browser backup history needs the future server snapshot API.
+/// Browser-local backup operations; snapshots are profile-scoped and contain
+/// collection data only (media is stored separately).
+final class WebBackupHistoryFlows implements BackupHistoryActions {
+  WebBackupHistoryFlows(this.runtime, this.profileId, this.callbacks);
+  final CollectionRuntime runtime;
+  final ProfileId profileId;
+  final CollectionOpenCallbacks Function(CollectionSqliteStorage) callbacks;
+
+  @override
+  bool get isBrowserLocal => true;
+
+  Future<web.IDBDatabase> _open() => _openProfileBackupDatabase(profileId);
+
+  @override
+  Future<bool> createBackup({bool force = false}) async {
+    return runtime.withActiveProfileLifecycle(profileId, callbacks, (
+      _,
+      _,
+    ) async {
+      final bytes = await runtime.storage!.createSnapshot();
+      final created = DateTime.now();
+      final id = webBackupHistoryId(created, web.window.crypto.randomUUID());
+      final db = await _open();
+      try {
+        final tx = db.transaction(_webBackupStoreName.toJS, 'readwrite');
+        final done = _webTransaction(tx);
+        tx
+            .objectStore(_webBackupStoreName)
+            .add(web.Blob([bytes.toJS].toJS), id.toJS);
+        await done;
+      } finally {
+        db.close();
+      }
+      return true;
+    });
+  }
+
+  @override
+  Future<List<CoreBackupHistoryEntry>> listBackupHistory() async {
+    final db = await _open();
+    try {
+      final tx = db.transaction(_webBackupStoreName.toJS, 'readonly');
+      final done = _webTransaction(tx);
+      final keysFuture = _webRequest(
+        tx.objectStore(_webBackupStoreName).getAllKeys(),
+      );
+      final valuesFuture = _webRequest(
+        tx.objectStore(_webBackupStoreName).getAll(),
+      );
+      final rows = await _requestsAndTransaction(
+        Future.wait([keysFuture, valuesFuture]),
+        done,
+      );
+      final keys = rows[0] as JSArray;
+      final values = rows[1] as JSArray;
+      final ids = keys.toDart;
+      final blobs = values.toDart;
+      return List.generate(ids.length, (index) {
+        final key = ids[index];
+        final id = (key as JSString).toDart;
+        return (
+          path: id,
+          size: (blobs[index] as web.Blob).size,
+          modified: webBackupHistoryDate(id),
+        );
+      }).toList()..sort((a, b) => b.modified.compareTo(a.modified));
+    } finally {
+      db.close();
+    }
+  }
+
+  @override
+  Future<void> restoreBackup(CoreBackupHistoryEntry selectedBackup) async {
+    await runtime.withActiveProfileLifecycle(
+      profileId,
+      callbacks,
+      (
+        closeCurrent,
+        reopenCurrent,
+      ) => _withBrowserRestoreLock(profileId, () async {
+        final db = await _open();
+        web.Blob? blob;
+        try {
+          final tx = db.transaction(_webBackupStoreName.toJS, 'readonly');
+          final done = _webTransaction(tx);
+          final value = await _requestsAndTransaction(
+            _webRequest(
+              tx.objectStore(_webBackupStoreName).get(selectedBackup.path.toJS),
+            ),
+            done,
+          );
+          if (value == null) throw StateError('Backup no longer exists');
+          blob = value as web.Blob;
+        } finally {
+          db.close();
+        }
+        final bytes = Uint8List.fromList(
+          (await blob.arrayBuffer().toDart).toDart.asUint8List(),
+        );
+        final previous = await _activeDatabaseName(profileId);
+        final profileKey = collectionProfileKey(profileId);
+        final prefix = 'anki.collection.restore.$profileKey.';
+        final generation = webRestoreGenerationName(
+          profileKey,
+          web.window.crypto.randomUUID(),
+        );
+        final location = _collectionLocation(profileId);
+        await ensureFreshWebCollectionGeneration(
+          databaseName: generation,
+          collectionLocation: location,
+        );
+        try {
+          await installWebCollectionSnapshot(
+            sqliteWasmUrl: _webSqliteAsset,
+            indexedDbName: generation,
+            collectionLocation: location,
+            snapshot: bytes,
+          );
+          final candidateDriver = await experimentalWebCollectionSqliteDriver(
+            sqliteWasmUrl: _webSqliteAsset,
+            indexedDbName: generation,
+            closeDriverOnStorageClose: true,
+          );
+          CollectionSqliteStorage? candidate;
+          try {
+            candidate = await CollectionSqliteStorage.open(
+              driver: candidateDriver,
+              location: location,
+            );
+            await openOrCreateCollection(
+              candidate,
+              callbacks(candidate),
+              serverMode: false,
+            );
+            await _validateCurrentWebCollectionSchema(candidate);
+            if (await candidate.quickCheckCorrupt()) {
+              throw StateError('Restored collection failed SQLite quick_check');
+            }
+          } finally {
+            await candidate?.close();
+          }
+        } catch (_) {
+          try {
+            await deleteWebCollectionGeneration(generation);
+          } catch (_) {
+            // A blocked browser deletion is recoverable; the generation is not selected.
+          }
+          rethrow;
+        }
+
+        final leasePin = _retainWebProfileLease(profileId);
+        try {
+          try {
+            await closeCurrent();
+          } catch (_) {
+            try {
+              await closeCurrent();
+              await reopenCurrent();
+            } catch (_) {
+              // Keep the original close error; the old generation remains selected.
+            }
+            try {
+              await deleteWebCollectionGeneration(generation);
+            } catch (_) {}
+            rethrow;
+          }
+          try {
+            await _writeActiveDatabaseName(profileId, generation);
+            await reopenCurrent();
+          } catch (error, stackTrace) {
+            try {
+              await closeCurrent();
+            } catch (_) {}
+            final restoredPrevious =
+                await restorePreviousWebCollectionGeneration(
+                  isPreviousSelected: () async =>
+                      await _activeDatabaseName(profileId) == previous,
+                  restorePointer: () async {
+                    try {
+                      await _writeActiveDatabaseName(profileId, previous);
+                      return await _activeDatabaseName(profileId) == previous;
+                    } on Object {
+                      return false;
+                    }
+                  },
+                  reopenPrevious: reopenCurrent,
+                );
+            if (restoredPrevious) {
+              try {
+                await deleteWebCollectionGeneration(generation);
+              } catch (_) {}
+            } else {
+              throw StateError(
+                'Restore failed and the previous collection could not be reopened. '
+                'The collection is closed; reload after browser storage is available.',
+              );
+            }
+            Error.throwWithStackTrace(error, stackTrace);
+          }
+          try {
+            await pruneWebCollectionGenerations(prefix, {generation, previous});
+          } catch (_) {
+            // A completed restore must remain a success if browser deletion is blocked.
+          }
+        } finally {
+          leasePin.release();
+        }
+      }),
+    );
+  }
+}
+
+BackupHistoryActions createWebBackupHistoryFlows(
+  CollectionRuntime runtime,
+  ProfileId profileId,
+  CollectionOpenCallbacks Function(CollectionSqliteStorage) callbacks,
+) => WebBackupHistoryFlows(runtime, profileId, callbacks);
+
+Future<T> _withBrowserRestoreLock<T>(
+  ProfileId profileId,
+  Future<T> Function() operation,
+) async {
+  final result = Completer<T>();
+  final callback = (() {
+    return operation().then<JSAny?>((value) {
+      result.complete(value);
+      return null;
+    }).toJS;
+  }).toJS;
+  try {
+    await web.window.navigator.locks
+        .request(
+          'anki.collection.restore.${collectionProfileKey(profileId)}',
+          callback,
+        )
+        .toDart;
+  } catch (error, stackTrace) {
+    if (!result.isCompleted) result.completeError(error, stackTrace);
+  }
+  return result.future;
+}
+
+Future<void> _validateCurrentWebCollectionSchema(
+  CollectionSqliteStorage storage,
+) async {
+  if (await storage.queryInt('SELECT ver FROM col') != 18) {
+    throw StateError('Restored collection was not upgraded to schema 18');
+  }
+  for (final entry in _webCurrentSchemaColumns.entries) {
+    final type = await storage.queryString(
+      "SELECT type FROM sqlite_schema WHERE name='${entry.key}'",
+    );
+    if (type != 'table') {
+      throw StateError(
+        'Restored collection is missing required ${entry.key} table',
+      );
+    }
+    final names = entry.value.map((name) => "'$name'").join(', ');
+    final present = await storage.queryInt(
+      "SELECT COUNT(*) FROM pragma_table_info('${entry.key}') "
+      'WHERE name IN ($names)',
+    );
+    if (present != entry.value.length) {
+      throw StateError(
+        'Restored collection is missing required ${entry.key} columns',
+      );
+    }
+  }
+}
+
+Future<JSAny?> _webRequest(web.IDBRequest request) {
+  final completer = Completer<JSAny?>();
+  request.onsuccess = ((web.Event _) => completer.complete(
+    request.result,
+  )).toJS;
+  request.onerror = ((web.Event _) => completer.completeError(
+    request.error ?? StateError('IndexedDB request failed'),
+  )).toJS;
+  return completer.future;
+}
+
+Future<void> _webTransaction(web.IDBTransaction tx) {
+  final completer = Completer<void>();
+  tx.oncomplete = ((web.Event _) {
+    if (!completer.isCompleted) completer.complete();
+  }).toJS;
+  void fail(web.Event _) {
+    if (!completer.isCompleted) {
+      completer.completeError(
+        tx.error ?? StateError('IndexedDB transaction failed'),
+      );
+    }
+  }
+
+  tx.onerror = fail.toJS;
+  tx.onabort = fail.toJS;
+  return completer.future;
+}
+
+Future<T> _requestsAndTransaction<T>(
+  Future<T> request,
+  Future<void> completed,
+) async {
+  try {
+    final value = await request;
+    await completed;
+    return value;
+  } catch (_) {
+    try {
+      await completed;
+    } catch (_) {
+      // Keep the request failure if the transaction aborts too.
+    }
+    rethrow;
+  }
+}
+
+// REQUIRES_NATIVE: Core-owned backup packages are unavailable on Web.
 Future<List<({String path, int size, DateTime modified})>> listCoreBackupFiles(
   String collectionLocation,
 ) => Future.error(

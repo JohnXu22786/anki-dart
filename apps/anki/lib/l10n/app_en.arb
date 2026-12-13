@@ -10,6 +10,8 @@
   "automaticBackupFailed": "Automatic backup failed: {error}",
   "backupHistoryTitle": "Backups",
   "backupHistorySummary": "View and create collection backups",
+  "backupWebSummary": "Browser-local collection snapshots",
+  "backupWebNotice": "Snapshots stay in this browser profile and contain no media. Browser storage quotas and memory limits apply; large collections may fail to snapshot or restore. .colpkg files are not supported in this browser backup flow. Keep another backup outside this browser.",
   "backupCreateNow": "Create backup now",
   "backupHistoryEmpty": "No backups found for this profile.",
   "backupHistoryLoadFailed": "Could not load backups: {error}",

@@ -23,6 +23,10 @@ import 'l10n/app_localizations.dart';
 import 'review_reminders_screen.dart';
 import 'global_preferences_screen.dart';
 import 'deck_picker_repository.dart';
+import 'collection_runtime_platform_stub.dart'
+    if (dart.library.io) 'collection_runtime_platform_native.dart'
+    if (dart.library.js_interop) 'collection_runtime_platform_web.dart'
+    as collection_platform;
 
 /// First-run setup, the active-profile home, and the shared profile manager.
 final class StartupShell extends StatefulWidget {
@@ -789,7 +793,16 @@ final class _StartupShellState extends State<StartupShell>
         onLocaleChanged: widget.onLocaleChanged,
         backupFlows: widget.services.collections.coreOwnsCollection
             ? CoreCollectionFlows(widget.services.collections)
-            : null,
+            : _snapshot?.active == null
+            ? null
+            : collection_platform.createWebBackupHistoryFlows(
+                widget.services.collections,
+                _snapshot!.active!.id,
+                (storage) => appCollectionOpenCallbacks(
+                  storage,
+                  AppLocalizations.of(context)!,
+                ),
+              ),
         onBackupRestoreCompleted:
             widget.services.deckPicker is CollectionDeckPickerRepository
             ? (widget.services.deckPicker as CollectionDeckPickerRepository)

@@ -30,7 +30,7 @@ final class GlobalPreferencesScreen extends StatefulWidget {
   final VoidCallback? onClose;
   final ValueChanged<ThemeMode>? onThemeModeChanged;
   final ValueChanged<Locale?>? onLocaleChanged;
-  final CoreCollectionFlows? backupFlows;
+  final BackupHistoryActions? backupFlows;
   final Future<void> Function()? onBackupRestoreCompleted;
 
   @override
@@ -212,7 +212,11 @@ final class _GlobalPreferencesScreenState
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.backup_outlined),
                   title: Text(strings.backupHistoryTitle),
-                  subtitle: Text(strings.backupHistorySummary),
+                  subtitle: Text(
+                    widget.backupFlows!.isBrowserLocal
+                        ? strings.backupWebSummary
+                        : strings.backupHistorySummary,
+                  ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(

@@ -46,6 +46,13 @@ class AppLocalizationsMl extends AppLocalizations {
   String get backupHistorySummary => 'View and create collection backups';
 
   @override
+  String get backupWebSummary => 'Browser-local collection snapshots';
+
+  @override
+  String get backupWebNotice =>
+      'Snapshots stay in this browser profile and contain no media. Browser storage quotas and memory limits apply; large collections may fail to snapshot or restore. .colpkg files are not supported in this browser backup flow. Keep another backup outside this browser.';
+
+  @override
   String get backupCreateNow => 'Create backup now';
 
   @override

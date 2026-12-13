@@ -274,6 +274,70 @@ void main() {
     },
   );
 
+  testWidgets('backup history cannot be closed while restore is pending', (
+    tester,
+  ) async {
+    final actions = _BackupHistoryFake();
+    final restoreStarted = Completer<void>();
+    final finishRestore = Completer<void>();
+    var undoCount = 0;
+    actions.restoreStarted = restoreStarted;
+    actions.finishRestore = finishRestore;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: const Text('create deck completed'),
+                    action: SnackBarAction(
+                      label: 'Undo create deck',
+                      onPressed: () => undoCount++,
+                    ),
+                  ),
+                );
+                Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => BackupHistoryScreen(flows: actions),
+                  ),
+                );
+              },
+              child: const Text('Open backups'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open backups'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('backup-2025-01-01.colpkg'));
+    await tester.pumpAndSettle();
+    expect(find.text('Undo create deck'), findsOneWidget);
+    await tester.tap(find.text('Restore'));
+    await tester.pump();
+    await restoreStarted.future;
+    expect(find.text('Undo create deck'), findsNothing);
+    expect(undoCount, 0);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Backups'), findsOneWidget);
+    expect(find.text('Open backups'), findsNothing);
+    await tester.pageBack();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Backups'), findsOneWidget);
+
+    finishRestore.complete();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open backups'), findsOneWidget);
+  });
+
   test(
     'Core backup uses configured retention and waits for completion',
     () async {
@@ -1448,12 +1512,16 @@ void main() {
 }
 
 final class _BackupHistoryFake implements BackupHistoryActions {
+  @override
+  bool get isBrowserLocal => false;
   final entry = (
     path: '/backups/backup-2025-01-01.colpkg',
     size: 128,
     modified: DateTime.utc(2025, 1, 1),
   );
   var restoreCount = 0;
+  Completer<void>? restoreStarted;
+  Completer<void>? finishRestore;
 
   @override
   Future<bool> createBackup({bool force = false}) async => true;
@@ -1464,6 +1532,8 @@ final class _BackupHistoryFake implements BackupHistoryActions {
   @override
   Future<void> restoreBackup(CoreBackupHistoryEntry selectedBackup) async {
     restoreCount++;
+    restoreStarted?.complete();
+    await finishRestore?.future;
   }
 }
 

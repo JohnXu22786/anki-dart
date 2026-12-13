@@ -13,7 +13,14 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
 import 'collection_runtime.dart';
+import 'core_collection_flows.dart';
 import 'core_backend_transport.dart';
+
+BackupHistoryActions? createWebBackupHistoryFlows(
+  CollectionRuntime runtime,
+  ProfileId profileId,
+  CollectionOpenCallbacks Function(CollectionSqliteStorage) callbacks,
+) => null;
 
 Future<CollectionRuntime> createPlatformCollectionRuntime() async {
   final supportDirectory = await getApplicationSupportDirectory();

@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:anki_backend_protocol/anki/generic.pb.dart' as generic;
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as decks;
+import 'package:anki_backend_protocol/anki/collection.pb.dart' as collection;
 import 'package:anki_backend_protocol/anki/import_export.pb.dart' as io;
 import 'package:anki_backend_protocol/anki/sync.pb.dart' as sync;
 import 'package:anki_dart/deck_picker.dart'
@@ -24,6 +25,9 @@ import 'import_file.dart';
 /// two backend-only methods, so its method indexes are offset by two.
 abstract final class CoreServiceMethod {
   static const backendImportExportService = 39;
+  static const backendCollectionService = 3;
+  static const backendCollectionOpen = 0;
+  static const backendCollectionGetUndoStatus = 7;
   static const backendSyncService = 1;
   static const backendDecksService = 7;
 
@@ -34,6 +38,7 @@ abstract final class CoreServiceMethod {
   static const importCsv = 6;
   static const exportNoteCsv = 7;
   static const exportCardCsv = 8;
+  static const exportCollectionPackage = 1;
 
   static const syncMedia = 0;
   static const abortMediaSync = 1;
@@ -216,6 +221,83 @@ final class CoreCollectionFlows {
     });
   }
 
+  /// Exports the active collection as a restorable .colpkg package.
+  ///
+  /// This is distinct from APKG export: Core includes the collection config
+  /// and can optionally include media, while preserving the live collection.
+  Future<Uint8List> exportCollectionPackage({
+    required bool includeMedia,
+    required bool legacy,
+  }) async {
+    _requireAvailable();
+    return collections.withCoreCollection((backend, collectionPath) async {
+      Uint8List? exportedBytes;
+      Object? exportError;
+      StackTrace? exportStackTrace;
+      try {
+        exportedBytes = await files.withTemporaryOutputFile('colpkg', (
+          outPath,
+        ) async {
+          await backend.runServiceMethod(
+            CoreServiceMethod.backendImportExportService,
+            CoreServiceMethod.exportCollectionPackage,
+            io.ExportCollectionPackageRequest(
+              outPath: outPath,
+              includeMedia: includeMedia,
+              legacy: legacy,
+            ).writeToBuffer(),
+          );
+        });
+      } on Object catch (error, stackTrace) {
+        exportError = error;
+        exportStackTrace = stackTrace;
+      }
+
+      try {
+        await _ensureCoreCollectionOpen(backend, collectionPath);
+      } on Object catch (error, stackTrace) {
+        collections.markCoreCollectionUnavailable();
+        final message = exportError == null
+            ? 'The collection package was created, but the collection could not be reopened: $error'
+            : 'Collection package export failed ($exportError), and reopening the collection also failed ($error).';
+        Error.throwWithStackTrace(StateError(message), stackTrace);
+      }
+
+      if (exportError != null) {
+        Error.throwWithStackTrace(exportError, exportStackTrace!);
+      }
+      return exportedBytes!;
+    }, exclusive: true);
+  }
+
+  /// Core takes its open collection out of the backend while exporting a
+  /// collection package. Probe that state and restore the same profile before
+  /// releasing the runtime's active-call lease, including after export errors.
+  Future<void> _ensureCoreCollectionOpen(
+    CoreBackendTransport backend,
+    String collectionPath,
+  ) async {
+    try {
+      await backend.runServiceMethod(
+        CoreServiceMethod.backendCollectionService,
+        CoreServiceMethod.backendCollectionGetUndoStatus,
+        generic.Empty().writeToBuffer(),
+      );
+      return;
+    } on Object {
+      final collectionDirectory = path.dirname(collectionPath);
+      await backend.runServiceMethod(
+        CoreServiceMethod.backendCollectionService,
+        CoreServiceMethod.backendCollectionOpen,
+        collection.OpenCollectionRequest(
+          collectionPath: collectionPath,
+          mediaFolderPath: path.join(collectionDirectory, 'media'),
+          mediaDbPath: path.join(collectionDirectory, 'media.db'),
+        ).writeToBuffer(),
+      );
+    }
+  }
+
   Future<Uint8List> exportText(DeckPickerExportDeckRequest request) async {
     _requireAvailable();
     final limit = request.deckId == null
@@ -315,6 +397,7 @@ final class CoreCollectionFlows {
         auth: auth,
         syncMedia: syncMedia,
       ).writeToBuffer(),
+      operationKey: 'collectionSync',
     );
     final response = sync.SyncCollectionResponse.fromBuffer(result);
     if (response.hasNewEndpoint() && response.newEndpoint.isNotEmpty) {
@@ -330,6 +413,8 @@ final class CoreCollectionFlows {
       CoreServiceMethod.abortSync,
       generic.Empty().writeToBuffer(),
       allowConcurrent: true,
+      waitForOperationKey: 'collectionSync',
+      repeatWhileOperationActive: true,
     );
   }
 
@@ -339,6 +424,7 @@ final class CoreCollectionFlows {
       CoreServiceMethod.backendSyncService,
       CoreServiceMethod.syncMedia,
       auth.writeToBuffer(),
+      operationKey: 'mediaSync',
     );
   }
 
@@ -349,6 +435,7 @@ final class CoreCollectionFlows {
       CoreServiceMethod.mediaSyncStatus,
       generic.Empty().writeToBuffer(),
       allowConcurrent: true,
+      waitForOperationKey: 'mediaSync',
     );
     return sync.MediaSyncStatusResponse.fromBuffer(result);
   }
@@ -360,6 +447,8 @@ final class CoreCollectionFlows {
       CoreServiceMethod.abortMediaSync,
       generic.Empty().writeToBuffer(),
       allowConcurrent: true,
+      waitForOperationKey: 'mediaSync',
+      repeatWhileOperationActive: true,
     );
   }
 
@@ -377,6 +466,7 @@ final class CoreCollectionFlows {
         upload: upload,
         serverUsn: serverUsn,
       ).writeToBuffer(),
+      operationKey: 'collectionSync',
     );
   }
 }

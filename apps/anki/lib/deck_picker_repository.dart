@@ -53,7 +53,8 @@ import 'package:anki_dart/anki_dart.dart'
         validateReviewAheadDays,
         validatePreviewNewCardsDays;
 import 'package:anki_dart/anki_dart.dart' show AnswerAction, QuestionAction;
-import 'package:anki_dart/deck_picker.dart' show DeckPickerExportDeckRequest;
+import 'package:anki_dart/deck_picker.dart'
+    show DeckPickerExportDeckRequest, DeckPickerExportFormat;
 import 'package:fixnum/fixnum.dart';
 import 'package:protobuf/protobuf.dart';
 
@@ -406,12 +407,24 @@ final class CollectionDeckPickerRepository
   });
 
   @override
-  Future<TextExportArtifact> exportDeck(DeckPickerExportDeckRequest request) {
+  Future<TextExportArtifact> exportDeck(
+    DeckPickerExportDeckRequest request,
+  ) async {
     final handler = exportDeckHandler;
     if (handler == null) {
-      return Future.error(
-        UnsupportedError('Deck export service is not configured.'),
-      );
+      throw UnsupportedError('Deck export service is not configured.');
+    }
+    if (collections.coreOwnsCollection &&
+        request.format == DeckPickerExportFormat.collection) {
+      try {
+        return await handler(request);
+      } finally {
+        // ExportCollectionPackage closes Core's collection. Refresh the undo
+        // state after it is reopened and advance the generation so actions
+        // created before that collection replacement cannot replay stale IDs.
+        await _refreshCoreUndoStatus();
+        _coreUndoGeneration++;
+      }
     }
     return handler(request);
   }
@@ -563,12 +576,12 @@ final class CollectionDeckPickerRepository
       // Deck tree rendering does not depend on the optional undo toolbar
       // status, so keep the picker available if that RPC is unavailable.
       await _refreshCoreUndoStatus();
-      final services = await collections.withCoreCollection(
-        (backend, _) async => _coreServices(backend),
-      );
-      return Future.wait(
-        tree.children.map((node) => _projectCore(node, '', services)),
-      );
+      return collections.withCoreCollection((backend, _) {
+        final services = _coreServices(backend);
+        return Future.wait(
+          tree.children.map((node) => _projectCore(node, '', services)),
+        );
+      });
     }
     final tree = await _storage.deckTreeForNow();
     return tree.children.map((node) => _project(node, '')).toList();

@@ -21,6 +21,8 @@ owns collection operations on native targets, while Flutter owns shared
 presentation and navigation. Unsupported actions return explicit errors. The
 [`AnkiDroid parity matrix`](../../docs/ANKIDROID_PARITY_MATRIX.md) records
 verified migration areas and remaining platform or product gaps.
+The Unit 25 [final migration audit](../../docs/UNIT25_FINAL_AUDIT.md) is the
+current summary of feature support and the evidence level on each target.
 
 Native Core targets connect APKG, COLPKG, and CSV imports and APKG/text exports
 to Anki Core. Sync and media sync use Core RPCs and persist session
@@ -81,17 +83,21 @@ names and timezone/ID callbacks to the schema and SQLite packages used by Web.
 Native Deck Picker and Browser actions use Core services, including collection
 undo/redo, filtered-deck actions, card preview and bulk changes. Remaining
 unsupported items are listed in the parity matrix with their platform boundary.
-PR #420's native Core routing slice is merged on main at
+Historical Unit 17 evidence: PR #420's native Core routing slice is merged on
+main at
 `8f7e428726d35226d4122ccfcaefce3184657e59`. Exact-head push and PR CI both
 passed, including app tests (876 passed, 1 skipped), Web and native platform
-builds, and Android packaged Core bridge instrumentation. Unit 17 remains in
-progress after PR #421 verified FSRS computation/optimization against real Core
-review history and saved Deck Options readback. Its exact-head push and PR CI
-both passed at head `2941cb312e24decbfefabebce7b6091d8d265ac2` (877 app tests
-passed, 1 skipped); PR #421 merged on main at
-`4d70ecffef99b83691e05c1aaf519f66f853e1d2`. The Web Core host architecture
-decision remains unresolved; see
-[`UNIT17_FINAL_PARITY_GATE.md`](../../docs/UNIT17_FINAL_PARITY_GATE.md).
+builds, and Android packaged Core bridge instrumentation. PR #421 verified FSRS
+computation/optimization against real Core review history and saved Deck
+Options readback; its exact-head push and PR CI both passed at head
+`2941cb312e24decbfefabebce7b6091d8d265ac2` (877 app tests passed, 1 skipped),
+and it merged at `4d70ecffef99b83691e05c1aaf519f66f853e1d2`. The old Unit 17
+gate's conclusion that Web Core was required is superseded by the approved V2
+decision to keep Web on SQLite/WASM + IndexedDB. This is an intentional
+platform backend boundary, not a pending migration gate. See the
+[`Unit 25 final audit`](../../docs/UNIT25_FINAL_AUDIT.md) for current status and
+[`UNIT17_FINAL_PARITY_GATE.md`](../../docs/UNIT17_FINAL_PARITY_GATE.md) for
+archived technical evidence.
 The source file hashes and exact AnkiDroid/Core references are in
 [`ANKIDROID_SOURCE.sha256`](ANKIDROID_SOURCE.sha256) and the root
 [`ANKIDROID_UPSTREAM.md`](../../ANKIDROID_UPSTREAM.md).
@@ -214,8 +220,9 @@ bridge ABIs, the existing instrumentation smoke, and the Reviewer journey in
 the emulator; iOS runs the existing simulator Core open/add/read/remove smoke
 and the Reviewer journey. Web runs the browser startup/profile lifecycle and
 the Chromium SQLite persistence acceptance journey. The Web journey covers
-note editing, search, review, export, and reopen, while import and sync remain
-unsupported there. No CI job uses a real sync account.
+note editing, search, review, text/APKG export, media, and reopen; package/CSV
+import, account, and sync remain unavailable there. These are targeted user
+journeys, not full parity checks. No CI job uses a real sync account.
 
 Build commands are `flutter build apk --debug`, `flutter build web`,
 `flutter build linux --debug`, `flutter build windows --debug`,

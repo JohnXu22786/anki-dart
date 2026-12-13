@@ -1,14 +1,18 @@
 # AnkiDroid 2.25.3 parity ledger
 
-> **Current-state note (2026-12-09):** The detailed table below is the source
+> **Current-state note (2026-12-13):** The detailed table below is the source
 > inventory frozen at the Unit 1 baseline commit. Its per-row implementation
 > and “Remaining concrete work” cells are historical snapshots and must not be
-> read as the current queue. Units 1–16 and two Unit 17 integration slices
-> (PRs #420 and #421) have since merged. See [Current completion checkpoint](#current-completion-checkpoint)
-> and the dated source reconciliation in
-> [`UNIT1_FULL_SOURCE_INVENTORY.md`](UNIT1_FULL_SOURCE_INVENTORY.md) for current
-> evidence, remaining Unit 17 acceptance, and platform boundaries. PR #202 is
-> excluded from the active migration plan.
+> read as the current queue. Units 1–24 have been delivered; Unit 25's final
+> quality gate is current. See [Current completion checkpoint](#current-completion-checkpoint)
+> and [`UNIT25_FINAL_AUDIT.md`](UNIT25_FINAL_AUDIT.md) for current findings,
+> evidence grades, platform boundaries and remaining product gaps. The old
+> Unit 17 Web-Core architecture gate is superseded: the approved target keeps
+> the SQLite/WASM Web backend as a supported fallback. See
+> [`UNIT1_FULL_SOURCE_INVENTORY.md`](UNIT1_FULL_SOURCE_INVENTORY.md) only for
+> pinned-source provenance; its Unit 17 status and remaining-acceptance text
+> are historical. Unit 25 is the current acceptance and platform-boundary
+> record. PR #202 is excluded from the active migration plan.
 
 ## Baseline and how to read this ledger
 
@@ -61,6 +65,33 @@ of the shared product target. Mixed rows list each ownership boundary.
 | Android-only lifecycle, framework widgets, Activity/Fragment, Bundle/Intent, RecyclerView, WebView, SharedPreferences and Android key/device APIs | Many pure projections model callback order and values; root map names these host responsibilities explicitly | **host-only / out of scope** | Implement only the narrow equivalent host adapter required by a scheduled Flutter feature; do not port Android framework code itself | Android APIs remain platform host details. Cross-platform product behavior is in scope; Android implementation mechanics are not |
 
 ## Current completion checkpoint
+
+This ledger's original 17-unit plan is historical. The approved migration
+continuation expanded it through Unit 25. PRs #425–#431 are merged. The Unit 18
+Reviewer gap was resolved by PR #426, the Web SQLite persistence acceptance
+was expanded in #427, Core exports and safe Core backups landed in #429/#430,
+and #431 added shared Flutter Reviewer acceptance on the native Core targets.
+The current final audit, including test results and an explicit platform / UI
+acceptance matrix, is [`UNIT25_FINAL_AUDIT.md`](UNIT25_FINAL_AUDIT.md). This is
+the authoritative completion assessment; lower sections from the original
+Unit 17 gate preserve their historical evidence and must not be treated as the
+current queue.
+
+| Units | Current state | Evidence / boundary |
+| --- | --- | --- |
+| 1–24 | Delivered and merged | PRs #403, #408–#431 (including the V2 continuation); exact feature and platform claims are graded in the Unit 25 audit. |
+| 25 | Final quality audit | Full Flutter analyze/app suite, actual-library Core tests, Chromium Web persistence and text export, docs reconciliation, independent review and exact-head CI are the completion gates. |
+
+### Superseded Unit 17 note
+
+The archived Unit 17 document correctly records that pinned Anki Core does not
+currently run in the browser. That is not a blocker for the approved plan:
+Web intentionally retains a shared Dart/Flutter UI over SQLite/WASM and
+IndexedDB, with unsupported Core-only operations surfaced as unavailable.
+Native targets share the pinned Core backend. Neither architecture implies
+feature parity across all targets; see the Unit 25 feature/platform matrix.
+
+<!-- Historical Unit 17 detail follows. -->
 
 The approved PLAN2AUTO plan has 17 units. Units 1–16 have landed on `main` in
 the migration PR series (#403, #408–#419); PR #202 remains excluded from this

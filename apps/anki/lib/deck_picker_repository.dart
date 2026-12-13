@@ -83,6 +83,9 @@ Int64 _customStudyDeckId(DeckPickerDeck deck) =>
     (throw StateError('exact deck ID required for Custom Study'));
 
 Future<List<int>> _readLocalCsvFile(ImportFile file) async {
+  if ((file.size ?? 0) > maxLocalCsvBytes) {
+    throw const FormatException('CSV files are limited to 64 MiB.');
+  }
   final bytes = <int>[];
   await for (final chunk in file.openRead()) {
     if (bytes.length + chunk.length > maxLocalCsvBytes) {

@@ -103,6 +103,15 @@ LocalCsvDocument parseLocalCsvDocument(
     if (directive == null) break;
     final name = directive[1]!.toLowerCase();
     if (!_localCsvDirectiveNames.contains(name)) break;
+    if (columnDirective != null) {
+      final index = int.tryParse(columnDirective[2]!);
+      if (index == null ||
+          index < 1 ||
+          index > maxLocalCsvColumns ||
+          directives.containsKey(name)) {
+        throw FormatException('Invalid or repeated CSV column for $name.');
+      }
+    }
     directives[name] = name == 'separator' || name == 'html'
         ? directive[2]!.toLowerCase()
         : 'column:${directive[2]}';
@@ -163,6 +172,24 @@ List<Note> localCsvNotesFromDocument(
   LocalCsvDocument document,
   import_proto.CsvMetadata metadata,
 ) {
+  // A preview may be ragged until the user selects the right delimiter.
+  final rows = document.rows;
+  // A missing field is not an explicit empty value. Padding it could erase
+  // an existing note field or its tags during an update.
+  if (rows.any((row) => row.length != rows.first.length)) {
+    throw const FormatException(
+      'CSV rows must have the same number of columns.',
+    );
+  }
+  // One mapping is applied to the whole batch. Ignoring a per-row note
+  // type could merge distinct notes with the same first field on update.
+  for (final key in const ['notetype', 'deck']) {
+    if (document.directives.containsKey(key)) {
+      throw FormatException(
+        'Local import does not support per-row $key columns.',
+      );
+    }
+  }
   final mappedFields = metadata.globalNotetype.fieldColumns;
   if (mappedFields.isEmpty || mappedFields.every((column) => column == 0)) {
     throw ArgumentError('Map at least one CSV column to a note field.');
@@ -306,12 +333,6 @@ List<List<String>> decodeLocalCsv(
   decoder.addSlice(contents, 0, contents.length, true);
   if (rows.isEmpty) throw const FormatException('CSV file contains no rows.');
 
-  final columnCount = rows
-      .map((row) => row.length)
-      .reduce((a, b) => a > b ? a : b);
-  for (final row in rows) {
-    row.addAll(List.filled(columnCount - row.length, ''));
-  }
   return rows;
 }
 

@@ -3990,7 +3990,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           const SnackBar(
             content: Text(
               'The import committed, but saving browser storage failed. '
-              'The collection was reloaded; some rows may already exist. '
+              'Changes are in memory and may be lost on reload. '
               'Review the collection before importing again.',
             ),
           ),

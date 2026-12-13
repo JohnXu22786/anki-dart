@@ -7,6 +7,9 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 
+import 'import_options_stub.dart'
+    if (dart.library.js_interop) 'import_options_web.dart';
+
 enum ImportFileKind { ankiPackage, csv, text }
 
 final class ImportProgress {
@@ -121,6 +124,7 @@ final class PlatformImportFilePicker implements ImportFilePicker {
   @override
   Future<ImportFile?> pickImportFile() async {
     final file = await FilePicker.pickFile(
+      webOptions: importOptions,
       type: FileType.custom,
       allowedExtensions: const ['apkg', 'colpkg', 'csv', 'tsv', 'txt'],
     );

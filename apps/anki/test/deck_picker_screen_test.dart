@@ -1247,9 +1247,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.textContaining(
-        'The import committed, but saving browser storage failed.',
-      ),
+      find.textContaining('Changes are in memory and may be lost on reload.'),
       findsOneWidget,
     );
     expect(find.text('Choose file again'), findsNothing);

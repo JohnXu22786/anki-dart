@@ -233,6 +233,53 @@ void main() {
     expect(await storage.queryInt('SELECT COUNT(*) FROM cards'), 4);
   });
 
+  test(
+    'CSV copies have independent identities and ambiguous updates fail',
+    () async {
+      Note row() => _newNote(guid: 'source', fields: ['a', 'b']);
+      final source = row();
+      await storage.importNotesAtomically(
+        [source, row()],
+        deckId: Int64.ONE,
+        dupeResolution: import_proto.CsvMetadata_DupeResolution.DUPLICATE,
+      );
+      expect(
+        await storage.queryInt('SELECT COUNT(DISTINCT guid) FROM notes'),
+        2,
+      );
+      expect(source.id, Int64.ZERO);
+      await storage.addNoteToDeck(row(), Int64.ONE);
+      await storage.addNoteToDeck(row(), Int64.ONE);
+      await expectLater(
+        storage.importNotesAtomically([row()], deckId: Int64.ONE),
+        throwsStateError,
+      );
+      expect(await storage.queryInt('SELECT COUNT(*) FROM notes'), 4);
+    },
+  );
+
+  test('ambiguous first fields cannot overwrite a random answer', () async {
+    Note row(String back) => _newNote(guid: back, fields: ['front', back]);
+    await storage.importNotesAtomically(
+      [row('a'), row('b')],
+      deckId: Int64.ONE,
+      dupeResolution: import_proto.CsvMetadata_DupeResolution.DUPLICATE,
+    );
+    await expectLater(
+      storage.importNotesAtomically(
+        [row('new')],
+        deckId: Int64.ONE,
+        guidValuesToMatch: const {},
+      ),
+      throwsStateError,
+    );
+    final answers = [
+      for (final id in await storage.getAllNoteIds())
+        (await storage.getNote(id))!.fields.last,
+    ];
+    expect(answers, unorderedEquals(['a', 'b']));
+  });
+
   test('CSV import resolves same GUID in the selected deck', () async {
     await storage.addNoteToDeck(
       _newNote(guid: 'multi-deck-guid', fields: ['default original', '']),

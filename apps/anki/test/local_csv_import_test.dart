@@ -212,21 +212,66 @@ void main() {
     );
   });
 
-  test('ragged records expose the widest row to the mapping preview', () {
-    final document = parseLocalCsvDocument(
-      utf8.encode('first\nsecond,extra'),
-      import_proto.CsvMetadata_Delimiter.COMMA,
-    );
-    final metadata = buildLocalCsvMetadata(
-      document,
-      delimiter: import_proto.CsvMetadata_Delimiter.COMMA,
-      notetypeId: Int64(9),
-      deckId: Int64(42),
-      fieldCount: 2,
-    );
+  test('zero-valued GUID and tag columns cannot disable metadata', () {
+    for (final key in ['guid', 'tags']) {
+      expect(
+        () => parseLocalCsvDocument(
+          utf8.encode('#$key column:0\nA,replacement'),
+          import_proto.CsvMetadata_Delimiter.COMMA,
+        ),
+        throwsFormatException,
+      );
+    }
+  });
 
-    expect(metadata.columnLabels, ['Column 1', 'Column 2']);
-    expect(document.rows.every((row) => row.length == 2), isTrue);
+  test('per-row destinations cannot collapse notes with the same front', () {
+    const comma = import_proto.CsvMetadata_Delimiter.COMMA;
+    for (final key in ['notetype', 'deck']) {
+      final document = parseLocalCsvDocument(
+        utf8.encode('#$key column:1\nBasic,A,first\nOther,A,second'),
+        comma,
+      );
+      final mapping = buildLocalCsvMetadata(
+        document,
+        delimiter: comma,
+        notetypeId: Int64(9),
+        deckId: Int64(42),
+        fieldCount: 2,
+      );
+      expect(
+        () => localCsvNotesFromDocument(document, mapping),
+        throwsFormatException,
+      );
+    }
+  });
+
+  test('missing columns cannot silently clear fields or tags on update', () {
+    const comma = import_proto.CsvMetadata_Delimiter.COMMA;
+    for (final input in ['A,new answer\nB', 'A,a,tag\nB,b', 'A\nB,b']) {
+      final preview = parseLocalCsvDocument(utf8.encode(input), comma);
+      final mapping = buildLocalCsvMetadata(
+        preview,
+        delimiter: comma,
+        notetypeId: Int64(9),
+        deckId: Int64(42),
+        fieldCount: 2,
+      );
+      expect(
+        () => localCsvNotesFromDocument(preview, mapping),
+        throwsFormatException,
+      );
+    }
+    final bytes = utf8.encode('A;one,two\nB;three');
+    expect(parseLocalCsvDocument(bytes, comma).rows.last, ['B;three']);
+    expect(
+      parseLocalCsvDocument(
+        bytes,
+        import_proto.CsvMetadata_Delimiter.SEMICOLON,
+      ).rows.last,
+      ['B', 'three'],
+    );
+    final explicit = parseLocalCsvDocument(utf8.encode('A,a,tag\nB,b,'), comma);
+    expect(explicit.rows.last, ['B', 'b', '']);
   });
 }
 

@@ -2706,6 +2706,7 @@ INSERT OR REPLACE INTO cards (
               ? _csvGuidMatches(notes, guidValuesToMatch: guidValuesToMatch)
               : const <String, List<NoteChecksumMatch>>{};
           final notetypeCache = <String, Notetype>{};
+          final random = Random.secure();
           for (final note in notes) {
             final notetypeKey = note.notetypeId.toString();
             var notetype = notetypeCache[notetypeKey];
@@ -2778,7 +2779,24 @@ INSERT OR REPLACE INTO cards (
               }
               continue;
             }
-            await addNoteToDeck(note, deckId);
+            if (dupeResolution ==
+                protoImport.CsvMetadata_DupeResolution.DUPLICATE) {
+              // An intentional copy is a new identity, even if the input
+              // carries a GUID used by a previous import.
+              final copy = Note(
+                notetypeId: note.notetypeId,
+                guid: base64Url.encode(
+                  List.generate(12, (_) => random.nextInt(256)),
+                ),
+                fields: note.fields,
+                tags: note.tags,
+              );
+              await addNoteToDeck(copy, deckId);
+              // The input retains its source GUID and must not acquire the
+              // database identity of a different, independently editable note.
+            } else {
+              await addNoteToDeck(note, deckId);
+            }
             added++;
             if ((guidValuesToMatch == null ||
                     guidValuesToMatch.contains(note.guid)) &&
@@ -2846,6 +2864,7 @@ INSERT OR REPLACE INTO cards (
     if (hasSuppliedGuid && note.guid.isNotEmpty) {
       final matches =
           guidMatches['${note.notetypeId}:${note.guid}'] ?? const [];
+      NoteChecksumMatch? selected;
       for (final guidMatch in matches) {
         if (matchScope !=
                 protoImport.CsvMetadata_MatchScope.NOTETYPE_AND_DECK ||
@@ -2853,14 +2872,18 @@ INSERT OR REPLACE INTO cards (
               'SELECT 1 FROM cards WHERE nid = ? AND did = ? LIMIT 1',
               [_toSqlInt64(guidMatch.noteId), _toSqlInt64(deckId)],
             ).isNotEmpty) {
-          return guidMatch;
+          if (selected != null) {
+            throw StateError('More than one note matches the imported GUID.');
+          }
+          selected = guidMatch;
         }
       }
-      return null;
+      return selected;
     }
     if (note.fields.isEmpty) return null;
     final firstField = stripHtmlPreservingMediaFilenames(note.fields.first);
     if (firstField.trim().isEmpty) return null;
+    NoteChecksumMatch? selected;
     for (final match in getNoteFieldsByChecksum(
       note.notetypeId,
       note.checksum ?? 0,
@@ -2875,9 +2898,14 @@ INSERT OR REPLACE INTO cards (
         );
         if (exists.isEmpty) continue;
       }
-      return match;
+      if (selected != null) {
+        throw StateError(
+          'More than one note matches the imported first field.',
+        );
+      }
+      selected = match;
     }
-    return null;
+    return selected;
   }
 
   Map<String, List<NoteChecksumMatch>> _csvGuidMatches(

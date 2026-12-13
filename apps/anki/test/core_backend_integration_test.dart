@@ -11,6 +11,8 @@ import 'dart:typed_data';
 import 'package:anki_app/core_collection_services.dart';
 import 'package:anki_app/core_collection_flows.dart';
 import 'package:anki_app/core_backend_transport_native.dart';
+import 'package:anki_app/collection_card_browser_controller.dart';
+import 'package:anki_app/note_editor_media.dart';
 import 'package:anki_app/import_file.dart' show ImportFile;
 import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/statistics_media_repository.dart';
@@ -28,6 +30,7 @@ import 'package:anki_backend_protocol/anki/decks.pb.dart' as decks;
 import 'package:anki_backend_protocol/anki/cards.pb.dart' as cards;
 import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes;
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart' as scheduler;
+import 'package:anki_backend_protocol/anki/notetypes.pb.dart' as notetypes;
 import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 import 'package:fixnum/fixnum.dart';
 import 'package:anki_dart/anki_dart.dart'
@@ -166,6 +169,126 @@ void main() {
       await root.delete(recursive: true);
     }
   });
+
+  test(
+    'Core editor adds image media and places Image Occlusion in selected deck',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final root = await Directory.systemTemp.createTemp(
+        'anki-core-note-media-',
+      );
+      final collectionPath = '${root.path}/collection.anki2';
+      final mediaPath = '${root.path}/media';
+      final runtime = CollectionRuntime(
+        coreOwnsCollection: true,
+        locationForProfile: (_) async => collectionPath,
+        createCoreBackend: (_) async => NativeCoreBackendTransport.open(
+          initRequest: BackendInit().writeToBuffer(),
+        ),
+        openCoreCollectionForProfile: (_, backend, _) async {
+          await Directory(mediaPath).create(recursive: true);
+          await backend.openCollection(
+            collectionPath: collectionPath,
+            mediaFolderPath: mediaPath,
+            mediaDbPath: '${root.path}/media.db',
+          );
+        },
+      );
+
+      try {
+        await runtime.openCore(ProfileId.defaultId);
+        final services = CoreCollectionServices(
+          (serviceId, methodId, request) => runtime.coreBackend!
+              .runServiceMethod(serviceId, methodId, request),
+        );
+        final deck = await services.newDeck();
+        deck.name = 'Image Occlusion destination';
+        final addedDeck = await services.addDeck(deck);
+        final controller = CollectionCardBrowserController(
+          runtime,
+          selectedNewNoteDeckId: () => addedDeck.id,
+        );
+        final tagSeedDraft = await controller.loadNewNote();
+        await services.addNote(
+          notes.AddNoteRequest(
+            note: notes.Note(
+              notetypeId: tagSeedDraft.notetypeId,
+              fields: tagSeedDraft.content.values,
+              tags: ['Biology'],
+            ),
+          ),
+        );
+        await controller.addImageOcclusionNoteType();
+        final names = await services.getNotetypeNames();
+        var imageOcclusionNotetypeId = Int64.ZERO;
+        for (final item in names.entries) {
+          final notetype = await services.getNotetype(item.id);
+          if (notetype.config.originalStockKind ==
+              notetypes
+                  .StockNotetype_OriginalStockKind
+                  .ORIGINAL_STOCK_KIND_IMAGE_OCCLUSION) {
+            imageOcclusionNotetypeId = item.id;
+            break;
+          }
+        }
+        expect(imageOcclusionNotetypeId, isNot(Int64.ZERO));
+
+        var draft = await controller.loadNewNote();
+        draft = await controller.changeNewNoteType(
+          draft: draft,
+          notetypeId: imageOcclusionNotetypeId,
+          fields: draft.content.values,
+          tags: const [],
+        );
+        final imageFields = await services.getImageOcclusionFields(
+          imageOcclusionNotetypeId,
+        );
+        final filename = await controller.addImage(
+          PickedNoteImage(name: 'a&copy;.png', bytes: [137, 80, 78, 71]),
+          retainForImageOcclusion: true,
+        );
+        expect(filename, 'a&copy;.png');
+        expect(
+          (await (await runtime.readCoreMedia(
+            filename,
+          ))!.toList()).expand((chunk) => chunk).toList(),
+          [137, 80, 78, 71],
+        );
+        final fields = List<String>.of(draft.content.values)
+          ..[imageFields.fields.image] = noteEditorImageMarkup(filename)
+          ..[imageFields.fields.occlusions] =
+              '{{c1::image-occlusion:rect:left=10:top=10:width=20:height=20}}';
+        if (fields.length > 4) fields[4] = 'Comments are preserved';
+        final cardCount = await controller.saveNewNote(
+          draft: draft,
+          fields: fields,
+          tags: const ['biology::cell'],
+        );
+        expect(cardCount, greaterThan(0));
+        final cardIds = (await services.cardsOfNote(draft.coreNote!.id)).cids;
+        expect(cardIds, isNotEmpty);
+        expect(
+          (await services.getNote(draft.coreNote!.id)).fields[4],
+          'Comments are preserved',
+        );
+        expect(
+          (await services.getNote(draft.coreNote!.id))
+              .fields[imageFields.fields.image],
+          noteEditorImageMarkup(filename),
+        );
+        expect(
+          (await services.getNote(draft.coreNote!.id)).tags,
+          contains('Biology::cell'),
+        );
+        for (final cardId in cardIds) {
+          expect((await services.getCard(cardId)).deckId, addedDeck.id);
+        }
+      } finally {
+        await runtime.close();
+        await root.delete(recursive: true);
+      }
+    },
+  );
 
   test(
     'Core backup writes a restorable snapshot and leaves collection usable',

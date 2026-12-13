@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import 'dart:async';
+
 import 'package:anki_dart/anki_dart.dart';
 import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes_proto;
 import 'package:anki_backend_models/anki_backend_models.dart' as models;
@@ -11,6 +13,7 @@ import 'package:flutter/material.dart';
 
 import 'l10n/app_localizations.dart';
 import 'card_template_editor_screen.dart';
+import 'note_editor_media.dart';
 
 /// The fields and tag choices shown for one existing collection note.
 final class NoteEditorContent {
@@ -20,6 +23,8 @@ final class NoteEditorContent {
     List<String> tags = const [],
     List<String> availableTags = const [],
     this.notetypeId,
+    this.isImageOcclusion = false,
+    this.imageFieldIndex,
     List<NewNoteEditorNoteType> noteTypes = const [],
   }) : labels = List.unmodifiable(labels),
        values = List.unmodifiable(values),
@@ -38,6 +43,8 @@ final class NoteEditorContent {
   final List<String> tags;
   final List<String> availableTags;
   final Int64? notetypeId;
+  final bool isImageOcclusion;
+  final int? imageFieldIndex;
   final List<NewNoteEditorNoteType> noteTypes;
 }
 
@@ -48,7 +55,7 @@ abstract interface class NoteEditorPort {
 }
 
 final class NewNoteEditorDraft {
-  const NewNoteEditorDraft({
+  NewNoteEditorDraft({
     required this.notetypeId,
     required this.deckId,
     required this.content,
@@ -56,6 +63,7 @@ final class NewNoteEditorDraft {
     this.deckName = '',
     this.note,
     this.coreNote,
+    this.pendingImageOcclusionCreation,
   });
 
   final Int64 notetypeId;
@@ -65,6 +73,7 @@ final class NewNoteEditorDraft {
   final List<NewNoteEditorNoteType> noteTypes;
   final models.Note? note;
   final notes_proto.Note? coreNote;
+  PendingImageOcclusionCreation? pendingImageOcclusionCreation;
 
   NewNoteEditorDraft copyWith({
     required Int64 deckId,
@@ -77,7 +86,29 @@ final class NewNoteEditorDraft {
     noteTypes: noteTypes,
     note: note,
     coreNote: coreNote,
+    pendingImageOcclusionCreation: pendingImageOcclusionCreation,
   );
+}
+
+final class PendingImageOcclusionCreation {
+  PendingImageOcclusionCreation({
+    required this.filename,
+    required this.tag,
+    required this.notetypeId,
+    this.addAttempted = false,
+    this.addConfirmed = false,
+    required List<String> fields,
+    required List<String> tags,
+  }) : fields = List.unmodifiable(fields),
+       tags = List.unmodifiable(tags);
+
+  final String filename;
+  final String tag;
+  final Int64 notetypeId;
+  final bool addAttempted;
+  final bool addConfirmed;
+  final List<String> fields;
+  final List<String> tags;
 }
 
 /// A selectable note type for the shared new-note editor.
@@ -137,6 +168,15 @@ abstract interface class NoteTypeManagementPort {
   Future<void> restoreNoteType(Int64 notetypeId);
 }
 
+abstract interface class NoteEditorMediaPort {
+  bool get canInsertImages;
+  Future<String> addImage(
+    PickedNoteImage image, {
+    bool retainForImageOcclusion = false,
+  });
+  void discardImage(String filename);
+}
+
 /// Shared, responsive editor for an existing note's fields and tags.
 final class NoteEditorScreen extends StatefulWidget {
   const NoteEditorScreen({
@@ -144,6 +184,7 @@ final class NoteEditorScreen extends StatefulWidget {
     this.noteId,
     this.resolveNoteId,
     this.onCancel,
+    this.imagePicker = const PlatformNoteEditorImagePicker(),
     super.key,
   }) : assert(noteId != null || resolveNoteId != null),
        _isNewNote = false;
@@ -151,6 +192,7 @@ final class NoteEditorScreen extends StatefulWidget {
   const NoteEditorScreen.newNote({
     required NewNoteEditorPort newNotePort,
     this.onCancel,
+    this.imagePicker = const PlatformNoteEditorImagePicker(),
     super.key,
   }) : noteId = null,
        resolveNoteId = null,
@@ -162,6 +204,7 @@ final class NoteEditorScreen extends StatefulWidget {
   final NoteEditorPort port;
   final bool _isNewNote;
   final VoidCallback? onCancel;
+  final NoteEditorImagePicker imagePicker;
 
   @override
   State<NoteEditorScreen> createState() => _NoteEditorScreenState();
@@ -176,10 +219,19 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   bool _changingType = false;
   int _noteTypeSelectionRevision = 0;
   bool _committedRetryPending = false;
+  bool _allowPendingRecoveryExit = false;
+  bool _pendingRecoveryDialogOpen = false;
+  bool _insertingImage = false;
+  final Set<String> _stagedImageNames = {};
   String? _loadError;
   String? _saveError;
   Int64? _resolvedNoteId;
   NewNoteEditorDraft? _newNoteDraft;
+
+  bool get _canLeaveCommittedRecovery =>
+      _committedRetryPending &&
+      widget._isNewNote &&
+      _newNoteDraft?.pendingImageOcclusionCreation != null;
 
   @override
   void initState() {
@@ -201,8 +253,19 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
   @override
   void dispose() {
+    _discardStagedImages();
     _disposeFields();
     super.dispose();
+  }
+
+  void _discardStagedImages() {
+    if (widget.port is NoteEditorMediaPort) {
+      final mediaPort = widget.port as NoteEditorMediaPort;
+      for (final filename in _stagedImageNames) {
+        mediaPort.discardImage(filename);
+      }
+    }
+    _stagedImageNames.clear();
   }
 
   void _disposeFields() {
@@ -249,7 +312,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   }
 
   Future<void> _save() async {
-    if (_saving || _content == null) return;
+    if (_saving || _insertingImage || _content == null) return;
     setState(() {
       _saving = true;
       _saveError = null;
@@ -260,16 +323,20 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       if (widget._isNewNote) {
         final port = widget.port as NewNoteEditorPort;
         final draft = _newNoteDraft!;
-        final result = await port.validateNewNote(draft.notetypeId, fields);
-        if (result case NoteFieldsCheckFailure(:final localizedMessage)) {
-          if (!mounted) return;
-          setState(() {
-            _saving = false;
-            _saveError =
-                localizedMessage ??
-                AppLocalizations.of(context)!.noteEditorValidationError;
-          });
-          return;
+        final coreNoteAlreadyCommitted =
+            draft.coreNote != null && draft.coreNote!.id != Int64.ZERO;
+        if (!coreNoteAlreadyCommitted) {
+          final result = await port.validateNewNote(draft.notetypeId, fields);
+          if (result case NoteFieldsCheckFailure(:final localizedMessage)) {
+            if (!mounted) return;
+            setState(() {
+              _saving = false;
+              _saveError =
+                  localizedMessage ??
+                  AppLocalizations.of(context)!.noteEditorValidationError;
+            });
+            return;
+          }
         }
         final cardCount = await port.saveNewNote(
           draft: draft,
@@ -277,6 +344,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
           tags: tags,
         );
         if (!mounted) return;
+        _discardStagedImages();
         final strings = AppLocalizations.of(context)!;
         setState(() {
           _saving = false;
@@ -290,6 +358,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       }
       await widget.port.saveNote(_resolvedNoteId!, fields, tags);
       if (!mounted) return;
+      _discardStagedImages();
       setState(() => _saving = false);
       final strings = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context)
@@ -300,14 +369,18 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     } catch (error) {
       if (!mounted) return;
       final draftNoteId = _newNoteDraft?.note?.id;
+      final coreDraftNoteId = _newNoteDraft?.coreNote?.id;
       final committedButNotFlushed =
-          widget._isNewNote && draftNoteId != null && draftNoteId != Int64.ZERO;
+          widget._isNewNote &&
+          ((draftNoteId != null && draftNoteId != Int64.ZERO) ||
+              (coreDraftNoteId != null && coreDraftNoteId != Int64.ZERO) ||
+              _newNoteDraft?.pendingImageOcclusionCreation != null);
       final strings = AppLocalizations.of(context)!;
       setState(() {
         _saving = false;
         _committedRetryPending = committedButNotFlushed;
         _saveError = committedButNotFlushed
-            ? strings.noteEditorCommittedRetryError
+            ? strings.noteEditorPendingRecoveryMessage
             : error is UnsupportedError
             ? error.message.toString()
             : strings.noteEditorSaveError;
@@ -315,12 +388,114 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     }
   }
 
-  void _cancel() {
+  Future<void> _insertImage(int fieldIndex) async {
+    if (_insertingImage || widget.port is! NoteEditorMediaPort) return;
+    final content = _content;
+    if (content == null) return;
+    final replacesImage =
+        content.isImageOcclusion && content.imageFieldIndex == fieldIndex;
+    final mediaPort = widget.port as NoteEditorMediaPort;
+    setState(() => _insertingImage = true);
+    try {
+      if (replacesImage) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(
+              AppLocalizations.of(context)!.noteEditorReplaceImageTitle,
+            ),
+            content: Text(
+              AppLocalizations.of(context)!.noteEditorReplaceImageMasks,
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(AppLocalizations.of(context)!.noteEditorCancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(AppLocalizations.of(context)!.noteEditorContinue),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true || !mounted) return;
+      }
+
+      final picked = await widget.imagePicker.pickImage();
+      if (picked == null || !mounted) return;
+      final filename = await mediaPort.addImage(
+        picked,
+        retainForImageOcclusion: widget._isNewNote && content.isImageOcclusion,
+      );
+      if (!mounted) {
+        mediaPort.discardImage(filename);
+        return;
+      }
+      if (widget._isNewNote && content.isImageOcclusion) {
+        _stagedImageNames.add(filename);
+      }
+      final controller = _fields[fieldIndex];
+      final value = replacesImage
+          ? controller.value.copyWith(
+              selection: TextSelection(
+                baseOffset: 0,
+                extentOffset: controller.text.length,
+              ),
+            )
+          : controller.value;
+      controller.value = insertNoteEditorMarkup(
+        value,
+        noteEditorImageMarkup(filename),
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () =>
+              _saveError = AppLocalizations.of(context)!
+                  .noteEditorMediaInsertError,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _insertingImage = false);
+    }
+  }
+
+  Future<void> _cancel() async {
+    if (_saving || _insertingImage || _pendingRecoveryDialogOpen) return;
+    final navigator = widget.onCancel == null ? Navigator.of(context) : null;
+    if (_committedRetryPending && _canLeaveCommittedRecovery) {
+      _pendingRecoveryDialogOpen = true;
+      final strings = AppLocalizations.of(context)!;
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(strings.noteEditorPendingRecoveryTitle),
+          content: Text(strings.noteEditorPendingRecoveryMessage),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(strings.noteEditorCancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(strings.noteEditorLeaveAnyway),
+            ),
+          ],
+        ),
+      );
+      _pendingRecoveryDialogOpen = false;
+      if (!mounted || leave != true) return;
+      setState(() => _allowPendingRecoveryExit = true);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
+    _discardStagedImages();
     final onCancel = widget.onCancel;
     if (onCancel != null) {
       onCancel();
     } else {
-      Navigator.of(context).maybePop();
+      navigator!.maybePop();
     }
   }
 
@@ -328,7 +503,24 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
     return PopScope(
-      canPop: !_saving && !_committedRetryPending,
+      canPop:
+          !_saving &&
+          !_insertingImage &&
+          (!_committedRetryPending ||
+              (_canLeaveCommittedRecovery && _allowPendingRecoveryExit)),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _allowPendingRecoveryExit) {
+          setState(() => _allowPendingRecoveryExit = false);
+          return;
+        }
+        if (!didPop &&
+            !_saving &&
+            _committedRetryPending &&
+            _canLeaveCommittedRecovery &&
+            !_allowPendingRecoveryExit) {
+          unawaited(_cancel());
+        }
+      },
       child: Scaffold(
         appBar: AppBar(
           title: Text(
@@ -338,7 +530,12 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
           ),
           leading: IconButton(
             tooltip: strings.noteEditorCancel,
-            onPressed: _saving || _committedRetryPending ? null : _cancel,
+            onPressed:
+                _saving ||
+                    _insertingImage ||
+                    (_committedRetryPending && !_canLeaveCommittedRecovery)
+                ? null
+                : _cancel,
             icon: const Icon(Icons.arrow_back),
           ),
           actions: [
@@ -347,7 +544,11 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                 !_loading)
               PopupMenuButton<String>(
                 key: const Key('note-editor-manage-types'),
-                enabled: !_saving && !_changingType && !_committedRetryPending,
+                enabled:
+                    !_saving &&
+                    !_changingType &&
+                    !_insertingImage &&
+                    !_committedRetryPending,
                 tooltip: strings.noteEditorManageTypes,
                 onSelected: _manageNoteTypes,
                 itemBuilder: (context) => [
@@ -451,7 +652,10 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                         ),
                     ],
                     onChanged:
-                        _saving || _changingType || _committedRetryPending
+                        _saving ||
+                            _changingType ||
+                            _insertingImage ||
+                            _committedRetryPending
                         ? null
                         : (id) {
                             if (id != null) _selectNoteType(id);
@@ -467,7 +671,11 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 key: const Key('note-editor-select-deck'),
-                onPressed: _saving || _changingType || _committedRetryPending
+                onPressed:
+                    _saving ||
+                        _changingType ||
+                        _insertingImage ||
+                        _committedRetryPending
                     ? null
                     : _selectDeck,
                 icon: const Icon(Icons.folder_open_outlined),
@@ -500,7 +708,11 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                   for (final type in _content!.noteTypes)
                     DropdownMenuItem(value: type.id, child: Text(type.name)),
                 ],
-                onChanged: _saving || _changingType || _committedRetryPending
+                onChanged:
+                    _saving ||
+                        _changingType ||
+                        _insertingImage ||
+                        _committedRetryPending
                     ? null
                     : (id) {
                         if (id != null && id != _content!.notetypeId) {
@@ -514,7 +726,11 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
               TextField(
                 key: Key('note-field-$index'),
                 controller: _fields[index],
-                enabled: !_saving && !_changingType,
+                enabled:
+                    !_saving &&
+                    !_changingType &&
+                    !_insertingImage &&
+                    !_committedRetryPending,
                 minLines: 3,
                 maxLines: 8,
                 textCapitalization: TextCapitalization.sentences,
@@ -522,6 +738,26 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                   labelText: _content!.labels[index],
                   alignLabelWithHint: true,
                   border: const OutlineInputBorder(),
+                  suffixIcon: widget.port is NoteEditorMediaPort
+                      ? IconButton(
+                          key: Key('note-editor-insert-image-$index'),
+                          tooltip:
+                              (widget.port as NoteEditorMediaPort)
+                                  .canInsertImages
+                              ? strings.noteEditorInsertImage
+                              : strings.noteEditorMediaUnavailable,
+                          onPressed:
+                              _saving ||
+                                  _changingType ||
+                                  _insertingImage ||
+                                  _committedRetryPending ||
+                                  !(widget.port as NoteEditorMediaPort)
+                                      .canInsertImages
+                              ? null
+                              : () => _insertImage(index),
+                          icon: const Icon(Icons.image_outlined),
+                        )
+                      : null,
                 ),
               ),
               const SizedBox(height: 20),
@@ -540,13 +776,23 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                   InputChip(
                     key: Key('note-editor-tag-$tag'),
                     label: Text(tag),
-                    onDeleted: _saving || _changingType
+                    onDeleted:
+                        _saving ||
+                            _changingType ||
+                            _insertingImage ||
+                            _committedRetryPending
                         ? null
                         : () => setState(() => _tags.remove(tag)),
                   ),
                 OutlinedButton.icon(
                   key: const Key('note-editor-tags'),
-                  onPressed: _saving || _changingType ? null : _editTags,
+                  onPressed:
+                      _saving ||
+                          _changingType ||
+                          _insertingImage ||
+                          _committedRetryPending
+                      ? null
+                      : _editTags,
                   icon: const Icon(Icons.sell_outlined),
                   label: Text(strings.noteEditorEditTags),
                 ),
@@ -563,12 +809,20 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
               runSpacing: 8,
               children: [
                 TextButton(
-                  onPressed: _saving || _committedRetryPending ? null : _cancel,
+                  onPressed:
+                      _saving ||
+                          _insertingImage ||
+                          (_committedRetryPending &&
+                              !_canLeaveCommittedRecovery)
+                      ? null
+                      : _cancel,
                   child: Text(strings.noteEditorCancel),
                 ),
                 FilledButton.icon(
                   key: const Key('note-editor-save'),
-                  onPressed: _saving || _changingType ? null : _save,
+                  onPressed: _saving || _changingType || _insertingImage
+                      ? null
+                      : _save,
                   icon: _saving
                       ? const SizedBox.square(
                           dimension: 18,
@@ -624,7 +878,9 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
   Future<void> _selectNoteType(Int64 notetypeId) async {
     final draft = _newNoteDraft!;
-    if (notetypeId == draft.notetypeId || _changingType) return;
+    if (notetypeId == draft.notetypeId || _changingType || _insertingImage) {
+      return;
+    }
     setState(() {
       _changingType = true;
       _saveError = null;
@@ -638,6 +894,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             fields: fields,
             tags: List<String>.of(_tags),
           );
+      if (!updated.content.isImageOcclusion) _discardStagedImages();
       if (!mounted) return;
       _disposeFields();
       setState(() {
@@ -663,7 +920,11 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   Future<void> _changeExistingNoteType(Int64 notetypeId) async {
     final noteId = _resolvedNoteId;
     final port = widget.port;
-    if (noteId == null || port is! ExistingNoteTypeChangePort) return;
+    if (noteId == null ||
+        port is! ExistingNoteTypeChangePort ||
+        _insertingImage) {
+      return;
+    }
     final typePort = port as ExistingNoteTypeChangePort;
     setState(() {
       _changingType = true;
@@ -697,7 +958,9 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   }
 
   Future<void> _manageNoteTypes(String action) async {
-    if (_saving || _changingType || _committedRetryPending) return;
+    if (_saving || _changingType || _insertingImage || _committedRetryPending) {
+      return;
+    }
     final port = widget.port;
     if (port is! NoteTypeManagementPort) return;
     final typePort = port as NoteTypeManagementPort;
@@ -742,6 +1005,8 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             noteTypes: noteTypes,
             note: _newNoteDraft!.note,
             coreNote: _newNoteDraft!.coreNote,
+            pendingImageOcclusionCreation:
+                _newNoteDraft!.pendingImageOcclusionCreation,
           );
         }
         if (_content != null) {
@@ -753,6 +1018,11 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                 refreshedContent?.availableTags ?? _content!.availableTags,
             notetypeId: refreshedContent?.notetypeId ?? _content!.notetypeId,
             noteTypes: refreshedContent?.noteTypes ?? noteTypes,
+            isImageOcclusion:
+                refreshedContent?.isImageOcclusion ??
+                _content!.isImageOcclusion,
+            imageFieldIndex:
+                refreshedContent?.imageFieldIndex ?? _content!.imageFieldIndex,
           );
           if (refreshedContent != null) {
             _disposeFields();

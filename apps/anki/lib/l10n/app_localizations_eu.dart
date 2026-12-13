@@ -2443,8 +2443,39 @@ class AppLocalizationsEu extends AppLocalizations {
   String get noteEditorSaveError => 'Changes could not be saved. Try again.';
 
   @override
+  String get noteEditorInsertImage => 'Insert image';
+
+  @override
+  String get noteEditorMediaUnavailable =>
+      'Image insertion requires a Core-managed collection.';
+
+  @override
+  String get noteEditorMediaInsertError =>
+      'The image could not be added to the collection.';
+
+  @override
+  String get noteEditorReplaceImageTitle => 'Replace image?';
+
+  @override
+  String get noteEditorReplaceImageMasks =>
+      'Existing occlusion masks will remain. Recheck their alignment after replacing the image.';
+
+  @override
+  String get noteEditorContinue => 'Continue';
+
+  @override
   String get noteEditorCommittedRetryError =>
       'The note was added, but saving it to storage failed. Retry Save before leaving.';
+
+  @override
+  String get noteEditorPendingRecoveryTitle => 'Save still pending';
+
+  @override
+  String get noteEditorPendingRecoveryMessage =>
+      'This note may already be in the collection, but its save is still pending. Retry Save to resume recovery; leaving now could leave the note incomplete.';
+
+  @override
+  String get noteEditorLeaveAnyway => 'Leave anyway';
 
   @override
   String get noteEditorSaving => 'Oharra gordetzen';

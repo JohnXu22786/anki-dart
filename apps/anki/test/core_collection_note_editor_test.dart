@@ -3,18 +3,22 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import 'dart:io';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:anki_app/collection_card_browser_controller.dart';
 import 'package:anki_app/card_browser_screen.dart' show CardBrowserBulkAction;
 import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/core_backend_transport.dart';
+import 'package:anki_app/note_editor_media.dart';
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as decks;
 import 'package:anki_backend_protocol/anki/cards.pb.dart' as cards;
 import 'package:anki_backend_protocol/anki/card_rendering.pb.dart' as rendering;
 import 'package:anki_backend_protocol/anki/collection.pb.dart' as collection;
 import 'package:anki_backend_protocol/anki/generic.pb.dart' as generic;
 import 'package:anki_backend_protocol/anki/image_occlusion.pb.dart' as image_io;
+import 'package:anki_backend_protocol/anki/media.pb.dart' as media;
 import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes;
 import 'package:anki_backend_protocol/anki/notetypes.pb.dart' as notetypes;
 import 'package:anki_backend_protocol/anki/search.pb.dart' as search;
@@ -37,6 +41,37 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
+  test('Core image upload rejects C1 controls before calling Core', () async {
+    final backend = _NoteEditorCoreBackend();
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => 'collection.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async => backend,
+      openCoreCollectionForProfile: (_, _, _) async {},
+    );
+    await runtime.openCore(ProfileId.defaultId);
+    addTearDown(runtime.close);
+    final controller = CollectionCardBrowserController(runtime);
+
+    await expectLater(
+      controller.addImage(
+        PickedNoteImage(name: 'bad\u0085name.png', bytes: [1]),
+      ),
+      throwsArgumentError,
+    );
+    expect(
+      backend.calls.where((call) => call.$1 == 41 && call.$2 == 1),
+      isEmpty,
+    );
+  });
+
+  test('Image Occlusion filename is decoded from editor markup', () {
+    expect(
+      imageFilenameFromNoteEditorField('<img src="A&amp;B.png">'),
+      'A&B.png',
+    );
+  });
+
   test('Core new-note selection falls back from an unavailable deck', () async {
     final backend = _NoteEditorCoreBackend();
     final runtime = CollectionRuntime(
@@ -313,6 +348,8 @@ void main() {
   );
 
   test('Core note-mode delete leaves a cardless note untouched', () async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
     final backend = _NoteEditorCoreBackend();
     final runtime = CollectionRuntime(
       locationForProfile: (_) async => 'collection.anki2',
@@ -322,9 +359,13 @@ void main() {
     );
     await runtime.openCore(ProfileId.defaultId);
     addTearDown(runtime.close);
-    final controller = CollectionCardBrowserController(runtime);
+    final controller = CollectionCardBrowserController(
+      runtime,
+      preferences: SharedPreferencesAsync(),
+    );
     await controller.load();
     await controller.updateMode(BrowserColumnMode.notes);
+    backend.cardlessNotes.add(Int64(91));
 
     await controller.performBulkAction(CardBrowserBulkAction.delete, [
       BrowserRowId.bigInt(BigInt.from(91)),
@@ -526,14 +567,20 @@ void main() {
     'Image Occlusion note creation and edits use Core IO services',
     () async {
       final backend = _NoteEditorCoreBackend(imageOcclusion: true);
+      final mediaRoot = await Directory.systemTemp.createTemp(
+        'anki-image-occlusion-media-',
+      );
+      final collectionPath = '${mediaRoot.path}/collection.anki2';
+      await Directory('${mediaRoot.path}/media').create();
       final runtime = CollectionRuntime(
-        locationForProfile: (_) async => 'collection.anki2',
+        locationForProfile: (_) async => collectionPath,
         coreOwnsCollection: true,
         createCoreBackend: (_) async => backend,
         openCoreCollectionForProfile: (_, _, _) async {},
       );
       await runtime.openCore(ProfileId.defaultId);
       addTearDown(runtime.close);
+      addTearDown(() => mediaRoot.delete(recursive: true));
       final controller = CollectionCardBrowserController(runtime);
 
       await controller.saveNote(
@@ -555,40 +602,738 @@ void main() {
       expect(controller.canUndoNoteUpdate, isFalse);
       expect((backend.calls.last.$1, backend.calls.last.$2), (3, 8));
 
-      await expectLater(
-        controller.saveNote(
-          Int64(9),
-          ['mask-data', 'changed.png', 'Header', 'Back extra'],
-          ['biology'],
-        ),
-        throwsA(isA<UnsupportedError>()),
+      await controller.saveNote(
+        Int64(9),
+        ['mask-data', 'changed.png', 'Header', 'Back extra'],
+        ['biology'],
       );
+      final imageReplacement = notes.UpdateNotesRequest.fromBuffer(
+        backend.calls.where((call) => call.$1 == 25 && call.$2 == 5).last.$3,
+      );
+      expect(imageReplacement.notes.single.fields[1], 'changed.png');
+      expect(imageReplacement.notes.single.fields[0], 'mask-data');
 
-      final draft = await controller.loadNewNote();
+      final initialDraft = await controller.loadNewNote();
+      final draft = await controller.changeNewNoteType(
+        draft: initialDraft,
+        notetypeId: Int64(2),
+        fields: initialDraft.content.values,
+        tags: const [],
+      );
+      final selectedDeckDraft = draft.copyWith(
+        deckId: Int64(50),
+        deckName: 'Other',
+      );
+      await controller.addImage(
+        PickedNoteImage(name: 'image.png', bytes: [1, 2, 3]),
+        retainForImageOcclusion: true,
+      );
+      await File('${mediaRoot.path}/media/image.png').writeAsBytes([1, 2, 3]);
+      const fields = [
+        'mask-data',
+        '<img src="image.png">',
+        'Header',
+        'Back extra',
+      ];
+      backend.failNextInitialMarkerLookup = true;
       await expectLater(
         controller.saveNewNote(
-          draft: draft.copyWith(deckId: Int64(50), deckName: 'Other'),
-          fields: ['mask-data', 'image.png', 'Header', 'Back extra'],
+          draft: selectedDeckDraft,
+          fields: fields,
           tags: ['biology'],
         ),
-        throwsA(isA<UnsupportedError>()),
+        throwsA(isA<StateError>()),
       );
+      expect(selectedDeckDraft.pendingImageOcclusionCreation, isNull);
+      expect(
+        backend.calls.where((call) => call.$1 == 37 && call.$2 == 4),
+        isEmpty,
+      );
+      await expectLater(
+        controller.saveNewNote(
+          draft: selectedDeckDraft,
+          fields: [
+            'mask-data',
+            '<img src="image.png">caption',
+            'Header',
+            'Back extra',
+          ],
+          tags: ['biology'],
+        ),
+        throwsA(isA<StateError>()),
+      );
+      expect(
+        backend.calls.where((call) => call.$1 == 37 && call.$2 == 4),
+        isEmpty,
+      );
+      backend.failNextImageOcclusionAdd = true;
+      await expectLater(
+        controller.saveNewNote(
+          draft: selectedDeckDraft,
+          fields: fields,
+          tags: ['biology'],
+        ),
+        throwsA(isA<StateError>()),
+      );
+      expect(selectedDeckDraft.pendingImageOcclusionCreation, isNull);
+      expect(backend.imageOcclusionCreated, isFalse);
+      backend.failNextMarkerLookup = true;
+      await expectLater(
+        controller.saveNewNote(
+          draft: selectedDeckDraft,
+          fields: fields,
+          tags: ['biology'],
+        ),
+        throwsA(isA<StateError>()),
+      );
+      expect(selectedDeckDraft.coreNote!.id, Int64.ZERO);
+      await expectLater(
+        controller.saveNewNote(
+          draft: selectedDeckDraft,
+          fields: [...fields.take(3), 'Changed after commit'],
+          tags: ['biology'],
+        ),
+        throwsA(isA<StateError>()),
+      );
+      backend.failNextDeckMove = true;
+      await expectLater(
+        controller.saveNewNote(
+          draft: selectedDeckDraft,
+          fields: fields,
+          tags: ['biology'],
+        ),
+        throwsA(isA<StateError>()),
+      );
+      expect(selectedDeckDraft.coreNote!.id, Int64(91));
       final count = await controller.saveNewNote(
-        draft: draft,
-        fields: ['mask-data', 'image.png', 'Header', 'Back extra'],
+        draft: selectedDeckDraft,
+        fields: fields,
         tags: ['biology'],
       );
-      final add = image_io.AddImageOcclusionNoteRequest.fromBuffer(
-        backend.calls.last.$3,
+      final addRequest = image_io.AddImageOcclusionNoteRequest.fromBuffer(
+        backend.calls.where((call) => call.$1 == 37 && call.$2 == 4).last.$3,
       );
-      expect((backend.calls.last.$1, backend.calls.last.$2), (37, 4));
-      expect(add.imagePath, 'image.png');
-      expect(add.occlusions, 'mask-data');
-      expect(add.header, 'Header');
-      expect(add.backExtra, 'Back extra');
-      expect(add.tags, ['biology']);
-      expect(add.notetypeId, Int64(2));
-      expect(count, 1);
+      expect(addRequest.imagePath, contains('anki-image-occlusion-'));
+      expect(
+        addRequest.imagePath.split(Platform.pathSeparator).last,
+        'image.png',
+      );
+      expect(await File(addRequest.imagePath).exists(), isFalse);
+      expect(addRequest.occlusions, 'mask-data');
+      expect(addRequest.tags, contains('biology'));
+      final move = cards.SetDeckRequest.fromBuffer(
+        backend.calls.where((call) => call.$1 == 5 && call.$2 == 3).last.$3,
+      );
+      expect(move.cardIds, [Int64(42), Int64(43)]);
+      expect(move.deckId, Int64(50));
+      expect(
+        backend.calls.where((call) => call.$1 == 37 && call.$2 == 4),
+        hasLength(2),
+      );
+      expect(count, 2);
+    },
+  );
+
+  test(
+    'Core Image Occlusion edits preserve comments through full-note updates',
+    () async {
+      final backend = _NoteEditorCoreBackend(
+        imageOcclusion: true,
+        imageOcclusionExtraField: true,
+      );
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => 'collection.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (_) async => backend,
+        openCoreCollectionForProfile: (_, _, _) async {},
+      );
+      await runtime.openCore(ProfileId.defaultId);
+      addTearDown(runtime.close);
+
+      final controller = CollectionCardBrowserController(runtime);
+      await controller.saveNote(
+        Int64(9),
+        [
+          'original masks',
+          'image.png',
+          'Original header',
+          'Original back',
+          'Updated comments',
+        ],
+        ['biology'],
+      );
+
+      final request = notes.UpdateNotesRequest.fromBuffer(
+        backend.calls.where((call) => call.$1 == 25 && call.$2 == 5).single.$3,
+      );
+      expect(request.notes.single.fields[0], 'original masks');
+      expect(request.notes.single.fields[4], 'Updated comments');
+      expect(
+        backend.calls.where((call) => call.$1 == 37 && call.$2 == 5),
+        isEmpty,
+      );
+    },
+  );
+
+  test(
+    'lost Image Occlusion add response clears stale note undo eligibility',
+    () async {
+      final backend = _NoteEditorCoreBackend(imageOcclusion: true);
+      final mediaRoot = await Directory.systemTemp.createTemp(
+        'anki-image-occlusion-undo-guard-',
+      );
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => '${mediaRoot.path}/collection.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (_) async => backend,
+        openCoreCollectionForProfile: (_, _, _) async {},
+      );
+      await runtime.openCore(ProfileId.defaultId);
+      addTearDown(runtime.close);
+      addTearDown(() => mediaRoot.delete(recursive: true));
+
+      final controller = CollectionCardBrowserController(runtime);
+      await controller.saveNote(Int64(9), [
+        'previous masks',
+        '<img src="previous.png">',
+        'Previous',
+        'Back',
+      ], []);
+      expect(controller.canUndoNoteUpdate, isTrue);
+
+      final initialDraft = await controller.loadNewNote();
+      final draft = await controller.changeNewNoteType(
+        draft: initialDraft,
+        notetypeId: Int64(2),
+        fields: initialDraft.content.values,
+        tags: const [],
+      );
+      await controller.addImage(
+        PickedNoteImage(name: 'undo-recovery.png', bytes: [1, 2, 3]),
+        retainForImageOcclusion: true,
+      );
+      await Directory('${mediaRoot.path}/media').create(recursive: true);
+      await File('${mediaRoot.path}/media/undo-recovery.png')
+          .writeAsBytes([1, 2, 3]);
+
+      const fields = [
+        'mask data',
+        '<img src="undo-recovery.png">',
+        'Header',
+        'Back extra',
+      ];
+      backend.failNextImageOcclusionAddAfterCommit = true;
+      await expectLater(
+        controller.saveNewNote(draft: draft, fields: fields, tags: ['biology']),
+        throwsA(isA<StateError>()),
+      );
+      expect(draft.pendingImageOcclusionCreation?.addConfirmed, isTrue);
+      expect(controller.canUndoNoteUpdate, isFalse);
+
+      await controller.saveNewNote(
+        draft: draft,
+        fields: fields,
+        tags: ['biology'],
+      );
+
+      expect(draft.pendingImageOcclusionCreation, isNull);
+      expect(controller.canUndoNoteUpdate, isFalse);
+      expect(backend.addedNote!.fields, fields);
+      expect(backend.addedNote!.tags, ['biology']);
+      expect(
+        backend.calls.where((call) => call.$1 == 5 && call.$2 == 3),
+        isEmpty,
+      );
+      expect(
+        backend.calls.where((call) => call.$1 == 3 && call.$2 == 8),
+        isEmpty,
+      );
+    },
+  );
+
+  test(
+    'pending Image Occlusion creation retries comments after update failure',
+    () async {
+      final backend = _NoteEditorCoreBackend(
+        imageOcclusion: true,
+        imageOcclusionExtraField: true,
+      );
+      final mediaRoot = await Directory.systemTemp.createTemp(
+        'anki-image-occlusion-retry-',
+      );
+      final collectionPath = '${mediaRoot.path}/collection.anki2';
+      await Directory('${mediaRoot.path}/media').create();
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => collectionPath,
+        coreOwnsCollection: true,
+        createCoreBackend: (_) async => backend,
+        openCoreCollectionForProfile: (_, _, _) async {},
+      );
+      await runtime.openCore(ProfileId.defaultId);
+      addTearDown(runtime.close);
+      addTearDown(() => mediaRoot.delete(recursive: true));
+      final controller = CollectionCardBrowserController(runtime);
+      final initialDraft = await controller.loadNewNote();
+      final draft = await controller.changeNewNoteType(
+        draft: initialDraft,
+        notetypeId: Int64(2),
+        fields: initialDraft.content.values,
+        tags: const [],
+      );
+      await controller.addImage(
+        PickedNoteImage(name: 'retry.png', bytes: [1, 2, 3]),
+        retainForImageOcclusion: true,
+      );
+      await File('${mediaRoot.path}/media/retry.png').writeAsBytes([1, 2, 3]);
+      const fields = [
+        'mask-data',
+        '<img src="retry.png">',
+        'Header',
+        'Back extra',
+        'Comments survive the retry',
+      ];
+      backend.failNextImageOcclusionAdd = true;
+      await expectLater(
+        controller.saveNewNote(draft: draft, fields: fields, tags: ['biology']),
+        throwsA(isA<StateError>()),
+      );
+      expect(draft.pendingImageOcclusionCreation, isNull);
+      backend.failNextNoteUpdate = true;
+      await expectLater(
+        controller.saveNewNote(draft: draft, fields: fields, tags: ['biology']),
+        throwsA(isA<StateError>()),
+      );
+      expect(draft.coreNote!.id, Int64(91));
+      expect(draft.pendingImageOcclusionCreation, isNotNull);
+
+      backend.addedNote!.fields[1] = '<img src="retry.png">caption';
+      final updatesBeforeImageConflict = backend.calls
+          .where((call) => call.$1 == 25 && call.$2 == 5)
+          .length;
+      await expectLater(
+        controller.saveNewNote(draft: draft, fields: fields, tags: ['biology']),
+        throwsA(isA<StateError>()),
+      );
+      expect(
+        backend.calls.where((call) => call.$1 == 25 && call.$2 == 5),
+        hasLength(updatesBeforeImageConflict),
+      );
+      backend.addedNote!.fields[1] = '<img src="retry.png">';
+      backend.addedNote!.fields[4] = 'Changed while the save was pending';
+      final updatesBeforeConflictRetry = backend.calls
+          .where((call) => call.$1 == 25 && call.$2 == 5)
+          .length;
+      await expectLater(
+        controller.saveNewNote(draft: draft, fields: fields, tags: ['biology']),
+        throwsA(isA<StateError>()),
+      );
+      expect(
+        backend.calls.where((call) => call.$1 == 25 && call.$2 == 5),
+        hasLength(updatesBeforeConflictRetry),
+      );
+      backend.addedNote!.fields[4] = '';
+
+      await controller.saveNewNote(
+        draft: draft,
+        fields: fields,
+        tags: ['biology'],
+      );
+      final note = notes.UpdateNotesRequest.fromBuffer(
+        backend.calls.where((call) => call.$1 == 25 && call.$2 == 5).last.$3,
+      ).notes.single;
+      expect(note.fields[4], 'Comments survive the retry');
+      expect(note.tags, ['biology']);
+      expect(
+        backend.calls.where((call) => call.$1 == 37 && call.$2 == 4),
+        hasLength(2),
+      );
+      expect(draft.pendingImageOcclusionCreation, isNull);
+
+      backend
+        ..imageOcclusionCreated = false
+        ..addedNote = null;
+      final markerDraftInitial = await controller.loadNewNote();
+      final markerDraft = await controller.changeNewNoteType(
+        draft: markerDraftInitial,
+        notetypeId: Int64(2),
+        fields: markerDraftInitial.content.values,
+        tags: const [],
+      );
+      await controller.addImage(
+        PickedNoteImage(name: 'marker-lost.png', bytes: [7, 8, 9]),
+        retainForImageOcclusion: true,
+      );
+      await File('${mediaRoot.path}/media/marker-lost.png')
+          .writeAsBytes([7, 8, 9]);
+      const markerFields = [
+        'marker masks',
+        '<img src="marker-lost.png">',
+        'Header',
+        'Back extra',
+        'Marker retry comments',
+      ];
+      backend.failNextMarkerLookupAfterAdd = true;
+      await expectLater(
+        controller.saveNewNote(
+          draft: markerDraft,
+          fields: markerFields,
+          tags: ['biology'],
+        ),
+        throwsA(isA<StateError>()),
+      );
+      expect(markerDraft.pendingImageOcclusionCreation?.addConfirmed, isTrue);
+      backend.addedNote!.tags.removeWhere(
+        (tag) => tag.startsWith('anki_editor_'),
+      );
+      await expectLater(
+        controller.saveNewNote(
+          draft: markerDraft,
+          fields: markerFields,
+          tags: ['biology'],
+        ),
+        throwsA(isA<StateError>()),
+      );
+      expect(
+        backend.calls.where((call) => call.$1 == 37 && call.$2 == 4),
+        hasLength(3),
+      );
+
+      backend
+        ..imageOcclusionCreated = false
+        ..addedNote = null;
+      final lostResponseInitial = await controller.loadNewNote();
+      final lostResponseDraft = await controller.changeNewNoteType(
+        draft: lostResponseInitial,
+        notetypeId: Int64(2),
+        fields: lostResponseInitial.content.values,
+        tags: const [],
+      );
+      await controller.addImage(
+        PickedNoteImage(name: 'lost-response.png', bytes: [10, 11]),
+        retainForImageOcclusion: true,
+      );
+      await File('${mediaRoot.path}/media/lost-response.png')
+          .writeAsBytes([10, 11]);
+      const lostResponseFields = [
+        'response masks',
+        '<img src="lost-response.png">',
+        'Header',
+        'Back extra',
+        'Lost response comments',
+      ];
+      backend.failNextImageOcclusionAddAfterCommit = true;
+      await expectLater(
+        controller.saveNewNote(
+          draft: lostResponseDraft,
+          fields: lostResponseFields,
+          tags: ['biology'],
+        ),
+        throwsA(isA<StateError>()),
+      );
+      expect(
+        lostResponseDraft.pendingImageOcclusionCreation?.addConfirmed,
+        isTrue,
+      );
+      backend.addedNote!.tags.removeWhere(
+        (tag) => tag.startsWith('anki_editor_'),
+      );
+      final addCountAfterLostResponse = backend.calls
+          .where((call) => call.$1 == 37 && call.$2 == 4)
+          .length;
+      await expectLater(
+        controller.saveNewNote(
+          draft: lostResponseDraft,
+          fields: lostResponseFields,
+          tags: ['biology'],
+        ),
+        throwsA(isA<StateError>()),
+      );
+      expect(
+        backend.calls.where((call) => call.$1 == 37 && call.$2 == 4),
+        hasLength(addCountAfterLostResponse),
+      );
+
+      backend
+        ..imageOcclusionCreated = false
+        ..addedNote = null;
+      final unknownCommitInitial = await controller.loadNewNote();
+      final unknownCommitDraft = await controller.changeNewNoteType(
+        draft: unknownCommitInitial,
+        notetypeId: Int64(2),
+        fields: unknownCommitInitial.content.values,
+        tags: const [],
+      );
+      await controller.addImage(
+        PickedNoteImage(name: 'unknown-commit.png', bytes: [12, 13]),
+        retainForImageOcclusion: true,
+      );
+      await File('${mediaRoot.path}/media/unknown-commit.png')
+          .writeAsBytes([12, 13]);
+      const unknownCommitFields = [
+        'unknown masks',
+        '<img src="unknown-commit.png">',
+        'Header',
+        'Back extra',
+        'Unknown commit comments',
+      ];
+      backend
+        ..failNextImageOcclusionAddAfterCommit = true
+        ..failNextMarkerLookup = true;
+      await expectLater(
+        controller.saveNewNote(
+          draft: unknownCommitDraft,
+          fields: unknownCommitFields,
+          tags: ['biology'],
+        ),
+        throwsA(isA<StateError>()),
+      );
+      expect(
+        unknownCommitDraft.pendingImageOcclusionCreation?.addAttempted,
+        isTrue,
+      );
+      expect(
+        unknownCommitDraft.pendingImageOcclusionCreation?.addConfirmed,
+        isFalse,
+      );
+      backend.addedNote!.tags.removeWhere(
+        (tag) => tag.startsWith('anki_editor_'),
+      );
+      final addCountAfterUnknownCommit = backend.calls
+          .where((call) => call.$1 == 37 && call.$2 == 4)
+          .length;
+      await expectLater(
+        controller.saveNewNote(
+          draft: unknownCommitDraft,
+          fields: unknownCommitFields,
+          tags: ['biology'],
+        ),
+        throwsA(isA<StateError>()),
+      );
+      expect(
+        backend.calls.where((call) => call.$1 == 37 && call.$2 == 4),
+        hasLength(addCountAfterUnknownCommit),
+      );
+
+      backend
+        ..imageOcclusionCreated = false
+        ..addedNote = null;
+      final deckRetryInitialDraft = await controller.loadNewNote();
+      final deckRetryDraft = (await controller.changeNewNoteType(
+        draft: deckRetryInitialDraft,
+        notetypeId: Int64(2),
+        fields: deckRetryInitialDraft.content.values,
+        tags: const [],
+      )).copyWith(deckId: Int64(50), deckName: 'Other');
+      await controller.addImage(
+        PickedNoteImage(name: 'deck-retry.png', bytes: [4, 5, 6]),
+        retainForImageOcclusion: true,
+      );
+      await File('${mediaRoot.path}/media/deck-retry.png')
+          .writeAsBytes([4, 5, 6]);
+      const deckRetryFields = [
+        'deck masks',
+        '<img src="deck-retry.png">',
+        'Header',
+        'Back extra',
+        'Comments before deck move',
+      ];
+      backend.failNextDeckMove = true;
+      await expectLater(
+        controller.saveNewNote(
+          draft: deckRetryDraft,
+          fields: deckRetryFields,
+          tags: ['biology'],
+        ),
+        throwsA(isA<StateError>()),
+      );
+      final updatesBeforeChangedRetry = backend.calls
+          .where((call) => call.$1 == 25 && call.$2 == 5)
+          .length;
+      await expectLater(
+        controller.saveNewNote(
+          draft: deckRetryDraft,
+          fields: [...deckRetryFields.take(4), 'Changed comments'],
+          tags: ['biology'],
+        ),
+        throwsA(isA<StateError>()),
+      );
+      expect(backend.addedNote!.fields[4], 'Comments before deck move');
+      expect(
+        backend.calls.where((call) => call.$1 == 25 && call.$2 == 5),
+        hasLength(updatesBeforeChangedRetry),
+      );
+    },
+  );
+
+  test(
+    'new Image Occlusion drafts do not share a media recovery marker',
+    () async {
+      final backend = _NoteEditorCoreBackend(
+        imageOcclusion: true,
+        imageOcclusionExtraField: true,
+      );
+      final mediaRoot = await Directory.systemTemp.createTemp(
+        'anki-image-occlusion-drafts-',
+      );
+      await Directory('${mediaRoot.path}/media').create();
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => '${mediaRoot.path}/collection.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (_) async => backend,
+        openCoreCollectionForProfile: (_, _, _) async {},
+      );
+      await runtime.openCore(ProfileId.defaultId);
+      addTearDown(runtime.close);
+      addTearDown(() => mediaRoot.delete(recursive: true));
+
+      final controller = CollectionCardBrowserController(runtime);
+      final firstInitial = await controller.loadNewNote();
+      final firstDraft = await controller.changeNewNoteType(
+        draft: firstInitial,
+        notetypeId: Int64(2),
+        fields: firstInitial.content.values,
+        tags: const [],
+      );
+      final secondInitial = await controller.loadNewNote();
+      final secondDraft = (await controller.changeNewNoteType(
+        draft: secondInitial,
+        notetypeId: Int64(2),
+        fields: secondInitial.content.values,
+        tags: const [],
+      )).copyWith(deckId: Int64(50), deckName: 'Other');
+      await controller.addImage(
+        PickedNoteImage(name: 'shared.png', bytes: [20, 21]),
+        retainForImageOcclusion: true,
+      );
+      await File('${mediaRoot.path}/media/shared.png').writeAsBytes([20, 21]);
+      const firstFields = [
+        'shared masks',
+        '<img src="shared.png">',
+        'Header',
+        'Back extra',
+        'First draft comments',
+      ];
+      const secondFields = [
+        'shared masks',
+        '<img src="shared.png">',
+        'Header',
+        'Back extra',
+        'Second draft comments',
+      ];
+      backend.failNextMarkerLookupAfterAdd = true;
+      await expectLater(
+        controller.saveNewNote(
+          draft: firstDraft,
+          fields: firstFields,
+          tags: ['biology'],
+        ),
+        throwsA(isA<StateError>()),
+      );
+      expect(firstDraft.pendingImageOcclusionCreation, isNotNull);
+
+      await controller.saveNewNote(
+        draft: secondDraft,
+        fields: secondFields,
+        tags: ['biology'],
+      );
+
+      expect(
+        backend.calls.where((call) => call.$1 == 37 && call.$2 == 4),
+        hasLength(2),
+      );
+      expect(secondDraft.coreNote!.id, Int64(91));
+    },
+  );
+
+  test(
+    'Core Image Occlusion rejects a reordered same-count note type',
+    () async {
+      final backend = _NoteEditorCoreBackend(imageOcclusion: true);
+      final mediaRoot = await Directory.systemTemp.createTemp(
+        'anki-image-occlusion-order-',
+      );
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => '${mediaRoot.path}/collection.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (_) async => backend,
+        openCoreCollectionForProfile: (_, _, _) async {},
+      );
+      await runtime.openCore(ProfileId.defaultId);
+      addTearDown(runtime.close);
+      addTearDown(() => mediaRoot.delete(recursive: true));
+
+      final controller = CollectionCardBrowserController(runtime);
+      final initialDraft = await controller.loadNewNote();
+      final draft = await controller.changeNewNoteType(
+        draft: initialDraft,
+        notetypeId: Int64(2),
+        fields: initialDraft.content.values,
+        tags: const [],
+      );
+      const fields = [
+        'masks',
+        '<img src="order.png">',
+        'Header value',
+        'Back Extra value',
+      ];
+      final originalDraftFields = List<String>.of(draft.coreNote!.fields);
+      backend.reorderIoHeaderFields = true;
+
+      await expectLater(
+        controller.saveNewNote(draft: draft, fields: fields, tags: const []),
+        throwsA(isA<StateError>()),
+      );
+
+      expect(draft.coreNote!.fields, originalDraftFields);
+      expect(
+        backend.calls.where((call) => call.$1 == 37 && call.$2 == 4),
+        isEmpty,
+      );
+    },
+  );
+
+  test(
+    'new Core note type fields are checked before saving a stale draft',
+    () async {
+      final backend = _NoteEditorCoreBackend(imageOcclusion: true);
+      final mediaRoot = await Directory.systemTemp.createTemp(
+        'anki-image-occlusion-fields-',
+      );
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => '${mediaRoot.path}/collection.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (_) async => backend,
+        openCoreCollectionForProfile: (_, _, _) async {},
+      );
+      await runtime.openCore(ProfileId.defaultId);
+      addTearDown(runtime.close);
+      addTearDown(() => mediaRoot.delete(recursive: true));
+      final controller = CollectionCardBrowserController(runtime);
+      final initialDraft = await controller.loadNewNote();
+      final draft = await controller.changeNewNoteType(
+        draft: initialDraft,
+        notetypeId: Int64(2),
+        fields: initialDraft.content.values,
+        tags: const [],
+      );
+      final originalFields = List<String>.of(draft.coreNote!.fields);
+      backend.imageOcclusionExtraField = true;
+
+      await expectLater(
+        controller.saveNewNote(
+          draft: draft,
+          fields: [...originalFields],
+          tags: const [],
+        ),
+        throwsA(isA<StateError>()),
+      );
+
+      expect(draft.coreNote!.fields, originalFields);
+      expect(draft.pendingImageOcclusionCreation, isNull);
+      expect(
+        backend.calls.where((call) => call.$1 == 37 && call.$2 == 4),
+        isEmpty,
+      );
     },
   );
 
@@ -650,15 +1395,29 @@ void main() {
 final class _NoteEditorCoreBackend implements CoreBackendTransport {
   _NoteEditorCoreBackend({
     this.imageOcclusion = false,
+    this.imageOcclusionExtraField = false,
     this.failBulkAction = false,
     this.bulkActionCount = 1,
   });
 
   final bool imageOcclusion;
+  bool imageOcclusionExtraField;
+  bool reorderIoHeaderFields = false;
   bool failBulkAction;
   bool failNextUndoStatusRead = false;
+  bool failNextMarkerLookup = false;
+  bool failNextMarkerLookupAfterAdd = false;
+  bool failNextInitialMarkerLookup = false;
+  bool failNextImageOcclusionAdd = false;
+  bool failNextImageOcclusionAddAfterCommit = false;
+  bool failNextNoteUpdate = false;
   final int bulkActionCount;
   final calls = <(int, int, Uint8List)>[];
+  bool failNextDeckMove = false;
+  notes.Note? addedNote;
+  bool imageOcclusionCreated = false;
+  final Set<Int64> cardlessNotes = {};
+  final Map<Int64, Int64> cardDecks = {};
   int cardQueue = 0;
   String undoLabel = '';
   String redoLabel = '';
@@ -671,6 +1430,27 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
     bool allowConcurrent = false,
   }) async {
     calls.add((serviceId, methodId, Uint8List.fromList(protobufRequest)));
+    if (serviceId == 29 && methodId == 2) {
+      final query = search.SearchRequest.fromBuffer(protobufRequest).search;
+      if (query.startsWith('tag:anki_editor_') &&
+          imageOcclusionCreated &&
+          failNextMarkerLookupAfterAdd) {
+        failNextMarkerLookupAfterAdd = false;
+        throw StateError('injected post-add marker lookup failure');
+      }
+      if (query.startsWith('tag:anki_editor_') &&
+          !imageOcclusionCreated &&
+          failNextInitialMarkerLookup) {
+        failNextInitialMarkerLookup = false;
+        throw StateError('injected initial Image Occlusion search failure');
+      }
+      if (query.startsWith('tag:anki_editor_') &&
+          imageOcclusionCreated &&
+          failNextMarkerLookup) {
+        failNextMarkerLookup = false;
+        throw StateError('injected Image Occlusion search failure');
+      }
+    }
     if (serviceId == 3 && methodId == 7 && failNextUndoStatusRead) {
       failNextUndoStatusRead = false;
       throw StateError('injected undo-status read failure');
@@ -694,6 +1474,90 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
             : 'Bury Cards';
       }
     }
+    if (serviceId == 25 && methodId == 1) {
+      final request = notes.AddNoteRequest.fromBuffer(protobufRequest);
+      addedNote = notes.Note.fromBuffer(request.note.writeToBuffer())
+        ..id = Int64(91);
+      return notes.AddNoteResponse(
+        noteId: Int64(91),
+        changes: collection.OpChangesWithCount(count: 2),
+      ).writeToBuffer();
+    }
+    if (serviceId == 37 && methodId == 4) {
+      if (failNextImageOcclusionAdd) {
+        failNextImageOcclusionAdd = false;
+        throw StateError('injected Image Occlusion rejection');
+      }
+      final request = image_io.AddImageOcclusionNoteRequest.fromBuffer(
+        protobufRequest,
+      );
+      final filename = request.imagePath.split(Platform.pathSeparator).last;
+      imageOcclusionCreated = true;
+      addedNote = notes.Note(
+        id: Int64(91),
+        notetypeId: request.notetypeId,
+        fields: [
+          request.occlusions,
+          '<img src="$filename">',
+          request.header,
+          request.backExtra,
+          if (imageOcclusionExtraField) '',
+        ],
+        tags: request.tags,
+      );
+      if (failNextImageOcclusionAddAfterCommit) {
+        failNextImageOcclusionAddAfterCommit = false;
+        throw StateError('injected post-commit Image Occlusion failure');
+      }
+      return collection.OpChanges().writeToBuffer();
+    }
+    if (serviceId == 41 && methodId == 1) {
+      final request = media.AddMediaFileRequest.fromBuffer(protobufRequest);
+      return generic.String(val: request.desiredName).writeToBuffer();
+    }
+    if (serviceId == 5 && methodId == 3) {
+      if (failNextDeckMove) {
+        failNextDeckMove = false;
+        throw StateError('injected deck move failure');
+      }
+      final request = cards.SetDeckRequest.fromBuffer(protobufRequest);
+      for (final cardId in request.cardIds) {
+        cardDecks[cardId] = request.deckId;
+      }
+      return collection.OpChangesWithCount(count: request.cardIds.length)
+          .writeToBuffer();
+    }
+    if (serviceId == 5 && methodId == 0) {
+      final request = cards.CardId.fromBuffer(protobufRequest);
+      return cards.Card(
+        id: request.cid,
+        noteId: addedNote != null ? Int64(91) : Int64(9),
+        deckId: cardDecks[request.cid] ?? Int64.ONE,
+        queue: cardQueue,
+      ).writeToBuffer();
+    }
+    if (serviceId == 25 && methodId == 6) {
+      final request = notes.NoteId.fromBuffer(protobufRequest);
+      if (request.nid == Int64(91) && addedNote != null) {
+        return addedNote!.writeToBuffer();
+      }
+    }
+    if (serviceId == 25 && methodId == 12) {
+      final request = notes.NoteId.fromBuffer(protobufRequest);
+      if (cardlessNotes.contains(request.nid)) {
+        return cards.CardIds().writeToBuffer();
+      }
+    }
+    if (serviceId == 25 && methodId == 5 && addedNote != null) {
+      if (failNextNoteUpdate) {
+        failNextNoteUpdate = false;
+        throw StateError('injected Core note update failure');
+      }
+      addedNote = notes.UpdateNotesRequest.fromBuffer(protobufRequest)
+          .notes
+          .single;
+      return collection.OpChanges().writeToBuffer();
+    }
     if (serviceId == 13 && methodId == 8) {
       cardQueue = 0;
       undoLabel = 'Restore Cards';
@@ -709,24 +1573,28 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
     }
     return switch ((serviceId, methodId)) {
       (29, 1) => search.SearchResponse(ids: [Int64(42)]).writeToBuffer(),
-      (29, 2) => search.SearchResponse(ids: [Int64(9)]).writeToBuffer(),
+      (29, 2) => () {
+        final query = search.SearchRequest.fromBuffer(protobufRequest).search;
+        if (query.startsWith('tag:anki_editor_')) {
+          final marker = query.substring('tag:'.length);
+          return search.SearchResponse(
+            ids:
+                imageOcclusionCreated &&
+                    addedNote?.tags.contains(marker) == true
+                ? [Int64(91)]
+                : const [],
+          ).writeToBuffer();
+        }
+        return search.SearchResponse(ids: [Int64(9)]).writeToBuffer();
+      }(),
       (29, 7) => search.BrowserRow(
         cells: [search.BrowserRow_Cell(text: 'Front')],
       ).writeToBuffer(),
       (29, 8) => generic.Empty().writeToBuffer(),
-      (5, 0) => cards.Card(
-        id: Int64(42),
-        noteId: Int64(9),
-        queue: cardQueue,
-      ).writeToBuffer(),
       (5, 1) => collection.OpChanges().writeToBuffer(),
-      (25, 12) => cards.CardIds(
-        cids: notes.NoteId.fromBuffer(protobufRequest).nid == Int64(91)
-            ? const []
-            : [Int64(42), Int64(43)],
-      ).writeToBuffer(),
+      (25, 12) => cards.CardIds(cids: [Int64(42), Int64(43)]).writeToBuffer(),
       (25, 6) => notes.Note(
-        id: Int64(9),
+        id: addedNote?.id ?? Int64(9),
         notetypeId: Int64(2),
         fields: imageOcclusion
             ? [
@@ -734,6 +1602,7 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
                 'image.png',
                 'Original header',
                 'Original back',
+                if (imageOcclusionExtraField) 'Original comments',
               ]
             : ['original'],
       ).writeToBuffer(),
@@ -763,8 +1632,8 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
         fields: image_io.ImageOcclusionFieldIndexes(
           occlusions: 0,
           image: 1,
-          header: 2,
-          backExtra: 3,
+          header: reorderIoHeaderFields ? 3 : 2,
+          backExtra: reorderIoHeaderFields ? 2 : 3,
         ),
       ).writeToBuffer(),
       (37, 4) => collection.OpChanges(card: true).writeToBuffer(),
@@ -780,8 +1649,14 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
             ? [
                 notetypes.Notetype_Field(name: 'Occlusions'),
                 notetypes.Notetype_Field(name: 'Image'),
-                notetypes.Notetype_Field(name: 'Header'),
-                notetypes.Notetype_Field(name: 'Back Extra'),
+                notetypes.Notetype_Field(
+                  name: reorderIoHeaderFields ? 'Back Extra' : 'Header',
+                ),
+                notetypes.Notetype_Field(
+                  name: reorderIoHeaderFields ? 'Header' : 'Back Extra',
+                ),
+                if (imageOcclusionExtraField)
+                  notetypes.Notetype_Field(name: 'Comments'),
               ]
             : [notetypes.Notetype_Field(name: 'Front')],
         config: imageOcclusion
@@ -809,7 +1684,9 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
       ).writeToBuffer(),
       (25, 0) => notes.Note(
         notetypeId: Int64(2),
-        fields: imageOcclusion ? ['', '', '', ''] : [''],
+        fields: imageOcclusion
+            ? ['', '', '', '', if (imageOcclusionExtraField) '']
+            : [''],
       ).writeToBuffer(),
       (27, 6) => rendering.RenderCardResponse(
         questionNodes: [rendering.RenderedTemplateNode(text: 'front')],
@@ -819,9 +1696,15 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
         entries: [decks.DeckNameId(id: Int64.ONE, name: 'Default')],
       ).writeToBuffer(),
       (23, 8) => notetypes.NotetypeNames(
-        entries: [notetypes.NotetypeNameId(id: Int64(2), name: 'Basic')],
+        entries: [
+          notetypes.NotetypeNameId(
+            id: Int64(2),
+            name: imageOcclusion ? 'Image Occlusion' : 'Basic',
+          ),
+        ],
       ).writeToBuffer(),
       (45, 1) => generic.StringList().writeToBuffer(),
+      (9, 4) => generic.Json(json: utf8.encode('{}')).writeToBuffer(),
       _ => throw StateError('Unexpected Core call $serviceId/$methodId'),
     };
   }

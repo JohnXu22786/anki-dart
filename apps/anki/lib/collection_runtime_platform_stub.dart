@@ -16,6 +16,14 @@ Future<Stream<List<int>>?> readCoreMedia(
   UnsupportedError('Anki Core media files are unsupported on this platform.'),
 );
 
+Future<T> withStagedCoreMediaFile<T>(
+  String filename,
+  List<int> bytes,
+  Future<T> Function(String path) action,
+) => Future.error(
+  UnsupportedError('Anki Core media files are unsupported on this platform.'),
+);
+
 Future<String> ensureCoreBackupDirectory(String collectionLocation) =>
     Future.error(
       UnsupportedError('Anki Core backups are unsupported on this platform.'),

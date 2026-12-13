@@ -128,6 +128,19 @@ final class CollectionRuntime {
     );
   }
 
+  /// Stages collection media for Core APIs that require an absolute path.
+  /// The platform adapter validates the basename and cleans up after action.
+  Future<T> withStagedCoreMediaFile<T>(
+    String filename,
+    List<int> bytes,
+    Future<T> Function(String path) action,
+  ) async {
+    if (!coreOwnsCollection) {
+      throw StateError('The active collection is not owned by Anki Core.');
+    }
+    return platform.withStagedCoreMediaFile(filename, bytes, action);
+  }
+
   /// Creates an isolated backup directory for the collection held by a
   /// [withCoreCollection] lease.
   Future<String> ensureCoreBackupDirectoryForCollection(

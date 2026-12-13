@@ -6,6 +6,7 @@
 import 'dart:typed_data';
 
 import 'package:anki_backend_protocol/anki/image_occlusion.pb.dart' as io;
+import 'package:anki_backend_protocol/anki/media.pb.dart' as media;
 import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes;
 import 'package:anki_backend_protocol/anki/notetypes.pb.dart' as notetypes;
 import 'package:anki_backend_protocol/anki/card_rendering.pb.dart'
@@ -41,6 +42,8 @@ final class CoreCollectionServices {
   static const backendNotetypesServiceId = 23;
   static const backendNotetypesGetMethodId = 6;
   static const backendImageOcclusionServiceId = 37;
+  static const backendMediaServiceId = 41;
+  static const backendMediaAddFileMethodId = 1;
   static const backendDecksServiceId = 7;
   static const backendDeckConfigServiceId = 11;
   static const backendDeckConfigGetMethodId = 1;
@@ -70,6 +73,7 @@ final class CoreCollectionServices {
   static const backendTagsServiceId = 45;
   static const backendCardsServiceId = 5;
   static const backendCardsSetFlagMethodId = 4;
+  static const backendCardsSetDeckMethodId = 3;
   static const backendConfigServiceId = 9;
   static const backendConfigGetAllConfigMethodId = 4;
   static const backendConfigSetConfigJsonNoUndoMethodId = 2;
@@ -135,6 +139,15 @@ final class CoreCollectionServices {
     backendCardsUpdateMethodId,
     cards.UpdateCardsRequest(cards: [card]),
     collection.OpChanges.fromBuffer,
+  );
+
+  Future<collection.OpChangesWithCount> setCardsDeck(
+    cards.SetDeckRequest request,
+  ) => _call(
+    backendCardsServiceId,
+    backendCardsSetDeckMethodId,
+    request,
+    collection.OpChangesWithCount.fromBuffer,
   );
 
   Future<collection.OpChangesWithCount> setCardFlag(
@@ -751,4 +764,12 @@ final class CoreCollectionServices {
     request,
     collection.OpChanges.fromBuffer,
   );
+
+  Future<generic.String> addMediaFile(media.AddMediaFileRequest request) =>
+      _call(
+        backendMediaServiceId,
+        backendMediaAddFileMethodId,
+        request,
+        generic.String.fromBuffer,
+      );
 }

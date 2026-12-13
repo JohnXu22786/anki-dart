@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/note_editor_screen.dart';
+import 'package:anki_app/note_editor_media.dart';
 import 'package:anki_app/card_template_editor_screen.dart';
 import 'package:anki_backend_models/anki_backend_models.dart' as models;
 import 'package:anki_dart/anki_dart.dart';
@@ -572,11 +573,19 @@ void main() {
 
       expect(
         find.text(
-          'The note was added, but saving it to storage failed. Retry Save before leaving.',
+          'This note may already be in the collection, but its save is still pending. Retry Save to resume recovery; leaving now could leave the note incomplete.',
         ),
         findsOneWidget,
       );
-      expect(tester.widget<PopScope>(find.byType(PopScope)).canPop, isFalse);
+      await _scrollToEditorSave(tester);
+      expect(
+        tester
+            .widget<PopScope>(
+              find.byWidgetPredicate((widget) => widget is PopScope),
+            )
+            .canPop,
+        isFalse,
+      );
       expect(
         tester
             .widget<IconButton>(
@@ -611,9 +620,86 @@ void main() {
       await tester.pumpAndSettle();
       expect(port.addCalls, 2);
       expect(port.loadedDrafts, 2);
-      expect(tester.widget<PopScope>(find.byType(PopScope)).canPop, isTrue);
+      expect(
+        tester
+            .widget<PopScope>(
+              find.byWidgetPredicate((widget) => widget is PopScope),
+            )
+            .canPop,
+        isTrue,
+      );
     },
   );
+
+  testWidgets('Image Occlusion recovery can leave without overwriting', (
+    tester,
+  ) async {
+    final port = _FakeNewNoteEditorPort()
+      ..failAddAfterCommit = true
+      ..markImageOcclusionPendingAfterCommit = true
+      ..validation = const NoteFieldsCheckSuccess();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: FilledButton(
+              onPressed: () => Navigator.push<void>(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => NoteEditorScreen.newNote(newNotePort: port),
+                ),
+              ),
+              child: const Text('Open add editor'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open add editor'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('note-field-0')), 'draft');
+    await _scrollToEditorSave(tester);
+    await tester.tap(find.byKey(const Key('note-editor-save')));
+    await tester.pumpAndSettle();
+
+    port
+      ..failAddAfterCommit = false
+      ..pendingAdd = Completer<int>();
+    await _scrollToEditorSave(tester);
+    await tester.tap(find.byKey(const Key('note-editor-save')));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.byType(AlertDialog), findsNothing);
+    port.pendingAdd!.completeError(StateError('retry failed'));
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Save still pending'), findsOneWidget);
+    expect(
+      find.text(
+        'This note may already be in the collection, but its save is still pending. Retry Save to resume recovery; leaving now could leave the note incomplete.',
+      ),
+      findsNWidgets(2),
+    );
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Open add editor'), findsNothing);
+    expect(
+      find.text(
+        'This note may already be in the collection, but its save is still pending. Retry Save to resume recovery; leaving now could leave the note incomplete.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Leave anyway'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open add editor'), findsOneWidget);
+  });
 
   testWidgets('shows fields in notetype order and saves edited values', (
     tester,
@@ -674,6 +760,103 @@ void main() {
     expect(port.savedFields, ['updated front', 'back value']);
     expect(find.text('Open editor'), findsOneWidget);
     expect(find.text('Saved'), findsOneWidget);
+  });
+
+  testWidgets(
+    'image picker cancellation leaves the field and collection alone',
+    (tester) async {
+      final port = _FakeMediaNoteEditorPort();
+      final picker = _FakeNoteEditorImagePicker();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: NoteEditorScreen(
+              noteId: Int64(7),
+              port: port,
+              imagePicker: picker,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('note-editor-insert-image-0')));
+      await tester.pumpAndSettle();
+
+      expect(port.addImageCalls, 0);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('note-field-0')))
+            .controller!
+            .text,
+        'front value',
+      );
+    },
+  );
+
+  testWidgets('inserts escaped Core media markup at the current selection', (
+    tester,
+  ) async {
+    final port = _FakeMediaNoteEditorPort();
+    final picker = _FakeNoteEditorImagePicker(
+      PickedNoteImage(name: 'a&b.png', bytes: [1, 2, 3]),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: NoteEditorScreen(
+            noteId: Int64(7),
+            port: port,
+            imagePicker: picker,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextField>(
+      find.byKey(const Key('note-field-0')),
+    );
+    field.controller!.selection = const TextSelection.collapsed(offset: 5);
+
+    await tester.tap(find.byKey(const Key('note-editor-insert-image-0')));
+    await tester.pumpAndSettle();
+
+    expect(port.addImageCalls, 1);
+    expect(port.lastImage?.bytes, [1, 2, 3]);
+    expect(field.controller!.text, 'front<img src="a&amp;b.png"> value');
+  });
+
+  testWidgets('note type management preserves Image Occlusion mask warning', (
+    tester,
+  ) async {
+    final port = _FakeMediaNoteEditorPort(imageOcclusion: true);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: NoteEditorScreen(noteId: Int64(7), port: port),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('note-editor-manage-types')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add Basic note type'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('note-editor-insert-image-1')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Replace image?'), findsOneWidget);
+    expect(
+      find.textContaining('Existing occlusion masks will remain'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('selects tags in a searchable dialog and saves confirmed tags', (
@@ -925,6 +1108,80 @@ void main() {
   });
 }
 
+final class _FakeMediaNoteEditorPort
+    implements NoteEditorPort, NoteEditorMediaPort, NoteTypeManagementPort {
+  _FakeMediaNoteEditorPort({this.imageOcclusion = false});
+
+  final bool imageOcclusion;
+  int addImageCalls = 0;
+  PickedNoteImage? lastImage;
+
+  @override
+  bool get canInsertImages => true;
+
+  @override
+  bool get canManageNoteTypes => true;
+
+  @override
+  Future<String> addImage(
+    PickedNoteImage image, {
+    bool retainForImageOcclusion = false,
+  }) async {
+    addImageCalls++;
+    lastImage = image;
+    return image.name;
+  }
+
+  @override
+  void discardImage(String filename) {}
+
+  @override
+  Future<void> addStockNoteType({required bool cloze}) async {}
+
+  @override
+  Future<void> addImageOcclusionNoteType() async {}
+
+  @override
+  Future<List<NewNoteEditorNoteType>> loadNoteTypes() async => [
+    NewNoteEditorNoteType(id: Int64(1), name: 'Image Occlusion'),
+  ];
+
+  @override
+  Future<void> removeNoteType(Int64 notetypeId) async {}
+
+  @override
+  Future<void> restoreNoteType(Int64 notetypeId) async {}
+
+  @override
+  Future<NoteEditorContent> loadNote(Int64 noteId) async => NoteEditorContent(
+    labels: imageOcclusion
+        ? const ['Occlusions', 'Image']
+        : const ['Front', 'Back'],
+    values: imageOcclusion
+        ? const ['mask-data', '<img src="old.png">']
+        : const ['front value', 'back value'],
+    isImageOcclusion: imageOcclusion,
+    imageFieldIndex: imageOcclusion ? 1 : null,
+    noteTypes: [NewNoteEditorNoteType(id: Int64(1), name: 'Image Occlusion')],
+  );
+
+  @override
+  Future<void> saveNote(
+    Int64 noteId,
+    List<String> fields,
+    List<String> tags,
+  ) async {}
+}
+
+final class _FakeNoteEditorImagePicker implements NoteEditorImagePicker {
+  _FakeNoteEditorImagePicker([this.image]);
+
+  final PickedNoteImage? image;
+
+  @override
+  Future<PickedNoteImage?> pickImage() async => image;
+}
+
 final class _FakeNoteEditorPort implements NoteEditorPort {
   bool failLoad = false;
   bool failSave = false;
@@ -974,6 +1231,7 @@ final class _FakeNewNoteEditorPort
   bool failAdd = false;
   bool failDeckLoad = false;
   bool failAddAfterCommit = false;
+  bool markImageOcclusionPendingAfterCommit = false;
   int deckLoadCalls = 0;
   List<NewNoteEditorDeck> deckCatalog = [
     NewNoteEditorDeck(id: Int64(34), name: 'Default'),
@@ -1118,6 +1376,15 @@ final class _FakeNewNoteEditorPort
     lastSavedDeckId = draft.deckId;
     if (failAddAfterCommit) {
       draft.note!.id = Int64(456);
+      if (markImageOcclusionPendingAfterCommit) {
+        draft.pendingImageOcclusionCreation = PendingImageOcclusionCreation(
+          filename: 'image.png',
+          tag: 'anki_editor_test',
+          notetypeId: draft.notetypeId,
+          fields: fields,
+          tags: tags,
+        );
+      }
       throw StateError('driver flush failed after commit');
     }
     if (failAdd) throw StateError('write failed');

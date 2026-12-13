@@ -71,6 +71,8 @@ final class CoreCollectionServices {
   static const backendCardsServiceId = 5;
   static const backendCardsSetFlagMethodId = 4;
   static const backendConfigServiceId = 9;
+  static const backendConfigGetAllConfigMethodId = 4;
+  static const backendConfigSetConfigJsonNoUndoMethodId = 2;
   static const backendConfigGetPreferencesMethodId = 9;
   static const backendConfigSetPreferencesMethodId = 10;
   static const backendCardsUpdateMethodId = 1;
@@ -241,6 +243,22 @@ final class CoreCollectionServices {
         request,
         collection.OpChanges.fromBuffer,
       );
+
+  Future<generic.Json> getAllConfig() => _call(
+    backendConfigServiceId,
+    backendConfigGetAllConfigMethodId,
+    generic.Empty(),
+    generic.Json.fromBuffer,
+  );
+
+  Future<void> setConfigJsonNoUndo(String key, List<int> json) async {
+    await _call(
+      backendConfigServiceId,
+      backendConfigSetConfigJsonNoUndoMethodId,
+      config.SetConfigJsonRequest(key: key, valueJson: json),
+      generic.Empty.fromBuffer,
+    );
+  }
 
   Future<scheduler.CustomStudyDefaultsResponse> customStudyDefaults(
     scheduler.CustomStudyDefaultsRequest request,

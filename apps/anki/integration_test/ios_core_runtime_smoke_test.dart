@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:anki_backend_protocol/anki/backend.pb.dart' show BackendInit;
 import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes;
+import 'package:anki_dart/anki_dart.dart' show BrowserSavedSearch;
 import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:path/path.dart' as path;
 
 import 'package:anki_app/collection_runtime.dart';
+import 'package:anki_app/collection_card_browser_controller.dart';
 import 'package:anki_app/core_backend_transport_native.dart';
 import 'package:anki_app/core_collection_services.dart';
 
@@ -49,6 +51,25 @@ void main() {
         (serviceId, methodId, request) =>
             backend.runServiceMethod(serviceId, methodId, request),
       );
+      final browser = CollectionCardBrowserController(runtime);
+      expect(await browser.loadSavedSearches(), isEmpty);
+      expect(
+        (await browser.addSavedSearch(
+          const BrowserSavedSearch(name: 'Core smoke', query: 'added:1'),
+        )).$1,
+        isTrue,
+      );
+      await browser.addSavedSearch(
+        const BrowserSavedSearch(name: 'Keep me', query: 'tag:kept'),
+      );
+      expect(await browser.loadSavedSearches(), [
+        const BrowserSavedSearch(name: 'Core smoke', query: 'added:1'),
+        const BrowserSavedSearch(name: 'Keep me', query: 'tag:kept'),
+      ]);
+      await browser.deleteSavedSearch('Core smoke');
+      expect(await browser.loadSavedSearches(), [
+        const BrowserSavedSearch(name: 'Keep me', query: 'tag:kept'),
+      ]);
       final defaults = await services.defaultsForAdding();
       final note = await services.newNote(defaults.notetypeId);
       note.fields[0] = 'iOS simulator Core runtime smoke';

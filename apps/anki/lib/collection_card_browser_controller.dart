@@ -41,6 +41,7 @@ import 'card_template_editor_core_mapping.dart';
 import 'browser_row_values.dart';
 import 'collection_runtime.dart';
 import 'core_collection_services.dart';
+import 'core_backend_transport.dart';
 import 'l10n/app_localizations_en.dart';
 import 'note_editor_screen.dart';
 
@@ -930,7 +931,7 @@ final class CollectionCardBrowserController
   /// Loads saved searches from this controller's active collection config.
   @override
   Future<List<BrowserSavedSearch>> loadSavedSearches() async {
-    final values = _readSavedSearchConfigValues();
+    final values = await _readSavedSearchConfigValues();
     return browserSavedSearchesFromConfigMap(values);
   }
 
@@ -940,13 +941,15 @@ final class CollectionCardBrowserController
   Future<(bool, List<BrowserSavedSearch>)> addSavedSearch(
     BrowserSavedSearch savedSearch,
   ) async {
+    if (collections.coreOwnsCollection) {
+      return _mutateCoreSavedSearches((model) => model.add(savedSearch));
+    }
     final model = BrowserSavedSearchesModel(
-      configValues: _readSavedSearchConfigValues(),
+      configValues: _readSavedSearchConfigValuesFromStorage(),
     );
     final (changed, values) = model.add(savedSearch);
     if (!changed) return (false, values);
-    await _storage.writeCollectionConfig(
-      'savedFilters',
+    await _writeSavedSearchConfigValues(
       browserSavedSearchesToConfigMap(values),
     );
     return (true, await loadSavedSearches());
@@ -957,19 +960,30 @@ final class CollectionCardBrowserController
   Future<(bool, List<BrowserSavedSearch>)> deleteSavedSearch(
     String name,
   ) async {
+    if (collections.coreOwnsCollection) {
+      return _mutateCoreSavedSearches((model) => model.removeByName(name));
+    }
     final model = BrowserSavedSearchesModel(
-      configValues: _readSavedSearchConfigValues(),
+      configValues: _readSavedSearchConfigValuesFromStorage(),
     );
     final (changed, values) = model.removeByName(name);
     if (!changed) return (false, values);
-    await _storage.writeCollectionConfig(
-      'savedFilters',
+    await _writeSavedSearchConfigValues(
       browserSavedSearchesToConfigMap(values),
     );
     return (true, values);
   }
 
-  Map<String, String> _readSavedSearchConfigValues() {
+  Future<Map<String, String>> _readSavedSearchConfigValues() async {
+    if (collections.coreOwnsCollection) {
+      return collections.withCoreCollection((backend, _) async {
+        return _readCoreSavedSearchConfigValues(_coreServicesFor(backend));
+      });
+    }
+    return _readSavedSearchConfigValuesFromStorage();
+  }
+
+  Map<String, String> _readSavedSearchConfigValuesFromStorage() {
     final raw = _storage.readCollectionConfig('savedFilters');
     if (raw is! Map) return const {};
     return {
@@ -978,6 +992,59 @@ final class CollectionCardBrowserController
           entry.key as String: entry.value as String,
     };
   }
+
+  Future<void> _writeSavedSearchConfigValues(Map<String, String> values) async {
+    if (collections.coreOwnsCollection) {
+      await collections.withCoreCollection((backend, _) async {
+        await _coreServicesFor(
+          backend,
+        ).setConfigJsonNoUndo('savedFilters', utf8.encode(jsonEncode(values)));
+      });
+      return;
+    }
+    await _storage.writeCollectionConfig('savedFilters', values);
+  }
+
+  CoreCollectionServices _coreServicesFor(CoreBackendTransport backend) =>
+      CoreCollectionServices(
+        (serviceId, methodId, request) =>
+            backend.runServiceMethod(serviceId, methodId, request),
+      );
+
+  Future<Map<String, String>> _readCoreSavedSearchConfigValues(
+    CoreCollectionServices services,
+  ) async {
+    // GetConfigJson reports an error for a missing key. GetAllConfig lets a
+    // collection with no saved searches read as an empty map.
+    final response = await services.getAllConfig();
+    final decoded = response.json.isEmpty
+        ? null
+        : jsonDecode(utf8.decode(response.json));
+    if (decoded is! Map || decoded['savedFilters'] is! Map) return const {};
+    final savedFilters = decoded['savedFilters'] as Map;
+    return {
+      for (final entry in savedFilters.entries)
+        if (entry.key is String && entry.value is String)
+          entry.key as String: entry.value as String,
+    };
+  }
+
+  Future<(bool, List<BrowserSavedSearch>)> _mutateCoreSavedSearches(
+    (bool, List<BrowserSavedSearch>) Function(BrowserSavedSearchesModel) mutate,
+  ) => collections.withCoreCollection((backend, _) async {
+    final services = _coreServicesFor(backend);
+    final model = BrowserSavedSearchesModel(
+      configValues: await _readCoreSavedSearchConfigValues(services),
+    );
+    final (changed, values) = mutate(model);
+    if (changed) {
+      await services.setConfigJsonNoUndo(
+        'savedFilters',
+        utf8.encode(jsonEncode(browserSavedSearchesToConfigMap(values))),
+      );
+    }
+    return (changed, values);
+  }, exclusive: true);
 
   @override
   Future<CardBrowserSnapshot> updateSort(BrowserSortType sortType) async {

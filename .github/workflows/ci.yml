@@ -209,10 +209,63 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: 3.47.9
-          channel: stable
+      - name: Install verified Flutter SDK
+        shell: pwsh
+        run: |
+          $version = '3.47.9'
+          $manifestUrl = 'https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json'
+          $manifest = Invoke-RestMethod -Uri $manifestUrl -TimeoutSec 60
+          $releases = @($manifest.releases | Where-Object {
+            $_.version -eq $version -and $_.channel -eq 'stable'
+          })
+          if ($releases.Count -ne 1) {
+            throw "Expected one stable Flutter $version release in the official manifest; found $($releases.Count)."
+          }
+          $release = $releases[0]
+          if ($release.archive -notmatch '^stable/windows/flutter_windows_3\.47\.9-stable\.zip$') {
+            throw "Unexpected Flutter archive path in official manifest: $($release.archive)"
+          }
+          if ($release.sha256 -notmatch '^[0-9a-fA-F]{64}$') {
+            throw "Official Flutter manifest does not provide a valid SHA-256 for $version."
+          }
+
+          $archiveUrl = "https://storage.googleapis.com/flutter_infra_release/releases/$($release.archive)"
+          $archivePath = Join-Path $env:RUNNER_TEMP "flutter_windows_$version-stable.zip"
+          $installPath = Join-Path $env:RUNNER_TEMP 'flutter-sdk'
+          Invoke-WebRequest -Uri $archiveUrl -OutFile $archivePath -TimeoutSec 1800
+
+          $actualSha256 = (Get-FileHash -Path $archivePath -Algorithm SHA256).Hash
+          if ($actualSha256 -ne $release.sha256) {
+            throw "Flutter SDK SHA-256 mismatch: expected $($release.sha256), got $actualSha256."
+          }
+
+          $sevenZip = Get-Command 7z.exe -ErrorAction SilentlyContinue
+          if (-not $sevenZip) {
+            $sevenZipPath = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+          } else {
+            $sevenZipPath = $sevenZip.Source
+          }
+          if (-not (Test-Path -LiteralPath $sevenZipPath -PathType Leaf)) {
+            throw '7-Zip executable was not found on the Windows runner.'
+          }
+
+          New-Item -ItemType Directory -Path $installPath -Force | Out-Null
+          & $sevenZipPath x $archivePath "-o$installPath" -y
+          if ($LASTEXITCODE -ne 0) {
+            throw "7-Zip failed to extract the Flutter SDK (exit code $LASTEXITCODE)."
+          }
+          $flutterRoot = Join-Path $installPath 'flutter'
+          $flutterExecutable = Join-Path $flutterRoot 'bin\flutter.bat'
+          if (-not (Test-Path -LiteralPath $flutterExecutable -PathType Leaf)) {
+            throw "Flutter executable is missing after extraction: $flutterExecutable"
+          }
+
+          $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+          [System.IO.File]::AppendAllText($env:GITHUB_PATH, "$(Join-Path $flutterRoot 'bin')`n", $utf8NoBom)
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "FLUTTER_ROOT=$flutterRoot`n", $utf8NoBom)
+      - name: Verify Flutter SDK
+        shell: pwsh
+        run: flutter --version
       - uses: dtolnay/rust-toolchain@stable
       - uses: arduino/setup-protoc@v3
         with:

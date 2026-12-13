@@ -1,5 +1,12 @@
 # Unit 1: pinned AnkiDroid source and Flutter parity inventory
 
+> **Historical source inventory.** This document records the pinned
+> AnkiDroid 2.25.3 code and the Unit 1 comparison baseline. Any Unit 17 status,
+> Web Core blocker, or “remaining acceptance” language below is archival, not
+> the current plan gate. The approved V2 plan keeps Web on SQLite/WASM and
+> IndexedDB; use [`UNIT25_FINAL_AUDIT.md`](UNIT25_FINAL_AUDIT.md) for current
+> feature and platform acceptance.
+
 ## Scope and reproducibility
 
 This is a source inventory for the official `ankidroid/Anki-Android` checkout

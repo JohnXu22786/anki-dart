@@ -174,6 +174,7 @@ Future<void> main() async {
       notetypeId: basic.id.value,
       mtimeSecs: Int64(2),
       fields: ['web-search-marker', 'answer'],
+      tags: ['web-search'],
     );
     searchNote.prepareForUpdate(basic, normalizeText: false);
     await exportCollection.addNoteToDeck(searchNote, Int64.ONE);
@@ -202,6 +203,31 @@ Future<void> main() async {
       throw StateError('Web review did not save the answer and review log');
     }
     phase = 'added export note';
+    final textExport = await exportCollection.exportText(
+      cards: false,
+      options: const CollectionTextExportOptions(
+        includeHtml: false,
+        includeTags: true,
+        includeDeckName: true,
+      ),
+    );
+    if (textExport.count != 2 ||
+        !textExport.text.contains('#separator:tab') ||
+        !textExport.text.contains('#tags column:')) {
+      throw StateError('Web text export did not include expected note data');
+    }
+    final markerRow = textExport.text
+        .split('\n')
+        .singleWhere((line) => line.contains('web-search-marker'))
+        .split('\t');
+    if (markerRow.length != 4 ||
+        markerRow[0].isEmpty ||
+        markerRow[1] != 'web-search-marker' ||
+        markerRow[2] != 'answer' ||
+        markerRow[3] != 'web-search') {
+      throw StateError('Web text export row was not tab-separated as expected');
+    }
+    phase = 'exported text';
     final apkgBytes = await exportCollection.exportApkg();
     phase = 'exported APKG';
     final apkg = ZipDecoder().decodeBytes(apkgBytes);
@@ -250,6 +276,23 @@ Future<void> main() async {
       );
     }
     await exportCollection.close();
+    phase = 'closed export collection';
+    final reopenedExportCollection = await CollectionSqliteStorage.open(
+      driver: driver,
+      location: 'apkg-export.sqlite',
+      nowMillis: () => generatedNoteId,
+    );
+    if (await reopenedExportCollection.queryInt(
+              'SELECT reps FROM cards WHERE id = ${cardId.toInt()}',
+            ) !=
+            1 ||
+        await reopenedExportCollection.queryInt(
+              'SELECT COUNT(*) FROM revlog WHERE cid = ${cardId.toInt()}',
+            ) !=
+            1) {
+      throw StateError('Web review and revlog did not persist after reopen');
+    }
+    await reopenedExportCollection.close();
     try {
       await first.readMedia('../unsafe');
       throw StateError('Web media path traversal was accepted');

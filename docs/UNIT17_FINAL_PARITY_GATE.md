@@ -1,5 +1,14 @@
 # Unit 17 cross-platform parity gate
 
+> **Historical gate; superseded plan conclusion (2026-12-13).** This report
+> preserves the original Unit 17 evidence that pinned Anki Core does not build
+> as a browser runtime. That remains a real technical limitation, but it is no
+> longer a blocker to the approved V2 plan: Web intentionally retains
+> SQLite/WASM and IndexedDB. Native Core and Web SQLite feature support is
+> separately assessed in [`UNIT25_FINAL_AUDIT.md`](UNIT25_FINAL_AUDIT.md).
+> Unit 17's old status and “Web Core unresolved” completion gate are not
+> current.
+
 Status: **in progress**. Native Core routing merged as PR #420 at
 `8f7e428726d35226d4122ccfcaefce3184657e59`; the real-history FSRS and
 preference-readback continuation merged as PR #421 at

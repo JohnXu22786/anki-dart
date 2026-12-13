@@ -41,6 +41,8 @@ if (executablePath) launchOptions.executablePath = executablePath;
       webSqlite: true,
       profileIsolation: true,
       mediaPersistenceAndExport: true,
+      textExport: true,
+      reviewPersistence: true,
       search: true,
       pageErrors,
     }));

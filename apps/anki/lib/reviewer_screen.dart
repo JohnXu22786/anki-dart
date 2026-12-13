@@ -57,6 +57,7 @@ final class ReviewerScreen extends StatefulWidget {
     this.onOpenCardInfo,
     this.restoreAnswerSide = false,
     this.onShowingAnswerChanged,
+    this.voiceRecording,
     super.key,
   });
 
@@ -66,6 +67,7 @@ final class ReviewerScreen extends StatefulWidget {
   final ValueChanged<BigInt>? onOpenCardInfo;
   final bool restoreAnswerSide;
   final ValueChanged<bool>? onShowingAnswerChanged;
+  final ReviewerVoiceRecording? voiceRecording;
 
   @override
   State<ReviewerScreen> createState() => _ReviewerScreenState();
@@ -100,7 +102,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   int _typedAnswerEpoch = 0;
   int _typedAnswerRevision = 0;
   int _typedAnswerComparisonRequest = 0;
-  final ReviewerVoiceRecording _voiceRecording = ReviewerVoiceRecording();
+  late final ReviewerVoiceRecording _voiceRecording;
   Object? _voiceRecordingCard;
   bool _voiceSessionHadNoCard = true;
   bool _restoringAnswerSide = false;
@@ -110,6 +112,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   @override
   void initState() {
     super.initState();
+    _voiceRecording = widget.voiceRecording ?? ReviewerVoiceRecording();
     WidgetsBinding.instance.addObserver(this);
     _restoreAnswerPending = widget.restoreAnswerSide;
     _restoringAnswerSide = widget.restoreAnswerSide;

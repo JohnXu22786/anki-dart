@@ -203,6 +203,20 @@ Chromium through `tool/web_persistence_browser_smoke.cjs`; this checks note
 editing, search, review logging, profile-isolated collection and media storage,
 media export, APKG generation, snapshots, and persistence after reopen.
 
+## Platform acceptance evidence
+
+CI distinguishes target builds from runtime checks. Linux, Windows, and macOS
+run the same Flutter acceptance journey against the real Core bridge: it seeds
+an isolated profile and collection, opens the shared Reviewer screen, reveals
+and grades a card, then verifies the persisted scheduling state. Those runners
+also execute the Core service integration suite. Android verifies APK packaging,
+bridge ABIs, the existing instrumentation smoke, and the Reviewer journey in
+the emulator; iOS runs the existing simulator Core open/add/read/remove smoke
+and the Reviewer journey. Web runs the browser startup/profile lifecycle and
+the Chromium SQLite persistence acceptance journey. The Web journey covers
+note editing, search, review, export, and reopen, while import and sync remain
+unsupported there. No CI job uses a real sync account.
+
 Build commands are `flutter build apk --debug`, `flutter build web`,
 `flutter build linux --debug`, `flutter build windows --debug`,
 `flutter build macos --debug`, and `flutter build ios --no-codesign`.

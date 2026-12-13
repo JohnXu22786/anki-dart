@@ -34,7 +34,7 @@ void main() {
   setUp(() => _setAsyncPreferences({}));
 
   test(
-    'Reviewer reports when Core-owned storage lacks a service adapter',
+    'Core-owned Reviewer uses its scheduler without a SQLite adapter',
     () async {
       final runtime = CollectionRuntime(
         locationForProfile: (_) async => 'core-owned.anki2',
@@ -56,14 +56,8 @@ void main() {
       });
       await controller.start();
 
-      expect(
-        controller.error.toString(),
-        contains(runtime.sqliteStorageUnavailableMessage),
-      );
-      expect(
-        controller.error.toString(),
-        contains('Anki Core owns this collection'),
-      );
+      expect(controller.error, isNull);
+      expect(controller.phase, ReviewSessionPhase.finished);
     },
   );
 
@@ -2012,6 +2006,7 @@ void main() {
   ) async {
     final scheduler = _FakeReviewScheduler([
       _state(73, queue: ReviewQueueKind.review),
+      _state(74, queue: ReviewQueueKind.review),
     ])..failAnswer = true;
     final controller = ReviewSessionControllerAdapter(scheduler);
     await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
@@ -2030,10 +2025,16 @@ void main() {
     expect(scheduler.currentStateCalls, 1);
 
     scheduler.failAnswer = false;
+    scheduler.failNextQueueRead = true;
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     expect(scheduler.answers, [(Int64(73), ReviewRating.again)]);
-    expect(controller.phase, ReviewSessionPhase.finished);
+    expect(controller.phase, ReviewSessionPhase.loading);
+
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(scheduler.answers, [(Int64(73), ReviewRating.again)]);
+    expect(find.text('Question 74'), findsOneWidget);
   });
 
   testWidgets('does not resubmit a committed answer when queue reload fails', (

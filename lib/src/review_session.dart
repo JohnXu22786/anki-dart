@@ -233,6 +233,15 @@ class ReviewSession<TSchedulingSnapshot> {
     await _loadCurrentQueueState();
   });
 
+  /// Reloads the scheduler queue after collection history changes, including
+  /// when the previous queue was finished and had no current card.
+  Future<void> reloadAfterHistoryChange() => _serialize(() async {
+    _current = null;
+    _timeboxReached = null;
+    _phase = ReviewSessionPhase.loading;
+    await _loadCurrentQueueState();
+  });
+
   /// Reloads the queue after the caller continues from a timebox event.
   Future<void> continueAfterTimebox() => _serialize(() async {
     if (_phase != ReviewSessionPhase.timeboxReached) return;

@@ -836,6 +836,7 @@ void main() {
         transport.calls.first.$3,
       );
       expect(metadataRequest.path, isNotEmpty);
+      expect(metadataRequest.hasDelimiter(), isFalse);
       final importRequest = io.ImportCsvRequest.fromBuffer(
         transport.calls.last.$3,
       );
@@ -870,6 +871,7 @@ void main() {
       configure: (_, {required refreshPreview}) async => null,
     );
     final request = io.CsvMetadataRequest.fromBuffer(transport.calls.single.$3);
+    expect(request.hasDelimiter(), isTrue);
     expect(request.delimiter, io.CsvMetadata_Delimiter.TAB);
   });
 

@@ -39,6 +39,7 @@ import 'deck_shortcut_host.dart';
 import 'deck_picker_export_dialog.dart';
 import 'text_export_delivery.dart';
 import 'import_file.dart';
+import 'local_csv_import.dart' show parsePositiveLocalCsvId;
 import 'text_export_ready_dialog.dart';
 import 'shared_decks.dart';
 import 'note_editor_screen.dart';
@@ -210,6 +211,11 @@ abstract interface class DeckPickerImportProvider {
     ImportFile file, {
     void Function(ImportProgress progress)? onProgress,
   });
+}
+
+/// Marks hosts whose collection backend can import downloaded shared decks.
+abstract interface class DeckPickerPackageImportProvider {
+  bool get canImportPackages;
 }
 
 /// Runs a Core CSV preview, waits for the user to edit/approve its mapping, and
@@ -2145,7 +2151,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       // Keep import reachable when its backend is missing so the user gets
       // the localized dependency explanation instead of a silently absent route.
       _AddAction(label: s.importDeck, onPressed: _importDeck),
-      if (_canImportFiles) ...[
+      if (_canImportSharedDecks) ...[
         const SizedBox(height: 8),
         _AddAction(label: s.addSharedDeck, onPressed: _openSharedDecks),
         const SizedBox(height: 8),
@@ -3842,15 +3848,17 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     DeckPickerAction.deleteDeck,
   ];
 
-  bool get _canImportFiles =>
-      widget.repository is DeckPickerImportProvider &&
-      (widget.repository as DeckPickerImportProvider).canImportFiles;
+  bool get _canImportSharedDecks =>
+      widget.repository is DeckPickerPackageImportProvider &&
+      (widget.repository as DeckPickerPackageImportProvider).canImportPackages;
 
   Future<void> _openSharedDecks() async {
     setState(() => _showAddActions = false);
     final repository = widget.repository;
     if (repository is! DeckPickerImportProvider ||
-        !(repository as DeckPickerImportProvider).canImportFiles) {
+        repository is! DeckPickerPackageImportProvider ||
+        !(repository as DeckPickerImportProvider).canImportFiles ||
+        !(repository as DeckPickerPackageImportProvider).canImportPackages) {
       final strings = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(strings.importUnavailable)));
@@ -3887,6 +3895,18 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       final file = await widget.importFilePicker.pickImportFile();
       if (!mounted || file == null) return;
       if (file.name.toLowerCase().endsWith('.colpkg')) {
+        if (repository is! DeckPickerPackageImportProvider ||
+            !(repository as DeckPickerPackageImportProvider)
+                .canImportPackages) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Collection package import is not supported by this host.',
+              ),
+            ),
+          );
+          return;
+        }
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
@@ -4175,16 +4195,18 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 onPressed: previewInProgress || previewFailure != null
                     ? null
                     : () {
-                        final selectedDeck = int.tryParse(deckId.text);
-                        final selectedNotetype = int.tryParse(notetypeId.text);
+                        final selectedDeck = parsePositiveLocalCsvId(
+                          deckId.text,
+                        );
+                        final selectedNotetype = parsePositiveLocalCsvId(
+                          notetypeId.text,
+                        );
                         final columns = fieldColumns.text
                             .split(',')
                             .map((value) => int.tryParse(value.trim()))
                             .toList();
                         if (selectedDeck == null ||
-                            selectedDeck <= 0 ||
                             selectedNotetype == null ||
-                            selectedNotetype <= 0 ||
                             columns.isEmpty ||
                             columns.any(
                               (column) =>
@@ -4195,11 +4217,11 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                             columns.every((column) => column == 0)) {
                           return;
                         }
-                        metadata.deckId = Int64(selectedDeck);
+                        metadata.deckId = selectedDeck;
                         final mapping = metadata.hasGlobalNotetype()
                             ? metadata.globalNotetype
                             : import_proto.CsvMetadata_MappedNotetype();
-                        mapping.id = Int64(selectedNotetype);
+                        mapping.id = selectedNotetype;
                         mapping.fieldColumns
                           ..clear()
                           ..addAll(columns.cast<int>());

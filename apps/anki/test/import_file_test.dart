@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:anki_app/import_file.dart';
@@ -57,26 +56,41 @@ void main() {
     expect(file.kind, ImportFileKind.csv);
   });
 
-  test('picker rejects files above the bounded import size', () {
-    expect(
-      () => ImportFile.fromByteStream(
-        name: 'large.apkg',
-        size: ImportFile.maxImportBytes + 1,
-        byteStream: const Stream.empty(),
-      ),
-      throwsArgumentError,
+  test('large CSV streams remain available to the native importer', () async {
+    const bytesOverLocalCsvLimit = 64 * 1024 * 1024 + 1;
+    final chunk = Uint8List(1024 * 1024);
+    final file = ImportFile.fromByteStream(
+      name: 'large.csv',
+      size: bytesOverLocalCsvLimit,
+      byteStream: Stream<Uint8List>.multi((controller) {
+        for (var index = 0; index < 64; index++) {
+          controller.add(chunk);
+        }
+        controller.add(Uint8List.fromList([1]));
+        controller.close();
+      }),
     );
+
+    var streamedBytes = 0;
+    await for (final bytes in file.openRead()) {
+      streamedBytes += bytes.length;
+    }
+    expect(file.size, bytesOverLocalCsvLimit);
+    expect(streamedBytes, bytesOverLocalCsvLimit);
   });
 
-  test('oversized byte input is rejected before copying its contents', () {
-    expect(
-      () => ImportFile.fromBytes(
+  test(
+    'large package stream sizes remain available to the native importer',
+    () {
+      const bytesOverLocalCsvLimit = 64 * 1024 * 1024 + 1;
+      final file = ImportFile.fromByteStream(
         name: 'large.apkg',
-        bytes: _OversizedBytes(ImportFile.maxImportBytes + 1),
-      ),
-      throwsArgumentError,
-    );
-  });
+        size: bytesOverLocalCsvLimit,
+        byteStream: const Stream.empty(),
+      );
+      expect(file.size, bytesOverLocalCsvLimit);
+    },
+  );
 
   test('empty picker stream is rejected when consumed', () async {
     final file = ImportFile.fromByteStream(
@@ -110,24 +124,4 @@ void main() {
       throwsArgumentError,
     );
   });
-}
-
-final class _OversizedBytes extends ListBase<int> {
-  _OversizedBytes(this._length);
-
-  final int _length;
-
-  @override
-  int get length => _length;
-
-  @override
-  set length(int value) => throw UnsupportedError('fixed length');
-
-  @override
-  int operator [](int index) =>
-      throw StateError('oversized input should be rejected before copying');
-
-  @override
-  void operator []=(int index, int value) =>
-      throw UnsupportedError('immutable input');
 }

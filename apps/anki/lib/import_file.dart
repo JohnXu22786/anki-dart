@@ -28,8 +28,6 @@ final class ImportProgress {
 /// One selected import file with a single-use byte stream. It deliberately
 /// contains no platform path or URI.
 final class ImportFile {
-  static const maxImportBytes = 512 * 1024 * 1024;
-
   ImportFile.fromBytes({required this.name, required List<int> bytes})
     : _snapshot = _copyValidatedBytes(name, bytes),
       _byteStream = null,
@@ -47,9 +45,6 @@ final class ImportFile {
       throw ArgumentError.value(name, 'name', 'must be a file name');
     }
     if (size == 0) throw ArgumentError.value(size, 'size', 'is empty');
-    if (size != null && size! > maxImportBytes) {
-      throw ArgumentError.value(size, 'size', 'exceeds import limit');
-    }
   }
 
   final String name;
@@ -75,7 +70,7 @@ final class ImportFile {
     var bytesRead = 0;
     await for (final chunk in stream) {
       bytesRead += chunk.length;
-      if (bytesRead > maxImportBytes || (size != null && bytesRead > size!)) {
+      if (size != null && bytesRead > size!) {
         throw ArgumentError('Import file exceeds its declared size limit.');
       }
       yield chunk;
@@ -99,9 +94,6 @@ final class ImportFile {
       throw ArgumentError.value(name, 'name', 'must be a file name');
     }
     if (bytes.isEmpty) throw ArgumentError.value(bytes, 'bytes', 'is empty');
-    if (bytes.length > maxImportBytes) {
-      throw ArgumentError.value(bytes.length, 'bytes', 'exceeds import limit');
-    }
     return Uint8List.fromList(bytes);
   }
 

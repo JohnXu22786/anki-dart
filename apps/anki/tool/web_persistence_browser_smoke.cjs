@@ -39,6 +39,7 @@ if (executablePath) launchOptions.executablePath = executablePath;
     }
     console.log(JSON.stringify({
       webSqlite: true,
+      csvImportAndRollback: true,
       profileIsolation: true,
       mediaPersistenceAndExport: true,
       textExport: true,

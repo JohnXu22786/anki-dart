@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 John Tsui
 
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -22,6 +23,13 @@ import 'package:web/web.dart' as web;
 Future<void> main() async {
   var phase = 'startup';
   try {
+    const exactCsvImportId = '9007199254740995';
+    final parsedCsvImportId = parsePositiveLocalCsvId(exactCsvImportId);
+    if (parsedCsvImportId?.toString() != exactCsvImportId ||
+        parsePositiveLocalCsvId('18446744073709551617') != null) {
+      throw StateError('CSV import ID lost int64 precision in Web');
+    }
+
     const generatedNoteId = 5000000000;
     final store = 'anki-sqlite-smoke-${DateTime.now().microsecondsSinceEpoch}';
     var mediaStorage = await IndexedDbCollectionMediaStorage.openForCollection(
@@ -159,6 +167,84 @@ Future<void> main() async {
     final basic = (await exportCollection.getNotetypesByIds([
       NotetypeId(Int64(basicId)),
     ])).single;
+    final csvDocument = parseLocalCsvDocument(
+      utf8.encode(
+        '#separator:tab\n#html:false\n#guid column:1\n#tags column:4\n'
+        'web-csv-import-1\tweb-csv-import-marker\timported answer\tweb-csv\n',
+      ),
+      import_export_enum.CsvMetadata_Delimiter.COMMA,
+    );
+    final csvMetadata = buildLocalCsvMetadata(
+      csvDocument,
+      delimiter: csvDocument.delimiter,
+      notetypeId: basic.id.value,
+      deckId: Int64.ONE,
+      fieldCount: basic.fields.length,
+    );
+    final importedNotes = localCsvNotesFromDocument(csvDocument, csvMetadata);
+    final noteCountBeforeMalformedCsv = await exportCollection.queryInt(
+      'SELECT COUNT(*) FROM notes',
+    );
+    try {
+      parseLocalCsvDocument(
+        utf8.encode('front,back\n"unfinished'),
+        import_export_enum.CsvMetadata_Delimiter.COMMA,
+      );
+      throw StateError('Malformed Web CSV parsed unexpectedly');
+    } on FormatException {
+      // Strict parse validation completes before the SQLite transaction.
+    }
+    if (await exportCollection.queryInt('SELECT COUNT(*) FROM notes') !=
+        noteCountBeforeMalformedCsv) {
+      throw StateError('Malformed Web CSV changed the collection');
+    }
+    final importResult = await exportCollection.importNotesAtomically(
+      importedNotes,
+      deckId: Int64.ONE,
+      mappedFieldIndexes: {
+        for (
+          var index = 0;
+          index < csvMetadata.globalNotetype.fieldColumns.length;
+          index++
+        )
+          if (csvMetadata.globalNotetype.fieldColumns[index] > 0) index,
+      },
+      updateTags: csvMetadata.tagsColumn > 0,
+      guidValuesToMatch: localCsvGuidValuesToMatch(csvDocument, csvMetadata),
+      dupeResolution: import_export_enum.CsvMetadata_DupeResolution.PRESERVE,
+      matchScope: import_export_enum.CsvMetadata_MatchScope.NOTETYPE,
+    );
+    if (importResult.added != 1 ||
+        await exportCollection.queryInt(
+              'SELECT COUNT(*) FROM cards WHERE nid = ${importedNotes.single.id}',
+            ) <
+            1) {
+      throw StateError('Web SQLite CSV batch import did not generate cards');
+    }
+    try {
+      await exportCollection.importNotesAtomically([
+        Note(
+          guid: 'web-csv-import-rollback',
+          notetypeId: basic.id.value,
+          fields: ['should roll back', ''],
+        ),
+        Note(
+          guid: 'web-csv-import-invalid',
+          notetypeId: Int64(999999),
+          fields: ['invalid note type', ''],
+        ),
+      ], deckId: Int64.ONE);
+      throw StateError('Malformed Web CSV batch unexpectedly committed');
+    } on StateError catch (error) {
+      if (error.message == 'Malformed Web CSV batch unexpectedly committed')
+        rethrow;
+    }
+    if (await exportCollection.queryInt(
+          "SELECT COUNT(*) FROM notes WHERE guid = 'web-csv-import-rollback'",
+        ) !=
+        0) {
+      throw StateError('Malformed Web CSV batch did not roll back');
+    }
     final exportNote = Note(
       id: Int64.ZERO,
       guid: 'web-apkg',
@@ -211,7 +297,7 @@ Future<void> main() async {
         includeDeckName: true,
       ),
     );
-    if (textExport.count != 2 ||
+    if (textExport.count != 3 ||
         !textExport.text.contains('#separator:tab') ||
         !textExport.text.contains('#tags column:')) {
       throw StateError('Web text export did not include expected note data');
@@ -291,6 +377,18 @@ Future<void> main() async {
             ) !=
             1) {
       throw StateError('Web review and revlog did not persist after reopen');
+    }
+    if (await reopenedExportCollection.queryInt(
+              "SELECT COUNT(*) FROM notes WHERE guid = 'web-csv-import-1'",
+            ) !=
+            1 ||
+        await reopenedExportCollection.queryInt(
+              "SELECT COUNT(*) FROM notes WHERE guid = 'web-csv-import-rollback'",
+            ) !=
+            0) {
+      throw StateError(
+        'Web CSV import or rollback did not persist after reopen',
+      );
     }
     await reopenedExportCollection.close();
     try {

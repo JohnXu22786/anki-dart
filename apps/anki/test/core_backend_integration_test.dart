@@ -125,7 +125,7 @@ void main() {
       );
       expect(
         await importedFlows.importCsv(
-          ImportFile.fromBytes(name: 'roundtrip.tsv', bytes: csv),
+          ImportFile.fromBytes(name: 'roundtrip.csv', bytes: csv),
           configure: (metadata, {required refreshPreview}) async => metadata,
         ),
         '1 new, 0 updated',

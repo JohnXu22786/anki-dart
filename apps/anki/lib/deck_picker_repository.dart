@@ -34,6 +34,7 @@ import 'package:anki_backend_models/anki_backend_models.dart'
         FsrsComputeRetentionProgress,
         FsrsTrainingProgress,
         FsrsTrainingSplitProgress,
+        NotetypeId,
         NormalDeckKind,
         checkAndFillFsrsSimulationParameters,
         normalizeDeckName;
@@ -81,6 +82,37 @@ Int64 _customStudyDeckId(DeckPickerDeck deck) =>
     deck.exactId ??
     (throw StateError('exact deck ID required for Custom Study'));
 
+Future<List<int>> _readLocalCsvFile(ImportFile file) async {
+  final bytes = <int>[];
+  await for (final chunk in file.openRead()) {
+    if (bytes.length + chunk.length > maxLocalCsvBytes) {
+      throw const FormatException('CSV files are limited to 64 MiB.');
+    }
+    bytes.addAll(chunk);
+  }
+  return bytes;
+}
+
+void _validateLocalCsvMetadata(import_proto.CsvMetadata metadata, int columns) {
+  if (!metadata.hasGlobalNotetype() ||
+      metadata.globalNotetype.id <= 0 ||
+      !metadata.hasDeckId() ||
+      metadata.deckId <= 0) {
+    throw ArgumentError('Choose a valid note type and destination deck.');
+  }
+  final mapping = metadata.globalNotetype.fieldColumns;
+  if (mapping.isEmpty ||
+      mapping.every((column) => column == 0) ||
+      mapping.any((column) => column < 0 || column > columns)) {
+    throw ArgumentError('Map at least one CSV column to a note field.');
+  }
+  for (final column in [metadata.tagsColumn, metadata.guidColumn]) {
+    if (column < 0 || column > columns) {
+      throw ArgumentError('CSV metadata references a missing column.');
+    }
+  }
+}
+
 Int64 _fsrsIgnoreRevlogsBefore(String value) {
   if (value.isEmpty) return Int64.ZERO;
   final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(value);
@@ -108,6 +140,7 @@ final class CollectionDeckPickerRepository
         DeckPickerExactStudyProvider,
         DeckPickerExportDeckProvider,
         DeckPickerImportProvider,
+        DeckPickerPackageImportProvider,
         DeckPickerCsvImportProvider,
         DeckPickerSyncAccountProvider,
         DeckPickerMediaSyncProvider,
@@ -276,7 +309,12 @@ final class CollectionDeckPickerRepository
   }
 
   @override
-  bool get canImportFiles => importFileHandler != null;
+  bool get canImportFiles =>
+      importFileHandler != null ||
+      (collections.coreOwnsCollection || collections.storage != null);
+
+  @override
+  bool get canImportPackages => collections.coreOwnsCollection;
 
   @override
   Future<String> importFile(
@@ -306,8 +344,98 @@ final class CollectionDeckPickerRepository
     })
     configure,
     void Function(ImportProgress progress)? onProgress,
-  }) =>
-      _coreFlows.importCsv(file, configure: configure, onProgress: onProgress);
+  }) async {
+    if (collections.coreOwnsCollection) {
+      return _coreFlows.importCsv(
+        file,
+        configure: configure,
+        onProgress: onProgress,
+      );
+    }
+    if (file.kind != ImportFileKind.csv) {
+      throw UnsupportedError(
+        'Only CSV and TSV imports are supported in this collection.',
+      );
+    }
+    final storage = collections.storage;
+    if (storage == null) throw StateError('No collection is open.');
+    final bytes = await _readLocalCsvFile(file);
+    var delimiter = localCsvDelimiterForFile(file.name, const {});
+    var document = parseLocalCsvDocument(bytes, delimiter);
+    delimiter = document.delimiter;
+    final notetypes = await storage.getNotetypesByIds(
+      await storage.getAllNotetypeIds(),
+    );
+    if (notetypes.isEmpty) {
+      throw StateError('The collection has no note types.');
+    }
+    final configuredNotetypeId = storage.readCollectionConfigInt64('curModel');
+    final configuredNotetype = configuredNotetypeId == null
+        ? null
+        : notetypes.where((type) => type.id.value == configuredNotetypeId);
+    final defaultNotetype =
+        configuredNotetype?.firstOrNull ??
+        notetypes.where((type) => type.id.value == Int64.ONE).firstOrNull ??
+        (List.of(notetypes)..sort(
+              (left, right) =>
+                  left.name.toLowerCase().compareTo(right.name.toLowerCase()),
+            ))
+            .first;
+    final defaultDeck = storage.currentDeckId;
+    import_proto.CsvMetadata preview() => buildLocalCsvMetadata(
+      document,
+      delimiter: delimiter,
+      notetypeId: defaultNotetype.id.value,
+      deckId: defaultDeck,
+      fieldCount: defaultNotetype.fields.length,
+    );
+    final approved = await configure(
+      preview(),
+      refreshPreview: (nextDelimiter) async {
+        delimiter = nextDelimiter;
+        document = parseLocalCsvDocument(
+          bytes,
+          delimiter,
+          honorSeparatorDirective: false,
+          detectDelimiterOnFailure: false,
+        );
+        delimiter = document.delimiter;
+        return preview();
+      },
+    );
+    if (approved == null) return null;
+    final columnCount = document.rows
+        .map((row) => row.length)
+        .reduce((left, right) => left > right ? left : right);
+    _validateLocalCsvMetadata(approved, columnCount);
+    final selectedTypes = await storage.getNotetypesByIds([
+      NotetypeId(approved.globalNotetype.id),
+    ]);
+    if (selectedTypes.isEmpty) throw ArgumentError('Choose a valid note type.');
+    final notetype = selectedTypes.single;
+    final fields = approved.globalNotetype.fieldColumns;
+    if (fields.length != notetype.fields.length) {
+      throw ArgumentError(
+        'CSV field mapping does not match the selected note type.',
+      );
+    }
+    final notes = localCsvNotesFromDocument(document, approved);
+    onProgress?.call(ImportProgress(completed: 0));
+    final result = await storage.importNotesAtomically(
+      notes,
+      deckId: approved.deckId,
+      mappedFieldIndexes: {
+        for (var index = 0; index < fields.length; index++)
+          if (fields[index] > 0) index,
+      },
+      updateTags: approved.tagsColumn > 0,
+      guidValuesToMatch: localCsvGuidValuesToMatch(document, approved),
+      dupeResolution: approved.dupeResolution,
+      matchScope: approved.matchScope,
+    );
+    onProgress?.call(ImportProgress(completed: 1, total: 1));
+    return '${result.added} new, ${result.updated} updated';
+  }
 
   CoreCollectionFlows get _coreFlows => CoreCollectionFlows(collections);
 

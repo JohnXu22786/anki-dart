@@ -219,7 +219,7 @@ final class CoreCollectionFlows {
             path: path,
             delimiter: file.name.toLowerCase().endsWith('.tsv')
                 ? io.CsvMetadata_Delimiter.TAB
-                : io.CsvMetadata_Delimiter.COMMA,
+                : null,
           ).writeToBuffer(),
         );
       });

@@ -594,6 +594,51 @@ void main() {
     );
   });
 
+  testWidgets('CSV import stays available without shared package support', (
+    tester,
+  ) async {
+    final repository = _DeckRepository([
+      const DeckPickerDeck(id: 1, name: 'Default'),
+    ])..canImportFiles = true;
+    final picker = _FakeImportFilePicker([
+      ImportFile.fromBytes(name: 'notes.csv', bytes: [65, 44, 66]),
+    ]);
+    await tester.pumpWidget(_app(repository, importFilePicker: picker));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
+    await tester.pumpAndSettle();
+    expect(find.text('Import'), findsOneWidget);
+    expect(find.text('Add shared deck'), findsNothing);
+
+    await tester.tap(find.text('Import'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(find.text('Import CSV'), findsOneWidget);
+  });
+
+  testWidgets('SQLite-only host rejects collection packages before confirm', (
+    tester,
+  ) async {
+    final repository = _DeckRepository([
+      const DeckPickerDeck(id: 1, name: 'Default'),
+    ])..canImportFiles = true;
+    final picker = _FakeImportFilePicker([
+      ImportFile.fromBytes(name: 'collection.colpkg', bytes: [1, 2, 3]),
+    ]);
+    await tester.pumpWidget(_app(repository, importFilePicker: picker));
+    await tester.pumpAndSettle();
+
+    await _openImportAction(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Replace collection?'), findsNothing);
+    expect(
+      find.text('Collection package import is not supported by this host.'),
+      findsOneWidget,
+    );
+    expect(repository.importedFiles, isEmpty);
+  });
+
   testWidgets(
     'Core sync account actions route login and sync from Deck Picker',
     (tester) async {
@@ -3848,6 +3893,7 @@ class _DeckRepository
     implements
         DeckPickerRepository,
         DeckPickerImportProvider,
+        DeckPickerPackageImportProvider,
         DeckPickerCsvImportProvider,
         DeckPickerNewNotePortProvider,
         DeckPickerExactBrowseDeckProvider,
@@ -3871,6 +3917,8 @@ class _DeckRepository
   _DeckRepository(this.decks);
   @override
   bool canImportFiles = false;
+  @override
+  bool canImportPackages = false;
   final importedFiles = <String>[];
   final importedBytes = <List<int>>[];
   import_proto.CsvMetadata? configuredCsvMetadata;

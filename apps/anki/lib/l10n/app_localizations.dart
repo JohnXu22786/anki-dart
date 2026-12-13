@@ -948,6 +948,18 @@ abstract class AppLocalizations {
   /// **'Sync account'**
   String get deckPickerSyncAccount;
 
+  /// No description provided for @unavailableFeatures.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable features'**
+  String get unavailableFeatures;
+
+  /// No description provided for @syncUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'AnkiWeb sync needs an Anki Core server connection. Connect the Core sync service, then retry.'**
+  String get syncUnavailable;
+
   /// No description provided for @openDecks.
   ///
   /// In en, this message translates to:
@@ -2715,7 +2727,7 @@ abstract class AppLocalizations {
   /// No description provided for @importUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Import is unavailable until the collection import service is connected.'**
+  /// **'Import needs a connected collection import service. Connect Anki Core or use a host with collection import support, then retry.'**
   String get importUnavailable;
 
   /// No description provided for @importInProgress.
@@ -5655,7 +5667,7 @@ abstract class AppLocalizations {
   /// No description provided for @mediaCheckUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Media Check needs the Anki Core collection and is unavailable on this platform.'**
+  /// **'Media Check requires Anki Core. Open a Core-backed collection to check for missing or unused media.'**
   String get mediaCheckUnavailable;
 
   /// No description provided for @mediaCheckMissing.

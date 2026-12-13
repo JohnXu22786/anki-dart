@@ -16,6 +16,22 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets(
+    'SQLite template capability message follows English and Chinese locale',
+    (tester) async {
+      final port = _FakeCardTemplateEditorPort();
+      port.document = port.document.copyWith(canManageTemplates: false);
+      for (final locale in [const Locale('en'), const Locale('zh', 'CN')]) {
+        await tester.pumpWidget(_app(port, locale: locale));
+        await tester.pumpAndSettle();
+        final strings = await AppLocalizations.delegate.load(locale);
+        expect(find.text(strings.cardTemplateSaveUnavailable), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      }
+    },
+  );
+
   testWidgets('back control and icon tabs expose localized names', (
     tester,
   ) async {
@@ -580,18 +596,22 @@ void main() {
   });
 }
 
-Widget _app(_FakeCardTemplateEditorPort port, {VoidCallback? onClose}) =>
-    MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: Scaffold(
-        body: CardTemplateEditorScreen(
-          port: port,
-          notetypeId: Int64(12),
-          onClose: onClose,
-        ),
-      ),
-    );
+Widget _app(
+  _FakeCardTemplateEditorPort port, {
+  VoidCallback? onClose,
+  Locale? locale,
+}) => MaterialApp(
+  locale: locale ?? const Locale('en'),
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: Scaffold(
+    body: CardTemplateEditorScreen(
+      port: port,
+      notetypeId: Int64(12),
+      onClose: onClose,
+    ),
+  ),
+);
 
 final class _FakeCardTemplateEditorPort implements CardTemplateEditorPort {
   _FakeCardTemplateEditorPort({
@@ -628,8 +648,11 @@ final class _FakeCardTemplateEditorPort implements CardTemplateEditorPort {
   bool get canSave => savingAvailable;
 
   @override
-  String? get saveUnavailableMessage =>
-      savingAvailable ? null : 'Saving is unavailable for this target.';
+  String? get saveUnavailableMessage => !savingAvailable
+      ? 'Saving is unavailable for this target.'
+      : document.canManageTemplates
+      ? null
+      : 'Template structure requires Core.';
 
   @override
   Future<CardTemplateEditorDocument> loadNotetypeTemplates(

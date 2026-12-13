@@ -285,6 +285,8 @@ final class CollectionDeckPickerRepository
   }) {
     final handler = importFileHandler;
     if (handler == null) {
+      // PARTIAL: import needs both Core's import/export service and a host file
+      // adapter. Do not report a successful import while either is absent.
       return Future.error(
         UnsupportedError('Collection import service is not configured.'),
       );
@@ -764,6 +766,9 @@ final class CollectionDeckPickerRepository
         }
         return;
       }
+      // NOT_IMPLEMENTED: Core supports only the explicitly routed filtered
+      // deck maintenance actions above. Add a Core service route before
+      // exposing another action to users.
       throw UnsupportedError(
         'Deck action ${action.name} is not implemented for Core.',
       );
@@ -789,6 +794,8 @@ final class CollectionDeckPickerRepository
       await _storage.emptyFilteredDeck(Int64(deckId));
       return;
     }
+    // NOT_IMPLEMENTED: add an explicit SQLite implementation before exposing
+    // this action; never return a placeholder success.
     throw UnsupportedError(
       'Deck action ${action.name} is not implemented yet.',
     );

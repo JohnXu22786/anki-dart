@@ -618,6 +618,11 @@ final class _CardTemplateEditorScreenState
 
   Widget _buildEditor(AppLocalizations strings) {
     final document = _edited!;
+    final saveUnavailableMessage = !_activePort.canSave
+        ? _activePort.saveUnavailableMessage
+        : _activePort.saveUnavailableMessage == null
+        ? null
+        : strings.cardTemplateSaveUnavailable;
     return LayoutBuilder(
       builder: (context, constraints) => Align(
         alignment: Alignment.topCenter,
@@ -629,7 +634,7 @@ final class _CardTemplateEditorScreenState
               vertical: 20,
             ),
             children: [
-              if (_activePort.saveUnavailableMessage != null) ...[
+              if (saveUnavailableMessage != null) ...[
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(12),
@@ -637,9 +642,7 @@ final class _CardTemplateEditorScreenState
                       children: [
                         const Icon(Icons.info_outline),
                         const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(_activePort.saveUnavailableMessage!),
-                        ),
+                        Expanded(child: Text(saveUnavailableMessage)),
                       ],
                     ),
                   ),

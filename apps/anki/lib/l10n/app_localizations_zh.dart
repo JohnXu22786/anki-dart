@@ -395,6 +395,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deckPickerSyncAccount => 'Sync account';
 
   @override
+  String get unavailableFeatures => 'Unavailable features';
+
+  @override
+  String get syncUnavailable =>
+      'AnkiWeb sync needs an Anki Core server connection. Connect the Core sync service, then retry.';
+
+  @override
   String get openDecks => '牌组';
 
   @override
@@ -1455,7 +1462,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get importUnavailable =>
-      'Import is unavailable until the collection import service is connected.';
+      'Import needs a connected collection import service. Connect Anki Core or use a host with collection import support, then retry.';
 
   @override
   String get importInProgress => '正在导入文件…';
@@ -3099,7 +3106,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mediaCheckUnavailable =>
-      'Media Check needs the Anki Core collection and is unavailable on this platform.';
+      'Media Check requires Anki Core. Open a Core-backed collection to check for missing or unused media.';
 
   @override
   String get mediaCheckMissing => 'Missing files';
@@ -3647,6 +3654,10 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get editCardTemplates => '编辑卡片';
 
   @override
+  String get cardTemplateSaveUnavailable =>
+      'SQLite 牌组可以保存问题、答案和样式编辑。添加、删除或排序卡片模板、插入字段及恢复默认模板需要 Anki Core；这些操作目前不可用。';
+
+  @override
   String get cancel => '取消';
 
   @override
@@ -3663,6 +3674,13 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get deckPickerSyncAccount => '同步帐户';
+
+  @override
+  String get unavailableFeatures => '暂不可用功能';
+
+  @override
+  String get syncUnavailable =>
+      'AnkiWeb 同步需要连接 Anki Core 服务器。请先连接 Core 同步服务，然后重试。';
 
   @override
   String get openDecks => '牌组';
@@ -4297,6 +4315,10 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get importDeck => '导入';
+
+  @override
+  String get importUnavailable =>
+      '导入需要已连接的牌组导入服务。请连接 Anki Core，或使用支持牌组导入的主机，然后重试。';
 
   @override
   String get importInProgress => '正在导入文件…';
@@ -5287,6 +5309,10 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get mediaCheckLoading => '正在检查媒体文件…';
+
+  @override
+  String get mediaCheckUnavailable =>
+      '媒体检查需要 Anki Core。请打开由 Core 管理的牌组，以检查缺失或未使用的媒体文件。';
 
   @override
   String get mediaCheckDeleteUnused => '删除未使用的文件';

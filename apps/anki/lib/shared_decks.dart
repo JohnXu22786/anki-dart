@@ -152,6 +152,8 @@ Future<String?> importHandedOffSharedDeck({
   void Function(ImportProgress progress)? onProgress,
 }) async {
   if (!importer.canImportFiles) {
+    // PARTIAL: AnkiWeb provides the package, but importing still needs a
+    // connected collection importer and a host file adapter.
     throw UnsupportedError('Shared deck import is unavailable on this host.');
   }
   final file = await filePicker.pickImportFile();

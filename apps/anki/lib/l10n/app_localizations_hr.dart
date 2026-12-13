@@ -396,6 +396,13 @@ class AppLocalizationsHr extends AppLocalizations {
   String get deckPickerSyncAccount => 'Sinkroniziraj račun';
 
   @override
+  String get unavailableFeatures => 'Unavailable features';
+
+  @override
+  String get syncUnavailable =>
+      'AnkiWeb sync needs an Anki Core server connection. Connect the Core sync service, then retry.';
+
+  @override
   String get openDecks => 'Špilovi';
 
   @override
@@ -1541,7 +1548,7 @@ class AppLocalizationsHr extends AppLocalizations {
 
   @override
   String get importUnavailable =>
-      'Import is unavailable until the collection import service is connected.';
+      'Import needs a connected collection import service. Connect Anki Core or use a host with collection import support, then retry.';
 
   @override
   String get importInProgress => 'Datoteka se uvozi...';
@@ -3228,7 +3235,7 @@ class AppLocalizationsHr extends AppLocalizations {
 
   @override
   String get mediaCheckUnavailable =>
-      'Media Check needs the Anki Core collection and is unavailable on this platform.';
+      'Media Check requires Anki Core. Open a Core-backed collection to check for missing or unused media.';
 
   @override
   String get mediaCheckMissing => 'Missing files';

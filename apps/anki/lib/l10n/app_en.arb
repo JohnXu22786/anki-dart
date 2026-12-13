@@ -231,6 +231,8 @@
   "close": "Close",
   "deckPickerTitle": "Decks",
   "deckPickerSyncAccount": "Sync account",
+  "unavailableFeatures": "Unavailable features",
+  "syncUnavailable": "AnkiWeb sync needs an Anki Core server connection. Connect the Core sync service, then retry.",
   "@deckPickerSyncAccount": {
     "description": "AnkiDroid 2.25.3 resource menu_my_account from 01-core.xml."
   },
@@ -806,7 +808,7 @@
   "export": "Export",
   "exportUnsupported": "This export format is not supported yet.",
   "importDeck": "Import",
-  "importUnavailable": "Import is unavailable until the collection import service is connected.",
+  "importUnavailable": "Import needs a connected collection import service. Connect Anki Core or use a host with collection import support, then retry.",
   "importInProgress": "Importing file…",
   "importComplete": "Import complete: {summary}",
   "@importComplete": {
@@ -1691,7 +1693,7 @@
   "mediaCheck": "Media Check",
   "mediaCheckLoading": "Checking media…",
   "mediaCheckFailed": "Media Check could not be loaded.",
-  "mediaCheckUnavailable": "Media Check needs the Anki Core collection and is unavailable on this platform.",
+  "mediaCheckUnavailable": "Media Check requires Anki Core. Open a Core-backed collection to check for missing or unused media.",
   "mediaCheckMissing": "Missing files",
   "mediaCheckUnused": "Unused files",
   "mediaCheckNoMissing": "No missing media files.",

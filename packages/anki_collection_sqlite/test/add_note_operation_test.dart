@@ -371,6 +371,42 @@ void main() {
   );
 
   test(
+    'failed CSV import preserves existing note update undo history',
+    () async {
+      final original = await storage.addNoteToDeck(
+        _newNote(
+          guid: 'undo-before-import',
+          fields: ['original front', 'back'],
+        ),
+        Int64.ONE,
+      );
+      await storage.updateExistingNote(
+        Note(
+          id: original.note.id,
+          guid: original.note.guid,
+          notetypeId: original.note.notetypeId,
+          fields: ['edited front', 'back'],
+        ),
+      );
+
+      await expectLater(
+        storage.importNotesAtomically([
+          _newNote(guid: 'valid-import-row', fields: ['valid', 'answer']),
+          Note(notetypeId: Int64(999), fields: ['invalid', 'answer']),
+        ], deckId: Int64.ONE),
+        throwsStateError,
+      );
+
+      await storage.undoLastExistingNoteUpdate();
+      expect((await storage.getNote(original.note.id))!.fields, [
+        'original front',
+        'back',
+      ]);
+      expect(await storage.queryInt('SELECT COUNT(*) FROM notes'), 1);
+    },
+  );
+
+  test(
     'adds a prepared note, tags, normal cards, and config atomically',
     () async {
       const decomposed = 'e\u0301';

@@ -2680,132 +2680,140 @@ INSERT OR REPLACE INTO cards (
           'must identify an existing normal deck',
         );
       }
-      await beginExclusive();
-      var added = 0;
-      var updated = 0;
-      var preserved = 0;
-      try {
-        final guidMatches =
-            dupeResolution !=
-                    protoImport.CsvMetadata_DupeResolution.DUPLICATE &&
-                notes.any(
-                  (note) =>
-                      note.guid.isNotEmpty &&
-                      (guidValuesToMatch == null ||
-                          guidValuesToMatch.contains(note.guid)),
-                )
-            ? _csvGuidMatches(notes, guidValuesToMatch: guidValuesToMatch)
-            : const <String, List<NoteChecksumMatch>>{};
-        final notetypeCache = <String, Notetype>{};
-        for (final note in notes) {
-          if (note.id != Int64.ZERO) {
-            throw StateError('imported note ID must be zero');
-          }
-          final notetypeKey = note.notetypeId.toString();
-          var notetype = notetypeCache[notetypeKey];
-          if (notetype == null) {
-            final loaded = await getNotetypesByIds([
-              NotetypeId(note.notetypeId),
-            ]);
-            if (loaded.isEmpty) {
-              throw StateError('missing note type: ${note.notetypeId}');
-            }
-            notetype = loaded.single;
-            notetypeCache[notetypeKey] = notetype;
-          }
-          note.prepareForUpdate(notetype, normalizeText: _normalizeNoteText);
-          final duplicate =
-              dupeResolution == protoImport.CsvMetadata_DupeResolution.DUPLICATE
-              ? null
-              : _csvDuplicateForNote(
-                  note,
-                  deckId: deckId,
-                  matchScope: matchScope,
-                  hasSuppliedGuid:
-                      note.guid.isNotEmpty &&
-                      (guidValuesToMatch == null ||
-                          guidValuesToMatch.contains(note.guid)),
-                  guidMatches: guidMatches,
-                );
-          if (duplicate != null &&
-              dupeResolution ==
-                  protoImport.CsvMetadata_DupeResolution.PRESERVE) {
-            preserved++;
-            continue;
-          }
-          if (duplicate != null &&
-              dupeResolution == protoImport.CsvMetadata_DupeResolution.UPDATE) {
-            final existing = await getNote(duplicate.noteId);
-            if (existing == null) {
-              throw StateError('duplicate note disappeared during CSV import');
-            }
-            final edited = Note(
-              id: existing.id,
-              guid: existing.guid,
-              notetypeId: existing.notetypeId,
-              usn: existing.usn,
-              tags: updateTags ? note.tags : existing.tags,
-              fields: [
-                for (var index = 0; index < note.fields.length; index++)
-                  if (mappedFieldIndexes == null ||
-                      mappedFieldIndexes.contains(index))
-                    note.fields[index]
-                  else if (index < existing.fields.length)
-                    existing.fields[index]
-                  else
-                    '',
-              ],
-            );
-            final result = await _updateExistingNote(
-              edited,
-              operationTimeMillis:
-                  _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch,
-            );
-            if (result.changed) {
-              updated++;
-            } else {
-              preserved++;
-            }
-            continue;
-          }
-          await addNoteToDeck(note, deckId);
-          added++;
-          if ((guidValuesToMatch == null ||
-                  guidValuesToMatch.contains(note.guid)) &&
+      final result = await runZoned(() async {
+        await beginExclusive();
+        var added = 0;
+        var updated = 0;
+        var preserved = 0;
+        try {
+          final guidMatches =
               dupeResolution !=
-                  protoImport.CsvMetadata_DupeResolution.DUPLICATE &&
-              note.guid.isNotEmpty) {
-            guidMatches
-                .putIfAbsent('${note.notetypeId}:${note.guid}', () => [])
-                .add(
-                  NoteChecksumMatch(
-                    noteId: note.id,
-                    firstField: note.fields.firstOrNull ?? '',
-                  ),
-                );
-          }
-        }
-        _database.execute('COMMIT');
-        await _flush();
-      } catch (error, stackTrace) {
-        if (!_database.autocommit) {
-          try {
-            _database.execute('ROLLBACK');
-            await _flush();
-            for (final state in originalStates) {
-              state.restore();
+                      protoImport.CsvMetadata_DupeResolution.DUPLICATE &&
+                  notes.any(
+                    (note) =>
+                        note.guid.isNotEmpty &&
+                        (guidValuesToMatch == null ||
+                            guidValuesToMatch.contains(note.guid)),
+                  )
+              ? _csvGuidMatches(notes, guidValuesToMatch: guidValuesToMatch)
+              : const <String, List<NoteChecksumMatch>>{};
+          final notetypeCache = <String, Notetype>{};
+          for (final note in notes) {
+            if (note.id != Int64.ZERO) {
+              throw StateError('imported note ID must be zero');
             }
-          } catch (_) {
-            // Preserve the original import error.
+            final notetypeKey = note.notetypeId.toString();
+            var notetype = notetypeCache[notetypeKey];
+            if (notetype == null) {
+              final loaded = await getNotetypesByIds([
+                NotetypeId(note.notetypeId),
+              ]);
+              if (loaded.isEmpty) {
+                throw StateError('missing note type: ${note.notetypeId}');
+              }
+              notetype = loaded.single;
+              notetypeCache[notetypeKey] = notetype;
+            }
+            note.prepareForUpdate(notetype, normalizeText: _normalizeNoteText);
+            final duplicate =
+                dupeResolution ==
+                    protoImport.CsvMetadata_DupeResolution.DUPLICATE
+                ? null
+                : _csvDuplicateForNote(
+                    note,
+                    deckId: deckId,
+                    matchScope: matchScope,
+                    hasSuppliedGuid:
+                        note.guid.isNotEmpty &&
+                        (guidValuesToMatch == null ||
+                            guidValuesToMatch.contains(note.guid)),
+                    guidMatches: guidMatches,
+                  );
+            if (duplicate != null &&
+                dupeResolution ==
+                    protoImport.CsvMetadata_DupeResolution.PRESERVE) {
+              preserved++;
+              continue;
+            }
+            if (duplicate != null &&
+                dupeResolution ==
+                    protoImport.CsvMetadata_DupeResolution.UPDATE) {
+              final existing = await getNote(duplicate.noteId);
+              if (existing == null) {
+                throw StateError(
+                  'duplicate note disappeared during CSV import',
+                );
+              }
+              final edited = Note(
+                id: existing.id,
+                guid: existing.guid,
+                notetypeId: existing.notetypeId,
+                usn: existing.usn,
+                tags: updateTags ? note.tags : existing.tags,
+                fields: [
+                  for (var index = 0; index < note.fields.length; index++)
+                    if (mappedFieldIndexes == null ||
+                        mappedFieldIndexes.contains(index))
+                      note.fields[index]
+                    else if (index < existing.fields.length)
+                      existing.fields[index]
+                    else
+                      '',
+                ],
+              );
+              final result = await _updateExistingNote(
+                edited,
+                operationTimeMillis:
+                    _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch,
+              );
+              if (result.changed) {
+                updated++;
+              } else {
+                preserved++;
+              }
+              continue;
+            }
+            await addNoteToDeck(note, deckId);
+            added++;
+            if ((guidValuesToMatch == null ||
+                    guidValuesToMatch.contains(note.guid)) &&
+                dupeResolution !=
+                    protoImport.CsvMetadata_DupeResolution.DUPLICATE &&
+                note.guid.isNotEmpty) {
+              guidMatches
+                  .putIfAbsent('${note.notetypeId}:${note.guid}', () => [])
+                  .add(
+                    NoteChecksumMatch(
+                      noteId: note.id,
+                      firstField: note.fields.firstOrNull ?? '',
+                    ),
+                  );
+            }
           }
+          _database.execute('COMMIT');
+          await _flush();
+        } catch (error, stackTrace) {
+          if (!_database.autocommit) {
+            try {
+              _database.execute('ROLLBACK');
+              await _flush();
+              for (final state in originalStates) {
+                state.restore();
+              }
+            } catch (_) {
+              // Preserve the original import error.
+            }
+          }
+          Error.throwWithStackTrace(error, stackTrace);
         }
-        Error.throwWithStackTrace(error, stackTrace);
-      }
-      return CollectionCsvImportResult(
-        added: added,
-        updated: updated,
-        preserved: preserved,
-      );
+        return CollectionCsvImportResult(
+          added: added,
+          updated: updated,
+          preserved: preserved,
+        );
+      }, zoneValues: {_collectionUndoOperationZoneKey: this});
+      discardExistingNoteUpdateUndoHistory();
+      return result;
     });
   }
 
@@ -12731,7 +12739,8 @@ WHERE queue IN (-2, -3)
   Future<void> _flushIfAutocommit({
     bool preserveNoteUpdateHistory = false,
   }) async {
-    if (!preserveNoteUpdateHistory) {
+    if (!preserveNoteUpdateHistory &&
+        !identical(Zone.current[_collectionUndoOperationZoneKey], this)) {
       discardExistingNoteUpdateUndoHistory();
     }
     if (_database.autocommit) await _flush();

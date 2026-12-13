@@ -274,6 +274,31 @@ void main() {
     },
   );
 
+  testWidgets('failed restore refreshes history and keeps its error visible', (
+    tester,
+  ) async {
+    final actions = _BackupHistoryFake()..failRestore = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: BackupHistoryScreen(flows: actions),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('backup-2025-01-01.colpkg'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Restore'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Could not restore backup: Bad state: corrupt package'),
+      findsOneWidget,
+    );
+    expect(find.text('backup-2025-01-02.colpkg'), findsOneWidget);
+    expect(actions.historyReads, 2);
+  });
+
   testWidgets('backup history cannot be closed while restore is pending', (
     tester,
   ) async {
@@ -1519,7 +1544,14 @@ final class _BackupHistoryFake implements BackupHistoryActions {
     size: 128,
     modified: DateTime.utc(2025, 1, 1),
   );
+  final safetyEntry = (
+    path: '/backups/backup-2025-01-02.colpkg',
+    size: 256,
+    modified: DateTime.utc(2025, 1, 2),
+  );
   var restoreCount = 0;
+  var historyReads = 0;
+  var failRestore = false;
   Completer<void>? restoreStarted;
   Completer<void>? finishRestore;
 
@@ -1527,13 +1559,17 @@ final class _BackupHistoryFake implements BackupHistoryActions {
   Future<bool> createBackup({bool force = false}) async => true;
 
   @override
-  Future<List<CoreBackupHistoryEntry>> listBackupHistory() async => [entry];
+  Future<List<CoreBackupHistoryEntry>> listBackupHistory() async {
+    historyReads++;
+    return [entry, if (restoreCount > 0 && failRestore) safetyEntry];
+  }
 
   @override
   Future<void> restoreBackup(CoreBackupHistoryEntry selectedBackup) async {
     restoreCount++;
     restoreStarted?.complete();
     await finishRestore?.future;
+    if (failRestore) throw StateError('corrupt package');
   }
 }
 

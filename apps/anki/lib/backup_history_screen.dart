@@ -48,7 +48,10 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
           ),
         ),
       );
-      setState(() => _history = widget.flows.listBackupHistory());
+      final history = widget.flows.listBackupHistory();
+      setState(() {
+        _history = history;
+      });
     } on Object catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -96,12 +99,19 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(strings.backupRestoreSuccess)));
-      setState(() => _history = widget.flows.listBackupHistory());
+      final history = widget.flows.listBackupHistory();
+      setState(() {
+        _history = history;
+      });
     } on Object catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(strings.backupRestoreFailed(error.toString()))),
       );
+      final history = widget.flows.listBackupHistory();
+      setState(() {
+        _history = history;
+      });
     } finally {
       if (mounted) setState(() => _restoring = false);
     }

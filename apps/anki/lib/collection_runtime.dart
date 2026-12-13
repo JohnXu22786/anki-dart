@@ -52,6 +52,10 @@ final class CollectionRuntime {
     CollectionOptionsForProfile? optionsForProfile,
     Future<String> Function(String collectionLocation)?
     ensureCoreBackupDirectory,
+    Future<List<({String path, int size, DateTime modified})>> Function(
+      String collectionLocation,
+    )?
+    listCoreBackupFiles,
   }) : assert(
          coreOwnsCollection
              ? createCoreBackend != null && openCoreCollectionForProfile != null
@@ -66,6 +70,8 @@ final class CollectionRuntime {
        _openCoreCollectionForProfile = openCoreCollectionForProfile,
        _ensureCoreBackupDirectory =
            ensureCoreBackupDirectory ?? platform.ensureCoreBackupDirectory,
+       _listCoreBackupFiles =
+           listCoreBackupFiles ?? platform.listCoreBackupFiles,
        _optionsForProfile = optionsForProfile ?? _defaultOptions;
 
   final Future<String> Function(ProfileId) _locationForProfile;
@@ -75,6 +81,10 @@ final class CollectionRuntime {
   _openCoreCollectionForProfile;
   final Future<String> Function(String collectionLocation)
   _ensureCoreBackupDirectory;
+  final Future<List<({String path, int size, DateTime modified})>> Function(
+    String collectionLocation,
+  )
+  _listCoreBackupFiles;
   final CollectionOptionsForProfile _optionsForProfile;
 
   /// Whether the pinned Core backend, rather than a Dart SQLite connection,
@@ -133,6 +143,11 @@ final class CollectionRuntime {
   Future<String> ensureCoreBackupDirectoryForCollection(
     String collectionLocation,
   ) => _ensureCoreBackupDirectory(collectionLocation);
+
+  /// Returns the active profile's regular Core backup packages, newest first.
+  Future<List<({String path, int size, DateTime modified})>>
+  listCoreBackupsForCollection(String collectionLocation) =>
+      _listCoreBackupFiles(collectionLocation);
 
   /// Runs an existing generated protobuf backend method on the active Core
   /// collection, preserving request and response bytes without ID conversion.

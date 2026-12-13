@@ -29,6 +29,35 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('backup history is scoped to the currently open profile', () async {
+    final transport = _Transport();
+    final locations = <String>[];
+    final runtime = CollectionRuntime(
+      locationForProfile: (profile) async =>
+          '/${profile.value}/collection.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async => transport,
+      openCoreCollectionForProfile: (_, _, _) async {},
+      listCoreBackupFiles: (location) async {
+        locations.add(location);
+        return [
+          (
+            path: '$location/backups/backup-1.colpkg',
+            size: 42,
+            modified: DateTime.utc(2025),
+          ),
+        ];
+      },
+    );
+    await runtime.openCore(const ProfileId('profile-a'));
+
+    final history = await CoreCollectionFlows(runtime).listBackupHistory();
+
+    expect(locations, ['/profile-a/collection.anki2']);
+    expect(history.single.size, 42);
+    await runtime.close();
+  });
+
   test(
     'Core backup uses configured retention and waits for completion',
     () async {

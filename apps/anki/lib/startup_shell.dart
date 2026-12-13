@@ -786,6 +786,9 @@ final class _StartupShellState extends State<StartupShell>
         onClose: () => setState(_popRoute),
         onThemeModeChanged: widget.onThemeModeChanged,
         onLocaleChanged: widget.onLocaleChanged,
+        backupFlows: widget.services.collections.coreOwnsCollection
+            ? CoreCollectionFlows(widget.services.collections)
+            : null,
       );
     }
     if (_showDeckPicker) {

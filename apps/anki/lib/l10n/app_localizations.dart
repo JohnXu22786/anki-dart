@@ -309,6 +309,60 @@ abstract class AppLocalizations {
   /// **'Automatic backup failed: {error}'**
   String automaticBackupFailed(Object error);
 
+  /// No description provided for @backupHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Backups'**
+  String get backupHistoryTitle;
+
+  /// No description provided for @backupHistorySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'View and create collection backups'**
+  String get backupHistorySummary;
+
+  /// No description provided for @backupCreateNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Create backup now'**
+  String get backupCreateNow;
+
+  /// No description provided for @backupHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No backups found for this profile.'**
+  String get backupHistoryEmpty;
+
+  /// No description provided for @backupHistoryLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load backups: {error}'**
+  String backupHistoryLoadFailed(Object error);
+
+  /// No description provided for @backupCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup created'**
+  String get backupCreated;
+
+  /// No description provided for @backupSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'No backup was created; the latest backup is still current.'**
+  String get backupSkipped;
+
+  /// No description provided for @backupCreateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not create backup: {error}'**
+  String backupCreateFailed(Object error);
+
+  /// No description provided for @backupFileSize.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} · {date}'**
+  String backupFileSize(Object date, Object size);
+
   /// No description provided for @collectionDefaultDeck.
   ///
   /// In en, this message translates to:

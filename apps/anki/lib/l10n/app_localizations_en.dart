@@ -40,6 +40,40 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get backupHistoryTitle => 'Backups';
+
+  @override
+  String get backupHistorySummary => 'View and create collection backups';
+
+  @override
+  String get backupCreateNow => 'Create backup now';
+
+  @override
+  String get backupHistoryEmpty => 'No backups found for this profile.';
+
+  @override
+  String backupHistoryLoadFailed(Object error) {
+    return 'Could not load backups: $error';
+  }
+
+  @override
+  String get backupCreated => 'Backup created';
+
+  @override
+  String get backupSkipped =>
+      'No backup was created; the latest backup is still current.';
+
+  @override
+  String backupCreateFailed(Object error) {
+    return 'Could not create backup: $error';
+  }
+
+  @override
+  String backupFileSize(Object date, Object size) {
+    return '$size · $date';
+  }
+
+  @override
   String get collectionDefaultDeck => 'Default';
 
   @override

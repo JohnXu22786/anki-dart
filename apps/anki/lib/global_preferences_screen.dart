@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'l10n/app_localizations.dart';
+import 'core_collection_flows.dart';
+import 'backup_history_screen.dart';
 import 'reviewer_input_preferences.dart';
 
 /// Shared application preferences whose consumers are implemented in Flutter.
@@ -19,6 +21,7 @@ final class GlobalPreferencesScreen extends StatefulWidget {
     this.onClose,
     this.onThemeModeChanged,
     this.onLocaleChanged,
+    this.backupFlows,
     super.key,
   });
 
@@ -26,6 +29,7 @@ final class GlobalPreferencesScreen extends StatefulWidget {
   final VoidCallback? onClose;
   final ValueChanged<ThemeMode>? onThemeModeChanged;
   final ValueChanged<Locale?>? onLocaleChanged;
+  final CoreCollectionFlows? backupFlows;
 
   @override
   State<GlobalPreferencesScreen> createState() =>
@@ -199,6 +203,23 @@ final class _GlobalPreferencesScreenState
               _themeDropdown(strings),
               const SizedBox(height: 8),
               _languageDropdown(strings),
+              if (widget.backupFlows != null) ...[
+                const SizedBox(height: 12),
+                ListTile(
+                  key: const ValueKey('backup-history-entry'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.backup_outlined),
+                  title: Text(strings.backupHistoryTitle),
+                  subtitle: Text(strings.backupHistorySummary),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          BackupHistoryScreen(flows: widget.backupFlows!),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 24),
               Text(
                 strings.preferencesReviewer,

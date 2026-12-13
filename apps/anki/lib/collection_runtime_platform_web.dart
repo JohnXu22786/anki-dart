@@ -43,3 +43,10 @@ Future<Stream<List<int>>?> readCoreMedia(
 
 Future<String> ensureCoreBackupDirectory(String collectionLocation) =>
     Future.error(UnsupportedError('Anki Core backups are unavailable on Web.'));
+
+// REQUIRES_NATIVE: Browser backup history needs the future server snapshot API.
+Future<List<({String path, int size, DateTime modified})>> listCoreBackupFiles(
+  String collectionLocation,
+) => Future.error(
+  UnsupportedError('Anki Core backup history is unavailable on Web.'),
+);

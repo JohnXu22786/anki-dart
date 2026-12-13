@@ -143,6 +143,7 @@ void main() {
       preserved.name = 'Survives invalid replacement';
       final preservedDeck = await importedServices.addDeck(preserved);
       expect(await importedFlows.createBackup(force: true), isTrue);
+      expect(await importedFlows.listBackupHistory(), isNotEmpty);
       expect(
         (await Directory(
           '${root.path}/imported/backups',

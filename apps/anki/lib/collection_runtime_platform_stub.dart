@@ -20,3 +20,9 @@ Future<String> ensureCoreBackupDirectory(String collectionLocation) =>
     Future.error(
       UnsupportedError('Anki Core backups are unsupported on this platform.'),
     );
+
+Future<List<({String path, int size, DateTime modified})>> listCoreBackupFiles(
+  String collectionLocation,
+) => Future.error(
+  UnsupportedError('Anki Core backups are unsupported on this platform.'),
+);

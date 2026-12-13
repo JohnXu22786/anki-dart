@@ -101,6 +101,14 @@ final class CoreCollectionFlows {
     }, exclusive: true);
   }
 
+  /// Lists timestamped backup packages belonging to the active profile.
+  Future<List<({String path, int size, DateTime modified})>>
+  listBackupHistory() async {
+    _requireAvailable();
+    final location = await collections.currentCoreCollectionLocation();
+    return collections.listCoreBackupsForCollection(location);
+  }
+
   Future<String> importFile(
     ImportFile file, {
     void Function(ImportProgress progress)? onProgress,

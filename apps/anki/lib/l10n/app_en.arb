@@ -8,6 +8,15 @@
   "storageSetupFailed": "Storage setup failed",
   "collectionOpenFailed": "Collection could not be opened",
   "automaticBackupFailed": "Automatic backup failed: {error}",
+  "backupHistoryTitle": "Backups",
+  "backupHistorySummary": "View and create collection backups",
+  "backupCreateNow": "Create backup now",
+  "backupHistoryEmpty": "No backups found for this profile.",
+  "backupHistoryLoadFailed": "Could not load backups: {error}",
+  "backupCreated": "Backup created",
+  "backupSkipped": "No backup was created; the latest backup is still current.",
+  "backupCreateFailed": "Could not create backup: {error}",
+  "backupFileSize": "{size} · {date}",
   "@automaticBackupFailed": {
     "placeholders": {
       "error": {}

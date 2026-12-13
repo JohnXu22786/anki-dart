@@ -32,9 +32,131 @@ import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 import 'package:fixnum/fixnum.dart';
 import 'package:anki_dart/anki_dart.dart'
     show PreviewerFlag, ReviewRating, ReviewSessionPhase;
+import 'package:anki_dart/deck_picker.dart'
+    show
+        DeckPickerExportDeckRequest,
+        DeckPickerExportFormat,
+        DeckPickerExportOptions;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('native Core roundtrips APKG media and CSV and recovers invalid replacement', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final root = await Directory.systemTemp.createTemp(
+      'anki-core-data-roundtrip-',
+    );
+    CollectionRuntime createRuntime(String profile) => CollectionRuntime(
+      locationForProfile: (_) async => '${root.path}/$profile/collection.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) => NativeCoreBackendTransport.open(
+        initRequest: BackendInit().writeToBuffer(),
+      ),
+      openCoreCollectionForProfile: (_, backend, collectionPath) async {
+        final profileDirectory = Directory(File(collectionPath).parent.path);
+        final mediaDirectory = Directory('${profileDirectory.path}/media');
+        await mediaDirectory.create(recursive: true);
+        await backend.openCollection(
+          collectionPath: collectionPath,
+          mediaFolderPath: mediaDirectory.path,
+          mediaDbPath: '${profileDirectory.path}/media.db',
+        );
+      },
+    );
+    final source = createRuntime('source');
+    final imported = createRuntime('imported');
+    try {
+      await source.openCore(const ProfileId('source'));
+      final sourceServices = CoreCollectionServices(
+        (serviceId, methodId, request) =>
+            source.coreBackend!.runServiceMethod(serviceId, methodId, request),
+      );
+      final defaults = await sourceServices.defaultsForAdding();
+      final note = await sourceServices.newNote(defaults.notetypeId);
+      note.fields[0] = 'Roundtrip front';
+      note.fields[1] = '<img src="roundtrip.png">';
+      final mediaPath = '${root.path}/source/media/roundtrip.png';
+      await File(mediaPath).writeAsBytes([137, 80, 78, 71, 13, 10, 26, 10]);
+      final added = await sourceServices.addNote(
+        notes.AddNoteRequest(note: note, deckId: defaults.deckId),
+      );
+
+      final flows = CoreCollectionFlows(source);
+      final apkg = await flows.exportApkg(
+        DeckPickerExportDeckRequest(
+          format: DeckPickerExportFormat.apkg,
+          deckId: defaults.deckId,
+          options: const DeckPickerExportOptions(includeMedia: true),
+        ),
+      );
+      expect(apkg, isNotEmpty);
+      final csv = await flows.exportText(
+        DeckPickerExportDeckRequest(
+          format: DeckPickerExportFormat.notes,
+          deckId: defaults.deckId,
+          options: const DeckPickerExportOptions(
+            includeHtml: true,
+            includeTags: true,
+          ),
+        ),
+      );
+      expect(utf8.decode(csv), contains('Roundtrip front'));
+      expect(utf8.decode(csv), contains('roundtrip.png'));
+
+      await imported.openCore(const ProfileId('imported'));
+      final importedFlows = CoreCollectionFlows(imported);
+      await importedFlows.importFile(
+        ImportFile.fromBytes(name: 'roundtrip.apkg', bytes: apkg),
+      );
+      final importedServices = CoreCollectionServices(
+        (serviceId, methodId, request) => imported.coreBackend!
+            .runServiceMethod(serviceId, methodId, request),
+      );
+      final importedNote = await importedServices.getNote(added.noteId);
+      expect(importedNote.fields[0], 'Roundtrip front');
+      expect(importedNote.fields[1], contains('roundtrip.png'));
+      expect(
+        await File('${root.path}/imported/media/roundtrip.png').readAsBytes(),
+        [137, 80, 78, 71, 13, 10, 26, 10],
+      );
+
+      final csvImport = importedFlows.importCsv(
+        ImportFile.fromBytes(name: 'roundtrip.csv', bytes: csv),
+        configure: (metadata) async => metadata,
+      );
+      expect(await csvImport, isNotNull);
+      expect(
+        (await importedServices.getNote(added.noteId)).fields[0],
+        'Roundtrip front',
+      );
+
+      final preserved = await importedServices.newDeck();
+      preserved.name = 'Survives invalid replacement';
+      final preservedDeck = await importedServices.addDeck(preserved);
+      expect(await importedFlows.createBackup(force: true), isTrue);
+      expect(
+        (await Directory(
+          '${root.path}/imported/backups',
+        ).list().toList()).whereType<File>(),
+        isNotEmpty,
+      );
+      await expectLater(
+        importedFlows.importFile(
+          ImportFile.fromBytes(name: 'invalid.colpkg', bytes: [1, 2, 3, 4]),
+        ),
+        throwsA(anything),
+      );
+      expect(
+        (await importedServices.getDeck(preservedDeck.id)).name,
+        preserved.name,
+      );
+      expect(imported.isInitialized, isTrue);
+    } finally {
+      await source.close();
+      await imported.close();
+      await root.delete(recursive: true);
+    }
+  });
+
   test(
     'Core backup writes a restorable snapshot and leaves collection usable',
     () async {

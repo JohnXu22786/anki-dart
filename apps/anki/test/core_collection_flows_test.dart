@@ -388,6 +388,42 @@ void main() {
     },
   );
 
+  test(
+    'aborted sync conflict does not trigger a full collection overwrite',
+    () async {
+      final transport = _Transport()
+        ..syncCollectionRequired =
+            sync.SyncCollectionResponse_ChangesRequired.FULL_UPLOAD;
+      final syncStarted = Completer<void>();
+      final releaseSync = Completer<void>();
+      transport.syncCollectionStarted = syncStarted;
+      transport.releaseSyncCollection = releaseSync;
+      final runtime = _runtime(transport);
+      await runtime.openCore(const ProfileId('active'));
+      final flows = CoreCollectionFlows(runtime);
+
+      final syncing = flows.syncCollection(sync.SyncAuth(hkey: 'session-key'));
+      await syncStarted.future;
+      await flows.abortSync();
+      final response = await syncing;
+
+      expect(
+        response.required,
+        sync.SyncCollectionResponse_ChangesRequired.FULL_UPLOAD,
+      );
+      expect(
+        transport.calls.where(
+          (call) =>
+              call.$1 == CoreServiceMethod.backendSyncService &&
+              call.$2 == CoreServiceMethod.fullUploadOrDownload,
+        ),
+        isEmpty,
+      );
+      expect(transport.collectionOpen, isTrue);
+      await runtime.close();
+    },
+  );
+
   test('Core flush scheduled before close remains admitted', () async {
     final transport = _Transport();
     final runtime = _runtime(transport);
@@ -1242,6 +1278,8 @@ final class _Transport
   bool syncAbortHandleRegistered = false;
   int abortSyncCallCount = 0;
   int syncCollectionCallCount = 0;
+  sync.SyncCollectionResponse_ChangesRequired syncCollectionRequired =
+      sync.SyncCollectionResponse_ChangesRequired.NO_CHANGES;
   bool collectionOpen = true;
 
   @override
@@ -1428,7 +1466,7 @@ final class _Transport
       await releaseSyncCollection?.future;
       syncCollectionRunning = false;
       return sync.SyncCollectionResponse(
-        required: sync.SyncCollectionResponse_ChangesRequired.NO_CHANGES,
+        required: syncCollectionRequired,
         newEndpoint: 'https://collection.example',
         serverMediaUsn: 23,
       ).writeToBuffer();

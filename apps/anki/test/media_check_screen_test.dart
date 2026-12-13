@@ -173,7 +173,10 @@ void main() {
     await tester.pumpWidget(_app(provider));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('unavailable on this platform'), findsOneWidget);
+    expect(
+      find.textContaining('Use Anki on desktop or mobile'),
+      findsOneWidget,
+    );
     expect(find.text('Check again'), findsNothing);
   });
 }

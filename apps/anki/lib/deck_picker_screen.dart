@@ -1303,17 +1303,16 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 ),
                 icon: const Icon(Icons.sync),
               ),
-            if (!_showFilter)
-              MergeSemantics(
-                child: Semantics(
-                  label: s.refreshDecks,
-                  child: IconButton(
-                    tooltip: s.refreshDecks,
-                    onPressed: _reload,
-                    icon: const Icon(Icons.refresh),
-                  ),
+            MergeSemantics(
+              child: Semantics(
+                label: s.refreshDecks,
+                child: IconButton(
+                  tooltip: s.refreshDecks,
+                  onPressed: _reload,
+                  icon: const Icon(Icons.refresh),
                 ),
               ),
+            ),
             if (!_showFilter)
               MergeSemantics(
                 child: Semantics(

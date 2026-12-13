@@ -519,7 +519,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.text(
-        'Import needs a connected collection import service. Connect Anki Core or use a host with collection import support, then retry.',
+        'This browser version cannot import collection files yet. Use Anki on desktop or mobile to import this file.',
       ),
       findsOneWidget,
     );
@@ -552,7 +552,9 @@ void main() {
     },
   );
 
-  testWidgets('Shared Decks is hidden without a file importer', (tester) async {
+  testWidgets('Import explains missing service and Shared Decks stays hidden', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _app(_BasicDeckRepository(const DeckPickerDeck(id: 1, name: 'Default'))),
     );
@@ -561,8 +563,16 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Import'), findsNothing);
+    expect(find.text('Import'), findsOneWidget);
     expect(find.text('Add shared deck'), findsNothing);
+    await tester.tap(find.text('Import'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'This browser version cannot import collection files yet. Use Anki on desktop or mobile to import this file.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets(

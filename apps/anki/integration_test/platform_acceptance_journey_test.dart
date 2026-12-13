@@ -92,6 +92,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('en'),
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: ReviewerScreen(
@@ -106,10 +107,18 @@ void main() {
         () => session!.phase.name == 'question' && !session!.isBusy,
       );
       expect(find.text('Platform acceptance question'), findsOneWidget);
+      final showAnswerLabel = AppLocalizations.of(
+        tester.element(find.byType(ReviewerScreen)),
+      )!.reviewerShowAnswer;
+      await _pumpUntil(
+        tester,
+        () => find.text(showAnswerLabel).evaluate().isNotEmpty,
+      );
       final showAnswer = find.ancestor(
-        of: find.text('Show answer'),
+        of: find.text(showAnswerLabel),
         matching: find.byType(FilledButton),
       );
+      expect(showAnswer, findsOneWidget);
       await tester.ensureVisible(showAnswer);
       await tester.tap(showAnswer);
       await _pumpUntil(tester, () => session!.phase.name == 'answer');

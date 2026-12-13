@@ -96,6 +96,7 @@ void main() {
           options: const DeckPickerExportOptions(
             includeHtml: true,
             includeTags: true,
+            includeGuid: true,
           ),
         ),
       );
@@ -119,13 +120,22 @@ void main() {
         [137, 80, 78, 71, 13, 10, 26, 10],
       );
 
-      final csvImport = importedFlows.importCsv(
-        ImportFile.fromBytes(name: 'roundtrip.csv', bytes: csv),
-        configure: (metadata) async => metadata,
+      await importedServices.removeNotes(
+        notes.RemoveNotesRequest(noteIds: [added.noteId]),
       );
-      expect(await csvImport, isNotNull);
       expect(
-        (await importedServices.getNote(added.noteId)).fields[0],
+        await importedFlows.importCsv(
+          ImportFile.fromBytes(name: 'roundtrip.csv', bytes: csv),
+          configure: (metadata) async => metadata,
+        ),
+        '1 new, 0 updated',
+      );
+      final csvImportedIds = (await importedServices.searchNotes(
+        'Roundtrip front',
+      )).ids;
+      expect(csvImportedIds, hasLength(1));
+      expect(
+        (await importedServices.getNote(csvImportedIds.single)).fields[0],
         'Roundtrip front',
       );
 

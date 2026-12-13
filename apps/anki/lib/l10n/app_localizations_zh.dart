@@ -3090,7 +3090,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get statisticsReportUnavailable =>
-      'Statistics reports need the Anki Core collection and are unavailable on this platform.';
+      'Detailed statistics reports are not available in this browser yet. Use Anki on desktop or mobile to view them.';
 
   @override
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
@@ -5301,6 +5301,10 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get cardInfoRating => '评分';
+
+  @override
+  String get statisticsReportUnavailable =>
+      '当前浏览器版本无法查看详细统计报告。请使用 Anki 桌面版或移动版查看。';
 
   @override
   String get mediaCheck => '检查媒体文件';

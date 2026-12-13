@@ -1346,11 +1346,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 onSelected: (value) => ScaffoldMessenger.of(context)
                     .showSnackBar(
                       SnackBar(
-                        content: Text(
-                          value == 'sync'
-                              ? s.syncUnavailable
-                              : s.mediaCheckUnavailable,
-                        ),
+                        content: Text(_unavailableActionMessage(s, value)),
                       ),
                     ),
                 itemBuilder: (context) => [
@@ -1360,6 +1356,11 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                     PopupMenuItem(
                       value: 'sync',
                       child: Text(s.syncUnavailable),
+                    ),
+                  if (_statisticsMediaProvider == null)
+                    PopupMenuItem(
+                      value: 'statistics-report',
+                      child: Text(s.statisticsReportUnavailable),
                     ),
                   if (_statisticsMediaProvider == null)
                     PopupMenuItem(
@@ -1391,11 +1392,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                       } else {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text(
-                              value == 'sync'
-                                  ? s.syncUnavailable
-                                  : s.mediaCheckUnavailable,
-                            ),
+                            content: Text(_unavailableActionMessage(s, value)),
                           ),
                         );
                       }
@@ -1412,6 +1409,11 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                         PopupMenuItem(
                           value: 'sync',
                           child: Text(s.syncUnavailable),
+                        ),
+                      if (_statisticsMediaProvider == null)
+                        PopupMenuItem(
+                          value: 'statistics-report',
+                          child: Text(s.statisticsReportUnavailable),
                         ),
                       if (_statisticsMediaProvider == null)
                         PopupMenuItem(
@@ -2065,6 +2067,13 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     final provider = repository as StatisticsMediaProvider;
     return provider.isCoreStatisticsAvailable ? provider : null;
   }
+
+  String _unavailableActionMessage(AppLocalizations strings, String action) =>
+      switch (action) {
+        'sync' => strings.syncUnavailable,
+        'statistics-report' => strings.statisticsReportUnavailable,
+        _ => strings.mediaCheckUnavailable,
+      };
 
   Future<void> _openStatistics() {
     final provider = _statisticsMediaProvider;

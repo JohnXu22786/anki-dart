@@ -14,7 +14,8 @@ inferred from the fact that a screen or protocol type exists.
 | CSV import | REQUIRES_NATIVE | CSV import configuration and execution currently use Core's import/export service. |
 | Shared deck download/search | REQUIRES_SERVER | AnkiWeb shared-deck discovery and download require the server API and a host download adapter. No placeholder success is reported. |
 | SQLite database check, filtered-deck maintenance, and local export | IMPLEMENTED | These paths use the existing SQLite collection implementation. Core-only maintenance actions are gated by their provider/capability. |
-| Statistics reports and media check | REQUIRES_NATIVE | These operations currently depend on Core services. Supported reports open normally; when Core is absent, the overflow menu explains how to open a Core-backed collection. |
+| Basic statistics summary | IMPLEMENTED | The Statistics screen shows collection deck summaries without Core. |
+| Detailed statistics reports and media check | REQUIRES_NATIVE | Detailed reports and media checks require Core services. When Core is absent, the overflow menu directs users to Anki on desktop or mobile. |
 | Platform file selection, secure sync auth, reminders, and notifications | PARTIAL | Host adapters provide these independently; unsupported adapters return an explicit unavailable result. |
 | Other Core-only deck actions | NOT_IMPLEMENTED | `CollectionDeckPickerRepository.performAction` rejects unimplemented action kinds. Add an explicit Core service route before exposing one. |
 

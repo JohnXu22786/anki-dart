@@ -5637,7 +5637,7 @@ abstract class AppLocalizations {
   /// No description provided for @statisticsReportUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Statistics reports need the Anki Core collection and are unavailable on this platform.'**
+  /// **'Detailed statistics reports are not available in this browser yet. Use Anki on desktop or mobile to view them.'**
   String get statisticsReportUnavailable;
 
   /// No description provided for @statisticsReportFailed.

@@ -154,6 +154,7 @@
   "cardTemplateStylingTab": "样式",
   "checkDatabase": "检查数据库",
   "statistics": "统计数据",
+  "statisticsReportUnavailable": "当前浏览器版本无法查看详细统计报告。请使用 Anki 桌面版或移动版查看。",
   "browserDatabaseCheckRequired": "请使用「检查数据库」功能，然后重试。",
   "filteredDeckOrderRelativeOverdueness": "按相对超期程度",
   "filter": "筛选",

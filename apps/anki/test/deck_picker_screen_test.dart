@@ -169,6 +169,25 @@ void main() {
               ? '当前浏览器版本无法检查媒体文件。请使用 Anki 桌面版或移动版检查缺失或未使用的文件。'
               : 'Media checks are not available in this browser yet. Use Anki on desktop or mobile to check for missing or unused files.',
         );
+        expect(
+          strings.statisticsReportUnavailable,
+          locale.languageCode == 'zh'
+              ? '当前浏览器版本无法查看详细统计报告。请使用 Anki 桌面版或移动版查看。'
+              : 'Detailed statistics reports are not available in this browser yet. Use Anki on desktop or mobile to view them.',
+        );
+        expect(
+          find.byKey(const ValueKey('deck-picker-media-check')),
+          findsNothing,
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('deck-picker-unavailable-actions')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(strings.statisticsReportUnavailable));
+        await tester.pumpAndSettle();
+        expect(find.text(strings.statisticsReportUnavailable), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
         await tester.tap(
           find.byKey(const ValueKey('deck-picker-unavailable-actions')),
         );

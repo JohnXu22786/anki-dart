@@ -3197,7 +3197,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get statisticsReportUnavailable =>
-      'Statistics reports need the Anki Core collection and are unavailable on this platform.';
+      'Detailed statistics reports are not available in this browser yet. Use Anki on desktop or mobile to view them.';
 
   @override
   String get statisticsReportFailed => 'Statistics report could not be loaded.';

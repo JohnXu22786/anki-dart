@@ -1688,7 +1688,7 @@
   "statisticsLearningCards": "Learning cards",
   "statisticsYoungCards": "Young cards",
   "statisticsMatureCards": "Mature cards",
-  "statisticsReportUnavailable": "Statistics reports need the Anki Core collection and are unavailable on this platform.",
+  "statisticsReportUnavailable": "Detailed statistics reports are not available in this browser yet. Use Anki on desktop or mobile to view them.",
   "statisticsReportFailed": "Statistics report could not be loaded.",
   "mediaCheck": "Media Check",
   "mediaCheckLoading": "Checking media…",

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:anki_app/import_file.dart';
@@ -67,6 +68,16 @@ void main() {
     );
   });
 
+  test('oversized byte input is rejected before copying its contents', () {
+    expect(
+      () => ImportFile.fromBytes(
+        name: 'large.apkg',
+        bytes: _OversizedBytes(ImportFile.maxImportBytes + 1),
+      ),
+      throwsArgumentError,
+    );
+  });
+
   test('empty picker stream is rejected when consumed', () async {
     final file = ImportFile.fromByteStream(
       name: 'notes.txt',
@@ -99,4 +110,24 @@ void main() {
       throwsArgumentError,
     );
   });
+}
+
+final class _OversizedBytes extends ListBase<int> {
+  _OversizedBytes(this._length);
+
+  final int _length;
+
+  @override
+  int get length => _length;
+
+  @override
+  set length(int value) => throw UnsupportedError('fixed length');
+
+  @override
+  int operator [](int index) =>
+      throw StateError('oversized input should be rejected before copying');
+
+  @override
+  void operator []=(int index, int value) =>
+      throw UnsupportedError('immutable input');
 }

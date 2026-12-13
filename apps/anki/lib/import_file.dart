@@ -31,18 +31,10 @@ final class ImportFile {
   static const maxImportBytes = 512 * 1024 * 1024;
 
   ImportFile.fromBytes({required this.name, required List<int> bytes})
-    : _snapshot = Uint8List.fromList(bytes),
+    : _snapshot = _copyValidatedBytes(name, bytes),
       _byteStream = null,
       size = bytes.length,
-      kind = _kindForName(name) {
-    if (name.trim().isEmpty || name.contains('/') || name.contains('\\')) {
-      throw ArgumentError.value(name, 'name', 'must be a file name');
-    }
-    if (bytes.isEmpty) throw ArgumentError.value(bytes, 'bytes', 'is empty');
-    if (bytes.length > maxImportBytes) {
-      throw ArgumentError.value(bytes.length, 'bytes', 'exceeds import limit');
-    }
-  }
+      kind = _kindForName(name);
 
   ImportFile.fromByteStream({
     required this.name,
@@ -100,6 +92,17 @@ final class ImportFile {
       yield chunk;
     }
     if (!hasBytes) throw ArgumentError('bytes is empty');
+  }
+
+  static Uint8List _copyValidatedBytes(String name, List<int> bytes) {
+    if (name.trim().isEmpty || name.contains('/') || name.contains('\\')) {
+      throw ArgumentError.value(name, 'name', 'must be a file name');
+    }
+    if (bytes.isEmpty) throw ArgumentError.value(bytes, 'bytes', 'is empty');
+    if (bytes.length > maxImportBytes) {
+      throw ArgumentError.value(bytes.length, 'bytes', 'exceeds import limit');
+    }
+    return Uint8List.fromList(bytes);
   }
 
   static ImportFileKind _kindForName(String name) {

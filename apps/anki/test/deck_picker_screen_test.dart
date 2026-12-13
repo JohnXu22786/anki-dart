@@ -24,6 +24,8 @@ import 'package:anki_app/media_check_screen.dart';
 import 'package:anki_backend_models/anki_backend_models.dart'
     show FsrsTrainingProgress, FsrsTrainingSplitProgress, normalizeDeckName;
 import 'package:anki_backend_protocol/anki/sync.pb.dart' as sync_proto;
+import 'package:anki_backend_protocol/anki/import_export.pb.dart'
+    as import_proto;
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
     show DeckConfig_Config_LeechAction;
 import 'package:anki_dart/anki_dart.dart';
@@ -1068,7 +1070,6 @@ void main() {
     expect(repository.loadCalls, 1);
 
     await _openImportAction(tester);
-    await tester.pump();
     await tester.pumpAndSettle();
 
     expect(repository.importedFiles, ['deck.apkg']);
@@ -1105,6 +1106,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(repository.importedFiles, hasLength(2));
     expect(find.text('Import complete: 1 note added'), findsOneWidget);
+  });
+
+  testWidgets('CSV delimiter refresh preserves duplicate policy', (
+    tester,
+  ) async {
+    final file = ImportFile.fromBytes(name: 'notes.csv', bytes: [65, 44, 66]);
+    final picker = _FakeImportFilePicker([file]);
+    final repository = _DeckRepository([
+      const DeckPickerDeck(id: 1, name: 'Default'),
+    ])..canImportFiles = true;
+    await tester.pumpWidget(_app(repository, importFilePicker: picker));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Import CSV'), findsOneWidget);
+
+    await tester.tap(
+      find.byType(
+        DropdownButtonFormField<import_proto.CsvMetadata_DupeResolution>,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Keep existing notes').last);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(
+      find.byType(DropdownButtonFormField<import_proto.CsvMetadata_Delimiter>),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Semicolon').last);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.text('Import').last);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(
+      repository.configuredCsvMetadata?.delimiter,
+      import_proto.CsvMetadata_Delimiter.SEMICOLON,
+    );
+    expect(
+      repository.configuredCsvMetadata?.dupeResolution,
+      import_proto.CsvMetadata_DupeResolution.PRESERVE,
+    );
   });
 
   testWidgets(
@@ -3801,6 +3848,7 @@ class _DeckRepository
     implements
         DeckPickerRepository,
         DeckPickerImportProvider,
+        DeckPickerCsvImportProvider,
         DeckPickerNewNotePortProvider,
         DeckPickerExactBrowseDeckProvider,
         DeckPickerExportDeckProvider,
@@ -3825,6 +3873,7 @@ class _DeckRepository
   bool canImportFiles = false;
   final importedFiles = <String>[];
   final importedBytes = <List<int>>[];
+  import_proto.CsvMetadata? configuredCsvMetadata;
   int failImportCount = 0;
   final List<DeckPickerExportDeckRequest> exportRequests = [];
   Object? exportError;
@@ -4132,6 +4181,45 @@ class _DeckRepository
       failImportCount--;
       throw StateError('import failed');
     }
+    return '1 note added';
+  }
+
+  @override
+  Future<String?> importCsv(
+    ImportFile file, {
+    required Future<import_proto.CsvMetadata?> Function(
+      import_proto.CsvMetadata metadata, {
+      required Future<import_proto.CsvMetadata> Function(
+        import_proto.CsvMetadata_Delimiter delimiter,
+      )
+      refreshPreview,
+    })
+    configure,
+    void Function(ImportProgress progress)? onProgress,
+  }) async {
+    final approved = await configure(
+      import_proto.CsvMetadata(
+        delimiter: import_proto.CsvMetadata_Delimiter.COMMA,
+        columnLabels: ['Front', 'Back'],
+        deckId: Int64(1),
+        globalNotetype: import_proto.CsvMetadata_MappedNotetype(
+          id: Int64(1),
+          fieldColumns: [1, 2],
+        ),
+      ),
+      refreshPreview: (delimiter) async => import_proto.CsvMetadata(
+        delimiter: delimiter,
+        columnLabels: ['Front', 'Back'],
+        deckId: Int64(1),
+        globalNotetype: import_proto.CsvMetadata_MappedNotetype(
+          id: Int64(1),
+          fieldColumns: [1, 2],
+        ),
+      ),
+    );
+    configuredCsvMetadata = approved;
+    if (approved == null) return null;
+    onProgress?.call(ImportProgress(completed: 1, total: 1));
     return '1 note added';
   }
 

@@ -4058,6 +4058,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                         if (value == null) {
                           return;
                         }
+                        final generation = ++previewGeneration;
                         if (value == metadata.delimiter) {
                           setDialogState(() {
                             previewFailure = null;
@@ -4065,7 +4066,6 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                           });
                           return;
                         }
-                        final generation = ++previewGeneration;
                         setDialogState(() {
                           previewFailure = null;
                           previewInProgress = true;
@@ -4078,6 +4078,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                               return;
                             }
                             setDialogState(() {
+                              final duplicateResolution =
+                                  metadata.dupeResolution;
+                              refreshed.dupeResolution = duplicateResolution;
                               metadata = refreshed;
                               previewFailure = null;
                               previewInProgress = false;
@@ -4210,6 +4213,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         ),
       );
     } finally {
+      previewGeneration++;
       deckId.dispose();
       notetypeId.dispose();
       fieldColumns.dispose();

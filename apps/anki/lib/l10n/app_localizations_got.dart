@@ -35,6 +35,11 @@ class AppLocalizationsGot extends AppLocalizations {
   String get collectionOpenFailed => '𐌲𐌰𐌻𐌹𐍃𐌰 𐌽𐌹 𐌿𐍃𐌻𐌿𐌺𐌰𐌽𐌰';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => 'Default';
 
   @override

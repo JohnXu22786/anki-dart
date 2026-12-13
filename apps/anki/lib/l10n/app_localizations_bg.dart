@@ -35,6 +35,11 @@ class AppLocalizationsBg extends AppLocalizations {
   String get collectionOpenFailed => 'Колекцията не се отвори';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => 'По подразбиране';
 
   @override

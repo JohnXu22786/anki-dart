@@ -303,6 +303,12 @@ abstract class AppLocalizations {
   /// **'Collection could not be opened'**
   String get collectionOpenFailed;
 
+  /// No description provided for @automaticBackupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic backup failed: {error}'**
+  String automaticBackupFailed(Object error);
+
   /// No description provided for @collectionDefaultDeck.
   ///
   /// In en, this message translates to:

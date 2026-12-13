@@ -35,6 +35,11 @@ class AppLocalizationsHu extends AppLocalizations {
   String get collectionOpenFailed => 'A gyűjtemény nincs megnyitva';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => 'Alapértelmezett';
 
   @override

@@ -35,6 +35,11 @@ class AppLocalizationsTa extends AppLocalizations {
   String get collectionOpenFailed => 'தொகுப்பு திறக்கப்படவில்லை';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => 'Default';
 
   @override

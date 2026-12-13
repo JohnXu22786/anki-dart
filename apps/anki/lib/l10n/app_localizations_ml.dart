@@ -35,6 +35,11 @@ class AppLocalizationsMl extends AppLocalizations {
   String get collectionOpenFailed => 'ശേഖരം തുറന്നിട്ടില്ല';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => 'സ്ഥിരസ്ഥിതി';
 
   @override

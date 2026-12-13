@@ -35,6 +35,11 @@ class AppLocalizationsKm extends AppLocalizations {
   String get collectionOpenFailed => 'Collection could not be opened';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => 'លំនាំដើម';
 
   @override

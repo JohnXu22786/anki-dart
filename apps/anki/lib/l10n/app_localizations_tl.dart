@@ -35,6 +35,11 @@ class AppLocalizationsTl extends AppLocalizations {
   String get collectionOpenFailed => 'Hindi nakabukas ang koleksyon';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => 'Default';
 
   @override

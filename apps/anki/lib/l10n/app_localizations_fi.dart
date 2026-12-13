@@ -35,6 +35,11 @@ class AppLocalizationsFi extends AppLocalizations {
   String get collectionOpenFailed => 'Kokoelman avaus epäonnistui';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => 'Oletusarvo';
 
   @override

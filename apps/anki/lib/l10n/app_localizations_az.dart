@@ -35,6 +35,11 @@ class AppLocalizationsAz extends AppLocalizations {
   String get collectionOpenFailed => 'Kolleksiya açılmadı';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => 'Default';
 
   @override

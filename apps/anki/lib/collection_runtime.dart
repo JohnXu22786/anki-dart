@@ -50,6 +50,8 @@ final class CollectionRuntime {
     openCoreCollectionForProfile,
     this.coreOwnsCollection = false,
     CollectionOptionsForProfile? optionsForProfile,
+    Future<String> Function(String collectionLocation)?
+    ensureCoreBackupDirectory,
   }) : assert(
          coreOwnsCollection
              ? createCoreBackend != null && openCoreCollectionForProfile != null
@@ -62,6 +64,8 @@ final class CollectionRuntime {
            : createDriverForProfile ?? ((_) => createDriver!()),
        _createCoreBackend = createCoreBackend,
        _openCoreCollectionForProfile = openCoreCollectionForProfile,
+       _ensureCoreBackupDirectory =
+           ensureCoreBackupDirectory ?? platform.ensureCoreBackupDirectory,
        _optionsForProfile = optionsForProfile ?? _defaultOptions;
 
   final Future<String> Function(ProfileId) _locationForProfile;
@@ -69,6 +73,8 @@ final class CollectionRuntime {
   final Future<CoreBackendTransport> Function(ProfileId)? _createCoreBackend;
   final Future<void> Function(ProfileId, CoreBackendTransport, String)?
   _openCoreCollectionForProfile;
+  final Future<String> Function(String collectionLocation)
+  _ensureCoreBackupDirectory;
   final CollectionOptionsForProfile _optionsForProfile;
 
   /// Whether the pinned Core backend, rather than a Dart SQLite connection,
@@ -121,6 +127,12 @@ final class CollectionRuntime {
       filename,
     );
   }
+
+  /// Creates an isolated backup directory for the collection held by a
+  /// [withCoreCollection] lease.
+  Future<String> ensureCoreBackupDirectoryForCollection(
+    String collectionLocation,
+  ) => _ensureCoreBackupDirectory(collectionLocation);
 
   /// Runs an existing generated protobuf backend method on the active Core
   /// collection, preserving request and response bytes without ID conversion.

@@ -35,6 +35,11 @@ class AppLocalizationsSv extends AppLocalizations {
   String get collectionOpenFailed => 'Samlingen är inte öppnad';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => 'Förval';
 
   @override

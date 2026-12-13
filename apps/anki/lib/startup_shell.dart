@@ -15,6 +15,7 @@ import 'package:flutter/services.dart' show MissingPluginException;
 import 'app_config.dart';
 import 'app_collection_callbacks.dart';
 import 'app_services.dart';
+import 'core_collection_flows.dart';
 import 'android_home_widgets.dart';
 import 'card_browser_screen.dart';
 import 'deck_picker_screen.dart';
@@ -653,6 +654,7 @@ final class _StartupShellState extends State<StartupShell>
     }
     if (widget.services.collections.coreOwnsCollection) {
       await widget.services.collections.openCore(active.id);
+      await _createCoreBackup();
       return;
     }
     final strings = AppLocalizations.of(context)!;
@@ -660,6 +662,18 @@ final class _StartupShellState extends State<StartupShell>
       active.id,
       callbacks: (storage) => appCollectionOpenCallbacks(storage, strings),
     );
+  }
+
+  Future<void> _createCoreBackup() async {
+    try {
+      await CoreCollectionFlows(widget.services.collections).createBackup();
+    } on Object catch (error) {
+      if (mounted) {
+        _showError(
+          AppLocalizations.of(context)!.automaticBackupFailed(error.toString()),
+        );
+      }
+    }
   }
 
   void _showProfileLoadError() {

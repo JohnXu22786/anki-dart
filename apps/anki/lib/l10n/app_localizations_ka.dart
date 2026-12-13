@@ -35,6 +35,11 @@ class AppLocalizationsKa extends AppLocalizations {
   String get collectionOpenFailed => 'კოლექცია არ გაიხსნა';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => 'Default';
 
   @override

@@ -81,6 +81,14 @@ Future<Stream<List<int>>?> readCoreMedia(
   return mediaFile.openRead();
 }
 
+Future<String> ensureCoreBackupDirectory(String collectionLocation) async {
+  final backupDirectory = Directory(
+    path.join(path.dirname(collectionLocation), 'backups'),
+  );
+  await backupDirectory.create(recursive: true);
+  return backupDirectory.path;
+}
+
 /// Retains the Dart-owned collection before Core can migrate it in place.
 Future<void> backupLegacyCollectionBeforeCoreMigration(
   File collectionFile,

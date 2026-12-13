@@ -35,6 +35,11 @@ class AppLocalizationsGu extends AppLocalizations {
   String get collectionOpenFailed => 'સંગ્રહ ખોલ્યો નથી';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => 'Default';
 
   @override

@@ -35,6 +35,11 @@ class AppLocalizationsEt extends AppLocalizations {
   String get collectionOpenFailed => 'Kogu pole avatud';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => 'Default';
 
   @override

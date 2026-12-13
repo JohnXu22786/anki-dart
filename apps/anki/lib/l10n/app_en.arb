@@ -7,6 +7,12 @@
   "tryAgain": "Try again",
   "storageSetupFailed": "Storage setup failed",
   "collectionOpenFailed": "Collection could not be opened",
+  "automaticBackupFailed": "Automatic backup failed: {error}",
+  "@automaticBackupFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
   "collectionDefaultDeck": "Default",
   "collectionBasic": "Basic",
   "collectionBasicTyping": "Basic (type answer)",

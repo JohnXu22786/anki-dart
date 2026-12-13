@@ -229,7 +229,7 @@ jobs:
         working-directory: apps/anki
         run: |
           test -f build/linux/x64/debug/bundle/lib/libanki_core_bridge.so
-          ANKI_CORE_BRIDGE_LIBRARY="$PWD/build/linux/x64/debug/bundle/lib/libanki_core_bridge.so" flutter test test/core_backend_integration_test.dart
+          ANKI_CORE_BRIDGE_LIBRARY="$PWD/build/linux/x64/debug/bundle/lib/libanki_core_bridge.so" flutter test test/core_backend_integration_test.dart test/platform_acceptance_journey_test.dart
 
   flutter-windows:
     name: Flutter Windows desktop build
@@ -310,7 +310,7 @@ jobs:
             Select-Object -First 1
           if (-not $bridge) { throw 'Windows bundle did not contain anki_core_bridge.dll' }
           $env:ANKI_CORE_BRIDGE_LIBRARY = $bridge.FullName
-          flutter test test/core_backend_integration_test.dart
+          flutter test test/core_backend_integration_test.dart test/platform_acceptance_journey_test.dart
 
   flutter-macos:
     name: Flutter macOS desktop build
@@ -334,7 +334,7 @@ jobs:
         run: |
           bridge=$(find build/macos -path '*/Contents/Frameworks/libanki_core_bridge.dylib' -print -quit)
           test -n "$bridge"
-          ANKI_CORE_BRIDGE_LIBRARY="$PWD/$bridge" flutter test test/core_backend_integration_test.dart
+          ANKI_CORE_BRIDGE_LIBRARY="$PWD/$bridge" flutter test test/core_backend_integration_test.dart test/platform_acceptance_journey_test.dart
 
   flutter-ios:
     name: Flutter iOS build

@@ -469,6 +469,37 @@ void main() {
     expect(firstNote.id, isNot(Int64.ZERO));
   });
 
+  test('automatic rollback restores input note IDs for retry', () async {
+    database.execute('''
+      CREATE TRIGGER rollback_import_on_second_note
+      BEFORE INSERT ON notes WHEN NEW.guid = 'rollback-trigger-row'
+      BEGIN SELECT RAISE(ROLLBACK, 'rollback triggered by fixture'); END
+    ''');
+    final firstNote = _newNote(
+      guid: 'retry-after-automatic-rollback',
+      fields: ['valid front', 'answer'],
+    );
+
+    await expectLater(
+      storage.importNotesAtomically([
+        firstNote,
+        _newNote(
+          guid: 'rollback-trigger-row',
+          fields: ['trigger rollback', 'answer'],
+        ),
+      ], deckId: Int64.ONE),
+      throwsA(isA<SqliteException>()),
+    );
+
+    expect(firstNote.id, Int64.ZERO);
+    database.execute('DROP TRIGGER rollback_import_on_second_note');
+    final retry = await storage.importNotesAtomically([
+      firstNote,
+    ], deckId: Int64.ONE);
+    expect(retry.added, 1);
+    expect(firstNote.id, isNot(Int64.ZERO));
+  });
+
   test(
     'adds a prepared note, tags, normal cards, and config atomically',
     () async {

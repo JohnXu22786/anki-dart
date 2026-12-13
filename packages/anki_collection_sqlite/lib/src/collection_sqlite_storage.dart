@@ -2792,23 +2792,23 @@ INSERT OR REPLACE INTO cards (
           }
           _database.execute('COMMIT');
         } catch (error, stackTrace) {
-          if (!_database.autocommit) {
-            var rolledBack = false;
+          var rolledBack = _database.autocommit;
+          if (!rolledBack) {
             try {
               _database.execute('ROLLBACK');
               rolledBack = true;
             } catch (_) {
               // Preserve the original import error.
             }
-            if (rolledBack) {
-              for (final state in originalStates) {
-                state.restore();
-              }
-              try {
-                await _flush();
-              } catch (_) {
-                // Preserve the original import error after restoring inputs.
-              }
+          }
+          if (rolledBack) {
+            for (final state in originalStates) {
+              state.restore();
+            }
+            try {
+              await _flush();
+            } catch (_) {
+              // Preserve the original import error after restoring inputs.
             }
           }
           Error.throwWithStackTrace(error, stackTrace);

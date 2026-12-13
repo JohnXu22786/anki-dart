@@ -249,6 +249,7 @@ final class CollectionDeckPickerRepository
   Int64? _coreDeckOptionsDeckId;
   collection_proto.UndoStatus? _coreUndoStatus;
   int _coreUndoGeneration = 0;
+  int _coreUndoStatusEpoch = 0;
 
   CoreCollectionServices _coreServices(CoreBackendTransport backend) =>
       CoreCollectionServices(
@@ -258,15 +259,19 @@ final class CollectionDeckPickerRepository
 
   Future<void> _refreshCoreUndoStatus({bool mutation = false}) async {
     if (!collections.coreOwnsCollection) return;
+    final epoch = _coreUndoStatusEpoch;
+    collection_proto.UndoStatus? status;
     try {
-      _coreUndoStatus = await collections.withCoreCollection(
+      status = await collections.withCoreCollection(
         (backend, _) => _coreServices(backend).getUndoStatus(),
       );
     } on Object {
-      _coreUndoStatus = mutation
+      status = mutation
           ? collection_proto.UndoStatus(undo: 'Collection operation')
           : null;
     }
+    if (epoch != _coreUndoStatusEpoch) return;
+    _coreUndoStatus = status;
     if (mutation) _coreUndoGeneration++;
   }
 
@@ -416,14 +421,16 @@ final class CollectionDeckPickerRepository
     }
     if (collections.coreOwnsCollection &&
         request.format == DeckPickerExportFormat.collection) {
+      _coreUndoStatusEpoch++;
+      _coreUndoGeneration++;
+      _coreUndoStatus = collection_proto.UndoStatus();
       try {
         return await handler(request);
       } finally {
         // ExportCollectionPackage closes Core's collection. Refresh the undo
-        // state after it is reopened and advance the generation so actions
-        // created before that collection replacement cannot replay stale IDs.
+        // state after it is reopened. The generation was advanced before
+        // starting the export so pending actions cannot replay stale IDs.
         await _refreshCoreUndoStatus();
-        _coreUndoGeneration++;
       }
     }
     return handler(request);
@@ -2407,9 +2414,11 @@ final class CollectionDeckPickerRepository
       await _storage.undoLastCollectionOperation();
       return;
     }
+    final epoch = _coreUndoStatusEpoch;
     final result = await collections.withCoreCollection(
       (backend, _) => _coreServices(backend).undoCollection(),
     );
+    if (epoch != _coreUndoStatusEpoch) return;
     _coreUndoStatus = result.newStatus;
     _coreUndoGeneration++;
   }
@@ -2420,9 +2429,11 @@ final class CollectionDeckPickerRepository
       await _storage.redoLastCollectionOperation();
       return;
     }
+    final epoch = _coreUndoStatusEpoch;
     final result = await collections.withCoreCollection(
       (backend, _) => _coreServices(backend).redoCollection(),
     );
+    if (epoch != _coreUndoStatusEpoch) return;
     _coreUndoStatus = result.newStatus;
     _coreUndoGeneration++;
   }

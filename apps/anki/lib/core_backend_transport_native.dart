@@ -398,16 +398,13 @@ Future<(int, Uint8List)> _runServiceMethodInIsolate(
     );
   }
   final startedPort = ReceivePort();
-  final startedSendPort = startedPort.sendPort;
-  final result = Isolate.run(
-    () => _runServiceMethod(
-      name,
-      backendAddress,
-      serviceId,
-      methodId,
-      request,
-      onStartedPort: startedSendPort,
-    ),
+  final result = _runServiceMethodInIsolateWithStartAck(
+    name,
+    backendAddress,
+    serviceId,
+    methodId,
+    request,
+    startedPort.sendPort,
   );
   try {
     await Future.any<void>([
@@ -423,6 +420,24 @@ Future<(int, Uint8List)> _runServiceMethodInIsolate(
   }
   return result;
 }
+
+Future<(int, Uint8List)> _runServiceMethodInIsolateWithStartAck(
+  String name,
+  int backendAddress,
+  int serviceId,
+  int methodId,
+  Uint8List request,
+  SendPort startedSendPort,
+) => Isolate.run(
+  () => _runServiceMethod(
+    name,
+    backendAddress,
+    serviceId,
+    methodId,
+    request,
+    onStartedPort: startedSendPort,
+  ),
+);
 
 (int, Uint8List) _runServiceMethod(
   String name,

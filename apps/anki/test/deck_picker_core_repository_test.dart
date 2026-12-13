@@ -189,6 +189,154 @@ void main() {
   );
 
   test(
+    'collection export invalidates earlier undo actions before it starts',
+    () async {
+      var undoStatus = collection.UndoStatus(undo: 'Previous collection edit');
+      final backend = _FakeCoreBackend((serviceId, methodId, request) async {
+        if (serviceId == CoreCollectionServices.backendDecksServiceId &&
+            methodId == CoreCollectionServices.backendDeckTreeMethodId) {
+          return decks.DeckTreeNode(
+            children: [
+              decks.DeckTreeNode(deckId: Int64(41), name: 'Core deck'),
+            ],
+          ).writeToBuffer();
+        }
+        if (serviceId == CoreCollectionServices.backendDecksServiceId &&
+            methodId ==
+                CoreCollectionServices.backendDeckSetCollapsedMethodId) {
+          return generic.Empty().writeToBuffer();
+        }
+        if (serviceId == CoreCollectionServices.backendCollectionServiceId &&
+            methodId ==
+                CoreCollectionServices.backendCollectionGetUndoStatusMethodId) {
+          return undoStatus.writeToBuffer();
+        }
+        throw StateError('Unexpected Core RPC $serviceId:$methodId');
+      });
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => '/tmp/core-export-undo-pending.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (_) async => backend,
+        openCoreCollectionForProfile: (_, _, _) async {},
+      );
+      await runtime.openCore(const ProfileId('active'));
+      addTearDown(runtime.close);
+      final exportStarted = Completer<void>();
+      final releaseExport = Completer<void>();
+      final repository = CollectionDeckPickerRepository(
+        runtime,
+        exportDeckHandler: (_) async {
+          exportStarted.complete();
+          await releaseExport.future;
+          undoStatus = collection.UndoStatus();
+          return TextExportArtifact(
+            fileName: 'collection.colpkg',
+            bytes: Uint8List.fromList([1]),
+          );
+        },
+      );
+      const request = DeckPickerExportDeckRequest(
+        format: DeckPickerExportFormat.collection,
+        deckId: null,
+        options: DeckPickerExportOptions(includeMedia: true),
+      );
+
+      await repository.toggleDeckExpand(41);
+      final originalGeneration = repository.collectionUndoGeneration;
+      expect(repository.canUndoCollectionOperation, isTrue);
+
+      final exporting = repository.exportDeck(request);
+      await exportStarted.future;
+      expect(repository.collectionUndoGeneration, originalGeneration + 1);
+      expect(repository.canUndoCollectionOperation, isFalse);
+
+      releaseExport.complete();
+      await exporting;
+      expect(repository.canUndoCollectionOperation, isFalse);
+    },
+  );
+
+  test('collection export ignores undo refreshes started before it', () async {
+    var undoStatus = collection.UndoStatus(undo: 'Previous collection edit');
+    var gateNextUndoStatus = false;
+    final undoStatusReadStarted = Completer<void>();
+    final releaseUndoStatus = Completer<void>();
+    final backend = _FakeCoreBackend((serviceId, methodId, request) async {
+      if (serviceId == CoreCollectionServices.backendDecksServiceId &&
+          methodId == CoreCollectionServices.backendDeckTreeMethodId) {
+        return decks.DeckTreeNode(
+          children: [decks.DeckTreeNode(deckId: Int64(41), name: 'Core deck')],
+        ).writeToBuffer();
+      }
+      if (serviceId == CoreCollectionServices.backendDecksServiceId &&
+          methodId == CoreCollectionServices.backendDeckSetCollapsedMethodId) {
+        return generic.Empty().writeToBuffer();
+      }
+      if (serviceId == CoreCollectionServices.backendCollectionServiceId &&
+          methodId ==
+              CoreCollectionServices.backendCollectionGetUndoStatusMethodId) {
+        if (gateNextUndoStatus) {
+          gateNextUndoStatus = false;
+          undoStatusReadStarted.complete();
+          await releaseUndoStatus.future;
+        }
+        return undoStatus.writeToBuffer();
+      }
+      throw StateError('Unexpected Core RPC $serviceId:$methodId');
+    });
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => '/tmp/core-export-undo-refresh.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async => backend,
+      openCoreCollectionForProfile: (_, _, _) async {},
+    );
+    await runtime.openCore(const ProfileId('active'));
+    addTearDown(runtime.close);
+    final exportStarted = Completer<void>();
+    final releaseExport = Completer<void>();
+    final repository = CollectionDeckPickerRepository(
+      runtime,
+      exportDeckHandler: (_) async {
+        exportStarted.complete();
+        await releaseExport.future;
+        undoStatus = collection.UndoStatus();
+        return TextExportArtifact(
+          fileName: 'collection.colpkg',
+          bytes: Uint8List.fromList([1]),
+        );
+      },
+    );
+    const request = DeckPickerExportDeckRequest(
+      format: DeckPickerExportFormat.collection,
+      deckId: null,
+      options: DeckPickerExportOptions(includeMedia: true),
+    );
+
+    await repository.toggleDeckExpand(41);
+    expect(repository.canUndoCollectionOperation, isTrue);
+    final originalGeneration = repository.collectionUndoGeneration;
+    gateNextUndoStatus = true;
+    final pendingToggle = repository.toggleDeckExpand(41);
+    await undoStatusReadStarted.future;
+
+    final exporting = repository.exportDeck(request);
+    await exportStarted.future;
+    expect(repository.collectionUndoGeneration, originalGeneration + 1);
+    expect(repository.canUndoCollectionOperation, isFalse);
+
+    releaseUndoStatus.complete();
+    await pendingToggle;
+    final generationWhileExporting = repository.collectionUndoGeneration;
+    final canUndoWhileExporting = repository.canUndoCollectionOperation;
+
+    releaseExport.complete();
+    await exporting;
+    expect(generationWhileExporting, originalGeneration + 1);
+    expect(canUndoWhileExporting, isFalse);
+    expect(repository.canUndoCollectionOperation, isFalse);
+  });
+
+  test(
     'Core Deck Picker collapse and undo actions use Core services',
     () async {
       final calls = <(int, int, Uint8List)>[];

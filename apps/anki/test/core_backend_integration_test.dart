@@ -9,6 +9,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:anki_app/core_collection_services.dart';
+import 'package:anki_app/core_collection_flows.dart';
 import 'package:anki_app/core_backend_transport_native.dart';
 import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/statistics_media_repository.dart';
@@ -400,6 +401,54 @@ void main() {
       await root.delete(recursive: true);
     }
   });
+
+  test(
+    'real Core collection export reopens the persisted collection',
+    () async {
+      final root = await Directory.systemTemp.createTemp('anki-core-colpkg-');
+      final runtime = CollectionRuntime(
+        locationForProfile: (profileId) async =>
+            '${root.path}/${profileId.value}/collection.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (_) => NativeCoreBackendTransport.open(
+          initRequest: BackendInit().writeToBuffer(),
+        ),
+        openCoreCollectionForProfile: (_, backend, location) async {
+          final profileDirectory = Directory(File(location).parent.path);
+          final mediaDirectory = Directory('${profileDirectory.path}/media');
+          await mediaDirectory.create(recursive: true);
+          await backend.openCollection(
+            collectionPath: location,
+            mediaFolderPath: mediaDirectory.path,
+            mediaDbPath: '${profileDirectory.path}/media.db',
+          );
+        },
+      );
+      try {
+        await runtime.openCore(ProfileId.defaultId);
+        final services = CoreCollectionServices(
+          (serviceId, methodId, request) => runtime.coreBackend!
+              .runServiceMethod(serviceId, methodId, request),
+        );
+        final deck = await services.newDeck();
+        deck.name = 'Persisted after collection export';
+        final added = await services.addDeck(deck);
+        await CollectionDeckPickerRepository(runtime).loadDecks();
+
+        final package = await CoreCollectionFlows(runtime)
+            .exportCollectionPackage(includeMedia: false, legacy: false);
+
+        expect(package, isNotEmpty);
+        expect((await services.getDeck(added.id)).name, deck.name);
+        final newDeck = await services.newDeck();
+        newDeck.name = 'Collection remains writable after export';
+        expect((await services.addDeck(newDeck)).id, greaterThan(Int64.ZERO));
+      } finally {
+        await runtime.close();
+        await root.delete(recursive: true);
+      }
+    },
+  );
 
   test(
     'native Core FSRS routes consume review history and persist options',

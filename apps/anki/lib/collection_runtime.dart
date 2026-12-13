@@ -82,6 +82,7 @@ final class CollectionRuntime {
   bool _closeNeedsRetry = false;
   bool _coreCallsAccepted = false;
   bool _coreCollectionAvailable = false;
+  bool _coreCollectionWasConsumed = false;
   final Set<Future<void>> _activeCoreCalls = {};
   Future<void> _coreOperationQueue = Future<void>.value();
   bool _exclusiveCoreOperationActive = false;
@@ -184,6 +185,7 @@ final class CollectionRuntime {
   void markCoreCollectionUnavailable() {
     _coreCallsAccepted = false;
     _coreCollectionAvailable = false;
+    _coreCollectionWasConsumed = true;
     _initialized = false;
     _closeNeedsRetry = true;
   }
@@ -554,6 +556,7 @@ final class CollectionRuntime {
       _coreBackend = backend;
       _initialized = true;
       _coreCollectionAvailable = true;
+      _coreCollectionWasConsumed = false;
       _coreCallsAccepted = true;
     });
   }
@@ -667,7 +670,7 @@ final class CollectionRuntime {
         // A failed Core collection-package export may have consumed the
         // collection without updating the native transport's open flag. Drop
         // that backend directly instead of issuing CloseCollection to Core.
-        if (_coreCollectionAvailable) await coreBackend.closeCollection();
+        if (!_coreCollectionWasConsumed) await coreBackend.closeCollection();
         await coreBackend.close();
       }
     } catch (_) {
@@ -679,6 +682,7 @@ final class CollectionRuntime {
     _openProfile = null;
     _initialized = false;
     _coreCollectionAvailable = false;
+    _coreCollectionWasConsumed = false;
     _closeNeedsRetry = false;
   }
 }

@@ -31,6 +31,18 @@ abstract interface class CoreBackendTransport {
   Future<void> close();
 }
 
+/// Optional transport capability that acknowledges when a queued RPC is
+/// actually dispatched, rather than when the runtime merely dequeues it.
+abstract interface class CoreBackendTransportWithStartAck {
+  Future<Uint8List> runServiceMethodWithStartAck(
+    int serviceId,
+    int methodId,
+    Uint8List protobufRequest, {
+    required void Function() onStarted,
+    bool allowConcurrent = false,
+  });
+}
+
 /// Core returned a failed command and its original error payload.
 final class CoreBackendException implements Exception {
   const CoreBackendException(this.status, this.bytes);

@@ -28,6 +28,11 @@ import 'collection_runtime_platform_stub.dart'
 const _backendCardRenderingServiceId = 27;
 const _compareAnswerMethodId = 15;
 
+final class _CoreOperationTicket {
+  final started = Completer<void>();
+  final finished = Completer<void>();
+}
+
 /// Owns the open collection connection for the currently selected profile.
 ///
 /// Profile paths derive from immutable IDs, so renaming a profile does not
@@ -76,7 +81,14 @@ final class CollectionRuntime {
   bool _initialized = false;
   bool _closeNeedsRetry = false;
   bool _coreCallsAccepted = false;
+  bool _coreCollectionAvailable = false;
+  bool _coreCollectionWasConsumed = false;
   final Set<Future<void>> _activeCoreCalls = {};
+  Future<void> _coreOperationQueue = Future<void>.value();
+  bool _exclusiveCoreOperationActive = false;
+  Completer<void>? _exclusiveCoreOperationCompleted;
+  final Set<Future<void>> _activeConcurrentCoreCalls = {};
+  final Map<String, List<_CoreOperationTicket>> _coreOperationStarts = {};
   Future<void> _operationQueue = Future<void>.value();
 
   /// The open SQLite adapter, for collection repositories and services.
@@ -117,6 +129,9 @@ final class CollectionRuntime {
     int methodId,
     Uint8List protobufRequest, {
     bool allowConcurrent = false,
+    String? operationKey,
+    String? waitForOperationKey,
+    bool repeatWhileOperationActive = false,
   }) => _runCoreCall(
     (backend) => backend.runServiceMethod(
       serviceId,
@@ -124,19 +139,56 @@ final class CollectionRuntime {
       protobufRequest,
       allowConcurrent: allowConcurrent,
     ),
+    operationWithStart: (backend, onStarted) =>
+        backend is CoreBackendTransportWithStartAck
+        ? (backend as CoreBackendTransportWithStartAck)
+              .runServiceMethodWithStartAck(
+                serviceId,
+                methodId,
+                protobufRequest,
+                allowConcurrent: allowConcurrent,
+                onStarted: onStarted,
+              )
+        : _runServiceMethodWithStartCallback(
+            backend,
+            serviceId,
+            methodId,
+            protobufRequest,
+            allowConcurrent: allowConcurrent,
+            onStarted: onStarted,
+          ),
+    allowConcurrent: allowConcurrent,
+    operationKey: operationKey,
+    waitForOperationKey: waitForOperationKey,
+    repeatWhileOperationActive: repeatWhileOperationActive,
   );
 
   /// Keeps the active Core backend and its collection path bound together for
   /// an operation that may await before issuing a Core service request.
   Future<T> withCoreCollection<T>(
     Future<T> Function(CoreBackendTransport backend, String collectionPath)
-    operation,
-  ) => _runCoreCall((backend) async {
-    final profile = _openProfile;
-    if (profile == null) throw StateError('No active Core collection.');
-    final collectionPath = await _locationForProfile(profile);
-    return operation(backend, collectionPath);
-  });
+    operation, {
+    bool exclusive = false,
+  }) {
+    final result = _runCoreCall((backend) async {
+      final profile = _openProfile;
+      if (profile == null) throw StateError('No active Core collection.');
+      final collectionPath = await _locationForProfile(profile);
+      return operation(backend, collectionPath);
+    }, exclusive: exclusive);
+    if (!exclusive) return result;
+    return result;
+  }
+
+  /// Prevents new Core calls after an operation cannot restore the open
+  /// collection. A later [openCore] will close and recreate the backend.
+  void markCoreCollectionUnavailable() {
+    _coreCallsAccepted = false;
+    _coreCollectionAvailable = false;
+    _coreCollectionWasConsumed = true;
+    _initialized = false;
+    _closeNeedsRetry = true;
+  }
 
   /// Uses Anki Core's pinned answer comparison implementation.
   Future<String> compareAnswer({
@@ -223,21 +275,195 @@ final class CollectionRuntime {
   }
 
   Future<T> _runCoreCall<T>(
-    Future<T> Function(CoreBackendTransport) operation,
-  ) async {
-    if (!_coreCallsAccepted) {
+    Future<T> Function(CoreBackendTransport) operation, {
+    Future<T> Function(CoreBackendTransport, void Function())?
+    operationWithStart,
+    bool allowConcurrent = false,
+    bool exclusive = false,
+    bool allowDuringLifecycle = false,
+    String? operationKey,
+    String? waitForOperationKey,
+    bool repeatWhileOperationActive = false,
+  }) async {
+    if (!_coreCallsAccepted && !allowDuringLifecycle) {
       throw StateError('The active Anki Core collection is changing profiles.');
     }
+    if (!_coreCollectionAvailable) {
+      throw StateError('No Anki Core collection is available.');
+    }
     final backend = _requireCoreBackend();
+    _CoreOperationTicket? operationTicket;
+    if (operationKey != null) {
+      operationTicket = _CoreOperationTicket();
+      _coreOperationStarts
+          .putIfAbsent(operationKey, () => [])
+          .add(operationTicket);
+    }
+    void markOperationStarted() {
+      if (operationTicket != null && !operationTicket.started.isCompleted) {
+        operationTicket.started.complete();
+      }
+    }
+
+    void checkConcurrentAdmission() {
+      if (!_coreCollectionAvailable ||
+          (!_coreCallsAccepted && waitForOperationKey == null)) {
+        throw StateError('No Anki Core collection is available.');
+      }
+    }
+
     final completed = Completer<void>();
     final call = completed.future;
     _activeCoreCalls.add(call);
     try {
-      return await operation(backend);
+      if (allowConcurrent) {
+        final queued = waitForOperationKey == null
+            ? null
+            : _coreOperationStarts[waitForOperationKey];
+        _CoreOperationTicket? targetOperation;
+        if (queued != null) {
+          for (final candidate in queued) {
+            if (!candidate.finished.isCompleted) {
+              targetOperation = candidate;
+              break;
+            }
+          }
+        }
+        while (_exclusiveCoreOperationActive) {
+          await _exclusiveCoreOperationCompleted!.future;
+          checkConcurrentAdmission();
+        }
+        if (targetOperation != null) {
+          await targetOperation.started.future;
+        }
+        checkConcurrentAdmission();
+        while (_exclusiveCoreOperationActive) {
+          await _exclusiveCoreOperationCompleted!.future;
+          checkConcurrentAdmission();
+        }
+        final concurrentCompleted = Completer<void>();
+        final concurrentCall = concurrentCompleted.future;
+        _activeConcurrentCoreCalls.add(concurrentCall);
+        try {
+          if (repeatWhileOperationActive && targetOperation != null) {
+            T? lastResult;
+            while (!targetOperation.finished.isCompleted) {
+              checkConcurrentAdmission();
+              lastResult = await _runCoreOperation(
+                backend,
+                operation,
+                operationWithStart,
+                markOperationStarted,
+              );
+              if (!targetOperation.finished.isCompleted) {
+                await Future.any([
+                  targetOperation.finished.future,
+                  Future<void>.delayed(const Duration(milliseconds: 250)),
+                ]);
+              }
+            }
+            return lastResult ?? (Uint8List(0) as T);
+          }
+          return await _runCoreOperation(
+            backend,
+            operation,
+            operationWithStart,
+            markOperationStarted,
+          );
+        } finally {
+          concurrentCompleted.complete();
+          _activeConcurrentCoreCalls.remove(concurrentCall);
+        }
+      }
+      final result = _coreOperationQueue.then((_) async {
+        if (operationKey != null && _activeConcurrentCoreCalls.isNotEmpty) {
+          // A prior same-key operation may have finished while its control
+          // RPC was still in flight. Drain it before starting the next
+          // operation, since Core's abort methods do not carry a ticket ID.
+          await Future.wait(_activeConcurrentCoreCalls.toList());
+        }
+        if (exclusive) {
+          _exclusiveCoreOperationActive = true;
+          final exclusiveCompleted = Completer<void>();
+          _exclusiveCoreOperationCompleted = exclusiveCompleted;
+          try {
+            await Future.wait(_activeConcurrentCoreCalls.toList());
+            if (!_coreCollectionAvailable) {
+              throw StateError('No Anki Core collection is available.');
+            }
+            return await _runCoreOperation(
+              backend,
+              operation,
+              operationWithStart,
+              markOperationStarted,
+            );
+          } finally {
+            _exclusiveCoreOperationActive = false;
+            _exclusiveCoreOperationCompleted = null;
+            exclusiveCompleted.complete();
+          }
+        }
+        if (!_coreCollectionAvailable) {
+          throw StateError('No Anki Core collection is available.');
+        }
+        return await _runCoreOperation(
+          backend,
+          operation,
+          operationWithStart,
+          markOperationStarted,
+        );
+      });
+      _coreOperationQueue = result.then<void>(
+        (_) {},
+        onError: (Object _, StackTrace _) {},
+      );
+      return await result;
     } finally {
+      if (operationTicket != null) {
+        if (!operationTicket.started.isCompleted) {
+          operationTicket.started.complete();
+        }
+        operationTicket.finished.complete();
+        final queued = _coreOperationStarts[operationKey];
+        queued?.remove(operationTicket);
+        if (queued != null && queued.isEmpty) {
+          _coreOperationStarts.remove(operationKey);
+        }
+      }
       completed.complete();
       _activeCoreCalls.remove(call);
     }
+  }
+
+  Future<T> _runCoreOperation<T>(
+    CoreBackendTransport backend,
+    Future<T> Function(CoreBackendTransport) operation,
+    Future<T> Function(CoreBackendTransport, void Function())?
+    operationWithStart,
+    void Function() onStarted,
+  ) {
+    if (operationWithStart != null) {
+      return operationWithStart(backend, onStarted);
+    }
+    onStarted();
+    return operation(backend);
+  }
+
+  Future<Uint8List> _runServiceMethodWithStartCallback(
+    CoreBackendTransport backend,
+    int serviceId,
+    int methodId,
+    Uint8List request, {
+    required bool allowConcurrent,
+    required void Function() onStarted,
+  }) {
+    onStarted();
+    return backend.runServiceMethod(
+      serviceId,
+      methodId,
+      request,
+      allowConcurrent: allowConcurrent,
+    );
   }
 
   Future<void> _pauseCoreCalls() async {
@@ -304,6 +530,7 @@ final class CollectionRuntime {
       if (_openProfile == profileId &&
           _coreBackend != null &&
           !_closeNeedsRetry) {
+        _coreCollectionAvailable = true;
         _coreCallsAccepted = true;
         return;
       }
@@ -328,6 +555,8 @@ final class CollectionRuntime {
       _openProfile = profileId;
       _coreBackend = backend;
       _initialized = true;
+      _coreCollectionAvailable = true;
+      _coreCollectionWasConsumed = false;
       _coreCallsAccepted = true;
     });
   }
@@ -335,17 +564,19 @@ final class CollectionRuntime {
   /// Flushes committed writes without racing a profile switch or close.
   Future<void> flushPendingWrites() => _serializeOperation(() async {
     if (coreOwnsCollection) {
-      final backend = _coreBackend;
-      if (backend == null) return;
+      if (_coreBackend == null) return;
       // The bridge executes commands serially and Core commits collection
       // writes before returning. This read acts as a barrier for writes already
       // submitted to the transport without opening another SQLite connection.
-      await backend.runDbCommand(
-        Uint8List.fromList(
-          utf8.encode(
-            '{"kind":"query","sql":"SELECT 1","args":[],"first_row_only":true}',
+      await _runCoreCall(
+        (backend) => backend.runDbCommand(
+          Uint8List.fromList(
+            utf8.encode(
+              '{"kind":"query","sql":"SELECT 1","args":[],"first_row_only":true}',
+            ),
           ),
         ),
+        allowDuringLifecycle: true,
       );
       return;
     }
@@ -436,7 +667,10 @@ final class CollectionRuntime {
     try {
       if (storage != null) await storage.close();
       if (coreBackend != null) {
-        await coreBackend.closeCollection();
+        // A failed Core collection-package export may have consumed the
+        // collection without updating the native transport's open flag. Drop
+        // that backend directly instead of issuing CloseCollection to Core.
+        if (!_coreCollectionWasConsumed) await coreBackend.closeCollection();
         await coreBackend.close();
       }
     } catch (_) {
@@ -447,6 +681,8 @@ final class CollectionRuntime {
     _coreBackend = null;
     _openProfile = null;
     _initialized = false;
+    _coreCollectionAvailable = false;
+    _coreCollectionWasConsumed = false;
     _closeNeedsRetry = false;
   }
 }

@@ -119,6 +119,17 @@ Future<TextExportArtifact> _generateTextExport(
       final bytes = await flows.exportApkg(request);
       return createDeckPickerApkgExportArtifact(bytes);
     }
+    if (request.format == DeckPickerExportFormat.collection) {
+      final bytes = await flows.exportCollectionPackage(
+        includeMedia: request.includeMedia,
+        legacy: request.includeLegacy,
+      );
+      return TextExportArtifact(
+        fileName: 'collection.colpkg',
+        bytes: bytes,
+        mimeType: 'application/octet-stream',
+      );
+    }
     if (request.format == DeckPickerExportFormat.notes ||
         request.format == DeckPickerExportFormat.cards) {
       final bytes = await flows.exportText(request);

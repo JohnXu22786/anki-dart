@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import 'dart:async';
 import 'dart:ffi';
 import 'dart:convert';
 import 'dart:io';
@@ -13,9 +14,15 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 export 'core_backend_transport_stub.dart'
-    show CoreBackendException, CoreBackendTransport;
+    show
+        CoreBackendException,
+        CoreBackendTransport,
+        CoreBackendTransportWithStartAck;
 import 'core_backend_transport_stub.dart'
-    show CoreBackendException, CoreBackendTransport;
+    show
+        CoreBackendException,
+        CoreBackendTransport,
+        CoreBackendTransportWithStartAck;
 
 typedef _CreateNative = Int32 Function(
   Pointer<Uint8>,
@@ -102,7 +109,8 @@ typedef _DropDart = void Function(Pointer<Void>);
 
 /// Owns one Anki Core Backend and runs its blocking calls off the caller's
 /// isolate. Calls are serialized except explicitly concurrent control calls.
-final class NativeCoreBackendTransport implements CoreBackendTransport {
+final class NativeCoreBackendTransport
+    implements CoreBackendTransport, CoreBackendTransportWithStartAck {
   NativeCoreBackendTransport._(
     this._backendAddress,
     this._libraryName, {
@@ -155,6 +163,34 @@ final class NativeCoreBackendTransport implements CoreBackendTransport {
     int methodId,
     Uint8List protobufRequest, {
     bool allowConcurrent = false,
+  }) => _runServiceMethod(
+    serviceId,
+    methodId,
+    protobufRequest,
+    allowConcurrent: allowConcurrent,
+  );
+
+  @override
+  Future<Uint8List> runServiceMethodWithStartAck(
+    int serviceId,
+    int methodId,
+    Uint8List protobufRequest, {
+    required void Function() onStarted,
+    bool allowConcurrent = false,
+  }) => _runServiceMethod(
+    serviceId,
+    methodId,
+    protobufRequest,
+    allowConcurrent: allowConcurrent,
+    onStarted: onStarted,
+  );
+
+  Future<Uint8List> _runServiceMethod(
+    int serviceId,
+    int methodId,
+    Uint8List protobufRequest, {
+    required bool allowConcurrent,
+    void Function()? onStarted,
   }) {
     final request = Uint8List.fromList(protobufRequest);
     Future<Uint8List> operation() async {
@@ -170,6 +206,7 @@ final class NativeCoreBackendTransport implements CoreBackendTransport {
         serviceId,
         methodId,
         request,
+        onStarted: onStarted,
       );
       if (status != 0) throw CoreBackendException(status, bytes);
       return bytes;
@@ -351,9 +388,55 @@ Future<(int, Uint8List)> _runServiceMethodInIsolate(
   int backendAddress,
   int serviceId,
   int methodId,
+  Uint8List request, {
+  void Function()? onStarted,
+}) async {
+  if (onStarted == null) {
+    return Isolate.run(
+      () =>
+          _runServiceMethod(name, backendAddress, serviceId, methodId, request),
+    );
+  }
+  final startedPort = ReceivePort();
+  final result = _runServiceMethodInIsolateWithStartAck(
+    name,
+    backendAddress,
+    serviceId,
+    methodId,
+    request,
+    startedPort.sendPort,
+  );
+  try {
+    await Future.any<void>([
+      startedPort.first.then<void>((_) => onStarted()),
+      result.then<void>(
+        (_) => Completer<void>().future,
+        onError: (Object error, StackTrace stackTrace) =>
+            Error.throwWithStackTrace(error, stackTrace),
+      ),
+    ]);
+  } finally {
+    startedPort.close();
+  }
+  return result;
+}
+
+Future<(int, Uint8List)> _runServiceMethodInIsolateWithStartAck(
+  String name,
+  int backendAddress,
+  int serviceId,
+  int methodId,
   Uint8List request,
+  SendPort startedSendPort,
 ) => Isolate.run(
-  () => _runServiceMethod(name, backendAddress, serviceId, methodId, request),
+  () => _runServiceMethod(
+    name,
+    backendAddress,
+    serviceId,
+    methodId,
+    request,
+    onStartedPort: startedSendPort,
+  ),
 );
 
 (int, Uint8List) _runServiceMethod(
@@ -361,13 +444,15 @@ Future<(int, Uint8List)> _runServiceMethodInIsolate(
   int backendAddress,
   int serviceId,
   int methodId,
-  Uint8List request,
-) {
+  Uint8List request, {
+  SendPort? onStartedPort,
+}) {
   final library = _openLibrary(name);
   final run = library.lookupFunction<_ServiceNative, _ServiceDart>(
     'anki_core_run_service_method',
   );
   return _runBytesCall(library, request, (input, output, length) {
+    onStartedPort?.send(null);
     return run(
       Pointer<Void>.fromAddress(backendAddress),
       serviceId,

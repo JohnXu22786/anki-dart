@@ -14,9 +14,10 @@ import 'package:anki_app/core_collection_services.dart';
 import 'package:anki_app/app_services.dart';
 import 'package:anki_app/deck_picker_repository.dart';
 import 'package:anki_app/deck_picker_screen.dart'
-    show DeckPickerDeck, DeckPickerImportProvider;
+    show DeckPickerDeck, DeckPickerExportDeckProvider, DeckPickerImportProvider;
 import 'package:anki_app/core_backend_transport.dart';
 import 'package:anki_backend_protocol/anki/generic.pb.dart' as generic;
+import 'package:anki_backend_protocol/anki/collection.pb.dart' as collection;
 import 'package:anki_backend_protocol/anki/import_export.pb.dart' as io;
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
 import 'package:anki_backend_protocol/anki/sync.pb.dart' as sync;
@@ -48,9 +49,26 @@ void main() {
         ),
         '1 new, 0 updated',
       );
+      final backup = await (services.deckPicker as DeckPickerExportDeckProvider)
+          .exportDeck(
+            const DeckPickerExportDeckRequest(
+              format: DeckPickerExportFormat.collection,
+              deckId: null,
+              options: DeckPickerExportOptions(
+                includeMedia: false,
+                includeLegacy: true,
+              ),
+            ),
+          );
+      expect(backup.fileName, 'collection.colpkg');
+      expect(backup.bytes, [1, 2, 3]);
       expect(transport.calls.map((call) => call.$2), [
         CoreServiceMethod.getImportAnkiPackagePresets,
         CoreServiceMethod.importAnkiPackage,
+        CoreServiceMethod.exportCollectionPackage,
+        CoreServiceMethod.backendCollectionGetUndoStatus,
+        CoreServiceMethod.backendCollectionOpen,
+        CoreServiceMethod.backendCollectionGetUndoStatus,
       ]);
       await runtime.close();
     },
@@ -144,6 +162,478 @@ void main() {
       expect(decoded.limit.deckId, Int64(42));
       expect(decoded.options.withScheduling, isTrue);
       expect(decoded.options.withMedia, isTrue);
+    },
+  );
+
+  test('exports a full collection package with the selected media and legacy options', () async {
+    final transport = _Transport();
+    final exportStarted = Completer<void>();
+    final releaseExport = Completer<void>();
+    transport.collectionExportStarted = exportStarted;
+    transport.releaseCollectionExport = releaseExport;
+    final runtime = _runtime(transport);
+    await runtime.openCore(const ProfileId('active'));
+    final flows = CoreCollectionFlows(runtime);
+
+    final export = flows.exportCollectionPackage(
+      includeMedia: false,
+      legacy: true,
+    );
+    await exportStarted.future;
+    final flush = runtime.flushPendingWrites();
+    final concurrentStatus = flows.mediaSyncStatus();
+    final queuedDeckTree = flows.deckTree(now: DateTime.utc(2026));
+    await Future<void>.delayed(Duration.zero);
+    expect(transport.calls.map((call) => (call.$1, call.$2)), [
+      (
+        CoreServiceMethod.backendImportExportService,
+        CoreServiceMethod.exportCollectionPackage,
+      ),
+    ]);
+    releaseExport.complete();
+    final exported = await export;
+    await flush;
+    await concurrentStatus;
+    await queuedDeckTree;
+    final serviceCalls = transport.calls
+        .map((call) => (call.$1, call.$2))
+        .toList();
+
+    expect(exported, [1, 2, 3]);
+    final call = transport.calls.first;
+    expect(
+      (call.$1, call.$2),
+      (
+        CoreServiceMethod.backendImportExportService,
+        CoreServiceMethod.exportCollectionPackage,
+      ),
+    );
+    final decoded = io.ExportCollectionPackageRequest.fromBuffer(call.$3);
+    expect(decoded.outPath, isNotEmpty);
+    expect(decoded.includeMedia, isFalse);
+    expect(decoded.legacy, isTrue);
+    expect(serviceCalls.take(3), [
+      (
+        CoreServiceMethod.backendImportExportService,
+        CoreServiceMethod.exportCollectionPackage,
+      ),
+      (
+        CoreServiceMethod.backendCollectionService,
+        CoreServiceMethod.backendCollectionGetUndoStatus,
+      ),
+      (
+        CoreServiceMethod.backendCollectionService,
+        CoreServiceMethod.backendCollectionOpen,
+      ),
+    ]);
+    expect(serviceCalls.skip(3).toSet(), {
+      (CoreServiceMethod.backendSyncService, CoreServiceMethod.mediaSyncStatus),
+      (CoreServiceMethod.backendDecksService, CoreServiceMethod.deckTree),
+    });
+    expect(transport.collectionOpen, isTrue);
+    expect(
+      serviceCalls.indexOf((
+            CoreServiceMethod.backendCollectionService,
+            CoreServiceMethod.backendCollectionOpen,
+          )) <
+          serviceCalls.indexOf((
+            CoreServiceMethod.backendDecksService,
+            CoreServiceMethod.deckTree,
+          )),
+      isTrue,
+    );
+    expect(transport.dbFlushCount, 1);
+  });
+
+  test('exclusive export drains a status request admitted before it', () async {
+    final transport = _Transport();
+    final statusStarted = Completer<void>();
+    final releaseStatus = Completer<void>();
+    final exportStarted = Completer<void>();
+    final releaseExport = Completer<void>();
+    transport.mediaStatusStarted = statusStarted;
+    transport.releaseMediaStatus = releaseStatus;
+    transport.collectionExportStarted = exportStarted;
+    transport.releaseCollectionExport = releaseExport;
+    final runtime = _runtime(transport);
+    await runtime.openCore(const ProfileId('active'));
+    final flows = CoreCollectionFlows(runtime);
+
+    final status = flows.mediaSyncStatus();
+    await statusStarted.future;
+    final export = flows.exportCollectionPackage(
+      includeMedia: true,
+      legacy: false,
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(exportStarted.isCompleted, isFalse);
+    releaseStatus.complete();
+    await status;
+    await exportStarted.future;
+    releaseExport.complete();
+    await export;
+  });
+
+  test(
+    'abort remains available while export waits behind a running sync',
+    () async {
+      final transport = _Transport();
+      final syncStarted = Completer<void>();
+      final releaseSync = Completer<void>();
+      final exportStarted = Completer<void>();
+      final releaseExport = Completer<void>();
+      transport.syncCollectionStarted = syncStarted;
+      transport.releaseSyncCollection = releaseSync;
+      transport.collectionExportStarted = exportStarted;
+      transport.releaseCollectionExport = releaseExport;
+      final runtime = _runtime(transport);
+      await runtime.openCore(const ProfileId('active'));
+
+      final syncCall = runtime.runCoreServiceMethod(
+        CoreServiceMethod.backendSyncService,
+        CoreServiceMethod.syncCollection,
+        generic.Empty().writeToBuffer(),
+        operationKey: 'collectionSync',
+      );
+      await syncStarted.future;
+      final export = CoreCollectionFlows(runtime)
+          .exportCollectionPackage(includeMedia: true, legacy: false);
+      await runtime.runCoreServiceMethod(
+        CoreServiceMethod.backendSyncService,
+        CoreServiceMethod.abortSync,
+        generic.Empty().writeToBuffer(),
+        allowConcurrent: true,
+        waitForOperationKey: 'collectionSync',
+      );
+      await syncCall;
+      await exportStarted.future;
+      releaseExport.complete();
+      await export;
+    },
+  );
+
+  test('Core flush scheduled before close remains admitted', () async {
+    final transport = _Transport();
+    final runtime = _runtime(transport);
+    await runtime.openCore(const ProfileId('active'));
+
+    final flush = runtime.flushPendingWrites();
+    final close = runtime.close();
+    await Future.wait([flush, close]);
+
+    expect(transport.dbFlushCount, 1);
+    expect(runtime.coreBackend, isNull);
+  });
+
+  test('abort remains responsive after export with a queued sync', () async {
+    final transport = _Transport();
+    final exportStarted = Completer<void>();
+    final releaseExport = Completer<void>();
+    final syncStarted = Completer<void>();
+    final releaseSync = Completer<void>();
+    final abortStarted = Completer<void>();
+    final readStarted = Completer<void>();
+    final releaseRead = Completer<void>();
+    final syncDispatchReached = Completer<void>();
+    final releaseSyncDispatch = Completer<void>();
+    transport.collectionExportStarted = exportStarted;
+    transport.releaseCollectionExport = releaseExport;
+    transport.syncCollectionStarted = syncStarted;
+    transport.releaseSyncCollection = releaseSync;
+    transport.abortSyncStarted = abortStarted;
+    transport.deckTreeStarted = readStarted;
+    transport.releaseDeckTree = releaseRead;
+    transport.syncDispatchReached = syncDispatchReached;
+    transport.releaseSyncDispatch = releaseSyncDispatch;
+    final runtime = _runtime(transport);
+    await runtime.openCore(const ProfileId('active'));
+    final flows = CoreCollectionFlows(runtime);
+
+    final export = flows.exportCollectionPackage(
+      includeMedia: true,
+      legacy: false,
+    );
+    await exportStarted.future;
+    final read = runtime.runCoreServiceMethod(
+      CoreServiceMethod.backendDecksService,
+      CoreServiceMethod.deckTree,
+      generic.Empty().writeToBuffer(),
+    );
+    final sync = runtime.runCoreServiceMethod(
+      CoreServiceMethod.backendSyncService,
+      CoreServiceMethod.syncCollection,
+      generic.Empty().writeToBuffer(),
+      operationKey: 'collectionSync',
+    );
+    final abort = runtime.runCoreServiceMethod(
+      CoreServiceMethod.backendSyncService,
+      CoreServiceMethod.abortSync,
+      generic.Empty().writeToBuffer(),
+      allowConcurrent: true,
+      waitForOperationKey: 'collectionSync',
+    );
+    releaseExport.complete();
+    await export;
+    await readStarted.future;
+    expect(abortStarted.isCompleted, isFalse);
+    releaseRead.complete();
+    await read;
+    await syncDispatchReached.future;
+    expect(abortStarted.isCompleted, isFalse);
+    releaseSyncDispatch.complete();
+    await syncStarted.future;
+
+    var abortReachedCoreBeforeSyncFinished = false;
+    try {
+      await abortStarted.future.timeout(const Duration(seconds: 2));
+      abortReachedCoreBeforeSyncFinished = true;
+    } finally {
+      if (!releaseSync.isCompleted) releaseSync.complete();
+    }
+    await Future.wait([sync, abort]);
+    expect(abortReachedCoreBeforeSyncFinished, isTrue);
+  });
+
+  test('admitted abort can drain a sync before close', () async {
+    final transport = _Transport();
+    final exportStarted = Completer<void>();
+    final releaseExport = Completer<void>();
+    final syncStarted = Completer<void>();
+    final releaseSync = Completer<void>();
+    final abortStarted = Completer<void>();
+    transport.collectionExportStarted = exportStarted;
+    transport.releaseCollectionExport = releaseExport;
+    transport.syncCollectionStarted = syncStarted;
+    transport.releaseSyncCollection = releaseSync;
+    transport.abortSyncStarted = abortStarted;
+    final runtime = _runtime(transport);
+    await runtime.openCore(const ProfileId('active'));
+    final flows = CoreCollectionFlows(runtime);
+
+    final export = flows.exportCollectionPackage(
+      includeMedia: true,
+      legacy: false,
+    );
+    await exportStarted.future;
+    final sync = runtime.runCoreServiceMethod(
+      CoreServiceMethod.backendSyncService,
+      CoreServiceMethod.syncCollection,
+      generic.Empty().writeToBuffer(),
+      operationKey: 'collectionSync',
+    );
+    final abort = runtime.runCoreServiceMethod(
+      CoreServiceMethod.backendSyncService,
+      CoreServiceMethod.abortSync,
+      generic.Empty().writeToBuffer(),
+      allowConcurrent: true,
+      waitForOperationKey: 'collectionSync',
+    );
+    final close = runtime.close();
+    releaseExport.complete();
+    await export;
+    await syncStarted.future;
+
+    var abortReachedCore = false;
+    try {
+      await abortStarted.future.timeout(const Duration(seconds: 2));
+      abortReachedCore = true;
+    } finally {
+      if (!releaseSync.isCompleted) releaseSync.complete();
+    }
+    await Future.wait([sync, abort, close]);
+    expect(abortReachedCore, isTrue);
+  });
+
+  test('abort retries until Core registers the running sync', () async {
+    final transport = _Transport();
+    final exportStarted = Completer<void>();
+    final releaseExport = Completer<void>();
+    final syncStarted = Completer<void>();
+    final releaseSync = Completer<void>();
+    final syncRegistrationStarted = Completer<void>();
+    final releaseSyncRegistration = Completer<void>();
+    final abortStarted = Completer<void>();
+    transport.collectionExportStarted = exportStarted;
+    transport.releaseCollectionExport = releaseExport;
+    transport.syncCollectionStarted = syncStarted;
+    transport.releaseSyncCollection = releaseSync;
+    transport.syncRegistrationStarted = syncRegistrationStarted;
+    transport.releaseSyncRegistration = releaseSyncRegistration;
+    transport.abortSyncStarted = abortStarted;
+    final runtime = _runtime(transport);
+    await runtime.openCore(const ProfileId('active'));
+
+    final export = CoreCollectionFlows(runtime)
+        .exportCollectionPackage(includeMedia: true, legacy: false);
+    await exportStarted.future;
+    final sync = runtime.runCoreServiceMethod(
+      CoreServiceMethod.backendSyncService,
+      CoreServiceMethod.syncCollection,
+      generic.Empty().writeToBuffer(),
+      operationKey: 'collectionSync',
+    );
+    var syncFinished = false;
+    unawaited(sync.then((_) => syncFinished = true));
+    final abort = runtime.runCoreServiceMethod(
+      CoreServiceMethod.backendSyncService,
+      CoreServiceMethod.abortSync,
+      generic.Empty().writeToBuffer(),
+      allowConcurrent: true,
+      waitForOperationKey: 'collectionSync',
+      repeatWhileOperationActive: true,
+    );
+
+    releaseExport.complete();
+    await export;
+    await syncRegistrationStarted.future;
+    await abortStarted.future.timeout(const Duration(seconds: 2));
+    expect(syncFinished, isFalse);
+    expect(releaseSync.isCompleted, isFalse);
+
+    releaseSyncRegistration.complete();
+    await Future.wait([sync, abort]);
+    expect(transport.abortSyncCallCount, greaterThan(1));
+  });
+
+  test('next same-key sync waits for an in-flight abort RPC', () async {
+    final transport = _Transport();
+    final firstSyncStarted = Completer<void>();
+    final releaseFirstSync = Completer<void>();
+    final secondSyncStarted = Completer<void>();
+    final abortDispatchStarted = Completer<void>();
+    final releaseAbortDispatch = Completer<void>();
+    transport.syncCollectionStarted = firstSyncStarted;
+    transport.releaseSyncCollection = releaseFirstSync;
+    transport.secondSyncCollectionStarted = secondSyncStarted;
+    transport.abortSyncDispatchStarted = abortDispatchStarted;
+    transport.releaseAbortSyncDispatch = releaseAbortDispatch;
+    final runtime = _runtime(transport);
+    await runtime.openCore(const ProfileId('active'));
+
+    final firstSync = runtime.runCoreServiceMethod(
+      CoreServiceMethod.backendSyncService,
+      CoreServiceMethod.syncCollection,
+      generic.Empty().writeToBuffer(),
+      operationKey: 'collectionSync',
+    );
+    await firstSyncStarted.future;
+    final abort = runtime.runCoreServiceMethod(
+      CoreServiceMethod.backendSyncService,
+      CoreServiceMethod.abortSync,
+      generic.Empty().writeToBuffer(),
+      allowConcurrent: true,
+      waitForOperationKey: 'collectionSync',
+      repeatWhileOperationActive: true,
+    );
+    await abortDispatchStarted.future;
+
+    releaseFirstSync.complete();
+    await firstSync;
+    final secondSync = runtime.runCoreServiceMethod(
+      CoreServiceMethod.backendSyncService,
+      CoreServiceMethod.syncCollection,
+      generic.Empty().writeToBuffer(),
+      operationKey: 'collectionSync',
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(secondSyncStarted.isCompleted, isFalse);
+
+    releaseAbortDispatch.complete();
+    await abort;
+    await secondSyncStarted.future;
+    await secondSync;
+  });
+
+  test(
+    'media status is one poll and media abort retries registration',
+    () async {
+      final transport = _Transport();
+      final mediaSyncStarted = Completer<void>();
+      final releaseMediaSync = Completer<void>();
+      final mediaRegistrationStarted = Completer<void>();
+      final releaseMediaRegistration = Completer<void>();
+      final abortMediaStarted = Completer<void>();
+      transport.mediaSyncStarted = mediaSyncStarted;
+      transport.releaseMediaSync = releaseMediaSync;
+      transport.mediaRegistrationStarted = mediaRegistrationStarted;
+      transport.releaseMediaRegistration = releaseMediaRegistration;
+      transport.abortMediaSyncStarted = abortMediaStarted;
+      final runtime = _runtime(transport);
+      await runtime.openCore(const ProfileId('active'));
+      final flows = CoreCollectionFlows(runtime);
+
+      final mediaSync = flows.syncMedia(sync.SyncAuth(hkey: 'key'));
+      await mediaRegistrationStarted.future;
+      final status = await flows.mediaSyncStatus();
+      expect(status.active, isTrue);
+      expect(transport.mediaSyncStatusCallCount, 1);
+
+      final abort = flows.abortMediaSync();
+      await abortMediaStarted.future.timeout(const Duration(seconds: 2));
+      expect(releaseMediaSync.isCompleted, isFalse);
+      releaseMediaRegistration.complete();
+      await Future.wait([mediaSync, abort]);
+      expect(transport.abortMediaSyncCallCount, greaterThan(1));
+    },
+  );
+
+  test(
+    'reopens Core collection when collection package export fails',
+    () async {
+      final transport = _Transport()
+        ..collectionExportError = StateError(
+          'export failed after Core closed it',
+        );
+      final runtime = _runtime(transport);
+      await runtime.openCore(const ProfileId('active'));
+      final flows = CoreCollectionFlows(runtime);
+
+      await expectLater(
+        flows.exportCollectionPackage(includeMedia: true, legacy: false),
+        throwsA(isA<StateError>()),
+      );
+
+      expect(transport.collectionOpen, isTrue);
+      await flows.deckTree(now: DateTime.utc(2026));
+    },
+  );
+
+  test(
+    'failed collection reopen makes the profile eligible for recovery',
+    () async {
+      final firstTransport = _Transport()..failNextCollectionOpen = true;
+      final recoveredTransport = _Transport();
+      var backendCount = 0;
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => 'unused',
+        coreOwnsCollection: true,
+        createCoreBackend: (_) async =>
+            backendCount++ == 0 ? firstTransport : recoveredTransport,
+        openCoreCollectionForProfile: (_, backend, path) =>
+            backend.openCollection(
+              collectionPath: path,
+              mediaFolderPath: 'media',
+              mediaDbPath: 'media.db',
+            ),
+      );
+      await runtime.openCore(const ProfileId('active'));
+      addTearDown(runtime.close);
+      final flows = CoreCollectionFlows(runtime);
+
+      await expectLater(
+        flows.exportCollectionPackage(includeMedia: true, legacy: false),
+        throwsA(isA<StateError>()),
+      );
+      expect(runtime.isInitialized, isFalse);
+      await expectLater(
+        flows.deckTree(now: DateTime.utc(2026)),
+        throwsA(isA<StateError>()),
+      );
+
+      await runtime.openCore(const ProfileId('active'));
+      expect(runtime.isInitialized, isTrue);
+      expect(runtime.coreBackend, same(recoveredTransport));
+      await flows.deckTree(now: DateTime.utc(2026));
     },
   );
 
@@ -608,20 +1098,109 @@ final class _Profiles implements ProfileRepository {
   Future<void> rename(ProfileId id, ProfileName name) async {}
 }
 
-final class _Transport implements CoreBackendTransport {
+final class _Transport
+    implements CoreBackendTransport, CoreBackendTransportWithStartAck {
   final calls = <(int, int, Uint8List)>[];
   final concurrency = <bool>[];
   Object? importError;
+  Object? collectionExportError;
+  bool failNextCollectionOpen = false;
+  int dbFlushCount = 0;
+  Completer<void>? collectionExportStarted;
+  Completer<void>? releaseCollectionExport;
+  Completer<void>? mediaStatusStarted;
+  Completer<void>? releaseMediaStatus;
+  Completer<void>? syncCollectionStarted;
+  Completer<void>? releaseSyncCollection;
+  Completer<void>? abortSyncStarted;
+  Completer<void>? deckTreeStarted;
+  Completer<void>? releaseDeckTree;
+  Completer<void>? syncDispatchReached;
+  Completer<void>? releaseSyncDispatch;
+  Completer<void>? syncRegistrationStarted;
+  Completer<void>? releaseSyncRegistration;
+  Completer<void>? secondSyncCollectionStarted;
+  Completer<void>? abortSyncDispatchStarted;
+  Completer<void>? releaseAbortSyncDispatch;
+  Completer<void>? mediaSyncStarted;
+  Completer<void>? releaseMediaSync;
+  Completer<void>? mediaRegistrationStarted;
+  Completer<void>? releaseMediaRegistration;
+  Completer<void>? abortMediaSyncStarted;
+  bool mediaSyncRunning = false;
+  bool mediaAbortHandleRegistered = false;
+  int mediaSyncStatusCallCount = 0;
+  int abortMediaSyncCallCount = 0;
+  bool syncCollectionRunning = false;
+  bool syncAbortHandleRegistered = false;
+  int abortSyncCallCount = 0;
+  int syncCollectionCallCount = 0;
+  bool collectionOpen = true;
 
   @override
   Future<void> openCollection({
     required String collectionPath,
     required String mediaFolderPath,
     required String mediaDbPath,
-  }) async {}
+  }) async {
+    collectionOpen = true;
+  }
 
   @override
-  Future<Uint8List> runDbCommand(Uint8List jsonRequest) async => Uint8List(0);
+  Future<Uint8List> runDbCommand(Uint8List jsonRequest) async {
+    if (!collectionOpen) throw StateError('Core collection is closed.');
+    dbFlushCount++;
+    return Uint8List(0);
+  }
+
+  @override
+  Future<Uint8List> runServiceMethodWithStartAck(
+    int serviceId,
+    int methodId,
+    Uint8List protobufRequest, {
+    required void Function() onStarted,
+    bool allowConcurrent = false,
+  }) async {
+    if (serviceId == CoreServiceMethod.backendSyncService &&
+        methodId == CoreServiceMethod.abortSync &&
+        releaseAbortSyncDispatch != null) {
+      if (abortSyncDispatchStarted?.isCompleted == false) {
+        abortSyncDispatchStarted!.complete();
+      }
+      await releaseAbortSyncDispatch!.future;
+    }
+    if (serviceId == CoreServiceMethod.backendSyncService &&
+        methodId == CoreServiceMethod.syncCollection &&
+        releaseSyncDispatch != null) {
+      syncDispatchReached?.complete();
+      await releaseSyncDispatch!.future;
+    }
+    onStarted();
+    if (serviceId == CoreServiceMethod.backendSyncService &&
+        methodId == CoreServiceMethod.syncCollection &&
+        releaseSyncRegistration != null) {
+      syncCollectionRunning = true;
+      syncCollectionStarted?.complete();
+      syncRegistrationStarted?.complete();
+      await releaseSyncRegistration!.future;
+      syncAbortHandleRegistered = true;
+    }
+    if (serviceId == CoreServiceMethod.backendSyncService &&
+        methodId == CoreServiceMethod.syncMedia &&
+        releaseMediaRegistration != null) {
+      mediaSyncRunning = true;
+      mediaSyncStarted?.complete();
+      mediaRegistrationStarted?.complete();
+      await releaseMediaRegistration!.future;
+      mediaAbortHandleRegistered = true;
+    }
+    return runServiceMethod(
+      serviceId,
+      methodId,
+      protobufRequest,
+      allowConcurrent: allowConcurrent,
+    );
+  }
 
   @override
   Future<Uint8List> runServiceMethod(
@@ -632,6 +1211,22 @@ final class _Transport implements CoreBackendTransport {
   }) async {
     calls.add((serviceId, methodId, Uint8List.fromList(protobufRequest)));
     concurrency.add(allowConcurrent);
+    if (serviceId == CoreServiceMethod.backendCollectionService &&
+        methodId == CoreServiceMethod.backendCollectionOpen) {
+      collection.OpenCollectionRequest.fromBuffer(protobufRequest);
+      if (failNextCollectionOpen) {
+        failNextCollectionOpen = false;
+        throw StateError('reopen failed');
+      }
+      collectionOpen = true;
+      return generic.Empty().writeToBuffer();
+    }
+    if (serviceId == CoreServiceMethod.backendCollectionService &&
+        methodId == CoreServiceMethod.backendCollectionGetUndoStatus) {
+      if (!collectionOpen) throw StateError('Core collection is closed.');
+      return generic.Empty().writeToBuffer();
+    }
+    if (!collectionOpen) throw StateError('Core collection is closed.');
     if (serviceId == CoreServiceMethod.backendImportExportService &&
         methodId == CoreServiceMethod.getCsvMetadata) {
       return io.CsvMetadata(
@@ -658,6 +1253,9 @@ final class _Transport implements CoreBackendTransport {
     }
     if (serviceId == CoreServiceMethod.backendSyncService &&
         methodId == CoreServiceMethod.mediaSyncStatus) {
+      mediaSyncStatusCallCount++;
+      mediaStatusStarted?.complete();
+      await releaseMediaStatus?.future;
       return sync.MediaSyncStatusResponse(
         active: true,
         progress: sync.MediaSyncProgress(checked: '3', added: '1'),
@@ -688,14 +1286,66 @@ final class _Transport implements CoreBackendTransport {
     }
     if (serviceId == CoreServiceMethod.backendSyncService &&
         methodId == CoreServiceMethod.syncCollection) {
+      syncCollectionCallCount++;
+      syncCollectionRunning = true;
+      if (releaseSyncRegistration == null) syncAbortHandleRegistered = true;
+      if (syncCollectionStarted?.isCompleted == false) {
+        syncCollectionStarted!.complete();
+      }
+      if (syncCollectionCallCount == 2) {
+        secondSyncCollectionStarted?.complete();
+      }
+      await releaseSyncCollection?.future;
+      syncCollectionRunning = false;
       return sync.SyncCollectionResponse(
         required: sync.SyncCollectionResponse_ChangesRequired.NO_CHANGES,
         newEndpoint: 'https://collection.example',
         serverMediaUsn: 23,
       ).writeToBuffer();
     }
+    if (serviceId == CoreServiceMethod.backendSyncService &&
+        methodId == CoreServiceMethod.abortSync) {
+      abortSyncCallCount++;
+      if (syncCollectionRunning && abortSyncStarted?.isCompleted == false) {
+        abortSyncStarted!.complete();
+      }
+      final gate = releaseSyncCollection;
+      if (syncCollectionRunning &&
+          syncAbortHandleRegistered &&
+          gate != null &&
+          !gate.isCompleted) {
+        gate.complete();
+      }
+      return generic.Empty().writeToBuffer();
+    }
+    if (serviceId == CoreServiceMethod.backendSyncService &&
+        methodId == CoreServiceMethod.syncMedia) {
+      mediaSyncRunning = true;
+      if (releaseMediaRegistration == null) mediaAbortHandleRegistered = true;
+      if (mediaSyncStarted?.isCompleted == false) mediaSyncStarted!.complete();
+      await releaseMediaSync?.future;
+      mediaSyncRunning = false;
+      return generic.Empty().writeToBuffer();
+    }
+    if (serviceId == CoreServiceMethod.backendSyncService &&
+        methodId == CoreServiceMethod.abortMediaSync) {
+      abortMediaSyncCallCount++;
+      if (mediaSyncRunning && abortMediaSyncStarted?.isCompleted == false) {
+        abortMediaSyncStarted!.complete();
+      }
+      final gate = releaseMediaSync;
+      if (mediaSyncRunning &&
+          mediaAbortHandleRegistered &&
+          gate != null &&
+          !gate.isCompleted) {
+        gate.complete();
+      }
+      return generic.Empty().writeToBuffer();
+    }
     if (serviceId == CoreServiceMethod.backendDecksService &&
         methodId == CoreServiceMethod.deckTree) {
+      deckTreeStarted?.complete();
+      await releaseDeckTree?.future;
       return deck_proto.DeckTreeNode(
         children: [
           deck_proto.DeckTreeNode(
@@ -720,6 +1370,19 @@ final class _Transport implements CoreBackendTransport {
       return Uint8List(0);
     }
     if (serviceId == CoreServiceMethod.backendImportExportService &&
+        methodId == CoreServiceMethod.exportCollectionPackage) {
+      final request = io.ExportCollectionPackageRequest.fromBuffer(
+        protobufRequest,
+      );
+      collectionOpen = false;
+      collectionExportStarted?.complete();
+      await releaseCollectionExport?.future;
+      await File(request.outPath).writeAsBytes([1, 2, 3]);
+      final error = collectionExportError;
+      if (error != null) throw error;
+      return Uint8List(0);
+    }
+    if (serviceId == CoreServiceMethod.backendImportExportService &&
         methodId == CoreServiceMethod.exportNoteCsv) {
       final request = io.ExportNoteCsvRequest.fromBuffer(protobufRequest);
       await File(request.outPath).writeAsString('note,csv');
@@ -735,8 +1398,15 @@ final class _Transport implements CoreBackendTransport {
   }
 
   @override
-  Future<void> closeCollection() async {}
+  Future<void> closeCollection() async {
+    if (!collectionOpen) {
+      throw StateError('Core collection is not open.');
+    }
+    collectionOpen = false;
+  }
 
   @override
-  Future<void> close() async {}
+  Future<void> close() async {
+    collectionOpen = false;
+  }
 }

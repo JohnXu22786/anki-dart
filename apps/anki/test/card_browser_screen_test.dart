@@ -4,7 +4,7 @@
  */
 
 import 'dart:async';
-import 'dart:ui' show Tristate;
+import 'dart:ui' show PointerDeviceKind, Tristate;
 
 import 'package:anki_app/card_browser_screen.dart';
 import 'package:anki_app/card_browser_preview.dart';
@@ -44,26 +44,53 @@ void main() {
     expect(searchScale.textScaler.scale(10), 10);
   });
 
-  testWidgets('Card Browser controls remain available at large text widths', (
-    tester,
-  ) async {
-    for (final size in [const Size(360, 800), const Size(1200, 900)]) {
-      final controller = _Controller(_sample());
-      await tester.pumpWidget(
-        _app(controller, size, textScaler: const TextScaler.linear(2)),
-      );
-      await tester.pumpAndSettle();
+  testWidgets(
+    'Card Browser controls remain available at large text and long deck names',
+    (tester) async {
+      for (final size in [
+        const Size(320, 568),
+        const Size(568, 320),
+        const Size(768, 768),
+        const Size(1280, 900),
+      ]) {
+        await tester.binding.setSurfaceSize(size);
+        final controller = _DeckSelectionController(
+          _sample(),
+          selectedDeckName: 'Long selected deck name '.padRight(160, 'x'),
+        );
+        await tester.pumpWidget(
+          _app(controller, size, textScaler: const TextScaler.linear(2)),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('browser-search')), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('browser-manage-columns')),
-        findsOneWidget,
-      );
-      expect(find.byKey(const ValueKey('browser-row-41')), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox.shrink());
-    }
-  });
+        expect(find.byKey(const ValueKey('browser-search')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('browser-manage-columns')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const ValueKey('browser-row-41')), findsOneWidget);
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('browser-row-41')),
+        );
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('browser-selected-deck')),
+        );
+        expect(
+          find.byKey(
+            ValueKey(
+              size.width < 700
+                  ? 'browser-layout-narrow'
+                  : 'browser-layout-wide',
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+      await tester.binding.setSurfaceSize(null);
+    },
+  );
 
   testWidgets('opens Card Info for one selected card with the exact ID', (
     tester,
@@ -2064,7 +2091,12 @@ void main() {
   testWidgets('wide and narrow layouts fit the available viewport', (
     tester,
   ) async {
-    for (final size in [const Size(360, 780), const Size(1200, 800)]) {
+    for (final size in [
+      const Size(320, 568),
+      const Size(568, 320),
+      const Size(768, 768),
+      const Size(1280, 800),
+    ]) {
       await tester.binding.setSurfaceSize(size);
       await tester.pumpWidget(_app(_Controller(_sample()), size));
       await tester.pumpAndSettle();
@@ -2077,7 +2109,383 @@ void main() {
         ),
         findsOneWidget,
       );
+      if (size.width >= 700) {
+        expect(
+          tester.getRect(find.byType(ListView)).bottom,
+          closeTo(size.height, 1),
+        );
+      }
     }
+    await tester.binding.setSurfaceSize(null);
+  });
+
+  testWidgets(
+    'compact Card Browser keeps toolbar controls within the viewport',
+    (tester) async {
+      const size = Size(320, 568);
+      await tester.binding.setSurfaceSize(size);
+      await tester.pumpWidget(_app(_Controller(_sample()), size));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('browser-manage-columns')),
+        findsOneWidget,
+      );
+      final actionKeys = [
+        const ValueKey('browser-manage-columns'),
+        const ValueKey('browser-save-search'),
+        const ValueKey('browser-sort-menu'),
+      ];
+      for (final key in actionKeys) {
+        final rect = tester.getRect(find.byKey(key));
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(size.width));
+        expect(rect.top, greaterThanOrEqualTo(0));
+        expect(rect.bottom, lessThanOrEqualTo(size.height));
+      }
+      final strings = await AppLocalizations.delegate.load(const Locale('en'));
+      await tester.tap(find.byKey(const ValueKey('browser-sort-menu')));
+      await tester.pumpAndSettle();
+      expect(find.text(strings.browserSortNoOrdering), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.binding.setSurfaceSize(null);
+    },
+  );
+
+  testWidgets(
+    'resizing across the browser breakpoint keeps row scroll and selection',
+    (tester) async {
+      const size = Size(600, 800);
+      const selectedId = 20;
+      await tester.binding.setSurfaceSize(size);
+      final controller = _Controller(
+        CardBrowserSnapshot(
+          columns: _sample().columns,
+          rows: [
+            for (var id = 1; id <= 30; id++)
+              CardBrowserRow(
+                id: BrowserRowId(id),
+                cells: {'noteTags': 'tag $id', 'question': 'Question $id'},
+              ),
+          ],
+        ),
+      );
+      await tester.pumpWidget(_app(controller, size));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('browser-layout-narrow')),
+        findsOneWidget,
+      );
+
+      final selectedRow = find.byKey(const ValueKey('browser-row-$selectedId'));
+      await tester.scrollUntilVisible(
+        selectedRow,
+        240,
+        scrollable: find.descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.longPress(selectedRow);
+      await tester.pumpAndSettle();
+      final narrowScrollOffset = tester
+          .state<ScrollableState>(
+            find.descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            ),
+          )
+          .position
+          .pixels;
+      expect(narrowScrollOffset, greaterThan(0));
+      expect(
+        tester
+            .getSemantics(selectedRow)
+            .getSemanticsData()
+            .flagsCollection
+            .isSelected,
+        Tristate.isTrue,
+      );
+
+      await tester.binding.setSurfaceSize(const Size(800, 800));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('browser-layout-wide')), findsOneWidget);
+      final wideScrollOffset = tester
+          .state<ScrollableState>(
+            find.descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            ),
+          )
+          .position
+          .pixels;
+      expect(wideScrollOffset, greaterThan(0));
+      expect(find.byKey(const ValueKey('browser-edit')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.binding.setSurfaceSize(null);
+    },
+  );
+
+  testWidgets('empty search resets scroll before a later result set', (
+    tester,
+  ) async {
+    const size = Size(600, 800);
+    await tester.binding.setSurfaceSize(size);
+    final columns = _sample().columns;
+    final populated = CardBrowserSnapshot(
+      columns: columns,
+      rows: [
+        for (var id = 1; id <= 30; id++)
+          CardBrowserRow(
+            id: BrowserRowId(id),
+            cells: {'noteTags': 'tag $id', 'question': 'Question $id'},
+          ),
+      ],
+    );
+    final controller = _Controller(populated);
+    await tester.pumpWidget(_app(controller, size));
+    await tester.pumpAndSettle();
+    final row = find.byKey(const ValueKey('browser-row-30'));
+    await tester.scrollUntilVisible(
+      row,
+      240,
+      scrollable: find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    final listScrollable = find.descendant(
+      of: find.byType(ListView),
+      matching: find.byType(Scrollable),
+    );
+    expect(
+      tester.state<ScrollableState>(listScrollable).position.pixels,
+      greaterThan(0),
+    );
+
+    controller.searchResult = CardBrowserSnapshot(
+      columns: columns,
+      rows: const [],
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('browser-search')),
+      'none',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('browser-row-30')), findsNothing);
+
+    await tester.binding.setSurfaceSize(const Size(800, 800));
+    await tester.pumpAndSettle();
+    controller.searchResult = populated;
+    await tester.enterText(
+      find.byKey(const ValueKey('browser-search')),
+      'many',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('browser-layout-wide')), findsOneWidget);
+    expect(find.byKey(const ValueKey('browser-row-1')), findsOneWidget);
+    expect(tester.state<ScrollableState>(listScrollable).position.pixels, 0);
+    expect(tester.takeException(), isNull);
+    await tester.binding.setSurfaceSize(null);
+  });
+
+  testWidgets(
+    'wide results and headings scroll in short landscape with keyboard',
+    (tester) async {
+      const size = Size(768, 320);
+      await tester.binding.setSurfaceSize(size);
+      final snapshot = CardBrowserSnapshot(
+        columns: _sample().columns,
+        rows: [
+          for (var id = 1; id <= 12; id++)
+            CardBrowserRow(
+              id: BrowserRowId(id),
+              cells: {'noteTags': 'tag $id', 'question': 'Question $id'},
+            ),
+        ],
+      );
+      await tester.pumpWidget(
+        _app(
+          _Controller(snapshot),
+          size,
+          viewInsets: const EdgeInsets.only(bottom: 180),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('browser-layout-wide')), findsOneWidget);
+      final heading = find.byKey(const ValueKey('browser-heading-noteTags'));
+      final row = find.byKey(const ValueKey('browser-row-1'));
+      final results = find.byKey(
+        const ValueKey('browser-short-wide-results-scroll'),
+      );
+      await tester.ensureVisible(heading);
+      expect(heading, findsOneWidget);
+      final headingTopBeforeDrag = tester.getTopLeft(heading).dy;
+      await tester.drag(results, const Offset(0, -40));
+      await tester.drag(results, const Offset(0, -40));
+      await tester.pumpAndSettle();
+      expect(row, findsOneWidget);
+      final viewport = tester.getRect(results);
+      final headingTopAfterDrag = tester.getTopLeft(heading).dy;
+      final rowRect = tester.getRect(row);
+      expect(headingTopAfterDrag, lessThan(headingTopBeforeDrag));
+      expect(rowRect.top, lessThan(viewport.bottom));
+      expect(rowRect.bottom, greaterThan(viewport.top));
+      await tester.drag(results, const Offset(0, -60));
+      await tester.pumpAndSettle();
+      final separator = find.byKey(const ValueKey('browser-row-separator-0'));
+      await tester.ensureVisible(separator);
+      final separatorRect = tester.getRect(separator);
+      expect(separatorRect.top, greaterThanOrEqualTo(viewport.top));
+      expect(separatorRect.bottom, lessThanOrEqualTo(viewport.bottom));
+      expect(tester.takeException(), isNull);
+      await tester.binding.setSurfaceSize(null);
+    },
+  );
+
+  testWidgets(
+    'search history shares its scroll with short-height browser controls',
+    (tester) async {
+      const size = Size(568, 320);
+      await tester.binding.setSurfaceSize(size);
+      final controller = _Controller(_sample())
+        ..searchHistory = [
+          for (var index = 0; index < 8; index++)
+            BrowserSearchHistoryEntry(query: 'history$index'),
+        ];
+      await tester.pumpWidget(
+        _app(controller, size, viewInsets: const EdgeInsets.only(bottom: 180)),
+      );
+      await tester.pumpAndSettle();
+      final search = find.byKey(const ValueKey('browser-search'));
+      await tester.ensureVisible(search);
+      await tester.ensureVisible(search);
+      await tester.tap(search);
+      await tester.pumpAndSettle();
+
+      final showMore = find.byKey(const ValueKey('browser-history-toggle'));
+      await tester.ensureVisible(showMore);
+      await tester.tap(showMore);
+      await tester.pumpAndSettle();
+
+      final firstEdit = find.byKey(const ValueKey('browser-history-edit-0'));
+      await tester.ensureVisible(firstEdit);
+      final lastEdit = find.byKey(const ValueKey('browser-history-edit-7'));
+      await tester.ensureVisible(lastEdit);
+      await tester.tap(lastEdit);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(search).controller!.text, 'history7');
+      expect(tester.takeException(), isNull);
+      await tester.binding.setSurfaceSize(null);
+    },
+  );
+
+  testWidgets('expanded search history actions wrap at large text', (
+    tester,
+  ) async {
+    const size = Size(320, 568);
+    await tester.binding.setSurfaceSize(size);
+    final controller = _Controller(_sample())
+      ..searchHistory = [
+        for (var index = 0; index < 8; index++)
+          BrowserSearchHistoryEntry(query: 'history$index'),
+      ];
+    await tester.pumpWidget(
+      _app(controller, size, textScaler: const TextScaler.linear(2)),
+    );
+    await tester.pumpAndSettle();
+
+    final search = find.byKey(const ValueKey('browser-search'));
+    await tester.ensureVisible(search);
+    await tester.tap(search);
+    await tester.pumpAndSettle();
+    final toggle = find.byKey(const ValueKey('browser-history-toggle'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
+    final clear = find.byKey(const ValueKey('browser-history-clear'));
+    await tester.ensureVisible(clear);
+    final actionGroup = find.byKey(const ValueKey('browser-history-actions'));
+    final historyCard = find.byKey(const ValueKey('browser-search-history'));
+    expect(
+      tester.getRect(actionGroup).width,
+      tester.getRect(historyCard).width - 32,
+    );
+    expect(tester.getRect(clear).right, tester.getRect(actionGroup).right);
+    for (final action in [toggle, clear]) {
+      final rect = tester.getRect(action);
+      expect(rect.left, greaterThanOrEqualTo(0));
+      expect(rect.right, lessThanOrEqualTo(size.width));
+    }
+    expect(
+      find.byKey(const ValueKey('browser-history-entry-7')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+    await tester.binding.setSurfaceSize(null);
+  });
+
+  testWidgets('mouse history selection stays active through pointer up', (
+    tester,
+  ) async {
+    final controller = _Controller(_sample())
+      ..searchHistory = [BrowserSearchHistoryEntry(query: 'tag:mouse-history')];
+    await tester.pumpWidget(_app(controller, const Size(568, 640)));
+    await tester.pumpAndSettle();
+
+    final search = find.byKey(const ValueKey('browser-search'));
+    await tester.tap(search);
+    await tester.pumpAndSettle();
+    final edit = find.byKey(const ValueKey('browser-history-edit-0'));
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await gesture.down(tester.getCenter(edit));
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey('browser-search-history')),
+      findsOneWidget,
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<TextField>(search).controller!.text,
+      'tag:mouse-history',
+    );
+    expect(find.byKey(const ValueKey('browser-search-history')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('failed search retry stays reachable above a keyboard inset', (
+    tester,
+  ) async {
+    const size = Size(568, 320);
+    await tester.binding.setSurfaceSize(size);
+    final controller = _Controller(_sample())
+      ..searchError = StateError('Temporary search failure');
+    await tester.pumpWidget(
+      _app(controller, size, viewInsets: const EdgeInsets.only(bottom: 180)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const ValueKey('browser-search')), 'bio');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    final retry = find.byKey(const ValueKey('browser-search-retry'));
+    expect(retry, findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(retry);
+    controller.searchError = null;
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('browser-row-41')), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await tester.binding.setSurfaceSize(null);
   });
 
@@ -2129,6 +2537,7 @@ Widget _app(
   ThemeData? theme,
   Int64? launchDeckId,
   TextScaler textScaler = TextScaler.noScaling,
+  EdgeInsets viewInsets = EdgeInsets.zero,
 }) => MaterialApp(
   theme: theme,
   localizationsDelegates: const [
@@ -2139,7 +2548,11 @@ Widget _app(
   ],
   supportedLocales: AppLocalizations.supportedLocales,
   home: MediaQuery(
-    data: MediaQueryData(size: size, textScaler: textScaler),
+    data: MediaQueryData(
+      size: size,
+      textScaler: textScaler,
+      viewInsets: viewInsets,
+    ),
     child: CardBrowserScreen(
       controller: controller,
       launchDeckId: launchDeckId,
@@ -2626,10 +3039,14 @@ class _EditorController extends _Controller
 
 final class _DeckSelectionController extends _Controller
     implements CardBrowserDeckSelectionController {
-  _DeckSelectionController(super.snapshot);
+  _DeckSelectionController(
+    super.snapshot, {
+    this.selectedDeckName = 'Wide deck',
+  });
 
   Int64? launchDeckId;
   Int64 selectedDeckId = Int64.ZERO;
+  String selectedDeckName;
   int initializeCalls = 0;
   final selectionCalls = <Int64?>[];
 
@@ -2646,7 +3063,7 @@ final class _DeckSelectionController extends _Controller
 
   @override
   Future<String?> loadSelectedBrowserDeckName() async =>
-      selectedDeckId == Int64.ZERO ? null : 'Wide deck';
+      selectedDeckId == Int64.ZERO ? null : selectedDeckName;
 
   @override
   Future<CardBrowserSnapshot> selectBrowserDeck(Int64? deckId) async {

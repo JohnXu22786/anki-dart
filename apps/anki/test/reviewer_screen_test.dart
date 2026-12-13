@@ -729,7 +729,12 @@ void main() {
     (tester) async {
       tester.view.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.view.platformDispatcher.clearTextScaleFactorTestValue);
-      for (final size in [const Size(320, 780), const Size(1200, 900)]) {
+      for (final size in [
+        const Size(320, 568),
+        const Size(568, 320),
+        const Size(768, 768),
+        const Size(1280, 900),
+      ]) {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
         final scheduler = _FakeReviewScheduler([
@@ -1171,6 +1176,43 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(scheduler.answers, [(Int64(41), ReviewRating.good)]);
+  });
+
+  testWidgets('review keyboard shortcuts ignore keys in typed-answer input', (
+    tester,
+  ) async {
+    const codec = ReviewerBindingCodec();
+    _setAsyncPreferences({
+      'binding_SHOW_ANSWER': codec.encode([
+        ReviewerBindingValue.forKeyCode(10),
+      ]),
+    });
+    final controller = _TypedAnswerTestController(
+      _FakeReviewScheduler([
+        _state(40, queue: ReviewQueueKind.newCards),
+        _state(
+          41,
+          queue: ReviewQueueKind.newCards,
+          questionHtml: '<p>Type [[type:Back]]</p>',
+        ),
+      ]),
+    );
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+    await tester.pumpAndSettle();
+    expect(controller.phase, ReviewSessionPhase.answer);
+    await tester.tap(find.byKey(const ValueKey('review-rating-good')));
+    await tester.pumpAndSettle();
+
+    final answerField = find.byType(TextFormField);
+    await tester.tap(answerField);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+    await tester.pumpAndSettle();
+
+    expect(controller.phase, ReviewSessionPhase.question);
   });
 
   testWidgets('preference load failure offers a working retry', (tester) async {

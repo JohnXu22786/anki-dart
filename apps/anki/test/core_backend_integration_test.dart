@@ -147,6 +147,159 @@ void main() {
     }
   });
 
+  test(
+    'Core Reviewer advances past one-card queue reads and resumes history',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final root = await Directory.systemTemp.createTemp(
+        'anki-core-review-head-',
+      );
+      _FailAfterCoreOperationTransport? faultingBackend;
+      final runtime = CollectionRuntime(
+        locationForProfile: (profileId) async =>
+            '${root.path}/${profileId.value}/collection.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (_) async {
+          final native = await NativeCoreBackendTransport.open(
+            initRequest: BackendInit().writeToBuffer(),
+          );
+          return faultingBackend = _FailAfterCoreOperationTransport(native);
+        },
+        openCoreCollectionForProfile: (_, backend, location) async {
+          final profileDirectory = Directory(File(location).parent.path);
+          final mediaDirectory = Directory('${profileDirectory.path}/media');
+          await mediaDirectory.create(recursive: true);
+          await backend.openCollection(
+            collectionPath: location,
+            mediaFolderPath: mediaDirectory.path,
+            mediaDbPath: '${profileDirectory.path}/media.db',
+          );
+        },
+      );
+      ReviewerSessionController? session;
+      try {
+        await runtime.openCore(ProfileId.defaultId);
+        final services = CoreCollectionServices(
+          (serviceId, methodId, request) => runtime.coreBackend!
+              .runServiceMethod(serviceId, methodId, request),
+        );
+        final preferences = await services.getPreferences();
+        preferences.reviewing.timeLimitSecs = 0;
+        await services.setPreferences(preferences);
+        final defaults = await services.defaultsForAdding();
+        final cardIds = <Int64>[];
+        for (final text in [
+          'Core head first',
+          'Core head second',
+          'Core head suspended',
+          'Core head buried',
+          'Core head final',
+        ]) {
+          final note = await services.newNote(defaults.notetypeId);
+          note.fields[0] = text;
+          final added = await services.addNote(
+            notes.AddNoteRequest(note: note, deckId: defaults.deckId),
+          );
+          cardIds.addAll((await services.cardsOfNote(added.noteId)).cids);
+        }
+        expect(cardIds, hasLength(5));
+
+        final repository = CollectionDeckPickerRepository(runtime);
+        final deck = DeckPickerDeck(
+          id: defaults.deckId.toInt(),
+          name: (await services.getDeck(defaults.deckId)).name,
+          exactId: defaults.deckId,
+        );
+        await repository.selectStudyDeck(deck);
+        session = repository.createReviewSession(deck);
+        await session.start();
+        expect(session.current?.schedulingSnapshot, cardIds[0]);
+        expect(session.current?.counts.newCount, 5);
+
+        faultingBackend!.failNextSetFlagResponse = true;
+        await session.setFlag(PreviewerFlag.blue);
+        expect(session.error, isNotNull);
+        expect(
+          (await services.getCard(cardIds[0])).flags,
+          PreviewerFlag.blue.code,
+        );
+        await session.retry();
+        expect(session.error, isNull);
+        expect(faultingBackend!.setFlagCalls, 1);
+
+        faultingBackend!.failNextNoteFinalizationResponse = true;
+        await session.toggleMark();
+        expect(session.error, isNotNull);
+        final firstNoteId = (await services.getCard(cardIds[0])).noteId;
+        expect((await services.getNote(firstNoteId)).tags, contains('marked'));
+        await session.retry();
+        expect(session.error, isNull);
+        expect(faultingBackend!.noteFinalizationCalls, 1);
+
+        await session.showAnswer();
+        faultingBackend!.failNextAnswerResponseAfterCommit = true;
+        await session.answerCard(ReviewRating.easy);
+        expect(session.error, isNotNull);
+        expect((await services.getCard(cardIds[0])).reps, 1);
+        await session.retry();
+        expect(session.current?.schedulingSnapshot, cardIds[1]);
+        expect(session.current?.counts.newCount, 4);
+        expect((await services.getCard(cardIds[0])).reps, 1);
+        expect(faultingBackend!.answerCalls, 1);
+
+        await session.undo();
+        expect(session.current?.schedulingSnapshot, cardIds[1]);
+        expect((await services.getCard(cardIds[0])).queue, 0);
+        expect(session.current?.counts.newCount, 5);
+        await session.redo();
+        expect(session.current?.schedulingSnapshot, cardIds[1]);
+        expect((await services.getCard(cardIds[0])).queue, isNot(0));
+        expect(session.current?.counts.newCount, 4);
+
+        await session.showAnswer();
+        faultingBackend!.failNextAnswerBeforeDispatch = true;
+        await session.answerCard(ReviewRating.easy);
+        expect(session.error, isNotNull);
+        expect((await services.getCard(cardIds[1])).reps, 0);
+        faultingBackend!.failNextQueuedCardsResponse = true;
+        await session.retry();
+        expect(session.phase, ReviewSessionPhase.loading);
+        expect((await services.getCard(cardIds[1])).reps, 1);
+        expect(faultingBackend!.answerCalls, 2);
+        await session.retry();
+        expect(session.current?.schedulingSnapshot, cardIds[2]);
+        expect(faultingBackend!.answerCalls, 2);
+
+        await session.suspendNote();
+        expect((await services.getCard(cardIds[2])).queue, -1);
+        expect(session.current?.schedulingSnapshot, cardIds[3]);
+        await session.buryCard();
+        expect((await services.getCard(cardIds[3])).queue, -3);
+        expect(session.current?.schedulingSnapshot, cardIds[4]);
+        await session.showAnswer();
+        faultingBackend!.failNextAnswerResponseAfterCommit = true;
+        await session.answerCard(ReviewRating.easy);
+        expect(session.error, isNotNull);
+        expect((await services.getCard(cardIds[4])).reps, 1);
+        await session.retry();
+        expect(session.phase, ReviewSessionPhase.finished);
+        expect((await services.getCard(cardIds[4])).reps, 1);
+        expect(faultingBackend!.answerCalls, 3);
+
+        await session.undo();
+        expect(session.current?.schedulingSnapshot, cardIds[4]);
+        expect((await services.getCard(cardIds[4])).queue, 0);
+        await session.redo();
+        expect(session.phase, ReviewSessionPhase.finished);
+        expect((await services.getCard(cardIds[4])).queue, isNot(0));
+      } finally {
+        session?.dispose();
+        await runtime.close();
+        await root.delete(recursive: true);
+      }
+    },
+  );
+
   test('native Core Deck Picker RPCs use pinned method indices', () async {
     final root = await Directory.systemTemp.createTemp('anki-core-decks-');
     final runtime = CollectionRuntime(
@@ -821,6 +974,86 @@ void main() {
       }
     },
   );
+}
+
+final class _FailAfterCoreOperationTransport implements CoreBackendTransport {
+  _FailAfterCoreOperationTransport(this._delegate);
+
+  final CoreBackendTransport _delegate;
+  bool failNextNoteFinalizationResponse = false;
+  bool failNextSetFlagResponse = false;
+  bool failNextAnswerBeforeDispatch = false;
+  bool failNextAnswerResponseAfterCommit = false;
+  bool failNextQueuedCardsResponse = false;
+  int noteFinalizationCalls = 0;
+  int setFlagCalls = 0;
+  int answerCalls = 0;
+
+  @override
+  Future<Uint8List> runServiceMethod(
+    int serviceId,
+    int methodId,
+    Uint8List protobufRequest, {
+    bool allowConcurrent = false,
+  }) async {
+    if (serviceId == 13 && methodId == 4 && failNextAnswerBeforeDispatch) {
+      failNextAnswerBeforeDispatch = false;
+      throw StateError('injected answer failure before dispatch');
+    }
+    final response = await _delegate.runServiceMethod(
+      serviceId,
+      methodId,
+      protobufRequest,
+      allowConcurrent: allowConcurrent,
+    );
+    if (serviceId == 13 && methodId == 3 && failNextQueuedCardsResponse) {
+      failNextQueuedCardsResponse = false;
+      throw StateError('injected queue response loss');
+    }
+    if (serviceId == 13 && methodId == 4) {
+      answerCalls++;
+      if (failNextAnswerResponseAfterCommit) {
+        failNextAnswerResponseAfterCommit = false;
+        throw StateError('injected response loss after answer commit');
+      }
+    }
+    if (serviceId == 25 && methodId == 9) {
+      noteFinalizationCalls++;
+      if (failNextNoteFinalizationResponse) {
+        failNextNoteFinalizationResponse = false;
+        throw StateError('injected response loss after note finalization');
+      }
+    }
+    if (serviceId == 5 && methodId == 4) {
+      setFlagCalls++;
+      if (failNextSetFlagResponse) {
+        failNextSetFlagResponse = false;
+        throw StateError('injected response loss after setting flag');
+      }
+    }
+    return response;
+  }
+
+  @override
+  Future<Uint8List> runDbCommand(Uint8List jsonRequest) =>
+      _delegate.runDbCommand(jsonRequest);
+
+  @override
+  Future<void> openCollection({
+    required String collectionPath,
+    required String mediaFolderPath,
+    required String mediaDbPath,
+  }) => _delegate.openCollection(
+    collectionPath: collectionPath,
+    mediaFolderPath: mediaFolderPath,
+    mediaDbPath: mediaDbPath,
+  );
+
+  @override
+  Future<void> closeCollection() => _delegate.closeCollection();
+
+  @override
+  Future<void> close() => _delegate.close();
 }
 
 Future<int> _countTags(CoreBackendTransport backend) async {

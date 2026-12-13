@@ -543,7 +543,8 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
     final failedRating = _failedRating;
     if (failedRating != null) {
       return _perform(() async {
-        final answeredCardId = current?.schedulingSnapshot;
+        final answeredCardId =
+            current?.schedulingSnapshot ?? _previousAnsweredCardId;
         try {
           await _session.answerCard(failedRating);
           _previousAnsweredCardId = answeredCardId;
@@ -1196,6 +1197,7 @@ final class _CollectionReviewScheduler
   CollectionReviewQueue? _queue;
   scheduler.QueuedCards? _coreQueue;
   final Map<Int64, scheduler.QueuedCards_QueuedCard> _coreQueueEntries = {};
+  final Set<Int64> _corePresentedCardIds = {};
   final Map<Int64, ({models.Deck deck, models.DeckConfig config})>
   _coreDeckSettings = {};
   List<({Int64 id, ReviewQueueKind kind})> _cards = const [];
@@ -1207,6 +1209,7 @@ final class _CollectionReviewScheduler
   ReviewerAnswerTimer? _cardTimer;
   final Map<Int64, List<Int64>> _pendingReviewerSuspensions = {};
   final Map<Int64, bool> _pendingReviewerMarkFlushes = {};
+  ({Int64 cardId, int repsBefore})? _pendingCoreAnswer;
   final Map<
     Int64,
     ({PreviewerFlag requested, bool toggle, PreviewerFlag target})
@@ -1598,6 +1601,7 @@ final class _CollectionReviewScheduler
       );
     }
     _nextIndex++;
+    _corePresentedCardIds.add(selected.id);
     _lastState = state;
     final timerConfiguration = reviewerAnswerTimerConfigurationForCard(
       card,
@@ -1614,10 +1618,16 @@ final class _CollectionReviewScheduler
   Future<scheduler.QueuedCards> _loadCoreQueueIfNeeded() async {
     final existing = _coreQueue;
     if (existing != null) return existing;
+    final presentedCardIds = _queuePresentedCardIds;
+    // Normal study asks Core for its head card only. History reloads request
+    // enough cards to skip IDs already presented in this session; this API has
+    // no pagination token for a smaller offset-based read.
+    final fetchLimit = presentedCardIds == null
+        ? 1
+        : math.min(0xffffffff, presentedCardIds.length + 1).toInt();
     final queue = await _withCoreServices(
       (services) => services.getQueuedCards(
-        // GetQueuedCards has no pagination token; request the full due queue.
-        scheduler.GetQueuedCardsRequest(fetchLimit: 0xffffffff),
+        scheduler.GetQueuedCardsRequest(fetchLimit: fetchLimit),
       ),
     );
     _coreQueue = queue;
@@ -1734,9 +1744,9 @@ final class _CollectionReviewScheduler
       );
       if (result.count > 0) {
         _clearPendingReviewerWriteRetries();
-        _resetQueueAfterCurrentCard(cardId, removedCardIds: {cardId});
-        _lastState = null;
       }
+      _resetQueueAfterCurrentCard(cardId, removedCardIds: {cardId});
+      _lastState = null;
       return;
     }
     final storage = _storage;
@@ -1876,12 +1886,12 @@ final class _CollectionReviewScheduler
       );
       if (result.count > 0) {
         _clearPendingReviewerWriteRetries();
-        _resetQueueAfterCurrentCard(
-          currentCardId,
-          removedCardIds: {...cardIds, ...affectedQueueCardIds},
-        );
-        _lastState = null;
       }
+      _resetQueueAfterCurrentCard(
+        currentCardId,
+        removedCardIds: {...cardIds, ...affectedQueueCardIds},
+      );
+      _lastState = null;
       return;
     }
     final storage = _storage;
@@ -2011,6 +2021,20 @@ final class _CollectionReviewScheduler
     Int64 cardId, {
     Set<Int64> removedCardIds = const {},
   }) {
+    if (collections.coreOwnsCollection) {
+      _cardTimer?.stop();
+      _cardTimer = null;
+      _queue = null;
+      _coreQueue = null;
+      _coreQueueEntries.clear();
+      _cards = const [];
+      _nextIndex = 0;
+      _queueResumeCardId = null;
+      _queueResumeIndex = null;
+      _queuePresentedCardIds = null;
+      _queueResumeSuccessorIds = const [];
+      return;
+    }
     final oldIndex = _cards.indexWhere((card) => card.id == cardId);
     final fallback = oldIndex < 0
         ? _nextIndex
@@ -2040,14 +2064,15 @@ final class _CollectionReviewScheduler
       _queue == null && _cards.isEmpty && _queueResumeCardId == cardId;
 
   void _resetQueueAfterHistoryChange(Int64 currentCardId) {
-    if (collections.coreOwnsCollection && _cards.isEmpty) {
-      _queueResumeCardId = null;
-      _queueResumeIndex = null;
-      _queuePresentedCardIds = null;
-      _queueResumeSuccessorIds = const [];
+    if (collections.coreOwnsCollection) {
+      _queuePresentedCardIds = {..._corePresentedCardIds}
+        ..remove(currentCardId);
+      _queueResumeCardId = currentCardId;
+      _queueResumeIndex = 0;
       _queue = null;
       _coreQueue = null;
       _coreQueueEntries.clear();
+      _cards = const [];
       _nextIndex = 0;
       _lastState = null;
       return;
@@ -2065,17 +2090,29 @@ final class _CollectionReviewScheduler
   @override
   Future<void> toggleReviewMark(Int64 cardId) async {
     if (collections.coreOwnsCollection) {
-      await _withCoreServices((services) async {
-        final card = await services.getCard(cardId);
-        final note = await services.getNote(card.noteId);
-        final marked = note.tags.any((tag) => tag.toLowerCase() == 'marked');
-        if (marked) {
-          note.tags.removeWhere((tag) => tag.toLowerCase() == 'marked');
-        } else {
-          note.tags.add('marked');
+      var desiredMark = _pendingReviewerMarkFlushes[cardId];
+      try {
+        await _withCoreServices((services) async {
+          final card = await services.getCard(cardId);
+          final note = await services.getNote(card.noteId);
+          final marked = note.tags.any((tag) => tag.toLowerCase() == 'marked');
+          final targetMark = desiredMark ?? !marked;
+          desiredMark = targetMark;
+          if (marked == targetMark) return;
+          if (targetMark) {
+            note.tags.add('marked');
+          } else {
+            note.tags.removeWhere((tag) => tag.toLowerCase() == 'marked');
+          }
+          await services.updateNote(note);
+        });
+        _pendingReviewerMarkFlushes.remove(cardId);
+      } on Object {
+        if (desiredMark != null) {
+          _pendingReviewerMarkFlushes[cardId] = desiredMark!;
         }
-        await services.updateNote(note);
-      });
+        rethrow;
+      }
       return;
     }
     final storage = _storage;
@@ -2131,17 +2168,42 @@ final class _CollectionReviewScheduler
     required bool toggle,
   }) async {
     if (collections.coreOwnsCollection) {
-      await _withCoreServices((services) async {
-        final card = await services.getCard(cardId);
-        final currentFlag = PreviewerFlag.fromCode(card.flags);
-        final targetFlag = toggle
-            ? reviewerFlagToggleTarget(currentFlag, requestedFlag)
-            : requestedFlag;
-        if (currentFlag == targetFlag) return;
-        await services.setCardFlag(
-          cards.SetFlagRequest(cardIds: [cardId], flag: targetFlag.code),
-        );
-      });
+      final pending = _pendingReviewerFlagFlushes[cardId];
+      PreviewerFlag? targetFlag;
+      try {
+        await _withCoreServices((services) async {
+          final card = await services.getCard(cardId);
+          final currentFlag = PreviewerFlag.fromCode(card.flags);
+          final matchesPending =
+              pending != null &&
+              reviewerFlagRequestMatchesPending(
+                requestedFlag: requestedFlag,
+                toggle: toggle,
+                pendingRequestedFlag: pending.requested,
+                pendingToggle: pending.toggle,
+              );
+          final target = matchesPending
+              ? pending.target
+              : toggle
+              ? reviewerFlagToggleTarget(currentFlag, requestedFlag)
+              : requestedFlag;
+          targetFlag = target;
+          if (currentFlag == target) return;
+          await services.setCardFlag(
+            cards.SetFlagRequest(cardIds: [cardId], flag: target.code),
+          );
+        });
+        _pendingReviewerFlagFlushes.remove(cardId);
+      } on Object {
+        if (targetFlag != null) {
+          _pendingReviewerFlagFlushes[cardId] = (
+            requested: requestedFlag,
+            toggle: toggle,
+            target: targetFlag!,
+          );
+        }
+        rethrow;
+      }
       return;
     }
     final storage = _storage;
@@ -2212,6 +2274,16 @@ final class _CollectionReviewScheduler
       if (entry == null || !entry.hasStates()) {
         throw StateError('The active Core scheduling state is unavailable.');
       }
+      final pending = _pendingCoreAnswer;
+      if (pending != null && pending.cardId == state.schedulingSnapshot) {
+        final latestCard = await _withCoreServices(
+          (services) => services.getCard(state.schedulingSnapshot),
+        );
+        if (latestCard.reps > pending.repsBefore) {
+          _finishCoreAnswerWrite();
+          return;
+        }
+      }
       final states = entry.states;
       final protoRating = switch (rating) {
         ReviewRating.again => scheduler.CardAnswer_Rating.AGAIN,
@@ -2231,26 +2303,27 @@ final class _CollectionReviewScheduler
       final answerTimer = _cardTimer;
       final millisecondsTaken = answerTimer?.elapsedMilliseconds ?? 0;
       answerTimer?.stop();
-      await _withCoreServices(
-        (services) => services.answerCard(
-          scheduler.CardAnswer(
-            cardId: state.schedulingSnapshot,
-            currentState: states.current,
-            newState: answerState,
-            rating: protoRating,
-            answeredAtMillis: Int64(DateTime.now().millisecondsSinceEpoch),
-            millisecondsTaken: millisecondsTaken,
+      try {
+        await _withCoreServices(
+          (services) => services.answerCard(
+            scheduler.CardAnswer(
+              cardId: state.schedulingSnapshot,
+              currentState: states.current,
+              newState: answerState,
+              rating: protoRating,
+              answeredAtMillis: Int64(DateTime.now().millisecondsSinceEpoch),
+              millisecondsTaken: millisecondsTaken,
+            ),
           ),
-        ),
-      );
-      _answersRecorded++;
-      _cardTimer?.stop();
-      _cardTimer = null;
-      _coreQueue = null;
-      _coreQueueEntries.clear();
-      _cards = const [];
-      _nextIndex = 0;
-      _lastState = null;
+        );
+      } on Object catch (error, stackTrace) {
+        _pendingCoreAnswer = (
+          cardId: state.schedulingSnapshot,
+          repsBefore: entry.card.reps,
+        );
+        Error.throwWithStackTrace(error, stackTrace);
+      }
+      _finishCoreAnswerWrite();
       return;
     }
     final storage = _storage;
@@ -2276,6 +2349,19 @@ final class _CollectionReviewScheduler
     _cardTimer?.stop();
     _cardTimer = null;
     _queue = null;
+    _cards = const [];
+    _nextIndex = 0;
+    _lastState = null;
+  }
+
+  void _finishCoreAnswerWrite() {
+    _pendingCoreAnswer = null;
+    _answersRecorded++;
+    _cardTimer?.stop();
+    _cardTimer = null;
+    _queue = null;
+    _coreQueue = null;
+    _coreQueueEntries.clear();
     _cards = const [];
     _nextIndex = 0;
     _lastState = null;

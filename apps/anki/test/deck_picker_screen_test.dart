@@ -166,14 +166,12 @@ void main() {
         expect(
           strings.mediaCheckUnavailable,
           locale.languageCode == 'zh'
-              ? '当前浏览器版本无法检查媒体文件。请使用 Anki 桌面版或移动版检查缺失或未使用的文件。'
-              : 'Media checks are not available in this browser yet. Use Anki on desktop or mobile to check for missing or unused files.',
+              ? '当前版本无法检查媒体文件。请使用 Anki 桌面版或移动版检查缺失或未使用的文件。'
+              : 'Media checks are not available in this version. Use Anki on desktop or mobile to check for missing or unused files.',
         );
         expect(
           strings.statisticsReportUnavailable,
-          locale.languageCode == 'zh'
-              ? '当前浏览器版本无法查看详细统计报告。请使用 Anki 桌面版或移动版查看。'
-              : 'Detailed statistics reports are not available in this browser yet. Use Anki on desktop or mobile to view them.',
+          locale.languageCode == 'zh' ? '当前版本无法查看详细统计报告。请使用 Anki 桌面版或移动版查看。' : 'Detailed statistics reports are not available in this version. Use Anki on desktop or mobile to view them.',
         );
         expect(
           find.byKey(const ValueKey('deck-picker-media-check')),
@@ -538,7 +536,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.text(
-        'This browser version cannot import collection files yet. Use Anki on desktop or mobile to import this file.',
+        'This version cannot import collection files yet. Use Anki on desktop or mobile to import this file.',
       ),
       findsOneWidget,
     );
@@ -557,8 +555,8 @@ void main() {
         expect(
           strings.importUnavailable,
           locale.languageCode == 'zh'
-              ? '当前浏览器版本无法导入牌组文件。请使用 Anki 桌面版或移动版导入此文件。'
-              : 'This browser version cannot import collection files yet. Use Anki on desktop or mobile to import this file.',
+              ? '当前版本暂不支持导入牌组文件。请使用 Anki 桌面版或移动版导入此文件。'
+              : 'This version cannot import collection files yet. Use Anki on desktop or mobile to import this file.',
         );
         await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
         await tester.pumpAndSettle();
@@ -588,7 +586,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.text(
-        'This browser version cannot import collection files yet. Use Anki on desktop or mobile to import this file.',
+        'This version cannot import collection files yet. Use Anki on desktop or mobile to import this file.',
       ),
       findsOneWidget,
     );
@@ -681,7 +679,7 @@ void main() {
         final strings = await AppLocalizations.delegate.load(locale);
         expect(
           strings.syncUnavailable,
-          locale.languageCode == 'zh' ? '当前版本无法在浏览器中同步。请使用 Anki 桌面版或移动版进行同步。' : 'AnkiWeb sync is not available in this browser yet. Use Anki on desktop or mobile to sync.',
+          locale.languageCode == 'zh' ? '当前版本暂不支持同步。请使用 Anki 桌面版或移动版进行同步。' : 'Sync is not available in this version yet. Use Anki on desktop or mobile to sync.',
         );
         await tester.tap(
           find.byKey(const ValueKey('deck-picker-unavailable-actions')),

@@ -232,7 +232,7 @@
   "deckPickerTitle": "Decks",
   "deckPickerSyncAccount": "Sync account",
   "unavailableFeatures": "Unavailable features",
-  "syncUnavailable": "AnkiWeb sync is not available in this browser yet. Use Anki on desktop or mobile to sync.",
+  "syncUnavailable": "Sync is not available in this version yet. Use Anki on desktop or mobile to sync.",
   "@deckPickerSyncAccount": {
     "description": "AnkiDroid 2.25.3 resource menu_my_account from 01-core.xml."
   },
@@ -808,7 +808,7 @@
   "export": "Export",
   "exportUnsupported": "This export format is not supported yet.",
   "importDeck": "Import",
-  "importUnavailable": "This browser version cannot import collection files yet. Use Anki on desktop or mobile to import this file.",
+  "importUnavailable": "This version cannot import collection files yet. Use Anki on desktop or mobile to import this file.",
   "importInProgress": "Importing file…",
   "importComplete": "Import complete: {summary}",
   "@importComplete": {
@@ -1688,12 +1688,12 @@
   "statisticsLearningCards": "Learning cards",
   "statisticsYoungCards": "Young cards",
   "statisticsMatureCards": "Mature cards",
-  "statisticsReportUnavailable": "Detailed statistics reports are not available in this browser yet. Use Anki on desktop or mobile to view them.",
+  "statisticsReportUnavailable": "Detailed statistics reports are not available in this version. Use Anki on desktop or mobile to view them.",
   "statisticsReportFailed": "Statistics report could not be loaded.",
   "mediaCheck": "Media Check",
   "mediaCheckLoading": "Checking media…",
   "mediaCheckFailed": "Media Check could not be loaded.",
-  "mediaCheckUnavailable": "Media checks are not available in this browser yet. Use Anki on desktop or mobile to check for missing or unused files.",
+  "mediaCheckUnavailable": "Media checks are not available in this version. Use Anki on desktop or mobile to check for missing or unused files.",
   "mediaCheckMissing": "Missing files",
   "mediaCheckUnused": "Unused files",
   "mediaCheckNoMissing": "No missing media files.",

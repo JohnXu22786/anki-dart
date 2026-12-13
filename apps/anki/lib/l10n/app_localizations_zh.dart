@@ -399,7 +399,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get syncUnavailable =>
-      'AnkiWeb sync is not available in this browser yet. Use Anki on desktop or mobile to sync.';
+      'Sync is not available in this version yet. Use Anki on desktop or mobile to sync.';
 
   @override
   String get openDecks => '牌组';
@@ -1462,7 +1462,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get importUnavailable =>
-      'This browser version cannot import collection files yet. Use Anki on desktop or mobile to import this file.';
+      'This version cannot import collection files yet. Use Anki on desktop or mobile to import this file.';
 
   @override
   String get importInProgress => '正在导入文件…';
@@ -3090,7 +3090,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get statisticsReportUnavailable =>
-      'Detailed statistics reports are not available in this browser yet. Use Anki on desktop or mobile to view them.';
+      'Detailed statistics reports are not available in this version. Use Anki on desktop or mobile to view them.';
 
   @override
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
@@ -3106,7 +3106,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mediaCheckUnavailable =>
-      'Media checks are not available in this browser yet. Use Anki on desktop or mobile to check for missing or unused files.';
+      'Media checks are not available in this version. Use Anki on desktop or mobile to check for missing or unused files.';
 
   @override
   String get mediaCheckMissing => 'Missing files';
@@ -3679,7 +3679,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get unavailableFeatures => '暂不可用功能';
 
   @override
-  String get syncUnavailable => '当前版本无法在浏览器中同步。请使用 Anki 桌面版或移动版进行同步。';
+  String get syncUnavailable => '当前版本暂不支持同步。请使用 Anki 桌面版或移动版进行同步。';
 
   @override
   String get openDecks => '牌组';
@@ -4316,7 +4316,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get importDeck => '导入';
 
   @override
-  String get importUnavailable => '当前浏览器版本无法导入牌组文件。请使用 Anki 桌面版或移动版导入此文件。';
+  String get importUnavailable => '当前版本暂不支持导入牌组文件。请使用 Anki 桌面版或移动版导入此文件。';
 
   @override
   String get importInProgress => '正在导入文件…';
@@ -5304,7 +5304,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get statisticsReportUnavailable =>
-      '当前浏览器版本无法查看详细统计报告。请使用 Anki 桌面版或移动版查看。';
+      '当前版本无法查看详细统计报告。请使用 Anki 桌面版或移动版查看。';
 
   @override
   String get mediaCheck => '检查媒体文件';
@@ -5314,7 +5314,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get mediaCheckUnavailable =>
-      '当前浏览器版本无法检查媒体文件。请使用 Anki 桌面版或移动版检查缺失或未使用的文件。';
+      '当前版本无法检查媒体文件。请使用 Anki 桌面版或移动版检查缺失或未使用的文件。';
 
   @override
   String get mediaCheckDeleteUnused => '删除未使用的文件';

@@ -957,7 +957,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'AnkiWeb sync is not available in this browser yet. Use Anki on desktop or mobile to sync.'**
+  /// **'Sync is not available in this version yet. Use Anki on desktop or mobile to sync.'**
   String get syncUnavailable;
 
   /// No description provided for @openDecks.
@@ -2727,7 +2727,7 @@ abstract class AppLocalizations {
   /// No description provided for @importUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'This browser version cannot import collection files yet. Use Anki on desktop or mobile to import this file.'**
+  /// **'This version cannot import collection files yet. Use Anki on desktop or mobile to import this file.'**
   String get importUnavailable;
 
   /// No description provided for @importInProgress.
@@ -5637,7 +5637,7 @@ abstract class AppLocalizations {
   /// No description provided for @statisticsReportUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Detailed statistics reports are not available in this browser yet. Use Anki on desktop or mobile to view them.'**
+  /// **'Detailed statistics reports are not available in this version. Use Anki on desktop or mobile to view them.'**
   String get statisticsReportUnavailable;
 
   /// No description provided for @statisticsReportFailed.
@@ -5667,7 +5667,7 @@ abstract class AppLocalizations {
   /// No description provided for @mediaCheckUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Media checks are not available in this browser yet. Use Anki on desktop or mobile to check for missing or unused files.'**
+  /// **'Media checks are not available in this version. Use Anki on desktop or mobile to check for missing or unused files.'**
   String get mediaCheckUnavailable;
 
   /// No description provided for @mediaCheckMissing.

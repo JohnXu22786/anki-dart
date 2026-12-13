@@ -400,7 +400,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get syncUnavailable =>
-      'AnkiWeb sync is not available in this browser yet. Use Anki on desktop or mobile to sync.';
+      'Sync is not available in this version yet. Use Anki on desktop or mobile to sync.';
 
   @override
   String get openDecks => 'Dek';
@@ -1479,7 +1479,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get importUnavailable =>
-      'This browser version cannot import collection files yet. Use Anki on desktop or mobile to import this file.';
+      'This version cannot import collection files yet. Use Anki on desktop or mobile to import this file.';
 
   @override
   String get importInProgress => 'Mengimpor file...';
@@ -3127,7 +3127,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get statisticsReportUnavailable =>
-      'Detailed statistics reports are not available in this browser yet. Use Anki on desktop or mobile to view them.';
+      'Detailed statistics reports are not available in this version. Use Anki on desktop or mobile to view them.';
 
   @override
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
@@ -3143,7 +3143,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get mediaCheckUnavailable =>
-      'Media checks are not available in this browser yet. Use Anki on desktop or mobile to check for missing or unused files.';
+      'Media checks are not available in this version. Use Anki on desktop or mobile to check for missing or unused files.';
 
   @override
   String get mediaCheckMissing => 'Missing files';

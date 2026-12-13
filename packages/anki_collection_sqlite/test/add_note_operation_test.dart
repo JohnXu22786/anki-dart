@@ -445,6 +445,30 @@ void main() {
     },
   );
 
+  test('rollback flush failure restores input note IDs for retry', () async {
+    final firstNote = _newNote(
+      guid: 'retry-after-rollback-flush-failure',
+      fields: ['valid front', 'answer'],
+    );
+    flushFails = true;
+
+    await expectLater(
+      storage.importNotesAtomically([
+        firstNote,
+        Note(notetypeId: Int64(999), fields: ['invalid', 'answer']),
+      ], deckId: Int64.ONE),
+      throwsStateError,
+    );
+    flushFails = false;
+
+    expect(firstNote.id, Int64.ZERO);
+    final retry = await storage.importNotesAtomically([
+      firstNote,
+    ], deckId: Int64.ONE);
+    expect(retry.added, 1);
+    expect(firstNote.id, isNot(Int64.ZERO));
+  });
+
   test(
     'adds a prepared note, tags, normal cards, and config atomically',
     () async {

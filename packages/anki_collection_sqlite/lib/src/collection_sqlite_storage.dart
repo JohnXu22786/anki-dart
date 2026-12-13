@@ -2793,14 +2793,22 @@ INSERT OR REPLACE INTO cards (
           _database.execute('COMMIT');
         } catch (error, stackTrace) {
           if (!_database.autocommit) {
+            var rolledBack = false;
             try {
               _database.execute('ROLLBACK');
-              await _flush();
+              rolledBack = true;
+            } catch (_) {
+              // Preserve the original import error.
+            }
+            if (rolledBack) {
               for (final state in originalStates) {
                 state.restore();
               }
-            } catch (_) {
-              // Preserve the original import error.
+              try {
+                await _flush();
+              } catch (_) {
+                // Preserve the original import error after restoring inputs.
+              }
             }
           }
           Error.throwWithStackTrace(error, stackTrace);

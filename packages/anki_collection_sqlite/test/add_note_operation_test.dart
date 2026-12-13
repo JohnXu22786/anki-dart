@@ -407,6 +407,45 @@ void main() {
   );
 
   test(
+    'post-commit flush failure does not preserve stale update history',
+    () async {
+      final original = await storage.addNoteToDeck(
+        _newNote(
+          guid: 'flush-failure-import',
+          fields: ['original front', 'back'],
+        ),
+        Int64.ONE,
+      );
+      await storage.updateExistingNote(
+        Note(
+          id: original.note.id,
+          guid: original.note.guid,
+          notetypeId: original.note.notetypeId,
+          fields: ['pre-import edit', 'back'],
+        ),
+      );
+
+      flushFails = true;
+      await expectLater(
+        storage.importNotesAtomically([
+          _newNote(
+            guid: original.note.guid,
+            fields: ['committed import update', 'back'],
+          ),
+        ], deckId: Int64.ONE),
+        throwsStateError,
+      );
+      flushFails = false;
+
+      expect((await storage.getNote(original.note.id))!.fields, [
+        'committed import update',
+        'back',
+      ]);
+      await expectLater(storage.undoLastExistingNoteUpdate(), throwsStateError);
+    },
+  );
+
+  test(
     'adds a prepared note, tags, normal cards, and config atomically',
     () async {
       const decomposed = 'e\u0301';

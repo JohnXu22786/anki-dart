@@ -2791,7 +2791,6 @@ INSERT OR REPLACE INTO cards (
             }
           }
           _database.execute('COMMIT');
-          await _flush();
         } catch (error, stackTrace) {
           if (!_database.autocommit) {
             try {
@@ -2813,6 +2812,9 @@ INSERT OR REPLACE INTO cards (
         );
       }, zoneValues: {_collectionUndoOperationZoneKey: this});
       discardExistingNoteUpdateUndoHistory();
+      // A flush failure happens after SQLite committed, so history must already
+      // be invalidated before the error is surfaced to the caller.
+      await _flush();
       return result;
     });
   }

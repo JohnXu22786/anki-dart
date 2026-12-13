@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite_web.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite_web_media.dart';
+import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 import 'package:web/web.dart' as web;
 
 import 'collection_runtime.dart';
@@ -17,7 +18,8 @@ import 'core_collection_flows.dart';
 import 'web_backup_identity.dart';
 import 'web_backup_lifecycle.dart';
 
-import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
+@JS('navigator.locks')
+external JSAny? get _webLockManager;
 
 const _webSqliteAsset = 'sqlite3.wasm';
 const _webIndexedDbName = 'anki.collection.sqlite.v1';
@@ -210,6 +212,7 @@ final class _WebProfileLease {
 }
 
 Future<_WebProfileLease> _acquireWebProfileLease(ProfileId profileId) async {
+  _requireWebProfileLockSupport();
   final profileKey = collectionProfileKey(profileId);
   final existing = _webProfileLeases[profileKey];
   if (existing != null) {
@@ -525,6 +528,7 @@ Future<T> _withBrowserRestoreLock<T>(
   ProfileId profileId,
   Future<T> Function() operation,
 ) async {
+  _requireWebProfileLockSupport();
   final result = Completer<T>();
   final callback = (() {
     return operation().then<JSAny?>((value) {
@@ -543,6 +547,19 @@ Future<T> _withBrowserRestoreLock<T>(
     if (!result.isCompleted) result.completeError(error, stackTrace);
   }
   return result.future;
+}
+
+void _requireWebProfileLockSupport() {
+  final isSecureContext = web.window.isSecureContext;
+  final hasLockManager = !_webLockManager.isUndefinedOrNull;
+  if (!isSecureContext || !hasLockManager) {
+    throw WebProfileLockSupportError(
+      webProfileLockSupportMessage(
+        isSecureContext: isSecureContext,
+        hasLockManager: hasLockManager,
+      ),
+    );
+  }
 }
 
 Future<void> _validateCurrentWebCollectionSchema(

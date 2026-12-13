@@ -21,6 +21,21 @@ if (executablePath) launchOptions.executablePath = executablePath;
   const responses = [];
   let page;
   try {
+    const insecureContext = await browser.newContext();
+    const insecurePage = await insecureContext.newPage();
+    await insecurePage.addInitScript(() => {
+      Object.defineProperty(window, 'isSecureContext', { value: false });
+    });
+    await insecurePage.goto(baseUrl, { waitUntil: 'networkidle' });
+    await waitForFlutterFirstFrame(insecurePage);
+    await insecurePage.locator('flt-semantics-placeholder').press('Enter');
+    await insecurePage.getByText('Welcome to Anki').waitFor({ timeout: 30000 });
+    await insecurePage.getByRole('button', { name: 'Set up Anki' }).click();
+    await insecurePage.getByText('Anki Web needs a secure browser origin').waitFor({
+      timeout: 60000,
+    });
+    await insecureContext.close();
+
     page = await context.newPage();
     page.on('pageerror', (error) => {
       pageErrors.push(error.stack || error.message);
@@ -123,6 +138,19 @@ if (executablePath) launchOptions.executablePath = executablePath;
       );
       return button && button.getAttribute('aria-disabled') !== 'true';
     }, { timeout: 60000 });
+    await page.getByText('Backup restored', { exact: true }).last().waitFor({
+      state: 'hidden',
+      timeout: 30000,
+    });
+    await backToDeckPicker(page);
+    await page.getByRole('button', { name: /Before snapshot/ }).first().waitFor();
+    if (await page.getByRole('button', { name: /After snapshot/ }).count()) {
+      throw new Error('Restored collection was not active before reload');
+    }
+    await page.getByRole('button', { name: 'Preferences' }).click();
+    await page
+      .getByRole('button', { name: /Browser-local collection snapshots/ })
+      .press('Enter');
     await page.reload({ waitUntil: 'networkidle' });
     await waitForFlutterFirstFrame(page);
     await page.locator('flt-semantics-placeholder').press('Enter');
@@ -210,10 +238,12 @@ if (executablePath) launchOptions.executablePath = executablePath;
     });
     console.log(JSON.stringify({
       firstRunCreated: true,
+      insecureOriginExplained: true,
       blockedConcurrentProfileTab: true,
       switchedProfile: true,
       reopenedAfterReload: true,
       failureReportedAndRecovered: true,
+      restoredCollectionActiveBeforeReload: true,
       restoredGenerationSurvivedLocalStoragePointerRemoval: true,
       missingSelectedGenerationFailsVisibly: true,
       databases,
@@ -311,10 +341,16 @@ async function createDeck(page, name) {
 }
 
 async function backToDeckPicker(page) {
-  await page.getByRole('button', { name: 'Back', exact: true }).press('Enter');
+  await pressSemanticBack(page);
   await page.getByText('Browser-local collection snapshots').waitFor();
-  await page.getByRole('button', { name: 'Back', exact: true }).press('Enter');
+  await pressSemanticBack(page);
   await page.getByRole('button', { name: /^Add/ }).first().waitFor();
+}
+
+async function pressSemanticBack(page) {
+  await page.getByText('Back', { exact: true }).first().evaluate((element) => {
+    element.click();
+  });
 }
 
 function assertCollectionDatabase(databases) {

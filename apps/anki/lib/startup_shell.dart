@@ -23,6 +23,7 @@ import 'l10n/app_localizations.dart';
 import 'review_reminders_screen.dart';
 import 'global_preferences_screen.dart';
 import 'deck_picker_repository.dart';
+import 'web_backup_lifecycle.dart';
 import 'collection_runtime_platform_stub.dart'
     if (dart.library.io) 'collection_runtime_platform_native.dart'
     if (dart.library.js_interop) 'collection_runtime_platform_web.dart'
@@ -546,10 +547,12 @@ final class _StartupShellState extends State<StartupShell>
       reminderFailure = await _reconcileProfileReminders(_snapshot!);
       try {
         await _openActiveCollection(_snapshot!);
-      } on Object {
+      } on Object catch (error) {
         if (!mounted) return;
         setState(() {
-          _error = AppLocalizations.of(context)!.collectionOpenFailed;
+          _error = error is WebProfileLockSupportError
+              ? error.message
+              : AppLocalizations.of(context)!.collectionOpenFailed;
           _loading = false;
         });
         return;
@@ -619,10 +622,12 @@ final class _StartupShellState extends State<StartupShell>
       await _takePendingReminderTapIfReady();
       await _takePendingHomeWidgetLaunchIfReady();
       await _refreshAndroidHomeWidgets();
-    } on Object {
+    } on Object catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = AppLocalizations.of(context)!.collectionOpenFailed;
+        _error = error is WebProfileLockSupportError
+            ? error.message
+            : AppLocalizations.of(context)!.collectionOpenFailed;
         _loading = false;
       });
     }

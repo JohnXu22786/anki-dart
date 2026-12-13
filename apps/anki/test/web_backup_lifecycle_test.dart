@@ -53,4 +53,29 @@ void main() {
       expect(reopened, isTrue);
     },
   );
+
+  test(
+    'explains secure-origin requirements and preserves local data guidance',
+    () {
+      final insecureOrigin = webProfileLockSupportMessage(
+        isSecureContext: false,
+        hasLockManager: false,
+      );
+      expect(insecureOrigin, contains('HTTPS or localhost'));
+      expect(
+        insecureOrigin,
+        contains('remains stored in this browser profile'),
+      );
+
+      final unsupportedBrowser = webProfileLockSupportMessage(
+        isSecureContext: true,
+        hasLockManager: false,
+      );
+      expect(unsupportedBrowser, contains('does not support the tab locks'));
+      expect(
+        unsupportedBrowser,
+        contains('remains stored in this browser profile'),
+      );
+    },
+  );
 }

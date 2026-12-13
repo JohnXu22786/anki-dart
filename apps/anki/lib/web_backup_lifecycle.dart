@@ -25,3 +25,31 @@ Future<bool> restorePreviousWebCollectionGeneration({
   }
   return true;
 }
+
+String webProfileLockSupportMessage({
+  required bool isSecureContext,
+  required bool hasLockManager,
+}) {
+  if (!isSecureContext) {
+    return 'Anki Web needs a secure browser origin (HTTPS or localhost) to '
+        'safely open browser-local collection data. Reopen this URL using '
+        'HTTPS, or open localhost on the same device. Your collection remains '
+        'stored in this browser profile.';
+  }
+  if (!hasLockManager) {
+    return 'This browser does not support the tab locks Anki Web needs to '
+        'protect browser-local collection data. Use a current browser on '
+        'HTTPS or localhost. Your collection remains stored in this browser '
+        'profile.';
+  }
+  throw ArgumentError('A supported secure browser context has no error');
+}
+
+final class WebProfileLockSupportError implements Exception {
+  const WebProfileLockSupportError(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}

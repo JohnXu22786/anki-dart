@@ -105,10 +105,11 @@ void main() {
 
     expect(
       english['cardTemplateSaveUnavailable'],
-      'SQLite collections can save question, answer, and styling edits. '
+      'This collection can save question, answer, and style edits. '
       'Adding, removing, or reordering templates, inserting fields, and '
-      'restoring stock templates require Core and are disabled here.',
-      reason: 'preserve the exact template-editor copy merged from #414',
+      'restoring defaults are not supported here. Use the Anki desktop or '
+      'mobile app for those changes.',
+      reason: 'keep template-editor limitations clear to end users',
     );
     final mappings = manifest['resourceMappings'] as Map<String, dynamic>;
     final coreMappings =

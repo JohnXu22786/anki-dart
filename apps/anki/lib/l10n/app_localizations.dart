@@ -816,7 +816,7 @@ abstract class AppLocalizations {
   /// No description provided for @cardTemplateSaveUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'SQLite collections can save question, answer, and styling edits. Adding, removing, or reordering templates, inserting fields, and restoring stock templates require Core and are disabled here.'**
+  /// **'This collection can save question, answer, and style edits. Adding, removing, or reordering templates, inserting fields, and restoring defaults are not supported here. Use the Anki desktop or mobile app for those changes.'**
   String get cardTemplateSaveUnavailable;
 
   /// No description provided for @cardTemplateTargetChangedMessage.
@@ -947,6 +947,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sync account'**
   String get deckPickerSyncAccount;
+
+  /// No description provided for @unavailableFeatures.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable features'**
+  String get unavailableFeatures;
+
+  /// No description provided for @syncUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync is not available in this version yet. Use Anki on desktop or mobile to sync.'**
+  String get syncUnavailable;
 
   /// No description provided for @openDecks.
   ///
@@ -2715,7 +2727,7 @@ abstract class AppLocalizations {
   /// No description provided for @importUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Import is unavailable until the collection import service is connected.'**
+  /// **'This version cannot import collection files yet. Use Anki on desktop or mobile to import this file.'**
   String get importUnavailable;
 
   /// No description provided for @importInProgress.
@@ -5625,7 +5637,7 @@ abstract class AppLocalizations {
   /// No description provided for @statisticsReportUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Statistics reports need the Anki Core collection and are unavailable on this platform.'**
+  /// **'Detailed statistics reports are not available in this version. Use Anki on desktop or mobile to view them.'**
   String get statisticsReportUnavailable;
 
   /// No description provided for @statisticsReportFailed.
@@ -5655,7 +5667,7 @@ abstract class AppLocalizations {
   /// No description provided for @mediaCheckUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Media Check needs the Anki Core collection and is unavailable on this platform.'**
+  /// **'Media checks are not available in this version. Use Anki on desktop or mobile to check for missing or unused files.'**
   String get mediaCheckUnavailable;
 
   /// No description provided for @mediaCheckMissing.

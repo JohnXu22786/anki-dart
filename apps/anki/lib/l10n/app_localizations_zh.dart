@@ -307,7 +307,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cardTemplateSaveUnavailable =>
-      'SQLite collections can save question, answer, and styling edits. Adding, removing, or reordering templates, inserting fields, and restoring stock templates require Core and are disabled here.';
+      'This collection can save question, answer, and style edits. Adding, removing, or reordering templates, inserting fields, and restoring defaults are not supported here. Use the Anki desktop or mobile app for those changes.';
 
   @override
   String get cardTemplateTargetChangedMessage =>
@@ -393,6 +393,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deckPickerSyncAccount => 'Sync account';
+
+  @override
+  String get unavailableFeatures => 'Unavailable features';
+
+  @override
+  String get syncUnavailable =>
+      'Sync is not available in this version yet. Use Anki on desktop or mobile to sync.';
 
   @override
   String get openDecks => '牌组';
@@ -1455,7 +1462,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get importUnavailable =>
-      'Import is unavailable until the collection import service is connected.';
+      'This version cannot import collection files yet. Use Anki on desktop or mobile to import this file.';
 
   @override
   String get importInProgress => '正在导入文件…';
@@ -3083,7 +3090,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get statisticsReportUnavailable =>
-      'Statistics reports need the Anki Core collection and are unavailable on this platform.';
+      'Detailed statistics reports are not available in this version. Use Anki on desktop or mobile to view them.';
 
   @override
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
@@ -3099,7 +3106,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mediaCheckUnavailable =>
-      'Media Check needs the Anki Core collection and is unavailable on this platform.';
+      'Media checks are not available in this version. Use Anki on desktop or mobile to check for missing or unused files.';
 
   @override
   String get mediaCheckMissing => 'Missing files';
@@ -3647,6 +3654,10 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get editCardTemplates => '编辑卡片';
 
   @override
+  String get cardTemplateSaveUnavailable =>
+      '此牌组可以保存问题、答案和样式编辑，但目前无法添加、删除或排序卡片模板、插入字段或恢复默认模板。请使用 Anki 桌面版或移动版进行这些更改。';
+
+  @override
   String get cancel => '取消';
 
   @override
@@ -3663,6 +3674,12 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get deckPickerSyncAccount => '同步帐户';
+
+  @override
+  String get unavailableFeatures => '暂不可用功能';
+
+  @override
+  String get syncUnavailable => '当前版本暂不支持同步。请使用 Anki 桌面版或移动版进行同步。';
 
   @override
   String get openDecks => '牌组';
@@ -4297,6 +4314,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get importDeck => '导入';
+
+  @override
+  String get importUnavailable => '当前版本暂不支持导入牌组文件。请使用 Anki 桌面版或移动版导入此文件。';
 
   @override
   String get importInProgress => '正在导入文件…';
@@ -5283,10 +5303,18 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get cardInfoRating => '评分';
 
   @override
+  String get statisticsReportUnavailable =>
+      '当前版本无法查看详细统计报告。请使用 Anki 桌面版或移动版查看。';
+
+  @override
   String get mediaCheck => '检查媒体文件';
 
   @override
   String get mediaCheckLoading => '正在检查媒体文件…';
+
+  @override
+  String get mediaCheckUnavailable =>
+      '当前版本无法检查媒体文件。请使用 Anki 桌面版或移动版检查缺失或未使用的文件。';
 
   @override
   String get mediaCheckDeleteUnused => '删除未使用的文件';

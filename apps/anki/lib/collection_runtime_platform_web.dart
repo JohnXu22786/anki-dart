@@ -32,6 +32,8 @@ Future<CollectionRuntime> createPlatformCollectionRuntime() async =>
       },
     );
 
+// REQUIRES_NATIVE: Core's collection-owned media filesystem is not available
+// in the browser build. A server-backed media service is the future connection.
 Future<Stream<List<int>>?> readCoreMedia(
   String collectionLocation,
   String filename,

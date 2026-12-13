@@ -308,7 +308,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get cardTemplateSaveUnavailable =>
-      'SQLite collections can save question, answer, and styling edits. Adding, removing, or reordering templates, inserting fields, and restoring stock templates require Core and are disabled here.';
+      'This collection can save question, answer, and style edits. Adding, removing, or reordering templates, inserting fields, and restoring defaults are not supported here. Use the Anki desktop or mobile app for those changes.';
 
   @override
   String get cardTemplateTargetChangedMessage =>
@@ -394,6 +394,13 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get deckPickerSyncAccount => 'Sync account';
+
+  @override
+  String get unavailableFeatures => 'Unavailable features';
+
+  @override
+  String get syncUnavailable =>
+      'Sync is not available in this version yet. Use Anki on desktop or mobile to sync.';
 
   @override
   String get openDecks => 'Mazos';
@@ -1541,7 +1548,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get importUnavailable =>
-      'Import is unavailable until the collection import service is connected.';
+      'This version cannot import collection files yet. Use Anki on desktop or mobile to import this file.';
 
   @override
   String get importInProgress => 'Importando archivo…';
@@ -3212,7 +3219,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get statisticsReportUnavailable =>
-      'Statistics reports need the Anki Core collection and are unavailable on this platform.';
+      'Detailed statistics reports are not available in this version. Use Anki on desktop or mobile to view them.';
 
   @override
   String get statisticsReportFailed => 'Statistics report could not be loaded.';
@@ -3228,7 +3235,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get mediaCheckUnavailable =>
-      'Media Check needs the Anki Core collection and is unavailable on this platform.';
+      'Media checks are not available in this version. Use Anki on desktop or mobile to check for missing or unused files.';
 
   @override
   String get mediaCheckMissing => 'Missing files';

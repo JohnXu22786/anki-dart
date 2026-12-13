@@ -97,7 +97,10 @@ void main() {
         basicNotetype.id.value,
       );
       expect(controller.canSave, isTrue);
-      expect(controller.saveUnavailableMessage, contains('require Core'));
+      expect(
+        controller.saveUnavailableMessage,
+        contains('Use the Anki desktop or mobile app'),
+      );
       expect(original.canManageTemplates, isFalse);
       expect(original.canRestoreStock, isFalse);
 

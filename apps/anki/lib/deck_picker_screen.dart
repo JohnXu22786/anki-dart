@@ -1280,7 +1280,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                   ),
                 ),
               ),
-            if (widget.onOpenPreferences != null)
+            if (!_showFilter && widget.onOpenPreferences != null)
               MergeSemantics(
                 child: Semantics(
                   label: s.preferencesTitle,
@@ -1292,7 +1292,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                   ),
                 ),
               ),
-            if (widget.repository is DeckPickerSyncAccountProvider &&
+            if (!_showFilter &&
+                widget.repository is DeckPickerSyncAccountProvider &&
                 (widget.repository as DeckPickerSyncAccountProvider).canSync)
               IconButton(
                 key: const ValueKey('deck-picker-sync'),
@@ -1312,25 +1313,64 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 ),
               ),
             ),
-            MergeSemantics(
-              child: Semantics(
-                label: s.statistics,
-                child: IconButton(
-                  key: const ValueKey('deck-picker-statistics'),
-                  tooltip: s.statistics,
-                  onPressed: _openStatistics,
-                  icon: const Icon(Icons.bar_chart),
+            if (!_showFilter)
+              MergeSemantics(
+                child: Semantics(
+                  label: s.statistics,
+                  child: IconButton(
+                    key: const ValueKey('deck-picker-statistics'),
+                    tooltip: s.statistics,
+                    onPressed: _openStatistics,
+                    icon: const Icon(Icons.bar_chart),
+                  ),
                 ),
               ),
-            ),
-            if (_statisticsMediaProvider != null)
+            if (!_showFilter && _statisticsMediaProvider != null)
               IconButton(
                 key: const ValueKey('deck-picker-media-check'),
                 tooltip: s.mediaCheck,
                 onPressed: _openMediaCheck,
                 icon: const Icon(Icons.perm_media_outlined),
               ),
-            if (widget.repository is EmptyCardsProvider &&
+            if (!_showFilter &&
+                (((widget.repository is DeckPickerSyncAccountProvider &&
+                            !(widget.repository
+                                    as DeckPickerSyncAccountProvider)
+                                .canSync) ||
+                        _statisticsMediaProvider == null) &&
+                    widget.repository is! DeckPickerDatabaseCheckProvider))
+              PopupMenuButton<String>(
+                key: const ValueKey('deck-picker-unavailable-actions'),
+                tooltip: s.unavailableFeatures,
+                icon: const Icon(Icons.more_vert),
+                onSelected: (value) => ScaffoldMessenger.of(context)
+                    .showSnackBar(
+                      SnackBar(
+                        content: Text(_unavailableActionMessage(s, value)),
+                      ),
+                    ),
+                itemBuilder: (context) => [
+                  if (widget.repository is DeckPickerSyncAccountProvider &&
+                      !(widget.repository as DeckPickerSyncAccountProvider)
+                          .canSync)
+                    PopupMenuItem(
+                      value: 'sync',
+                      child: Text(s.syncUnavailable),
+                    ),
+                  if (_statisticsMediaProvider == null)
+                    PopupMenuItem(
+                      value: 'statistics-report',
+                      child: Text(s.statisticsReportUnavailable),
+                    ),
+                  if (_statisticsMediaProvider == null)
+                    PopupMenuItem(
+                      value: 'media-check',
+                      child: Text(s.mediaCheckUnavailable),
+                    ),
+                ],
+              ),
+            if (!_showFilter &&
+                widget.repository is EmptyCardsProvider &&
                 (widget.repository as EmptyCardsProvider).isEmptyCardsAvailable)
               IconButton(
                 key: const ValueKey('deck-picker-empty-cards'),
@@ -1338,14 +1378,24 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 onPressed: _openEmptyCards,
                 icon: const Icon(Icons.cleaning_services_outlined),
               ),
-            if (widget.repository is DeckPickerDatabaseCheckProvider)
+            if (!_showFilter &&
+                widget.repository is DeckPickerDatabaseCheckProvider)
               MergeSemantics(
                 child: Semantics(
                   label: s.checkDatabase,
                   child: PopupMenuButton<String>(
+                    key: const ValueKey('deck-picker-maintenance-menu'),
                     tooltip: s.checkDatabase,
                     onSelected: (value) {
-                      if (value == 'check-database') _checkDatabase();
+                      if (value == 'check-database') {
+                        _checkDatabase();
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(_unavailableActionMessage(s, value)),
+                          ),
+                        );
+                      }
                     },
                     itemBuilder: (context) => [
                       PopupMenuItem(
@@ -1353,6 +1403,23 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                         enabled: !_checkingDatabase,
                         child: Text(s.checkDatabase),
                       ),
+                      if (widget.repository is DeckPickerSyncAccountProvider &&
+                          !(widget.repository as DeckPickerSyncAccountProvider)
+                              .canSync)
+                        PopupMenuItem(
+                          value: 'sync',
+                          child: Text(s.syncUnavailable),
+                        ),
+                      if (_statisticsMediaProvider == null)
+                        PopupMenuItem(
+                          value: 'statistics-report',
+                          child: Text(s.statisticsReportUnavailable),
+                        ),
+                      if (_statisticsMediaProvider == null)
+                        PopupMenuItem(
+                          value: 'media-check',
+                          child: Text(s.mediaCheckUnavailable),
+                        ),
                     ],
                   ),
                 ),
@@ -2001,6 +2068,13 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     return provider.isCoreStatisticsAvailable ? provider : null;
   }
 
+  String _unavailableActionMessage(AppLocalizations strings, String action) =>
+      switch (action) {
+        'sync' => strings.syncUnavailable,
+        'statistics-report' => strings.statisticsReportUnavailable,
+        _ => strings.mediaCheckUnavailable,
+      };
+
   Future<void> _openStatistics() {
     final provider = _statisticsMediaProvider;
     return Navigator.of(context).push<void>(
@@ -2064,8 +2138,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.end,
     children: [
+      // Keep import reachable when its backend is missing so the user gets
+      // the localized dependency explanation instead of a silently absent route.
+      _AddAction(label: s.importDeck, onPressed: _importDeck),
       if (_canImportFiles) ...[
-        _AddAction(label: s.importDeck, onPressed: _importDeck),
         const SizedBox(height: 8),
         _AddAction(label: s.addSharedDeck, onPressed: _openSharedDecks),
         const SizedBox(height: 8),

@@ -136,24 +136,67 @@ void main() {
     expect(find.text('All decks'), findsOneWidget);
   });
 
+  testWidgets('SQLite Statistics does not expose Core-only PDF export', (
+    tester,
+  ) async {
+    final repository = _BasicDeckRepository(
+      const DeckPickerDeck(id: 1, name: 'Default'),
+      isCoreStatisticsAvailable: false,
+    );
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('deck-picker-statistics')));
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.picture_as_pdf_outlined), findsNothing);
+  });
+
   testWidgets(
-    'SQLite-backed collections hide Core-only report and Media Check actions',
+    'Core-only Media Check explains its requirement in English and Chinese',
     (tester) async {
       final repository = _BasicDeckRepository(
         const DeckPickerDeck(id: 1, name: 'Default'),
         isCoreStatisticsAvailable: false,
       );
-      await tester.pumpWidget(_app(repository));
-      await tester.pumpAndSettle();
-
-      expect(
-        find.byKey(const ValueKey('deck-picker-media-check')),
-        findsNothing,
-      );
-      await tester.tap(find.byKey(const ValueKey('deck-picker-statistics')));
-      await tester.pumpAndSettle();
-
-      expect(find.byIcon(Icons.picture_as_pdf_outlined), findsNothing);
+      for (final locale in [const Locale('en'), const Locale('zh', 'CN')]) {
+        await tester.pumpWidget(_app(repository, locale: locale));
+        await tester.pumpAndSettle();
+        final strings = await AppLocalizations.delegate.load(locale);
+        expect(
+          strings.mediaCheckUnavailable,
+          locale.languageCode == 'zh'
+              ? '当前版本无法检查媒体文件。请使用 Anki 桌面版或移动版检查缺失或未使用的文件。'
+              : 'Media checks are not available in this version. Use Anki on desktop or mobile to check for missing or unused files.',
+        );
+        expect(
+          strings.statisticsReportUnavailable,
+          locale.languageCode == 'zh' ? '当前版本无法查看详细统计报告。请使用 Anki 桌面版或移动版查看。' : 'Detailed statistics reports are not available in this version. Use Anki on desktop or mobile to view them.',
+        );
+        expect(
+          find.byKey(const ValueKey('deck-picker-media-check')),
+          findsNothing,
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('deck-picker-unavailable-actions')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(strings.statisticsReportUnavailable));
+        await tester.pumpAndSettle();
+        expect(find.text(strings.statisticsReportUnavailable), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('deck-picker-unavailable-actions')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(strings.mediaCheckUnavailable));
+        await tester.pumpAndSettle();
+        expect(find.text(strings.mediaCheckUnavailable), findsOneWidget);
+        expect(find.byType(MediaCheckScreen), findsNothing);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      }
     },
   );
 
@@ -470,7 +513,9 @@ void main() {
     );
   });
 
-  testWidgets('unavailable collection actions are not offered', (tester) async {
+  testWidgets('unavailable collection actions explain the missing importer', (
+    tester,
+  ) async {
     final repository = _DeckRepository([
       const DeckPickerDeck(id: 1, name: 'Default'),
     ]);
@@ -485,11 +530,48 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
     await tester.pumpAndSettle();
-    expect(find.text('Import'), findsNothing);
+    expect(find.text('Import'), findsOneWidget);
     expect(repository.actions, isEmpty);
+    await tester.tap(find.text('Import'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'This version cannot import collection files yet. Use Anki on desktop or mobile to import this file.',
+      ),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('Shared Decks is hidden without a file importer', (tester) async {
+  testWidgets(
+    'import dependency explanation is localized in English and Chinese',
+    (tester) async {
+      final repository = _DeckRepository([
+        const DeckPickerDeck(id: 1, name: 'Default'),
+      ]);
+      for (final locale in [const Locale('en'), const Locale('zh', 'CN')]) {
+        await tester.pumpWidget(_app(repository, locale: locale));
+        await tester.pumpAndSettle();
+        final strings = await AppLocalizations.delegate.load(locale);
+        expect(
+          strings.importUnavailable,
+          locale.languageCode == 'zh'
+              ? '当前版本暂不支持导入牌组文件。请使用 Anki 桌面版或移动版导入此文件。'
+              : 'This version cannot import collection files yet. Use Anki on desktop or mobile to import this file.',
+        );
+        await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(strings.importDeck));
+        await tester.pumpAndSettle();
+        expect(find.text(strings.importUnavailable), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      }
+    },
+  );
+
+  testWidgets('Import explains missing service and Shared Decks stays hidden', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _app(_BasicDeckRepository(const DeckPickerDeck(id: 1, name: 'Default'))),
     );
@@ -498,8 +580,16 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Import'), findsNothing);
+    expect(find.text('Import'), findsOneWidget);
     expect(find.text('Add shared deck'), findsNothing);
+    await tester.tap(find.text('Import'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'This version cannot import collection files yet. Use Anki on desktop or mobile to import this file.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets(
@@ -574,6 +664,67 @@ void main() {
         isNull,
       );
       expect(repository.loadCalls, 1);
+    },
+  );
+
+  testWidgets(
+    'unavailable server sync explains its requirement in English and Chinese',
+    (tester) async {
+      final repository = _SyncDeckRepository([
+        const DeckPickerDeck(id: 1, name: 'Default'),
+      ])..syncAvailable = false;
+      for (final locale in [const Locale('en'), const Locale('zh', 'CN')]) {
+        await tester.pumpWidget(_app(repository, locale: locale));
+        await tester.pumpAndSettle();
+        final strings = await AppLocalizations.delegate.load(locale);
+        expect(
+          strings.syncUnavailable,
+          locale.languageCode == 'zh' ? '当前版本暂不支持同步。请使用 Anki 桌面版或移动版进行同步。' : 'Sync is not available in this version yet. Use Anki on desktop or mobile to sync.',
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('deck-picker-unavailable-actions')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(strings.syncUnavailable));
+        await tester.pumpAndSettle();
+        expect(find.text(strings.syncUnavailable), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      }
+    },
+  );
+
+  testWidgets(
+    'narrow Deck Picker keeps search reachable with unavailable actions',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      final repository = _SyncDatabaseCheckDeckRepository([
+        for (var id = 0; id < 10; id++)
+          DeckPickerDeck(id: id, name: 'Deck $id'),
+      ])..syncAvailable = false;
+      try {
+        await tester.pumpWidget(
+          _app(repository, onOpenPreferences: () {}, onClose: () {}),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('deck-picker-unavailable-actions')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('deck-picker-maintenance-menu')),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const ValueKey('deck-picker-search')));
+        await tester.pumpAndSettle();
+        expect(find.byType(TextField), findsOneWidget);
+        expect(tester.getSize(find.byType(TextField)).width, greaterThan(100));
+        expect(tester.takeException(), isNull);
+      } finally {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      }
     },
   );
 
@@ -3360,6 +3511,7 @@ Widget _app(
   ImportFilePicker? importFilePicker,
   DeckShortcutHost? shortcutHost,
   Locale? locale,
+  VoidCallback? onClose,
   int addNoteGeneration = 0,
   String? initialDeckOptionsId,
   int deckOptionsLaunchGeneration = 0,
@@ -3370,6 +3522,7 @@ Widget _app(
   supportedLocales: AppLocalizations.supportedLocales,
   home: DeckPickerScreen(
     repository: repository,
+    onClose: onClose,
     addNoteGeneration: addNoteGeneration,
     initialDeckOptionsId: initialDeckOptionsId,
     deckOptionsLaunchGeneration: deckOptionsLaunchGeneration,
@@ -3529,7 +3682,7 @@ final class _BasicDeckRepository
   Future<void> restoreMediaTrash() async {}
 }
 
-final class _SyncDeckRepository extends _DeckRepository
+class _SyncDeckRepository extends _DeckRepository
     implements
         DeckPickerSyncAccountProvider,
         DeckPickerPersistedAuthProvider,
@@ -3537,6 +3690,7 @@ final class _SyncDeckRepository extends _DeckRepository
   _SyncDeckRepository(super.decks);
 
   int loginCalls = 0;
+  bool syncAvailable = true;
   int syncCalls = 0;
   int fullTransferCalls = 0;
   int? lastServerUsn;
@@ -3557,7 +3711,7 @@ final class _SyncDeckRepository extends _DeckRepository
   String? lastPassword;
 
   @override
-  bool get canSync => true;
+  bool get canSync => syncAvailable;
 
   @override
   Future<sync_proto.SyncAuth> login({
@@ -3631,6 +3785,16 @@ final class _SyncDeckRepository extends _DeckRepository
 
   @override
   Future<void> clearSavedAuth() async => savedAuth = null;
+}
+
+final class _SyncDatabaseCheckDeckRepository extends _SyncDeckRepository
+    implements DeckPickerDatabaseCheckProvider {
+  _SyncDatabaseCheckDeckRepository(super.decks);
+
+  @override
+  Future<DatabaseCheckResult> checkDatabase({
+    required void Function(DatabaseCheckProgress progress) onProgress,
+  }) async => _databaseCheckResult();
 }
 
 class _DeckRepository

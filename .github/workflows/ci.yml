@@ -191,18 +191,28 @@ jobs:
           unzip -Z1 build/app/outputs/flutter-apk/app-debug.apk | grep -Fx 'lib/arm64-v8a/libanki_core_bridge.so'
           unzip -Z1 build/app/outputs/flutter-apk/app-debug.apk | grep -Fx 'lib/armeabi-v7a/libanki_core_bridge.so'
           unzip -Z1 build/app/outputs/flutter-apk/app-debug.apk | grep -Fx 'lib/x86_64/libanki_core_bridge.so'
-      - name: Load packaged Core bridge in Android emulator
+      - name: Enable KVM for the Android emulator when available
+        run: |
+          if [[ -e /dev/kvm ]]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+          fi
+          if [[ -r /dev/kvm && -w /dev/kvm ]]; then
+            echo 'ANDROID_I_WANT_MY_TCG=no' >> "$GITHUB_ENV"
+            echo 'KVM is available; using hardware acceleration.'
+          else
+            echo 'ANDROID_I_WANT_MY_TCG=yes' >> "$GITHUB_ENV"
+            echo 'KVM is unavailable; using the emulator software fallback.'
+          fi
+      - name: Load packaged Core bridge and Reviewer journey in Android emulator
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: yes
         with:
           api-level: 35
           arch: x86_64
           emulator-boot-timeout: 1200
           disable-animations: false
-          script: |
-            timeout 300 sh -c 'until adb shell service check package | grep -Fx "Service package: found" && adb shell service check activity | grep -Fx "Service activity: found"; do sleep 5; done'
-            cd apps/anki/android && gradle :app:connectedDebugAndroidTest
+          script: bash apps/anki/tool/ci/android_emulator_acceptance.sh
 
   flutter-linux:
     name: Flutter Linux desktop build
@@ -221,7 +231,7 @@ jobs:
       - name: Validate pinned Core bridge source hashes
         run: sha256sum --check apps/anki/rust/anki_core_bridge/SOURCE.sha256
       - name: Install Linux desktop dependencies
-        run: sudo apt-get update && sudo apt-get install --yes clang cmake libepoxy-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libgtk-3-dev liblzma-dev libmpv-dev libsecret-1-dev libwebkit2gtk-4.1-dev mpv ninja-build pkg-config
+        run: sudo apt-get update && sudo apt-get install --yes clang cmake libepoxy-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libgtk-3-dev liblzma-dev libmpv-dev libsecret-1-dev libwebkit2gtk-4.1-dev mpv ninja-build pkg-config xvfb
       - name: Build Linux desktop
         working-directory: apps/anki
         run: flutter build linux --debug
@@ -229,7 +239,8 @@ jobs:
         working-directory: apps/anki
         run: |
           test -f build/linux/x64/debug/bundle/lib/libanki_core_bridge.so
-          ANKI_CORE_BRIDGE_LIBRARY="$PWD/build/linux/x64/debug/bundle/lib/libanki_core_bridge.so" flutter test test/core_backend_integration_test.dart test/platform_acceptance_journey_test.dart
+          ANKI_CORE_BRIDGE_LIBRARY="$PWD/build/linux/x64/debug/bundle/lib/libanki_core_bridge.so" flutter test test/core_backend_integration_test.dart
+          ANKI_CORE_BRIDGE_LIBRARY="$PWD/build/linux/x64/debug/bundle/lib/libanki_core_bridge.so" xvfb-run -a flutter test integration_test/platform_acceptance_journey_test.dart --device-id linux
 
   flutter-windows:
     name: Flutter Windows desktop build
@@ -310,7 +321,10 @@ jobs:
             Select-Object -First 1
           if (-not $bridge) { throw 'Windows bundle did not contain anki_core_bridge.dll' }
           $env:ANKI_CORE_BRIDGE_LIBRARY = $bridge.FullName
-          flutter test test/core_backend_integration_test.dart test/platform_acceptance_journey_test.dart
+          flutter test test/core_backend_integration_test.dart
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          flutter test integration_test/platform_acceptance_journey_test.dart --device-id windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   flutter-macos:
     name: Flutter macOS desktop build
@@ -334,7 +348,8 @@ jobs:
         run: |
           bridge=$(find build/macos -path '*/Contents/Frameworks/libanki_core_bridge.dylib' -print -quit)
           test -n "$bridge"
-          ANKI_CORE_BRIDGE_LIBRARY="$PWD/$bridge" flutter test test/core_backend_integration_test.dart test/platform_acceptance_journey_test.dart
+          ANKI_CORE_BRIDGE_LIBRARY="$PWD/$bridge" flutter test test/core_backend_integration_test.dart
+          ANKI_CORE_BRIDGE_LIBRARY="$PWD/$bridge" flutter test integration_test/platform_acceptance_journey_test.dart --device-id macos
 
   flutter-ios:
     name: Flutter iOS build
@@ -390,7 +405,10 @@ jobs:
         run: PLATFORM_NAME=iphonesimulator CURRENT_ARCH=arm64 /bin/sh rust/anki_core_bridge/build_ios_bridge.sh
       - name: Run Core-backed iOS simulator smoke
         working-directory: apps/anki
-        run: flutter test integration_test/ios_core_runtime_smoke_test.dart --device-id "$SIMULATOR_UDID"
+        run: |
+          set -e
+          flutter test integration_test/ios_core_runtime_smoke_test.dart --device-id "$SIMULATOR_UDID"
+          flutter test integration_test/platform_acceptance_journey_test.dart --device-id "$SIMULATOR_UDID"
 
   anki-backend-models:
     name: AGPL Anki card and note models

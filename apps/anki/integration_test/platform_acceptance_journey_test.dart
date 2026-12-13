@@ -34,23 +34,24 @@ void main() {
   testWidgets('real Core card is revealed and graded in the shared Reviewer', (
     tester,
   ) async {
+    const acceptanceProfile = ProfileId('platform-acceptance');
     final previousPreferences = SharedPreferencesAsyncPlatform.instance;
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
-    late Directory root;
+    Directory? root;
     final runtime = CollectionRuntime(
-      locationForProfile: (_) async => '${root.path}/collection.anki2',
+      locationForProfile: (_) async => '${root!.path}/collection.anki2',
       coreOwnsCollection: true,
       createCoreBackend: (_) => NativeCoreBackendTransport.open(
         initRequest: BackendInit().writeToBuffer(),
       ),
       openCoreCollectionForProfile: (_, backend, location) async {
-        final media = Directory('${root.path}/media');
+        final media = Directory('${root!.path}/media');
         await media.create(recursive: true);
         await backend.openCollection(
           collectionPath: location,
           mediaFolderPath: media.path,
-          mediaDbPath: '${root.path}/media.db',
+          mediaDbPath: '${root!.path}/media.db',
         );
       },
     );
@@ -64,7 +65,7 @@ void main() {
           'anki-platform-acceptance-',
         );
         debugPrint('acceptance: opening isolated Core collection');
-        await runtime.openCore(ProfileId.defaultId);
+        await runtime.openCore(acceptanceProfile);
         debugPrint('acceptance: Core collection opened');
         services = CoreCollectionServices(
           (serviceId, methodId, request) => runtime.coreBackend!
@@ -114,10 +115,7 @@ void main() {
       await _pumpUntil(tester, () => session!.phase.name == 'answer');
       await tester.pump();
       expect(
-        find.textContaining(
-          'Platform acceptance answer',
-          findRichText: true,
-        ),
+        find.textContaining('Platform acceptance answer', findRichText: true),
         findsWidgets,
       );
       await tester.tap(find.byKey(const ValueKey('review-rating-good')));
@@ -127,7 +125,7 @@ void main() {
       await tester.runAsync(() async {
         await runtime.flushPendingWrites();
         await runtime.close();
-        await runtime.openCore(ProfileId.defaultId);
+        await runtime.openCore(acceptanceProfile);
       });
       final reopenedServices = CoreCollectionServices(
         (serviceId, methodId, request) =>
@@ -142,7 +140,7 @@ void main() {
       await tester.pump();
       await tester.runAsync(() async {
         await runtime.close();
-        await root.delete(recursive: true);
+        if (root != null) await root!.delete(recursive: true);
       });
       SharedPreferencesAsyncPlatform.instance = previousPreferences;
     }

@@ -207,11 +207,12 @@ media export, APKG generation, snapshots, and persistence after reopen.
 
 CI distinguishes target builds from runtime checks. Linux, Windows, and macOS
 run the same Flutter acceptance journey against the real Core bridge: it seeds
-an isolated collection, opens the shared Reviewer screen, reveals and grades a
-card, then verifies the persisted scheduling state. Those runners also execute
-the Core service integration suite. Android currently verifies APK packaging,
-bridge ABIs, and bridge loading in the emulator; iOS runs a simulator Core
-open/add/read/remove smoke. Web runs the browser startup/profile lifecycle and
+an isolated profile and collection, opens the shared Reviewer screen, reveals
+and grades a card, then verifies the persisted scheduling state. Those runners
+also execute the Core service integration suite. Android verifies APK packaging,
+bridge ABIs, the existing instrumentation smoke, and the Reviewer journey in
+the emulator; iOS runs the existing simulator Core open/add/read/remove smoke
+and the Reviewer journey. Web runs the browser startup/profile lifecycle and
 the Chromium SQLite persistence acceptance journey. The Web journey covers
 note editing, search, review, export, and reopen, while import and sync remain
 unsupported there. No CI job uses a real sync account.

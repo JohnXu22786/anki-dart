@@ -816,7 +816,7 @@ abstract class AppLocalizations {
   /// No description provided for @cardTemplateSaveUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'SQLite collections can save question, answer, and styling edits. Adding, removing, or reordering templates, inserting fields, and restoring stock templates require Core and are disabled here.'**
+  /// **'This collection can save question, answer, and style edits. Adding, removing, or reordering templates, inserting fields, and restoring defaults are not supported here. Use the Anki desktop or mobile app for those changes.'**
   String get cardTemplateSaveUnavailable;
 
   /// No description provided for @cardTemplateTargetChangedMessage.
@@ -957,7 +957,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'AnkiWeb sync needs an Anki Core server connection. Connect the Core sync service, then retry.'**
+  /// **'AnkiWeb sync is not available in this browser yet. Use Anki on desktop or mobile to sync.'**
   String get syncUnavailable;
 
   /// No description provided for @openDecks.
@@ -2727,7 +2727,7 @@ abstract class AppLocalizations {
   /// No description provided for @importUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Import needs a connected collection import service. Connect Anki Core or use a host with collection import support, then retry.'**
+  /// **'This browser version cannot import collection files yet. Use Anki on desktop or mobile to import this file.'**
   String get importUnavailable;
 
   /// No description provided for @importInProgress.
@@ -5667,7 +5667,7 @@ abstract class AppLocalizations {
   /// No description provided for @mediaCheckUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Media Check requires Anki Core. Open a Core-backed collection to check for missing or unused media.'**
+  /// **'Media checks are not available in this browser yet. Use Anki on desktop or mobile to check for missing or unused files.'**
   String get mediaCheckUnavailable;
 
   /// No description provided for @mediaCheckMissing.

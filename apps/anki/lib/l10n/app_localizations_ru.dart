@@ -307,7 +307,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get cardTemplateSaveUnavailable =>
-      'SQLite collections can save question, answer, and styling edits. Adding, removing, or reordering templates, inserting fields, and restoring stock templates require Core and are disabled here.';
+      'This collection can save question, answer, and style edits. Adding, removing, or reordering templates, inserting fields, and restoring defaults are not supported here. Use the Anki desktop or mobile app for those changes.';
 
   @override
   String get cardTemplateTargetChangedMessage =>
@@ -399,7 +399,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get syncUnavailable =>
-      'AnkiWeb sync needs an Anki Core server connection. Connect the Core sync service, then retry.';
+      'AnkiWeb sync is not available in this browser yet. Use Anki on desktop or mobile to sync.';
 
   @override
   String get openDecks => 'Колоды';
@@ -1560,7 +1560,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get importUnavailable =>
-      'Import needs a connected collection import service. Connect Anki Core or use a host with collection import support, then retry.';
+      'This browser version cannot import collection files yet. Use Anki on desktop or mobile to import this file.';
 
   @override
   String get importInProgress => 'Файл импортируется...';
@@ -3252,7 +3252,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get mediaCheckUnavailable =>
-      'Media Check requires Anki Core. Open a Core-backed collection to check for missing or unused media.';
+      'Media checks are not available in this browser yet. Use Anki on desktop or mobile to check for missing or unused files.';
 
   @override
   String get mediaCheckMissing => 'Missing files';

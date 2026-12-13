@@ -25,6 +25,12 @@ void main() {
         await tester.pumpWidget(_app(port, locale: locale));
         await tester.pumpAndSettle();
         final strings = await AppLocalizations.delegate.load(locale);
+        expect(
+          strings.cardTemplateSaveUnavailable,
+          locale.languageCode == 'zh'
+              ? '此牌组可以保存问题、答案和样式编辑，但目前无法添加、删除或排序卡片模板、插入字段或恢复默认模板。请使用 Anki 桌面版或移动版进行这些更改。'
+              : 'This collection can save question, answer, and style edits. Adding, removing, or reordering templates, inserting fields, and restoring defaults are not supported here. Use the Anki desktop or mobile app for those changes.',
+        );
         expect(find.text(strings.cardTemplateSaveUnavailable), findsOneWidget);
         await tester.pumpWidget(const SizedBox());
         await tester.pumpAndSettle();

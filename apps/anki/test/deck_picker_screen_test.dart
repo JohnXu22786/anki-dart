@@ -163,6 +163,12 @@ void main() {
         await tester.pumpWidget(_app(repository, locale: locale));
         await tester.pumpAndSettle();
         final strings = await AppLocalizations.delegate.load(locale);
+        expect(
+          strings.mediaCheckUnavailable,
+          locale.languageCode == 'zh'
+              ? '当前浏览器版本无法检查媒体文件。请使用 Anki 桌面版或移动版检查缺失或未使用的文件。'
+              : 'Media checks are not available in this browser yet. Use Anki on desktop or mobile to check for missing or unused files.',
+        );
         await tester.tap(
           find.byKey(const ValueKey('deck-picker-unavailable-actions')),
         );
@@ -529,6 +535,12 @@ void main() {
         await tester.pumpWidget(_app(repository, locale: locale));
         await tester.pumpAndSettle();
         final strings = await AppLocalizations.delegate.load(locale);
+        expect(
+          strings.importUnavailable,
+          locale.languageCode == 'zh'
+              ? '当前浏览器版本无法导入牌组文件。请使用 Anki 桌面版或移动版导入此文件。'
+              : 'This browser version cannot import collection files yet. Use Anki on desktop or mobile to import this file.',
+        );
         await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
         await tester.pumpAndSettle();
         await tester.tap(find.text(strings.importDeck));
@@ -638,6 +650,10 @@ void main() {
         await tester.pumpWidget(_app(repository, locale: locale));
         await tester.pumpAndSettle();
         final strings = await AppLocalizations.delegate.load(locale);
+        expect(
+          strings.syncUnavailable,
+          locale.languageCode == 'zh' ? '当前版本无法在浏览器中同步。请使用 Anki 桌面版或移动版进行同步。' : 'AnkiWeb sync is not available in this browser yet. Use Anki on desktop or mobile to sync.',
+        );
         await tester.tap(
           find.byKey(const ValueKey('deck-picker-unavailable-actions')),
         );

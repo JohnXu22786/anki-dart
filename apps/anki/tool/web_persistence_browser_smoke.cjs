@@ -1,0 +1,53 @@
+// Copyright (c) 2026 John Tsui <110079544+JohnXu22786@users.noreply.github.com>
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Runs the Dart Web SQLite persistence smoke in a real browser origin.
+const { chromium } = require('playwright');
+
+const baseUrl = process.env.ANKI_WEB_BASE_URL || 'http://127.0.0.1:8099';
+const executablePath = process.env.CHROMIUM_EXECUTABLE_PATH;
+const launchOptions = { headless: true, args: ['--no-sandbox'] };
+if (executablePath) launchOptions.executablePath = executablePath;
+
+(async () => {
+  const browser = await chromium.launch(launchOptions);
+  try {
+    const page = await browser.newPage();
+    const pageErrors = [];
+    page.on('pageerror', (error) => pageErrors.push(error.stack || error.message));
+    const blankPageUrl = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+    // Keep Flutter's asynchronous bootstrap out of this page while preserving
+    // the same HTTP origin required for IndexedDB.
+    await page.route(blankPageUrl, (route) => route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><html><body>RUNNING</body></html>',
+    }));
+    await page.goto(blankPageUrl, { waitUntil: 'domcontentloaded' });
+    await page.unroute(blankPageUrl);
+    await page.addScriptTag({
+      url: new URL('/web_persistence_smoke.js', baseUrl).href,
+    });
+    await page.waitForFunction(
+      () => document.body.textContent === 'PASS' ||
+        document.body.textContent.startsWith('FAIL'),
+      null,
+      { timeout: 120000 },
+    );
+    const result = await page.evaluate(() => document.body.textContent);
+    if (result !== 'PASS' || pageErrors.length > 0) {
+      throw new Error(JSON.stringify({ result, pageErrors }));
+    }
+    console.log(JSON.stringify({
+      webSqlite: true,
+      profileIsolation: true,
+      mediaPersistenceAndExport: true,
+      search: true,
+      pageErrors,
+    }));
+  } finally {
+    await browser.close();
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

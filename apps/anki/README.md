@@ -25,7 +25,15 @@ verified migration areas and remaining platform or product gaps.
 Native Core targets connect APKG, COLPKG, and CSV imports and APKG/text exports
 to Anki Core. Sync and media sync use Core RPCs and persist session
 tokens/endpoints with the platform secure-storage plugin. Web's SQLite runtime
-does not provide these Core operations. Pinned AnkiDroid 2.25.3 includes
+supports text and APKG export, local review, and collection/media persistence;
+collection import and sync remain unavailable. Import needs a SQLite package
+reader/migration path, and sync needs a supported Core browser host plus a
+server transport. The pinned Core bridge cannot currently compile for
+`wasm32-unknown-unknown`: `getrandom` lacks its JavaScript backend in the
+locked dependency graph, and the bridge also depends on native filesystem,
+path discovery, multithreaded Tokio, and networking APIs. The bridge README
+records the exact target check and blocker. Web never reports these operations
+as successful when they are unavailable. Pinned AnkiDroid 2.25.3 includes
 reset-card-progress actions but no user-facing whole-collection reset flow; the
 pinned Core API also has no safe whole-collection reset contract. See
 [`UNIT13_IMPORT_SYNC_AUDIT.md`](../../docs/UNIT13_IMPORT_SYNC_AUDIT.md) for the
@@ -188,7 +196,12 @@ script requires Node.js, Playwright, and Chromium; set
 `CHROMIUM_EXECUTABLE_PATH` when Chromium is not installed at Playwright’s
 default path, or `ANKI_WEB_BASE_URL` to use another local server URL. It covers
 first-run creation, profile switch (which flushes and closes the previous
-collection), and reopening the selected profile after reload.
+collection), reopening the selected profile after reload, and a blocked
+IndexedDB startup followed by a successful retry. CI also compiles
+`packages/anki_collection_sqlite/tool/web_persistence_smoke.dart` and runs it in
+Chromium through `tool/web_persistence_browser_smoke.cjs`; this checks note
+editing, search, review logging, profile-isolated collection and media storage,
+media export, APKG generation, snapshots, and persistence after reopen.
 
 Build commands are `flutter build apk --debug`, `flutter build web`,
 `flutter build linux --debug`, `flutter build windows --debug`,

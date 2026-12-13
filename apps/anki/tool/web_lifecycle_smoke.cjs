@@ -67,10 +67,35 @@ if (executablePath) launchOptions.executablePath = executablePath;
     await page.getByText('Active profile: Web Work').waitFor({ timeout: 60000 });
     const databases = await page.evaluate(() => indexedDB.databases());
     assertCollectionDatabase(databases);
+    await page.addInitScript(() => {
+      const nativeIndexedDb = window.indexedDB;
+      Object.defineProperty(window, 'indexedDB', {
+        configurable: true,
+        get() {
+          if (sessionStorage.getItem('block-indexeddb') === 'true') {
+            throw new Error('IndexedDB blocked by lifecycle smoke');
+          }
+          return nativeIndexedDb;
+        },
+      });
+    });
+    await page.evaluate(() => sessionStorage.setItem('block-indexeddb', 'true'));
+    await page.reload({ waitUntil: 'networkidle' });
+    await waitForFlutterFirstFrame(page);
+    await page.locator('flt-semantics-placeholder').press('Enter');
+    await page.getByText('Collection could not be opened').waitFor({
+      timeout: 60000,
+    });
+    await page.evaluate(() => sessionStorage.removeItem('block-indexeddb'));
+    await page.reload({ waitUntil: 'networkidle' });
+    await waitForFlutterFirstFrame(page);
+    await page.locator('flt-semantics-placeholder').press('Enter');
+    await page.getByText('Active profile: Web Work').waitFor({ timeout: 60000 });
     console.log(JSON.stringify({
       firstRunCreated: true,
       switchedProfile: true,
       reopenedAfterReload: true,
+      failureReportedAndRecovered: true,
       databases,
     }));
   } catch (error) {
@@ -99,9 +124,15 @@ if (executablePath) launchOptions.executablePath = executablePath;
             height: canvas.height,
             dataUrlLength: canvas.toDataURL().length,
           },
-          indexedDb: indexedDB.databases
-            ? await indexedDB.databases()
-            : 'indexedDB.databases() unavailable',
+          indexedDb: await (async () => {
+            try {
+              return indexedDB.databases
+                ? await indexedDB.databases()
+                : 'indexedDB.databases() unavailable';
+            } catch (error) {
+              return String(error);
+            }
+          })(),
         };
       });
       console.error('WEB LIFECYCLE FAILURE DIAGNOSTICS', JSON.stringify({

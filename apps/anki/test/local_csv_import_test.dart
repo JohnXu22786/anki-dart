@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 John Tsui
+
 import 'package:anki_app/local_csv_import.dart';
 
 import 'dart:collection';

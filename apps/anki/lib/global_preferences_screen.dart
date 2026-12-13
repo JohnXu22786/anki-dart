@@ -22,6 +22,7 @@ final class GlobalPreferencesScreen extends StatefulWidget {
     this.onThemeModeChanged,
     this.onLocaleChanged,
     this.backupFlows,
+    this.onBackupRestoreCompleted,
     super.key,
   });
 
@@ -30,6 +31,7 @@ final class GlobalPreferencesScreen extends StatefulWidget {
   final ValueChanged<ThemeMode>? onThemeModeChanged;
   final ValueChanged<Locale?>? onLocaleChanged;
   final CoreCollectionFlows? backupFlows;
+  final Future<void> Function()? onBackupRestoreCompleted;
 
   @override
   State<GlobalPreferencesScreen> createState() =>
@@ -214,8 +216,10 @@ final class _GlobalPreferencesScreenState
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) =>
-                          BackupHistoryScreen(flows: widget.backupFlows!),
+                      builder: (_) => BackupHistoryScreen(
+                        flows: widget.backupFlows!,
+                        onRestoreCompleted: widget.onBackupRestoreCompleted,
+                      ),
                     ),
                   ),
                 ),

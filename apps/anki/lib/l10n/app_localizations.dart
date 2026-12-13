@@ -357,6 +357,36 @@ abstract class AppLocalizations {
   /// **'Could not create backup: {error}'**
   String backupCreateFailed(Object error);
 
+  /// No description provided for @backupRestoreConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore backup?'**
+  String get backupRestoreConfirmTitle;
+
+  /// No description provided for @backupRestoreConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore {name} from {date}? This no-media backup replaces the collection\'s current data.'**
+  String backupRestoreConfirmBody(Object date, Object name);
+
+  /// No description provided for @backupRestoreAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get backupRestoreAction;
+
+  /// No description provided for @backupRestoreSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup restored'**
+  String get backupRestoreSuccess;
+
+  /// No description provided for @backupRestoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not restore backup: {error}'**
+  String backupRestoreFailed(Object error);
+
   /// No description provided for @backupFileSize.
   ///
   /// In en, this message translates to:

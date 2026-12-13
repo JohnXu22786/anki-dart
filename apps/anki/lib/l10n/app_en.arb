@@ -16,6 +16,11 @@
   "backupCreated": "Backup created",
   "backupSkipped": "No backup was created; the latest backup is still current.",
   "backupCreateFailed": "Could not create backup: {error}",
+  "backupRestoreConfirmTitle": "Restore backup?",
+  "backupRestoreConfirmBody": "Restore {name} from {date}? This no-media backup replaces the collection's current data.",
+  "backupRestoreAction": "Restore",
+  "backupRestoreSuccess": "Backup restored",
+  "backupRestoreFailed": "Could not restore backup: {error}",
   "backupFileSize": "{size} · {date}",
   "@automaticBackupFailed": {
     "placeholders": {

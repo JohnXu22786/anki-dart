@@ -85,7 +85,10 @@ Future<String> ensureCoreBackupDirectory(String collectionLocation) async {
   final backupPath = path.join(path.dirname(collectionLocation), 'backups');
   final entryType = await FileSystemEntity.type(backupPath, followLinks: false);
   if (entryType == FileSystemEntityType.link) {
-    throw FileSystemException('Backup directory must not be a symlink', backupPath);
+    throw FileSystemException(
+      'Backup directory must not be a symlink',
+      backupPath,
+    );
   }
   final backupDirectory = Directory(backupPath);
   await backupDirectory.create(recursive: true);
@@ -100,9 +103,13 @@ Future<List<({String path, int size, DateTime modified})>> listCoreBackupFiles(
   final directory = Directory(
     await ensureCoreBackupDirectory(collectionLocation),
   );
+  final coreBackupName = RegExp(
+    r'^backup-\d{4}-\d{2}-\d{2}-\d{2}\.\d{2}\.\d{2}\.colpkg$',
+  );
   final files = <({String path, int size, DateTime modified})>[];
   await for (final entity in directory.list(followLinks: false)) {
-    if (entity is! File || !entity.path.toLowerCase().endsWith('.colpkg')) {
+    final basename = path.basename(entity.path);
+    if (entity is! File || !coreBackupName.hasMatch(basename)) {
       continue;
     }
     final type = await FileSystemEntity.type(entity.path, followLinks: false);

@@ -22,6 +22,7 @@ import 'deck_picker_screen.dart';
 import 'l10n/app_localizations.dart';
 import 'review_reminders_screen.dart';
 import 'global_preferences_screen.dart';
+import 'deck_picker_repository.dart';
 
 /// First-run setup, the active-profile home, and the shared profile manager.
 final class StartupShell extends StatefulWidget {
@@ -788,6 +789,11 @@ final class _StartupShellState extends State<StartupShell>
         onLocaleChanged: widget.onLocaleChanged,
         backupFlows: widget.services.collections.coreOwnsCollection
             ? CoreCollectionFlows(widget.services.collections)
+            : null,
+        onBackupRestoreCompleted:
+            widget.services.deckPicker is CollectionDeckPickerRepository
+            ? (widget.services.deckPicker as CollectionDeckPickerRepository)
+                  .invalidateUndoAfterCollectionRestore
             : null,
       );
     }

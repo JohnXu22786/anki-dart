@@ -210,6 +210,12 @@ void main() {
         );
         final snapshots = await Directory(backupFolder).list().toList();
         final backup = snapshots.whereType<File>().single;
+        final backupBytes = await backup.readAsBytes();
+        expect((await services.getDeck(added.id)).name, deck.name);
+        final flows = CoreCollectionFlows(runtime);
+        final listedBackup = (await flows.listBackupHistory()).single;
+        await services.renameDeck(added.id, 'Mutated after backup');
+        await flows.restoreBackup(listedBackup);
         expect((await services.getDeck(added.id)).name, deck.name);
 
         final restoreLocation = '${root.path}/restored/collection.anki2';
@@ -234,7 +240,6 @@ void main() {
         );
         try {
           await restoredRuntime.openCore(const ProfileId('restored'));
-          final backupBytes = await backup.readAsBytes();
           final flows = CoreCollectionFlows(restoredRuntime);
           await flows.importFile(
             ImportFile.fromBytes(name: 'backup.colpkg', bytes: backupBytes),

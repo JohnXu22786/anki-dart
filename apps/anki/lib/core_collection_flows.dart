@@ -40,6 +40,7 @@ abstract final class CoreServiceMethod {
   static const importCsv = 6;
   static const exportNoteCsv = 7;
   static const exportCardCsv = 8;
+  static const importCollectionPackage = 0;
   static const exportCollectionPackage = 1;
 
   static const syncMedia = 0;
@@ -55,7 +56,15 @@ abstract final class CoreServiceMethod {
 }
 
 /// Import, export, and sync calls routed only through the active Core profile.
-final class CoreCollectionFlows {
+typedef CoreBackupHistoryEntry = ({String path, int size, DateTime modified});
+
+abstract interface class BackupHistoryActions {
+  Future<List<CoreBackupHistoryEntry>> listBackupHistory();
+  Future<bool> createBackup({bool force = false});
+  Future<void> restoreBackup(CoreBackupHistoryEntry selectedBackup);
+}
+
+final class CoreCollectionFlows implements BackupHistoryActions {
   const CoreCollectionFlows(this.collections);
 
   final CollectionRuntime collections;
@@ -83,30 +92,94 @@ final class CoreCollectionFlows {
   /// Core owns backup interval and retention policy. This call is exclusive
   /// with collection operations and waits for completion so callers never
   /// report a backup as complete while Core is still writing it.
+  @override
   Future<bool> createBackup({bool force = false}) async {
     _requireAvailable();
-    return collections.withCoreCollection((backend, collectionPath) async {
-      final backupFolder = await collections
-          .ensureCoreBackupDirectoryForCollection(collectionPath);
-      final created = await backend.runServiceMethod(
-        CoreServiceMethod.backendCollectionService,
-        CoreServiceMethod.backendCollectionCreateBackup,
-        collection.CreateBackupRequest(
-          backupFolder: backupFolder,
-          force: force,
-          waitForCompletion: true,
-        ).writeToBuffer(),
-      );
-      return generic.Bool.fromBuffer(created).val;
-    }, exclusive: true);
+    return collections.withCoreCollection(
+      (backend, collectionPath) =>
+          _createBackupWithBackend(backend, collectionPath, force: force),
+      exclusive: true,
+    );
+  }
+
+  Future<bool> _createBackupWithBackend(
+    CoreBackendTransport backend,
+    String collectionPath, {
+    required bool force,
+  }) async {
+    final backupFolder = await collections
+        .ensureCoreBackupDirectoryForCollection(collectionPath);
+    final created = await backend.runServiceMethod(
+      CoreServiceMethod.backendCollectionService,
+      CoreServiceMethod.backendCollectionCreateBackup,
+      collection.CreateBackupRequest(
+        backupFolder: backupFolder,
+        force: force,
+        waitForCompletion: true,
+      ).writeToBuffer(),
+    );
+    return generic.Bool.fromBuffer(created).val;
   }
 
   /// Lists timestamped backup packages belonging to the active profile.
+  @override
   Future<List<({String path, int size, DateTime modified})>>
   listBackupHistory() async {
     _requireAvailable();
     final location = await collections.currentCoreCollectionLocation();
     return collections.listCoreBackupsForCollection(location);
+  }
+
+  /// Restores a still-current no-media backup after first requiring a fresh
+  /// safety backup of the active profile. Core performs package validation
+  /// and atomic replacement; both operations remain under one exclusive lease.
+  @override
+  Future<void> restoreBackup(
+    ({String path, int size, DateTime modified}) selectedBackup,
+  ) async {
+    _requireAvailable();
+    await collections.withCoreCollection((backend, collectionPath) async {
+      final backupFolder = await collections
+          .ensureCoreBackupDirectoryForCollection(collectionPath);
+      final expectedPath = path.join(
+        path.normalize(backupFolder),
+        path.basename(selectedBackup.path),
+      );
+      if (path.normalize(selectedBackup.path) != expectedPath) {
+        throw StateError('The selected backup is not in the active profile.');
+      }
+      final currentHistory = await collections.listCoreBackupsForCollection(
+        collectionPath,
+      );
+      final matchingHistory = currentHistory.where(
+        (entry) =>
+            path.normalize(entry.path) == expectedPath &&
+            entry.size == selectedBackup.size &&
+            entry.modified == selectedBackup.modified,
+      );
+      if (matchingHistory.isEmpty) {
+        throw StateError(
+          'The selected backup changed or is no longer available.',
+        );
+      }
+      final verifiedBackup = matchingHistory.first;
+      await files.withStagedBackupFile(verifiedBackup, (stagedPath) async {
+        if (!await _createBackupWithBackend(
+          backend,
+          collectionPath,
+          force: true,
+        )) {
+          throw StateError('A safety backup could not be created.');
+        }
+        await _importCollectionPackageWithBackend(
+          backend,
+          collectionPath,
+          stagedPath,
+          mediaFolder: path.join(path.dirname(stagedPath), 'isolated-media'),
+          mediaDb: path.join(path.dirname(stagedPath), 'isolated-media.db'),
+        );
+      });
+    }, exclusive: true);
   }
 
   Future<String> importFile(
@@ -117,45 +190,13 @@ final class CoreCollectionFlows {
     if (file.name.toLowerCase().endsWith('.colpkg')) {
       onProgress?.call(ImportProgress(completed: 0));
       await collections.withCoreCollection((backend, collectionPath) async {
-        final directory = path.dirname(collectionPath);
-        final mediaFolder = path.join(directory, 'media');
-        final mediaDb = path.join(directory, 'media.db');
-        Object? importError;
-        StackTrace? importStackTrace;
-        try {
-          await files.withStagedImportFile(file, (packagePath) async {
-            await backend.runServiceMethod(
-              CoreServiceMethod.backendCollectionService,
-              CoreServiceMethod.backendCollectionClose,
-              generic.Empty().writeToBuffer(),
-            );
-            await backend.runServiceMethod(
-              CoreServiceMethod.backendImportExportService,
-              0,
-              io.ImportCollectionPackageRequest(
-                colPath: collectionPath,
-                backupPath: packagePath,
-                mediaFolder: mediaFolder,
-                mediaDb: mediaDb,
-              ).writeToBuffer(),
-            );
-          });
-        } on Object catch (error, stackTrace) {
-          importError = error;
-          importStackTrace = stackTrace;
-        }
-        try {
-          await _ensureCoreCollectionOpen(backend, collectionPath);
-        } on Object catch (reopenError, stackTrace) {
-          collections.markCoreCollectionUnavailable();
-          final message = importError == null
-              ? 'The collection package was imported, but the collection could not be reopened: $reopenError'
-              : 'Collection package import failed ($importError), and reopening the collection also failed ($reopenError).';
-          Error.throwWithStackTrace(StateError(message), stackTrace);
-        }
-        if (importError != null) {
-          Error.throwWithStackTrace(importError, importStackTrace!);
-        }
+        await files.withStagedImportFile(file, (packagePath) async {
+          await _importCollectionPackageWithBackend(
+            backend,
+            collectionPath,
+            packagePath,
+          );
+        });
       }, exclusive: true);
       onProgress?.call(ImportProgress(completed: 1, total: 1));
       return 'Collection replaced';
@@ -189,6 +230,52 @@ final class CoreCollectionFlows {
     });
     onProgress?.call(ImportProgress(completed: 1, total: 1));
     return '${response.log.new_1.length} new, ${response.log.updated.length} updated';
+  }
+
+  Future<void> _importCollectionPackageWithBackend(
+    CoreBackendTransport backend,
+    String collectionPath,
+    String packagePath, {
+    String? mediaFolder,
+    String? mediaDb,
+  }) async {
+    final directory = path.dirname(collectionPath);
+    final targetMediaFolder = mediaFolder ?? path.join(directory, 'media');
+    final targetMediaDb = mediaDb ?? path.join(directory, 'media.db');
+    Object? importError;
+    StackTrace? importStackTrace;
+    try {
+      await backend.runServiceMethod(
+        CoreServiceMethod.backendCollectionService,
+        CoreServiceMethod.backendCollectionClose,
+        generic.Empty().writeToBuffer(),
+      );
+      await backend.runServiceMethod(
+        CoreServiceMethod.backendImportExportService,
+        CoreServiceMethod.importCollectionPackage,
+        io.ImportCollectionPackageRequest(
+          colPath: collectionPath,
+          backupPath: packagePath,
+          mediaFolder: targetMediaFolder,
+          mediaDb: targetMediaDb,
+        ).writeToBuffer(),
+      );
+    } on Object catch (error, stackTrace) {
+      importError = error;
+      importStackTrace = stackTrace;
+    }
+    try {
+      await _ensureCoreCollectionOpen(backend, collectionPath);
+    } on Object catch (reopenError, stackTrace) {
+      collections.markCoreCollectionUnavailable();
+      final message = importError == null
+          ? 'The collection package was imported, but the collection could not be reopened: $reopenError'
+          : 'Collection package import failed ($importError), and reopening the collection also failed ($reopenError).';
+      Error.throwWithStackTrace(StateError(message), stackTrace);
+    }
+    if (importError != null) {
+      Error.throwWithStackTrace(importError, importStackTrace!);
+    }
   }
 
   /// Keeps the staged CSV alive while the caller reviews Core's preview and

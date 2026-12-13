@@ -69,6 +69,25 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get backupRestoreConfirmTitle => 'Restore backup?';
+
+  @override
+  String backupRestoreConfirmBody(Object date, Object name) {
+    return 'Restore $name from $date? This no-media backup replaces the collection\'s current data.';
+  }
+
+  @override
+  String get backupRestoreAction => 'Restore';
+
+  @override
+  String get backupRestoreSuccess => 'Backup restored';
+
+  @override
+  String backupRestoreFailed(Object error) {
+    return 'Could not restore backup: $error';
+  }
+
+  @override
   String backupFileSize(Object date, Object size) {
     return '$size · $date';
   }

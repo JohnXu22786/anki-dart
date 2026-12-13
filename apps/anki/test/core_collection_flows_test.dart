@@ -150,6 +150,21 @@ void main() {
     },
   );
 
+  test('Core package import requires an import handler', () async {
+    final runtime = _runtime(_Transport());
+    await runtime.openCore(const ProfileId('active'));
+
+    final withoutHandler = CollectionDeckPickerRepository(runtime);
+    expect(withoutHandler.canImportPackages, isFalse);
+
+    final withHandler = CollectionDeckPickerRepository(
+      runtime,
+      importFileHandler: (file, {onProgress}) async => file.name,
+    );
+    expect(withHandler.canImportPackages, isTrue);
+    await runtime.close();
+  });
+
   test(
     'routes APKG import through pinned service methods and removes staging',
     () async {

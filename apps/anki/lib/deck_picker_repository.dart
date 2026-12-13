@@ -314,7 +314,8 @@ final class CollectionDeckPickerRepository
       (collections.coreOwnsCollection || collections.storage != null);
 
   @override
-  bool get canImportPackages => collections.coreOwnsCollection;
+  bool get canImportPackages =>
+      collections.coreOwnsCollection && importFileHandler != null;
 
   @override
   Future<String> importFile(

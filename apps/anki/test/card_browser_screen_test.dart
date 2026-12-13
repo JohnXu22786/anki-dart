@@ -1171,11 +1171,19 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('browser-search')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('browser-history-remove-1')));
+      final removeSecondHistoryEntry = find.byKey(
+        const ValueKey('browser-history-remove-1'),
+      );
+      await tester.ensureVisible(removeSecondHistoryEntry);
+      await tester.tap(removeSecondHistoryEntry);
       await tester.pumpAndSettle();
       expect(controller.searchHistory, hasLength(5));
 
-      await tester.tap(find.byKey(const ValueKey('browser-history-entry-0')));
+      final firstHistoryEntry = find.byKey(
+        const ValueKey('browser-history-entry-0'),
+      );
+      await tester.ensureVisible(firstHistoryEntry);
+      await tester.tap(firstHistoryEntry);
       await tester.pumpAndSettle();
       expect(controller.submittedRequests, hasLength(1));
       expect(controller.submittedRequests.single.query, 'tag:history0');

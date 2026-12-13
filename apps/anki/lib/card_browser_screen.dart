@@ -300,6 +300,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
 
   final _searchController = TextEditingController();
   final _searchFocusNode = FocusNode();
+  final _resultsScrollController = ScrollController();
   final LinkedHashSet<BrowserRowId> _selectedRows = LinkedHashSet();
   final BrowserSearchHistoryDisplayModel _historyDisplay =
       BrowserSearchHistoryDisplayModel();
@@ -314,6 +315,9 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
   CardBrowserSnapshot? _snapshot;
   _BrowserLoadState _loadState = _BrowserLoadState.loading;
   int _requestGeneration = 0;
+  double _resultsScrollOffset = 0;
+  bool? _lastWideLayout;
+  bool? _lastShortResultsLayout;
   bool _failedDuringInitialLoad = false;
   bool _isMultiSelect = false;
   bool _noteUpdateUndoAvailable = false;
@@ -324,6 +328,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
   @override
   void initState() {
     super.initState();
+    _resultsScrollController.addListener(_saveResultsScrollOffset);
     _searchFocusNode.addListener(_onSearchFocusChanged);
     _restoreBrowserFontScale();
     _load();
@@ -370,10 +375,19 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _resultsScrollController
+      ..removeListener(_saveResultsScrollOffset)
+      ..dispose();
     _searchFocusNode
       ..removeListener(_onSearchFocusChanged)
       ..dispose();
     super.dispose();
+  }
+
+  void _saveResultsScrollOffset() {
+    if (_resultsScrollController.hasClients) {
+      _resultsScrollOffset = _resultsScrollController.offset;
+    }
   }
 
   Future<void> _load() async {
@@ -1038,80 +1052,79 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     ]);
     final projection = _historyDisplay.project(items);
     final visibleEntries = projection.items.entryToSearchString;
-    return Card(
-      key: const ValueKey('browser-search-history'),
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 240),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var index = 0; index < visibleEntries.length; index++)
-                ListTile(
-                  dense: true,
-                  key: ValueKey('browser-history-entry-$index'),
-                  title: Text(
-                    visibleEntries[index].searchString ??
-                        (visibleEntries[index].entry.isSearchEmpty
-                            ? AppLocalizations.of(context)!
-                                  .browserHistoryAllCards
-                            : AppLocalizations.of(context)!
-                                  .browserHistoryFiltered),
-                  ),
-                  subtitle: switch (_searchHistoryDisplayItems[index]
-                          .includesStructuredFilters
-                      ? null
-                      : _searchHistoryFilterSummary(
-                          visibleEntries[index].entry,
-                        )) {
-                    final String summary => Text(
-                      summary,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    _ => null,
-                  },
-                  onTap: () => _selectSearchHistoryEntry(
-                    visibleEntries[index].entry,
-                    submit: true,
-                  ),
-                  trailing: Wrap(
-                    spacing: 0,
-                    children: [
-                      IconButton(
-                        key: ValueKey('browser-history-edit-$index'),
-                        tooltip: AppLocalizations.of(context)!
-                            .browserHistoryEdit,
-                        onPressed: () => _selectSearchHistoryEntry(
-                          visibleEntries[index].entry,
-                          submit: false,
-                        ),
-                        icon: Icon(
-                          Icons.edit_outlined,
-                          semanticLabel: AppLocalizations.of(context)!
-                              .browserHistoryEdit,
-                        ),
-                      ),
-                      IconButton(
-                        key: ValueKey('browser-history-remove-$index'),
-                        tooltip: AppLocalizations.of(context)!
-                            .browserHistoryRemove,
-                        onPressed: () => _removeSearchHistoryEntry(
-                          visibleEntries[index].entry,
-                        ),
-                        icon: Icon(
-                          Icons.close,
-                          semanticLabel: AppLocalizations.of(context)!
-                              .browserHistoryRemove,
-                        ),
-                      ),
-                    ],
-                  ),
+    return TextFieldTapRegion(
+      child: Card(
+        key: const ValueKey('browser-search-history'),
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var index = 0; index < visibleEntries.length; index++)
+              ListTile(
+                dense: true,
+                key: ValueKey('browser-history-entry-$index'),
+                title: Text(
+                  visibleEntries[index].searchString ??
+                      (visibleEntries[index].entry.isSearchEmpty
+                          ? AppLocalizations.of(context)!.browserHistoryAllCards
+                          : AppLocalizations.of(context)!
+                                .browserHistoryFiltered),
                 ),
-              if (_searchHistory.length > 5 || _searchHistory.isNotEmpty)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                subtitle: switch (_searchHistoryDisplayItems[index]
+                        .includesStructuredFilters
+                    ? null
+                    : _searchHistoryFilterSummary(
+                        visibleEntries[index].entry,
+                      )) {
+                  final String summary => Text(
+                    summary,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  _ => null,
+                },
+                onTap: () => _selectSearchHistoryEntry(
+                  visibleEntries[index].entry,
+                  submit: true,
+                ),
+                trailing: Wrap(
+                  spacing: 0,
+                  children: [
+                    IconButton(
+                      key: ValueKey('browser-history-edit-$index'),
+                      tooltip: AppLocalizations.of(context)!.browserHistoryEdit,
+                      onPressed: () => _selectSearchHistoryEntry(
+                        visibleEntries[index].entry,
+                        submit: false,
+                      ),
+                      icon: Icon(
+                        Icons.edit_outlined,
+                        semanticLabel: AppLocalizations.of(context)!
+                            .browserHistoryEdit,
+                      ),
+                    ),
+                    IconButton(
+                      key: ValueKey('browser-history-remove-$index'),
+                      tooltip: AppLocalizations.of(context)!
+                          .browserHistoryRemove,
+                      onPressed: () => _removeSearchHistoryEntry(
+                        visibleEntries[index].entry,
+                      ),
+                      icon: Icon(
+                        Icons.close,
+                        semanticLabel: AppLocalizations.of(context)!
+                            .browserHistoryRemove,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (_searchHistory.length > 5 || _searchHistory.isNotEmpty)
+              Align(
+                key: const ValueKey('browser-history-actions'),
+                alignment: AlignmentDirectional.centerEnd,
+                child: Wrap(
+                  alignment: WrapAlignment.end,
                   children: [
                     if (projection.showHistoryToggle)
                       TextButton(
@@ -1135,8 +1148,8 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                     ),
                   ],
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );
@@ -2170,101 +2183,137 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
           ],
         ],
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: TextField(
-              key: const ValueKey('browser-search'),
-              controller: _searchController,
-              focusNode: _searchFocusNode,
-              textInputAction: TextInputAction.search,
-              onSubmitted: _search,
-              decoration: InputDecoration(
-                hintText: s.browserSearchHint,
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: IconButton(
-                  tooltip: s.search,
-                  onPressed: () => _search(_searchController.text),
-                  icon: Icon(Icons.arrow_forward, semanticLabel: s.search),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final searchControls = Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: TextField(
+                  key: const ValueKey('browser-search'),
+                  controller: _searchController,
+                  focusNode: _searchFocusNode,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: _search,
+                  decoration: InputDecoration(
+                    hintText: s.browserSearchHint,
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: IconButton(
+                      tooltip: s.search,
+                      onPressed: () => _search(_searchController.text),
+                      icon: Icon(Icons.arrow_forward, semanticLabel: s.search),
+                    ),
+                    border: const OutlineInputBorder(),
+                  ),
                 ),
-                border: const OutlineInputBorder(),
               ),
-            ),
-          ),
-          if (widget.controller is CardBrowserAdvancedSearchController)
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                key: const ValueKey('browser-advanced-search'),
-                onPressed: _insertAdvancedFieldSearch,
-                icon: const Icon(Icons.manage_search),
-                label: Text(s.browserAdvancedFieldSearch),
+              if (widget.controller is CardBrowserAdvancedSearchController)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    key: const ValueKey('browser-advanced-search'),
+                    onPressed: _insertAdvancedFieldSearch,
+                    icon: const Icon(Icons.manage_search),
+                    label: Text(s.browserAdvancedFieldSearch),
+                  ),
+                ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  key: const ValueKey('browser-selected-deck'),
+                  onPressed: _editBrowserDeck,
+                  icon: const Icon(Icons.layers_outlined),
+                  label: Text(
+                    _selectedBrowserDeckId == null
+                        ? s.browserAllDecks
+                        : s.browserSelectedDeck(
+                            _selectedBrowserDeckName ??
+                                _selectedBrowserDeckId.toString(),
+                          ),
+                  ),
+                ),
               ),
-            ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              key: const ValueKey('browser-selected-deck'),
-              onPressed: _editBrowserDeck,
-              icon: const Icon(Icons.layers_outlined),
-              label: Text(
-                _selectedBrowserDeckId == null
-                    ? s.browserAllDecks
-                    : s.browserSelectedDeck(
-                        _selectedBrowserDeckName ??
-                            _selectedBrowserDeckId.toString(),
-                      ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  key: const ValueKey('browser-search-filters'),
+                  onPressed: _editSearchFilters,
+                  icon: const Icon(Icons.filter_list),
+                  label: Text(
+                    _searchFilters.tags.isEmpty &&
+                            _searchFilters.decks.isEmpty &&
+                            _searchFilters.noteTypes.isEmpty &&
+                            _searchFilters.flags.isEmpty &&
+                            _searchFilters.cardStateCodes.isEmpty
+                        ? s.browserFilters
+                        : '${s.browserFilters} (${_searchFilters.decks.length + _searchFilters.noteTypes.length + _searchFilters.tags.length + _searchFilters.flags.length + _searchFilters.cardStateCodes.length})',
+                  ),
+                ),
               ),
-            ),
-          ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              key: const ValueKey('browser-search-filters'),
-              onPressed: _editSearchFilters,
-              icon: const Icon(Icons.filter_list),
-              label: Text(
-                _searchFilters.tags.isEmpty &&
-                        _searchFilters.decks.isEmpty &&
-                        _searchFilters.noteTypes.isEmpty &&
-                        _searchFilters.flags.isEmpty &&
-                        _searchFilters.cardStateCodes.isEmpty
-                    ? s.browserFilters
-                    : '${s.browserFilters} (${_searchFilters.decks.length + _searchFilters.noteTypes.length + _searchFilters.tags.length + _searchFilters.flags.length + _searchFilters.cardStateCodes.length})',
+              _buildSearchHistory(),
+              if (_loadState == _BrowserLoadState.searching ||
+                  _loadState == _BrowserLoadState.loading)
+                const LinearProgressIndicator(
+                  key: ValueKey('browser-search-progress'),
+                ),
+            ],
+          );
+          return Column(
+            children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: constraints.maxHeight / 2,
+                ),
+                child: SingleChildScrollView(
+                  key: const ValueKey('browser-controls-scroll'),
+                  child: searchControls,
+                ),
               ),
-            ),
-          ),
-          _buildSearchHistory(),
-          if (_loadState == _BrowserLoadState.searching ||
-              _loadState == _BrowserLoadState.loading)
-            const LinearProgressIndicator(
-              key: ValueKey('browser-search-progress'),
-            ),
-          Expanded(child: _buildResults(context, snapshot)),
-        ],
+              Expanded(child: _buildResults(context, snapshot)),
+            ],
+          );
+        },
       ),
     );
   }
 
   Widget _buildResults(BuildContext context, CardBrowserSnapshot? snapshot) {
     final s = AppLocalizations.of(context)!;
+    if (_loadState == _BrowserLoadState.failed ||
+        _loadState == _BrowserLoadState.loading ||
+        snapshot == null ||
+        snapshot.rows.isEmpty) {
+      _resultsScrollOffset = 0;
+      _lastWideLayout = null;
+      _lastShortResultsLayout = null;
+    }
     if (_loadState == _BrowserLoadState.failed) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(s.browserLoadFailed),
-            const SizedBox(height: 8),
-            FilledButton.icon(
-              key: const ValueKey('browser-search-retry'),
-              onPressed: _failedDuringInitialLoad
-                  ? _load
-                  : () => _search(_searchController.text),
-              icon: const Icon(Icons.refresh),
-              label: Text(s.tryAgain),
+      return LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(s.browserLoadFailed),
+                    const SizedBox(height: 8),
+                    FilledButton.icon(
+                      key: const ValueKey('browser-search-retry'),
+                      onPressed: _failedDuringInitialLoad
+                          ? _load
+                          : () => _search(_searchController.text),
+                      icon: const Icon(Icons.refresh),
+                      label: Text(s.tryAgain),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ],
+          ),
         ),
       );
     }
@@ -2284,19 +2333,44 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isWide = constraints.maxWidth >= 700;
+        final shortResults = constraints.maxHeight < 100;
+        final previousWideLayout = _lastWideLayout;
+        final previousShortResultsLayout = _lastShortResultsLayout;
+        _lastWideLayout = isWide;
+        _lastShortResultsLayout = shortResults;
+        if ((previousWideLayout != null && previousWideLayout != isWide) ||
+            (previousShortResultsLayout != null &&
+                previousShortResultsLayout != shortResults)) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || !_resultsScrollController.hasClients) return;
+            final position = _resultsScrollController.position;
+            final offset = _resultsScrollOffset
+                .clamp(position.minScrollExtent, position.maxScrollExtent)
+                .toDouble();
+            _resultsScrollController.jumpTo(offset);
+          });
+        }
         return Semantics(
           key: ValueKey(
             isWide ? 'browser-layout-wide' : 'browser-layout-narrow',
           ),
           child: isWide
-              ? _buildWideTable(snapshot, constraints.maxWidth)
+              ? _buildWideTable(
+                  snapshot,
+                  constraints.maxWidth,
+                  constraints.maxHeight,
+                )
               : _buildNarrowRows(snapshot),
         );
       },
     );
   }
 
-  Widget _buildWideTable(CardBrowserSnapshot snapshot, double viewportWidth) {
+  Widget _buildWideTable(
+    CardBrowserSnapshot snapshot,
+    double viewportWidth,
+    double viewportHeight,
+  ) {
     final s = AppLocalizations.of(context)!;
     final requiredWidth =
         _wideLeadingWidth +
@@ -2304,71 +2378,97 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
           0,
           (width, column) => width + _wideColumnWidthFor(column),
         );
+    Widget buildDataRow(int index) {
+      final row = snapshot.rows[index];
+      final selected = row.error == null && _selectedRows.contains(row.id);
+      return MediaQuery(
+        key: ValueKey('card-browser-font-scale-${row.id.bigValue}'),
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(_fontScale)),
+        child: Semantics(
+          key: ValueKey('browser-row-${row.id.bigValue}'),
+          container: true,
+          button: true,
+          selected: selected,
+          label: _rowLabel(row, snapshot.columns),
+          child: InkWell(
+            onTap: () => _activateRow(row.id),
+            onLongPress: () => _handleLongPress(row.id),
+            onSecondaryTap: () => _handleRightClick(row.id),
+            child: Ink(
+              color: _rowBackground(row, Theme.of(context)),
+              child: _buildWideRow(
+                leading: SizedBox(
+                  width: _wideLeadingWidth,
+                  child: _isMultiSelect
+                      ? Checkbox(
+                          value: selected,
+                          onChanged: (_) => _toggleRow(row.id),
+                          semanticLabel: s.browserSelectRow(_rowTitle(row)),
+                        )
+                      : const Icon(Icons.drag_indicator, size: 18),
+                ),
+                columns: snapshot.columns,
+                row: row,
+                isHeader: false,
+                sortType: snapshot.sortType,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return SingleChildScrollView(
       key: const ValueKey('browser-wide-horizontal-scroll'),
       scrollDirection: Axis.horizontal,
       child: SizedBox(
         width: requiredWidth > viewportWidth ? requiredWidth : viewportWidth,
-        child: Column(
-          children: [
-            _buildWideRow(
-              leading: const SizedBox(width: _wideLeadingWidth),
-              columns: snapshot.columns,
-              isHeader: true,
-              sortType: snapshot.sortType,
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: ListView.separated(
-                itemCount: snapshot.rows.length,
-                separatorBuilder: (context, index) => const Divider(height: 1),
-                itemBuilder: (context, index) {
-                  final row = snapshot.rows[index];
-                  final selected =
-                      row.error == null && _selectedRows.contains(row.id);
-                  return MediaQuery(
-                    key: ValueKey('card-browser-font-scale-${row.id.bigValue}'),
-                    data: MediaQuery.of(context)
-                        .copyWith(textScaler: TextScaler.linear(_fontScale)),
-                    child: Semantics(
-                      key: ValueKey('browser-row-${row.id.bigValue}'),
-                      container: true,
-                      button: true,
-                      selected: selected,
-                      label: _rowLabel(row, snapshot.columns),
-                      child: InkWell(
-                        onTap: () => _activateRow(row.id),
-                        onLongPress: () => _handleLongPress(row.id),
-                        onSecondaryTap: () => _handleRightClick(row.id),
-                        child: Ink(
-                          color: _rowBackground(row, Theme.of(context)),
-                          child: _buildWideRow(
-                            leading: SizedBox(
-                              width: _wideLeadingWidth,
-                              child: _isMultiSelect
-                                  ? Checkbox(
-                                      value: selected,
-                                      onChanged: (_) => _toggleRow(row.id),
-                                      semanticLabel: s.browserSelectRow(
-                                        _rowTitle(row),
-                                      ),
-                                    )
-                                  : const Icon(Icons.drag_indicator, size: 18),
-                            ),
-                            columns: snapshot.columns,
-                            row: row,
-                            isHeader: false,
-                            sortType: snapshot.sortType,
-                          ),
-                        ),
-                      ),
+        height: viewportHeight,
+        child: viewportHeight < 100
+            ? CustomScrollView(
+                key: const ValueKey('browser-short-wide-results-scroll'),
+                controller: _resultsScrollController,
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: _buildWideRow(
+                      leading: const SizedBox(width: _wideLeadingWidth),
+                      columns: snapshot.columns,
+                      isHeader: true,
+                      sortType: snapshot.sortType,
                     ),
-                  );
-                },
+                  ),
+                  const SliverToBoxAdapter(child: Divider(height: 1)),
+                  SliverList.separated(
+                    itemCount: snapshot.rows.length,
+                    itemBuilder: (context, index) => buildDataRow(index),
+                    separatorBuilder: (context, index) => Divider(
+                      key: ValueKey('browser-row-separator-$index'),
+                      height: 1,
+                    ),
+                  ),
+                ],
+              )
+            : Column(
+                children: [
+                  _buildWideRow(
+                    leading: const SizedBox(width: _wideLeadingWidth),
+                    columns: snapshot.columns,
+                    isHeader: true,
+                    sortType: snapshot.sortType,
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: ListView.separated(
+                      controller: _resultsScrollController,
+                      itemCount: snapshot.rows.length,
+                      separatorBuilder: (context, index) =>
+                          const Divider(height: 1),
+                      itemBuilder: (context, index) => buildDataRow(index),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -2599,6 +2699,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
   }
 
   Widget _buildNarrowRows(CardBrowserSnapshot snapshot) => ListView.separated(
+    controller: _resultsScrollController,
     itemCount: snapshot.rows.length,
     separatorBuilder: (context, index) => const SizedBox(height: 4),
     padding: const EdgeInsets.all(8),

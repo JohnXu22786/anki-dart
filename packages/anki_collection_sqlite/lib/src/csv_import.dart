@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 part of 'collection_sqlite_storage.dart';
 
 /// Counts produced by an atomic local CSV note import.

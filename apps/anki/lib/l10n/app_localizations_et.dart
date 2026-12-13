@@ -35,6 +35,18 @@ class AppLocalizationsEt extends AppLocalizations {
   String get collectionOpenFailed => 'Kogu pole avatud';
 
   @override
+  String get webProfileSecureOriginRequired =>
+      'Anki Web needs a secure browser origin (HTTPS or localhost) to safely open browser-local collection data. Browser storage is scoped to the exact scheme, host, and port, so opening this app at a different URL will not move your collection. Keep this origin’s site data intact until you have a migration plan; your collection remains stored in this browser profile.';
+
+  @override
+  String get webProfileLocksUnavailable =>
+      'This browser does not support the tab locks Anki Web needs to protect browser-local collection data. Use a current browser on the same secure origin. Browser storage is scoped to the exact scheme, host, and port; keep this origin’s site data intact until you have a migration plan. Your collection remains stored in this browser profile.';
+
+  @override
+  String get webProfileAlreadyOpen =>
+      'This profile is already open in another browser tab. Close that tab before opening this collection here.';
+
+  @override
   String automaticBackupFailed(Object error) {
     return 'Automatic backup failed: $error';
   }

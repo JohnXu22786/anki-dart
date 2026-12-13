@@ -303,6 +303,24 @@ abstract class AppLocalizations {
   /// **'Collection could not be opened'**
   String get collectionOpenFailed;
 
+  /// No description provided for @webProfileSecureOriginRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Anki Web needs a secure browser origin (HTTPS or localhost) to safely open browser-local collection data. Browser storage is scoped to the exact scheme, host, and port, so opening this app at a different URL will not move your collection. Keep this origin’s site data intact until you have a migration plan; your collection remains stored in this browser profile.'**
+  String get webProfileSecureOriginRequired;
+
+  /// No description provided for @webProfileLocksUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This browser does not support the tab locks Anki Web needs to protect browser-local collection data. Use a current browser on the same secure origin. Browser storage is scoped to the exact scheme, host, and port; keep this origin’s site data intact until you have a migration plan. Your collection remains stored in this browser profile.'**
+  String get webProfileLocksUnavailable;
+
+  /// No description provided for @webProfileAlreadyOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'This profile is already open in another browser tab. Close that tab before opening this collection here.'**
+  String get webProfileAlreadyOpen;
+
   /// No description provided for @automaticBackupFailed.
   ///
   /// In en, this message translates to:

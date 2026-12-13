@@ -54,32 +54,18 @@ void main() {
     },
   );
 
-  test(
-    'explains secure-origin requirements and preserves local data guidance',
-    () {
-      final insecureOrigin = webProfileLockSupportMessage(
-        isSecureContext: false,
-        hasLockManager: false,
-      );
-      expect(insecureOrigin, contains('HTTPS or localhost'));
-      expect(insecureOrigin, contains('exact scheme, host, and port'));
-      expect(insecureOrigin, contains('will not move your collection'));
-      expect(insecureOrigin, contains('until you have a migration plan'));
-      expect(
-        insecureOrigin,
-        contains('remains stored in this browser profile'),
-      );
-
-      final unsupportedBrowser = webProfileLockSupportMessage(
-        isSecureContext: true,
-        hasLockManager: false,
-      );
-      expect(unsupportedBrowser, contains('does not support the tab locks'));
-      expect(unsupportedBrowser, contains('exact scheme, host, and port'));
-      expect(
-        unsupportedBrowser,
-        contains('remains stored in this browser profile'),
-      );
-    },
-  );
+  test('classifies secure-origin and Web Locks support failures', () {
+    expect(
+      webProfileLockSupportIssue(isSecureContext: false, hasLockManager: false),
+      WebProfileLockSupportIssue.insecureOrigin,
+    );
+    expect(
+      webProfileLockSupportIssue(isSecureContext: true, hasLockManager: false),
+      WebProfileLockSupportIssue.locksUnavailable,
+    );
+    expect(
+      webProfileLockSupportIssue(isSecureContext: true, hasLockManager: true),
+      isNull,
+    );
+  });
 }

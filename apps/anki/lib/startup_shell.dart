@@ -550,9 +550,7 @@ final class _StartupShellState extends State<StartupShell>
       } on Object catch (error) {
         if (!mounted) return;
         setState(() {
-          _error = error is WebProfileLockSupportError
-              ? error.message
-              : AppLocalizations.of(context)!.collectionOpenFailed;
+          _error = _collectionOpenError(error);
           _loading = false;
         });
         return;
@@ -625,12 +623,26 @@ final class _StartupShellState extends State<StartupShell>
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error is WebProfileLockSupportError
-            ? error.message
-            : AppLocalizations.of(context)!.collectionOpenFailed;
+        _error = _collectionOpenError(error);
         _loading = false;
       });
     }
+  }
+
+  String _collectionOpenError(Object error) {
+    final strings = AppLocalizations.of(context)!;
+    if (error case WebProfileLockSupportError(:final issue)) {
+      return switch (issue) {
+        WebProfileLockSupportIssue.insecureOrigin =>
+          strings.webProfileSecureOriginRequired,
+        WebProfileLockSupportIssue.locksUnavailable =>
+          strings.webProfileLocksUnavailable,
+      };
+    }
+    if (error is WebProfileAlreadyOpenError) {
+      return strings.webProfileAlreadyOpen;
+    }
+    return strings.collectionOpenFailed;
   }
 
   Future<void> _refreshProfiles() async {

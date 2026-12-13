@@ -93,7 +93,7 @@ if (executablePath) launchOptions.executablePath = executablePath;
     await secondTab.goto(baseUrl, { waitUntil: 'networkidle' });
     await waitForFlutterFirstFrame(secondTab);
     await secondTab.locator('flt-semantics-placeholder').press('Enter');
-    await secondTab.getByText('Collection could not be opened').waitFor({
+    await secondTab.getByText('This profile is already open in another browser tab.').waitFor({
       timeout: 60000,
     });
     await secondTab.close();

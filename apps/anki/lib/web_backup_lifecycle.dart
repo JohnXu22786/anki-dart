@@ -26,34 +26,26 @@ Future<bool> restorePreviousWebCollectionGeneration({
   return true;
 }
 
-String webProfileLockSupportMessage({
+enum WebProfileLockSupportIssue { insecureOrigin, locksUnavailable }
+
+WebProfileLockSupportIssue? webProfileLockSupportIssue({
   required bool isSecureContext,
   required bool hasLockManager,
 }) {
-  if (!isSecureContext) {
-    return 'Anki Web needs a secure browser origin (HTTPS or localhost) to '
-        'safely open browser-local collection data. Browser storage is scoped '
-        'to the exact scheme, host, and port, so opening this app at a '
-        'different URL will not move your collection. Keep this origin’s site '
-        'data intact until you have a migration plan; your collection remains '
-        'stored in this browser profile.';
-  }
-  if (!hasLockManager) {
-    return 'This browser does not support the tab locks Anki Web needs to '
-        'protect browser-local collection data. Use a current browser on the '
-        'same secure origin. Browser storage is scoped to the exact scheme, '
-        'host, and port; keep this origin’s site data intact until you have a '
-        'migration plan. Your collection remains stored in this browser '
-        'profile.';
-  }
-  throw ArgumentError('A supported secure browser context has no error');
+  if (!isSecureContext) return WebProfileLockSupportIssue.insecureOrigin;
+  if (!hasLockManager) return WebProfileLockSupportIssue.locksUnavailable;
+  return null;
 }
 
 final class WebProfileLockSupportError implements Exception {
-  const WebProfileLockSupportError(this.message);
+  const WebProfileLockSupportError(this.issue);
 
-  final String message;
+  final WebProfileLockSupportIssue issue;
+}
+
+final class WebProfileAlreadyOpenError implements Exception {
+  const WebProfileAlreadyOpenError();
 
   @override
-  String toString() => message;
+  String toString() => 'The browser profile is already open in another tab.';
 }

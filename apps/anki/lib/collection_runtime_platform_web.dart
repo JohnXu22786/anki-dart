@@ -223,11 +223,7 @@ Future<_WebProfileLease> _acquireWebProfileLease(ProfileId profileId) async {
   final released = Completer<void>();
   final callback = ((web.Lock? lock) {
     if (lock == null) {
-      acquired.completeError(
-        StateError(
-          'This profile is already open in another browser tab. Close that tab before opening the collection here.',
-        ),
-      );
+      acquired.completeError(const WebProfileAlreadyOpenError());
       return Future<JSAny?>.value(null).toJS;
     }
     final lease = _WebProfileLease(profileKey, released);
@@ -552,13 +548,12 @@ Future<T> _withBrowserRestoreLock<T>(
 void _requireWebProfileLockSupport() {
   final isSecureContext = web.window.isSecureContext;
   final hasLockManager = !_webLockManager.isUndefinedOrNull;
-  if (!isSecureContext || !hasLockManager) {
-    throw WebProfileLockSupportError(
-      webProfileLockSupportMessage(
-        isSecureContext: isSecureContext,
-        hasLockManager: hasLockManager,
-      ),
-    );
+  final issue = webProfileLockSupportIssue(
+    isSecureContext: isSecureContext,
+    hasLockManager: hasLockManager,
+  );
+  if (issue != null) {
+    throw WebProfileLockSupportError(issue);
   }
 }
 

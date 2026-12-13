@@ -35,6 +35,11 @@ class AppLocalizationsKn extends AppLocalizations {
   String get collectionOpenFailed => 'ಸಂಗ್ರಹವನ್ನು ತೆರೆಯಲಾಗಿಲ್ಲ';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => 'Default';
 
   @override

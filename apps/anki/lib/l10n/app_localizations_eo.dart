@@ -35,6 +35,11 @@ class AppLocalizationsEo extends AppLocalizations {
   String get collectionOpenFailed => 'Fiaskis malfermi kolekton';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => 'Implicita';
 
   @override

@@ -35,6 +35,11 @@ class AppLocalizationsCs extends AppLocalizations {
   String get collectionOpenFailed => 'Kolekce není otevřena';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => 'Výchozí';
 
   @override

@@ -35,6 +35,11 @@ class AppLocalizationsEl extends AppLocalizations {
   String get collectionOpenFailed => 'Η συλλογή δεν άνοιξε';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => 'Προεπιλογή';
 
   @override

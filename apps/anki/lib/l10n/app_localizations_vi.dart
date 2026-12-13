@@ -35,6 +35,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get collectionOpenFailed => 'Bộ sưu tập không được mở';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => 'Mặc định';
 
   @override

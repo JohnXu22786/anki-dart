@@ -35,6 +35,11 @@ class AppLocalizationsPa extends AppLocalizations {
   String get collectionOpenFailed => 'ਸੰਗ੍ਰਹਿ ਨਹੀਂ ਖੋਲ੍ਹਿਆ ਗਿਆ';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => 'Default';
 
   @override

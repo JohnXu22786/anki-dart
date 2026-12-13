@@ -35,6 +35,11 @@ class AppLocalizationsLv extends AppLocalizations {
   String get collectionOpenFailed => 'Krājums nav atvērts';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => 'Noklusējums';
 
   @override

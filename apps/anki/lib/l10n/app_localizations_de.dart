@@ -35,6 +35,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get collectionOpenFailed => 'Sammlung nicht geöffnet';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => 'Standard';
 
   @override

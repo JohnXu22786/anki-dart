@@ -35,6 +35,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get collectionOpenFailed => '컬렉션 열리지 않음';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => '기본';
 
   @override

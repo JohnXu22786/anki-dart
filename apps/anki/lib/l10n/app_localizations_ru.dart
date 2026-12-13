@@ -35,6 +35,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get collectionOpenFailed => 'Коллекция не открылась';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => 'По умолчанию';
 
   @override

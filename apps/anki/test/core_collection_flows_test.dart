@@ -30,6 +30,82 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
+    'Core backup uses configured retention and waits for completion',
+    () async {
+      final transport = _Transport()..backupCreated = true;
+      final runtime = _runtime(transport);
+      await runtime.openCore(const ProfileId('active'));
+
+      expect(await CoreCollectionFlows(runtime).createBackup(), isTrue);
+      final call = transport.calls.singleWhere(
+        (call) => call.$2 == CoreServiceMethod.backendCollectionCreateBackup,
+      );
+      expect(call.$1, CoreServiceMethod.backendCollectionService);
+      expect(call.$2, CoreServiceMethod.backendCollectionCreateBackup);
+      final request = collection.CreateBackupRequest.fromBuffer(call.$3);
+      expect(request.backupFolder, '/profile/backups');
+      expect(request.force, isFalse);
+      expect(request.waitForCompletion, isTrue);
+      await runtime.close();
+    },
+  );
+
+  test(
+    'Core backup pins its profile while directory setup is pending',
+    () async {
+      final activeTransport = _Transport()..backupCreated = true;
+      final otherTransport = _Transport();
+      final activeProfile = const ProfileId('active');
+      final otherProfile = const ProfileId('other');
+      final directoryStarted = Completer<void>();
+      final releaseDirectory = Completer<void>();
+      final preparedLocations = <String>[];
+      final runtime = CollectionRuntime(
+        locationForProfile: (profile) async =>
+            '/${profile.value}/collection.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (profile) async =>
+            profile == activeProfile ? activeTransport : otherTransport,
+        openCoreCollectionForProfile: (_, _, _) async {},
+        ensureCoreBackupDirectory: (location) async {
+          preparedLocations.add(location);
+          if (location.startsWith('/active/')) {
+            directoryStarted.complete();
+            await releaseDirectory.future;
+          }
+          return '${location.substring(0, location.lastIndexOf('/'))}/backups';
+        },
+      );
+      await runtime.openCore(activeProfile);
+      final backup = CoreCollectionFlows(runtime).createBackup(force: true);
+      await directoryStarted.future;
+
+      var selectionPersisted = false;
+      final switching = runtime.switchProfile(otherProfile, () async {
+        selectionPersisted = true;
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(selectionPersisted, isFalse);
+
+      releaseDirectory.complete();
+      expect(await backup, isTrue);
+      await switching;
+      expect(preparedLocations, ['/active/collection.anki2']);
+      final request = collection.CreateBackupRequest.fromBuffer(
+        activeTransport.calls
+            .singleWhere(
+              (call) =>
+                  call.$2 == CoreServiceMethod.backendCollectionCreateBackup,
+            )
+            .$3,
+      );
+      expect(request.backupFolder, '/active/backups');
+      expect(otherTransport.calls, isEmpty);
+      await runtime.close();
+    },
+  );
+
+  test(
     'default app services expose Core file import for native collections',
     () async {
       final transport = _Transport();
@@ -309,6 +385,42 @@ void main() {
       await exportStarted.future;
       releaseExport.complete();
       await export;
+    },
+  );
+
+  test(
+    'aborted sync conflict does not trigger a full collection overwrite',
+    () async {
+      final transport = _Transport()
+        ..syncCollectionRequired =
+            sync.SyncCollectionResponse_ChangesRequired.FULL_UPLOAD;
+      final syncStarted = Completer<void>();
+      final releaseSync = Completer<void>();
+      transport.syncCollectionStarted = syncStarted;
+      transport.releaseSyncCollection = releaseSync;
+      final runtime = _runtime(transport);
+      await runtime.openCore(const ProfileId('active'));
+      final flows = CoreCollectionFlows(runtime);
+
+      final syncing = flows.syncCollection(sync.SyncAuth(hkey: 'session-key'));
+      await syncStarted.future;
+      await flows.abortSync();
+      final response = await syncing;
+
+      expect(
+        response.required,
+        sync.SyncCollectionResponse_ChangesRequired.FULL_UPLOAD,
+      );
+      expect(
+        transport.calls.where(
+          (call) =>
+              call.$1 == CoreServiceMethod.backendSyncService &&
+              call.$2 == CoreServiceMethod.fullUploadOrDownload,
+        ),
+        isEmpty,
+      );
+      expect(transport.collectionOpen, isTrue);
+      await runtime.close();
     },
   );
 
@@ -868,7 +980,11 @@ void main() {
       ).importFile(ImportFile.fromBytes(name: 'replace.colpkg', bytes: [1, 2]));
 
       expect(summary, 'Collection replaced');
-      final call = transport.calls.single;
+      final call = transport.calls.singleWhere(
+        (call) =>
+            call.$1 == CoreServiceMethod.backendImportExportService &&
+            call.$2 == 0,
+      );
       expect(call.$1, CoreServiceMethod.backendImportExportService);
       expect(call.$2, 0);
       final request = io.ImportCollectionPackageRequest.fromBuffer(call.$3);
@@ -877,6 +993,29 @@ void main() {
       expect(request.mediaDb, './media.db');
       expect(request.backupPath, isNot('unused'));
       expect(await File(request.backupPath).exists(), isFalse);
+    },
+  );
+
+  test(
+    'reopens the active collection after a failed package replacement',
+    () async {
+      final importError = StateError('package import failed');
+      final transport = _Transport()..importError = importError;
+      final runtime = _runtime(transport);
+      await runtime.openCore(const ProfileId('active'));
+
+      await expectLater(
+        CoreCollectionFlows(
+          runtime,
+        ).importFile(ImportFile.fromBytes(name: 'replace.colpkg', bytes: [1])),
+        throwsA(same(importError)),
+      );
+      expect(transport.collectionOpen, isTrue);
+      transport.importError = null;
+      await CoreCollectionFlows(runtime)
+          .importFile(ImportFile.fromBytes(name: 'replace.colpkg', bytes: [1]));
+      expect(transport.collectionOpen, isTrue);
+      await runtime.close();
     },
   );
 
@@ -924,7 +1063,9 @@ void main() {
       await runtime.openCore(otherProfile);
 
       final request = io.ImportCollectionPackageRequest.fromBuffer(
-        activeTransport.calls.single.$3,
+        activeTransport.calls
+            .singleWhere((call) => call.$1 == 39 && call.$2 == 0)
+            .$3,
       );
       expect(request.colPath, '/active/collection.anki2');
       expect(otherTransport.calls, isEmpty);
@@ -1066,6 +1207,7 @@ CollectionRuntime _runtime(_Transport transport) => CollectionRuntime(
   coreOwnsCollection: true,
   createCoreBackend: (_) async => transport,
   openCoreCollectionForProfile: (_, _, _) async {},
+  ensureCoreBackupDirectory: (_) async => '/profile/backups',
 );
 
 final class _Startup implements StartupService {
@@ -1100,6 +1242,7 @@ final class _Profiles implements ProfileRepository {
 
 final class _Transport
     implements CoreBackendTransport, CoreBackendTransportWithStartAck {
+  bool backupCreated = false;
   final calls = <(int, int, Uint8List)>[];
   final concurrency = <bool>[];
   Object? importError;
@@ -1135,6 +1278,8 @@ final class _Transport
   bool syncAbortHandleRegistered = false;
   int abortSyncCallCount = 0;
   int syncCollectionCallCount = 0;
+  sync.SyncCollectionResponse_ChangesRequired syncCollectionRequired =
+      sync.SyncCollectionResponse_ChangesRequired.NO_CHANGES;
   bool collectionOpen = true;
 
   @override
@@ -1222,8 +1367,31 @@ final class _Transport
       return generic.Empty().writeToBuffer();
     }
     if (serviceId == CoreServiceMethod.backendCollectionService &&
+        methodId == CoreServiceMethod.backendCollectionClose) {
+      collectionOpen = false;
+      return generic.Empty().writeToBuffer();
+    }
+    if (serviceId == CoreServiceMethod.backendCollectionService &&
         methodId == CoreServiceMethod.backendCollectionGetUndoStatus) {
       if (!collectionOpen) throw StateError('Core collection is closed.');
+      return generic.Empty().writeToBuffer();
+    }
+    if (serviceId == CoreServiceMethod.backendCollectionService &&
+        methodId == CoreServiceMethod.backendCollectionCreateBackup) {
+      final request = collection.CreateBackupRequest.fromBuffer(
+        protobufRequest,
+      );
+      if (!request.waitForCompletion) {
+        throw StateError('backup must complete before returning');
+      }
+      return generic.Bool(val: backupCreated).writeToBuffer();
+    }
+    if (serviceId == CoreServiceMethod.backendImportExportService &&
+        methodId == 0) {
+      io.ImportCollectionPackageRequest.fromBuffer(protobufRequest);
+      final error = importError;
+      if (error != null) throw error;
+      collectionOpen = true;
       return generic.Empty().writeToBuffer();
     }
     if (!collectionOpen) throw StateError('Core collection is closed.');
@@ -1298,7 +1466,7 @@ final class _Transport
       await releaseSyncCollection?.future;
       syncCollectionRunning = false;
       return sync.SyncCollectionResponse(
-        required: sync.SyncCollectionResponse_ChangesRequired.NO_CHANGES,
+        required: syncCollectionRequired,
         newEndpoint: 'https://collection.example',
         serverMediaUsn: 23,
       ).writeToBuffer();

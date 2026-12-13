@@ -27,7 +27,9 @@ abstract final class CoreServiceMethod {
   static const backendImportExportService = 39;
   static const backendCollectionService = 3;
   static const backendCollectionOpen = 0;
+  static const backendCollectionClose = 1;
   static const backendCollectionGetUndoStatus = 7;
+  static const backendCollectionCreateBackup = 2;
   static const backendSyncService = 1;
   static const backendDecksService = 7;
 
@@ -76,6 +78,29 @@ final class CoreCollectionFlows {
         request,
       );
 
+  /// Asks Core to create its configured no-media collection backup.
+  ///
+  /// Core owns backup interval and retention policy. This call is exclusive
+  /// with collection operations and waits for completion so callers never
+  /// report a backup as complete while Core is still writing it.
+  Future<bool> createBackup({bool force = false}) async {
+    _requireAvailable();
+    return collections.withCoreCollection((backend, collectionPath) async {
+      final backupFolder = await collections
+          .ensureCoreBackupDirectoryForCollection(collectionPath);
+      final created = await backend.runServiceMethod(
+        CoreServiceMethod.backendCollectionService,
+        CoreServiceMethod.backendCollectionCreateBackup,
+        collection.CreateBackupRequest(
+          backupFolder: backupFolder,
+          force: force,
+          waitForCompletion: true,
+        ).writeToBuffer(),
+      );
+      return generic.Bool.fromBuffer(created).val;
+    }, exclusive: true);
+  }
+
   Future<String> importFile(
     ImportFile file, {
     void Function(ImportProgress progress)? onProgress,
@@ -87,19 +112,43 @@ final class CoreCollectionFlows {
         final directory = path.dirname(collectionPath);
         final mediaFolder = path.join(directory, 'media');
         final mediaDb = path.join(directory, 'media.db');
-        await files.withStagedImportFile(file, (packagePath) async {
-          await backend.runServiceMethod(
-            CoreServiceMethod.backendImportExportService,
-            0,
-            io.ImportCollectionPackageRequest(
-              colPath: collectionPath,
-              backupPath: packagePath,
-              mediaFolder: mediaFolder,
-              mediaDb: mediaDb,
-            ).writeToBuffer(),
-          );
-        });
-      });
+        Object? importError;
+        StackTrace? importStackTrace;
+        try {
+          await files.withStagedImportFile(file, (packagePath) async {
+            await backend.runServiceMethod(
+              CoreServiceMethod.backendCollectionService,
+              CoreServiceMethod.backendCollectionClose,
+              generic.Empty().writeToBuffer(),
+            );
+            await backend.runServiceMethod(
+              CoreServiceMethod.backendImportExportService,
+              0,
+              io.ImportCollectionPackageRequest(
+                colPath: collectionPath,
+                backupPath: packagePath,
+                mediaFolder: mediaFolder,
+                mediaDb: mediaDb,
+              ).writeToBuffer(),
+            );
+          });
+        } on Object catch (error, stackTrace) {
+          importError = error;
+          importStackTrace = stackTrace;
+        }
+        try {
+          await _ensureCoreCollectionOpen(backend, collectionPath);
+        } on Object catch (reopenError, stackTrace) {
+          collections.markCoreCollectionUnavailable();
+          final message = importError == null
+              ? 'The collection package was imported, but the collection could not be reopened: $reopenError'
+              : 'Collection package import failed ($importError), and reopening the collection also failed ($reopenError).';
+          Error.throwWithStackTrace(StateError(message), stackTrace);
+        }
+        if (importError != null) {
+          Error.throwWithStackTrace(importError, importStackTrace!);
+        }
+      }, exclusive: true);
       onProgress?.call(ImportProgress(completed: 1, total: 1));
       return 'Collection replaced';
     }

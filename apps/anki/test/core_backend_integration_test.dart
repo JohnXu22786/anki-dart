@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:anki_app/core_collection_services.dart';
 import 'package:anki_app/core_collection_flows.dart';
 import 'package:anki_app/core_backend_transport_native.dart';
+import 'package:anki_app/import_file.dart' show ImportFile;
 import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/statistics_media_repository.dart';
 import 'package:anki_app/deck_picker_repository.dart';
@@ -31,9 +32,231 @@ import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 import 'package:fixnum/fixnum.dart';
 import 'package:anki_dart/anki_dart.dart'
     show PreviewerFlag, ReviewRating, ReviewSessionPhase;
+import 'package:anki_dart/deck_picker.dart'
+    show
+        DeckPickerExportDeckRequest,
+        DeckPickerExportFormat,
+        DeckPickerExportOptions;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('native Core roundtrips APKG media and CSV and recovers invalid replacement', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final root = await Directory.systemTemp.createTemp(
+      'anki-core-data-roundtrip-',
+    );
+    CollectionRuntime createRuntime(String profile) => CollectionRuntime(
+      locationForProfile: (_) async => '${root.path}/$profile/collection.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) => NativeCoreBackendTransport.open(
+        initRequest: BackendInit().writeToBuffer(),
+      ),
+      openCoreCollectionForProfile: (_, backend, collectionPath) async {
+        final profileDirectory = Directory(File(collectionPath).parent.path);
+        final mediaDirectory = Directory('${profileDirectory.path}/media');
+        await mediaDirectory.create(recursive: true);
+        await backend.openCollection(
+          collectionPath: collectionPath,
+          mediaFolderPath: mediaDirectory.path,
+          mediaDbPath: '${profileDirectory.path}/media.db',
+        );
+      },
+    );
+    final source = createRuntime('source');
+    final imported = createRuntime('imported');
+    try {
+      await source.openCore(const ProfileId('source'));
+      final sourceServices = CoreCollectionServices(
+        (serviceId, methodId, request) =>
+            source.coreBackend!.runServiceMethod(serviceId, methodId, request),
+      );
+      final defaults = await sourceServices.defaultsForAdding();
+      final note = await sourceServices.newNote(defaults.notetypeId);
+      note.fields[0] = 'Roundtrip front';
+      note.fields[1] = '<img src="roundtrip.png">';
+      final mediaPath = '${root.path}/source/media/roundtrip.png';
+      await File(mediaPath).writeAsBytes([137, 80, 78, 71, 13, 10, 26, 10]);
+      final added = await sourceServices.addNote(
+        notes.AddNoteRequest(note: note, deckId: defaults.deckId),
+      );
+
+      final flows = CoreCollectionFlows(source);
+      final apkg = await flows.exportApkg(
+        DeckPickerExportDeckRequest(
+          format: DeckPickerExportFormat.apkg,
+          deckId: defaults.deckId,
+          options: const DeckPickerExportOptions(includeMedia: true),
+        ),
+      );
+      expect(apkg, isNotEmpty);
+      final csv = await flows.exportText(
+        DeckPickerExportDeckRequest(
+          format: DeckPickerExportFormat.notes,
+          deckId: defaults.deckId,
+          options: const DeckPickerExportOptions(
+            includeHtml: true,
+            includeTags: true,
+            includeGuid: true,
+          ),
+        ),
+      );
+      expect(utf8.decode(csv), contains('Roundtrip front'));
+      expect(utf8.decode(csv), contains('roundtrip.png'));
+
+      await imported.openCore(const ProfileId('imported'));
+      final importedFlows = CoreCollectionFlows(imported);
+      await importedFlows.importFile(
+        ImportFile.fromBytes(name: 'roundtrip.apkg', bytes: apkg),
+      );
+      final importedServices = CoreCollectionServices(
+        (serviceId, methodId, request) => imported.coreBackend!
+            .runServiceMethod(serviceId, methodId, request),
+      );
+      final importedNote = await importedServices.getNote(added.noteId);
+      expect(importedNote.fields[0], 'Roundtrip front');
+      expect(importedNote.fields[1], contains('roundtrip.png'));
+      expect(
+        await File('${root.path}/imported/media/roundtrip.png').readAsBytes(),
+        [137, 80, 78, 71, 13, 10, 26, 10],
+      );
+
+      await importedServices.removeNotes(
+        notes.RemoveNotesRequest(noteIds: [added.noteId]),
+      );
+      expect(
+        await importedFlows.importCsv(
+          ImportFile.fromBytes(name: 'roundtrip.csv', bytes: csv),
+          configure: (metadata) async => metadata,
+        ),
+        '1 new, 0 updated',
+      );
+      final csvImportedIds = (await importedServices.searchNotes(
+        'Roundtrip front',
+      )).ids;
+      expect(csvImportedIds, hasLength(1));
+      expect(
+        (await importedServices.getNote(csvImportedIds.single)).fields[0],
+        'Roundtrip front',
+      );
+
+      final preserved = await importedServices.newDeck();
+      preserved.name = 'Survives invalid replacement';
+      final preservedDeck = await importedServices.addDeck(preserved);
+      expect(await importedFlows.createBackup(force: true), isTrue);
+      expect(
+        (await Directory(
+          '${root.path}/imported/backups',
+        ).list().toList()).whereType<File>(),
+        isNotEmpty,
+      );
+      await expectLater(
+        importedFlows.importFile(
+          ImportFile.fromBytes(name: 'invalid.colpkg', bytes: [1, 2, 3, 4]),
+        ),
+        throwsA(anything),
+      );
+      expect(
+        (await importedServices.getDeck(preservedDeck.id)).name,
+        preserved.name,
+      );
+      expect(imported.isInitialized, isTrue);
+    } finally {
+      await source.close();
+      await imported.close();
+      await root.delete(recursive: true);
+    }
+  });
+
+  test(
+    'Core backup writes a restorable snapshot and leaves collection usable',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final root = await Directory.systemTemp.createTemp(
+        'anki-core-backup-flow-',
+      );
+      final location = '${root.path}/profile/collection.anki2';
+      final backupFolder = '${root.path}/profile/backups';
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => location,
+        coreOwnsCollection: true,
+        createCoreBackend: (_) => NativeCoreBackendTransport.open(
+          initRequest: BackendInit().writeToBuffer(),
+        ),
+        openCoreCollectionForProfile: (_, backend, collectionPath) async {
+          final profileDirectory = Directory(File(collectionPath).parent.path);
+          final mediaDirectory = Directory('${profileDirectory.path}/media');
+          await mediaDirectory.create(recursive: true);
+          await backend.openCollection(
+            collectionPath: collectionPath,
+            mediaFolderPath: mediaDirectory.path,
+            mediaDbPath: '${profileDirectory.path}/media.db',
+          );
+        },
+      );
+      try {
+        await runtime.openCore(ProfileId.defaultId);
+        final services = CoreCollectionServices(
+          (serviceId, methodId, request) => runtime.coreBackend!
+              .runServiceMethod(serviceId, methodId, request),
+        );
+        final deck = await services.newDeck();
+        deck.name = 'Backup roundtrip';
+        final added = await services.addDeck(deck);
+
+        expect(
+          await CoreCollectionFlows(runtime).createBackup(force: true),
+          isTrue,
+        );
+        final snapshots = await Directory(backupFolder).list().toList();
+        final backup = snapshots.whereType<File>().single;
+        expect((await services.getDeck(added.id)).name, deck.name);
+
+        final restoreLocation = '${root.path}/restored/collection.anki2';
+        final restoredRuntime = CollectionRuntime(
+          locationForProfile: (_) async => restoreLocation,
+          coreOwnsCollection: true,
+          createCoreBackend: (_) => NativeCoreBackendTransport.open(
+            initRequest: BackendInit().writeToBuffer(),
+          ),
+          openCoreCollectionForProfile: (_, backend, collectionPath) async {
+            final profileDirectory = Directory(
+              File(collectionPath).parent.path,
+            );
+            final mediaDirectory = Directory('${profileDirectory.path}/media');
+            await mediaDirectory.create(recursive: true);
+            await backend.openCollection(
+              collectionPath: collectionPath,
+              mediaFolderPath: mediaDirectory.path,
+              mediaDbPath: '${profileDirectory.path}/media.db',
+            );
+          },
+        );
+        try {
+          await restoredRuntime.openCore(const ProfileId('restored'));
+          final backupBytes = await backup.readAsBytes();
+          final flows = CoreCollectionFlows(restoredRuntime);
+          await flows.importFile(
+            ImportFile.fromBytes(name: 'backup.colpkg', bytes: backupBytes),
+          );
+          final restoredServices = CoreCollectionServices(
+            (serviceId, methodId, request) => restoredRuntime.coreBackend!
+                .runServiceMethod(serviceId, methodId, request),
+          );
+          expect((await restoredServices.getDeck(added.id)).name, deck.name);
+          await flows.importFile(
+            ImportFile.fromBytes(name: 'backup.colpkg', bytes: backupBytes),
+          );
+          expect((await restoredServices.getDeck(added.id)).name, deck.name);
+        } finally {
+          await restoredRuntime.close();
+        }
+      } finally {
+        await runtime.close();
+        await root.delete(recursive: true);
+      }
+    },
+  );
+
   test('Core Reviewer presents, grades, persists, and undoes a card', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final root = await Directory.systemTemp.createTemp('anki-core-reviewer-');

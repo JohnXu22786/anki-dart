@@ -35,6 +35,11 @@ class AppLocalizationsUz extends AppLocalizations {
   String get collectionOpenFailed => 'Kolleksiya ochilmadi';
 
   @override
+  String automaticBackupFailed(Object error) {
+    return 'Automatic backup failed: $error';
+  }
+
+  @override
   String get collectionDefaultDeck => 'Birlamchi';
 
   @override

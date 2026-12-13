@@ -34,6 +34,8 @@ final class _CsvImportNoteState {
     this.usn,
     this.tags,
     this.fields,
+    this.sortField,
+    this.checksum,
   );
 
   factory _CsvImportNoteState.capture(Note note) => _CsvImportNoteState._(
@@ -43,6 +45,8 @@ final class _CsvImportNoteState {
     note.usn,
     List.of(note.tags),
     List.of(note.fields),
+    note.sortField,
+    note.checksum,
   );
 
   final Note note;
@@ -51,16 +55,18 @@ final class _CsvImportNoteState {
   final int usn;
   final List<String> tags;
   final List<String> fields;
+  final String? sortField;
+  final int? checksum;
 
   void restore() {
-    note.id = id;
-    note.mtimeSecs = mtimeSecs;
-    note.usn = usn;
-    note.tags
-      ..clear()
-      ..addAll(tags);
-    note.fieldsMut()
-      ..clear()
-      ..addAll(fields);
+    note.restoreMutableState(
+      id: id,
+      mtimeSecs: mtimeSecs,
+      usn: usn,
+      tags: tags,
+      fields: fields,
+      sortField: sortField,
+      checksum: checksum,
+    );
   }
 }

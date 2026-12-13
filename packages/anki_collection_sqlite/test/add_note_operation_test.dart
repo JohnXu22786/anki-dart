@@ -390,6 +390,34 @@ void main() {
     },
   );
 
+  test('CSV rollback restores note checksum and sort field', () async {
+    final notetype = (await storage.getNotetypesByIds([
+      NotetypeId(Int64(9)),
+    ])).single;
+    final prepared = _newNote(
+      fields: ['prepared front', 'prepared back'],
+      tags: ['prepared-tag'],
+    )..prepareForUpdate(notetype, normalizeText: false);
+    final originalSortField = prepared.sortField;
+    final originalChecksum = prepared.checksum;
+    expect(originalSortField, isNotNull);
+    expect(originalChecksum, isNotNull);
+
+    await expectLater(
+      storage.importNotesAtomically([
+        prepared,
+        Note(notetypeId: Int64(999), fields: ['invalid', 'answer']),
+      ], deckId: Int64.ONE),
+      throwsStateError,
+    );
+
+    expect(prepared.id, Int64.ZERO);
+    expect(prepared.fields, ['prepared front', 'prepared back']);
+    expect(prepared.tags, ['prepared-tag']);
+    expect(prepared.sortField, originalSortField);
+    expect(prepared.checksum, originalChecksum);
+  });
+
   test(
     'failed CSV import preserves existing note update undo history',
     () async {

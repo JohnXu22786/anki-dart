@@ -23,11 +23,11 @@ class Note {
     List<String> fields = const [],
     String? sortField,
     int? checksum,
-  })  : usn = usn.toSigned(32),
-        tags = List<String>.of(tags),
-        _fields = List<String>.of(fields),
-        _sortField = sortField,
-        _checksum = checksum?.toUnsigned(32);
+  }) : usn = usn.toSigned(32),
+       tags = List<String>.of(tags),
+       _fields = List<String>.of(fields),
+       _sortField = sortField,
+       _checksum = checksum?.toUnsigned(32);
 
   NoteId id;
   final String guid;
@@ -86,6 +86,32 @@ class Note {
     return _fields;
   }
 
+  /// Restores caller-owned note values after a failed persistence operation.
+  ///
+  /// Unlike [fieldsMut], this keeps the derived values from the captured
+  /// state, since those values may have been valid before the operation.
+  void restoreMutableState({
+    required NoteId id,
+    required Int64 mtimeSecs,
+    required int usn,
+    required List<String> tags,
+    required List<String> fields,
+    required String? sortField,
+    required int? checksum,
+  }) {
+    this.id = id;
+    this.mtimeSecs = mtimeSecs;
+    this.usn = usn.toSigned(32);
+    this.tags
+      ..clear()
+      ..addAll(tags);
+    _fields
+      ..clear()
+      ..addAll(fields);
+    _sortField = sortField;
+    _checksum = checksum?.toUnsigned(32);
+  }
+
   void _markDirty() {
     _sortField = null;
     _checksum = null;
@@ -107,8 +133,9 @@ class Note {
     if (notetype.id.value != notetypeId) {
       throw StateError('note and notetype IDs do not match');
     }
-    final expectedFieldCount =
-        notetype.fields.isEmpty ? 1 : notetype.fields.length;
+    final expectedFieldCount = notetype.fields.isEmpty
+        ? 1
+        : notetype.fields.length;
     if (expectedFieldCount != _fields.length) {
       throw StateError(
         'note has ${_fields.length} fields, expected $expectedFieldCount',
@@ -136,22 +163,22 @@ class Note {
   }
 
   factory Note.fromProto(proto.Note value) => Note(
-        id: value.id,
-        guid: value.guid,
-        notetypeId: value.notetypeId,
-        mtimeSecs: Int64(value.mtimeSecs),
-        usn: value.usn,
-        tags: value.tags,
-        fields: value.fields,
-      );
+    id: value.id,
+    guid: value.guid,
+    notetypeId: value.notetypeId,
+    mtimeSecs: Int64(value.mtimeSecs),
+    usn: value.usn,
+    tags: value.tags,
+    fields: value.fields,
+  );
 
   proto.Note toProto() => proto.Note(
-        id: id,
-        guid: guid,
-        notetypeId: notetypeId,
-        mtimeSecs: mtimeSecs.toUnsigned(32).toInt(),
-        usn: usn,
-        tags: tags,
-        fields: _fields,
-      );
+    id: id,
+    guid: guid,
+    notetypeId: notetypeId,
+    mtimeSecs: mtimeSecs.toUnsigned(32).toInt(),
+    usn: usn,
+    tags: tags,
+    fields: _fields,
+  );
 }

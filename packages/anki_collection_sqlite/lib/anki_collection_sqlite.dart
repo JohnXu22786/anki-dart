@@ -14,6 +14,7 @@ export 'src/intraday_learning_candidate.dart';
 export 'src/due_card_candidate.dart';
 export 'src/due_card_history_card.dart';
 export 'src/new_card_candidate.dart';
+export 'src/local_csv_import.dart';
 
 export 'package:anki_search_sql/anki_search_sql.dart'
     show CompiledSearchSqlWithSort;

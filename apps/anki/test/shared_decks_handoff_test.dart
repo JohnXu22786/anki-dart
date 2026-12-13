@@ -5,7 +5,8 @@
 
 import 'dart:typed_data';
 
-import 'package:anki_app/deck_picker_screen.dart' show DeckPickerImportProvider;
+import 'package:anki_app/deck_picker_screen.dart'
+    show DeckPickerImportProvider, DeckPickerPackageImportProvider;
 import 'package:anki_app/import_file.dart';
 import 'package:anki_app/shared_decks.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,12 +60,16 @@ final class _FakeImportFilePicker implements ImportFilePicker {
   Future<ImportFile?> pickImportFile() async => file;
 }
 
-final class _FakeImportProvider implements DeckPickerImportProvider {
+final class _FakeImportProvider
+    implements DeckPickerImportProvider, DeckPickerPackageImportProvider {
   int importCalls = 0;
   List<int> bytes = [];
 
   @override
   bool get canImportFiles => true;
+
+  @override
+  bool get canImportPackages => true;
 
   @override
   Future<String> importFile(

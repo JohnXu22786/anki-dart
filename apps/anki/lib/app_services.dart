@@ -72,7 +72,13 @@ final class AppServices {
                            ? (file, {onProgress}) =>
                                  CoreCollectionFlows(collections)
                                      .importFile(file, onProgress: onProgress)
-                           : null),
+                           : (file, {onProgress}) async {
+                               throw UnsupportedError(
+                                 file.kind == ImportFileKind.ankiPackage
+                                     ? 'Anki package import is not supported by the local SQLite importer yet.'
+                                     : 'This file must be imported through the CSV mapping dialog.',
+                               );
+                             }),
                  )),
        cardBrowser =
            cardBrowser ??

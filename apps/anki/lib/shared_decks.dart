@@ -11,7 +11,8 @@ import 'package:flutter/foundation.dart'
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_all/webview_all.dart';
 
-import 'deck_picker_screen.dart' show DeckPickerImportProvider;
+import 'deck_picker_screen.dart'
+    show DeckPickerImportProvider, DeckPickerPackageImportProvider;
 import 'import_file.dart';
 import 'l10n/app_localizations.dart';
 import 'shared_decks_file_store.dart';
@@ -151,7 +152,9 @@ Future<String?> importHandedOffSharedDeck({
   required DeckPickerImportProvider importer,
   void Function(ImportProgress progress)? onProgress,
 }) async {
-  if (!importer.canImportFiles) {
+  if (!importer.canImportFiles ||
+      importer is! DeckPickerPackageImportProvider ||
+      !(importer as DeckPickerPackageImportProvider).canImportPackages) {
     // PARTIAL: AnkiWeb provides the package, but importing still needs a
     // connected collection importer and a host file adapter.
     throw UnsupportedError('Shared deck import is unavailable on this host.');
@@ -708,7 +711,10 @@ final class _SharedDecksScreenState extends State<SharedDecksScreen> {
               MaterialBanner(
                 content: Text(_message!),
                 actions: [
-                  if (widget.importer.canImportFiles)
+                  if (widget.importer.canImportFiles &&
+                      widget.importer is DeckPickerPackageImportProvider &&
+                      (widget.importer as DeckPickerPackageImportProvider)
+                          .canImportPackages)
                     TextButton(
                       onPressed: _chooseHandedOffFile,
                       child: Text(strings.importDeck),

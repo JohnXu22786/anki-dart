@@ -86,6 +86,32 @@ class Note {
     return _fields;
   }
 
+  /// Restores caller-owned note values after a failed persistence operation.
+  ///
+  /// Unlike [fieldsMut], this keeps the derived values from the captured
+  /// state, since those values may have been valid before the operation.
+  void restoreMutableState({
+    required NoteId id,
+    required Int64 mtimeSecs,
+    required int usn,
+    required List<String> tags,
+    required List<String> fields,
+    required String? sortField,
+    required int? checksum,
+  }) {
+    this.id = id;
+    this.mtimeSecs = mtimeSecs;
+    this.usn = usn.toSigned(32);
+    this.tags
+      ..clear()
+      ..addAll(tags);
+    _fields
+      ..clear()
+      ..addAll(fields);
+    _sortField = sortField;
+    _checksum = checksum?.toUnsigned(32);
+  }
+
   void _markDirty() {
     _sortField = null;
     _checksum = null;

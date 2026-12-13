@@ -188,7 +188,13 @@ final class CoreCollectionFlows {
   /// making an ImportCsv call.
   Future<String?> importCsv(
     ImportFile file, {
-    required Future<io.CsvMetadata?> Function(io.CsvMetadata metadata)
+    required Future<io.CsvMetadata?> Function(
+      io.CsvMetadata metadata, {
+      required Future<io.CsvMetadata> Function(
+        io.CsvMetadata_Delimiter delimiter,
+      )
+      refreshPreview,
+    })
     configure,
     void Function(ImportProgress progress)? onProgress,
   }) async {
@@ -209,11 +215,39 @@ final class CoreCollectionFlows {
         return backend.runServiceMethod(
           CoreServiceMethod.backendImportExportService,
           CoreServiceMethod.getCsvMetadata,
-          io.CsvMetadataRequest(path: path).writeToBuffer(),
+          io.CsvMetadataRequest(
+            path: path,
+            delimiter: file.name.toLowerCase().endsWith('.tsv')
+                ? io.CsvMetadata_Delimiter.TAB
+                : null,
+          ).writeToBuffer(),
         );
       });
+      Future<io.CsvMetadata> refreshPreview(
+        io.CsvMetadata_Delimiter delimiter,
+      ) async {
+        return collections.withCoreCollection((backend, collectionPath) async {
+          if (!identical(backend, previewBackend) ||
+              collectionPath != previewCollectionPath) {
+            throw StateError(
+              'The active collection changed while CSV import was being configured.',
+            );
+          }
+          final bytes = await backend.runServiceMethod(
+            CoreServiceMethod.backendImportExportService,
+            CoreServiceMethod.getCsvMetadata,
+            io.CsvMetadataRequest(
+              path: path,
+              delimiter: delimiter,
+            ).writeToBuffer(),
+          );
+          return io.CsvMetadata.fromBuffer(bytes);
+        });
+      }
+
       final approved = await configure(
         io.CsvMetadata.fromBuffer(metadataBytes),
+        refreshPreview: refreshPreview,
       );
       if (approved == null) return null;
       _validateCsvMetadata(approved);

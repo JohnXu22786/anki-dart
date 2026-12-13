@@ -5,6 +5,8 @@ import 'dart:convert';
 import 'package:anki_backend_models/anki_backend_models.dart';
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
 import 'package:anki_backend_protocol/anki/notetypes.pb.dart' as proto;
+import 'package:anki_backend_protocol/anki/import_export.pbenum.dart'
+    as import_proto;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -109,6 +111,489 @@ void main() {
       );
     },
   );
+
+  test(
+    'CSV import applies duplicate policy inside one collection transaction',
+    () async {
+      final result = await storage.importNotesAtomically(
+        [
+          _newNote(
+            guid: 'without-guid-1',
+            fields: ['same front', 'first answer'],
+          ),
+          _newNote(
+            guid: 'without-guid-2',
+            fields: ['same front', 'later answer'],
+          ),
+        ],
+        deckId: Int64.ONE,
+        dupeResolution: import_proto.CsvMetadata_DupeResolution.PRESERVE,
+        guidValuesToMatch: const {},
+      );
+
+      expect(result.added, 1);
+      expect(result.updated, 0);
+      expect(result.preserved, 1);
+      expect(await storage.queryInt('SELECT COUNT(*) FROM notes'), 1);
+      expect(await storage.queryInt('SELECT COUNT(*) FROM cards'), 2);
+      final noteId = (await storage.getAllNoteIds()).single;
+      expect((await storage.getNote(noteId))!.fields, [
+        'same front',
+        'first answer',
+      ]);
+    },
+  );
+
+  test('concurrent CSV imports cannot restore a committed note ID', () async {
+    final note = _newNote(fields: ['one front', 'one back']);
+    final firstImport = storage.importNotesAtomically([
+      note,
+    ], deckId: Int64.ONE);
+    final secondImport = storage.importNotesAtomically([
+      note,
+    ], deckId: Int64.ONE);
+
+    final result = await firstImport;
+    final committedId = note.id;
+    expect(result.added, 1);
+    expect(committedId, isNot(Int64.ZERO));
+    await expectLater(secondImport, throwsStateError);
+
+    expect(note.id, committedId);
+    expect(await storage.queryInt('SELECT COUNT(*) FROM notes'), 1);
+    expect(await storage.queryInt('SELECT COUNT(*) FROM cards'), 2);
+  });
+
+  test(
+    'CSV import resolves repeated GUIDs within a preserving batch',
+    () async {
+      final result = await storage.importNotesAtomically(
+        [
+          _newNote(
+            guid: 'repeated-guid',
+            fields: ['first front', 'first back'],
+          ),
+          _newNote(
+            guid: 'repeated-guid',
+            fields: ['second front', 'second back'],
+          ),
+        ],
+        deckId: Int64.ONE,
+        dupeResolution: import_proto.CsvMetadata_DupeResolution.PRESERVE,
+      );
+
+      expect(result.added, 1);
+      expect(result.preserved, 1);
+      expect(result.updated, 0);
+      expect(await storage.queryInt('SELECT COUNT(*) FROM notes'), 1);
+      expect(
+        (await storage.getNote((await storage.getAllNoteIds()).single))!.fields,
+        ['first front', 'first back'],
+      );
+    },
+  );
+
+  test('CSV import updates repeated GUIDs within one batch', () async {
+    final result = await storage.importNotesAtomically(
+      [
+        _newNote(guid: 'repeated-guid', fields: ['first front', 'first back']),
+        _newNote(
+          guid: 'repeated-guid',
+          fields: ['second front', 'second back'],
+        ),
+      ],
+      deckId: Int64.ONE,
+      dupeResolution: import_proto.CsvMetadata_DupeResolution.UPDATE,
+    );
+
+    expect(result.added, 1);
+    expect(result.updated, 1);
+    expect(await storage.queryInt('SELECT COUNT(*) FROM notes'), 1);
+    expect(await storage.queryInt('SELECT COUNT(*) FROM cards'), 2);
+    expect(
+      (await storage.getNote((await storage.getAllNoteIds()).single))!.fields,
+      ['second front', 'second back'],
+    );
+  });
+
+  test('CSV import treats supplied GUIDs as authoritative', () async {
+    final result = await storage.importNotesAtomically(
+      [
+        _newNote(guid: 'guid-one', fields: ['same front', 'first answer']),
+        _newNote(guid: 'guid-two', fields: ['same front', 'second answer']),
+      ],
+      deckId: Int64.ONE,
+      dupeResolution: import_proto.CsvMetadata_DupeResolution.UPDATE,
+      guidValuesToMatch: const {'guid-one', 'guid-two'},
+    );
+
+    expect(result.added, 2);
+    expect(result.updated, 0);
+    expect(await storage.queryInt('SELECT COUNT(*) FROM notes'), 2);
+    expect(await storage.queryInt('SELECT COUNT(*) FROM cards'), 4);
+  });
+
+  test(
+    'CSV copies have independent identities and ambiguous updates fail',
+    () async {
+      Note row() => _newNote(guid: 'source', fields: ['a', 'b']);
+      final source = row();
+      await storage.importNotesAtomically(
+        [source, row()],
+        deckId: Int64.ONE,
+        dupeResolution: import_proto.CsvMetadata_DupeResolution.DUPLICATE,
+      );
+      expect(
+        await storage.queryInt('SELECT COUNT(DISTINCT guid) FROM notes'),
+        2,
+      );
+      expect(source.id, Int64.ZERO);
+      await storage.addNoteToDeck(row(), Int64.ONE);
+      await storage.addNoteToDeck(row(), Int64.ONE);
+      await expectLater(
+        storage.importNotesAtomically([row()], deckId: Int64.ONE),
+        throwsStateError,
+      );
+      expect(await storage.queryInt('SELECT COUNT(*) FROM notes'), 4);
+    },
+  );
+
+  test('ambiguous first fields cannot overwrite a random answer', () async {
+    Note row(String back) => _newNote(guid: back, fields: ['front', back]);
+    await storage.importNotesAtomically(
+      [row('a'), row('b')],
+      deckId: Int64.ONE,
+      dupeResolution: import_proto.CsvMetadata_DupeResolution.DUPLICATE,
+    );
+    await expectLater(
+      storage.importNotesAtomically(
+        [row('new')],
+        deckId: Int64.ONE,
+        guidValuesToMatch: const {},
+      ),
+      throwsStateError,
+    );
+    final answers = [
+      for (final id in await storage.getAllNoteIds())
+        (await storage.getNote(id))!.fields.last,
+    ];
+    expect(answers, unorderedEquals(['a', 'b']));
+  });
+
+  test('CSV import resolves same GUID in the selected deck', () async {
+    await storage.addNoteToDeck(
+      _newNote(guid: 'multi-deck-guid', fields: ['default original', '']),
+      Int64.ONE,
+    );
+    await storage.addNoteToDeck(
+      _newNote(guid: 'multi-deck-guid', fields: ['other original', '']),
+      Int64(9007199254740995),
+    );
+
+    final result = await storage.importNotesAtomically(
+      [
+        _newNote(guid: 'multi-deck-guid', fields: ['changed front', '']),
+      ],
+      deckId: Int64.ONE,
+      guidValuesToMatch: const {'multi-deck-guid'},
+      dupeResolution: import_proto.CsvMetadata_DupeResolution.PRESERVE,
+      matchScope: import_proto.CsvMetadata_MatchScope.NOTETYPE_AND_DECK,
+    );
+
+    expect(result.added, 0);
+    expect(result.preserved, 1);
+    expect(await storage.queryInt('SELECT COUNT(*) FROM notes'), 2);
+  });
+
+  test(
+    'CSV import updates duplicate notes without replacing their cards',
+    () async {
+      final original = await storage.addNoteToDeck(
+        _newNote(
+          guid: 'existing-no-guid',
+          fields: ['same front', 'old answer'],
+        ),
+        Int64.ONE,
+      );
+
+      final result = await storage.importNotesAtomically(
+        [
+          _newNote(
+            guid: 'incoming-no-guid',
+            fields: ['same front', 'new answer'],
+          ),
+        ],
+        deckId: Int64.ONE,
+        dupeResolution: import_proto.CsvMetadata_DupeResolution.UPDATE,
+        guidValuesToMatch: const {},
+      );
+
+      expect(result.added, 0);
+      expect(result.updated, 1);
+      expect(result.preserved, 0);
+      expect((await storage.getNote(original.note.id))!.fields, [
+        'same front',
+        'new answer',
+      ]);
+      expect(await storage.queryInt('SELECT COUNT(*) FROM notes'), 1);
+      expect(await storage.queryInt('SELECT COUNT(*) FROM cards'), 2);
+    },
+  );
+
+  test(
+    'CSV import uses a supplied GUID when the first field has changed',
+    () async {
+      final original = await storage.addNoteToDeck(
+        _newNote(guid: 'import-guid', fields: ['old front', 'old back']),
+        Int64.ONE,
+      );
+
+      final result = await storage.importNotesAtomically(
+        [
+          _newNote(
+            guid: 'import-guid',
+            fields: ['changed front', 'changed back'],
+          ),
+        ],
+        deckId: Int64.ONE,
+        dupeResolution: import_proto.CsvMetadata_DupeResolution.UPDATE,
+      );
+
+      expect(result.updated, 1);
+      expect(result.preserved, 0);
+      expect(result.added, 0);
+      expect(await storage.queryInt('SELECT COUNT(*) FROM notes'), 1);
+      expect(await storage.queryInt('SELECT COUNT(*) FROM cards'), 2);
+      expect((await storage.getNote(original.note.id))!.fields, [
+        'changed front',
+        'changed back',
+      ]);
+    },
+  );
+
+  test(
+    'CSV import preserves unmapped fields and tags on duplicate updates',
+    () async {
+      final original = await storage.addNoteToDeck(
+        _newNote(
+          guid: 'existing-unmapped-no-guid',
+          fields: ['same front', 'keep this back'],
+          tags: ['keep-tag'],
+        ),
+        Int64.ONE,
+      );
+
+      final result = await storage.importNotesAtomically(
+        [
+          _newNote(
+            guid: 'incoming-unmapped-no-guid',
+            fields: ['same front', ''],
+          ),
+        ],
+        deckId: Int64.ONE,
+        dupeResolution: import_proto.CsvMetadata_DupeResolution.UPDATE,
+        guidValuesToMatch: const {},
+        mappedFieldIndexes: const {0},
+        updateTags: false,
+      );
+
+      expect(result.updated, 0);
+      expect(result.preserved, 1);
+      final updated = (await storage.getNote(original.note.id))!;
+      expect(updated.fields, ['same front', 'keep this back']);
+      expect(updated.tags, ['keep-tag']);
+    },
+  );
+
+  test(
+    'CSV import rejects a missing destination deck before writing',
+    () async {
+      await expectLater(
+        storage.importNotesAtomically([
+          _newNote(fields: ['new front', 'answer']),
+        ], deckId: Int64(123456)),
+        throwsArgumentError,
+      );
+      expect(await storage.queryInt('SELECT COUNT(*) FROM notes'), 0);
+      expect(await storage.queryInt('SELECT COUNT(*) FROM cards'), 0);
+      expect(_readRawConfigValue(database, '_nt_9_lastDeck'), isNull);
+    },
+  );
+
+  test(
+    'CSV import rolls back earlier rows when a later row is invalid',
+    () async {
+      await expectLater(
+        storage.importNotesAtomically([
+          _newNote(fields: ['valid front', 'answer']),
+          Note(notetypeId: Int64(999), fields: ['invalid', 'answer']),
+        ], deckId: Int64.ONE),
+        throwsStateError,
+      );
+
+      expect(await storage.queryInt('SELECT COUNT(*) FROM notes'), 0);
+      expect(await storage.queryInt('SELECT COUNT(*) FROM cards'), 0);
+      expect(storage.readCollectionConfigInt64('nextPos'), Int64.ONE);
+    },
+  );
+
+  test('CSV rollback restores note checksum and sort field', () async {
+    final notetype = (await storage.getNotetypesByIds([
+      NotetypeId(Int64(9)),
+    ])).single;
+    final prepared = _newNote(
+      fields: ['prepared front', 'prepared back'],
+      tags: ['prepared-tag'],
+    )..prepareForUpdate(notetype, normalizeText: false);
+    final originalSortField = prepared.sortField;
+    final originalChecksum = prepared.checksum;
+    expect(originalSortField, isNotNull);
+    expect(originalChecksum, isNotNull);
+
+    await expectLater(
+      storage.importNotesAtomically([
+        prepared,
+        Note(notetypeId: Int64(999), fields: ['invalid', 'answer']),
+      ], deckId: Int64.ONE),
+      throwsStateError,
+    );
+
+    expect(prepared.id, Int64.ZERO);
+    expect(prepared.fields, ['prepared front', 'prepared back']);
+    expect(prepared.tags, ['prepared-tag']);
+    expect(prepared.sortField, originalSortField);
+    expect(prepared.checksum, originalChecksum);
+  });
+
+  test(
+    'failed CSV import preserves existing note update undo history',
+    () async {
+      final original = await storage.addNoteToDeck(
+        _newNote(
+          guid: 'undo-before-import',
+          fields: ['original front', 'back'],
+        ),
+        Int64.ONE,
+      );
+      await storage.updateExistingNote(
+        Note(
+          id: original.note.id,
+          guid: original.note.guid,
+          notetypeId: original.note.notetypeId,
+          fields: ['edited front', 'back'],
+        ),
+      );
+
+      await expectLater(
+        storage.importNotesAtomically([
+          _newNote(guid: 'valid-import-row', fields: ['valid', 'answer']),
+          Note(notetypeId: Int64(999), fields: ['invalid', 'answer']),
+        ], deckId: Int64.ONE),
+        throwsStateError,
+      );
+
+      await storage.undoLastExistingNoteUpdate();
+      expect((await storage.getNote(original.note.id))!.fields, [
+        'original front',
+        'back',
+      ]);
+      expect(await storage.queryInt('SELECT COUNT(*) FROM notes'), 1);
+    },
+  );
+
+  test(
+    'post-commit flush failure does not preserve stale update history',
+    () async {
+      final original = await storage.addNoteToDeck(
+        _newNote(
+          guid: 'flush-failure-import',
+          fields: ['original front', 'back'],
+        ),
+        Int64.ONE,
+      );
+      await storage.updateExistingNote(
+        Note(
+          id: original.note.id,
+          guid: original.note.guid,
+          notetypeId: original.note.notetypeId,
+          fields: ['pre-import edit', 'back'],
+        ),
+      );
+
+      flushFails = true;
+      await expectLater(
+        storage.importNotesAtomically([
+          _newNote(
+            guid: original.note.guid,
+            fields: ['committed import update', 'back'],
+          ),
+        ], deckId: Int64.ONE),
+        throwsA(isA<CollectionCsvImportCommittedFlushException>()),
+      );
+      flushFails = false;
+
+      expect((await storage.getNote(original.note.id))!.fields, [
+        'committed import update',
+        'back',
+      ]);
+      await expectLater(storage.undoLastExistingNoteUpdate(), throwsStateError);
+    },
+  );
+
+  test('rollback flush failure restores input note IDs for retry', () async {
+    final firstNote = _newNote(
+      guid: 'retry-after-rollback-flush-failure',
+      fields: ['valid front', 'answer'],
+    );
+    flushFails = true;
+
+    await expectLater(
+      storage.importNotesAtomically([
+        firstNote,
+        Note(notetypeId: Int64(999), fields: ['invalid', 'answer']),
+      ], deckId: Int64.ONE),
+      throwsStateError,
+    );
+    flushFails = false;
+
+    expect(firstNote.id, Int64.ZERO);
+    final retry = await storage.importNotesAtomically([
+      firstNote,
+    ], deckId: Int64.ONE);
+    expect(retry.added, 1);
+    expect(firstNote.id, isNot(Int64.ZERO));
+  });
+
+  test('automatic rollback restores input note IDs for retry', () async {
+    database.execute('''
+      CREATE TRIGGER rollback_import_on_second_note
+      BEFORE INSERT ON notes WHEN NEW.guid = 'rollback-trigger-row'
+      BEGIN SELECT RAISE(ROLLBACK, 'rollback triggered by fixture'); END
+    ''');
+    final firstNote = _newNote(
+      guid: 'retry-after-automatic-rollback',
+      fields: ['valid front', 'answer'],
+    );
+
+    await expectLater(
+      storage.importNotesAtomically([
+        firstNote,
+        _newNote(
+          guid: 'rollback-trigger-row',
+          fields: ['trigger rollback', 'answer'],
+        ),
+      ], deckId: Int64.ONE),
+      throwsA(isA<SqliteException>()),
+    );
+
+    expect(firstNote.id, Int64.ZERO);
+    database.execute('DROP TRIGGER rollback_import_on_second_note');
+    final retry = await storage.importNotesAtomically([
+      firstNote,
+    ], deckId: Int64.ONE);
+    expect(retry.added, 1);
+    expect(firstNote.id, isNot(Int64.ZERO));
+  });
 
   test(
     'adds a prepared note, tags, normal cards, and config atomically',
@@ -428,10 +913,11 @@ String? _readRawConfigValue(Database database, String key) {
 
 Note _newNote({
   Int64? notetypeId,
+  String guid = 'new-note',
   List<String> fields = const ['front', 'back'],
   List<String> tags = const [],
 }) => Note(
-  guid: 'new-note',
+  guid: guid,
   notetypeId: notetypeId ?? Int64(9),
   fields: fields,
   tags: tags,

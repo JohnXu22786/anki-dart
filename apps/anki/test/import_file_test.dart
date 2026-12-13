@@ -51,6 +51,47 @@ void main() {
     },
   );
 
+  test('TSV files use the CSV import pipeline', () {
+    final file = ImportFile.fromBytes(name: 'notes.tsv', bytes: [1]);
+    expect(file.kind, ImportFileKind.csv);
+  });
+
+  test('large CSV streams remain available to the native importer', () async {
+    const bytesOverLocalCsvLimit = 64 * 1024 * 1024 + 1;
+    final chunk = Uint8List(1024 * 1024);
+    final file = ImportFile.fromByteStream(
+      name: 'large.csv',
+      size: bytesOverLocalCsvLimit,
+      byteStream: Stream<Uint8List>.multi((controller) {
+        for (var index = 0; index < 64; index++) {
+          controller.add(chunk);
+        }
+        controller.add(Uint8List.fromList([1]));
+        controller.close();
+      }),
+    );
+
+    var streamedBytes = 0;
+    await for (final bytes in file.openRead()) {
+      streamedBytes += bytes.length;
+    }
+    expect(file.size, bytesOverLocalCsvLimit);
+    expect(streamedBytes, bytesOverLocalCsvLimit);
+  });
+
+  test(
+    'large package stream sizes remain available to the native importer',
+    () {
+      const bytesOverLocalCsvLimit = 64 * 1024 * 1024 + 1;
+      final file = ImportFile.fromByteStream(
+        name: 'large.apkg',
+        size: bytesOverLocalCsvLimit,
+        byteStream: const Stream.empty(),
+      );
+      expect(file.size, bytesOverLocalCsvLimit);
+    },
+  );
+
   test('empty picker stream is rejected when consumed', () async {
     final file = ImportFile.fromByteStream(
       name: 'notes.txt',

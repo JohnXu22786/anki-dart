@@ -11,7 +11,7 @@ inferred from the fact that a screen or protocol type exists.
 | SQLite template structure changes and stock restoration | REQUIRES_NATIVE | Add/remove/reorder, field insertion, and stock restore require Anki Core's note-type services. Unsupported controls are disabled and the editor explains the boundary. |
 | AnkiWeb account and collection/media sync | REQUIRES_SERVER | The UI is enabled only when a connected Core sync service is available. Web has no Core backend today; connect the server-backed service before enabling it. |
 | `.apkg` and `.colpkg` import | PARTIAL | Import runs through Core import/export services plus a host file adapter. A host without both cannot import; the UI names the missing collection importer. |
-| CSV import | REQUIRES_NATIVE | CSV import configuration and execution currently use Core's import/export service. |
+| CSV/TSV import | IMPLEMENTED | Native collections use Core. Local SQLite collections support bounded UTF-8 input with field mapping and duplicate handling. Each batch uses one deck and note type. Per-row deck or note-type directives and uneven rows are rejected before writing. |
 | Shared deck download/search | REQUIRES_SERVER | AnkiWeb shared-deck discovery and download require the server API and a host download adapter. No placeholder success is reported. |
 | SQLite database check, filtered-deck maintenance, and local export | IMPLEMENTED | These paths use the existing SQLite collection implementation. Core-only maintenance actions are gated by their provider/capability. |
 | Basic statistics summary | IMPLEMENTED | The Statistics screen shows collection deck summaries without Core. |

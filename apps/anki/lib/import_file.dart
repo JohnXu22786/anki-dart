@@ -7,6 +7,9 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 
+import 'import_options_stub.dart'
+    if (dart.library.js_interop) 'import_options_web.dart';
+
 enum ImportFileKind { ankiPackage, csv, text }
 
 final class ImportProgress {
@@ -29,15 +32,10 @@ final class ImportProgress {
 /// contains no platform path or URI.
 final class ImportFile {
   ImportFile.fromBytes({required this.name, required List<int> bytes})
-    : _snapshot = Uint8List.fromList(bytes),
+    : _snapshot = _copyValidatedBytes(name, bytes),
       _byteStream = null,
       size = bytes.length,
-      kind = _kindForName(name) {
-    if (name.trim().isEmpty || name.contains('/') || name.contains('\\')) {
-      throw ArgumentError.value(name, 'name', 'must be a file name');
-    }
-    if (bytes.isEmpty) throw ArgumentError.value(bytes, 'bytes', 'is empty');
-  }
+      kind = _kindForName(name);
 
   ImportFile.fromByteStream({
     required this.name,
@@ -68,7 +66,21 @@ final class ImportFile {
       throw StateError('The selected import file stream was already consumed.');
     }
     _streamConsumed = true;
-    return _byteStream!;
+    return _boundedStream(_byteStream!);
+  }
+
+  Stream<Uint8List> _boundedStream(Stream<Uint8List> stream) async* {
+    var bytesRead = 0;
+    await for (final chunk in stream) {
+      bytesRead += chunk.length;
+      if (size != null && bytesRead > size!) {
+        throw ArgumentError('Import file exceeds its declared size limit.');
+      }
+      yield chunk;
+    }
+    if (size != null && bytesRead != size) {
+      throw ArgumentError('Import file size did not match the selected file.');
+    }
   }
 
   static Stream<Uint8List> _requireNonEmpty(Stream<Uint8List> stream) async* {
@@ -80,11 +92,19 @@ final class ImportFile {
     if (!hasBytes) throw ArgumentError('bytes is empty');
   }
 
+  static Uint8List _copyValidatedBytes(String name, List<int> bytes) {
+    if (name.trim().isEmpty || name.contains('/') || name.contains('\\')) {
+      throw ArgumentError.value(name, 'name', 'must be a file name');
+    }
+    if (bytes.isEmpty) throw ArgumentError.value(bytes, 'bytes', 'is empty');
+    return Uint8List.fromList(bytes);
+  }
+
   static ImportFileKind _kindForName(String name) {
     final extension = name.split('.').last.toLowerCase();
     return switch (extension) {
       'apkg' || 'colpkg' => ImportFileKind.ankiPackage,
-      'csv' => ImportFileKind.csv,
+      'csv' || 'tsv' => ImportFileKind.csv,
       'txt' => ImportFileKind.text,
       _ => throw ArgumentError.value(name, 'name', 'unsupported import type'),
     };
@@ -104,8 +124,9 @@ final class PlatformImportFilePicker implements ImportFilePicker {
   @override
   Future<ImportFile?> pickImportFile() async {
     final file = await FilePicker.pickFile(
+      webOptions: importOptions,
       type: FileType.custom,
-      allowedExtensions: const ['apkg', 'colpkg', 'csv', 'txt'],
+      allowedExtensions: const ['apkg', 'colpkg', 'csv', 'tsv', 'txt'],
     );
     if (file == null) return null;
     return ImportFile.fromByteStream(

@@ -24,11 +24,14 @@ import 'package:anki_app/media_check_screen.dart';
 import 'package:anki_backend_models/anki_backend_models.dart'
     show FsrsTrainingProgress, FsrsTrainingSplitProgress, normalizeDeckName;
 import 'package:anki_backend_protocol/anki/sync.pb.dart' as sync_proto;
+import 'package:anki_backend_protocol/anki/import_export.pb.dart'
+    as import_proto;
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
     show DeckConfig_Config_LeechAction;
 import 'package:anki_dart/anki_dart.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
     show
+        CollectionCsvImportCommittedFlushException,
         DatabaseCheckProgress,
         DatabaseCheckResult,
         DatabaseCheckStage,
@@ -592,6 +595,73 @@ void main() {
     );
   });
 
+  testWidgets('CSV import stays available without shared package support', (
+    tester,
+  ) async {
+    final repository = _DeckRepository([
+      const DeckPickerDeck(id: 1, name: 'Default'),
+    ])..canImportFiles = true;
+    final picker = _FakeImportFilePicker([
+      ImportFile.fromBytes(name: 'notes.csv', bytes: [65, 44, 66]),
+    ]);
+    await tester.pumpWidget(_app(repository, importFilePicker: picker));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
+    await tester.pumpAndSettle();
+    expect(find.text('Import'), findsOneWidget);
+    expect(find.text('Add shared deck'), findsNothing);
+
+    await tester.tap(find.text('Import'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(find.text('Import CSV'), findsOneWidget);
+  });
+
+  testWidgets('SQLite-only host rejects collection packages before confirm', (
+    tester,
+  ) async {
+    final repository = _DeckRepository([
+      const DeckPickerDeck(id: 1, name: 'Default'),
+    ])..canImportFiles = true;
+    final picker = _FakeImportFilePicker([
+      ImportFile.fromBytes(name: 'collection.colpkg', bytes: [1, 2, 3]),
+    ]);
+    await tester.pumpWidget(_app(repository, importFilePicker: picker));
+    await tester.pumpAndSettle();
+
+    await _openImportAction(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Replace collection?'), findsNothing);
+    expect(
+      find.text('Collection package import is not supported by this host.'),
+      findsOneWidget,
+    );
+    expect(repository.importedFiles, isEmpty);
+  });
+
+  testWidgets('SQLite-only host rejects APKG before import dispatch', (
+    tester,
+  ) async {
+    final repository = _DeckRepository([
+      const DeckPickerDeck(id: 1, name: 'Default'),
+    ])..canImportFiles = true;
+    final picker = _FakeImportFilePicker([
+      ImportFile.fromBytes(name: 'deck.apkg', bytes: [1, 2, 3]),
+    ]);
+    await tester.pumpWidget(_app(repository, importFilePicker: picker));
+    await tester.pumpAndSettle();
+
+    await _openImportAction(tester);
+    await tester.pumpAndSettle();
+
+    expect(repository.importedFiles, isEmpty);
+    expect(
+      find.text('Collection package import is not supported by this host.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets(
     'Core sync account actions route login and sync from Deck Picker',
     (tester) async {
@@ -1056,9 +1126,10 @@ void main() {
   ) async {
     final file = ImportFile.fromBytes(name: 'deck.apkg', bytes: [65, 44, 66]);
     final picker = _FakeImportFilePicker([null, file]);
-    final repository = _DeckRepository([
-      const DeckPickerDeck(id: 1, name: 'Default'),
-    ])..canImportFiles = true;
+    final repository =
+        _DeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
+          ..canImportFiles = true
+          ..canImportPackages = true;
     await tester.pumpWidget(_app(repository, importFilePicker: picker));
     await tester.pumpAndSettle();
 
@@ -1068,7 +1139,6 @@ void main() {
     expect(repository.loadCalls, 1);
 
     await _openImportAction(tester);
-    await tester.pump();
     await tester.pumpAndSettle();
 
     expect(repository.importedFiles, ['deck.apkg']);
@@ -1085,6 +1155,7 @@ void main() {
     final repository =
         _DeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
           ..canImportFiles = true
+          ..canImportPackages = true
           ..failImportCount = 1;
     await tester.pumpWidget(_app(repository, importFilePicker: picker));
     await tester.pumpAndSettle();
@@ -1105,6 +1176,82 @@ void main() {
     await tester.pumpAndSettle();
     expect(repository.importedFiles, hasLength(2));
     expect(find.text('Import complete: 1 note added'), findsOneWidget);
+  });
+
+  testWidgets('CSV delimiter refresh preserves duplicate policy', (
+    tester,
+  ) async {
+    final file = ImportFile.fromBytes(name: 'notes.csv', bytes: [65, 44, 66]);
+    final picker = _FakeImportFilePicker([file]);
+    final repository = _DeckRepository([
+      const DeckPickerDeck(id: 1, name: 'Default'),
+    ])..canImportFiles = true;
+    await tester.pumpWidget(_app(repository, importFilePicker: picker));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Import CSV'), findsOneWidget);
+
+    await tester.tap(
+      find.byType(
+        DropdownButtonFormField<import_proto.CsvMetadata_DupeResolution>,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Keep existing notes').last);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(
+      find.byType(DropdownButtonFormField<import_proto.CsvMetadata_Delimiter>),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Semicolon').last);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.text('Import').last);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(
+      repository.configuredCsvMetadata?.delimiter,
+      import_proto.CsvMetadata_Delimiter.SEMICOLON,
+    );
+    expect(
+      repository.configuredCsvMetadata?.dupeResolution,
+      import_proto.CsvMetadata_DupeResolution.PRESERVE,
+    );
+  });
+
+  testWidgets('committed CSV flush failure reloads without offering retry', (
+    tester,
+  ) async {
+    final picker = _FakeImportFilePicker([
+      ImportFile.fromBytes(name: 'notes.csv', bytes: [65, 44, 66]),
+    ]);
+    final repository = _DeckRepository([
+      const DeckPickerDeck(id: 1, name: 'Default'),
+    ])..canImportFiles = true;
+    repository.csvImportError = CollectionCsvImportCommittedFlushException(
+      StateError('write failed'),
+    );
+    await tester.pumpWidget(_app(repository, importFilePicker: picker));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Import').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('Changes are in memory and may be lost on reload.'),
+      findsOneWidget,
+    );
+    expect(find.text('Choose file again'), findsNothing);
+    expect(repository.loadCalls, 2);
   });
 
   testWidgets(
@@ -3801,6 +3948,8 @@ class _DeckRepository
     implements
         DeckPickerRepository,
         DeckPickerImportProvider,
+        DeckPickerPackageImportProvider,
+        DeckPickerCsvImportProvider,
         DeckPickerNewNotePortProvider,
         DeckPickerExactBrowseDeckProvider,
         DeckPickerExportDeckProvider,
@@ -3823,9 +3972,13 @@ class _DeckRepository
   _DeckRepository(this.decks);
   @override
   bool canImportFiles = false;
+  @override
+  bool canImportPackages = false;
   final importedFiles = <String>[];
   final importedBytes = <List<int>>[];
+  import_proto.CsvMetadata? configuredCsvMetadata;
   int failImportCount = 0;
+  Object? csvImportError;
   final List<DeckPickerExportDeckRequest> exportRequests = [];
   Object? exportError;
   NewNoteEditorPort? editorPort;
@@ -4132,6 +4285,47 @@ class _DeckRepository
       failImportCount--;
       throw StateError('import failed');
     }
+    return '1 note added';
+  }
+
+  @override
+  Future<String?> importCsv(
+    ImportFile file, {
+    required Future<import_proto.CsvMetadata?> Function(
+      import_proto.CsvMetadata metadata, {
+      required Future<import_proto.CsvMetadata> Function(
+        import_proto.CsvMetadata_Delimiter delimiter,
+      )
+      refreshPreview,
+    })
+    configure,
+    void Function(ImportProgress progress)? onProgress,
+  }) async {
+    final approved = await configure(
+      import_proto.CsvMetadata(
+        delimiter: import_proto.CsvMetadata_Delimiter.COMMA,
+        columnLabels: ['Front', 'Back'],
+        deckId: Int64(1),
+        globalNotetype: import_proto.CsvMetadata_MappedNotetype(
+          id: Int64(1),
+          fieldColumns: [1, 2],
+        ),
+      ),
+      refreshPreview: (delimiter) async => import_proto.CsvMetadata(
+        delimiter: delimiter,
+        columnLabels: ['Front', 'Back'],
+        deckId: Int64(1),
+        globalNotetype: import_proto.CsvMetadata_MappedNotetype(
+          id: Int64(1),
+          fieldColumns: [1, 2],
+        ),
+      ),
+    );
+    configuredCsvMetadata = approved;
+    if (approved == null) return null;
+    onProgress?.call(ImportProgress(completed: 1, total: 1));
+    final error = csvImportError;
+    if (error != null) throw error;
     return '1 note added';
   }
 

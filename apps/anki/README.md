@@ -220,8 +220,8 @@ bridge ABIs, the existing instrumentation smoke, and the Reviewer journey in
 the emulator; iOS runs the existing simulator Core open/add/read/remove smoke
 and the Reviewer journey. Web runs the browser startup/profile lifecycle and
 the Chromium SQLite persistence acceptance journey. The Web journey covers
-note editing, search, review, text/APKG export, media, and reopen; package/CSV
-import, account, and sync remain unavailable there. These are targeted user
+note editing, search, review, local CSV/TSV import, rollback, text/APKG export,
+media, and reopen. Package import, account, and sync remain unavailable there. These are targeted user
 journeys, not full parity checks. No CI job uses a real sync account.
 
 Build commands are `flutter build apk --debug`, `flutter build web`,

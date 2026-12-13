@@ -12,12 +12,15 @@ import 'package:anki_app/app_collection_callbacks.dart';
 import 'package:anki_app/collection_card_browser_controller.dart';
 import 'package:anki_app/deck_picker_repository.dart';
 import 'package:anki_app/collection_runtime.dart';
+import 'package:anki_app/import_file.dart';
 import 'package:anki_app/deck_picker_screen.dart';
 import 'package:anki_app/deck_options_editor.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_backend_models/anki_backend_models.dart';
 import 'package:anki_backend_protocol/anki/notetypes.pb.dart' as notetype_proto;
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart' as config_proto;
+import 'package:anki_backend_protocol/anki/import_export.pb.dart'
+    as import_proto;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
 import 'package:anki_dart/anki_dart.dart';
@@ -113,6 +116,35 @@ void main() {
       expect((await port.loadNewNote()).deckId, wideDeckId);
     },
   );
+
+  test('CSV preview falls back when curModel is unset', () async {
+    final storage = runtime.storage!;
+    await storage.writeCollectionConfig('curModel', '');
+    expect(storage.readCollectionConfigInt64('curModel'), isNull);
+    final availableTypes = await storage.getNotetypesByIds(
+      await storage.getAllNotetypeIds(),
+    );
+    expect(availableTypes, isNotEmpty);
+
+    import_proto.CsvMetadata? preview;
+    final result = await CollectionDeckPickerRepository(runtime).importCsv(
+      ImportFile.fromBytes(
+        name: 'notes.csv',
+        bytes: utf8.encode('Front,Back\nfront,back'),
+      ),
+      configure: (metadata, {required refreshPreview}) async {
+        preview = metadata;
+        return null;
+      },
+    );
+
+    expect(result, isNull);
+    expect(preview, isNotNull);
+    expect(
+      availableTypes.map((type) => type.id.value),
+      contains(preview!.globalNotetype.id),
+    );
+  });
 
   test(
     'FSRS health preference follows Core default and is collection-wide',

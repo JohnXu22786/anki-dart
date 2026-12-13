@@ -218,8 +218,12 @@ abstract interface class DeckPickerCsvImportProvider {
   Future<String?> importCsv(
     ImportFile file, {
     required Future<import_proto.CsvMetadata?> Function(
-      import_proto.CsvMetadata metadata,
-    )
+      import_proto.CsvMetadata metadata, {
+      required Future<import_proto.CsvMetadata> Function(
+        import_proto.CsvMetadata_Delimiter delimiter,
+      )
+      refreshPreview,
+    })
     configure,
     void Function(ImportProgress progress)? onProgress,
   });
@@ -3986,9 +3990,13 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   }
 
   Future<import_proto.CsvMetadata?> _configureCsvImport(
-    import_proto.CsvMetadata source,
-  ) async {
-    final metadata = source.deepCopy();
+    import_proto.CsvMetadata source, {
+    required Future<import_proto.CsvMetadata> Function(
+      import_proto.CsvMetadata_Delimiter delimiter,
+    )
+    refreshPreview,
+  }) async {
+    var metadata = source.deepCopy();
     final deckId = TextEditingController(
       text: metadata.hasDeckId() ? metadata.deckId.toString() : '',
     );
@@ -4002,89 +4010,203 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           ? metadata.globalNotetype.fieldColumns.join(',')
           : '',
     );
+    String? previewFailure;
+    var previewInProgress = false;
+    var previewGeneration = 0;
     try {
       return await showDialog<import_proto.CsvMetadata>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Import CSV'),
-          content: SizedBox(
-            width: 520,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Columns: ${metadata.columnLabels.join(' · ')}'),
-                  const SizedBox(height: 8),
-                  for (final row in metadata.preview.take(3))
-                    Text(row.vals.join('  |  '), maxLines: 2),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: deckId,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Destination deck ID',
+        builder: (context) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: const Text('Import CSV'),
+            content: SizedBox(
+              width: 520,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Columns: ${metadata.columnLabels.join(' · ')}'),
+                    const SizedBox(height: 8),
+                    for (final row in metadata.preview.take(3))
+                      Text(row.vals.join('  |  '), maxLines: 2),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<import_proto.CsvMetadata_Delimiter>(
+                      initialValue: metadata.delimiter,
+                      decoration: const InputDecoration(labelText: 'Delimiter'),
+                      items: [
+                        for (final delimiter
+                            in import_proto.CsvMetadata_Delimiter.values)
+                          DropdownMenuItem(
+                            value: delimiter,
+                            child: Text(switch (delimiter) {
+                              import_proto.CsvMetadata_Delimiter.TAB => 'Tab',
+                              import_proto.CsvMetadata_Delimiter.COMMA =>
+                                'Comma',
+                              import_proto.CsvMetadata_Delimiter.SEMICOLON =>
+                                'Semicolon',
+                              import_proto.CsvMetadata_Delimiter.PIPE => 'Pipe',
+                              import_proto.CsvMetadata_Delimiter.COLON =>
+                                'Colon',
+                              import_proto.CsvMetadata_Delimiter.SPACE =>
+                                'Space',
+                              _ => 'Delimiter',
+                            }),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) {
+                          return;
+                        }
+                        if (value == metadata.delimiter) {
+                          setDialogState(() {
+                            previewFailure = null;
+                            previewInProgress = false;
+                          });
+                          return;
+                        }
+                        final generation = ++previewGeneration;
+                        setDialogState(() {
+                          previewFailure = null;
+                          previewInProgress = true;
+                        });
+                        unawaited(() async {
+                          try {
+                            final refreshed = await refreshPreview(value);
+                            if (!context.mounted ||
+                                generation != previewGeneration) {
+                              return;
+                            }
+                            setDialogState(() {
+                              metadata = refreshed;
+                              previewFailure = null;
+                              previewInProgress = false;
+                              fieldColumns.text = metadata.hasGlobalNotetype()
+                                  ? metadata.globalNotetype.fieldColumns.join(
+                                      ',',
+                                    )
+                                  : '';
+                            });
+                          } on Object catch (error) {
+                            if (!context.mounted ||
+                                generation != previewGeneration) {
+                              return;
+                            }
+                            setDialogState(() {
+                              previewFailure =
+                                  'Could not preview this delimiter: $error';
+                              previewInProgress = false;
+                            });
+                          }
+                        }());
+                      },
                     ),
-                  ),
-                  TextField(
-                    controller: notetypeId,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Note type ID',
+                    if (previewFailure case final failure?) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        failure,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ],
+                    DropdownButtonFormField<
+                      import_proto.CsvMetadata_DupeResolution
+                    >(
+                      initialValue: metadata.dupeResolution,
+                      decoration: const InputDecoration(
+                        labelText: 'Duplicate notes',
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: import_proto.CsvMetadata_DupeResolution.UPDATE,
+                          child: Text('Update existing notes'),
+                        ),
+                        DropdownMenuItem(
+                          value:
+                              import_proto.CsvMetadata_DupeResolution.PRESERVE,
+                          child: Text('Keep existing notes'),
+                        ),
+                        DropdownMenuItem(
+                          value:
+                              import_proto.CsvMetadata_DupeResolution.DUPLICATE,
+                          child: Text('Import as duplicates'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) metadata.dupeResolution = value;
+                      },
                     ),
-                  ),
-                  TextField(
-                    controller: fieldColumns,
-                    decoration: const InputDecoration(
-                      labelText: 'Field columns (1-based, comma separated)',
-                      helperText: 'Use 0 for an unmapped field.',
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: deckId,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Destination deck ID',
+                      ),
                     ),
-                  ),
-                ],
+                    TextField(
+                      controller: notetypeId,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Note type ID',
+                      ),
+                    ),
+                    TextField(
+                      controller: fieldColumns,
+                      decoration: const InputDecoration(
+                        labelText: 'Field columns (1-based, comma separated)',
+                        helperText: 'Use 0 for an unmapped field.',
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: previewInProgress || previewFailure != null
+                    ? null
+                    : () {
+                        final selectedDeck = int.tryParse(deckId.text);
+                        final selectedNotetype = int.tryParse(notetypeId.text);
+                        final columns = fieldColumns.text
+                            .split(',')
+                            .map((value) => int.tryParse(value.trim()))
+                            .toList();
+                        if (selectedDeck == null ||
+                            selectedDeck <= 0 ||
+                            selectedNotetype == null ||
+                            selectedNotetype <= 0 ||
+                            columns.isEmpty ||
+                            columns.any(
+                              (column) =>
+                                  column == null ||
+                                  column < 0 ||
+                                  column > metadata.columnLabels.length,
+                            ) ||
+                            columns.every((column) => column == 0)) {
+                          return;
+                        }
+                        metadata.deckId = Int64(selectedDeck);
+                        final mapping = metadata.hasGlobalNotetype()
+                            ? metadata.globalNotetype
+                            : import_proto.CsvMetadata_MappedNotetype();
+                        mapping.id = Int64(selectedNotetype);
+                        mapping.fieldColumns
+                          ..clear()
+                          ..addAll(columns.cast<int>());
+                        metadata.globalNotetype = mapping;
+                        Navigator.pop(context, metadata);
+                      },
+                child: const Text('Import'),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final selectedDeck = int.tryParse(deckId.text);
-                final selectedNotetype = int.tryParse(notetypeId.text);
-                final columns = fieldColumns.text
-                    .split(',')
-                    .map((value) => int.tryParse(value.trim()))
-                    .toList();
-                if (selectedDeck == null ||
-                    selectedDeck <= 0 ||
-                    selectedNotetype == null ||
-                    selectedNotetype <= 0 ||
-                    columns.isEmpty ||
-                    columns.any(
-                      (column) =>
-                          column == null ||
-                          column < 0 ||
-                          column > metadata.columnLabels.length,
-                    ) ||
-                    columns.every((column) => column == 0)) {
-                  return;
-                }
-                metadata.deckId = Int64(selectedDeck);
-                final mapping = metadata.hasGlobalNotetype()
-                    ? metadata.globalNotetype
-                    : import_proto.CsvMetadata_MappedNotetype();
-                mapping.id = Int64(selectedNotetype);
-                mapping.fieldColumns
-                  ..clear()
-                  ..addAll(columns.cast<int>());
-                metadata.globalNotetype = mapping;
-                Navigator.pop(context, metadata);
-              },
-              child: const Text('Import'),
-            ),
-          ],
         ),
       );
     } finally {

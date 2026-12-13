@@ -51,6 +51,22 @@ void main() {
     },
   );
 
+  test('TSV files use the CSV import pipeline', () {
+    final file = ImportFile.fromBytes(name: 'notes.tsv', bytes: [1]);
+    expect(file.kind, ImportFileKind.csv);
+  });
+
+  test('picker rejects files above the bounded import size', () {
+    expect(
+      () => ImportFile.fromByteStream(
+        name: 'large.apkg',
+        size: ImportFile.maxImportBytes + 1,
+        byteStream: const Stream.empty(),
+      ),
+      throwsArgumentError,
+    );
+  });
+
   test('empty picker stream is rejected when consumed', () async {
     final file = ImportFile.fromByteStream(
       name: 'notes.txt',

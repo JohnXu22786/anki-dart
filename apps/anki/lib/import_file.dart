@@ -28,6 +28,8 @@ final class ImportProgress {
 /// One selected import file with a single-use byte stream. It deliberately
 /// contains no platform path or URI.
 final class ImportFile {
+  static const maxImportBytes = 512 * 1024 * 1024;
+
   ImportFile.fromBytes({required this.name, required List<int> bytes})
     : _snapshot = Uint8List.fromList(bytes),
       _byteStream = null,
@@ -37,6 +39,9 @@ final class ImportFile {
       throw ArgumentError.value(name, 'name', 'must be a file name');
     }
     if (bytes.isEmpty) throw ArgumentError.value(bytes, 'bytes', 'is empty');
+    if (bytes.length > maxImportBytes) {
+      throw ArgumentError.value(bytes.length, 'bytes', 'exceeds import limit');
+    }
   }
 
   ImportFile.fromByteStream({
@@ -50,6 +55,9 @@ final class ImportFile {
       throw ArgumentError.value(name, 'name', 'must be a file name');
     }
     if (size == 0) throw ArgumentError.value(size, 'size', 'is empty');
+    if (size != null && size! > maxImportBytes) {
+      throw ArgumentError.value(size, 'size', 'exceeds import limit');
+    }
   }
 
   final String name;
@@ -68,7 +76,21 @@ final class ImportFile {
       throw StateError('The selected import file stream was already consumed.');
     }
     _streamConsumed = true;
-    return _byteStream!;
+    return _boundedStream(_byteStream!);
+  }
+
+  Stream<Uint8List> _boundedStream(Stream<Uint8List> stream) async* {
+    var bytesRead = 0;
+    await for (final chunk in stream) {
+      bytesRead += chunk.length;
+      if (bytesRead > maxImportBytes || (size != null && bytesRead > size!)) {
+        throw ArgumentError('Import file exceeds its declared size limit.');
+      }
+      yield chunk;
+    }
+    if (size != null && bytesRead != size) {
+      throw ArgumentError('Import file size did not match the selected file.');
+    }
   }
 
   static Stream<Uint8List> _requireNonEmpty(Stream<Uint8List> stream) async* {
@@ -84,7 +106,7 @@ final class ImportFile {
     final extension = name.split('.').last.toLowerCase();
     return switch (extension) {
       'apkg' || 'colpkg' => ImportFileKind.ankiPackage,
-      'csv' => ImportFileKind.csv,
+      'csv' || 'tsv' => ImportFileKind.csv,
       'txt' => ImportFileKind.text,
       _ => throw ArgumentError.value(name, 'name', 'unsupported import type'),
     };
@@ -105,7 +127,7 @@ final class PlatformImportFilePicker implements ImportFilePicker {
   Future<ImportFile?> pickImportFile() async {
     final file = await FilePicker.pickFile(
       type: FileType.custom,
-      allowedExtensions: const ['apkg', 'colpkg', 'csv', 'txt'],
+      allowedExtensions: const ['apkg', 'colpkg', 'csv', 'tsv', 'txt'],
     );
     if (file == null) return null;
     return ImportFile.fromByteStream(

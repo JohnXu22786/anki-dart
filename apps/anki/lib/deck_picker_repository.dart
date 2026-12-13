@@ -298,8 +298,12 @@ final class CollectionDeckPickerRepository
   Future<String?> importCsv(
     ImportFile file, {
     required Future<import_proto.CsvMetadata?> Function(
-      import_proto.CsvMetadata metadata,
-    )
+      import_proto.CsvMetadata metadata, {
+      required Future<import_proto.CsvMetadata> Function(
+        import_proto.CsvMetadata_Delimiter delimiter,
+      )
+      refreshPreview,
+    })
     configure,
     void Function(ImportProgress progress)? onProgress,
   }) =>

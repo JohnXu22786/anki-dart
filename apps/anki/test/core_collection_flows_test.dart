@@ -817,7 +817,7 @@ void main() {
 
       final summary = await flows.importCsv(
         file,
-        configure: (metadata) async {
+        configure: (metadata, {required refreshPreview}) async {
           expect(metadata.columnLabels, ['Front', 'Back']);
           metadata.deckId = Int64(42);
           metadata.globalNotetype.fieldColumns
@@ -852,13 +852,47 @@ void main() {
     await runtime.openCore(const ProfileId('active'));
     final result = await CoreCollectionFlows(runtime).importCsv(
       ImportFile.fromBytes(name: 'notes.csv', bytes: [1]),
-      configure: (_) async => null,
+      configure: (_, {required refreshPreview}) async => null,
     );
 
     expect(result, isNull);
     expect(transport.calls.map((call) => call.$2), [
       CoreServiceMethod.getCsvMetadata,
     ]);
+  });
+
+  test('TSV preview requests tab-delimited metadata', () async {
+    final transport = _Transport();
+    final runtime = _runtime(transport);
+    await runtime.openCore(const ProfileId('active'));
+    await CoreCollectionFlows(runtime).importCsv(
+      ImportFile.fromBytes(name: 'notes.tsv', bytes: [1]),
+      configure: (_, {required refreshPreview}) async => null,
+    );
+    final request = io.CsvMetadataRequest.fromBuffer(transport.calls.single.$3);
+    expect(request.delimiter, io.CsvMetadata_Delimiter.TAB);
+  });
+
+  test('delimiter changes refresh the preview through Core', () async {
+    final transport = _Transport();
+    final runtime = _runtime(transport);
+    await runtime.openCore(const ProfileId('active'));
+    await CoreCollectionFlows(runtime).importCsv(
+      ImportFile.fromBytes(name: 'notes.csv', bytes: [1]),
+      configure: (_, {required refreshPreview}) async {
+        await refreshPreview(io.CsvMetadata_Delimiter.SEMICOLON);
+        return null;
+      },
+    );
+
+    expect(transport.calls.map((call) => call.$2), [
+      CoreServiceMethod.getCsvMetadata,
+      CoreServiceMethod.getCsvMetadata,
+    ]);
+    expect(
+      io.CsvMetadataRequest.fromBuffer(transport.calls.last.$3).delimiter,
+      io.CsvMetadata_Delimiter.SEMICOLON,
+    );
   });
 
   test(
@@ -881,7 +915,7 @@ void main() {
       final continueConfiguration = Completer<io.CsvMetadata?>();
       final import = CoreCollectionFlows(runtime).importCsv(
         ImportFile.fromBytes(name: 'notes.csv', bytes: [1, 2, 3]),
-        configure: (_) {
+        configure: (_, {required refreshPreview}) {
           configureStarted.complete();
           return continueConfiguration.future;
         },
@@ -916,7 +950,7 @@ void main() {
     await expectLater(
       CoreCollectionFlows(runtime).importCsv(
         ImportFile.fromBytes(name: 'notes.csv', bytes: [1]),
-        configure: (metadata) async {
+        configure: (metadata, {required refreshPreview}) async {
           metadata.globalNotetype.fieldColumns
             ..clear()
             ..addAll([0, 0]);

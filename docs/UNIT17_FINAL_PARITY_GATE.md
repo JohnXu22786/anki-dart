@@ -5,7 +5,7 @@
 > as a browser runtime. That remains a real technical limitation, but it is no
 > longer a blocker to the approved V2 plan: Web intentionally retains
 > SQLite/WASM and IndexedDB. Native Core and Web SQLite feature support is
-> separately assessed in [`UNIT25_FINAL_AUDIT.md`](UNIT25_FINAL_AUDIT.md).
+> separately assessed in [`UNIT32_FINAL_AUDIT.md`](UNIT32_FINAL_AUDIT.md).
 > Unit 17's old status and “Web Core unresolved” completion gate are not
 > current.
 

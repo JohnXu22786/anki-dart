@@ -14,9 +14,11 @@ inferred from the fact that a screen or protocol type exists.
 | CSV/TSV import | IMPLEMENTED | Native collections use Core. Local SQLite collections support bounded UTF-8 input with field mapping and duplicate handling. Each batch uses one deck and note type. Per-row deck or note-type directives and uneven rows are rejected before writing. |
 | Shared deck download/search | REQUIRES_SERVER | AnkiWeb shared-deck discovery and download require the server API and a host download adapter. No placeholder success is reported. |
 | SQLite database check, filtered-deck maintenance, and local export | IMPLEMENTED | These paths use the existing SQLite collection implementation. Core-only maintenance actions are gated by their provider/capability. |
-| Basic statistics summary | IMPLEMENTED | The Statistics screen shows collection deck summaries without Core. |
-| Detailed statistics reports and media check | REQUIRES_NATIVE | Detailed reports and media checks require Core services. When Core is absent, the overflow menu directs users to Anki on desktop or mobile. |
-| Platform file selection, secure sync auth, reminders, and notifications | PARTIAL | Host adapters provide these independently; unsupported adapters return an explicit unavailable result. |
+| Statistics | PARTIAL | SQLite shows deck summaries, local calendar-day review totals and today's accuracy from graded answers. Core supplies filtered reports, card-count graphs and PDF data. |
+| Media Check | PARTIAL | SQLite compares note-field references against stored media. Templates and CSS are excluded. Findings are read-only because apparently unused files may still be needed. Tagging and trash operations require Core. |
+| Backup history | PARTIAL | Native Core restores staged backups from the profile directory. Web snapshots are local to the active origin and profile and exclude media. They cannot replace an external collection backup. |
+| Saved Browser searches and editing | PARTIAL | Native saved searches use Core config. Existing-note conversion uses Core mapping. Image insertion and Image Occlusion editing require Core. |
+| Platform file selection, secure sync auth, reminders, and notifications | PARTIAL | Host adapters provide these independently; the scheduled notification adapter currently delivers only on Android. Unsupported adapters report unavailability. |
 | Other Core-only deck actions | NOT_IMPLEMENTED | `CollectionDeckPickerRepository.performAction` rejects unimplemented action kinds. Add an explicit Core service route before exposing one. |
 
 `PARTIAL` means the feature works only through a subset of available host and

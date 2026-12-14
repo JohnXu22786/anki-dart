@@ -1,5 +1,7 @@
 # Unit 25: final migration quality audit
 
+> This is the pre-V3 assessment. See the [Unit 32 report](UNIT32_FINAL_AUDIT.md) for updated support and verification.
+
 **Audited revision:** `7142249` (`origin/main`, 2026-12-13), including merged
 PRs #425–#431. **Upstream:** AnkiDroid 2.25.3
 `d9bf072f814a0c37d30a694192593b31ff2df875`; Anki Core

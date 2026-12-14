@@ -7,7 +7,7 @@
 > targets. Its claim that backup is absent is also stale: PR #430 added a
 > safe Core backup path. The Web-Core blocker below is retained as a technical
 > fact but is no longer an overall plan blocker; approved Web support keeps the
-> SQLite/WASM fallback. Read [`UNIT25_FINAL_AUDIT.md`](UNIT25_FINAL_AUDIT.md)
+> SQLite/WASM fallback. Read [`UNIT32_FINAL_AUDIT.md`](UNIT32_FINAL_AUDIT.md)
 > for the authoritative feature and platform acceptance status and remaining
 > gaps. This historical report is not a current work queue.
 

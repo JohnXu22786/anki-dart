@@ -5,6 +5,8 @@
 
 import 'dart:async';
 
+import 'package:anki_backend_protocol/anki/notetypes.pb.dart' as nt;
+
 import 'package:anki_dart/anki_dart.dart';
 import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes_proto;
 import 'package:anki_backend_models/anki_backend_models.dart' as models;
@@ -150,7 +152,9 @@ abstract interface class NewNoteEditorPort implements NoteEditorPort {
 abstract interface class ExistingNoteTypeChangePort {
   bool get canChangeExistingNoteType;
 
+  Future<nt.ChangeNotetypeInfo> prepareConversion(Int64 noteId, Int64 target);
   Future<NoteEditorContent> changeExistingNoteType({
+    required nt.ChangeNotetypeRequest mapping,
     required Int64 noteId,
     required Int64 newNotetypeId,
     required List<String> fields,
@@ -216,6 +220,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   List<String> _tags = [];
   bool _loading = true;
   bool _saving = false;
+  int _conversionRevision = 0;
   bool _changingType = false;
   int _noteTypeSelectionRevision = 0;
   bool _committedRetryPending = false;
@@ -462,7 +467,12 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   }
 
   Future<void> _cancel() async {
-    if (_saving || _insertingImage || _pendingRecoveryDialogOpen) return;
+    if (_changingType ||
+        _saving ||
+        _insertingImage ||
+        _pendingRecoveryDialogOpen) {
+      return;
+    }
     final navigator = widget.onCancel == null ? Navigator.of(context) : null;
     if (_committedRetryPending && _canLeaveCommittedRecovery) {
       _pendingRecoveryDialogOpen = true;
@@ -504,6 +514,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     final strings = AppLocalizations.of(context)!;
     return PopScope(
       canPop:
+          !_changingType &&
           !_saving &&
           !_insertingImage &&
           (!_committedRetryPending ||
@@ -531,7 +542,8 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
           leading: IconButton(
             tooltip: strings.noteEditorCancel,
             onPressed:
-                _saving ||
+                _changingType ||
+                    _saving ||
                     _insertingImage ||
                     (_committedRetryPending && !_canLeaveCommittedRecovery)
                 ? null
@@ -690,6 +702,16 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             ],
             if (!widget._isNewNote &&
                 widget.port is ExistingNoteTypeChangePort &&
+                !(widget.port as ExistingNoteTypeChangePort)
+                    .canChangeExistingNoteType)
+              ListTile(
+                enabled: false,
+                contentPadding: EdgeInsets.zero,
+                title: Text(strings.noteEditorNoteType),
+                subtitle: Text(strings.mappingUnavailable),
+              ),
+            if (!widget._isNewNote &&
+                widget.port is ExistingNoteTypeChangePort &&
                 (widget.port as ExistingNoteTypeChangePort)
                     .canChangeExistingNoteType &&
                 _content!.noteTypes.length > 1) ...[
@@ -700,7 +722,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
               const SizedBox(height: 8),
               DropdownButtonFormField<Int64>(
                 key: ValueKey(
-                  'note-editor-existing-type-${_content!.notetypeId}',
+                  'note-editor-existing-type-${_content!.notetypeId}-$_conversionRevision',
                 ),
                 initialValue: _content!.notetypeId,
                 decoration: const InputDecoration(),
@@ -810,7 +832,8 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
               children: [
                 TextButton(
                   onPressed:
-                      _saving ||
+                      _changingType ||
+                          _saving ||
                           _insertingImage ||
                           (_committedRetryPending &&
                               !_canLeaveCommittedRecovery)
@@ -931,7 +954,19 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       _saveError = null;
     });
     try {
+      final info = await typePort.prepareConversion(noteId, notetypeId);
+      if (!mounted) return;
+      final mapping = await showConversionMapping(context, info);
+      if (!mounted) return;
+      if (mapping == null) {
+        setState(() {
+          _changingType = false;
+          _conversionRevision++;
+        });
+        return;
+      }
       final content = await typePort.changeExistingNoteType(
+        mapping: mapping,
         noteId: noteId,
         newNotetypeId: notetypeId,
         fields: _fields.map((field) => field.text).toList(growable: false),
@@ -952,6 +987,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       if (!mounted) return;
       setState(() {
         _changingType = false;
+        _conversionRevision++;
         _saveError = AppLocalizations.of(context)!.noteEditorSaveError;
       });
     }
@@ -1338,4 +1374,132 @@ final class _NoteTagsDialogState extends State<_NoteTagsDialog> {
       ],
     );
   }
+}
+
+bool validMapping(List<int> indices, int count, int size) {
+  final used = indices.where((i) => i >= 0);
+  return indices.length == size &&
+      indices.every((i) => i >= -1 && i < count) &&
+      used.toSet().length == used.length;
+}
+
+Future<nt.ChangeNotetypeRequest?> showConversionMapping(
+  BuildContext context,
+  nt.ChangeNotetypeInfo info,
+) {
+  final s = AppLocalizations.of(context)!;
+  final input = nt.ChangeNotetypeRequest.fromBuffer(info.input.writeToBuffer());
+  var accepted = false;
+  return showDialog<nt.ChangeNotetypeRequest>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, update) {
+        final dropped = <String>[];
+        final controls = <Widget>[];
+        var valid = true;
+        void group(
+          String title,
+          List<String> old,
+          List<String> next,
+          List<int> selected,
+        ) {
+          controls.add(
+            Text(title, style: Theme.of(context).textTheme.titleMedium),
+          );
+          valid = valid && validMapping(selected, old.length, next.length);
+          for (final (i, name) in old.indexed) {
+            if (!selected.contains(i)) dropped.add('$title · $name');
+          }
+          for (final (i, name) in next.indexed) {
+            if (i >= selected.length) break;
+            controls.add(
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: DropdownButtonFormField<int>(
+                  key: ValueKey('$title-$i'),
+                  initialValue: selected[i],
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: name),
+                  items: [
+                    DropdownMenuItem(value: -1, child: Text(s.mappingNone)),
+                    for (final (j, label) in old.indexed)
+                      DropdownMenuItem(
+                        value: j,
+                        child: Text(label, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) {
+                      update(() {
+                        selected[i] = v;
+                        accepted = false;
+                      });
+                    }
+                  },
+                ),
+              ),
+            );
+          }
+        }
+
+        group(
+          s.mappingFields,
+          info.oldFieldNames,
+          info.newFieldNames,
+          input.newFields,
+        );
+        if (!input.isCloze) {
+          group(
+            s.mappingCards,
+            info.oldTemplateNames,
+            info.newTemplateNames,
+            input.newTemplates,
+          );
+        }
+        if (input.newFields.isEmpty || input.newFields.first < 0) valid = false;
+        final risk = dropped.isNotEmpty || input.isCloze;
+        return AlertDialog(
+          scrollable: true,
+          title: Text(s.noteEditorNoteType),
+          content: SizedBox(
+            width: 440,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ...controls,
+                if (!valid)
+                  Text(
+                    s.mappingInvalid,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                if (risk)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: accepted,
+                    onChanged: (v) => update(() => accepted = v ?? false),
+                    title: Text(s.mappingLoss),
+                    subtitle: Text(dropped.join('\n')),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(s.cancel),
+            ),
+            FilledButton(
+              onPressed: valid && (!risk || accepted)
+                  ? () => Navigator.pop(context, input)
+                  : null,
+              child: Text(s.noteEditorDone),
+            ),
+          ],
+        );
+      },
+    ),
+  );
 }

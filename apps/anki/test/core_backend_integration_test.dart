@@ -493,6 +493,46 @@ void main() {
 
       await session.redo();
       expect((await services.getCard(cardIds[3])).queue, isNot(0));
+      Future<List<dynamic>> history() async => jsonDecode(
+        utf8.decode(
+          await _db(
+            runtime.coreBackend!,
+            jsonEncode({
+              'kind': 'query',
+              'sql': 'select * from revlog where cid = ? order by id',
+              'args': [cardIds.first.toInt()],
+              'first_row_only': false,
+            }),
+          ),
+        ),
+      ) as List<dynamic>;
+      final priorHistory = await history();
+      expect(priorHistory, isNotEmpty);
+      // Move the graded card to the reverse template, preserving its identity.
+      final editor = CollectionCardBrowserController(runtime);
+      final target = (await services.getNotetypeNames()).entries.firstWhere(
+        (item) => item.name == 'Basic (and reversed card)',
+      );
+      final info = await editor.prepareConversion(firstNote.id, target.id);
+      expect(info.input.newTemplates, [0, -1]);
+      final mapping = info.input;
+      mapping.newFields.setAll(0, [1, 0]);
+      mapping.newTemplates.setAll(0, [-1, 0]);
+      await editor.changeExistingNoteType(
+        noteId: firstNote.id,
+        newNotetypeId: target.id,
+        fields: ['question', 'answer'],
+        tags: firstNote.tags,
+        mapping: mapping,
+      );
+      expect((await services.getNote(firstNote.id)).fields, [
+        'answer',
+        'question',
+      ]);
+      final retained = await services.getCard(cardIds.first);
+      expect(retained.reps, gradedCard.reps);
+      expect(retained.templateIdx, 1);
+      expect(await history(), priorHistory);
     } finally {
       session?.dispose();
       await runtime.close();

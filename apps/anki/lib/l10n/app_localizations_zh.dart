@@ -2529,6 +2529,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noteEditorDeck => '牌组';
 
   @override
+  String get mappingUnavailable => '转换已有笔记的类型需要原生端 Anki Core 支持。';
+
+  @override
+  String get mappingNone => '不映射';
+
+  @override
+  String get mappingFields => '字段';
+
+  @override
+  String get mappingCards => '卡片模板';
+
+  @override
+  String get mappingInvalid => '请映射首字段，每个来源只能使用一次。';
+
+  @override
+  String get mappingLoss => '我了解此操作可能导致字段、卡片和复习历史丢失。';
+
+  @override
   String get noteEditorNoteType => '笔记模板';
 
   @override

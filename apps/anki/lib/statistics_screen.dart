@@ -30,6 +30,7 @@ import 'text_export_ready_dialog.dart';
 final class StatisticsScreen extends StatefulWidget {
   const StatisticsScreen({
     required this.loadDecks,
+    this.reportNotice,
     this.loadReport,
     this.loadGraphPreferences,
     this.saveGraphPreferences,
@@ -40,6 +41,7 @@ final class StatisticsScreen extends StatefulWidget {
   });
 
   final Future<List<DeckPickerDeck>> Function() loadDecks;
+  final String? reportNotice;
   final Future<GraphsResponse> Function(String search, int days)? loadReport;
   final Future<GraphPreferences> Function()? loadGraphPreferences;
   final Future<void> Function(GraphPreferences preferences)?
@@ -249,7 +251,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
       appBar: AppBar(
         title: Text(strings.statistics),
         actions: [
-          if (_report != null)
+          if (_report != null && widget.reportNotice == null)
             MergeSemantics(
               child: Semantics(
                 label: strings.statisticsExportPdf,
@@ -312,6 +314,10 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
         strings.statisticsReport,
         style: Theme.of(context).textTheme.titleLarge,
       ),
+      if (widget.reportNotice != null) ...[
+        const SizedBox(height: 8),
+        Text(widget.reportNotice!),
+      ],
       const SizedBox(height: 8),
       if (widget.loadGraphPreferences != null &&
           widget.saveGraphPreferences != null)
@@ -373,49 +379,51 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
             );
           },
         ),
-      FutureBuilder<List<DeckPickerDeck>>(
-        future: _decks,
-        builder: (context, snapshot) {
-          final decks = snapshot.data;
-          if (decks == null) return const SizedBox.shrink();
-          return DropdownButtonFormField<String>(
-            initialValue: _selectedDeck ?? '',
-            isExpanded: true,
-            decoration: InputDecoration(
-              labelText: strings.statisticsDeckFilter,
-            ),
-            items: [
-              DropdownMenuItem(
-                value: '',
-                child: Text(strings.statisticsAllDecks),
+      if (widget.reportNotice == null) ...[
+        FutureBuilder<List<DeckPickerDeck>>(
+          future: _decks,
+          builder: (context, snapshot) {
+            final decks = snapshot.data;
+            if (decks == null) return const SizedBox.shrink();
+            return DropdownButtonFormField<String>(
+              initialValue: _selectedDeck ?? '',
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: strings.statisticsDeckFilter,
               ),
-              for (final deck in _flattenDecks(decks))
-                DropdownMenuItem(value: deck.name, child: Text(deck.name)),
-            ],
-            onChanged: (value) {
-              setState(
-                () => _selectedDeck = value == null || value.isEmpty
-                    ? null
-                    : value,
-              );
-              _reloadReport();
-            },
-          );
-        },
-      ),
-      const SizedBox(height: 8),
-      TextField(
-        controller: _searchController,
-        onSubmitted: (_) => _reloadReport(),
-        decoration: InputDecoration(
-          labelText: strings.statisticsSearchHint,
-          suffixIcon: IconButton(
-            tooltip: strings.refreshDecks,
-            onPressed: _reloadReport,
-            icon: const Icon(Icons.search),
+              items: [
+                DropdownMenuItem(
+                  value: '',
+                  child: Text(strings.statisticsAllDecks),
+                ),
+                for (final deck in _flattenDecks(decks))
+                  DropdownMenuItem(value: deck.name, child: Text(deck.name)),
+              ],
+              onChanged: (value) {
+                setState(
+                  () => _selectedDeck = value == null || value.isEmpty
+                      ? null
+                      : value,
+                );
+                _reloadReport();
+              },
+            );
+          },
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _searchController,
+          onSubmitted: (_) => _reloadReport(),
+          decoration: InputDecoration(
+            labelText: strings.statisticsSearchHint,
+            suffixIcon: IconButton(
+              tooltip: strings.refreshDecks,
+              onPressed: _reloadReport,
+              icon: const Icon(Icons.search),
+            ),
           ),
         ),
-      ),
+      ],
       DropdownButtonFormField<int>(
         initialValue: _days,
         isExpanded: true,
@@ -489,51 +497,53 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                       title: Text(strings.statisticsCorrectToday),
                       trailing: Text(accuracy),
                     ),
-                    ListTile(
-                      title: Text(strings.statisticsNewCards),
-                      trailing: Text('${cards.newCards}'),
-                      onTap: widget.onSearch == null
-                          ? null
-                          : () => _searchCardCount(
-                              StatisticsCardCountSearch.newCards,
-                            ),
-                    ),
-                    ListTile(
-                      title: Text(strings.statisticsLearningCards),
-                      trailing: Text('${cards.learn}'),
-                      onTap: widget.onSearch == null
-                          ? null
-                          : () => _searchCardCount(
-                              StatisticsCardCountSearch.learning,
-                            ),
-                    ),
-                    ListTile(
-                      title: Text(strings.statisticsTypeRelearning),
-                      trailing: Text('${cards.relearn}'),
-                      onTap: widget.onSearch == null
-                          ? null
-                          : () => _searchCardCount(
-                              StatisticsCardCountSearch.relearning,
-                            ),
-                    ),
-                    ListTile(
-                      title: Text(strings.statisticsYoungCards),
-                      trailing: Text('${cards.young}'),
-                      onTap: widget.onSearch == null
-                          ? null
-                          : () => _searchCardCount(
-                              StatisticsCardCountSearch.young,
-                            ),
-                    ),
-                    ListTile(
-                      title: Text(strings.statisticsMatureCards),
-                      trailing: Text('${cards.mature}'),
-                      onTap: widget.onSearch == null
-                          ? null
-                          : () => _searchCardCount(
-                              StatisticsCardCountSearch.mature,
-                            ),
-                    ),
+                    if (widget.reportNotice == null) ...[
+                      ListTile(
+                        title: Text(strings.statisticsNewCards),
+                        trailing: Text('${cards.newCards}'),
+                        onTap: widget.onSearch == null
+                            ? null
+                            : () => _searchCardCount(
+                                StatisticsCardCountSearch.newCards,
+                              ),
+                      ),
+                      ListTile(
+                        title: Text(strings.statisticsLearningCards),
+                        trailing: Text('${cards.learn}'),
+                        onTap: widget.onSearch == null
+                            ? null
+                            : () => _searchCardCount(
+                                StatisticsCardCountSearch.learning,
+                              ),
+                      ),
+                      ListTile(
+                        title: Text(strings.statisticsTypeRelearning),
+                        trailing: Text('${cards.relearn}'),
+                        onTap: widget.onSearch == null
+                            ? null
+                            : () => _searchCardCount(
+                                StatisticsCardCountSearch.relearning,
+                              ),
+                      ),
+                      ListTile(
+                        title: Text(strings.statisticsYoungCards),
+                        trailing: Text('${cards.young}'),
+                        onTap: widget.onSearch == null
+                            ? null
+                            : () => _searchCardCount(
+                                StatisticsCardCountSearch.young,
+                              ),
+                      ),
+                      ListTile(
+                        title: Text(strings.statisticsMatureCards),
+                        trailing: Text('${cards.mature}'),
+                        onTap: widget.onSearch == null
+                            ? null
+                            : () => _searchCardCount(
+                                StatisticsCardCountSearch.mature,
+                              ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -545,7 +555,9 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-                for (final day in reviewDays.take(7))
+                for (final day in reviewDays.take(
+                  widget.reportNotice == null ? 7 : _days,
+                ))
                   ListTile(
                     dense: true,
                     title: Text(_reviewDayLabel(strings, day.key)),
@@ -554,13 +566,14 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                     ),
                   ),
               ],
-              ..._graphWidgets(
-                strings,
-                report,
-                preferences,
-                onSearch: widget.onSearch,
-                searchPrefix: _reportSearch,
-              ),
+              if (widget.reportNotice == null)
+                ..._graphWidgets(
+                  strings,
+                  report,
+                  preferences,
+                  onSearch: widget.onSearch,
+                  searchPrefix: _reportSearch,
+                ),
             ],
           );
         },

@@ -179,6 +179,14 @@ final class CollectionDeckPickerRepository
   bool get isCoreStatisticsAvailable => collections.coreOwnsCollection;
 
   @override
+  bool get isLocalStatisticsAvailable =>
+      collections.coreOwnsCollection ||
+      (collections.isInitialized && collections.storage != null);
+
+  @override
+  bool get canModifyMedia => collections.coreOwnsCollection;
+
+  @override
   Future<GraphsResponse> loadStatisticsReport({
     String search = '',
     int days = 31,
@@ -344,7 +352,9 @@ final class CollectionDeckPickerRepository
     if (file.name.toLowerCase().endsWith('.colpkg') &&
         !canImportCollectionPackages) {
       return Future.error(
-        UnsupportedError('Collection package import is not supported by this host.'),
+        UnsupportedError(
+          'Collection package import is not supported by this host.',
+        ),
       );
     }
     if (file.kind == ImportFileKind.ankiPackage && !canImportPackages) {

@@ -186,6 +186,11 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
               ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  if (!widget.provider.isCoreStatisticsAvailable)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(strings.mediaCheckLocalLimitations),
+                    ),
                   if (result.report.trim().isNotEmpty) Text(result.report),
                   Text(
                     strings.mediaCheckMissing,
@@ -196,7 +201,8 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
                   else
                     for (final filename in result.missing)
                       ListTile(title: Text(filename)),
-                  if (result.missingMediaNotes.isNotEmpty)
+                  if (widget.provider.canModifyMedia &&
+                      result.missingMediaNotes.isNotEmpty)
                     FilledButton.icon(
                       onPressed: _busy ? null : _tagMissingNotes,
                       icon: const Icon(Icons.label_outline),
@@ -212,16 +218,18 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
                   else ...[
                     for (final filename in result.unused)
                       ListTile(title: Text(filename)),
-                    const SizedBox(height: 8),
-                    FilledButton.icon(
-                      onPressed: _busy
-                          ? null
-                          : () => _trashUnused(result.unused),
-                      icon: const Icon(Icons.delete_outline),
-                      label: Text(strings.mediaCheckDeleteUnused),
-                    ),
+                    if (widget.provider.canModifyMedia) ...[
+                      const SizedBox(height: 8),
+                      FilledButton.icon(
+                        onPressed: _busy
+                            ? null
+                            : () => _trashUnused(result.unused),
+                        icon: const Icon(Icons.delete_outline),
+                        label: Text(strings.mediaCheckDeleteUnused),
+                      ),
+                    ],
                   ],
-                  if (result.haveTrash)
+                  if (widget.provider.canModifyMedia && result.haveTrash)
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [

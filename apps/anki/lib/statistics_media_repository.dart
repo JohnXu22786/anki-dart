@@ -11,16 +11,29 @@ import 'package:anki_backend_protocol/anki/collection.pb.dart'
 import 'package:anki_backend_protocol/anki/media.pb.dart'
     show CheckMediaResponse, TrashMediaFilesRequest;
 import 'package:anki_backend_protocol/anki/stats.pb.dart'
-    show GraphPreferences, GraphsRequest, GraphsResponse;
+    show
+        GraphPreferences,
+        GraphsRequest,
+        GraphsResponse,
+        GraphsResponse_Today,
+        GraphsResponse_ReviewCountsAndTimes,
+        GraphsResponse_ReviewCountsAndTimes_Reviews;
 import 'package:anki_backend_protocol/anki/tags.pb.dart'
     show NoteIdsAndTagsRequest;
 import 'package:fixnum/fixnum.dart';
+import 'package:html/parser.dart' show parseFragment;
+import 'package:anki_backend_models/anki_backend_models.dart'
+    show RevlogEntry, RevlogReviewKind;
 
 import 'collection_runtime.dart';
 
 /// Collection reports supported by the pinned Anki Core protocol.
 abstract interface class StatisticsMediaProvider {
   bool get isCoreStatisticsAvailable;
+
+  bool get isLocalStatisticsAvailable;
+
+  bool get canModifyMedia;
 
   Future<GraphsResponse> loadStatisticsReport({String search, int days});
 
@@ -56,6 +69,59 @@ final class MediaCheckResponse {
   final String report;
 }
 
+/// Builds the read-only local report from raw note fields and the collection's
+/// media directory. The UI labels CSS and template limitations explicitly.
+MediaCheckResponse localMediaCheckResponse(
+  Iterable<String> noteFields,
+  Iterable<String> mediaFiles,
+) {
+  final references = <String>{};
+  for (final fields in noteFields.expand((row) => row.split('\x1f'))) {
+    if (fields.contains('<')) {
+      for (final element in parseFragment(fields).querySelectorAll(
+        'img[src], audio[src], video[src], video[poster], source[src], object[data]',
+      )) {
+        for (final attr in [
+          if (element.localName == 'object') 'data' else 'src',
+          if (element.localName == 'video') 'poster',
+        ]) {
+          final src = element.attributes[attr]?.trim();
+          if (src == null) continue;
+          if (_isRemoteMedia(src)) continue;
+          final path = src.split(RegExp('[?#]')).first;
+          if (path.isEmpty) continue;
+          try {
+            references.add(Uri.decodeComponent(path));
+          } on ArgumentError {
+            references.add(path);
+          } on FormatException {
+            references.add(path);
+          }
+        }
+      }
+    }
+    for (final match in RegExp(
+      r'\[(?:sound|video):([^\]]+)\]',
+    ).allMatches(fields)) {
+      final name = match.group(1)!;
+      if (!_isRemoteMedia(name)) references.add(name);
+    }
+  }
+  final files = mediaFiles.toSet();
+  final missing = references.difference(files).toList()..sort();
+  final unused = files.difference(references).toList()..sort();
+  return MediaCheckResponse(
+    missing: List.unmodifiable(missing),
+    unused: List.unmodifiable(unused),
+    missingMediaNotes: const [],
+    haveTrash: false,
+    report: '',
+  );
+}
+
+bool _isRemoteMedia(String name) =>
+    RegExp(r'^(?:[a-z][a-z0-9+.-]*:|//)', caseSensitive: false).hasMatch(name);
+
 /// Calls the pinned stats and media protobuf services on the active Core
 /// collection. SQLite-only and unconfigured targets fail explicitly.
 final class CollectionStatisticsMediaProvider
@@ -66,6 +132,14 @@ final class CollectionStatisticsMediaProvider
 
   @override
   bool get isCoreStatisticsAvailable => _collections.coreOwnsCollection;
+
+  @override
+  bool get isLocalStatisticsAvailable =>
+      _collections.coreOwnsCollection ||
+      (_collections.isInitialized && _collections.storage != null);
+
+  @override
+  bool get canModifyMedia => _collections.coreOwnsCollection;
 
   static const _backendMediaServiceId = 41;
   static const _backendStatsServiceId = 43;
@@ -95,6 +169,22 @@ final class CollectionStatisticsMediaProvider
     String search = '',
     int days = 31,
   }) async {
+    if (!_collections.coreOwnsCollection) {
+      final storage = _collections.storage;
+      if (storage == null || !_collections.isInitialized) {
+        throw UnsupportedError('No active collection is available.');
+      }
+      if (search.trim().isNotEmpty) {
+        // The local report intentionally avoids pretending Anki search terms
+        // were applied; Core remains required for search-filtered graph data.
+        throw UnsupportedError('Search-filtered statistics require Anki Core.');
+      }
+      return localStatisticsReport(
+        storage.revlog.getAllRevlogEntriesInCardOrder(),
+        now: DateTime.now(),
+        days: days,
+      );
+    }
     final bytes = await _call(
       _backendStatsServiceId,
       _graphsMethodId,
@@ -124,6 +214,16 @@ final class CollectionStatisticsMediaProvider
 
   @override
   Future<MediaCheckResponse> checkMedia() async {
+    if (!_collections.coreOwnsCollection) {
+      final storage = _collections.storage;
+      if (storage == null || !_collections.isInitialized) {
+        throw UnsupportedError('No active collection is available.');
+      }
+      return localMediaCheckResponse(
+        storage.noteFieldsForMediaReport(),
+        await storage.listMedia(),
+      );
+    }
     final response = CheckMediaResponse.fromBuffer(
       await _call(
         _backendMediaServiceId,
@@ -186,4 +286,71 @@ final class CollectionStatisticsMediaProvider
       Empty().writeToBuffer(),
     );
   }
+}
+
+/// Local calendar dates use UTC date components to avoid DST rounding.
+GraphsResponse localStatisticsReport(
+  Iterable<RevlogEntry> entries, {
+  required DateTime now,
+  required int days,
+}) {
+  final summary = GraphsResponse_Today();
+  final today = DateTime.utc(now.year, now.month, now.day);
+  final counts = <int, GraphsResponse_ReviewCountsAndTimes_Reviews>{};
+  final times = <int, GraphsResponse_ReviewCountsAndTimes_Reviews>{};
+  for (final entry in entries) {
+    final entryDate = DateTime.fromMillisecondsSinceEpoch(
+      entry.id.value.toInt(),
+    );
+    final offset = DateTime.utc(
+      entryDate.year,
+      entryDate.month,
+      entryDate.day,
+    ).difference(today).inDays;
+    if (offset > 0 || offset <= -days) continue;
+    if (entry.buttonChosen < 1 ||
+        entry.buttonChosen > 4 ||
+        entry.reviewKind == RevlogReviewKind.manual ||
+        entry.reviewKind == RevlogReviewKind.rescheduled) {
+      continue;
+    }
+    if (offset == 0) {
+      summary.answerCount++;
+      if (entry.buttonChosen > 1) summary.correctCount++;
+      summary.answerMillis += entry.takenMillis;
+    }
+    final count = counts.putIfAbsent(
+      offset,
+      GraphsResponse_ReviewCountsAndTimes_Reviews.new,
+    );
+    final time = times.putIfAbsent(
+      offset,
+      GraphsResponse_ReviewCountsAndTimes_Reviews.new,
+    );
+    switch (entry.reviewKind) {
+      case RevlogReviewKind.learning:
+        count.learn++;
+        time.learn += entry.takenMillis;
+      case RevlogReviewKind.relearning:
+        count.relearn++;
+        time.relearn += entry.takenMillis;
+      case RevlogReviewKind.review:
+        if (entry.lastInterval >= 21) {
+          count.mature++;
+          time.mature += entry.takenMillis;
+        } else {
+          count.young++;
+          time.young += entry.takenMillis;
+        }
+      case RevlogReviewKind.filtered:
+        count.filtered++;
+        time.filtered += entry.takenMillis;
+      case RevlogReviewKind.manual || RevlogReviewKind.rescheduled:
+        break;
+    }
+  }
+  return GraphsResponse(
+    today: summary,
+    reviews: GraphsResponse_ReviewCountsAndTimes(count: counts, time: times),
+  );
 }

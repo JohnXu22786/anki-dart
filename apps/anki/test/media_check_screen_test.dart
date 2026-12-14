@@ -205,6 +205,12 @@ final class _Provider implements StatisticsMediaProvider {
   String? taggedTag;
   @override
   bool get isCoreStatisticsAvailable => true;
+
+  @override
+  bool get isLocalStatisticsAvailable => true;
+
+  @override
+  bool get canModifyMedia => true;
   @override
   Future<MediaCheckResponse> checkMedia() => load();
   @override

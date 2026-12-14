@@ -410,6 +410,8 @@
   "mediaCheckEmptyTrash": "清空回收站",
   "mediaCheckTagMissing": "标记缺失",
   "mediaCheckRetry": "检查媒体文件",
+  "mediaCheckLocalLimitations": "只读 SQLite 报告。卡片模板或 CSS 引用的媒体文件未纳入检查，因此标记为未使用的文件仍可能正在使用。标记笔记和媒体垃圾桶操作需要 Anki Core。",
+  "statisticsLocalLimitations": "此浏览器报告仅使用本地复习记录。搜索筛选和卡片数量图表需要 Anki Core。",
   "statisticsToday": "今天",
   "statisticsPeriodWeek": "上周",
   "statisticsPeriodMonth": "上个月",

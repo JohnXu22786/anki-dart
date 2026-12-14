@@ -3318,6 +3318,14 @@ class AppLocalizationsSv extends AppLocalizations {
       'Media checks are not available in this version. Use Anki on desktop or mobile to check for missing or unused files.';
 
   @override
+  String get mediaCheckLocalLimitations =>
+      'Read-only SQLite report. Media referenced by card templates or CSS is not included, so unused findings may still be in use. Tagging and trash actions require Anki Core.';
+
+  @override
+  String get statisticsLocalLimitations =>
+      'This browser report uses local review history only. Search-filtered and card-count graphs require Anki Core.';
+
+  @override
   String get mediaCheckMissing => 'Missing files';
 
   @override

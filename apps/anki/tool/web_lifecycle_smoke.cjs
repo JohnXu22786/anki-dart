@@ -393,8 +393,18 @@ async function exerciseStudyJourney(page) {
   const typeField = async (name, value) => {
     const input = page.getByRole('textbox', { name, exact: true });
     await input.click();
-    await page.keyboard.press('Control+a');
-    await page.keyboard.type(value);
+    // Wait for Flutter to focus this field and process the pointer selection
+    // before inserting the replacement as one browser input event.
+    const focused = input.and(page.locator(':focus'));
+    await focused.waitFor();
+    await focused.evaluate(element => new Promise(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        element.select();
+        resolve();
+      }));
+    }));
+    await page.keyboard.insertText(value);
+    await page.waitForFunction(expected => document.activeElement.value === expected, value);
   };
   await createDeck(page, 'Journey');
   await press(/^More actions for Journey/);
@@ -408,7 +418,7 @@ async function exerciseStudyJourney(page) {
   await press(/^More actions for Journey/);
   await press('Browse cards');
   await typeField('Search cards', 'Journey');
-  await page.keyboard.press('Enter');
+  await button(/^Search( Search)?$/).click();
   await button(/^Sort field: Journey question/).click();
   await page.getByRole('heading', { name: 'Edit note' }).waitFor();
   await typeField('Back', 'Revised answer');
@@ -482,7 +492,7 @@ async function exerciseStudyJourney(page) {
   const imported = button(/^Sort field: Imported question/);
   await imported.waitFor();
   await typeField('Search cards', 'Revised');
-  await page.keyboard.press('Enter');
+  await button(/^Search( Search)?$/).click();
   await imported.waitFor({ state: 'hidden' });
   await button(/^Sort field: Journey question/).waitFor();
   await press('Back');

@@ -3354,8 +3354,14 @@ class AppLocalizationsFi extends AppLocalizations {
       'Media checks are not available in this version. Use Anki on desktop or mobile to check for missing or unused files.';
 
   @override
+  String get mediaCheckDynamicReferences => 'Unresolved media references';
+
+  @override
+  String get mediaCheckNoDynamic => 'No unresolved media references.';
+
+  @override
   String get mediaCheckLocalLimitations =>
-      'Read-only SQLite report. Media referenced by card templates or CSS is not included, so unused findings may still be in use. Tagging and trash actions require Anki Core.';
+      'Read-only report including static template and CSS references. Dynamic references may still use files listed as unused. Tagging and trash actions require Anki Core.';
 
   @override
   String get statisticsLocalLimitations =>

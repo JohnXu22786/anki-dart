@@ -393,8 +393,18 @@ async function exerciseStudyJourney(page) {
   const typeField = async (name, value) => {
     const input = page.getByRole('textbox', { name, exact: true });
     await input.click();
-    await page.keyboard.press('Control+a');
+    // Flutter attaches its editing element asynchronously. A single Ctrl+A
+    // can race focus and append the replacement to the old field value.
+    const editing = page.locator('input:focus, textarea:focus');
+    await editing.waitFor({ state: 'attached' });
+    const length = (await editing.inputValue()).length;
+    if (length) {
+      await page.keyboard.press('End');
+      for (let i = 0; i < length; i++) await page.keyboard.press('Backspace');
+    }
+    await page.waitForFunction(() => document.activeElement.value === '');
     await page.keyboard.type(value);
+    await page.waitForFunction(expected => document.activeElement.value === expected, value);
   };
   await createDeck(page, 'Journey');
   await press(/^More actions for Journey/);

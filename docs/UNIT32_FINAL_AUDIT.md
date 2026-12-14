@@ -79,4 +79,8 @@ testing. A green build alone cannot establish full AnkiDroid parity.
   passed that case in Chromium.
 - The platform CI runs linked above tested the individual changes. The
   [combined application workflow](https://github.com/JohnXu22786/anki-dart/actions/runs/49236242384)
-  tracks the merged application revision separately.
+  passed 14 jobs and failed the Chromium search check. The imported row
+  remained visible after keyboard submission. The revised smoke test selects
+  the focused field, verifies the input and clicks Search. It passed six
+  consecutive local runs. See [PR #444](https://github.com/JohnXu22786/anki-dart/pull/444)
+  for separate CI results on the revised test.

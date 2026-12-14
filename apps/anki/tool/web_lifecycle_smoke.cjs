@@ -393,17 +393,17 @@ async function exerciseStudyJourney(page) {
   const typeField = async (name, value) => {
     const input = page.getByRole('textbox', { name, exact: true });
     await input.click();
-    // Flutter attaches its editing element asynchronously. A single Ctrl+A
-    // can race focus and append the replacement to the old field value.
-    const editing = page.locator('input:focus, textarea:focus');
-    await editing.waitFor({ state: 'attached' });
-    const length = (await editing.inputValue()).length;
-    if (length) {
-      await page.keyboard.press('End');
-      for (let i = 0; i < length; i++) await page.keyboard.press('Backspace');
-    }
-    await page.waitForFunction(() => document.activeElement.value === '');
-    await page.keyboard.type(value);
+    // Wait for Flutter to focus this field and process the pointer selection
+    // before inserting the replacement as one browser input event.
+    const focused = input.and(page.locator(':focus'));
+    await focused.waitFor();
+    await focused.evaluate(element => new Promise(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        element.select();
+        resolve();
+      }));
+    }));
+    await page.keyboard.insertText(value);
     await page.waitForFunction(expected => document.activeElement.value === expected, value);
   };
   await createDeck(page, 'Journey');
@@ -418,7 +418,7 @@ async function exerciseStudyJourney(page) {
   await press(/^More actions for Journey/);
   await press('Browse cards');
   await typeField('Search cards', 'Journey');
-  await page.keyboard.press('Enter');
+  await button(/^Search( Search)?$/).click();
   await button(/^Sort field: Journey question/).click();
   await page.getByRole('heading', { name: 'Edit note' }).waitFor();
   await typeField('Back', 'Revised answer');
@@ -492,7 +492,7 @@ async function exerciseStudyJourney(page) {
   const imported = button(/^Sort field: Imported question/);
   await imported.waitFor();
   await typeField('Search cards', 'Revised');
-  await page.keyboard.press('Enter');
+  await button(/^Search( Search)?$/).click();
   await imported.waitFor({ state: 'hidden' });
   await button(/^Sort field: Journey question/).waitFor();
   await press('Back');

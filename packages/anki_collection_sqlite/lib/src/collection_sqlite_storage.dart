@@ -48,10 +48,12 @@ import 'due_card_candidate.dart';
 import 'due_card_history_card.dart';
 import 'new_card_candidate.dart';
 import 'apkg_package_builder.dart';
+import 'apkg_import.dart';
 import 'apkg_exporter.dart';
 
 part 'legacy_collection_migrations.dart';
 part 'apkg_export_operation.dart';
+part 'apkg_import_operation.dart';
 part 'database_check.dart';
 part 'csv_import.dart';
 
@@ -490,6 +492,7 @@ final class CollectionSqliteDriver {
     this.snapshot,
     this.exportFromSnapshot,
     this.mediaStorage,
+    this.readOnlySnapshot,
     this.close,
     this.closeDriverOnStorageClose = false,
   });
@@ -514,6 +517,14 @@ final class CollectionSqliteDriver {
 
   /// Optional platform-owned collection media store.
   final CollectionMediaStorage? mediaStorage;
+
+  /// Opens an isolated temporary SQLite snapshot in a read-only query mode.
+  /// Web drivers provide this so imported packages never touch the live DB.
+  final Future<T> Function<T>(
+    Uint8List bytes,
+    Future<T> Function(CommonDatabase database) read,
+  )?
+  readOnlySnapshot;
 
   /// Closes a driver-owned backing resource when explicitly enabled.
   final FutureOr<void> Function()? close;
@@ -855,6 +866,9 @@ final class CollectionSqliteStorage
   final CollectionSqliteDriver _driver;
   final int Function()? _nowMillis;
   final CollectionSqliteOptions _options;
+
+  /// Whether this host can safely import package collection snapshots.
+  bool get supportsApkgImport => _driver.readOnlySnapshot != null;
   final Map<String, CommonPreparedStatement> _statementCache = {};
   Future<void> _searchQueue = Future<void>.value();
   Future<void> _existingNoteUpdateQueue = Future<void>.value();

@@ -22,6 +22,17 @@ abstract interface class CollectionMediaStorage {
   FutureOr<void> close();
 }
 
+/// Optional media-store operations used by the local APKG importer.
+///
+/// Implementations must add the batch only when every name is absent and make
+/// the batch atomic. The returned token ties later rollback to the staged
+/// files, so concurrent replacement writes are preserved.
+abstract interface class CollectionMediaImportStorage {
+  Future<String?> addFilesIfAbsent(Map<String, List<int>> files);
+  Future<void> commitFilesIfOwned(Iterable<String> names, String token);
+  Future<void> removeFilesIfOwned(Iterable<String> names, String token);
+}
+
 /// Rejects invalid names at the shared API boundary before platform access.
 String validateAnkiMediaFilename(String filename) {
   if (filename.isEmpty ||

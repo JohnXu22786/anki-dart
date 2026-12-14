@@ -181,6 +181,40 @@ Future<void> main() async {
     if (!mediaNames.contains('音声.bin')) {
       throw StateError('Web media listing omitted stored item');
     }
+    final ownershipToken = await mediaStorage.addFilesIfAbsent({
+      'concurrent.bin': [1, 2, 3],
+    });
+    if (ownershipToken == null) {
+      throw StateError('APKG media staging did not return its ownership token');
+    }
+    await mediaStorage.write('concurrent.bin', Uint8List.fromList([4, 5, 6]));
+    await mediaStorage.removeFilesIfOwned(['concurrent.bin'], ownershipToken);
+    final replacement = await mediaStorage.read('concurrent.bin');
+    if (replacement == null) {
+      throw StateError(
+        'APKG rollback removed a concurrently replaced media file',
+      );
+    }
+    final replacementBytes = <int>[];
+    await for (final chunk in replacement) {
+      replacementBytes.addAll(chunk);
+    }
+    if (!_sameBytes([4, 5, 6], replacementBytes)) {
+      throw StateError(
+        'APKG rollback removed a concurrently replaced media file',
+      );
+    }
+    final committedToken = await mediaStorage.addFilesIfAbsent({
+      'committed.bin': [7, 8, 9],
+    });
+    if (committedToken == null) {
+      throw StateError('APKG media staging did not return its ownership token');
+    }
+    await mediaStorage.commitFilesIfOwned(['committed.bin'], committedToken);
+    await mediaStorage.removeFilesIfOwned(['committed.bin'], committedToken);
+    if (await mediaStorage.read('committed.bin') == null) {
+      throw StateError('Committed APKG media was still rollback-owned');
+    }
     if (await first.readMedia('missing.bin') != null) {
       throw StateError('Web missing media did not return null');
     }
@@ -322,6 +356,107 @@ Future<void> main() async {
     );
     searchNote.prepareForUpdate(basic, normalizeText: false);
     await exportCollection.addNoteToDeck(searchNote, Int64.ONE);
+    final legacyApkgBytes = await exportCollection.exportApkg(
+      options: const ApkgExportOptions(legacy: true, withMedia: true),
+    );
+    final importMedia = await IndexedDbCollectionMediaStorage.openForCollection(
+      '$store-apkg-import',
+    );
+    final importDriver = await experimentalWebCollectionSqliteDriver(
+      sqliteWasmUrl: 'sqlite3.wasm',
+      indexedDbName: '$store-apkg-import',
+      mediaStorage: importMedia,
+    );
+    final importCollection = await CollectionSqliteStorage.open(
+      driver: importDriver,
+      location: 'collection.sqlite',
+      nowMillis: () => generatedNoteId,
+    );
+    var importRandomId = BigInt.from(100);
+    BigInt nextImportId() {
+      final next = importRandomId;
+      importRandomId += BigInt.one;
+      return next;
+    }
+
+    await openOrCreateCollection(
+      importCollection,
+      CollectionSqliteInitializationCallbacks(
+        storage: importCollection,
+        text: _WebCollectionText(),
+        migrations: CollectionSqliteMigrationCallbacks(
+          storage: importCollection,
+          randomU64: nextImportId,
+          clock: () => DateTime.fromMillisecondsSinceEpoch(generatedNoteId),
+        ),
+        localMinutesWest: (_) => 0,
+        randomU64: nextImportId,
+        clock: () => DateTime.fromMillisecondsSinceEpoch(generatedNoteId),
+      ),
+      serverMode: false,
+    );
+    phase = 'initialized APKG destination';
+    await importCollection.executeBatch('''
+      CREATE TRIGGER apkg_import_failure
+      BEFORE INSERT ON cards
+      BEGIN
+        SELECT RAISE(ABORT, 'intentional APKG rollback test');
+      END;
+    ''');
+    var importRolledBack = false;
+    try {
+      await importCollection.importApkg(legacyApkgBytes, deckId: Int64.ONE);
+    } on Object {
+      // Media staged before the note batch is removed on collection failure.
+      importRolledBack = true;
+    }
+    await importCollection.executeBatch('DROP TRIGGER apkg_import_failure');
+    if (!importRolledBack)
+      throw StateError('APKG failure trigger did not fire');
+    if (await importCollection.readMedia('photo.png') != null ||
+        await importCollection.queryInt('SELECT COUNT(*) FROM notes') != 0) {
+      throw StateError('Failed APKG import did not roll back staged data');
+    }
+    final imported = await importCollection.importApkg(
+      legacyApkgBytes,
+      deckId: Int64.ONE,
+    );
+    if (imported.added < 1 ||
+        await importCollection.queryInt(
+              "SELECT COUNT(*) FROM notes WHERE guid = 'web-apkg'",
+            ) !=
+            1) {
+      throw StateError('Web APKG import did not add its Basic note');
+    }
+    final importedMediaStream = await importCollection.readMedia('photo.png');
+    if (importedMediaStream == null) {
+      throw StateError('Web APKG import omitted referenced media');
+    }
+    final importedMedia = <int>[];
+    await for (final chunk in importedMediaStream) {
+      importedMedia.addAll(chunk);
+    }
+    if (!_sameBytes(importedMedia, [1, 2, 3])) {
+      throw StateError('Web APKG media bytes did not round trip');
+    }
+    final noteCountBeforeConflict = await importCollection.queryInt(
+      'SELECT COUNT(*) FROM notes',
+    );
+    try {
+      await importCollection.importApkg(legacyApkgBytes, deckId: Int64.ONE);
+      throw StateError('APKG media conflict unexpectedly overwrote files');
+    } on CollectionApkgImportRejectedException catch (error) {
+      if (!error.message.contains('conflicts with files already')) {
+        rethrow;
+      }
+    }
+    if (await importCollection.queryInt('SELECT COUNT(*) FROM notes') !=
+        noteCountBeforeConflict) {
+      throw StateError('APKG media conflict wrote notes before validation');
+    }
+    await importCollection.close();
+    await importMedia.close();
+    phase = 'APKG import roundtrip';
     if (!await exportCollection.hasCardsMatchingSearch('is:new') ||
         await exportCollection.hasCardsMatchingSearch('is:review')) {
       throw StateError('Web collection search did not match the card state');

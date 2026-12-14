@@ -31,6 +31,7 @@ import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
 import 'package:anki_dart/anki_dart.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
     show
+        CollectionApkgImportRejectedException,
         CollectionCsvImportCommittedFlushException,
         DatabaseCheckProgress,
         DatabaseCheckResult,
@@ -638,6 +639,31 @@ void main() {
       findsOneWidget,
     );
     expect(repository.importedFiles, isEmpty);
+  });
+
+  testWidgets('APKG size rejection is shown without offering retry', (
+    tester,
+  ) async {
+    final repository = _DeckRepository([
+      const DeckPickerDeck(id: 1, name: 'Default'),
+    ])
+      ..canImportFiles = true
+      ..canImportPackages = true
+      ..importError = const CollectionApkgImportRejectedException(
+        'APKG files are limited to 64 MiB.',
+      );
+    final picker = _FakeImportFilePicker([
+      ImportFile.fromBytes(name: 'large.apkg', bytes: [1]),
+    ]);
+    await tester.pumpWidget(_app(repository, importFilePicker: picker));
+    await tester.pumpAndSettle();
+
+    await _openImportAction(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.text('APKG files are limited to 64 MiB.'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+    expect(repository.importedFiles, ['large.apkg']);
   });
 
   testWidgets('SQLite-only host rejects APKG before import dispatch', (
@@ -3949,6 +3975,7 @@ class _DeckRepository
         DeckPickerRepository,
         DeckPickerImportProvider,
         DeckPickerPackageImportProvider,
+        DeckPickerCollectionPackageImportProvider,
         DeckPickerCsvImportProvider,
         DeckPickerNewNotePortProvider,
         DeckPickerExactBrowseDeckProvider,
@@ -3974,10 +4001,13 @@ class _DeckRepository
   bool canImportFiles = false;
   @override
   bool canImportPackages = false;
+  @override
+  bool canImportCollectionPackages = false;
   final importedFiles = <String>[];
   final importedBytes = <List<int>>[];
   import_proto.CsvMetadata? configuredCsvMetadata;
   int failImportCount = 0;
+  Object? importError;
   Object? csvImportError;
   final List<DeckPickerExportDeckRequest> exportRequests = [];
   Object? exportError;
@@ -4281,6 +4311,8 @@ class _DeckRepository
     }
     importedBytes.add(bytes.takeBytes());
     onProgress?.call(ImportProgress(completed: 1, total: 1));
+    final importError = this.importError;
+    if (importError != null) throw importError;
     if (failImportCount > 0) {
       failImportCount--;
       throw StateError('import failed');

@@ -9,6 +9,7 @@ import 'package:typed_data/typed_buffers.dart';
 import 'package:web/web.dart' as web;
 
 import 'package:sqlite3/wasm.dart';
+import 'package:typed_data/typed_data.dart';
 
 import 'src/collection_sqlite_storage.dart';
 import 'src/portable_package_io.dart';
@@ -278,6 +279,25 @@ Future<CollectionSqliteDriver> experimentalWebCollectionSqliteDriver({
         copy?.close();
         exportVfs.fileData.clear();
         sqlite.unregisterVirtualFileSystem(exportVfs);
+      }
+    },
+    readOnlySnapshot: <T>(Uint8List bytes, read) async {
+      final vfsName = 'anki-apkg-import-${_snapshotVfsSerial++}';
+      const filename = 'apkg-import.sqlite';
+      final tempVfs = InMemoryFileSystem(name: vfsName);
+      sqlite.registerVirtualFileSystem(tempVfs);
+      CommonDatabase? snapshot;
+      try {
+        tempVfs.fileData[tempVfs.xFullPathName(filename)] = Uint8Buffer()
+          ..addAll(bytes);
+        snapshot = sqlite.open('file:$filename?vfs=$vfsName', uri: true);
+        snapshot.execute('PRAGMA trusted_schema = OFF');
+        snapshot.execute('PRAGMA query_only = ON');
+        return await read(snapshot);
+      } finally {
+        snapshot?.close();
+        tempVfs.fileData.clear();
+        sqlite.unregisterVirtualFileSystem(tempVfs);
       }
     },
   );

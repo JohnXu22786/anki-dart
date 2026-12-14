@@ -2915,7 +2915,7 @@ final class CollectionCardBrowserController
           }
           final creationTag =
               pending?.tag ??
-              'anki_editor_${Random.secure().nextInt(1 << 32).toRadixString(16)}';
+              'anki_editor_${Random.secure().nextInt(0x100000000).toRadixString(16)}';
           pending ??= PendingImageOcclusionCreation(
             filename: imageFilename,
             tag: creationTag,

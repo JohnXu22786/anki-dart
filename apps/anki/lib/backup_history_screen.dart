@@ -35,6 +35,61 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
     _history = widget.flows.listBackupHistory();
   }
 
+  Future<void> _portable(PortableBackupActions actions, bool restore) async {
+    if (_creating || _restoring) return;
+    final s = AppLocalizations.of(context)!;
+    setState(() => _restoring = true);
+    try {
+      if (restore) {
+        final restored = await actions.importPortable((name) async {
+          if (!mounted) return false;
+          return await showDialog<bool>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  scrollable: true,
+                  title: Text(s.backupRestoreConfirmTitle),
+                  content: Text('$name\n\n${s.portableReplace}'),
+                  actions: [
+                    TextButton(
+                      autofocus: true,
+                      onPressed: () => Navigator.pop(context, false),
+                      child: Text(s.cancel),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: Text(s.backupRestoreAction),
+                    ),
+                  ],
+                ),
+              ) ==
+              true;
+        });
+        if (!restored) return;
+        await widget.onRestoreCompleted?.call();
+        if (!mounted) return;
+        setState(() => _history = widget.flows.listBackupHistory());
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(s.backupRestoreSuccess)));
+      } else {
+        await actions.downloadPortable();
+      }
+    } on Object catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              restore
+                  ? s.backupRestoreFailed('$error')
+                  : s.backupCreateFailed('$error'),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _restoring = false);
+    }
+  }
+
   Future<void> _createBackup() async {
     setState(() => _creating = true);
     final strings = AppLocalizations.of(context)!;
@@ -166,6 +221,23 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
                             : const Icon(Icons.backup),
                         label: Text(strings.backupCreateNow),
                       ),
+                      if (widget.flows
+                          case final PortableBackupActions actions) ...[
+                        const Divider(height: 32),
+                        Text(strings.portableNotice),
+                        OutlinedButton(
+                          onPressed: _creating || _restoring
+                              ? null
+                              : () => _portable(actions, false),
+                          child: Text(strings.portableDownload),
+                        ),
+                        OutlinedButton(
+                          onPressed: _creating || _restoring
+                              ? null
+                              : () => _portable(actions, true),
+                          child: Text(strings.portableImport),
+                        ),
+                      ],
                     ],
                   ),
                 ),

@@ -61,6 +61,20 @@ class AppLocalizationsDe extends AppLocalizations {
   String get backupWebSummary => 'Browser-local collection snapshots';
 
   @override
+  String get portableNotice =>
+      'Portable backup includes media. The unencrypted .ankibackup file is for this app only (128 MiB maximum). It is not an Anki COLPKG.';
+
+  @override
+  String get portableDownload => 'Download with media';
+
+  @override
+  String get portableImport => 'Restore from file';
+
+  @override
+  String get portableReplace =>
+      'Replace this profile’s collection and media? Unsaved changes will be lost. Only open a trusted backup.';
+
+  @override
   String get backupWebNotice =>
       'Snapshots stay in this browser profile and contain no media. Browser storage quotas and memory limits apply; large collections may fail to snapshot or restore. .colpkg files are not supported in this browser backup flow. Keep another backup outside this browser.';
 

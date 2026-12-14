@@ -61,6 +61,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backupWebSummary => 'Browser-local collection snapshots';
 
   @override
+  String get portableNotice =>
+      '便携备份包含媒体，文件未加密。仅供本应用使用的 .ankibackup 文件上限为 128 MiB，与 Anki COLPKG 不兼容。';
+
+  @override
+  String get portableDownload => '下载含媒体的备份';
+
+  @override
+  String get portableImport => '从文件恢复';
+
+  @override
+  String get portableReplace => '确定替换此配置的集合和媒体吗？未保存的更改会丢失。请只使用可信备份。';
+
+  @override
   String get backupWebNotice =>
       'Snapshots stay in this browser profile and contain no media. Browser storage quotas and memory limits apply; large collections may fail to snapshot or restore. .colpkg files are not supported in this browser backup flow. Keep another backup outside this browser.';
 

@@ -345,6 +345,30 @@ abstract class AppLocalizations {
   /// **'Browser-local collection snapshots'**
   String get backupWebSummary;
 
+  /// No description provided for @portableNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Portable backup includes media. The unencrypted .ankibackup file is for this app only (128 MiB maximum). It is not an Anki COLPKG.'**
+  String get portableNotice;
+
+  /// No description provided for @portableDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download with media'**
+  String get portableDownload;
+
+  /// No description provided for @portableImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from file'**
+  String get portableImport;
+
+  /// No description provided for @portableReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace this profile’s collection and media? Unsaved changes will be lost. Only open a trusted backup.'**
+  String get portableReplace;
+
   /// No description provided for @backupWebNotice.
   ///
   /// In en, this message translates to:

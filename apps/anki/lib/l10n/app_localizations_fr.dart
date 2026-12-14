@@ -2614,6 +2614,27 @@ class AppLocalizationsFr extends AppLocalizations {
   String get noteEditorDeck => 'Paquet';
 
   @override
+  String get mappingUnavailable =>
+      'Changing an existing note type requires a native Anki Core collection.';
+
+  @override
+  String get mappingNone => 'No source';
+
+  @override
+  String get mappingFields => 'Fields';
+
+  @override
+  String get mappingCards => 'Card templates';
+
+  @override
+  String get mappingInvalid =>
+      'Map the first field and use each source at most once.';
+
+  @override
+  String get mappingLoss =>
+      'I understand that fields or cards and their history may be lost.';
+
+  @override
   String get noteEditorNoteType => 'Type de note';
 
   @override

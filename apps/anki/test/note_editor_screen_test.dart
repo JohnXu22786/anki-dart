@@ -5,6 +5,8 @@
 
 import 'dart:async';
 
+import 'package:anki_backend_protocol/anki/notetypes.pb.dart' as nt;
+
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/note_editor_screen.dart';
 import 'package:anki_app/note_editor_media.dart';
@@ -17,6 +19,72 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  for (final width in [320.0, 1000.0]) {
+    testWidgets(
+      'conversion requires acknowledgement and cancels cleanly at $width',
+      (tester) async {
+        await tester.binding.setSurfaceSize(Size(width, 640));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final info = nt.ChangeNotetypeInfo(
+          oldFieldNames: ['A', 'B'],
+          newFieldNames: ['C', 'D'],
+          oldTemplateNames: ['Card 1'],
+          newTemplateNames: ['Card 2'],
+          input: nt.ChangeNotetypeRequest(
+            newFields: [0, -1],
+            newTemplates: [0],
+          ),
+        );
+        nt.ChangeNotetypeRequest? result;
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () async {
+                    result = await showConversionMapping(context, info);
+                  },
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+          isNull,
+        );
+        await tester.tap(find.byKey(const ValueKey('Fields-1')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('A').last);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Map the first field and use each source at most once.'),
+          findsOneWidget,
+        );
+        expect(
+          tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+          isNull,
+        );
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(result, isNull);
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byType(Checkbox));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(Checkbox));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Confirm'));
+        await tester.pumpAndSettle();
+        expect(result!.newFields, [0, -1]);
+        expect(validMapping([0, 0], 2, 2), isFalse);
+      },
+    );
+  }
   testWidgets('Note Editor copy renders in Latin, RTL, and CJK locales', (
     tester,
   ) async {

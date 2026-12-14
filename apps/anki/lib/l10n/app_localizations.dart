@@ -4530,6 +4530,42 @@ abstract class AppLocalizations {
   /// **'Deck'**
   String get noteEditorDeck;
 
+  /// No description provided for @mappingUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Changing an existing note type requires a native Anki Core collection.'**
+  String get mappingUnavailable;
+
+  /// No description provided for @mappingNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No source'**
+  String get mappingNone;
+
+  /// No description provided for @mappingFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Fields'**
+  String get mappingFields;
+
+  /// No description provided for @mappingCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Card templates'**
+  String get mappingCards;
+
+  /// No description provided for @mappingInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Map the first field and use each source at most once.'**
+  String get mappingInvalid;
+
+  /// No description provided for @mappingLoss.
+  ///
+  /// In en, this message translates to:
+  /// **'I understand that fields or cards and their history may be lost.'**
+  String get mappingLoss;
+
   /// No description provided for @noteEditorNoteType.
   ///
   /// In en, this message translates to:

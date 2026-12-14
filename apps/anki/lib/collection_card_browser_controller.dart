@@ -2007,7 +2007,20 @@ final class CollectionCardBrowserController
   }
 
   @override
+  Future<notetypes_proto.ChangeNotetypeInfo> prepareConversion(
+    Int64 noteId,
+    Int64 target,
+  ) async {
+    final note = await _core.getNote(noteId);
+    return _core.getChangeNotetypeInfo(
+      oldNotetypeId: note.notetypeId,
+      newNotetypeId: target,
+    );
+  }
+
+  @override
   Future<NoteEditorContent> changeExistingNoteType({
+    required notetypes_proto.ChangeNotetypeRequest mapping,
     required Int64 noteId,
     required Int64 newNotetypeId,
     required List<String> fields,
@@ -2018,16 +2031,33 @@ final class CollectionCardBrowserController
         'Note type conversion requires the active Anki Core collection.',
       );
     }
-    await saveNote(noteId, fields, tags);
     final note = await _core.getNote(noteId);
-    if (note.notetypeId == newNotetypeId) return loadNote(noteId);
-    final info = await _core.getChangeNotetypeInfo(
-      oldNotetypeId: note.notetypeId,
-      newNotetypeId: newNotetypeId,
-    );
-    final request = info.input
-      ..oldNotetypeId = note.notetypeId
-      ..newNotetypeId = newNotetypeId;
+    final info = await prepareConversion(noteId, newNotetypeId);
+    if (mapping.oldNotetypeId != note.notetypeId ||
+        mapping.newNotetypeId != newNotetypeId ||
+        mapping.currentSchema != info.input.currentSchema ||
+        !validMapping(
+          mapping.newFields,
+          info.oldFieldNames.length,
+          info.newFieldNames.length,
+        ) ||
+        mapping.newFields.isEmpty ||
+        mapping.newFields.first < 0 ||
+        !validMapping(
+          mapping.newTemplates,
+          info.oldTemplateNames.length,
+          info.input.isCloze ? 0 : info.newTemplateNames.length,
+        )) {
+      throw StateError('Invalid or stale note type mapping');
+    }
+    final request = info.input;
+    request.newFields
+      ..clear()
+      ..addAll(mapping.newFields);
+    request.newTemplates
+      ..clear()
+      ..addAll(mapping.newTemplates);
+    await saveNote(noteId, fields, tags);
     request.noteIds.add(noteId);
     await _core.changeNotetype(request);
     _coreCanUndoNoteUpdate = false;

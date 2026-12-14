@@ -8,6 +8,7 @@ import 'dart:io' as io;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:anki_app/statistics_media_repository.dart';
 import 'package:anki_app/app_collection_callbacks.dart';
 import 'package:anki_app/collection_card_browser_controller.dart';
 import 'package:anki_app/deck_picker_repository.dart';
@@ -22,9 +23,11 @@ import 'package:anki_backend_protocol/anki/deck_config.pb.dart' as config_proto;
 import 'package:anki_backend_protocol/anki/import_export.pb.dart'
     as import_proto;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
+import 'package:anki_collection_sqlite/anki_collection_sqlite_native.dart' show DirectoryCollectionMediaStorage;
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
 import 'package:anki_dart/anki_dart.dart';
 import 'package:fixnum/fixnum.dart';
+import 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -72,6 +75,9 @@ void main() {
       locationForProfile: (_) async => '${directory.path}/collection.anki2',
       createDriver: () async => CollectionSqliteDriver(
         openDatabase: sqlite.sqlite3.open,
+        mediaStorage: DirectoryCollectionMediaStorage(
+          io.Directory("${directory.path}/media")..createSync(),
+        ),
         flush: () {
           flushCalls++;
           if (flushFails) throw StateError('test flush failed');
@@ -90,6 +96,28 @@ void main() {
     SharedPreferencesAsyncPlatform.instance = null;
     await directory.delete(recursive: true);
   });
+
+  test(
+    'SQLite report reads both template sides and CSS from storage',
+    () async {
+      final storage = runtime.storage!;
+      final type = (await storage.getNotetypesByIds(
+        await storage.getAllNotetypeIds(),
+      )).first;
+      final updated = Notetype.fromProto(type.toProto().deepCopy())
+        ..config.css += ' .x{background:url(bg.png)}';
+      updated.templates.first.config
+        ..qFormat += '<img src="q.png">'
+        ..aFormat += '[sound:a.mp3]';
+      await storage.updateNotetypeTemplateFormats(
+        expected: type,
+        edited: updated,
+      );
+      final report = await CollectionStatisticsMediaProvider(runtime)
+          .checkMedia();
+      expect(report.missing, containsAll(['bg.png', 'q.png', 'a.mp3']));
+    },
+  );
 
   test(
     'Deck Picker Add Card carries the exact selected 64-bit deck ID',

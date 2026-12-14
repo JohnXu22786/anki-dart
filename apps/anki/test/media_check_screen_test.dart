@@ -15,6 +15,41 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  for (final width in [320.0, 1100.0]) {
+    testWidgets('read only media report at $width', (tester) async {
+      await tester.binding.setSurfaceSize(Size(width, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final long = '{{${'field' * 30}}}';
+      for (final items in [
+        <String>[],
+        [long],
+      ]) {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          _app(
+            _Provider(
+              () async => MediaCheckResponse(
+                missing: [],
+                unused: ['x'],
+                missingMediaNotes: [],
+                haveTrash: false,
+                report: '',
+                uncertain: items,
+              ),
+              local: true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text(items.isEmpty ? 'No unresolved media references.' : long),
+          findsOneWidget,
+        );
+        expect(find.text('Move unused files to trash'), findsNothing);
+        expect(tester.takeException(), isNull);
+      }
+    });
+  }
   testWidgets('shows loading, missing and unused media from the provider', (
     tester,
   ) async {
@@ -198,19 +233,20 @@ String _mediaCheckTagMissing(WidgetTester tester) =>
         .mediaCheckTagMissing;
 
 final class _Provider implements StatisticsMediaProvider {
-  _Provider(this.load, {this.taggedCount = 0});
+  _Provider(this.load, {this.taggedCount = 0, this.local = false});
   final Future<MediaCheckResponse> Function() load;
   final int taggedCount;
+  final bool local;
   List<int> taggedNotes = [];
   String? taggedTag;
   @override
-  bool get isCoreStatisticsAvailable => true;
+  bool get isCoreStatisticsAvailable => !local;
 
   @override
   bool get isLocalStatisticsAvailable => true;
 
   @override
-  bool get canModifyMedia => true;
+  bool get canModifyMedia => !local;
   @override
   Future<MediaCheckResponse> checkMedia() => load();
   @override

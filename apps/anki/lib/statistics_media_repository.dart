@@ -5,6 +5,7 @@
 
 import 'dart:typed_data';
 
+import 'package:path/path.dart' as paths;
 import 'package:anki_backend_protocol/anki/generic.pb.dart' show Empty;
 import 'package:anki_backend_protocol/anki/collection.pb.dart'
     show OpChangesWithCount;
@@ -56,12 +57,14 @@ abstract interface class StatisticsMediaProvider {
 final class MediaCheckResponse {
   const MediaCheckResponse({
     required this.missing,
+    this.uncertain = const [],
     required this.unused,
     required this.missingMediaNotes,
     required this.haveTrash,
     required this.report,
   });
 
+  final List<String> uncertain;
   final List<String> missing;
   final List<String> unused;
   final List<int> missingMediaNotes;
@@ -70,41 +73,167 @@ final class MediaCheckResponse {
 }
 
 /// Builds the read-only local report from raw note fields and the collection's
-/// media directory. The UI labels CSS and template limitations explicitly.
+/// media directory. Dynamic expressions cannot be resolved without rendering.
 MediaCheckResponse localMediaCheckResponse(
   Iterable<String> noteFields,
-  Iterable<String> mediaFiles,
-) {
+  Iterable<String> mediaFiles, {
+  Iterable<(String, String)> templates = const [],
+  Iterable<(String, String)> css = const [],
+}) {
   final references = <String>{};
-  for (final fields in noteFields.expand((row) => row.split('\x1f'))) {
+  final uncertain = <String>{};
+  var origin = '';
+  var alternate = false;
+  void add(String value, {bool sound = false, bool expression = false}) {
+    if (!sound) value = value.replaceAll(RegExp(r'[\t\r\n]'), '').trim();
+    if (value.isEmpty ||
+        _isRemoteMedia(value) ||
+        (!sound && value.startsWith('#'))) {
+      return;
+    }
+    if (!sound) {
+      final suffix = value.indexOf(RegExp('[?#]'));
+      final expressionStart = value.indexOf(alternate ? '<%' : '{{');
+      if (suffix >= 0 && (expressionStart < 0 || suffix < expressionStart)) {
+        value = value.substring(0, suffix);
+      }
+    }
+    if (value.isEmpty) return;
+    if (value.contains(alternate ? '<%' : '{{') ||
+        value.contains(alternate ? '%>' : '}}') ||
+        expression) {
+      uncertain.add(origin.isEmpty ? value : '$origin · $value');
+    } else if (sound) {
+      references.add(paths.posix.normalize(value));
+    } else {
+      _addMediaReference(references, value);
+    }
+  }
+
+  // Consume comments and quoted strings as whole tokens so a literal
+  // content: "url(example)" is not mistaken for a media dependency.
+  final tokens = RegExp(
+    r'''/\*[^]*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\\.|\burl\(|[()]''',
+    caseSensitive: false,
+    dotAll: true,
+  );
+  void scanCss(String source) {
+    source = source.replaceAll(RegExp(r'\r\n?|\f'), '\n');
+    var depth = 0;
+    var start = 0;
+    final argument = StringBuffer();
+    for (final match in tokens.allMatches(source)) {
+      final token = match[0]!.toLowerCase();
+      if (depth == 0) {
+        if (token == 'url(') {
+          start = match.end;
+          depth = 1;
+        }
+        continue;
+      }
+      if (token.startsWith('/*')) {
+        argument.write(source.substring(start, match.start));
+        start = match.end;
+        continue;
+      }
+      if (token == '(' || token == 'url(') depth++;
+      if (token != ')' || --depth > 0) continue;
+      argument.write(source.substring(start, match.start));
+      var value = argument.toString().trim();
+      argument.clear();
+      final quoted =
+          value.length >= 2 &&
+          (value.startsWith('"') || value.startsWith("'")) &&
+          value.endsWith(value[0]);
+      if (quoted) {
+        value = value
+            .substring(1, value.length - 1)
+            .replaceAllMapped(
+              RegExp(r'\\(?:\r\n|[\r\n\f]|.)'),
+              (match) =>
+                  match[0]!.contains(RegExp(r'[\r\n\f]')) ? '' : match[0]!,
+            );
+      }
+      add(
+        value.replaceAllMapped(RegExp(r'\\(?:([a-fA-F0-9]{1,6})\s?|(.))'), (m) {
+          if (m[1] == null) return m[2]!;
+          final code = int.parse(m[1]!, radix: 16);
+          return String.fromCharCode(
+            code == 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)
+                ? 0xfffd
+                : code,
+          );
+        }),
+        expression: !quoted && value.toLowerCase().contains('var('),
+      );
+    }
+  }
+
+  for (final stylesheet in css) {
+    origin = stylesheet.$1;
+    scanCss(stylesheet.$2);
+  }
+  final notes = noteFields.indexed.expand(
+    (row) => row.$2
+        .split('\x1f')
+        .indexed
+        .map((field) => ('#${row.$1 + 1} / #${field.$1 + 1}', field.$2)),
+  );
+  for (final entry in notes.followedBy(templates)) {
+    origin = entry.$1;
+    final fields = entry.$2;
+    alternate = fields.trimLeft().startsWith('{{=<% %>=}}');
     if (fields.contains('<')) {
-      for (final element in parseFragment(fields).querySelectorAll(
-        'img[src], audio[src], video[src], video[poster], source[src], object[data]',
+      final dom = parseFragment(fields);
+      for (final element in dom.querySelectorAll('style, [style]')) {
+        if (element.localName == 'style') scanCss(element.text);
+        scanCss(element.attributes['style'] ?? '');
+      }
+      for (final element in dom.querySelectorAll(
+        'img, audio, video, source, object, image',
       )) {
-        for (final attr in [
-          if (element.localName == 'object') 'data' else 'src',
-          if (element.localName == 'video') 'poster',
-        ]) {
-          final src = element.attributes[attr]?.trim();
-          if (src == null) continue;
-          if (_isRemoteMedia(src)) continue;
-          final path = src.split(RegExp('[?#]')).first;
-          if (path.isEmpty) continue;
-          try {
-            references.add(Uri.decodeComponent(path));
-          } on ArgumentError {
-            references.add(path);
-          } on FormatException {
-            references.add(path);
+        add(
+          element.attributes[element.localName == 'object' ? 'data' : 'src'] ??
+              '',
+        );
+        if (element.localName == 'image') {
+          final href =
+              element.attributes['href'] ??
+              element.attributes.entries
+                  .where((entry) => entry.key.toString() == 'xlink:href')
+                  .firstOrNull
+                  ?.value;
+          if (href != null) add(href);
+        }
+        if (element.localName == 'source' || element.localName == 'img') {
+          // URL tokens may contain commas (in particular data URLs).
+          final candidates = element.attributes['srcset'] ?? '';
+          final tokens = RegExp(
+            alternate ? r'(?!,)(?:<%.*?%>|\S)+' : r'(?!,)(?:\{\{.*?\}\}|\S)+',
+          );
+          var pos = 0;
+          while (pos < candidates.length) {
+            final match = tokens.allMatches(candidates, pos).firstOrNull;
+            if (match == null) break;
+            final token = match[0]!;
+            add(token.replaceFirst(RegExp(r',+$'), ''));
+            pos = match.end;
+            if (!token.endsWith(',')) {
+              final comma = candidates.indexOf(',', pos);
+              if (comma < 0) break;
+              pos = comma + 1;
+            }
           }
+        }
+        if (element.localName == 'video') {
+          add(element.attributes['poster'] ?? '');
         }
       }
     }
     for (final match in RegExp(
       r'\[(?:sound|video):([^\]]+)\]',
     ).allMatches(fields)) {
-      final name = match.group(1)!;
-      if (!_isRemoteMedia(name)) references.add(name);
+      add(match[1]!, sound: true);
     }
   }
   final files = mediaFiles.toSet();
@@ -112,11 +241,33 @@ MediaCheckResponse localMediaCheckResponse(
   final unused = files.difference(references).toList()..sort();
   return MediaCheckResponse(
     missing: List.unmodifiable(missing),
+    uncertain: List.unmodifiable(uncertain.toList()..sort()),
     unused: List.unmodifiable(unused),
     missingMediaNotes: const [],
     haveTrash: false,
     report: '',
   );
+}
+
+void _addMediaReference(Set<String> references, String raw) {
+  final path = raw.trim();
+  if (path.isEmpty || _isRemoteMedia(path) || path.startsWith('data:')) return;
+  try {
+    references.add(
+      paths.posix.normalize(
+        Uri.decodeComponent(
+          path.replaceAllMapped(
+            RegExp(r"[^\x00-\x7f]+"),
+            (match) => Uri.encodeComponent(match[0]!),
+          ),
+        ),
+      ),
+    );
+  } on ArgumentError {
+    references.add(paths.posix.normalize(path));
+  } on FormatException {
+    references.add(paths.posix.normalize(path));
+  }
 }
 
 bool _isRemoteMedia(String name) =>
@@ -219,9 +370,20 @@ final class CollectionStatisticsMediaProvider
       if (storage == null || !_collections.isInitialized) {
         throw UnsupportedError('No active collection is available.');
       }
+      final types = await storage.getNotetypesByIds(
+        await storage.getAllNotetypeIds(),
+      );
       return localMediaCheckResponse(
         storage.noteFieldsForMediaReport(),
         await storage.listMedia(),
+        css: types.map((type) => ('${type.name} / CSS', type.config.css)),
+        templates: [
+          for (final type in types)
+            for (final t in type.templates) ...[
+              ('${type.name} / ${t.name} / Q', t.config.qFormat),
+              ('${type.name} / ${t.name} / A', t.config.aFormat),
+            ],
+        ],
       );
     }
     final response = CheckMediaResponse.fromBuffer(

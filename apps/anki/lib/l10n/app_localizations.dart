@@ -5838,10 +5838,22 @@ abstract class AppLocalizations {
   /// **'Media checks are not available in this version. Use Anki on desktop or mobile to check for missing or unused files.'**
   String get mediaCheckUnavailable;
 
+  /// No description provided for @mediaCheckDynamicReferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Unresolved media references'**
+  String get mediaCheckDynamicReferences;
+
+  /// No description provided for @mediaCheckNoDynamic.
+  ///
+  /// In en, this message translates to:
+  /// **'No unresolved media references.'**
+  String get mediaCheckNoDynamic;
+
   /// No description provided for @mediaCheckLocalLimitations.
   ///
   /// In en, this message translates to:
-  /// **'Read-only SQLite report. Media referenced by card templates or CSS is not included, so unused findings may still be in use. Tagging and trash actions require Anki Core.'**
+  /// **'Read-only report including static template and CSS references. Dynamic references may still use files listed as unused. Tagging and trash actions require Anki Core.'**
   String get mediaCheckLocalLimitations;
 
   /// No description provided for @statisticsLocalLimitations.

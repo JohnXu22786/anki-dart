@@ -13,6 +13,25 @@ class AppLocalizationsTr extends AppLocalizations {
   AppLocalizationsTr([String locale = 'tr']) : super(locale);
 
   @override
+  String get maskEdit => 'Edit rectangles';
+
+  @override
+  String get maskNext => 'Next rectangle';
+
+  @override
+  String get maskResize => 'Resize rectangle';
+
+  @override
+  String get maskUndo => 'Undo';
+
+  @override
+  String get maskRedo => 'Redo';
+
+  @override
+  String get maskError =>
+      'Select a readable image and use standard rectangular masks only. The draft was left unchanged.';
+
+  @override
   String get templateLocate => 'Show template error';
 
   @override

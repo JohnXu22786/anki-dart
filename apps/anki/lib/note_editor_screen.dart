@@ -4,6 +4,9 @@
  */
 
 import 'dart:async';
+import 'dart:typed_data';
+
+import 'occlusion_editor.dart';
 
 import 'package:anki_backend_protocol/anki/notetypes.pb.dart' as nt;
 
@@ -172,6 +175,15 @@ abstract interface class NoteTypeManagementPort {
   Future<void> restoreNoteType(Int64 notetypeId);
 }
 
+abstract interface class MaskPort {
+  Future<(int, Uint8List, int)> loadMaskImage(
+    Int64 mid,
+    Int64? nid,
+    int imageIndex,
+    List<String> fields,
+  );
+}
+
 abstract interface class NoteEditorMediaPort {
   bool get canInsertImages;
   Future<String> addImage(
@@ -251,6 +263,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         oldWidget.resolveNoteId != widget.resolveNoteId ||
         oldWidget.port != widget.port ||
         oldWidget._isNewNote != widget._isNewNote) {
+      _maskFloor = 0;
       _disposeFields();
       _load();
     }
@@ -460,6 +473,50 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
               _saveError = AppLocalizations.of(context)!
                   .noteEditorMediaInsertError,
         );
+      }
+    } finally {
+      if (mounted) setState(() => _insertingImage = false);
+    }
+  }
+
+  int _maskFloor = 0;
+  Future<void> _editMasks() async {
+    final fields = _fields;
+    final content = _content!;
+    setState(() {
+      _insertingImage = true;
+      _saveError = null;
+    });
+    try {
+      final (index, bytes, floor) = await (widget.port as MaskPort)
+          .loadMaskImage(
+            _newNoteDraft?.notetypeId ?? content.notetypeId!,
+            _resolvedNoteId,
+            content.imageFieldIndex!,
+            fields.map((e) => e.text).toList(),
+          );
+      if (!mounted || fields != _fields) return;
+      final masks = Mask.parse(fields[index].text);
+      final image = await maskImage(bytes);
+      if (!mounted || fields != _fields) {
+        image.dispose();
+        return;
+      }
+      final result = await showDialog<(String, int)>(
+        context: context,
+        builder: (_) => MaskEditor(
+          initial: masks,
+          image: image,
+          floor: floor > _maskFloor ? floor : _maskFloor,
+        ),
+      );
+      if (result != null && mounted && fields == _fields) {
+        fields[index].text = result.$1;
+        _maskFloor = result.$2;
+      }
+    } catch (_) {
+      if (mounted && fields == _fields) {
+        setState(() => _saveError = AppLocalizations.of(context)!.maskError);
       }
     } finally {
       if (mounted) setState(() => _insertingImage = false);
@@ -744,6 +801,18 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
               ),
               const SizedBox(height: 20),
             ],
+            if (_content!.isImageOcclusion && widget.port is MaskPort)
+              OutlinedButton.icon(
+                onPressed:
+                    _saving ||
+                        _changingType ||
+                        _insertingImage ||
+                        _committedRetryPending
+                    ? null
+                    : _editMasks,
+                icon: const Icon(Icons.crop_square),
+                label: Text(strings.maskEdit),
+              ),
             for (var index = 0; index < _content!.labels.length; index++) ...[
               TextField(
                 key: Key('note-field-$index'),

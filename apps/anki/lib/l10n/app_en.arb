@@ -1,4 +1,10 @@
 {
+  "maskEdit": "Edit rectangles",
+  "maskNext": "Next rectangle",
+  "maskResize": "Resize rectangle",
+  "maskUndo": "Undo",
+  "maskRedo": "Redo",
+  "maskError": "Select a readable image and use standard rectangular masks only. The draft was left unchanged.",
   "@@locale": "en",
   "templateLocate": "Show template error",
   "templateRenderFailed": "Preview unavailable. Check the sample note and template support.",

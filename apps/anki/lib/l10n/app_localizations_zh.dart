@@ -13,6 +13,24 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get maskEdit => '编辑矩形遮挡';
+
+  @override
+  String get maskNext => '下一个矩形';
+
+  @override
+  String get maskResize => '调整矩形大小';
+
+  @override
+  String get maskUndo => '撤销';
+
+  @override
+  String get maskRedo => '重做';
+
+  @override
+  String get maskError => '请选择可读取的图片，仅支持标准矩形遮挡。草稿已保留。';
+
+  @override
   String get templateLocate => '定位模板错误';
 
   @override

@@ -21,14 +21,16 @@ owns collection operations on native targets, while Flutter owns shared
 presentation and navigation. Unsupported actions return explicit errors. The
 [`AnkiDroid parity matrix`](../../docs/ANKIDROID_PARITY_MATRIX.md) records
 verified migration areas and remaining platform or product gaps.
-The Unit 32 [final migration audit](../../docs/UNIT32_FINAL_AUDIT.md) is the
+The Unit 39 [final migration audit](../../docs/UNIT39_FINAL_AUDIT.md) is the
 current summary of feature support and the evidence level on each target.
 
 Native Core targets connect APKG, COLPKG, and CSV imports and APKG/text exports
 to Anki Core. Sync and media sync use Core RPCs and persist session
 tokens/endpoints with the platform secure-storage plugin. Web supports local CSV/TSV mapping,
 bounded legacy APKG import with compatible Basic notes, text/APKG export,
-review and profile-scoped snapshots. Snapshots exclude media. See the
+review and profile-scoped snapshots. Snapshots exclude media. A separate
+portable Web backup includes the database and media in one unencrypted
+`.ankibackup` file (128 MiB total). Keep it private. Only this app reads it. See the
 [capability matrix](docs/feature-capabilities.md) for format and size limits.
 Web cannot open COLPKG backups or sync with AnkiWeb. Account and sync
 support need a connected backend and server transport. The pinned Core bridge cannot currently compile for
@@ -96,7 +98,7 @@ and it merged at `4d70ecffef99b83691e05c1aaf519f66f853e1d2`. The old Unit 17
 gate's conclusion that Web Core was required is superseded by the approved V2
 decision to keep Web on SQLite/WASM + IndexedDB. This is an intentional
 platform backend boundary, not a pending migration gate. See the
-[`Unit 32 final audit`](../../docs/UNIT32_FINAL_AUDIT.md) for current status and
+[`Unit 39 final audit`](../../docs/UNIT39_FINAL_AUDIT.md) for current status and
 [`UNIT17_FINAL_PARITY_GATE.md`](../../docs/UNIT17_FINAL_PARITY_GATE.md) for
 archived technical evidence.
 The source file hashes and exact AnkiDroid/Core references are in
@@ -224,7 +226,7 @@ The [Chromium lifecycle test](tool/web_lifecycle_smoke.cjs) drives the release
 Flutter UI, checks the downloaded text export and CSV chooser, and verifies a
 single Good rating in Card info after reload. A separate SQLite browser test
 covers legacy APKG round trips, media and rollback. See the
-[acceptance report](../../docs/UNIT32_FINAL_AUDIT.md) for evidence and limits.
+[acceptance report](../../docs/UNIT39_FINAL_AUDIT.md) for evidence and limits.
 
 Build commands are `flutter build apk --debug`, `flutter build web`,
 `flutter build linux --debug`, `flutter build windows --debug`,

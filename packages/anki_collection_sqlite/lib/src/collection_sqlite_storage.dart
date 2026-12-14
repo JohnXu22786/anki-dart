@@ -490,6 +490,8 @@ final class CollectionSqliteDriver {
     this.snapshot,
     this.exportFromSnapshot,
     this.mediaStorage,
+    this.close,
+    this.closeDriverOnStorageClose = false,
   });
 
   final FutureOr<CommonDatabase> Function(String location) openDatabase;
@@ -512,6 +514,12 @@ final class CollectionSqliteDriver {
 
   /// Optional platform-owned collection media store.
   final CollectionMediaStorage? mediaStorage;
+
+  /// Closes a driver-owned backing resource when explicitly enabled.
+  final FutureOr<void> Function()? close;
+
+  /// Whether [close] follows the lifetime of each opened storage.
+  final bool closeDriverOnStorageClose;
 }
 
 /// SQLite connection settings aligned with Anki Core's collection opener.
@@ -879,6 +887,7 @@ final class CollectionSqliteStorage
   bool _connectionClosed = false;
   bool _closed = false;
   bool _mediaStorageClosed = false;
+  bool _driverClosed = false;
   bool _closing = false;
   bool _fsrsSimulatorMemoryDataNeedsFlush = false;
 
@@ -6593,6 +6602,13 @@ GROUP BY deck_id
         }
       } catch (_) {
         // Preserve the initialization failure; callers can retry the open.
+      }
+      if (driver.closeDriverOnStorageClose) {
+        try {
+          await Future<void>.sync(() => driver.close?.call());
+        } catch (_) {
+          // Keep the initialization failure as the observable error.
+        }
       }
       Error.throwWithStackTrace(error, stackTrace);
     }
@@ -12768,7 +12784,20 @@ WHERE queue IN (-2, -3)
         closeStack ??= stackTrace;
       }
     }
-    if (_connectionClosed && !flushFailed && _mediaStorageClosed) {
+    final driver = _driver;
+    if (driver.closeDriverOnStorageClose && !flushFailed && !_driverClosed) {
+      try {
+        await Future<void>.sync(() => driver.close?.call());
+        _driverClosed = true;
+      } catch (error, stackTrace) {
+        closeError ??= error;
+        closeStack ??= stackTrace;
+      }
+    }
+    if (_connectionClosed &&
+        !flushFailed &&
+        _mediaStorageClosed &&
+        (!driver.closeDriverOnStorageClose || _driverClosed)) {
       _closed = true;
     }
     if (closeError != null) {

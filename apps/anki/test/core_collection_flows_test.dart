@@ -10,12 +10,15 @@ import 'dart:typed_data';
 
 import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/core_collection_flows.dart';
+import 'package:anki_app/backup_history_screen.dart';
 import 'package:anki_app/core_collection_services.dart';
 import 'package:anki_app/app_services.dart';
 import 'package:anki_app/deck_picker_repository.dart';
 import 'package:anki_app/deck_picker_screen.dart'
     show DeckPickerDeck, DeckPickerExportDeckProvider, DeckPickerImportProvider;
 import 'package:anki_app/core_backend_transport.dart';
+import 'package:anki_app/l10n/app_localizations.dart';
+import 'package:anki_app/l10n/app_localization_delegates.dart';
 import 'package:anki_backend_protocol/anki/generic.pb.dart' as generic;
 import 'package:anki_backend_protocol/anki/collection.pb.dart' as collection;
 import 'package:anki_backend_protocol/anki/import_export.pb.dart' as io;
@@ -26,9 +29,340 @@ import 'package:anki_dart/deck_picker.dart';
 import 'package:anki_dart/profile_onboarding.dart'
     show ProfileId, ProfileName, ProfileSwitchBlockReason;
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as path;
 
 void main() {
+  test('backup history is scoped to the currently open profile', () async {
+    final transport = _Transport();
+    final locations = <String>[];
+    final runtime = CollectionRuntime(
+      locationForProfile: (profile) async =>
+          '/${profile.value}/collection.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async => transport,
+      openCoreCollectionForProfile: (_, _, _) async {},
+      listCoreBackupFiles: (location) async {
+        locations.add(location);
+        return [
+          (
+            path: '$location/backups/backup-1.colpkg',
+            size: 42,
+            modified: DateTime.utc(2025),
+          ),
+        ];
+      },
+    );
+    await runtime.openCore(const ProfileId('profile-a'));
+
+    final history = await CoreCollectionFlows(runtime).listBackupHistory();
+
+    expect(locations, ['/profile-a/collection.anki2']);
+    expect(history.single.size, 42);
+    await runtime.close();
+  });
+
+  test('restore stages the listed backup before requiring a safety backup', () async {
+    final root = await Directory.systemTemp.createTemp('restore-backup-test');
+    final collectionPath = '${root.path}/profile/collection.anki2';
+    final backupFolder = '${root.path}/profile/backups';
+    await Directory(backupFolder).create(recursive: true);
+    final backupFile = File('$backupFolder/backup-2025-01-01.colpkg');
+    await backupFile.writeAsString('verified no-media backup');
+    final stat = await backupFile.stat();
+    final listedBackup = (
+      path: backupFile.path,
+      size: stat.size,
+      modified: stat.modified,
+    );
+    final foreignNested = Directory('${root.path}/foreign/nested');
+    await foreignNested.create(recursive: true);
+    final foreignBackup = File('${root.path}/foreign/backup-2025-01-01.colpkg');
+    await foreignBackup.writeAsBytes(List.filled(stat.size, 0x78));
+    await foreignBackup.setLastModified(stat.modified);
+    await Link('$backupFolder/link').create(foreignNested.path);
+    final callerSelected = (
+      path:
+          '$backupFolder${Platform.pathSeparator}link${Platform.pathSeparator}..${Platform.pathSeparator}${path.basename(backupFile.path)}',
+      size: stat.size,
+      modified: stat.modified,
+    );
+    final transport = _Transport()
+      ..backupCreated = true
+      ..duringBackup = () => backupFile.delete();
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => collectionPath,
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async => transport,
+      openCoreCollectionForProfile: (_, _, _) async {},
+      ensureCoreBackupDirectory: (_) async => backupFolder,
+      listCoreBackupFiles: (_) async => [listedBackup],
+    );
+    try {
+      await runtime.openCore(const ProfileId('active'));
+
+      await CoreCollectionFlows(runtime).restoreBackup(callerSelected);
+
+      expect(transport.calls.map((call) => call.$2), [
+        CoreServiceMethod.backendCollectionCreateBackup,
+        CoreServiceMethod.backendCollectionClose,
+        CoreServiceMethod.importCollectionPackage,
+        CoreServiceMethod.backendCollectionGetUndoStatus,
+      ]);
+      expect(transport.importedPackageContents, 'verified no-media backup');
+      expect(
+        transport.importCollectionRequest!.mediaFolder,
+        contains('anki-backup-restore'),
+      );
+      expect(
+        transport.importCollectionRequest!.mediaFolder,
+        isNot('$backupFolder/media'),
+      );
+      await runtime.close();
+    } finally {
+      await root.delete(recursive: true);
+    }
+  });
+
+  test(
+    'restore refuses a stale backup before creating a safety backup',
+    () async {
+      final root = await Directory.systemTemp.createTemp('restore-stale-test');
+      final collectionPath = '${root.path}/profile/collection.anki2';
+      final backupFolder = '${root.path}/profile/backups';
+      await Directory(backupFolder).create(recursive: true);
+      final backupFile = File('$backupFolder/backup-2025-01-01.colpkg');
+      await backupFile.writeAsString('listed bytes');
+      final stat = await backupFile.stat();
+      final selected = (
+        path: backupFile.path,
+        size: stat.size,
+        modified: stat.modified,
+      );
+      await backupFile.writeAsString('changed bytes after listing');
+      final transport = _Transport()..backupCreated = true;
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => collectionPath,
+        coreOwnsCollection: true,
+        createCoreBackend: (_) async => transport,
+        openCoreCollectionForProfile: (_, _, _) async {},
+        ensureCoreBackupDirectory: (_) async => backupFolder,
+        listCoreBackupFiles: (_) async => [selected],
+      );
+      try {
+        await runtime.openCore(const ProfileId('active'));
+
+        await expectLater(
+          CoreCollectionFlows(runtime).restoreBackup(selected),
+          throwsA(isA<FileSystemException>()),
+        );
+        expect(transport.calls, isEmpty);
+        await runtime.close();
+      } finally {
+        await root.delete(recursive: true);
+      }
+    },
+  );
+
+  test('restore refuses replacement when protection backup fails', () async {
+    final root = await Directory.systemTemp.createTemp('restore-protect-test');
+    final collectionPath = '${root.path}/profile/collection.anki2';
+    final backupFolder = '${root.path}/profile/backups';
+    await Directory(backupFolder).create(recursive: true);
+    final backupFile = File('$backupFolder/backup-2025-01-01.colpkg');
+    await backupFile.writeAsString('verified backup');
+    final stat = await backupFile.stat();
+    final selected = (
+      path: backupFile.path,
+      size: stat.size,
+      modified: stat.modified,
+    );
+    final transport = _Transport();
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => collectionPath,
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async => transport,
+      openCoreCollectionForProfile: (_, _, _) async {},
+      ensureCoreBackupDirectory: (_) async => backupFolder,
+      listCoreBackupFiles: (_) async => [selected],
+    );
+    try {
+      await runtime.openCore(const ProfileId('active'));
+
+      await expectLater(
+        CoreCollectionFlows(runtime).restoreBackup(selected),
+        throwsA(isA<StateError>()),
+      );
+      expect(transport.calls.map((call) => call.$2), [
+        CoreServiceMethod.backendCollectionCreateBackup,
+      ]);
+      await runtime.close();
+    } finally {
+      await root.delete(recursive: true);
+    }
+  });
+
+  test('failed Core restore reopens the original collection', () async {
+    final root = await Directory.systemTemp.createTemp('restore-error-test');
+    final collectionPath = '${root.path}/profile/collection.anki2';
+    final backupFolder = '${root.path}/profile/backups';
+    await Directory(backupFolder).create(recursive: true);
+    final backupFile = File('$backupFolder/backup-2025-01-01.colpkg');
+    await backupFile.writeAsString('verified backup');
+    final stat = await backupFile.stat();
+    final selected = (
+      path: backupFile.path,
+      size: stat.size,
+      modified: stat.modified,
+    );
+    final transport = _Transport()
+      ..backupCreated = true
+      ..importError = FormatException('invalid package');
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => collectionPath,
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async => transport,
+      openCoreCollectionForProfile: (_, _, _) async {},
+      ensureCoreBackupDirectory: (_) async => backupFolder,
+      listCoreBackupFiles: (_) async => [selected],
+    );
+    try {
+      await runtime.openCore(const ProfileId('active'));
+
+      await expectLater(
+        CoreCollectionFlows(runtime).restoreBackup(selected),
+        throwsA(isA<FormatException>()),
+      );
+      expect(transport.collectionOpen, isTrue);
+      expect(transport.calls.map((call) => call.$2), [
+        CoreServiceMethod.backendCollectionCreateBackup,
+        CoreServiceMethod.backendCollectionClose,
+        CoreServiceMethod.importCollectionPackage,
+        CoreServiceMethod.backendCollectionGetUndoStatus,
+        CoreServiceMethod.backendCollectionOpen,
+      ]);
+      await runtime.close();
+    } finally {
+      await root.delete(recursive: true);
+    }
+  });
+
+  testWidgets(
+    'backup restore confirmation cancels without mutating collection',
+    (tester) async {
+      final actions = _BackupHistoryFake();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: BackupHistoryScreen(flows: actions),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('backup-2025-01-01.colpkg'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Restore backup?'), findsOneWidget);
+      expect(
+        find.textContaining('Restore backup-2025-01-01.colpkg from'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(actions.restoreCount, 0);
+    },
+  );
+
+  testWidgets('failed restore refreshes history and keeps its error visible', (
+    tester,
+  ) async {
+    final actions = _BackupHistoryFake()..failRestore = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: BackupHistoryScreen(flows: actions),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('backup-2025-01-01.colpkg'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Restore'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Could not restore backup: Bad state: corrupt package'),
+      findsOneWidget,
+    );
+    expect(find.text('backup-2025-01-02.colpkg'), findsOneWidget);
+    expect(actions.historyReads, 2);
+  });
+
+  testWidgets('backup history cannot be closed while restore is pending', (
+    tester,
+  ) async {
+    final actions = _BackupHistoryFake();
+    final restoreStarted = Completer<void>();
+    final finishRestore = Completer<void>();
+    var undoCount = 0;
+    actions.restoreStarted = restoreStarted;
+    actions.finishRestore = finishRestore;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: const Text('create deck completed'),
+                    action: SnackBarAction(
+                      label: 'Undo create deck',
+                      onPressed: () => undoCount++,
+                    ),
+                  ),
+                );
+                Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => BackupHistoryScreen(flows: actions),
+                  ),
+                );
+              },
+              child: const Text('Open backups'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open backups'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('backup-2025-01-01.colpkg'));
+    await tester.pumpAndSettle();
+    expect(find.text('Undo create deck'), findsOneWidget);
+    await tester.tap(find.text('Restore'));
+    await tester.pump();
+    await restoreStarted.future;
+    expect(find.text('Undo create deck'), findsNothing);
+    expect(undoCount, 0);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Backups'), findsOneWidget);
+    expect(find.text('Open backups'), findsNothing);
+    await tester.pageBack();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Backups'), findsOneWidget);
+
+    finishRestore.complete();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open backups'), findsOneWidget);
+  });
+
   test(
     'Core backup uses configured retention and waits for completion',
     () async {
@@ -1253,6 +1587,43 @@ void main() {
   );
 }
 
+final class _BackupHistoryFake implements BackupHistoryActions {
+  @override
+  bool get isBrowserLocal => false;
+  final entry = (
+    path: '/backups/backup-2025-01-01.colpkg',
+    size: 128,
+    modified: DateTime.utc(2025, 1, 1),
+  );
+  final safetyEntry = (
+    path: '/backups/backup-2025-01-02.colpkg',
+    size: 256,
+    modified: DateTime.utc(2025, 1, 2),
+  );
+  var restoreCount = 0;
+  var historyReads = 0;
+  var failRestore = false;
+  Completer<void>? restoreStarted;
+  Completer<void>? finishRestore;
+
+  @override
+  Future<bool> createBackup({bool force = false}) async => true;
+
+  @override
+  Future<List<CoreBackupHistoryEntry>> listBackupHistory() async {
+    historyReads++;
+    return [entry, if (restoreCount > 0 && failRestore) safetyEntry];
+  }
+
+  @override
+  Future<void> restoreBackup(CoreBackupHistoryEntry selectedBackup) async {
+    restoreCount++;
+    restoreStarted?.complete();
+    await finishRestore?.future;
+    if (failRestore) throw StateError('corrupt package');
+  }
+}
+
 CollectionRuntime _runtime(_Transport transport) => CollectionRuntime(
   locationForProfile: (_) async => 'unused',
   coreOwnsCollection: true,
@@ -1294,6 +1665,9 @@ final class _Profiles implements ProfileRepository {
 final class _Transport
     implements CoreBackendTransport, CoreBackendTransportWithStartAck {
   bool backupCreated = false;
+  Future<void> Function()? duringBackup;
+  String? importedPackageContents;
+  io.ImportCollectionPackageRequest? importCollectionRequest;
   final calls = <(int, int, Uint8List)>[];
   final concurrency = <bool>[];
   Object? importError;
@@ -1435,11 +1809,16 @@ final class _Transport
       if (!request.waitForCompletion) {
         throw StateError('backup must complete before returning');
       }
+      await duringBackup?.call();
       return generic.Bool(val: backupCreated).writeToBuffer();
     }
     if (serviceId == CoreServiceMethod.backendImportExportService &&
         methodId == 0) {
-      io.ImportCollectionPackageRequest.fromBuffer(protobufRequest);
+      final request = io.ImportCollectionPackageRequest.fromBuffer(
+        protobufRequest,
+      );
+      importCollectionRequest = request;
+      importedPackageContents = await File(request.backupPath).readAsString();
       final error = importError;
       if (error != null) throw error;
       collectionOpen = true;

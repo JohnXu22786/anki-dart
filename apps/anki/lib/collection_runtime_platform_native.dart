@@ -18,7 +18,14 @@ import 'package:path_provider/path_provider.dart';
 import 'package:ffi/ffi.dart';
 
 import 'collection_runtime.dart';
+import 'core_collection_flows.dart';
 import 'core_backend_transport.dart';
+
+BackupHistoryActions? createWebBackupHistoryFlows(
+  CollectionRuntime runtime,
+  ProfileId profileId,
+  CollectionOpenCallbacks Function(CollectionSqliteStorage) callbacks,
+) => null;
 
 Future<CollectionRuntime> createPlatformCollectionRuntime() async {
   final supportDirectory = await getApplicationSupportDirectory();
@@ -583,11 +590,50 @@ bool _isSafeCoreMediaBasename(String filename) {
 }
 
 Future<String> ensureCoreBackupDirectory(String collectionLocation) async {
-  final backupDirectory = Directory(
-    path.join(path.dirname(collectionLocation), 'backups'),
-  );
+  final backupPath = path.join(path.dirname(collectionLocation), 'backups');
+  final entryType = await FileSystemEntity.type(backupPath, followLinks: false);
+  if (entryType == FileSystemEntityType.link) {
+    throw FileSystemException(
+      'Backup directory must not be a symlink',
+      backupPath,
+    );
+  }
+  final backupDirectory = Directory(backupPath);
   await backupDirectory.create(recursive: true);
   return backupDirectory.path;
+}
+
+/// Lists regular Core backup files for this profile, newest first. Symlinks
+/// and directories are ignored so a backup entry cannot escape its profile.
+Future<List<({String path, int size, DateTime modified})>> listCoreBackupFiles(
+  String collectionLocation,
+) async {
+  final directory = Directory(
+    await ensureCoreBackupDirectory(collectionLocation),
+  );
+  final coreBackupName = RegExp(
+    r'^backup-\d{4}-\d{2}-\d{2}-\d{2}\.\d{2}\.\d{2}\.colpkg$',
+  );
+  final files = <({String path, int size, DateTime modified})>[];
+  await for (final entity in directory.list(followLinks: false)) {
+    final basename = path.basename(entity.path);
+    if (entity is! File || !coreBackupName.hasMatch(basename)) {
+      continue;
+    }
+    final type = await FileSystemEntity.type(entity.path, followLinks: false);
+    if (type == FileSystemEntityType.file) {
+      final stat = await entity.stat();
+      if (stat.size > 0) {
+        files.add((
+          path: entity.path,
+          size: stat.size,
+          modified: stat.modified,
+        ));
+      }
+    }
+  }
+  files.sort((a, b) => b.modified.compareTo(a.modified));
+  return files;
 }
 
 /// Retains the Dart-owned collection before Core can migrate it in place.

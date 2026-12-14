@@ -5,7 +5,11 @@
 
 import 'package:anki_dart/profile_onboarding.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
-    show CollectionTextExportResult;
+    show
+        ApkgImportCollection,
+        CollectionApkgImportRejectedException,
+        CollectionTextExportResult,
+        maxLocalApkgBytes;
 import 'package:anki_dart/anki_dart.dart'
     show BrowserColumn, BrowserRowId, BrowserSavedSearch, BrowserSortType;
 import 'package:anki_dart/deck_picker.dart'
@@ -73,6 +77,38 @@ final class AppServices {
                                  CoreCollectionFlows(collections)
                                      .importFile(file, onProgress: onProgress)
                            : (file, {onProgress}) async {
+                               if (file.name.toLowerCase().endsWith('.colpkg') &&
+                                   !collections.coreOwnsCollection) {
+                                 throw UnsupportedError(
+                                   'Collection package import is not supported by the local SQLite importer.',
+                                 );
+                               }
+                               if (file.kind == ImportFileKind.ankiPackage &&
+                                   collections.storage?.supportsApkgImport ==
+                                       true) {
+                                 if (file.size != null &&
+                                     file.size! > maxLocalApkgBytes) {
+                                   throw const CollectionApkgImportRejectedException(
+                                     'APKG files are limited to 64 MiB.',
+                                   );
+                                 }
+                                 final bytes = <int>[];
+                                 await for (final chunk in file.openRead()) {
+                                   if (bytes.length + chunk.length >
+                                       maxLocalApkgBytes) {
+                                     throw const CollectionApkgImportRejectedException(
+                                       'APKG files are limited to 64 MiB.',
+                                     );
+                                   }
+                                   bytes.addAll(chunk);
+                                 }
+                                 final storage = collections.storage!;
+                                 final result = await storage.importApkg(
+                                   bytes,
+                                   deckId: storage.currentDeckId,
+                                 );
+                                 return 'Imported ${result.added} new notes, updated ${result.updated}, preserved ${result.preserved}, and imported ${result.media} media files.';
+                               }
                                throw UnsupportedError(
                                  file.kind == ImportFileKind.ankiPackage
                                      ? 'Anki package import is not supported by the local SQLite importer yet.'

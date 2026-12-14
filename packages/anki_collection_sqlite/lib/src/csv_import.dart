@@ -14,10 +14,16 @@ final class CollectionCsvImportResult {
   final int preserved;
 }
 
-/// Signals that an import committed to SQLite, but flushing the committed
+/// Shared marker for an import that committed to SQLite, but flushing the committed
 /// collection to its backing store failed. Callers must reload before offering
 /// another import because retrying may add the same rows again.
-final class CollectionCsvImportCommittedFlushException implements Exception {
+abstract interface class CollectionImportCommittedFlushException
+    implements Exception {
+  Object get cause;
+}
+
+final class CollectionCsvImportCommittedFlushException
+    implements CollectionImportCommittedFlushException {
   const CollectionCsvImportCommittedFlushException(this.cause);
 
   final Object cause;

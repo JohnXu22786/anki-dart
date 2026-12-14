@@ -529,14 +529,21 @@ Android to use memory for temporary tables. The adapter implements Core's `field
 The `decks` and `revlog` properties expose portable deck and review-log row
 operations on the opened collection connection through
 `anki_backend_storage`.
-Undo/redo, media indexing, APKG restore, synchronization, and encryption remain
-outside this package's current scope. `CollectionSqliteStorage.exportApkg()`
+Undo/redo, media indexing, full APKG restore, synchronization, and encryption
+remain outside this package's current scope. `CollectionSqliteStorage.exportApkg()`
 creates an option-adjusted detached collection, writes current and schema-11
 SQLite databases, gathers referenced media through the injected portable media
 adapter, and returns a complete APKG byte buffer. Native and Web drivers
 provide isolated export copies; the operation never mutates the live
 collection. Callers remain responsible for choosing the destination and
 publishing or sharing the returned bytes.
+
+Web's `CollectionSqliteStorage.importApkg()` accepts only bounded legacy
+packages with schema-18 collections and compatible Basic note types. It uses
+the current collection's atomic note batch and adds media only when every
+filename is new. Other APKG layouts, `.colpkg`, incompatible templates, and
+unsupported note types are rejected; full collection restore still requires
+Anki Core.
 
 `sqlite3` publishes native bindings for Android, iOS, Windows, macOS, and
 Linux. Its WebAssembly target is tested in the package CI with
@@ -579,3 +586,14 @@ text and a record count; it does not save or share a file. Text formatting
 follows Anki Core's pinned export headers, optional note columns, field padding,
 HTML option, and tab-delimited quoting. The source mapping is recorded in
 `NOTICE.md` and `SOURCE.sha256`.
+
+The experimental Web APKG importer accepts only the legacy v2 package layout
+(`collection.anki21`, schema 18), and only standard Basic notes with Front and
+Back fields and one or two templates matching a destination Basic type. It
+rejects collection packages, newer package layouts, and all other note types.
+Limits are 64 MiB input, 2,048 ZIP entries, 128 MiB total expanded data,
+64 KiB metadata, a 64 MiB collection database, a 2 MiB media manifest,
+16 MiB per media file, 100 note types, 200 fields, 200 templates, 100,000
+notes, 200,000 cards, and 500,000 tags (at most 10,000 on one note). Note GUIDs are at most 256 bytes, tags at most 64 KiB per note, and serialized fields at most 1 MiB per note. Type names and field names are at most 256 bytes; each note-type or template protobuf is at most 1 MiB. Queried schema columns must be ordinary columns with no defaults. Media is added only when every filename is unused; the compatibility `collection.anki2` member is required but its payload is never read.
+The browser SQLite persistence layer is experimental and does not guarantee
+crash durability.

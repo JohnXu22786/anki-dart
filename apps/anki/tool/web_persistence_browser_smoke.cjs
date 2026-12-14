@@ -42,6 +42,7 @@ if (executablePath) launchOptions.executablePath = executablePath;
       csvImportAndRollback: true,
       profileIsolation: true,
       mediaPersistenceAndExport: true,
+      apkgImport: true,
       textExport: true,
       reviewPersistence: true,
       search: true,

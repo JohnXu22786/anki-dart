@@ -31,8 +31,8 @@ dependencies:
   crypto: ^3.0.7
   html: ^0.15.5
   csv: ^8.1.0
+  typed_data: ^1.4.0
 
 dev_dependencies:
   test: ^1.25.8
-  typed_data: ^1.4.0
   pure_zstd: ^1.1.0

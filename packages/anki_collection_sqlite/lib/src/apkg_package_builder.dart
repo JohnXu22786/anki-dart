@@ -39,7 +39,7 @@ final class ApkgPackageBuilder {
 
     for (var index = 0; index < orderedMedia.length; index++) {
       final entry = orderedMedia[index];
-      _validateApkgMediaFilename(entry.key);
+      validateApkgMediaFilename(entry.key);
       if (entry.value.length > 0xffffffff) {
         throw ArgumentError.value(
           entry.value.length,
@@ -115,7 +115,8 @@ final class ApkgPackageBuilder {
   }
 }
 
-void _validateApkgMediaFilename(String filename) {
+/// Validates filenames shared by the APKG importer and exporter.
+void validateApkgMediaFilename(String filename) {
   validateAnkiMediaFilename(filename);
   const disallowed = '[]<>:"/?*^\\|';
   if (unorm.nfc(filename) != filename ||

@@ -17,7 +17,9 @@ import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
         SimulateFsrsWorkloadResponse;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
     show
-        CollectionCsvImportCommittedFlushException,
+        CollectionApkgImportRejectedException,
+        CollectionApkgImportRollbackException,
+        CollectionImportCommittedFlushException,
         CollectionIntegrityException,
         DatabaseCheckProgress,
         DatabaseCheckResult,
@@ -217,6 +219,11 @@ abstract interface class DeckPickerImportProvider {
 /// Marks hosts whose collection backend can import downloaded shared decks.
 abstract interface class DeckPickerPackageImportProvider {
   bool get canImportPackages;
+}
+
+/// Marks hosts whose importer can replace a collection from a .colpkg.
+abstract interface class DeckPickerCollectionPackageImportProvider {
+  bool get canImportCollectionPackages;
 }
 
 /// Runs a Core CSV preview, waits for the user to edit/approve its mapping, and
@@ -3895,6 +3902,19 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     try {
       final file = await widget.importFilePicker.pickImportFile();
       if (!mounted || file == null) return;
+      if (file.name.toLowerCase().endsWith('.colpkg') &&
+          (repository is! DeckPickerCollectionPackageImportProvider ||
+              !(repository as DeckPickerCollectionPackageImportProvider)
+                  .canImportCollectionPackages)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Collection package import is not supported by this host.',
+            ),
+          ),
+        );
+        return;
+      }
       if (file.kind == ImportFileKind.ankiPackage &&
           (repository is! DeckPickerPackageImportProvider ||
               !(repository as DeckPickerPackageImportProvider)
@@ -3980,7 +4000,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(strings.importComplete(summary))),
         );
-      } on CollectionCsvImportCommittedFlushException {
+      } on CollectionImportCommittedFlushException {
         if (!mounted) return;
         Navigator.of(context).pop();
         await progress;
@@ -3995,6 +4015,20 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
             ),
           ),
         );
+      } on CollectionApkgImportRejectedException catch (error) {
+        if (!mounted) return;
+        Navigator.of(context).pop();
+        await progress;
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      } on CollectionApkgImportRollbackException catch (error) {
+        if (!mounted) return;
+        Navigator.of(context).pop();
+        await progress;
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
       } on Object {
         if (!mounted) return;
         Navigator.of(context).pop();

@@ -9,6 +9,7 @@ import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:web/web.dart' as web;
 
 const _storeName = 'anki_media_v1';
+const _importStagePrefix = '\u0000apkg-stage:';
 const _readChunkBytes = 64 * 1024;
 
 /// Opens a collection media store in its own IndexedDB database.
@@ -16,7 +17,8 @@ const _readChunkBytes = 64 * 1024;
 /// The database name is selected by the host and should be stable for the
 /// collection. Media values are stored as Blobs so reads can be streamed in
 /// bounded chunks without loading the complete object into a Dart byte array.
-final class IndexedDbCollectionMediaStorage implements CollectionMediaStorage {
+final class IndexedDbCollectionMediaStorage
+    implements CollectionMediaStorage, CollectionMediaImportStorage {
   IndexedDbCollectionMediaStorage._(this._database);
 
   final web.IDBDatabase _database;
@@ -51,8 +53,101 @@ final class IndexedDbCollectionMediaStorage implements CollectionMediaStorage {
     final transaction = _database.transaction(_storeName.toJS, 'readwrite');
     final completed = _transactionCompleted(transaction);
     final blob = web.Blob([bytes.toJS].toJS);
-    final request = transaction.objectStore(_storeName).put(blob, key.toJS);
+    final store = transaction.objectStore(_storeName);
+    store.put(blob, key.toJS);
+    store.delete('$_importStagePrefix$key'.toJS);
+    final request = store.get(key.toJS);
     await _requestAndTransaction<JSAny?>(request, completed);
+  }
+
+  @override
+  Future<String?> addFilesIfAbsent(Map<String, List<int>> files) async {
+    _ensureOpen();
+    final safeFiles = <String, Uint8List>{
+      for (final entry in files.entries)
+        validateAnkiMediaFilename(entry.key): Uint8List.fromList(entry.value),
+    };
+    if (safeFiles.isEmpty) return null;
+    final token = web.window.crypto.randomUUID();
+    final transaction = _database.transaction(_storeName.toJS, 'readwrite');
+    final completed = _transactionCompleted(transaction);
+    try {
+      final store = transaction.objectStore(_storeName);
+      final keys = (await _requestResult<JSArray>(
+        store.getAllKeys(),
+      )).toDart.map((key) => (key as JSString).toDart).toSet();
+      if (safeFiles.keys.any(keys.contains)) {
+        transaction.abort();
+        try {
+          await completed;
+        } catch (_) {
+          // The abort is the expected result for a name conflict.
+        }
+        throw StateError('APKG media would overwrite an existing file.');
+      }
+      for (final entry in safeFiles.entries) {
+        final blob = web.Blob([entry.value.toJS].toJS);
+        store.add(blob, entry.key.toJS);
+        store.put(token.toJS, '$_importStagePrefix${entry.key}'.toJS);
+      }
+      await completed;
+      return token;
+    } catch (_) {
+      try {
+        await completed;
+      } catch (_) {
+        // Preserve the first failure.
+      }
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> commitFilesIfOwned(Iterable<String> names, String token) async {
+    await _updateOwnedStageMarkers(names, token, removeFiles: false);
+  }
+
+  @override
+  Future<void> removeFilesIfOwned(Iterable<String> names, String token) async {
+    await _updateOwnedStageMarkers(names, token, removeFiles: true);
+  }
+
+  Future<void> _updateOwnedStageMarkers(
+    Iterable<String> names,
+    String token, {
+    required bool removeFiles,
+  }) async {
+    _ensureOpen();
+    final safeNames = names.map(validateAnkiMediaFilename).toSet();
+    if (safeNames.isEmpty) return;
+    final transaction = _database.transaction(_storeName.toJS, 'readwrite');
+    final completed = _transactionCompleted(transaction);
+    try {
+      final store = transaction.objectStore(_storeName);
+      final ownership = <String, Future<JSAny?>>{
+        for (final name in safeNames)
+          name: _requestResult<JSAny?>(
+            store.get('$_importStagePrefix$name'.toJS),
+          ),
+      };
+      final values = await Future.wait(ownership.values);
+      var index = 0;
+      for (final name in safeNames) {
+        final owner = values[index++];
+        if (owner is JSString && owner.toDart == token) {
+          if (removeFiles) store.delete(name.toJS);
+          store.delete('$_importStagePrefix$name'.toJS);
+        }
+      }
+      await completed;
+    } catch (_) {
+      try {
+        await completed;
+      } catch (_) {
+        // Preserve the first failure.
+      }
+      rethrow;
+    }
   }
 
   @override
@@ -78,7 +173,10 @@ final class IndexedDbCollectionMediaStorage implements CollectionMediaStorage {
       transaction.objectStore(_storeName).getAllKeys(),
       completed,
     );
-    return result.toDart.map((key) => (key as JSString).toDart).toList();
+    return result.toDart
+        .map((key) => (key as JSString).toDart)
+        .where((key) => !key.startsWith(_importStagePrefix))
+        .toList();
   }
 
   /// Closes the IndexedDB connection. Reopen with [open] to access persisted

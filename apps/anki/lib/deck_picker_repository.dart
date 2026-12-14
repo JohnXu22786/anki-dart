@@ -144,6 +144,7 @@ final class CollectionDeckPickerRepository
         DeckPickerExportDeckProvider,
         DeckPickerImportProvider,
         DeckPickerPackageImportProvider,
+        DeckPickerCollectionPackageImportProvider,
         DeckPickerCsvImportProvider,
         DeckPickerSyncAccountProvider,
         DeckPickerMediaSyncProvider,
@@ -318,6 +319,12 @@ final class CollectionDeckPickerRepository
 
   @override
   bool get canImportPackages =>
+      (collections.coreOwnsCollection && importFileHandler != null) ||
+      (importFileHandler != null &&
+          collections.storage?.supportsApkgImport == true);
+
+  @override
+  bool get canImportCollectionPackages =>
       collections.coreOwnsCollection && importFileHandler != null;
 
   @override
@@ -325,6 +332,12 @@ final class CollectionDeckPickerRepository
     ImportFile file, {
     void Function(ImportProgress progress)? onProgress,
   }) {
+    if (file.name.toLowerCase().endsWith('.colpkg') &&
+        !canImportCollectionPackages) {
+      return Future.error(
+        UnsupportedError('Collection package import is not supported by this host.'),
+      );
+    }
     if (file.kind == ImportFileKind.ankiPackage && !canImportPackages) {
       return Future.error(
         UnsupportedError('Package import is not supported by this host.'),

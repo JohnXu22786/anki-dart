@@ -5,6 +5,7 @@
 
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_backend_models/anki_backend_models.dart' as models;
@@ -20,6 +21,7 @@ import 'package:anki_backend_protocol/anki/card_rendering.pb.dart'
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
 import 'package:anki_backend_protocol/anki/generic.pb.dart' as generic;
 import 'package:anki_backend_protocol/anki/image_occlusion.pb.dart' as image_io;
+import 'package:anki_backend_protocol/anki/media.pb.dart' as media_proto;
 import 'package:anki_backend_protocol/anki/search.pb.dart' as search_proto;
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
     as scheduler_proto;
@@ -29,6 +31,7 @@ import 'package:anki_search_parser/anki_search_parser.dart';
 import 'package:anki_search_sql/anki_search_sql.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
+import 'package:html/parser.dart' as html_parser;
 import 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -41,8 +44,10 @@ import 'card_template_editor_core_mapping.dart';
 import 'browser_row_values.dart';
 import 'collection_runtime.dart';
 import 'core_collection_services.dart';
+import 'core_backend_transport.dart';
 import 'l10n/app_localizations_en.dart';
 import 'note_editor_screen.dart';
+import 'note_editor_media.dart';
 
 /// Collection-backed Card Browser for the active profile.
 ///
@@ -58,6 +63,7 @@ final class CollectionCardBrowserController
         CardBrowserNoteEditorController,
         ExistingNoteTypeChangePort,
         NoteTypeManagementPort,
+        NoteEditorMediaPort,
         CardBrowserNewNoteEditorController,
         CardTemplateEditorPort,
         CardBrowserNoteUpdateUndoController,
@@ -930,7 +936,7 @@ final class CollectionCardBrowserController
   /// Loads saved searches from this controller's active collection config.
   @override
   Future<List<BrowserSavedSearch>> loadSavedSearches() async {
-    final values = _readSavedSearchConfigValues();
+    final values = await _readSavedSearchConfigValues();
     return browserSavedSearchesFromConfigMap(values);
   }
 
@@ -940,13 +946,15 @@ final class CollectionCardBrowserController
   Future<(bool, List<BrowserSavedSearch>)> addSavedSearch(
     BrowserSavedSearch savedSearch,
   ) async {
+    if (collections.coreOwnsCollection) {
+      return _mutateCoreSavedSearches((model) => model.add(savedSearch));
+    }
     final model = BrowserSavedSearchesModel(
-      configValues: _readSavedSearchConfigValues(),
+      configValues: _readSavedSearchConfigValuesFromStorage(),
     );
     final (changed, values) = model.add(savedSearch);
     if (!changed) return (false, values);
-    await _storage.writeCollectionConfig(
-      'savedFilters',
+    await _writeSavedSearchConfigValues(
       browserSavedSearchesToConfigMap(values),
     );
     return (true, await loadSavedSearches());
@@ -957,19 +965,30 @@ final class CollectionCardBrowserController
   Future<(bool, List<BrowserSavedSearch>)> deleteSavedSearch(
     String name,
   ) async {
+    if (collections.coreOwnsCollection) {
+      return _mutateCoreSavedSearches((model) => model.removeByName(name));
+    }
     final model = BrowserSavedSearchesModel(
-      configValues: _readSavedSearchConfigValues(),
+      configValues: _readSavedSearchConfigValuesFromStorage(),
     );
     final (changed, values) = model.removeByName(name);
     if (!changed) return (false, values);
-    await _storage.writeCollectionConfig(
-      'savedFilters',
+    await _writeSavedSearchConfigValues(
       browserSavedSearchesToConfigMap(values),
     );
     return (true, values);
   }
 
-  Map<String, String> _readSavedSearchConfigValues() {
+  Future<Map<String, String>> _readSavedSearchConfigValues() async {
+    if (collections.coreOwnsCollection) {
+      return collections.withCoreCollection((backend, _) async {
+        return _readCoreSavedSearchConfigValues(_coreServicesFor(backend));
+      });
+    }
+    return _readSavedSearchConfigValuesFromStorage();
+  }
+
+  Map<String, String> _readSavedSearchConfigValuesFromStorage() {
     final raw = _storage.readCollectionConfig('savedFilters');
     if (raw is! Map) return const {};
     return {
@@ -978,6 +997,59 @@ final class CollectionCardBrowserController
           entry.key as String: entry.value as String,
     };
   }
+
+  Future<void> _writeSavedSearchConfigValues(Map<String, String> values) async {
+    if (collections.coreOwnsCollection) {
+      await collections.withCoreCollection((backend, _) async {
+        await _coreServicesFor(
+          backend,
+        ).setConfigJsonNoUndo('savedFilters', utf8.encode(jsonEncode(values)));
+      });
+      return;
+    }
+    await _storage.writeCollectionConfig('savedFilters', values);
+  }
+
+  CoreCollectionServices _coreServicesFor(CoreBackendTransport backend) =>
+      CoreCollectionServices(
+        (serviceId, methodId, request) =>
+            backend.runServiceMethod(serviceId, methodId, request),
+      );
+
+  Future<Map<String, String>> _readCoreSavedSearchConfigValues(
+    CoreCollectionServices services,
+  ) async {
+    // GetConfigJson reports an error for a missing key. GetAllConfig lets a
+    // collection with no saved searches read as an empty map.
+    final response = await services.getAllConfig();
+    final decoded = response.json.isEmpty
+        ? null
+        : jsonDecode(utf8.decode(response.json));
+    if (decoded is! Map || decoded['savedFilters'] is! Map) return const {};
+    final savedFilters = decoded['savedFilters'] as Map;
+    return {
+      for (final entry in savedFilters.entries)
+        if (entry.key is String && entry.value is String)
+          entry.key as String: entry.value as String,
+    };
+  }
+
+  Future<(bool, List<BrowserSavedSearch>)> _mutateCoreSavedSearches(
+    (bool, List<BrowserSavedSearch>) Function(BrowserSavedSearchesModel) mutate,
+  ) => collections.withCoreCollection((backend, _) async {
+    final services = _coreServicesFor(backend);
+    final model = BrowserSavedSearchesModel(
+      configValues: await _readCoreSavedSearchConfigValues(services),
+    );
+    final (changed, values) = mutate(model);
+    if (changed) {
+      await services.setConfigJsonNoUndo(
+        'savedFilters',
+        utf8.encode(jsonEncode(browserSavedSearchesToConfigMap(values))),
+      );
+    }
+    return (changed, values);
+  }, exclusive: true);
 
   @override
   Future<CardBrowserSnapshot> updateSort(BrowserSortType sortType) async {
@@ -1898,6 +1970,7 @@ final class CollectionCardBrowserController
     if (collections.coreOwnsCollection) {
       final note = await _core.getNote(noteId);
       final notetype = await _core.getNotetype(note.notetypeId);
+      final imageFieldIndex = await _imageOcclusionImageFieldIndex(notetype.id);
       final availableTags = await _core.getAllTags();
       return NoteEditorContent(
         labels: notetype.fields.map((field) => field.name).toList(),
@@ -1905,6 +1978,8 @@ final class CollectionCardBrowserController
         tags: note.tags,
         availableTags: availableTags.vals,
         notetypeId: note.notetypeId,
+        isImageOcclusion: imageFieldIndex != null,
+        imageFieldIndex: imageFieldIndex,
         noteTypes: _sortedCoreNoteTypes(
           (await _core.getNotetypeNames()).entries.map(
             (type) => NewNoteEditorNoteType(id: type.id, name: type.name),
@@ -1964,6 +2039,35 @@ final class CollectionCardBrowserController
 
   @override
   bool get canManageNoteTypes => collections.coreOwnsCollection;
+
+  @override
+  bool get canInsertImages => collections.coreOwnsCollection;
+
+  @override
+  Future<String> addImage(
+    PickedNoteImage image, {
+    bool retainForImageOcclusion = false,
+  }) async {
+    if (!collections.coreOwnsCollection) {
+      throw UnsupportedError(
+        'Image insertion requires the active Anki Core collection.',
+      );
+    }
+    validateNoteEditorMediaBasename(image.name);
+    final filename = await collections.withCoreCollection((backend, _) async {
+      final result = await _coreServicesFor(backend).addMediaFile(
+        media_proto.AddMediaFileRequest(
+          desiredName: image.name,
+          data: image.bytes,
+        ),
+      );
+      return validateNoteEditorMediaBasename(result.val);
+    });
+    return filename;
+  }
+
+  @override
+  void discardImage(String filename) {}
 
   @override
   Future<List<NewNoteEditorNoteType>> loadNoteTypes() async {
@@ -2040,6 +2144,7 @@ final class CollectionCardBrowserController
       final requestedDeckId = selectedNewNoteDeckId?.call() ?? Int64.ZERO;
       final defaults = await _core.defaultsForAdding();
       final notetype = await _core.getNotetype(defaults.notetypeId);
+      final imageFieldIndex = await _imageOcclusionImageFieldIndex(notetype.id);
       final note = await _core.newNote(defaults.notetypeId);
       final decks = await _core.getDeckNames();
       final requestedDeck = decks.entries.where(
@@ -2070,6 +2175,8 @@ final class CollectionCardBrowserController
           labels: notetype.fields.map((field) => field.name).toList(),
           values: note.fields,
           availableTags: tags.vals,
+          isImageOcclusion: imageFieldIndex != null,
+          imageFieldIndex: imageFieldIndex,
         ),
       );
     }
@@ -2476,6 +2583,7 @@ final class CollectionCardBrowserController
     if (collections.coreOwnsCollection) {
       if (notetypeId == draft.notetypeId) return draft;
       final notetype = await _core.getNotetype(notetypeId);
+      final imageFieldIndex = await _imageOcclusionImageFieldIndex(notetype.id);
       final note = await _core.newNote(notetypeId);
       note.fields
         ..clear()
@@ -2500,6 +2608,8 @@ final class CollectionCardBrowserController
           values: note.fields,
           tags: tags,
           availableTags: availableTags.vals,
+          isImageOcclusion: imageFieldIndex != null,
+          imageFieldIndex: imageFieldIndex,
         ),
       );
     }
@@ -2751,34 +2861,267 @@ final class CollectionCardBrowserController
       if (note == null || note.notetypeId != draft.notetypeId) {
         throw StateError('New-note draft is no longer valid.');
       }
+      if (await _isImageOcclusionNotetype(draft.notetypeId)) {
+        final currentNotetype = await _core.getNotetype(draft.notetypeId);
+        final ioFields = await _core.getImageOcclusionFields(draft.notetypeId);
+        final currentFieldNames = currentNotetype.fields
+            .map((field) => field.name)
+            .toList(growable: false);
+        final standardFields = [
+          ioFields.fields.occlusions,
+          ioFields.fields.image,
+          ioFields.fields.header,
+          ioFields.fields.backExtra,
+        ];
+        if (fields.length != note.fields.length ||
+            fields.length != currentNotetype.fields.length ||
+            !listEquals(draft.content.labels, currentFieldNames) ||
+            standardFields.toSet().length != 4 ||
+            standardFields.any(
+              (index) => index < 0 || index >= fields.length,
+            )) {
+          throw StateError(
+            'Image Occlusion fields no longer match the note type.',
+          );
+        }
+        String field(int index) => index < fields.length ? fields[index] : '';
+        return collections.withCoreCollection((backend, _) async {
+          final services = _coreServicesFor(backend);
+          final normalizeText = await _coreNormalizesNoteText(services);
+          final imageFilename = imageFilenameFromNoteEditorField(
+            field(ioFields.fields.image),
+          );
+          if (field(ioFields.fields.image) !=
+              noteEditorImageMarkup(imageFilename)) {
+            throw StateError(
+              'The Image Occlusion image field must contain only the selected image.',
+            );
+          }
+          note.fields
+            ..clear()
+            ..addAll(fields);
+          note.tags
+            ..clear()
+            ..addAll(tags);
+          var pending = draft.pendingImageOcclusionCreation;
+          if (pending != null &&
+              (pending.filename != imageFilename ||
+                  pending.notetypeId != draft.notetypeId ||
+                  !listEquals(pending.fields, fields) ||
+                  !listEquals(pending.tags, tags))) {
+            throw StateError(
+              'A previous Image Occlusion save is pending; retry it without changing fields, tags, or image.',
+            );
+          }
+          final creationTag =
+              pending?.tag ??
+              'anki_editor_${Random.secure().nextInt(1 << 32).toRadixString(16)}';
+          pending ??= PendingImageOcclusionCreation(
+            filename: imageFilename,
+            tag: creationTag,
+            notetypeId: draft.notetypeId,
+            fields: fields,
+            tags: tags,
+          );
+          final searchQuery = 'tag:$creationTag';
+          if (note.id == Int64.ZERO) {
+            final matches = (await services.searchNotes(searchQuery)).ids;
+            if (matches.isEmpty) {
+              if (pending.addAttempted || pending.addConfirmed) {
+                throw StateError(
+                  'The Image Occlusion note was already created, but its recovery marker is missing. Find it in the collection before retrying.',
+                );
+              }
+              final mediaStream = await collections.readCoreMedia(
+                imageFilename,
+              );
+              if (mediaStream == null) {
+                throw StateError(
+                  'The selected Image Occlusion image is no longer available.',
+                );
+              }
+              final bytes = BytesBuilder(copy: false);
+              await for (final chunk in mediaStream) {
+                bytes.add(chunk);
+              }
+              if (bytes.length == 0) {
+                throw StateError('The selected image is empty.');
+              }
+              await collections.withStagedCoreMediaFile(
+                imageFilename,
+                bytes.takeBytes(),
+                (imagePath) async {
+                  pending = PendingImageOcclusionCreation(
+                    filename: pending!.filename,
+                    tag: pending!.tag,
+                    notetypeId: pending!.notetypeId,
+                    addAttempted: true,
+                    fields: pending!.fields,
+                    tags: pending!.tags,
+                  );
+                  draft.pendingImageOcclusionCreation = pending;
+                  // Core's global undo state may refer to the previous note
+                  // edit until this add's outcome is known. Do not expose it
+                  // while the add can commit and its response may be lost.
+                  _coreCanUndoNoteUpdate = false;
+                  try {
+                    await services.addImageOcclusionNote(
+                      image_io.AddImageOcclusionNoteRequest(
+                        imagePath: imagePath,
+                        occlusions: field(ioFields.fields.occlusions),
+                        header: field(ioFields.fields.header),
+                        backExtra: field(ioFields.fields.backExtra),
+                        tags: [...tags, creationTag],
+                        notetypeId: draft.notetypeId,
+                      ),
+                    );
+                    pending = PendingImageOcclusionCreation(
+                      filename: pending!.filename,
+                      tag: pending!.tag,
+                      notetypeId: pending!.notetypeId,
+                      addAttempted: true,
+                      addConfirmed: true,
+                      fields: pending!.fields,
+                      tags: pending!.tags,
+                    );
+                    draft.pendingImageOcclusionCreation = pending;
+                    _coreCanUndoNoteUpdate = false;
+                  } catch (error, stackTrace) {
+                    var afterFailure = <Int64>[];
+                    try {
+                      afterFailure = (await services.searchNotes(searchQuery))
+                          .ids;
+                      if (afterFailure.isEmpty) {
+                        draft.pendingImageOcclusionCreation = null;
+                      }
+                    } catch (_) {
+                      // Keep the pending marker if Core's commit state is
+                      // unknown, so the next save can recover without duping.
+                    }
+                    if (afterFailure.isNotEmpty) {
+                      pending = PendingImageOcclusionCreation(
+                        filename: pending!.filename,
+                        tag: pending!.tag,
+                        notetypeId: pending!.notetypeId,
+                        addAttempted: true,
+                        addConfirmed: true,
+                        fields: pending!.fields,
+                        tags: pending!.tags,
+                      );
+                      draft.pendingImageOcclusionCreation = pending;
+                    }
+                    Error.throwWithStackTrace(error, stackTrace);
+                  }
+                },
+              );
+            } else if (matches.length != 1) {
+              throw StateError(
+                'The Image Occlusion image does not identify one new note.',
+              );
+            }
+            final created = (await services.searchNotes(searchQuery)).ids;
+            if (created.length != 1) {
+              throw StateError(
+                'The Image Occlusion note was created but could not be identified for its deck.',
+              );
+            }
+            final createdId = created.single;
+            final createdNote = await services.getNote(createdId);
+            if (createdNote.notetypeId != draft.notetypeId ||
+                createdNote.fields.length != fields.length ||
+                !_sameCoreIoFields(
+                  createdNote.fields,
+                  fields,
+                  imageIndex: ioFields.fields.image,
+                  normalizeText: normalizeText,
+                  fieldIndexes: standardFields,
+                ) ||
+                !_sameCoreIoRecoveryExtras(
+                  createdNote.fields,
+                  fields,
+                  standardFields: standardFields,
+                  normalizeText: normalizeText,
+                )) {
+              throw StateError(
+                'A previous Image Occlusion save is pending; reload it before changing fields or tags.',
+              );
+            }
+            if (!_sameCoreTagSet(createdNote.tags, [...tags, creationTag])) {
+              throw StateError(
+                'A previous Image Occlusion save is pending; reload it before changing fields or tags.',
+              );
+            }
+            note.id = createdId;
+            draft.pendingImageOcclusionCreation = pending;
+            createdNote.fields
+              ..clear()
+              ..addAll(fields);
+            createdNote.tags.remove(creationTag);
+            await services.updateNote(createdNote);
+          } else {
+            final stored = await services.getNote(note.id);
+            final hasCreationMarker = stored.tags.contains(creationTag);
+            final tagsWithoutMarker = List<String>.of(stored.tags)
+              ..remove(creationTag);
+            if (stored.notetypeId != draft.notetypeId ||
+                stored.fields.length != fields.length ||
+                !_sameCoreIoFields(
+                  stored.fields,
+                  fields,
+                  imageIndex: ioFields.fields.image,
+                  normalizeText: normalizeText,
+                  fieldIndexes: hasCreationMarker
+                      ? standardFields
+                      : List<int>.generate(fields.length, (index) => index),
+                ) ||
+                (hasCreationMarker &&
+                    !_sameCoreIoRecoveryExtras(
+                      stored.fields,
+                      fields,
+                      standardFields: standardFields,
+                      normalizeText: normalizeText,
+                    )) ||
+                (!_sameCoreTagSet(stored.tags, tags) &&
+                    !_sameCoreTagSet(tagsWithoutMarker, tags))) {
+              throw StateError(
+                'The Image Occlusion note was committed; retry without editing it.',
+              );
+            }
+            if ((hasCreationMarker && !listEquals(stored.fields, fields)) ||
+                !_sameCoreTagSet(stored.tags, tags)) {
+              if (hasCreationMarker) {
+                stored.fields
+                  ..clear()
+                  ..addAll(fields);
+              }
+              stored.tags.remove(creationTag);
+              await services.updateNote(stored);
+            }
+          }
+          final cardIds = (await services.cardsOfNote(note.id)).cids;
+          final existingCards = <cards_proto.Card>[];
+          for (final cardId in cardIds) {
+            existingCards.add(await services.getCard(cardId));
+          }
+          if (existingCards.any((card) => card.deckId != draft.deckId)) {
+            await services.setCardsDeck(
+              cards_proto.SetDeckRequest(
+                cardIds: cardIds,
+                deckId: draft.deckId,
+              ),
+            );
+            _coreCanUndoNoteUpdate = false;
+          }
+          draft.pendingImageOcclusionCreation = null;
+          return cardIds.length;
+        }, exclusive: true);
+      }
       note.fields
         ..clear()
         ..addAll(fields);
       note.tags
         ..clear()
         ..addAll(tags);
-      if (await _isImageOcclusionNotetype(draft.notetypeId)) {
-        final defaults = await _core.defaultsForAdding();
-        if (draft.deckId != defaults.deckId) {
-          throw UnsupportedError(
-            'Core Image Occlusion note creation currently supports only the default deck.',
-          );
-        }
-        final ioFields = await _core.getImageOcclusionFields(draft.notetypeId);
-        String field(int index) => index < fields.length ? fields[index] : '';
-        final changes = await _core.addImageOcclusionNote(
-          image_io.AddImageOcclusionNoteRequest(
-            imagePath: field(ioFields.fields.image),
-            occlusions: field(ioFields.fields.occlusions),
-            header: field(ioFields.fields.header),
-            backExtra: field(ioFields.fields.backExtra),
-            tags: tags,
-            notetypeId: draft.notetypeId,
-          ),
-        );
-        _coreCanUndoNoteUpdate = false;
-        return changes.card ? 1 : 0;
-      }
       final response = await _core.addNote(
         notes_proto.AddNoteRequest(note: note, deckId: draft.deckId),
       );
@@ -2817,11 +3160,18 @@ final class CollectionCardBrowserController
   }
 
   Future<bool> _isImageOcclusionNotetype(Int64 notetypeId) async {
+    return await _imageOcclusionImageFieldIndex(notetypeId) != null;
+  }
+
+  Future<int?> _imageOcclusionImageFieldIndex(Int64 notetypeId) async {
     final notetype = await _core.getNotetype(notetypeId);
-    return notetype.config.originalStockKind ==
+    if (notetype.config.originalStockKind !=
         notetypes_proto
             .StockNotetype_OriginalStockKind
-            .ORIGINAL_STOCK_KIND_IMAGE_OCCLUSION;
+            .ORIGINAL_STOCK_KIND_IMAGE_OCCLUSION) {
+      return null;
+    }
+    return (await _core.getImageOcclusionFields(notetypeId)).fields.image;
   }
 
   Future<Int64?> _loadRememberedBrowserDeck(
@@ -2861,12 +3211,30 @@ final class CollectionCardBrowserController
         final ioFields = await _core.getImageOcclusionFields(note.notetypeId);
         String field(int index) => index < fields.length ? fields[index] : '';
         final imageIndex = ioFields.fields.image;
-        if (imageIndex >= note.fields.length ||
-            imageIndex >= fields.length ||
-            fields[imageIndex] != note.fields[imageIndex]) {
-          throw UnsupportedError(
-            'Image Occlusion images cannot be changed in this editor yet.',
-          );
+        if (fields.length != note.fields.length ||
+            imageIndex >= note.fields.length ||
+            imageIndex >= fields.length) {
+          throw StateError('Image Occlusion fields no longer match the note.');
+        }
+        final standardFieldIndexes = {
+          ioFields.fields.occlusions,
+          ioFields.fields.image,
+          ioFields.fields.header,
+          ioFields.fields.backExtra,
+        };
+        final additionalFieldsChanged = fields.asMap().entries.any(
+          (entry) =>
+              !standardFieldIndexes.contains(entry.key) &&
+              entry.value != note.fields[entry.key],
+        );
+        if (fields[imageIndex] != note.fields[imageIndex] ||
+            additionalFieldsChanged) {
+          note
+            ..fields.replaceRange(0, note.fields.length, fields)
+            ..tags.replaceRange(0, note.tags.length, tags);
+          await _core.updateNote(note);
+          _coreCanUndoNoteUpdate = true;
+          return;
         }
         await _core.updateImageOcclusionNote(
           image_io.UpdateImageOcclusionNoteRequest(
@@ -3356,6 +3724,109 @@ final class CollectionCardBrowserController
           : models.CardQueue.dayLearn,
   };
 }
+
+@visibleForTesting
+String imageFilenameFromNoteEditorField(String field) {
+  final src = html_parser
+      .parseFragment(field)
+      .querySelector('img')
+      ?.attributes['src'];
+  return validateNoteEditorMediaBasename(src ?? field);
+}
+
+bool _sameCoreTagSet(List<String> actual, List<String> expected) =>
+    setEquals(_coreTagKeys(actual), _coreTagKeys(expected));
+
+Set<String> _coreTagKeys(List<String> tags) {
+  final keys = <String>{};
+  for (final raw in tags) {
+    for (final tag in raw.split(RegExp(r'[ \u3000]+'))) {
+      if (tag.isEmpty) continue;
+      final normalized = tag
+          .split('::')
+          .map(
+            (component) => models
+                .normalizeNoteField(component, normalizeText: true)
+                .replaceAll(RegExp(r'[\x00-\x1f\x7f \u3000]'), '')
+                .trim(),
+          )
+          .map((component) => component.isEmpty ? 'blank' : component)
+          .join('::');
+      keys.add(models.unicodeCaseFold(normalized));
+    }
+  }
+  return keys;
+}
+
+Future<bool> _coreNormalizesNoteText(CoreCollectionServices services) async {
+  final response = await services.getAllConfig();
+  final decoded = response.json.isEmpty
+      ? null
+      : jsonDecode(utf8.decode(response.json));
+  if (decoded is! Map) return true;
+  final value = decoded['normalize_note_text'] ?? decoded['normalizeNoteText'];
+  return value is bool ? value : true;
+}
+
+bool _sameCoreNoteField(
+  String actual,
+  String expected, {
+  required bool normalizeText,
+}) =>
+    models.normalizeNoteField(actual, normalizeText: normalizeText) ==
+    models.normalizeNoteField(expected, normalizeText: normalizeText);
+
+bool _sameCoreIoFields(
+  List<String> actual,
+  List<String> expected, {
+  required int imageIndex,
+  required bool normalizeText,
+  required List<int> fieldIndexes,
+}) =>
+    actual.length == expected.length &&
+    fieldIndexes.every((index) {
+      if (index == imageIndex) {
+        try {
+          final expectedFilename = imageFilenameFromNoteEditorField(
+            expected[index],
+          );
+          final coreMarkup = '<img src="$expectedFilename">';
+          return actual[index] == coreMarkup ||
+              html_parser.parseFragment(actual[index]).outerHtml ==
+                  html_parser.parseFragment(expected[index]).outerHtml;
+        } on ArgumentError {
+          return false;
+        }
+      }
+      return _sameCoreNoteField(
+        actual[index],
+        expected[index],
+        normalizeText: normalizeText,
+      );
+    });
+
+bool _sameCoreIoRecoveryExtras(
+  List<String> actual,
+  List<String> expected, {
+  required List<int> standardFields,
+  required bool normalizeText,
+}) =>
+    actual.length == expected.length &&
+    List<int>.generate(expected.length, (index) => index)
+        .where((index) => !standardFields.contains(index))
+        .every(
+          (index) =>
+              _sameCoreNoteField(
+                actual[index],
+                '',
+                normalizeText: normalizeText,
+              ) ||
+              _sameCoreNoteField(
+                actual[index],
+                expected[index],
+                normalizeText: normalizeText,
+              ),
+        );
 
 /// Reads the top-level legacy deck `mid` without rounding JSON Int64 values.
 ///

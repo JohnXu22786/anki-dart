@@ -41,5 +41,13 @@ Future<Stream<List<int>>?> readCoreMedia(
   UnsupportedError('Anki Core media files are unavailable on Web.'),
 );
 
+Future<T> withStagedCoreMediaFile<T>(
+  String filename,
+  List<int> bytes,
+  Future<T> Function(String path) action,
+) => Future.error(
+  UnsupportedError('Anki Core media files are unavailable on Web.'),
+);
+
 Future<String> ensureCoreBackupDirectory(String collectionLocation) =>
     Future.error(UnsupportedError('Anki Core backups are unavailable on Web.'));

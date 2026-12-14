@@ -4260,11 +4260,65 @@ abstract class AppLocalizations {
   /// **'Changes could not be saved. Try again.'**
   String get noteEditorSaveError;
 
+  /// No description provided for @noteEditorInsertImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert image'**
+  String get noteEditorInsertImage;
+
+  /// No description provided for @noteEditorMediaUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Image insertion requires a Core-managed collection.'**
+  String get noteEditorMediaUnavailable;
+
+  /// No description provided for @noteEditorMediaInsertError.
+  ///
+  /// In en, this message translates to:
+  /// **'The image could not be added to the collection.'**
+  String get noteEditorMediaInsertError;
+
+  /// No description provided for @noteEditorReplaceImageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace image?'**
+  String get noteEditorReplaceImageTitle;
+
+  /// No description provided for @noteEditorReplaceImageMasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Existing occlusion masks will remain. Recheck their alignment after replacing the image.'**
+  String get noteEditorReplaceImageMasks;
+
+  /// No description provided for @noteEditorContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get noteEditorContinue;
+
   /// No description provided for @noteEditorCommittedRetryError.
   ///
   /// In en, this message translates to:
   /// **'The note was added, but saving it to storage failed. Retry Save before leaving.'**
   String get noteEditorCommittedRetryError;
+
+  /// No description provided for @noteEditorPendingRecoveryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save still pending'**
+  String get noteEditorPendingRecoveryTitle;
+
+  /// No description provided for @noteEditorPendingRecoveryMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This note may already be in the collection, but its save is still pending. Retry Save to resume recovery; leaving now could leave the note incomplete.'**
+  String get noteEditorPendingRecoveryMessage;
+
+  /// No description provided for @noteEditorLeaveAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave anyway'**
+  String get noteEditorLeaveAnyway;
 
   /// No description provided for @noteEditorSaving.
   ///

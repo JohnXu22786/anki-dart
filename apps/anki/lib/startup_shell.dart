@@ -59,6 +59,8 @@ final class _StartupShellState extends State<StartupShell>
   final RestorableString _browserLaunchDeckId = RestorableString('');
   final RestorableString _browserLaunchRequest = RestorableString('');
   final RestorableString _reminderDeckId = RestorableString('');
+  ReviewDeckExternalLaunch? _earlyShortcut;
+  final RestorableStringN _shortcutOwner = RestorableStringN(null);
   final RestorableString _shortcutReviewDeckId = RestorableString('');
   final RestorableInt _shortcutReviewLaunchGeneration = RestorableInt(0);
   final RestorableInt _widgetAddNoteGeneration = RestorableInt(0);
@@ -109,6 +111,7 @@ final class _StartupShellState extends State<StartupShell>
     registerForRestoration(_browserLaunchDeckId, 'browser-launch-deck-id');
     registerForRestoration(_browserLaunchRequest, 'browser-launch-request');
     registerForRestoration(_reminderDeckId, 'reminder-deck-id');
+    registerForRestoration(_shortcutOwner, 'shortcut-review-profile');
     registerForRestoration(_shortcutReviewDeckId, 'shortcut-review-deck-id');
     registerForRestoration(
       _shortcutReviewLaunchGeneration,
@@ -211,6 +214,10 @@ final class _StartupShellState extends State<StartupShell>
       return;
     }
     try {
+      if (_snapshot?.active != null && _earlyShortcut != null) {
+        _onShortcutReviewLaunch(_earlyShortcut!);
+        _earlyShortcut = null;
+      }
       final destination = await widget.services.deckShortcuts
           .takePendingReviewDeckLaunch();
       if (destination != null) _onShortcutReviewLaunch(destination);
@@ -220,8 +227,13 @@ final class _StartupShellState extends State<StartupShell>
   }
 
   void _onShortcutReviewLaunch(ReviewDeckExternalLaunch destination) {
+    if (_snapshot?.active == null) {
+      _earlyShortcut = destination;
+      return;
+    }
     if (!mounted) return;
     setState(() {
+      _shortcutOwner.value = _snapshot?.active?.id.value;
       _shortcutReviewDeckId.value = destination.deckId.toString();
       _shortcutReviewLaunchGeneration.value++;
       if (!_showDeckPicker) _pushRoute(_decksRoute);
@@ -830,8 +842,11 @@ final class _StartupShellState extends State<StartupShell>
     if (_showDeckPicker) {
       return DeckPickerScreen(
         repository: widget.services.deckPicker,
+        profileId: _snapshot?.active?.id.toString(),
         shortcutHost: widget.services.deckShortcuts,
-        initialReviewDeckId: int.tryParse(_shortcutReviewDeckId.value),
+        initialReviewDeckId: _shortcutOwner.value == _snapshot?.active?.id.value
+            ? int.tryParse(_shortcutReviewDeckId.value)
+            : null,
         addNoteGeneration: _widgetAddNoteGeneration.value,
         initialDeckOptionsId: _widgetDeckOptionsId.value.isEmpty
             ? null

@@ -307,6 +307,7 @@ void main() {
 Widget _app(
   _StudyRepository repository, {
   String? restorationScopeId,
+  String profileId = 'profile-a',
   CardInfoLoader? cardInfoLoader,
   int? initialReviewDeckId,
   int reviewLaunchGeneration = 0,
@@ -320,6 +321,7 @@ Widget _app(
   supportedLocales: AppLocalizations.supportedLocales,
   home: DeckPickerScreen(
     repository: repository,
+    profileId: profileId,
     initialReviewDeckId: initialReviewDeckId,
     reviewLaunchGeneration: reviewLaunchGeneration,
     exportDelivery: const PlatformTextExportDelivery(),

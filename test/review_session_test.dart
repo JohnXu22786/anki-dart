@@ -70,6 +70,148 @@ void main() {
       expect(scheduler.answers, isEmpty);
     });
 
+    test('unsafe projected web identifiers never restore an answer', () async {
+      const id = 9007199254740992;
+      final session = ReviewSession<Object>(
+        _FakeReviewScheduler([_queueState(id, 'question', 'answer')]),
+      );
+      await session.resume(
+        const ReviewSessionCheckpoint(
+          profileId: 'a',
+          cardId: id,
+          side: ReviewSessionPhase.answer,
+        ),
+        profileId: 'a',
+      );
+      expect(session.phase, ReviewSessionPhase.question);
+      expect(session.checkpoint(profileId: 'a'), isNull);
+    });
+
+    test(
+      'resumes the answer side for the same profile and queue card',
+      () async {
+        final queue = _queueState(1, 'question 1', 'answer 1');
+        final original = ReviewSession<Object>(_FakeReviewScheduler([queue]));
+        await original.start();
+        await original.showAnswer();
+        final checkpoint = original.checkpoint(profileId: 'profile-a');
+        final scheduler = _FakeReviewScheduler([queue]);
+        final resumed = ReviewSession<Object>(scheduler);
+
+        await resumed.resume(checkpoint, profileId: 'profile-a');
+
+        expect(resumed.phase, ReviewSessionPhase.answer);
+        expect(resumed.current, same(queue));
+        expect(resumed.visibleContent, 'answer 1');
+        expect(scheduler.answers, isEmpty);
+      },
+    );
+
+    test(
+      'resume uses question side for another profile or queue card',
+      () async {
+        final previous = _queueState(1, 'question 1', 'answer 1');
+        final checkpointSession = ReviewSession<Object>(
+          _FakeReviewScheduler([previous]),
+        );
+        await checkpointSession.start();
+        await checkpointSession.showAnswer();
+        final checkpoint = checkpointSession.checkpoint(profileId: 'profile-a');
+
+        final anotherProfile = ReviewSession<Object>(
+          _FakeReviewScheduler([previous]),
+        );
+        await anotherProfile.resume(checkpoint, profileId: 'profile-b');
+        expect(anotherProfile.phase, ReviewSessionPhase.question);
+        expect(anotherProfile.visibleContent, 'question 1');
+
+        final nextCard = _queueState(2, 'question 2', 'answer 2');
+        final changedQueue = ReviewSession<Object>(
+          _FakeReviewScheduler([nextCard]),
+        );
+        await changedQueue.resume(checkpoint, profileId: 'profile-a');
+        expect(changedQueue.phase, ReviewSessionPhase.question);
+        expect(changedQueue.visibleContent, 'question 2');
+      },
+    );
+
+    test(
+      'resume waits for state mutation and rejects a changed card',
+      () async {
+        final savedCard = _queueState(1, 'question 1', 'answer 1');
+        final mutatedCard = _queueState(2, 'question 2', 'answer 2');
+        final checkpointSession = ReviewSession<Object>(
+          _FakeReviewScheduler([savedCard]),
+        );
+        await checkpointSession.start();
+        await checkpointSession.showAnswer();
+        final checkpoint = checkpointSession.checkpoint(profileId: 'profile-a');
+        final scheduler = _FakeReviewScheduler([savedCard])
+          ..stateAfterMutation = () => mutatedCard;
+        final resumed = ReviewSession<Object>(scheduler);
+
+        await resumed.resume(checkpoint, profileId: 'profile-a');
+
+        expect(resumed.current, same(mutatedCard));
+        expect(resumed.phase, ReviewSessionPhase.question);
+        expect(resumed.visibleContent, 'question 2');
+        expect(scheduler.answers, isEmpty);
+      },
+    );
+
+    test(
+      'retrying a failed queue read retains the resume checkpoint',
+      () async {
+        final queue = _queueState(1, 'question 1', 'answer 1');
+        final checkpointSession = ReviewSession<Object>(
+          _FakeReviewScheduler([queue]),
+        );
+        await checkpointSession.start();
+        await checkpointSession.showAnswer();
+        final checkpoint = checkpointSession.checkpoint(profileId: 'profile-a');
+        final scheduler = _FakeReviewScheduler([queue])
+          ..failNextQueueRead = true;
+        final resumed = ReviewSession<Object>(scheduler);
+
+        await expectLater(
+          resumed.resume(checkpoint, profileId: 'profile-a'),
+          throwsA(isA<StateError>()),
+        );
+        expect(resumed.phase, ReviewSessionPhase.loading);
+
+        await resumed.retryCurrentQueueState();
+
+        expect(resumed.phase, ReviewSessionPhase.answer);
+        expect(resumed.visibleContent, 'answer 1');
+        expect(scheduler.answers, isEmpty);
+      },
+    );
+    test('retrying a failed mutation retains the resume checkpoint', () async {
+      final queue = _queueState(1, 'question 1', 'answer 1');
+      final checkpointSession = ReviewSession<Object>(
+        _FakeReviewScheduler([queue]),
+      );
+      await checkpointSession.start();
+      await checkpointSession.showAnswer();
+      final checkpoint = checkpointSession.checkpoint(profileId: 'profile-a');
+      final scheduler = _FakeReviewScheduler([queue])
+        ..stateAfterMutation = () => throw StateError('mutation failed');
+      final resumed = ReviewSession<Object>(scheduler);
+
+      await expectLater(
+        resumed.resume(checkpoint, profileId: 'profile-a'),
+        throwsA(isA<StateError>()),
+      );
+      expect(resumed.phase, ReviewSessionPhase.loading);
+
+      scheduler.stateAfterMutation = () => queue;
+      await resumed.resume(checkpoint, profileId: 'profile-a');
+
+      expect(resumed.phase, ReviewSessionPhase.answer);
+      expect(resumed.visibleContent, 'answer 1');
+      expect(scheduler.answers, isEmpty);
+    });
+
     test(
       'current card operation runs before loading the next queue item',
       () async {

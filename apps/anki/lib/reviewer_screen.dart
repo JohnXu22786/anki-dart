@@ -21,6 +21,7 @@ import 'package:anki_dart/anki_dart.dart'
         ReviewerViewActionOperation,
         ReviewerStatisticsDestination,
         ReviewRating,
+        ReviewSessionCheckpoint,
         ReviewSessionPhase,
         ViewerCommand,
         dispatchReviewerKeyEvent,
@@ -55,7 +56,8 @@ final class ReviewerScreen extends StatefulWidget {
     this.onClose,
     this.onOpenStatistics,
     this.onOpenCardInfo,
-    this.restoreAnswerSide = false,
+    this.resumeCheckpoint,
+    this.profileId,
     this.onShowingAnswerChanged,
     this.voiceRecording,
     super.key,
@@ -65,7 +67,8 @@ final class ReviewerScreen extends StatefulWidget {
   final VoidCallback? onClose;
   final VoidCallback? onOpenStatistics;
   final ValueChanged<BigInt>? onOpenCardInfo;
-  final bool restoreAnswerSide;
+  final ReviewSessionCheckpoint? resumeCheckpoint;
+  final String? profileId;
   final ValueChanged<bool>? onShowingAnswerChanged;
   final ReviewerVoiceRecording? voiceRecording;
 
@@ -105,8 +108,6 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   late final ReviewerVoiceRecording _voiceRecording;
   Object? _voiceRecordingCard;
   bool _voiceSessionHadNoCard = true;
-  bool _restoringAnswerSide = false;
-  bool _restoreAnswerPending = false;
   ReviewSessionPhase? _lastReportedPhase;
 
   @override
@@ -114,56 +115,50 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
     super.initState();
     _voiceRecording = widget.voiceRecording ?? ReviewerVoiceRecording();
     WidgetsBinding.instance.addObserver(this);
-    _restoreAnswerPending = widget.restoreAnswerSide;
-    _restoringAnswerSide = widget.restoreAnswerSide;
     _lastReportedPhase = widget.controller.phase;
     widget.controller.addListener(_onControllerChanged);
     if (widget.controller is ReviewerAnswerRevealOverride) {
       (widget.controller as ReviewerAnswerRevealOverride)
           .setAnswerRevealOverride(() => _showTypedAnswer(widget.controller));
     }
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != null && lifecycle != AppLifecycleState.resumed) {
+      didChangeAppLifecycleState(lifecycle);
+    }
     _startSession();
   }
 
   Future<void> _startSession() async {
-    await widget.controller.start();
+    final checkpoint = widget.resumeCheckpoint;
+    final profileId = widget.profileId;
+    if (checkpoint != null && profileId != null) {
+      await widget.controller.resumeFromCheckpoint(
+        checkpoint,
+        profileId: profileId,
+      );
+    } else {
+      await widget.controller.start();
+    }
     if (!mounted) return;
-    _restoreAnswerIfReady();
     _reportShowingAnswer();
   }
 
   void _onControllerChanged() {
-    _restoreAnswerIfReady();
     _reportShowingAnswer();
   }
 
-  void _restoreAnswerIfReady() {
-    if (!_restoreAnswerPending ||
-        widget.controller.isBusy ||
-        widget.controller.phase != ReviewSessionPhase.question) {
+  void _reportShowingAnswer() {
+    final controller = widget.controller;
+    if (controller is ReviewSessionControllerAdapter &&
+        controller.ratingPending) {
+      widget.onShowingAnswerChanged?.call(false);
       return;
     }
-    _restoreAnswerPending = false;
-    unawaited(_showRestoredAnswer());
-  }
-
-  Future<void> _showRestoredAnswer() async {
-    try {
-      await _revealAnswer(widget.controller);
-    } finally {
-      if (mounted) {
-        _restoringAnswerSide = false;
-        _reportShowingAnswer();
-      }
-    }
-  }
-
-  void _reportShowingAnswer() {
-    if (_restoringAnswerSide) return;
     final phase = widget.controller.phase;
     if (_lastReportedPhase == phase) return;
     _lastReportedPhase = phase;
     if (phase == ReviewSessionPhase.question ||
+        phase == ReviewSessionPhase.finished ||
         phase == ReviewSessionPhase.answer) {
       widget.onShowingAnswerChanged?.call(phase == ReviewSessionPhase.answer);
     }

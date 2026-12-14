@@ -38,6 +38,24 @@ enum ReviewSessionPhase {
   finished,
 }
 
+/// Minimal route state for rebuilding a reviewer after lifecycle recreation.
+/// The scheduler remains authoritative for the card and scheduling snapshot.
+class ReviewSessionCheckpoint {
+  const ReviewSessionCheckpoint({
+    required this.profileId,
+    required this.cardId,
+    required this.side,
+  });
+
+  final String profileId;
+  final int cardId;
+  final ReviewSessionPhase side;
+
+  // A projected identifier outside this range can alias another card in JS.
+  static bool canRestore(int id) =>
+      id >= -9007199254740991 && id <= 9007199254740991;
+}
+
 /// Rendered card content supplied by the review backend.
 ///
 /// Card template rendering and collection access remain responsibilities of the
@@ -173,6 +191,8 @@ class ReviewSession<TSchedulingSnapshot> {
   ReviewTimeboxReached? _timeboxReached;
   ReviewCard? _lastDisplayedCard;
   ReviewSessionPhase? _lastDisplayedSide;
+  ReviewSessionCheckpoint? _pendingResumeCheckpoint;
+  String? _pendingResumeProfileId;
 
   ReviewSessionPhase get phase => _phase;
 
@@ -187,6 +207,74 @@ class ReviewSession<TSchedulingSnapshot> {
       _displayedQueuePresentation;
 
   ReviewTimeboxReached? get timeboxReached => _timeboxReached;
+
+  /// Captures only navigation state; never stores or replays an answer action.
+  ReviewSessionCheckpoint? checkpoint({required String profileId}) {
+    final state = _current;
+    if (state == null ||
+        !ReviewSessionCheckpoint.canRestore(state.card.id) ||
+        (_phase != ReviewSessionPhase.question &&
+            _phase != ReviewSessionPhase.answer)) {
+      return null;
+    }
+    return ReviewSessionCheckpoint(
+      profileId: profileId,
+      cardId: state.card.id,
+      side: _phase,
+    );
+  }
+
+  /// Rebuilds the route from the scheduler's current queue state.
+  ///
+  /// The saved side is restored only when the profile and current card still
+  /// match. In particular, a saved answer side never causes an answer to be
+  /// submitted again; answer persistence belongs to the scheduler/backend.
+  Future<void> resume(
+    ReviewSessionCheckpoint? checkpoint, {
+    required String profileId,
+  }) => _serialize(() async {
+    if (_phase == ReviewSessionPhase.idle) {
+      _pendingResumeCheckpoint = checkpoint;
+      _pendingResumeProfileId = profileId;
+    } else if (_phase != ReviewSessionPhase.loading ||
+        _pendingResumeProfileId != profileId ||
+        _pendingResumeCheckpoint != checkpoint) {
+      return;
+    }
+    _phase = ReviewSessionPhase.loading;
+    await _loadCurrentQueueState();
+    await _applyPendingResumeCheckpoint();
+  });
+
+  Future<void> _applyPendingResumeCheckpoint() async {
+    final checkpoint = _pendingResumeCheckpoint;
+    final profileId = _pendingResumeProfileId;
+    final candidate = _current;
+    if (checkpoint == null ||
+        profileId == null ||
+        checkpoint.profileId != profileId ||
+        !ReviewSessionCheckpoint.canRestore(checkpoint.cardId) ||
+        checkpoint.side != ReviewSessionPhase.answer ||
+        candidate == null ||
+        candidate.card.id != checkpoint.cardId) {
+      _pendingResumeCheckpoint = null;
+      _pendingResumeProfileId = null;
+      return;
+    }
+
+    _phase = ReviewSessionPhase.loading;
+    final stateAfterMutation = await scheduler
+        .waitForCurrentCardStateMutation();
+    if (stateAfterMutation != null) _current = stateAfterMutation;
+    _phase = ReviewSessionPhase.question;
+    if (_current?.card.id == checkpoint.cardId) {
+      _phase = ReviewSessionPhase.answer;
+      _lastDisplayedCard = _current!.card;
+      _lastDisplayedSide = ReviewSessionPhase.answer;
+    }
+    _pendingResumeCheckpoint = null;
+    _pendingResumeProfileId = null;
+  }
 
   /// The visible card side while a new queue state loads or a timebox pauses,
   /// or `null` if there is no displayed card.
@@ -231,6 +319,7 @@ class ReviewSession<TSchedulingSnapshot> {
   Future<void> retryCurrentQueueState() => _serialize(() async {
     if (_phase != ReviewSessionPhase.loading) return;
     await _loadCurrentQueueState();
+    await _applyPendingResumeCheckpoint();
   });
 
   /// Reloads the scheduler queue after collection history changes, including

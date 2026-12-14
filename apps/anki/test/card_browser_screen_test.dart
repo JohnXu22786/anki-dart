@@ -22,6 +22,33 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
+  testWidgets('browser search submits on Enter and skips IME composition', (
+    tester,
+  ) async {
+    final controller = _Controller(_sample());
+    await tester.pumpWidget(_app(controller, const Size(400, 800)));
+    await tester.pumpAndSettle();
+    final search = find.byKey(const ValueKey('browser-search'));
+    await tester.tap(search);
+    await tester.enterText(search, 'answer');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(controller.queries, ['answer']);
+
+    controller.queries.clear();
+    await tester.showKeyboard(search);
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '拼',
+        selection: TextSelection.collapsed(offset: 1),
+        composing: TextRange(start: 0, end: 1),
+      ),
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(controller.queries, isEmpty);
+  });
+
   testWidgets('relativeCardBrowserFontSize scales Browser text', (
     tester,
   ) async {

@@ -13,6 +13,10 @@ import 'package:anki_collection_sqlite/anki_collection_sqlite_web_media.dart';
 import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 import 'package:web/web.dart' as web;
 
+import 'package:file_picker/file_picker.dart';
+
+import 'portable_backup.dart';
+import 'import_options_web.dart';
 import 'collection_runtime.dart';
 import 'core_collection_flows.dart';
 import 'web_backup_identity.dart';
@@ -117,6 +121,42 @@ Future<web.IDBDatabase> _openProfileBackupDatabase(ProfileId id) async {
   return await _webRequest(request) as web.IDBDatabase;
 }
 
+// A snapshot keeps the current media store. A portable restore selects a
+// fresh pair atomically. Missing legacy metadata means the original store.
+Future<String> _activeMediaName(ProfileId id) async {
+  final db = await _openProfileBackupDatabase(id);
+  try {
+    final tx = db.transaction(_webBackupMetadataStoreName.toJS, 'readonly');
+    final done = _webTransaction(tx);
+    final value = await _requestsAndTransaction(
+      _webRequest(
+        tx.objectStore(_webBackupMetadataStoreName).get('active-media'.toJS),
+      ),
+      done,
+    );
+    final name = (value as JSString?)?.toDart;
+    final base = collectionMediaDatabaseName(id);
+    if (name == null || name == base) return base;
+    if (!name.startsWith('$base.')) {
+      throw StateError('Invalid media generation');
+    }
+    return name;
+  } finally {
+    db.close();
+  }
+}
+
+Future<void> _stageMedia(String name, PortableBackup backup) async {
+  final store = await IndexedDbCollectionMediaStorage.open(name);
+  try {
+    for (final entry in backup.media.entries) {
+      await store.write(entry.key, entry.value);
+    }
+  } finally {
+    await store.close();
+  }
+}
+
 Future<String> _activeDatabaseName(ProfileId profileId) async {
   final database = await _openProfileBackupDatabase(profileId);
   String? selected;
@@ -157,8 +197,9 @@ Future<String> _activeDatabaseName(ProfileId profileId) async {
 
 Future<void> _writeActiveDatabaseName(
   ProfileId profileId,
-  String? databaseName,
-) async {
+  String? databaseName, {
+  String? mediaName,
+}) async {
   final database = await _openProfileBackupDatabase(profileId);
   try {
     final transaction = database.transaction(
@@ -167,6 +208,7 @@ Future<void> _writeActiveDatabaseName(
     );
     final complete = _webTransaction(transaction);
     final store = transaction.objectStore(_webBackupMetadataStoreName);
+    if (mediaName != null) store.put(mediaName.toJS, 'active-media'.toJS);
     if (databaseName == null) {
       store.delete(_webActiveGenerationMetadataKey.toJS);
     } else {
@@ -271,8 +313,11 @@ Future<CollectionRuntime> createPlatformCollectionRuntime() async =>
         final lease = await _acquireWebProfileLease(profileId);
         IndexedDbCollectionMediaStorage? mediaStorage;
         try {
+          final selectedMedia = await _activeMediaName(profileId);
           mediaStorage = await IndexedDbCollectionMediaStorage.open(
-            collectionMediaDatabaseName(profileId),
+            selectedMedia,
+            existingOnly:
+                selectedMedia != collectionMediaDatabaseName(profileId),
           );
           final databaseName = await _activeDatabaseName(profileId);
           return await experimentalWebCollectionSqliteDriver(
@@ -312,7 +357,8 @@ Future<String> ensureCoreBackupDirectory(String collectionLocation) =>
 
 /// Browser-local backup operations; snapshots are profile-scoped and contain
 /// collection data only (media is stored separately).
-final class WebBackupHistoryFlows implements BackupHistoryActions {
+final class WebBackupHistoryFlows
+    implements BackupHistoryActions, PortableBackupActions {
   WebBackupHistoryFlows(this.runtime, this.profileId, this.callbacks);
   final CollectionRuntime runtime;
   final ProfileId profileId;
@@ -382,7 +428,81 @@ final class WebBackupHistoryFlows implements BackupHistoryActions {
   }
 
   @override
-  Future<void> restoreBackup(CoreBackupHistoryEntry selectedBackup) async {
+  Future<void> downloadPortable() async {
+    final bytes = await runtime.withActiveProfileLifecycle(
+      profileId,
+      callbacks,
+      (_, _) async {
+        final storage = runtime.storage!;
+        final snapshot = await storage.createSnapshot();
+        var total = snapshot.length;
+        final media = <String, Uint8List>{};
+        for (final name in await storage.listMedia()) {
+          if (media.length >= 20000) throw StateError('Too many media files');
+          final stream = await storage.readMedia(name);
+          if (stream == null) throw StateError('Missing media during export');
+          final buffer = BytesBuilder(copy: false);
+          await for (final chunk in stream) {
+            total += chunk.length;
+            if (total > PortableBackup.maxBytes) {
+              throw StateError('Backup exceeds 128 MiB');
+            }
+            buffer.add(chunk);
+          }
+          media[name] = buffer.takeBytes();
+        }
+        return PortableBackup(snapshot, media).encode();
+      },
+    );
+    final url = web.URL.createObjectURL(web.Blob([bytes.toJS].toJS));
+    try {
+      (web.HTMLAnchorElement()
+            ..href = url
+            ..download =
+                'anki-${DateTime.now().millisecondsSinceEpoch}.ankibackup')
+          .click();
+    } finally {
+      Timer(const Duration(minutes: 1), () => web.URL.revokeObjectURL(url));
+    }
+  }
+
+  @override
+  Future<bool> importPortable(Future<bool> Function(String) confirm) async {
+    final file = await FilePicker.pickFile(
+      webOptions: importOptions,
+      type: FileType.custom,
+      allowedExtensions: const ['ankibackup'],
+    );
+    if (file == null) return false;
+    if ((file.lengthSync() ?? 0) > PortableBackup.maxBytes) {
+      throw const FormatException('Backup exceeds 128 MiB');
+    }
+    final buffer = BytesBuilder(copy: false);
+    await for (final chunk in file.readAsByteStream()) {
+      if (buffer.length + chunk.length > PortableBackup.maxBytes) {
+        throw const FormatException('Backup exceeds 128 MiB');
+      }
+      buffer.add(chunk);
+    }
+    final bytes = buffer.takeBytes();
+    final portable = PortableBackup.decode(bytes);
+    final estimate = await web.window.navigator.storage.estimate().toDart;
+    if (estimate.quota - estimate.usage < bytes.length) {
+      throw StateError('Insufficient browser storage');
+    }
+    if (!await confirm(file.name)) return false;
+    await _restore(null, portable);
+    return true;
+  }
+
+  @override
+  Future<void> restoreBackup(CoreBackupHistoryEntry selectedBackup) =>
+      _restore(selectedBackup, null);
+
+  Future<void> _restore(
+    CoreBackupHistoryEntry? selectedBackup,
+    PortableBackup? portable,
+  ) async {
     await runtime.withActiveProfileLifecycle(
       profileId,
       callbacks,
@@ -390,25 +510,36 @@ final class WebBackupHistoryFlows implements BackupHistoryActions {
         closeCurrent,
         reopenCurrent,
       ) => _withBrowserRestoreLock(profileId, () async {
-        final db = await _open();
-        web.Blob? blob;
-        try {
-          final tx = db.transaction(_webBackupStoreName.toJS, 'readonly');
-          final done = _webTransaction(tx);
-          final value = await _requestsAndTransaction(
-            _webRequest(
-              tx.objectStore(_webBackupStoreName).get(selectedBackup.path.toJS),
-            ),
-            done,
+        final Uint8List bytes;
+        if (portable != null) {
+          bytes = portable.database;
+        } else {
+          final db = await _open();
+          web.Blob? blob;
+          try {
+            final tx = db.transaction(_webBackupStoreName.toJS, 'readonly');
+            final done = _webTransaction(tx);
+            final value = await _requestsAndTransaction(
+              _webRequest(
+                tx
+                    .objectStore(_webBackupStoreName)
+                    .get(selectedBackup!.path.toJS),
+              ),
+              done,
+            );
+            if (value == null) throw StateError('Backup no longer exists');
+            blob = value as web.Blob;
+          } finally {
+            db.close();
+          }
+          bytes = Uint8List.fromList(
+            (await blob.arrayBuffer().toDart).toDart.asUint8List(),
           );
-          if (value == null) throw StateError('Backup no longer exists');
-          blob = value as web.Blob;
-        } finally {
-          db.close();
         }
-        final bytes = Uint8List.fromList(
-          (await blob.arrayBuffer().toDart).toDart.asUint8List(),
-        );
+        final oldMedia = await _activeMediaName(profileId);
+        final stagedMedia = portable == null
+            ? null
+            : '${collectionMediaDatabaseName(profileId)}.${web.window.crypto.randomUUID()}';
         final previous = await _activeDatabaseName(profileId);
         final profileKey = collectionProfileKey(profileId);
         final prefix = 'anki.collection.restore.$profileKey.';
@@ -439,6 +570,9 @@ final class WebBackupHistoryFlows implements BackupHistoryActions {
               driver: candidateDriver,
               location: location,
             );
+            if (portable != null) {
+              await _validateCurrentWebCollectionSchema(candidate);
+            }
             await openOrCreateCollection(
               candidate,
               callbacks(candidate),
@@ -451,8 +585,12 @@ final class WebBackupHistoryFlows implements BackupHistoryActions {
           } finally {
             await candidate?.close();
           }
+          if (portable != null) await _stageMedia(stagedMedia!, portable);
         } catch (_) {
           try {
+            if (stagedMedia != null) {
+              await deleteWebCollectionGeneration(stagedMedia);
+            }
             await deleteWebCollectionGeneration(generation);
           } catch (_) {
             // A blocked browser deletion is recoverable; the generation is not selected.
@@ -472,12 +610,19 @@ final class WebBackupHistoryFlows implements BackupHistoryActions {
               // Keep the original close error; the old generation remains selected.
             }
             try {
+              if (stagedMedia != null) {
+                await deleteWebCollectionGeneration(stagedMedia);
+              }
               await deleteWebCollectionGeneration(generation);
             } catch (_) {}
             rethrow;
           }
           try {
-            await _writeActiveDatabaseName(profileId, generation);
+            await _writeActiveDatabaseName(
+              profileId,
+              generation,
+              mediaName: stagedMedia,
+            );
             await reopenCurrent();
           } catch (error, stackTrace) {
             try {
@@ -489,7 +634,11 @@ final class WebBackupHistoryFlows implements BackupHistoryActions {
                       await _activeDatabaseName(profileId) == previous,
                   restorePointer: () async {
                     try {
-                      await _writeActiveDatabaseName(profileId, previous);
+                      await _writeActiveDatabaseName(
+                        profileId,
+                        previous,
+                        mediaName: oldMedia,
+                      );
                       return await _activeDatabaseName(profileId) == previous;
                     } on Object {
                       return false;
@@ -499,6 +648,9 @@ final class WebBackupHistoryFlows implements BackupHistoryActions {
                 );
             if (restoredPrevious) {
               try {
+                if (stagedMedia != null) {
+                  await deleteWebCollectionGeneration(stagedMedia);
+                }
                 await deleteWebCollectionGeneration(generation);
               } catch (_) {}
             } else {
@@ -508,6 +660,16 @@ final class WebBackupHistoryFlows implements BackupHistoryActions {
               );
             }
             Error.throwWithStackTrace(error, stackTrace);
+          }
+          if (stagedMedia != null) {
+            try {
+              await pruneWebCollectionGenerations(
+                '${collectionMediaDatabaseName(profileId)}.',
+                {oldMedia, stagedMedia},
+              );
+            } catch (_) {
+              // A blocked deletion must not undo the successful restore.
+            }
           }
           try {
             await pruneWebCollectionGenerations(prefix, {generation, previous});
@@ -533,24 +695,29 @@ Future<T> _withBrowserRestoreLock<T>(
   Future<T> Function() operation,
 ) async {
   _requireWebProfileLockSupport();
-  final result = Completer<T>();
-  final callback = (() {
-    return operation().then<JSAny?>((value) {
-      result.complete(value);
-      return null;
-    }).toJS;
-  }).toJS;
-  try {
-    await web.window.navigator.locks
-        .request(
-          'anki.collection.restore.${collectionProfileKey(profileId)}',
-          callback,
-        )
-        .toDart;
-  } catch (error, stackTrace) {
-    if (!result.isCompleted) result.completeError(error, stackTrace);
+  // Keep failure and stack in Dart. Passing a rejected future through the
+  // Web Locks callback can strand the UI after a failed generation reopen.
+  late T value;
+  Object? failure;
+  StackTrace? trace;
+  Future<JSAny?> run() async {
+    try {
+      value = await operation();
+    } catch (error, stack) {
+      failure = error;
+      trace = stack;
+    }
+    return null;
   }
-  return result.future;
+
+  await web.window.navigator.locks
+      .request(
+        'anki.collection.restore.${collectionProfileKey(profileId)}',
+        (() => run().toJS).toJS,
+      )
+      .toDart;
+  if (failure != null) Error.throwWithStackTrace(failure!, trace!);
+  return value;
 }
 
 void _requireWebProfileLockSupport() {

@@ -25,19 +25,30 @@ final class IndexedDbCollectionMediaStorage
   bool _closed = false;
 
   static Future<IndexedDbCollectionMediaStorage> open(
-    String databaseName,
-  ) async {
+    String databaseName, {
+    bool existingOnly = false,
+  }) async {
     if (databaseName.isEmpty || databaseName.length > 128) {
       throw ArgumentError.value(databaseName, 'databaseName');
     }
     final request = web.window.indexedDB.open(databaseName, 1);
     request.onupgradeneeded = ((web.Event _) {
+      // An upgrade here would silently replace lost restored media with an
+      // empty database. Only initial profiles and new staging stores may create.
+      if (existingOnly) {
+        request.transaction!.abort();
+        return;
+      }
       final database = request.result as web.IDBDatabase;
       if (!database.objectStoreNames.contains(_storeName)) {
         database.createObjectStore(_storeName);
       }
     }).toJS;
     final database = await _requestResult<web.IDBDatabase>(request);
+    if (!database.objectStoreNames.contains(_storeName)) {
+      database.close();
+      throw StateError('Missing media store');
+    }
     return IndexedDbCollectionMediaStorage._(database);
   }
 

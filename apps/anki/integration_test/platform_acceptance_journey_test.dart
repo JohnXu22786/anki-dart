@@ -3,21 +3,25 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import 'dart:async';
+import 'package:anki_app/core_collection_flows.dart';
+import 'package:anki_app/import_file.dart' show ImportFile;
+import 'package:anki_dart/deck_picker.dart'
+    show
+        DeckPickerExportDeckRequest,
+        DeckPickerExportFormat,
+        DeckPickerExportOptions;
+
 import 'dart:io';
 
 import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/core_backend_transport_native.dart';
 import 'package:anki_app/core_collection_services.dart';
 import 'package:anki_app/deck_picker_repository.dart';
-import 'package:anki_app/deck_picker_screen.dart' show DeckPickerDeck;
+import 'package:anki_app/deck_picker_screen.dart'
+    show DeckPickerDeck, DeckPickerScreen;
 import 'package:anki_app/l10n/app_localization_delegates.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/reviewer_screen.dart';
-import 'package:anki_app/reviewer_session_controller.dart'
-    show ReviewerSessionController;
-import 'package:anki_app/reviewer_voice_recording.dart'
-    show ReviewerVoiceMediaAdapter, ReviewerVoiceRecording;
 import 'package:anki_backend_protocol/anki/backend.pb.dart' show BackendInit;
 import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes;
 import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
@@ -55,7 +59,8 @@ void main() {
         );
       },
     );
-    ReviewerSessionController? session;
+    final repository = CollectionDeckPickerRepository(runtime);
+    await tester.pump();
     try {
       late CoreCollectionServices services;
       late Int64 cardId;
@@ -71,23 +76,28 @@ void main() {
           (serviceId, methodId, request) => runtime.coreBackend!
               .runServiceMethod(serviceId, methodId, request),
         );
+        await repository.createDeck('Acceptance');
+        deck = (await repository.loadDecks()).singleWhere(
+          (d) => d.name == 'Acceptance',
+        );
         final defaults = await services.defaultsForAdding();
         final note = await services.newNote(defaults.notetypeId);
         note.fields[0] = 'Platform acceptance question';
-        note.fields[1] = 'Platform acceptance answer';
+        note.fields[1] = 'Before editing';
         final saved = await services.addNote(
-          notes.AddNoteRequest(note: note, deckId: defaults.deckId),
+          notes.AddNoteRequest(
+            note: note,
+            deckId: deck.exactId ?? Int64(deck.id),
+          ),
         );
         cardId = (await services.cardsOfNote(saved.noteId)).cids.single;
-        final repository = CollectionDeckPickerRepository(runtime);
-        deck = DeckPickerDeck(
-          id: defaults.deckId.toInt(),
-          exactId: defaults.deckId,
-          name: (await services.getDeck(defaults.deckId)).name,
+        final edited = await services.getNote(saved.noteId);
+        edited.fields[1] = 'Platform acceptance answer';
+        await services.updateNote(edited);
+        expect(
+          (await services.searchCards('"Platform acceptance answer"')).ids,
+          [cardId],
         );
-        await repository.selectStudyDeck(deck);
-        session = repository.createReviewSession(deck);
-        debugPrint('acceptance: seeded card and prepared Reviewer session');
       });
 
       await tester.pumpWidget(
@@ -95,16 +105,19 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: ReviewerScreen(
-            controller: session!,
-            onClose: () {},
-            voiceRecording: ReviewerVoiceRecording(media: _FakeVoiceMedia()),
+          home: DeckPickerScreen(
+            repository: repository,
+            profileId: acceptanceProfile.value,
           ),
         ),
       );
+      final study = find.byKey(ValueKey('deck-study-${deck.id}'));
+      await _pumpUntil(tester, () => study.evaluate().isNotEmpty);
+      await tester.ensureVisible(study);
+      await tester.tap(study);
       await _pumpUntil(
         tester,
-        () => session!.phase.name == 'question' && !session!.isBusy,
+        () => find.text('Platform acceptance question').evaluate().isNotEmpty,
       );
       expect(find.text('Platform acceptance question'), findsOneWidget);
       final showAnswerLabel = AppLocalizations.of(
@@ -121,7 +134,13 @@ void main() {
       expect(showAnswer, findsOneWidget);
       await tester.ensureVisible(showAnswer);
       await tester.tap(showAnswer);
-      await _pumpUntil(tester, () => session!.phase.name == 'answer');
+      await _pumpUntil(
+        tester,
+        () => find
+            .byKey(const ValueKey('review-rating-good'))
+            .evaluate()
+            .isNotEmpty,
+      );
       await tester.pump();
       expect(
         find.textContaining('Platform acceptance answer', findRichText: true),
@@ -144,6 +163,33 @@ void main() {
         () => reopenedServices.getCard(cardId),
       );
       expect(reopenedCard!.queue, isNot(0));
+      expect(reopenedCard.reps, 1);
+      await tester.runAsync(() async {
+        final flows = CoreCollectionFlows(runtime);
+        final bytes = await flows.exportApkg(
+          DeckPickerExportDeckRequest(
+            format: DeckPickerExportFormat.apkg,
+            deckId: deck.exactId ?? Int64(deck.id),
+            options: const DeckPickerExportOptions(includeMedia: true),
+          ),
+        );
+        expect(bytes, isNotEmpty);
+        // This collection is disposable. Prove import actually restores a
+        // missing note instead of merely matching an existing duplicate.
+        await reopenedServices.removeNotes(
+          notes.RemoveNotesRequest(cardIds: [cardId]),
+        );
+        const query = '"Platform acceptance answer"';
+        expect((await reopenedServices.searchCards(query)).ids, isEmpty);
+        await flows.importFile(
+          ImportFile.fromBytes(name: 'journey.apkg', bytes: bytes),
+        );
+        final restored = (await reopenedServices.searchNotes(query)).ids.single;
+        expect((await reopenedServices.getNote(restored)).fields, [
+          'Platform acceptance question',
+          'Platform acceptance answer',
+        ]);
+      });
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
@@ -157,7 +203,7 @@ void main() {
 }
 
 Future<void> _pumpUntil(WidgetTester tester, bool Function() done) async {
-  for (var attempt = 0; attempt < 40 && !done(); attempt++) {
+  for (var attempt = 0; attempt < 120 && !done(); attempt++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
@@ -171,29 +217,10 @@ Future<void> _waitForGradedCard(
   CoreCollectionServices services,
   Int64 cardId,
 ) async {
-  for (var attempt = 0; attempt < 40; attempt++) {
+  for (var attempt = 0; attempt < 120; attempt++) {
     final card = await tester.runAsync(() => services.getCard(cardId));
     if (card!.queue != 0) return;
     await tester.pump(const Duration(milliseconds: 50));
   }
   fail('Reviewer grade did not persist in Core');
-}
-
-final class _FakeVoiceMedia implements ReviewerVoiceMediaAdapter {
-  @override
-  Future<bool> hasMicrophonePermission() async => false;
-  @override
-  Future<void> start(String path) async {}
-  @override
-  Future<String?> stopRecording() async => null;
-  @override
-  Future<void> play(String path) async {}
-  @override
-  Future<void> stopPlayback() async {}
-  @override
-  Stream<void> get playbackCompleted => const Stream<void>.empty();
-  @override
-  Future<bool> isRecording() async => false;
-  @override
-  Future<void> dispose() async {}
 }

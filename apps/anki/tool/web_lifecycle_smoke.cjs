@@ -507,6 +507,9 @@ async function exerciseStudyJourney(page) {
   await imported.waitFor({ state: 'hidden' });
   await button(/^Sort field: Journey question/).waitFor();
   await press('Back');
+  // The outgoing Browser also exposes Add. Wait for Deck Picker before
+  // targeting the menu so Enter cannot open the Browser note editor.
+  await button(/^Journey New: 1 Learning: 1 Due: 0/).waitFor();
 }
 async function verifyPortableBackup(page, browser) {
   // Seed a binary attachment in the active, disposable Web Work profile.

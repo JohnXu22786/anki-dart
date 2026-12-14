@@ -2,7 +2,7 @@
 
 > The source inventory below is frozen at the Unit 1 baseline. For the
 > current six-platform evidence and remaining gaps, see the
-> [Unit 32 report](UNIT32_FINAL_AUDIT.md). The approved browser backend is
+> [Unit 39 report](UNIT39_FINAL_AUDIT.md). The approved browser backend is
 > SQLite/WASM and IndexedDB. The earlier Unit 17 Web Core gate is historical.
 > PR #202 remains outside this migration plan.
 
@@ -63,7 +63,9 @@ of the shared product target. Mixed rows list each ownership boundary.
 | 1–25 | [Earlier audit](UNIT25_FINAL_AUDIT.md) and PRs through #432. Its remaining-work list describes the pre-V3 baseline. |
 | 26–30 | #433–#440 added capability notices, bounded Web imports, backup history, editing, review recovery, reminders and local reports. |
 | 31 | #441–#443 extended native and Chromium journeys, tested adaptive input and fixed Web Reviewer startup. |
-| 32 | [Current audit](UNIT32_FINAL_AUDIT.md) separates UI journeys, shared service tests, platform limits and unverified cases. |
+| 32 | [V3 audit](UNIT32_FINAL_AUDIT.md) separates UI journeys, shared service tests, platform limits and unverified cases. |
+| 33–38 | #445–#450 cover search submission, Core conversion mappings, static media references, portable Web backups, sample previews and native rectangle editing. |
+| 39 | [V4 audit](UNIT39_FINAL_AUDIT.md) records regression results and the six-platform evidence. |
 
 ### Superseded Unit 17 note
 
@@ -72,7 +74,7 @@ currently run in the browser. That is not a blocker for the approved plan:
 Web intentionally retains a shared Dart/Flutter UI over SQLite/WASM and
 IndexedDB, with unsupported Core-only operations surfaced as unavailable.
 Native targets share the pinned Core backend. Neither architecture implies
-feature parity across all targets; see the [current audit](UNIT32_FINAL_AUDIT.md).
+feature parity across all targets; see the [current audit](UNIT39_FINAL_AUDIT.md).
 
 <details>
 <summary>Archived Unit 17 status and evidence before the Web architecture decision</summary>

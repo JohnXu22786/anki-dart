@@ -49,6 +49,27 @@ void main() {
     service = ReviewReminderService(store, notifications);
   });
 
+  test(
+    'startup detects revoked delivery without replacing a live alarm on retry',
+    () async {
+      final reminder = _reminder(profile, 6, const GlobalReminderScope());
+      notifications.permission = ReminderPermission.denied;
+      await service.save(profile, reminder);
+      notifications.deliveryEnabled = false;
+      final restarted = ReviewReminderService(store, notifications);
+      await restarted.reconcileProfileChange(
+        previousProfile: null,
+        activeProfile: profile,
+      );
+      expect(restarted.needsScheduling(profile, reminder), isTrue);
+      notifications.deliveryEnabled = true;
+      notifications.permission = ReminderPermission.granted;
+      await restarted.retryPermission(profile);
+      expect(restarted.needsScheduling(profile, reminder), isFalse);
+      expect(notifications.scheduled, hasLength(1));
+    },
+  );
+
   test('persists global and deck reminders separately per profile', () async {
     await service.save(
       profile,
@@ -654,6 +675,114 @@ void main() {
       findsOneWidget,
     );
     expect(find.text(strings.retryNotificationPermission), findsOneWidget);
+
+    final firstReminder = (await service.load(profile)).single;
+    final secondId = await service.allocateId(profile);
+    final secondReminder = _reminder(
+      profile,
+      secondId.value,
+      const GlobalReminderScope(),
+    );
+    notifications.failPermission = false;
+    notifications.permission = ReminderPermission.denied;
+    await service.save(profile, secondReminder);
+
+    notifications.failPermission = false;
+    notifications.permission = ReminderPermission.granted;
+    notifications.failScheduleId = firstReminder.id;
+    await tester.tap(find.text(strings.retryNotificationPermission));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        strings.reminderSchedulingFailed(
+          'Could not update review reminder notification: Bad state: adapter failure',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(strings.retryNotificationPermission), findsOneWidget);
+    expect(notifications.scheduled, contains(secondReminder));
+
+    notifications.failScheduleId = null;
+    await tester.tap(find.text(strings.retryNotificationPermission));
+    await tester.pumpAndSettle();
+
+    expect(notifications.scheduled, contains(firstReminder));
+    expect(find.text(strings.reminderSavedScheduled), findsOneWidget);
+    expect(find.text(strings.retryNotificationPermission), findsNothing);
+
+    // A delayed callback for the other reminder must retain its generation.
+    notifications.scheduled.clear();
+    final firstSwitch = find.bySemanticsLabel(
+      strings.enableReminderAtTime('09:00'),
+    );
+    await tester.tap(firstSwitch);
+    await tester.pumpAndSettle();
+    expect(find.text(strings.reminderSavedDisabled), findsOneWidget);
+    await tester.tap(firstSwitch);
+    await tester.pumpAndSettle();
+    expect(find.text(strings.reminderSavedScheduled), findsOneWidget);
+
+    expect(notifications.scheduled.map((item) => item.id), [firstReminder.id]);
+    notifications.permission = ReminderPermission.denied;
+    await tester.tap(firstSwitch);
+    await tester.pumpAndSettle();
+    await tester.tap(firstSwitch);
+    await tester.pumpAndSettle();
+    expect(find.text(strings.retryNotificationPermission), findsOneWidget);
+    // Granting through a different toggle also recovers the pending alarm.
+    final secondSwitch = find.bySemanticsLabel(
+      strings.enableReminderAtTime('09:15'),
+    );
+    await tester.tap(secondSwitch);
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(
+      _reminderApp(
+        ReviewRemindersScreen(
+          profileId: profile,
+          deckId: BigInt.from(4),
+          service: service,
+          onClose: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(strings.retryNotificationPermission), findsOneWidget);
+    await tester.tap(find.text(strings.retryNotificationPermission));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.reminderPermissionDenied), findsOneWidget);
+    notifications.scheduled.clear();
+    notifications.permission = ReminderPermission.granted;
+    await tester.tap(secondSwitch);
+    await tester.pumpAndSettle();
+    expect(
+      notifications.scheduled.map((item) => item.id),
+      unorderedEquals([firstReminder.id, secondReminder.id]),
+    );
+    expect(find.text(strings.retryNotificationPermission), findsNothing);
+    notifications.permission = ReminderPermission.denied;
+    await tester.tap(firstSwitch);
+    await tester.pumpAndSettle();
+    await tester.tap(firstSwitch);
+    await tester.pumpAndSettle();
+    // Turning off a different reminder must not hide the pending retry.
+    await tester.tap(
+      find.bySemanticsLabel(strings.enableReminderAtTime('09:15')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(strings.retryNotificationPermission), findsOneWidget);
+
+    await tester.tap(find.byTooltip(strings.deleteReminderAtTime('09:00')));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.reminderDeleted), findsOneWidget);
+    expect(find.text(strings.retryNotificationPermission), findsNothing);
+    notifications.permission = ReminderPermission.granted;
+    final emptyRetry = await service.retryPermission(profile);
+    expect(emptyRetry.scheduledCount, 0);
+
+    expect(emptyRetry.permission, ReminderPermission.granted);
   });
 
   test(
@@ -1385,8 +1514,9 @@ final class _FakeNotifications implements ReviewReminderNotifications {
     events.add('cancel:${id.value}');
   }
 
+  bool deliveryEnabled = true;
   @override
-  Future<bool> notificationsEnabled() async => true;
+  Future<bool> notificationsEnabled() async => deliveryEnabled;
 
   @override
   Future<bool> showEvaluated({

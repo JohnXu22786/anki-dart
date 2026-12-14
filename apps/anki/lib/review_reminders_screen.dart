@@ -31,7 +31,6 @@ final class ReviewRemindersScreen extends StatefulWidget {
 class _ReviewRemindersScreenState extends State<ReviewRemindersScreen> {
   late Future<List<ReviewReminder>> _load;
   String? _status;
-  bool _canRetryPermission = false;
 
   @override
   void initState() {
@@ -85,10 +84,13 @@ class _ReviewRemindersScreenState extends State<ReviewRemindersScreen> {
         profileID: widget.profileId.value,
         onlyNotifyIfNoReviews: existing?.onlyNotifyIfNoReviews ?? false,
       );
-      final permission = await widget.service.save(widget.profileId, reminder);
+      final permission = await widget.service.save(
+        widget.profileId,
+        reminder,
+        retryPending: true,
+      );
       if (mounted) {
         setState(() {
-          _canRetryPermission = permission == ReminderPermission.denied;
           _status = switch (permission) {
             ReminderPermission.granted => strings.reminderSavedScheduled,
             ReminderPermission.denied => strings.reminderSavedPermissionDenied,
@@ -158,13 +160,21 @@ class _ReviewRemindersScreenState extends State<ReviewRemindersScreen> {
       onlyNotifyIfNoReviews: reminder.onlyNotifyIfNoReviews,
     );
     try {
-      final permission = await widget.service.save(widget.profileId, updated);
+      final permission = await widget.service.save(
+        widget.profileId,
+        updated,
+        retryPending: true,
+      );
       if (mounted) {
         setState(() {
-          _canRetryPermission = permission == ReminderPermission.denied;
-          if (permission == ReminderPermission.denied) {
-            _status = strings.reminderTogglePermissionDenied;
-          }
+          _status = switch (permission) {
+            ReminderPermission.granted => strings.reminderSavedScheduled,
+            ReminderPermission.denied => strings.reminderTogglePermissionDenied,
+            ReminderPermission.unsupported => strings.reminderSavedUnsupported(
+              widget.service.availabilityMessage,
+            ),
+            null => strings.reminderSavedDisabled,
+          };
         });
       }
     } on ReminderSchedulingException catch (error) {
@@ -192,12 +202,14 @@ class _ReviewRemindersScreenState extends State<ReviewRemindersScreen> {
   Future<void> _retryPermission() async {
     final strings = AppLocalizations.of(context)!;
     try {
-      final result = await widget.service.permissionForNewReminder();
+      final result = await widget.service.retryPermission(widget.profileId);
       if (!mounted) return;
       setState(() {
-        _canRetryPermission = result == ReminderPermission.denied;
-        _status = switch (result) {
-          ReminderPermission.granted => strings.reminderPermissionGranted,
+        _status = switch (result.permission) {
+          ReminderPermission.granted =>
+            result.scheduledCount > 0
+                ? strings.reminderSavedScheduled
+                : strings.reminderPermissionGranted,
           ReminderPermission.denied => strings.reminderPermissionDenied,
           ReminderPermission.unsupported =>
             strings.reminderPermissionUnsupported(
@@ -205,10 +217,21 @@ class _ReviewRemindersScreenState extends State<ReviewRemindersScreen> {
             ),
         };
       });
+    } on ReminderSchedulingException catch (error) {
+      if (mounted) {
+        setState(() {
+          _status = strings.reminderSchedulingFailed(error.toString());
+        });
+      }
+    } on ReminderPersistenceException catch (error) {
+      if (mounted) {
+        setState(() {
+          _status = strings.reminderPersistenceFailed(error.toString());
+        });
+      }
     } on Object catch (error) {
       if (mounted) {
         setState(() {
-          _canRetryPermission = true;
           _status = strings.retryNotificationPermissionFailed(error.toString());
         });
       }
@@ -248,7 +271,10 @@ class _ReviewRemindersScreenState extends State<ReviewRemindersScreen> {
               Text(widget.service.availabilityMessage),
               if (_status != null)
                 Semantics(liveRegion: true, child: Text(_status!)),
-              if (_canRetryPermission)
+              if (reminders.any(
+                (item) =>
+                    widget.service.needsScheduling(widget.profileId, item),
+              ))
                 TextButton(
                   onPressed: _retryPermission,
                   child: Text(strings.retryNotificationPermission),

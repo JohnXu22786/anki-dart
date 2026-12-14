@@ -35,8 +35,80 @@ class AppLocalizationsPl extends AppLocalizations {
   String get collectionOpenFailed => 'Nie udało się otworzyć kolekcji';
 
   @override
+  String get webProfileSecureOriginRequired =>
+      'Anki Web needs a secure browser origin (HTTPS or localhost) to safely open browser-local collection data. Browser storage is scoped to the exact scheme, host, and port, so opening this app at a different URL will not move your collection. Keep this origin’s site data intact until you have a migration plan; your collection remains stored in this browser profile.';
+
+  @override
+  String get webProfileLocksUnavailable =>
+      'This browser does not support the tab locks Anki Web needs to protect browser-local collection data. Use a current browser on the same secure origin. Browser storage is scoped to the exact scheme, host, and port; keep this origin’s site data intact until you have a migration plan. Your collection remains stored in this browser profile.';
+
+  @override
+  String get webProfileAlreadyOpen =>
+      'This profile is already open in another browser tab. Close that tab before opening this collection here.';
+
+  @override
   String automaticBackupFailed(Object error) {
     return 'Automatic backup failed: $error';
+  }
+
+  @override
+  String get backupHistoryTitle => 'Backups';
+
+  @override
+  String get backupHistorySummary => 'View and create collection backups';
+
+  @override
+  String get backupWebSummary => 'Browser-local collection snapshots';
+
+  @override
+  String get backupWebNotice =>
+      'Snapshots stay in this browser profile and contain no media. Browser storage quotas and memory limits apply; large collections may fail to snapshot or restore. .colpkg files are not supported in this browser backup flow. Keep another backup outside this browser.';
+
+  @override
+  String get backupCreateNow => 'Create backup now';
+
+  @override
+  String get backupHistoryEmpty => 'No backups found for this profile.';
+
+  @override
+  String backupHistoryLoadFailed(Object error) {
+    return 'Could not load backups: $error';
+  }
+
+  @override
+  String get backupCreated => 'Backup created';
+
+  @override
+  String get backupSkipped =>
+      'No backup was created; the latest backup is still current.';
+
+  @override
+  String backupCreateFailed(Object error) {
+    return 'Could not create backup: $error';
+  }
+
+  @override
+  String get backupRestoreConfirmTitle => 'Restore backup?';
+
+  @override
+  String backupRestoreConfirmBody(Object date, Object name) {
+    return 'Restore $name from $date? This no-media backup replaces the collection\'s current data.';
+  }
+
+  @override
+  String get backupRestoreAction => 'Restore';
+
+  @override
+  String get backupRestoreSuccess => 'Backup restored';
+
+  @override
+  String backupRestoreFailed(Object error) {
+    return 'Could not restore backup: $error';
+  }
+
+  @override
+  String backupFileSize(Object date, Object size) {
+    return '$size · $date';
   }
 
   @override
@@ -2493,8 +2565,39 @@ class AppLocalizationsPl extends AppLocalizations {
   String get noteEditorSaveError => 'Changes could not be saved. Try again.';
 
   @override
+  String get noteEditorInsertImage => 'Insert image';
+
+  @override
+  String get noteEditorMediaUnavailable =>
+      'Image insertion requires a Core-managed collection.';
+
+  @override
+  String get noteEditorMediaInsertError =>
+      'The image could not be added to the collection.';
+
+  @override
+  String get noteEditorReplaceImageTitle => 'Replace image?';
+
+  @override
+  String get noteEditorReplaceImageMasks =>
+      'Existing occlusion masks will remain. Recheck their alignment after replacing the image.';
+
+  @override
+  String get noteEditorContinue => 'Continue';
+
+  @override
   String get noteEditorCommittedRetryError =>
       'The note was added, but saving it to storage failed. Retry Save before leaving.';
+
+  @override
+  String get noteEditorPendingRecoveryTitle => 'Save still pending';
+
+  @override
+  String get noteEditorPendingRecoveryMessage =>
+      'This note may already be in the collection, but its save is still pending. Retry Save to resume recovery; leaving now could leave the note incomplete.';
+
+  @override
+  String get noteEditorLeaveAnyway => 'Leave anyway';
 
   @override
   String get noteEditorSaving => 'Zapisywanie notatki';

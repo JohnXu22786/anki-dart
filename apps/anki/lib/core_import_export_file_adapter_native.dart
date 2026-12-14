@@ -28,6 +28,54 @@ Future<T> withStagedImportFile<T>(
   }
 }
 
+/// Copies a listed Core backup into a private temporary file after verifying
+/// that its current filesystem identity still matches the history row.
+Future<T> withStagedBackupFile<T>(
+  ({String path, int size, DateTime modified}) backup,
+  Future<T> Function(String path) operation,
+) async {
+  final source = File(backup.path);
+  Future<void> verify() async {
+    if (await FileSystemEntity.type(backup.path, followLinks: false) !=
+        FileSystemEntityType.file) {
+      throw FileSystemException(
+        'Backup is no longer a regular file',
+        backup.path,
+      );
+    }
+    final stat = await source.stat();
+    if (stat.size != backup.size || stat.modified != backup.modified) {
+      throw FileSystemException(
+        'Backup changed since it was listed',
+        backup.path,
+      );
+    }
+  }
+
+  await verify();
+  final directory = await Directory.systemTemp.createTemp(
+    'anki-backup-restore-',
+  );
+  try {
+    final staged = File('${directory.path}/restore.colpkg');
+    final sink = staged.openWrite();
+    try {
+      await sink.addStream(source.openRead());
+    } finally {
+      await sink.close();
+    }
+    await verify();
+    return await operation(staged.path);
+  } finally {
+    try {
+      await directory.delete(recursive: true);
+    } on Object {
+      // Temp cleanup must not turn a committed collection replacement into a
+      // reported restore failure.
+    }
+  }
+}
+
 Future<Uint8List> withTemporaryOutputFile(
   String extension,
   Future<void> Function(String path) operation,

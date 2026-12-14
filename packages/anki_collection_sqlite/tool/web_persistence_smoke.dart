@@ -35,7 +35,7 @@ Future<void> main() async {
     var mediaStorage = await IndexedDbCollectionMediaStorage.openForCollection(
       store,
     );
-    final driver = await experimentalWebCollectionSqliteDriver(
+    var driver = await experimentalWebCollectionSqliteDriver(
       sqliteWasmUrl: 'sqlite3.wasm',
       indexedDbName: store,
       mediaStorage: mediaStorage,
@@ -63,9 +63,14 @@ Future<void> main() async {
       INSERT INTO notes VALUES (
         $generatedNoteId, 'timestamp', 9, 1, 0, '', '', '', 0, 0, ''
       );
-      CREATE TABLE cards (id INTEGER PRIMARY KEY, nid INTEGER);
-      INSERT INTO cards VALUES (1, $generatedNoteId);
-      INSERT INTO cards VALUES (2, -1);
+      CREATE TABLE cards (id INTEGER PRIMARY KEY, nid INTEGER, did INTEGER, ord INTEGER, mod INTEGER, usn INTEGER, type INTEGER, queue INTEGER, due INTEGER, ivl INTEGER, factor INTEGER, reps INTEGER, lapses INTEGER, left INTEGER, odue INTEGER, odid INTEGER, flags INTEGER, data TEXT);
+      INSERT INTO cards (id, nid) VALUES (1, $generatedNoteId);
+      INSERT INTO cards (id, nid) VALUES (2, -1);
+    ''');
+    await first.executeBatch('''
+      CREATE TABLE col (id, crt, mod, scm, ver, dty, usn, ls, conf, models, decks, dconf, tags);
+      INSERT INTO col VALUES (1, 1, 1, 1, 18, 0, 0, 0, '', '', '', '', '');
+      CREATE TABLE revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, type);
     ''');
     await first.addOrUpdateNote(_note(Int64.parseInt('9007199254740993')));
     final generated = _note(Int64.ZERO, field: 'before');
@@ -77,11 +82,64 @@ Future<void> main() async {
     await first.removeNote(Int64.parseInt('9007199254740993'));
 
     final snapshot = await first.createSnapshot();
-    phase = 'made snapshot';
     final repeatedSnapshot = await first.createSnapshot();
     if (repeatedSnapshot.length != snapshot.length) {
       throw StateError('Repeated Web snapshot changed database size');
     }
+    phase = 'made snapshot';
+    final restoreSnapshot = await first.createSnapshot();
+    final restoredName = '$store-restored';
+    const restoredLocation = 'profiles/restore/collection.anki2';
+    await ensureFreshWebCollectionGeneration(
+      databaseName: restoredName,
+      collectionLocation: restoredLocation,
+    );
+    await installWebCollectionSnapshot(
+      sqliteWasmUrl: 'sqlite3.wasm',
+      indexedDbName: restoredName,
+      collectionLocation: restoredLocation,
+      snapshot: restoreSnapshot,
+    );
+    var existingGenerationRejected = false;
+    try {
+      await ensureFreshWebCollectionGeneration(
+        databaseName: restoredName,
+        collectionLocation: restoredLocation,
+      );
+    } on Object {
+      existingGenerationRejected = true;
+    }
+    if (!existingGenerationRejected) {
+      throw StateError('An existing collection generation was reused');
+    }
+    final restoredDriver = await experimentalWebCollectionSqliteDriver(
+      sqliteWasmUrl: 'sqlite3.wasm',
+      indexedDbName: restoredName,
+    );
+    final restored = await CollectionSqliteStorage.open(
+      driver: restoredDriver,
+      location: restoredLocation,
+      nowMillis: () => generatedNoteId,
+    );
+    if (await restored.queryString('SELECT value FROM smoke') != 'persisted') {
+      throw StateError('Restored generation did not preserve snapshot data');
+    }
+    await restored.close();
+    var invalidSnapshotRejected = false;
+    try {
+      await installWebCollectionSnapshot(
+        sqliteWasmUrl: 'sqlite3.wasm',
+        indexedDbName: '$store-invalid',
+        collectionLocation: 'profiles/restore/collection.anki2',
+        snapshot: Uint8List.fromList([1, 2, 3]),
+      );
+    } on Object {
+      invalidSnapshotRejected = true;
+    }
+    if (!invalidSnapshotRejected) {
+      throw StateError('Invalid snapshot was accepted for restore');
+    }
+    phase = 'restored validated snapshot generation';
     final snapshotReader = await WasmSqlite3.loadFromUrlString('sqlite3.wasm');
     final snapshotVfs = InMemoryFileSystem(name: 'snapshot-read-smoke');
     snapshotReader.registerVirtualFileSystem(snapshotVfs);
@@ -533,7 +591,11 @@ Future<void> main() async {
       // The shared collection boundary rejects the unsafe name.
     }
     await first.close();
-    mediaStorage.close();
+    await mediaStorage.close();
+    driver = await experimentalWebCollectionSqliteDriver(
+      sqliteWasmUrl: 'sqlite3.wasm',
+      indexedDbName: store,
+    );
 
     final secondProfile = await CollectionSqliteStorage.open(
       driver: driver,
@@ -563,6 +625,10 @@ Future<void> main() async {
     }
     await firstProfileMarker.close();
     await secondProfile.close();
+    driver = await experimentalWebCollectionSqliteDriver(
+      sqliteWasmUrl: 'sqlite3.wasm',
+      indexedDbName: store,
+    );
 
     mediaStorage = await IndexedDbCollectionMediaStorage.openForCollection(
       store,
@@ -610,6 +676,55 @@ Future<void> main() async {
       "SELECT guid || ':' || flds FROM notes WHERE id = 9007199254740994",
     );
     await reopened.close();
+    final schemaStorage = await CollectionSqliteStorage.open(
+      driver: driver,
+      location: 'collection.sqlite',
+      nowMillis: () => generatedNoteId,
+    );
+    await schemaStorage.executeBatch('DROP TABLE notes');
+    final incompleteSchema = await schemaStorage.createSnapshot();
+    await schemaStorage.close();
+    var incompleteSchemaRejected = false;
+    try {
+      await installWebCollectionSnapshot(
+        sqliteWasmUrl: 'sqlite3.wasm',
+        indexedDbName: '$store-incomplete-schema',
+        collectionLocation: 'profiles/restore/collection.anki2',
+        snapshot: incompleteSchema,
+      );
+    } on Object {
+      incompleteSchemaRejected = true;
+    }
+    if (!incompleteSchemaRejected) {
+      throw StateError('Incomplete Anki schema was accepted for restore');
+    }
+    final viewSchemaStorage = await CollectionSqliteStorage.open(
+      driver: driver,
+      location: 'collection.sqlite',
+      nowMillis: () => generatedNoteId,
+    );
+    await viewSchemaStorage.executeBatch(
+      'CREATE VIEW notes AS SELECT '
+      '1 AS id, 1 AS guid, 1 AS mid, 1 AS mod, 1 AS usn, '
+      "'' AS tags, '' AS flds, '' AS sfld, 1 AS csum, 1 AS flags, '' AS data",
+    );
+    final viewSchema = await viewSchemaStorage.createSnapshot();
+    await viewSchemaStorage.close();
+    var viewSchemaRejected = false;
+    try {
+      await installWebCollectionSnapshot(
+        sqliteWasmUrl: 'sqlite3.wasm',
+        indexedDbName: '$store-view-schema',
+        collectionLocation: 'profiles/restore/collection.anki2',
+        snapshot: viewSchema,
+      );
+    } on Object {
+      viewSchemaRejected = true;
+    }
+    if (!viewSchemaRejected) {
+      throw StateError('Collection with a notes view was accepted for restore');
+    }
+    phase = 'rejected incomplete and view-backed collection schemas';
     web.document.body?.textContent =
         value == 'changed' &&
             changedValue == 'changed' &&

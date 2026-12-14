@@ -52,6 +52,10 @@ final class CollectionRuntime {
     CollectionOptionsForProfile? optionsForProfile,
     Future<String> Function(String collectionLocation)?
     ensureCoreBackupDirectory,
+    Future<List<({String path, int size, DateTime modified})>> Function(
+      String collectionLocation,
+    )?
+    listCoreBackupFiles,
   }) : assert(
          coreOwnsCollection
              ? createCoreBackend != null && openCoreCollectionForProfile != null
@@ -66,6 +70,8 @@ final class CollectionRuntime {
        _openCoreCollectionForProfile = openCoreCollectionForProfile,
        _ensureCoreBackupDirectory =
            ensureCoreBackupDirectory ?? platform.ensureCoreBackupDirectory,
+       _listCoreBackupFiles =
+           listCoreBackupFiles ?? platform.listCoreBackupFiles,
        _optionsForProfile = optionsForProfile ?? _defaultOptions;
 
   final Future<String> Function(ProfileId) _locationForProfile;
@@ -75,6 +81,10 @@ final class CollectionRuntime {
   _openCoreCollectionForProfile;
   final Future<String> Function(String collectionLocation)
   _ensureCoreBackupDirectory;
+  final Future<List<({String path, int size, DateTime modified})>> Function(
+    String collectionLocation,
+  )
+  _listCoreBackupFiles;
   final CollectionOptionsForProfile _optionsForProfile;
 
   /// Whether the pinned Core backend, rather than a Dart SQLite connection,
@@ -128,11 +138,29 @@ final class CollectionRuntime {
     );
   }
 
+  /// Stages collection media for Core APIs that require an absolute path.
+  /// The platform adapter validates the basename and cleans up after action.
+  Future<T> withStagedCoreMediaFile<T>(
+    String filename,
+    List<int> bytes,
+    Future<T> Function(String path) action,
+  ) async {
+    if (!coreOwnsCollection) {
+      throw StateError('The active collection is not owned by Anki Core.');
+    }
+    return platform.withStagedCoreMediaFile(filename, bytes, action);
+  }
+
   /// Creates an isolated backup directory for the collection held by a
   /// [withCoreCollection] lease.
   Future<String> ensureCoreBackupDirectoryForCollection(
     String collectionLocation,
   ) => _ensureCoreBackupDirectory(collectionLocation);
+
+  /// Returns the active profile's regular Core backup packages, newest first.
+  Future<List<({String path, int size, DateTime modified})>>
+  listCoreBackupsForCollection(String collectionLocation) =>
+      _listCoreBackupFiles(collectionLocation);
 
   /// Runs an existing generated protobuf backend method on the active Core
   /// collection, preserving request and response bytes without ID conversion.
@@ -508,13 +536,20 @@ final class CollectionRuntime {
     }
     _initialized = false;
     final storage = await _open(profileId);
-    final result = await openOrCreateCollection(
-      storage,
-      callbacks(storage),
-      serverMode: false,
-    );
-    _initialized = true;
-    return result;
+    try {
+      final result = await openOrCreateCollection(
+        storage,
+        callbacks(storage),
+        serverMode: false,
+      );
+      _initialized = true;
+      return result;
+    } catch (_) {
+      try {
+        await _closeActive();
+      } catch (_) {}
+      rethrow;
+    }
   });
 
   /// Flushes and closes the active collection connection, preserving its file.
@@ -525,6 +560,53 @@ final class CollectionRuntime {
       await _closeActive();
     });
   }
+
+  /// Runs a profile replacement while blocking profile switches. The
+  /// callbacks do not re-enter the lifecycle queue, so callers can atomically
+  /// prepare, switch, or roll back the active profile's storage generation.
+  Future<T> withActiveProfileLifecycle<T>(
+    ProfileId profileId,
+    CollectionOpenCallbacks Function(CollectionSqliteStorage) callbacks,
+    Future<T> Function(
+      Future<void> Function() closeCurrent,
+      Future<void> Function() reopenCurrent,
+    )
+    operation,
+  ) => _serializeOperation(() async {
+    if (coreOwnsCollection ||
+        _selectedProfile != profileId ||
+        _openProfile != profileId ||
+        _storage == null ||
+        !_initialized ||
+        _closeNeedsRetry) {
+      throw StateError('The requested profile is not the active collection.');
+    }
+
+    Future<void> closeCurrent() async {
+      await _pauseCoreCalls();
+      await _closeActive();
+    }
+
+    Future<void> reopenCurrent() async {
+      _initialized = false;
+      final storage = await _open(profileId);
+      try {
+        await openOrCreateCollection(
+          storage,
+          callbacks(storage),
+          serverMode: false,
+        );
+        _initialized = true;
+      } catch (_) {
+        try {
+          await _closeActive();
+        } catch (_) {}
+        rethrow;
+      }
+    }
+
+    return operation(closeCurrent, reopenCurrent);
+  });
 
   /// Opens the active profile with pinned Core as the only writable collection
   /// owner. SQLite-backed repositories remain unavailable until they use Core

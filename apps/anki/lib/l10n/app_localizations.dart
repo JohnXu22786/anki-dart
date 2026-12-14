@@ -303,11 +303,125 @@ abstract class AppLocalizations {
   /// **'Collection could not be opened'**
   String get collectionOpenFailed;
 
+  /// No description provided for @webProfileSecureOriginRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Anki Web needs a secure browser origin (HTTPS or localhost) to safely open browser-local collection data. Browser storage is scoped to the exact scheme, host, and port, so opening this app at a different URL will not move your collection. Keep this origin’s site data intact until you have a migration plan; your collection remains stored in this browser profile.'**
+  String get webProfileSecureOriginRequired;
+
+  /// No description provided for @webProfileLocksUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This browser does not support the tab locks Anki Web needs to protect browser-local collection data. Use a current browser on the same secure origin. Browser storage is scoped to the exact scheme, host, and port; keep this origin’s site data intact until you have a migration plan. Your collection remains stored in this browser profile.'**
+  String get webProfileLocksUnavailable;
+
+  /// No description provided for @webProfileAlreadyOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'This profile is already open in another browser tab. Close that tab before opening this collection here.'**
+  String get webProfileAlreadyOpen;
+
   /// No description provided for @automaticBackupFailed.
   ///
   /// In en, this message translates to:
   /// **'Automatic backup failed: {error}'**
   String automaticBackupFailed(Object error);
+
+  /// No description provided for @backupHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Backups'**
+  String get backupHistoryTitle;
+
+  /// No description provided for @backupHistorySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'View and create collection backups'**
+  String get backupHistorySummary;
+
+  /// No description provided for @backupWebSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser-local collection snapshots'**
+  String get backupWebSummary;
+
+  /// No description provided for @backupWebNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Snapshots stay in this browser profile and contain no media. Browser storage quotas and memory limits apply; large collections may fail to snapshot or restore. .colpkg files are not supported in this browser backup flow. Keep another backup outside this browser.'**
+  String get backupWebNotice;
+
+  /// No description provided for @backupCreateNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Create backup now'**
+  String get backupCreateNow;
+
+  /// No description provided for @backupHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No backups found for this profile.'**
+  String get backupHistoryEmpty;
+
+  /// No description provided for @backupHistoryLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load backups: {error}'**
+  String backupHistoryLoadFailed(Object error);
+
+  /// No description provided for @backupCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup created'**
+  String get backupCreated;
+
+  /// No description provided for @backupSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'No backup was created; the latest backup is still current.'**
+  String get backupSkipped;
+
+  /// No description provided for @backupCreateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not create backup: {error}'**
+  String backupCreateFailed(Object error);
+
+  /// No description provided for @backupRestoreConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore backup?'**
+  String get backupRestoreConfirmTitle;
+
+  /// No description provided for @backupRestoreConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore {name} from {date}? This no-media backup replaces the collection\'s current data.'**
+  String backupRestoreConfirmBody(Object date, Object name);
+
+  /// No description provided for @backupRestoreAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get backupRestoreAction;
+
+  /// No description provided for @backupRestoreSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup restored'**
+  String get backupRestoreSuccess;
+
+  /// No description provided for @backupRestoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not restore backup: {error}'**
+  String backupRestoreFailed(Object error);
+
+  /// No description provided for @backupFileSize.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} · {date}'**
+  String backupFileSize(Object date, Object size);
 
   /// No description provided for @collectionDefaultDeck.
   ///
@@ -4260,11 +4374,65 @@ abstract class AppLocalizations {
   /// **'Changes could not be saved. Try again.'**
   String get noteEditorSaveError;
 
+  /// No description provided for @noteEditorInsertImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert image'**
+  String get noteEditorInsertImage;
+
+  /// No description provided for @noteEditorMediaUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Image insertion requires a Core-managed collection.'**
+  String get noteEditorMediaUnavailable;
+
+  /// No description provided for @noteEditorMediaInsertError.
+  ///
+  /// In en, this message translates to:
+  /// **'The image could not be added to the collection.'**
+  String get noteEditorMediaInsertError;
+
+  /// No description provided for @noteEditorReplaceImageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace image?'**
+  String get noteEditorReplaceImageTitle;
+
+  /// No description provided for @noteEditorReplaceImageMasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Existing occlusion masks will remain. Recheck their alignment after replacing the image.'**
+  String get noteEditorReplaceImageMasks;
+
+  /// No description provided for @noteEditorContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get noteEditorContinue;
+
   /// No description provided for @noteEditorCommittedRetryError.
   ///
   /// In en, this message translates to:
   /// **'The note was added, but saving it to storage failed. Retry Save before leaving.'**
   String get noteEditorCommittedRetryError;
+
+  /// No description provided for @noteEditorPendingRecoveryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save still pending'**
+  String get noteEditorPendingRecoveryTitle;
+
+  /// No description provided for @noteEditorPendingRecoveryMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This note may already be in the collection, but its save is still pending. Retry Save to resume recovery; leaving now could leave the note incomplete.'**
+  String get noteEditorPendingRecoveryMessage;
+
+  /// No description provided for @noteEditorLeaveAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave anyway'**
+  String get noteEditorLeaveAnyway;
 
   /// No description provided for @noteEditorSaving.
   ///

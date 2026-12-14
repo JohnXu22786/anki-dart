@@ -312,6 +312,15 @@ final class CollectionDeckPickerRepository
     if (mutation) _coreUndoGeneration++;
   }
 
+  /// Clears any cached undo entries after a collection backup replaces data.
+  Future<void> invalidateUndoAfterCollectionRestore() async {
+    if (!collections.coreOwnsCollection) return;
+    _coreUndoStatusEpoch++;
+    _coreUndoGeneration++;
+    _coreUndoStatus = collection_proto.UndoStatus();
+    await _refreshCoreUndoStatus();
+  }
+
   @override
   bool get canImportFiles =>
       importFileHandler != null ||

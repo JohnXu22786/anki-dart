@@ -22,6 +22,12 @@ import 'deck_picker_screen.dart';
 import 'l10n/app_localizations.dart';
 import 'review_reminders_screen.dart';
 import 'global_preferences_screen.dart';
+import 'deck_picker_repository.dart';
+import 'web_backup_lifecycle.dart';
+import 'collection_runtime_platform_stub.dart'
+    if (dart.library.io) 'collection_runtime_platform_native.dart'
+    if (dart.library.js_interop) 'collection_runtime_platform_web.dart'
+    as collection_platform;
 
 /// First-run setup, the active-profile home, and the shared profile manager.
 final class StartupShell extends StatefulWidget {
@@ -541,10 +547,10 @@ final class _StartupShellState extends State<StartupShell>
       reminderFailure = await _reconcileProfileReminders(_snapshot!);
       try {
         await _openActiveCollection(_snapshot!);
-      } on Object {
+      } on Object catch (error) {
         if (!mounted) return;
         setState(() {
-          _error = AppLocalizations.of(context)!.collectionOpenFailed;
+          _error = _collectionOpenError(error);
           _loading = false;
         });
         return;
@@ -614,13 +620,29 @@ final class _StartupShellState extends State<StartupShell>
       await _takePendingReminderTapIfReady();
       await _takePendingHomeWidgetLaunchIfReady();
       await _refreshAndroidHomeWidgets();
-    } on Object {
+    } on Object catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = AppLocalizations.of(context)!.collectionOpenFailed;
+        _error = _collectionOpenError(error);
         _loading = false;
       });
     }
+  }
+
+  String _collectionOpenError(Object error) {
+    final strings = AppLocalizations.of(context)!;
+    if (error case WebProfileLockSupportError(:final issue)) {
+      return switch (issue) {
+        WebProfileLockSupportIssue.insecureOrigin =>
+          strings.webProfileSecureOriginRequired,
+        WebProfileLockSupportIssue.locksUnavailable =>
+          strings.webProfileLocksUnavailable,
+      };
+    }
+    if (error is WebProfileAlreadyOpenError) {
+      return strings.webProfileAlreadyOpen;
+    }
+    return strings.collectionOpenFailed;
   }
 
   Future<void> _refreshProfiles() async {
@@ -786,6 +808,23 @@ final class _StartupShellState extends State<StartupShell>
         onClose: () => setState(_popRoute),
         onThemeModeChanged: widget.onThemeModeChanged,
         onLocaleChanged: widget.onLocaleChanged,
+        backupFlows: widget.services.collections.coreOwnsCollection
+            ? CoreCollectionFlows(widget.services.collections)
+            : _snapshot?.active == null
+            ? null
+            : collection_platform.createWebBackupHistoryFlows(
+                widget.services.collections,
+                _snapshot!.active!.id,
+                (storage) => appCollectionOpenCallbacks(
+                  storage,
+                  AppLocalizations.of(context)!,
+                ),
+              ),
+        onBackupRestoreCompleted:
+            widget.services.deckPicker is CollectionDeckPickerRepository
+            ? (widget.services.deckPicker as CollectionDeckPickerRepository)
+                  .invalidateUndoAfterCollectionRestore
+            : null,
       );
     }
     if (_showDeckPicker) {

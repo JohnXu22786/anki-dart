@@ -21,6 +21,21 @@ if (executablePath) launchOptions.executablePath = executablePath;
   const responses = [];
   let page;
   try {
+    const insecureContext = await browser.newContext();
+    const insecurePage = await insecureContext.newPage();
+    await insecurePage.addInitScript(() => {
+      Object.defineProperty(window, 'isSecureContext', { value: false });
+    });
+    await insecurePage.goto(baseUrl, { waitUntil: 'networkidle' });
+    await waitForFlutterFirstFrame(insecurePage);
+    await insecurePage.locator('flt-semantics-placeholder').press('Enter');
+    await insecurePage.getByText('Welcome to Anki').waitFor({ timeout: 30000 });
+    await insecurePage.getByRole('button', { name: 'Set up Anki' }).click();
+    await insecurePage.getByText('Anki Web needs a secure browser origin').waitFor({
+      timeout: 60000,
+    });
+    await insecureContext.close();
+
     page = await context.newPage();
     page.on('pageerror', (error) => {
       pageErrors.push(error.stack || error.message);
@@ -52,6 +67,37 @@ if (executablePath) launchOptions.executablePath = executablePath;
     await page.getByText('Active profile: Default').waitFor({ timeout: 60000 });
     assertCollectionDatabase(await page.evaluate(() => indexedDB.databases()));
 
+    const alternateOriginUrl = new URL(baseUrl);
+    alternateOriginUrl.hostname = alternateOriginUrl.hostname === 'localhost'
+      ? '127.0.0.1'
+      : 'localhost';
+    const alternateOriginPage = await context.newPage();
+    await alternateOriginPage.goto(alternateOriginUrl.toString(), {
+      waitUntil: 'networkidle',
+    });
+    await waitForFlutterFirstFrame(alternateOriginPage);
+    await alternateOriginPage.locator('flt-semantics-placeholder').press('Enter');
+    await alternateOriginPage.getByText('Welcome to Anki').waitFor({
+      timeout: 30000,
+    });
+    const alternateOriginDatabases = await alternateOriginPage.evaluate(() =>
+      indexedDB.databases(),
+    );
+    if (alternateOriginDatabases.some((database) =>
+      database.name === 'anki.collection.sqlite.v1')) {
+      throw new Error('Collection storage crossed into a different origin');
+    }
+    await alternateOriginPage.close();
+
+    const secondTab = await context.newPage();
+    await secondTab.goto(baseUrl, { waitUntil: 'networkidle' });
+    await waitForFlutterFirstFrame(secondTab);
+    await secondTab.locator('flt-semantics-placeholder').press('Enter');
+    await secondTab.getByText('This profile is already open in another browser tab.').waitFor({
+      timeout: 60000,
+    });
+    await secondTab.close();
+
     await page.getByRole('button', { name: 'Profiles' }).click();
     await page.getByRole('button', { name: /Add profile/ }).click();
     await page.getByLabel('Profile name').fill('Web Work');
@@ -67,6 +113,81 @@ if (executablePath) launchOptions.executablePath = executablePath;
     await page.getByText('Active profile: Web Work').waitFor({ timeout: 60000 });
     const databases = await page.evaluate(() => indexedDB.databases());
     assertCollectionDatabase(databases);
+    await page.getByRole('button', { name: 'Open decks' }).click();
+    await createDeck(page, 'Before snapshot');
+    await page.getByRole('button', { name: 'Preferences' }).click();
+    await page.getByText('Browser-local collection snapshots').waitFor();
+    await page
+      .getByRole('button', { name: /Browser-local collection snapshots/ })
+      .press('Enter');
+    await page
+      .getByRole('group', { name: /Snapshots stay in this browser profile/ })
+      .waitFor();
+    await page.screenshot({ path: '/tmp/anki-web-backup-history.png' });
+    await page.getByRole('button', { name: 'Create backup now' }).press('Enter');
+    const localBackup = page.getByText(/^Browser snapshot /).first();
+    await localBackup.waitFor({ timeout: 60000 });
+    await localBackup.press('Enter');
+    await page.getByText('Restore backup?', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Cancel', exact: true }).press('Enter');
+    await backToDeckPicker(page);
+    await createDeck(page, 'After snapshot');
+    await page.getByRole('button', { name: 'Preferences' }).click();
+    await page
+      .getByRole('button', { name: /Browser-local collection snapshots/ })
+      .press('Enter');
+    const mutatedCollectionBackup = page.getByText(/^Browser snapshot /).first();
+    await mutatedCollectionBackup.waitFor();
+    await mutatedCollectionBackup.press('Enter');
+    await page.getByText('Restore backup?', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Restore', exact: true }).press('Enter');
+    await page.waitForFunction(
+      () => Object.keys(localStorage).some((key) =>
+        key.startsWith('anki.collection.active.') &&
+        localStorage.getItem(key)?.startsWith('anki.collection.restore.')),
+      { timeout: 60000 },
+    );
+    await page.evaluate(() => {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith('anki.collection.active.')) {
+          localStorage.removeItem(key);
+        }
+      }
+    });
+    await page.waitForFunction(() => {
+      const button = [...document.querySelectorAll('[role="button"]')].find(
+        (element) => element.textContent?.includes('Create backup now'),
+      );
+      return button && button.getAttribute('aria-disabled') !== 'true';
+    }, { timeout: 60000 });
+    await page.getByText('Backup restored', { exact: true }).last().waitFor({
+      state: 'hidden',
+      timeout: 30000,
+    });
+    await backToDeckPicker(page);
+    await page.getByRole('button', { name: /Before snapshot/ }).first().waitFor();
+    if (await page.getByRole('button', { name: /After snapshot/ }).count()) {
+      throw new Error('Restored collection was not active before reload');
+    }
+    await page.getByRole('button', { name: 'Preferences' }).click();
+    await page
+      .getByRole('button', { name: /Browser-local collection snapshots/ })
+      .press('Enter');
+    await page.reload({ waitUntil: 'networkidle' });
+    await waitForFlutterFirstFrame(page);
+    await page.locator('flt-semantics-placeholder').press('Enter');
+    await page.getByText('Active profile: Web Work').waitFor({ timeout: 60000 });
+    assertCollectionDatabase(await page.evaluate(() => indexedDB.databases()));
+    await page.getByRole('button', { name: 'Open decks' }).click();
+    await page.getByRole('button', { name: /Before snapshot/ }).first().waitFor();
+    if (await page.getByRole('button', { name: /After snapshot/ }).count()) {
+      throw new Error('Restored collection changed after reload');
+    }
+    await page.getByRole('button', { name: 'Preferences' }).click();
+    await page
+      .getByRole('button', { name: /Browser-local collection snapshots/ })
+      .press('Enter');
+    await page.getByText(/^Browser snapshot /).waitFor();
     await page.addInitScript(() => {
       const nativeIndexedDb = window.indexedDB;
       Object.defineProperty(window, 'indexedDB', {
@@ -91,11 +212,63 @@ if (executablePath) launchOptions.executablePath = executablePath;
     await waitForFlutterFirstFrame(page);
     await page.locator('flt-semantics-placeholder').press('Enter');
     await page.getByText('Active profile: Web Work').waitFor({ timeout: 60000 });
+    const backupDatabase = await page.evaluate(async () => {
+      for (const { name } of await indexedDB.databases()) {
+        if (!name.startsWith('anki.collection.backups.')) continue;
+        const database = await new Promise((resolve, reject) => {
+          const request = indexedDB.open(name, 2);
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => resolve(request.result);
+        });
+        const activeName = await new Promise((resolve, reject) => {
+          const transaction = database.transaction('metadata', 'readonly');
+          const request = transaction.objectStore('metadata').get(
+            'active-generation',
+          );
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        database.close();
+        if (activeName?.startsWith('anki.collection.restore.')) return name;
+      }
+      return undefined;
+    });
+    if (!backupDatabase) throw new Error('missing backup metadata database');
+    await page.evaluate(async (databaseName) => {
+      const database = await new Promise((resolve, reject) => {
+        const request = indexedDB.open(databaseName, 2);
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => resolve(request.result);
+      });
+      await new Promise((resolve, reject) => {
+        const transaction = database.transaction('metadata', 'readwrite');
+        transaction.objectStore('metadata').put(
+          'anki.collection.restore.missing-generation',
+          'active-generation',
+        );
+        transaction.oncomplete = resolve;
+        transaction.onerror = () => reject(transaction.error);
+        transaction.onabort = () => reject(transaction.error);
+      });
+      database.close();
+    }, backupDatabase);
+    await page.reload({ waitUntil: 'networkidle' });
+    await waitForFlutterFirstFrame(page);
+    await page.locator('flt-semantics-placeholder').press('Enter');
+    await page.getByText('Collection could not be opened').waitFor({
+      timeout: 60000,
+    });
     console.log(JSON.stringify({
       firstRunCreated: true,
+      insecureOriginExplained: true,
+      collectionStorageIsOriginScoped: true,
+      blockedConcurrentProfileTab: true,
       switchedProfile: true,
       reopenedAfterReload: true,
       failureReportedAndRecovered: true,
+      restoredCollectionActiveBeforeReload: true,
+      restoredGenerationSurvivedLocalStoragePointerRemoval: true,
+      missingSelectedGenerationFailsVisibly: true,
       databases,
     }));
   } catch (error) {
@@ -178,6 +351,29 @@ async function waitForFlutterFirstFrame(page) {
     }
     return false;
   }, { timeout: 60000 });
+}
+
+async function createDeck(page, name) {
+  await page.getByRole('button', { name: 'Add' }).press('Enter');
+  await page.getByRole('button', { name: 'Create deck', exact: true }).press('Enter');
+  await page.getByLabel('Deck name').fill(name);
+  await page.getByRole('button', { name: 'Create', exact: true }).press('Enter');
+  await page.getByRole('button', { name: new RegExp(name) }).first().waitFor({
+    timeout: 30000,
+  });
+}
+
+async function backToDeckPicker(page) {
+  await pressSemanticBack(page);
+  await page.getByText('Browser-local collection snapshots').waitFor();
+  await pressSemanticBack(page);
+  await page.getByRole('button', { name: /^Add/ }).first().waitFor();
+}
+
+async function pressSemanticBack(page) {
+  await page.getByText('Back', { exact: true }).first().evaluate((element) => {
+    element.click();
+  });
 }
 
 function assertCollectionDatabase(databases) {

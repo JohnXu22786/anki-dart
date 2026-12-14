@@ -114,6 +114,7 @@ if (executablePath) launchOptions.executablePath = executablePath;
     const databases = await page.evaluate(() => indexedDB.databases());
     assertCollectionDatabase(databases);
     await page.getByRole('button', { name: 'Open decks' }).click();
+    await exerciseStudyJourney(page);
     await createDeck(page, 'Before snapshot');
     await page.getByRole('button', { name: 'Preferences' }).click();
     await page.getByText('Browser-local collection snapshots').waitFor();
@@ -259,6 +260,8 @@ if (executablePath) launchOptions.executablePath = executablePath;
       timeout: 60000,
     });
     console.log(JSON.stringify({
+      persistedGradeAndCsvImport: true,
+      editedNoteExportVerified: true,
       firstRunCreated: true,
       insecureOriginExplained: true,
       collectionStorageIsOriginScoped: true,
@@ -380,4 +383,107 @@ function assertCollectionDatabase(databases) {
   if (!databases.some((database) => database.name === 'anki.collection.sqlite.v1')) {
     throw new Error(`missing collection IndexedDB: ${JSON.stringify(databases)}`);
   }
+}
+
+// Exercise the actual Flutter semantics surface, including the temporary
+// editing element that receives keyboard events only after focus.
+async function exerciseStudyJourney(page) {
+  const button = name => page.getByRole('button', { name, exact: true });
+  const press = name => button(name).press('Enter');
+  const typeField = async (name, value) => {
+    const input = page.getByRole('textbox', { name, exact: true });
+    await input.click();
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type(value);
+  };
+  await createDeck(page, 'Journey');
+  await press(/^More actions for Journey/);
+  await press('Add card');
+  await typeField('Front', 'Journey question');
+  await typeField('Back', 'Original answer');
+  await button('Save').click();
+  await page.getByRole('button', { name: 'Save', exact: true, disabled: false }).waitFor();
+  await button('Cancel').last().click();
+  await button(/^Journey New: 1/).waitFor();
+  await press(/^More actions for Journey/);
+  await press('Browse cards');
+  await typeField('Search cards', 'Journey');
+  await page.keyboard.press('Enter');
+  await button(/^Sort field: Journey question/).click();
+  await page.getByRole('heading', { name: 'Edit note' }).waitFor();
+  await typeField('Back', 'Revised answer');
+  await button('Save').click();
+  await button(/^Undo note edit/).waitFor();
+  await press('Back');
+  await press(/^Study Journey/);
+  await page.getByText('Journey question', { exact: true }).waitFor();
+  await button('Show answer').click();
+  await page.getByText('Revised answer', { exact: true }).waitFor();
+  await button('Good').click();
+  await button('Good').waitFor({ state: 'hidden' });
+  await press('Back');
+  await button(/^Journey New: 0 Learning: 1 Due: 0/).waitFor();
+
+  await press(/^More actions for Journey/);
+  await press('Export deck');
+  await press(/^Export format/);
+  await page.getByRole('menuitem', { name: /Notes in plain text/ }).click();
+  await button('Export').click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    button('Save').click(),
+  ]);
+  const text = await require('node:fs/promises').readFile(await download.path(), 'utf8');
+  if (!text.includes('Journey question\tRevised answer') || text.includes('Original answer')) {
+    throw new Error('Downloaded notes did not contain the edited answer');
+  }
+
+  async function reopenDecks() {
+    await page.reload({ waitUntil: 'networkidle' });
+    await waitForFlutterFirstFrame(page);
+    await page.locator('flt-semantics-placeholder').press('Enter');
+    await page.getByText('Active profile: Web Work').waitFor();
+    await button('Open decks').click();
+  }
+  // Inspect the actual revlog before importing another new card. A learning
+  // count alone would also pass if the wrong rating had been recorded.
+  await reopenDecks();
+  await press(/^Study Journey/);
+  await page.getByText('Journey question', { exact: true }).waitFor();
+  await press('Card information actions');
+  await page.getByRole('menuitem', { name: 'Card info', exact: true }).click();
+  const history = page.getByText(/Rating:/);
+  await history.first().waitFor();
+  const ratings = (await history.allTextContents()).join(' ').match(/Rating: [0-9]+/g);
+  if (ratings?.length !== 1 || ratings[0] !== 'Rating: 3') {
+    throw new Error('Expected exactly one persisted Good rating, got ' + JSON.stringify(ratings));
+  }
+  await button('Back').click();
+  await button('Show answer').waitFor();
+  await button(/^Back/).click();
+  await button(/^Journey New: 0 Learning: 1 Due: 0/).waitFor();
+
+  await press(/^Add/);
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    button('Import').click(),
+  ]);
+  await chooser.setFiles({
+    name: 'journey.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('Imported question,Imported answer\n'),
+  });
+  await button('Delimiter Comma').waitFor();
+  await button('Import').click();
+  await button(/^Journey New: 1 Learning: 1 Due: 0/).waitFor();
+  await reopenDecks();
+  await button(/^Journey New: 1 Learning: 1 Due: 0/).waitFor();
+  await press(/^More actions for Journey/);
+  await press('Browse cards');
+  const imported = button(/^Sort field: Imported question/);
+  await imported.waitFor();
+  await typeField('Search cards', 'Revised');
+  await page.keyboard.press('Enter');
+  await imported.waitFor({ state: 'hidden' });
+  await button(/^Sort field: Journey question/).waitFor();
+  await press('Back');
 }

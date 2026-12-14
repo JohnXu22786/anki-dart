@@ -29,7 +29,7 @@ AudioEncoder reviewerVoiceEncoder({required bool isWeb}) =>
 
 String newReviewerVoiceSessionId() => List.generate(
   4,
-  (_) => Random.secure().nextInt(1 << 32).toRadixString(16).padLeft(8, '0'),
+  (_) => Random.secure().nextInt(0x100000000).toRadixString(16).padLeft(8, '0'),
 ).join();
 
 bool reviewerVoiceSessionRequiresReset({

@@ -107,28 +107,37 @@ final class ReviewerVoiceRecording {
     ReviewerVoiceMediaAdapter? media,
     Future<String> Function(int generation)? recordingTarget,
     Future<bool> Function(String path)? recordingExists,
-  }) : _media = media ?? PluginReviewerVoiceMediaAdapter() {
+  }) : _activeMedia = media {
     _recordingTarget =
         recordingTarget ??
         (generation) =>
             reviewerVoiceRecordingTarget(generation, sessionId: _sessionId);
     _recordingExists = recordingExists ?? reviewerVoiceRecordingExists;
-    _initialize();
+    if (media != null) _initialize(media);
   }
 
-  void _initialize() {
-    _completionSubscription = _media.playbackCompleted.listen((_) {
+  void _initialize(ReviewerVoiceMediaAdapter media) {
+    _completionSubscription = media.playbackCompleted.listen((_) {
       if (!_closed && state == ReviewerVoiceState.playing) {
         state = ReviewerVoiceState.saved;
       }
     });
   }
 
-  final ReviewerVoiceMediaAdapter _media;
+  // Opening a card should not initialize recorder or player plugins.
+  ReviewerVoiceMediaAdapter? _activeMedia;
+  ReviewerVoiceMediaAdapter get _media {
+    final existing = _activeMedia;
+    if (existing != null) return existing;
+    final media = PluginReviewerVoiceMediaAdapter();
+    _initialize(media);
+    return _activeMedia = media;
+  }
+
   final String _sessionId = newReviewerVoiceSessionId();
   late final Future<String> Function(int generation) _recordingTarget;
   late final Future<bool> Function(String path) _recordingExists;
-  late final StreamSubscription<void> _completionSubscription;
+  StreamSubscription<void>? _completionSubscription;
   final ValueNotifier<ReviewerVoiceState> stateListenable = ValueNotifier(
     ReviewerVoiceState.idle,
   );
@@ -332,12 +341,13 @@ final class ReviewerVoiceRecording {
     await _savingCompleter?.future;
     await _stopAndDelete(path);
     await _starting?.future;
-    await _completionSubscription.cancel();
-    await _media.dispose();
+    await _completionSubscription?.cancel();
+    await _activeMedia?.dispose();
     stateListenable.dispose();
   }
 
   Future<void> _stopAndDelete(String? path) async {
+    if (_activeMedia == null) return;
     try {
       await _media.stopPlayback();
     } catch (_) {}

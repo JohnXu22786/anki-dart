@@ -13,6 +13,20 @@ class AppLocalizationsOr extends AppLocalizations {
   AppLocalizationsOr([String locale = 'or']) : super(locale);
 
   @override
+  String get templateLocate => 'Show template error';
+
+  @override
+  String get templateRenderFailed =>
+      'Preview unavailable. Check the sample note and template support.';
+
+  @override
+  String get templateLive => 'Live preview';
+
+  @override
+  String get templateSyntax =>
+      'Check the highlighted template tag and its matching delimiter.';
+
+  @override
   String get reviewerBack => 'ପଛ';
 
   @override

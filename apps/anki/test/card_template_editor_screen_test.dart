@@ -5,6 +5,8 @@
 
 import 'dart:async';
 
+import 'package:anki_app/template_issue.dart';
+
 import 'package:anki_app/card_template_editor_screen.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/previewer_javascript.dart' show PreviewerScriptView;
@@ -16,6 +18,117 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('narrow save reveals a distant template issue', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 420));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final port = _FakeCardTemplateEditorPort();
+    await tester.pumpWidget(_app(port));
+    await tester.pumpAndSettle();
+    final input = find.byKey(const Key('card-template-editor-text'));
+    await tester.enterText(input, '${"line\n" * 80}{{#Unclosed}}');
+    await tester.pumpAndSettle();
+    final outer = tester.state<ScrollableState>(find.byType(Scrollable).first);
+    outer.position.jumpTo(0);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('card-template-save')));
+    await tester.pumpAndSettle();
+    expect(outer.position.pixels, greaterThan(0));
+    final field = tester.widget<TextField>(input);
+    expect(field.focusNode!.hasFocus, isTrue);
+    expect(
+      field.controller!.selection.textInside(field.controller!.text),
+      '{{#Unclosed}}',
+    );
+    expect(port.saveCalls, 0);
+  });
+  test('template diagnostics ignore comments and resolve filtered fields', () {
+    expect(templateIssue('{{cnull}}', ['Text'], null), isNotNull);
+    expect(templateIssue('{{cloze:Text}}{{c2}}', ['Text'], null), isNull);
+    expect(
+      templateIssue('{{#c4294967296}}{{Front}}{{/c4294967296}}', ['Front']),
+      isNotNull,
+    );
+    expect(templateIssue('{{c2}}', ['Front']), isNotNull);
+    expect(templateIssue('{{#c2}}{{Front}}{{/c2}}', ['Front']), isNull);
+    expect(templateIssue('{{c2}}', ['Front'], 2), isNull);
+    expect(
+      templateIssue('{{#FrontSide}}{{Back}}{{/FrontSide}}', ['Back']),
+      isNotNull,
+    );
+    expect(templateIssue('{{=<% %>=}}{{=<% %>=}}<%Front%>', ['Front']), isNull);
+    expect(
+      templateIssue('<!-- {{#Front}} -->{{text:Front}}', ['Front']),
+      isNull,
+    );
+    expect(
+      templateIssue('{{#text:Front}}{{Front}}{{/text:Front}}', ['Front']),
+      isNotNull,
+    );
+    expect(templateIssue('{{Frnot}}', ['Front']), (start: 0, end: 9));
+    expect(
+      templateIssue('{{=<% %>=}}<%#Front%><%Front%><%/Front%>', ['Front']),
+      isNull,
+    );
+  });
+  testWidgets('template issues select the faulty side before save', (
+    tester,
+  ) async {
+    final port = _FakeCardTemplateEditorPort();
+    await tester.pumpWidget(_app(port));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const Key('card-template-editor-text'));
+    await tester.enterText(field, 'prefix {{#Front}}broken');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('card-template-tab-back')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('card-template-save')));
+    await tester.pumpAndSettle();
+    final editing = tester.widget<TextField>(field).controller!;
+    expect(editing.selection.textInside(editing.text), '{{#Front}}');
+    await tester.enterText(field, '{{Front}}{{}}');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('card-template-save')));
+    await tester.pumpAndSettle();
+    expect(editing.selection.textInside(editing.text), '{{}}');
+    expect(port.saveCalls, 0);
+  });
+  testWidgets('live preview renders the latest unsaved edit', (tester) async {
+    final port = _FakeCardTemplateEditorPort();
+    await tester.pumpWidget(_app(port));
+    await tester.pumpAndSettle();
+    await tester.binding.setSurfaceSize(const Size(900, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpAndSettle();
+    final toggle = find.byKey(const Key('live-preview'));
+    await tester.ensureVisible(toggle);
+    await tester.pumpAndSettle();
+    await tester.tap(toggle);
+    await tester.pump();
+    final field = find.byKey(const Key('card-template-editor-text'));
+    await tester.enterText(field, 'latest sample {{');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    for (final side in ['question', 'answer']) {
+      expect(
+        tester
+            .widget<PreviewerScriptView>(
+              find.byKey(Key('card-template-preview-$side')),
+            )
+            .document,
+        contains('<body class="card card1">'),
+      );
+    }
+    final preview = find.byKey(const Key('card-template-preview-question'));
+    expect(
+      tester.widget<PreviewerScriptView>(preview).document,
+      contains('latest sample {{'),
+    );
+    expect(port.saveCalls, 0);
+    await tester.tap(find.byKey(const Key('card-template-save')));
+    await tester.pumpAndSettle();
+    expect(port.saveCalls, 1);
+  });
   testWidgets(
     'SQLite template capability message follows English and Chinese locale',
     (tester) async {

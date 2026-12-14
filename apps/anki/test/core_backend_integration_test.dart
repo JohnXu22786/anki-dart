@@ -11,6 +11,8 @@ import 'dart:typed_data';
 import 'package:anki_app/core_collection_services.dart';
 import 'package:anki_app/core_collection_flows.dart';
 import 'package:anki_app/core_backend_transport_native.dart';
+import 'package:anki_app/card_template_editor_screen.dart'
+    show SampleTemplateIssue;
 import 'package:anki_app/collection_card_browser_controller.dart';
 import 'package:anki_app/note_editor_media.dart';
 import 'package:anki_app/import_file.dart' show ImportFile;
@@ -533,6 +535,54 @@ void main() {
       expect(retained.reps, gradedCard.reps);
       expect(retained.templateIdx, 1);
       expect(await history(), priorHistory);
+      final original = await editor.loadNotetypeTemplates(target.id);
+      final draft = original.copyWith(
+        styling: 'body { color: red; }',
+        templates: [
+          original.templates.first.copyWith(
+            question: '<b>{{Front}}</b>',
+            answer: '{{FrontSide}}<i>{{Back}}</i>',
+          ),
+          ...original.templates.skip(1),
+        ],
+      );
+      final preview = await editor.previewNotetypeTemplate(draft, 0);
+      expect(preview.question, contains('<b>answer</b>'));
+      expect(preview.answer, contains('<b>answer</b>'));
+      expect(preview.answer, contains('<i>question</i>'));
+      expect(preview.styling, draft.styling);
+      final clozeId = (await services.getNotetypeNames()).entries
+          .firstWhere((entry) => entry.name == 'Cloze')
+          .id;
+      final clozeNote = await services.newNote(clozeId);
+      clozeNote.fields[0] = 'Sample {{c2::hidden}}';
+      await services.addNote(
+        notes.AddNoteRequest(note: clozeNote, deckId: defaults.deckId),
+      );
+      final clozePreview = await editor.previewNotetypeTemplate(
+        await editor.loadNotetypeTemplates(clozeId),
+        0,
+      );
+      expect(clozePreview.question, contains('Sample'));
+      expect(clozePreview.answer, contains('hidden'));
+      final clozeDraft = await editor.loadNotetypeTemplates(clozeId);
+      await expectLater(
+        editor.previewNotetypeTemplate(
+          clozeDraft.copyWith(
+            templates: [
+              clozeDraft.templates.first.copyWith(
+                question: "{{cloze:Text}}{{c1}}",
+              ),
+            ],
+          ),
+          0,
+        ),
+        throwsA(isA<SampleTemplateIssue>()),
+      );
+      expect(
+        (await editor.loadNotetypeTemplates(target.id)).hasSameValues(original),
+        isTrue,
+      );
     } finally {
       session?.dispose();
       await runtime.close();

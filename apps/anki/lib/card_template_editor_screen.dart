@@ -3,6 +3,10 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import 'dart:async';
+
+import 'template_issue.dart';
+
 import 'package:anki_dart/anki_dart.dart'
     show CardTemplateEditorEditTab, flipCardTemplateQA, newCardName;
 import 'package:fixnum/fixnum.dart';
@@ -61,6 +65,7 @@ final class CardTemplateEditorDocument {
     required List<CardTemplateEditorTemplate> templates,
     List<String> fieldNames = const [],
     this.canManageTemplates = true,
+    this.isCloze = false,
     this.canRestoreStock = false,
   }) : templates = List.unmodifiable(templates),
        fieldNames = List.unmodifiable(fieldNames);
@@ -71,6 +76,7 @@ final class CardTemplateEditorDocument {
   final List<CardTemplateEditorTemplate> templates;
   final List<String> fieldNames;
   final bool canManageTemplates;
+  final bool isCloze;
   final bool canRestoreStock;
 
   CardTemplateEditorDocument copyWith({
@@ -85,6 +91,7 @@ final class CardTemplateEditorDocument {
     styling: styling ?? this.styling,
     templates: templates ?? this.templates,
     canManageTemplates: canManageTemplates ?? this.canManageTemplates,
+    isCloze: isCloze,
     canRestoreStock: canRestoreStock ?? this.canRestoreStock,
     fieldNames: fieldNames ?? this.fieldNames,
   );
@@ -111,11 +118,13 @@ final class CardTemplateEditorPreview {
   const CardTemplateEditorPreview({
     required this.question,
     required this.answer,
+    this.cardNumber = 1,
     required this.styling,
   });
 
   final String question;
   final String answer;
+  final int cardNumber;
   final String styling;
 }
 
@@ -172,6 +181,9 @@ final class _CardTemplateEditorScreenState
   late Int64 _activeNotetypeId;
   int _loadGeneration = 0;
   bool _targetChangePending = false;
+  bool _live = false;
+  final _focus = FocusNode();
+  final _fieldAnchor = GlobalKey();
   final _text = TextEditingController();
 
   bool get _dirty => _original != null && !_original!.hasSameValues(_edited!);
@@ -203,6 +215,7 @@ final class _CardTemplateEditorScreenState
 
   @override
   void dispose() {
+    _focus.dispose();
     _text.dispose();
     super.dispose();
   }
@@ -377,8 +390,50 @@ final class _CardTemplateEditorScreenState
     });
   }
 
+  bool _locateIssue({int? sample, bool currentOnly = false}) {
+    for (final (index, t) in _edited!.templates.indexed) {
+      if (currentOnly && index != _templateIndex) continue;
+      for (final (view, text) in [
+        (CardTemplateEditorEditTab.FRONT, t.question),
+        (CardTemplateEditorEditTab.BACK, t.answer),
+      ]) {
+        final issue = templateIssue(
+          text,
+          _edited!.fieldNames,
+          _edited!.isCloze ? sample : index + 1,
+        );
+        if (issue == null) continue;
+        setState(() {
+          _templateIndex = index;
+          _view = view;
+          _syncText();
+          _text.selection = TextSelection(
+            baseOffset: issue.start,
+            extentOffset: issue.end,
+          );
+          _error = AppLocalizations.of(context)!.templateSyntax;
+          _savedMessage = null;
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final anchor = _fieldAnchor.currentContext;
+          if (!mounted || anchor == null || _text.text != text) return;
+          Scrollable.ensureVisible(anchor, alignment: 0.25);
+          _focus.requestFocus();
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || !_focus.hasFocus || _text.text != text) return;
+            _focus.context
+                ?.findAncestorStateOfType<EditableTextState>()
+                ?.bringIntoView(_text.selection.extent);
+          });
+        });
+        return true;
+      }
+    }
+    return false;
+  }
+
   Future<void> _save() async {
-    if (_saving || !_dirty) return;
+    if (_saving || !_dirty || _locateIssue()) return;
     setState(() {
       _saving = true;
       _error = null;
@@ -416,20 +471,12 @@ final class _CardTemplateEditorScreenState
   }
 
   Future<void> _preview(AppLocalizations strings) async {
+    if (_locateIssue(currentOnly: true)) return;
+    final draft = _edited!;
+    final index = _templateIndex;
     try {
-      final result = await _activePort.previewNotetypeTemplate(
-        _edited!,
-        _templateIndex,
-      );
-      if (!mounted) return;
-      final questionDocument = buildPreviewerScriptDocument(
-        cardHtml: '<style>${result.styling}</style>${result.question}',
-        documentToken: '$_activeNotetypeId-$_templateIndex-question',
-      );
-      final answerDocument = buildPreviewerScriptDocument(
-        cardHtml: '<style>${result.styling}</style>${result.answer}',
-        documentToken: '$_activeNotetypeId-$_templateIndex-answer',
-      );
+      final result = await _activePort.previewNotetypeTemplate(draft, index);
+      if (!mounted || _edited != draft || index != _templateIndex) return;
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
@@ -438,33 +485,10 @@ final class _CardTemplateEditorScreenState
             width: 560,
             height: 440,
             child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(strings.cardTemplateQuestion),
-                  SizedBox(
-                    height: 180,
-                    child: PreviewerScriptView(
-                      key: const Key('card-template-preview-question'),
-                      document: questionDocument,
-                      documentToken:
-                          '$_activeNotetypeId-$_templateIndex-question',
-                      onCommand: (_) {},
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(strings.cardTemplateAnswer),
-                  SizedBox(
-                    height: 180,
-                    child: PreviewerScriptView(
-                      key: const Key('card-template-preview-answer'),
-                      document: answerDocument,
-                      documentToken:
-                          '$_activeNotetypeId-$_templateIndex-answer',
-                      onCommand: (_) {},
-                    ),
-                  ),
-                ],
+              child: _previewBody(
+                strings,
+                result,
+                '$_activeNotetypeId-$_templateIndex',
               ),
             ),
           ),
@@ -476,6 +500,10 @@ final class _CardTemplateEditorScreenState
           ],
         ),
       );
+    } on SampleTemplateIssue catch (e) {
+      if (mounted && identical(draft, _edited) && index == _templateIndex) {
+        _locateIssue(currentOnly: true, sample: e.number);
+      }
     } on Object catch (error) {
       if (mounted) setState(() => _error = error.toString());
     }
@@ -628,239 +656,406 @@ final class _CardTemplateEditorScreenState
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 880),
-          child: ListView(
+          child: SingleChildScrollView(
             padding: EdgeInsets.symmetric(
               horizontal: constraints.maxWidth < 600 ? 16 : 32,
               vertical: 20,
             ),
-            children: [
-              if (saveUnavailableMessage != null) ...[
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.info_outline),
-                        const SizedBox(width: 12),
-                        Expanded(child: Text(saveUnavailableMessage)),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
-              if (_targetChangePending) ...[
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Text(strings.cardTemplateTargetChangedMessage),
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
-              if (document.canRestoreStock)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    key: const Key('card-template-restore-stock'),
-                    onPressed: _saving ? null : () => _restoreStock(strings),
-                    icon: const Icon(Icons.restore),
-                    label: Text(strings.cardTemplateRestoreStock),
-                  ),
-                ),
-              if (document.templates.isNotEmpty) ...[
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    DropdownButtonFormField<int>(
-                      key: const Key('card-template-select-template'),
-                      initialValue: _templateIndex,
-                      decoration: InputDecoration(
-                        labelText: strings.cardTemplate,
-                      ),
-                      items: [
-                        for (var i = 0; i < document.templates.length; i++)
-                          DropdownMenuItem(
-                            value: i,
-                            child: Text(document.templates[i].name),
-                          ),
-                      ],
-                      onChanged: _saving
-                          ? null
-                          : (index) {
-                              if (index != null) _selectTemplate(index);
-                            },
-                    ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Wrap(
-                        spacing: 0,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (saveUnavailableMessage != null) ...[
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
                         children: [
-                          IconButton(
-                            key: const Key('card-template-add'),
-                            tooltip: strings.add,
-                            onPressed: _saving || !document.canManageTemplates
-                                ? null
-                                : () => _addTemplate(strings),
-                            icon: const Icon(Icons.add),
-                          ),
-                          IconButton(
-                            key: const Key('card-template-remove'),
-                            tooltip: strings.deleteDeck,
-                            onPressed:
-                                _saving ||
-                                    !document.canManageTemplates ||
-                                    document.templates.length < 2
-                                ? null
-                                : _removeTemplate,
-                            icon: const Icon(Icons.delete_outline),
-                          ),
-                          IconButton(
-                            key: const Key('card-template-move-up'),
-                            tooltip: strings.cardTemplateMoveUp,
-                            onPressed:
-                                _saving ||
-                                    !document.canManageTemplates ||
-                                    _templateIndex == 0
-                                ? null
-                                : () => _moveTemplate(-1),
-                            icon: const Icon(Icons.arrow_upward),
-                          ),
-                          IconButton(
-                            key: const Key('card-template-move-down'),
-                            tooltip: strings.cardTemplateMoveDown,
-                            onPressed:
-                                _saving ||
-                                    !document.canManageTemplates ||
-                                    _templateIndex ==
-                                        document.templates.length - 1
-                                ? null
-                                : () => _moveTemplate(1),
-                            icon: const Icon(Icons.arrow_downward),
-                          ),
+                          const Icon(Icons.info_outline),
+                          const SizedBox(width: 12),
+                          Expanded(child: Text(saveUnavailableMessage)),
                         ],
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                if (_targetChangePending) ...[
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(strings.cardTemplateTargetChangedMessage),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                if (document.canRestoreStock)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      key: const Key('card-template-restore-stock'),
+                      onPressed: _saving ? null : () => _restoreStock(strings),
+                      icon: const Icon(Icons.restore),
+                      label: Text(strings.cardTemplateRestoreStock),
+                    ),
+                  ),
+                if (document.templates.isNotEmpty) ...[
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      DropdownButtonFormField<int>(
+                        key: const Key('card-template-select-template'),
+                        initialValue: _templateIndex,
+                        decoration: InputDecoration(
+                          labelText: strings.cardTemplate,
+                        ),
+                        items: [
+                          for (var i = 0; i < document.templates.length; i++)
+                            DropdownMenuItem(
+                              value: i,
+                              child: Text(document.templates[i].name),
+                            ),
+                        ],
+                        onChanged: _saving
+                            ? null
+                            : (index) {
+                                if (index != null) _selectTemplate(index);
+                              },
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Wrap(
+                          spacing: 0,
+                          children: [
+                            IconButton(
+                              key: const Key('card-template-add'),
+                              tooltip: strings.add,
+                              onPressed: _saving || !document.canManageTemplates
+                                  ? null
+                                  : () => _addTemplate(strings),
+                              icon: const Icon(Icons.add),
+                            ),
+                            IconButton(
+                              key: const Key('card-template-remove'),
+                              tooltip: strings.deleteDeck,
+                              onPressed:
+                                  _saving ||
+                                      !document.canManageTemplates ||
+                                      document.templates.length < 2
+                                  ? null
+                                  : _removeTemplate,
+                              icon: const Icon(Icons.delete_outline),
+                            ),
+                            IconButton(
+                              key: const Key('card-template-move-up'),
+                              tooltip: strings.cardTemplateMoveUp,
+                              onPressed:
+                                  _saving ||
+                                      !document.canManageTemplates ||
+                                      _templateIndex == 0
+                                  ? null
+                                  : () => _moveTemplate(-1),
+                              icon: const Icon(Icons.arrow_upward),
+                            ),
+                            IconButton(
+                              key: const Key('card-template-move-down'),
+                              tooltip: strings.cardTemplateMoveDown,
+                              onPressed:
+                                  _saving ||
+                                      !document.canManageTemplates ||
+                                      _templateIndex ==
+                                          document.templates.length - 1
+                                  ? null
+                                  : () => _moveTemplate(1),
+                              icon: const Icon(Icons.arrow_downward),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                SegmentedButton<CardTemplateEditorEditTab>(
+                  segments: [
+                    ButtonSegment(
+                      value: CardTemplateEditorEditTab.FRONT,
+                      label: Text(
+                        strings.cardTemplateFrontTab,
+                        key: const Key('card-template-tab-front'),
+                      ),
+                      icon: const Icon(Icons.help_outline),
+                    ),
+                    ButtonSegment(
+                      value: CardTemplateEditorEditTab.BACK,
+                      label: Text(
+                        strings.cardTemplateBackTab,
+                        key: const Key('card-template-tab-back'),
+                      ),
+                      icon: const Icon(Icons.flip_to_back),
+                    ),
+                    ButtonSegment(
+                      value: CardTemplateEditorEditTab.STYLING,
+                      label: Text(
+                        strings.cardTemplateStylingTab,
+                        key: const Key('card-template-tab-styling'),
+                      ),
+                      icon: const Icon(Icons.brush_outlined),
+                    ),
                   ],
+                  selected: {_view},
+                  onSelectionChanged: _saving
+                      ? null
+                      : (selection) => _selectView(selection.single),
                 ),
+                if (document.templates.isNotEmpty &&
+                    _view != CardTemplateEditorEditTab.STYLING &&
+                    document.fieldNames.isNotEmpty)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: PopupMenuButton<String>(
+                      key: const Key('card-template-insert-field'),
+                      tooltip: strings.cardTemplateInsertField,
+                      enabled: !_saving && document.canManageTemplates,
+                      onSelected: _insertField,
+                      itemBuilder: (context) => [
+                        for (final field in document.fieldNames)
+                          PopupMenuItem(value: field, child: Text(field)),
+                      ],
+                      child: TextButton.icon(
+                        onPressed: null,
+                        icon: Icon(Icons.input),
+                        label: Text(strings.cardTemplateInsertField),
+                      ),
+                    ),
+                  ),
+                if (document.templates.isNotEmpty && _activePort.canSave)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      key: const Key('card-template-preview'),
+                      onPressed: _saving ? null : () => _preview(strings),
+                      icon: const Icon(Icons.visibility_outlined),
+                      label: Text(strings.cardTemplate),
+                    ),
+                  ),
                 const SizedBox(height: 16),
-              ],
-              SegmentedButton<CardTemplateEditorEditTab>(
-                segments: [
-                  ButtonSegment(
-                    value: CardTemplateEditorEditTab.FRONT,
-                    label: Text(
-                      strings.cardTemplateFrontTab,
-                      key: const Key('card-template-tab-front'),
+                KeyedSubtree(
+                  key: _fieldAnchor,
+                  child: TextField(
+                    key: const Key('card-template-editor-text'),
+                    controller: _text,
+                    focusNode: _focus,
+                    enabled:
+                        !_saving &&
+                        (_view == CardTemplateEditorEditTab.STYLING ||
+                            document.templates.isNotEmpty),
+                    minLines: 12,
+                    maxLines: 24,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textCapitalization: TextCapitalization.none,
+                    decoration: InputDecoration(
+                      labelText: switch (_view) {
+                        CardTemplateEditorEditTab.FRONT =>
+                          strings.cardTemplateQuestion,
+                        CardTemplateEditorEditTab.BACK =>
+                          strings.cardTemplateAnswer,
+                        CardTemplateEditorEditTab.STYLING =>
+                          strings.cardTemplateCss,
+                      },
+                      alignLabelWithHint: true,
+                      border: const OutlineInputBorder(),
                     ),
-                    icon: const Icon(Icons.help_outline),
+                    onChanged:
+                        document.templates.isNotEmpty ||
+                            _view == CardTemplateEditorEditTab.STYLING
+                        ? _updateText
+                        : null,
                   ),
-                  ButtonSegment(
-                    value: CardTemplateEditorEditTab.BACK,
-                    label: Text(
-                      strings.cardTemplateBackTab,
-                      key: const Key('card-template-tab-back'),
-                    ),
-                    icon: const Icon(Icons.flip_to_back),
+                ),
+                if (document.templates.isNotEmpty && _activePort.canSave) ...[
+                  SwitchListTile(
+                    key: const Key('live-preview'),
+                    title: Text(strings.templateLive),
+                    value: _live,
+                    onChanged: (value) => setState(() => _live = value),
                   ),
-                  ButtonSegment(
-                    value: CardTemplateEditorEditTab.STYLING,
-                    label: Text(
-                      strings.cardTemplateStylingTab,
-                      key: const Key('card-template-tab-styling'),
+                  if (_live)
+                    _LiveTemplate(
+                      locate: (sample) =>
+                          _locateIssue(sample: sample, currentOnly: true),
+                      port: _activePort,
+                      document: document,
+                      index: _templateIndex,
                     ),
-                    icon: const Icon(Icons.brush_outlined),
+                ],
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _error!,
+                    key: const Key('card-template-save-error'),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
                   ),
                 ],
-                selected: {_view},
-                onSelectionChanged: _saving
-                    ? null
-                    : (selection) => _selectView(selection.single),
-              ),
-              if (document.templates.isNotEmpty &&
-                  _view != CardTemplateEditorEditTab.STYLING &&
-                  document.fieldNames.isNotEmpty)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: PopupMenuButton<String>(
-                    key: const Key('card-template-insert-field'),
-                    tooltip: strings.cardTemplateInsertField,
-                    enabled: !_saving && document.canManageTemplates,
-                    onSelected: _insertField,
-                    itemBuilder: (context) => [
-                      for (final field in document.fieldNames)
-                        PopupMenuItem(value: field, child: Text(field)),
-                    ],
-                    child: TextButton.icon(
-                      onPressed: null,
-                      icon: Icon(Icons.input),
-                      label: Text(strings.cardTemplateInsertField),
+                if (_savedMessage != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _savedMessage!,
+                    key: const Key('card-template-saved-message'),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
-                ),
-              if (document.templates.isNotEmpty && _activePort.canSave)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    key: const Key('card-template-preview'),
-                    onPressed: _saving ? null : () => _preview(strings),
-                    icon: const Icon(Icons.visibility_outlined),
-                    label: Text(strings.cardTemplate),
-                  ),
-                ),
-              const SizedBox(height: 16),
-              TextField(
-                key: const Key('card-template-editor-text'),
-                controller: _text,
-                enabled:
-                    !_saving &&
-                    (_view == CardTemplateEditorEditTab.STYLING ||
-                        document.templates.isNotEmpty),
-                minLines: 12,
-                maxLines: 24,
-                autocorrect: false,
-                enableSuggestions: false,
-                textCapitalization: TextCapitalization.none,
-                decoration: InputDecoration(
-                  labelText: switch (_view) {
-                    CardTemplateEditorEditTab.FRONT =>
-                      strings.cardTemplateQuestion,
-                    CardTemplateEditorEditTab.BACK =>
-                      strings.cardTemplateAnswer,
-                    CardTemplateEditorEditTab.STYLING =>
-                      strings.cardTemplateCss,
-                  },
-                  alignLabelWithHint: true,
-                  border: const OutlineInputBorder(),
-                ),
-                onChanged:
-                    document.templates.isNotEmpty ||
-                        _view == CardTemplateEditorEditTab.STYLING
-                    ? _updateText
-                    : null,
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  _error!,
-                  key: const Key('card-template-save-error'),
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
+                ],
               ],
-              if (_savedMessage != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  _savedMessage!,
-                  key: const Key('card-template-saved-message'),
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-              ],
-            ],
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+Widget _previewBody(
+  AppLocalizations strings,
+  CardTemplateEditorPreview preview,
+  String token,
+) {
+  Widget side(String side, String html) {
+    final id = '$token-$side';
+    return SizedBox(
+      height: 180,
+      child: PreviewerScriptView(
+        key: Key('card-template-preview-$side'),
+        document: buildPreviewerScriptDocument(
+          cardHtml: '<style>${preview.styling}</style>$html',
+          cardNumber: preview.cardNumber,
+          documentToken: id,
+        ),
+        documentToken: id,
+        onCommand: (_) {},
+      ),
+    );
+  }
+
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(strings.cardTemplateQuestion),
+      side('question', preview.question),
+      const SizedBox(height: 16),
+      Text(strings.cardTemplateAnswer),
+      side('answer', preview.answer),
+    ],
+  );
+}
+
+class _LiveTemplate extends StatefulWidget {
+  final ValueChanged<int?> locate;
+  const _LiveTemplate({
+    required this.locate,
+    required this.port,
+    required this.document,
+    required this.index,
+  });
+  final CardTemplateEditorPort port;
+  final CardTemplateEditorDocument document;
+  final int index;
+  @override
+  State<_LiveTemplate> createState() => _LiveTemplateState();
+}
+
+class _LiveTemplateState extends State<_LiveTemplate> {
+  Timer? timer;
+  int revision = 0;
+  CardTemplateEditorPreview? result;
+  int? sample;
+  bool syntax = false;
+  bool failed = false;
+  @override
+  void initState() {
+    super.initState();
+    refresh();
+  }
+
+  @override
+  void didUpdateWidget(_LiveTemplate old) {
+    super.didUpdateWidget(old);
+    if (old.document != widget.document ||
+        old.index != widget.index ||
+        old.port != widget.port) {
+      refresh();
+    }
+  }
+
+  void refresh() {
+    timer?.cancel();
+    final version = ++revision;
+    sample = null;
+    syntax = false;
+    failed = false;
+    result = null;
+    timer = Timer(const Duration(milliseconds: 350), () async {
+      final template = widget.document.templates[widget.index];
+      if ([template.question, template.answer].any(
+        (s) =>
+            templateIssue(
+              s,
+              widget.document.fieldNames,
+              widget.document.isCloze ? null : widget.index + 1,
+            ) !=
+            null,
+      )) {
+        setState(() => syntax = true);
+        return;
+      }
+      try {
+        final value = await widget.port.previewNotetypeTemplate(
+          widget.document,
+          widget.index,
+        );
+        if (mounted && revision == version) setState(() => result = value);
+      } on SampleTemplateIssue catch (e) {
+        if (mounted && revision == version) {
+          setState(() {
+            syntax = true;
+            sample = e.number;
+          });
+        }
+      } on Object {
+        if (mounted && revision == version) setState(() => failed = true);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
+    if (syntax) {
+      return TextButton(
+        onPressed: () => widget.locate(sample),
+        child: Text(strings.templateLocate),
+      );
+    }
+    if (failed) return Text(strings.templateRenderFailed);
+    if (result == null) return const LinearProgressIndicator();
+    return _previewBody(
+      strings,
+      result!,
+      'live-${widget.document.notetypeId}-${widget.index}-$revision',
+    );
+  }
+}
+
+class SampleTemplateIssue implements Exception {
+  final int number;
+  const SampleTemplateIssue(this.number);
 }

@@ -9,13 +9,23 @@ void main() {
   test('renderer can select standard rather than browser template formats', () {
     final type = _notetype(
       question: '{{Front}}',
-      answer: '{{Back}}',
+      answer: '{{FrontSide}}:{{Back}}',
       questionBrowser: '{{Back}}',
       answerBrowser: '{{Front}}',
     );
     const renderer = BrowserCardTemplateRenderer();
     final note = Note(fields: ['standard', 'browser']);
     final card = Card(templateIdx: 0);
+    expect(
+        renderer
+            .render(
+                note: note,
+                card: card,
+                notetype: type,
+                useBrowserFormats: false,
+                includeFrontSide: true)
+            .answerHtml,
+        'standard:browser');
 
     expect(renderer.render(note: note, card: card, notetype: type).questionHtml,
         'browser');

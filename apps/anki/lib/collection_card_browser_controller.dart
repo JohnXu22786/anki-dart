@@ -40,6 +40,7 @@ import 'card_browser_screen.dart';
 import 'card_info_screen.dart';
 import 'card_browser_preview.dart';
 import 'card_template_editor_screen.dart';
+import 'template_issue.dart';
 import 'card_template_editor_core_mapping.dart';
 import 'browser_row_values.dart';
 import 'collection_runtime.dart';
@@ -2285,6 +2286,9 @@ final class CollectionCardBrowserController
       _templateNotetypeSnapshots[notetypeId] = notetype.deepCopy();
       return CardTemplateEditorDocument(
         notetypeId: notetype.id,
+        isCloze:
+            notetype.config.kind ==
+            notetypes_proto.Notetype_Config_Kind.KIND_CLOZE,
         notetypeName: notetype.name,
         styling: notetype.config.css,
         fieldNames: notetype.fields.map((field) => field.name).toList(),
@@ -2319,6 +2323,7 @@ final class CollectionCardBrowserController
     );
     return CardTemplateEditorDocument(
       notetypeId: notetype.id.value,
+      isCloze: notetype.isCloze,
       notetypeName: notetype.name,
       styling: notetype.config.css,
       fieldNames: notetype.fields.map((field) => field.name).toList(),
@@ -2463,15 +2468,24 @@ final class CollectionCardBrowserController
               Int64.parseInt(await _storage.queryString(noteQuery)),
             ))!
           : models.Note.newNote(source, randomU64: () => BigInt.one);
+      // Cloze ordinals index deletions, not the single template.
+      final ordinal = source.isCloze && note.id != Int64.ZERO
+          ? await _storage.queryInt(
+              'SELECT COALESCE(MIN(ord),0) FROM cards WHERE nid = ${note.id}',
+            )
+          : templateIndex;
+      _checkSample(edited, templateIndex, ordinal);
       final card = models.Card(
         noteId: note.id,
         deckId: Int64.ONE,
-        templateIdx: templateIndex,
+        templateIdx: ordinal,
       );
       final rendered = const models.BrowserCardTemplateRenderer().render(
         note: note,
         card: card,
         notetype: updated,
+        useBrowserFormats: false,
+        includeFrontSide: true,
       );
       if (!rendered.isAvailable) {
         throw UnsupportedError(
@@ -2480,6 +2494,7 @@ final class CollectionCardBrowserController
         );
       }
       return CardTemplateEditorPreview(
+        cardNumber: ordinal + 1,
         question: rendered.questionHtml!,
         answer: rendered.answerHtml!,
         styling: edited.styling,
@@ -2507,28 +2522,43 @@ final class CollectionCardBrowserController
       ..name = templateDraft.name
       ..config.qFormat = templateDraft.question
       ..config.aFormat = templateDraft.answer;
-    final note = await _core.newNote(edited.notetypeId);
+    final samples = await _core.searchNotes('mid:${edited.notetypeId}');
+    final note = samples.ids.isEmpty
+        ? await _core.newNote(edited.notetypeId)
+        : await _core.getNote(samples.ids.first);
+    if (note.notetypeId != edited.notetypeId) {
+      throw StateError('Preview sample changed');
+    }
+    var ordinal = templateIndex;
+    if (source.config.kind == notetypes_proto.Notetype_Config_Kind.KIND_CLOZE &&
+        samples.ids.isNotEmpty) {
+      final cards = await _core.cardsOfNote(note.id);
+      if (cards.cids.isNotEmpty)
+        ordinal = (await _core.getCard(cards.cids.first)).templateIdx;
+    }
+    _checkSample(edited, templateIndex, ordinal);
     final result = await _core.renderUncommittedCard(
       rendering_proto.RenderUncommittedCardRequest(
         note: note,
-        cardOrd: templateIndex,
+        cardOrd: ordinal,
         template: template,
-        fillEmpty: true,
+        fillEmpty: samples.ids.isEmpty,
       ),
     );
-    String renderNodes(Iterable<rendering_proto.RenderedTemplateNode> nodes) =>
-        nodes
-            .map(
-              (node) => node.hasText()
-                  ? node.text
-                  : node.hasReplacement()
-                  ? node.replacement.currentText
-                  : '',
-            )
-            .join();
+    String renderNodes(
+      Iterable<rendering_proto.RenderedTemplateNode> nodes, {
+      String front = '',
+    }) => nodes.map((node) {
+      if (node.hasText()) return node.text;
+      if (!node.hasReplacement()) return '';
+      if (node.replacement.fieldName == 'FrontSide') return front;
+      return node.replacement.currentText;
+    }).join();
+    final question = renderNodes(result.questionNodes);
     return CardTemplateEditorPreview(
-      question: renderNodes(result.questionNodes),
-      answer: renderNodes(result.answerNodes),
+      cardNumber: ordinal + 1,
+      question: question,
+      answer: renderNodes(result.answerNodes, front: question),
       // Core renders the stored note type, while this editor may have
       // unsaved CSS changes. Apply the current draft stylesheet in preview.
       styling: edited.styling,
@@ -4229,3 +4259,13 @@ BrowserSearchRequest _withDeckFilters(
 );
 
 Int64 _toInt64(Object id) => Int64.parseInt(id.toString());
+
+void _checkSample(CardTemplateEditorDocument edited, int index, int ordinal) {
+  if (!edited.isCloze) return;
+  final draft = edited.templates[index];
+  if ([draft.question, draft.answer].any(
+    (text) => templateIssue(text, edited.fieldNames, ordinal + 1) != null,
+  )) {
+    throw SampleTemplateIssue(ordinal + 1);
+  }
+}

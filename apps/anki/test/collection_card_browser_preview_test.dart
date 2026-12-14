@@ -4,6 +4,10 @@
  */
 
 import 'dart:async';
+
+import 'package:anki_app/card_template_editor_screen.dart'
+    show SampleTemplateIssue;
+
 import 'dart:io' as io;
 import 'dart:typed_data';
 
@@ -86,6 +90,47 @@ void main() {
     }
   });
 
+  test('SQLite preview uses the actual c2 deletion', () async {
+    final type = (await storage.getNotetypesByIds(
+      await storage.getAllNotetypeIds(),
+    )).firstWhere((t) => t.isCloze);
+    final note = models.Note.newNote(type, randomU64: () => BigInt.from(988));
+    note.setField(0, 'Sample {{c2::hidden}}');
+    note.prepareForUpdate(type, normalizeText: false);
+    await storage.addNote(note);
+    await storage.addCard(
+      models.Card.newCard(
+        noteId: note.id,
+        templateIdx: 1,
+        deckId: Int64.ONE,
+        due: 0,
+      ),
+    );
+    final editor = CollectionCardBrowserController(runtime);
+    final draft = await editor.loadNotetypeTemplates(type.id.value);
+    expect(draft.isCloze, isTrue);
+    await expectLater(
+      editor.previewNotetypeTemplate(
+        draft.copyWith(
+          templates: [
+            draft.templates.first.copyWith(question: "{{cloze:Text}}{{c1}}"),
+          ],
+        ),
+        0,
+      ),
+      throwsA(isA<SampleTemplateIssue>()),
+    );
+    final preview = await editor.previewNotetypeTemplate(
+      draft.copyWith(
+        templates: [
+          draft.templates.first.copyWith(question: "{{cloze:Text}}{{c2}}"),
+        ],
+      ),
+      0,
+    );
+    expect(preview.question, contains('Sample'));
+    expect(preview.answer, contains('hidden'));
+  });
   test(
     'SQLite template format edits persist without changing card identity',
     () async {
@@ -322,6 +367,7 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
 
       expect(preview.question, '<b>Question 1</b>');
       expect(preview.answer, contains('Answer 1'));
+      expect(preview.answer, contains('<b>Question 1</b>'));
       expect(preview.styling, 'preview css');
       final unsupported = edited.copyWith(
         templates: [

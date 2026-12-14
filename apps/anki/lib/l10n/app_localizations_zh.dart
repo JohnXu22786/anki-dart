@@ -13,6 +13,18 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get templateLocate => '定位模板错误';
+
+  @override
+  String get templateRenderFailed => '无法预览，请检查样本笔记及模板支持情况。';
+
+  @override
+  String get templateLive => '实时预览';
+
+  @override
+  String get templateSyntax => '请检查选中的模板标签及其配对标记。';
+
+  @override
   String get reviewerBack => 'Back';
 
   @override

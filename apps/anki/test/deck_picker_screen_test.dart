@@ -2907,6 +2907,62 @@ void main() {
     expect(actions.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
   });
 
+  testWidgets('RTL deck actions remain keyboard accessible after rotation', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.platformDispatcher.clearTextScaleFactorTestValue);
+    const name = 'العربية';
+    await tester.pumpWidget(
+      _app(
+        _DeckRepository([const DeckPickerDeck(id: 8, name: name, newCount: 1)]),
+        locale: const Locale('ar'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(
+      tester.element(find.byType(DeckPickerScreen)),
+    )!;
+    final actions = find.byTooltip(strings.deckActions(name));
+    expect(tester.getSemantics(actions).label, strings.deckActions(name));
+    tester.view.physicalSize = const Size(740, 360);
+    await tester.pumpAndSettle();
+    bool focused() {
+      final context = FocusManager.instance.primaryFocus?.context;
+      return context != null &&
+          find
+              .ancestor(
+                of: find.byElementPredicate(
+                  (element) => identical(element, context),
+                ),
+                matching: actions,
+              )
+              .evaluate()
+              .isNotEmpty;
+    }
+
+    for (var i = 0; i < 24 && !focused(); i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+    }
+    expect(focused(), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text(strings.addCard), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text(strings.deckOptions),
+      80,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(strings.deckOptions), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('deck row actions and context menu remain usable at large text', (
     tester,
   ) async {

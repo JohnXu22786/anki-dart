@@ -4,6 +4,7 @@
  */
 
 import 'dart:async';
+import 'dart:ui' show PointerDeviceKind;
 import 'dart:io' as io;
 
 import 'package:anki_app/app_collection_callbacks.dart';
@@ -740,6 +741,54 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'RTL dark reviewer keeps the answer across rotation and grades once',
+    (tester) async {
+      _setAsyncPreferences({});
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 740);
+      tester.view.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.platformDispatcher.clearTextScaleFactorTestValue);
+      final scheduler = _FakeReviewScheduler([
+        _state(41, queue: ReviewQueueKind.newCards),
+      ]);
+      final controller = ReviewSessionControllerAdapter(scheduler);
+      await tester.pumpWidget(
+        _app(
+          Theme(
+            data: ThemeData.dark(),
+            child: ReviewerScreen(controller: controller),
+          ),
+          locale: const Locale('ar'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final context = tester.element(find.byType(ReviewerScreen));
+      expect(Directionality.of(context), TextDirection.rtl);
+      expect(Theme.of(context).brightness, Brightness.dark);
+      final reveal = find.text(
+        AppLocalizations.of(context)!.reviewerShowAnswer,
+      );
+      await tester.ensureVisible(reveal);
+      await tester.tap(reveal);
+      await tester.pumpAndSettle();
+      expect(controller.phase, ReviewSessionPhase.answer);
+      tester.view.physicalSize = const Size(740, 360);
+      await tester.pumpAndSettle();
+      final good = find.byKey(const ValueKey('review-rating-good'));
+      await tester.ensureVisible(good);
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(good).label, isNotEmpty);
+      expect(scheduler.answers, isEmpty);
+      await tester.tap(good, kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(scheduler.answers, [(Int64(41), ReviewRating.good)]);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'Reviewer answer and rating controls remain reachable at large text',

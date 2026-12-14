@@ -65,6 +65,7 @@ final class CollectionCardBrowserController
         ExistingNoteTypeChangePort,
         NoteTypeManagementPort,
         NoteEditorMediaPort,
+        MaskPort,
         CardBrowserNewNoteEditorController,
         CardTemplateEditorPort,
         CardBrowserNoteUpdateUndoController,
@@ -1888,6 +1889,39 @@ final class CollectionCardBrowserController
         storage.restoreCollectionModifiedAt(mtimeAfter);
       },
     );
+  }
+
+  @override
+  Future<(int, Uint8List, int)> loadMaskImage(
+    Int64 mid,
+    Int64? nid,
+    int imageIndex,
+    List<String> fields,
+  ) async {
+    final io = (await _core.getImageOcclusionFields(mid)).fields;
+    if (imageIndex != io.image ||
+        io.occlusions == imageIndex ||
+        io.occlusions >= fields.length) {
+      throw const FormatException();
+    }
+    final markup = fields[imageIndex];
+    final filename = imageFilenameFromNoteEditorField(markup);
+    if (markup != noteEditorImageMarkup(filename)) {
+      throw const FormatException();
+    }
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in (await collections.readCoreMedia(filename))!) {
+      bytes.add(chunk);
+    }
+    // Core may keep empty cloze cards after deletion. Do not reuse their history.
+    var floor = 0;
+    if (nid != null) {
+      for (final id in (await _core.cardsOfNote(nid)).cids) {
+        final n = (await _core.getCard(id)).templateIdx + 1;
+        if (n > floor) floor = n;
+      }
+    }
+    return (io.occlusions, bytes.takeBytes(), floor);
   }
 
   @override

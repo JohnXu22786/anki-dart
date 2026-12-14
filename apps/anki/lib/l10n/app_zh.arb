@@ -1,4 +1,10 @@
 {
+  "maskEdit": "编辑矩形遮挡",
+  "maskNext": "下一个矩形",
+  "maskResize": "调整矩形大小",
+  "maskUndo": "撤销",
+  "maskRedo": "重做",
+  "maskError": "请选择可读取的图片，仅支持标准矩形遮挡。草稿已保留。",
   "@@locale": "zh",
   "templateLocate": "定位模板错误",
   "templateRenderFailed": "无法预览，请检查样本笔记及模板支持情况。",

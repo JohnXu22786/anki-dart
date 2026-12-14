@@ -261,6 +261,42 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// No description provided for @maskEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit rectangles'**
+  String get maskEdit;
+
+  /// No description provided for @maskNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next rectangle'**
+  String get maskNext;
+
+  /// No description provided for @maskResize.
+  ///
+  /// In en, this message translates to:
+  /// **'Resize rectangle'**
+  String get maskResize;
+
+  /// No description provided for @maskUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get maskUndo;
+
+  /// No description provided for @maskRedo.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo'**
+  String get maskRedo;
+
+  /// No description provided for @maskError.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a readable image and use standard rectangular masks only. The draft was left unchanged.'**
+  String get maskError;
+
   /// No description provided for @templateLocate.
   ///
   /// In en, this message translates to:

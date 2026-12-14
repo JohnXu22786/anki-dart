@@ -11,6 +11,16 @@ import 'shared_profile_runtime.dart';
 
 enum ReminderPermission { granted, denied, unsupported }
 
+final class ReminderPermissionRetryResult {
+  const ReminderPermissionRetryResult({
+    required this.permission,
+    required this.scheduledCount,
+  });
+
+  final ReminderPermission permission;
+  final int scheduledCount;
+}
+
 final class ReminderPersistenceException implements Exception {
   const ReminderPersistenceException(this.cause);
   final Object cause;
@@ -86,6 +96,15 @@ final class ReviewReminderService {
   final ReviewReminderNotifications _notifications;
   final Map<String, Future<void>> _queues = {};
 
+  // Survives screen recreation. Startup independently reconciles stored alarms.
+  // Replacing a live alarm would invalidate delayed callbacks for today.
+  final _pending = <(String, ReviewReminderId)>{};
+  final _deliveryBlocked = <String>{};
+  bool needsScheduling(ProfileId profile, ReviewReminder reminder) =>
+      reminder.enabled &&
+      (_deliveryBlocked.contains(profile.value) ||
+          _pending.contains((profile.value, reminder.id)));
+
   static final _schemaVersion = ReviewReminderSchemaVersion(3);
   static const _lastReconciledProfileKey =
       'anki.review-reminders.last-reconciled-profile';
@@ -123,17 +142,19 @@ final class ReviewReminderService {
 
   Future<ReminderPermission?> save(
     ProfileId profile,
-    ReviewReminder reminder,
-  ) async {
+    ReviewReminder reminder, {
+    bool retryPending = false,
+  }) async {
     if (reminder.profileID != profile.value) {
       throw ArgumentError('Reminder profile does not match active profile.');
     }
     ReminderPermission? permissionResult;
     await _serialize(profile, () async {
+      late final Map<String, ReviewReminderGroup> groups;
       try {
-        final groups = await _loadGroups(profile);
+        groups = await _loadGroups(profile);
         final key = reviewReminderScopeStorageKey(reminder.scope);
-        final group = groups[key] ?? ReviewReminderGroup();
+        final group = groups[key] ??= ReviewReminderGroup();
         group[reminder.id] = reminder;
         await _writeGroup(profile, key, group);
       } on Object catch (error, stackTrace) {
@@ -142,18 +163,32 @@ final class ReviewReminderService {
           stackTrace,
         );
       }
+      final key = (profile.value, reminder.id);
       try {
         if (!reminder.enabled) {
+          _pending.remove(key);
           await _notifications.cancel(profile.value, reminder.id);
           return;
         }
+        _pending.add(key);
         // Invalidate any alarm for the previous schedule before an Android
         // permission flow can leave it eligible to fire at its old time.
         await _notifications.cancel(profile.value, reminder.id);
         final permission = await _notifications.requestPermission();
         permissionResult = permission;
+        if (permission == ReminderPermission.unsupported) _pending.remove(key);
         if (permission != ReminderPermission.granted) return;
-        await _notifications.schedule(profile.value, reminder);
+        _deliveryBlocked.remove(profile.value);
+        if (retryPending) {
+          await _schedulePending(profile, groups);
+        } else {
+          await _notifications.schedule(profile.value, reminder);
+          _pending.remove(key);
+        }
+      } on ReminderSchedulingException {
+        rethrow;
+      } on ReminderPersistenceException {
+        rethrow;
       } on Object catch (error, stackTrace) {
         Error.throwWithStackTrace(
           ReminderSchedulingException(error),
@@ -213,8 +248,66 @@ final class ReviewReminderService {
     });
   }
 
-  Future<ReminderPermission> permissionForNewReminder() =>
-      _notifications.requestPermission();
+  Future<ReminderPermissionRetryResult> retryPermission(ProfileId profile) =>
+      _serialize(profile, () async {
+        final permission = await _notifications.requestPermission();
+        if (permission != ReminderPermission.granted) {
+          return ReminderPermissionRetryResult(
+            permission: permission,
+            scheduledCount: 0,
+          );
+        }
+        _deliveryBlocked.remove(profile.value);
+        return _schedulePending(profile);
+      });
+
+  Future<ReminderPermissionRetryResult> _schedulePending(
+    ProfileId profile, [
+    Map<String, ReviewReminderGroup>? savedGroups,
+  ]) async {
+    final List<ReviewReminder> reminders;
+    try {
+      reminders = (savedGroups ?? await _loadGroups(profile)).values
+          .expand((group) => group.getRemindersList())
+          .where(
+            (reminder) =>
+                reminder.enabled &&
+                _pending.contains((profile.value, reminder.id)),
+          )
+          .toList(growable: false);
+    } on Object catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        ReminderPersistenceException(error),
+        stackTrace,
+      );
+    }
+    var scheduledCount = 0;
+    Object? firstSchedulingFailure;
+    StackTrace? firstSchedulingFailureStack;
+    for (final reminder in reminders) {
+      try {
+        await _notifications.schedule(profile.value, reminder);
+        _pending.remove((profile.value, reminder.id));
+        scheduledCount++;
+      } on UnsupportedError {
+        _pending.remove((profile.value, reminder.id));
+        // Keep unsupported platform reminders saved for future support.
+      } on Object catch (error, stackTrace) {
+        firstSchedulingFailure ??= error;
+        firstSchedulingFailureStack ??= stackTrace;
+      }
+    }
+    if (firstSchedulingFailure != null) {
+      Error.throwWithStackTrace(
+        ReminderSchedulingException(firstSchedulingFailure),
+        firstSchedulingFailureStack!,
+      );
+    }
+    return ReminderPermissionRetryResult(
+      permission: ReminderPermission.granted,
+      scheduledCount: scheduledCount,
+    );
+  }
 
   Future<bool> notificationsEnabled() => _notifications.notificationsEnabled();
 
@@ -270,12 +363,16 @@ final class ReviewReminderService {
         }
       }
       final incoming = await _loadGroups(activeProfile);
+      var scheduled = false;
       for (final reminder in incoming.values.expand(
         (group) => group.getRemindersList(),
       )) {
         try {
           if (reminder.enabled) {
+            _pending.add((activeProfile.value, reminder.id));
             await _notifications.schedule(activeProfile.value, reminder);
+            scheduled = true;
+            _pending.remove((activeProfile.value, reminder.id));
           } else {
             await _notifications.cancel(activeProfile.value, reminder.id);
           }
@@ -284,7 +381,18 @@ final class ReviewReminderService {
           // prevent compatible reminders in this profile from restoring.
           // Known UnsupportedError cases are an explicit saved-but-unscheduled
           // platform limit and should not surface as a recurring startup error.
+          if (error is UnsupportedError) {
+            _pending.remove((activeProfile.value, reminder.id));
+          }
           if (error is! UnsupportedError) firstFailure ??= error;
+        }
+      }
+      if (scheduled) {
+        // Exact alarms can be active even with delivery permission revoked.
+        if (await _notifications.notificationsEnabled()) {
+          _deliveryBlocked.remove(activeProfile.value);
+        } else {
+          _deliveryBlocked.add(activeProfile.value);
         }
       }
       if (firstFailure != null) {

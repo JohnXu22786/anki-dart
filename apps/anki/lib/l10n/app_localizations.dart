@@ -261,6 +261,30 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// No description provided for @templateLocate.
+  ///
+  /// In en, this message translates to:
+  /// **'Show template error'**
+  String get templateLocate;
+
+  /// No description provided for @templateRenderFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview unavailable. Check the sample note and template support.'**
+  String get templateRenderFailed;
+
+  /// No description provided for @templateLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Live preview'**
+  String get templateLive;
+
+  /// No description provided for @templateSyntax.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the highlighted template tag and its matching delimiter.'**
+  String get templateSyntax;
+
   /// No description provided for @reviewerBack.
   ///
   /// In en, this message translates to:

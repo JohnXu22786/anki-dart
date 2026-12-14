@@ -13,6 +13,20 @@ class AppLocalizationsHe extends AppLocalizations {
   AppLocalizationsHe([String locale = 'he']) : super(locale);
 
   @override
+  String get templateLocate => 'Show template error';
+
+  @override
+  String get templateRenderFailed =>
+      'Preview unavailable. Check the sample note and template support.';
+
+  @override
+  String get templateLive => 'Live preview';
+
+  @override
+  String get templateSyntax =>
+      'Check the highlighted template tag and its matching delimiter.';
+
+  @override
   String get reviewerBack => 'הקודם';
 
   @override

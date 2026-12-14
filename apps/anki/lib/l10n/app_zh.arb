@@ -1,5 +1,9 @@
 {
   "@@locale": "zh",
+  "templateLocate": "定位模板错误",
+  "templateRenderFailed": "无法预览，请检查样本笔记及模板支持情况。",
+  "templateLive": "实时预览",
+  "templateSyntax": "请检查选中的模板标签及其配对标记。",
   "portableNotice": "便携备份包含媒体，文件未加密。仅供本应用使用的 .ankibackup 文件上限为 128 MiB，与 Anki COLPKG 不兼容。",
   "portableDownload": "下载含媒体的备份",
   "portableImport": "从文件恢复",

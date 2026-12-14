@@ -98,7 +98,11 @@ String buildPreviewerScriptDocument({
   required String cardHtml,
   required String documentToken,
   String? mathJaxScriptBase64,
+  int? cardNumber,
 }) {
+  final body = cardNumber == null
+      ? '<body>'
+      : '<body class="card card$cardNumber">';
   final safeToken = documentToken.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '');
   final sendCommand = kIsWeb
       ? '''
@@ -202,7 +206,7 @@ String buildPreviewerScriptDocument({
   ''';
   return '<!doctype html><html><head><meta charset="utf-8">'
       '<meta name="viewport" content="width=device-width, initial-scale=1">'
-      '<script>\n$onLoad\n</script>$mathJaxLoader</head><body>$cardHtml'
+      '<script>\n$onLoad\n</script>$mathJaxLoader</head>$body$cardHtml'
       '<script>\n$onReady\n</script></body></html>';
 }
 

@@ -46,6 +46,7 @@ final class BrowserCardTemplateRenderer {
     required Notetype notetype,
     String deckName = '(Deck)',
     bool useBrowserFormats = true,
+    bool includeFrontSide = false,
     bool prettifyAv = true,
   }) {
     final template = _templateFor(notetype, card);
@@ -98,7 +99,7 @@ final class BrowserCardTemplateRenderer {
         fields,
         nonempty,
         card.templateIdx,
-        '',
+        includeFrontSide ? question : '',
       );
       return BrowserCardSides.available(
         prettifyAv ? _prettifyAv(question) : question,
@@ -326,7 +327,7 @@ String _renderNodes(
           _applyFilters(value, node.filters, node.value, ordinal, frontSide),
         );
       case _NodeKind.conditional:
-        final knownCloze = _isClozeConditional(node.value);
+        final knownCloze = isClozeConditional(node.value);
         if (!fields.containsKey(node.value) && !knownCloze) {
           throw const _TemplateFailure('unknown-conditional-field');
         }
@@ -345,7 +346,7 @@ String _renderNodes(
   return output.toString();
 }
 
-bool _isClozeConditional(String key) {
+bool isClozeConditional(String key) {
   if (!key.startsWith('c')) return false;
   final ordinal = int.tryParse(key.substring(1));
   return ordinal != null && ordinal >= 0 && ordinal <= 0xffffffff;

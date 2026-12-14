@@ -191,6 +191,16 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
                       padding: const EdgeInsets.only(bottom: 12),
                       child: Text(strings.mediaCheckLocalLimitations),
                     ),
+                  if (!widget.provider.isCoreStatisticsAvailable) ...[
+                    Text(
+                      strings.mediaCheckDynamicReferences,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    if (result.uncertain.isEmpty)
+                      Text(strings.mediaCheckNoDynamic),
+                    for (final value in result.uncertain)
+                      ListTile(title: Text(value)),
+                  ],
                   if (result.report.trim().isNotEmpty) Text(result.report),
                   Text(
                     strings.mediaCheckMissing,

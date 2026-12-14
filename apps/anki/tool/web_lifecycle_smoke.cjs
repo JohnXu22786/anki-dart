@@ -125,6 +125,7 @@ if (executablePath) launchOptions.executablePath = executablePath;
       .getByRole('group', { name: /Snapshots stay in this browser profile/ })
       .waitFor();
     await page.screenshot({ path: '/tmp/anki-web-backup-history.png' });
+    await verifyPortableBackup(page, browser);
     await page.getByRole('button', { name: 'Create backup now' }).press('Enter');
     const localBackup = page.getByText(/^Browser snapshot /).first();
     await localBackup.waitFor({ timeout: 60000 });
@@ -491,9 +492,154 @@ async function exerciseStudyJourney(page) {
   await press('Browse cards');
   const imported = button(/^Sort field: Imported question/);
   await imported.waitFor();
-  await typeField('Search cards', 'Revised');
+  const edited = button(/^Sort field: Journey question/);
+  await edited.waitFor();
+  await typeField('Search cards', 'Imported');
   await button(/^Search( Search)?$/).click();
+  await edited.waitFor({ state: 'hidden' });
+  await imported.waitFor();
+  await typeField('Search cards', 'question');
+  await button(/^Search( Search)?$/).click();
+  await edited.waitFor();
+  await imported.waitFor();
+  await typeField('Search cards', 'Revised');
+  await page.keyboard.press('Enter');
   await imported.waitFor({ state: 'hidden' });
   await button(/^Sort field: Journey question/).waitFor();
   await press('Back');
+}
+async function verifyPortableBackup(page, browser) {
+  // Seed a binary attachment in the active, disposable Web Work profile.
+  await page.evaluate(async () => {
+    const name = (await indexedDB.databases()).find(({name}) =>
+      name.startsWith('anki.collection.media.v1.') && !name.endsWith('ZGVmYXVsdA')).name;
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open(name);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('anki_media_v1','readwrite');
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error);
+      tx.objectStore('anki_media_v1').put(new Blob([new Uint8Array([0,255,42])]),'fixture.png');
+    });
+    db.close();
+  });
+  const download = async p => {
+    const [file] = await Promise.all([
+      p.waitForEvent('download'),
+      p.getByRole('button',{name:'Download with media'}).press('Enter'),
+    ]);
+    return require('node:fs/promises').readFile(await file.path());
+  };
+  const bytes = await download(page);
+  const fresh = await browser.newContext();
+  try {
+    const p = await fresh.newPage();
+    const button = name => p.getByRole('button',{name,exact:true});
+    await p.goto(baseUrl,{waitUntil:'networkidle'});
+    await waitForFlutterFirstFrame(p);
+    await p.locator('flt-semantics-placeholder').press('Enter');
+    await button('Set up Anki').click();
+    await button('Open decks').click();
+    await p.getByRole('button',{name:/Preferences/}).click();
+    await p.getByRole('button',{name:/Browser-local collection snapshots/}).press('Enter');
+    // Fail only the second open of the new media store, after staging and
+    // switching both pointers. Reopening the previous pair must still work.
+    await p.evaluate(() => {
+      const open = IDBFactory.prototype.open;
+      const seen = new Set();
+      IDBFactory.prototype.open = function(name, ...args) {
+        if (name.startsWith('anki.collection.media.v1.ZGVmYXVsdA.')) {
+          if (seen.has(name)) {
+            IDBFactory.prototype.open = open;
+            window.failedPortableReopen = true;
+            throw new Error('Injected media reopen failure');
+          }
+          seen.add(name);
+        }
+        return open.call(this, name, ...args);
+      };
+    });
+    for (let attempt = -1; attempt < 3; attempt++) {
+      const [chooser] = await Promise.all([
+        p.waitForEvent('filechooser'),
+        button('Restore from file').press('Enter'),
+      ]);
+      await chooser.setFiles({name:'portable.ankibackup',mimeType:'application/octet-stream',buffer:bytes});
+      await button('Restore').press('Enter');
+      if (attempt < 0) {
+        await p.waitForFunction(() => window.failedPortableReopen === true);
+        await p.getByRole('button',{name:'Download with media',disabled:false}).waitFor();
+        const rollback = await download(p);
+        const original = JSON.parse(rollback.subarray(48,48 + rollback.readUInt32BE(8)).toString());
+        if (original.media.length) throw new Error('Rollback left new media selected');
+        if (!await p.evaluate(() => window.failedPortableReopen)) {
+          throw new Error('Did not reach the portable reopen check');
+        }
+      } else {
+        await p.getByText('Backup restored',{exact:true}).last().waitFor({state:'attached'});
+      }
+      await p.reload({waitUntil:'networkidle'});
+      await waitForFlutterFirstFrame(p);
+      await p.locator('flt-semantics-placeholder').press('Enter');
+      await button('Open decks').click();
+      if (attempt < 0) {
+        await p.getByRole('button',{name:/Preferences/}).waitFor();
+        if (await p.getByRole('button',{name:/Before snapshot/}).count()) {
+          throw new Error('Failed restore replaced the previous collection');
+        }
+      } else {
+        await p.getByRole('button',{name:/Before snapshot/}).first().waitFor();
+      }
+      await p.getByRole('button',{name:/Preferences/}).click();
+      await p.getByRole('button',{name:/Browser-local collection snapshots/}).press('Enter');
+    }
+    const copy = await download(p);
+    const end = 48 + copy.readUInt32BE(8);
+    const manifest = JSON.parse(copy.subarray(48,end).toString());
+    if (manifest.media.length !== 1 || manifest.media[0].name !== 'fixture.png' ||
+        !copy.subarray(end + manifest.database.length).equals(Buffer.from([0,255,42]))) {
+      throw new Error('Portable restore lost binary media');
+    }
+    const mediaName = await p.evaluate(async () => {
+      const dbs = await indexedDB.databases();
+      const base = 'anki.collection.media.v1.ZGVmYXVsdA.';
+      if (dbs.filter(({name}) => name.startsWith(base)).length !== 2) {
+        throw new Error('Expected active and previous media generations');
+      }
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('anki.collection.backups.ZGVmYXVsdA');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const selected = await new Promise((resolve, reject) => {
+        const request = db.transaction('metadata').objectStore('metadata').get('active-media');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      db.close();
+      return selected;
+    });
+    if (!mediaName) throw new Error('Missing restored media generation');
+    await p.close();
+    const check = await fresh.newPage();
+    await check.goto(new URL('/favicon.png',baseUrl).href);
+    await check.evaluate(name => new Promise((resolve,reject) => {
+      const req = indexedDB.deleteDatabase(name);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    }),mediaName);
+    await check.goto(baseUrl,{waitUntil:'networkidle'});
+    await waitForFlutterFirstFrame(check);
+    await check.locator('flt-semantics-placeholder').press('Enter');
+    await check.getByText('Collection could not be opened').waitFor();
+    if (await check.evaluate(async name =>
+        (await indexedDB.databases()).some(db => db.name === name), mediaName)) {
+      throw new Error('Missing media was silently recreated');
+    }
+  } finally {
+    await fresh.close();
+  }
 }

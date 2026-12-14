@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import 'dart:async' show unawaited;
 import 'dart:collection';
 
 import 'package:anki_dart/anki_dart.dart';
@@ -463,6 +464,14 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     await _searchRequest(
       BrowserSearchRequest(query: query, filters: _searchFilters),
     );
+  }
+
+  void _submitSearch(TextEditingValue value) {
+    // Browsers may report the IME's composition confirmation as a submit.
+    // Keep the query editable until composition has ended.
+    if (!value.composing.isCollapsed) return;
+    _searchFocusNode.unfocus();
+    unawaited(_search(value.text));
   }
 
   Future<void> _searchRequest(BrowserSearchRequest request) async {
@@ -2195,13 +2204,14 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                   controller: _searchController,
                   focusNode: _searchFocusNode,
                   textInputAction: TextInputAction.search,
-                  onSubmitted: _search,
+                  onEditingComplete: () =>
+                      _submitSearch(_searchController.value),
                   decoration: InputDecoration(
                     hintText: s.browserSearchHint,
                     prefixIcon: const Icon(Icons.search),
                     suffixIcon: IconButton(
                       tooltip: s.search,
-                      onPressed: () => _search(_searchController.text),
+                      onPressed: () => _submitSearch(_searchController.value),
                       icon: Icon(Icons.arrow_forward, semanticLabel: s.search),
                     ),
                     border: const OutlineInputBorder(),

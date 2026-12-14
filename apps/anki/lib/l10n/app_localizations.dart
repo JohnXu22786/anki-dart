@@ -345,6 +345,30 @@ abstract class AppLocalizations {
   /// **'Browser-local collection snapshots'**
   String get backupWebSummary;
 
+  /// No description provided for @portableNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Portable backup includes media. The unencrypted .ankibackup file is for this app only (128 MiB maximum). It is not an Anki COLPKG.'**
+  String get portableNotice;
+
+  /// No description provided for @portableDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download with media'**
+  String get portableDownload;
+
+  /// No description provided for @portableImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from file'**
+  String get portableImport;
+
+  /// No description provided for @portableReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace this profile’s collection and media? Unsaved changes will be lost. Only open a trusted backup.'**
+  String get portableReplace;
+
   /// No description provided for @backupWebNotice.
   ///
   /// In en, this message translates to:
@@ -5874,10 +5898,22 @@ abstract class AppLocalizations {
   /// **'Media checks are not available in this version. Use Anki on desktop or mobile to check for missing or unused files.'**
   String get mediaCheckUnavailable;
 
+  /// No description provided for @mediaCheckDynamicReferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Unresolved media references'**
+  String get mediaCheckDynamicReferences;
+
+  /// No description provided for @mediaCheckNoDynamic.
+  ///
+  /// In en, this message translates to:
+  /// **'No unresolved media references.'**
+  String get mediaCheckNoDynamic;
+
   /// No description provided for @mediaCheckLocalLimitations.
   ///
   /// In en, this message translates to:
-  /// **'Read-only SQLite report. Media referenced by card templates or CSS is not included, so unused findings may still be in use. Tagging and trash actions require Anki Core.'**
+  /// **'Read-only report including static template and CSS references. Dynamic references may still use files listed as unused. Tagging and trash actions require Anki Core.'**
   String get mediaCheckLocalLimitations;
 
   /// No description provided for @statisticsLocalLimitations.

@@ -61,6 +61,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backupWebSummary => 'Browser-local collection snapshots';
 
   @override
+  String get portableNotice =>
+      '便携备份包含媒体，文件未加密。仅供本应用使用的 .ankibackup 文件上限为 128 MiB，与 Anki COLPKG 不兼容。';
+
+  @override
+  String get portableDownload => '下载含媒体的备份';
+
+  @override
+  String get portableImport => '从文件恢复';
+
+  @override
+  String get portableReplace => '确定替换此配置的集合和媒体吗？未保存的更改会丢失。请只使用可信备份。';
+
+  @override
   String get backupWebNotice =>
       'Snapshots stay in this browser profile and contain no media. Browser storage quotas and memory limits apply; large collections may fail to snapshot or restore. .colpkg files are not supported in this browser backup flow. Keep another backup outside this browser.';
 
@@ -3230,8 +3243,14 @@ class AppLocalizationsZh extends AppLocalizations {
       'Media checks are not available in this version. Use Anki on desktop or mobile to check for missing or unused files.';
 
   @override
+  String get mediaCheckDynamicReferences => '无法确定的媒体引用';
+
+  @override
+  String get mediaCheckNoDynamic => '没有无法确定的媒体引用。';
+
+  @override
   String get mediaCheckLocalLimitations =>
-      '只读 SQLite 报告。卡片模板或 CSS 引用的媒体文件未纳入检查，因此标记为未使用的文件仍可能正在使用。标记笔记和媒体垃圾桶操作需要 Anki Core。';
+      '只读报告包含模板和 CSS 中的静态引用。动态引用可能仍在使用标为未使用的文件。标记笔记和垃圾桶操作需要 Anki Core。';
 
   @override
   String get statisticsLocalLimitations =>

@@ -61,6 +61,20 @@ class AppLocalizationsAr extends AppLocalizations {
   String get backupWebSummary => 'Browser-local collection snapshots';
 
   @override
+  String get portableNotice =>
+      'Portable backup includes media. The unencrypted .ankibackup file is for this app only (128 MiB maximum). It is not an Anki COLPKG.';
+
+  @override
+  String get portableDownload => 'Download with media';
+
+  @override
+  String get portableImport => 'Restore from file';
+
+  @override
+  String get portableReplace =>
+      'Replace this profile’s collection and media? Unsaved changes will be lost. Only open a trusted backup.';
+
+  @override
   String get backupWebNotice =>
       'Snapshots stay in this browser profile and contain no media. Browser storage quotas and memory limits apply; large collections may fail to snapshot or restore. .colpkg files are not supported in this browser backup flow. Keep another backup outside this browser.';
 
@@ -3409,8 +3423,14 @@ class AppLocalizationsAr extends AppLocalizations {
       'Media checks are not available in this version. Use Anki on desktop or mobile to check for missing or unused files.';
 
   @override
+  String get mediaCheckDynamicReferences => 'Unresolved media references';
+
+  @override
+  String get mediaCheckNoDynamic => 'No unresolved media references.';
+
+  @override
   String get mediaCheckLocalLimitations =>
-      'Read-only SQLite report. Media referenced by card templates or CSS is not included, so unused findings may still be in use. Tagging and trash actions require Anki Core.';
+      'Read-only report including static template and CSS references. Dynamic references may still use files listed as unused. Tagging and trash actions require Anki Core.';
 
   @override
   String get statisticsLocalLimitations =>

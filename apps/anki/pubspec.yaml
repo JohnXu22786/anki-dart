@@ -8,6 +8,7 @@ environment:
   sdk: ^3.13.7
 
 dependencies:
+  crypto: ^3.0.7
   characters: ^1.4.0
   anki_dart:
     path: ../..

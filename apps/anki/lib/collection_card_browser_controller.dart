@@ -2533,8 +2533,9 @@ final class CollectionCardBrowserController
     if (source.config.kind == notetypes_proto.Notetype_Config_Kind.KIND_CLOZE &&
         samples.ids.isNotEmpty) {
       final cards = await _core.cardsOfNote(note.id);
-      if (cards.cids.isNotEmpty)
+      if (cards.cids.isNotEmpty) {
         ordinal = (await _core.getCard(cards.cids.first)).templateIdx;
+      }
     }
     _checkSample(edited, templateIndex, ordinal);
     final result = await _core.renderUncommittedCard(

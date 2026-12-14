@@ -42,6 +42,7 @@ import 'package:anki_dart/anki_dart.dart'
         PreviewerFlag,
         ReviewScheduler,
         ReviewSession,
+        ReviewSessionCheckpoint,
         ReviewSessionPhase,
         ReviewTimeboxReached,
         ReviewTimeboxTracker,
@@ -374,6 +375,10 @@ abstract interface class ReviewerSessionController implements Listenable {
   Future<void> get audioPlaybackComplete;
 
   Future<void> start();
+  Future<void> resumeFromCheckpoint(
+    ReviewSessionCheckpoint checkpoint, {
+    required String profileId,
+  });
   Future<void> retry();
   Future<void> showAnswer();
   Future<void> answerCard(ReviewRating rating);
@@ -471,6 +476,7 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   int _autoAdvanceLifecycleGeneration = 0;
   Object? _error;
   ReviewRating? _failedRating;
+  bool get ratingPending => _failedRating != null;
   Future<void> Function()? _failedOperation;
   bool _busy = false;
   Int64? _previousAnsweredCardId;
@@ -539,6 +545,28 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   });
 
   @override
+  Future<void> resumeFromCheckpoint(
+    ReviewSessionCheckpoint checkpoint, {
+    required String profileId,
+  }) => _perform(() async {
+    await _session.resume(checkpoint, profileId: profileId);
+    await _presentRestoredSide();
+  });
+
+  Future<void> _presentRestoredSide() async {
+    if (_disposed) return;
+    _syncAutoAdvanceCard();
+    if (_session.phase == ReviewSessionPhase.answer) {
+      _timerSource?.onReviewerAnswerShown();
+      _audioSource?.onAnswerDisplayed();
+      await _scheduleAutoAdvanceForVisibleSide();
+    } else if (_session.phase == ReviewSessionPhase.question) {
+      _audioSource?.onQuestionDisplayed();
+      await _scheduleAutoAdvanceForVisibleSide();
+    }
+  }
+
+  @override
   Future<void> retry() {
     final failedRating = _failedRating;
     if (failedRating != null) {
@@ -571,12 +599,7 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
     }
     return _perform(() async {
       await _session.retryCurrentQueueState();
-      if (_disposed) return;
-      _syncAutoAdvanceCard();
-      if (_session.phase == ReviewSessionPhase.question) {
-        _audioSource?.onQuestionDisplayed();
-        await _scheduleAutoAdvanceForVisibleSide();
-      }
+      await _presentRestoredSide();
     });
   }
 
@@ -606,6 +629,8 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   @override
   Future<void> answerCard(ReviewRating rating) => _perform(() async {
     _failedRating = rating;
+    // Invalidate restoration before a write whose response may be lost.
+    notifyListeners();
     final answeredCardId = current?.schedulingSnapshot;
     try {
       await _session.answerCard(rating);
@@ -1210,6 +1235,7 @@ final class _CollectionReviewScheduler
   final Map<Int64, List<Int64>> _pendingReviewerSuspensions = {};
   final Map<Int64, bool> _pendingReviewerMarkFlushes = {};
   ({Int64 cardId, int repsBefore})? _pendingCoreAnswer;
+  Int64? _committedLocalAnswer;
   final Map<
     Int64,
     ({PreviewerFlag requested, bool toggle, PreviewerFlag target})
@@ -2279,6 +2305,13 @@ final class _CollectionReviewScheduler
         final latestCard = await _withCoreServices(
           (services) => services.getCard(state.schedulingSnapshot),
         );
+        // Core Preview may return a card to its home deck without
+        // incrementing reps. Re-read the queue instead of replaying an
+        // ambiguous grade. An uncommitted preview is presented again.
+        if (entry.states.current.filtered.hasPreview()) {
+          _finishCoreAnswerWrite(countAnswer: false);
+          return;
+        }
         if (latestCard.reps > pending.repsBefore) {
           _finishCoreAnswerWrite();
           return;
@@ -2332,15 +2365,24 @@ final class _CollectionReviewScheduler
     final answerTimer = _cardTimer;
     final millisecondsTaken = answerTimer?.elapsedMilliseconds ?? 0;
     answerTimer?.stop();
-    await storage.answerCard(
-      cardId: state.schedulingSnapshot,
-      rating: _rating(rating),
-      millisecondsTaken: millisecondsTaken,
-      baseContext: models.ReviewSchedulingContext(),
-      loadBalancerEnabled: queue.loadBalancer != null,
-      answerTiming: storage.answerTimingForNow(),
-      loadBalancerContext: queue.loadBalancer,
-    );
+    // Preview grades can leave reps unchanged. Only the SQLite commit
+    // callback distinguishes a failed transaction from a failed flush.
+    if (_committedLocalAnswer == state.schedulingSnapshot) {
+      await storage.flushPendingWrites();
+    } else {
+      await storage.answerCard(
+        onAnswerCommitted: () =>
+            _committedLocalAnswer = state.schedulingSnapshot,
+        cardId: state.schedulingSnapshot,
+        rating: _rating(rating),
+        millisecondsTaken: millisecondsTaken,
+        baseContext: models.ReviewSchedulingContext(),
+        loadBalancerEnabled: queue.loadBalancer != null,
+        answerTiming: storage.answerTimingForNow(),
+        loadBalancerContext: queue.loadBalancer,
+      );
+    }
+    _committedLocalAnswer = null;
     _clearPendingReviewerWriteRetries();
     _answersRecorded++;
     // Invalidate only after the transactional answer succeeds. The session
@@ -2354,9 +2396,9 @@ final class _CollectionReviewScheduler
     _lastState = null;
   }
 
-  void _finishCoreAnswerWrite() {
+  void _finishCoreAnswerWrite({bool countAnswer = true}) {
     _pendingCoreAnswer = null;
-    _answersRecorded++;
+    if (countAnswer) _answersRecorded++;
     _cardTimer?.stop();
     _cardTimer = null;
     _queue = null;

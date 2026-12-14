@@ -30,7 +30,12 @@ import 'package:anki_backend_models/anki_backend_models.dart'
     show FsrsComputeRetentionProgress, FsrsTrainingProgress;
 import 'package:anki_dart/deck_picker.dart';
 import 'package:anki_dart/anki_dart.dart'
-    show CustomStudyCardState, CustomStudySavedState, ShortcutData;
+    show
+        CustomStudyCardState,
+        CustomStudySavedState,
+        ReviewSessionCheckpoint,
+        ReviewSessionPhase,
+        ShortcutData;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -692,6 +697,7 @@ final class DeckPickerScreen extends StatefulWidget {
     this.onReviewerRouteChanged,
     this.onDeckDataChanged,
     this.initialReviewDeckId,
+    this.profileId,
     this.addNoteGeneration = 0,
     this.initialDeckOptionsId,
     this.deckOptionsLaunchGeneration = 0,
@@ -711,6 +717,7 @@ final class DeckPickerScreen extends StatefulWidget {
   final ValueChanged<bool>? onReviewerRouteChanged;
   final Future<void> Function()? onDeckDataChanged;
   final int? initialReviewDeckId;
+  final String? profileId;
   final int addNoteGeneration;
   final String? initialDeckOptionsId;
   final int deckOptionsLaunchGeneration;
@@ -731,6 +738,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   final RestorableInt _customStudyCardStateIndex = RestorableInt(-1);
   final RestorableStringN _pendingTextExportId = RestorableStringN(null);
   final RestorableStringN _reviewerDeckId = RestorableStringN(null);
+  final RestorableStringN _reviewerProfileId = RestorableStringN(null);
+  final RestorableStringN _reviewerCardId = RestorableStringN(null);
   final RestorableBool _reviewerShowingAnswer = RestorableBool(false);
   ReviewerSessionController? _reviewerSession;
   String? _reviewerRestoreError;
@@ -792,6 +801,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     );
     registerForRestoration(_pendingTextExportId, 'pending-text-export-id');
     registerForRestoration(_reviewerDeckId, 'reviewer-deck-id');
+    registerForRestoration(_reviewerProfileId, 'reviewer-profile-id');
+    registerForRestoration(_reviewerCardId, 'reviewer-card-id');
     registerForRestoration(_reviewerShowingAnswer, 'reviewer-showing-answer');
     registerForRestoration(
       _handledAddNoteGeneration,
@@ -801,10 +812,18 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       _handledDeckOptionsLaunchGeneration,
       'handled-widget-deck-options-generation',
     );
-    if (widget.initialReviewDeckId != null) {
-      _reviewerDeckId.value = widget.initialReviewDeckId.toString();
+    if (_reviewerProfileId.value != widget.profileId) {
+      _reviewerDeckId.value = null;
       _reviewerShowingAnswer.value = false;
-      _selectDeckForReview = true;
+      _reviewerCardId.value = null;
+    }
+    _selectDeckForReview = widget.initialReviewDeckId != null;
+    if (widget.initialReviewDeckId != null &&
+        widget.initialReviewDeckId.toString() != _reviewerDeckId.value) {
+      _reviewerDeckId.value = widget.initialReviewDeckId.toString();
+      _reviewerProfileId.value = widget.profileId;
+      _reviewerCardId.value = null;
+      _reviewerShowingAnswer.value = false;
     }
     if (_reviewerDeckId.value != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -833,6 +852,22 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   @override
   void didUpdateWidget(covariant DeckPickerScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.profileId != widget.profileId &&
+        _reviewerDeckId.value != null) {
+      // The mounted ReviewerScreen owns disposal of its controller.
+      _reviewerDeckId.value = null;
+      _reviewerSession = null;
+      _reviewerRestoreError = null;
+      _selectDeckForReview = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _reviewerDeckId.value == null) {
+          widget.onReviewerRouteChanged?.call(false);
+        }
+      });
+      _reviewerProfileId.value = widget.profileId;
+      _reviewerCardId.value = null;
+      _reviewerShowingAnswer.value = false;
+    }
     _launchWidgetNoteIfNeeded();
     _launchWidgetDeckOptionsIfNeeded();
     if (oldWidget.repository != widget.repository) {
@@ -847,6 +882,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         oldWidget.reviewLaunchGeneration != widget.reviewLaunchGeneration) {
       _deckActionGeneration++;
       _reviewerDeckId.value = widget.initialReviewDeckId?.toString();
+      _reviewerProfileId.value = widget.profileId;
+      _reviewerCardId.value = null;
       _reviewerSession = null;
       _reviewerRestoreError = null;
       _reviewerShowingAnswer.value = false;
@@ -863,6 +900,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     _customStudyStage.dispose();
     _customStudyCardStateIndex.dispose();
     _pendingTextExportId.dispose();
+    _reviewerProfileId.dispose();
+    _reviewerCardId.dispose();
     _reviewerDeckId.dispose();
     _reviewerShowingAnswer.dispose();
     super.dispose();
@@ -943,15 +982,23 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     final provider = widget.repository as DeckPickerExactStudyProvider;
     if (_selectDeckForReview) {
       _selectDeckForReview = false;
+      final profile = widget.profileId;
+      final generation = widget.reviewLaunchGeneration;
+      bool stillCurrent() =>
+          mounted &&
+          widget.profileId == profile &&
+          identical(provider, widget.repository) &&
+          widget.reviewLaunchGeneration == generation &&
+          _reviewerDeckId.value == savedId;
       provider
           .selectStudyDeck(deck)
           .then((_) {
-            if (mounted && _reviewerDeckId.value == savedId) {
+            if (stillCurrent()) {
               _createReviewerSession(provider, deck, savedId);
             }
           })
           .catchError((Object _) {
-            if (mounted && _reviewerDeckId.value == savedId) {
+            if (stillCurrent()) {
               setState(() => _reviewerRestoreError = 'deck-unavailable');
             }
           });
@@ -981,6 +1028,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   void _closeReviewer() {
     setState(() {
       _reviewerDeckId.value = null;
+      _reviewerProfileId.value = null;
+      _reviewerCardId.value = null;
       _reviewerShowingAnswer.value = false;
       _reviewerSession = null;
       _reviewerRestoreError = null;
@@ -1219,15 +1268,20 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           : ReviewerScreen(
               key: ValueKey('reviewer-${_reviewerDeckId.value}'),
               controller: session,
+              profileId: widget.profileId,
               onClose: _closeReviewer,
               onOpenStatistics: _openStatistics,
               onOpenCardInfo: widget.cardInfoLoader == null
                   ? null
                   : (cardId) => unawaited(_openCardInfo(cardId)),
-              restoreAnswerSide: _reviewerShowingAnswer.value,
+              resumeCheckpoint: _restoredReviewerCheckpoint(),
               onShowingAnswerChanged: (showingAnswer) {
                 if (mounted && _reviewerDeckId.value != null) {
                   _reviewerShowingAnswer.value = showingAnswer;
+                  _reviewerProfileId.value = widget.profileId;
+                  _reviewerCardId.value = showingAnswer
+                      ? session.current?.card.id.toString()
+                      : null;
                 }
               },
             );
@@ -1554,6 +1608,22 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 ),
               ),
       ),
+    );
+  }
+
+  ReviewSessionCheckpoint? _restoredReviewerCheckpoint() {
+    final profileId = widget.profileId;
+    final cardId = int.tryParse(_reviewerCardId.value ?? '');
+    if (!_reviewerShowingAnswer.value ||
+        profileId == null ||
+        _reviewerProfileId.value != profileId ||
+        cardId == null) {
+      return null;
+    }
+    return ReviewSessionCheckpoint(
+      profileId: profileId,
+      cardId: cardId,
+      side: ReviewSessionPhase.answer,
     );
   }
 
@@ -4372,10 +4442,17 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   Future<void> _studyDeck(DeckPickerDeck deck) async {
     setState(() => _showAddActions = false);
     final repository = widget.repository;
+    final profile = widget.profileId;
+    final generation = widget.reviewLaunchGeneration;
+    bool stillCurrent() =>
+        mounted &&
+        widget.profileId == profile &&
+        identical(repository, widget.repository) &&
+        widget.reviewLaunchGeneration == generation;
     if (repository is! DeckPickerExactStudyProvider) {
       await _invoke(() async {
         await repository.selectDeck(deck.id);
-        await repository.study(deck.id);
+        if (stillCurrent()) await repository.study(deck.id);
       });
       return;
     }
@@ -4384,11 +4461,13 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     ReviewerSessionController? session;
     try {
       await studyProvider.selectStudyDeck(deck);
-      if (!mounted) return;
+      if (!stillCurrent()) return;
       final exactId = deck.exactId ?? Int64(deck.id);
       session = studyProvider.createReviewSession(deck);
       setState(() {
         _reviewerDeckId.value = exactId.toString();
+        _reviewerProfileId.value = widget.profileId;
+        _reviewerCardId.value = null;
         _reviewerShowingAnswer.value = false;
         _reviewerSession = session;
         _reviewerRestoreError = null;
@@ -4397,7 +4476,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       if (mounted) _reload();
     } on Object {
       session?.dispose();
-      if (mounted) {
+      if (mounted && stillCurrent()) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(AppLocalizations.of(context)!.deckActionFailed),

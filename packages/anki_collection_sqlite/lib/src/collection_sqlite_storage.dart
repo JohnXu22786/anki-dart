@@ -9760,6 +9760,7 @@ WHERE queue IN (-2, -3)
     int? leechTagUsn,
     CollectionLoadBalancerContext? loadBalancerContext,
     DeckConfigId? homeDeckConfigId,
+    void Function()? onAnswerCommitted,
   }) async {
     if (card.id != revlog.cardId) {
       throw ArgumentError.value(
@@ -9899,8 +9900,10 @@ WHERE queue IN (-2, -3)
           await _withExternalCollectionMutation(() => _updateCardSync(sibling));
         }
       },
-      onCommitted: (_) =>
-          loadBalancerContext?.addAnsweredReviewCard(card, homeDeckConfigId),
+      onCommitted: (_) {
+        onAnswerCommitted?.call();
+        loadBalancerContext?.addAnsweredReviewCard(card, homeDeckConfigId);
+      },
     );
   }
 
@@ -10256,6 +10259,8 @@ WHERE queue IN (-2, -3)
     required bool loadBalancerEnabled,
     required CollectionAnswerTiming answerTiming,
     CollectionLoadBalancerContext? loadBalancerContext,
+    // Runs after SQLite commits, before the driver flush can fail.
+    void Function()? onAnswerCommitted,
   }) async {
     const answerUsn = -1;
     _requiredUnsigned(answerTiming.daysElapsed, 32, 'daysElapsed');
@@ -10545,6 +10550,7 @@ WHERE queue IN (-2, -3)
         _normalCardAnswerStateIsLeeched(normalNewState);
     await runZoned(
       () => recordCardAnswerResult(
+        onAnswerCommitted: onAnswerCommitted,
         card: appliedCard,
         revlog: revlog,
         leechTagNoteId: newStateIsLeeched ? card.noteId : null,

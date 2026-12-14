@@ -368,6 +368,23 @@ void main() {
         (await storage.getCard(siblingCardId))!.queue,
         backend.CardQueue.suspended,
       );
+      await controller.showAnswer();
+      failNextFlush = true;
+      await controller.answerCard(ReviewRating.good);
+      expect(controller.error, isA<StateError>());
+      expect(
+        storage.revlog.getRevlogEntriesForCard(successorCardId),
+        hasLength(1),
+      );
+      failNextFlush = true;
+      await controller.retry();
+      expect(controller.error, isA<StateError>());
+      await controller.retry();
+      expect(controller.error, isNull);
+      expect(
+        storage.revlog.getRevlogEntriesForCard(successorCardId),
+        hasLength(1),
+      );
     },
   );
 
@@ -1011,13 +1028,47 @@ void main() {
       },
     );
     await tester.pumpWidget(
-      _app(ReviewerScreen(controller: controller, restoreAnswerSide: true)),
+      _app(
+        ReviewerScreen(
+          controller: controller,
+          profileId: 'profile-a',
+          resumeCheckpoint: const ReviewSessionCheckpoint(
+            profileId: 'profile-a',
+            cardId: 41,
+            side: ReviewSessionPhase.answer,
+          ),
+        ),
+      ),
     );
     await tester.pumpAndSettle();
 
     expect(comparisons, 0);
     expect(controller.phase, ReviewSessionPhase.answer);
     expect(find.text('Answer 41'), findsOneWidget);
+  });
+
+  testWidgets('an empty restored queue clears the saved answer', (
+    tester,
+  ) async {
+    final controller = ReviewSessionControllerAdapter(_FakeReviewScheduler([]));
+    final sides = <bool>[];
+    await tester.pumpWidget(
+      _app(
+        ReviewerScreen(
+          controller: controller,
+          profileId: 'profile-a',
+          onShowingAnswerChanged: sides.add,
+          resumeCheckpoint: const ReviewSessionCheckpoint(
+            profileId: 'profile-a',
+            cardId: 41,
+            side: ReviewSessionPhase.answer,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.phase, ReviewSessionPhase.finished);
+    expect(sides.last, isFalse);
   });
 
   testWidgets('unsupported typed answer collection stays on question side', (
@@ -1908,6 +1959,35 @@ void main() {
   );
 
   testWidgets(
+    'keeps a reviewer mounted while inactive from counting background time',
+    (tester) async {
+      var now = 0;
+      final scheduler =
+          _FakeReviewScheduler([_state(41, queue: ReviewQueueKind.newCards)])
+            ..enableTimer = true
+            ..timerNow = (() => now);
+      scheduler.queueStateGate = Completer<void>();
+      final controller = ReviewSessionControllerAdapter(scheduler);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+
+      now = 60000;
+      scheduler.queueStateGate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('0:00'), findsOneWidget);
+
+      now += 60000;
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('0:00'), findsOneWidget);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      now += 1000;
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('0:01'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'answer failure preserves elapsed time and success resets next card',
     (tester) async {
       var now = 0;
@@ -1947,13 +2027,23 @@ void main() {
       _state(22, queue: ReviewQueueKind.review),
     ])..answerGate = Completer<void>();
     final controller = ReviewSessionControllerAdapter(scheduler);
-    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    final sides = <bool>[];
+    await tester.pumpWidget(
+      _app(
+        ReviewerScreen(
+          controller: controller,
+          onShowingAnswerChanged: sides.add,
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Show answer'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('review-rating-good')));
     await tester.pump();
 
+    expect(sides, contains(true));
+    expect(sides.last, isFalse);
     expect(controller.isBusy, isTrue);
     final goodButton = tester.widget<FilledButton>(
       find.byKey(const ValueKey('review-rating-good')),

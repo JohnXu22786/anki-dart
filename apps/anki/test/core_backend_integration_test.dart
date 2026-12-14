@@ -645,6 +645,43 @@ void main() {
         await session.redo();
         expect(session.phase, ReviewSessionPhase.finished);
         expect((await services.getCard(cardIds[4])).queue, isNot(0));
+
+        final filtered = await services.addOrUpdateFilteredDeck(
+          decks.FilteredDeckForUpdate(
+            name: 'Lost response Preview',
+            config: decks.Deck_Filtered(
+              reschedule: false,
+              searchTerms: [
+                decks.Deck_Filtered_SearchTerm(
+                  search: 'cid:${cardIds[4]}',
+                  limit: 1,
+                ),
+              ],
+            ),
+          ),
+        );
+        final previewDeck = DeckPickerDeck(
+          id: filtered.id.toInt(),
+          exactId: filtered.id,
+          name: 'Lost response Preview',
+        );
+        await repository.selectStudyDeck(previewDeck);
+        final preview = repository.createReviewSession(previewDeck);
+        try {
+          await preview.start();
+          expect(preview.current?.schedulingSnapshot, cardIds[4]);
+          await preview.showAnswer();
+          faultingBackend!.failNextAnswerResponseAfterCommit = true;
+          await preview.answerCard(ReviewRating.easy);
+          expect(preview.error, isNotNull);
+          expect((await services.getCard(cardIds[4])).reps, 1);
+          await preview.retry();
+          expect(preview.error, isNull);
+          expect(preview.phase, ReviewSessionPhase.finished);
+          expect(faultingBackend!.answerCalls, 4);
+        } finally {
+          preview.dispose();
+        }
       } finally {
         session?.dispose();
         await runtime.close();

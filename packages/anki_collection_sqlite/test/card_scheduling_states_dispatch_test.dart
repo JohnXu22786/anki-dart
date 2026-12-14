@@ -15,11 +15,18 @@ import 'package:test/test.dart';
 void main() {
   late CollectionSqliteStorage storage;
   late Database database;
+  var failFlush = false;
 
   setUp(() async {
     storage = await CollectionSqliteStorage.open(
       driver: CollectionSqliteDriver(
         openDatabase: (_) => database = sqlite3.openInMemory(),
+        flush: () {
+          if (failFlush) {
+            failFlush = false;
+            throw StateError('flush failed');
+          }
+        },
       ),
       location: ':memory:',
       nowMillis: () => 1712345678999,
@@ -1678,6 +1685,42 @@ INSERT INTO col VALUES (1700000000, '{}');
       }
     },
   );
+
+  test('answerCard reports Preview commit before a failed flush', () async {
+    const context = ReviewSchedulingContext(fuzzFactor: 0);
+    final previewAnswerId = Int64(1712345679000);
+    storage.decks.addOrUpdateDeckWithExistingId(_filteredDeck());
+    storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
+      _config()..inner.capAnswerTimeToSecs = 1,
+    );
+    await storage.executeBatch(
+      'UPDATE cards SET type = 0, queue = 0, did = 7, odid = 40 WHERE id = 1',
+    );
+    final reps = (await storage.getCard(Int64.ONE))!.reps;
+    var commits = 0;
+    failFlush = true;
+    await expectLater(
+      storage.answerCard(
+        onAnswerCommitted: () => commits++,
+        cardId: Int64(1),
+        rating: protoScheduler.CardAnswer_Rating.AGAIN,
+        millisecondsTaken: 2500,
+        answerTiming: _answerTiming(
+          daysElapsed: 6,
+          secsUntilDayRollover: 1800,
+          answeredAtMillis: previewAnswerId.toInt(),
+        ),
+
+        baseContext: context,
+        loadBalancerEnabled: false,
+      ),
+      throwsStateError,
+    );
+    expect(commits, 1);
+    await storage.flushPendingWrites();
+    expect((await storage.getCard(Int64.ONE))!.reps, reps);
+    expect(storage.revlog.getRevlogEntriesForCard(Int64.ONE), hasLength(1));
+  });
 
   test('answerCard caps Preview and rescheduling elapsed time', () async {
     const context = ReviewSchedulingContext(fuzzFactor: 0);

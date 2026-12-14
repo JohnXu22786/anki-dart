@@ -5838,6 +5838,18 @@ abstract class AppLocalizations {
   /// **'Media checks are not available in this version. Use Anki on desktop or mobile to check for missing or unused files.'**
   String get mediaCheckUnavailable;
 
+  /// No description provided for @mediaCheckLocalLimitations.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-only SQLite report. Media referenced by card templates or CSS is not included, so unused findings may still be in use. Tagging and trash actions require Anki Core.'**
+  String get mediaCheckLocalLimitations;
+
+  /// No description provided for @statisticsLocalLimitations.
+  ///
+  /// In en, this message translates to:
+  /// **'This browser report uses local review history only. Search-filtered and card-count graphs require Anki Core.'**
+  String get statisticsLocalLimitations;
+
   /// No description provided for @mediaCheckMissing.
   ///
   /// In en, this message translates to:

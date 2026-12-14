@@ -1591,6 +1591,13 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       }
     }
     final syncState = _SyncDialogState();
+    Completer<void>? abort;
+    Future<void> finishAbort() async {
+      final pending = abort;
+      if (pending != null) await pending.future;
+      abort = null;
+    }
+
     try {
       if (!mounted) return;
       await showDialog<void>(
@@ -1644,6 +1651,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                         : () async {
                             try {
                               await persistedAuth.clearSavedAuth();
+                              syncState.transferAwaitingMedia = false;
+                              syncState.awaitingMediaStatus = null;
                               auth = null;
                               hasSavedAuth = false;
                               setDialogState(
@@ -1660,25 +1669,36 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                   ),
                 if (syncState.cancelable)
                   TextButton(
-                    onPressed: () async {
-                      setDialogState(() {
-                        syncState.cancelRequested = true;
-                        message = 'Cancellation requested.';
-                      });
-                      try {
-                        if (provider is DeckPickerMediaSyncProvider) {
-                          await Future.wait([
-                            provider.abortSync(),
-                            (provider as DeckPickerMediaSyncProvider)
-                                .abortMediaSync(),
-                          ]);
-                        } else {
-                          await provider.abortSync();
-                        }
-                      } catch (error) {
-                        setDialogState(() => message = error.toString());
-                      }
-                    },
+                    onPressed: syncState.cancelRequested
+                        ? null
+                        : () async {
+                            if (syncState.cancelRequested ||
+                                !syncState.cancelable) {
+                              return;
+                            }
+                            final pending = abort = Completer<void>();
+                            setDialogState(() {
+                              syncState.cancelRequested = true;
+                              message = 'Cancellation requested.';
+                            });
+                            try {
+                              if (provider is DeckPickerMediaSyncProvider) {
+                                await Future.wait([
+                                  if (!syncState.mediaOnly)
+                                    provider.abortSync(),
+                                  (provider as DeckPickerMediaSyncProvider)
+                                      .abortMediaSync(),
+                                ]);
+                              } else {
+                                await provider.abortSync();
+                              }
+                            } catch (_) {
+                              // Cancellation is best effort. The operation reports
+                              // the authoritative collection and media outcome.
+                            } finally {
+                              pending.complete();
+                            }
+                          },
                     child: const Text('Cancel operation'),
                   ),
                 TextButton(
@@ -1706,6 +1726,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                               auth = loggedIn;
                               syncState.allowFullUpload = false;
                               syncState.allowFullDownload = false;
+                              syncState.transferAwaitingMedia = false;
+                              syncState.awaitingMediaStatus = null;
                               var persistenceMessage = '';
                               try {
                                 await persistedAuth?.saveAuth(loggedIn);
@@ -1733,6 +1755,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                     onPressed: busy
                         ? null
                         : () async {
+                            if (busy) return;
                             setDialogState(() {
                               busy = true;
                               syncState.cancelable = true;
@@ -1750,7 +1773,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                               var collectionSyncFinished = false;
                               Future<void> pollMediaSync() async {
                                 if (mediaProvider == null) return;
-                                while (true) {
+                                while (!syncState.cancelRequested) {
                                   final status = await mediaProvider
                                       .mediaSyncStatus();
                                   if (!status.active &&
@@ -1778,12 +1801,47 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                                 }
                               }
 
-                              final syncFuture = provider.syncCollection(auth!);
-                              final mediaPollFuture = pollMediaSync();
+                              // A failed status read cannot undo a completed
+                              // collection sync. Only poll again on retry.
+                              if (syncState.transferAwaitingMedia) {
+                                collectionSyncFinished = true;
+                                await pollMediaSync();
+                                if (syncState.cancelRequested) {
+                                  throw StateError('cancelled');
+                                }
+                                syncState.transferAwaitingMedia = false;
+                                setDialogState(
+                                  () => message = mediaProgress.isEmpty
+                                      ? 'Collection transfer completed. Media sync is inactive. Completion could not be verified.'
+                                      : 'Collection transfer completed.\n$mediaProgress',
+                                );
+                                return;
+                              }
+                              final completed = syncState.awaitingMediaStatus;
+                              final syncFuture = completed == null
+                                  ? provider.syncCollection(auth!)
+                                  : Future.value(completed);
+                              Object? pollError;
+                              final mediaPollFuture = pollMediaSync()
+                                  .catchError((Object error) {
+                                    pollError = error;
+                                  });
                               late final sync_proto.SyncCollectionResponse
                               result;
                               try {
                                 result = await syncFuture;
+                                if (mediaProvider != null &&
+                                    (result.required ==
+                                            sync_proto
+                                                .SyncCollectionResponse_ChangesRequired
+                                                .NO_CHANGES ||
+                                        result.required ==
+                                            sync_proto
+                                                .SyncCollectionResponse_ChangesRequired
+                                                .NORMAL_SYNC)) {
+                                  syncState.awaitingMediaStatus = result;
+                                  if (completed == null) _reload();
+                                }
                               } finally {
                                 collectionSyncFinished = true;
                                 await mediaPollFuture;
@@ -1792,6 +1850,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                                 throw StateError(
                                   'Collection sync was cancelled.',
                                 );
+                              }
+                              if (pollError != null &&
+                                  syncState.awaitingMediaStatus != null) {
+                                throw pollError!;
                               }
                               final needsMediaSync =
                                   result.required ==
@@ -1838,9 +1900,13 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                                       'removed ${status.progress.removed}';
                                 }
                                 if (mediaProgress.isEmpty) {
-                                  mediaProgress = 'Media sync completed.';
+                                  mediaProgress = 'Media sync is inactive. Completion could not be verified.';
                                 }
                               }
+                              setDialogState(
+                                () => syncState.cancelable = false,
+                              );
+                              syncState.awaitingMediaStatus = null;
                               var persistenceMessage = '';
                               try {
                                 await persistedAuth?.saveAuth(auth!);
@@ -1869,7 +1935,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                                       sync_proto
                                           .SyncCollectionResponse_ChangesRequired
                                           .NORMAL_SYNC) {
-                                _reload();
+                                if (mediaProvider == null) _reload();
                               }
                               setDialogState(() {
                                 message =
@@ -1887,19 +1953,32 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                                 message += persistenceMessage;
                               });
                             } catch (_) {
+                              final completedAction =
+                                  syncState.transferAwaitingMedia
+                                  ? 'Collection transfer completed.'
+                                  : 'Collection sync completed.';
                               setDialogState(
-                                () => message = syncState.cancelRequested
+                                () => message = syncState.mediaOnly
+                                    ? syncState.cancelRequested
+                                          ? '$completedAction Media status check was cancelled.'
+                                          : '$completedAction Media status is unavailable.'
+                                    : syncState.cancelRequested
                                     ? 'Collection sync was cancelled. Retry when ready.'
                                     : 'Sync failed. Retry the collection sync when ready.',
                               );
                             } finally {
+                              syncState.cancelable = false;
+                              await finishAbort();
                               setDialogState(() {
                                 busy = false;
-                                syncState.cancelable = false;
                               });
                             }
                           },
-                    child: const Text('Sync collection'),
+                    child: Text(
+                      !syncState.mediaOnly
+                          ? 'Sync collection'
+                          : 'Retry media status',
+                    ),
                   ),
                   TextButton(
                     onPressed: busy || !syncState.allowFullDownload
@@ -1911,6 +1990,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                             setDialogState: setDialogState,
                             setBusy: (value) => busy = value,
                             setMessage: (value) => message = value,
+                            finishAbort: finishAbort,
+                            syncState: syncState,
                             setCancelable: (value) =>
                                 syncState.cancelable = value,
                             isCancellationRequested: () =>
@@ -1935,6 +2016,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                             setDialogState: setDialogState,
                             setBusy: (value) => busy = value,
                             setMessage: (value) => message = value,
+                            finishAbort: finishAbort,
+                            syncState: syncState,
                             setCancelable: (value) =>
                                 syncState.cancelable = value,
                             isCancellationRequested: () =>
@@ -1969,6 +2052,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     required StateSetter setDialogState,
     required ValueChanged<bool> setBusy,
     required ValueChanged<String> setMessage,
+    required Future<void> Function() finishAbort,
+    required _SyncDialogState syncState,
     required ValueChanged<bool> setCancelable,
     required bool Function() isCancellationRequested,
     required VoidCallback clearCancellationRequest,
@@ -2010,6 +2095,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         serverUsn: serverUsn,
       );
       collectionTransferCompleted = true;
+      clearFullTransferChoices();
+      syncState.transferAwaitingMedia =
+          serverUsn != null && provider is DeckPickerMediaSyncProvider;
+      _reload();
       if (isCancellationRequested()) {
         throw StateError('Full transfer was cancelled.');
       }
@@ -2032,6 +2121,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           await Future<void>.delayed(const Duration(milliseconds: 500));
         }
       }
+      setDialogState(() => setCancelable(false));
       var persistenceMessage = '';
       if (provider is DeckPickerPersistedAuthProvider) {
         try {
@@ -2040,8 +2130,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           persistenceMessage = ' Secure sign-in could not be saved; this session will last until the app closes.';
         }
       }
-      _reload();
-      clearFullTransferChoices();
+      syncState.transferAwaitingMedia = false;
       setDialogState(
         () => setMessage(
           '${upload ? 'Full upload completed.' : 'Full download completed.'}'
@@ -2054,17 +2143,18 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         () => setMessage(
           isCancellationRequested()
               ? collectionTransferCompleted
-                    ? 'The collection transfer completed, but media sync was cancelled. Retry when ready.'
+                    ? 'The collection transfer completed, but media sync was cancelled. Check media status again.'
                     : 'Full transfer was cancelled. Retry when ready.'
               : collectionTransferCompleted
-              ? 'The full transfer completed, but media sync failed or was cancelled. Retry when ready.'
+              ? 'The full transfer completed, but media sync failed or was cancelled. Check media status again.'
               : 'Full transfer failed. Retry when ready.',
         ),
       );
     } finally {
+      setCancelable(false);
+      await finishAbort();
       setDialogState(() {
         setBusy(false);
-        setCancelable(false);
       });
     }
   }
@@ -2083,7 +2173,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     final repository = widget.repository;
     if (repository is! StatisticsMediaProvider) return null;
     final provider = repository as StatisticsMediaProvider;
-    return provider.isCoreStatisticsAvailable ? provider : null;
+    return provider.isLocalStatisticsAvailable ? provider : null;
   }
 
   String _unavailableActionMessage(AppLocalizations strings, String action) =>
@@ -2099,16 +2189,23 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       MaterialPageRoute<void>(
         builder: (_) => StatisticsScreen(
           loadDecks: widget.repository.loadDecks,
+          reportNotice: provider == null || provider.isCoreStatisticsAvailable
+              ? null
+              : AppLocalizations.of(context)!.statisticsLocalLimitations,
           exportDelivery: widget.exportDelivery,
-          printHost: provider == null
+          printHost: provider?.isCoreStatisticsAvailable != true
               ? null
               : MethodChannelStatisticsPrintHost(),
           loadReport: provider == null
               ? null
               : (search, days) =>
                     provider.loadStatisticsReport(search: search, days: days),
-          loadGraphPreferences: provider?.loadGraphPreferences,
-          saveGraphPreferences: provider?.saveGraphPreferences,
+          loadGraphPreferences: provider?.isCoreStatisticsAvailable == true
+              ? provider?.loadGraphPreferences
+              : null,
+          saveGraphPreferences: provider?.isCoreStatisticsAvailable == true
+              ? provider?.saveGraphPreferences
+              : null,
           onSearch: widget.onStatisticsSearch,
         ),
       ),
@@ -5127,6 +5224,9 @@ final class _CountBadge extends StatelessWidget {
 }
 
 final class _SyncDialogState {
+  bool transferAwaitingMedia = false;
+  sync_proto.SyncCollectionResponse? awaitingMediaStatus;
+  bool get mediaOnly => transferAwaitingMedia || awaitingMediaStatus != null;
   bool allowFullUpload = false;
   bool allowFullDownload = false;
   bool cancelable = false;

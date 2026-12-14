@@ -6640,6 +6640,12 @@ GROUP BY deck_id
   Future<String> queryString(String sql) async =>
       _database.select(sql).first.columnAt(0) as String;
 
+  /// Reads stored note fields for a read-only collection media report.
+  List<String> noteFieldsForMediaReport() => _database
+      .select('SELECT flds FROM notes')
+      .map((row) => row.columnAt(0) as String)
+      .toList(growable: false);
+
   /// Builds Core's due tree for scheduler-resolved timing and collection
   /// preferences. [daysElapsed] and [learnCutoff] are the same values Core
   /// passes to `SqliteStorage::due_counts()` for the requested timestamp.

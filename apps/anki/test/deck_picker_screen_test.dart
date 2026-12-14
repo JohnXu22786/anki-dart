@@ -644,14 +644,13 @@ void main() {
   testWidgets('APKG size rejection is shown without offering retry', (
     tester,
   ) async {
-    final repository = _DeckRepository([
-      const DeckPickerDeck(id: 1, name: 'Default'),
-    ])
-      ..canImportFiles = true
-      ..canImportPackages = true
-      ..importError = const CollectionApkgImportRejectedException(
-        'APKG files are limited to 64 MiB.',
-      );
+    final repository =
+        _DeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
+          ..canImportFiles = true
+          ..canImportPackages = true
+          ..importError = const CollectionApkgImportRejectedException(
+            'APKG files are limited to 64 MiB.',
+          );
     final picker = _FakeImportFilePicker([
       ImportFile.fromBytes(name: 'large.apkg', bytes: [1]),
     ]);
@@ -824,6 +823,82 @@ void main() {
     },
   );
 
+  testWidgets('retry media status without resubmitting collection sync', (
+    tester,
+  ) async {
+    final repository =
+        _SyncDeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
+          ..failMediaRead = true
+          ..changesRequired =
+              sync_proto.SyncCollectionResponse_ChangesRequired.NORMAL_SYNC;
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('deck-picker-sync')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'user');
+    await tester.enterText(find.byType(TextField).at(1), 'password');
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sync collection'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Collection sync completed. Media status is unavailable.'),
+      findsOneWidget,
+    );
+    repository.failMediaRead = false;
+    repository.mediaStatuses = [
+      sync_proto.MediaSyncStatusResponse(active: true),
+    ];
+    final abort = repository.mediaAbort = Completer<void>();
+    await tester.tap(find.text('Retry media status'));
+    await tester.pump();
+    await tester.tap(find.text('Cancel operation'));
+    await tester.pump();
+    for (final label in ['Cancel operation', 'Close']) {
+      expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, label))
+            .onPressed,
+        isNull,
+      );
+    }
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, "Close"))
+          .onPressed,
+      isNull,
+    );
+    abort.completeError(StateError('abort failed'));
+    await tester.pumpAndSettle();
+    expect(repository.abortSyncCalls, 0);
+    expect(repository.abortMediaSyncCalls, 1);
+    expect(
+      find.textContaining('Media status check was cancelled.'),
+      findsOneWidget,
+    );
+    repository.mediaAbort = null;
+    repository.mediaStatuses = [sync_proto.MediaSyncStatusResponse()];
+    final saving = repository.pendingSave = Completer<void>();
+    await tester.tap(find.text('Retry media status'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+    expect(find.text("Cancel operation"), findsNothing);
+    expect(find.textContaining("Sync response: NORMAL_SYNC"), findsNothing);
+    saving.complete();
+    await tester.pumpAndSettle();
+    expect(repository.syncCalls, 1);
+    expect(find.textContaining('Sync response: NORMAL_SYNC'), findsOneWidget);
+    expect(
+      find.textContaining('Completion could not be verified.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Media sync completed.'), findsNothing);
+  });
+
   testWidgets('sync enables only the server-authorized full transfer', (
     tester,
   ) async {
@@ -978,7 +1053,7 @@ void main() {
     await tester.tap(find.text('Cancel operation'));
     await tester.pump();
 
-    expect(repository.abortSyncCalls, 1);
+    expect(repository.abortSyncCalls, 0);
     expect(repository.abortMediaSyncCalls, 1);
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
@@ -990,6 +1065,28 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('Full download completed.'), findsNothing);
+    expect(
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, 'Full download'))
+          .onPressed,
+      isNull,
+    );
+    repository.failMediaRead = true;
+    await tester.tap(find.text('Retry media status'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Collection transfer completed. Media status is unavailable.'),
+      findsOneWidget,
+    );
+    repository.failMediaRead = false;
+    await tester.tap(find.text('Retry media status'));
+    await tester.pumpAndSettle();
+    expect(repository.fullTransferCalls, 1);
+    expect(repository.syncCalls, 1);
+    expect(
+      find.textContaining('Completion could not be verified.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('secure-store failure keeps the signed-in session in memory', (
@@ -1043,6 +1140,8 @@ void main() {
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sync collection'));
+    await tester.tap(find.text('Sync collection'));
+    expect(repository.syncCalls, 1);
     await tester.pump();
 
     expect(find.textContaining('Media: checked 4, added 2'), findsOneWidget);
@@ -1085,16 +1184,60 @@ void main() {
     expect(repository.abortMediaSyncCalls, 1);
     syncResult.complete(
       sync_proto.SyncCollectionResponse(
-        required: sync_proto.SyncCollectionResponse_ChangesRequired.NO_CHANGES,
+        required: sync_proto.SyncCollectionResponse_ChangesRequired.NORMAL_SYNC,
       ),
     );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Collection sync completed. Media status check was cancelled.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Sync response: NORMAL_SYNC'), findsNothing);
+    expect(find.text('Retry media status'), findsOneWidget);
+  });
+
+  testWidgets('a cancelled sync can be retried in the same dialog', (
+    tester,
+  ) async {
+    final syncResult = Completer<sync_proto.SyncCollectionResponse>();
+    final repository =
+        _SyncDeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
+          ..pendingSync = syncResult.future
+          ..mediaStatuses = [sync_proto.MediaSyncStatusResponse()];
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('deck-picker-sync')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'user');
+    await tester.enterText(find.byType(TextField).at(1), 'password');
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sync collection'));
+    await tester.pump();
+    await tester.tap(find.text('Cancel operation'));
+    await tester.pump();
+    syncResult.completeError(StateError('cancelled'));
     await tester.pumpAndSettle();
 
     expect(
       find.text('Collection sync was cancelled. Retry when ready.'),
       findsOneWidget,
     );
-    expect(find.textContaining('Sync response: NO_CHANGES'), findsNothing);
+    repository.pendingSync = null;
+    await tester.tap(find.text('Sync collection'));
+    await tester.pumpAndSettle();
+
+    expect(repository.syncCalls, 2);
+    expect(
+      find.textContaining(
+        'Sync conflict needs a full upload or download choice',
+      ),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
   });
 
   testWidgets(
@@ -1137,13 +1280,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
 
-      expect(repository.abortSyncCalls, 1);
+      expect(repository.abortSyncCalls, 0);
       expect(repository.abortMediaSyncCalls, 1);
       expect(
-        find.text('Collection sync was cancelled. Retry when ready.'),
+        find.text(
+          'Collection sync completed. Media status check was cancelled.',
+        ),
         findsOneWidget,
       );
       expect(find.textContaining('Sync response: NO_CHANGES'), findsNothing);
+      expect(find.text('Retry media status'), findsOneWidget);
     },
   );
 
@@ -3798,6 +3944,10 @@ final class _BasicDeckRepository
   final DeckPickerDeck deck;
   @override
   final bool isCoreStatisticsAvailable;
+  @override
+  bool get isLocalStatisticsAvailable => isCoreStatisticsAvailable;
+  @override
+  bool get canModifyMedia => isCoreStatisticsAvailable;
   final List<(DeckPickerAction, int)> actions = [];
 
   @override
@@ -3867,6 +4017,7 @@ class _SyncDeckRepository extends _DeckRepository
   int syncCalls = 0;
   int fullTransferCalls = 0;
   int? lastServerUsn;
+  Completer<void>? pendingSave;
   bool failAuthSave = false;
   bool failStatus = false;
   sync_proto.SyncAuth? savedAuth;
@@ -3874,6 +4025,8 @@ class _SyncDeckRepository extends _DeckRepository
   List<sync_proto.MediaSyncStatusResponse> mediaStatuses = [
     sync_proto.MediaSyncStatusResponse(),
   ];
+  bool failMediaRead = false;
+  Completer<void>? mediaAbort;
   int mediaStatusCalls = 0;
   int abortSyncCalls = 0;
   int abortMediaSyncCalls = 0;
@@ -3925,6 +4078,7 @@ class _SyncDeckRepository extends _DeckRepository
 
   @override
   Future<sync_proto.MediaSyncStatusResponse> mediaSyncStatus() async {
+    if (failMediaRead) throw StateError('status unavailable');
     final index = mediaStatusCalls++;
     if (finishMediaStatusAfterAbort && abortMediaSyncCalls > 0) {
       return sync_proto.MediaSyncStatusResponse();
@@ -3935,7 +4089,10 @@ class _SyncDeckRepository extends _DeckRepository
   }
 
   @override
-  Future<void> abortMediaSync() async => abortMediaSyncCalls++;
+  Future<void> abortMediaSync() async {
+    abortMediaSyncCalls++;
+    await mediaAbort?.future;
+  }
 
   @override
   Future<void> fullUploadOrDownload(
@@ -3952,6 +4109,7 @@ class _SyncDeckRepository extends _DeckRepository
 
   @override
   Future<void> saveAuth(sync_proto.SyncAuth auth) async {
+    if (pendingSave != null) await pendingSave!.future;
     if (failAuthSave) throw StateError('secure storage unavailable');
     savedAuth = auth;
   }

@@ -3,6 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import 'sync_endpoint.dart';
+import 'sync_transport_stub.dart' if (dart.library.io) 'sync_transport_io.dart';
+
 import 'dart:typed_data';
 
 import 'package:anki_backend_protocol/anki/generic.pb.dart' as generic;
@@ -532,16 +535,19 @@ final class CoreCollectionFlows implements BackupHistoryActions {
     if (username.trim().isEmpty || password.isEmpty) {
       throw ArgumentError('Username and password are required.');
     }
+    final route = await syncTransport(requireSyncEndpoint(endpoint));
     final result = await collections.runCoreServiceMethod(
       CoreServiceMethod.backendSyncService,
       CoreServiceMethod.syncLogin,
       sync.SyncLoginRequest(
         username: username,
         password: password,
-        endpoint: endpoint,
+        endpoint: route,
       ).writeToBuffer(),
     );
-    return sync.SyncAuth.fromBuffer(result);
+    final auth = sync.SyncAuth.fromBuffer(result);
+    if (auth.endpoint != route) throw StateError('Unexpected login endpoint');
+    return auth..endpoint = requireSyncEndpoint(endpoint);
   }
 
   Future<decks.DeckTreeNode> deckTree({DateTime? now}) async {
@@ -559,15 +565,17 @@ final class CoreCollectionFlows implements BackupHistoryActions {
   }
 
   Future<sync.SyncStatusResponse> status(sync.SyncAuth auth) async {
+    final local = sync.SyncAuth.fromBuffer(auth.writeToBuffer())
+      ..endpoint = await syncTransport(auth.endpoint);
     _requireAvailable();
     final result = await collections.runCoreServiceMethod(
       CoreServiceMethod.backendSyncService,
       CoreServiceMethod.syncStatus,
-      auth.writeToBuffer(),
+      local.writeToBuffer(),
     );
     final response = sync.SyncStatusResponse.fromBuffer(result);
     if (response.hasNewEndpoint() && response.newEndpoint.isNotEmpty) {
-      auth.endpoint = response.newEndpoint;
+      checkServerResponse(auth.endpoint, response.newEndpoint);
     }
     return response;
   }
@@ -576,19 +584,21 @@ final class CoreCollectionFlows implements BackupHistoryActions {
     sync.SyncAuth auth, {
     bool syncMedia = true,
   }) async {
+    final local = sync.SyncAuth.fromBuffer(auth.writeToBuffer())
+      ..endpoint = await syncTransport(auth.endpoint);
     _requireAvailable();
     final result = await collections.runCoreServiceMethod(
       CoreServiceMethod.backendSyncService,
       CoreServiceMethod.syncCollection,
       sync.SyncCollectionRequest(
-        auth: auth,
+        auth: local,
         syncMedia: syncMedia,
       ).writeToBuffer(),
       operationKey: 'collectionSync',
     );
     final response = sync.SyncCollectionResponse.fromBuffer(result);
     if (response.hasNewEndpoint() && response.newEndpoint.isNotEmpty) {
-      auth.endpoint = response.newEndpoint;
+      checkServerResponse(auth.endpoint, response.newEndpoint);
     }
     return response;
   }
@@ -606,11 +616,13 @@ final class CoreCollectionFlows implements BackupHistoryActions {
   }
 
   Future<void> syncMedia(sync.SyncAuth auth) async {
+    final local = sync.SyncAuth.fromBuffer(auth.writeToBuffer())
+      ..endpoint = await syncTransport(auth.endpoint);
     _requireAvailable();
     await collections.runCoreServiceMethod(
       CoreServiceMethod.backendSyncService,
       CoreServiceMethod.syncMedia,
-      auth.writeToBuffer(),
+      local.writeToBuffer(),
       operationKey: 'mediaSync',
     );
   }
@@ -644,12 +656,14 @@ final class CoreCollectionFlows implements BackupHistoryActions {
     required bool upload,
     int? serverUsn,
   }) async {
+    final local = sync.SyncAuth.fromBuffer(auth.writeToBuffer())
+      ..endpoint = await syncTransport(auth.endpoint);
     _requireAvailable();
     await collections.runCoreServiceMethod(
       CoreServiceMethod.backendSyncService,
       CoreServiceMethod.fullUploadOrDownload,
       sync.FullUploadOrDownloadRequest(
-        auth: auth,
+        auth: local,
         upload: upload,
         serverUsn: serverUsn,
       ).writeToBuffer(),

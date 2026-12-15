@@ -20,13 +20,20 @@ class AppLocalizationsFa extends AppLocalizations {
       'Download a shared deck in your browser, then select the saved .apkg file here.';
 
   @override
-  String get maskEdit => 'Edit rectangles';
+  String get maskRectangle => 'Rectangle';
 
   @override
-  String get maskNext => 'Next rectangle';
+  String get maskPolygonHelp =>
+      'Tap at least three corners in order, then save.';
 
   @override
-  String get maskResize => 'Resize rectangle';
+  String get maskEdit => 'Edit masks';
+
+  @override
+  String get maskNext => 'Next mask';
+
+  @override
+  String get maskResize => 'Resize mask';
 
   @override
   String get maskUndo => 'Undo';
@@ -35,8 +42,20 @@ class AppLocalizationsFa extends AppLocalizations {
   String get maskRedo => 'Redo';
 
   @override
+  String get maskEllipse => 'Ellipse';
+
+  @override
+  String get maskPolygon => 'Polygon';
+
+  @override
+  String get maskText => 'Text';
+
+  @override
+  String get maskGroup => 'Card group';
+
+  @override
   String get maskError =>
-      'Select a readable image and use standard rectangular masks only. The draft was left unchanged.';
+      'Select a readable image and supported masks. The draft was left unchanged.';
 
   @override
   String get templateLocate => 'Show template error';

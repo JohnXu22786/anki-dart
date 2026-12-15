@@ -89,6 +89,29 @@ void main() {
   tearDown(() async => storage.close());
 
   test(
+    'fixed-clock replacement does not acquire orphan review history',
+    () async {
+      database.execute('CREATE TABLE revlog(cid INTEGER)');
+      database.execute('INSERT INTO revlog VALUES(?)', [nowMillis]);
+      final id = await storage.addCard(
+        Card.newCard(
+          noteId: Int64.ONE,
+          templateIdx: 0,
+          deckId: Int64.ONE,
+          due: 1,
+        ),
+      );
+      expect(id, Int64(nowMillis + 1));
+      expect(
+        database.select(
+          'SELECT * FROM cards JOIN revlog ON revlog.cid=cards.id',
+        ),
+        isEmpty,
+      );
+    },
+  );
+
+  test(
     'checksum query returns only the matching type and first field',
     () async {
       final added = await storage.addNoteToDeck(

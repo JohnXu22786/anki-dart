@@ -2535,6 +2535,248 @@ INSERT OR REPLACE INTO cards (
     }
   }
 
+  Int64 get editorSchema =>
+      _readInt64(_database.select('SELECT scm FROM col').single['scm']);
+
+  Future<void> convertEditorNote({
+    required Note expected,
+    required Int64 schema,
+    required Int64 targetId,
+    required List<String> fields,
+    required List<String> tags,
+    required List<int> fieldMap,
+    required List<int> templateMap,
+  }) async {
+    final snapshot = List.of(fields), savedTags = List.of(tags);
+    final sources = List.of(fieldMap), templates = List.of(templateMap);
+    await runUndoableCollectionOperation(
+      label: 'Change note type',
+      operation: CollectionUndoOperation.custom,
+      apply: () async {
+        final current = await getNote(expected.id);
+        if (current == null ||
+            schema != editorSchema ||
+            current.notetypeId != expected.notetypeId ||
+            _semanticNoteDiffers(current, expected) ||
+            current.fields.length != snapshot.length ||
+            targetId == current.notetypeId)
+          throw StateError('Stale note type mapping');
+        final old = (await getNotetypesByIds([
+          NotetypeId(current.notetypeId),
+        ])).single;
+        final type = (await getNotetypesByIds([NotetypeId(targetId)])).single;
+        final cloze = old.isCloze || type.isCloze;
+        _checkEditorMap(sources, old.fields.length, type.fields.length);
+        _checkEditorMap(
+          templates,
+          old.templates.length,
+          cloze ? 0 : type.templates.length,
+        );
+        if (sources.isEmpty || sources.first < 0)
+          throw StateError('Missing first field');
+        final now = _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;
+        final note = Note(
+          id: current.id,
+          guid: current.guid,
+          notetypeId: targetId,
+          fields: [for (final i in sources) i < 0 ? '' : snapshot[i]],
+          tags: savedTags,
+        );
+        _canonifyEditedTags(note);
+        note.prepareForUpdate(type, normalizeText: _normalizeNoteText);
+        note.markModified(-1, mtimeSecs: now ~/ 1000);
+        _noteStorage.updateNote(note);
+        await _mapEditorCards(note, type, cloze ? null : templates, now);
+        _advanceEditorSchema(now);
+      },
+    );
+  }
+
+  void _advanceEditorSchema(int now) {
+    _database.execute('UPDATE col SET mod=?, scm=max(scm+1,?)', [now, now]);
+  }
+
+  void _checkEditorMap(List<int> map, int from, int to) {
+    final used = <int>{};
+    if (map.length != to ||
+        map.any((i) => i < -1 || i >= from || (i >= 0 && !used.add(i))))
+      throw StateError('Invalid editor mapping');
+  }
+
+  Future<void> restructureEditorTemplates(
+    Notetype expected,
+    Notetype updated,
+    List<int> sourceOrdinals,
+  ) async {
+    final edited = Notetype.fromProto(updated.toProto().deepCopy());
+    final mapping = List.of(sourceOrdinals);
+    _checkEditorMap(
+      mapping,
+      expected.templates.length,
+      edited.templates.length,
+    );
+    if (edited.id != expected.id ||
+        expected.isCloze ||
+        mapping.isEmpty ||
+        edited.templates
+                .map((t) => t.name.trim().toLowerCase())
+                .toSet()
+                .length !=
+            mapping.length ||
+        edited.templates.any((t) => t.name.trim().isEmpty))
+      throw StateError('Invalid template structure');
+    await runUndoableCollectionOperation(
+      label: 'Change card templates',
+      operation: CollectionUndoOperation.custom,
+      apply: () async {
+        final current = (await getNotetypesByIds([expected.id])).single;
+        if (!_sameBytes(
+          current.toProto().writeToBuffer(),
+          expected.toProto().writeToBuffer(),
+        ))
+          throw StateError('Stale template snapshot');
+        final now = _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;
+        final id = _toSqlInt64(current.id.value);
+        final config = current.config.deepCopy()..css = edited.config.css;
+        config.reqs
+          ..clear()
+          ..addAll(_stockTemplateRequirements(edited));
+        _database.execute(
+          'UPDATE notetypes SET mtime_secs=?,usn=-1,config=? WHERE id=?',
+          [now ~/ 1000, Uint8List.fromList(config.writeToBuffer()), id],
+        );
+        _database.execute('DELETE FROM templates WHERE ntid=?', [id]);
+        for (final (i, t) in edited.templates.indexed) {
+          _database.execute(
+            'INSERT INTO templates (ntid,ord,name,mtime_secs,usn,config) VALUES (?,?,?,?,-1,?)',
+            [
+              id,
+              i,
+              t.name,
+              now ~/ 1000,
+              Uint8List.fromList(t.config.writeToBuffer()),
+            ],
+          );
+        }
+        for (final row in _database.select('SELECT id FROM notes WHERE mid=?', [
+          id,
+        ])) {
+          final note = (await getNote(_readInt64(row['id'])))!;
+          await _mapEditorCards(note, edited, mapping, now);
+        }
+        _advanceEditorSchema(now);
+      },
+    );
+  }
+
+  Future<void> _mapEditorCards(
+    Note edited,
+    Notetype notetype,
+    List<int>? mapping,
+    int now, {
+    bool generateOnly = false,
+  }) async {
+    final before = await allCardsOfNote(edited.id);
+    // A cloze ordinal denotes a deletion number, not a normal template.
+    // An implicit conversion must never drop the associated review history.
+    if (!generateOnly && mapping == null) {
+      final targets = _requiredCardOrdinals(edited, notetype, const []).toSet();
+      final source = before.map((c) => c.templateIdx).toSet();
+      final missing = source.difference(targets);
+      final available = targets.difference(source);
+      if (missing.isNotEmpty &&
+          (missing.length != 1 || available.length != 1)) {
+        throw StateError('Cannot map reviewed cards to cloze deletions safely');
+      }
+      mapping = List.filled(targets.reduce((a, b) => a > b ? a : b) + 1, -1);
+      for (final i in source.intersection(targets)) {
+        mapping[i] = i;
+      }
+      if (missing.isNotEmpty) {
+        mapping[available.single] = missing.single;
+      }
+    }
+    if (!generateOnly)
+      for (final c in before) {
+        final ordinal = mapping?.indexOf(c.templateIdx) ?? c.templateIdx;
+        if (ordinal < 0 ||
+            (!notetype.isCloze && ordinal >= notetype.templates.length)) {
+          _database.execute('DELETE FROM cards WHERE id=?', [
+            _toSqlInt64(c.id),
+          ]);
+        } else if (ordinal != c.templateIdx) {
+          _database.execute('UPDATE cards SET ord=?,mod=?,usn=-1 WHERE id=?', [
+            ordinal,
+            now ~/ 1000,
+            _toSqlInt64(c.id),
+          ]);
+        }
+      }
+    final existingCards = await allCardsOfNote(edited.id);
+    final requiredOrdinals = _requiredCardOrdinals(
+      edited,
+      notetype,
+      existingCards,
+    );
+    if (requiredOrdinals.isNotEmpty) {
+      final targetDeck = _deckForGeneratedCard(before, notetype.id.value);
+      final existingDue = _existingNewCardDue(existingCards);
+      final duePosition = existingDue == null
+          ? _nextGeneratedCardPosition()
+          : null;
+      for (final ordinal in requiredOrdinals) {
+        final templateIndex = notetype.isCloze ? 0 : ordinal;
+        final templateTarget = notetype.isCloze
+            ? Int64.ZERO
+            : notetype.templates[templateIndex].config.targetDeckId;
+        final deckId = _deckForAdding(
+          templateTarget == Int64.ZERO ? targetDeck : templateTarget,
+        );
+        final due = existingDue ?? _dueForDeck(duePosition!, deckId);
+        final card = Card.newCard(
+          noteId: edited.id,
+          templateIdx: ordinal,
+          deckId: deckId,
+          due: due,
+        );
+        _addCardSync(card);
+      }
+    }
+  }
+
+  bool get canWriteMedia =>
+      _driver.mediaStorage is CollectionMediaImportStorage;
+
+  Future<String> addEditorImage(String name, List<int> bytes) async {
+    validateAnkiMediaFilename(name);
+    final store = _driver.mediaStorage;
+    if (store is! CollectionMediaImportStorage)
+      throw const PortableIoUnsupported('media insertion');
+    final writer = store as CollectionMediaImportStorage;
+    final dot = name.lastIndexOf('.');
+    if (dot <= 0 || bytes.isEmpty || bytes.length > 20 * 1024 * 1024)
+      throw const FormatException();
+    final occupied = (await listMedia()).toSet();
+    for (var i = 0; i < 1000; i++) {
+      final candidate = i == 0
+          ? name
+          : validateAnkiMediaFilename(
+              '${name.substring(0, dot)}_$i${name.substring(dot)}',
+            );
+      if (occupied.contains(candidate)) continue;
+      final token = await writer.addFilesIfAbsent({candidate: bytes});
+      if (token == null) continue;
+      try {
+        await writer.commitFilesIfOwned([candidate], token);
+        return candidate;
+      } catch (_) {
+        await writer.removeFilesIfOwned([candidate], token);
+        rethrow;
+      }
+    }
+    throw StateError('Too many files with the same name');
+  }
+
   /// Reads a named media object. Names are validated before reaching the host.
   Future<Stream<List<int>>?> readMedia(String filename) {
     final safeName = validateAnkiMediaFilename(filename);
@@ -11079,13 +11321,28 @@ WHERE queue IN (-2, -3)
   CardId _addCardSync(Card card) {
     final values = _cardValues(card);
     final now = _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;
+    // Partial migration databases may not yet have a review log. Never
+    // reattach orphan reviews when the clock repeats a deleted card ID.
+    final hasReviews = _database
+        .select(
+          "SELECT 1 FROM sqlite_master WHERE type='table' AND name='revlog'",
+        )
+        .isNotEmpty;
+    final historical = hasReviews
+        ? 'EXISTS(SELECT 1 FROM revlog WHERE cid=?1)'
+        : '0';
+    final highest = hasReviews
+        ? 'coalesce((SELECT max(cid) FROM revlog),0)'
+        : '0';
     final statement = _database.prepare('''
       INSERT INTO cards (
         id, nid, did, ord, mod, usn, type, queue, due, ivl, factor, reps,
         lapses, left, odue, odid, flags, data
       ) VALUES (
-        CASE WHEN ?1 IN (SELECT id FROM cards)
-          THEN (SELECT max(id) + 1 FROM cards) ELSE ?1 END,
+        CASE WHEN ?1 IN (SELECT id FROM cards) OR $historical
+          THEN max(coalesce((SELECT max(id) FROM cards),0),
+                   $highest) + 1
+          ELSE ?1 END,
         ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
       )
     ''');
@@ -12446,6 +12703,9 @@ WHERE queue IN (-2, -3)
       },
       apply: () async {
         final config = current.config.deepCopy()..css = css;
+        config.reqs
+          ..clear()
+          ..addAll(_stockTemplateRequirements(edited));
         _database.execute(
           'UPDATE notetypes SET mtime_secs = ?, usn = -1, config = ? WHERE id = ?',
           [
@@ -12477,6 +12737,24 @@ WHERE queue IN (-2, -3)
           if (_database.select('SELECT changes()').single.columnAt(0) != 1) {
             throw StateError(
               'Template ${template.ord ?? index} could not be updated.',
+            );
+          }
+        }
+        if (!current.isCloze &&
+            current.templates.indexed.any(
+              (e) => e.$2.config.qFormat != templateFormats[e.$1].$1,
+            )) {
+          for (final row in _database.select(
+            'SELECT id FROM notes WHERE mid=?',
+            [_toSqlInt64(current.id.value)],
+          )) {
+            final note = (await getNote(_readInt64(row['id'])))!;
+            await _mapEditorCards(
+              note,
+              edited,
+              null,
+              nowMillis,
+              generateOnly: true,
             );
           }
         }

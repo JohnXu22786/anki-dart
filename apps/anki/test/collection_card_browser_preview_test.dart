@@ -5,8 +5,10 @@
 
 import 'dart:async';
 
+import 'package:anki_app/note_editor_media.dart';
+
 import 'package:anki_app/card_template_editor_screen.dart'
-    show SampleTemplateIssue;
+    show SampleTemplateIssue, CardTemplateEditorTemplate;
 
 import 'dart:io' as io;
 import 'dart:typed_data';
@@ -37,6 +39,7 @@ void main() {
   late List<Int64> cardIds;
   late models.Notetype basicNotetype;
   late sqlite.Database database;
+  late _Images media;
 
   setUp(() async {
     SharedPreferencesAsyncPlatform.instance =
@@ -45,9 +48,11 @@ void main() {
     directory = await io.Directory.systemTemp.createTemp(
       'anki-browser-preview-',
     );
+    media = _Images();
     runtime = CollectionRuntime(
       locationForProfile: (_) async => '${directory.path}/collection.anki2',
       createDriver: () async => CollectionSqliteDriver(
+        mediaStorage: media,
         openDatabase: (location) => database = sqlite.sqlite3.open(location),
       ),
     );
@@ -89,6 +94,288 @@ void main() {
       }
     }
   });
+
+  test(
+    'SQLite conversion preserves mapped history and rejects stale mappings',
+    () async {
+      final controller = CollectionCardBrowserController(
+        runtime,
+        preferences: preferences,
+      );
+      final target = (await storage.getNotetypesByIds(
+        await storage.getAllNotetypeIds(),
+      )).firstWhere((e) => e.templates.length == 2);
+      final id = noteIds.last;
+      final request = (await controller.prepareConversion(
+        id,
+        target.id.value,
+      )).input;
+      final stale = (await controller.prepareConversion(
+        noteIds.first,
+        target.id.value,
+      )).input;
+      final result = await controller.changeExistingNoteType(
+        mapping: request,
+        noteId: id,
+        newNotetypeId: target.id.value,
+        fields: ['front', 'back'],
+        tags: ['tag'],
+      );
+      expect(result.notetypeId, target.id.value);
+      expect(result.values.first, 'front');
+      final cards = await storage.allCardsOfNote(id);
+      expect(cards.length, 2);
+      expect(cards.firstWhere((e) => e.templateIdx == 0).id, cardIds.last);
+      await expectLater(
+        controller.changeExistingNoteType(
+          mapping: stale,
+          noteId: noteIds.first,
+          newNotetypeId: target.id.value,
+          fields: ['a', 'b'],
+          tags: [],
+        ),
+        throwsStateError,
+      );
+      await storage.undoLastCollectionOperation();
+      expect((await storage.getNote(id))!.notetypeId, basicNotetype.id.value);
+      expect((await storage.allCardsOfNote(id)).single.id, cardIds.last);
+    },
+  );
+  test(
+    'SQLite template insertion remaps existing cards and restores stock',
+    () async {
+      final controller = CollectionCardBrowserController(
+        runtime,
+        preferences: preferences,
+      );
+      final id = basicNotetype.id.value;
+      final original = await controller.loadNotetypeTemplates(id);
+      final edit = original.copyWith(
+        templates: [
+          const CardTemplateEditorTemplate(
+            name: 'Extra',
+            question: '{{Back}}',
+            answer: '{{Front}}',
+          ),
+          ...original.templates,
+        ],
+      );
+      await controller.saveNotetypeTemplates(edit);
+      final cards = await storage.allCardsOfNote(noteIds.last);
+      expect(cards.length, 2);
+      expect(cards.firstWhere((e) => e.templateIdx == 1).id, cardIds.last);
+      await expectLater(
+        controller.restoreNotetypeToStock(id),
+        throwsUnsupportedError,
+      );
+      final after = await controller.loadNotetypeTemplates(id);
+      expect(after.canRestoreStock, isFalse);
+      await controller.saveNotetypeTemplates(
+        after.copyWith(templates: [after.templates.last]),
+      );
+      await controller.restoreNotetypeToStock(id);
+      expect(
+        (await storage.allCardsOfNote(noteIds.last)).single.id,
+        cardIds.last,
+      );
+      expect((await controller.loadNotetypeTemplates(id)).templates.length, 1);
+      await storage.undoLastCollectionOperation();
+      expect((await storage.allCardsOfNote(noteIds.last)).length, 2);
+    },
+  );
+
+  test('conversion refuses a concurrent edit under the same schema', () async {
+    final controller = CollectionCardBrowserController(
+      runtime,
+      preferences: preferences,
+    );
+    final target = (await storage.getNotetypesByIds(
+      await storage.getAllNotetypeIds(),
+    )).firstWhere((e) => e.templates.length == 2);
+    final id = noteIds.last;
+    final request = (await controller.prepareConversion(
+      id,
+      target.id.value,
+    )).input;
+    final original = await controller.loadNote(id);
+    final other = (await storage.getNote(id))!..setField(0, 'other');
+    await storage.updateExistingNote(other);
+    await expectLater(
+      controller.changeExistingNoteType(
+        mapping: request,
+        noteId: id,
+        newNotetypeId: target.id.value,
+        fields: ['a', 'b'],
+        tags: [],
+      ),
+      throwsStateError,
+    );
+    final lateMapping = (await controller.prepareConversion(
+      id,
+      target.id.value,
+    )).input;
+    await expectLater(
+      controller.changeExistingNoteType(
+        original: original,
+        mapping: lateMapping,
+        noteId: id,
+        newNotetypeId: target.id.value,
+        fields: ['a', 'b'],
+        tags: [],
+      ),
+      throwsStateError,
+    );
+    expect((await storage.getNote(id))!.fields.first, 'other');
+  });
+  test(
+    'stock cloze restoration preserves template name and deletion ordinals',
+    () async {
+      final controller = CollectionCardBrowserController(
+        runtime,
+        preferences: preferences,
+      );
+      final type = (await storage.getNotetypesByIds(
+        await storage.getAllNotetypeIds(),
+      )).firstWhere((e) => e.isCloze && !e.isImageOcclusion);
+      database.execute("UPDATE templates SET name='Renamed' WHERE ntid=?", [
+        type.id.value.toInt(),
+      ]);
+      final doc = await controller.loadNotetypeTemplates(type.id.value);
+      expect(doc.canRestoreStock, isTrue);
+      await controller.restoreNotetypeToStock(type.id.value);
+      expect(
+        (await controller.loadNotetypeTemplates(type.id.value))
+            .templates
+            .single
+            .name,
+        'Renamed',
+      );
+    },
+  );
+
+  for (final reversed in [false, true, null]) {
+    test(
+      'conversion of a lone c2 preserves the card and its review (reversed: $reversed)',
+      () async {
+        final type = (await storage.getNotetypesByIds(
+          await storage.getAllNotetypeIds(),
+        )).firstWhere((t) => t.isCloze);
+        final note = models.Note.newNote(
+          type,
+          randomU64: () => BigInt.from(988),
+        );
+        note.setField(0, 'Sample {{c2::hidden}}');
+        note.setField(1, 'answer');
+        note.prepareForUpdate(type, normalizeText: false);
+        await storage.addNote(note);
+        final cid = await storage.addCard(
+          models.Card.newCard(
+            noteId: note.id,
+            templateIdx: 1,
+            deckId: Int64.ONE,
+            due: 0,
+          ),
+        );
+        final editor = CollectionCardBrowserController(runtime);
+        database.execute("INSERT INTO revlog VALUES(1,?,-1,3,1,0,2500,100,1)", [
+          cid.toInt(),
+        ]);
+        final target = reversed != false
+            ? (await storage.getNotetypesByIds(
+                    await storage.getAllNotetypeIds(),
+                  ))
+                  .firstWhere(
+                    (t) =>
+                        t.templates.length == 2 &&
+                        t.fields.length == (reversed == true ? 2 : 3),
+                  )
+                  .id
+                  .value
+            : basicNotetype.id.value;
+        final mapping = (await editor.prepareConversion(note.id, target)).input;
+        await editor.changeExistingNoteType(
+          mapping: mapping,
+          noteId: note.id,
+          newNotetypeId: target,
+          fields: note.fields,
+          tags: [],
+        );
+        final card = (await storage.allCardsOfNote(note.id))
+            .singleWhere((c) => c.id == cid);
+        expect(card.id, cid);
+        expect(card.templateIdx, reversed == true ? 1 : 0);
+        expect(
+          await storage.queryInt(
+            'SELECT count(*) FROM revlog JOIN cards ON cards.id=revlog.cid',
+          ),
+          1,
+        );
+      },
+    );
+  }
+  test(
+    'SQLite editor inserts media without replacing an existing image',
+    () async {
+      final controller = CollectionCardBrowserController(
+        runtime,
+        preferences: preferences,
+      );
+      expect(controller.canInsertImages, isTrue);
+      Future<String> add(int n) =>
+          controller.addImage(PickedNoteImage(name: 'a.png', bytes: [n]));
+      expect(await add(1), 'a.png');
+      expect(await add(2), 'a_1.png');
+      expect(await (await controller.readPreviewMedia('a.png'))!.single, [1]);
+      media.fail = true;
+      await expectLater(add(3), throwsStateError);
+      expect(media.files.keys, unorderedEquals(['a.png', 'a_1.png']));
+    },
+  );
+  test('Basic card follows the only deletion c2 during conversion', () async {
+    final type = (await storage.getNotetypesByIds(
+      await storage.getAllNotetypeIds(),
+    )).firstWhere((t) => t.isCloze && !t.isImageOcclusion);
+    final editor = CollectionCardBrowserController(runtime);
+    final id = noteIds.last;
+    final request = (await editor.prepareConversion(id, type.id.value)).input;
+    await editor.changeExistingNoteType(
+      mapping: request,
+      noteId: id,
+      newNotetypeId: type.id.value,
+      fields: ['{{c2::hidden}}', 'extra'],
+      tags: [],
+    );
+    final card = (await storage.allCardsOfNote(id)).single;
+    expect(card.id, cardIds.last);
+    expect(card.templateIdx, 1);
+  });
+  test(
+    'empty normal and cloze types have previews without persisted samples',
+    () async {
+      final editor = CollectionCardBrowserController(runtime);
+      final types = await storage.getNotetypesByIds(
+        await storage.getAllNotetypeIds(),
+      );
+      for (final type in [
+        types.firstWhere((t) => t.templates.length == 2),
+        types.firstWhere((t) => t.isCloze && !t.isImageOcclusion),
+      ]) {
+        final draft = await editor.loadNotetypeTemplates(type.id.value);
+        final preview = await editor.previewNotetypeTemplate(draft, 0);
+        expect(preview.question, isNotEmpty);
+        expect(
+          preview.answer,
+          contains(type.fields[type.isCloze ? 0 : 1].name),
+        );
+        expect(
+          await storage.queryInt(
+            'SELECT count(*) FROM notes WHERE mid=${type.id.value}',
+          ),
+          0,
+        );
+      }
+    },
+  );
 
   test('SQLite preview uses the actual c2 deletion', () async {
     final type = (await storage.getNotetypesByIds(
@@ -142,13 +429,9 @@ void main() {
         basicNotetype.id.value,
       );
       expect(controller.canSave, isTrue);
-      expect(
-        controller.saveUnavailableMessage,
-        contains('Use the Anki desktop or mobile app'),
-      );
-      expect(original.canManageTemplates, isFalse);
-      expect(original.canRestoreStock, isFalse);
-
+      expect(controller.saveUnavailableMessage, isNull);
+      expect(original.canManageTemplates, isTrue);
+      expect(original.canRestoreStock, isTrue);
       final cardsBefore = [
         for (final noteId in noteIds) await storage.allCardsOfNote(noteId),
       ].expand((cards) => cards).map((card) => card.id).toList();
@@ -1187,4 +1470,32 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
       expect(controller.collectionUndoGeneration, generation);
     },
   );
+}
+
+class _Images implements CollectionMediaStorage, CollectionMediaImportStorage {
+  final files = <String, List<int>>{};
+  bool fail = false;
+  @override
+  Future<Stream<List<int>>?> read(String name) async =>
+      files[name] == null ? null : Stream.value(files[name]!);
+  @override
+  Future<Iterable<String>> list() async => files.keys;
+  @override
+  void close() {}
+  @override
+  Future<String?> addFilesIfAbsent(Map<String, List<int>> batch) async {
+    if (batch.keys.any(files.containsKey)) return null;
+    files.addAll(batch);
+    return 'token';
+  }
+
+  @override
+  Future<void> commitFilesIfOwned(Iterable<String> names, String token) async {
+    if (fail) throw StateError('commit');
+  }
+
+  @override
+  Future<void> removeFilesIfOwned(Iterable<String> names, String token) async {
+    names.forEach(files.remove);
+  }
 }

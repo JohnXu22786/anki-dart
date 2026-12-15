@@ -350,6 +350,25 @@ void main() {
     expect(find.text('Second'), findsOneWidget);
   });
 
+  testWidgets(
+    'cancelling replacement leaves the original templates untouched',
+    (tester) async {
+      final port = _FakeCardTemplateEditorPort();
+      await tester.pumpWidget(_app(port));
+      await tester.pumpAndSettle();
+      for (final action in ['remove', 'add', 'save']) {
+        await tester.tap(find.byKey(Key('card-template-$action')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(port.saveCalls, 0);
+      expect(port.document.templates.first.name, 'First');
+    },
+  );
+
   testWidgets('add, remove, and reorder preserve template identity and draft', (
     tester,
   ) async {

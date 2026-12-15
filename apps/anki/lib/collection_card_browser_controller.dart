@@ -5,6 +5,9 @@
 
 import 'dart:convert';
 import 'dart:math';
+
+import 'app_collection_callbacks.dart';
+
 import 'dart:typed_data';
 
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
@@ -105,6 +108,7 @@ final class CollectionCardBrowserController
         collections.runCoreServiceMethod(serviceId, methodId, request),
   );
   final Map<Int64, notetypes_proto.Notetype> _templateNotetypeSnapshots = {};
+  final _conversionSnapshots = <(Int64, Int64), models.Note>{};
   final Map<Int64, models.Notetype> _sqliteTemplateNotetypeSnapshots = {};
   SharedPreferencesAsync get _preferences =>
       _preferencesOverride ?? SharedPreferencesAsync();
@@ -1898,6 +1902,39 @@ final class CollectionCardBrowserController
     int imageIndex,
     List<String> fields,
   ) async {
+    if (!collections.coreOwnsCollection) {
+      final storage = _storage;
+      final type = (await storage.getNotetypesByIds([models.NotetypeId(mid)]))
+          .single;
+      final occlusions = _ioField(
+        type,
+        notetypes_proto.ImageOcclusionField.IMAGE_OCCLUSION_FIELD_OCCLUSIONS,
+      );
+      if (!type.isImageOcclusion ||
+          occlusions == null ||
+          occlusions >= fields.length ||
+          imageIndex != _imageIndex(type) ||
+          imageIndex >= fields.length) {
+        throw const FormatException();
+      }
+      final markup = fields[imageIndex];
+      final name = imageFilenameFromNoteEditorField(markup);
+      if (markup != noteEditorImageMarkup(name)) throw const FormatException();
+      final bytes = BytesBuilder(copy: false);
+      await for (final chunk in (await storage.readMedia(name))!) {
+        if (bytes.length + chunk.length > 20 * 1024 * 1024) {
+          throw const FormatException();
+        }
+        bytes.add(chunk);
+      }
+      var floor = 0;
+      if (nid != null) {
+        for (final card in await storage.allCardsOfNote(nid)) {
+          floor = max(floor, card.templateIdx + 1);
+        }
+      }
+      return (occlusions, bytes.takeBytes(), floor);
+    }
     final io = (await _core.getImageOcclusionFields(mid)).fields;
     if (imageIndex != io.image ||
         io.occlusions == imageIndex ||
@@ -2034,6 +2071,12 @@ final class CollectionCardBrowserController
     if (notetype.isEmpty) throw StateError('Note type does not exist.');
     final fields = notetype.single.fields;
     return NoteEditorContent(
+      notetypeId: note.notetypeId,
+      noteTypes: _sortedNewNoteTypes(
+        await storage.getNotetypesByIds(await storage.getAllNotetypeIds()),
+      ),
+      isImageOcclusion: notetype.single.isImageOcclusion,
+      imageFieldIndex: _imageIndex(notetype.single),
       labels: fields.map((field) => field.name).toList(growable: false),
       values: note.fields,
       tags: note.tags,
@@ -2046,6 +2089,54 @@ final class CollectionCardBrowserController
     Int64 noteId,
     Int64 target,
   ) async {
+    if (!collections.coreOwnsCollection) {
+      final storage = _storage;
+      final note = (await storage.getNote(noteId))!;
+      if (_conversionSnapshots.length >= 32) {
+        _conversionSnapshots.remove(_conversionSnapshots.keys.first);
+      }
+      _conversionSnapshots[(noteId, target)] = note;
+      final schema = storage.editorSchema;
+      final old = (await storage.getNotetypesByIds([
+        models.NotetypeId(note.notetypeId),
+      ])).single;
+      final next = (await storage.getNotetypesByIds([
+        models.NotetypeId(target),
+      ])).single;
+      final cloze = old.isCloze || next.isCloze;
+      List<int> match(List<String> from, List<String> to) {
+        final indices = to.map(from.indexOf).toList();
+        final spare = [
+          for (var i = 0; i < from.length; i++)
+            if (!indices.contains(i)) i,
+        ];
+        return [
+          for (final i in indices)
+            i < 0 && spare.isNotEmpty ? spare.removeAt(0) : i,
+        ];
+      }
+
+      final a = old.fields.map((e) => e.name).toList(),
+          b = next.fields.map((e) => e.name).toList();
+      final x = old.templates.map((e) => e.name).toList(),
+          y = next.templates.map((e) => e.name).toList();
+      return notetypes_proto.ChangeNotetypeInfo(
+        oldFieldNames: a,
+        newFieldNames: b,
+        oldTemplateNames: x,
+        newTemplateNames: y,
+        oldNotetypeName: old.name,
+        input: notetypes_proto.ChangeNotetypeRequest(
+          oldNotetypeName: old.name,
+          oldNotetypeId: note.notetypeId,
+          newNotetypeId: target,
+          currentSchema: schema,
+          isCloze: cloze,
+          newFields: match(a, b),
+          newTemplates: cloze ? [] : match(x, y),
+        ),
+      );
+    }
     final note = await _core.getNote(noteId);
     return _core.getChangeNotetypeInfo(
       oldNotetypeId: note.notetypeId,
@@ -2055,6 +2146,7 @@ final class CollectionCardBrowserController
 
   @override
   Future<NoteEditorContent> changeExistingNoteType({
+    NoteEditorContent? original,
     required notetypes_proto.ChangeNotetypeRequest mapping,
     required Int64 noteId,
     required Int64 newNotetypeId,
@@ -2062,9 +2154,27 @@ final class CollectionCardBrowserController
     required List<String> tags,
   }) async {
     if (!collections.coreOwnsCollection) {
-      throw UnsupportedError(
-        'Note type conversion requires the active Anki Core collection.',
+      final storage = _storage;
+      final note = _conversionSnapshots.remove((noteId, newNotetypeId));
+      if (note == null ||
+          (original != null &&
+              (original.notetypeId != note.notetypeId ||
+                  !listEquals(original.values, note.fields) ||
+                  !listEquals(original.tags, note.tags))) ||
+          mapping.newNotetypeId != newNotetypeId ||
+          mapping.oldNotetypeId != note.notetypeId) {
+        throw StateError('Invalid note type mapping');
+      }
+      await storage.convertEditorNote(
+        expected: note,
+        schema: mapping.currentSchema,
+        targetId: newNotetypeId,
+        fields: fields,
+        tags: tags,
+        fieldMap: mapping.newFields,
+        templateMap: mapping.newTemplates,
       );
+      return loadNote(noteId);
     }
     final note = await _core.getNote(noteId);
     final info = await prepareConversion(noteId, newNotetypeId);
@@ -2100,13 +2210,16 @@ final class CollectionCardBrowserController
   }
 
   @override
-  bool get canChangeExistingNoteType => collections.coreOwnsCollection;
+  bool get canChangeExistingNoteType =>
+      collections.coreOwnsCollection || collections.storage != null;
 
   @override
   bool get canManageNoteTypes => collections.coreOwnsCollection;
 
   @override
-  bool get canInsertImages => collections.coreOwnsCollection;
+  bool get canInsertImages =>
+      collections.coreOwnsCollection ||
+      collections.storage?.canWriteMedia == true;
 
   @override
   Future<String> addImage(
@@ -2114,8 +2227,9 @@ final class CollectionCardBrowserController
     bool retainForImageOcclusion = false,
   }) async {
     if (!collections.coreOwnsCollection) {
-      throw UnsupportedError(
-        'Image insertion requires the active Anki Core collection.',
+      return _storage.addEditorImage(
+        validateNoteEditorMediaBasename(image.name),
+        image.bytes,
       );
     }
     validateNoteEditorMediaBasename(image.name);
@@ -2304,6 +2418,8 @@ final class CollectionCardBrowserController
       note: note,
       noteTypes: sortedTypes,
       content: NoteEditorContent(
+        isImageOcclusion: notetype.isImageOcclusion,
+        imageFieldIndex: _imageIndex(notetype),
         labels: notetype.fields.map((field) => field.name).toList(),
         values: note.fields,
         availableTags: storage.tags.allTags().map((tag) => tag.name).toList(),
@@ -2361,8 +2477,8 @@ final class CollectionCardBrowserController
       notetypeName: notetype.name,
       styling: notetype.config.css,
       fieldNames: notetype.fields.map((field) => field.name).toList(),
-      canManageTemplates: false,
-      canRestoreStock: false,
+      canManageTemplates: !notetype.isCloze,
+      canRestoreStock: _stockFor(notetype) != null,
       templates: [
         for (final (index, template) in notetype.templates.indexed)
           CardTemplateEditorTemplate(
@@ -2379,8 +2495,7 @@ final class CollectionCardBrowserController
   bool get canSave => true;
 
   @override
-  String? get saveUnavailableMessage =>
-      collections.coreOwnsCollection ? null : _l10n.cardTemplateSaveUnavailable;
+  String? get saveUnavailableMessage => null;
 
   @override
   Future<void> saveNotetypeTemplates(CardTemplateEditorDocument edited) async {
@@ -2389,12 +2504,6 @@ final class CollectionCardBrowserController
       if (original == null) {
         throw StateError(
           'The note type must be loaded before it can be saved.',
-        );
-      }
-      if (edited.templates.length != original.templates.length ||
-          edited.notetypeName != original.name) {
-        throw StateError(
-          'Only existing template formats and CSS can be edited.',
         );
       }
       final currentTypes = await _storage.getNotetypesByIds([
@@ -2407,24 +2516,23 @@ final class CollectionCardBrowserController
       if (!_sameSqliteNotetypeSnapshot(original, current)) {
         throw StateError('The note type changed while it was being edited.');
       }
-      final updated = models.Notetype.fromProto(original.toProto().deepCopy())
-        ..config.css = edited.styling;
-      for (var index = 0; index < edited.templates.length; index++) {
-        final template = edited.templates[index];
-        final source = original.templates[index];
-        if (template.sourceOrdinal != index || template.name != source.name) {
-          throw UnsupportedError(
-            'Adding, removing, or reordering templates requires Core.',
-          );
-        }
-        updated.templates[index].config
-          ..qFormat = template.question
-          ..aFormat = template.answer;
+      final updated = _editedSqliteType(original, edited);
+      final mapping = edited.templates
+          .map((t) => t.sourceOrdinal ?? -1)
+          .toList();
+      if (mapping.length != original.templates.length ||
+          mapping.indexed.any(
+            (e) =>
+                e.$1 != e.$2 ||
+                original.templates[e.$1].name != edited.templates[e.$1].name,
+          )) {
+        await _storage.restructureEditorTemplates(original, updated, mapping);
+      } else {
+        await _storage.updateNotetypeTemplateFormats(
+          expected: original,
+          edited: updated,
+        );
       }
-      await _storage.updateNotetypeTemplateFormats(
-        expected: original,
-        edited: updated,
-      );
       final savedTypes = await _storage.getNotetypesByIds([
         models.NotetypeId(edited.notetypeId),
       ]);
@@ -2480,21 +2588,7 @@ final class CollectionCardBrowserController
         throw StateError('Note type ${edited.notetypeId} does not exist.');
       }
       final source = types.single;
-      if (edited.templates.length != source.templates.length) {
-        throw UnsupportedError('Template structure preview requires Core.');
-      }
-      final updated = models.Notetype.fromProto(source.toProto().deepCopy())
-        ..config.css = edited.styling;
-      for (var index = 0; index < edited.templates.length; index++) {
-        final template = edited.templates[index];
-        if (template.sourceOrdinal != index ||
-            template.name != source.templates[index].name) {
-          throw UnsupportedError('Template structure preview requires Core.');
-        }
-        updated.templates[index].config
-          ..qFormat = template.question
-          ..aFormat = template.answer;
-      }
+      final updated = _editedSqliteType(source, edited);
       final noteQuery =
           'SELECT CAST(id AS TEXT) FROM notes WHERE mid = ${edited.notetypeId} ORDER BY id LIMIT 1';
       final note = await _storage.queryExists(noteQuery)
@@ -2502,6 +2596,18 @@ final class CollectionCardBrowserController
               Int64.parseInt(await _storage.queryString(noteQuery)),
             ))!
           : models.Note.newNote(source, randomU64: () => BigInt.one);
+      if (note.id == Int64.ZERO) {
+        // Match Core fillEmpty without inserting a synthetic sample into SQLite.
+        for (final (i, field) in source.fields.indexed) {
+          final label = '(${htmlEscape.convert(field.name)})';
+          final cloze =
+              source.isCloze &&
+              edited.templates[templateIndex].question.contains(
+                'cloze:${field.name}}}',
+              );
+          note.setField(i, cloze ? '{{c1::$label}}' : label);
+        }
+      }
       // Cloze ordinals index deletions, not the single template.
       final ordinal = source.isCloze && note.id != Int64.ZERO
           ? await _storage.queryInt(
@@ -2646,10 +2752,95 @@ final class CollectionCardBrowserController
     return true;
   }
 
+  models.Notetype _editedSqliteType(
+    models.Notetype source,
+    CardTemplateEditorDocument edited,
+  ) {
+    if (edited.notetypeName != source.name) {
+      throw StateError('Unexpected note type rename');
+    }
+    return models.Notetype.fromProto(
+      applyCardTemplateEditorDocumentToNotetype(
+        source: source.toProto(),
+        edited: edited,
+      ),
+    );
+  }
+
+  models.Notetype? _stockFor(models.Notetype source) {
+    final names = editorStockNames(_l10n);
+    for (final build in [
+      models.StockNotetypeFactory.basic,
+      models.StockNotetypeFactory.basicTyping,
+      models.StockNotetypeFactory.basicAndReversed,
+      models.StockNotetypeFactory.basicOptionalReversed,
+      models.StockNotetypeFactory.cloze,
+      models.StockNotetypeFactory.imageOcclusion,
+    ]) {
+      final stock = build(names: names, randomU64: () => BigInt.one);
+      if (stock.config.originalStockKind == source.config.originalStockKind &&
+          // A restoration must not guess which extra cards to delete.
+          // Remove them explicitly in the template editor first.
+          source.templates.length <= stock.templates.length &&
+          stock.fields.length == source.fields.length &&
+          stock.fields.indexed.every(
+            (e) => e.$2.name == source.fields[e.$1].name,
+          )) {
+        final unmatched = source.templates
+            .where((t) => !stock.templates.any((e) => e.name == t.name))
+            .length;
+        if (unmatched > 0 &&
+            stock.templates.length - source.templates.length + unmatched > 1) {
+          return null;
+        }
+        return stock;
+      }
+    }
+    return null;
+  }
+
   @override
   Future<void> restoreNotetypeToStock(Int64 notetypeId) async {
     if (!collections.coreOwnsCollection) {
-      throw UnsupportedError('Stock restoration is unavailable for SQLite.');
+      final snapshot = _sqliteTemplateNotetypeSnapshots[notetypeId];
+      if (snapshot == null) throw StateError('Missing template snapshot');
+      final stock = _stockFor(snapshot);
+      if (stock == null) throw UnsupportedError('No compatible stock template');
+      final used = <int>{};
+      final ordinals = [
+        for (final t in stock.templates)
+          snapshot.templates.indexWhere((e) => e.name == t.name),
+      ];
+      used.addAll(ordinals.where((i) => i >= 0));
+      final spare = [
+        for (var i = 0; i < snapshot.templates.length; i++)
+          if (!used.contains(i)) i,
+      ];
+      await saveNotetypeTemplates(
+        CardTemplateEditorDocument(
+          notetypeId: notetypeId,
+          notetypeName: snapshot.name,
+          isCloze: snapshot.isCloze,
+          fieldNames: snapshot.fields.map((f) => f.name).toList(),
+          styling: stock.config.css,
+          templates: [
+            for (final (i, t) in stock.templates.indexed)
+              CardTemplateEditorTemplate(
+                name: snapshot.isCloze
+                    ? snapshot.templates.single.name
+                    : t.name,
+                question: t.config.qFormat,
+                answer: t.config.aFormat,
+                sourceOrdinal: ordinals[i] >= 0
+                    ? ordinals[i]
+                    : spare.isEmpty
+                    ? null
+                    : spare.removeAt(0),
+              ),
+          ],
+        ),
+      );
+      return;
     }
     final source = _templateNotetypeSnapshots[notetypeId];
     if (source == null ||
@@ -2778,6 +2969,8 @@ final class CollectionCardBrowserController
         await storage.getNotetypesByIds(await storage.getAllNotetypeIds()),
       ),
       content: NoteEditorContent(
+        isImageOcclusion: notetype.isImageOcclusion,
+        imageFieldIndex: _imageIndex(notetype),
         labels: notetype.fields.map((field) => field.name).toList(),
         values: note.fields,
         tags: tags,
@@ -3253,6 +3446,20 @@ final class CollectionCardBrowserController
   Int64? _legacyDeckNotetypeId(List<int> other) {
     return legacyDeckNotetypeIdFromJsonBytes(other);
   }
+
+  int? _ioField(models.Notetype type, notetypes_proto.ImageOcclusionField tag) {
+    final matches = type.fields.indexed.where(
+      (e) => e.$2.config.hasTag() && e.$2.config.tag == tag.value,
+    );
+    return matches.length == 1 ? matches.single.$1 : null;
+  }
+
+  int? _imageIndex(models.Notetype type) => type.isImageOcclusion
+      ? _ioField(
+          type,
+          notetypes_proto.ImageOcclusionField.IMAGE_OCCLUSION_FIELD_IMAGE,
+        )
+      : null;
 
   Future<bool> _isImageOcclusionNotetype(Int64 notetypeId) async {
     return await _imageOcclusionImageFieldIndex(notetypeId) != null;

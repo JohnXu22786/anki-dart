@@ -441,9 +441,52 @@ final class _CardTemplateEditorScreenState
     });
     try {
       final edited = _edited!;
+      final retained = edited.templates.map((t) => t.sourceOrdinal).toSet();
+      final removed = _original!.templates
+          .where(
+            (t) =>
+                t.sourceOrdinal != null && !retained.contains(t.sourceOrdinal),
+          )
+          .map((t) => t.name)
+          .toList();
+      if (removed.isNotEmpty) {
+        final strings = AppLocalizations.of(context)!;
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            scrollable: true,
+            title: Text(strings.mappingCards),
+            content: Text([...removed, '', strings.mappingLoss].join('\n')),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: Text(strings.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: Text(strings.save),
+              ),
+            ],
+          ),
+        );
+        if (!mounted) return;
+        if (confirmed != true) {
+          setState(() => _saving = false);
+          return;
+        }
+      }
       await _activePort.saveNotetypeTemplates(edited);
       if (!mounted) return;
+      final refreshed =
+          edited.templates.length != _original!.templates.length ||
+              edited.templates.indexed.any(
+                (entry) => entry.$2.name != _original!.templates[entry.$1].name,
+              )
+          ? await _activePort.loadNotetypeTemplates(edited.notetypeId)
+          : edited;
+      if (!mounted) return;
       final saved = edited.copyWith(
+        canRestoreStock: refreshed.canRestoreStock,
         templates: [
           for (var index = 0; index < edited.templates.length; index++)
             edited.templates[index].copyWith(sourceOrdinal: index),

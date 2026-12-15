@@ -157,6 +157,7 @@ abstract interface class ExistingNoteTypeChangePort {
 
   Future<nt.ChangeNotetypeInfo> prepareConversion(Int64 noteId, Int64 target);
   Future<NoteEditorContent> changeExistingNoteType({
+    NoteEditorContent? original,
     required nt.ChangeNotetypeRequest mapping,
     required Int64 noteId,
     required Int64 newNotetypeId,
@@ -1035,6 +1036,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         return;
       }
       final content = await typePort.changeExistingNoteType(
+        original: _content,
         mapping: mapping,
         noteId: noteId,
         newNotetypeId: notetypeId,

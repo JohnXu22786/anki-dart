@@ -15,8 +15,9 @@ const _readChunkBytes = 64 * 1024;
 /// Opens a collection media store in its own IndexedDB database.
 ///
 /// The database name is selected by the host and should be stable for the
-/// collection. Media values are stored as Blobs so reads can be streamed in
-/// bounded chunks without loading the complete object into a Dart byte array.
+/// collection. WebKit can abort IndexedDB transactions storing Blobs
+/// in ephemeral sessions. Store typed arrays and keep reading older Blobs.
+/// Both formats are exposed to callers in bounded chunks.
 final class IndexedDbCollectionMediaStorage
     implements CollectionMediaStorage, CollectionMediaImportStorage {
   IndexedDbCollectionMediaStorage._(this._database);
@@ -63,9 +64,9 @@ final class IndexedDbCollectionMediaStorage
     _ensureOpen();
     final transaction = _database.transaction(_storeName.toJS, 'readwrite');
     final completed = _transactionCompleted(transaction);
-    final blob = web.Blob([bytes.toJS].toJS);
+
     final store = transaction.objectStore(_storeName);
-    store.put(blob, key.toJS);
+    store.put(bytes.toJS, key.toJS);
     store.delete('$_importStagePrefix$key'.toJS);
     final request = store.get(key.toJS);
     await _requestAndTransaction<JSAny?>(request, completed);
@@ -97,8 +98,7 @@ final class IndexedDbCollectionMediaStorage
         throw StateError('APKG media would overwrite an existing file.');
       }
       for (final entry in safeFiles.entries) {
-        final blob = web.Blob([entry.value.toJS].toJS);
-        store.add(blob, entry.key.toJS);
+        store.add(entry.value.toJS, entry.key.toJS);
         store.put(token.toJS, '$_importStagePrefix${entry.key}'.toJS);
       }
       await completed;
@@ -172,6 +172,9 @@ final class IndexedDbCollectionMediaStorage
       completed,
     );
     if (result == null) return null;
+    if (result.isA<JSUint8Array>()) {
+      return _streamBytes((result as JSUint8Array).toDart);
+    }
     return _streamBlob(result as web.Blob);
   }
 
@@ -200,6 +203,16 @@ final class IndexedDbCollectionMediaStorage
 
   void _ensureOpen() {
     if (_closed) throw StateError('media storage is closed');
+  }
+
+  Stream<List<int>> _streamBytes(Uint8List bytes) async* {
+    for (var i = 0; i < bytes.length; i += _readChunkBytes) {
+      yield Uint8List.sublistView(
+        bytes,
+        i,
+        (i + _readChunkBytes).clamp(0, bytes.length),
+      );
+    }
   }
 
   Stream<List<int>> _streamBlob(web.Blob blob) async* {

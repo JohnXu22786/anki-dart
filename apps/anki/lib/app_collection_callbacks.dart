@@ -65,3 +65,6 @@ final class _AppCollectionText implements CollectionInitialTextProvider {
     errorLoadingImageOcclusion: strings.collectionImageOcclusionError,
   );
 }
+
+StockNotetypeNames editorStockNames(AppLocalizations strings) =>
+    _AppCollectionText(strings).stockNotetypeNames;

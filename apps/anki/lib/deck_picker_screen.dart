@@ -306,6 +306,16 @@ abstract interface class DeckPickerUnburyProvider {
 }
 
 /// Collection-backed filtered-deck empty route preserving the exact deck ID.
+abstract interface class FilteredDeckEditorProvider {
+  Future<
+    ({
+      FilteredDeckOptions options,
+      Future<void> Function(FilteredDeckRequest) save,
+    })
+  >
+  editFilteredDeck(DeckPickerDeck deck);
+}
+
 abstract interface class DeckPickerEmptyFilteredDeckProvider {
   Future<void> emptyFilteredDeck(DeckPickerDeck deck);
 }
@@ -2608,6 +2618,15 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           widget.repository is DeckPickerDescriptionProvider) {
         await _editDescription(deck);
       } else if (action == DeckPickerAction.deckOptions &&
+          deck.filtered &&
+          widget.repository is FilteredDeckEditorProvider) {
+        await _invoke(() async {
+          final editor = await (widget.repository as FilteredDeckEditorProvider)
+              .editFilteredDeck(deck);
+          if (!mounted || generation != _deckActionGeneration) return;
+          await _createFilteredDeck(editor: editor);
+        });
+      } else if (action == DeckPickerAction.deckOptions &&
           !deck.filtered &&
           widget.repository is DeckPickerOptionsProvider) {
         await _editDeckOptions(deck);
@@ -4503,7 +4522,13 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     if (name != null) await _invoke(() => widget.repository.createDeck(name));
   }
 
-  Future<void> _createFilteredDeck() async {
+  Future<void> _createFilteredDeck({
+    ({
+      FilteredDeckOptions options,
+      Future<void> Function(FilteredDeckRequest) save,
+    })?
+    editor,
+  }) async {
     if (_showAddActions) {
       setState(() => _showAddActions = false);
       await WidgetsBinding.instance.endOfFrame;
@@ -4516,9 +4541,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => FilteredDeckOptionsScreen(
-          initialOptions: widget.repository.newFilteredDeckOptions,
+          initialOptions:
+              editor?.options ?? widget.repository.newFilteredDeckOptions,
           orderOptions: widget.repository.filteredDeckOrderOptions,
-          onBuild: widget.repository.buildFilteredDeck,
+          onBuild: editor?.save ?? widget.repository.buildFilteredDeck,
         ),
       ),
     );

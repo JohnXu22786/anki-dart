@@ -154,6 +154,7 @@ final class CollectionDeckPickerRepository
         DeckPickerDeleteProvider,
         DeckPickerRebuildFilteredDeckProvider,
         DeckPickerUnburyProvider,
+        FilteredDeckEditorProvider,
         DeckPickerEmptyFilteredDeckProvider,
         DeckPickerDescriptionProvider,
         DeckPickerCollectionDayProvider,
@@ -184,7 +185,8 @@ final class CollectionDeckPickerRepository
       (collections.isInitialized && collections.storage != null);
 
   @override
-  bool get canModifyMedia => collections.coreOwnsCollection;
+  bool get canModifyMedia =>
+      CollectionStatisticsMediaProvider(collections).canModifyMedia;
 
   @override
   Future<GraphsResponse> loadStatisticsReport({
@@ -2784,7 +2786,87 @@ final class CollectionDeckPickerRepository
   );
 
   @override
-  Future<void> buildFilteredDeck(FilteredDeckRequest request) async {
+  Future<
+    ({
+      FilteredDeckOptions options,
+      Future<void> Function(FilteredDeckRequest) save,
+    })
+  >
+  editFilteredDeck(DeckPickerDeck deck) async {
+    final id = deck.exactId ?? Int64(deck.id);
+    final owner = collections.coreBackend ?? collections.storage;
+    Future<deck_proto.Deck_Filtered> load() async {
+      if (owner == null ||
+          !identical(owner, collections.coreBackend ?? collections.storage)) {
+        throw StateError('Profile changed');
+      }
+      if (collections.coreOwnsCollection) {
+        final current = await collections.withCoreCollection(
+          (backend, _) => _coreServices(backend).getDeck(id),
+        );
+        if (!current.hasFiltered() ||
+            current.name.replaceAll('\x1f', '::') != deck.name) {
+          throw StateError('Filtered deck changed');
+        }
+        return current.filtered.deepCopy();
+      }
+      final current = _storage.decks.getDeck(id);
+      if (current == null ||
+          current.name.replaceAll('\x1f', '::') != deck.name ||
+          current.kind is! FilteredDeckKind) {
+        throw StateError('Filtered deck changed');
+      }
+      return (current.kind as FilteredDeckKind).value.deepCopy();
+    }
+
+    final config = await load();
+    final terms = config.searchTerms;
+    if (terms.isEmpty ||
+        terms.length > 2 ||
+        terms.any(
+          (term) =>
+              term.unknownFields.hasField(3) ||
+              !filteredDeckOrderOptions.any(
+                (o) => o.orderNumber == term.order.value,
+              ),
+        )) {
+      throw UnsupportedError('Unsupported filtered deck search terms');
+    }
+    SearchTermState term(int i) => SearchTermState(
+      search: terms[i].search,
+      limit: terms[i].limit.toString(),
+      index: terms[i].order.value,
+    );
+    return (
+      options: FilteredDeckOptions(
+        name: deck.name,
+        title: deck.name,
+        filter1State: term(0),
+        filter2State: terms.length > 1 ? term(1) : const SearchTermState(),
+        isSecondFilterEnabled: terms.length > 1,
+        shouldReschedule: config.reschedule,
+        delayAgain: config.previewAgainSecs.toString(),
+        delayHard: config.previewHardSecs.toString(),
+        delayGood: config.previewGoodSecs.toString(),
+      ),
+      save: (FilteredDeckRequest request) async {
+        if ((await load()) != config) {
+          throw StateError('Filtered deck settings changed');
+        }
+        await _saveFilteredDeck(request, id, config);
+      },
+    );
+  }
+
+  @override
+  Future<void> buildFilteredDeck(FilteredDeckRequest request) =>
+      _saveFilteredDeck(request, Int64.ZERO, null);
+
+  Future<void> _saveFilteredDeck(
+    FilteredDeckRequest request,
+    Int64 id,
+    deck_proto.Deck_Filtered? original,
+  ) async {
     int parsedLimit(String value) {
       final parsed = int.tryParse(value);
       if (parsed == null || parsed < 0 || parsed > 0x7fffffff) {
@@ -2818,17 +2900,30 @@ final class CollectionDeckPickerRepository
         ),
       );
     }
+    final config = original?.deepCopy() ?? deck_proto.Deck_Filtered();
+    config.reschedule = request.shouldReschedule;
+    for (var i = 0; i < terms.length; i++) {
+      final term = terms[i];
+      if (i >= config.searchTerms.length) {
+        config.searchTerms.add(term);
+      } else {
+        config.searchTerms[i]
+          ..search = term.search
+          ..limit = term.limit
+          ..order = term.order;
+      }
+    }
+    if (config.searchTerms.length > terms.length) {
+      config.searchTerms.removeLast();
+    }
+    config.previewAgainSecs = int.tryParse(request.delayAgain) ?? 60;
+    config.previewHardSecs = int.tryParse(request.delayHard) ?? 600;
+    config.previewGoodSecs = int.tryParse(request.delayGood) ?? 0;
     final coreRequest = deck_proto.FilteredDeckForUpdate(
-      id: Int64.ZERO,
+      id: id,
       name: request.name,
       allowEmpty: request.allowEmpty,
-      config: deck_proto.Deck_Filtered(
-        reschedule: request.shouldReschedule,
-        searchTerms: terms,
-        previewAgainSecs: int.tryParse(request.delayAgain) ?? 60,
-        previewHardSecs: int.tryParse(request.delayHard) ?? 600,
-        previewGoodSecs: int.tryParse(request.delayGood) ?? 0,
-      ),
+      config: config,
     );
     if (collections.coreOwnsCollection) {
       await collections.withCoreCollection(

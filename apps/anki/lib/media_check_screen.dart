@@ -21,6 +21,7 @@ final class MediaCheckScreen extends StatefulWidget {
 final class _MediaCheckScreenState extends State<MediaCheckScreen> {
   late Future<MediaCheckResponse> _result;
   bool _busy = false;
+  final _selected = <String>{};
 
   @override
   void initState() {
@@ -31,16 +32,29 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
   void _reload() {
     final result = widget.provider.checkMedia();
     setState(() {
+      _selected.clear();
       _result = result;
     });
   }
 
-  Future<void> _trashUnused(List<String> files) async {
+  Future<void> _trashUnused(
+    List<String> files,
+    MediaCheckResponse report,
+  ) async {
     final strings = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        content: Text(strings.mediaCheckConfirmTrash),
+        scrollable: true,
+        content: Text(
+          [
+            widget.provider.isCoreStatisticsAvailable
+                ? strings.mediaCheckConfirmTrash
+                : strings.mediaTrashSelected(files.length),
+            ...files.take(50),
+            if (files.length > 50) '… (${files.length})',
+          ].join('\n'),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -54,7 +68,11 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    await _perform(() => widget.provider.trashUnusedMedia(files));
+    await _perform(
+      () =>
+          report.moveSelected?.call(files) ??
+          widget.provider.trashUnusedMedia(files),
+    );
   }
 
   Future<void> _emptyTrash() async {
@@ -181,6 +199,11 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
             );
           }
           final result = snapshot.data!;
+          final local = !widget.provider.isCoreStatisticsAvailable;
+          final selectable =
+              local &&
+              widget.provider.canModifyMedia &&
+              result.uncertain.isEmpty;
           return Stack(
             children: [
               ListView(
@@ -227,13 +250,32 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
                     ListTile(title: Text(strings.mediaCheckNoUnused))
                   else ...[
                     for (final filename in result.unused)
-                      ListTile(title: Text(filename)),
-                    if (widget.provider.canModifyMedia) ...[
+                      if (selectable)
+                        CheckboxListTile(
+                          title: Text(filename),
+                          value: _selected.contains(filename),
+                          onChanged: _busy
+                              ? null
+                              : (value) => setState(() {
+                                  if (value == true) {
+                                    _selected.add(filename);
+                                  } else {
+                                    _selected.remove(filename);
+                                  }
+                                }),
+                        )
+                      else
+                        ListTile(title: Text(filename)),
+                    if (widget.provider.canModifyMedia &&
+                        (!local || selectable)) ...[
                       const SizedBox(height: 8),
                       FilledButton.icon(
-                        onPressed: _busy
+                        onPressed: _busy || (local && _selected.isEmpty)
                             ? null
-                            : () => _trashUnused(result.unused),
+                            : () => _trashUnused(
+                                local ? _selected.toList() : result.unused,
+                                result,
+                              ),
                         icon: const Icon(Icons.delete_outline),
                         label: Text(strings.mediaCheckDeleteUnused),
                       ),
@@ -247,6 +289,7 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
                           padding: const EdgeInsets.only(top: 12, bottom: 8),
                           child: Text(strings.mediaCheckTrashAvailable),
                         ),
+                        if (local) Text(strings.mediaRestoreConflicts),
                         OutlinedButton(
                           onPressed: _busy
                               ? null
@@ -254,10 +297,11 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
                                     _perform(widget.provider.restoreMediaTrash),
                           child: Text(strings.mediaCheckRestoreTrash),
                         ),
-                        OutlinedButton(
-                          onPressed: _busy ? null : _emptyTrash,
-                          child: Text(strings.mediaCheckEmptyTrash),
-                        ),
+                        if (!local)
+                          OutlinedButton(
+                            onPressed: _busy ? null : _emptyTrash,
+                            child: Text(strings.mediaCheckEmptyTrash),
+                          ),
                       ],
                     ),
                 ],

@@ -3438,12 +3438,27 @@ class AppLocalizationsFr extends AppLocalizations {
   String get mediaCheckNoDynamic => 'No unresolved media references.';
 
   @override
+  String get localNoCards => 'No matching cards.';
+
+  @override
+  String get localNoReviews => 'No reviews in this period.';
+
+  @override
+  String get mediaRestoreConflicts =>
+      'Restore skips files with an existing or pending import of the same name. Those files stay in the trash.';
+
+  @override
+  String mediaTrashSelected(int count) {
+    return 'Move the selected files to trash ($count)?';
+  }
+
+  @override
   String get mediaCheckLocalLimitations =>
-      'Read-only report including static template and CSS references. Dynamic references may still use files listed as unused. Tagging and trash actions require Anki Core.';
+      'Check static note, template and CSS references. Select files to move to recoverable trash. Unresolved references disable moves. Restore keeps existing files and skips name conflicts.';
 
   @override
   String get statisticsLocalLimitations =>
-      'This browser report uses local review history only. Search-filtered and card-count graphs require Anki Core.';
+      'Local card counts and review history use the selected deck and search. The date range applies to reviews.';
 
   @override
   String get mediaCheckMissing => 'Missing files';

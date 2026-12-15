@@ -2,6 +2,8 @@
 // Copyright (C) 2026 John Tsui
 
 import 'dart:async';
+import 'dart:math';
+import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:typed_data';
 
@@ -10,6 +12,8 @@ import 'package:web/web.dart' as web;
 
 const _storeName = 'anki_media_v1';
 const _importStagePrefix = '\u0000apkg-stage:';
+const _versionKey = '\u0000media-version';
+const _trashPrefix = '\u0000trash:';
 const _readChunkBytes = 64 * 1024;
 
 /// Opens a collection media store in its own IndexedDB database.
@@ -19,7 +23,10 @@ const _readChunkBytes = 64 * 1024;
 /// in ephemeral sessions. Store typed arrays and keep reading older Blobs.
 /// Both formats are exposed to callers in bounded chunks.
 final class IndexedDbCollectionMediaStorage
-    implements CollectionMediaStorage, CollectionMediaImportStorage {
+    implements
+        CollectionMediaStorage,
+        CollectionMediaImportStorage,
+        CollectionMediaTrash {
   IndexedDbCollectionMediaStorage._(this._database);
 
   final web.IDBDatabase _database;
@@ -58,7 +65,7 @@ final class IndexedDbCollectionMediaStorage
     String collectionDatabaseName,
   ) => open('$collectionDatabaseName-media');
 
-  /// Stores a media object as a Blob under its validated Anki filename.
+  /// Stores a media object as a typed array under its validated Anki filename.
   Future<void> write(String filename, Uint8List bytes) async {
     final key = validateAnkiMediaFilename(filename);
     _ensureOpen();
@@ -66,6 +73,7 @@ final class IndexedDbCollectionMediaStorage
     final completed = _transactionCompleted(transaction);
 
     final store = transaction.objectStore(_storeName);
+    store.put(_newVersion().toJS, _versionKey.toJS);
     store.put(bytes.toJS, key.toJS);
     store.delete('$_importStagePrefix$key'.toJS);
     final request = store.get(key.toJS);
@@ -80,7 +88,7 @@ final class IndexedDbCollectionMediaStorage
         validateAnkiMediaFilename(entry.key): Uint8List.fromList(entry.value),
     };
     if (safeFiles.isEmpty) return null;
-    final token = web.window.crypto.randomUUID();
+    final token = _newVersion();
     final transaction = _database.transaction(_storeName.toJS, 'readwrite');
     final completed = _transactionCompleted(transaction);
     try {
@@ -97,6 +105,7 @@ final class IndexedDbCollectionMediaStorage
         }
         throw StateError('APKG media would overwrite an existing file.');
       }
+      store.put(token.toJS, _versionKey.toJS);
       for (final entry in safeFiles.entries) {
         store.add(entry.value.toJS, entry.key.toJS);
         store.put(token.toJS, '$_importStagePrefix${entry.key}'.toJS);
@@ -146,7 +155,10 @@ final class IndexedDbCollectionMediaStorage
       for (final name in safeNames) {
         final owner = values[index++];
         if (owner is JSString && owner.toDart == token) {
-          if (removeFiles) store.delete(name.toJS);
+          if (removeFiles) {
+            store.put(_newVersion().toJS, _versionKey.toJS);
+            store.delete(name.toJS);
+          }
           store.delete('$_importStagePrefix$name'.toJS);
         }
       }
@@ -189,8 +201,96 @@ final class IndexedDbCollectionMediaStorage
     );
     return result.toDart
         .map((key) => (key as JSString).toDart)
-        .where((key) => !key.startsWith(_importStagePrefix))
+        .where(
+          (key) =>
+              key != _versionKey &&
+              !key.startsWith(_importStagePrefix) &&
+              !key.startsWith(_trashPrefix),
+        )
         .toList();
+  }
+
+  @override
+  Future<bool> hasTrash() async {
+    _ensureOpen();
+    final tx = _database.transaction(_storeName.toJS, 'readonly');
+    final keys = await _requestAndTransaction<JSArray>(
+      tx.objectStore(_storeName).getAllKeys(),
+      _transactionCompleted(tx),
+    );
+    return keys.toDart.any(
+      (k) => (k as JSString).toDart.startsWith(_trashPrefix),
+    );
+  }
+
+  @override
+  Future<String> mediaVersion() async {
+    _ensureOpen();
+    final tx = _database.transaction(_storeName.toJS, 'readonly');
+    final value = await _requestAndTransaction<JSAny?>(
+      tx.objectStore(_storeName).get(_versionKey.toJS),
+      _transactionCompleted(tx),
+    );
+    return value == null ? '' : (value as JSString).toDart;
+  }
+
+  @override
+  Future<void> moveToTrash(List<String> names, {required String version}) =>
+      _move(names, version);
+  @override
+  Future<void> restoreTrash() => _move(null, null);
+
+  // Keep source and target in the same IDB transaction. Never overwrite a
+  // replacement, or move an incompletely staged package file.
+  Future<void> _move(List<String>? selected, String? version) async {
+    _ensureOpen();
+    final tx = _database.transaction(_storeName.toJS, 'readwrite');
+    final done = _transactionCompleted(tx);
+    try {
+      final store = tx.objectStore(_storeName);
+      final v = await _requestResult<JSAny?>(store.get(_versionKey.toJS));
+      if (selected != null &&
+          version != (v == null ? '' : (v as JSString).toDart))
+        throw StateError('Media changed since preview.');
+      store.put(_newVersion().toJS, _versionKey.toJS);
+      final keys = (await _requestResult<JSArray>(
+        store.getAllKeys(),
+      )).toDart.map((key) => (key as JSString).toDart).toSet();
+      final names =
+          selected?.toSet() ??
+          {
+            for (final key in keys)
+              if (key.startsWith(_trashPrefix))
+                key.substring(_trashPrefix.length),
+          };
+      for (final name in names) {
+        validateAnkiMediaFilename(name);
+        final source = selected == null ? '$_trashPrefix$name' : name;
+        final dest = selected == null ? name : '$_trashPrefix$name';
+        // Restore independent files while keeping both versions of conflicts.
+        if (selected == null &&
+            (keys.contains(dest) || keys.contains("$_importStagePrefix$name")))
+          continue;
+        if (keys.contains(dest) ||
+            !keys.contains(source) ||
+            keys.contains('$_importStagePrefix$name')) {
+          throw StateError('Media changed or name already exists: $name');
+        }
+        final value = await _requestResult<JSAny?>(store.get(source.toJS));
+        if (value == null) throw StateError('Missing file: $name');
+        store.add(value, dest.toJS);
+        store.delete(source.toJS);
+      }
+      await done;
+    } catch (_) {
+      try {
+        tx.abort();
+      } catch (_) {}
+      try {
+        await done;
+      } catch (_) {}
+      rethrow;
+    }
   }
 
   /// Closes the IndexedDB connection. Reopen with [open] to access persisted
@@ -273,4 +373,10 @@ Future<void> _transactionCompleted(web.IDBTransaction transaction) {
   transaction.onerror = fail.toJS;
   transaction.onabort = fail.toJS;
   return completer.future;
+}
+
+// getRandomValues is available on LAN origins where randomUUID is absent.
+String _newVersion() {
+  final rng = Random.secure();
+  return base64UrlEncode(List.generate(16, (_) => rng.nextInt(256)));
 }

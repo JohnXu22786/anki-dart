@@ -8,7 +8,282 @@ import 'package:anki_backend_models/anki_backend_models.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:anki_app/app_collection_callbacks.dart';
+import 'package:anki_app/collection_runtime.dart';
+import 'package:anki_app/l10n/app_localizations_en.dart';
+import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
+import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
+
 void main() {
+  test('table fragments require the template context', () {
+    expect(
+      localMediaCheckResponse(
+        ['<td style="background-image:url(photo.png)">x</td>'],
+        ['photo.png'],
+        templates: [('Q', '<table><tbody><tr>{{Front}}</tr></tbody></table>')],
+      ).uncertain,
+      contains('#1 / #1 · table fragment'),
+    );
+  });
+  test('plain text comparisons and intervals do not block media moves', () {
+    expect(
+      localMediaCheckResponse(['2 < 3', '[0, 1)'], ['photo.png']).uncertain,
+      isEmpty,
+    );
+  });
+  test('split tag and sound prefixes block moves', () {
+    for (final part in ['[s', '[sound', '[vi', '<im']) {
+      expect(
+        localMediaCheckResponse(
+          [part],
+          ['photo.png'],
+          templates: [('Q', '{{Front}}:photo.png]')],
+        ).uncertain,
+        isNotEmpty,
+      );
+    }
+  });
+  test('unclosed media markers can combine across a field boundary', () {
+    expect(
+      localMediaCheckResponse(
+        ['[sound:', '[sound', '[', '<im'],
+        ['clip.mp3'],
+        templates: [('Q', '{{Front}}clip.mp3]')],
+      ).uncertain,
+      isNotEmpty,
+    );
+  });
+
+  test('hyperlinks and incomplete media markers protect local files', () {
+    final report = localMediaCheckResponse(
+      ['<a href="lesson.pdf">Open</a>'],
+      ['lesson.pdf', 'clip.mp3'],
+      templates: [('Q', '[sound:{{Clip}}')],
+    );
+    expect(report.unused, ['clip.mp3']);
+    expect(report.uncertain, isNotEmpty);
+  });
+
+  test('SVG filters and paint servers block moves', () {
+    expect(
+      localMediaCheckResponse(
+        [],
+        ['photo.png'],
+        templates: [
+          (
+            'Q',
+            '<svg><defs><filter id="f"><feImage href="{{Photo}}"/></filter></defs></svg>',
+          ),
+        ],
+      ).uncertain,
+      isNotEmpty,
+    );
+  });
+
+  test('dynamic srcset descriptors block moves', () {
+    expect(
+      localMediaCheckResponse(
+        ['1x, large.png 2x'],
+        ['large.png'],
+        templates: [('Q', '<img srcset="small.png {{Sizes}}">')],
+      ).uncertain,
+      isNotEmpty,
+    );
+  });
+
+  test('dynamic media markers block moves', () {
+    expect(
+      localMediaCheckResponse(
+        ['sound'],
+        ['clip.mp3'],
+        templates: [('Q', '[{{Kind}}:clip.mp3]')],
+      ).uncertain,
+      isNotEmpty,
+    );
+  });
+
+  test('dynamic tag names disable moves', () {
+    for (final tag in [
+      '<{{Front}} src="photo.png">',
+      '{{=<% %>=}}<<%Front%> src="photo.png">',
+    ]) {
+      expect(
+        localMediaCheckResponse(
+          ['img'],
+          ['photo.png'],
+          templates: [('Q', tag)],
+        ).uncertain,
+        isNotEmpty,
+      );
+    }
+  });
+
+  test('substituted attributes block moves', () {
+    final report = localMediaCheckResponse(
+      ['src="photo.png"'],
+      ['photo.png'],
+      templates: [('Q', '<img {{Front}}>')],
+    );
+    expect(report.uncertain, isNotEmpty);
+  });
+
+  test('SVG sprites and substituted CSS values are protected', () {
+    final report = localMediaCheckResponse(
+      [],
+      ['icons.svg', 'photo.png'],
+      templates: [
+        (
+          'Q',
+          '<svg><use xlink:href="icons.svg#star"/></svg><div style="background:{{Background}}"></div>',
+        ),
+      ],
+    );
+    expect(report.uncertain, isNotEmpty);
+    expect(report.unused, ['photo.png']);
+  });
+
+  test(
+    'embedded documents and escaped initial CSS identifiers block moves',
+    () {
+      final report = localMediaCheckResponse(
+        ['<iframe src="page.html"></iframe>'],
+        ['photo.png', 'page.html'],
+        css: [('CSS', r'background:\75rl(photo.png)')],
+      );
+      expect(report.uncertain, hasLength(2));
+    },
+  );
+
+  test('uninspected CSS dependencies block local moves', () {
+    final report = localMediaCheckResponse(
+      [],
+      ['photo.png', 'style.css'],
+      templates: [('Q', '<link rel="stylesheet" href="style.css">')],
+      css: [('CSS', r'background:u\72l(photo.png)')],
+    );
+    expect(report.uncertain, hasLength(2));
+  });
+
+  test('CSS image sets and dynamic stylesheet URLs prevent unsafe moves', () {
+    final report = localMediaCheckResponse(
+      [],
+      ['photo.png', 'style.css'],
+      templates: [('Q', '<link rel="stylesheet" href="{{Style}}">')],
+      css: [('CSS', 'background-image:image-set("photo.png" 1x)')],
+    );
+    expect(
+      report.uncertain,
+      unorderedEquals(['CSS · CSS image', 'Q · {{Style}}']),
+    );
+  });
+
+  test('deck grouped with OR filters current cards and review dates', () async {
+    final db = sqlite3.openInMemory();
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => 'stats.sqlite',
+      createDriver: () async => CollectionSqliteDriver(openDatabase: (_) => db),
+    );
+    await runtime.openOrCreate(
+      ProfileId.defaultId,
+      callbacks: (s) => appCollectionOpenCallbacks(s, AppLocalizationsEn()),
+    );
+    addTearDown(runtime.close);
+    final stockTypes = await runtime.storage!.getNotetypesByIds(
+      await runtime.storage!.getAllNotetypeIds(),
+    );
+    final fresh = localMediaCheckResponse(
+      [],
+      ['unused.png'],
+      moveSelected: (_) async {},
+      css: [for (final t in stockTypes) (t.name, t.config.css)],
+      templates: [
+        for (final t in stockTypes)
+          for (final card in t.templates) ...[
+            (t.name, card.config.qFormat),
+            (t.name, card.config.aFormat),
+          ],
+      ],
+    );
+    expect(fresh.unused, ['unused.png']);
+    expect(fresh.uncertain, isEmpty);
+    final storage = runtime.storage!;
+    final basic = (await storage.getNotetypesByIds(
+      await storage.getAllNotetypeIds(),
+    )).firstWhere((t) => t.name == 'Basic');
+    db.execute(
+      "insert into decks (id,name,mtime_secs,usn,common,kind) select 1234,'Second',mtime_secs,usn,common,kind from decks where id=1",
+    );
+    final now = DateTime.now();
+    for (final id in [1, 1234]) {
+      final note = Note.newNote(basic, randomU64: () => BigInt.from(id));
+      note.setField(0, 'Question $id');
+      note.setField(1, 'Answer');
+      note.tags.add(id == 1 ? 'y' : 'x');
+      note.prepareForUpdate(basic, normalizeText: false);
+      await storage.addNoteToDeck(note, Int64(id));
+      final cid = db.select('SELECT id FROM cards WHERE nid=?', [
+        note.id.toInt(),
+      ]).single['id'];
+      for (final day in [0, 6, 7]) {
+        final time =
+            DateTime(
+              now.year,
+              now.month,
+              now.day - day,
+              10,
+            ).millisecondsSinceEpoch +
+            id;
+        db.execute(
+          'INSERT INTO revlog (id,cid,usn,ease,ivl,lastIvl,factor,time,type) VALUES (?,?,-1,3,10,5,2500,1000,1)',
+          [time, cid],
+        );
+      }
+    }
+    final report = await CollectionStatisticsMediaProvider(runtime)
+        .loadStatisticsReport(search: 'deck:Second (tag:x OR tag:y)', days: 7);
+    expect(report.cardCounts.includingInactive.newCards, 1);
+    expect(report.today.answerCount, 1);
+    expect(report.reviews.count.keys, unorderedEquals([0, -6]));
+  });
+
+  test('inline dynamic event references block media moves', () {
+    expect(
+      localMediaCheckResponse(
+        ['<img src="missing" onerror="replace()">'],
+        ['unused.png'],
+      ).uncertain,
+      isNotEmpty,
+    );
+  });
+
+  test('filtered reports count matching history and split inactive cards', () {
+    final now = DateTime(2026, 3, 9, 12);
+    final report = localStatisticsReport(
+      [
+        for (final id in [1, 2])
+          RevlogEntry(
+            id: RevlogId(Int64(now.millisecondsSinceEpoch + id)),
+            cardId: Int64(id),
+            buttonChosen: 3,
+            reviewKind: RevlogReviewKind.review,
+          ),
+      ],
+      now: now,
+      days: 7,
+      filter: true,
+      cards: {
+        Int64.ONE: (type: 2, queue: 2, interval: 21),
+        Int64(3): (type: 0, queue: -1, interval: 0),
+      },
+    );
+    expect(report.today.answerCount, 1);
+    expect(report.cardCounts.excludingInactive.suspended, 1);
+    expect(report.cardCounts.excludingInactive.newCards, 0);
+    expect(report.cardCounts.includingInactive.newCards, 1);
+    expect(report.cardCounts.excludingInactive.mature, 1);
+  });
+
   test('CSS hexadecimal escape followed by CRLF', () {
     final result = localMediaCheckResponse(
       [],

@@ -48,3 +48,11 @@ String validateAnkiMediaFilename(String filename) {
   }
   return filename;
 }
+
+/// Atomic reversible moves, separate from package import staging.
+abstract interface class CollectionMediaTrash {
+  Future<bool> hasTrash();
+  Future<String> mediaVersion();
+  Future<void> moveToTrash(List<String> names, {required String version});
+  Future<void> restoreTrash();
+}

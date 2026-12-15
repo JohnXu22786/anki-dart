@@ -140,9 +140,13 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
   String get _reportSearch {
     final deck = _selectedDeck;
     final deckTerm = deck == null ? '' : deckSearch(deck);
+    final term = _searchController.text.trim();
     return [
       deckTerm,
-      _searchController.text.trim(),
+      deckTerm.isNotEmpty &&
+              RegExp(r'\bor\b', caseSensitive: false).hasMatch(term)
+          ? '($term)'
+          : term,
     ].where((part) => part.isNotEmpty).join(' ');
   }
 
@@ -153,14 +157,14 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
     });
   }
 
-  void _searchCardCount(StatisticsCardCountSearch type) {
+  void _searchCardCount(String displayed, StatisticsCardCountSearch type) {
     final callback = widget.onSearch;
     if (callback == null) return;
     final query = statisticsCardCountSearch(
       type,
       separateInactive: _currentPreferences.cardCountsSeparateInactive,
     );
-    callback([_reportSearch, query].where((part) => part.isNotEmpty).join(' '));
+    callback([displayed, query].where((part) => part.isNotEmpty).join(' '));
   }
 
   Future<void> _printReport(AppLocalizations strings) async {
@@ -379,7 +383,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
             );
           },
         ),
-      if (widget.reportNotice == null) ...[
+      ...[
         FutureBuilder<List<DeckPickerDeck>>(
           future: _decks,
           builder: (context, snapshot) {
@@ -473,10 +477,20 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
             );
           }
           final report = loaded.response!;
+          final displayed = loaded.search.isEmpty ? '' : '(${loaded.search})';
           final preferences = _currentPreferences;
           final cards = preferences.cardCountsSeparateInactive
               ? report.cardCounts.excludingInactive
               : report.cardCounts.includingInactive;
+          final all = report.cardCounts.includingInactive;
+          final empty =
+              all.newCards + all.learn + all.relearn + all.young + all.mature ==
+              0;
+          if (widget.reportNotice != null &&
+              empty &&
+              report.reviews.count.isEmpty) {
+            return Text(strings.localNoCards);
+          }
           final totalToday = report.today.answerCount;
           final accuracy = totalToday == 0
               ? '—'
@@ -497,13 +511,14 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                       title: Text(strings.statisticsCorrectToday),
                       trailing: Text(accuracy),
                     ),
-                    if (widget.reportNotice == null) ...[
+                    ...[
                       ListTile(
                         title: Text(strings.statisticsNewCards),
                         trailing: Text('${cards.newCards}'),
                         onTap: widget.onSearch == null
                             ? null
                             : () => _searchCardCount(
+                                displayed,
                                 StatisticsCardCountSearch.newCards,
                               ),
                       ),
@@ -513,6 +528,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                         onTap: widget.onSearch == null
                             ? null
                             : () => _searchCardCount(
+                                displayed,
                                 StatisticsCardCountSearch.learning,
                               ),
                       ),
@@ -522,6 +538,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                         onTap: widget.onSearch == null
                             ? null
                             : () => _searchCardCount(
+                                displayed,
                                 StatisticsCardCountSearch.relearning,
                               ),
                       ),
@@ -531,6 +548,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                         onTap: widget.onSearch == null
                             ? null
                             : () => _searchCardCount(
+                                displayed,
                                 StatisticsCardCountSearch.young,
                               ),
                       ),
@@ -540,6 +558,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                         onTap: widget.onSearch == null
                             ? null
                             : () => _searchCardCount(
+                                displayed,
                                 StatisticsCardCountSearch.mature,
                               ),
                       ),
@@ -547,6 +566,8 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                   ],
                 ),
               ),
+              if (widget.reportNotice != null && reviewDays.isEmpty)
+                Text(strings.localNoReviews),
               if (reviewDays.isNotEmpty) ...[
                 Padding(
                   padding: const EdgeInsets.only(top: 12, bottom: 4),
@@ -566,13 +587,41 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                     ),
                   ),
               ],
-              if (widget.reportNotice == null)
+              if (widget.reportNotice != null) ...[
+                StatisticsBarChart(
+                  title: strings.statisticsReport,
+                  values: [
+                    MapEntry(strings.statisticsNewCards, cards.newCards),
+                    MapEntry(strings.statisticsTypeLearning, cards.learn),
+                    MapEntry(strings.statisticsTypeRelearning, cards.relearn),
+                    MapEntry(strings.statisticsTypeYoung, cards.young),
+                    MapEntry(strings.statisticsTypeMature, cards.mature),
+                    MapEntry(strings.statisticsGraphBuried, cards.buried),
+                    MapEntry(strings.statisticsGraphSuspended, cards.suspended),
+                  ],
+                ),
+                if (reviewDays.isNotEmpty)
+                  StatisticsBarChart(
+                    title: strings.statisticsReviewCountsGraph,
+                    values: [
+                      for (final day in reviewDays.reversed)
+                        MapEntry(
+                          _reviewDayLabel(strings, day.key),
+                          day.value.learn +
+                              day.value.relearn +
+                              day.value.young +
+                              day.value.mature +
+                              day.value.filtered,
+                        ),
+                    ],
+                  ),
+              ] else
                 ..._graphWidgets(
                   strings,
                   report,
                   preferences,
                   onSearch: widget.onSearch,
-                  searchPrefix: _reportSearch,
+                  searchPrefix: displayed,
                 ),
             ],
           );

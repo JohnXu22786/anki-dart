@@ -2024,6 +2024,30 @@ void main() {
     },
   );
 
+  testWidgets('filtered deck editor loads existing search and saves in place', (
+    tester,
+  ) async {
+    final repo = _EditingRepository();
+    await tester.pumpWidget(_app(repo));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('More actions for Filtered'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Deck options'));
+    await tester.pumpAndSettle();
+    expect(find.text('tag:existing'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('filtered-search-1')),
+      'tag:changed',
+    );
+    await tester.ensureVisible(find.text('Build'));
+    await tester.tap(find.text('Build'));
+    await tester.pumpAndSettle();
+    expect(repo.edited?.search1, 'tag:changed');
+    expect(repo.filteredRequests, isEmpty);
+  });
+
   testWidgets('filtered Deck Options stay on their separate action path', (
     tester,
   ) async {
@@ -5060,4 +5084,31 @@ final class _FakeDeckPickerNewNotePort implements NewNoteEditorPort {
   @override
   Future<void> saveNote(Int64 noteId, List<String> fields, List<String> tags) =>
       Future.error(UnimplementedError());
+}
+
+class _EditingRepository extends _DeckRepository
+    implements FilteredDeckEditorProvider {
+  _EditingRepository()
+    : super([const DeckPickerDeck(id: 9, name: 'Filtered', filtered: true)]);
+  FilteredDeckRequest? edited;
+  @override
+  Future<
+    ({
+      FilteredDeckOptions options,
+      Future<void> Function(FilteredDeckRequest) save,
+    })
+  >
+  editFilteredDeck(DeckPickerDeck deck) async => (
+    options: FilteredDeckOptions(
+      name: deck.name,
+      filter1State: const SearchTermState(
+        search: 'tag:existing',
+        limit: '50',
+        index: 0,
+      ),
+    ),
+    save: (request) async {
+      edited = request;
+    },
+  );
 }

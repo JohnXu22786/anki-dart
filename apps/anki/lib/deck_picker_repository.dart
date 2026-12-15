@@ -481,7 +481,7 @@ final class CollectionDeckPickerRepository
   CoreCollectionFlows get _coreFlows => CoreCollectionFlows(collections);
 
   @override
-  bool get canSync => _coreFlows.isAvailable;
+  bool get canSync => false; // Offline until a self-hosted endpoint is configured.
 
   @override
   Future<sync_proto.SyncAuth> login({

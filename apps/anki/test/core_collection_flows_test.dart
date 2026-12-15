@@ -751,7 +751,9 @@ void main() {
       await runtime.openCore(const ProfileId('active'));
       final flows = CoreCollectionFlows(runtime);
 
-      final syncing = flows.syncCollection(sync.SyncAuth(hkey: 'session-key'));
+      final syncing = flows.syncCollection(
+        sync.SyncAuth(endpoint: 'https://sync.example/', hkey: 'session-key'),
+      );
       await syncStarted.future;
       await flows.abortSync();
       final response = await syncing;
@@ -1023,7 +1025,9 @@ void main() {
       await runtime.openCore(const ProfileId('active'));
       final flows = CoreCollectionFlows(runtime);
 
-      final mediaSync = flows.syncMedia(sync.SyncAuth(hkey: 'key'));
+      final mediaSync = flows.syncMedia(
+        sync.SyncAuth(endpoint: 'https://sync.example/', hkey: 'key'),
+      );
       await mediaRegistrationStarted.future;
       final status = await flows.mediaSyncStatus();
       expect(status.active, isTrue);
@@ -1321,7 +1325,10 @@ void main() {
     final runtime = _runtime(transport);
     await runtime.openCore(const ProfileId('active'));
     final flows = CoreCollectionFlows(runtime);
-    final auth = sync.SyncAuth(hkey: 'session-key');
+    final auth = sync.SyncAuth(
+      endpoint: 'https://sync.example/',
+      hkey: 'session-key',
+    );
 
     await flows.syncMedia(auth);
     final status = await flows.mediaSyncStatus();
@@ -1466,17 +1473,47 @@ void main() {
       await runtime.openCore(const ProfileId('active'));
       final flows = CoreCollectionFlows(runtime);
 
-      final auth = await flows.login(username: 'user', password: 'secret');
+      await expectLater(
+        flows.login(username: 'user', password: 'secret'),
+        throwsFormatException,
+      );
+      await expectLater(
+        flows.login(
+          username: 'user',
+          password: 'secret',
+          endpoint: 'https://sync.ankiweb.net',
+        ),
+        throwsFormatException,
+      );
+      await expectLater(
+        flows.syncMedia(sync.SyncAuth()),
+        throwsFormatException,
+      );
+      await expectLater(flows.status(sync.SyncAuth()), throwsFormatException);
+      await expectLater(
+        flows.syncCollection(sync.SyncAuth()),
+        throwsFormatException,
+      );
+      await expectLater(
+        flows.fullUploadOrDownload(sync.SyncAuth(), upload: true),
+        throwsFormatException,
+      );
+      expect(transport.calls, isEmpty);
+      final auth = await flows.login(
+        endpoint: 'https://sync.example/',
+        username: 'user',
+        password: 'secret',
+      );
       expect(auth.hkey, 'session-key');
       final status = await flows.status(auth);
       expect(status.required, sync.SyncStatusResponse_Required.NORMAL_SYNC);
-      expect(auth.endpoint, 'https://status.example');
+      expect(auth.endpoint, 'https://sync.example/');
       final response = await flows.syncCollection(auth);
       expect(
         response.required,
         sync.SyncCollectionResponse_ChangesRequired.NO_CHANGES,
       );
-      expect(auth.endpoint, 'https://collection.example');
+      expect(auth.endpoint, 'https://sync.example/');
       final syncRequest = sync.SyncCollectionRequest.fromBuffer(
         transport.calls[2].$3,
       );
@@ -1500,7 +1537,7 @@ void main() {
       );
       expect(full.upload, isTrue);
       expect(full.serverUsn, 9);
-      expect(full.auth.endpoint, 'https://collection.example');
+      expect(full.auth.endpoint, startsWith('http://127.0.0.1:'));
     },
   );
 
@@ -1873,13 +1910,16 @@ final class _Transport
     }
     if (serviceId == CoreServiceMethod.backendSyncService &&
         methodId == CoreServiceMethod.syncLogin) {
-      return sync.SyncAuth(hkey: 'session-key').writeToBuffer();
+      return sync.SyncAuth(
+        endpoint: sync.SyncLoginRequest.fromBuffer(calls.last.$3).endpoint,
+        hkey: 'session-key',
+      ).writeToBuffer();
     }
     if (serviceId == CoreServiceMethod.backendSyncService &&
         methodId == CoreServiceMethod.syncStatus) {
       return sync.SyncStatusResponse(
         required: sync.SyncStatusResponse_Required.NORMAL_SYNC,
-        newEndpoint: 'https://status.example',
+        newEndpoint: 'https://sync.example/',
       ).writeToBuffer();
     }
     if (serviceId == CoreServiceMethod.backendSyncService &&
@@ -1897,7 +1937,7 @@ final class _Transport
       syncCollectionRunning = false;
       return sync.SyncCollectionResponse(
         required: syncCollectionRequired,
-        newEndpoint: 'https://collection.example',
+        newEndpoint: 'https://sync.example/',
         serverMediaUsn: 23,
       ).writeToBuffer();
     }

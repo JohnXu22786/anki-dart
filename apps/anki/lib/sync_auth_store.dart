@@ -5,6 +5,8 @@
 
 import 'dart:convert';
 
+import 'sync_endpoint.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:anki_backend_protocol/anki/sync.pb.dart' as sync;
@@ -38,7 +40,7 @@ final class SyncAuthStore {
   SyncAuthStore({SecureValueStorage? storage})
     : _storage = storage ?? FlutterSecureValueStorage();
 
-  static const _key = 'anki.sync.auth.v1';
+  static const _key = 'anki.self-hosted.auth.v2';
   final SecureValueStorage _storage;
 
   static bool get isSupportedTarget =>
@@ -64,7 +66,9 @@ final class SyncAuthStore {
     final encoded = await _storage.read(_key);
     if (encoded == null) return null;
     try {
-      return sync.SyncAuth.fromBuffer(base64Decode(encoded));
+      final auth = sync.SyncAuth.fromBuffer(base64Decode(encoded));
+      requireSyncEndpoint(auth.endpoint);
+      return auth;
     } on Object {
       await _storage.delete(_key);
       return null;
@@ -73,6 +77,7 @@ final class SyncAuthStore {
 
   Future<void> write(sync.SyncAuth auth) async {
     _requireSupported();
+    requireSyncEndpoint(auth.endpoint);
     await _storage.write(_key, base64Encode(auth.writeToBuffer()));
   }
 

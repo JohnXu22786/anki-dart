@@ -774,7 +774,7 @@ void main() {
         final strings = await AppLocalizations.delegate.load(locale);
         expect(
           strings.syncUnavailable,
-          locale.languageCode == 'zh' ? '当前版本暂不支持同步。请使用 Anki 桌面版或移动版进行同步。' : 'Sync is not available in this version yet. Use Anki on desktop or mobile to sync.',
+          locale.languageCode == 'zh' ? '默认离线。同步需要自托管服务器，不支持 AnkiWeb 账号。' : 'Offline by default. Sync requires a self-hosted server. AnkiWeb accounts are unsupported.',
         );
         await tester.tap(
           find.byKey(const ValueKey('deck-picker-unavailable-actions')),

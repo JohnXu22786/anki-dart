@@ -25,8 +25,8 @@ The Unit 39 [final migration audit](../../docs/UNIT39_FINAL_AUDIT.md) is the
 current summary of feature support and the evidence level on each target.
 
 Native Core targets connect APKG, COLPKG, and CSV imports and APKG/text exports
-to Anki Core. Sync and media sync use Core RPCs and persist session
-tokens/endpoints with the platform secure-storage plugin. Web supports local CSV/TSV mapping,
+to Anki Core. Sync is offline by default. Never use AnkiWeb account
+credentials here. The [service terms](https://ankiweb.net/account/terms) restrict third-party access. Open the shared deck catalog in an external browser and import your downloaded APKG. Web supports local CSV/TSV mapping,
 bounded legacy APKG import with compatible Basic notes, text/APKG export,
 review and profile-scoped snapshots. Snapshots exclude media. A separate
 portable Web backup includes the database and media in one unencrypted

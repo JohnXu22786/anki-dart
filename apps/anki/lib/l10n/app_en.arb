@@ -1,4 +1,6 @@
 {
+  "sharedOpenFailed": "Could not open the browser.",
+  "sharedDownloadHelp": "Download a shared deck in your browser, then select the saved .apkg file here.",
   "maskEdit": "Edit rectangles",
   "maskNext": "Next rectangle",
   "maskResize": "Resize rectangle",
@@ -265,7 +267,7 @@
   "deckPickerTitle": "Decks",
   "deckPickerSyncAccount": "Sync account",
   "unavailableFeatures": "Unavailable features",
-  "syncUnavailable": "Sync is not available in this version yet. Use Anki on desktop or mobile to sync.",
+  "syncUnavailable": "Offline by default. Sync requires a self-hosted server. AnkiWeb accounts are unsupported.",
   "@deckPickerSyncAccount": {
     "description": "AnkiDroid 2.25.3 resource menu_my_account from 01-core.xml."
   },

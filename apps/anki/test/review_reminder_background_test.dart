@@ -24,6 +24,22 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 bool _didShow = false;
 
 void main() {
+  test(
+    'previous rollover follows the local calendar across DST transitions',
+    () {
+      for (final next in [DateTime(2026, 3, 8, 4), DateTime(2026, 11, 1, 4)]) {
+        expect(
+          previousReminderRollover(next.millisecondsSinceEpoch ~/ 1000),
+          DateTime(
+            next.year,
+            next.month,
+            next.day - 1,
+            4,
+          ).millisecondsSinceEpoch,
+        );
+      }
+    },
+  );
   decks.DeckTreeNode node(
     int id, {
     int newCount = 0,
@@ -38,6 +54,15 @@ void main() {
     children: children,
   );
 
+  test('foreground reminders catch up only after local wall time', () {
+    final time = ReviewReminderTime(hour: 9, minute: 30);
+    expect(reminderOccurrence(DateTime(2026, 8, 1, 9, 29), time), isNull);
+    expect(
+      reminderOccurrence(DateTime(2026, 8, 1, 19), time),
+      DateTime(2026, 8, 1, 9, 30),
+    );
+    expect(reminderOccurrence(DateTime(2026, 8, 2), time), isNull);
+  });
   test('uses the pinned delegated Core descriptor indices', () {
     expect(reviewReminderDecksServiceId, 7);
     expect(reviewReminderDeckTreeMethodId, 4);

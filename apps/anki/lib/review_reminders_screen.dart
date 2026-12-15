@@ -4,6 +4,7 @@
  */
 
 import 'package:anki_dart/anki_dart.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'l10n/app_localizations.dart';
@@ -93,7 +94,10 @@ class _ReviewRemindersScreenState extends State<ReviewRemindersScreen> {
         setState(() {
           _status = switch (permission) {
             ReminderPermission.granted => strings.reminderSavedScheduled,
-            ReminderPermission.denied => strings.reminderSavedPermissionDenied,
+            ReminderPermission.denied =>
+              !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+                  ? strings.reminderSavedPermissionDenied
+                  : strings.reminderTogglePermissionDenied,
             ReminderPermission.unsupported => strings.reminderSavedUnsupported(
               widget.service.availabilityMessage,
             ),

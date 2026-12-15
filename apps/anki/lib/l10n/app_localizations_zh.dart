@@ -94,11 +94,145 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backupHistorySummary => 'View and create collection backups';
 
   @override
-  String get backupWebSummary => 'Browser-local collection snapshots';
+  String get backupWebSummary => '浏览器本地集合快照';
 
   @override
   String get portableNotice =>
-      '便携备份包含媒体，文件未加密。仅供本应用使用的 .ankibackup 文件上限为 128 MiB，与 Anki COLPKG 不兼容。';
+      '备份包含媒体且未加密。可恢复 .ankibackup（上限 128 MiB）或数据库版本 18 的 .colpkg（上限 64 MiB，单个媒体文件上限 16 MiB）。恢复将替换当前用户的整个集合和媒体。';
+
+  @override
+  String get csvPreviewTitle => '导入 CSV';
+
+  @override
+  String get csvPreviewDelimiter => '分隔符';
+
+  @override
+  String get csvPreviewTab => '制表符';
+
+  @override
+  String get csvPreviewComma => '逗号';
+
+  @override
+  String get csvPreviewSemicolon => '分号';
+
+  @override
+  String get csvPreviewPipe => '竖线';
+
+  @override
+  String get csvPreviewColon => '冒号';
+
+  @override
+  String get csvPreviewSpace => '空格';
+
+  @override
+  String csvPreviewPreviewError(Object error) {
+    return '无法使用此分隔符预览：$error';
+  }
+
+  @override
+  String get csvPreviewDuplicates => '重复笔记';
+
+  @override
+  String get csvPreviewUpdate => '更新现有笔记';
+
+  @override
+  String get csvPreviewKeep => '保留现有笔记';
+
+  @override
+  String get csvPreviewDuplicate => '作为重复笔记导入';
+
+  @override
+  String get csvPreviewDeckId => '目标牌组 ID';
+
+  @override
+  String get csvPreviewNoteTypeId => '笔记类型 ID';
+
+  @override
+  String get csvPreviewFields => '字段列号（从 1 开始，用逗号分隔）';
+
+  @override
+  String get csvPreviewUnmapped => '不映射的字段请填 0。';
+
+  @override
+  String get csvPreviewSubmit => '导入';
+
+  @override
+  String get csvDeckColumn => '牌组（逐行）';
+
+  @override
+  String get csvTypeColumn => '笔记类型（逐行）';
+
+  @override
+  String csvColumns(String labels) {
+    return '列：$labels';
+  }
+
+  @override
+  String csvDestinationError(int row) {
+    return '请检查 CSV 第 $row 行的牌组、笔记类型和字段映射。';
+  }
+
+  @override
+  String get restoreCollectionHint => '如需替换集合，请打开备份历史，选择“从文件恢复”。';
+
+  @override
+  String importDeckConflict(int row, String deck) {
+    return '第 $row 行的目标牌组是 $deck。请先移除卡片模板中与之冲突的指定牌组设置。';
+  }
+
+  @override
+  String get packageRecovery => '原集合无法重新打开，当前已关闭。请在浏览器存储恢复可用后重新加载。';
+
+  @override
+  String get packageLimitCards => 'APKG 上限为 200,000 张卡片。请减少数量或分批导出。';
+
+  @override
+  String get packageLimitNotes => 'APKG 上限为 100,000 条笔记。请减少数量或分批导出。';
+
+  @override
+  String get packageLimitDecks => 'APKG 上限为 10,000 个牌组。请减少数量或分批导出。';
+
+  @override
+  String get packageLimitTypes => 'APKG 上限为 100 种笔记类型。请减少数量或分批导出。';
+
+  @override
+  String get packageLimitTags => 'APKG 上限为 500,000 个标签。请减少数量或分批导出。';
+
+  @override
+  String get packageLimitNoteTags => 'APKG 上限为 10,000 个标签（每条笔记）。请减少数量或分批导出。';
+
+  @override
+  String get packageLimitFields =>
+      'APKG 上限为 整个包合计 200 个字段和 200 个模板。请减少数量或分批导出。';
+
+  @override
+  String get packageEntries =>
+      '包内最多 2,048 个条目，新版包最多包含 2,044 个媒体文件。请减少媒体数量或使用便携备份。';
+
+  @override
+  String get packageCapacity =>
+      '请检查浏览器剩余空间。集合和牌组包上限为 64 MiB，包内单个媒体文件上限为 16 MiB，便携备份上限为 128 MiB。';
+
+  @override
+  String get packageScheduling => '如需保留调度与复习历史，请恢复完整 COLPKG，或重新导出不含调度的牌组。';
+
+  @override
+  String get packageDecks => '请先创建同名普通牌组。同一笔记的卡片必须位于同一牌组。';
+
+  @override
+  String get packageTypes => '请先创建字段顺序和模板相同的同名笔记类型。';
+
+  @override
+  String get packageInvalid => '请检查备份格式和文件完整性。仅支持数据库版本 18 的集合包。';
+
+  @override
+  String get packageConflict => '包内媒体与现有文件重名，请解决冲突后重新导入。';
+
+  @override
+  String get packageSize => 'APKG 文件上限为 64 MiB。';
+
+  @override
+  String get downloadColpkg => '下载 Anki 集合 (.colpkg)';
 
   @override
   String get portableDownload => '下载含媒体的备份';
@@ -111,10 +245,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get backupWebNotice =>
-      'Snapshots stay in this browser profile and contain no media. Browser storage quotas and memory limits apply; large collections may fail to snapshot or restore. .colpkg files are not supported in this browser backup flow. Keep another backup outside this browser.';
+      '快照保存在当前浏览器中，常规快照不包含媒体。浏览器存储空间有限，请另行下载包含媒体的备份并妥善保管。';
 
   @override
-  String get backupCreateNow => 'Create backup now';
+  String get backupCreateNow => '立即创建备份';
 
   @override
   String get backupHistoryEmpty => 'No backups found for this profile.';
@@ -125,7 +259,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get backupCreated => 'Backup created';
+  String get backupCreated => '备份已创建';
 
   @override
   String get backupSkipped =>
@@ -133,11 +267,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String backupCreateFailed(Object error) {
-    return 'Could not create backup: $error';
+    return '无法创建备份：$error';
   }
 
   @override
-  String get backupRestoreConfirmTitle => 'Restore backup?';
+  String get backupRestoreConfirmTitle => '恢复备份？';
 
   @override
   String backupRestoreConfirmBody(Object date, Object name) {
@@ -145,14 +279,14 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get backupRestoreAction => 'Restore';
+  String get backupRestoreAction => '恢复';
 
   @override
-  String get backupRestoreSuccess => 'Backup restored';
+  String get backupRestoreSuccess => '备份已恢复';
 
   @override
   String backupRestoreFailed(Object error) {
-    return 'Could not restore backup: $error';
+    return '无法恢复备份：$error';
   }
 
   @override

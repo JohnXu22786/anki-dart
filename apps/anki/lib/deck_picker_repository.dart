@@ -423,13 +423,30 @@ final class CollectionDeckPickerRepository
             ))
             .first;
     final defaultDeck = storage.currentDeckId;
-    import_proto.CsvMetadata preview() => buildLocalCsvMetadata(
-      document,
-      delimiter: delimiter,
-      notetypeId: defaultNotetype.id.value,
-      deckId: defaultDeck,
-      fieldCount: defaultNotetype.fields.length,
-    );
+    import_proto.CsvMetadata preview() {
+      var widest = defaultNotetype;
+      final typeColumn = document.directiveColumn('notetype');
+      if (typeColumn != null) {
+        final names = {
+          for (final row in document.rows)
+            if (row.length >= typeColumn) row[typeColumn - 1].trim(),
+        };
+        final selected = notetypes.where((t) => names.contains(t.name));
+        if (selected.isNotEmpty) {
+          widest = selected.reduce(
+            (a, b) => a.fields.length >= b.fields.length ? a : b,
+          );
+        }
+      }
+      return buildLocalCsvMetadata(
+        document,
+        delimiter: delimiter,
+        notetypeId: widest.id.value,
+        deckId: defaultDeck,
+        fieldCount: widest.fields.length,
+      );
+    }
+
     final approved = await configure(
       preview(),
       refreshPreview: (nextDelimiter) async {
@@ -460,11 +477,22 @@ final class CollectionDeckPickerRepository
         'CSV field mapping does not match the selected note type.',
       );
     }
-    final notes = localCsvNotesFromDocument(document, approved);
+    final (notes, destinations) = localCsvBatch(
+      document,
+      approved,
+      storage.csvDecks,
+      {
+        for (final type in notetypes)
+          type.name: (type.id.value, type.fields.length),
+      },
+    );
     onProgress?.call(ImportProgress(completed: 0));
     final result = await storage.importNotesAtomically(
       notes,
       deckId: approved.deckId,
+      rowDeckIds: document.directiveColumn('deck') == null
+          ? null
+          : destinations,
       mappedFieldIndexes: {
         for (var index = 0; index < fields.length; index++)
           if (fields[index] > 0) index,
@@ -472,7 +500,9 @@ final class CollectionDeckPickerRepository
       updateTags: approved.tagsColumn > 0,
       guidValuesToMatch: localCsvGuidValuesToMatch(document, approved),
       dupeResolution: approved.dupeResolution,
-      matchScope: approved.matchScope,
+      matchScope: document.directiveColumn('deck') == null
+          ? approved.matchScope
+          : import_proto.CsvMetadata_MatchScope.NOTETYPE_AND_DECK,
     );
     onProgress?.call(ImportProgress(completed: 1, total: 1));
     return '${result.added} new, ${result.updated} updated';

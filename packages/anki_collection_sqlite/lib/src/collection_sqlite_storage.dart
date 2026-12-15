@@ -57,6 +57,13 @@ part 'apkg_import_operation.dart';
 part 'database_check.dart';
 part 'csv_import.dart';
 
+final class ImportDeckOverrideConflict extends FormatException {
+  const ImportDeckOverrideConflict(this.row, this.deck)
+    : super('Conflicting template deck override');
+  final int row;
+  final String deck;
+}
+
 const _preparedStatementCacheCapacity = 50;
 final _collectionUndoOperationZoneKey = Object();
 final _externalCollectionMutationZoneKey = Object();
@@ -2913,6 +2920,11 @@ INSERT OR REPLACE INTO cards (
     return operationResult;
   }
 
+  Map<String, Int64> get csvDecks => {
+    for (final deck in _deckStorage.getAllDecks())
+      if (deck.configId != null) deck.name.replaceAll('\x1f', '::'): deck.id,
+  };
+
   /// Imports prepared CSV notes as one SQLite transaction, including cards.
   /// A malformed note or failed card generation rolls back every row in the
   /// batch. The driver's flush happens after commit and may report a
@@ -2920,6 +2932,7 @@ INSERT OR REPLACE INTO cards (
   Future<CollectionCsvImportResult> importNotesAtomically(
     List<Note> notes, {
     required Int64 deckId,
+    List<Int64>? rowDeckIds,
     Set<int>? mappedFieldIndexes,
     bool updateTags = true,
     Set<String>? guidValuesToMatch,
@@ -2936,13 +2949,20 @@ INSERT OR REPLACE INTO cards (
       if (_closing || _connectionClosed || _closed) {
         throw StateError('collection storage is closing');
       }
-      final destinationDeck = _deckStorage.getDeck(deckId);
-      if (destinationDeck?.configId == null) {
-        throw ArgumentError.value(
-          deckId,
-          'deckId',
-          'must identify an existing normal deck',
-        );
+      final destinations = rowDeckIds == null
+          ? null
+          : List<Int64>.of(rowDeckIds);
+      if (destinations != null && destinations.length != notes.length) {
+        throw ArgumentError('Every CSV row must have a destination.');
+      }
+      for (final id in destinations?.toSet() ?? {deckId}) {
+        if (_deckStorage.getDeck(id)?.configId == null) {
+          throw ArgumentError.value(
+            id,
+            'deckId',
+            'must identify an existing normal deck',
+          );
+        }
       }
       // Validate and snapshot only after acquiring the collection mutation
       // lock. A concurrent import of the same caller-owned Note may have
@@ -2972,7 +2992,8 @@ INSERT OR REPLACE INTO cards (
               : const <String, List<NoteChecksumMatch>>{};
           final notetypeCache = <String, Notetype>{};
           final random = Random.secure();
-          for (final note in notes) {
+          for (final (index, note) in notes.indexed) {
+            final targetDeck = destinations?[index] ?? deckId;
             final notetypeKey = note.notetypeId.toString();
             var notetype = notetypeCache[notetypeKey];
             if (notetype == null) {
@@ -2985,6 +3006,17 @@ INSERT OR REPLACE INTO cards (
               notetype = loaded.single;
               notetypeCache[notetypeKey] = notetype;
             }
+            if (destinations != null &&
+                !notetype.isCloze &&
+                notetype.templates.any((template) {
+                  final override = template.config.targetDeckId;
+                  return override != Int64.ZERO && override != targetDeck;
+                })) {
+              throw ImportDeckOverrideConflict(
+                index + 1,
+                _deckStorage.getDeck(targetDeck)!.name.replaceAll('\x1f', '::'),
+              );
+            }
             note.prepareForUpdate(notetype, normalizeText: _normalizeNoteText);
             final duplicate =
                 dupeResolution ==
@@ -2992,7 +3024,7 @@ INSERT OR REPLACE INTO cards (
                 ? null
                 : _csvDuplicateForNote(
                     note,
-                    deckId: deckId,
+                    deckId: targetDeck,
                     matchScope: matchScope,
                     hasSuppliedGuid:
                         note.guid.isNotEmpty &&
@@ -3056,11 +3088,11 @@ INSERT OR REPLACE INTO cards (
                 fields: note.fields,
                 tags: note.tags,
               );
-              await addNoteToDeck(copy, deckId);
+              await addNoteToDeck(copy, targetDeck);
               // The input retains its source GUID and must not acquire the
               // database identity of a different, independently editable note.
             } else {
-              await addNoteToDeck(note, deckId);
+              await addNoteToDeck(note, targetDeck);
             }
             added++;
             if ((guidValuesToMatch == null ||

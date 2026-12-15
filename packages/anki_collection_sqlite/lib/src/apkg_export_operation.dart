@@ -4,6 +4,74 @@
 part of 'collection_sqlite_storage.dart';
 
 extension ApkgExportCollection on CollectionSqliteStorage {
+  /// Keep all scheduling, history and media, including unreferenced files.
+  Future<Uint8List> exportCollectionPackage() async {
+    final snapshot = _driver.snapshot;
+    if (snapshot == null)
+      throw const PortableIoUnsupported('database snapshot');
+    return exportFromSnapshot((copy) async {
+      final bytes = await snapshot(copy);
+      var total = bytes.length;
+      if (total > maxLocalApkgBytes)
+        throw const FormatException('Collection exceeds 64 MiB.');
+      final media = <String, Uint8List>{};
+      for (final name in await listMedia()) {
+        if (media.length >= 2044)
+          throw const FormatException('Too many media files.');
+        final stream = await readMedia(name);
+        if (stream == null) throw StateError('Missing media during export');
+        final buffer = BytesBuilder(copy: false);
+        await for (final chunk in stream) {
+          total += chunk.length;
+          if (total > maxLocalApkgBytes ||
+              buffer.length + chunk.length > 16 * 1024 * 1024)
+            throw const FormatException(
+              'Collection package exceeds 64 MiB or a media file exceeds 16 MiB.',
+            );
+          buffer.add(chunk);
+        }
+        media[name] = buffer.takeBytes();
+      }
+      final package = ApkgPackageBuilder.build(
+        collectionDatabase: bytes,
+        compatibilityDatabase: await _compatibilityCopy(copy, snapshot),
+        mediaFiles: media,
+        legacy: false,
+      );
+      // Reject exports the local restore path could not read.
+      decodeApkg(package);
+      return package;
+    });
+  }
+
+  Future<Uint8List> _compatibilityCopy(
+    CommonDatabase copy,
+    Future<Uint8List> Function(CommonDatabase) databaseSnapshot,
+  ) async {
+    final exportClone = _driver.exportFromSnapshot;
+    if (exportClone == null) {
+      throw const PortableIoUnsupported('detached database export');
+    }
+    return exportClone(copy, (legacyCopy) async {
+      await _configureApkgClone(legacyCopy, _options);
+      final legacyStorage = CollectionSqliteStorage._(
+        legacyCopy,
+        _driver,
+        _nowMillis,
+        _options,
+      );
+      await downgradeCollectionSchema(
+        _ExportMigrationDatabase(legacyCopy),
+        CollectionSqliteMigrationCallbacks(
+          storage: legacyStorage,
+          randomU64: _randomUnsigned64,
+        ),
+        toVersion: 11,
+      );
+      return databaseSnapshot(legacyCopy);
+    });
+  }
+
   /// Exports a detached, option-adjusted APKG without modifying this
   /// collection. The returned bytes are produced only after both SQLite
   /// databases and all requested media have been gathered successfully.
@@ -83,29 +151,10 @@ extension ApkgExportCollection on CollectionSqliteStorage {
         throw const PortableIoUnsupported('database snapshot');
       }
       final collectionBytes = await databaseSnapshot(copy);
-      final exportClone = _driver.exportFromSnapshot;
-      if (exportClone == null) {
-        throw const PortableIoUnsupported('detached database export');
-      }
-      final compatibilityBytes = await exportClone(copy, (legacyCopy) async {
-        await _configureApkgClone(legacyCopy, _options);
-        final legacyStorage = CollectionSqliteStorage._(
-          legacyCopy,
-          _driver,
-          _nowMillis,
-          _options,
-        );
-        await downgradeCollectionSchema(
-          _ExportMigrationDatabase(legacyCopy),
-          CollectionSqliteMigrationCallbacks(
-            storage: legacyStorage,
-            randomU64: _randomUnsigned64,
-          ),
-          toVersion: 11,
-        );
-        return databaseSnapshot(legacyCopy);
-      });
-
+      final compatibilityBytes = await _compatibilityCopy(
+        copy,
+        databaseSnapshot,
+      );
       final mediaFiles = options.withMedia
           ? await _gatherApkgMedia(copyStorage, selection)
           : const <String, Uint8List>{};

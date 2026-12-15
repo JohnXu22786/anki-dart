@@ -61,6 +61,10 @@ abstract final class CoreServiceMethod {
 /// Import, export, and sync calls routed only through the active Core profile.
 typedef CoreBackupHistoryEntry = ({String path, int size, DateTime modified});
 
+abstract interface class CollectionPackageActions {
+  Future<void> downloadCollectionPackage();
+}
+
 abstract interface class PortableBackupActions {
   Future<void> downloadPortable();
   Future<bool> importPortable(Future<bool> Function(String name) confirm);

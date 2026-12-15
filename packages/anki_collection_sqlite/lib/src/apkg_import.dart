@@ -3,12 +3,15 @@
 
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:crypto/crypto.dart';
+import 'package:protobuf/protobuf.dart' show CodedBufferReader;
 import 'package:archive/archive.dart';
 
 import 'package:anki_backend_protocol/anki/import_export.pb.dart' as protocol;
 import 'package:anki_backend_protocol/anki/import_export.pbenum.dart'
     as protocol_enum;
 import 'apkg_package_builder.dart';
+import 'zstd_frame.dart';
 
 const maxLocalApkgBytes = 64 * 1024 * 1024;
 const _maxPackageEntries = 2048;
@@ -17,10 +20,20 @@ const _maxCollectionBytes = 64 * 1024 * 1024;
 const _maxMediaManifestBytes = 2 * 1024 * 1024;
 const _maxMediaFileBytes = 16 * 1024 * 1024;
 
-/// A validated legacy-layout APKG. `compatibilityDatabase` is intentionally
+/// A validated APKG. `compatibilityDatabase` is intentionally
 /// not exposed: Anki's collection.anki2 member is a compatibility dummy.
 final class LegacyApkgContents {
-  LegacyApkgContents._(this.collectionDatabase, this.mediaFiles);
+  LegacyApkgContents._(this.collectionDatabase, this.mediaFiles) {
+    // Core checkpoints packaged databases but leaves the WAL read/write
+    // version bytes set. SQLite WASM cannot open a WAL without a sidecar.
+    // Only normalize the detached copy from this validated single-file ZIP.
+    if (collectionDatabase.length >= 100 &&
+        collectionDatabase[18] == 2 &&
+        collectionDatabase[19] == 2) {
+      collectionDatabase[18] = 1;
+      collectionDatabase[19] = 1;
+    }
+  }
 
   final Uint8List collectionDatabase;
   final Map<String, Uint8List> mediaFiles;
@@ -29,7 +42,11 @@ final class LegacyApkgContents {
 /// Decodes the bounded legacy archive emitted by [ApkgPackageBuilder].
 /// Newer and unrelated package formats are rejected before any collection
 /// writes are attempted.
-LegacyApkgContents decodeLegacyApkg(List<int> input) {
+LegacyApkgContents decodeLegacyApkg(List<int> input) =>
+    decodeApkg(input, legacyOnly: true);
+
+/// Validates the complete package before opening the embedded SQLite database.
+LegacyApkgContents decodeApkg(List<int> input, {bool legacyOnly = false}) {
   if (input.isEmpty || input.length > maxLocalApkgBytes) {
     throw const FormatException('APKG files are limited to 64 MiB.');
   }
@@ -43,6 +60,12 @@ LegacyApkgContents decodeLegacyApkg(List<int> input) {
     metadata = protocol.PackageMetadata.fromBuffer(meta);
   } on Object {
     throw const FormatException('The APKG metadata is invalid.');
+  }
+  if (!legacyOnly &&
+      !metadata.unknownFields.hasField(1) &&
+      metadata.version ==
+          protocol_enum.PackageMetadata_Version.VERSION_LATEST) {
+    return _modern(files);
   }
   if (metadata.version !=
       protocol_enum.PackageMetadata_Version.VERSION_LEGACY_2) {
@@ -107,6 +130,72 @@ LegacyApkgContents decodeLegacyApkg(List<int> input) {
   return LegacyApkgContents._(database, Map.unmodifiable(media));
 }
 
+/// Decodes modern Anki packages using Zstandard framed collection and media.
+LegacyApkgContents _modern(Map<String, Uint8List> files) {
+  if (!files.containsKey('collection.anki2')) {
+    throw const FormatException('The APKG compatibility database is missing.');
+  }
+  final packedDb = _bytes(files['collection.anki21b'], 'collection.anki21b');
+  final database = decodeZstdFrame(packedDb, _maxCollectionBytes);
+  if (!_hasSqliteHeader(database))
+    throw const FormatException('The APKG collection database is invalid.');
+  final manifestFrame = _bytes(files['media'], 'media');
+  final manifest = protocol.MediaEntries();
+  try {
+    final reader = CodedBufferReader(
+      decodeZstdFrame(manifestFrame, _maxMediaManifestBytes),
+    );
+    while (!reader.isAtEnd()) {
+      if (manifest.entries.length >= _maxPackageEntries - 4 ||
+          reader.readTag() != 10)
+        throw const FormatException('Invalid manifest entry.');
+      final entry = reader.readBytesAsView();
+      if (entry.isEmpty || entry.length > 4096)
+        throw const FormatException('Invalid media entry size.');
+      manifest.entries.add(protocol.MediaEntries_MediaEntry.fromBuffer(entry));
+    }
+  } on Exception {
+    throw const FormatException('Invalid compressed media manifest.');
+  }
+  var remaining = _maxExpandedBytes - database.length;
+  if (manifest.entries.length > _maxPackageEntries)
+    throw const FormatException('The APKG media manifest is invalid.');
+  final media = <String, Uint8List>{};
+  for (var i = 0; i < manifest.entries.length; i++) {
+    final entry = manifest.entries[i];
+    try {
+      validateApkgMediaFilename(entry.name);
+    } on ArgumentError {
+      throw const FormatException('The APKG contains an unsafe media name.');
+    }
+    if (entry.size > _maxMediaFileBytes)
+      throw const FormatException('An APKG media file exceeds 16 MiB.');
+    if (entry.size > remaining)
+      throw const FormatException('The expanded APKG exceeds 128 MiB.');
+    if (media.containsKey(entry.name) || entry.size < 0) {
+      throw const FormatException('The APKG media manifest is invalid.');
+    }
+    final content = decodeZstdFrame(_bytes(files['$i'], '$i'), entry.size);
+    remaining -= entry.size;
+    if (content.length != entry.size ||
+        sha1.convert(content).bytes.toString() != entry.sha1.toString()) {
+      throw const FormatException('An APKG media file failed validation.');
+    }
+    media[entry.name] = content;
+  }
+  final expected = <String>{
+    'meta',
+    'collection.anki2',
+    'collection.anki21b',
+    'media',
+    for (var i = 0; i < manifest.entries.length; i++) '$i',
+  };
+  if (files.keys.toSet().difference(expected).isNotEmpty ||
+      expected.difference(files.keys.toSet()).isNotEmpty)
+    throw const FormatException('The APKG contains unsupported entries.');
+  return LegacyApkgContents._(database, Map.unmodifiable(media));
+}
+
 int _crc32(List<int> bytes) {
   var crc = 0xffffffff;
   for (final byte in bytes) {
@@ -140,12 +229,14 @@ Map<String, Uint8List> _decodeBoundedZip(List<int> bytes) {
   final directoryOffset = data.getUint32(eocd + 16, Endian.little);
   if (disk != 0 ||
       directoryDisk != 0 ||
-      entries > _maxPackageEntries ||
       entries == 0xffff ||
       directorySize == 0xffffffff ||
       directoryOffset == 0xffffffff ||
       directoryOffset + directorySize > eocd) {
     throw const FormatException('The APKG ZIP directory is invalid.');
+  }
+  if (entries > _maxPackageEntries) {
+    throw const FormatException("Too many package entries.");
   }
   var cursor = directoryOffset;
   var expanded = 0;
@@ -318,9 +409,13 @@ final class _BoundedOutput extends OutputMemoryStream {
 
 int _maxEntrySize(String name) {
   if (name == 'meta') return 64 * 1024;
+  // Allow frame headers before applying the strict decoded limits.
+  const overhead = 65536;
+  if (name == 'collection.anki21b') return _maxCollectionBytes + overhead;
   if (name == 'collection.anki21') return _maxCollectionBytes;
-  if (name == 'media') return _maxMediaManifestBytes;
-  if (RegExp(r'^(0|[1-9][0-9]*)$').hasMatch(name)) return _maxMediaFileBytes;
+  if (name == 'media') return _maxMediaManifestBytes + overhead;
+  if (RegExp(r'^(0|[1-9][0-9]*)$').hasMatch(name))
+    return _maxMediaFileBytes + overhead;
   return 0;
 }
 

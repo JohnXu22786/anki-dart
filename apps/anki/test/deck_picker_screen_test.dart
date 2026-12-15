@@ -635,7 +635,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Replace collection?'), findsNothing);
     expect(
-      find.text('Collection package import is not supported by this host.'),
+      find.text(
+        'To replace the collection, open Backup history and choose Restore from file.',
+      ),
       findsOneWidget,
     );
     expect(repository.importedFiles, isEmpty);
@@ -1383,9 +1385,17 @@ void main() {
     await tester.tap(find.text('Semicolon').last);
     await tester.pump(const Duration(milliseconds: 300));
 
+    expect(find.text('Destination deck ID'), findsNothing);
+    expect(find.text('Note type ID'), findsNothing);
     await tester.tap(find.text('Import').last);
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
+    expect(repository.configuredCsvMetadata?.globalNotetype.id, Int64(2));
+    expect(repository.configuredCsvMetadata?.globalNotetype.fieldColumns, [
+      3,
+      4,
+      5,
+    ]);
     expect(
       repository.configuredCsvMetadata?.delimiter,
       import_proto.CsvMetadata_Delimiter.SEMICOLON,
@@ -4559,11 +4569,11 @@ class _DeckRepository
       ),
       refreshPreview: (delimiter) async => import_proto.CsvMetadata(
         delimiter: delimiter,
-        columnLabels: ['Front', 'Back'],
+        columnLabels: ['@deck', '@notetype', 'Front', 'Back', 'Extra'],
         deckId: Int64(1),
         globalNotetype: import_proto.CsvMetadata_MappedNotetype(
-          id: Int64(1),
-          fieldColumns: [1, 2],
+          id: Int64(2),
+          fieldColumns: [3, 4, 5],
         ),
       ),
     );

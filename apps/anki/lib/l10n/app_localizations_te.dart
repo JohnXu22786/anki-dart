@@ -102,7 +102,154 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get portableNotice =>
-      'Portable backup includes media. The unencrypted .ankibackup file is for this app only (128 MiB maximum). It is not an Anki COLPKG.';
+      'Unencrypted backups include media. Restore .ankibackup (128 MiB) or schema 18 .colpkg (64 MiB, 16 MiB per media file). Restoring replaces the entire profile collection and media.';
+
+  @override
+  String get csvPreviewTitle => 'Import CSV';
+
+  @override
+  String get csvPreviewDelimiter => 'Delimiter';
+
+  @override
+  String get csvPreviewTab => 'Tab';
+
+  @override
+  String get csvPreviewComma => 'Comma';
+
+  @override
+  String get csvPreviewSemicolon => 'Semicolon';
+
+  @override
+  String get csvPreviewPipe => 'Pipe';
+
+  @override
+  String get csvPreviewColon => 'Colon';
+
+  @override
+  String get csvPreviewSpace => 'Space';
+
+  @override
+  String csvPreviewPreviewError(Object error) {
+    return 'Could not preview this delimiter: $error';
+  }
+
+  @override
+  String get csvPreviewDuplicates => 'Duplicate notes';
+
+  @override
+  String get csvPreviewUpdate => 'Update existing notes';
+
+  @override
+  String get csvPreviewKeep => 'Keep existing notes';
+
+  @override
+  String get csvPreviewDuplicate => 'Import as duplicates';
+
+  @override
+  String get csvPreviewDeckId => 'Destination deck ID';
+
+  @override
+  String get csvPreviewNoteTypeId => 'Note type ID';
+
+  @override
+  String get csvPreviewFields => 'Field columns (1-based, comma separated)';
+
+  @override
+  String get csvPreviewUnmapped => 'Use 0 for an unmapped field.';
+
+  @override
+  String get csvPreviewSubmit => 'Import';
+
+  @override
+  String get csvDeckColumn => 'Deck (per row)';
+
+  @override
+  String get csvTypeColumn => 'Note type (per row)';
+
+  @override
+  String csvColumns(String labels) {
+    return 'Columns: $labels';
+  }
+
+  @override
+  String csvDestinationError(int row) {
+    return 'Check the deck, note type and field mapping for CSV row $row.';
+  }
+
+  @override
+  String get restoreCollectionHint =>
+      'To replace the collection, open Backup history and choose Restore from file.';
+
+  @override
+  String importDeckConflict(int row, String deck) {
+    return 'Row $row targets $deck. Remove the conflicting deck override in the card template before importing.';
+  }
+
+  @override
+  String get packageRecovery =>
+      'The collection is closed. Reload when browser storage is available to reopen it.';
+
+  @override
+  String get packageLimitCards =>
+      'APKG limit: 200,000 cards. Reduce the count or split the export.';
+
+  @override
+  String get packageLimitNotes =>
+      'APKG limit: 100,000 notes. Reduce the count or split the export.';
+
+  @override
+  String get packageLimitDecks =>
+      'APKG limit: 10,000 decks. Reduce the count or split the export.';
+
+  @override
+  String get packageLimitTypes =>
+      'APKG limit: 100 note types. Reduce the count or split the export.';
+
+  @override
+  String get packageLimitTags =>
+      'APKG limit: 500,000 tags. Reduce the count or split the export.';
+
+  @override
+  String get packageLimitNoteTags =>
+      'APKG limit: 10,000 tags per note. Reduce the count or split the export.';
+
+  @override
+  String get packageLimitFields =>
+      'APKG limit: 200 fields and 200 templates across the entire package. Reduce the count or split the export.';
+
+  @override
+  String get packageEntries =>
+      'Packages support 2,048 entries, including up to 2,044 media files in modern packages. Reduce the media count or use a portable backup.';
+
+  @override
+  String get packageCapacity =>
+      'Check available browser storage. The limits are 64 MiB for packages, 16 MiB per package media file and 128 MiB for portable backups.';
+
+  @override
+  String get packageScheduling =>
+      'Restore a full COLPKG to keep scheduling and history, or export the deck without scheduling.';
+
+  @override
+  String get packageDecks =>
+      'Create matching normal decks before importing. Cards of one note must stay in one deck.';
+
+  @override
+  String get packageTypes =>
+      'Create matching note types with the same field order and templates before importing.';
+
+  @override
+  String get packageInvalid =>
+      'Check the backup format and integrity. Only schema 18 packages are supported.';
+
+  @override
+  String get packageConflict =>
+      'Package media would overwrite an existing file. Resolve the name conflict and try again.';
+
+  @override
+  String get packageSize => 'APKG files are limited to 64 MiB.';
+
+  @override
+  String get downloadColpkg => 'Download Anki collection (.colpkg)';
 
   @override
   String get portableDownload => 'Download with media';
@@ -116,7 +263,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get backupWebNotice =>
-      'Snapshots stay in this browser profile and contain no media. Browser storage quotas and memory limits apply; large collections may fail to snapshot or restore. .colpkg files are not supported in this browser backup flow. Keep another backup outside this browser.';
+      'Snapshots stay in this browser profile. Regular snapshots omit media. Browser storage limits apply. Download a backup with media and keep it outside this browser.';
 
   @override
   String get backupCreateNow => 'Create backup now';

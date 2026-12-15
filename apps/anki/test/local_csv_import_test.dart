@@ -13,6 +13,47 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
+    'CSV routing resolves each row and rejects missing targets before import',
+    () {
+      const comma = import_proto.CsvMetadata_Delimiter.COMMA;
+      final doc = parseLocalCsvDocument(
+        utf8.encode(
+          '#deck column:1\n#notetype column:2\nA,Basic,x,y,\nB,Other,x,z,w',
+        ),
+        comma,
+      );
+      final metadata = buildLocalCsvMetadata(
+        doc,
+        delimiter: comma,
+        notetypeId: Int64.ONE,
+        deckId: Int64.ONE,
+        fieldCount: 3,
+      );
+      final types = {'Basic': (Int64.ONE, 2), 'Other': (Int64(2), 3)};
+      expect(
+        () => localCsvBatch(doc, metadata, {'A': Int64.ONE}, types),
+        throwsFormatException,
+      );
+      final (notes, ids) = localCsvBatch(doc, metadata, {
+        'A': Int64.ONE,
+        'B': Int64(4),
+      }, types);
+      expect(ids, [Int64.ONE, Int64(4)]);
+      expect(notes.last.notetypeId, Int64(2));
+      expect(notes.last.fields, ['x', 'z', 'w']);
+      metadata.globalNotetype.fieldColumns
+        ..clear()
+        ..addAll([0, 0, 5]);
+      expect(
+        () => localCsvBatch(doc, metadata, {
+          'A': Int64.ONE,
+          'B': Int64(4),
+        }, types),
+        throwsFormatException,
+      );
+    },
+  );
+  test(
     'positive CSV IDs retain exact int64 values above JavaScript safe int',
     () {
       final value = parsePositiveLocalCsvId('9007199254740995');

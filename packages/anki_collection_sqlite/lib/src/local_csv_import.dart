@@ -168,6 +168,85 @@ String localCsvFieldForImport(String value, {required bool isHtml}) {
       .replaceAll(RegExp(r'\r\n|\r|\n'), '<br>');
 }
 
+final class CsvDestinationError extends FormatException {
+  const CsvDestinationError(this.row, String reason) : super(reason);
+  final int row;
+}
+
+/// Resolve all destinations before starting a single collection transaction.
+/// The approved mapping must cover the widest type in the batch.
+(List<Note>, List<Int64>) localCsvBatch(
+  LocalCsvDocument document,
+  import_proto.CsvMetadata metadata,
+  Map<String, Int64> decks,
+  Map<String, (Int64, int)> types,
+) {
+  final deck = document.directiveColumn('deck');
+  final type = document.directiveColumn('notetype');
+  final reserved = {if (deck != null) deck, if (type != null) type};
+  if ((deck != null && deck == type) ||
+      reserved.contains(metadata.guidColumn) ||
+      reserved.contains(metadata.tagsColumn) ||
+      metadata.globalNotetype.fieldColumns.any(reserved.contains)) {
+    throw const FormatException(
+      'Destination columns must be separate from note fields.',
+    );
+  }
+  final notes = localCsvNotesFromDocument(
+    LocalCsvDocument(
+      rows: document.rows,
+      delimiter: document.delimiter,
+      directives: {...document.directives}
+        ..remove('deck')
+        ..remove('notetype'),
+    ),
+    metadata,
+  );
+  final ids = <Int64>[];
+  for (final (i, row) in document.rows.indexed) {
+    String value(int column) =>
+        column <= row.length ? row[column - 1].trim() : '';
+    final id = deck == null ? metadata.deckId : decks[value(deck)];
+    if (id == null)
+      throw CsvDestinationError(
+        i + 1,
+        'Unknown normal deck on CSV row ${i + 1}.',
+      );
+    ids.add(id);
+    if (type != null) {
+      final target = types[value(type)];
+      if (target == null)
+        throw CsvDestinationError(
+          i + 1,
+          'Unknown note type on CSV row ${i + 1}.',
+        );
+      final note = notes[i];
+      if (!metadata.globalNotetype.fieldColumns
+          .take(target.$2)
+          .any((column) => column > 0 && column <= row.length))
+        throw CsvDestinationError(i + 1, "No mapped fields for row type.");
+      final fields = note.fields.take(target.$2).toList();
+      if (note.fields.skip(target.$2).any((v) => v.isNotEmpty))
+        throw CsvDestinationError(
+          i + 1,
+          'Extra nonempty fields on CSV row ${i + 1}.',
+        );
+      if (fields.length != target.$2)
+        throw CsvDestinationError(
+          i + 1,
+          'Select the widest note type and map all required fields before importing row ${i + 1}.',
+        );
+      notes[i] = Note(
+        notetypeId: target.$1,
+        guid: note.guid,
+        fields: fields,
+        tags: note.tags,
+      );
+    }
+  }
+  return (notes, ids);
+}
+
 List<Note> localCsvNotesFromDocument(
   LocalCsvDocument document,
   import_proto.CsvMetadata metadata,
@@ -270,7 +349,13 @@ import_proto.CsvMetadata buildLocalCsvMetadata(
     isHtml: document.directives['html']?.toLowerCase() == 'true',
     forceIsHtml: document.directives.containsKey('html'),
     columnLabels: [
-      for (var column = 1; column <= columnCount; column++) 'Column $column',
+      for (var column = 1; column <= columnCount; column++)
+        if (document.directiveColumn('deck') == column)
+          '@deck'
+        else if (document.directiveColumn('notetype') == column)
+          '@notetype'
+        else
+          'Column $column',
     ],
     preview: [
       for (final row in document.rows.take(3))

@@ -7,6 +7,7 @@ import 'package:anki_backend_protocol/anki/import_export.pb.dart' as protocol;
 import 'package:anki_backend_protocol/anki/import_export.pbenum.dart'
     as protocol_enum;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
+import 'package:anki_collection_sqlite/src/zstd_frame.dart';
 import 'package:archive/archive.dart';
 import 'package:test/test.dart';
 
@@ -30,6 +31,81 @@ const _sqliteHeader = [
 ];
 
 void main() {
+  test('bounds repeated protobuf entries before allocating the manifest', () {
+    final archive = Archive()
+      ..addFile(
+        ArchiveFile.bytes(
+          'meta',
+          protocol.PackageMetadata(
+            version: protocol_enum.PackageMetadata_Version.VERSION_LATEST,
+          ).writeToBuffer(),
+        ),
+      )
+      ..addFile(ArchiveFile.bytes('collection.anki2', [0]))
+      ..addFile(
+        ArchiveFile.bytes(
+          'collection.anki21b',
+          encodeZstandardFrame(Uint8List.fromList(_sqliteHeader)),
+        ),
+      )
+      ..addFile(
+        ArchiveFile.bytes(
+          'media',
+          encodeZstandardFrame(
+            Uint8List.fromList([
+              for (var i = 0; i < 2049; i++) ...[10, 2, 16, 0],
+            ]),
+          ),
+        ),
+      );
+    expect(
+      () => decodeApkg(ZipEncoder().encodeBytes(archive)),
+      throwsFormatException,
+    );
+  });
+
+  test("accepts the full decoded media size with frame overhead", () {
+    final bytes = ApkgPackageBuilder.build(
+      collectionDatabase: Uint8List.fromList(_sqliteHeader),
+      compatibilityDatabase: Uint8List(0),
+      mediaFiles: {"full.mp3": Uint8List(16 * 1024 * 1024)},
+      legacy: false,
+    );
+    expect(decodeApkg(bytes).mediaFiles["full.mp3"]!.length, 16 * 1024 * 1024);
+  });
+  test(
+    'compressed streaming frame uses bounded output and verifies checksum',
+    () {
+      final frame = base64Decode(
+        'KLUv/QRYdAAAMGFiYzEyMwEA9//JSxFMAAAIYwEA/P85EAJNAAAIMgEA3BMdCAFQdt20',
+      );
+      expect(ascii.decode(decodeZstdFrame(frame, 300000)), 'abc123' * 50000);
+      expect(
+        () => decodeZstdFrame(frame, 299999),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            "message",
+            contains("size limit"),
+          ),
+        ),
+      );
+      frame.last ^= 1;
+      expect(() => decodeZstdFrame(frame, 300000), throwsFormatException);
+    },
+  );
+  test('modern media manifest and database round trip', () {
+    final media = Uint8List.fromList([1, 2, 3]);
+    final bytes = ApkgPackageBuilder.build(
+      collectionDatabase: Uint8List.fromList(_sqliteHeader),
+      compatibilityDatabase: Uint8List(0),
+      mediaFiles: {'sound.ogg': media},
+      legacy: false,
+    );
+    final result = decodeApkg(bytes);
+    expect(result.collectionDatabase, _sqliteHeader);
+    expect(result.mediaFiles, {'sound.ogg': media});
+  });
   test('reads only the legacy collection and retains validated media', () {
     final media = Uint8List.fromList([1, 2, 3]);
     final bytes = ApkgPackageBuilder.build(

@@ -261,6 +261,120 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// No description provided for @editCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate as new note'**
+  String get editCopy;
+
+  /// No description provided for @editCase.
+  ///
+  /// In en, this message translates to:
+  /// **'Change selected text'**
+  String get editCase;
+
+  /// No description provided for @editUpper.
+  ///
+  /// In en, this message translates to:
+  /// **'Uppercase'**
+  String get editUpper;
+
+  /// No description provided for @editLower.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowercase'**
+  String get editLower;
+
+  /// No description provided for @editRevert.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo case change'**
+  String get editRevert;
+
+  /// No description provided for @editSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select plain text outside markup or media first.'**
+  String get editSelect;
+
+  /// No description provided for @batchDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Set due date'**
+  String get batchDue;
+
+  /// No description provided for @batchGrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Grade now'**
+  String get batchGrade;
+
+  /// No description provided for @batchReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Find and replace'**
+  String get batchReplace;
+
+  /// No description provided for @batchSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Find literal text (case sensitive)'**
+  String get batchSearch;
+
+  /// No description provided for @batchTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace with'**
+  String get batchTarget;
+
+  /// No description provided for @batchDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Days from today (0–36500)'**
+  String get batchDays;
+
+  /// No description provided for @batchScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected cards'**
+  String get batchScope;
+
+  /// No description provided for @batchNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Matching notes'**
+  String get batchNotes;
+
+  /// No description provided for @batchReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview changes'**
+  String get batchReview;
+
+  /// No description provided for @batchCommit.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply changes'**
+  String get batchCommit;
+
+  /// No description provided for @batchCore.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduling selected cards requires Anki Core. Open the collection on desktop or mobile.'**
+  String get batchCore;
+
+  /// No description provided for @batchHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Grading writes review history and changes scheduling.'**
+  String get batchHistory;
+
+  /// No description provided for @batchLiteral.
+  ///
+  /// In en, this message translates to:
+  /// **'All fields, including HTML and media references. Other cards of matching notes may change.'**
+  String get batchLiteral;
+
   /// No description provided for @sharedOpenFailed.
   ///
   /// In en, this message translates to:

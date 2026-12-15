@@ -37,7 +37,8 @@ import 'package:anki_backend_protocol/anki/notetypes.pb.dart' as notetypes;
 import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 import 'package:fixnum/fixnum.dart';
 import 'package:anki_dart/anki_dart.dart'
-    show PreviewerFlag, ReviewRating, ReviewSessionPhase;
+    show PreviewerFlag, ReviewRating, ReviewSessionPhase,BrowserRowId;
+import 'package:anki_app/card_browser_screen.dart' show BrowserBatchKind;
 import 'package:anki_dart/deck_picker.dart'
     show
         DeckPickerExportDeckRequest,
@@ -533,7 +534,24 @@ void main() {
       expect(priorHistory, isNotEmpty);
       // Move the graded card to the reverse template, preserving its identity.
       final editor = CollectionCardBrowserController(runtime);
-      final target = (await services.getNotetypeNames()).entries.firstWhere(
+      final selected=[BrowserRowId.bigInt(BigInt.parse(cardIds.first.toString()))];
+ final replace=await editor.previewBatch(selected,BrowserBatchKind.replace,'Core reviewer','Updated');
+ expect(replace.notes,1);
+ await replace.apply();
+ expect((await services.getNote(firstNote.id)).fields.first,startsWith('Updated'));
+ await editor.undoLastCollectionOperation();
+ final due=await editor.previewBatch(selected,BrowserBatchKind.due,'9','');
+ final oldDue=(await services.getCard(cardIds.first)).due;
+ await due.apply();
+ expect((await services.getCard(cardIds.first)).due,isNot(oldDue));
+ await editor.undoLastCollectionOperation();
+ expect((await services.getCard(cardIds.first)).due,oldDue);
+ final grade=await editor.previewBatch(selected,BrowserBatchKind.grade,'2','');
+ await grade.apply();
+ expect((await history()).length,priorHistory.length+1);
+ await editor.undoLastCollectionOperation();
+ expect(await history(),priorHistory);
+       final target = (await services.getNotetypeNames()).entries.firstWhere(
         (item) => item.name == 'Basic (and reversed card)',
       );
       final info = await editor.prepareConversion(firstNote.id, target.id);

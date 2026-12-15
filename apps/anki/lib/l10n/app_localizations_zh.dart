@@ -13,6 +13,63 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get editCopy => '复制为新笔记';
+
+  @override
+  String get editCase => '更改选中文字';
+
+  @override
+  String get editUpper => '大写';
+
+  @override
+  String get editLower => '小写';
+
+  @override
+  String get editRevert => '撤销大小写更改';
+
+  @override
+  String get editSelect => '请先选择标记或媒体引用之外的纯文本。';
+
+  @override
+  String get batchDue => '设置到期日期';
+
+  @override
+  String get batchGrade => '立即评分';
+
+  @override
+  String get batchReplace => '查找替换';
+
+  @override
+  String get batchSearch => '查找文本（区分大小写）';
+
+  @override
+  String get batchTarget => '替换为';
+
+  @override
+  String get batchDays => '距今天数（0–36500）';
+
+  @override
+  String get batchScope => '选中的卡片';
+
+  @override
+  String get batchNotes => '匹配的笔记';
+
+  @override
+  String get batchReview => '预览更改';
+
+  @override
+  String get batchCommit => '应用更改';
+
+  @override
+  String get batchCore => '批量调度需要 Anki Core。请在桌面或移动端打开集合。';
+
+  @override
+  String get batchHistory => '评分会写入复习历史并更改调度。';
+
+  @override
+  String get batchLiteral => '范围包括所有字段中的 HTML 和媒体引用。匹配笔记的其他卡片也可能变化。';
+
+  @override
   String get sharedOpenFailed => '无法打开浏览器。';
 
   @override

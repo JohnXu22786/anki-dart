@@ -79,7 +79,35 @@ final class CardBrowserSnapshot {
 
 enum CardBrowserBulkAction { suspend, bury, delete }
 
-enum _BrowserBulkMenuAction { suspend, bury, delete, mark, setFlag }
+enum _BrowserBulkMenuAction {
+  suspend,
+  bury,
+  delete,
+  mark,
+  setFlag,
+  due,
+  grade,
+  replace,
+}
+
+enum BrowserBatchKind { due, grade, replace }
+
+typedef BrowserBatchPlan = ({
+  int cards,
+  int notes,
+  String sample,
+  Future<void> Function() apply,
+});
+
+abstract interface class BrowserBatchController {
+  bool get batchScheduling;
+  Future<BrowserBatchPlan> previewBatch(
+    List<BrowserRowId> selected,
+    BrowserBatchKind kind,
+    String input,
+    String replacement,
+  );
+}
 
 /// Source-compatible mark action for selected Card Browser rows.
 abstract interface class CardBrowserBulkMarkController {
@@ -1698,6 +1726,145 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     });
   }
 
+  bool _batchPending = false;
+  Future<void> _batch(BrowserBatchKind kind) async {
+    if (_batchPending || _selectedRows.isEmpty) return;
+    final controller = widget.controller as BrowserBatchController;
+    final selected = List<BrowserRowId>.unmodifiable(_selectedRows);
+    final s = AppLocalizations.of(context)!;
+    final replace = kind == BrowserBatchKind.replace;
+    final grade = kind == BrowserBatchKind.grade;
+    // SQLite/WASM lacks Core grade-now and manual reschedule history.
+    // Never approximate those operations by writing card.due directly.
+    if (!replace && !controller.batchScheduling) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(s.batchCore)));
+      return;
+    }
+    _batchPending = true;
+    try {
+      final title = replace
+          ? s.batchReplace
+          : grade
+          ? s.batchGrade
+          : s.batchDue;
+      final ratings = [
+        s.reviewerAgain,
+        s.reviewerHard,
+        s.reviewerGood,
+        s.reviewerEasy,
+      ];
+      var input = '';
+      var replacement = '';
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (context) => StatefulBuilder(
+          builder: (context, refresh) {
+            final days = int.tryParse(input);
+            final valid = replace
+                ? input.isNotEmpty && input != replacement
+                : days != null && days >= 0 && days <= (grade ? 3 : 36500);
+            return AlertDialog(
+              scrollable: true,
+              title: Text(title),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (grade) ...[
+                    Text(s.batchHistory),
+                    for (final (i, rating) in ratings.indexed)
+                      ChoiceChip(
+                        label: Text(rating),
+                        selected: input == '$i',
+                        onSelected: (_) => refresh(() => input = '$i'),
+                      ),
+                  ] else
+                    TextField(
+                      autofocus: true,
+                      keyboardType: replace
+                          ? TextInputType.text
+                          : TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: replace ? s.batchSearch : s.batchDays,
+                      ),
+                      onChanged: (v) => refresh(() => input = v),
+                    ),
+                  if (replace) ...[
+                    TextField(
+                      decoration: InputDecoration(labelText: s.batchTarget),
+                      onChanged: (v) => refresh(() => replacement = v),
+                    ),
+                    Text(s.batchLiteral),
+                  ],
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(
+                    MaterialLocalizations.of(context).cancelButtonLabel,
+                  ),
+                ),
+                FilledButton(
+                  onPressed: valid ? () => Navigator.pop(context, true) : null,
+                  child: Text(s.batchReview),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+      if (!mounted ||
+          proceed != true ||
+          !identical(widget.controller, controller)) {
+        return;
+      }
+      final plan = await controller.previewBatch(
+        selected,
+        kind,
+        input,
+        replacement,
+      );
+      if (!mounted || !identical(widget.controller, controller)) return;
+      final detail = grade
+          ? ratings[int.parse(input)]
+          : replace
+          ? '$input → $replacement'
+          : '+$input';
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: Text(title),
+          content: Text(
+            '$detail\n${s.batchScope}: ${plan.cards}\n${s.batchNotes}: ${plan.notes}\n${plan.sample}',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+            ),
+            FilledButton(
+              onPressed: plan.notes == 0
+                  ? null
+                  : () => Navigator.pop(context, true),
+              child: Text(s.batchCommit),
+            ),
+          ],
+        ),
+      );
+      if (mounted &&
+          confirmed == true &&
+          identical(widget.controller, controller)) {
+        await _runBulkCollectionAction(plan.apply);
+      }
+    } catch (e) {
+      _showActionError(e);
+    } finally {
+      _batchPending = false;
+    }
+  }
+
   void _runBulkMarkAction() {
     final controller = widget.controller;
     if (controller is! CardBrowserBulkMarkController) return;
@@ -2147,6 +2314,20 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                   semanticLabel: s.browserBulkActions,
                 ),
                 itemBuilder: (context) => [
+                  if (widget.controller is BrowserBatchController) ...[
+                    PopupMenuItem(
+                      value: _BrowserBulkMenuAction.due,
+                      child: Text(s.batchDue),
+                    ),
+                    PopupMenuItem(
+                      value: _BrowserBulkMenuAction.grade,
+                      child: Text(s.batchGrade),
+                    ),
+                    PopupMenuItem(
+                      value: _BrowserBulkMenuAction.replace,
+                      child: Text(s.batchReplace),
+                    ),
+                  ],
                   PopupMenuItem(
                     key: const ValueKey('browser-bulk-suspend'),
                     value: _BrowserBulkMenuAction.suspend,
@@ -2176,6 +2357,13 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                     ),
                 ],
                 onSelected: (action) => switch (action) {
+                  _BrowserBulkMenuAction.due => _batch(BrowserBatchKind.due),
+                  _BrowserBulkMenuAction.grade => _batch(
+                    BrowserBatchKind.grade,
+                  ),
+                  _BrowserBulkMenuAction.replace => _batch(
+                    BrowserBatchKind.replace,
+                  ),
                   _BrowserBulkMenuAction.mark => _runBulkMarkAction(),
                   _BrowserBulkMenuAction.setFlag => _chooseBulkFlag(),
                   _BrowserBulkMenuAction.suspend => _runBulkAction(

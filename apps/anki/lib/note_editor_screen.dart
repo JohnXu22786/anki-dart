@@ -15,6 +15,7 @@ import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes_proto;
 import 'package:anki_backend_models/anki_backend_models.dart' as models;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 
 import 'l10n/app_localizations.dart';
 import 'card_template_editor_screen.dart';
@@ -132,6 +133,10 @@ final class NewNoteEditorDeck {
   final String name;
 }
 
+abstract interface class DuplicateDraftPort {
+  Future<NewNoteEditorDraft> duplicateDraft(Int64 type);
+}
+
 abstract interface class NewNoteEditorPort implements NoteEditorPort {
   Future<NewNoteEditorDraft> loadNewNote();
   Future<NewNoteEditorDraft> changeNewNoteType({
@@ -204,10 +209,12 @@ final class NoteEditorScreen extends StatefulWidget {
     this.imagePicker = const PlatformNoteEditorImagePicker(),
     super.key,
   }) : assert(noteId != null || resolveNoteId != null),
+       seed = null,
        _isNewNote = false;
 
   const NoteEditorScreen.newNote({
     required NewNoteEditorPort newNotePort,
+    this.seed,
     this.onCancel,
     this.imagePicker = const PlatformNoteEditorImagePicker(),
     super.key,
@@ -219,6 +226,7 @@ final class NoteEditorScreen extends StatefulWidget {
   final Int64? noteId;
   final Future<Int64> Function()? resolveNoteId;
   final NoteEditorPort port;
+  final NoteEditorContent? seed;
   final bool _isNewNote;
   final VoidCallback? onCancel;
   final NoteEditorImagePicker imagePicker;
@@ -287,7 +295,24 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     _stagedImageNames.clear();
   }
 
+  final _fieldFocus = <int, FocusNode>{};
+  FocusNode _focusFor(int index) => _fieldFocus.putIfAbsent(index, () {
+    final node = FocusNode();
+    node.addListener(() {
+      if (node.hasFocus) _lastField = index;
+    });
+    return node;
+  });
+  int _lastField = 0;
+  bool _seedConsumed = false;
+  final _undoCase = <int, (TextEditingValue, String)>{};
   void _disposeFields() {
+    for (final node in _fieldFocus.values) {
+      node.dispose();
+    }
+    _fieldFocus.clear();
+    _lastField = 0;
+    _undoCase.clear();
     for (final field in _fields) {
       field.dispose();
     }
@@ -304,9 +329,24 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     try {
       late final NoteEditorContent content;
       if (widget._isNewNote) {
-        final draft = await (widget.port as NewNoteEditorPort).loadNewNote();
+        final port = widget.port as NewNoteEditorPort;
+        final seed = _seedConsumed ? null : widget.seed;
+        final draft = seed?.notetypeId != null && port is DuplicateDraftPort
+            ? await (port as DuplicateDraftPort).duplicateDraft(
+                seed!.notetypeId!,
+              )
+            : await port.loadNewNote();
+        if (seed != null) {
+          if (seed.notetypeId != null && seed.notetypeId != draft.notetypeId) {
+            throw StateError('Missing source type');
+          }
+          if (!listEquals(seed.labels, draft.content.labels)) {
+            throw StateError('Note type changed');
+          }
+          _seedConsumed = true;
+        }
         _newNoteDraft = draft;
-        content = draft.content;
+        content = seed ?? draft.content;
       } else {
         final noteId = widget.noteId ?? await widget.resolveNoteId!();
         content = await widget.port.loadNote(noteId);
@@ -328,6 +368,73 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         _loading = false;
       });
     }
+  }
+
+  void _duplicate() {
+    final source = _content!;
+    final seed = NoteEditorContent(
+      labels: source.labels,
+      values: [for (final f in _fields) f.text],
+      tags: _tags,
+      availableTags: source.availableTags,
+      notetypeId: source.notetypeId,
+      noteTypes: source.noteTypes,
+    );
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NoteEditorScreen.newNote(
+          newNotePort: widget.port as NewNoteEditorPort,
+          seed: seed,
+        ),
+      ),
+    );
+  }
+
+  void _changeCase(int index, String action) {
+    final field = _fields[index];
+    final before = field.value;
+    if (action == 'undo') {
+      final entry = _undoCase.remove(index);
+      if (entry != null && entry.$2 == before.text) {
+        setState(() => field.value = entry.$1);
+      }
+      return;
+    }
+    final range = before.selection;
+    final protected = RegExp(
+      r'\\\(.*?\\\)|\\\[.*?\\\]|<(script|style|svg|math)\b.*?</\1\s*>|\[(latex|\${1,2})\].*?\[/\2\]|\{\{c\d+::image-occlusion:.*?\}\}|'
+      r'''<(?:[^>"']|"[^"]*"|'[^']*')*>|\[sound:[^\]]*\]|&[#\w]+;|\{\{c\d+::''',
+      caseSensitive: false,
+      dotAll: true,
+    );
+    // Mask shape names and parameters are case-sensitive serialized data.
+    if ((_content!.isImageOcclusion &&
+            (_content!.imageFieldIndex == null ||
+                _content!.imageFieldIndex == index)) ||
+        !range.isValid ||
+        range.isCollapsed ||
+        protected
+            .allMatches(before.text)
+            .any((m) => m.start < range.end && m.end > range.start)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context)!.editSelect)),
+      );
+      return;
+    }
+    final part = range.textInside(before.text);
+    final changed = action == 'upper' ? part.toUpperCase() : part.toLowerCase();
+    final text = before.text.replaceRange(range.start, range.end, changed);
+    if (text == before.text) return;
+    setState(() {
+      _undoCase[index] = (before, text);
+      field.value = TextEditingValue(
+        text: text,
+        selection: TextSelection(
+          baseOffset: range.start,
+          extentOffset: range.start + changed.length,
+        ),
+      );
+    });
   }
 
   Future<void> _save() async {
@@ -609,6 +716,42 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             icon: const Icon(Icons.arrow_back),
           ),
           actions: [
+            if (!_loading && !_committedRetryPending && _fields.isNotEmpty)
+              PopupMenuButton<String>(
+                tooltip: strings.editCase,
+                icon: const Icon(Icons.text_fields),
+                enabled:
+                    !_saving &&
+                    !_changingType &&
+                    !_insertingImage &&
+                    !_committedRetryPending,
+                onSelected: (value) {
+                  if (value == 'copy') {
+                    _duplicate();
+                    return;
+                  }
+                  _changeCase(_lastField, value);
+                  _focusFor(_lastField).requestFocus();
+                },
+                itemBuilder: (_) => [
+                  if (!widget._isNewNote &&
+                      widget.port is NewNoteEditorPort &&
+                      _content != null &&
+                      !_content!.isImageOcclusion)
+                    PopupMenuItem(
+                      value: 'copy',
+                      enabled: _stagedImageNames.isEmpty,
+                      child: Text(strings.editCopy),
+                    ),
+                  PopupMenuItem(value: 'upper', child: Text(strings.editUpper)),
+                  PopupMenuItem(value: 'lower', child: Text(strings.editLower)),
+                  if (_undoCase[_lastField]?.$2 == _fields[_lastField].text)
+                    PopupMenuItem(
+                      value: 'undo',
+                      child: Text(strings.editRevert),
+                    ),
+                ],
+              ),
             if (widget.port is NoteTypeManagementPort &&
                 (widget.port as NoteTypeManagementPort).canManageNoteTypes &&
                 !_loading)
@@ -814,46 +957,58 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                 icon: const Icon(Icons.crop_square),
                 label: Text(strings.maskEdit),
               ),
-            for (var index = 0; index < _content!.labels.length; index++) ...[
-              TextField(
-                key: Key('note-field-$index'),
-                controller: _fields[index],
-                enabled:
-                    !_saving &&
-                    !_changingType &&
-                    !_insertingImage &&
-                    !_committedRetryPending,
-                minLines: 3,
-                maxLines: 8,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  labelText: _content!.labels[index],
-                  alignLabelWithHint: true,
-                  border: const OutlineInputBorder(),
-                  suffixIcon: widget.port is NoteEditorMediaPort
-                      ? IconButton(
-                          key: Key('note-editor-insert-image-$index'),
-                          tooltip:
-                              (widget.port as NoteEditorMediaPort)
-                                  .canInsertImages
-                              ? strings.noteEditorInsertImage
-                              : strings.noteEditorMediaUnavailable,
-                          onPressed:
-                              _saving ||
-                                  _changingType ||
-                                  _insertingImage ||
-                                  _committedRetryPending ||
-                                  !(widget.port as NoteEditorMediaPort)
-                                      .canInsertImages
-                              ? null
-                              : () => _insertImage(index),
-                          icon: const Icon(Icons.image_outlined),
-                        )
-                      : null,
-                ),
+            FocusTraversalGroup(
+              child: Column(
+                children: [
+                  for (
+                    var index = 0;
+                    index < _content!.labels.length;
+                    index++
+                  ) ...[
+                    TextField(
+                      key: Key('note-field-$index'),
+                      controller: _fields[index],
+                      focusNode: _focusFor(index),
+                      onChanged: (_) => _lastField = index,
+                      enabled:
+                          !_saving &&
+                          !_changingType &&
+                          !_insertingImage &&
+                          !_committedRetryPending,
+                      minLines: 3,
+                      maxLines: 8,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: InputDecoration(
+                        labelText: _content!.labels[index],
+                        alignLabelWithHint: true,
+                        border: const OutlineInputBorder(),
+                        suffixIcon: widget.port is NoteEditorMediaPort
+                            ? IconButton(
+                                key: Key('note-editor-insert-image-$index'),
+                                tooltip:
+                                    (widget.port as NoteEditorMediaPort)
+                                        .canInsertImages
+                                    ? strings.noteEditorInsertImage
+                                    : strings.noteEditorMediaUnavailable,
+                                onPressed:
+                                    _saving ||
+                                        _changingType ||
+                                        _insertingImage ||
+                                        _committedRetryPending ||
+                                        !(widget.port as NoteEditorMediaPort)
+                                            .canInsertImages
+                                    ? null
+                                    : () => _insertImage(index),
+                                icon: const Icon(Icons.image_outlined),
+                              )
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                  ],
+                ],
               ),
-              const SizedBox(height: 20),
-            ],
+            ),
             Text(
               strings.noteEditorTags,
               style: Theme.of(context).textTheme.titleMedium,

@@ -116,7 +116,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get backupWebNotice =>
-      'Snapshots stay in this browser profile and contain no media. Browser storage quotas and memory limits apply; large collections may fail to snapshot or restore. .colpkg files are not supported in this browser backup flow. Keep another backup outside this browser.';
+      'Snapshots stay in this browser profile. Only .ankibackup safety copies include media. Browser storage quotas and memory limits apply; large collections may fail to snapshot or restore. .colpkg files are not supported in this browser backup flow. Keep another backup outside this browser.';
 
   @override
   String get backupCreateNow => 'Create backup now';
@@ -514,6 +514,51 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get close => 'ปิด';
+
+  @override
+  String get bridgeHint =>
+      'Same-origin snapshot bridge. This replaces entire collections and media without merging changes. Use a separate bridge for each profile.';
+
+  @override
+  String get bridgeUpload => 'Upload snapshot';
+
+  @override
+  String get bridgeDownload => 'Download snapshot';
+
+  @override
+  String get bridgeToken => 'Bridge access token';
+
+  @override
+  String get bridgeOverwrite =>
+      'Send this collection and its media to the bridge and replace its current snapshot?';
+
+  @override
+  String get bridgeReplace =>
+      'Back up this profile locally, then replace its collection and media with the downloaded snapshot?';
+
+  @override
+  String get bridgeDone => 'Snapshot transfer completed.';
+
+  @override
+  String get bridgeFailed =>
+      'Transfer could not be verified. Check the token, storage and remote version before retrying.';
+
+  @override
+  String get privateSyncSaved =>
+      'A session is saved. Sync to connect, or forget it to change servers.';
+
+  @override
+  String get privateSyncTitle => 'Self-hosted sync';
+
+  @override
+  String get privateSyncHint =>
+      'Enter a server you trust. Do not enter AnkiWeb credentials. Full transfers require a local backup.';
+
+  @override
+  String get privateSyncServer => 'Server URL';
+
+  @override
+  String get privateSyncBackupFailed => 'Backup failed. No transfer started.';
 
   @override
   String get deckPickerTitle => 'สำรับ';

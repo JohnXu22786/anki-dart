@@ -77,6 +77,7 @@ import 'statistics_media_repository.dart';
 import 'import_file.dart';
 import 'empty_cards_screen.dart';
 import 'sync_auth_store.dart';
+import 'sync_endpoint.dart';
 
 Int64 _customStudyDeckId(DeckPickerDeck deck) =>
     deck.exactId ??
@@ -147,6 +148,7 @@ final class CollectionDeckPickerRepository
         DeckPickerCollectionPackageImportProvider,
         DeckPickerCsvImportProvider,
         DeckPickerSyncAccountProvider,
+        SelfHostedSyncProvider,
         DeckPickerMediaSyncProvider,
         DeckPickerPersistedAuthProvider,
         DeckPickerRenameProvider,
@@ -481,28 +483,72 @@ final class CollectionDeckPickerRepository
   CoreCollectionFlows get _coreFlows => CoreCollectionFlows(collections);
 
   @override
-  bool get canSync => false; // Offline until a self-hosted endpoint is configured.
+  bool get canSync =>
+      _coreFlows.isAvailable && collections.openProfileId != null;
+
+  String get _profile =>
+      collections.openProfileId?.value ?? (throw StateError('Profile closed'));
+  final _sessions = Expando<(String, String)>();
+  sync_proto.SyncAuth _checked(sync_proto.SyncAuth auth) {
+    if (_sessions[auth] != (_profile, requireSyncEndpoint(auth.endpoint))) {
+      throw StateError('Sign in again for the current profile and server');
+    }
+    return auth;
+  }
+
+  @override
+  Future<sync_proto.SyncAuth> loginAt({
+    required String endpoint,
+    required String username,
+    required String password,
+  }) async {
+    final profile = _profile;
+    final server = requireSyncEndpoint(endpoint);
+    final auth = await _coreFlows.login(
+      username: username,
+      password: password,
+      endpoint: server,
+    );
+    _sessions[auth] = (profile, server);
+    return _checked(auth);
+  }
 
   @override
   Future<sync_proto.SyncAuth> login({
     required String username,
     required String password,
-  }) => _coreFlows.login(username: username, password: password);
+  }) async => throw StateError('Explicit server required');
 
-  SyncAuthStore get _syncAuthStore => SyncAuthStore();
-
-  @override
-  Future<sync_proto.SyncAuth?> loadSavedAuth() => _syncAuthStore.read();
+  SyncAuthStore get _syncAuthStore => SyncAuthStore(profile: _profile);
 
   @override
-  Future<void> saveAuth(sync_proto.SyncAuth auth) => _syncAuthStore.write(auth);
+  Future<sync_proto.SyncAuth?> loadSavedAuth() async {
+    final profile = _profile;
+    final auth = await _syncAuthStore.read();
+    if (auth == null) return null;
+    _sessions[auth] = (profile, requireSyncEndpoint(auth.endpoint));
+    return _checked(auth);
+  }
+
+  @override
+  Future<void> saveAuth(sync_proto.SyncAuth auth) =>
+      _syncAuthStore.write(_checked(auth));
 
   @override
   Future<void> clearSavedAuth() => _syncAuthStore.clear();
 
   @override
   Future<sync_proto.SyncStatusResponse> status(sync_proto.SyncAuth auth) =>
-      _coreFlows.status(auth);
+      _coreFlows.status(_checked(auth));
+
+  @override
+  Future<void> backupBeforeTransfer(sync_proto.SyncAuth auth) async {
+    _checked(auth);
+    if (!await _coreFlows.createBackup(force: true)) {
+      throw StateError('Backup failed');
+    }
+    _checked(auth);
+  }
 
   @override
   Future<void> abortSync() => _coreFlows.abortSync();
@@ -517,7 +563,7 @@ final class CollectionDeckPickerRepository
   @override
   Future<sync_proto.SyncCollectionResponse> syncCollection(
     sync_proto.SyncAuth auth,
-  ) => _coreFlows.syncCollection(auth);
+  ) => _coreFlows.syncCollection(_checked(auth));
 
   @override
   Future<void> fullUploadOrDownload(
@@ -525,7 +571,7 @@ final class CollectionDeckPickerRepository
     required bool upload,
     int? serverUsn,
   }) => _coreFlows.fullUploadOrDownload(
-    auth,
+    _checked(auth),
     upload: upload,
     serverUsn: serverUsn,
   );

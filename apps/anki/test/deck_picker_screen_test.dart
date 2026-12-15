@@ -948,6 +948,25 @@ void main() {
     expect(repository.lastServerUsn, 23);
   });
 
+  testWidgets('rapid taps open only one saved account dialog', (tester) async {
+    final repository =
+        _SyncDeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
+          ..savedAuth = sync_proto.SyncAuth(hkey: 'test')
+          ..savedRead = Completer<void>();
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+    final sync = find.byKey(const ValueKey('deck-picker-sync'));
+    await tester.tap(sync);
+    await tester.tap(sync);
+    repository.savedRead!.complete();
+    await tester.pumpAndSettle();
+    expect(repository.savedReads, 1);
+    await tester.tap(find.text('Forget account'));
+    await tester.pumpAndSettle();
+    expect(repository.savedAuth, isNull);
+    expect(find.text('Forget account', skipOffstage: false), findsNothing);
+  });
+
   testWidgets('unverified saved account can be forgotten', (tester) async {
     final repository =
         _SyncDeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
@@ -960,7 +979,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Forget account'), findsOneWidget);
-    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('Sign in'), findsNothing);
+    expect(repository.statusCalls, 0);
+    expect(repository.syncCalls, 0);
     await tester.tap(find.text('Forget account'));
     await tester.pumpAndSettle();
 
@@ -1108,9 +1129,15 @@ void main() {
     expect(repository.loginCalls, 1);
     expect(find.text('Sync collection'), findsOneWidget);
     expect(
-      find.textContaining('this session will last until the app closes'),
+      find.textContaining('unsaved sessions end when this dialog closes'),
       findsOneWidget,
     );
+    expect(find.text('Forget account'), findsNothing);
+    repository.failAuthSave = false;
+    await tester.tap(find.text('Sync collection'));
+    await tester.pumpAndSettle();
+    expect(repository.savedAuth, isNotNull);
+    expect(find.text('Forget account'), findsOneWidget);
   });
 
   testWidgets('sync displays live Core media progress before finishing', (
@@ -4075,6 +4102,7 @@ class _SyncDeckRepository extends _DeckRepository
   int? lastServerUsn;
   Completer<void>? pendingSave;
   bool failAuthSave = false;
+  int statusCalls = 0;
   bool failStatus = false;
   sync_proto.SyncAuth? savedAuth;
   Future<sync_proto.SyncCollectionResponse>? pendingSync;
@@ -4108,6 +4136,7 @@ class _SyncDeckRepository extends _DeckRepository
 
   @override
   Future<sync_proto.SyncStatusResponse> status(sync_proto.SyncAuth auth) async {
+    statusCalls++;
     if (failStatus) throw StateError('saved auth was rejected');
     return sync_proto.SyncStatusResponse(
       required: sync_proto.SyncStatusResponse_Required.FULL_SYNC,
@@ -4160,8 +4189,14 @@ class _SyncDeckRepository extends _DeckRepository
     lastServerUsn = serverUsn;
   }
 
+  Completer<void>? savedRead;
+  int savedReads = 0;
   @override
-  Future<sync_proto.SyncAuth?> loadSavedAuth() async => savedAuth;
+  Future<sync_proto.SyncAuth?> loadSavedAuth() async {
+    savedReads++;
+    await savedRead?.future;
+    return savedAuth;
+  }
 
   @override
   Future<void> saveAuth(sync_proto.SyncAuth auth) async {

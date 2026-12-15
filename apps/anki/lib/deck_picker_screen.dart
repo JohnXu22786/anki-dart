@@ -268,6 +268,16 @@ abstract interface class DeckPickerSyncAccountProvider {
   });
 }
 
+/// Optional explicit self-hosted login capability, separate from mock providers.
+abstract interface class SelfHostedSyncProvider {
+  Future<void> backupBeforeTransfer(sync_proto.SyncAuth auth);
+  Future<sync_proto.SyncAuth> loginAt({
+    required String endpoint,
+    required String username,
+    required String password,
+  });
+}
+
 abstract interface class DeckPickerMediaSyncProvider {
   Future<sync_proto.MediaSyncStatusResponse> mediaSyncStatus();
   Future<void> abortMediaSync();
@@ -1627,11 +1637,28 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     );
   }
 
+  bool _syncAccountOpen = false;
+
   Future<void> _showSyncAccount(DeckPickerSyncAccountProvider provider) async {
+    if (_syncAccountOpen) return;
+    _syncAccountOpen = true;
+    try {
+      await _openSyncAccount(provider);
+    } finally {
+      _syncAccountOpen = false;
+    }
+  }
+
+  Future<void> _openSyncAccount(DeckPickerSyncAccountProvider provider) async {
+    final server = TextEditingController();
+    final hosted = provider is SelfHostedSyncProvider
+        ? provider as SelfHostedSyncProvider
+        : null;
+    final strings = AppLocalizations.of(context)!;
     final username = TextEditingController();
     final password = TextEditingController();
     sync_proto.SyncAuth? auth;
-    var hasSavedAuth = false;
+    var syncState = _SyncDialogState();
     var busy = false;
     var message = '';
     final persistedAuth = provider is DeckPickerPersistedAuthProvider
@@ -1641,26 +1668,17 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       try {
         final saved = await persistedAuth.loadSavedAuth();
         if (saved != null) {
-          hasSavedAuth = true;
-          try {
-            await provider.status(saved);
-            auth = saved;
-            message = 'Signed in with the saved account.';
-            try {
-              await persistedAuth.saveAuth(saved);
-            } catch (_) {
-              message += ' Secure sign-in could not be updated; this session will last until the app closes.';
-            }
-          } catch (_) {
-            message = 'Saved sign-in could not be verified. Sign in again to continue.';
-          }
+          syncState.hasSavedAuth = true;
+          server.text = saved.endpoint;
+          // Inspecting or forgetting a saved account must never send its token.
+          auth = saved;
+          message = strings.privateSyncSaved;
         }
       } catch (_) {
         message =
             'Secure saved sign-in is unavailable. Sign in again to continue.';
       }
     }
-    final syncState = _SyncDialogState();
     Completer<void>? abort;
     Future<void> finishAbort() async {
       final pending = abort;
@@ -1677,13 +1695,30 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           builder: (context, setDialogState) => PopScope<Object?>(
             canPop: !busy,
             child: AlertDialog(
-              title: const Text('Anki account sync'),
+              title: Text(
+                hosted == null ? 'Anki account sync' : strings.privateSyncTitle,
+              ),
               content: SizedBox(
                 width: 420,
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (hosted != null) ...[
+                        Text(strings.privateSyncHint),
+                        TextField(
+                          key: const Key('sync-server'),
+                          controller: server,
+                          enabled: auth == null && !busy,
+                          keyboardType: TextInputType.url,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          decoration: InputDecoration(
+                            labelText: strings.privateSyncServer,
+                            hintText: 'https://sync.example.org/',
+                          ),
+                        ),
+                      ],
                       TextField(
                         controller: username,
                         decoration: const InputDecoration(
@@ -1714,25 +1749,36 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 ),
               ),
               actions: [
-                if (hasSavedAuth && persistedAuth != null)
+                if (syncState.hasSavedAuth && persistedAuth != null)
                   TextButton(
                     onPressed: busy
                         ? null
                         : () async {
+                            if (busy) return;
+                            setDialogState(() => busy = true);
                             try {
                               await persistedAuth.clearSavedAuth();
-                              syncState.transferAwaitingMedia = false;
-                              syncState.awaitingMediaStatus = null;
+                              if (!context.mounted) return;
+                              syncState = _SyncDialogState();
+                              server.clear();
+                              password.clear();
+                              username.clear();
                               auth = null;
-                              hasSavedAuth = false;
+                              syncState.hasSavedAuth = false;
                               setDialogState(
                                 () => message = 'Saved account removed.',
                               );
                             } catch (_) {
-                              setDialogState(
-                                () => message =
-                                    'Secure account storage is unavailable.',
-                              );
+                              if (context.mounted) {
+                                setDialogState(
+                                  () => message =
+                                      'Secure account storage is unavailable.',
+                                );
+                              }
+                            } finally {
+                              if (context.mounted) {
+                                setDialogState(() => busy = false);
+                              }
                             }
                           },
                     child: const Text('Forget account'),
@@ -1786,14 +1832,21 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                               final enteredPassword = password.text;
                               username.clear();
                               password.clear();
-                              final loggedIn = await provider.login(
-                                username: enteredUsername,
-                                password: enteredPassword,
-                              );
+                              final loggedIn = hosted != null
+                                  ? await hosted.loginAt(
+                                      endpoint: server.text.trim(),
+                                      username: enteredUsername,
+                                      password: enteredPassword,
+                                    )
+                                  : await provider.login(
+                                      username: enteredUsername,
+                                      password: enteredPassword,
+                                    );
                               final currentStatus = await provider.status(
                                 loggedIn,
                               );
                               auth = loggedIn;
+                              server.text = loggedIn.endpoint;
                               syncState.allowFullUpload = false;
                               syncState.allowFullDownload = false;
                               syncState.transferAwaitingMedia = false;
@@ -1801,8 +1854,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                               var persistenceMessage = '';
                               try {
                                 await persistedAuth?.saveAuth(loggedIn);
+                                syncState.hasSavedAuth = persistedAuth != null;
                               } catch (_) {
-                                persistenceMessage = ' Secure sign-in could not be saved; this session will last until the app closes.';
+                                persistenceMessage = ' Secure sign-in could not be saved; unsaved sessions end when this dialog closes.';
                               }
                               setDialogState(() {
                                 message =
@@ -1980,8 +2034,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                               var persistenceMessage = '';
                               try {
                                 await persistedAuth?.saveAuth(auth!);
+                                syncState.hasSavedAuth = persistedAuth != null;
                               } catch (_) {
-                                persistenceMessage = '\nSecure sign-in could not be saved; this session will last until the app closes.';
+                                persistenceMessage = '\nSecure sign-in could not be saved; unsaved sessions end when this dialog closes.';
                               }
                               // FULL_SYNC does not say which destructive
                               // direction the server permits. Only expose a
@@ -2109,6 +2164,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         ),
       );
     } finally {
+      server.dispose();
       username.dispose();
       password.dispose();
       auth = null;
@@ -2154,11 +2210,24 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     if (confirmed != true || !mounted) return;
     setDialogState(() {
       setBusy(true);
-      setCancelable(true);
+      setCancelable(provider is! SelfHostedSyncProvider);
       clearCancellationRequest();
     });
     var collectionTransferCompleted = false;
     try {
+      if (provider is SelfHostedSyncProvider) {
+        try {
+          await (provider as SelfHostedSyncProvider).backupBeforeTransfer(auth);
+        } catch (_) {
+          setDialogState(
+            () => setMessage(
+              AppLocalizations.of(context)!.privateSyncBackupFailed,
+            ),
+          );
+          return;
+        }
+        setDialogState(() => setCancelable(true));
+      }
       await provider.fullUploadOrDownload(
         auth,
         upload: upload,
@@ -2196,8 +2265,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       if (provider is DeckPickerPersistedAuthProvider) {
         try {
           await (provider as DeckPickerPersistedAuthProvider).saveAuth(auth);
+          syncState.hasSavedAuth = true;
         } catch (_) {
-          persistenceMessage = ' Secure sign-in could not be saved; this session will last until the app closes.';
+          persistenceMessage = ' Secure sign-in could not be saved; unsaved sessions end when this dialog closes.';
         }
       }
       syncState.transferAwaitingMedia = false;
@@ -5303,6 +5373,7 @@ final class _CountBadge extends StatelessWidget {
 }
 
 final class _SyncDialogState {
+  bool hasSavedAuth = false;
   bool transferAwaitingMedia = false;
   sync_proto.SyncCollectionResponse? awaitingMediaStatus;
   bool get mediaOnly => transferAwaitingMedia || awaitingMediaStatus != null;

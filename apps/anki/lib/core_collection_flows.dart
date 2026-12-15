@@ -61,6 +61,15 @@ abstract final class CoreServiceMethod {
 /// Import, export, and sync calls routed only through the active Core profile.
 typedef CoreBackupHistoryEntry = ({String path, int size, DateTime modified});
 
+abstract interface class SnapshotBridgeActions {
+  bool get bridgeAvailable;
+  Future<bool> transferSnapshot(
+    String token, {
+    required bool upload,
+    required Future<bool> Function(String? version) confirm,
+  });
+}
+
 abstract interface class PortableBackupActions {
   Future<void> downloadPortable();
   Future<bool> importPortable(Future<bool> Function(String name) confirm);
@@ -526,6 +535,20 @@ final class CoreCollectionFlows implements BackupHistoryActions {
     });
   }
 
+  // Resolving a relay is asynchronous. Bind the request to the profile
+  // and backend that owned the credentials before that await.
+  void Function() _syncGuard() {
+    final profile = collections.openProfileId;
+    final backend = collections.coreBackend;
+    return () {
+      _requireAvailable();
+      if (profile != collections.openProfileId ||
+          !identical(backend, collections.coreBackend)) {
+        throw StateError('The active collection changed before sync');
+      }
+    };
+  }
+
   Future<sync.SyncAuth> login({
     required String username,
     required String password,
@@ -535,7 +558,9 @@ final class CoreCollectionFlows implements BackupHistoryActions {
     if (username.trim().isEmpty || password.isEmpty) {
       throw ArgumentError('Username and password are required.');
     }
+    final check = _syncGuard();
     final route = await syncTransport(requireSyncEndpoint(endpoint));
+    check();
     final result = await collections.runCoreServiceMethod(
       CoreServiceMethod.backendSyncService,
       CoreServiceMethod.syncLogin,
@@ -565,9 +590,10 @@ final class CoreCollectionFlows implements BackupHistoryActions {
   }
 
   Future<sync.SyncStatusResponse> status(sync.SyncAuth auth) async {
+    final check = _syncGuard();
     final local = sync.SyncAuth.fromBuffer(auth.writeToBuffer())
       ..endpoint = await syncTransport(auth.endpoint);
-    _requireAvailable();
+    check();
     final result = await collections.runCoreServiceMethod(
       CoreServiceMethod.backendSyncService,
       CoreServiceMethod.syncStatus,
@@ -584,9 +610,10 @@ final class CoreCollectionFlows implements BackupHistoryActions {
     sync.SyncAuth auth, {
     bool syncMedia = true,
   }) async {
+    final check = _syncGuard();
     final local = sync.SyncAuth.fromBuffer(auth.writeToBuffer())
       ..endpoint = await syncTransport(auth.endpoint);
-    _requireAvailable();
+    check();
     final result = await collections.runCoreServiceMethod(
       CoreServiceMethod.backendSyncService,
       CoreServiceMethod.syncCollection,
@@ -616,9 +643,10 @@ final class CoreCollectionFlows implements BackupHistoryActions {
   }
 
   Future<void> syncMedia(sync.SyncAuth auth) async {
+    final check = _syncGuard();
     final local = sync.SyncAuth.fromBuffer(auth.writeToBuffer())
       ..endpoint = await syncTransport(auth.endpoint);
-    _requireAvailable();
+    check();
     await collections.runCoreServiceMethod(
       CoreServiceMethod.backendSyncService,
       CoreServiceMethod.syncMedia,
@@ -656,9 +684,10 @@ final class CoreCollectionFlows implements BackupHistoryActions {
     required bool upload,
     int? serverUsn,
   }) async {
+    final check = _syncGuard();
     final local = sync.SyncAuth.fromBuffer(auth.writeToBuffer())
       ..endpoint = await syncTransport(auth.endpoint);
-    _requireAvailable();
+    check();
     await collections.runCoreServiceMethod(
       CoreServiceMethod.backendSyncService,
       CoreServiceMethod.fullUploadOrDownload,

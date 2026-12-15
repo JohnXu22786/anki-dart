@@ -1,0 +1,304 @@
+/*
+ * Copyright (c) 2026 John Tsui <110079544+JohnXu22786@users.noreply.github.com>
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+import 'package:anki_dart/anki_dart.dart'
+    show ViewerCommand, Gesture, ReviewerBindingValue;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'l10n/app_localizations.dart';
+
+const controlsKey = 'reviewControlsV1';
+final controlsRevision = ValueNotifier(0);
+Map<String, String> previewLabels(AppLocalizations s) => {
+  'previous': s.browserPreviewPrevious,
+  'next': s.browserPreviewNext,
+  'flip': s.controlsFlip,
+  'mark': s.browserPreviewMark,
+  'flag': s.browserPreviewFlag,
+  'edit': s.browserPreviewEdit,
+  'replay': s.controlsReplay,
+};
+final controlKeys = [...controlLetters.split(''), ...'1234567'.split(''), 'F5'];
+
+const controlGestures = {
+  'left': Gesture.swipeLeft,
+  'right': Gesture.swipeRight,
+  'double': Gesture.doubleTap,
+};
+const controlLetters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+Map<ViewerCommand, String> controlLabels(AppLocalizations s) => {
+  ViewerCommand.SHOW_ANSWER: s.reviewerShowAnswer,
+  ViewerCommand.ANSWER_AGAIN: s.reviewerAgain,
+  ViewerCommand.ANSWER_HARD: s.reviewerHard,
+  ViewerCommand.ANSWER_GOOD: s.reviewerGood,
+  ViewerCommand.ANSWER_EASY: s.reviewerEasy,
+  ViewerCommand.MARK: s.controlsMark,
+  ViewerCommand.UNDO: s.controlsUndo,
+  ViewerCommand.REDO: s.controlsRedo,
+  ViewerCommand.PLAY_MEDIA: s.reviewerReplayAudio,
+  ViewerCommand.BURY_CARD: s.controlsBury,
+  ViewerCommand.SUSPEND_CARD: s.controlsSuspend,
+};
+
+Map<String, String> readControls(Object? raw) {
+  final result = <String, String>{};
+  if (raw is List) {
+    for (final entry in raw.whereType<String>()) {
+      final parts = entry.split('=');
+      if (parts.length == 2) result[parts.first] = parts.last;
+    }
+  }
+  return result;
+}
+
+Map<String, ViewerCommand> reviewShortcuts(
+  Map<String, String> values,
+  AppLocalizations s,
+) {
+  final actions = controlLabels(s);
+  return {
+    for (final input in [...controlKeys, ...controlGestures.keys])
+      for (final command in actions.keys)
+        if (values['review.$input'] == command.name) input: command,
+  };
+}
+
+ReviewerBindingValue shortcutBinding(String input) =>
+    controlGestures.containsKey(input)
+    ? ReviewerBindingValue.forGesture(controlGestures[input]!)
+    : ReviewerBindingValue.forKeyCode(
+        input == 'F5'
+            ? 135
+            : int.tryParse(input) != null
+            ? int.parse(input) + 7
+            : 29 + controlLetters.indexOf(input),
+      );
+
+class ReviewerControls extends StatefulWidget {
+  const ReviewerControls({super.key, required this.store});
+  final SharedPreferencesAsync store;
+  @override
+  State<ReviewerControls> createState() => _ControlsState();
+}
+
+class _ControlsState extends State<ReviewerControls> {
+  Map<String, String> values = {};
+  bool busy = true;
+  Object? error;
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    try {
+      final raw = await widget.store.getStringList(controlsKey);
+      if (mounted) {
+        setState(() {
+          values = readControls(raw);
+          busy = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = e);
+    }
+  }
+
+  Future<void> save(Map<String, String> next) async {
+    setState(() => busy = true);
+    try {
+      await widget.store.setStringList(controlsKey, [
+        for (final e in next.entries) '${e.key}=${e.value}',
+      ]);
+      controlsRevision.value++;
+      if (mounted) setState(() => values = next);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)!.preferencesSaveFailed('$e'),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> pick(
+    String key,
+    String title,
+    Map<String, String> options,
+  ) async {
+    final s = AppLocalizations.of(context)!;
+    final value = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(title),
+        children: [
+          for (final item in {'': s.controlsOriginal, ...options}.entries)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, item.key),
+              child: Text(item.value),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || value == null || value == values[key]) return;
+    if (value.isNotEmpty) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(s.controlsReplace),
+          content: Text('$title → ${options[value]}'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(s.controlsApply),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+    }
+    final next = {...values}..remove(key);
+    if (value.isNotEmpty) next[key] = value;
+    await save(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppLocalizations.of(context)!;
+    final review = {
+      for (final e in controlLabels(s).entries) e.key.name: e.value,
+    };
+    final preview = previewLabels(s);
+    final inputs = {
+      'left': s.controlsLeft,
+      'right': s.controlsRight,
+      'double': s.controlsDouble,
+      for (final letter in controlKeys) letter: letter,
+    };
+    Widget group(String prefix, String title, Map<String, String> actions) =>
+        ExpansionTile(
+          title: Text(title),
+          children: [
+            ListTile(
+              title: Text(s.controlsCapture),
+              leading: const Icon(Icons.keyboard),
+              onTap: busy
+                  ? null
+                  : () async {
+                      final input = await showDialog<String>(
+                        context: context,
+                        builder: (context) => Focus(
+                          autofocus: true,
+                          onKeyEvent: (_, event) {
+                            final kb = HardwareKeyboard.instance;
+                            final name = event.logicalKey.keyLabel
+                                .toUpperCase();
+                            if (event is! KeyDownEvent ||
+                                kb.isControlPressed ||
+                                kb.isAltPressed ||
+                                kb.isMetaPressed ||
+                                kb.isShiftPressed ||
+                                !controlKeys.contains(name)) {
+                              return KeyEventResult.ignored;
+                            }
+                            Navigator.pop(context, name);
+                            return KeyEventResult.handled;
+                          },
+                          child: AlertDialog(
+                            title: Text(s.controlsCapture),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(context),
+                                child: Text(
+                                  MaterialLocalizations.of(context)
+                                      .cancelButtonLabel,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                      if (mounted && input != null) {
+                        await pick('$prefix.$input', input, actions);
+                      }
+                    },
+            ),
+            for (final e in inputs.entries)
+              ListTile(
+                key: ValueKey('$prefix.${e.key}'),
+                title: Text(e.value),
+                subtitle: Text(
+                  actions[values['$prefix.${e.key}']] ??
+                      (values.containsKey('$prefix.${e.key}')
+                          ? s.controlsUnsupported
+                          : s.controlsOriginal),
+                ),
+                onTap: busy
+                    ? null
+                    : () => pick('$prefix.${e.key}', e.value, actions),
+              ),
+          ],
+        );
+    return Scaffold(
+      appBar: AppBar(title: Text(s.controlsTitle)),
+      body: SafeArea(
+        child: error != null
+            ? Text(s.preferencesLoadFailed('$error'))
+            : ListView(
+                padding: const EdgeInsets.all(12),
+                children: [
+                  Text(s.controlsHelp),
+                  Text(s.controlsUnsupported),
+                  TextButton(
+                    onPressed: busy ? null : () => save({}),
+                    child: Text(s.controlsReset),
+                  ),
+                  group('review', s.preferencesReviewer, review),
+                  group('preview', s.browserPreviewTitle, preview),
+                  ExpansionTile(
+                    title: Text(s.controlsToolbar),
+                    children: [
+                      Text(s.browserPreviewTitle),
+                      for (final e in preview.entries)
+                        CheckboxListTile(
+                          title: Text(e.value),
+                          value: values['previewPin.${e.key}'] == 'true',
+                          onChanged: busy
+                              ? null
+                              : (v) => save({
+                                  ...values,
+                                  'previewPin.${e.key}': '$v',
+                                }),
+                        ),
+                      Text(s.preferencesReviewer),
+                      for (final e in review.entries)
+                        CheckboxListTile(
+                          title: Text(e.value),
+                          value: values['pin.${e.key}'] == 'true',
+                          onChanged: busy
+                              ? null
+                              : (v) => save({...values, 'pin.${e.key}': '$v'}),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+}

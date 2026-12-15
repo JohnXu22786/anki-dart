@@ -4,6 +4,11 @@
  */
 
 import 'dart:async';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'reviewer_controls.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -57,6 +62,85 @@ final class CardBrowserPreviewScreen extends StatefulWidget {
 
 final class _CardBrowserPreviewScreenState
     extends State<CardBrowserPreviewScreen> {
+  Map<String, String> _controls = {};
+  int _revision = 0;
+  CardBrowserPreviewCard? _activeCard;
+  Future<void> _readControls() async {
+    final revision = ++_revision;
+    try {
+      final raw = await SharedPreferencesAsync().getStringList(controlsKey);
+      if (mounted && revision == _revision) {
+        setState(() => _controls = readControls(raw));
+      }
+    } catch (_) {
+      // Keep the built-in navigation when platform preferences are unavailable.
+    }
+  }
+
+  VoidCallback? _control(String input) => _action(_controls['preview.$input']);
+  VoidCallback? _action(String? name) {
+    final card = _activeCard;
+    final nav = _navigation;
+    if (card == null || nav == null || _navigationPending || _editPending) {
+      return null;
+    }
+    final ready =
+        widget.actions != null &&
+        !_actionLoading &&
+        !_actionStateFailed &&
+        _actionCardId == card.id;
+    return switch (name) {
+      'previous' when nav.isBackButtonEnabled => _previous,
+      'next' when nav.isNextButtonEnabled => _next,
+      'flip' when !nav.backSideOnly => () => _navigate(() {
+        nav.showingAnswer = !nav.showingAnswer;
+      }),
+      'mark' when ready => () => _toggleMark(card),
+      'edit' when widget.onEditCard != null && !_actionLoading =>
+        () => _editCard(card),
+      'flag' when ready => () async {
+        final s = AppLocalizations.of(context)!;
+        final flag = await showDialog<PreviewerFlag>(
+          context: context,
+          builder: (context) => SimpleDialog(
+            title: Text(s.browserPreviewFlag),
+            children: [
+              for (final value in PreviewerFlag.values)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context, value),
+                  child: Text(_flagLabel(s, value)),
+                ),
+            ],
+          ),
+        );
+        if (mounted &&
+            flag != null &&
+            _activeCard == card &&
+            _action('flag') != null) {
+          await _setFlag(card, flag);
+        }
+      },
+      'replay' => _replayFirst,
+      _ => null,
+    };
+  }
+
+  Future<void> _replayFirst() async {
+    final key = _visibleAudioKey;
+    if (key == null || _navigationPending) return;
+    try {
+      final prepared = await _audioContent[key];
+      if (!mounted || key != _visibleAudioKey) return;
+      if (prepared == null || prepared.content.tracks.isEmpty) {
+        _showActionFailure();
+        return;
+      }
+      await _playAudioLink('playsound:q:0', prepared.content, key);
+    } catch (_) {
+      if (mounted) _showActionFailure();
+    }
+  }
+
   late Future<CardBrowserPreviewSession> _load;
   PreviewerNavigationModel? _navigation;
   BigInt? _actionCardId;
@@ -82,6 +166,8 @@ final class _CardBrowserPreviewScreenState
   @override
   void initState() {
     super.initState();
+    controlsRevision.addListener(_readControls);
+    unawaited(_readControls());
     _load = widget.controller();
     _audioPlayer =
         widget.audioPlayerFactory?.call() ?? AudioplayersReviewerAudioPlayer();
@@ -89,6 +175,7 @@ final class _CardBrowserPreviewScreenState
 
   @override
   void dispose() {
+    controlsRevision.removeListener(_readControls);
     _currentScriptDocument = null;
     unawaited(_disposeAudio());
     super.dispose();
@@ -591,8 +678,45 @@ final class _CardBrowserPreviewScreenState
         },
         child: Focus(
           autofocus: true,
+          onKeyEvent: (_, event) {
+            final keyboard = HardwareKeyboard.instance;
+            if (event is! KeyDownEvent ||
+                keyboard.isShiftPressed ||
+                keyboard.isMetaPressed ||
+                keyboard.isAltPressed ||
+                keyboard.isControlPressed ||
+                FocusManager.instance.primaryFocus?.context
+                        ?.findAncestorWidgetOfExactType<EditableText>() !=
+                    null) {
+              return KeyEventResult.ignored;
+            }
+            final action = _control(event.logicalKey.keyLabel.toUpperCase());
+            if (action == null) return KeyEventResult.ignored;
+            action();
+            return KeyEventResult.handled;
+          },
           child: Scaffold(
-            appBar: AppBar(title: Text(strings.browserPreviewTitle)),
+            appBar: AppBar(
+              title: Text(strings.browserPreviewTitle),
+              actions: [
+                if (previewLabels(strings).keys
+                    .any((k) => _controls['previewPin.$k'] == 'true'))
+                  PopupMenuButton<String>(
+                    tooltip: strings.controlsToolbar,
+                    icon: const Icon(Icons.bolt),
+                    itemBuilder: (_) => [
+                      for (final e in previewLabels(strings).entries)
+                        if (_controls['previewPin.${e.key}'] == 'true')
+                          PopupMenuItem(
+                            value: e.key,
+                            enabled: _action(e.key) != null,
+                            child: Text(e.value),
+                          ),
+                    ],
+                    onSelected: (name) => _action(name)?.call(),
+                  ),
+              ],
+            ),
             body: FutureBuilder<CardBrowserPreviewSession>(
               future: _load,
               builder: (context, snapshot) {
@@ -633,6 +757,7 @@ final class _CardBrowserPreviewScreenState
                 _pendingShowingAnswer = false;
                 final navigation = _navigation!;
                 final card = session.cards[navigation.currentIndex];
+                _activeCard = card;
                 _loadActionState(card);
                 final html = navigation.showingAnswer
                     ? card.answerHtml
@@ -750,111 +875,136 @@ final class _CardBrowserPreviewScreenState
                       ),
                     ],
                     Expanded(
-                      child: FutureBuilder<_PreparedPreviewAudio>(
-                        future: _prepareAudio(card, side, html),
-                        builder: (context, audioSnapshot) {
-                          final candidate = audioSnapshot.data;
-                          final prepared = candidate?.audioKey == audioKey
-                              ? candidate
-                              : null;
-                          final audio = prepared?.content;
-                          if (previewerHtmlHasScripts(audio?.html ?? html)) {
-                            if (audio == null) {
-                              return const Center(
-                                child: CircularProgressIndicator(),
-                              );
-                            }
-                            return Column(
-                              children: [
-                                Expanded(
-                                  child: PreviewerScriptView(
-                                    key: ValueKey(scriptDocumentId),
-                                    documentToken:
-                                        '${scriptDocumentId.cardId}-${scriptDocumentId.side}-${scriptDocumentId.epoch}',
-                                    document: buildPreviewerScriptDocument(
-                                      cardHtml: audio.html,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onDoubleTap: _control('double'),
+                        onHorizontalDragEnd:
+                            _control('left') == null &&
+                                _control('right') == null
+                            ? null
+                            : (details) {
+                                final speed = details.primaryVelocity ?? 0;
+                                if (speed.abs() > 100) {
+                                  _control(speed < 0 ? 'left' : 'right')
+                                      ?.call();
+                                }
+                              },
+                        child: FutureBuilder<_PreparedPreviewAudio>(
+                          future: _prepareAudio(card, side, html),
+                          builder: (context, audioSnapshot) {
+                            final candidate = audioSnapshot.data;
+                            final prepared = candidate?.audioKey == audioKey
+                                ? candidate
+                                : null;
+                            final audio = prepared?.content;
+                            if (previewerHtmlHasScripts(audio?.html ?? html)) {
+                              if (audio == null) {
+                                return const Center(
+                                  child: CircularProgressIndicator(),
+                                );
+                              }
+                              return Column(
+                                children: [
+                                  Expanded(
+                                    child: PreviewerScriptView(
+                                      key: ValueKey(scriptDocumentId),
                                       documentToken:
                                           '${scriptDocumentId.cardId}-${scriptDocumentId.side}-${scriptDocumentId.epoch}',
-                                      mathJaxScriptBase64:
-                                          candidate?.mathJaxScriptBase64,
-                                    ),
-                                    onCommand: (url) => _onScriptUrl(
-                                      url,
-                                      scriptDocumentId,
-                                      audio,
-                                      audioKey,
-                                    ),
-                                  ),
-                                ),
-                                if (prepared?.mediaReadFailed ?? false)
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 8,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            strings.browserPreviewActionFailed,
-                                          ),
-                                        ),
-                                        TextButton(
-                                          onPressed: () =>
-                                              _retryAudioPreparation(audioKey),
-                                          child: Text(
-                                            strings.browserPreviewRetry,
-                                          ),
-                                        ),
-                                      ],
+                                      document: buildPreviewerScriptDocument(
+                                        cardHtml: audio.html,
+                                        documentToken:
+                                            '${scriptDocumentId.cardId}-${scriptDocumentId.side}-${scriptDocumentId.epoch}',
+                                        mathJaxScriptBase64:
+                                            candidate?.mathJaxScriptBase64,
+                                      ),
+                                      onCommand: (url) => _onScriptUrl(
+                                        url,
+                                        scriptDocumentId,
+                                        audio,
+                                        audioKey,
+                                      ),
                                     ),
                                   ),
-                              ],
-                            );
-                          }
-                          return SingleChildScrollView(
-                            padding: const EdgeInsets.all(24),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Html(
-                                  data: audio?.html ?? html,
-                                  onLinkTap: (url, _, _) {
-                                    if (url?.startsWith('playsound:') ??
-                                        false) {
-                                      if (audio != null) {
-                                        unawaited(
-                                          _playAudioLink(url!, audio, audioKey),
-                                        );
+                                  if (prepared?.mediaReadFailed ?? false)
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 8,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              strings
+                                                  .browserPreviewActionFailed,
+                                            ),
+                                          ),
+                                          TextButton(
+                                            onPressed: () =>
+                                                _retryAudioPreparation(
+                                                  audioKey,
+                                                ),
+                                            child: Text(
+                                              strings.browserPreviewRetry,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              );
+                            }
+                            return SingleChildScrollView(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Html(
+                                    data: audio?.html ?? html,
+                                    onLinkTap: (url, _, _) {
+                                      if (url?.startsWith('playsound:') ??
+                                          false) {
+                                        if (audio != null) {
+                                          unawaited(
+                                            _playAudioLink(
+                                              url!,
+                                              audio,
+                                              audioKey,
+                                            ),
+                                          );
+                                        }
                                       }
-                                    }
-                                  },
-                                ),
-                                if (prepared?.mediaReadFailed ?? false)
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 8,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            strings.browserPreviewActionFailed,
-                                          ),
-                                        ),
-                                        TextButton(
-                                          onPressed: () =>
-                                              _retryAudioPreparation(audioKey),
-                                          child: Text(
-                                            strings.browserPreviewRetry,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                    },
                                   ),
-                              ],
-                            ),
-                          );
-                        },
+                                  if (prepared?.mediaReadFailed ?? false)
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 8,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              strings
+                                                  .browserPreviewActionFailed,
+                                            ),
+                                          ),
+                                          TextButton(
+                                            onPressed: () =>
+                                                _retryAudioPreparation(
+                                                  audioKey,
+                                                ),
+                                            child: Text(
+                                              strings.browserPreviewRetry,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
                       ),
                     ),
                     SwitchListTile(

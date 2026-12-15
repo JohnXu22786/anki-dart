@@ -13,6 +13,102 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get controlsFlip => '翻转当前卡片';
+
+  @override
+  String get controlsCapture => '按下按键（A–Z、1–7 或 F5）';
+
+  @override
+  String get controlsUnsupported => '不支持此操作。仅可使用列出的命令，脚本命令已禁用。';
+
+  @override
+  String get controlsTitle => '复习与预览控制';
+
+  @override
+  String get controlsHelp => '自定义快捷键会覆盖正反两面的相同输入。重置可恢复原绑定。复习手势需另行开启。';
+
+  @override
+  String get controlsReset => '重置快捷键与工具栏';
+
+  @override
+  String get controlsToolbar => '快捷操作';
+
+  @override
+  String get controlsMark => '切换标记';
+
+  @override
+  String get controlsUndo => '撤销复习';
+
+  @override
+  String get controlsRedo => '重做复习';
+
+  @override
+  String get controlsBury => '搁置卡片';
+
+  @override
+  String get controlsSuspend => '暂停卡片';
+
+  @override
+  String get controlsLeft => '向左滑动';
+
+  @override
+  String get controlsRight => '向右滑动';
+
+  @override
+  String get controlsDouble => '双击';
+
+  @override
+  String get controlsOriginal => '使用原绑定';
+
+  @override
+  String get controlsReplace => '替换正反两面的此快捷键？';
+
+  @override
+  String get controlsApply => '替换';
+
+  @override
+  String get controlsReplay => '重播第一段音频';
+
+  @override
+  String get boardOpen => '白板';
+
+  @override
+  String get boardHide => '隐藏白板';
+
+  @override
+  String get boardPen => '画笔颜色';
+
+  @override
+  String get boardErase => '橡皮擦';
+
+  @override
+  String get boardUndo => '撤销绘制';
+
+  @override
+  String get boardRedo => '重做绘制';
+
+  @override
+  String get boardClear => '清空白板';
+
+  @override
+  String get boardStylus => '仅触控笔';
+
+  @override
+  String get boardSave => '保存绘图为 PNG';
+
+  @override
+  String get boardFailed => '无法保存绘图。';
+
+  @override
+  String get boardBlue => '蓝色';
+
+  @override
+  String get boardRed => '红色';
+
+  @override
+  String get boardGreen => '绿色';
+
+  @override
   String get sharedOpenFailed => '无法打开浏览器。';
 
   @override

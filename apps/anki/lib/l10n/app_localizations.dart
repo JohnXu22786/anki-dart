@@ -261,6 +261,198 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// No description provided for @controlsFlip.
+  ///
+  /// In en, this message translates to:
+  /// **'Flip current card'**
+  String get controlsFlip;
+
+  /// No description provided for @controlsCapture.
+  ///
+  /// In en, this message translates to:
+  /// **'Press a key (A–Z, 1–7 or F5)'**
+  String get controlsCapture;
+
+  /// No description provided for @controlsUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsupported action. Only listed commands are available. Script commands are disabled.'**
+  String get controlsUnsupported;
+
+  /// No description provided for @controlsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review and preview controls'**
+  String get controlsTitle;
+
+  /// No description provided for @controlsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom shortcuts replace the same input on both sides. Reset restores previous bindings. Enable gestures separately for review.'**
+  String get controlsHelp;
+
+  /// No description provided for @controlsReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset shortcuts and toolbar'**
+  String get controlsReset;
+
+  /// No description provided for @controlsToolbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick actions'**
+  String get controlsToolbar;
+
+  /// No description provided for @controlsMark.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle mark'**
+  String get controlsMark;
+
+  /// No description provided for @controlsUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo review'**
+  String get controlsUndo;
+
+  /// No description provided for @controlsRedo.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo review'**
+  String get controlsRedo;
+
+  /// No description provided for @controlsBury.
+  ///
+  /// In en, this message translates to:
+  /// **'Bury card'**
+  String get controlsBury;
+
+  /// No description provided for @controlsSuspend.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspend card'**
+  String get controlsSuspend;
+
+  /// No description provided for @controlsLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe left'**
+  String get controlsLeft;
+
+  /// No description provided for @controlsRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe right'**
+  String get controlsRight;
+
+  /// No description provided for @controlsDouble.
+  ///
+  /// In en, this message translates to:
+  /// **'Double tap'**
+  String get controlsDouble;
+
+  /// No description provided for @controlsOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Use original binding'**
+  String get controlsOriginal;
+
+  /// No description provided for @controlsReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace this shortcut on both sides?'**
+  String get controlsReplace;
+
+  /// No description provided for @controlsApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get controlsApply;
+
+  /// No description provided for @controlsReplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay first audio track'**
+  String get controlsReplay;
+
+  /// No description provided for @boardOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Whiteboard'**
+  String get boardOpen;
+
+  /// No description provided for @boardHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide whiteboard'**
+  String get boardHide;
+
+  /// No description provided for @boardPen.
+  ///
+  /// In en, this message translates to:
+  /// **'Pen color'**
+  String get boardPen;
+
+  /// No description provided for @boardErase.
+  ///
+  /// In en, this message translates to:
+  /// **'Eraser'**
+  String get boardErase;
+
+  /// No description provided for @boardUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo stroke'**
+  String get boardUndo;
+
+  /// No description provided for @boardRedo.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo stroke'**
+  String get boardRedo;
+
+  /// No description provided for @boardClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear whiteboard'**
+  String get boardClear;
+
+  /// No description provided for @boardStylus.
+  ///
+  /// In en, this message translates to:
+  /// **'Stylus only'**
+  String get boardStylus;
+
+  /// No description provided for @boardSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save drawing as PNG'**
+  String get boardSave;
+
+  /// No description provided for @boardFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the drawing.'**
+  String get boardFailed;
+
+  /// No description provided for @boardBlue.
+  ///
+  /// In en, this message translates to:
+  /// **'Blue'**
+  String get boardBlue;
+
+  /// No description provided for @boardRed.
+  ///
+  /// In en, this message translates to:
+  /// **'Red'**
+  String get boardRed;
+
+  /// No description provided for @boardGreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Green'**
+  String get boardGreen;
+
   /// No description provided for @sharedOpenFailed.
   ///
   /// In en, this message translates to:

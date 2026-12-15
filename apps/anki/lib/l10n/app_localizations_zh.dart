@@ -612,7 +612,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get addAllDecksReminder => 'Add all-decks reminder';
 
   @override
-  String get reminderSavedScheduled => 'Reminder saved and scheduled.';
+  String get reminderSavedScheduled => '提醒已保存。投递方式取决于此处显示的通知设置。';
 
   @override
   String get reminderSavedPermissionDenied =>
@@ -695,16 +695,13 @@ class AppLocalizationsZh extends AppLocalizations {
       'Android reminders check due cards and review history when they fire.';
 
   @override
-  String get reviewReminderWebUnavailable =>
-      'Web reminders are saved, but browser background scheduling is not configured.';
+  String get reviewReminderWebUnavailable => '请保持网页打开并允许浏览器通知。返回网页时会检查提醒。';
 
   @override
-  String get reviewReminderLinuxUnavailable =>
-      'Linux reminders are saved, but scheduled notifications are unavailable because the desktop notification service has no scheduler API.';
+  String get reviewReminderLinuxUnavailable => '应用打开和恢复时检查提醒。请允许系统通知。';
 
   @override
-  String get reviewReminderWindowsUnavailable =>
-      'Windows reminders are saved, but this notification plugin cannot repeat daily notifications.';
+  String get reviewReminderWindowsUnavailable => '应用打开和恢复时检查提醒。请允许系统通知。';
 
   @override
   String get reviewReminderUnavailable =>
@@ -3248,11 +3245,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get reviewReminderIosUnavailable =>
-      'iOS reminders are saved, but scheduled alerts cannot check due cards and review history in the background.';
+      '全部牌组的无条件每日提醒可在后台运行。指定牌组和复习条件需要在应用打开时检查。';
+
+  @override
+  String get reminderRetryAfterTime => '今天已提醒过。请在新设定的时间过后重试，从明天开始提醒。';
 
   @override
   String get reviewReminderMacosUnavailable =>
-      'macOS reminders are saved, but scheduled alerts cannot check due cards and review history in the background.';
+      '全部牌组的无条件每日提醒可在后台运行。指定牌组和复习条件需要在应用打开时检查。';
 
   @override
   String get statisticsReport => 'Review report';

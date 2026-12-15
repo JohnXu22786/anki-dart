@@ -12,6 +12,7 @@ import 'package:anki_backend_protocol/anki/scheduler.pb.dart' as scheduler;
 import 'package:anki_dart/anki_dart.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -82,6 +83,90 @@ int _sumReminderDeckCounts(Iterable<decks.DeckTreeNode> nodes) =>
 int _totalReminderDeckCounts(decks.DeckTreeNode node) =>
     node.newCount + node.learnCount + node.reviewCount;
 
+bool needsForegroundReminder(ReviewReminder reminder) =>
+    kIsWeb ||
+    !{
+      TargetPlatform.iOS,
+      TargetPlatform.macOS,
+    }.contains(defaultTargetPlatform) ||
+    reminder.scope is DeckSpecificReminderScope ||
+    reminder.cardTriggerThreshold.threshold > 0 ||
+    reminder.onlyNotifyIfNoReviews;
+
+DateTime? reminderOccurrence(DateTime now, ReviewReminderTime time) {
+  final at = DateTime(now.year, now.month, now.day, time.hour, time.minute);
+  return now.isBefore(at) ? null : at;
+}
+
+int previousReminderRollover(int nextSeconds) {
+  final next = DateTime.fromMillisecondsSinceEpoch(nextSeconds * 1000);
+  return DateTime(
+    next.year,
+    next.month,
+    next.day - 1,
+    next.hour,
+    next.minute,
+    next.second,
+  ).millisecondsSinceEpoch;
+}
+
+Future<bool> reminderDayDelivered(
+  SharedPreferencesAsync store,
+  String key,
+  String day,
+) async => (await store.getString(key))?.split(',').contains(day) ?? false;
+
+Future<void> recordReminderDay(
+  SharedPreferencesAsync store,
+  String key,
+  String day,
+) async {
+  final prior = await store.getString(key);
+  final days = {day, if (prior != null) ...prior.split(',')};
+  await store.setString(key, days.take(14).join(','));
+}
+
+Future<void> checkOpenReminders(AppServices services) async {
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) return;
+  final runtime = services.collections;
+  if (!runtime.isInitialized || services.reviewReminders == null) return;
+  final profile = (await services.profiles.load()).active?.id;
+  if (profile == null || !runtime.isOpenFor(profile)) return;
+  final reminders = await services.reviewReminders!.load(profile);
+  final store = SharedPreferencesAsync();
+  final now = DateTime.now();
+  for (final reminder in reminders) {
+    if (!reminder.enabled || !needsForegroundReminder(reminder)) continue;
+    final at = reminderOccurrence(now, reminder.time);
+    if (at == null) continue;
+    final id = reminder.id.value;
+    final generation = int.tryParse(
+      await store.getString(reviewReminderGenerationKey(profile.value, id)) ??
+          '',
+    );
+    if (generation == null || !runtime.isOpenFor(profile)) continue;
+    final day = '${at.year}-${at.month}-${at.day}';
+    if (await reminderDayDelivered(
+      store,
+      '${reviewReminderDeliveredGenerationKey(profile.value, id)}.local-day',
+      day,
+    )) {
+      continue;
+    }
+    await const ReviewReminderCoreEvaluator().evaluate(
+      services,
+      {
+        'profileId': profile.value,
+        'reminderId': id,
+        'generation': generation,
+        'occurrenceAtMillis': at.millisecondsSinceEpoch,
+      },
+      closeCollectionWhenFinished: false,
+      foregroundPoll: true,
+    );
+  }
+}
+
 final class ReviewReminderCoreEvaluator {
   const ReviewReminderCoreEvaluator();
 
@@ -89,6 +174,7 @@ final class ReviewReminderCoreEvaluator {
     AppServices services,
     Map<Object?, Object?> request, {
     bool closeCollectionWhenFinished = true,
+    bool foregroundPoll = false,
   }) async {
     final profileId = request['profileId'];
     final reminderId = request['reminderId'];
@@ -130,6 +216,15 @@ final class ReviewReminderCoreEvaluator {
         reminder.profileID != profileId) {
       return ReviewReminderFireResult.stale;
     }
+    if (foregroundPoll &&
+        (!needsForegroundReminder(reminder) ||
+            reminderOccurrence(
+                  DateTime.now(),
+                  reminder.time,
+                )?.millisecondsSinceEpoch !=
+                occurrenceAtMillis)) {
+      return ReviewReminderFireResult.stale;
+    }
     final deliveredOccurrence =
         await store.read(
           reviewReminderDeliveredGenerationKey(profileId, reminderId),
@@ -148,15 +243,25 @@ final class ReviewReminderCoreEvaluator {
     }
 
     try {
-      await services.collections.openCore(active.id);
+      final sqlite = services.collections.storage;
+      if (closeCollectionWhenFinished) {
+        await services.collections.openCore(active.id);
+      } else if (!services.collections.isOpenFor(active.id)) {
+        return ReviewReminderFireResult.retry;
+      }
       final now = DateTime.now();
-      final treeBytes = await services.collections.runCoreServiceMethod(
-        reviewReminderDecksServiceId,
-        reviewReminderDeckTreeMethodId,
-        decks.DeckTreeRequest(now: Int64(now.millisecondsSinceEpoch ~/ 1000))
-            .writeToBuffer(),
-      );
-      final tree = decks.DeckTreeNode.fromBuffer(treeBytes);
+      final treeBytes = sqlite != null
+          ? null
+          : await services.collections.runCoreServiceMethod(
+              reviewReminderDecksServiceId,
+              reviewReminderDeckTreeMethodId,
+              decks.DeckTreeRequest(
+                now: Int64(now.millisecondsSinceEpoch ~/ 1000),
+              ).writeToBuffer(),
+            );
+      final tree = treeBytes == null
+          ? await sqlite!.deckTreeForNow(now: now)
+          : decks.DeckTreeNode.fromBuffer(treeBytes);
       if (reminder.scope case final DeckSpecificReminderScope scope) {
         if (findReminderDeck(tree, scope.deckId) == null) {
           return ReviewReminderFireResult.skipped;
@@ -165,24 +270,33 @@ final class ReviewReminderCoreEvaluator {
 
       var reviewedToday = false;
       if (reminder.onlyNotifyIfNoReviews) {
-        final timingBytes = await services.collections.runCoreServiceMethod(
-          reviewReminderSchedulerServiceId,
-          reviewReminderTimingTodayMethodId,
-          generic.Empty().writeToBuffer(),
-        );
-        final timing = scheduler.SchedTimingTodayResponse.fromBuffer(
-          timingBytes,
-        );
-        final cutoffMs =
-            timing.nextDayAt.toInt() * 1000 -
-            const Duration(days: 1).inMilliseconds;
-        reviewedToday = await _reviewedSince(
-          services,
-          cutoffMs,
-          reminder.scope,
-        );
+        if (sqlite != null) {
+          final cutoff = previousReminderRollover(
+            sqlite.timingTodayForNow(now: now).nextDayAt,
+          );
+          final clause = reminder.scope is DeckSpecificReminderScope
+              ? ' AND cards.did = ${(reminder.scope as DeckSpecificReminderScope).deckId}'
+              : '';
+          reviewedToday = await sqlite.queryExists(
+            'SELECT 1 FROM cards JOIN revlog ON revlog.cid=cards.id WHERE revlog.id > $cutoff$clause LIMIT 1',
+          );
+        } else {
+          final timingBytes = await services.collections.runCoreServiceMethod(
+            reviewReminderSchedulerServiceId,
+            reviewReminderTimingTodayMethodId,
+            generic.Empty().writeToBuffer(),
+          );
+          final timing = scheduler.SchedTimingTodayResponse.fromBuffer(
+            timingBytes,
+          );
+          final cutoffMs = previousReminderRollover(timing.nextDayAt.toInt());
+          reviewedToday = await _reviewedSince(
+            services,
+            cutoffMs,
+            reminder.scope,
+          );
+        }
       }
-
       final due = reminderDueTotal(tree, reminder.scope);
       if (!shouldNotifyForReminder(
         dueTotal: due,

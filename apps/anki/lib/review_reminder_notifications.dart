@@ -17,6 +17,7 @@ import 'package:timezone/data/latest_all.dart' as timezone_data;
 import 'package:timezone/timezone.dart' as timezone;
 
 import 'app_contracts.dart';
+import 'reminder_stub.dart' if (dart.library.js_interop) 'reminder_web.dart';
 import 'l10n/app_localizations.dart';
 import 'review_reminder_localizations.dart';
 import 'review_reminder_background.dart';
@@ -26,6 +27,7 @@ import 'review_reminder_service.dart';
 timezone.TZDateTime nextReviewReminderTime({
   required timezone.TZDateTime now,
   required ReviewReminderTime time,
+  bool skipToday = false,
 }) {
   var scheduled = timezone.TZDateTime(
     now.location,
@@ -35,7 +37,7 @@ timezone.TZDateTime nextReviewReminderTime({
     time.hour,
     time.minute,
   );
-  if (!scheduled.isAfter(now)) {
+  if (skipToday || !scheduled.isAfter(now)) {
     scheduled = timezone.TZDateTime(
       now.location,
       now.year,
@@ -48,9 +50,105 @@ timezone.TZDateTime nextReviewReminderTime({
   return scheduled;
 }
 
+// Darwin does not acknowledge delivery while the app is closed. Treat an
+// elapsed scheduled occurrence as consumed when switching to foreground rules.
+bool appleOccurrenceElapsed(
+  DateTime first,
+  DateTime now, [
+  int? hour,
+  int? minute,
+]) =>
+    !now.isBefore(first) &&
+    !now.isBefore(
+      DateTime(
+        now.year,
+        now.month,
+        now.day,
+        hour ?? first.hour,
+        minute ?? first.minute,
+      ),
+    );
+
+DateTime? latestAppleOccurrence(
+  DateTime first,
+  DateTime now,
+  timezone.Location zone,
+  int hour,
+  int minute,
+) {
+  final there = timezone.TZDateTime.from(now, zone);
+  for (var offset = 0; offset < 2; offset++) {
+    final at = timezone.TZDateTime(
+      zone,
+      there.year,
+      there.month,
+      there.day - offset,
+      hour,
+      minute,
+    );
+    if (!at.isAfter(now) && !at.isBefore(first)) return at;
+  }
+  return null;
+}
+
+String _localDay(DateTime now) => '${now.year}-${now.month}-${now.day}';
+
+bool _zonesLoaded = false;
+void _ensureZones() {
+  if (_zonesLoaded) return;
+  timezone_data.initializeTimeZones();
+  _zonesLoaded = true;
+}
+
+bool updateReminderZone(String identifier) {
+  _ensureZones();
+  if (timezone.local.name == identifier) return false;
+  timezone.setLocalLocation(timezone.getLocation(identifier));
+  return true;
+}
+
+Future<String?> refreshAppleReminderZone() async {
+  if (kIsWeb ||
+      !{
+        TargetPlatform.iOS,
+        TargetPlatform.macOS,
+      }.contains(defaultTargetPlatform)) {
+    return null;
+  }
+  final local = await FlutterTimezone.getLocalTimezone();
+  _ensureZones();
+  updateReminderZone(local.identifier);
+  return local.identifier;
+}
+
+// Darwin extracts only the weekday and clock components. Avoid normalizing
+// a permanent repeating trigger to a different hour in a DST gap.
+timezone.TZDateTime appleRepeatReference(
+  timezone.TZDateTime start,
+  int offset,
+  ReviewReminderTime time,
+) {
+  for (var i = 0; i < 4; i++) {
+    final at = timezone.TZDateTime(
+      start.location,
+      start.year,
+      start.month,
+      start.day + offset + i * 7,
+      time.hour,
+      time.minute,
+    );
+    if (at.hour == time.hour &&
+        at.minute == time.minute &&
+        at.weekday == (start.weekday - 1 + offset) % 7 + 1) {
+      return at;
+    }
+  }
+  throw StateError('Unable to resolve local reminder time');
+}
+
 /// Android reminders use an AlarmManager callback that evaluates Core state at
-/// firing time. Other targets stay saved but unscheduled until they expose a
-/// safe background collection evaluator.
+/// firing time. Darwin schedules unconditional alerts. Rules requiring a
+/// collection are evaluated in the foreground on other platforms.
 final class LocalReviewReminderNotifications
     implements ReviewReminderNotifications, AppReminderTapSource {
   LocalReviewReminderNotifications({
@@ -97,12 +195,14 @@ final class LocalReviewReminderNotifications
 
   @override
   Future<String?> takePendingReminderTap() async {
-    if (!_supported) return null;
+    if (!_supported || kIsWeb) return null;
     await _initialize();
-    final nativePayload = await _backgroundChannel.invokeMethod<String?>(
-      'takeReminderTap',
-    );
-    if (nativePayload != null) return nativePayload;
+    if (_android) {
+      final nativePayload = await _backgroundChannel.invokeMethod<String?>(
+        'takeReminderTap',
+      );
+      if (nativePayload != null) return nativePayload;
+    }
     if (!_launchDetailsChecked) {
       final details = await _plugin.getNotificationAppLaunchDetails();
       _launchDetailsChecked = true;
@@ -133,8 +233,15 @@ final class LocalReviewReminderNotifications
   }
 
   bool get _supported =>
+      kIsWeb || defaultTargetPlatform != TargetPlatform.fuchsia;
+  bool get _android =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-
+  bool get _apple =>
+      !kIsWeb &&
+      {
+        TargetPlatform.iOS,
+        TargetPlatform.macOS,
+      }.contains(defaultTargetPlatform);
   void setOnAlarm(
     Future<String> Function(Map<Object?, Object?> request) callback,
   ) {
@@ -155,7 +262,10 @@ final class LocalReviewReminderNotifications
   @override
   String get availabilityMessage {
     final strings = _strings;
-    if (_supported) return strings.reviewReminderAvailable;
+    if (_android) return strings.reviewReminderAvailable;
+    if (kIsWeb && browserUnavailable) {
+      return strings.reviewReminderNotificationUnavailable;
+    }
     if (kIsWeb) return strings.reviewReminderWebUnavailable;
     return switch (defaultTargetPlatform) {
       TargetPlatform.linux => strings.reviewReminderLinuxUnavailable,
@@ -183,12 +293,21 @@ final class LocalReviewReminderNotifications
   }
 
   Future<void> _initializePlugin() async {
-    timezone_data.initializeTimeZones();
-    final local = await FlutterTimezone.getLocalTimezone();
-    timezone.setLocalLocation(timezone.getLocation(local.identifier));
-    await _plugin.initialize(
+    if (kIsWeb) return;
+    if (_android || _apple) {
+      _ensureZones();
+      final local = await FlutterTimezone.getLocalTimezone();
+      timezone.setLocalLocation(timezone.getLocation(local.identifier));
+    }
+    final initialized = await _plugin.initialize(
       const InitializationSettings(
         android: AndroidInitializationSettings('ic_notification'),
+        linux: LinuxInitializationSettings(defaultActionName: 'Open'),
+        windows: WindowsInitializationSettings(
+          appName: 'Anki',
+          appUserModelId: 'AnkiDart.Review.Reminders',
+          guid: 'c2d8f847-8bbb-45b1-ae6e-4dd51b9225aa',
+        ),
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
           requestBadgePermission: false,
@@ -202,12 +321,40 @@ final class LocalReviewReminderNotifications
       ),
       onDidReceiveNotificationResponse: _receiveTap,
     );
+    if (initialized == false) {
+      throw StateError(_strings.reviewReminderNotificationUnavailable);
+    }
   }
 
   @override
   Future<ReminderPermission> requestPermission() async {
     if (!_supported) return ReminderPermission.unsupported;
+    if (kIsWeb) {
+      final granted = await askBrowser();
+      return granted == null
+          ? ReminderPermission.unsupported
+          : granted
+          ? ReminderPermission.granted
+          : ReminderPermission.denied;
+    }
     await _initialize();
+    if (_apple) {
+      final granted = defaultTargetPlatform == TargetPlatform.iOS
+          ? await _plugin
+                .resolvePlatformSpecificImplementation<
+                  IOSFlutterLocalNotificationsPlugin
+                >()
+                ?.requestPermissions(alert: true, badge: true, sound: true)
+          : await _plugin
+                .resolvePlatformSpecificImplementation<
+                  MacOSFlutterLocalNotificationsPlugin
+                >()
+                ?.requestPermissions(alert: true, badge: true, sound: true);
+      return granted == true
+          ? ReminderPermission.granted
+          : ReminderPermission.denied;
+    }
+    if (!_android) return ReminderPermission.granted;
     final android = _plugin
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
@@ -238,19 +385,143 @@ final class LocalReviewReminderNotifications
       final generation =
           (int.tryParse(await store.getString(generationKey) ?? '') ?? 0) + 1;
       await store.setString(generationKey, '$generation');
+      if (_apple) {
+        updateReminderZone(
+          (await FlutterTimezone.getLocalTimezone()).identifier,
+        );
+        // Keep a recurring alarm until a replacement can be registered
+        // without repeating today's alert. The foreground timer retries.
+        await _consumeAppleSchedule(
+          store,
+          profileId,
+          reminder.id,
+          retain: true,
+        );
+      } else if (_android) {
+        updateReminderZone(
+          (await FlutterTimezone.getLocalTimezone()).identifier,
+        );
+      }
+      if (!_android) {
+        if (!_apple) return;
+        if (needsForegroundReminder(reminder)) {
+          await _cancelApple(profileId, reminder.id);
+          await store.remove('$generationKey.apple-first');
+          return;
+        }
+      }
+      final dayKey =
+          '${reviewReminderDeliveredGenerationKey(profileId, reminder.id.value)}.local-day';
       final fireAt = nextReviewReminderTime(
+        skipToday: await reminderDayDelivered(
+          store,
+          dayKey,
+          _localDay(DateTime.now()),
+        ),
         now: timezone.TZDateTime.now(timezone.local),
         time: reminder.time,
       );
-      await _backgroundChannel.invokeMethod<void>('schedule', {
-        'profileId': profileId,
-        'reminderId': reminder.id.value,
-        'generation': generation,
-        'atMillis': fireAt.millisecondsSinceEpoch,
-        'hour': reminder.time.hour,
-        'minute': reminder.time.minute,
-      });
+      if (_android) {
+        await _backgroundChannel.invokeMethod<void>('schedule', {
+          'profileId': profileId,
+          'reminderId': reminder.id.value,
+          'generation': generation,
+          'atMillis': fireAt.millisecondsSinceEpoch,
+          'hour': reminder.time.hour,
+          'minute': reminder.time.minute,
+        });
+      } else {
+        // Repeating calendar triggers ignore the starting date. Do not
+        // promise a tomorrow-only start for a later time today.
+        final now = timezone.TZDateTime.now(timezone.local);
+        final first = nextReviewReminderTime(now: now, time: reminder.time);
+        if (first.isBefore(fireAt)) {
+          throw StateError(_strings.reminderRetryAfterTime);
+        }
+        await _cancelApple(profileId, reminder.id);
+        await store.remove('$generationKey.apple-first');
+        final mac = defaultTargetPlatform == TargetPlatform.macOS;
+        // Version 19.5.0 includes the day of month in macOS .time.
+        // Use one weekday trigger per day there instead.
+        try {
+          for (var i = 0; i < (mac ? 7 : 1); i++) {
+            final at = appleRepeatReference(fireAt, i, reminder.time);
+            await _plugin.zonedSchedule(
+              _stableNotificationId(
+                mac ? '$profileId/weekday/${at.weekday}' : profileId,
+                reminder.id,
+              ),
+              _strings.reviewReminderNotificationTitle,
+              _strings.reviewReminderNotificationBody,
+              at,
+              const NotificationDetails(
+                iOS: DarwinNotificationDetails(),
+                macOS: DarwinNotificationDetails(),
+              ),
+              androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+              matchDateTimeComponents: mac
+                  ? DateTimeComponents.dayOfWeekAndTime
+                  : DateTimeComponents.time,
+              payload: '$profileId:${reminder.id.value}',
+            );
+          }
+        } catch (_) {
+          await _cancelApple(profileId, reminder.id);
+          rethrow;
+        }
+        await store.setString(
+          '$generationKey.apple-first',
+          '${fireAt.millisecondsSinceEpoch}:${reminder.time.hour}:${reminder.time.minute}:${fireAt.location.name}',
+        );
+      }
     });
+  }
+
+  Future<void> _cancelApple(String profile, ReviewReminderId id) async {
+    await _plugin.cancel(_stableNotificationId(profile, id));
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      for (var day = 1; day <= 7; day++) {
+        await _plugin.cancel(
+          _stableNotificationId('$profile/weekday/$day', id),
+        );
+      }
+    }
+  }
+
+  Future<void> _consumeAppleSchedule(
+    SharedPreferencesAsync store,
+    String profile,
+    ReviewReminderId id, {
+    bool retain = false,
+  }) async {
+    final key = '${reviewReminderGenerationKey(profile, id.value)}.apple-first';
+    final parts = (await store.getString(key) ?? '').split(':');
+    final first = int.tryParse(parts.first);
+    if (first == null) return;
+    final now = DateTime.now();
+    final start = DateTime.fromMillisecondsSinceEpoch(first);
+    final zone = parts.length == 4
+        ? timezone.timeZoneDatabase.locations[parts.last]
+        : null;
+    final hour = parts.length >= 3 ? int.tryParse(parts[1]) : null;
+    final minute = parts.length >= 3 ? int.tryParse(parts[2]) : null;
+    final occurrence = zone != null && hour != null && minute != null
+        ? latestAppleOccurrence(start, now, zone, hour, minute)
+        : appleOccurrenceElapsed(start, now, hour, minute)
+        ? now
+        : null;
+    if (occurrence != null) {
+      final dailyKey =
+          '${reviewReminderDeliveredGenerationKey(profile, id.value)}.local-day';
+      await recordReminderDay(store, dailyKey, _localDay(occurrence));
+      final local = DateTime.fromMillisecondsSinceEpoch(
+        occurrence.millisecondsSinceEpoch,
+      );
+      if (_localDay(local) != _localDay(occurrence)) {
+        await recordReminderDay(store, dailyKey, _localDay(local));
+      }
+    }
+    if (!retain) await store.remove(key);
   }
 
   @override
@@ -265,17 +536,40 @@ final class LocalReviewReminderNotifications
       // Invalidate a callback before touching the OS alarm. A firing broadcast
       // racing cancellation will see the newer generation and never post.
       await store.setString(key, '$generation');
-      await _plugin.cancel(_stableNotificationId(profileId, id));
-      await _backgroundChannel.invokeMethod<void>('cancel', {
-        'profileId': profileId,
-        'reminderId': id.value,
-      });
+      if (_apple) {
+        await _cancelApple(profileId, id);
+        await _consumeAppleSchedule(store, profileId, id);
+      } else if (!kIsWeb) {
+        await _plugin.cancel(_stableNotificationId(profileId, id));
+      }
+      if (_android) {
+        await _backgroundChannel.invokeMethod<void>('cancel', {
+          'profileId': profileId,
+          'reminderId': id.value,
+        });
+      }
     });
   }
 
   @override
   Future<bool> notificationsEnabled() async {
+    if (kIsWeb) return browserPermission;
     await _initialize();
+    if (_apple) {
+      final state = defaultTargetPlatform == TargetPlatform.iOS
+          ? await _plugin
+                .resolvePlatformSpecificImplementation<
+                  IOSFlutterLocalNotificationsPlugin
+                >()
+                ?.checkPermissions()
+          : await _plugin
+                .resolvePlatformSpecificImplementation<
+                  MacOSFlutterLocalNotificationsPlugin
+                >()
+                ?.checkPermissions();
+      return state?.isEnabled == true;
+    }
+    if (!_android) return _supported;
     final android = _plugin
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
@@ -313,19 +607,48 @@ final class LocalReviewReminderNotifications
     final strings = lookupAppLocalizations(
       resolveReviewReminderLocale(PlatformDispatcher.instance.locale),
     );
-    final posted = await _backgroundChannel.invokeMethod<bool>('deliver', {
-      'profileId': profileId,
-      'reminderId': reminder.id.value,
-      'generation': generation,
-      'occurrenceAtMillis': occurrenceAtMillis,
-      'title': strings.reviewReminderNotificationTitle,
-      'body': strings.reviewReminderNotificationBody,
-      'channelName': strings.reviewReminderChannelName,
-      'channelDescription': strings.reviewReminderChannelDescription,
-      'payload': '$profileId:${reminder.id.value}',
-    });
-    if (posted != true) return false;
+    final dailyKey = '$deliveredKey.local-day';
+    final occurrence = DateTime.fromMillisecondsSinceEpoch(occurrenceAtMillis);
+    final day = '${occurrence.year}-${occurrence.month}-${occurrence.day}';
+    if (await reminderDayDelivered(store, dailyKey, day)) return false;
+    if (!_android) {
+      final id = _stableNotificationId(profileId, reminder.id);
+      if (kIsWeb) {
+        await postBrowser(
+          strings.reviewReminderNotificationTitle,
+          strings.reviewReminderNotificationBody,
+          '$id',
+        );
+      } else {
+        await _plugin.show(
+          id,
+          strings.reviewReminderNotificationTitle,
+          strings.reviewReminderNotificationBody,
+          const NotificationDetails(
+            iOS: DarwinNotificationDetails(),
+            macOS: DarwinNotificationDetails(),
+            linux: LinuxNotificationDetails(),
+            windows: WindowsNotificationDetails(),
+          ),
+          payload: '$profileId:${reminder.id.value}',
+        );
+      }
+    } else {
+      final posted = await _backgroundChannel.invokeMethod<bool>('deliver', {
+        'profileId': profileId,
+        'reminderId': reminder.id.value,
+        'generation': generation,
+        'occurrenceAtMillis': occurrenceAtMillis,
+        'title': strings.reviewReminderNotificationTitle,
+        'body': strings.reviewReminderNotificationBody,
+        'channelName': strings.reviewReminderChannelName,
+        'channelDescription': strings.reviewReminderChannelDescription,
+        'payload': '$profileId:${reminder.id.value}',
+      });
+      if (posted != true) return false;
+    }
     try {
+      await recordReminderDay(store, dailyKey, day);
       await store.setString(deliveredKey, '$generation:$occurrenceAtMillis');
     } on Object {
       // The notification is already posted. Retrying could alert twice if the

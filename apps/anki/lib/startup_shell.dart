@@ -21,6 +21,8 @@ import 'card_browser_screen.dart';
 import 'deck_picker_screen.dart';
 import 'l10n/app_localizations.dart';
 import 'review_reminders_screen.dart';
+import 'review_reminder_background.dart';
+import 'review_reminder_notifications.dart' show refreshAppleReminderZone;
 import 'global_preferences_screen.dart';
 import 'deck_picker_repository.dart';
 import 'web_backup_lifecycle.dart';
@@ -475,10 +477,49 @@ final class _StartupShellState extends State<StartupShell>
     }
   }
 
+  Timer? _reminderTimer;
+  bool _checking = false;
+  String? _reconciledZone;
+  Future<void> _checkReminders() async {
+    if (!mounted ||
+        _checking ||
+        _lifecycleDisposed ||
+        !{
+          AppLifecycleState.resumed,
+          AppLifecycleState.inactive,
+        }.contains(WidgetsBinding.instance.lifecycleState) ||
+        widget.services.reviewReminders == null) {
+      return;
+    }
+    _checking = true;
+    try {
+      final zone = await refreshAppleReminderZone();
+      if (zone != null && zone != _reconciledZone && mounted) {
+        final snapshot = await widget.services.profiles.load();
+        if (mounted &&
+            snapshot.active != null &&
+            widget.services.collections.isOpenFor(snapshot.active!.id)) {
+          await _reconcileProfileReminders(snapshot);
+        }
+      }
+      if (mounted) await checkOpenReminders(widget.services);
+    } catch (_) {
+      /* Retry when the collection becomes available. */
+    } finally {
+      _checking = false;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (widget.services.reviewReminders != null) {
+      _reminderTimer = Timer.periodic(
+        const Duration(minutes: 1),
+        (_) => _checkReminders(),
+      );
+    }
     _androidHomeWidgetHost.setOnLaunch((launch) {
       unawaited(_handleHomeWidgetLaunch(launch));
     });
@@ -507,6 +548,7 @@ final class _StartupShellState extends State<StartupShell>
       await widget.services.lifecycleCoordinator.onLifecycleStateChanged(state);
       if (state == AppLifecycleState.resumed &&
           widget.services.collections.isInitialized) {
+        unawaited(_checkReminders());
         await _takePendingHomeWidgetLaunchIfReady();
         await _refreshAndroidHomeWidgets();
       }
@@ -518,6 +560,7 @@ final class _StartupShellState extends State<StartupShell>
 
   @override
   void dispose() {
+    _reminderTimer?.cancel();
     _lifecycleDisposed = true;
     WidgetsBinding.instance.removeObserver(this);
     _androidHomeWidgetHost.dispose();
@@ -579,6 +622,7 @@ final class _StartupShellState extends State<StartupShell>
             .profileLoadedReminderRestoreFailed(reminderFailure.toString()),
       );
     }
+    if (!firstRun) unawaited(_checkReminders());
     await _takePendingRouteRequestIfReady();
     await _takePendingReminderTapIfReady();
     await _takePendingHomeWidgetLaunchIfReady();
@@ -628,6 +672,7 @@ final class _StartupShellState extends State<StartupShell>
               .profileLoadedReminderRestoreFailed(reminderFailure.toString()),
         );
       }
+      unawaited(_checkReminders());
       await _takePendingRouteRequestIfReady();
       await _takePendingReminderTapIfReady();
       await _takePendingHomeWidgetLaunchIfReady();
@@ -670,10 +715,12 @@ final class _StartupShellState extends State<StartupShell>
     final activeProfile = snapshot.active?.id;
     if (service == null || activeProfile == null) return null;
     try {
+      final zone = await refreshAppleReminderZone();
       await service.reconcileProfileChange(
         previousProfile: null,
         activeProfile: activeProfile,
       );
+      _reconciledZone = zone;
       return null;
     } on Object catch (error) {
       return error;

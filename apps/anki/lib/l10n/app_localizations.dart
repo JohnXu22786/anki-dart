@@ -1335,7 +1335,7 @@ abstract class AppLocalizations {
   /// No description provided for @reminderSavedScheduled.
   ///
   /// In en, this message translates to:
-  /// **'Reminder saved and scheduled.'**
+  /// **'Reminder saved. Delivery depends on the notification settings shown here.'**
   String get reminderSavedScheduled;
 
   /// No description provided for @reminderSavedPermissionDenied.
@@ -1455,19 +1455,19 @@ abstract class AppLocalizations {
   /// No description provided for @reviewReminderWebUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Web reminders are saved, but browser background scheduling is not configured.'**
+  /// **'Keep this tab open and allow browser notifications. Reminders are checked when you return.'**
   String get reviewReminderWebUnavailable;
 
   /// No description provided for @reviewReminderLinuxUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Linux reminders are saved, but scheduled notifications are unavailable because the desktop notification service has no scheduler API.'**
+  /// **'Reminders are checked while the app is open and when you return. The system must allow notifications.'**
   String get reviewReminderLinuxUnavailable;
 
   /// No description provided for @reviewReminderWindowsUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Windows reminders are saved, but this notification plugin cannot repeat daily notifications.'**
+  /// **'Reminders are checked while the app is open and when you return. The system must allow notifications.'**
   String get reviewReminderWindowsUnavailable;
 
   /// No description provided for @reviewReminderUnavailable.
@@ -5919,13 +5919,19 @@ abstract class AppLocalizations {
   /// No description provided for @reviewReminderIosUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'iOS reminders are saved, but scheduled alerts cannot check due cards and review history in the background.'**
+  /// **'Daily alerts for all decks can run in the background. Deck and review conditions are checked while the app is open.'**
   String get reviewReminderIosUnavailable;
+
+  /// No description provided for @reminderRetryAfterTime.
+  ///
+  /// In en, this message translates to:
+  /// **'A reminder already ran today. Retry after the new reminder time to start tomorrow.'**
+  String get reminderRetryAfterTime;
 
   /// No description provided for @reviewReminderMacosUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'macOS reminders are saved, but scheduled alerts cannot check due cards and review history in the background.'**
+  /// **'Daily alerts for all decks can run in the background. Deck and review conditions are checked while the app is open.'**
   String get reviewReminderMacosUnavailable;
 
   /// No description provided for @statisticsReport.

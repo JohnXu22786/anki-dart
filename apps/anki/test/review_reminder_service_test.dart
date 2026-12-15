@@ -10,10 +10,16 @@ import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_app/review_reminder_service.dart';
 import 'package:anki_app/review_reminder_background.dart'
-    show reviewReminderGenerationKey;
+    show reviewReminderGenerationKey, needsForegroundReminder;
 import 'package:anki_app/review_reminder_localizations.dart';
 import 'package:anki_app/review_reminder_notifications.dart'
-    show LocalReviewReminderNotifications, nextReviewReminderTime;
+    show
+        appleOccurrenceElapsed,
+        latestAppleOccurrence,
+        appleRepeatReference,
+        updateReminderZone,
+        LocalReviewReminderNotifications,
+        nextReviewReminderTime;
 import 'package:anki_app/review_reminders_screen.dart';
 import 'package:anki_app/shared_profile_runtime.dart'
     show AppKeyValueStore, SharedProfileRuntime;
@@ -27,7 +33,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart'
-    show AndroidFlutterLocalNotificationsPlugin;
+    show
+        AndroidFlutterLocalNotificationsPlugin,
+        FlutterLocalNotificationsPlugin,
+        NotificationDetails;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -335,11 +344,66 @@ void main() {
     },
   );
 
+  test('switching reminder modes accounts for the previous occurrence', () {
+    expect(
+      appleOccurrenceElapsed(DateTime(2026, 3, 5, 9), DateTime(2026, 3, 7, 10)),
+      isTrue,
+    );
+    expect(
+      appleOccurrenceElapsed(DateTime(2026, 3, 5, 9), DateTime(2026, 3, 7, 8)),
+      isFalse,
+    );
+    final now = timezone.TZDateTime.utc(2026, 3, 7, 10);
+    expect(
+      nextReviewReminderTime(
+        now: now,
+        time: ReviewReminderTime(hour: 11, minute: 0),
+        skipToday: true,
+      ).day,
+      8,
+    );
+  });
+
+  test('resume refreshes a changed time zone only once', () {
+    timezone_data.initializeTimeZones();
+    final old = timezone.local;
+    addTearDown(() => timezone.setLocalLocation(old));
+    updateReminderZone('America/New_York');
+    expect(updateReminderZone('Asia/Shanghai'), isTrue);
+    expect(updateReminderZone('Asia/Shanghai'), isFalse);
+    expect(timezone.local.name, 'Asia/Shanghai');
+    expect(updateReminderZone('UTC'), isTrue);
+    expect(updateReminderZone('UTC'), isFalse);
+  });
   test('next local alarm keeps its wall-clock time over daylight saving', () {
     timezone_data.initializeTimeZones();
     final location = timezone.getLocation('America/New_York');
     final now = timezone.TZDateTime(location, 2026, 3, 7, 22);
+    final chicago = timezone.getLocation('America/Chicago');
+    final arrival = timezone.TZDateTime(chicago, 2026, 3, 7, 8, 15);
+    final first = timezone.TZDateTime(location, 2026, 3, 6, 9);
+    expect(
+      latestAppleOccurrence(first, arrival, location, 9, 0),
+      timezone.TZDateTime(location, 2026, 3, 7, 9),
+    );
 
+    final reference = appleRepeatReference(
+      now,
+      1,
+      ReviewReminderTime(hour: 2, minute: 30),
+    );
+    expect(reference.weekday, DateTime.sunday);
+    expect(reference.hour, 2);
+    expect(reference.minute, 30);
+    expect(
+      appleOccurrenceElapsed(
+        DateTime(2026, 3, 8, 3, 30),
+        DateTime(2026, 3, 9, 3),
+        2,
+        30,
+      ),
+      isTrue,
+    );
     final scheduled = nextReviewReminderTime(
       now: now,
       time: ReviewReminderTime(hour: 9, minute: 0),
@@ -476,6 +540,72 @@ void main() {
   });
 
   test(
+    'Darwin checks conditional rules in foreground and schedules simple rules',
+    () {
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      for (final os in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+        debugDefaultTargetPlatformOverride = os;
+        expect(
+          needsForegroundReminder(
+            _reminder(profile, 3, const GlobalReminderScope()),
+          ),
+          isFalse,
+        );
+        expect(
+          needsForegroundReminder(
+            _reminder(profile, 3, const GlobalReminderScope(), threshold: 1),
+          ),
+          isTrue,
+        );
+        expect(
+          needsForegroundReminder(
+            _reminder(profile, 3, DeckSpecificReminderScope(BigInt.one)),
+          ),
+          isTrue,
+        );
+      }
+    },
+  );
+  test(
+    'foreground delivery deduplicates by day and profile across generations',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      final plugin = _PostingPlugin();
+      final adapter = LocalReviewReminderNotifications(
+        plugin: plugin,
+        initializePlugin: () async {},
+      );
+      Future<bool> deliver(ProfileId p, int day, int generation) async {
+        final reminder = _reminder(p, 5, const GlobalReminderScope());
+        await adapter.schedule(p.value, reminder);
+        return adapter.showEvaluated(
+          profileId: p.value,
+          reminder: reminder,
+          generation: generation,
+          occurrenceAtMillis: DateTime(
+            2026,
+            7,
+            day,
+            9,
+            15,
+          ).millisecondsSinceEpoch,
+        );
+      }
+
+      expect(await deliver(profile, 1, 1), isTrue);
+      expect(await deliver(profile, 1, 2), isFalse);
+      expect(await deliver(otherProfile, 1, 1), isTrue);
+      expect(await deliver(profile, 2, 3), isTrue);
+      expect(await deliver(profile, 1, 4), isFalse);
+      expect(await deliver(profile, 2, 5), isFalse);
+      expect(plugin.posts, 3);
+    },
+  );
+  test(
     'Android schedule creates an evaluator alarm with a generation',
     () async {
       TestWidgetsFlutterBinding.ensureInitialized();
@@ -508,11 +638,13 @@ void main() {
         backgroundChannel: backgroundChannel,
       );
 
+      updateReminderZone("Asia/Shanghai");
       await adapter.schedule(
         profile.value,
         _reminder(profile, 91, const GlobalReminderScope()),
       );
       expect(calls.map((call) => call.method), ['schedule']);
+      expect(timezone.local.name, 'UTC');
       expect(calls.single.arguments, containsPair('profileId', profile.value));
       expect(calls.single.arguments, containsPair('reminderId', 91));
       expect(calls.single.arguments, containsPair('generation', 1));
@@ -630,6 +762,15 @@ void main() {
           reminder: reminder,
           generation: 4,
           occurrenceAtMillis: 123457,
+        ),
+        isFalse,
+      );
+      expect(
+        await adapter.showEvaluated(
+          profileId: profile.value,
+          reminder: reminder,
+          generation: 4,
+          occurrenceAtMillis: 123457 + 86400000,
         ),
         isTrue,
       );
@@ -1556,4 +1697,21 @@ final class _LocalizedReminderStrings extends AppLocalizationsEn {
   @override
   String get reviewReminderUnsupportedThreshold =>
       'Localized threshold explanation';
+}
+
+class _PostingPlugin implements FlutterLocalNotificationsPlugin {
+  int posts = 0;
+  @override
+  Future<void> show(
+    int id,
+    String? title,
+    String? body,
+    NotificationDetails? notificationDetails, {
+    String? payload,
+  }) async {
+    posts++;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

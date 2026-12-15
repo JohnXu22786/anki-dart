@@ -213,7 +213,7 @@ void main() {
     'unsupported targets do not initialize the notification plugin',
     () async {
       TestWidgetsFlutterBinding.ensureInitialized();
-      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      debugDefaultTargetPlatformOverride = TargetPlatform.fuchsia;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       var initializationCount = 0;
       final notifications = LocalReviewReminderNotifications(

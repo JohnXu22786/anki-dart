@@ -191,6 +191,38 @@ final class CoreCollectionServices {
     collection.OpChangesWithCount.fromBuffer,
   );
 
+  // BackendSchedulerService prepends three methods. Keep the method
+  // numbers in sync with the pinned scheduler and search protobuf services.
+  Future<collection.OpChanges> setSelectedDueDate(
+    scheduler.SetDueDateRequest request,
+  ) => _call(
+    backendSchedulerServiceId,
+    19,
+    request,
+    collection.OpChanges.fromBuffer,
+  );
+  Future<collection.OpChanges> gradeSelectedNow(
+    scheduler.GradeNowRequest request,
+  ) => _call(
+    backendSchedulerServiceId,
+    20,
+    request,
+    collection.OpChanges.fromBuffer,
+  );
+  Future<collection.OpChangesWithCount> replaceSelectedText(
+    search.FindAndReplaceRequest request,
+  ) {
+    if (request.nids.isEmpty || request.search.isEmpty) {
+      throw ArgumentError('Selection and search required');
+    }
+    return _call(
+      backendSearchServiceId,
+      5,
+      request,
+      collection.OpChangesWithCount.fromBuffer,
+    );
+  }
+
   Future<collection.OpChanges> emptyFilteredDeck(Int64 deckId) => _call(
     backendSchedulerServiceId,
     backendSchedulerEmptyFilteredDeckMethodId,

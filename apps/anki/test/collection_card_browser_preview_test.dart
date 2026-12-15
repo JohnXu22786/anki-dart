@@ -756,6 +756,93 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
     );
     expect(snapshot.rows, isNotEmpty);
   });
+  test(
+    'abandoning duplicate draft preserves model and deck defaults',
+    () async {
+      final controller = CollectionCardBrowserController(
+        runtime,
+        preferences: preferences,
+      );
+      final initial = await controller.loadNewNote();
+      final previous = storage.readCollectionConfigInt64('curModel');
+      final deck = storage.decks
+          .getDeck(storage.currentDeckId)!
+          .common
+          .writeToBuffer();
+      final other = initial.noteTypes.firstWhere(
+        (item) => item.id != initial.notetypeId,
+      );
+      final draft = await controller.duplicateDraft(other.id);
+      expect(draft.notetypeId, other.id);
+      expect(storage.readCollectionConfigInt64('curModel'), previous);
+      expect(
+        storage.decks.getDeck(storage.currentDeckId)!.common.writeToBuffer(),
+        deck,
+      );
+    },
+  );
+  test(
+    'removed card cannot change a sibling through a stale preview',
+    () async {
+      final controller = CollectionCardBrowserController(
+        runtime,
+        preferences: preferences,
+      );
+      await controller.load();
+      final plan = await controller.previewBatch(
+        [BrowserRowId.bigInt(BigInt.parse(cardIds.first.toString()))],
+        BrowserBatchKind.replace,
+        'Question',
+        'Prompt',
+      );
+      database.execute('delete from cards where id=?', [cardIds.first.toInt()]);
+      await expectLater(plan.apply(), throwsStateError);
+      expect(
+        (await storage.getNote(noteIds.first))!.fields.first,
+        'Question 1',
+      );
+    },
+  );
+  test(
+    'selected replacements are one history step and stale previews fail',
+    () async {
+      final controller = CollectionCardBrowserController(
+        runtime,
+        preferences: preferences,
+      );
+      await controller.load();
+      final rows = [
+        for (final id in cardIds)
+          BrowserRowId.bigInt(BigInt.parse(id.toString())),
+      ];
+      final plan = await controller.previewBatch(
+        rows,
+        BrowserBatchKind.replace,
+        'Question',
+        'Prompt',
+      );
+      expect(plan.cards, 3);
+      expect(plan.notes, 2);
+      final stale = await controller.previewBatch(
+        rows,
+        BrowserBatchKind.replace,
+        'Question',
+        'Q',
+      );
+      await plan.apply();
+      expect((await storage.getNote(noteIds.first))!.fields.first, 'Prompt 1');
+      await expectLater(plan.apply(), throwsStateError);
+      await expectLater(stale.apply(), throwsStateError);
+      await controller.undoLastCollectionOperation();
+      expect(
+        (await storage.getNote(noteIds.first))!.fields.first,
+        'Question 1',
+      );
+      expect((await storage.getNote(noteIds.last))!.fields.first, 'Question 2');
+      await controller.redoLastCollectionOperation();
+      expect((await storage.getNote(noteIds.last))!.fields.first, 'Prompt 2');
+    },
+  );
 
   test(
     'suspend and bury toggle mixed and all-selected states with exact IDs',

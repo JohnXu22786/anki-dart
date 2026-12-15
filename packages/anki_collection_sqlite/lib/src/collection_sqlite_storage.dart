@@ -2165,6 +2165,56 @@ INSERT OR REPLACE INTO cards (
     }
   }
 
+  /// One journal entry for all replacements, including derived fields and
+  /// generated cards. Reject stale previews within the write transaction.
+  Future<bool> replaceSelectedText(
+    List<Note> expected,
+    Map<Int64, Int64> cardNotes,
+    bool wholeNotes,
+    String search,
+    String replacement,
+  ) {
+    if (search.isEmpty || expected.isEmpty || search == replacement) {
+      throw ArgumentError('Empty replacement plan');
+    }
+    return _serializeNoteUpdate(
+      () => runUndoableCollectionOperation(
+        label: 'Find and replace',
+        operation: CollectionUndoOperation.custom,
+        apply: () async {
+          final now =
+              _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;
+          final selected = await getCardsByIds(cardNotes.keys.toList());
+          if (selected.length != cardNotes.length ||
+              selected.any((c) => cardNotes[c.id] != c.noteId)) {
+            throw StateError('Selected cards changed');
+          }
+          if (wholeNotes) {
+            final current = await cardsOfNotes(
+              cardNotes.values.toSet().toList(),
+            );
+            if (current.values.expand((v) => v).length != selected.length) {
+              throw StateError('Note cards changed');
+            }
+          }
+          for (final snapshot in expected) {
+            final current = await getNote(snapshot.id);
+            if (current == null || current.toProto() != snapshot.toProto()) {
+              throw StateError('Selection changed');
+            }
+            final original = List<String>.of(current.fields);
+            current.fieldsMut().replaceRange(
+              0,
+              original.length,
+              original.map((value) => value.replaceAll(search, replacement)),
+            );
+            await _updateExistingNote(current, operationTimeMillis: now);
+          }
+        },
+      ),
+    );
+  }
+
   Future<ExistingNoteUpdateResult> _updateExistingNote(
     Note edited, {
     required int operationTimeMillis,

@@ -3083,6 +3083,66 @@ class AppLocalizationsKo extends AppLocalizations {
   String get forgottenCardsDays => '이 기간 전부터 현재까지 잊어버린 카드 복습하기:';
 
   @override
+  String get editCopy => 'Duplicate as new note';
+
+  @override
+  String get editCase => 'Change selected text';
+
+  @override
+  String get editUpper => 'Uppercase';
+
+  @override
+  String get editLower => 'Lowercase';
+
+  @override
+  String get editRevert => 'Undo case change';
+
+  @override
+  String get editSelect => 'Select plain text outside markup or media first.';
+
+  @override
+  String get batchDue => 'Set due date';
+
+  @override
+  String get batchGrade => 'Grade now';
+
+  @override
+  String get batchReplace => 'Find and replace';
+
+  @override
+  String get batchSearch => 'Find literal text (case sensitive)';
+
+  @override
+  String get batchTarget => 'Replace with';
+
+  @override
+  String get batchDays => 'Days from today (0–36500)';
+
+  @override
+  String get batchScope => 'Selected cards';
+
+  @override
+  String get batchNotes => 'Matching notes';
+
+  @override
+  String get batchReview => 'Preview changes';
+
+  @override
+  String get batchCommit => 'Apply changes';
+
+  @override
+  String get batchCore =>
+      'Scheduling selected cards requires Anki Core. Open the collection on desktop or mobile.';
+
+  @override
+  String get batchHistory =>
+      'Grading writes review history and changes scheduling.';
+
+  @override
+  String get batchLiteral =>
+      'All fields, including HTML and media references. Other cards of matching notes may change.';
+
+  @override
   String get previewNewCards => '새 카드 미리 보기';
 
   @override

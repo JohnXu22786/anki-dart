@@ -62,6 +62,8 @@ import 'note_editor_media.dart';
 final class CollectionCardBrowserController
     implements
         CardBrowserController,
+        BrowserBatchController,
+        DuplicateDraftPort,
         CardBrowserCardInfoController,
         CardBrowserCardInfoAvailability,
         CardBrowserNoteEditorController,
@@ -1730,6 +1732,162 @@ final class CollectionCardBrowserController
   }
 
   @override
+  bool get batchScheduling => collections.coreOwnsCollection;
+  @override
+  Future<BrowserBatchPlan> previewBatch(
+    List<BrowserRowId> selected,
+    BrowserBatchKind kind,
+    String input,
+    String replacement,
+  ) async {
+    final rows = List<BrowserRowId>.unmodifiable(selected);
+    final replace = kind == BrowserBatchKind.replace;
+    final number = int.tryParse(input);
+    if (rows.isEmpty ||
+        input.isEmpty ||
+        (replace
+            ? input == replacement
+            : !batchScheduling ||
+                  number == null ||
+                  number < 0 ||
+                  number > (kind == BrowserBatchKind.grade ? 3 : 36500))) {
+      throw ArgumentError('Invalid batch');
+    }
+    final mode = _mode;
+    final owner = batchScheduling
+        ? collections.coreBackend
+        : collections.storage;
+    void check() {
+      if (mode != _mode ||
+          owner == null ||
+          !identical(
+            owner,
+            batchScheduling ? collections.coreBackend : collections.storage,
+          )) {
+        throw StateError('Collection changed');
+      }
+    }
+
+    Future<List<Int64>> resolve() async {
+      check();
+      final ids = batchScheduling
+          ? await _selectedCoreCardIds(rows)
+          : await _selectedCardIds(_storage, rows);
+      check();
+      return ids..sort();
+    }
+
+    final ids = await resolve();
+    if (ids.isEmpty) throw StateError('Empty selection');
+    final cards = <cards_proto.Card>[];
+    final notes = <Int64, notes_proto.Note>{};
+    final local = <models.Note>[];
+    for (final id in ids) {
+      check();
+      final card = batchScheduling
+          ? await _core.getCard(id)
+          : (await _storage.getCard(id))!.toProto();
+      if (card.id != id) throw StateError('Card missing');
+      cards.add(card);
+      if (notes.containsKey(card.noteId)) continue;
+      check();
+      if (batchScheduling) {
+        notes[card.noteId] = await _core.getNote(card.noteId);
+      } else {
+        final note = (await _storage.getNote(card.noteId))!;
+        local.add(note);
+        notes[card.noteId] = note.toProto();
+      }
+    }
+    check();
+    if (mode == BrowserColumnMode.notes &&
+        notes.length != rows.toSet().length) {
+      throw StateError('Missing notes');
+    }
+    final matched = notes.values
+        .where(
+          (note) =>
+              !replace || note.fields.any((field) => field.contains(input)),
+        )
+        .map((n) => n.id)
+        .toSet();
+    var sample = '';
+    if (replace && matched.isNotEmpty) {
+      final field = notes[matched.first]!.fields.firstWhere(
+        (v) => v.contains(input),
+      );
+      final start = max(0, field.indexOf(input) - 24);
+      sample = field.substring(start, min(field.length, start + 100));
+    }
+    var used = false;
+    return (
+      cards: ids.length,
+      notes: matched.length,
+      sample: sample,
+      apply: () async {
+        if (used || matched.isEmpty) throw StateError('No pending changes');
+        used = true;
+        if (!listEquals(ids, await resolve())) {
+          throw StateError('Selection changed');
+        }
+        if (!batchScheduling) {
+          _lastBulkActionChanged = await _storage.replaceSelectedText(
+            local.where((n) => matched.contains(n.id)).toList(),
+            {for (final c in cards) c.id: c.noteId},
+            mode == BrowserColumnMode.notes,
+            input,
+            replacement,
+          );
+          return;
+        }
+        for (final card in cards) {
+          check();
+          if (await _core.getCard(card.id) != card) {
+            throw StateError('Card changed');
+          }
+        }
+        for (final note in notes.values) {
+          check();
+          if (await _core.getNote(note.id) != note) {
+            throw StateError('Note changed');
+          }
+        }
+        check();
+        switch (kind) {
+          case BrowserBatchKind.replace:
+            final result = await _core.replaceSelectedText(
+              search_proto.FindAndReplaceRequest(
+                nids: matched,
+                search: input,
+                replacement: replacement,
+                regex: false,
+                matchCase: true,
+              ),
+            );
+            _lastBulkActionChanged = result.count > 0;
+          case BrowserBatchKind.grade:
+            await _core.gradeSelectedNow(
+              scheduler_proto.GradeNowRequest(
+                cardIds: ids,
+                rating: scheduler_proto.CardAnswer_Rating.values[number!],
+              ),
+            );
+            _lastBulkActionChanged = true;
+          case BrowserBatchKind.due:
+            await _core.setSelectedDueDate(
+              scheduler_proto.SetDueDateRequest(
+                cardIds: ids,
+                days: number!.toString(),
+              ),
+            );
+            _lastBulkActionChanged = true;
+        }
+        if (_lastBulkActionChanged) await _recordCoreCollectionMutation();
+      },
+    );
+  }
+
+  @override
   Future<void> performBulkMarkAction(List<BrowserRowId> selectedRows) async {
     if (collections.coreOwnsCollection) {
       if (selectedRows.isEmpty) return;
@@ -2318,13 +2476,18 @@ final class CollectionCardBrowserController
   }
 
   @override
-  Future<NewNoteEditorDraft> loadNewNote() async {
+  Future<NewNoteEditorDraft> loadNewNote() => _newDraft(null);
+  @override
+  Future<NewNoteEditorDraft> duplicateDraft(Int64 type) => _newDraft(type);
+  Future<NewNoteEditorDraft> _newDraft(Int64? sourceType) async {
     if (collections.coreOwnsCollection) {
       final requestedDeckId = selectedNewNoteDeckId?.call() ?? Int64.ZERO;
       final defaults = await _core.defaultsForAdding();
-      final notetype = await _core.getNotetype(defaults.notetypeId);
+      final notetype = await _core.getNotetype(
+        sourceType ?? defaults.notetypeId,
+      );
       final imageFieldIndex = await _imageOcclusionImageFieldIndex(notetype.id);
-      final note = await _core.newNote(defaults.notetypeId);
+      final note = await _core.newNote(sourceType ?? defaults.notetypeId);
       final decks = await _core.getDeckNames();
       final requestedDeck = decks.entries.where(
         (deck) => deck.id == requestedDeckId,
@@ -2376,8 +2539,11 @@ final class CollectionCardBrowserController
         : null;
     final configuredTypeId =
         validDeckNotetypeId ?? storage.readCollectionConfigInt64('curModel');
+    if (sourceType != null && !typeById.containsKey(sourceType)) {
+      throw StateError("Missing source type");
+    }
     final notetype =
-        typeById[configuredTypeId] ??
+        typeById[sourceType ?? configuredTypeId] ??
         typeById[Int64.ONE] ??
         (List<models.Notetype>.of(allTypes)..sort(
               (left, right) =>

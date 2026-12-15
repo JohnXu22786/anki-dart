@@ -19,6 +19,116 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('case actions leave bare occlusion filenames intact', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: NoteEditorScreen(
+          noteId: Int64(7),
+          port: _FakeMediaNoteEditorPort(imageOcclusion: true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final field = find.byKey(const Key('note-field-1'));
+    await tester.enterText(field, 'Photo.png');
+    final input = tester.widget<TextField>(field).controller!;
+    input.selection = const TextSelection(baseOffset: 0, extentOffset: 9);
+    await tester.tap(find.byTooltip('Change selected text'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lowercase'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Select plain text outside markup or media first.'),
+      findsOneWidget,
+    );
+    expect(input.text, 'Photo.png');
+    final mask = find.byKey(const Key('note-field-0'));
+    const token = '{{c1::image-occlusion:rect:left=.1}}';
+    await tester.enterText(mask, token);
+    final value = tester.widget<TextField>(mask).controller!;
+    value.selection = TextSelection(
+      baseOffset: token.indexOf('rect'),
+      extentOffset: token.indexOf('rect') + 4,
+    );
+    await tester.tap(find.byTooltip('Change selected text'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Uppercase'));
+    await tester.pumpAndSettle();
+    expect(value.text, token);
+  });
+  testWidgets(
+    'case actions preserve markup and duplicate makes an unsaved draft',
+    (tester) async {
+      final port = _FakeNewNoteEditorPort();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: NoteEditorScreen(noteId: Int64(7), port: port),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final field = find.byKey(const Key('note-field-0'));
+      final input = tester.widget<TextField>(field).controller!;
+      input.value = const TextEditingValue(
+        text: '<b>front</b>',
+        selection: TextSelection(baseOffset: 3, extentOffset: 8),
+      );
+      Future<void> action(String name) async {
+        await tester.tap(find.byTooltip('Change selected text'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(name));
+        await tester.pumpAndSettle();
+      }
+
+      await action('Uppercase');
+      expect(input.text, '<b>FRONT</b>');
+      await action('Undo case change');
+      expect(input.text, '<b>front</b>');
+      await tester.tap(field);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      final second = tester
+          .widget<TextField>(find.byKey(const Key('note-field-1')))
+          .controller!;
+      second.selection = const TextSelection(baseOffset: 0, extentOffset: 4);
+      await action('Uppercase');
+      expect(second.text, 'BACK value');
+      const img = '<img alt="a > b" src="File.png">';
+      second.value = TextEditingValue(
+        text: img,
+        selection: TextSelection(
+          baseOffset: img.indexOf('File'),
+          extentOffset: img.indexOf('.png'),
+        ),
+      );
+      await action('Lowercase');
+      expect(second.text, img);
+      const math = r'\(\frac{a}{b}\)';
+      second.value = const TextEditingValue(
+        text: math,
+        selection: TextSelection(baseOffset: 3, extentOffset: 7),
+      );
+      await action('Uppercase');
+      expect(second.text, math);
+      second.value = const TextEditingValue(
+        text: 'hello $math',
+        selection: TextSelection(baseOffset: 0, extentOffset: 5),
+      );
+      await action('Uppercase');
+      expect(second.text, 'HELLO $math');
+      await action('Undo case change');
+      expect(second.text, 'hello $math');
+      await action('Duplicate as new note');
+      expect(tester.widget<TextField>(field).controller!.text, '<b>front</b>');
+      expect(port.loadedDrafts, 1);
+      expect(port.addCalls, 0);
+    },
+  );
   for (final width in [320.0, 1000.0]) {
     testWidgets(
       'conversion requires acknowledgement and cancels cleanly at $width',
@@ -223,6 +333,8 @@ void main() {
         expect(find.byKey(const Key('note-editor-save')), findsOneWidget);
         final firstField = find.byKey(const Key('note-field-0'));
         final secondField = find.byKey(const Key('note-field-1'));
+        await tester.ensureVisible(firstField);
+        await tester.pumpAndSettle();
         await tester.tap(firstField);
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         final secondEditableText = find.descendant(

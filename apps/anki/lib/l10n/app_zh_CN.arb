@@ -46,7 +46,7 @@
   "cardTemplateInsertField": "插入字段",
   "deckPickerSyncAccount": "同步帐户",
   "unavailableFeatures": "暂不可用功能",
-  "syncUnavailable": "当前版本暂不支持同步。请使用 Anki 桌面版或移动版进行同步。",
+  "syncUnavailable": "默认离线。同步需要自托管服务器，不支持 AnkiWeb 账号。",
   "importUnavailable": "当前版本暂不支持导入牌组文件。请使用 Anki 桌面版或移动版导入此文件。",
   "cardTemplateSaveUnavailable": "此牌组可以保存问题、答案和样式编辑，但目前无法添加、删除或排序卡片模板、插入字段或恢复默认模板。请使用 Anki 桌面版或移动版进行这些更改。",
   "mediaCheckUnavailable": "当前版本无法检查媒体文件。请使用 Anki 桌面版或移动版检查缺失或未使用的文件。",

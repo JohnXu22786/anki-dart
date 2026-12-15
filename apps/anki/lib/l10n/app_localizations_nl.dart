@@ -13,6 +13,13 @@ class AppLocalizationsNl extends AppLocalizations {
   AppLocalizationsNl([String locale = 'nl']) : super(locale);
 
   @override
+  String get sharedOpenFailed => 'Could not open the browser.';
+
+  @override
+  String get sharedDownloadHelp =>
+      'Download a shared deck in your browser, then select the saved .apkg file here.';
+
+  @override
   String get maskEdit => 'Edit rectangles';
 
   @override
@@ -521,7 +528,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get syncUnavailable =>
-      'Sync is not available in this version yet. Use Anki on desktop or mobile to sync.';
+      'Offline by default. Sync requires a self-hosted server. AnkiWeb accounts are unsupported.';
 
   @override
   String get openDecks => 'Sets';

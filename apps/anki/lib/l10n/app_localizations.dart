@@ -261,6 +261,18 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// No description provided for @sharedOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the browser.'**
+  String get sharedOpenFailed;
+
+  /// No description provided for @sharedDownloadHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Download a shared deck in your browser, then select the saved .apkg file here.'**
+  String get sharedDownloadHelp;
+
   /// No description provided for @maskEdit.
   ///
   /// In en, this message translates to:
@@ -1155,7 +1167,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Sync is not available in this version yet. Use Anki on desktop or mobile to sync.'**
+  /// **'Offline by default. Sync requires a self-hosted server. AnkiWeb accounts are unsupported.'**
   String get syncUnavailable;
 
   /// No description provided for @openDecks.

@@ -1,4 +1,7 @@
 {
+  "syncUnavailable": "默认离线。同步需要自托管服务器，不支持 AnkiWeb 账号。",
+  "sharedOpenFailed": "无法打开浏览器。",
+  "sharedDownloadHelp": "请在浏览器中下载共享牌组，然后在这里选择已保存的 .apkg 文件。",
   "maskEdit": "编辑矩形遮挡",
   "maskNext": "下一个矩形",
   "maskResize": "调整矩形大小",

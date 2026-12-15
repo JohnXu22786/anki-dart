@@ -13,6 +13,12 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get sharedOpenFailed => '无法打开浏览器。';
+
+  @override
+  String get sharedDownloadHelp => '请在浏览器中下载共享牌组，然后在这里选择已保存的 .apkg 文件。';
+
+  @override
   String get maskEdit => '编辑矩形遮挡';
 
   @override
@@ -513,8 +519,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get unavailableFeatures => 'Unavailable features';
 
   @override
-  String get syncUnavailable =>
-      'Sync is not available in this version yet. Use Anki on desktop or mobile to sync.';
+  String get syncUnavailable => '默认离线。同步需要自托管服务器，不支持 AnkiWeb 账号。';
 
   @override
   String get openDecks => '牌组';
@@ -3857,7 +3862,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get unavailableFeatures => '暂不可用功能';
 
   @override
-  String get syncUnavailable => '当前版本暂不支持同步。请使用 Anki 桌面版或移动版进行同步。';
+  String get syncUnavailable => '默认离线。同步需要自托管服务器，不支持 AnkiWeb 账号。';
 
   @override
   String get openDecks => '牌组';

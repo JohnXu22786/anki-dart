@@ -13,13 +13,19 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
-  String get maskEdit => '编辑矩形遮挡';
+  String get maskRectangle => '矩形';
 
   @override
-  String get maskNext => '下一个矩形';
+  String get maskPolygonHelp => '按顺序点击至少三个顶点，然后保存。';
 
   @override
-  String get maskResize => '调整矩形大小';
+  String get maskEdit => '编辑遮挡';
+
+  @override
+  String get maskNext => '下一个遮挡';
+
+  @override
+  String get maskResize => '调整遮挡大小';
 
   @override
   String get maskUndo => '撤销';
@@ -28,7 +34,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get maskRedo => '重做';
 
   @override
-  String get maskError => '请选择可读取的图片，仅支持标准矩形遮挡。草稿已保留。';
+  String get maskEllipse => '椭圆';
+
+  @override
+  String get maskPolygon => '多边形';
+
+  @override
+  String get maskText => '文字';
+
+  @override
+  String get maskGroup => '卡片分组';
+
+  @override
+  String get maskError => '请选择可读取的图片和支持的遮挡。草稿已保留。';
 
   @override
   String get templateLocate => '定位模板错误';

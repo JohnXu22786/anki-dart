@@ -514,6 +514,9 @@ final class CollectionRuntime {
   }
 
   /// Whether the active profile's schema and first-create callbacks completed.
+  bool isOpenFor(ProfileId id) =>
+      _openProfile == id && (_storage != null || _coreCollectionAvailable);
+
   bool get isInitialized => _initialized;
 
   /// Opens the collection belonging to [profileId], reusing the current

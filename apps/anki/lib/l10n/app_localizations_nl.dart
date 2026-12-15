@@ -596,7 +596,8 @@ class AppLocalizationsNl extends AppLocalizations {
   String get addAllDecksReminder => 'Herinnering toevoegen';
 
   @override
-  String get reminderSavedScheduled => 'Reminder saved and scheduled.';
+  String get reminderSavedScheduled =>
+      'Reminder saved. Delivery depends on the notification settings shown here.';
 
   @override
   String get reminderSavedPermissionDenied =>
@@ -680,15 +681,15 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get reviewReminderWebUnavailable =>
-      'Web reminders are saved, but browser background scheduling is not configured.';
+      'Keep this tab open and allow browser notifications. Reminders are checked when you return.';
 
   @override
   String get reviewReminderLinuxUnavailable =>
-      'Linux reminders are saved, but scheduled notifications are unavailable because the desktop notification service has no scheduler API.';
+      'Reminders are checked while the app is open and when you return. The system must allow notifications.';
 
   @override
   String get reviewReminderWindowsUnavailable =>
-      'Windows reminders are saved, but this notification plugin cannot repeat daily notifications.';
+      'Reminders are checked while the app is open and when you return. The system must allow notifications.';
 
   @override
   String get reviewReminderUnavailable =>
@@ -3334,11 +3335,15 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get reviewReminderIosUnavailable =>
-      'iOS reminders are saved, but scheduled alerts cannot check due cards and review history in the background.';
+      'Daily alerts for all decks can run in the background. Deck and review conditions are checked while the app is open.';
+
+  @override
+  String get reminderRetryAfterTime =>
+      'A reminder already ran today. Retry after the new reminder time to start tomorrow.';
 
   @override
   String get reviewReminderMacosUnavailable =>
-      'macOS reminders are saved, but scheduled alerts cannot check due cards and review history in the background.';
+      'Daily alerts for all decks can run in the background. Deck and review conditions are checked while the app is open.';
 
   @override
   String get statisticsReport => 'Review report';

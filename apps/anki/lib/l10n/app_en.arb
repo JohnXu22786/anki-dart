@@ -1,4 +1,12 @@
 {
+  "displayHeading": "Reading and display",
+  "displayCard": "Card text size",
+  "displayImage": "Image size",
+  "displayButtons": "Answer button size",
+  "displayAwake": "Keep screen on during review",
+  "displayAwakeHelp": "Only while the review is visible. Device and browser power settings may override this.",
+  "displayUnavailable": "This device could not change the screen wake lock.",
+  "displayDefault": "Reset to 100%",
   "sharedOpenFailed": "Could not open the browser.",
   "sharedDownloadHelp": "Download a shared deck in your browser, then select the saved .apkg file here.",
   "maskRectangle": "Rectangle",

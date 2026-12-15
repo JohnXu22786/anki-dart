@@ -4,6 +4,7 @@
  */
 
 import 'package:anki_app/global_preferences_screen.dart';
+import 'package:anki_app/reviewer_display_preferences.dart';
 import 'package:anki_app/l10n/app_localization_delegates.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,70 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
+  test('display preferences bound invalid scales and preserve defaults', () {
+    final display = ReviewerDisplayPreferences.fromValues({
+      'reviewer_card_zoom': -100,
+      'reviewer_image_zoom': 900,
+      'reviewer_answer_button_size': 'bad',
+      'reviewer_keep_screen_on': 1,
+    });
+    expect(
+      [
+        display.cardZoom,
+        display.imageZoom,
+        display.answerButtonSize,
+        display.keepScreenOn,
+      ],
+      [50, 200, 100, false],
+    );
+  });
+  test(
+    'screen awake requests are ordered and failures do not block release',
+    () async {
+      final calls = <bool>[];
+      var errors = 0;
+      final wake = ReviewWakeLock((value) async {
+        calls.add(value);
+        if (value) throw UnsupportedError('device');
+      }, () => errors++);
+      final enable = wake.update(true);
+      await wake.update(false);
+      await enable;
+      expect(calls, [true, false]);
+      expect(errors, 1);
+    },
+  );
+  testWidgets('reading size restores and resets persisted zoom', (
+    tester,
+  ) async {
+    final store = SharedPreferencesAsync();
+    await store.setInt('reviewer_card_zoom', 150);
+    await tester.pumpWidget(_app(const GlobalPreferencesScreen()));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Reading and display'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Reading and display'));
+    await tester.pumpAndSettle();
+    expect(find.text('Card text size: 150%'), findsOneWidget);
+    final reset = find.byTooltip('Card text size – Reset to 100%');
+    await tester.ensureVisible(reset);
+    await tester.pumpAndSettle();
+    await tester.tap(reset);
+    await tester.pumpAndSettle();
+    expect(await store.getInt('reviewer_card_zoom'), 100);
+    final slider = find.descendant(
+      of: find.byKey(const ValueKey('reviewer_card_zoom')),
+      matching: find.byType(Slider),
+    );
+    final semantics = tester.getSemantics(slider);
+    expect(semantics.label, contains('Card text size'));
+    expect(semantics.value, '100%');
+    final format = tester.widget<Slider>(slider).semanticFormatterCallback!;
+    expect([format(50), format(200)], ['50%', '200%']);
+  });
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();

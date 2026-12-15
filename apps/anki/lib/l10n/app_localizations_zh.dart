@@ -13,6 +13,30 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get displayHeading => '阅读与显示';
+
+  @override
+  String get displayCard => '卡片文字大小';
+
+  @override
+  String get displayImage => '图片大小';
+
+  @override
+  String get displayButtons => '答案按钮大小';
+
+  @override
+  String get displayAwake => '复习时保持屏幕常亮';
+
+  @override
+  String get displayAwakeHelp => '仅在复习页面可见时生效。设备或浏览器的节电设置可能限制此功能。';
+
+  @override
+  String get displayUnavailable => '此设备无法更改屏幕常亮状态。';
+
+  @override
+  String get displayDefault => '恢复为 100%';
+
+  @override
   String get sharedOpenFailed => '无法打开浏览器。';
 
   @override

@@ -1,4 +1,12 @@
 {
+  "displayHeading": "阅读与显示",
+  "displayCard": "卡片文字大小",
+  "displayImage": "图片大小",
+  "displayButtons": "答案按钮大小",
+  "displayAwake": "复习时保持屏幕常亮",
+  "displayAwakeHelp": "仅在复习页面可见时生效。设备或浏览器的节电设置可能限制此功能。",
+  "displayUnavailable": "此设备无法更改屏幕常亮状态。",
+  "displayDefault": "恢复为 100%",
   "syncUnavailable": "默认离线。同步需要自托管服务器，不支持 AnkiWeb 账号。",
   "sharedOpenFailed": "无法打开浏览器。",
   "sharedDownloadHelp": "请在浏览器中下载共享牌组，然后在这里选择已保存的 .apkg 文件。",

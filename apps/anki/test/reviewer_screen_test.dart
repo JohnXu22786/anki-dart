@@ -33,6 +33,60 @@ import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 void main() {
   setUp(() => _setAsyncPreferences({}));
+  testWidgets(
+    'review wake lock follows lifecycle, covering route and disposal',
+    (tester) async {
+      _setAsyncPreferences({
+        'reviewer_keep_screen_on': true,
+        'reviewer_image_zoom': 150,
+      });
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      final events = <bool>[];
+      final controller = ReviewSessionControllerAdapter(
+        _FakeReviewScheduler([
+          _state(
+            41,
+            queue: ReviewQueueKind.newCards,
+            questionHtml: '<img width="40" height="30" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=">',
+          ),
+        ]),
+      );
+      await tester.pumpWidget(
+        _app(
+          ReviewerScreen(
+            controller: controller,
+            toggleWakeLock: (value) async => events.add(value),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(events, isEmpty);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(events, [true]);
+      final image = find.byType(Image);
+      expect(image, findsOneWidget);
+      final transform = tester
+          .renderObject<RenderBox>(image)
+          .getTransformTo(null);
+      expect(transform.getMaxScaleOnAxis(), closeTo(1.5, 0.01));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pumpAndSettle();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      final nav = Navigator.of(tester.element(find.byType(ReviewerScreen)));
+      unawaited(
+        nav.push(MaterialPageRoute<void>(builder: (_) => const Scaffold())),
+      );
+      await tester.pumpAndSettle();
+      expect(events, [true, false, true, false]);
+      nav.pop();
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      expect(events, [true, false, true, false, true, false]);
+    },
+  );
 
   test(
     'Core-owned Reviewer uses its scheduler without a SQLite adapter',
@@ -830,6 +884,50 @@ void main() {
     },
   );
 
+  testWidgets('Maximum review sizes compose with system scaling', (
+    tester,
+  ) async {
+    _setAsyncPreferences({
+      'reviewer_card_zoom': 200,
+      'reviewer_image_zoom': 200,
+      'reviewer_answer_button_size': 160,
+    });
+    tester.view.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final size in [
+      const Size(320, 568),
+      const Size(568, 320),
+      const Size(768, 768),
+      const Size(1280, 900),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      final scheduler = _FakeReviewScheduler([
+        _state(41, queue: ReviewQueueKind.newCards),
+      ]);
+      final controller = ReviewSessionControllerAdapter(scheduler);
+      await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Show answer'));
+      expect(
+        MediaQuery.textScalerOf(tester.element(find.byType(Html))).scale(14),
+        56,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Show answer'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('review-rating-good')),
+      );
+      expect(find.byKey(const ValueKey('review-rating-good')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+
   testWidgets(
     'Reviewer type-answer field is isolated from gestures and reset per attempt',
     (tester) async {
@@ -880,7 +978,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(controller.phase, ReviewSessionPhase.question);
 
-      final viewport = tester.getRect(find.byType(SingleChildScrollView));
+      final viewport = tester.getRect(
+        find.byKey(const ValueKey('review-scroll')),
+      );
       final firstPointer = await tester.startGesture(
         tester.getCenter(typeAnswer),
         pointer: 11,
@@ -1459,7 +1559,9 @@ void main() {
       await tester.pumpAndSettle();
 
       final button = tester.getRect(find.text('Show answer'));
-      final content = tester.getRect(find.byType(SingleChildScrollView));
+      final content = tester.getRect(
+        find.byKey(const ValueKey('review-scroll')),
+      );
       expect(button.bottom, lessThan(content.top));
     },
   );
@@ -1496,7 +1598,9 @@ void main() {
     await tester.pumpAndSettle();
 
     final card = tester.getRect(find.byType(Html));
-    final viewport = tester.getRect(find.byType(SingleChildScrollView));
+    final viewport = tester.getRect(
+      find.byKey(const ValueKey('review-scroll')),
+    );
     expect(card.center.dy, closeTo(viewport.center.dy, 24));
   });
 
@@ -1586,7 +1690,9 @@ void main() {
     await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
     await tester.pumpAndSettle();
 
-    final viewport = tester.getRect(find.byType(SingleChildScrollView));
+    final viewport = tester.getRect(
+      find.byKey(const ValueKey('review-scroll')),
+    );
     await tester.tapAt(Offset(viewport.left + 40, viewport.top + 49));
     await tester.pumpAndSettle();
     expect(controller.phase, ReviewSessionPhase.question);
@@ -1607,7 +1713,7 @@ void main() {
     expect(controller.phase, ReviewSessionPhase.question);
 
     await tester.drag(
-      find.byType(SingleChildScrollView),
+      find.byKey(const ValueKey('review-scroll')),
       const Offset(0, -400),
     );
     await tester.pumpAndSettle();
@@ -1639,7 +1745,9 @@ void main() {
       await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
       await tester.pumpAndSettle();
 
-      final viewport = tester.getRect(find.byType(SingleChildScrollView));
+      final viewport = tester.getRect(
+        find.byKey(const ValueKey('review-scroll')),
+      );
       final gesture = await tester.startGesture(
         Offset(viewport.left + 8, viewport.top + 8),
       );

@@ -13,6 +13,32 @@ class AppLocalizationsMy extends AppLocalizations {
   AppLocalizationsMy([String locale = 'my']) : super(locale);
 
   @override
+  String get displayHeading => 'Reading and display';
+
+  @override
+  String get displayCard => 'Card text size';
+
+  @override
+  String get displayImage => 'Image size';
+
+  @override
+  String get displayButtons => 'Answer button size';
+
+  @override
+  String get displayAwake => 'Keep screen on during review';
+
+  @override
+  String get displayAwakeHelp =>
+      'Only while the review is visible. Device and browser power settings may override this.';
+
+  @override
+  String get displayUnavailable =>
+      'This device could not change the screen wake lock.';
+
+  @override
+  String get displayDefault => 'Reset to 100%';
+
+  @override
   String get sharedOpenFailed => 'Could not open the browser.';
 
   @override

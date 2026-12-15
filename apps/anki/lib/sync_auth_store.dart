@@ -37,10 +37,12 @@ final class FlutterSecureValueStorage implements SecureValueStorage {
 /// Persists only Core's session token and current endpoint in the platform's
 /// secure credential store. Passwords are never retained.
 final class SyncAuthStore {
-  SyncAuthStore({SecureValueStorage? storage})
-    : _storage = storage ?? FlutterSecureValueStorage();
+  SyncAuthStore({SecureValueStorage? storage, required String profile})
+    : _storage = storage ?? FlutterSecureValueStorage(),
+      _key =
+          'anki.self-hosted.auth.v3.${base64Url.encode(utf8.encode(profile))}';
 
-  static const _key = 'anki.self-hosted.auth.v2';
+  final String _key;
   final SecureValueStorage _storage;
 
   static bool get isSupportedTarget =>
@@ -68,6 +70,7 @@ final class SyncAuthStore {
     try {
       final auth = sync.SyncAuth.fromBuffer(base64Decode(encoded));
       requireSyncEndpoint(auth.endpoint);
+      if (auth.hkey.isEmpty) throw const FormatException();
       return auth;
     } on Object {
       await _storage.delete(_key);
@@ -78,6 +81,7 @@ final class SyncAuthStore {
   Future<void> write(sync.SyncAuth auth) async {
     _requireSupported();
     requireSyncEndpoint(auth.endpoint);
+    if (auth.hkey.isEmpty) throw const FormatException();
     await _storage.write(_key, base64Encode(auth.writeToBuffer()));
   }
 

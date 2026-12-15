@@ -74,6 +74,10 @@ final class PortableBackup {
     return out.takeBytes();
   }
 
+  static bool hasHeader(Uint8List bytes) =>
+      bytes.length >= _magic.length &&
+      _magic.indexed.every((e) => bytes[e.$1] == e.$2);
+
   static PortableBackup decode(Uint8List bytes) {
     if (bytes.length < _headerSize || bytes.length > maxBytes) {
       throw const FormatException('Invalid backup size');

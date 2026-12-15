@@ -128,14 +128,14 @@ jobs:
           channel: stable
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-      - name: Install Playwright and Chromium
+          node-version: 24
+      - name: Install Playwright browsers
         run: |
-          npm install --prefix "$RUNNER_TEMP/playwright" --no-save playwright@1.62.1
-          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium
+          npm install --prefix "$RUNNER_TEMP/playwright" --no-save playwright@1.66.0
+          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium firefox webkit
       - name: Build web
         working-directory: apps/anki
-        run: flutter build web
+        run: flutter build web --no-web-resources-cdn
       - name: Serve Web build
         run: |
           python3 -m http.server 8099 --directory apps/anki/build/web > "$RUNNER_TEMP/web-server.log" 2>&1 &
@@ -145,7 +145,11 @@ jobs:
         working-directory: apps/anki
         env:
           NODE_PATH: ${{ runner.temp }}/playwright/node_modules
-        run: node tool/web_lifecycle_smoke.cjs
+        run: |
+          for browser in chromium firefox webkit; do
+            echo "Testing $browser"
+            ANKI_WEB_BROWSER="$browser" node tool/web_lifecycle_smoke.cjs
+          done
       - name: Compile Web SQLite persistence acceptance
         working-directory: packages/anki_collection_sqlite
         run: |
@@ -155,7 +159,11 @@ jobs:
         working-directory: apps/anki
         env:
           NODE_PATH: ${{ runner.temp }}/playwright/node_modules
-        run: node tool/web_persistence_browser_smoke.cjs
+        run: |
+          for browser in chromium firefox webkit; do
+            echo "Testing $browser"
+            ANKI_WEB_BROWSER="$browser" node tool/web_persistence_browser_smoke.cjs
+          done
 
   flutter-android:
     name: Flutter Android build

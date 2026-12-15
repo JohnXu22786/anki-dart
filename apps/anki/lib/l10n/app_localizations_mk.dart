@@ -196,6 +196,19 @@ class AppLocalizationsMk extends AppLocalizations {
   }
 
   @override
+  String get coreReplaceTitle => 'Replace collection?';
+
+  @override
+  String get coreReplaceWarning =>
+      'This replaces the active collection. Wait for Anki Core to finish. If the import fails, some media files may already have changed.';
+
+  @override
+  String get coreReplaceAction => 'Replace';
+
+  @override
+  String get packageUnsupported => 'This device cannot import Anki packages.';
+
+  @override
   String get restoreCollectionHint =>
       'To replace the collection, open Backup history and choose Restore from file.';
 

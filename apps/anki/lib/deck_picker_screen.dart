@@ -4173,32 +4173,25 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           (repository is! DeckPickerPackageImportProvider ||
               !(repository as DeckPickerPackageImportProvider)
                   .canImportPackages)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Collection package import is not supported by this host.',
-            ),
-          ),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(strings.packageUnsupported)));
         return;
       }
       if (file.name.toLowerCase().endsWith('.colpkg')) {
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('Replace collection?'),
-            content: const Text(
-              'This replaces the active collection. Anki Core reports when the import finishes; '
-              'media files may be partly updated if the import fails.',
-            ),
+            scrollable: true,
+            title: Text(strings.coreReplaceTitle),
+            content: Text(strings.coreReplaceWarning),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
+                child: Text(strings.deckPickerCancel),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('Replace'),
+                child: Text(strings.coreReplaceAction),
               ),
             ],
           ),
@@ -4571,7 +4564,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: Text(labels.cancel),
+                child: Text(labels.deckPickerCancel),
               ),
               FilledButton(
                 onPressed: previewInProgress || previewFailure != null

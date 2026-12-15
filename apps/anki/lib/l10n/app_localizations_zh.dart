@@ -191,6 +191,19 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get coreReplaceTitle => '替换集合？';
+
+  @override
+  String get coreReplaceWarning =>
+      '此操作将替换当前集合。请等待 Anki Core 完成导入。如果导入失败，部分媒体文件可能已经更改。';
+
+  @override
+  String get coreReplaceAction => '替换';
+
+  @override
+  String get packageUnsupported => '此设备不支持导入 Anki 包。';
+
+  @override
   String get restoreCollectionHint => '如需替换集合，请打开备份历史，选择“从文件恢复”。';
 
   @override

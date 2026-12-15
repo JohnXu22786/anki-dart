@@ -619,6 +619,51 @@ void main() {
     expect(find.text('Import CSV'), findsOneWidget);
   });
 
+  for (final chinese in [false, true]) {
+    testWidgets(
+      'Core replacement can be cancelled at large text, Chinese=$chinese',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 700);
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final repository =
+            _DeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
+              ..canImportFiles = true
+              ..canImportPackages = true
+              ..canImportCollectionPackages = true;
+        await tester.pumpWidget(
+          _app(
+            repository,
+            locale: Locale(chinese ? 'zh' : 'en'),
+            importFilePicker: _FakeImportFilePicker([
+              ImportFile.fromBytes(name: 'backup.colpkg', bytes: [1]),
+            ]),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(chinese ? '导入' : 'Import'));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining(chinese ? '部分媒体文件' : 'some media files'),
+          findsOneWidget,
+        );
+        expect(find.text(chinese ? '替换' : 'Replace'), findsOneWidget);
+        if (chinese) {
+          await tester.tap(find.text('取消'));
+        } else {
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        }
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(repository.importedFiles, isEmpty);
+      },
+    );
+  }
   testWidgets('SQLite-only host rejects collection packages before confirm', (
     tester,
   ) async {
@@ -684,7 +729,7 @@ void main() {
 
     expect(repository.importedFiles, isEmpty);
     expect(
-      find.text('Collection package import is not supported by this host.'),
+      find.text('This device cannot import Anki packages.'),
       findsOneWidget,
     );
   });

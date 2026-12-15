@@ -2,15 +2,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Runs the Dart Web SQLite persistence smoke in a real browser origin.
-const { chromium } = require('playwright');
+const { chromium, firefox, webkit } = require('playwright');
+const browserType = ({ chromium, firefox, webkit })[process.env.ANKI_WEB_BROWSER || 'chromium'];
+if (!browserType) throw new Error(`Unsupported ANKI_WEB_BROWSER: ${process.env.ANKI_WEB_BROWSER}`);
 
 const baseUrl = process.env.ANKI_WEB_BASE_URL || 'http://127.0.0.1:8099';
 const executablePath = process.env.CHROMIUM_EXECUTABLE_PATH;
-const launchOptions = { headless: true, args: ['--no-sandbox'] };
-if (executablePath) launchOptions.executablePath = executablePath;
+const launchOptions = { headless: true, args: browserType === chromium ? ['--no-sandbox'] : [] };
+if (browserType === chromium && executablePath) launchOptions.executablePath = executablePath;
 
 (async () => {
-  const browser = await chromium.launch(launchOptions);
+  const browser = await browserType.launch(launchOptions);
   try {
     const page = await browser.newPage();
     const pageErrors = [];

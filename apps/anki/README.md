@@ -21,19 +21,21 @@ owns collection operations on native targets, while Flutter owns shared
 presentation and navigation. Unsupported actions return explicit errors. The
 [`AnkiDroid parity matrix`](../../docs/ANKIDROID_PARITY_MATRIX.md) records
 verified migration areas and remaining platform or product gaps.
-The Unit 39 [final migration audit](../../docs/UNIT39_FINAL_AUDIT.md) is the
-current summary of feature support and the evidence level on each target.
+The [feature matrix](docs/feature-capabilities.md) tracks current support.
+The [Unit 39 audit](../../docs/UNIT39_FINAL_AUDIT.md) records an earlier baseline.
 
-Native Core targets connect APKG, COLPKG, and CSV imports and APKG/text exports
-to Anki Core. Sync is offline by default. Never use AnkiWeb account
-credentials here. The [service terms](https://ankiweb.net/account/terms) restrict third-party access. Open the shared deck catalog in an external browser and import your downloaded APKG. Web supports local CSV/TSV mapping,
-bounded legacy APKG import with compatible Basic notes, text/APKG export,
-review and profile-scoped snapshots. Snapshots exclude media. A separate
-portable Web backup includes the database and media in one unencrypted
-`.ankibackup` file (128 MiB total). Keep it private. Only this app reads it. See the
-[capability matrix](docs/feature-capabilities.md) for format and size limits.
-Web cannot open COLPKG backups or sync with AnkiWeb. See [self-hosted transfers](docs/self-hosted-sync.md). Native sync and the optional same-origin snapshot bridge
-require separately configured servers. The pinned Core bridge cannot currently compile for
+Native hosts use Core for package imports and exports. Web imports compatible
+legacy and modern APKG files and can route CSV rows by deck and note type.
+Use Backup history for full replacement from a schema 18 COLPKG or an
+app-specific portable backup. Regular browser snapshots omit media. Download
+a separate copy with media and keep it private.
+
+Sync starts offline. The [AnkiWeb terms](https://ankiweb.net/account/terms)
+restrict third-party access. Never enter AnkiWeb credentials here. Open the
+shared deck catalog in an external browser and import a downloaded file.
+[Self-hosted transfers](docs/self-hosted-sync.md) require a private sync server
+on native platforms or an optional same-origin snapshot bridge on Web.
+The pinned Core bridge cannot currently compile for
 `wasm32-unknown-unknown`: `getrandom` lacks its JavaScript backend in the
 locked dependency graph, and the bridge also depends on native filesystem,
 path discovery, multithreaded Tokio, and networking APIs. The bridge README
@@ -199,16 +201,18 @@ To run the shell, use `flutter run -d <device>` with a device reported by
 on web; it does not make the existing root Dart package's platform-dependent
 helpers web-compatible.
 
-To exercise the Web collection lifecycle in a real browser, build and serve the
-Web app, then run `node tool/web_lifecycle_smoke.cjs` from `apps/anki`. The
-script requires Node.js, Playwright, and Chromium; set
+Build with `flutter build web --no-web-resources-cdn` and serve `build/web`
+on `http://127.0.0.1:8099`. Run `node tool/web_lifecycle_smoke.cjs` from `apps/anki`. The
+script requires Node.js and Playwright. CI uses Playwright 1.66.0. Install browsers with
+`npx playwright install chromium firefox webkit`. Both browser scripts accept
+`ANKI_WEB_BROWSER=chromium` (default), `firefox` or `webkit`. Set
 `CHROMIUM_EXECUTABLE_PATH` when Chromium is not installed at Playwright’s
 default path, or `ANKI_WEB_BASE_URL` to use another local server URL. It covers
 first-run creation, profile switch (which flushes and closes the previous
 collection), reopening the selected profile after reload, and a blocked
 IndexedDB startup followed by a successful retry. CI also compiles
 `packages/anki_collection_sqlite/tool/web_persistence_smoke.dart` and runs it in
-Chromium through `tool/web_persistence_browser_smoke.cjs`; this checks note
+all three engines through `tool/web_persistence_browser_smoke.cjs`. This checks note
 editing, search, review logging, profile-isolated collection and media storage,
 media export, APKG generation, snapshots, and persistence after reopen.
 
@@ -222,11 +226,11 @@ saved repetition count. It exports APKG, removes the note from the disposable
 collection, imports the package and checks both fields. OS file pickers and
 real sync accounts are outside this test.
 
-The [Chromium lifecycle test](tool/web_lifecycle_smoke.cjs) drives the release
+The [browser lifecycle test](tool/web_lifecycle_smoke.cjs) drives the release
 Flutter UI, checks the downloaded text export and CSV chooser, and verifies a
 single Good rating in Card info after reload. A separate SQLite browser test
-covers legacy APKG round trips, media and rollback. See the
-[acceptance report](../../docs/UNIT39_FINAL_AUDIT.md) for evidence and limits.
+covers legacy and modern APKG round trips, media and rollback. Playwright
+WebKit does not establish compatibility with Safari on a physical iPhone.
 
 Build commands are `flutter build apk --debug`, `flutter build web`,
 `flutter build linux --debug`, `flutter build windows --debug`,

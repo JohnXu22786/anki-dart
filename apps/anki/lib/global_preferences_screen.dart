@@ -11,6 +11,7 @@ import 'core_collection_flows.dart';
 import 'backup_history_screen.dart';
 import 'reviewer_input_preferences.dart';
 import 'reviewer_display_preferences.dart';
+import 'reviewer_controls.dart';
 
 /// Shared application preferences whose consumers are implemented in Flutter.
 ///
@@ -245,6 +246,15 @@ final class _GlobalPreferencesScreenState
               Text(
                 strings.preferencesReviewer,
                 style: Theme.of(context).textTheme.titleLarge,
+              ),
+              ListTile(
+                title: Text(strings.controlsTitle),
+                leading: const Icon(Icons.keyboard),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ReviewerControls(store: _store),
+                  ),
+                ),
               ),
               SwitchListTile(
                 key: const ValueKey('show-audio-play-buttons'),

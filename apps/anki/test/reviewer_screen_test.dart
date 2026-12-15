@@ -13,6 +13,9 @@ import 'package:anki_app/core_backend_transport.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/reviewer_screen.dart';
+import 'package:anki_app/reviewer_controls.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:anki_app/reviewer_whiteboard.dart';
 import 'package:anki_app/reviewer_card_audio.dart';
 import 'package:anki_app/reviewer_session_controller.dart';
 import 'package:anki_backend_models/anki_backend_models.dart';
@@ -85,6 +88,141 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
       expect(events, [true, false, true, false, true, false]);
+    },
+  );
+  testWidgets('custom controls confirm replacement, restore and dispatch', (
+    tester,
+  ) async {
+    final prefs = SharedPreferencesAsync();
+    await tester.pumpWidget(_app(ReviewerControls(store: prefs)));
+    await tester.pumpAndSettle();
+    Future<void> tap(String text) async {
+      final target = find.text(text).last;
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Study screen');
+    await tap('Press a key (A–Z, 1–7 or F5)');
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await tester.pumpAndSettle();
+    await tap('Show answer');
+    await tap('Replace');
+    expect(await prefs.getStringList(controlsKey), ['review.A=SHOW_ANSWER']);
+    await tap('A');
+    await tap('Good');
+    await tap('Cancel');
+    expect(await prefs.getStringList(controlsKey), ['review.A=SHOW_ANSWER']);
+    final controller = ReviewSessionControllerAdapter(
+      _FakeReviewScheduler([_state(41, queue: ReviewQueueKind.newCards)]),
+    );
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await tester.pumpAndSettle();
+    expect(find.text('Answer 41'), findsOneWidget);
+    await tester.pumpWidget(_app(ReviewerControls(store: prefs)));
+    await tester.pumpAndSettle();
+    await tap('Reset shortcuts and toolbar');
+    expect(await prefs.getStringList(controlsKey), isEmpty);
+  });
+  testWidgets(
+    'whiteboard consumes gestures, survives reveal and resets on repeated id',
+    (tester) async {
+      _setAsyncPreferences({
+        'binding_SHOW_ANSWER': const ReviewerBindingCodec().encode([
+          ReviewerBindingValue.forKeyCode(10),
+        ]),
+      });
+      final scheduler = _FakeReviewScheduler([
+        _state(41, queue: ReviewQueueKind.newCards),
+        _state(41, queue: ReviewQueueKind.newCards),
+      ]);
+      final controller = ReviewSessionControllerAdapter(scheduler);
+      await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+      await tester.pumpAndSettle();
+      Future<void> press(String tooltip) async {
+        await tester.tap(find.byTooltip(tooltip));
+        await tester.pumpAndSettle();
+      }
+
+      bool enabled(String tooltip) =>
+          tester
+              .widget<IconButton>(
+                find.byWidgetPredicate(
+                  (w) => w is IconButton && w.tooltip == tooltip,
+                ),
+              )
+              .onPressed !=
+          null;
+      await press('Whiteboard');
+      final board = find.byType(ReviewerWhiteboard);
+      final center = tester.getCenter(board);
+      await tester.tapAt(center);
+      await tester.pumpAndSettle();
+      await press('Eraser');
+      await tester.tapAt(center);
+      await tester.pumpAndSettle();
+      await press('Eraser');
+      await tester.tapAt(center + const Offset(80, 0));
+      await tester.pumpAndSettle();
+      await press('Undo stroke');
+      await press('Eraser');
+      await tester.tapAt(center);
+      await tester.pumpAndSettle();
+      expect(enabled('Redo stroke'), isTrue);
+      await press('Undo stroke');
+      await press('Undo stroke');
+      await press('Eraser');
+      final gesture = await tester.startGesture(center);
+      await gesture.cancel();
+      await tester.pumpAndSettle();
+      expect(enabled('Undo stroke'), isFalse);
+      await press('Stylus only');
+      await tester.tapAt(center);
+      await tester.pumpAndSettle();
+      expect(enabled('Undo stroke'), isFalse);
+      final pen = await tester.startGesture(
+        center,
+        kind: PointerDeviceKind.stylus,
+      );
+      await pen.moveBy(const Offset(120, 0));
+      await pen.up();
+      await tester.pumpAndSettle();
+      expect(enabled('Undo stroke'), isTrue);
+      await press('Undo stroke');
+      expect(enabled('Undo stroke'), isFalse);
+      await press('Stylus only');
+      await press('Eraser');
+      await tester.tapAt(center);
+      await tester.pumpAndSettle();
+      expect(enabled('Undo stroke'), isFalse);
+      expect(enabled('Redo stroke'), isTrue);
+      await press('Redo stroke');
+      final erase = await tester.startGesture(center + const Offset(60, -48));
+      await erase.moveBy(const Offset(0, 96));
+      await erase.up();
+      await tester.pumpAndSettle();
+      await press('Undo stroke');
+      expect(enabled('Undo stroke'), isTrue);
+      await tester.tapAt(center - const Offset(70, 0));
+      await tester.pumpAndSettle();
+      expect(enabled('Redo stroke'), isTrue);
+      await press('Clear whiteboard');
+      expect(enabled('Clear whiteboard'), isFalse);
+      await press('Undo stroke');
+      await press('Hide whiteboard');
+      expect(find.text('Question 41'), findsOneWidget);
+      await press('Whiteboard');
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+      await tester.pumpAndSettle();
+      expect(enabled('Clear whiteboard'), isTrue);
+      await tester.tap(find.byKey(const ValueKey('review-rating-good')));
+      await tester.pumpAndSettle();
+      expect(find.text('Question 41'), findsOneWidget);
+      expect(enabled('Undo stroke'), isFalse);
     },
   );
 

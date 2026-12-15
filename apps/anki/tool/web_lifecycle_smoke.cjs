@@ -613,6 +613,12 @@ async function verifyPortableBackup(page, browser) {
       }
       if (attempt < 0) {
         await p.waitForFunction(() => window.failedPortableReopen === true);
+        // The injected exception precedes rollback and the dialog's focus
+        // transition. Wait for Flutter to report the completed failure before
+        // sending another keyboard action to the underlying page.
+        const failure = p.getByText(/Could not restore backup:/).last();
+        await failure.waitFor({state:'attached'});
+        await failure.waitFor({state:'detached'});
         await p.getByRole('button',{name:'Download with media',disabled:false}).waitFor();
         const rollback = await download(p);
         const original = JSON.parse(rollback.subarray(48,48 + rollback.readUInt32BE(8)).toString());

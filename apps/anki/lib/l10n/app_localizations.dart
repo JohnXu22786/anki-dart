@@ -375,6 +375,84 @@ abstract class AppLocalizations {
   /// **'Replay first audio track'**
   String get controlsReplay;
 
+  /// No description provided for @boardOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Whiteboard'**
+  String get boardOpen;
+
+  /// No description provided for @boardHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide whiteboard'**
+  String get boardHide;
+
+  /// No description provided for @boardPen.
+  ///
+  /// In en, this message translates to:
+  /// **'Pen color'**
+  String get boardPen;
+
+  /// No description provided for @boardErase.
+  ///
+  /// In en, this message translates to:
+  /// **'Eraser'**
+  String get boardErase;
+
+  /// No description provided for @boardUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo stroke'**
+  String get boardUndo;
+
+  /// No description provided for @boardRedo.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo stroke'**
+  String get boardRedo;
+
+  /// No description provided for @boardClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear whiteboard'**
+  String get boardClear;
+
+  /// No description provided for @boardStylus.
+  ///
+  /// In en, this message translates to:
+  /// **'Stylus only'**
+  String get boardStylus;
+
+  /// No description provided for @boardSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save drawing as PNG'**
+  String get boardSave;
+
+  /// No description provided for @boardFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the drawing.'**
+  String get boardFailed;
+
+  /// No description provided for @boardBlue.
+  ///
+  /// In en, this message translates to:
+  /// **'Blue'**
+  String get boardBlue;
+
+  /// No description provided for @boardRed.
+  ///
+  /// In en, this message translates to:
+  /// **'Red'**
+  String get boardRed;
+
+  /// No description provided for @boardGreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Green'**
+  String get boardGreen;
+
   /// No description provided for @sharedOpenFailed.
   ///
   /// In en, this message translates to:

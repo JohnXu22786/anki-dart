@@ -45,6 +45,7 @@ import 'package:flutter_html/flutter_html.dart'
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'l10n/app_localizations.dart';
+import 'reviewer_whiteboard.dart';
 import 'reviewer_card_audio.dart' show reviewerHtmlWithoutAudioPlayLinks;
 import 'reviewer_input_preferences.dart';
 import 'reviewer_math.dart';
@@ -104,6 +105,8 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   String _typedAnswer = '';
   String? _typedAnswerComparisonHtml;
   bool _typedAnswerComparisonFailed = false;
+  bool _drawing = false;
+  final _reviewFocus = FocusNode();
   Object? _typedAnswerCard;
   int _typedAnswerEpoch = 0;
   int _typedAnswerRevision = 0;
@@ -424,6 +427,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   @override
   void dispose() {
     controlsRevision.removeListener(_reloadControls);
+    _reviewFocus.dispose();
     WidgetsBinding.instance.removeObserver(this);
     widget.controller.removeListener(_onControllerChanged);
     if (widget.controller is ReviewerAnswerRevealOverride) {
@@ -481,6 +485,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
         final showTopbar = _inputBindings?.showTopbar ?? true;
         return Focus(
           autofocus: true,
+          focusNode: _reviewFocus,
           onKeyEvent: _onKeyEvent,
           child: Scaffold(
             appBar: showTopbar
@@ -670,7 +675,21 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
               icon: const Icon(Icons.replay),
             ),
           ),
-        Expanded(child: _reviewContent(content, controller)),
+        Expanded(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _reviewContent(content, controller),
+              Offstage(
+                offstage: !_drawing,
+                child: ReviewerWhiteboard(
+                  key: ObjectKey(controller.current?.card),
+                  visible: _drawing,
+                ),
+              ),
+            ],
+          ),
+        ),
         ValueListenableBuilder<ReviewerVoiceState>(
           valueListenable: _voiceRecording.stateListenable,
           builder: (context, voiceState, _) => Padding(
@@ -694,6 +713,17 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                     onSelected: (action) =>
                         bindings._executeCommand(action, controller),
                   ),
+                IconButton(
+                  tooltip: _drawing ? strings.boardHide : strings.boardOpen,
+                  isSelected: _drawing,
+                  icon: const Icon(Icons.draw_outlined),
+                  onPressed: voiceControlsAvailable
+                      ? () {
+                          _reviewFocus.requestFocus();
+                          setState(() => _drawing = !_drawing);
+                        }
+                      : null,
+                ),
                 // Keep controls inert until asynchronous card cleanup completes.
                 IconButton(
                   tooltip: voiceState == ReviewerVoiceState.recording

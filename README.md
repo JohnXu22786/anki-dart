@@ -1,5 +1,11 @@
 # anki-dart
 
+The [Flutter app](apps/anki/README.md) shares its interface across Android,
+iOS, Linux, macOS, Windows and Web. See the [current feature matrix](apps/anki/docs/feature-capabilities.md)
+for backend differences, import limits and recovery options. Sync is optional
+and [self-hosted](apps/anki/docs/self-hosted-sync.md). The sections below
+describe individual Dart ports and their upstream reference behavior.
+
 ## Anki Core collection schema and open/create (Units 4.1–4.3)
 
 [`packages/anki_collection_schema`](packages/anki_collection_schema/README.md)

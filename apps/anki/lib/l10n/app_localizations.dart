@@ -591,6 +591,30 @@ abstract class AppLocalizations {
   /// **'Check the deck, note type and field mapping for CSV row {row}.'**
   String csvDestinationError(int row);
 
+  /// No description provided for @coreReplaceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace collection?'**
+  String get coreReplaceTitle;
+
+  /// No description provided for @coreReplaceWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This replaces the active collection. Wait for Anki Core to finish. If the import fails, some media files may already have changed.'**
+  String get coreReplaceWarning;
+
+  /// No description provided for @coreReplaceAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get coreReplaceAction;
+
+  /// No description provided for @packageUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This device cannot import Anki packages.'**
+  String get packageUnsupported;
+
   /// No description provided for @restoreCollectionHint.
   ///
   /// In en, this message translates to:

@@ -1,8 +1,8 @@
 # AnkiDroid 2.25.3 parity ledger
 
-> The source inventory below is frozen at the Unit 1 baseline. For the
-> current six-platform evidence and remaining gaps, see the
-> [Unit 39 report](UNIT39_FINAL_AUDIT.md). The approved browser backend is
+> The source inventory below is frozen at the Unit 1 baseline. For current support and limits, see the
+> [Flutter capability matrix](../apps/anki/docs/feature-capabilities.md).
+> The [Unit 39 report](UNIT39_FINAL_AUDIT.md) records earlier platform evidence. The approved browser backend is
 > SQLite/WASM and IndexedDB. The earlier Unit 17 Web Core gate is historical.
 > PR #202 remains outside this migration plan.
 

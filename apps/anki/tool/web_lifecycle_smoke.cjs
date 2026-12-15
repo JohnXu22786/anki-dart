@@ -2,32 +2,44 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Run against a served `flutter build web` output. Requires Node.js and Playwright.
-const { chromium } = require('playwright');
+const { chromium, firefox, webkit } = require('playwright');
+const browserType = ({ chromium, firefox, webkit })[process.env.ANKI_WEB_BROWSER || 'chromium'];
+if (!browserType) throw new Error(`Unsupported ANKI_WEB_BROWSER: ${process.env.ANKI_WEB_BROWSER}`);
 
 const baseUrl = process.env.ANKI_WEB_BASE_URL || 'http://127.0.0.1:8099';
 const executablePath = process.env.CHROMIUM_EXECUTABLE_PATH;
 const launchOptions = {
   headless: true,
-  args: ['--no-sandbox'],
+  args: browserType === chromium ? ['--no-sandbox'] : [],
 };
-if (executablePath) launchOptions.executablePath = executablePath;
+if (browserType === chromium && executablePath) launchOptions.executablePath = executablePath;
+
+async function flutterContext(browser) {
+  const context = await browser.newContext();
+  await context.addInitScript(() => {
+    window.addEventListener('flutter-first-frame', () => {
+      window.flutterFrameReady = true;
+    }, { once: true });
+  });
+  return context;
+}
 
 (async () => {
-  const browser = await chromium.launch(launchOptions);
-  const context = await browser.newContext();
+  const browser = await browserType.launch(launchOptions);
+  const context = await flutterContext(browser);
   const consoleMessages = [];
   const pageErrors = [];
   const requests = [];
   const responses = [];
   let page;
   try {
-    const insecureContext = await browser.newContext();
+    const insecureContext = await flutterContext(browser);
     const insecurePage = await insecureContext.newPage();
     await insecurePage.addInitScript(() => {
       Object.defineProperty(window, 'isSecureContext', { value: false });
     });
     await insecurePage.goto(baseUrl, { waitUntil: 'networkidle' });
-    await waitForFlutterFirstFrame(insecurePage);
+    await waitForFlutterReady(insecurePage);
     await insecurePage.locator('flt-semantics-placeholder').press('Enter');
     await insecurePage.getByText('Welcome to Anki').waitFor({ timeout: 30000 });
     await insecurePage.getByRole('button', { name: 'Set up Anki' }).click();
@@ -60,7 +72,7 @@ if (executablePath) launchOptions.executablePath = executablePath;
     // Flutter's placeholder exists before the Dart app has painted. Sending
     // Enter at that point is ignored and leaves the canvas inaccessible to
     // the semantic locators used below.
-    await waitForFlutterFirstFrame(page);
+    await waitForFlutterReady(page);
     await page.locator('flt-semantics-placeholder').press('Enter');
     await page.getByText('Welcome to Anki').waitFor({ timeout: 30000 });
     await page.getByRole('button', { name: 'Set up Anki' }).click();
@@ -75,7 +87,7 @@ if (executablePath) launchOptions.executablePath = executablePath;
     await alternateOriginPage.goto(alternateOriginUrl.toString(), {
       waitUntil: 'networkidle',
     });
-    await waitForFlutterFirstFrame(alternateOriginPage);
+    await waitForFlutterReady(alternateOriginPage);
     await alternateOriginPage.locator('flt-semantics-placeholder').press('Enter');
     await alternateOriginPage.getByText('Welcome to Anki').waitFor({
       timeout: 30000,
@@ -91,7 +103,7 @@ if (executablePath) launchOptions.executablePath = executablePath;
 
     const secondTab = await context.newPage();
     await secondTab.goto(baseUrl, { waitUntil: 'networkidle' });
-    await waitForFlutterFirstFrame(secondTab);
+    await waitForFlutterReady(secondTab);
     await secondTab.locator('flt-semantics-placeholder').press('Enter');
     await secondTab.getByText('This profile is already open in another browser tab.').waitFor({
       timeout: 60000,
@@ -108,7 +120,7 @@ if (executablePath) launchOptions.executablePath = executablePath;
     assertCollectionDatabase(await page.evaluate(() => indexedDB.databases()));
 
     await page.reload({ waitUntil: 'networkidle' });
-    await waitForFlutterFirstFrame(page);
+    await waitForFlutterReady(page);
     await page.locator('flt-semantics-placeholder').press('Enter');
     await page.getByText('Active profile: Web Work').waitFor({ timeout: 60000 });
     const databases = await page.evaluate(() => indexedDB.databases());
@@ -176,7 +188,7 @@ if (executablePath) launchOptions.executablePath = executablePath;
       .getByRole('button', { name: /Browser-local collection snapshots/ })
       .press('Enter');
     await page.reload({ waitUntil: 'networkidle' });
-    await waitForFlutterFirstFrame(page);
+    await waitForFlutterReady(page);
     await page.locator('flt-semantics-placeholder').press('Enter');
     await page.getByText('Active profile: Web Work').waitFor({ timeout: 60000 });
     assertCollectionDatabase(await page.evaluate(() => indexedDB.databases()));
@@ -204,14 +216,14 @@ if (executablePath) launchOptions.executablePath = executablePath;
     });
     await page.evaluate(() => sessionStorage.setItem('block-indexeddb', 'true'));
     await page.reload({ waitUntil: 'networkidle' });
-    await waitForFlutterFirstFrame(page);
+    await waitForFlutterReady(page);
     await page.locator('flt-semantics-placeholder').press('Enter');
     await page.getByText('Collection could not be opened').waitFor({
       timeout: 60000,
     });
     await page.evaluate(() => sessionStorage.removeItem('block-indexeddb'));
     await page.reload({ waitUntil: 'networkidle' });
-    await waitForFlutterFirstFrame(page);
+    await waitForFlutterReady(page);
     await page.locator('flt-semantics-placeholder').press('Enter');
     await page.getByText('Active profile: Web Work').waitFor({ timeout: 60000 });
     const backupDatabase = await page.evaluate(async () => {
@@ -255,7 +267,7 @@ if (executablePath) launchOptions.executablePath = executablePath;
       database.close();
     }, backupDatabase);
     await page.reload({ waitUntil: 'networkidle' });
-    await waitForFlutterFirstFrame(page);
+    await waitForFlutterReady(page);
     await page.locator('flt-semantics-placeholder').press('Enter');
     await page.getByText('Collection could not be opened').waitFor({
       timeout: 60000,
@@ -330,7 +342,14 @@ if (executablePath) launchOptions.executablePath = executablePath;
   process.exit(1);
 });
 
-async function waitForFlutterFirstFrame(page) {
+async function waitForFlutterReady(page) {
+  if (browserType !== chromium) {
+    // Canvas readback varies by engine. Enable semantics after Flutter paints,
+    // then assert the specific screen expected by the caller on each reload.
+    await page.waitForFunction(() => window.flutterFrameReady === true,
+      null, { timeout: 60000 });
+    return;
+  }
   await page.waitForFunction(() => {
     const canvas = document
       .querySelector('flutter-view flt-glass-pane')
@@ -451,7 +470,7 @@ async function exerciseStudyJourney(page) {
 
   async function reopenDecks() {
     await page.reload({ waitUntil: 'networkidle' });
-    await waitForFlutterFirstFrame(page);
+    await waitForFlutterReady(page);
     await page.locator('flt-semantics-placeholder').press('Enter');
     await page.getByText('Active profile: Web Work').waitFor();
     await button('Open decks').click();
@@ -525,7 +544,9 @@ async function verifyPortableBackup(page, browser) {
       const tx = db.transaction('anki_media_v1','readwrite');
       tx.oncomplete = resolve;
       tx.onabort = () => reject(tx.error);
-      tx.objectStore('anki_media_v1').put(new Blob([new Uint8Array([0,255,42])]),'fixture.png');
+      // IndexedDB structured cloning of Blob is unreliable in WebKit's
+      // ephemeral automation contexts; Uint8Array is the durable media form.
+      tx.objectStore('anki_media_v1').put(new Uint8Array([0,255,42]),'fixture.png');
     });
     db.close();
   });
@@ -537,12 +558,12 @@ async function verifyPortableBackup(page, browser) {
     return require('node:fs/promises').readFile(await file.path());
   };
   const bytes = await download(page);
-  const fresh = await browser.newContext();
+  const fresh = await flutterContext(browser);
   try {
     const p = await fresh.newPage();
     const button = name => p.getByRole('button',{name,exact:true});
     await p.goto(baseUrl,{waitUntil:'networkidle'});
-    await waitForFlutterFirstFrame(p);
+    await waitForFlutterReady(p);
     await p.locator('flt-semantics-placeholder').press('Enter');
     await button('Set up Anki').click();
     await button('Open decks').click();
@@ -585,7 +606,7 @@ async function verifyPortableBackup(page, browser) {
         await p.getByText('Backup restored',{exact:true}).last().waitFor({state:'attached'});
       }
       await p.reload({waitUntil:'networkidle'});
-      await waitForFlutterFirstFrame(p);
+      await waitForFlutterReady(p);
       await p.locator('flt-semantics-placeholder').press('Enter');
       await button('Open decks').click();
       if (attempt < 0) {
@@ -635,7 +656,7 @@ async function verifyPortableBackup(page, browser) {
       req.onerror = () => reject(req.error);
     }),mediaName);
     await check.goto(baseUrl,{waitUntil:'networkidle'});
-    await waitForFlutterFirstFrame(check);
+    await waitForFlutterReady(check);
     await check.locator('flt-semantics-placeholder').press('Enter');
     await check.getByText('Collection could not be opened').waitFor();
     if (await check.evaluate(async name =>

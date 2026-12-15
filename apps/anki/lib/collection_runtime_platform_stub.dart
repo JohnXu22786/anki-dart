@@ -35,10 +35,12 @@ Future<T> withStagedCoreMediaFile<T>(
   UnsupportedError('Anki Core media files are unsupported on this platform.'),
 );
 
-Future<String> ensureCoreBackupDirectory(String collectionLocation) =>
-    Future.error(
-      UnsupportedError('Anki Core backups are unsupported on this platform.'),
-    );
+Future<String> ensureCoreBackupDirectory(
+  String collectionLocation, {
+  bool? force,
+}) => Future.error(
+  UnsupportedError('Anki Core backups are unsupported on this platform.'),
+);
 
 Future<List<({String path, int size, DateTime modified})>> listCoreBackupFiles(
   String collectionLocation,

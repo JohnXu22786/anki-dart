@@ -1812,6 +1812,126 @@ abstract class AppLocalizations {
   /// **'Reminders are checked while the app is open and when you return. The system must allow notifications.'**
   String get reviewReminderLinuxUnavailable;
 
+  /// No description provided for @studyHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated removals from automatic backups. Manual and legacy copies are protected. Actual results depend on the next backup date.'**
+  String get studyHistory;
+
+  /// No description provided for @studyDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete listed automatic snapshots'**
+  String get studyDelete;
+
+  /// No description provided for @studyDeleteWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This permanently deletes only the listed automatic snapshots. The latest automatic snapshot will be checked again.'**
+  String get studyDeleteWarning;
+
+  /// No description provided for @studySettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Study and backup settings'**
+  String get studySettings;
+
+  /// No description provided for @studyRollover.
+  ///
+  /// In en, this message translates to:
+  /// **'Start of day (local hour, 0–23)'**
+  String get studyRollover;
+
+  /// No description provided for @studyAhead.
+  ///
+  /// In en, this message translates to:
+  /// **'Learn ahead (seconds)'**
+  String get studyAhead;
+
+  /// No description provided for @studyLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Session time limit (seconds, 0 disables)'**
+  String get studyLimit;
+
+  /// No description provided for @studyInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum backup interval (minutes)'**
+  String get studyInterval;
+
+  /// No description provided for @studyDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily backups to keep'**
+  String get studyDaily;
+
+  /// No description provided for @studyWeekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly backups to keep'**
+  String get studyWeekly;
+
+  /// No description provided for @studyMonthly.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly backups to keep'**
+  String get studyMonthly;
+
+  /// No description provided for @studyWebHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic snapshot interval (hours, 0 disables)'**
+  String get studyWebHours;
+
+  /// No description provided for @studyWebDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Review snapshots older than (days)'**
+  String get studyWebDays;
+
+  /// No description provided for @studyWebHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser snapshots run when opening the collection. The retention preview excludes manual backups and protects the newest automatic snapshot. Nothing is deleted automatically.'**
+  String get studyWebHelp;
+
+  /// No description provided for @studyPrune.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow automatic cleanup for this profile'**
+  String get studyPrune;
+
+  /// No description provided for @studyCoreHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Only automatic backups made with cleanup enabled are eligible. Core applies the limits on a later backup while enabled. With cleanup off, copies accumulate and use disk space.'**
+  String get studyCoreHelp;
+
+  /// No description provided for @studyPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview backup retention'**
+  String get studyPreview;
+
+  /// No description provided for @studyConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm change'**
+  String get studyConfirm;
+
+  /// No description provided for @studyEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No automatic snapshots are eligible.'**
+  String get studyEmpty;
+
+  /// No description provided for @studyClock.
+  ///
+  /// In en, this message translates to:
+  /// **'Day boundaries follow collection scheduling. Time limits apply to the next review session.'**
+  String get studyClock;
+
   /// No description provided for @reviewReminderWindowsUnavailable.
   ///
   /// In en, this message translates to:

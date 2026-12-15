@@ -10,6 +10,7 @@ import 'l10n/app_localizations.dart';
 import 'core_collection_flows.dart';
 import 'backup_history_screen.dart';
 import 'reviewer_input_preferences.dart';
+import 'study_preferences.dart';
 
 /// Shared application preferences whose consumers are implemented in Flutter.
 ///
@@ -22,6 +23,7 @@ final class GlobalPreferencesScreen extends StatefulWidget {
     this.onThemeModeChanged,
     this.onLocaleChanged,
     this.backupFlows,
+    this.studyPreferences,
     this.onBackupRestoreCompleted,
     super.key,
   });
@@ -30,6 +32,7 @@ final class GlobalPreferencesScreen extends StatefulWidget {
   final VoidCallback? onClose;
   final ValueChanged<ThemeMode>? onThemeModeChanged;
   final ValueChanged<Locale?>? onLocaleChanged;
+  final StudyPreferences? studyPreferences;
   final BackupHistoryActions? backupFlows;
   final Future<void> Function()? onBackupRestoreCompleted;
 
@@ -206,6 +209,20 @@ final class _GlobalPreferencesScreenState
               const SizedBox(height: 8),
               _languageDropdown(strings),
               if (widget.backupFlows != null) ...[
+                if (widget.studyPreferences case final settings?)
+                  ListTile(
+                    title: Text(strings.studySettings),
+                    leading: const Icon(Icons.schedule),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => StudyPreferencesScreen(
+                          settings: settings,
+                          flows: widget.backupFlows!,
+                        ),
+                      ),
+                    ),
+                  ),
+
                 const SizedBox(height: 12),
                 ListTile(
                   key: const ValueKey('backup-history-entry'),

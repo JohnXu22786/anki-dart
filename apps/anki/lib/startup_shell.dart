@@ -24,6 +24,8 @@ import 'review_reminders_screen.dart';
 import 'review_reminder_background.dart';
 import 'review_reminder_notifications.dart' show refreshAppleReminderZone;
 import 'global_preferences_screen.dart';
+import 'study_preferences.dart';
+import 'backup_policy.dart';
 import 'deck_picker_repository.dart';
 import 'web_backup_lifecycle.dart';
 import 'collection_runtime_platform_stub.dart'
@@ -743,6 +745,34 @@ final class _StartupShellState extends State<StartupShell>
       active.id,
       callbacks: (storage) => appCollectionOpenCallbacks(storage, strings),
     );
+    // Web snapshots run on collection open, not on a background timer.
+    // Existing profiles opt in explicitly. Never infer that untagged backups
+    // are disposable automatic snapshots.
+    try {
+      final runtime = widget.services.collections;
+      final hours = runtime.storage?.readCollectionConfig(autoBackupHoursKey);
+      if (hours is int && hours > 0 && hours <= 8760) {
+        final flows = collection_platform.createWebBackupHistoryFlows(
+          runtime,
+          active.id,
+          (storage) => appCollectionOpenCallbacks(storage, strings),
+        );
+        if (flows != null) {
+          final history = await flows.listBackupHistory();
+          if (snapshotDue(
+            history
+                .where((h) => isAutomaticSnapshot(h.path))
+                .map((h) => h.modified),
+            DateTime.now(),
+            hours,
+          )) {
+            await flows.createBackup();
+          }
+        }
+      }
+    } catch (e) {
+      if (mounted) _showError(strings.automaticBackupFailed('$e'));
+    }
   }
 
   Future<void> _createCoreBackup() async {
@@ -867,6 +897,7 @@ final class _StartupShellState extends State<StartupShell>
         onClose: () => setState(_popRoute),
         onThemeModeChanged: widget.onThemeModeChanged,
         onLocaleChanged: widget.onLocaleChanged,
+        studyPreferences: StudyPreferences(widget.services.collections),
         backupFlows: widget.services.collections.coreOwnsCollection
             ? CoreCollectionFlows(widget.services.collections)
             : _snapshot?.active == null

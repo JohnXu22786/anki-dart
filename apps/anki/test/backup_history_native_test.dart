@@ -10,6 +10,34 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as path;
 
 void main() {
+  test(
+    'default automatic destination preserves past backups and collisions',
+    () async {
+      final root = await Directory.systemTemp.createTemp('protected-history');
+      addTearDown(() => root.delete(recursive: true));
+      final location = path.join(root.path, 'collection.anki2');
+      Future<String> destination() =>
+          native.ensureCoreBackupDirectory(location, force: false);
+      final directory = await destination();
+      expect(path.basename(directory), 'protected');
+      final snapshot = File(
+        path.join(directory, 'backup-2020-01-01-12.30.45.colpkg'),
+      );
+      for (final data in ['older', 'newer']) {
+        await snapshot.writeAsString(data);
+        expect(await destination(), directory);
+        expect(await snapshot.exists(), isFalse);
+      }
+      final history = await native.listCoreBackupFiles(location);
+      expect(
+        await Future.wait(
+          history.map((item) => File(item.path).readAsString()),
+        ),
+        unorderedEquals(['older', 'newer']),
+      );
+    },
+  );
+
   test('backup history only includes Core no-media backup filenames', () async {
     final root = await Directory.systemTemp.createTemp('backup-name-test');
     try {

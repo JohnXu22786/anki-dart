@@ -69,6 +69,25 @@ async function flutterContext(browser) {
       });
     });
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
+    await page.evaluate(() => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.setData('text/plain', 'selected text');
+      const drop = new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true });
+      document.body.dispatchEvent(drop);
+      if (!drop.defaultPrevented) throw new Error('Unhandled text drop');
+      const files = new DataTransfer();
+      files.items.add(new File(['a'], 'a.txt'));
+      files.items.add(new File(['b'], 'b.txt'));
+      let rejected = false;
+      window.addEventListener('anki-file-drop', event => {
+        rejected = event.detail === null;
+      }, { once: true });
+      document.body.dispatchEvent(new DragEvent('drop', {
+        dataTransfer: files, bubbles: true, cancelable: true,
+      }));
+      if (!rejected) throw new Error('Unhandled multi-file drop');
+    });
+
     // Flutter's placeholder exists before the Dart app has painted. Sending
     // Enter at that point is ignored and leaves the canvas inaccessible to
     // the semantic locators used below.

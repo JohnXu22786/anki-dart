@@ -1661,6 +1661,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deckOptionsEasyDaySaturday => '周六';
 
   @override
+  String get incomingTitle => '打开分享的内容？';
+
+  @override
+  String get incomingPaste => '粘贴表格';
+
+  @override
+  String get incomingText => '粘贴以制表符分隔的字段，每行一条笔记。';
+
+  @override
+  String get incomingHint => '将单个牌组或表格拖到此处，也可通过“导入”选择文件。';
+
+  @override
+  String get incomingInvalid => '请选择一个 APKG、COLPKG、CSV、TSV 或 TXT 文件，或粘贴表格。';
+
+  @override
   String get deckOptionsEasyDaySunday => '周日';
 
   @override

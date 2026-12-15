@@ -88,6 +88,29 @@ void main() {
     );
   });
 
+  testWidgets('duplicate shortcut delivery coalesces only within a frame', (
+    tester,
+  ) async {
+    final shortcuts = _DeckShortcutFake();
+    final services = _services(directory, store, deckShortcuts: shortcuts);
+    await tester.pumpWidget(AppRouter(services: services));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Set up Anki'));
+    await tester.pumpAndSettle();
+    shortcuts.deliver(ReviewDeckExternalLaunch(0));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReviewerScreen), findsNothing);
+    shortcuts.deliver(ReviewDeckExternalLaunch(1));
+    shortcuts.deliver(ReviewDeckExternalLaunch(1));
+    await tester.pumpAndSettle();
+    int generation() => tester
+        .widget<DeckPickerScreen>(find.byType(DeckPickerScreen))
+        .reviewLaunchGeneration;
+    expect(generation(), 1);
+    shortcuts.deliver(ReviewDeckExternalLaunch(1));
+    await tester.pumpAndSettle();
+    expect(generation(), 2);
+  });
   testWidgets(
     'cold shortcut launch selects its deck in the active profile Reviewer',
     (tester) async {

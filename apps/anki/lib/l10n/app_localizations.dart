@@ -3180,6 +3180,36 @@ abstract class AppLocalizations {
   /// **'Saturday'**
   String get deckOptionsEasyDaySaturday;
 
+  /// No description provided for @incomingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open shared content?'**
+  String get incomingTitle;
+
+  /// No description provided for @incomingPaste.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste table'**
+  String get incomingPaste;
+
+  /// No description provided for @incomingText.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste tab-separated fields, one note per line.'**
+  String get incomingText;
+
+  /// No description provided for @incomingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop one deck or table here, or use Import to select a file.'**
+  String get incomingHint;
+
+  /// No description provided for @incomingInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Use one APKG, COLPKG, CSV, TSV or TXT file, or paste a table.'**
+  String get incomingInvalid;
+
   /// No description provided for @deckOptionsEasyDaySunday.
   ///
   /// In en, this message translates to:

@@ -64,6 +64,7 @@ final class _StartupShellState extends State<StartupShell>
   final RestorableString _browserLaunchRequest = RestorableString('');
   final RestorableString _reminderDeckId = RestorableString('');
   ReviewDeckExternalLaunch? _earlyShortcut;
+  (String, int)? _frameLaunch;
   final RestorableStringN _shortcutOwner = RestorableStringN(null);
   final RestorableString _shortcutReviewDeckId = RestorableString('');
   final RestorableInt _shortcutReviewLaunchGeneration = RestorableInt(0);
@@ -231,10 +232,19 @@ final class _StartupShellState extends State<StartupShell>
   }
 
   void _onShortcutReviewLaunch(ReviewDeckExternalLaunch destination) {
+    if (!mounted || destination.deckId == 0) return;
     if (_snapshot?.active == null) {
       _earlyShortcut = destination;
       return;
     }
+    // Coalesce duplicate host deliveries only until the next frame.
+    // An intentional later launch must still reset a visible answer.
+    final event = (_snapshot!.active!.id.value.toString(), destination.deckId);
+    if (_frameLaunch == event) return;
+    _frameLaunch = event;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_frameLaunch == event) _frameLaunch = null;
+    });
     if (!mounted) return;
     setState(() {
       _shortcutOwner.value = _snapshot?.active?.id.value;

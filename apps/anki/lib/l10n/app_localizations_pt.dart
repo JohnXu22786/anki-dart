@@ -1765,6 +1765,23 @@ class AppLocalizationsPt extends AppLocalizations {
   String get deckOptionsEasyDaySaturday => 'Sáb';
 
   @override
+  String get incomingTitle => 'Open shared content?';
+
+  @override
+  String get incomingPaste => 'Paste table';
+
+  @override
+  String get incomingText => 'Paste tab-separated fields, one note per line.';
+
+  @override
+  String get incomingHint =>
+      'Drop one deck or table here, or use Import to select a file.';
+
+  @override
+  String get incomingInvalid =>
+      'Use one APKG, COLPKG, CSV, TSV or TXT file, or paste a table.';
+
+  @override
   String get deckOptionsEasyDaySunday => 'Dom';
 
   @override

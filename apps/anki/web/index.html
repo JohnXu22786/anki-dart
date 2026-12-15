@@ -41,6 +41,26 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <script>
+    // desktop_drop 0.8.4 assumes every item has a filesystem entry.
+    // Restrict its global handler to the single files accepted by Import.
+    window.addEventListener('drop', event => {
+      const items = event.dataTransfer?.items;
+      let file = null;
+      try {
+        if (items?.length === 1 && items[0].kind === 'file' &&
+            items[0].webkitGetAsEntry?.()?.isFile) {
+          file = items[0].getAsFile();
+        }
+      } catch (_) { /* Use the file picker when entry access is denied. */ }
+      if (file || Array.from(items ?? []).some(item => item.kind === 'file')) {
+        window.dispatchEvent(new CustomEvent('anki-file-drop', { detail: file }));
+      }
+      if (!event.target.closest?.('input,textarea,[contenteditable=true]') ||
+          event.dataTransfer?.files.length) event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

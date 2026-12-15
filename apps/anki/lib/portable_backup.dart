@@ -7,7 +7,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
-    show validateAnkiMediaFilename;
+    show validateAnkiMediaFilename, decodeApkg;
 import 'package:crypto/crypto.dart';
 
 /// A self-contained, versioned portable backup of a collection and its media.
@@ -72,6 +72,11 @@ final class PortableBackup {
       out.add(media[name]!);
     }
     return out.takeBytes();
+  }
+
+  static PortableBackup fromCollectionPackage(Uint8List bytes) {
+    final contents = decodeApkg(bytes);
+    return PortableBackup(contents.collectionDatabase, contents.mediaFiles);
   }
 
   static bool hasHeader(Uint8List bytes) =>

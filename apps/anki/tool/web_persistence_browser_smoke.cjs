@@ -37,6 +37,10 @@ if (executablePath) launchOptions.executablePath = executablePath;
     if (result !== 'PASS' || pageErrors.length > 0) {
       throw new Error(JSON.stringify({ result, pageErrors }));
     }
+    if (process.env.CHECK_DART_APKG) {
+      const encoded = await page.locator('body').getAttribute('data-apkg');
+      require('node:fs').writeFileSync(process.env.CHECK_DART_APKG, Buffer.from(encoded, 'base64'), {flag:'wx'});
+    }
     console.log(JSON.stringify({
       webSqlite: true,
       csvImportAndRollback: true,

@@ -18,6 +18,8 @@ import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
     show
         CollectionApkgImportRejectedException,
+        CsvDestinationError,
+        ImportDeckOverrideConflict,
         CollectionApkgImportRollbackException,
         CollectionImportCommittedFlushException,
         CollectionIntegrityException,
@@ -4162,13 +4164,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           (repository is! DeckPickerCollectionPackageImportProvider ||
               !(repository as DeckPickerCollectionPackageImportProvider)
                   .canImportCollectionPackages)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Collection package import is not supported by this host.',
-            ),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(strings.restoreCollectionHint)));
         return;
       }
       if (file.kind == ImportFileKind.ankiPackage &&
@@ -4271,13 +4269,66 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
             ),
           ),
         );
+      } on ImportDeckOverrideConflict catch (error) {
+        if (!mounted) return;
+        Navigator.of(context).pop();
+        await progress;
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(strings.importDeckConflict(error.row, error.deck)),
+          ),
+        );
+      } on CsvDestinationError catch (error) {
+        if (!mounted) return;
+        Navigator.of(context).pop();
+        await progress;
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(strings.csvDestinationError(error.row))),
+        );
       } on CollectionApkgImportRejectedException catch (error) {
         if (!mounted) return;
         Navigator.of(context).pop();
         await progress;
         if (!mounted) return;
+        final reason = error.message.toLowerCase();
+        final message = switch (reason) {
+          _ when reason.contains("too many package entries") =>
+            strings.packageEntries,
+          _ when reason.contains('scheduling') || reason.contains('history') =>
+            strings.packageScheduling,
+          _
+              when reason.contains('matching normal decks') ||
+                  reason.contains('multiple decks') =>
+            strings.packageDecks,
+          _ when reason.contains('compatible note type') =>
+            strings.packageTypes,
+          _ when reason.contains('conflicts with files') =>
+            strings.packageConflict,
+          _ when reason.contains('card count exceeds') =>
+            strings.packageLimitCards,
+          _ when reason.contains('note count exceeds') =>
+            strings.packageLimitNotes,
+          _ when reason.contains('too many decks') => strings.packageLimitDecks,
+          _ when reason.contains('note type count exceeds') =>
+            strings.packageLimitTypes,
+          _ when reason.contains('tag count exceeds') =>
+            strings.packageLimitTags,
+          _ when reason.contains('too many tags') =>
+            strings.packageLimitNoteTags,
+          _ when reason.contains('count exceeds 200') =>
+            strings.packageLimitFields,
+          _ when reason.contains('64 mib') => strings.packageSize,
+          _
+              when reason.contains('mib') ||
+                  reason.contains('too large') ||
+                  reason.contains('size limit') =>
+            strings.packageCapacity,
+          _ => strings.packageInvalid,
+        };
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.message)));
+            .showSnackBar(SnackBar(content: Text(message)));
       } on CollectionApkgImportRollbackException catch (error) {
         if (!mounted) return;
         Navigator.of(context).pop();
@@ -4323,6 +4374,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     )
     refreshPreview,
   }) async {
+    final labels = AppLocalizations.of(context)!;
     var metadata = source.deepCopy();
     final deckId = TextEditingController(
       text: metadata.hasDeckId() ? metadata.deckId.toString() : '',
@@ -4345,7 +4397,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         context: context,
         builder: (context) => StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
-            title: const Text('Import CSV'),
+            title: Text(labels.csvPreviewTitle),
             content: SizedBox(
               width: 520,
               child: SingleChildScrollView(
@@ -4353,31 +4405,51 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Columns: ${metadata.columnLabels.join(' · ')}'),
+                    Text(
+                      AppLocalizations.of(context)!.csvColumns(
+                        metadata.columnLabels
+                            .map(
+                              (label) => switch (label) {
+                                '@deck' => AppLocalizations.of(
+                                  context,
+                                )!.csvDeckColumn,
+                                '@notetype' => AppLocalizations.of(
+                                  context,
+                                )!.csvTypeColumn,
+                                _ => label,
+                              },
+                            )
+                            .join(' · '),
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     for (final row in metadata.preview.take(3))
                       Text(row.vals.join('  |  '), maxLines: 2),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<import_proto.CsvMetadata_Delimiter>(
                       initialValue: metadata.delimiter,
-                      decoration: const InputDecoration(labelText: 'Delimiter'),
+                      decoration: InputDecoration(
+                        labelText: labels.csvPreviewDelimiter,
+                      ),
                       items: [
                         for (final delimiter
                             in import_proto.CsvMetadata_Delimiter.values)
                           DropdownMenuItem(
                             value: delimiter,
                             child: Text(switch (delimiter) {
-                              import_proto.CsvMetadata_Delimiter.TAB => 'Tab',
+                              import_proto.CsvMetadata_Delimiter.TAB =>
+                                labels.csvPreviewTab,
                               import_proto.CsvMetadata_Delimiter.COMMA =>
-                                'Comma',
+                                labels.csvPreviewComma,
                               import_proto.CsvMetadata_Delimiter.SEMICOLON =>
-                                'Semicolon',
-                              import_proto.CsvMetadata_Delimiter.PIPE => 'Pipe',
+                                labels.csvPreviewSemicolon,
+                              import_proto.CsvMetadata_Delimiter.PIPE =>
+                                labels.csvPreviewPipe,
                               import_proto.CsvMetadata_Delimiter.COLON =>
-                                'Colon',
+                                labels.csvPreviewColon,
                               import_proto.CsvMetadata_Delimiter.SPACE =>
-                                'Space',
-                              _ => 'Delimiter',
+                                labels.csvPreviewSpace,
+                              _ => labels.csvPreviewDelimiter,
                             }),
                           ),
                       ],
@@ -4423,8 +4495,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                               return;
                             }
                             setDialogState(() {
-                              previewFailure =
-                                  'Could not preview this delimiter: $error';
+                              previewFailure = labels.csvPreviewPreviewError(
+                                error.toString(),
+                              );
                               previewInProgress = false;
                             });
                           }
@@ -4444,23 +4517,23 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                       import_proto.CsvMetadata_DupeResolution
                     >(
                       initialValue: metadata.dupeResolution,
-                      decoration: const InputDecoration(
-                        labelText: 'Duplicate notes',
+                      decoration: InputDecoration(
+                        labelText: labels.csvPreviewDuplicates,
                       ),
-                      items: const [
+                      items: [
                         DropdownMenuItem(
                           value: import_proto.CsvMetadata_DupeResolution.UPDATE,
-                          child: Text('Update existing notes'),
+                          child: Text(labels.csvPreviewUpdate),
                         ),
                         DropdownMenuItem(
                           value:
                               import_proto.CsvMetadata_DupeResolution.PRESERVE,
-                          child: Text('Keep existing notes'),
+                          child: Text(labels.csvPreviewKeep),
                         ),
                         DropdownMenuItem(
                           value:
                               import_proto.CsvMetadata_DupeResolution.DUPLICATE,
-                          child: Text('Import as duplicates'),
+                          child: Text(labels.csvPreviewDuplicate),
                         ),
                       ],
                       onChanged: (value) {
@@ -4468,25 +4541,27 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                       },
                     ),
                     const SizedBox(height: 8),
-                    TextField(
-                      controller: deckId,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Destination deck ID',
+                    if (!metadata.columnLabels.contains('@deck'))
+                      TextField(
+                        controller: deckId,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: labels.csvPreviewDeckId,
+                        ),
                       ),
-                    ),
-                    TextField(
-                      controller: notetypeId,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Note type ID',
+                    if (!metadata.columnLabels.contains('@notetype'))
+                      TextField(
+                        controller: notetypeId,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: labels.csvPreviewNoteTypeId,
+                        ),
                       ),
-                    ),
                     TextField(
                       controller: fieldColumns,
-                      decoration: const InputDecoration(
-                        labelText: 'Field columns (1-based, comma separated)',
-                        helperText: 'Use 0 for an unmapped field.',
+                      decoration: InputDecoration(
+                        labelText: labels.csvPreviewFields,
+                        helperText: labels.csvPreviewUnmapped,
                       ),
                     ),
                   ],
@@ -4496,18 +4571,20 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel'),
+                child: Text(labels.cancel),
               ),
               FilledButton(
                 onPressed: previewInProgress || previewFailure != null
                     ? null
                     : () {
-                        final selectedDeck = parsePositiveLocalCsvId(
-                          deckId.text,
-                        );
-                        final selectedNotetype = parsePositiveLocalCsvId(
-                          notetypeId.text,
-                        );
+                        final selectedDeck =
+                            metadata.columnLabels.contains('@deck')
+                            ? metadata.deckId
+                            : parsePositiveLocalCsvId(deckId.text);
+                        final selectedNotetype =
+                            metadata.columnLabels.contains('@notetype')
+                            ? metadata.globalNotetype.id
+                            : parsePositiveLocalCsvId(notetypeId.text);
                         final columns = fieldColumns.text
                             .split(',')
                             .map((value) => int.tryParse(value.trim()))
@@ -4535,7 +4612,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                         metadata.globalNotetype = mapping;
                         Navigator.pop(context, metadata);
                       },
-                child: const Text('Import'),
+                child: Text(labels.csvPreviewSubmit),
               ),
             ],
           ),

@@ -62,7 +62,7 @@ final class CollectionApkgImportRollbackException implements Exception {
 extension ApkgImportCollection on CollectionSqliteStorage {
   /// Imports a bounded legacy APKG into one existing deck.
   ///
-  /// Only Basic note types with matching fields and templates are accepted.
+  /// Only existing note types with matching fields and templates are accepted.
   /// The package's `collection.anki2` compatibility database is never read.
   Future<CollectionApkgImportResult> importApkg(
     List<int> input, {
@@ -70,7 +70,7 @@ extension ApkgImportCollection on CollectionSqliteStorage {
   }) async {
     final LegacyApkgContents contents;
     try {
-      contents = decodeLegacyApkg(input);
+      contents = decodeApkg(input);
     } on FormatException catch (error) {
       throw CollectionApkgImportRejectedException(error.message.toString());
     }
@@ -120,7 +120,35 @@ extension ApkgImportCollection on CollectionSqliteStorage {
             'Only current schema 18 APKG collection databases are supported.',
           );
         }
-        return _readApkgSnapshot(database);
+        final tables = database.select(
+          "SELECT name FROM sqlite_schema WHERE type='table' AND name='revlog'",
+        );
+        if (tables.isNotEmpty) {
+          _validateApkgTable(database, 'revlog', ['id']);
+          if (database.select('SELECT 1 FROM revlog LIMIT 1').isNotEmpty) {
+            throw const FormatException(
+              'This deck contains review history. Restore a full COLPKG or export without scheduling.',
+            );
+          }
+        }
+        final cols = database
+            .select("PRAGMA table_info(cards)")
+            .map((r) => r['name'])
+            .toSet();
+        final multi =
+            cols.contains('did') &&
+            database.select('SELECT DISTINCT did FROM cards LIMIT 2').length >
+                1;
+        if (cols.contains('type') &&
+            cols.contains('queue') &&
+            database
+                .select('SELECT 1 FROM cards WHERE type!=0 OR queue!=0 LIMIT 1')
+                .isNotEmpty) {
+          throw const FormatException(
+            'This deck contains scheduling. Restore a full COLPKG or export without scheduling.',
+          );
+        }
+        return _readApkgSnapshot(database, multi);
       });
       notes = await _compatibleApkgNotes(snapshot);
     } on FormatException catch (error) {
@@ -128,7 +156,7 @@ extension ApkgImportCollection on CollectionSqliteStorage {
     }
     if (notes.isEmpty) {
       throw const CollectionApkgImportRejectedException(
-        'The APKG contains no importable Basic notes.',
+        'The APKG contains no importable notes.',
       );
     }
     if (contents.mediaFiles.isNotEmpty &&
@@ -177,6 +205,7 @@ extension ApkgImportCollection on CollectionSqliteStorage {
       final result = await importNotesAtomically(
         notes,
         deckId: deckId,
+        rowDeckIds: snapshot.deckIds ?? List.filled(notes.length, deckId),
         matchScope: protoImport.CsvMetadata_MatchScope.NOTETYPE_AND_DECK,
       );
       await commitMediaMarkers();
@@ -206,7 +235,7 @@ extension ApkgImportCollection on CollectionSqliteStorage {
     }
   }
 
-  _ApkgSnapshot _readApkgSnapshot(CommonDatabase database) {
+  _ApkgSnapshot _readApkgSnapshot(CommonDatabase database, bool multi) {
     final typeCount =
         database.select('SELECT COUNT(*) FROM notetypes').single.columnAt(0)
             as int;
@@ -306,14 +335,10 @@ extension ApkgImportCollection on CollectionSqliteStorage {
     }
     for (final row in fieldRows) {
       final type = types[_readInt64(row['ntid']).toString()];
-      if (type == null)
-        throw const FormatException('Unknown APKG field owner.');
+      // Core 26 exports can retain orphan rows for excluded stock types.
+      // Unknown types referenced by an actual note still fail below.
+      if (type == null) continue;
       type.fieldNames.add(row['name'] as String);
-      if (type.fieldNames.length > 2) {
-        throw const FormatException(
-          'Only two-field Basic note types are supported.',
-        );
-      }
       if (row['ord'] != type.fieldNames.length - 1) {
         throw const FormatException('APKG fields are not sequential.');
       }
@@ -335,9 +360,7 @@ extension ApkgImportCollection on CollectionSqliteStorage {
     }
     for (final row in templateRows) {
       final type = types[_readInt64(row['ntid']).toString()];
-      if (type == null) {
-        throw const FormatException('Unknown APKG template owner.');
-      }
+      if (type == null) continue;
       final ord = row['ord'] as int;
       if (ord != type.templates.length) {
         throw const FormatException('APKG templates are not sequential.');
@@ -384,43 +407,87 @@ extension ApkgImportCollection on CollectionSqliteStorage {
       sourceNotes.add(_ApkgSourceNote(id, noteTypeId, guid, tags, fields));
       notesById[id.toString()] = sourceNotes.last;
     }
+    final destinations = <Int64, Int64>{};
+    final routed = <Int64, Int64>{};
+    if (multi) {
+      _validateApkgTable(database, 'decks', ['id', 'name']);
+      _validateApkgColumnTypes(database, 'decks', {
+        'id': 'integer',
+        'name': 'text',
+      });
+      _validateApkgColumnTypes(database, 'cards', {'did': 'integer'});
+      final available = csvDecks;
+      final seen = <Int64>{};
+      final rows = database.select('SELECT id,name FROM decks LIMIT 10001');
+      if (rows.length > 10000) throw const FormatException('Too many decks.');
+      for (final row in rows) {
+        final source = _readInt64(row['id']);
+        if (!seen.add(source))
+          throw const FormatException('Duplicate deck ID.');
+        final name = (row['name'] as String).replaceAll('\x1f', '::');
+        final destination = available[name];
+        if (destination != null) destinations[source] = destination;
+      }
+      // Core omits the default deck from unscheduled packages.
+      if (!seen.contains(Int64.ONE) && available.containsValue(Int64.ONE))
+        destinations[Int64.ONE] = Int64.ONE;
+    }
     for (final row in database.select(
-      'SELECT nid, ord FROM cards LIMIT 200001',
+      multi
+          ? 'SELECT nid,ord,did FROM cards LIMIT 200001'
+          : 'SELECT nid, ord FROM cards LIMIT 200001',
     )) {
       final sourceNote = notesById[_readInt64(row['nid']).toString()];
       if (sourceNote == null) {
         throw const FormatException('An APKG card refers to a missing note.');
       }
+      if (multi) {
+        final id = _readInt64(row['nid']);
+        final target = destinations[_readInt64(row['did'])];
+        if (target == null)
+          throw const FormatException(
+            'Create matching normal decks before importing this package.',
+          );
+        if (routed.putIfAbsent(id, () => target) != target)
+          throw const FormatException(
+            'Cards of a single note span multiple decks. Restore a COLPKG instead.',
+          );
+      }
       final type = types[sourceNote.notetypeId.toString()]!;
       final ord = row['ord'] as int;
-      if (ord < 0 || ord >= type.templates.length) {
+      if (ord < 0 ||
+          (type.config.kind == protoNotetype.Notetype_Config_Kind.KIND_CLOZE
+              ? ord > 499
+              : ord >= type.templates.length)) {
         throw const FormatException(
           'An APKG card refers to a missing template.',
         );
       }
     }
-    return _ApkgSnapshot(types.values.toList(), sourceNotes);
+    if (multi && routed.length != sourceNotes.length)
+      throw const FormatException('Missing package deck assignment.');
+    return _ApkgSnapshot(
+      types.values.toList(),
+      sourceNotes,
+      multi ? [for (final note in sourceNotes) routed[note.id]!] : null,
+    );
   }
 
   Future<List<Note>> _compatibleApkgNotes(_ApkgSnapshot snapshot) async {
     final destinationTypes = await getNotetypesByIds(await getAllNotetypeIds());
     final sourceToDestination = <String, Int64>{};
     for (final source in snapshot.types) {
-      if (source.name != 'Basic' ||
-          source.config.kind !=
-              protoNotetype.Notetype_Config_Kind.KIND_NORMAL ||
-          source.fieldNames.length != 2 ||
-          source.fieldNames[0] != 'Front' ||
-          source.fieldNames[1] != 'Back' ||
-          source.templates.isEmpty ||
-          source.templates.length > 2) {
+      if (!snapshot.notes.any((note) => note.notetypeId == source.id)) continue;
+      if (source.fieldNames.isEmpty || source.templates.isEmpty) {
         throw const FormatException(
-          'Only standard Basic note types with templates are supported.',
+          'Package note type has no fields or templates.',
         );
       }
       final matches = destinationTypes.where((target) {
-        if (target.name != 'Basic' ||
-            target.isCloze ||
+        if (target.name != source.name ||
+            target.isCloze !=
+                (source.config.kind ==
+                    protoNotetype.Notetype_Config_Kind.KIND_CLOZE) ||
             target.fields.length != source.fieldNames.length ||
             target.templates.length != source.templates.length) {
           return false;
@@ -444,7 +511,7 @@ extension ApkgImportCollection on CollectionSqliteStorage {
       }).toList();
       if (matches.length != 1) {
         throw const FormatException(
-          'The destination collection has no compatible Basic note type.',
+          'The destination collection has no compatible note type.',
         );
       }
       sourceToDestination[source.id.toString()] = matches.single.id.value;
@@ -570,7 +637,8 @@ final class _ApkgSourceNote {
 }
 
 final class _ApkgSnapshot {
-  const _ApkgSnapshot(this.types, this.notes);
+  const _ApkgSnapshot(this.types, this.notes, this.deckIds);
+  final List<Int64>? deckIds;
   final List<_ApkgType> types;
   final List<_ApkgSourceNote> notes;
 }

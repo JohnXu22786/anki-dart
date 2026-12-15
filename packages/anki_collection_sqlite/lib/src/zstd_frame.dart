@@ -2,6 +2,18 @@
 // Copyright (C) 2026 John Tsui
 
 import 'dart:typed_data';
+import 'zstd/decoder.dart';
+import 'zstd/exception.dart';
+
+Uint8List decodeZstdFrame(Uint8List bytes, int maxOutputSize) {
+  try {
+    return ZstdDecoder(maxOutputSize: maxOutputSize).decode(bytes);
+  } on ZstdException catch (e) {
+    throw FormatException(e.message);
+  } on RangeError {
+    throw const FormatException('Invalid compressed package data.');
+  }
+}
 
 /// Encodes a valid Zstandard frame using raw blocks.
 ///

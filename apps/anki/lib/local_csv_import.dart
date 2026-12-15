@@ -10,6 +10,7 @@ export 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
         localCsvDelimiterForFile,
         localCsvFieldForImport,
         localCsvGuidValuesToMatch,
+        localCsvBatch,
         localCsvNotesFromDocument,
         maxLocalCsvBytes,
         maxLocalCsvColumns,

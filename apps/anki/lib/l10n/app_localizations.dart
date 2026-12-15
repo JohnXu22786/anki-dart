@@ -456,8 +456,254 @@ abstract class AppLocalizations {
   /// No description provided for @portableNotice.
   ///
   /// In en, this message translates to:
-  /// **'Portable backup includes media. The unencrypted .ankibackup file is for this app only (128 MiB maximum). It is not an Anki COLPKG.'**
+  /// **'Unencrypted backups include media. Restore .ankibackup (128 MiB) or schema 18 .colpkg (64 MiB, 16 MiB per media file). Restoring replaces the entire profile collection and media.'**
   String get portableNotice;
+
+  /// No description provided for @csvPreviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import CSV'**
+  String get csvPreviewTitle;
+
+  /// No description provided for @csvPreviewDelimiter.
+  ///
+  /// In en, this message translates to:
+  /// **'Delimiter'**
+  String get csvPreviewDelimiter;
+
+  /// No description provided for @csvPreviewTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Tab'**
+  String get csvPreviewTab;
+
+  /// No description provided for @csvPreviewComma.
+  ///
+  /// In en, this message translates to:
+  /// **'Comma'**
+  String get csvPreviewComma;
+
+  /// No description provided for @csvPreviewSemicolon.
+  ///
+  /// In en, this message translates to:
+  /// **'Semicolon'**
+  String get csvPreviewSemicolon;
+
+  /// No description provided for @csvPreviewPipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Pipe'**
+  String get csvPreviewPipe;
+
+  /// No description provided for @csvPreviewColon.
+  ///
+  /// In en, this message translates to:
+  /// **'Colon'**
+  String get csvPreviewColon;
+
+  /// No description provided for @csvPreviewSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Space'**
+  String get csvPreviewSpace;
+
+  /// No description provided for @csvPreviewPreviewError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not preview this delimiter: {error}'**
+  String csvPreviewPreviewError(Object error);
+
+  /// No description provided for @csvPreviewDuplicates.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate notes'**
+  String get csvPreviewDuplicates;
+
+  /// No description provided for @csvPreviewUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update existing notes'**
+  String get csvPreviewUpdate;
+
+  /// No description provided for @csvPreviewKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep existing notes'**
+  String get csvPreviewKeep;
+
+  /// No description provided for @csvPreviewDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Import as duplicates'**
+  String get csvPreviewDuplicate;
+
+  /// No description provided for @csvPreviewDeckId.
+  ///
+  /// In en, this message translates to:
+  /// **'Destination deck ID'**
+  String get csvPreviewDeckId;
+
+  /// No description provided for @csvPreviewNoteTypeId.
+  ///
+  /// In en, this message translates to:
+  /// **'Note type ID'**
+  String get csvPreviewNoteTypeId;
+
+  /// No description provided for @csvPreviewFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Field columns (1-based, comma separated)'**
+  String get csvPreviewFields;
+
+  /// No description provided for @csvPreviewUnmapped.
+  ///
+  /// In en, this message translates to:
+  /// **'Use 0 for an unmapped field.'**
+  String get csvPreviewUnmapped;
+
+  /// No description provided for @csvPreviewSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get csvPreviewSubmit;
+
+  /// No description provided for @csvDeckColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Deck (per row)'**
+  String get csvDeckColumn;
+
+  /// No description provided for @csvTypeColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Note type (per row)'**
+  String get csvTypeColumn;
+
+  /// No description provided for @csvColumns.
+  ///
+  /// In en, this message translates to:
+  /// **'Columns: {labels}'**
+  String csvColumns(String labels);
+
+  /// No description provided for @csvDestinationError.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the deck, note type and field mapping for CSV row {row}.'**
+  String csvDestinationError(int row);
+
+  /// No description provided for @restoreCollectionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'To replace the collection, open Backup history and choose Restore from file.'**
+  String get restoreCollectionHint;
+
+  /// No description provided for @importDeckConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Row {row} targets {deck}. Remove the conflicting deck override in the card template before importing.'**
+  String importDeckConflict(int row, String deck);
+
+  /// No description provided for @packageRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'The collection is closed. Reload when browser storage is available to reopen it.'**
+  String get packageRecovery;
+
+  /// No description provided for @packageLimitCards.
+  ///
+  /// In en, this message translates to:
+  /// **'APKG limit: 200,000 cards. Reduce the count or split the export.'**
+  String get packageLimitCards;
+
+  /// No description provided for @packageLimitNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'APKG limit: 100,000 notes. Reduce the count or split the export.'**
+  String get packageLimitNotes;
+
+  /// No description provided for @packageLimitDecks.
+  ///
+  /// In en, this message translates to:
+  /// **'APKG limit: 10,000 decks. Reduce the count or split the export.'**
+  String get packageLimitDecks;
+
+  /// No description provided for @packageLimitTypes.
+  ///
+  /// In en, this message translates to:
+  /// **'APKG limit: 100 note types. Reduce the count or split the export.'**
+  String get packageLimitTypes;
+
+  /// No description provided for @packageLimitTags.
+  ///
+  /// In en, this message translates to:
+  /// **'APKG limit: 500,000 tags. Reduce the count or split the export.'**
+  String get packageLimitTags;
+
+  /// No description provided for @packageLimitNoteTags.
+  ///
+  /// In en, this message translates to:
+  /// **'APKG limit: 10,000 tags per note. Reduce the count or split the export.'**
+  String get packageLimitNoteTags;
+
+  /// No description provided for @packageLimitFields.
+  ///
+  /// In en, this message translates to:
+  /// **'APKG limit: 200 fields and 200 templates across the entire package. Reduce the count or split the export.'**
+  String get packageLimitFields;
+
+  /// No description provided for @packageEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'Packages support 2,048 entries, including up to 2,044 media files in modern packages. Reduce the media count or use a portable backup.'**
+  String get packageEntries;
+
+  /// No description provided for @packageCapacity.
+  ///
+  /// In en, this message translates to:
+  /// **'Check available browser storage. The limits are 64 MiB for packages, 16 MiB per package media file and 128 MiB for portable backups.'**
+  String get packageCapacity;
+
+  /// No description provided for @packageScheduling.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore a full COLPKG to keep scheduling and history, or export the deck without scheduling.'**
+  String get packageScheduling;
+
+  /// No description provided for @packageDecks.
+  ///
+  /// In en, this message translates to:
+  /// **'Create matching normal decks before importing. Cards of one note must stay in one deck.'**
+  String get packageDecks;
+
+  /// No description provided for @packageTypes.
+  ///
+  /// In en, this message translates to:
+  /// **'Create matching note types with the same field order and templates before importing.'**
+  String get packageTypes;
+
+  /// No description provided for @packageInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the backup format and integrity. Only schema 18 packages are supported.'**
+  String get packageInvalid;
+
+  /// No description provided for @packageConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Package media would overwrite an existing file. Resolve the name conflict and try again.'**
+  String get packageConflict;
+
+  /// No description provided for @packageSize.
+  ///
+  /// In en, this message translates to:
+  /// **'APKG files are limited to 64 MiB.'**
+  String get packageSize;
+
+  /// No description provided for @downloadColpkg.
+  ///
+  /// In en, this message translates to:
+  /// **'Download Anki collection (.colpkg)'**
+  String get downloadColpkg;
 
   /// No description provided for @portableDownload.
   ///
@@ -480,7 +726,7 @@ abstract class AppLocalizations {
   /// No description provided for @backupWebNotice.
   ///
   /// In en, this message translates to:
-  /// **'Snapshots stay in this browser profile. Only .ankibackup safety copies include media. Browser storage quotas and memory limits apply; large collections may fail to snapshot or restore. .colpkg files are not supported in this browser backup flow. Keep another backup outside this browser.'**
+  /// **'Snapshots stay in this browser profile. Regular snapshots omit media. Browser storage limits apply. Download a backup with media and keep it outside this browser.'**
   String get backupWebNotice;
 
   /// No description provided for @backupCreateNow.

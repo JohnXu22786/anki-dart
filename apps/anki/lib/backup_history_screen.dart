@@ -35,7 +35,11 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
     _history = widget.flows.listBackupHistory();
   }
 
-  Future<void> _portable(PortableBackupActions actions, bool restore) async {
+  Future<void> _portable(
+    PortableBackupActions actions,
+    bool restore, {
+    CollectionPackageActions? package,
+  }) async {
     if (_creating || _restoring) return;
     final s = AppLocalizations.of(context)!;
     setState(() => _restoring = true);
@@ -71,16 +75,33 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(s.backupRestoreSuccess)));
       } else {
-        await actions.downloadPortable();
+        if (package != null) {
+          await package.downloadCollectionPackage();
+        } else {
+          await actions.downloadPortable();
+        }
       }
     } on Object catch (error) {
       if (mounted) {
+        final reason = error.toString().contains('could not be reopened')
+            ? s.packageRecovery
+            : RegExp(
+                "too many (package entries|media files)",
+                caseSensitive: false,
+              ).hasMatch(error.toString())
+            ? s.packageEntries
+            : RegExp(
+                'storage|quota|MiB|size limit|too many',
+                caseSensitive: false,
+              ).hasMatch(error.toString())
+            ? s.packageCapacity
+            : s.packageInvalid;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               restore
-                  ? s.backupRestoreFailed('$error')
-                  : s.backupCreateFailed('$error'),
+                  ? s.backupRestoreFailed(reason)
+                  : s.backupCreateFailed(reason),
             ),
           ),
         );
@@ -336,6 +357,18 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
                           case final PortableBackupActions actions) ...[
                         const Divider(height: 32),
                         Text(strings.portableNotice),
+                        if (widget.flows
+                            case final CollectionPackageActions package)
+                          OutlinedButton(
+                            onPressed: _creating || _restoring
+                                ? null
+                                : () => _portable(
+                                    actions,
+                                    false,
+                                    package: package,
+                                  ),
+                            child: Text(strings.downloadColpkg),
+                          ),
                         OutlinedButton(
                           onPressed: _creating || _restoring
                               ? null

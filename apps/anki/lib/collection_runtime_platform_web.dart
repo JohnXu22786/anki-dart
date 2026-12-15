@@ -362,6 +362,7 @@ final class WebBackupHistoryFlows
     implements
         BackupHistoryActions,
         PortableBackupActions,
+        CollectionPackageActions,
         SnapshotBridgeActions {
   WebBackupHistoryFlows(this.runtime, this.profileId, this.callbacks);
   final CollectionRuntime runtime;
@@ -495,12 +496,26 @@ final class WebBackupHistoryFlows
   @override
   Future<void> downloadPortable() async {
     final bytes = await _portableBytes();
+    _download(bytes, 'ankibackup');
+  }
+
+  @override
+  Future<void> downloadCollectionPackage() async {
+    final bytes = await runtime.withActiveProfileLifecycle(
+      profileId,
+      callbacks,
+      (_, _) => runtime.storage!.exportCollectionPackage(),
+    );
+    _download(bytes, 'colpkg');
+  }
+
+  void _download(Uint8List bytes, String extension) {
     final url = web.URL.createObjectURL(web.Blob([bytes.toJS].toJS));
     try {
       (web.HTMLAnchorElement()
             ..href = url
             ..download =
-                'anki-${DateTime.now().millisecondsSinceEpoch}.ankibackup')
+                'anki-${DateTime.now().millisecondsSinceEpoch}.$extension')
           .click();
     } finally {
       Timer(const Duration(minutes: 1), () => web.URL.revokeObjectURL(url));
@@ -512,23 +527,33 @@ final class WebBackupHistoryFlows
     final file = await FilePicker.pickFile(
       webOptions: importOptions,
       type: FileType.custom,
-      allowedExtensions: const ['ankibackup'],
+      allowedExtensions: const ['ankibackup', 'colpkg'],
     );
     if (file == null) return false;
-    if ((file.lengthSync() ?? 0) > PortableBackup.maxBytes) {
-      throw const FormatException('Backup exceeds 128 MiB');
+    final collectionPackage = file.name.toLowerCase().endsWith('.colpkg');
+    final limit = collectionPackage
+        ? maxLocalApkgBytes
+        : PortableBackup.maxBytes;
+    final tooLarge = FormatException('Backup exceeds ${limit ~/ 1048576} MiB');
+    if ((file.lengthSync() ?? 0) > limit) {
+      throw tooLarge;
     }
     final buffer = BytesBuilder(copy: false);
     await for (final chunk in file.readAsByteStream()) {
-      if (buffer.length + chunk.length > PortableBackup.maxBytes) {
-        throw const FormatException('Backup exceeds 128 MiB');
+      if (buffer.length + chunk.length > limit) {
+        throw tooLarge;
       }
       buffer.add(chunk);
     }
     final bytes = buffer.takeBytes();
-    final portable = PortableBackup.decode(bytes);
+    final portable = collectionPackage
+        ? PortableBackup.fromCollectionPackage(bytes)
+        : PortableBackup.decode(bytes);
+    final requiredBytes =
+        portable.database.length +
+        portable.media.values.fold<int>(0, (sum, b) => sum + b.length);
     final estimate = await web.window.navigator.storage.estimate().toDart;
-    if (estimate.quota - estimate.usage < bytes.length) {
+    if (estimate.quota - estimate.usage < requiredBytes) {
       throw StateError('Insufficient browser storage');
     }
     if (!await confirm(file.name)) return false;

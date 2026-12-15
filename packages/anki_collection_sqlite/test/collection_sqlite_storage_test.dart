@@ -33,6 +33,99 @@ void main() {
   });
 
   test(
+    'per-row routing rejects a conflicting template override before writing',
+    () async {
+      final initial = await _openLatestCollection(path);
+      var next = BigInt.one;
+      await initial.addInitialStockNoteTypes(
+        names: _InitialText().stockNotetypeNames,
+        randomU64: () => next += BigInt.one,
+        now: DateTime.now(),
+      );
+      final mid = await initial.queryInt(
+        "SELECT id FROM notetypes WHERE name='Basic'",
+      );
+      await initial.close();
+      final seed = sqlite3.open(path);
+      seed.createCollation(
+        name: "unicase",
+        function: (a, b) => (a ?? '').compareTo(b ?? ''),
+      );
+      final config = notetype_proto.Notetype_Template_Config.fromBuffer(
+        seed.select('SELECT config FROM templates WHERE ntid=?', [
+              mid,
+            ]).single['config']
+            as List<int>,
+      )..targetDeckId = Int64(1234);
+      seed.execute('UPDATE templates SET config=? WHERE ntid=?', [
+        config.writeToBuffer(),
+        mid,
+      ]);
+      seed.close();
+      final storage = await _openLatestCollection(path);
+      final destination = await storage.getOrCreateNormalDeckUndoable(
+        "Routing",
+      );
+      try {
+        await expectLater(
+          storage.importNotesAtomically(
+            [
+              Note(notetypeId: Int64(mid), guid: 'route', fields: ['a', 'b']),
+            ],
+            deckId: destination.id,
+            rowDeckIds: [destination.id],
+          ),
+          throwsFormatException,
+        );
+        expect(await storage.queryInt('SELECT COUNT(*) FROM notes'), 0);
+        await storage.executeBatch(
+          "INSERT INTO decks(id,name,mtime_secs,usn,common,kind) SELECT 1234,'Other',mtime_secs,usn,common,kind FROM decks WHERE name='Routing'",
+        );
+        await storage.executeBatch(
+          "INSERT INTO deck_config(id,name,mtime_secs,usn,config) VALUES(1,'Default',0,-1,X'')",
+        );
+        final ordinary = await storage.importNotesAtomically([
+          Note(notetypeId: Int64(mid), guid: "ordinary", fields: ["a", "b"]),
+        ], deckId: destination.id);
+        expect(ordinary.added, 1);
+        expect(await storage.queryInt('SELECT did FROM cards'), 1234);
+      } finally {
+        await storage.close();
+      }
+    },
+  );
+
+  test('collection package keeps all media and full profile data', () async {
+    final db = await _openLatestCollection(
+      path,
+      driver: _driverWithMedia(
+        const _MemoryMediaStorage({
+          'unused.mp3': [1, 2, 3],
+        }),
+      ),
+    );
+    try {
+      final bytes = await db.exportCollectionPackage();
+      final restored = decodeApkg(bytes);
+      expect(restored.mediaFiles['unused.mp3'], [1, 2, 3]);
+      final file = File('${directory.path}/restore.anki2');
+      await file.writeAsBytes(restored.collectionDatabase);
+      final copy = sqlite3.open(file.path);
+      try {
+        expect(copy.select('select ver from col').single['ver'], 18);
+        expect(
+          copy.select('select conf from col').single['conf'],
+          await db.queryString('select conf from col'),
+        );
+      } finally {
+        copy.close();
+      }
+    } finally {
+      await db.close();
+    }
+  });
+
+  test(
     'exports a readable current and schema-11 APKG without changing live DB',
     () async {
       final database = await _openLatestCollection(path);

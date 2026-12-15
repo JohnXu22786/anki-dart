@@ -16,6 +16,7 @@ import 'package:web/web.dart' as web;
 import 'package:file_picker/file_picker.dart';
 
 import 'portable_backup.dart';
+import 'snapshot_bridge_web.dart';
 import 'import_options_web.dart';
 import 'collection_runtime.dart';
 import 'core_collection_flows.dart';
@@ -361,7 +362,8 @@ final class WebBackupHistoryFlows
     implements
         BackupHistoryActions,
         PortableBackupActions,
-        CollectionPackageActions {
+        CollectionPackageActions,
+        SnapshotBridgeActions {
   WebBackupHistoryFlows(this.runtime, this.profileId, this.callbacks);
   final CollectionRuntime runtime;
   final ProfileId profileId;
@@ -379,21 +381,28 @@ final class WebBackupHistoryFlows
       _,
     ) async {
       final bytes = await runtime.storage!.createSnapshot();
-      final created = DateTime.now();
-      final id = webBackupHistoryId(created, web.window.crypto.randomUUID());
-      final db = await _open();
-      try {
-        final tx = db.transaction(_webBackupStoreName.toJS, 'readwrite');
-        final done = _webTransaction(tx);
-        tx
-            .objectStore(_webBackupStoreName)
-            .add(web.Blob([bytes.toJS].toJS), id.toJS);
-        await done;
-      } finally {
-        db.close();
-      }
+      await _saveHistory(bytes);
       return true;
     });
+  }
+
+  // WebKit ephemeral IndexedDB rejects Blobs. Keep legacy Blob reads.
+  Future<void> _saveHistory(Uint8List bytes) async {
+    final created = DateTime.now();
+    final token = '${web.window.crypto.randomUUID()}~${bytes.length}';
+    final id = webBackupHistoryId(
+      created,
+      PortableBackup.hasHeader(bytes) ? '$token.ankibackup' : token,
+    );
+    final db = await _open();
+    try {
+      final tx = db.transaction(_webBackupStoreName.toJS, 'readwrite');
+      final done = _webTransaction(tx);
+      tx.objectStore(_webBackupStoreName).add(bytes.toJS, id.toJS);
+      await done;
+    } finally {
+      db.close();
+    }
   }
 
   @override
@@ -405,37 +414,38 @@ final class WebBackupHistoryFlows
       final keysFuture = _webRequest(
         tx.objectStore(_webBackupStoreName).getAllKeys(),
       );
-      final valuesFuture = _webRequest(
-        tx.objectStore(_webBackupStoreName).getAll(),
-      );
-      final rows = await _requestsAndTransaction(
-        Future.wait([keysFuture, valuesFuture]),
-        done,
-      );
-      final keys = rows[0] as JSArray;
-      final values = rows[1] as JSArray;
-      final ids = keys.toDart;
-      final blobs = values.toDart;
-      return List.generate(ids.length, (index) {
-        final key = ids[index];
+      // A typed array is materialized on read. Enumerate IDs only and read
+      // legacy records individually so opening history never loads all copies.
+      final keys = await _requestsAndTransaction(keysFuture, done) as JSArray;
+      final result = <CoreBackupHistoryEntry>[];
+      for (final key in keys.toDart) {
         final id = (key as JSString).toDart;
-        return (
-          path: id,
-          size: (blobs[index] as web.Blob).size,
-          modified: webBackupHistoryDate(id),
-        );
-      }).toList()..sort((a, b) => b.modified.compareTo(a.modified));
+        final match = RegExp(r'~([0-9]+)(?:\.ankibackup)?$').firstMatch(id);
+        int size;
+        if (match != null) {
+          size = int.parse(match[1]!);
+        } else {
+          final read = db.transaction(_webBackupStoreName.toJS, 'readonly');
+          final completed = _webTransaction(read);
+          final value = await _requestsAndTransaction(
+            _webRequest(read.objectStore(_webBackupStoreName).get(key)),
+            completed,
+          );
+          if (value == null) continue;
+          size = value.isA<JSUint8Array>()
+              ? (value as JSUint8Array).toDart.length
+              : (value as web.Blob).size;
+        }
+        result.add((path: id, size: size, modified: webBackupHistoryDate(id)));
+      }
+      return result..sort((a, b) => b.modified.compareTo(a.modified));
     } finally {
       db.close();
     }
   }
 
-  @override
-  Future<void> downloadPortable() async {
-    final bytes = await runtime.withActiveProfileLifecycle(
-      profileId,
-      callbacks,
-      (_, _) async {
+  Future<Uint8List> _portableBytes() async => await runtime
+      .withActiveProfileLifecycle(profileId, callbacks, (_, _) async {
         final storage = runtime.storage!;
         final snapshot = await storage.createSnapshot();
         var total = snapshot.length;
@@ -455,8 +465,37 @@ final class WebBackupHistoryFlows
           media[name] = buffer.takeBytes();
         }
         return PortableBackup(snapshot, media).encode();
-      },
-    );
+      });
+
+  @override
+  bool get bridgeAvailable => bridgeEnabled;
+
+  @override
+  Future<bool> transferSnapshot(
+    String token, {
+    required bool upload,
+    required Future<bool> Function(String? version) confirm,
+  }) async {
+    if (!bridgeEnabled) throw UnsupportedError('Snapshot bridge disabled');
+    if (upload) {
+      final info = await bridgeRequest('HEAD', token);
+      final version = info.status == 404 ? null : bridgeVersion(info);
+      if (!await confirm(version)) return false;
+      final bytes = await _portableBytes();
+      await uploadSnapshot(token, bytes, version);
+    } else {
+      final backup = await downloadSnapshot(token);
+      if (!await confirm(null)) return false;
+      // Complete the safety copy including media before switching generations.
+      await _saveHistory(await _portableBytes());
+      await _restore(null, backup);
+    }
+    return true;
+  }
+
+  @override
+  Future<void> downloadPortable() async {
+    final bytes = await _portableBytes();
     _download(bytes, 'ankibackup');
   }
 
@@ -539,10 +578,10 @@ final class WebBackupHistoryFlows
       ) => _withBrowserRestoreLock(profileId, () async {
         final Uint8List bytes;
         if (portable != null) {
-          bytes = portable.database;
+          bytes = portable!.database;
         } else {
           final db = await _open();
-          web.Blob? blob;
+          late JSAny stored;
           try {
             final tx = db.transaction(_webBackupStoreName.toJS, 'readonly');
             final done = _webTransaction(tx);
@@ -555,13 +594,24 @@ final class WebBackupHistoryFlows
               done,
             );
             if (value == null) throw StateError('Backup no longer exists');
-            blob = value as web.Blob;
+            stored = value;
           } finally {
             db.close();
           }
-          bytes = Uint8List.fromList(
-            (await blob.arrayBuffer().toDart).toDart.asUint8List(),
-          );
+          final raw = stored.isA<JSUint8Array>()
+              ? (stored as JSUint8Array).toDart
+              : (await (stored as web.Blob).arrayBuffer().toDart).toDart
+                    .asUint8List();
+          if (PortableBackup.hasHeader(raw) !=
+              selectedBackup.path.endsWith('.ankibackup')) {
+            throw const FormatException('Unexpected backup format');
+          }
+          if (PortableBackup.hasHeader(raw)) {
+            portable = PortableBackup.decode(raw);
+            bytes = portable!.database;
+          } else {
+            bytes = raw;
+          }
         }
         final oldMedia = await _activeMediaName(profileId);
         final stagedMedia = portable == null
@@ -612,7 +662,7 @@ final class WebBackupHistoryFlows
           } finally {
             await candidate?.close();
           }
-          if (portable != null) await _stageMedia(stagedMedia!, portable);
+          if (portable != null) await _stageMedia(stagedMedia!, portable!);
         } catch (_) {
           try {
             if (stagedMedia != null) {

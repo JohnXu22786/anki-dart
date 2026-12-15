@@ -519,6 +519,9 @@ final class CollectionRuntime {
 
   bool get isInitialized => _initialized;
 
+  ProfileId? get openProfileId =>
+      _initialized && !_closeNeedsRetry ? _openProfile : null;
+
   /// Opens the collection belonging to [profileId], reusing the current
   /// connection when it is already open for that profile. Once a profile has
   /// been selected, other profiles must be selected through AppServices first.

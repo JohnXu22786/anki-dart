@@ -32,8 +32,8 @@ review and profile-scoped snapshots. Snapshots exclude media. A separate
 portable Web backup includes the database and media in one unencrypted
 `.ankibackup` file (128 MiB total). Keep it private. Only this app reads it. See the
 [capability matrix](docs/feature-capabilities.md) for format and size limits.
-Web cannot open COLPKG backups or sync with AnkiWeb. Account and sync
-support need a connected backend and server transport. The pinned Core bridge cannot currently compile for
+Web cannot open COLPKG backups or sync with AnkiWeb. See [self-hosted transfers](docs/self-hosted-sync.md). Native sync and the optional same-origin snapshot bridge
+require separately configured servers. The pinned Core bridge cannot currently compile for
 `wasm32-unknown-unknown`: `getrandom` lacks its JavaScript backend in the
 locked dependency graph, and the bridge also depends on native filesystem,
 path discovery, multithreaded Tokio, and networking APIs. The bridge README

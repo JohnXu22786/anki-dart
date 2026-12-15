@@ -41,7 +41,7 @@ void main() {
     'persists only the encoded Core session and deletes malformed state',
     () async {
       final storage = _MemorySecureStorage();
-      final store = SyncAuthStore(storage: storage);
+      final store = SyncAuthStore(storage: storage, profile: "one");
       final auth = sync.SyncAuth(
         hkey: 'private-session',
         endpoint: 'https://sync.example/',
@@ -49,6 +49,10 @@ void main() {
 
       await store.write(auth);
 
+      expect(await store.read(), auth);
+      final other = SyncAuthStore(storage: storage, profile: "two");
+      expect(await other.read(), isNull);
+      await other.clear();
       expect(await store.read(), auth);
       expect(storage.value, isNot(contains('private-session')));
       expect(storage.value, isNot(contains('password')));
@@ -60,14 +64,20 @@ void main() {
 }
 
 final class _MemorySecureStorage implements SecureValueStorage {
-  String? value;
+  final values = <String, String>{};
+  String? get value => values.values.firstOrNull;
+  set value(String? value) {
+    values[values.keys.first] = value!;
+  }
 
   @override
-  Future<String?> read(String key) async => value;
+  Future<String?> read(String key) async => values[key];
 
   @override
-  Future<void> write(String key, String value) async => this.value = value;
+  Future<void> write(String key, String value) async => values[key] = value;
 
   @override
-  Future<void> delete(String key) async => value = null;
+  Future<void> delete(String key) async {
+    values.remove(key);
+  }
 }

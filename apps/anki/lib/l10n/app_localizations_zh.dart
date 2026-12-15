@@ -644,6 +644,46 @@ class AppLocalizationsZh extends AppLocalizations {
   String get close => 'Close';
 
   @override
+  String get bridgeHint => '同源快照服务会整体替换集合和媒体，无法合并更改。每个资料库请使用独立服务。';
+
+  @override
+  String get bridgeUpload => '上传快照';
+
+  @override
+  String get bridgeDownload => '下载快照';
+
+  @override
+  String get bridgeToken => '快照服务访问令牌';
+
+  @override
+  String get bridgeOverwrite => '将本地集合及媒体发送到快照服务，替换其当前快照？';
+
+  @override
+  String get bridgeReplace => '先在本地备份此资料库，再用下载的快照替换集合和媒体？';
+
+  @override
+  String get bridgeDone => '快照传输完成。';
+
+  @override
+  String get bridgeFailed => '无法确认传输结果，请检查令牌、存储空间及服务器版本后重试。';
+
+  @override
+  String get privateSyncSaved => '已保存登录信息。点击同步连接服务器，或先移除账号再更换服务器。';
+
+  @override
+  String get privateSyncTitle => '自托管同步';
+
+  @override
+  String get privateSyncHint =>
+      '请填写可信的自托管服务器，切勿输入 AnkiWeb 的账号密码。完整传输前会先备份本地数据。';
+
+  @override
+  String get privateSyncServer => '服务器地址';
+
+  @override
+  String get privateSyncBackupFailed => '备份失败，未开始传输。';
+
+  @override
   String get deckPickerTitle => '牌组';
 
   @override

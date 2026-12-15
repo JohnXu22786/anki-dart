@@ -111,6 +111,96 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
     }
   }
 
+  Future<void> _bridge(SnapshotBridgeActions actions, bool upload) async {
+    final strings = AppLocalizations.of(context)!;
+    var input = '';
+    final label = upload ? strings.bridgeUpload : strings.bridgeDownload;
+    final token = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        scrollable: true,
+        title: Text(label),
+        content: TextField(
+          autofocus: true,
+          obscureText: true,
+          enableSuggestions: false,
+          autocorrect: false,
+          decoration: InputDecoration(labelText: strings.bridgeToken),
+          onChanged: (v) => input = v,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: Text(strings.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, input),
+            child: Text(strings.noteEditorDone),
+          ),
+        ],
+      ),
+    );
+    input = '';
+    if (!mounted || token == null || token.isEmpty) return;
+    setState(() => _restoring = true);
+    try {
+      final done = await actions.transferSnapshot(
+        token,
+        upload: upload,
+        confirm: (version) async {
+          if (!mounted) return false;
+          return await showDialog<bool>(
+                context: context,
+                builder: (c) => AlertDialog(
+                  scrollable: true,
+                  title: Text(label),
+                  content: Text(
+                    upload
+                        ? strings.bridgeOverwrite +
+                              (version == null
+                                  ? ''
+                                  : '\n${version.substring(1, 13)}')
+                        : strings.bridgeReplace,
+                  ),
+                  actions: [
+                    TextButton(
+                      autofocus: true,
+                      onPressed: () => Navigator.pop(c, false),
+                      child: Text(strings.cancel),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(c, true),
+                      child: Text(label),
+                    ),
+                  ],
+                ),
+              ) ==
+              true;
+        },
+      );
+      if (!mounted || !done) return;
+      if (!upload) {
+        await widget.onRestoreCompleted?.call();
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(strings.bridgeDone)));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(strings.bridgeFailed)));
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _history = widget.flows.listBackupHistory();
+          _restoring = false;
+        });
+      }
+    }
+  }
+
   Future<void> _createBackup() async {
     setState(() => _creating = true);
     final strings = AppLocalizations.of(context)!;
@@ -148,7 +238,12 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
       builder: (context) => AlertDialog(
         title: Text(strings.backupRestoreConfirmTitle),
         content: Text(
-          strings.backupRestoreConfirmBody(date, path.basename(backup.path)),
+          widget.flows.isBrowserLocal && backup.path.endsWith('.ankibackup')
+              ? '${backup.path}\n\n${strings.portableReplace}'
+              : strings.backupRestoreConfirmBody(
+                  date,
+                  path.basename(backup.path),
+                ),
         ),
         actions: [
           TextButton(
@@ -242,6 +337,22 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
                             : const Icon(Icons.backup),
                         label: Text(strings.backupCreateNow),
                       ),
+                      if (widget.flows case final SnapshotBridgeActions bridge
+                          when bridge.bridgeAvailable) ...[
+                        const Divider(height: 32),
+                        Text(strings.bridgeHint),
+                        for (final upload in [true, false])
+                          OutlinedButton(
+                            onPressed: _creating || _restoring
+                                ? null
+                                : () => _bridge(bridge, upload),
+                            child: Text(
+                              upload
+                                  ? strings.bridgeUpload
+                                  : strings.bridgeDownload,
+                            ),
+                          ),
+                      ],
                       if (widget.flows
                           case final PortableBackupActions actions) ...[
                         const Divider(height: 32),

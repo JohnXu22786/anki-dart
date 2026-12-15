@@ -1392,6 +1392,84 @@ abstract class AppLocalizations {
   /// **'Close'**
   String get close;
 
+  /// No description provided for @bridgeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Same-origin snapshot bridge. This replaces entire collections and media without merging changes. Use a separate bridge for each profile.'**
+  String get bridgeHint;
+
+  /// No description provided for @bridgeUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload snapshot'**
+  String get bridgeUpload;
+
+  /// No description provided for @bridgeDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download snapshot'**
+  String get bridgeDownload;
+
+  /// No description provided for @bridgeToken.
+  ///
+  /// In en, this message translates to:
+  /// **'Bridge access token'**
+  String get bridgeToken;
+
+  /// No description provided for @bridgeOverwrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Send this collection and its media to the bridge and replace its current snapshot?'**
+  String get bridgeOverwrite;
+
+  /// No description provided for @bridgeReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up this profile locally, then replace its collection and media with the downloaded snapshot?'**
+  String get bridgeReplace;
+
+  /// No description provided for @bridgeDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Snapshot transfer completed.'**
+  String get bridgeDone;
+
+  /// No description provided for @bridgeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer could not be verified. Check the token, storage and remote version before retrying.'**
+  String get bridgeFailed;
+
+  /// No description provided for @privateSyncSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'A session is saved. Sync to connect, or forget it to change servers.'**
+  String get privateSyncSaved;
+
+  /// No description provided for @privateSyncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Self-hosted sync'**
+  String get privateSyncTitle;
+
+  /// No description provided for @privateSyncHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a server you trust. Do not enter AnkiWeb credentials. Full transfers require a local backup.'**
+  String get privateSyncHint;
+
+  /// No description provided for @privateSyncServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Server URL'**
+  String get privateSyncServer;
+
+  /// No description provided for @privateSyncBackupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup failed. No transfer started.'**
+  String get privateSyncBackupFailed;
+
   /// No description provided for @deckPickerTitle.
   ///
   /// In en, this message translates to:

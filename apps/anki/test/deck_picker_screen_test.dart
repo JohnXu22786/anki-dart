@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import 'package:desktop_drop/desktop_drop.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -49,6 +51,87 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
+  testWidgets('unresolved portal keys are never offered as table text', (
+    tester,
+  ) async {
+    final repository = _DeckRepository([
+      const DeckPickerDeck(id: 1, name: 'Default'),
+    ])..canImportFiles = true;
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+    tester.widget<DropTarget>(find.byType(DropTarget)).onDragDone!(
+      const DropDoneDetails(
+        files: [],
+        rawText: 'transfer-key',
+        localPosition: Offset.zero,
+        globalPosition: Offset.zero,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Open shared content?'), findsNothing);
+    expect(find.textContaining('Use one APKG'), findsOneWidget);
+    expect(repository.importedFiles, isEmpty);
+  });
+
+  testWidgets(
+    'shared file needs confirmation and repeated drops open one import',
+    (tester) async {
+      final repository =
+          _DeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
+            ..canImportFiles = true
+            ..canImportPackages = true;
+      await tester.pumpWidget(_app(repository));
+      await tester.pumpAndSettle();
+      void drop() {
+        tester.widget<DropTarget>(find.byType(DropTarget)).onDragDone!(
+          DropDoneDetails(
+            files: [
+              DropItemFile.fromData(
+                Uint8List.fromList([1, 2, 3]),
+                name: 'shared.apkg',
+                path: 'shared.apkg',
+              ),
+            ],
+            localPosition: Offset.zero,
+            globalPosition: Offset.zero,
+          ),
+        );
+      }
+
+      drop();
+      drop();
+      await tester.pumpAndSettle();
+      expect(find.text('Open shared content?'), findsOneWidget);
+      expect(repository.importedFiles, isEmpty);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(repository.importedFiles, isEmpty);
+      drop();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Import'));
+      await tester.pumpAndSettle();
+      expect(repository.importedFiles, ['shared.apkg']);
+    },
+  );
+  testWidgets('paste table uses the CSV preview before committing', (
+    tester,
+  ) async {
+    final repository = _DeckRepository([
+      const DeckPickerDeck(id: 1, name: 'Default'),
+    ])..canImportFiles = true;
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Paste table'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'front\tback');
+    await tester.tap(find.text('Import'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(find.text('Import CSV'), findsOneWidget);
+    expect(repository.importedFiles, isEmpty);
+  });
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();

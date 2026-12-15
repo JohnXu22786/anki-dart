@@ -4,6 +4,13 @@
  */
 
 import 'dart:async';
+import 'dart:convert' show utf8;
+
+import 'browser_drop_stub.dart'
+    if (dart.library.js_interop) 'browser_drop_web.dart';
+
+import 'package:desktop_drop/desktop_drop.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
     show DeckConfig_Config_LeechAction;
@@ -867,6 +874,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   @override
   void initState() {
     super.initState();
+    _stopFileDrops = listenForFiles(_receive);
     _selectedExactId = _currentStudyDeckId();
     _load = _requestDecks();
   }
@@ -916,6 +924,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
 
   @override
   void dispose() {
+    _stopFileDrops();
     _filterController.dispose();
     _searchFocusNode.dispose();
     _customStudyDeckId.dispose();
@@ -1520,100 +1529,104 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
               ),
           ],
         ),
-        body: FutureBuilder<List<DeckPickerDeck>>(
-          future: _load,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return Center(
-                child: Semantics(
-                  label: s.loadingDecks,
-                  child: const CircularProgressIndicator(),
-                ),
-              );
-            }
-            if (snapshot.hasError) {
-              final unavailable = snapshot.error is UnsupportedError;
-              return _MessageState(
-                icon: unavailable
-                    ? Icons.cloud_off_outlined
-                    : Icons.error_outline,
-                message: unavailable ? s.decksUnavailable : s.deckLoadFailed,
-                actionLabel: unavailable ? null : s.tryAgain,
-                onAction: unavailable ? null : _reload,
-              );
-            }
-            final decks = snapshot.data ?? const <DeckPickerDeck>[];
-            if (decks.isEmpty) {
-              return _MessageState(
-                icon: Icons.layers_outlined,
-                message: s.noDecks,
-              );
-            }
-            final deckIndex = <int, DeckPickerDeck>{};
-            final tree = DeckNode.syntheticRoot(
-              children: decks
-                  .map((deck) => _toDeckNode(deck, 0, deckIndex))
-                  .toList(growable: false),
-            );
-            final visible = tree.filterAndFlattenDisplay(
-              DeckFilters.create(_filter),
-              selectedDeckId: _selectedDisplayId(deckIndex) ?? -1,
-            );
-            if (visible.isEmpty) {
-              return _MessageState(
-                icon: Icons.search_off,
-                message: s.noDeckMatches,
-              );
-            }
-            return LayoutBuilder(
-              builder: (context, c) {
-                final wide = c.maxWidth >= 760;
+        body: DropTarget(
+          enable: _supportsFilesByDrop,
+          onDragDone: _receive,
+          child: FutureBuilder<List<DeckPickerDeck>>(
+            future: _load,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
                 return Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: wide ? 960 : double.infinity,
-                    ),
-                    child: Column(
-                      children: [
-                        Expanded(
-                          child: ListView(
-                            padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-                            children: [
-                              for (final row in visible)
-                                _deckTile(row, deckIndex[row.did]!, s),
-                            ],
+                  child: Semantics(
+                    label: s.loadingDecks,
+                    child: const CircularProgressIndicator(),
+                  ),
+                );
+              }
+              if (snapshot.hasError) {
+                final unavailable = snapshot.error is UnsupportedError;
+                return _MessageState(
+                  icon: unavailable
+                      ? Icons.cloud_off_outlined
+                      : Icons.error_outline,
+                  message: unavailable ? s.decksUnavailable : s.deckLoadFailed,
+                  actionLabel: unavailable ? null : s.tryAgain,
+                  onAction: unavailable ? null : _reload,
+                );
+              }
+              final decks = snapshot.data ?? const <DeckPickerDeck>[];
+              if (decks.isEmpty) {
+                return _MessageState(
+                  icon: Icons.layers_outlined,
+                  message: s.noDecks,
+                );
+              }
+              final deckIndex = <int, DeckPickerDeck>{};
+              final tree = DeckNode.syntheticRoot(
+                children: decks
+                    .map((deck) => _toDeckNode(deck, 0, deckIndex))
+                    .toList(growable: false),
+              );
+              final visible = tree.filterAndFlattenDisplay(
+                DeckFilters.create(_filter),
+                selectedDeckId: _selectedDisplayId(deckIndex) ?? -1,
+              );
+              if (visible.isEmpty) {
+                return _MessageState(
+                  icon: Icons.search_off,
+                  message: s.noDeckMatches,
+                );
+              }
+              return LayoutBuilder(
+                builder: (context, c) {
+                  final wide = c.maxWidth >= 760;
+                  return Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: wide ? 960 : double.infinity,
+                      ),
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: ListView(
+                              padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                              children: [
+                                for (final row in visible)
+                                  _deckTile(row, deckIndex[row.did]!, s),
+                              ],
+                            ),
                           ),
-                        ),
-                        if (_selectedExactId != null)
-                          SafeArea(
-                            top: false,
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                12,
-                                12,
-                                wide ? 12 : 88,
-                                12,
-                              ),
-                              child: SizedBox(
-                                width: wide ? 320 : double.infinity,
-                                child: FilledButton.icon(
-                                  key: const ValueKey('deck-study-selected'),
-                                  onPressed: () => _studyDeck(
-                                    _findDeck(decks, _selectedExactId!)!,
+                          if (_selectedExactId != null)
+                            SafeArea(
+                              top: false,
+                              child: Padding(
+                                padding: EdgeInsets.fromLTRB(
+                                  12,
+                                  12,
+                                  wide ? 12 : 88,
+                                  12,
+                                ),
+                                child: SizedBox(
+                                  width: wide ? 320 : double.infinity,
+                                  child: FilledButton.icon(
+                                    key: const ValueKey('deck-study-selected'),
+                                    onPressed: () => _studyDeck(
+                                      _findDeck(decks, _selectedExactId!)!,
+                                    ),
+                                    icon: const Icon(Icons.play_arrow),
+                                    label: Text(s.study),
                                   ),
-                                  icon: const Icon(Icons.play_arrow),
-                                  label: Text(s.study),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                );
-              },
-            );
-          },
+                  );
+                },
+              );
+            },
+          ),
         ),
         floatingActionButton: _showAddActions
             ? _addActions(s)
@@ -2407,7 +2420,23 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     children: [
       // Keep import reachable when its backend is missing so the user gets
       // the localized dependency explanation instead of a silently absent route.
-      _AddAction(label: s.importDeck, onPressed: _importDeck),
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.repository is DeckPickerCsvImportProvider)
+            FloatingActionButton.small(
+              heroTag: 'incoming-paste',
+              tooltip: s.incomingPaste,
+              onPressed: () => _receive(),
+              child: const Icon(Icons.content_paste),
+            ),
+          const SizedBox(width: 8),
+          Tooltip(
+            message: !_supportsFilesByDrop ? s.importDeck : s.incomingHint,
+            child: _AddAction(label: s.importDeck, onPressed: _importDeck),
+          ),
+        ],
+      ),
       if (_canImportSharedDecks) ...[
         const SizedBox(height: 8),
         _AddAction(label: s.addSharedDeck, onPressed: _openSharedDecks),
@@ -4141,7 +4170,135 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     );
   }
 
+  late final VoidCallback _stopFileDrops;
+  // iOS has no receiver. Android document providers grant transient
+  // content URI access that desktop_drop releases before Dart reads it.
+  // Keep the system picker and explicit Paste available on both.
+  bool get _supportsFilesByDrop =>
+      kIsWeb ||
+      const {
+        TargetPlatform.macOS,
+        TargetPlatform.linux,
+        TargetPlatform.windows,
+      }.contains(defaultTargetPlatform);
+
+  bool _receiving = false;
+
+  // Use the same importer for file selection, drag-and-drop, and shared
+  // text. On hosts without an OS share receiver (including iOS and Web),
+  // the picker and paste action remain available without background reads.
   Future<void> _importDeck() async {
+    if (_receiving) return;
+    _receiving = true;
+    try {
+      await _importSource();
+    } finally {
+      _receiving = false;
+    }
+  }
+
+  Future<void> _receive([DropDoneDetails? drop]) async {
+    if (_receiving ||
+        _reviewerDeckId.value != null ||
+        ModalRoute.isCurrentOf(context) == false) {
+      return;
+    }
+    final strings = AppLocalizations.of(context)!;
+    final owner = widget.profileId;
+    final repository = widget.repository;
+    bool active() =>
+        mounted &&
+        widget.profileId == owner &&
+        identical(widget.repository, repository) &&
+        _reviewerDeckId.value == null;
+    _receiving = true;
+    setState(() => _showAddActions = false);
+    Uint8List? scope;
+    try {
+      final items = drop?.files ?? const <DropItem>[];
+      if (items.length > 1 ||
+          items.isNotEmpty && items.single is! DropItemFile) {
+        throw const FormatException();
+      }
+      final item = items.firstOrNull;
+      // On Linux rawText may be an unresolved portal transfer key.
+      // Only explicit Paste can supply table text.
+      var text = '';
+      if (item == null && drop != null) {
+        throw const FormatException();
+      }
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: Text(strings.incomingTitle),
+          content: item == null
+              ? TextFormField(
+                  initialValue: text,
+                  autofocus: true,
+                  minLines: 3,
+                  maxLines: 8,
+                  decoration: InputDecoration(hintText: strings.incomingText),
+                  onChanged: (value) => text = value,
+                )
+              : Text(item.name),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(strings.deckPickerCancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(strings.importDeck),
+            ),
+          ],
+        ),
+      );
+      if (!active() || confirmed != true) return;
+      final ImportFile file;
+      if (item == null) {
+        if (text.trim().isEmpty) throw const FormatException();
+        file = ImportFile.fromBytes(
+          name: 'shared.tsv',
+          bytes: utf8.encode(text),
+        );
+      } else {
+        final bookmark = item.extraAppleBookmark;
+        if (bookmark != null &&
+            bookmark.isNotEmpty &&
+            await DesktopDrop.instance.startAccessingSecurityScopedResource(
+              bookmark: bookmark,
+            )) {
+          scope = bookmark;
+        }
+        if (!active()) return;
+        file = ImportFile.fromByteStream(
+          name: item.name,
+          size: await item.length(),
+          byteStream: item.openRead(),
+        );
+      }
+      if (active()) await _importSource(file);
+    } catch (_) {
+      if (mounted && active()) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(strings.incomingInvalid)));
+      }
+    } finally {
+      _receiving = false;
+      if (scope != null) {
+        try {
+          await DesktopDrop.instance.stopAccessingSecurityScopedResource(
+            bookmark: scope,
+          );
+        } on PlatformException {
+          // The host already released access; never retry the import.
+        }
+      }
+    }
+  }
+
+  Future<void> _importSource([ImportFile? incoming]) async {
     setState(() => _showAddActions = false);
     final strings = AppLocalizations.of(context)!;
     final repository = widget.repository;
@@ -4158,7 +4315,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     }
 
     try {
-      final file = await widget.importFilePicker.pickImportFile();
+      final file = incoming ?? await widget.importFilePicker.pickImportFile();
       if (!mounted || file == null) return;
       if (file.name.toLowerCase().endsWith('.colpkg') &&
           (repository is! DeckPickerCollectionPackageImportProvider ||

@@ -203,7 +203,7 @@ helpers web-compatible.
 
 Build with `flutter build web --no-web-resources-cdn` and serve `build/web`
 on `http://127.0.0.1:8099`. Run `node tool/web_lifecycle_smoke.cjs` from `apps/anki`. The
-script requires Node.js and Playwright. Install browsers with
+script requires Node.js and Playwright. CI uses Playwright 1.66.0. Install browsers with
 `npx playwright install chromium firefox webkit`. Both browser scripts accept
 `ANKI_WEB_BROWSER=chromium` (default), `firefox` or `webkit`. Set
 `CHROMIUM_EXECUTABLE_PATH` when Chromium is not installed at Playwright’s

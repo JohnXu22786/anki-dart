@@ -128,10 +128,10 @@ jobs:
           channel: stable
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - name: Install Playwright browsers
         run: |
-          npm install --prefix "$RUNNER_TEMP/playwright" --no-save playwright@1.62.1
+          npm install --prefix "$RUNNER_TEMP/playwright" --no-save playwright@1.66.0
           "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium firefox webkit
       - name: Build web
         working-directory: apps/anki

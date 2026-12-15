@@ -13,61 +13,43 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
-  String get editCopy => '复制为新笔记';
+  String get boardOpen => '白板';
 
   @override
-  String get editCase => '更改选中文字';
+  String get boardHide => '隐藏白板';
 
   @override
-  String get editUpper => '大写';
+  String get boardPen => '画笔颜色';
 
   @override
-  String get editLower => '小写';
+  String get boardErase => '橡皮擦';
 
   @override
-  String get editRevert => '撤销大小写更改';
+  String get boardUndo => '撤销绘制';
 
   @override
-  String get editSelect => '请先选择标记或媒体引用之外的纯文本。';
+  String get boardRedo => '重做绘制';
 
   @override
-  String get batchDue => '设置到期日期';
+  String get boardClear => '清空白板';
 
   @override
-  String get batchGrade => '立即评分';
+  String get boardStylus => '仅触控笔';
 
   @override
-  String get batchReplace => '查找替换';
+  String get boardSave => '保存绘图为 PNG';
 
   @override
-  String get batchSearch => '查找文本（区分大小写）';
+  String get boardFailed => '无法保存绘图。';
 
   @override
-  String get batchTarget => '替换为';
+  String get boardBlue => '蓝色';
 
   @override
-  String get batchDays => '距今天数（0–36500）';
+  String get boardRed => '红色';
 
   @override
-  String get batchScope => '选中的卡片';
-
-  @override
-  String get batchNotes => '匹配的笔记';
-
-  @override
-  String get batchReview => '预览更改';
-
-  @override
-  String get batchCommit => '应用更改';
-
-  @override
-  String get batchCore => '批量调度需要 Anki Core。请在桌面或移动端打开集合。';
-
-  @override
-  String get batchHistory => '评分会写入复习历史并更改调度。';
-
-  @override
-  String get batchLiteral => '范围包括所有字段中的 HTML 和媒体引用。匹配笔记的其他卡片也可能变化。';
+  String get boardGreen => '绿色';
 
   @override
   String get sharedOpenFailed => '无法打开浏览器。';
@@ -2986,6 +2968,63 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get forgottenCardsDays => '复习近期忘记的卡片';
+
+  @override
+  String get editCopy => '复制为新笔记';
+
+  @override
+  String get editCase => '更改选中文字';
+
+  @override
+  String get editUpper => '大写';
+
+  @override
+  String get editLower => '小写';
+
+  @override
+  String get editRevert => '撤销大小写更改';
+
+  @override
+  String get editSelect => '请先选择标记或媒体引用之外的纯文本。';
+
+  @override
+  String get batchDue => '设置到期日期';
+
+  @override
+  String get batchGrade => '立即评分';
+
+  @override
+  String get batchReplace => '查找替换';
+
+  @override
+  String get batchSearch => '查找文本（区分大小写）';
+
+  @override
+  String get batchTarget => '替换为';
+
+  @override
+  String get batchDays => '距今天数（0–36500）';
+
+  @override
+  String get batchScope => '选中的卡片';
+
+  @override
+  String get batchNotes => '匹配的笔记';
+
+  @override
+  String get batchReview => '预览更改';
+
+  @override
+  String get batchCommit => '应用更改';
+
+  @override
+  String get batchCore => '批量调度需要 Anki Core。请在桌面或移动端打开集合。';
+
+  @override
+  String get batchHistory => '评分会写入复习历史并更改调度。';
+
+  @override
+  String get batchLiteral => '范围包括所有字段中的 HTML 和媒体引用。匹配笔记的其他卡片也可能变化。';
 
   @override
   String get previewNewCards => '预览新卡片';

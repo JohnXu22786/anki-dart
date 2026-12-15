@@ -13,64 +13,43 @@ class AppLocalizationsEu extends AppLocalizations {
   AppLocalizationsEu([String locale = 'eu']) : super(locale);
 
   @override
-  String get editCopy => 'Duplicate as new note';
+  String get boardOpen => 'Whiteboard';
 
   @override
-  String get editCase => 'Change selected text';
+  String get boardHide => 'Hide whiteboard';
 
   @override
-  String get editUpper => 'Uppercase';
+  String get boardPen => 'Pen color';
 
   @override
-  String get editLower => 'Lowercase';
+  String get boardErase => 'Eraser';
 
   @override
-  String get editRevert => 'Undo case change';
+  String get boardUndo => 'Undo stroke';
 
   @override
-  String get editSelect => 'Select plain text outside markup or media first.';
+  String get boardRedo => 'Redo stroke';
 
   @override
-  String get batchDue => 'Set due date';
+  String get boardClear => 'Clear whiteboard';
 
   @override
-  String get batchGrade => 'Grade now';
+  String get boardStylus => 'Stylus only';
 
   @override
-  String get batchReplace => 'Find and replace';
+  String get boardSave => 'Save drawing as PNG';
 
   @override
-  String get batchSearch => 'Find literal text (case sensitive)';
+  String get boardFailed => 'Could not save the drawing.';
 
   @override
-  String get batchTarget => 'Replace with';
+  String get boardBlue => 'Blue';
 
   @override
-  String get batchDays => 'Days from today (0–36500)';
+  String get boardRed => 'Red';
 
   @override
-  String get batchScope => 'Selected cards';
-
-  @override
-  String get batchNotes => 'Matching notes';
-
-  @override
-  String get batchReview => 'Preview changes';
-
-  @override
-  String get batchCommit => 'Apply changes';
-
-  @override
-  String get batchCore =>
-      'Scheduling selected cards requires Anki Core. Open the collection on desktop or mobile.';
-
-  @override
-  String get batchHistory =>
-      'Grading writes review history and changes scheduling.';
-
-  @override
-  String get batchLiteral =>
-      'All fields, including HTML and media references. Other cards of matching notes may change.';
+  String get boardGreen => 'Green';
 
   @override
   String get sharedOpenFailed => 'Could not open the browser.';
@@ -3109,6 +3088,66 @@ class AppLocalizationsEu extends AppLocalizations {
   @override
   String get forgottenCardsDays =>
       'Berrikusi tarte honetan ahaztutako txartelak: azken';
+
+  @override
+  String get editCopy => 'Duplicate as new note';
+
+  @override
+  String get editCase => 'Change selected text';
+
+  @override
+  String get editUpper => 'Uppercase';
+
+  @override
+  String get editLower => 'Lowercase';
+
+  @override
+  String get editRevert => 'Undo case change';
+
+  @override
+  String get editSelect => 'Select plain text outside markup or media first.';
+
+  @override
+  String get batchDue => 'Set due date';
+
+  @override
+  String get batchGrade => 'Grade now';
+
+  @override
+  String get batchReplace => 'Find and replace';
+
+  @override
+  String get batchSearch => 'Find literal text (case sensitive)';
+
+  @override
+  String get batchTarget => 'Replace with';
+
+  @override
+  String get batchDays => 'Days from today (0–36500)';
+
+  @override
+  String get batchScope => 'Selected cards';
+
+  @override
+  String get batchNotes => 'Matching notes';
+
+  @override
+  String get batchReview => 'Preview changes';
+
+  @override
+  String get batchCommit => 'Apply changes';
+
+  @override
+  String get batchCore =>
+      'Scheduling selected cards requires Anki Core. Open the collection on desktop or mobile.';
+
+  @override
+  String get batchHistory =>
+      'Grading writes review history and changes scheduling.';
+
+  @override
+  String get batchLiteral =>
+      'All fields, including HTML and media references. Other cards of matching notes may change.';
 
   @override
   String get previewNewCards => 'Aurreikusi txartel berriak';

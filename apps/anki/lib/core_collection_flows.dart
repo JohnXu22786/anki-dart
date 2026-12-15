@@ -132,8 +132,10 @@ final class CoreCollectionFlows implements BackupHistoryActions {
     String collectionPath, {
     required bool force,
   }) async {
-    final backupFolder = await collections
-        .ensureCoreBackupDirectoryForCollection(collectionPath);
+    final backupFolder = await collections.coreBackupDestination(
+      collectionPath,
+      force,
+    );
     final created = await backend.runServiceMethod(
       CoreServiceMethod.backendCollectionService,
       CoreServiceMethod.backendCollectionCreateBackup,
@@ -166,11 +168,14 @@ final class CoreCollectionFlows implements BackupHistoryActions {
     await collections.withCoreCollection((backend, collectionPath) async {
       final backupFolder = await collections
           .ensureCoreBackupDirectoryForCollection(collectionPath);
-      final expectedPath = path.join(
-        path.normalize(backupFolder),
-        path.basename(selectedBackup.path),
-      );
-      if (path.normalize(selectedBackup.path) != expectedPath) {
+      final expectedPath = path.normalize(selectedBackup.path);
+      final root = path.normalize(backupFolder);
+      final parent = path.dirname(expectedPath);
+      final managed =
+          path.dirname(parent) == root &&
+          RegExp(r'^(automatic|protected|manual-[A-Za-z0-9_-]+)$')
+              .hasMatch(path.basename(parent));
+      if (parent != root && !managed) {
         throw StateError('The selected backup is not in the active profile.');
       }
       final currentHistory = await collections.listCoreBackupsForCollection(

@@ -1040,6 +1040,71 @@ class AppLocalizationsSr extends AppLocalizations {
       'Reminders are checked while the app is open and when you return. The system must allow notifications.';
 
   @override
+  String get studyHistory =>
+      'Estimated removals from automatic backups. Manual and legacy copies are protected. Actual results depend on the next backup date.';
+
+  @override
+  String get studyDelete => 'Delete listed automatic snapshots';
+
+  @override
+  String get studyDeleteWarning =>
+      'This permanently deletes only the listed automatic snapshots. The latest automatic snapshot will be checked again.';
+
+  @override
+  String get studySettings => 'Study and backup settings';
+
+  @override
+  String get studyRollover => 'Start of day (local hour, 0–23)';
+
+  @override
+  String get studyAhead => 'Learn ahead (seconds)';
+
+  @override
+  String get studyLimit => 'Session time limit (seconds, 0 disables)';
+
+  @override
+  String get studyInterval => 'Minimum backup interval (minutes)';
+
+  @override
+  String get studyDaily => 'Daily backups to keep';
+
+  @override
+  String get studyWeekly => 'Weekly backups to keep';
+
+  @override
+  String get studyMonthly => 'Monthly backups to keep';
+
+  @override
+  String get studyWebHours => 'Automatic snapshot interval (hours, 0 disables)';
+
+  @override
+  String get studyWebDays => 'Review snapshots older than (days)';
+
+  @override
+  String get studyWebHelp =>
+      'Browser snapshots run when opening the collection. The retention preview excludes manual backups and protects the newest automatic snapshot. Nothing is deleted automatically.';
+
+  @override
+  String get studyPrune => 'Allow automatic cleanup for this profile';
+
+  @override
+  String get studyCoreHelp =>
+      'Only automatic backups made with cleanup enabled are eligible. Core applies the limits on a later backup while enabled. With cleanup off, copies accumulate and use disk space.';
+
+  @override
+  String get studyPreview => 'Preview backup retention';
+
+  @override
+  String get studyConfirm => 'Confirm change';
+
+  @override
+  String get studyEmpty => 'No automatic snapshots are eligible.';
+
+  @override
+  String get studyClock =>
+      'Day boundaries follow collection scheduling. Time limits apply to the next review session.';
+
+  @override
   String get reviewReminderWindowsUnavailable =>
       'Reminders are checked while the app is open and when you return. The system must allow notifications.';
 

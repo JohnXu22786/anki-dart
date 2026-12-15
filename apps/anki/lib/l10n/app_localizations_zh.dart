@@ -1008,6 +1008,67 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reviewReminderLinuxUnavailable => '应用打开和恢复时检查提醒。请允许系统通知。';
 
   @override
+  String get studyHistory => '预计可能清理的自动备份。手动和旧版备份受保护，实际结果取决于下次备份日期。';
+
+  @override
+  String get studyDelete => '删除列出的自动快照';
+
+  @override
+  String get studyDeleteWarning => '仅永久删除列表中的自动快照。删除前将再次检查最新自动快照。';
+
+  @override
+  String get studySettings => '学习与备份设置';
+
+  @override
+  String get studyRollover => '新一天开始时间（当地小时，0–23）';
+
+  @override
+  String get studyAhead => '提前学习（秒）';
+
+  @override
+  String get studyLimit => '学习时限（秒，0 为关闭）';
+
+  @override
+  String get studyInterval => '最短备份间隔（分钟）';
+
+  @override
+  String get studyDaily => '保留的每日备份数';
+
+  @override
+  String get studyWeekly => '保留的每周备份数';
+
+  @override
+  String get studyMonthly => '保留的每月备份数';
+
+  @override
+  String get studyWebHours => '自动快照间隔（小时，0 为关闭）';
+
+  @override
+  String get studyWebDays => '待检查快照的保存天数';
+
+  @override
+  String get studyWebHelp => '浏览器在打开集合时按间隔创建快照。保留预览排除手动备份，并保护最新自动快照。不会自动删除。';
+
+  @override
+  String get studyPrune => '允许自动清理此配置的备份';
+
+  @override
+  String get studyCoreHelp =>
+      '只有在开启清理期间生成的自动备份才可能被删除。开启后，Core 会在后续备份时应用保留规则。关闭后，备份将持续占用磁盘空间。';
+
+  @override
+  String get studyPreview => '预览备份保留策略';
+
+  @override
+  String get studyConfirm => '确认更改';
+
+  @override
+  String get studyEmpty => '没有符合条件的自动快照。';
+
+  @override
+  String get studyClock => '跨日时间遵循集合调度设置。学习时限从下次复习开始生效。';
+
+  @override
   String get reviewReminderWindowsUnavailable => '应用打开和恢复时检查提醒。请允许系统通知。';
 
   @override

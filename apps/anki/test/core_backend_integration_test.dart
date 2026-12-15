@@ -6,6 +6,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:async';
+import 'package:anki_app/study_preferences.dart';
 import 'dart:typed_data';
 
 import "package:anki_app/occlusion_editor.dart";
@@ -154,7 +155,7 @@ void main() {
       expect(
         (await Directory(
           '${root.path}/imported/backups',
-        ).list().toList()).whereType<File>(),
+        ).list(recursive: true).toList()).whereType<File>(),
         isNotEmpty,
       );
       await expectLater(
@@ -349,21 +350,39 @@ void main() {
         );
         final deck = await services.newDeck();
         deck.name = 'Backup roundtrip';
+        await StudyPreferences(runtime).save(StudySetting.ahead,360);
         final added = await services.addDeck(deck);
 
         expect(
           await CoreCollectionFlows(runtime).createBackup(force: true),
           isTrue,
         );
-        final snapshots = await Directory(backupFolder).list().toList();
+        final snapshots = await Directory(backupFolder).list(recursive:true).toList();
         final backup = snapshots.whereType<File>().single;
+        expect(backup.parent.path,contains('manual-'));
+        final automatic = await runtime.coreBackupDestination(location, false);
+        expect(automatic, isNot(backup.parent.path));
         final backupBytes = await backup.readAsBytes();
         expect((await services.getDeck(added.id)).name, deck.name);
         final flows = CoreCollectionFlows(runtime);
         final listedBackup = (await flows.listBackupHistory()).single;
         await services.renameDeck(added.id, 'Mutated after backup');
+        await StudyPreferences(runtime).save(StudySetting.ahead, 180);
         await flows.restoreBackup(listedBackup);
+        expect((await StudyPreferences(runtime).load())[StudySetting.ahead], 360);
         expect((await services.getDeck(added.id)).name, deck.name);
+
+        await backup.copy('$automatic/backup-2025-01-01-12.30.45.colpkg');
+        for (final renamed in [false, true]) {
+          if (renamed) await runtime.coreBackupDestination(location, false);
+          final selected = (await flows.listBackupHistory()).singleWhere(
+            (item) => item.path.startsWith(automatic),
+          );
+          expect(selected.path.contains('kept-'), renamed);
+          await services.renameDeck(added.id, 'Mutated before restore $renamed');
+          await flows.restoreBackup(selected);
+          expect((await services.getDeck(added.id)).name, deck.name);
+        }
 
         final restoreLocation = '${root.path}/restored/collection.anki2';
         final restoredRuntime = CollectionRuntime(
@@ -845,6 +864,19 @@ void main() {
         (serviceId, methodId, request) =>
             runtime.coreBackend!.runServiceMethod(serviceId, methodId, request),
       );
+      final study=StudyPreferences(runtime);
+      final oldStudy=await study.load();
+      await study.save(StudySetting.limit,120);
+      await study.save(StudySetting.ahead,300);
+      await study.save(StudySetting.rollover,5);
+      await study.save(StudySetting.interval,45);
+      final updated=await study.load();
+      expect(updated[StudySetting.limit],120);
+      expect(updated[StudySetting.ahead],300);
+      expect(updated[StudySetting.rollover],5);
+      expect(updated[StudySetting.interval],45);
+      expect(updated[StudySetting.daily],oldStudy[StudySetting.daily]);
+
       final deck = await services.newDeck();
       deck.name = 'Unit17 RPC Deck';
       final added = await services.addDeck(deck);

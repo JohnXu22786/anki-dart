@@ -1216,7 +1216,10 @@ final class _CollectionReviewScheduler
     intTimeSeconds: () => _activeTimeMilliseconds() ~/ 1000,
     timeboxSeconds: () => collections.coreOwnsCollection
         ? _coreTimeboxSeconds ?? 0
-        : _storage.readLegacyCollectionConfigInt('timeLim') ?? 0,
+        : switch (_storage.readCollectionConfig('timeLim')) {
+            final int seconds when seconds >= 0 => seconds,
+            _ => _storage.readLegacyCollectionConfigInt('timeLim') ?? 0,
+          },
     numberOfAnswersRecorded: () => _answersRecorded,
   );
   CollectionReviewQueue? _queue;

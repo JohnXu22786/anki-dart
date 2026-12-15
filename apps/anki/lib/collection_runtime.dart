@@ -68,6 +68,10 @@ final class CollectionRuntime {
            : createDriverForProfile ?? ((_) => createDriver!()),
        _createCoreBackend = createCoreBackend,
        _openCoreCollectionForProfile = openCoreCollectionForProfile,
+       _backupDestination = ensureCoreBackupDirectory == null
+           ? ((location, force) =>
+                 platform.ensureCoreBackupDirectory(location, force: force))
+           : ((location, _) => ensureCoreBackupDirectory(location)),
        _ensureCoreBackupDirectory =
            ensureCoreBackupDirectory ?? platform.ensureCoreBackupDirectory,
        _listCoreBackupFiles =
@@ -153,6 +157,9 @@ final class CollectionRuntime {
 
   /// Creates an isolated backup directory for the collection held by a
   /// [withCoreCollection] lease.
+  final Future<String> Function(String, bool) _backupDestination;
+  Future<String> coreBackupDestination(String location, bool force) =>
+      _backupDestination(location, force);
   Future<String> ensureCoreBackupDirectoryForCollection(
     String collectionLocation,
   ) => _ensureCoreBackupDirectory(collectionLocation);

@@ -21,6 +21,7 @@ import 'import_options_web.dart';
 import 'collection_runtime.dart';
 import 'core_collection_flows.dart';
 import 'web_backup_identity.dart';
+import 'backup_policy.dart';
 import 'web_backup_lifecycle.dart';
 
 @JS('navigator.locks')
@@ -353,7 +354,10 @@ Future<T> withStagedCoreMediaFile<T>(
   UnsupportedError('Anki Core media files are unavailable on Web.'),
 );
 
-Future<String> ensureCoreBackupDirectory(String collectionLocation) =>
+Future<String> ensureCoreBackupDirectory(
+  String collectionLocation, {
+  bool? force,
+}) =>
     Future.error(UnsupportedError('Anki Core backups are unavailable on Web.'));
 
 /// Browser-local backup operations; snapshots are profile-scoped and contain
@@ -361,6 +365,7 @@ Future<String> ensureCoreBackupDirectory(String collectionLocation) =>
 final class WebBackupHistoryFlows
     implements
         BackupHistoryActions,
+        SnapshotRetentionActions,
         PortableBackupActions,
         CollectionPackageActions,
         SnapshotBridgeActions {
@@ -381,15 +386,16 @@ final class WebBackupHistoryFlows
       _,
     ) async {
       final bytes = await runtime.storage!.createSnapshot();
-      await _saveHistory(bytes);
+      await _saveHistory(bytes, automatic: !force);
       return true;
     });
   }
 
   // WebKit ephemeral IndexedDB rejects Blobs. Keep legacy Blob reads.
-  Future<void> _saveHistory(Uint8List bytes) async {
+  Future<void> _saveHistory(Uint8List bytes, {bool automatic = false}) async {
     final created = DateTime.now();
-    final token = '${web.window.crypto.randomUUID()}~${bytes.length}';
+    final token =
+        '${automatic ? 'auto-' : ''}${web.window.crypto.randomUUID()}~${bytes.length}';
     final id = webBackupHistoryId(
       created,
       PortableBackup.hasHeader(bytes) ? '$token.ankibackup' : token,
@@ -565,10 +571,75 @@ final class WebBackupHistoryFlows
   Future<void> restoreBackup(CoreBackupHistoryEntry selectedBackup) =>
       _restore(selectedBackup, null);
 
+  @override
+  Future<List<String>> verifiedCandidates(
+    int days, {
+    List<String>? confirmed,
+  }) async {
+    final settings = BackupRetentionSettings.fromJson({
+      'intervalHours': 1,
+      'retentionDays': days,
+    });
+    final history =
+        (await listBackupHistory())
+            .where((h) => isAutomaticSnapshot(h.path))
+            .toList()
+          ..sort((a, b) {
+            final time = a.modified.compareTo(b.modified);
+            return time == 0 ? a.path.compareTo(b.path) : time;
+          });
+    if (history.length < 2) return const [];
+    final latest = history.last;
+    final ids = previewBackupRetention(
+      [
+        for (final h in history)
+          BackupRetentionCandidate(id: h.path, createdAt: h.modified),
+      ],
+      DateTime.now().toUtc(),
+      settings,
+    ).map((h) => h.id).toList();
+    if (ids.isEmpty) return const [];
+    await _restore(
+      latest,
+      null,
+      afterValidation: () async {
+        if (confirmed == null) return;
+        if (ids.length != confirmed.length ||
+            !ids.toSet().containsAll(confirmed) ||
+            ids.contains(latest.path)) {
+          throw StateError('Backup selection changed');
+        }
+        final current = (await listBackupHistory())
+            .where((h) => isAutomaticSnapshot(h.path))
+            .toSet();
+        if (current.length != history.length || !current.containsAll(history)) {
+          throw StateError('Backup history changed');
+        }
+        if ((runtime.storage!.readCollectionConfig(autoBackupDaysKey) ?? 30) !=
+            days) {
+          throw StateError('Backup policy changed');
+        }
+        final db = await _open();
+        try {
+          final tx = db.transaction(_webBackupStoreName.toJS, 'readwrite');
+          final done = _webTransaction(tx);
+          for (final id in ids) {
+            tx.objectStore(_webBackupStoreName).delete(id.toJS);
+          }
+          await done;
+        } finally {
+          db.close();
+        }
+      },
+    );
+    return ids;
+  }
+
   Future<void> _restore(
     CoreBackupHistoryEntry? selectedBackup,
-    PortableBackup? portable,
-  ) async {
+    PortableBackup? portable, {
+    Future<void> Function()? afterValidation,
+  }) async {
     await runtime.withActiveProfileLifecycle(
       profileId,
       callbacks,
@@ -675,6 +746,13 @@ final class WebBackupHistoryFlows
           rethrow;
         }
 
+        if (afterValidation != null) {
+          // Validation uses the restore path in a temporary generation. Never
+          // switch the active pointer or close the live collection during preview.
+          await deleteWebCollectionGeneration(generation);
+          await afterValidation();
+          return;
+        }
         final leasePin = _retainWebProfileLease(profileId);
         try {
           try {

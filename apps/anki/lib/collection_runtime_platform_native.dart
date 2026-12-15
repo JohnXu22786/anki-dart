@@ -4,6 +4,11 @@
  */
 
 import 'dart:io';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'backup_policy.dart';
+
 import 'dart:async';
 import 'dart:ffi';
 import 'dart:isolate';
@@ -589,7 +594,10 @@ bool _isSafeCoreMediaBasename(String filename) {
       );
 }
 
-Future<String> ensureCoreBackupDirectory(String collectionLocation) async {
+Future<String> ensureCoreBackupDirectory(
+  String collectionLocation, {
+  bool? force,
+}) async {
   final backupPath = path.join(path.dirname(collectionLocation), 'backups');
   final entryType = await FileSystemEntity.type(backupPath, followLinks: false);
   if (entryType == FileSystemEntityType.link) {
@@ -600,8 +608,61 @@ Future<String> ensureCoreBackupDirectory(String collectionLocation) async {
   }
   final backupDirectory = Directory(backupPath);
   await backupDirectory.create(recursive: true);
+  // Core thins every timestamped file in its destination, including on
+  // a forced save. Isolate each safety/manual copy and leave legacy files
+  // untouched. Only the automatic subdirectory is subject to retention.
+  if (force == true) return (await backupDirectory.createTemp('manual-')).path;
+  if (force == false) {
+    var prune = false;
+    try {
+      prune =
+          await SharedPreferencesAsync().getBool(
+            pruningKey(collectionLocation),
+          ) ??
+          false;
+    } on Object {
+      // If local preferences are unavailable, preserve every snapshot.
+    }
+    final auto = Directory(
+      path.join(backupPath, prune ? 'automatic' : 'protected'),
+    );
+    if (await FileSystemEntity.type(auto.path, followLinks: false) ==
+        FileSystemEntityType.link) {
+      throw FileSystemException(
+        'Backup directory must not be a symlink',
+        auto.path,
+      );
+    }
+    await auto.create();
+    if (!prune) {
+      // Core checks the interval using all entries, but only thins files
+      // with its exact timestamp format. Preserve timestamps by renaming
+      // before the next backup, even after an interrupted previous save.
+      await for (final file in auto.list(followLinks: false)) {
+        if (file is! File ||
+            !_coreBackupName.hasMatch(path.basename(file.path))) {
+          continue;
+        }
+        var index = 0;
+        String target;
+        do {
+          target = path.join(
+            auto.path,
+            'kept-${index++}-${path.basename(file.path)}',
+          );
+        } while (await FileSystemEntity.type(target, followLinks: false) !=
+            FileSystemEntityType.notFound);
+        await file.rename(target);
+      }
+    }
+    return auto.path;
+  }
   return backupDirectory.path;
 }
+
+final _coreBackupName = RegExp(
+  r'^backup-\d{4}-\d{2}-\d{2}-\d{2}\.\d{2}\.\d{2}\.colpkg$',
+);
 
 /// Lists regular Core backup files for this profile, newest first. Symlinks
 /// and directories are ignored so a backup entry cannot escape its profile.
@@ -611,24 +672,40 @@ Future<List<({String path, int size, DateTime modified})>> listCoreBackupFiles(
   final directory = Directory(
     await ensureCoreBackupDirectory(collectionLocation),
   );
-  final coreBackupName = RegExp(
-    r'^backup-\d{4}-\d{2}-\d{2}-\d{2}\.\d{2}\.\d{2}\.colpkg$',
-  );
   final files = <({String path, int size, DateTime modified})>[];
-  await for (final entity in directory.list(followLinks: false)) {
-    final basename = path.basename(entity.path);
-    if (entity is! File || !coreBackupName.hasMatch(basename)) {
+  final roots = [directory];
+  await for (final entry in directory.list(followLinks: false)) {
+    if (entry is Directory &&
+        RegExp(r'^(automatic|protected|manual-[A-Za-z0-9_-]+)$')
+            .hasMatch(path.basename(entry.path))) {
+      roots.add(entry);
+    }
+  }
+  for (final root in roots) {
+    if (await FileSystemEntity.type(root.path, followLinks: false) !=
+        FileSystemEntityType.directory) {
       continue;
     }
-    final type = await FileSystemEntity.type(entity.path, followLinks: false);
-    if (type == FileSystemEntityType.file) {
-      final stat = await entity.stat();
-      if (stat.size > 0) {
-        files.add((
-          path: entity.path,
-          size: stat.size,
-          modified: stat.modified,
-        ));
+    await for (final entity in root.list(followLinks: false)) {
+      final basename = path.basename(entity.path);
+      if (entity is! File ||
+          !_coreBackupName.hasMatch(
+            path.basename(root.path) == 'protected'
+                ? basename.replaceFirst(RegExp(r'^kept-\d+-'), '')
+                : basename,
+          )) {
+        continue;
+      }
+      final type = await FileSystemEntity.type(entity.path, followLinks: false);
+      if (type == FileSystemEntityType.file) {
+        final stat = await entity.stat();
+        if (stat.size > 0) {
+          files.add((
+            path: entity.path,
+            size: stat.size,
+            modified: stat.modified,
+          ));
+        }
       }
     }
   }

@@ -5,6 +5,8 @@
 
 import 'dart:async';
 
+import 'reviewer_controls.dart';
+
 import 'package:anki_dart/anki_dart.dart'
     show
         AnswerButtons,
@@ -13,6 +15,7 @@ import 'package:anki_dart/anki_dart.dart'
         GestureParser,
         GestureViewportState,
         ReviewerBindingMap,
+        ReviewerBindingValue,
         ReviewerBindingPreferenceResolver,
         ReviewerKeyEventProjection,
         ReviewerViewAction,
@@ -116,6 +119,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   @override
   void initState() {
     super.initState();
+    controlsRevision.addListener(_reloadControls);
     _voiceRecording = widget.voiceRecording ?? ReviewerVoiceRecording();
     WidgetsBinding.instance.addObserver(this);
     _lastReportedPhase = widget.controller.phase;
@@ -175,7 +179,13 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
     unawaited(_loadInputBindings());
   }
 
+  int _generation = 0;
+  void _reloadControls() {
+    unawaited(_loadInputBindings());
+  }
+
   Future<void> _loadInputBindings() async {
+    final generation = ++_generation;
     try {
       final preferences = SharedPreferencesAsync();
       final bindings = await _ReviewerInputBindings.load(
@@ -214,7 +224,11 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
         showAnswer: () =>
             _showTypedAnswer(widget.controller, revealAfterFailure: true),
       );
-      if (!mounted) return;
+      if (!mounted || generation != _generation) {
+        bindings.gestureParser.dispose();
+        return;
+      }
+      _inputBindings?.gestureParser.dispose();
       setState(() => _inputBindings = bindings);
     } catch (_) {
       if (!mounted) return;
@@ -412,6 +426,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
 
   @override
   void dispose() {
+    controlsRevision.removeListener(_reloadControls);
     _reviewFocus.dispose();
     WidgetsBinding.instance.removeObserver(this);
     widget.controller.removeListener(_onControllerChanged);
@@ -682,6 +697,22 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
             child: Wrap(
               alignment: WrapAlignment.center,
               children: [
+                if (_inputBindings case final bindings?
+                    when bindings.pinned.isNotEmpty)
+                  PopupMenuButton<ViewerCommand>(
+                    tooltip: strings.controlsToolbar,
+                    icon: const Icon(Icons.bolt),
+                    enabled: voiceControlsAvailable && !controller.isBusy,
+                    itemBuilder: (_) => [
+                      for (final action in bindings.pinned)
+                        PopupMenuItem(
+                          value: action,
+                          child: Text(controlLabels(strings)[action]!),
+                        ),
+                    ],
+                    onSelected: (action) =>
+                        bindings._executeCommand(action, controller),
+                  ),
                 IconButton(
                   tooltip: _drawing ? strings.boardHide : strings.boardOpen,
                   isSelected: _drawing,
@@ -1185,6 +1216,8 @@ final class _ReviewerTypeAnswerHtmlExtension extends HtmlExtension {
 final class _ReviewerInputBindings {
   _ReviewerInputBindings({
     required this.bindingMap,
+    required this.pinned,
+    required this.custom,
     required this.gestureParser,
     required this.controller,
     required this.strings,
@@ -1201,6 +1234,8 @@ final class _ReviewerInputBindings {
     required this.showTopbar,
   });
 
+  final List<ViewerCommand> pinned;
+  final Map<String, ViewerCommand> custom;
   final ReviewerBindingMap bindingMap;
   final GestureParser gestureParser;
   final ReviewerSessionController controller;
@@ -1254,6 +1289,7 @@ final class _ReviewerInputBindings {
       allowList: {
         for (final command in ViewerCommand.values) 'binding_${command.name}',
         ...ReviewerInputPreferences.preferenceKeys,
+        controlsKey,
       },
     );
     final inputPreferences = ReviewerInputPreferences.fromValues(
@@ -1263,7 +1299,9 @@ final class _ReviewerInputBindings {
       for (final command in ViewerCommand.values)
         command: preferenceValues['binding_${command.name}'] as String?,
     };
-    final bindingsByCommand = <ViewerCommand, Iterable>{
+    final values = readControls(preferenceValues[controlsKey]);
+    final custom = reviewShortcuts(values, strings);
+    final bindingsByCommand = <ViewerCommand, Iterable<ReviewerBindingValue>>{
       for (final command in ViewerCommand.values)
         command: ReviewerBindingPreferenceResolver.resolve(
           command,
@@ -1271,15 +1309,28 @@ final class _ReviewerInputBindings {
           androidKeyCodes: _androidKeyCodes,
         ),
     };
-    final bindingMap = ReviewerBindingMap(
-      bindingsByCommand: bindingsByCommand.cast(),
-    );
+    for (final e in custom.entries) {
+      final extra = shortcutBinding(e.key);
+      for (final command in ViewerCommand.values) {
+        bindingsByCommand[command] = [
+          for (final b in bindingsByCommand[command]!)
+            if (b.binding != extra.binding) b,
+          if (command == e.value) extra,
+        ];
+      }
+    }
+    final bindingMap = ReviewerBindingMap(bindingsByCommand: bindingsByCommand);
     final parser = GestureParser(
       config: inputPreferences.toGestureParserConfig(
         doubleTapEnabled: bindingMap.isGestureBound(Gesture.doubleTap),
       ),
     );
     return _ReviewerInputBindings(
+      custom: custom,
+      pinned: [
+        for (final a in controlLabels(strings).keys)
+          if (values['pin.${a.name}'] == 'true') a,
+      ],
       bindingMap: bindingMap,
       gestureParser: parser,
       controller: controller,
@@ -1304,6 +1355,16 @@ final class _ReviewerInputBindings {
     required bool isInputFocused,
   }) {
     final label = event.logicalKey.keyLabel;
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isMetaPressed) return false;
+    final shortcut = custom[label.toUpperCase()];
+    if (shortcut != null &&
+        !keyboard.isControlPressed &&
+        !keyboard.isAltPressed &&
+        !keyboard.isShiftPressed) {
+      if (isInputFocused || event is KeyRepeatEvent) return false;
+      return _executeCommand(shortcut, controller);
+    }
     final character = event.character;
     final unicodeCodeUnit = character == null || character.isEmpty
         ? 0

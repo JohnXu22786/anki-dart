@@ -5,6 +5,10 @@
 
 import 'dart:async';
 
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
 import 'package:anki_app/card_browser_preview.dart';
 import 'package:anki_app/card_browser_preview_screen.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
@@ -192,6 +196,54 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Q2'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('Q1'), findsOneWidget);
+  });
+
+  testWidgets('custom preview keys and gesture use shared navigation', (
+    tester,
+  ) async {
+    final old = SharedPreferencesAsyncPlatform.instance;
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    addTearDown(() => SharedPreferencesAsyncPlatform.instance = old);
+    await SharedPreferencesAsync().setStringList('reviewControlsV1', [
+      'preview.D=next',
+      'preview.left=next',
+      'preview.F=flip',
+      'preview.A=previous',
+    ]);
+    await tester.pumpWidget(
+      _app(
+        () => _session([
+          CardBrowserPreviewCard(
+            id: BigInt.from(1),
+            questionHtml: '<p>Q1</p>',
+            answerHtml: '<p>A1</p>',
+          ),
+          CardBrowserPreviewCard(
+            id: BigInt.from(2),
+            questionHtml: '<p>Q2</p>',
+            answerHtml: '<p>A2</p>',
+          ),
+        ]),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyD);
+    await tester.pumpAndSettle();
+    expect(find.text('A1'), findsOneWidget);
+    await tester.fling(find.text('A1'), const Offset(-250, 0), 800);
+    await tester.pumpAndSettle();
+    expect(find.text('Q2'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.pumpAndSettle();
+    expect(find.text('A2'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.pumpAndSettle();
+    expect(find.text('Q2'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
     await tester.pumpAndSettle();
     expect(find.text('Q1'), findsOneWidget);
   });

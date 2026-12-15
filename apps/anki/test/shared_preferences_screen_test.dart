@@ -99,6 +99,11 @@ void main() {
       isTrue,
     );
 
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('browser-font-size')),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.drag(
       find.byKey(const ValueKey('browser-font-size')),
       const Offset(70, 0),

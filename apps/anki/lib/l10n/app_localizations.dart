@@ -261,6 +261,120 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// No description provided for @controlsFlip.
+  ///
+  /// In en, this message translates to:
+  /// **'Flip current card'**
+  String get controlsFlip;
+
+  /// No description provided for @controlsCapture.
+  ///
+  /// In en, this message translates to:
+  /// **'Press a key (A–Z, 1–7 or F5)'**
+  String get controlsCapture;
+
+  /// No description provided for @controlsUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsupported action. Only listed commands are available. Script commands are disabled.'**
+  String get controlsUnsupported;
+
+  /// No description provided for @controlsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review and preview controls'**
+  String get controlsTitle;
+
+  /// No description provided for @controlsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom shortcuts replace the same input on both sides. Reset restores previous bindings. Enable gestures separately for review.'**
+  String get controlsHelp;
+
+  /// No description provided for @controlsReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset shortcuts and toolbar'**
+  String get controlsReset;
+
+  /// No description provided for @controlsToolbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick actions'**
+  String get controlsToolbar;
+
+  /// No description provided for @controlsMark.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle mark'**
+  String get controlsMark;
+
+  /// No description provided for @controlsUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo review'**
+  String get controlsUndo;
+
+  /// No description provided for @controlsRedo.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo review'**
+  String get controlsRedo;
+
+  /// No description provided for @controlsBury.
+  ///
+  /// In en, this message translates to:
+  /// **'Bury card'**
+  String get controlsBury;
+
+  /// No description provided for @controlsSuspend.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspend card'**
+  String get controlsSuspend;
+
+  /// No description provided for @controlsLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe left'**
+  String get controlsLeft;
+
+  /// No description provided for @controlsRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe right'**
+  String get controlsRight;
+
+  /// No description provided for @controlsDouble.
+  ///
+  /// In en, this message translates to:
+  /// **'Double tap'**
+  String get controlsDouble;
+
+  /// No description provided for @controlsOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Use original binding'**
+  String get controlsOriginal;
+
+  /// No description provided for @controlsReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace this shortcut on both sides?'**
+  String get controlsReplace;
+
+  /// No description provided for @controlsApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get controlsApply;
+
+  /// No description provided for @controlsReplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay first audio track'**
+  String get controlsReplay;
+
   /// No description provided for @boardOpen.
   ///
   /// In en, this message translates to:

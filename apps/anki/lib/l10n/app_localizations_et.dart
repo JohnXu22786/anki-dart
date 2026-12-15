@@ -13,6 +13,65 @@ class AppLocalizationsEt extends AppLocalizations {
   AppLocalizationsEt([String locale = 'et']) : super(locale);
 
   @override
+  String get controlsFlip => 'Flip current card';
+
+  @override
+  String get controlsCapture => 'Press a key (A–Z, 1–7 or F5)';
+
+  @override
+  String get controlsUnsupported =>
+      'Unsupported action. Only listed commands are available. Script commands are disabled.';
+
+  @override
+  String get controlsTitle => 'Review and preview controls';
+
+  @override
+  String get controlsHelp =>
+      'Custom shortcuts replace the same input on both sides. Reset restores previous bindings. Enable gestures separately for review.';
+
+  @override
+  String get controlsReset => 'Reset shortcuts and toolbar';
+
+  @override
+  String get controlsToolbar => 'Quick actions';
+
+  @override
+  String get controlsMark => 'Toggle mark';
+
+  @override
+  String get controlsUndo => 'Undo review';
+
+  @override
+  String get controlsRedo => 'Redo review';
+
+  @override
+  String get controlsBury => 'Bury card';
+
+  @override
+  String get controlsSuspend => 'Suspend card';
+
+  @override
+  String get controlsLeft => 'Swipe left';
+
+  @override
+  String get controlsRight => 'Swipe right';
+
+  @override
+  String get controlsDouble => 'Double tap';
+
+  @override
+  String get controlsOriginal => 'Use original binding';
+
+  @override
+  String get controlsReplace => 'Replace this shortcut on both sides?';
+
+  @override
+  String get controlsApply => 'Replace';
+
+  @override
+  String get controlsReplay => 'Replay first audio track';
+
+  @override
   String get boardOpen => 'Whiteboard';
 
   @override

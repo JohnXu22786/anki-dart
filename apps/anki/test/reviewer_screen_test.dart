@@ -13,6 +13,7 @@ import 'package:anki_app/core_backend_transport.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/reviewer_screen.dart';
+import 'package:anki_app/reviewer_whiteboard.dart';
 import 'package:anki_app/reviewer_card_audio.dart';
 import 'package:anki_app/reviewer_session_controller.dart';
 import 'package:anki_backend_models/anki_backend_models.dart';
@@ -33,6 +34,103 @@ import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 void main() {
   setUp(() => _setAsyncPreferences({}));
+  testWidgets(
+    'whiteboard consumes gestures, survives reveal and resets on repeated id',
+    (tester) async {
+      _setAsyncPreferences({
+        'binding_SHOW_ANSWER': const ReviewerBindingCodec().encode([
+          ReviewerBindingValue.forKeyCode(10),
+        ]),
+      });
+      final scheduler = _FakeReviewScheduler([
+        _state(41, queue: ReviewQueueKind.newCards),
+        _state(41, queue: ReviewQueueKind.newCards),
+      ]);
+      final controller = ReviewSessionControllerAdapter(scheduler);
+      await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+      await tester.pumpAndSettle();
+      Future<void> press(String tooltip) async {
+        await tester.tap(find.byTooltip(tooltip));
+        await tester.pumpAndSettle();
+      }
+
+      bool enabled(String tooltip) =>
+          tester
+              .widget<IconButton>(
+                find.byWidgetPredicate(
+                  (w) => w is IconButton && w.tooltip == tooltip,
+                ),
+              )
+              .onPressed !=
+          null;
+      await press('Whiteboard');
+      final board = find.byType(ReviewerWhiteboard);
+      final center = tester.getCenter(board);
+      await tester.tapAt(center);
+      await tester.pumpAndSettle();
+      await press('Eraser');
+      await tester.tapAt(center);
+      await tester.pumpAndSettle();
+      await press('Eraser');
+      await tester.tapAt(center + const Offset(80, 0));
+      await tester.pumpAndSettle();
+      await press('Undo stroke');
+      await press('Eraser');
+      await tester.tapAt(center);
+      await tester.pumpAndSettle();
+      expect(enabled('Redo stroke'), isTrue);
+      await press('Undo stroke');
+      await press('Undo stroke');
+      await press('Eraser');
+      final gesture = await tester.startGesture(center);
+      await gesture.cancel();
+      await tester.pumpAndSettle();
+      expect(enabled('Undo stroke'), isFalse);
+      await press('Stylus only');
+      await tester.tapAt(center);
+      await tester.pumpAndSettle();
+      expect(enabled('Undo stroke'), isFalse);
+      final pen = await tester.startGesture(
+        center,
+        kind: PointerDeviceKind.stylus,
+      );
+      await pen.moveBy(const Offset(120, 0));
+      await pen.up();
+      await tester.pumpAndSettle();
+      expect(enabled('Undo stroke'), isTrue);
+      await press('Undo stroke');
+      expect(enabled('Undo stroke'), isFalse);
+      await press('Stylus only');
+      await press('Eraser');
+      await tester.tapAt(center);
+      await tester.pumpAndSettle();
+      expect(enabled('Undo stroke'), isFalse);
+      expect(enabled('Redo stroke'), isTrue);
+      await press('Redo stroke');
+      final erase = await tester.startGesture(center + const Offset(60, -48));
+      await erase.moveBy(const Offset(0, 96));
+      await erase.up();
+      await tester.pumpAndSettle();
+      await press('Undo stroke');
+      expect(enabled('Undo stroke'), isTrue);
+      await tester.tapAt(center - const Offset(70, 0));
+      await tester.pumpAndSettle();
+      expect(enabled('Redo stroke'), isTrue);
+      await press('Clear whiteboard');
+      expect(enabled('Clear whiteboard'), isFalse);
+      await press('Undo stroke');
+      await press('Hide whiteboard');
+      expect(find.text('Question 41'), findsOneWidget);
+      await press('Whiteboard');
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+      await tester.pumpAndSettle();
+      expect(enabled('Clear whiteboard'), isTrue);
+      await tester.tap(find.byKey(const ValueKey('review-rating-good')));
+      await tester.pumpAndSettle();
+      expect(find.text('Question 41'), findsOneWidget);
+      expect(enabled('Undo stroke'), isFalse);
+    },
+  );
 
   test(
     'Core-owned Reviewer uses its scheduler without a SQLite adapter',

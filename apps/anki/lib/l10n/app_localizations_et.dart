@@ -13,6 +13,45 @@ class AppLocalizationsEt extends AppLocalizations {
   AppLocalizationsEt([String locale = 'et']) : super(locale);
 
   @override
+  String get boardOpen => 'Whiteboard';
+
+  @override
+  String get boardHide => 'Hide whiteboard';
+
+  @override
+  String get boardPen => 'Pen color';
+
+  @override
+  String get boardErase => 'Eraser';
+
+  @override
+  String get boardUndo => 'Undo stroke';
+
+  @override
+  String get boardRedo => 'Redo stroke';
+
+  @override
+  String get boardClear => 'Clear whiteboard';
+
+  @override
+  String get boardStylus => 'Stylus only';
+
+  @override
+  String get boardSave => 'Save drawing as PNG';
+
+  @override
+  String get boardFailed => 'Could not save the drawing.';
+
+  @override
+  String get boardBlue => 'Blue';
+
+  @override
+  String get boardRed => 'Red';
+
+  @override
+  String get boardGreen => 'Green';
+
+  @override
   String get sharedOpenFailed => 'Could not open the browser.';
 
   @override

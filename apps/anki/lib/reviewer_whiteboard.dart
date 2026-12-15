@@ -1,0 +1,341 @@
+/*
+ * Copyright (c) 2026 John Tsui <110079544+JohnXu22786@users.noreply.github.com>
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+import 'dart:ui' as ui;
+
+import 'package:anki_dart/anki_dart.dart'
+    show
+        WhiteboardDrawingHistory,
+        WhiteboardDrawingAction,
+        WhiteboardToolState,
+        BrushInfo;
+import 'package:flutter/material.dart';
+
+import 'l10n/app_localizations.dart';
+import 'text_export_delivery.dart';
+
+typedef _Stroke = WhiteboardDrawingAction<List<Offset>>;
+
+class ReviewerWhiteboard extends StatefulWidget {
+  const ReviewerWhiteboard({
+    super.key,
+    required this.visible,
+    this.saver = const FileSaverTextFileSaveAs(),
+  });
+  final bool visible;
+  final TextFileSaveAs saver;
+  @override
+  State<ReviewerWhiteboard> createState() => _BoardState();
+}
+
+class _BoardState extends State<ReviewerWhiteboard> {
+  final history = WhiteboardDrawingHistory<List<Offset>>();
+  final tools = WhiteboardToolState(
+    brushes: const [BrushInfo(color: 0xff1565c0, width: 3)],
+    brushColor: 0xff1565c0,
+  );
+  Size? sheet;
+  int? pointer;
+  _Stroke? pending;
+  bool saving = false;
+  @override
+  void didUpdateWidget(ReviewerWhiteboard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.visible) cancel();
+  }
+
+  void cancel() {
+    pending = null;
+    pointer = null;
+  }
+
+  Future<void> save(Size size) async {
+    setState(() => saving = true);
+    try {
+      final recorder = ui.PictureRecorder();
+      _Ink(history.paths, sheet!).paint(Canvas(recorder), size);
+      final picture = recorder.endRecording();
+      try {
+        final image = await picture.toImage(
+          size.width.ceil(),
+          size.height.ceil(),
+        );
+        try {
+          final data = await image.toByteData(format: ui.ImageByteFormat.png);
+          if (mounted) {
+            await widget.saver.save(
+              fileName: 'whiteboard.png',
+              bytes: data!.buffer.asUint8List(
+                data.offsetInBytes,
+                data.lengthInBytes,
+              ),
+              mimeType: 'image/png',
+            );
+          }
+        } finally {
+          image.dispose();
+        }
+      } finally {
+        picture.dispose();
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context)!.boardFailed)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppLocalizations.of(context)!;
+    if (!widget.visible) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, c) {
+        final height = c.maxHeight.clamp(0.0, 48.0);
+        final size = Size(c.maxWidth, c.maxHeight - height);
+        Offset point(PointerEvent e) => Offset(
+          e.localPosition.dx / size.width,
+          e.localPosition.dy / size.height,
+        );
+        Widget button(
+          String label,
+          IconData icon,
+          VoidCallback? action, [
+          bool? selected,
+        ]) => IconButton(
+          tooltip: label,
+          icon: Icon(icon),
+          isSelected: selected,
+          onPressed: pointer != null || action == null
+              ? null
+              : () => setState(action),
+        );
+        return Column(
+          children: [
+            Expanded(
+              child: Listener(
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: (e) {
+                  final inverted =
+                      e.kind == ui.PointerDeviceKind.invertedStylus;
+                  if (pointer != null ||
+                      size.isEmpty ||
+                      tools.isStylusOnlyMode &&
+                          !inverted &&
+                          e.kind != ui.PointerDeviceKind.stylus) {
+                    return;
+                  }
+                  final erase = inverted || tools.isEraserActive;
+                  setState(() {
+                    sheet ??= size;
+                    pointer = e.pointer;
+                    pending = _Stroke(
+                      path: [point(e)],
+                      color: tools.brushColor,
+                      strokeWidth: erase ? 24 : 3,
+                      isEraser: erase,
+                    );
+                  });
+                },
+                onPointerMove: (e) {
+                  if (size.isEmpty && e.pointer == pointer) {
+                    setState(cancel);
+                    return;
+                  }
+                  if (e.pointer == pointer) {
+                    setState(() => pending!.path.add(point(e)));
+                  }
+                },
+                onPointerCancel: (e) {
+                  if (e.pointer == pointer) setState(cancel);
+                },
+                onPointerUp: (e) {
+                  if (size.isEmpty && e.pointer == pointer) {
+                    setState(cancel);
+                    return;
+                  }
+                  if (e.pointer == pointer) {
+                    setState(() {
+                      final end = point(e);
+                      if (end != pending!.path.last) pending!.path.add(end);
+                      if (!pending!.isEraser ||
+                          _hitsInk(pending!, history.paths, sheet!)) {
+                        history.addCompletedAction(pending!);
+                      }
+                      cancel();
+                    });
+                  }
+                },
+                child: CustomPaint(
+                  size: size,
+                  painter: _Ink([...history.paths, ?pending], sheet ?? size),
+                ),
+              ),
+            ),
+            SizedBox(
+              height: height,
+              child: Material(
+                color: Theme.of(context).colorScheme.surfaceContainer,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    PopupMenuButton<int>(
+                      tooltip: s.boardPen,
+                      enabled: pointer == null,
+                      icon: Icon(
+                        Icons.color_lens,
+                        color: Color(tools.brushColor),
+                      ),
+                      onSelected: (value) => setState(() {
+                        if (tools.isEraserActive) tools.setActiveBrush(0);
+                        tools.updateBrushColor(value);
+                      }),
+                      itemBuilder: (_) => [
+                        for (final item in {
+                          0xff1565c0: s.boardBlue,
+                          0xffe53935: s.boardRed,
+                          0xff00897b: s.boardGreen,
+                        }.entries)
+                          PopupMenuItem(
+                            value: item.key,
+                            child: Text(item.value),
+                          ),
+                      ],
+                    ),
+                    button(
+                      s.boardErase,
+                      Icons.auto_fix_normal,
+                      () => tools.toggleEraser(displayWidth: size.width),
+                      tools.isEraserActive,
+                    ),
+                    button(
+                      s.boardUndo,
+                      Icons.undo,
+                      history.undoStack.isEmpty ? null : history.undo,
+                    ),
+                    button(
+                      s.boardRedo,
+                      Icons.redo,
+                      history.redoStack.isEmpty ? null : history.redo,
+                    ),
+                    button(
+                      s.boardClear,
+                      Icons.delete_outline,
+                      history.paths.isEmpty ? null : history.clearCanvas,
+                    ),
+                    button(
+                      s.boardStylus,
+                      Icons.edit,
+                      tools.toggleStylusOnlyMode,
+                      tools.isStylusOnlyMode,
+                    ),
+                    IconButton(
+                      tooltip: s.boardSave,
+                      icon: const Icon(Icons.download),
+                      onPressed:
+                          saving ||
+                              pointer != null ||
+                              history.paths.isEmpty ||
+                              size.isEmpty
+                          ? null
+                          : () => save(size),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _Ink extends CustomPainter {
+  _Ink(this.strokes, this.sheet);
+  final Size sheet;
+  final List<_Stroke> strokes;
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty || sheet.isEmpty) return;
+    canvas.save();
+    canvas.scale(size.width / sheet.width, size.height / sheet.height);
+    size = sheet;
+    canvas.clipRect(Offset.zero & size);
+    // Keep clear blending isolated from the card underneath.
+    canvas.saveLayer(Offset.zero & size, Paint());
+    Offset scale(Offset p) => p.scale(size.width, size.height);
+    for (final stroke in strokes) {
+      final paint = Paint()
+        ..color = Color(stroke.color)
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = stroke.strokeWidth
+        ..blendMode = stroke.isEraser ? BlendMode.clear : BlendMode.srcOver;
+      final start = scale(stroke.path.first);
+      if (stroke.path.every((p) => p == stroke.path.first)) {
+        canvas.drawCircle(start, stroke.strokeWidth / 2, paint);
+      } else {
+        final path = Path()..moveTo(start.dx, start.dy);
+        for (final p in stroke.path.skip(1)) {
+          final q = scale(p);
+          path.lineTo(q.dx, q.dy);
+        }
+        canvas.drawPath(path, paint..style = PaintingStyle.stroke);
+      }
+    }
+    canvas.restore();
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_Ink oldDelegate) => true;
+}
+
+// Traverse from newest to oldest. Each later eraser masks earlier ink.
+// A segment is a rectangle with round caps, including isolated dots.
+bool _hitsInk(_Stroke eraser, List<_Stroke> strokes, Size size) {
+  Path footprint(_Stroke stroke) {
+    final path = Path();
+    final r = stroke.strokeWidth / 2;
+    Offset? previous;
+    for (final point in stroke.path) {
+      final b = point.scale(size.width, size.height);
+      final a = previous;
+      path.addOval(Rect.fromCircle(center: b, radius: r));
+      if (a != null && a != b) {
+        final v = b - a;
+        final n = Offset(-v.dy, v.dx) * (r / v.distance);
+        path.addPolygon([a - n, b - n, b + n, a + n], true);
+      }
+      previous = b;
+    }
+    return path;
+  }
+
+  var remaining = Path.combine(
+    PathOperation.intersect,
+    footprint(eraser),
+    Path()..addRect(Offset.zero & size),
+  );
+  for (final stroke in strokes.reversed) {
+    if (remaining.getBounds().isEmpty) return false;
+    final path = footprint(stroke);
+    if (stroke.isEraser) {
+      remaining = Path.combine(PathOperation.difference, remaining, path);
+    } else if (!Path.combine(
+      PathOperation.intersect,
+      remaining,
+      path,
+    ).getBounds().isEmpty) {
+      return true;
+    }
+  }
+  return false;
+}

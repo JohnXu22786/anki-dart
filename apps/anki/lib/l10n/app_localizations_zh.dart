@@ -13,6 +13,45 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get boardOpen => '白板';
+
+  @override
+  String get boardHide => '隐藏白板';
+
+  @override
+  String get boardPen => '画笔颜色';
+
+  @override
+  String get boardErase => '橡皮擦';
+
+  @override
+  String get boardUndo => '撤销绘制';
+
+  @override
+  String get boardRedo => '重做绘制';
+
+  @override
+  String get boardClear => '清空白板';
+
+  @override
+  String get boardStylus => '仅触控笔';
+
+  @override
+  String get boardSave => '保存绘图为 PNG';
+
+  @override
+  String get boardFailed => '无法保存绘图。';
+
+  @override
+  String get boardBlue => '蓝色';
+
+  @override
+  String get boardRed => '红色';
+
+  @override
+  String get boardGreen => '绿色';
+
+  @override
   String get sharedOpenFailed => '无法打开浏览器。';
 
   @override

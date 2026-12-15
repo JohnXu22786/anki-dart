@@ -261,6 +261,54 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// No description provided for @displayHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading and display'**
+  String get displayHeading;
+
+  /// No description provided for @displayCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Card text size'**
+  String get displayCard;
+
+  /// No description provided for @displayImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Image size'**
+  String get displayImage;
+
+  /// No description provided for @displayButtons.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer button size'**
+  String get displayButtons;
+
+  /// No description provided for @displayAwake.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep screen on during review'**
+  String get displayAwake;
+
+  /// No description provided for @displayAwakeHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Only while the review is visible. Device and browser power settings may override this.'**
+  String get displayAwakeHelp;
+
+  /// No description provided for @displayUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This device could not change the screen wake lock.'**
+  String get displayUnavailable;
+
+  /// No description provided for @displayDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to 100%'**
+  String get displayDefault;
+
   /// No description provided for @controlsFlip.
   ///
   /// In en, this message translates to:

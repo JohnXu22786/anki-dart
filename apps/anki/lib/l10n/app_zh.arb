@@ -1,4 +1,12 @@
 {
+  "displayHeading": "阅读与显示",
+  "displayCard": "卡片文字大小",
+  "displayImage": "图片大小",
+  "displayButtons": "答案按钮大小",
+  "displayAwake": "复习时保持屏幕常亮",
+  "displayAwakeHelp": "仅在复习页面可见时生效。设备或浏览器的节电设置可能限制此功能。",
+  "displayUnavailable": "此设备无法更改屏幕常亮状态。",
+  "displayDefault": "恢复为 100%",
   "controlsFlip": "翻转当前卡片",
   "controlsCapture": "按下按键（A–Z、1–7 或 F5）",
   "controlsUnsupported": "不支持此操作。仅可使用列出的命令，脚本命令已禁用。",

@@ -41,7 +41,11 @@ import 'package:anki_dart/anki_dart.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_html/flutter_html.dart'
-    show ExtensionContext, Html, HtmlExtension;
+    show ExtensionContext, Html, HtmlExtension, TagWrapExtension;
+import 'package:wakelock_plus/wakelock_plus.dart';
+
+import 'reviewer_display_preferences.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'l10n/app_localizations.dart';
@@ -64,6 +68,7 @@ final class ReviewerScreen extends StatefulWidget {
     this.profileId,
     this.onShowingAnswerChanged,
     this.voiceRecording,
+    this.toggleWakeLock,
     super.key,
   });
 
@@ -75,6 +80,7 @@ final class ReviewerScreen extends StatefulWidget {
   final String? profileId;
   final ValueChanged<bool>? onShowingAnswerChanged;
   final ReviewerVoiceRecording? voiceRecording;
+  final Future<void> Function(bool)? toggleWakeLock;
 
   @override
   State<ReviewerScreen> createState() => _ReviewerScreenState();
@@ -115,6 +121,38 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   Object? _voiceRecordingCard;
   bool _voiceSessionHadNoCard = true;
   ReviewSessionPhase? _lastReportedPhase;
+  ReviewerDisplayPreferences get _display =>
+      _inputBindings?.display ?? const ReviewerDisplayPreferences();
+  bool _resumed = true;
+  bool _visible = false;
+  late final _wake = ReviewWakeLock(
+    widget.toggleWakeLock ??
+        (enable) async {
+          await WakelockPlus.toggle(enable: enable);
+          if (enable && !await WakelockPlus.enabled) {
+            throw StateError('Wake lock unavailable');
+          }
+        },
+    () {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.displayUnavailable),
+        ),
+      );
+    },
+  );
+  void _syncWake() {
+    unawaited(
+      _wake.update(
+        _display.keepScreenOn &&
+            _visible &&
+            _resumed &&
+            widget.controller.current?.card != null &&
+            widget.controller.phase != ReviewSessionPhase.finished,
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -174,6 +212,8 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _visible = ModalRoute.isCurrentOf(context) ?? true;
+    _syncWake();
     if (_inputBindingsLoading || _inputBindings != null) return;
     _inputBindingsLoading = true;
     unawaited(_loadInputBindings());
@@ -285,6 +325,8 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _resumed = state == AppLifecycleState.resumed;
+    _syncWake();
     if (shouldResetReviewerVoiceForLifecycle(
       isResumed: state == AppLifecycleState.resumed,
       isInactive: state == AppLifecycleState.inactive,
@@ -426,6 +468,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
 
   @override
   void dispose() {
+    unawaited(_wake.update(false));
     controlsRevision.removeListener(_reloadControls);
     _reviewFocus.dispose();
     WidgetsBinding.instance.removeObserver(this);
@@ -450,6 +493,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
       animation: widget.controller,
       builder: (context, _) {
         final controller = widget.controller;
+        _syncWake();
         _reportShowingAnswer();
         final currentCard = controller.current?.card;
         final shouldResetVoice = reviewerVoiceSessionRequiresReset(
@@ -783,26 +827,46 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
     if (!(_inputBindings?.showAnswerButtons ?? true)) {
       return const SizedBox.shrink();
     }
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: controller.phase == ReviewSessionPhase.answer
-            ? _ratings(controller, strings)
-            : SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: controller.isBusy
-                      ? null
-                      : () => unawaited(
-                          _showTypedAnswer(
-                            controller,
-                            revealAfterFailure: true,
-                          ),
-                        ),
-                  child: Text(strings.reviewerShowAnswer),
-                ),
+    final factor = _display.answerButtonSize / 100;
+    final theme = Theme.of(context);
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * .36,
+      ),
+      child: SingleChildScrollView(
+        child: FilledButtonTheme(
+          data: FilledButtonThemeData(
+            style: FilledButton.styleFrom(
+              minimumSize: Size(64, 48 * factor),
+              tapTargetSize: MaterialTapTargetSize.padded,
+              textStyle: theme.textTheme.labelLarge?.apply(
+                fontSizeFactor: factor,
               ),
+            ),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: controller.phase == ReviewSessionPhase.answer
+                  ? _ratings(controller, strings)
+                  : SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: controller.isBusy
+                            ? null
+                            : () => unawaited(
+                                _showTypedAnswer(
+                                  controller,
+                                  revealAfterFailure: true,
+                                ),
+                              ),
+                        child: Text(strings.reviewerShowAnswer),
+                      ),
+                    ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -946,34 +1010,60 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
           },
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final card = Html(
-                data: renderedCardContent,
-                extensions: [
-                  ReviewerMathJaxHtmlExtension(),
-                  _ReviewerTypeAnswerHtmlExtension(
-                    inputEpoch: _typedAnswerEpoch,
-                    onChanged: (value) {
-                      _typedAnswer = value;
-                      _typedAnswerRevision++;
-                    },
-                    onPointerDown: () => _typeAnswerPointerSequence = true,
-                    onSubmitted: () => unawaited(_showTypedAnswer(controller)),
-                    initialValue: _typedAnswer,
+              final imageFactor = _display.imageZoom / 100;
+              final card = MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: _CardScaler(
+                    MediaQuery.textScalerOf(context),
+                    _display.cardZoom / 100,
                   ),
-                  ReviewerVideoHtmlExtension(
-                    readMedia: controller.readVideoMedia,
-                    registry: controller.videoPlaybackRegistry,
-                  ),
-                ],
-                onLinkTap: (url, _, _) {
-                  _suppressPointerGestureSequence =
-                      _lastCompletedPointerSequence;
-                  if (url?.startsWith('playsound:') ?? false) {
-                    controller.playAudioLink(url!);
-                  }
-                },
+                ),
+                child: Html(
+                  data: renderedCardContent,
+                  extensions: [
+                    if (imageFactor != 1)
+                      TagWrapExtension(
+                        tagsToWrap: const {'img'},
+                        builder: (child) => SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Align(
+                            widthFactor: imageFactor,
+                            heightFactor: imageFactor,
+                            child: Transform.scale(
+                              scale: imageFactor,
+                              child: child,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ReviewerMathJaxHtmlExtension(),
+                    _ReviewerTypeAnswerHtmlExtension(
+                      inputEpoch: _typedAnswerEpoch,
+                      onChanged: (value) {
+                        _typedAnswer = value;
+                        _typedAnswerRevision++;
+                      },
+                      onPointerDown: () => _typeAnswerPointerSequence = true,
+                      onSubmitted: () =>
+                          unawaited(_showTypedAnswer(controller)),
+                      initialValue: _typedAnswer,
+                    ),
+                    ReviewerVideoHtmlExtension(
+                      readMedia: controller.readVideoMedia,
+                      registry: controller.videoPlaybackRegistry,
+                    ),
+                  ],
+                  onLinkTap: (url, _, _) {
+                    _suppressPointerGestureSequence =
+                        _lastCompletedPointerSequence;
+                    if (url?.startsWith('playsound:') ?? false) {
+                      controller.playAudioLink(url!);
+                    }
+                  },
+                ),
               );
               return SingleChildScrollView(
+                key: const ValueKey('review-scroll'),
                 controller: _reviewScrollController,
                 padding: const EdgeInsets.all(24),
                 child: (_inputBindings?.centerVertically ?? false)
@@ -1216,6 +1306,7 @@ final class _ReviewerTypeAnswerHtmlExtension extends HtmlExtension {
 final class _ReviewerInputBindings {
   _ReviewerInputBindings({
     required this.bindingMap,
+    required this.display,
     required this.pinned,
     required this.custom,
     required this.gestureParser,
@@ -1234,6 +1325,7 @@ final class _ReviewerInputBindings {
     required this.showTopbar,
   });
 
+  final ReviewerDisplayPreferences display;
   final List<ViewerCommand> pinned;
   final Map<String, ViewerCommand> custom;
   final ReviewerBindingMap bindingMap;
@@ -1289,6 +1381,7 @@ final class _ReviewerInputBindings {
       allowList: {
         for (final command in ViewerCommand.values) 'binding_${command.name}',
         ...ReviewerInputPreferences.preferenceKeys,
+        ...ReviewerDisplayPreferences.preferenceKeys,
         controlsKey,
       },
     );
@@ -1326,6 +1419,7 @@ final class _ReviewerInputBindings {
       ),
     );
     return _ReviewerInputBindings(
+      display: ReviewerDisplayPreferences.fromValues(preferenceValues),
       custom: custom,
       pinned: [
         for (final a in controlLabels(strings).keys)
@@ -1546,4 +1640,14 @@ final class _ReviewerInputBindings {
       _ => 0,
     };
   }
+}
+
+class _CardScaler extends TextScaler {
+  const _CardScaler(this.system, this.factor);
+  final TextScaler system;
+  final double factor;
+  @override
+  double scale(double fontSize) => system.scale(fontSize) * factor;
+  @override
+  double get textScaleFactor => scale(14) / 14;
 }

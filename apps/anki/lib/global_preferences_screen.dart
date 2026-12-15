@@ -10,6 +10,7 @@ import 'l10n/app_localizations.dart';
 import 'core_collection_flows.dart';
 import 'backup_history_screen.dart';
 import 'reviewer_input_preferences.dart';
+import 'reviewer_display_preferences.dart';
 import 'reviewer_controls.dart';
 
 /// Shared application preferences whose consumers are implemented in Flutter.
@@ -55,6 +56,8 @@ final class _GlobalPreferencesScreenState
   String? _saveError;
   ThemeMode _themeMode = ThemeMode.system;
   String _language = '';
+  bool _awake = false;
+  final _sizes = <String, double>{};
   bool _gestureCornerTouch = false;
   bool _gesturesEnabled = false;
   bool _showAudioPlayButtons = true;
@@ -85,12 +88,22 @@ final class _GlobalPreferencesScreenState
           _browserFontSizeKey,
           _showBrowserMediaFilenamesKey,
           ...ReviewerInputPreferences.preferenceKeys,
+          ...ReviewerDisplayPreferences.preferenceKeys,
         },
       );
       final settings = ReviewerInputPreferences.fromValues(values);
       if (!mounted) return;
       setState(() {
         _loadError = null;
+        final display = ReviewerDisplayPreferences.fromValues(values);
+        _awake = display.keepScreenOn;
+        _sizes[ReviewerDisplayPreferences.cardZoomKey] = display.cardZoom
+            .toDouble();
+        _sizes[ReviewerDisplayPreferences.imageZoomKey] = display.imageZoom
+            .toDouble();
+        _sizes[ReviewerDisplayPreferences.answerButtonSizeKey] = display
+            .answerButtonSize
+            .toDouble();
         _themeMode = _themeModeFrom(values[_themeKey]);
         _language = values[_languageKey] is String
             ? values[_languageKey] as String
@@ -431,6 +444,72 @@ final class _GlobalPreferencesScreenState
                   afterSave: () => _browserFontSize = value,
                 ),
               ),
+              ExpansionTile(
+                title: Text(strings.displayHeading),
+                children: [
+                  for (final item in [
+                    (
+                      ReviewerDisplayPreferences.cardZoomKey,
+                      strings.displayCard,
+                      50,
+                      200,
+                    ),
+                    (
+                      ReviewerDisplayPreferences.imageZoomKey,
+                      strings.displayImage,
+                      50,
+                      200,
+                    ),
+                    (
+                      ReviewerDisplayPreferences.answerButtonSizeKey,
+                      strings.displayButtons,
+                      80,
+                      160,
+                    ),
+                  ])
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _slider(
+                            key: ValueKey(item.$1),
+                            label: item.$2,
+                            value: _sizes[item.$1] ?? 100,
+                            minimum: item.$3,
+                            maximum: item.$4,
+                            divisions: (item.$4 - item.$3) ~/ 10,
+                            format: (v) => '${v.round()}%',
+                            onChanged: (v) =>
+                                setState(() => _sizes[item.$1] = v),
+                            onChangeEnd: (v) => _save(
+                              item.$1,
+                              v.round(),
+                              afterSave: () => _sizes[item.$1] = v,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: '${item.$2} – ${strings.displayDefault}',
+                          icon: const Icon(Icons.restore),
+                          onPressed: () => _save(
+                            item.$1,
+                            100,
+                            afterSave: () => _sizes[item.$1] = 100,
+                          ),
+                        ),
+                      ],
+                    ),
+                  SwitchListTile(
+                    title: Text(strings.displayAwake),
+                    subtitle: Text(strings.displayAwakeHelp),
+                    value: _awake,
+                    onChanged: (v) => _save(
+                      ReviewerDisplayPreferences.keepScreenOnKey,
+                      v,
+                      afterSave: () => _awake = v,
+                    ),
+                  ),
+                ],
+              ),
               if (_saveError case final error?)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -528,14 +607,21 @@ final class _GlobalPreferencesScreenState
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text('$label: ${format(value)}'),
-      Slider(
-        value: value.clamp(minimum.toDouble(), maximum.toDouble()),
-        min: minimum.toDouble(),
-        max: maximum.toDouble(),
-        divisions: divisions,
-        label: format(value),
-        onChanged: onChanged,
-        onChangeEnd: onChangeEnd,
+      MergeSemantics(
+        child: Semantics(
+          label: label,
+          value: format(value),
+          child: Slider(
+            semanticFormatterCallback: format,
+            value: value.clamp(minimum.toDouble(), maximum.toDouble()),
+            min: minimum.toDouble(),
+            max: maximum.toDouble(),
+            divisions: divisions,
+            label: format(value),
+            onChanged: onChanged,
+            onChangeEnd: onChangeEnd,
+          ),
+        ),
       ),
     ],
   );

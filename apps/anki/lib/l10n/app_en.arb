@@ -1,4 +1,12 @@
 {
+  "displayHeading": "Reading and display",
+  "displayCard": "Card text size",
+  "displayImage": "Image size",
+  "displayButtons": "Answer button size",
+  "displayAwake": "Keep screen on during review",
+  "displayAwakeHelp": "Only while the review is visible. Device and browser power settings may override this.",
+  "displayUnavailable": "This device could not change the screen wake lock.",
+  "displayDefault": "Reset to 100%",
   "controlsFlip": "Flip current card",
   "controlsCapture": "Press a key (A–Z, 1–7 or F5)",
   "controlsUnsupported": "Unsupported action. Only listed commands are available. Script commands are disabled.",

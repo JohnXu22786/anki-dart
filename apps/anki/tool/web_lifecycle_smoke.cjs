@@ -558,9 +558,17 @@ async function verifyPortableBackup(page, browser) {
     return require('node:fs/promises').readFile(await file.path());
   };
   const bytes = await download(page);
+  const fs = require('node:fs/promises');
+  const path = require('node:path');
+  const dir = await fs.mkdtemp(path.join(require('node:os').tmpdir(), 'anki-restore-'));
+  const backup = path.join(dir, 'portable.ankibackup');
   const fresh = await flutterContext(browser);
   try {
+    // Pass the downloaded file through the browser's disk-backed chooser.
+    // A synthetic File built from a buffer can have different stream behavior.
+    await fs.writeFile(backup, bytes);
     const p = await fresh.newPage();
+    p.on('pageerror', error => console.error('Restore page error:', error.message));
     const button = name => p.getByRole('button',{name,exact:true});
     await p.goto(baseUrl,{waitUntil:'networkidle'});
     await waitForFlutterReady(p);
@@ -587,12 +595,22 @@ async function verifyPortableBackup(page, browser) {
       };
     });
     for (let attempt = -1; attempt < 3; attempt++) {
+      await p.bringToFront();
       const [chooser] = await Promise.all([
         p.waitForEvent('filechooser'),
         button('Restore from file').press('Enter'),
       ]);
-      await chooser.setFiles({name:'portable.ankibackup',mimeType:'application/octet-stream',buffer:bytes});
-      await button('Restore').press('Enter');
+      await chooser.setFiles(backup);
+      try {
+        await button('Restore').press('Enter', { timeout: 60000 });
+      } catch (error) {
+        const state = await p.evaluate(async () => ({
+          labels: [...document.querySelectorAll('flt-semantics')].map(e => e.innerText).filter(Boolean).slice(-20),
+          storage: await navigator.storage.estimate(),
+        }));
+        console.error('Restore confirmation missing', {attempt, size: bytes.length, state});
+        throw error;
+      }
       if (attempt < 0) {
         await p.waitForFunction(() => window.failedPortableReopen === true);
         await p.getByRole('button',{name:'Download with media',disabled:false}).waitFor();
@@ -665,5 +683,6 @@ async function verifyPortableBackup(page, browser) {
     }
   } finally {
     await fresh.close();
+    await fs.rm(dir, { recursive: true, force: true });
   }
 }

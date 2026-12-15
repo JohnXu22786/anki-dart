@@ -922,6 +922,43 @@ final class CollectionSqliteStorage
     return result;
   }
 
+  /// Use the same card search context as the simulator, preserving int64 IDs.
+  Future<Map<Int64, ({int type, int queue, int interval})>> statisticsCards(
+    String search,
+  ) async {
+    Set<BigInt>? ids;
+    if (search.trim().isNotEmpty) {
+      final nodes = searchParser.parse(search);
+      final ctx = await _fsrsSimulatorSearchContext([search]);
+      final plan = compileSearchSqlWithSort(
+        nodes.length == 1 ? nodes.single : searchParser.GroupNode(nodes),
+        timing: _filteredSearchTiming(),
+        currentDeckName: ctx.currentDeckName,
+        deckIdsByPreset: ctx.deckIdsByPreset,
+        deckIdsWithChildren: ctx.deckIdsWithChildren,
+        regexFieldsByNotetype: ctx.regexFieldsByNotetype,
+        normalizeNoteText: ctx.normalizeNoteText,
+        textSearchContext: ctx.textSearchContext,
+        fieldSearchContext: ctx.fieldSearchContext,
+        duplicatesContext: ctx.duplicatesContext,
+        sortOrder: const SearchSqlSortOrder.none(),
+      );
+      ids = (await executeSearchPlan(plan)).toSet();
+    }
+    final result = <Int64, ({int type, int queue, int interval})>{};
+    for (final row in _database.select('SELECT id,type,queue,ivl FROM cards')) {
+      final id = _readInt64(row['id']);
+      if (ids == null || ids.contains(BigInt.parse(id.toString()))) {
+        result[id] = (
+          type: row['type'] as int,
+          queue: row['queue'] as int,
+          interval: row['ivl'] as int,
+        );
+      }
+    }
+    return result;
+  }
+
   /// Returns whether a Core search matches at least one card in this
   /// collection. This uses the same parser, timing context and SQL compiler as
   /// filtered-deck construction, while limiting work to one result.
@@ -2788,6 +2825,11 @@ INSERT OR REPLACE INTO cards (
   }
 
   /// Lists media filenames available to this collection.
+  CollectionMediaTrash? get mediaTrash {
+    final store = _driver.mediaStorage;
+    return store is CollectionMediaTrash ? store as CollectionMediaTrash : null;
+  }
+
   Future<Iterable<String>> listMedia() async {
     final media = _driver.mediaStorage;
     if (media == null) {

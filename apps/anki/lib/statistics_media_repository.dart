@@ -17,6 +17,8 @@ import 'package:anki_backend_protocol/anki/stats.pb.dart'
         GraphsRequest,
         GraphsResponse,
         GraphsResponse_Today,
+        GraphsResponse_CardCounts_Counts,
+        GraphsResponse_CardCounts,
         GraphsResponse_ReviewCountsAndTimes,
         GraphsResponse_ReviewCountsAndTimes_Reviews;
 import 'package:anki_backend_protocol/anki/tags.pb.dart'
@@ -27,6 +29,16 @@ import 'package:anki_backend_models/anki_backend_models.dart'
     show RevlogEntry, RevlogReviewKind;
 
 import 'collection_runtime.dart';
+
+// Only the built-in setup script has no external dependencies. An edit,
+// including a src attribute, makes the dependency scan inconclusive.
+const _stockImageSetup = r'''
+try {
+    anki.imageOcclusion.setup();
+} catch (exc) {
+    document.getElementById("err").innerHTML = `Error loading Image Occlusion<br><br>${exc}`;
+}
+''';
 
 /// Collection reports supported by the pinned Anki Core protocol.
 abstract interface class StatisticsMediaProvider {
@@ -58,12 +70,14 @@ final class MediaCheckResponse {
   const MediaCheckResponse({
     required this.missing,
     this.uncertain = const [],
+    this.moveSelected,
     required this.unused,
     required this.missingMediaNotes,
     required this.haveTrash,
     required this.report,
   });
 
+  final Future<void> Function(List<String>)? moveSelected;
   final List<String> uncertain;
   final List<String> missing;
   final List<String> unused;
@@ -79,6 +93,8 @@ MediaCheckResponse localMediaCheckResponse(
   Iterable<String> mediaFiles, {
   Iterable<(String, String)> templates = const [],
   Iterable<(String, String)> css = const [],
+  bool haveTrash = false,
+  Future<void> Function(List<String>)? moveSelected,
 }) {
   final references = <String>{};
   final uncertain = <String>{};
@@ -118,14 +134,36 @@ MediaCheckResponse localMediaCheckResponse(
     dotAll: true,
   );
   void scanCss(String source) {
+    // CSS identifiers can hide url() using escapes. Literal escapes inside
+    // a URL argument are decoded below.
+    if (RegExp(r'@import\b', caseSensitive: false).hasMatch(source)) {
+      uncertain.add('$origin · @import');
+    }
+    if (RegExp(
+      r'\b(?:image-set|image|cross-fade|paint|element)\s*\(',
+      caseSensitive: false,
+    ).hasMatch(source)) {
+      uncertain.add('$origin · CSS image');
+    }
     source = source.replaceAll(RegExp(r'\r\n?|\f'), '\n');
+    var outside = 0;
+    void checkSubstitution(String text) {
+      if (text.contains('{{') || text.contains('<%')) {
+        uncertain.add('$origin · dynamic CSS');
+      }
+    }
+
     var depth = 0;
     var start = 0;
     final argument = StringBuffer();
     for (final match in tokens.allMatches(source)) {
       final token = match[0]!.toLowerCase();
       if (depth == 0) {
+        if (token.startsWith(String.fromCharCode(92))) {
+          uncertain.add('$origin · escaped CSS identifier');
+        }
         if (token == 'url(') {
+          checkSubstitution(source.substring(outside, match.start));
           start = match.end;
           depth = 1;
         }
@@ -139,6 +177,7 @@ MediaCheckResponse localMediaCheckResponse(
       if (token == '(' || token == 'url(') depth++;
       if (token != ')' || --depth > 0) continue;
       argument.write(source.substring(start, match.start));
+      outside = match.end;
       var value = argument.toString().trim();
       argument.clear();
       final quoted =
@@ -167,6 +206,8 @@ MediaCheckResponse localMediaCheckResponse(
         expression: !quoted && value.toLowerCase().contains('var('),
       );
     }
+    checkSubstitution(source.substring(outside));
+    if (depth != 0) uncertain.add('$origin · incomplete CSS');
   }
 
   for (final stylesheet in css) {
@@ -185,18 +226,106 @@ MediaCheckResponse localMediaCheckResponse(
     alternate = fields.trimLeft().startsWith('{{=<% %>=}}');
     if (fields.contains('<')) {
       final dom = parseFragment(fields);
+      // The fragment parser discards table-only tags outside a table.
+      // A card template can supply that context after field substitution.
+      final tableTags = RegExp(
+        r'<(td|th|tr|tbody|thead|tfoot|caption|colgroup|col)\b',
+        caseSensitive: false,
+      ).allMatches(fields);
+      if (tableTags.length >
+          dom
+              .querySelectorAll(
+                "td,th,tr,tbody,thead,tfoot,caption,colgroup,col",
+              )
+              .length) {
+        uncertain.add('$origin · table fragment');
+      }
+      // SVG supports nested documents, CSS paint servers and independent
+      // href namespaces. Only plain image elements are scanned exhaustively.
+      for (final svg in dom.querySelectorAll('svg')) {
+        if (svg.querySelectorAll('*').any((e) => e.localName != 'image') ||
+            [svg, ...svg.querySelectorAll('*')].any(
+              (e) => e.attributes.values.any(
+                (v) => v.toLowerCase().contains('url('),
+              ),
+            )) {
+          uncertain.add('$origin · SVG');
+        }
+      }
+      // When moves are enabled, also protect substitutions in nonstandard
+      // attributes and the contents of custom elements.
+      if (moveSelected != null &&
+          dom
+              .querySelectorAll('*')
+              .any(
+                (e) =>
+                    e.localName!.contains('-') ||
+                    e.attributes.values.any(
+                      (v) => v.contains('{{') || v.contains('<%'),
+                    ),
+              )) {
+        uncertain.add('$origin · dynamic HTML');
+      }
+      // Attribute substitution can construct a src that is absent from
+      // both the literal template and the field parsed in isolation.
+      if (RegExp(r'<(?:/?[^\s<>]*|[^>]*\s)(?:\{\{|<%)').hasMatch(fields) ||
+          dom
+              .querySelectorAll('*')
+              .any(
+                (e) =>
+                    e.attributes.keys.any((a) => a.toString().contains('{{')),
+              )) {
+        uncertain.add('$origin · dynamic attributes');
+      }
+      if (dom.querySelector('iframe,object,embed,svg foreignObject') != null) {
+        uncertain.add('$origin · embedded document');
+      }
+      for (final link in dom.querySelectorAll(
+        'link[href],a[href],area[href]',
+      )) {
+        final href = link.attributes['href']!;
+        add(href);
+        if (link.localName == 'link' &&
+            !_isRemoteMedia(href) &&
+            !href.contains('{{') &&
+            !href.contains('<%')) {
+          uncertain.add('$origin · $href');
+        }
+      }
+      if (dom.querySelector(
+            '[srcdoc], [data-src], [data-srcset], [background], [imagesrcset]',
+          ) !=
+          null) {
+        uncertain.add('$origin · HTML media');
+      }
+      if (dom
+              .querySelectorAll('script')
+              .any(
+                (script) =>
+                    script.attributes.isNotEmpty ||
+                    script.text.trim() != _stockImageSetup.trim(),
+              ) ||
+          dom
+              .querySelectorAll('*')
+              .any(
+                (element) => element.attributes.keys.any(
+                  (key) => key.toString().toLowerCase().startsWith('on'),
+                ),
+              )) {
+        uncertain.add('$origin · script');
+      }
       for (final element in dom.querySelectorAll('style, [style]')) {
         if (element.localName == 'style') scanCss(element.text);
         scanCss(element.attributes['style'] ?? '');
       }
       for (final element in dom.querySelectorAll(
-        'img, audio, video, source, object, image',
+        'img, audio, video, source, object, image, use, iframe, embed, track, input, [src]',
       )) {
         add(
           element.attributes[element.localName == 'object' ? 'data' : 'src'] ??
               '',
         );
-        if (element.localName == 'image') {
+        if (element.localName == 'image' || element.localName == 'use') {
           final href =
               element.attributes['href'] ??
               element.attributes.entries
@@ -220,6 +349,13 @@ MediaCheckResponse localMediaCheckResponse(
             pos = match.end;
             if (!token.endsWith(',')) {
               final comma = candidates.indexOf(',', pos);
+              final descriptor = candidates.substring(
+                pos,
+                comma < 0 ? null : comma,
+              );
+              if (descriptor.contains('{{') || descriptor.contains('<%')) {
+                uncertain.add('$origin · dynamic srcset');
+              }
               if (comma < 0) break;
               pos = comma + 1;
             }
@@ -229,6 +365,15 @@ MediaCheckResponse localMediaCheckResponse(
           add(element.attributes['poster'] ?? '');
         }
       }
+    }
+    if (RegExp(
+      r'\[(?:s|so|sou|soun|sound|v|vi|vid|vide|video|(?:sound|video):[^\]]*)?$|<(?:[a-z!%{][^<>]*)?$',
+      caseSensitive: false,
+    ).hasMatch(fields)) {
+      uncertain.add('$origin · incomplete marker');
+    }
+    if (RegExp(r'\[[^:\]]*(?:\{\{|<%)').hasMatch(fields)) {
+      uncertain.add('$origin · dynamic media marker');
     }
     for (final match in RegExp(
       r'\[(?:sound|video):([^\]]+)\]',
@@ -244,7 +389,8 @@ MediaCheckResponse localMediaCheckResponse(
     uncertain: List.unmodifiable(uncertain.toList()..sort()),
     unused: List.unmodifiable(unused),
     missingMediaNotes: const [],
-    haveTrash: false,
+    haveTrash: haveTrash,
+    moveSelected: moveSelected,
     report: '',
   );
 }
@@ -290,7 +436,9 @@ final class CollectionStatisticsMediaProvider
       (_collections.isInitialized && _collections.storage != null);
 
   @override
-  bool get canModifyMedia => _collections.coreOwnsCollection;
+  bool get canModifyMedia =>
+      _collections.coreOwnsCollection ||
+      _collections.storage?.mediaTrash != null;
 
   static const _backendMediaServiceId = 41;
   static const _backendStatsServiceId = 43;
@@ -325,13 +473,11 @@ final class CollectionStatisticsMediaProvider
       if (storage == null || !_collections.isInitialized) {
         throw UnsupportedError('No active collection is available.');
       }
-      if (search.trim().isNotEmpty) {
-        // The local report intentionally avoids pretending Anki search terms
-        // were applied; Core remains required for search-filtered graph data.
-        throw UnsupportedError('Search-filtered statistics require Anki Core.');
-      }
+      final cards = await storage.statisticsCards(search);
       return localStatisticsReport(
         storage.revlog.getAllRevlogEntriesInCardOrder(),
+        cards: cards,
+        filter: search.trim().isNotEmpty,
         now: DateTime.now(),
         days: days,
       );
@@ -373,15 +519,33 @@ final class CollectionStatisticsMediaProvider
       final types = await storage.getNotetypesByIds(
         await storage.getAllNotetypeIds(),
       );
+      final trash = storage.mediaTrash;
+      final version = await trash?.mediaVersion();
       return localMediaCheckResponse(
         storage.noteFieldsForMediaReport(),
         await storage.listMedia(),
+        haveTrash: await storage.mediaTrash?.hasTrash() ?? false,
+        moveSelected: trash == null || version == null
+            ? null
+            : (names) async {
+                final refreshed = await checkMedia();
+                if (storage != _collections.storage ||
+                    refreshed.uncertain.isNotEmpty ||
+                    !refreshed.unused.toSet().containsAll(names)) {
+                  throw StateError(
+                    'Media references changed. Check media again.',
+                  );
+                }
+                await trash.moveToTrash(names, version: version);
+              },
         css: types.map((type) => ('${type.name} / CSS', type.config.css)),
         templates: [
           for (final type in types)
             for (final t in type.templates) ...[
               ('${type.name} / ${t.name} / Q', t.config.qFormat),
               ('${type.name} / ${t.name} / A', t.config.aFormat),
+              ('${type.name} / ${t.name} / Browser Q', t.config.qFormatBrowser),
+              ('${type.name} / ${t.name} / Browser A', t.config.aFormatBrowser),
             ],
         ],
       );
@@ -407,6 +571,9 @@ final class CollectionStatisticsMediaProvider
   @override
   Future<void> trashUnusedMedia(List<String> filenames) async {
     if (filenames.isEmpty) return;
+    if (!_collections.coreOwnsCollection) {
+      throw StateError('Local media moves require a current preview.');
+    }
     await _call(
       _backendMediaServiceId,
       _trashMediaFilesMethodId,
@@ -442,6 +609,11 @@ final class CollectionStatisticsMediaProvider
 
   @override
   Future<void> restoreMediaTrash() async {
+    if (!_collections.coreOwnsCollection) {
+      final trash = _collections.storage?.mediaTrash;
+      if (trash == null) throw UnsupportedError('Media trash unavailable');
+      return trash.restoreTrash();
+    }
     await _call(
       _backendMediaServiceId,
       _restoreTrashMethodId,
@@ -455,12 +627,44 @@ GraphsResponse localStatisticsReport(
   Iterable<RevlogEntry> entries, {
   required DateTime now,
   required int days,
+  bool filter = false,
+  Map<Int64, ({int type, int queue, int interval})> cards = const {},
 }) {
+  final active = GraphsResponse_CardCounts_Counts();
+  final all = GraphsResponse_CardCounts_Counts();
+  for (final card in cards.values) {
+    void count(GraphsResponse_CardCounts_Counts counts) {
+      switch (card.type) {
+        case 0:
+          counts.newCards++;
+        case 1:
+          counts.learn++;
+        case 2:
+          if (card.interval >= 21) {
+            counts.mature++;
+          } else {
+            counts.young++;
+          }
+        case 3:
+          counts.relearn++;
+      }
+    }
+
+    count(all);
+    if (card.queue == -1) {
+      active.suspended++;
+    } else if (card.queue < 0) {
+      active.buried++;
+    } else {
+      count(active);
+    }
+  }
   final summary = GraphsResponse_Today();
   final today = DateTime.utc(now.year, now.month, now.day);
   final counts = <int, GraphsResponse_ReviewCountsAndTimes_Reviews>{};
   final times = <int, GraphsResponse_ReviewCountsAndTimes_Reviews>{};
   for (final entry in entries) {
+    if (filter && !cards.containsKey(entry.cardId)) continue;
     final entryDate = DateTime.fromMillisecondsSinceEpoch(
       entry.id.value.toInt(),
     );
@@ -512,6 +716,10 @@ GraphsResponse localStatisticsReport(
     }
   }
   return GraphsResponse(
+    cardCounts: GraphsResponse_CardCounts(
+      excludingInactive: active,
+      includingInactive: all,
+    ),
     today: summary,
     reviews: GraphsResponse_ReviewCountsAndTimes(count: counts, time: times),
   );

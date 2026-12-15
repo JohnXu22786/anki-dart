@@ -457,6 +457,10 @@ Future<void> main() async {
     await importCollection.close();
     await importMedia.close();
     phase = 'APKG import roundtrip';
+    if ((await exportCollection.statisticsCards('tag:web-search')).length !=
+            1 ||
+        (await exportCollection.statisticsCards('is:review')).isNotEmpty)
+      throw StateError('Statistics search ignored filter');
     if (!await exportCollection.hasCardsMatchingSearch('is:new') ||
         await exportCollection.hasCardsMatchingSearch('is:review')) {
       throw StateError('Web collection search did not match the card state');
@@ -554,6 +558,22 @@ Future<void> main() async {
         'Web APKG SQLite versions were $currentVersion/$compatibilityVersion',
       );
     }
+    final staleVersion = await mediaStorage.mediaVersion();
+    await mediaStorage.write('音声.bin', mediaBytes);
+    var staleRejected = false;
+    try {
+      await mediaStorage.moveToTrash(['音声.bin'], version: staleVersion);
+    } on StateError {
+      staleRejected = true;
+    }
+    if (!staleRejected) throw StateError('Stale media selection accepted');
+    await mediaStorage.moveToTrash([
+      '音声.bin',
+    ], version: await mediaStorage.mediaVersion());
+    if (!await mediaStorage.hasTrash() ||
+        (await mediaStorage.list()).contains('音声.bin')) {
+      throw StateError('Media was not quarantined');
+    }
     await exportCollection.close();
     phase = 'closed export collection';
     final reopenedExportCollection = await CollectionSqliteStorage.open(
@@ -633,6 +653,22 @@ Future<void> main() async {
     mediaStorage = await IndexedDbCollectionMediaStorage.openForCollection(
       store,
     );
+    if (!await mediaStorage.hasTrash())
+      throw StateError('Media trash lost across reopen');
+    await mediaStorage.restoreTrash();
+    await mediaStorage.write('replace.bin', Uint8List.fromList([1]));
+    await mediaStorage.write('independent.bin', Uint8List.fromList([3]));
+    await mediaStorage.moveToTrash([
+      'replace.bin',
+      'independent.bin',
+    ], version: await mediaStorage.mediaVersion());
+    await mediaStorage.write('replace.bin', Uint8List.fromList([2]));
+    await mediaStorage.restoreTrash();
+    if ((await (await mediaStorage.read('independent.bin'))!.first).single !=
+            3 ||
+        !await mediaStorage.hasTrash() ||
+        (await (await mediaStorage.read('replace.bin'))!.first).single != 2)
+      throw StateError('Restore overwrote a replacement');
     final persistedStream = await mediaStorage.read('音声.bin');
     if (persistedStream == null) {
       throw StateError('Web media did not persist across reopen');

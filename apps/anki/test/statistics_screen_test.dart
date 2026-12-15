@@ -32,6 +32,30 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  for (final count in [0, 1]) {
+    testWidgets('local empty report with $count cards', (tester) async {
+      await tester.pumpWidget(
+        _app(
+          () async => const [],
+          reportNotice: 'Local',
+          loadReport: (_, _) async => GraphsResponse(
+            cardCounts: GraphsResponse_CardCounts(
+              includingInactive: GraphsResponse_CardCounts_Counts(
+                newCards: count,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          count == 0 ? 'No matching cards.' : 'No reviews in this period.',
+        ),
+        findsOneWidget,
+      );
+    });
+  }
   testWidgets('review calendar uses the saved first weekday and daily counts', (
     tester,
   ) async {
@@ -393,6 +417,13 @@ void main() {
 
     await tester.tap(find.text('New cards').first);
     expect(search, '"is:new" AND -("is:buried" OR "is:suspended")');
+    await tester.enterText(find.byType(TextField), 'tag:x OR tag:y');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'tag:unsent');
+    await tester.ensureVisible(find.text('New cards').first);
+    await tester.tap(find.text('New cards').first);
+    expect(search, startsWith('(tag:x OR tag:y) "is:new"'));
   });
 
   testWidgets('forwards selected deck, search, and day range to Core Graphs', (
@@ -433,6 +464,10 @@ void main() {
     await tester.tap(find.text('Last 7 days').last);
     await tester.pumpAndSettle();
     expect(requests.last, (r'"deck:Languages \* \"Spanish\"" is:due', 7));
+    await tester.enterText(find.byType(TextField), 'tag:x OR tag:y');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(requests.last.$1, endsWith(' (tag:x OR tag:y)'));
   });
 
   testWidgets('keeps the Core report visible when deck loading fails', (
@@ -641,6 +676,7 @@ void main() {
 
 Widget _app(
   Future<List<DeckPickerDeck>> Function() loadDecks, {
+  String? reportNotice,
   Future<GraphsResponse> Function(String search, int days)? loadReport,
   Future<GraphPreferences> Function()? loadGraphPreferences,
   Future<void> Function(GraphPreferences preferences)? saveGraphPreferences,
@@ -655,6 +691,7 @@ Widget _app(
   ],
   supportedLocales: AppLocalizations.supportedLocales,
   home: StatisticsScreen(
+    reportNotice: reportNotice,
     loadDecks: loadDecks,
     loadReport: loadReport,
     loadGraphPreferences: loadGraphPreferences,

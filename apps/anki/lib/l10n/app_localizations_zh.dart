@@ -3342,12 +3342,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mediaCheckNoDynamic => '没有无法确定的媒体引用。';
 
   @override
-  String get mediaCheckLocalLimitations =>
-      '只读报告包含模板和 CSS 中的静态引用。动态引用可能仍在使用标为未使用的文件。标记笔记和垃圾桶操作需要 Anki Core。';
+  String get localNoCards => '没有匹配的卡片。';
 
   @override
-  String get statisticsLocalLimitations =>
-      '此浏览器报告仅使用本地复习记录。搜索筛选和卡片数量图表需要 Anki Core。';
+  String get localNoReviews => '所选时段内没有复习记录。';
+
+  @override
+  String get mediaRestoreConflicts => '如有同名文件或正在导入同名文件，恢复时会跳过该文件，将它留在回收站。';
+
+  @override
+  String mediaTrashSelected(int count) {
+    return '将选中的 $count 个文件移至回收站？';
+  }
+
+  @override
+  String get mediaCheckLocalLimitations =>
+      '检查笔记、模板和 CSS 中的静态引用。勾选后可移至可恢复的回收站。存在未解析引用时禁止移动。恢复时跳过同名文件，不会覆盖。';
+
+  @override
+  String get statisticsLocalLimitations => '本地卡片数量和复习记录按牌组及搜索条件筛选。日期范围仅用于复习记录。';
 
   @override
   String get mediaCheckMissing => 'Missing files';

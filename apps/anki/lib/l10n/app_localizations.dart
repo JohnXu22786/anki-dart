@@ -6102,16 +6102,40 @@ abstract class AppLocalizations {
   /// **'No unresolved media references.'**
   String get mediaCheckNoDynamic;
 
+  /// No description provided for @localNoCards.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching cards.'**
+  String get localNoCards;
+
+  /// No description provided for @localNoReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'No reviews in this period.'**
+  String get localNoReviews;
+
+  /// No description provided for @mediaRestoreConflicts.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore skips files with an existing or pending import of the same name. Those files stay in the trash.'**
+  String get mediaRestoreConflicts;
+
+  /// No description provided for @mediaTrashSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Move the selected files to trash ({count})?'**
+  String mediaTrashSelected(int count);
+
   /// No description provided for @mediaCheckLocalLimitations.
   ///
   /// In en, this message translates to:
-  /// **'Read-only report including static template and CSS references. Dynamic references may still use files listed as unused. Tagging and trash actions require Anki Core.'**
+  /// **'Check static note, template and CSS references. Select files to move to recoverable trash. Unresolved references disable moves. Restore keeps existing files and skips name conflicts.'**
   String get mediaCheckLocalLimitations;
 
   /// No description provided for @statisticsLocalLimitations.
   ///
   /// In en, this message translates to:
-  /// **'This browser report uses local review history only. Search-filtered and card-count graphs require Anki Core.'**
+  /// **'Local card counts and review history use the selected deck and search. The date range applies to reviews.'**
   String get statisticsLocalLimitations;
 
   /// No description provided for @mediaCheckMissing.

@@ -13,6 +13,8 @@ import 'package:anki_app/core_backend_transport.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/reviewer_screen.dart';
+import 'package:anki_app/reviewer_controls.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:anki_app/reviewer_card_audio.dart';
 import 'package:anki_app/reviewer_session_controller.dart';
 import 'package:anki_backend_models/anki_backend_models.dart';
@@ -33,6 +35,44 @@ import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 void main() {
   setUp(() => _setAsyncPreferences({}));
+  testWidgets('custom controls confirm replacement, restore and dispatch', (
+    tester,
+  ) async {
+    final prefs = SharedPreferencesAsync();
+    await tester.pumpWidget(_app(ReviewerControls(store: prefs)));
+    await tester.pumpAndSettle();
+    Future<void> tap(String text) async {
+      final target = find.text(text).last;
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Study screen');
+    await tap('Press a key (A–Z, 1–7 or F5)');
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await tester.pumpAndSettle();
+    await tap('Show answer');
+    await tap('Replace');
+    expect(await prefs.getStringList(controlsKey), ['review.A=SHOW_ANSWER']);
+    await tap('A');
+    await tap('Good');
+    await tap('Cancel');
+    expect(await prefs.getStringList(controlsKey), ['review.A=SHOW_ANSWER']);
+    final controller = ReviewSessionControllerAdapter(
+      _FakeReviewScheduler([_state(41, queue: ReviewQueueKind.newCards)]),
+    );
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await tester.pumpAndSettle();
+    expect(find.text('Answer 41'), findsOneWidget);
+    await tester.pumpWidget(_app(ReviewerControls(store: prefs)));
+    await tester.pumpAndSettle();
+    await tap('Reset shortcuts and toolbar');
+    expect(await prefs.getStringList(controlsKey), isEmpty);
+  });
 
   test(
     'Core-owned Reviewer uses its scheduler without a SQLite adapter',

@@ -58,6 +58,23 @@ void main() {
     service = ReviewReminderService(store, notifications);
   });
 
+  testWidgets('Android resume observes a changed scheduling zone', (tester) async {
+    const channel = MethodChannel('flutter_timezone');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    var zone = 'America/New_York';
+    messenger.setMockMethodCallHandler(channel, (call) async => zone);
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(channel, null);
+      updateReminderZone('UTC');
+    });
+    final native = ReviewReminderService(store, LocalReviewReminderNotifications());
+    for (final name in ['America/New_York', 'America/Havana', 'America/Denver', 'America/Phoenix']) {
+      zone = name;
+      expect(await native.refreshZone(), name);
+      expect(timezone.local.name, name);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   test(
     'startup detects revoked delivery without replacing a live alarm on retry',
     () async {
@@ -648,6 +665,17 @@ void main() {
       expect(calls.single.arguments, containsPair('profileId', profile.value));
       expect(calls.single.arguments, containsPair('reminderId', 91));
       expect(calls.single.arguments, containsPair('generation', 1));
+      messenger.setMockMethodCallHandler(timezoneChannel, (call) async {
+        throw PlatformException(code: 'zone-unavailable');
+      });
+      await expectLater(
+        adapter.schedule(profile.value, _reminder(profile, 91, const GlobalReminderScope())),
+        throwsA(isA<PlatformException>()),
+      );
+      expect(calls, hasLength(1));
+      expect(await SharedPreferencesAsync().getString(
+        reviewReminderGenerationKey(profile.value, 91),
+      ), '1');
       expect(calls.single.arguments, containsPair('hour', 9));
       expect(calls.single.arguments, containsPair('minute', 15));
       expect(calls.single.arguments, contains('atMillis'));
@@ -962,8 +990,12 @@ void main() {
           InMemorySharedPreferencesAsync.withData({
             reviewReminderGenerationKey(profile.value, 94): '4',
           });
+      const zoneChannel = MethodChannel('flutter_timezone');
+      messenger.setMockMethodCallHandler(zoneChannel, (call) async {
+        throw PlatformException(code: 'zone-unavailable');
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(zoneChannel, null));
       final adapter = LocalReviewReminderNotifications(
-        initializePlugin: () async {},
         backgroundChannel: backgroundChannel,
       );
       final reminder = _reminder(profile, 94, const GlobalReminderScope());

@@ -107,9 +107,13 @@ bool updateReminderZone(String identifier) {
   return true;
 }
 
-Future<String?> refreshAppleReminderZone() async {
+// Android alarms, like calendar notifications, were scheduled against a
+// previous local zone. Let the shared resume check reconcile both. A closed
+// app may keep the old absolute fire time until the platform wakes it.
+Future<String?> refreshScheduledReminderZone() async {
   if (kIsWeb ||
       !{
+        TargetPlatform.android,
         TargetPlatform.iOS,
         TargetPlatform.macOS,
       }.contains(defaultTargetPlatform)) {
@@ -150,7 +154,10 @@ timezone.TZDateTime appleRepeatReference(
 /// firing time. Darwin schedules unconditional alerts. Rules requiring a
 /// collection are evaluated in the foreground on other platforms.
 final class LocalReviewReminderNotifications
-    implements ReviewReminderNotifications, AppReminderTapSource {
+    implements ReviewReminderNotifications, AppReminderTapSource, ReminderZoneSource {
+  @override
+  Future<String?> refreshZone() => refreshScheduledReminderZone();
+
   LocalReviewReminderNotifications({
     FlutterLocalNotificationsPlugin? plugin,
     @visibleForTesting Future<void> Function()? initializePlugin,
@@ -296,8 +303,8 @@ final class LocalReviewReminderNotifications
     if (kIsWeb) return;
     if (_android || _apple) {
       _ensureZones();
-      final local = await FlutterTimezone.getLocalTimezone();
-      timezone.setLocalLocation(timezone.getLocation(local.identifier));
+      // Cancellation and stale-generation invalidation must also work when
+      // the host cannot resolve its local zone. Resolve it in schedule().
     }
     final initialized = await _plugin.initialize(
       const InitializationSettings(
@@ -377,6 +384,10 @@ final class LocalReviewReminderNotifications
     }
     await _withReminderLock(profileId, reminder.id.value, () async {
       await _initialize();
+      // Keep an existing generation valid if the host cannot identify its zone.
+      if (_android || _apple) {
+        updateReminderZone((await FlutterTimezone.getLocalTimezone()).identifier);
+      }
       final store = SharedPreferencesAsync();
       final generationKey = reviewReminderGenerationKey(
         profileId,
@@ -386,9 +397,6 @@ final class LocalReviewReminderNotifications
           (int.tryParse(await store.getString(generationKey) ?? '') ?? 0) + 1;
       await store.setString(generationKey, '$generation');
       if (_apple) {
-        updateReminderZone(
-          (await FlutterTimezone.getLocalTimezone()).identifier,
-        );
         // Keep a recurring alarm until a replacement can be registered
         // without repeating today's alert. The foreground timer retries.
         await _consumeAppleSchedule(
@@ -396,10 +404,6 @@ final class LocalReviewReminderNotifications
           profileId,
           reminder.id,
           retain: true,
-        );
-      } else if (_android) {
-        updateReminderZone(
-          (await FlutterTimezone.getLocalTimezone()).identifier,
         );
       }
       if (!_android) {

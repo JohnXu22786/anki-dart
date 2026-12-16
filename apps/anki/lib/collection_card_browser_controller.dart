@@ -2836,6 +2836,9 @@ final class CollectionCardBrowserController
         card: card,
         notetype: updated,
         useBrowserFormats: false,
+        // Preserve raw sound markers just like renderUncommittedCard.
+        prettifyAv: false,
+        rejectCustomFilters: true,
         includeFrontSide: true,
       );
       if (!rendered.isAvailable) {

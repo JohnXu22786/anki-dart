@@ -22,7 +22,6 @@ import 'deck_picker_screen.dart';
 import 'l10n/app_localizations.dart';
 import 'review_reminders_screen.dart';
 import 'review_reminder_background.dart';
-import 'review_reminder_notifications.dart' show refreshAppleReminderZone;
 import 'global_preferences_screen.dart';
 import 'study_preferences.dart';
 import 'backup_policy.dart';
@@ -505,7 +504,7 @@ final class _StartupShellState extends State<StartupShell>
     }
     _checking = true;
     try {
-      final zone = await refreshAppleReminderZone();
+      final zone = await widget.services.reviewReminders!.refreshZone();
       if (zone != null && zone != _reconciledZone && mounted) {
         final snapshot = await widget.services.profiles.load();
         if (mounted &&
@@ -727,7 +726,13 @@ final class _StartupShellState extends State<StartupShell>
     final activeProfile = snapshot.active?.id;
     if (service == null || activeProfile == null) return null;
     try {
-      final zone = await refreshAppleReminderZone();
+      String? zone;
+      try {
+        zone = await service.refreshZone();
+      } on Object {
+        // A missing zone must not prevent cancellation for an old profile.
+        // Keep the marker unset so the next foreground check retries.
+      }
       await service.reconcileProfileChange(
         previousProfile: null,
         activeProfile: activeProfile,

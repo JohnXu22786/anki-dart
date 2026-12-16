@@ -88,12 +88,24 @@ final class UnavailableReviewReminderNotifications
   }) => Future.error(UnsupportedError(availabilityMessage));
 }
 
+abstract interface class ReminderZoneSource {
+  Future<String?> refreshZone();
+}
+
 /// Profile-isolated persistence and notification reconciliation for reminders.
 final class ReviewReminderService {
   ReviewReminderService(this._store, this._notifications);
 
   final AppKeyValueStore _store;
   final ReviewReminderNotifications _notifications;
+  Future<String?> refreshZone() async {
+    final adapter = _notifications;
+    if (adapter is ReminderZoneSource) {
+      return (adapter as ReminderZoneSource).refreshZone();
+    }
+    return null;
+  }
+
   final Map<String, Future<void>> _queues = {};
 
   // Survives screen recreation. Startup independently reconciles stored alarms.

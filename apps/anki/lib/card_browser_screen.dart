@@ -2449,8 +2449,11 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                                       return;
                                     }
                                   }
-                                  if (!mounted || !anchor.mounted || !current())
+                                  if (!mounted ||
+                                      !anchor.mounted ||
+                                      !current()) {
                                     return;
+                                  }
                                   final button =
                                       anchor.findRenderObject()! as RenderBox;
                                   final overlay =

@@ -139,7 +139,7 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey("format-b")));
       await tester.pumpAndSettle();
-      expect(input.text, '${script}<b>Paris</b>');
+      expect(input.text, '$script<b>Paris</b>');
       input.value = const TextEditingValue(
         text: 'std::string',
         selection: TextSelection(baseOffset: 0, extentOffset: 11),

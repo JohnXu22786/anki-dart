@@ -5826,6 +5826,36 @@ abstract class AppLocalizations {
   /// **'Select plain text outside markup or media first.'**
   String get editSelect;
 
+  /// No description provided for @batchMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to deck'**
+  String get batchMove;
+
+  /// No description provided for @batchReorder.
+  ///
+  /// In en, this message translates to:
+  /// **'New card starting position'**
+  String get batchReorder;
+
+  /// No description provided for @batchRemoveTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove tag and child tags'**
+  String get batchRemoveTag;
+
+  /// No description provided for @batchResetWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset counts and progress and log this change?'**
+  String get batchResetWarning;
+
+  /// No description provided for @batchExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export selected notes (JSON, no media)'**
+  String get batchExport;
+
   /// No description provided for @batchDue.
   ///
   /// In en, this message translates to:
@@ -5865,7 +5895,7 @@ abstract class AppLocalizations {
   /// No description provided for @batchScope.
   ///
   /// In en, this message translates to:
-  /// **'Selected cards'**
+  /// **'Affected cards'**
   String get batchScope;
 
   /// No description provided for @batchNotes.

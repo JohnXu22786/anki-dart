@@ -689,6 +689,36 @@ void main() {
       // Move the graded card to the reverse template, preserving its identity.
       final editor = CollectionCardBrowserController(runtime);
       final selected=[BrowserRowId.bigInt(BigInt.parse(cardIds.first.toString()))];
+      final destination = await services.newDeck();
+      destination.name = 'Batch move test';
+      final destinationId = (await services.addDeck(destination)).id;
+      final move = await editor.previewBatch(selected,BrowserBatchKind.move,destinationId.toString(),'');
+      expect(move.cards,1);
+      expect(move.notes,1);
+      await move.apply();
+      expect((await services.getCard(cardIds.first)).deckId,destinationId);
+      final noop = await editor.previewBatch(selected,BrowserBatchKind.move,destinationId.toString(),'');
+      expect((noop.cards,noop.notes),(0,0));
+      await expectLater(noop.apply(),throwsStateError);
+      await expectLater(move.apply(),throwsStateError);
+      await editor.undoLastCollectionOperation();
+      for(final action in [BrowserBatchKind.addTag,BrowserBatchKind.removeTag]) {
+        await (await editor.previewBatch(selected,action,'testBatch','')).apply();
+        expect((await services.getNote(firstNote.id)).tags.contains('testBatch'),action==BrowserBatchKind.addTag);
+      }
+      final absent = await editor.previewBatch(selected,BrowserBatchKind.removeTag,'testbatch','');
+      expect((absent.cards,absent.notes),(0,0));
+      final bulkReset = await editor.previewBatch(selected,BrowserBatchKind.reset,'reset','');
+      await bulkReset.apply();
+      expect((await services.getCard(cardIds.first)).ctype,0);
+      await (await editor.previewBatch(selected,BrowserBatchKind.reorder,'777','')).apply();
+      expect((await services.getCard(cardIds.first)).due,777);
+      final unchanged = await editor.previewBatch(selected,BrowserBatchKind.reorder,'777','');
+      expect((unchanged.cards,unchanged.notes),(0,0));
+      await expectLater(unchanged.apply(),throwsStateError);
+      await editor.undoLastCollectionOperation();
+      await editor.undoLastCollectionOperation();
+      expect(await history(),priorHistory);
  final replace=await editor.previewBatch(selected,BrowserBatchKind.replace,'Core reviewer','Updated');
  expect(replace.notes,1);
  await replace.apply();
@@ -797,11 +827,34 @@ void main() {
         note: extra, deckId: defaults.deckId,
       ));
       final lapse = (await services.cardsOfNote(second.noteId)).cids.single;
+      final pair=[for(final cid in [id,lapse])BrowserRowId.bigInt(BigInt.parse(cid.toString()))];
+      final initialPositions=[for(final cid in [id,lapse])(await services.getCard(cid)).due];
+      final staleMove=await samples.previewBatch(pair,BrowserBatchKind.move,destinationId.toString(),'');
+      await (await samples.previewBatch([pair.last],BrowserBatchKind.reorder,'900','')).apply();
+      await expectLater(staleMove.apply(),throwsStateError);
+      await expectLater(staleMove.apply(),throwsStateError);
+      for(final cid in [id,lapse]){
+        expect((await services.getCard(cid)).deckId,defaults.deckId);
+      }
+      await samples.undoLastCollectionOperation();
+      final retry=await samples.previewBatch(pair,BrowserBatchKind.move,destinationId.toString(),'');
+      expect((retry.cards,retry.notes),(2,2));
+      await retry.apply();
+      for(final cid in [id,lapse]){
+        expect((await services.getCard(cid)).deckId,destinationId);
+      }
+      await samples.undoLastCollectionOperation();
       await runtime.close();
       final copy = await File(
         '${root.path}/${ProfileId.defaultId.value}/collection.anki2',
       ).copy('${root.path}/mirror.anki2');
       await runtime.openCore(ProfileId.defaultId);
+      for(final item in [id,lapse].indexed){
+        final restored=await services.getCard(item.$2);
+        expect(restored.deckId,defaults.deckId);
+        expect(restored.due,initialPositions[item.$1]);
+        expect(restored.reps,0);
+      }
       late sqlite.Database db;
       final mirror = CollectionRuntime(
         locationForProfile: (_) async => copy.path,

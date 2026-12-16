@@ -3187,6 +3187,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get editSelect => '请先选择标记或媒体引用之外的纯文本。';
 
   @override
+  String get batchMove => '移动到牌组';
+
+  @override
+  String get batchReorder => '新卡片起始位置';
+
+  @override
+  String get batchRemoveTag => '移除标签及其子标签';
+
+  @override
+  String get batchResetWarning => '重置计数与学习进度并记录此次更改？';
+
+  @override
+  String get batchExport => '导出所选笔记（JSON，不含媒体）';
+
+  @override
   String get batchDue => '设置到期日期';
 
   @override
@@ -3205,7 +3220,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get batchDays => '距今天数（0–36500）';
 
   @override
-  String get batchScope => '选中的卡片';
+  String get batchScope => '受影响的卡片';
 
   @override
   String get batchNotes => '匹配的笔记';

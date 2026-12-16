@@ -6,6 +6,8 @@
 import 'dart:async' show unawaited;
 import 'dart:collection';
 
+import 'package:anki_backend_protocol/anki/notetypes.pb.dart' as nt;
+
 import 'package:anki_dart/anki_dart.dart';
 import 'package:anki_search_parser/anki_search_parser.dart' as search;
 import 'package:fixnum/fixnum.dart';
@@ -89,6 +91,13 @@ enum _BrowserBulkMenuAction {
   due,
   grade,
   replace,
+  reset,
+  move,
+  reorder,
+  addTag,
+  removeTag,
+  convert,
+  exportNotes,
 }
 
 final class BrowserSchedulingLimit extends UnsupportedError {
@@ -112,7 +121,18 @@ final class BrowserSchedulingLimit extends UnsupportedError {
   }
 }
 
-enum BrowserBatchKind { due, grade, replace }
+enum BrowserBatchKind {
+  due,
+  grade,
+  replace,
+  reset,
+  move,
+  reorder,
+  addTag,
+  removeTag,
+  convert,
+  exportNotes,
+}
 
 typedef BrowserBatchPlan = ({
   int cards,
@@ -120,6 +140,18 @@ typedef BrowserBatchPlan = ({
   String sample,
   Future<void> Function() apply,
 });
+
+typedef ChooseMapping = Future<nt.ChangeNotetypeRequest?> Function(
+  nt.ChangeNotetypeInfo,
+);
+
+abstract interface class BrowserConversionController {
+  Future<BrowserBatchPlan> previewConversion(
+    List<BrowserRowId> rows,
+    String target,
+    ChooseMapping choose,
+  );
+}
 
 abstract interface class BrowserBatchController {
   bool supportsBatch(BrowserBatchKind kind);
@@ -516,9 +548,10 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     }
   }
 
-  Future<void> _search(String query) async {
+  Future<void> _search(String query, {bool retain = false}) async {
     await _searchRequest(
       BrowserSearchRequest(query: query, filters: _searchFilters),
+      retain: retain,
     );
   }
 
@@ -531,7 +564,12 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     unawaited(_search(value.text));
   }
 
-  Future<void> _searchRequest(BrowserSearchRequest request) async {
+  Future<void> _searchRequest(
+    BrowserSearchRequest request, {
+    bool retain = false,
+  }) async {
+    final previous = retain ? _selectedRows.toSet() : <BrowserRowId>{};
+    final previousMode = _snapshot?.mode;
     final generation = ++_requestGeneration;
     // A selection belongs to the result set that produced it. Drop it before
     // an asynchronous refresh so bulk actions cannot target stale rows.
@@ -558,6 +596,16 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
         _snapshot = snapshot;
         _loadState = _BrowserLoadState.loaded;
       });
+      if (previous.isNotEmpty && previousMode == snapshot.mode) {
+        final kept = [
+          for (final row in snapshot.rows)
+            if (row.error == null && previous.contains(row.id)) row.id,
+        ];
+        if (kept.isNotEmpty) {
+          _lastSelectedRowId = kept.last;
+          _publishSelection(kept, true);
+        }
+      }
       _refreshNoteUpdateUndoStatus();
       await _refreshSearchHistory();
     } catch (error) {
@@ -1786,7 +1834,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
         _lastSelectedRowId = null;
         _publishSelection(const [], false);
       }
-      await _search(_searchController.text);
+      await _search(_searchController.text, retain: true);
       if (!mounted) return;
       if (actionError != null) _showActionError(actionError);
       if (undoController != null &&
@@ -1821,88 +1869,166 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     try {
       await controller.checkBatchSelection(selected, kind);
       if (!mounted || !current()) return;
-      final title = replace
-          ? s.batchReplace
-          : grade
-          ? s.batchGrade
-          : s.batchDue;
+      final convert = kind == BrowserBatchKind.convert;
+      final export = kind == BrowserBatchKind.exportNotes;
+      final move = kind == BrowserBatchKind.move || convert;
+      final reset = kind == BrowserBatchKind.reset;
+      final tag =
+          kind == BrowserBatchKind.addTag || kind == BrowserBatchKind.removeTag;
+      final reorder = kind == BrowserBatchKind.reorder;
+      final decks = convert
+          ? [
+              for (final t
+                  in await (controller as NoteTypeManagementPort)
+                      .loadNoteTypes())
+                NewNoteEditorDeck(id: t.id, name: t.name),
+            ]
+          : move
+          ? await (controller as NewNoteEditorPort).loadSelectableDecks()
+          : <NewNoteEditorDeck>[];
+      if (!mounted || !current()) return;
+      final title = switch (kind) {
+        BrowserBatchKind.reset => s.reviewResetProgress,
+        BrowserBatchKind.convert => s.noteEditorNoteType,
+        BrowserBatchKind.exportNotes => s.batchExport,
+        BrowserBatchKind.move => s.batchMove,
+        BrowserBatchKind.reorder => s.batchReorder,
+        BrowserBatchKind.addTag => s.noteEditorAddTag,
+        BrowserBatchKind.removeTag => s.batchRemoveTag,
+        _ =>
+          replace
+              ? s.batchReplace
+              : grade
+              ? s.batchGrade
+              : s.batchDue,
+      };
       final ratings = [
         s.reviewerAgain,
         s.reviewerHard,
         s.reviewerGood,
         s.reviewerEasy,
       ];
-      var input = '';
+      var input = export
+          ? 'json'
+          : reset
+          ? 'reset'
+          : '';
       var replacement = '';
-      final proceed = await showDialog<bool>(
-        context: context,
-        builder: (context) => StatefulBuilder(
-          builder: (context, refresh) {
-            final days = int.tryParse(input);
-            final valid = replace
-                ? input.isNotEmpty && input != replacement
-                : days != null && days >= 0 && days <= (grade ? 3 : 36500);
-            return AlertDialog(
-              scrollable: true,
-              title: Text(title),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (grade) ...[
-                    Text(s.batchHistory),
-                    for (final (i, rating) in ratings.indexed)
-                      ChoiceChip(
-                        label: Text(rating),
-                        selected: input == '$i',
-                        onSelected: (_) => refresh(() => input = '$i'),
+      final proceed =
+          reset ||
+          export ||
+          (await showDialog<bool>(
+                context: context,
+                builder: (context) => StatefulBuilder(
+                  builder: (context, refresh) {
+                    final days = int.tryParse(input);
+                    final valid = move
+                        ? input.isNotEmpty
+                        : tag
+                        ? RegExp(r'^[^\s*,?]+$').hasMatch(input)
+                        : replace
+                        ? input.isNotEmpty && input != replacement
+                        : days != null &&
+                              days >= 0 &&
+                              days <= (grade ? 3 : 36500);
+                    return AlertDialog(
+                      scrollable: true,
+                      title: Text(title),
+                      content: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (move)
+                            DropdownButtonFormField<String>(
+                              isExpanded: true,
+                              items: [
+                                for (final deck in decks)
+                                  DropdownMenuItem(
+                                    value: deck.id.toString(),
+                                    child: Text(
+                                      deck.name,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                              ],
+                              onChanged: (v) => refresh(() => input = v ?? ''),
+                            )
+                          else if (grade) ...[
+                            Text(s.batchHistory),
+                            for (final (i, rating) in ratings.indexed)
+                              ChoiceChip(
+                                label: Text(rating),
+                                selected: input == '$i',
+                                onSelected: (_) => refresh(() => input = '$i'),
+                              ),
+                          ] else
+                            TextField(
+                              autofocus: true,
+                              keyboardType: replace || tag
+                                  ? TextInputType.text
+                                  : TextInputType.number,
+                              decoration: InputDecoration(
+                                labelText: tag || reorder
+                                    ? title
+                                    : replace
+                                    ? s.batchSearch
+                                    : s.batchDays,
+                              ),
+                              onChanged: (v) => refresh(() => input = v),
+                            ),
+                          if (replace) ...[
+                            TextField(
+                              decoration: InputDecoration(
+                                labelText: s.batchTarget,
+                              ),
+                              onChanged: (v) => refresh(() => replacement = v),
+                            ),
+                            Text(s.batchLiteral),
+                          ],
+                        ],
                       ),
-                  ] else
-                    TextField(
-                      autofocus: true,
-                      keyboardType: replace
-                          ? TextInputType.text
-                          : TextInputType.number,
-                      decoration: InputDecoration(
-                        labelText: replace ? s.batchSearch : s.batchDays,
-                      ),
-                      onChanged: (v) => refresh(() => input = v),
-                    ),
-                  if (replace) ...[
-                    TextField(
-                      decoration: InputDecoration(labelText: s.batchTarget),
-                      onChanged: (v) => refresh(() => replacement = v),
-                    ),
-                    Text(s.batchLiteral),
-                  ],
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(
-                    MaterialLocalizations.of(context).cancelButtonLabel,
-                  ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: Text(
+                            MaterialLocalizations.of(context).cancelButtonLabel,
+                          ),
+                        ),
+                        FilledButton(
+                          onPressed: valid
+                              ? () => Navigator.pop(context, true)
+                              : null,
+                          child: Text(s.batchReview),
+                        ),
+                      ],
+                    );
+                  },
                 ),
-                FilledButton(
-                  onPressed: valid ? () => Navigator.pop(context, true) : null,
-                  child: Text(s.batchReview),
-                ),
-              ],
-            );
-          },
-        ),
-      );
+              )) ==
+              true;
       if (!mounted || proceed != true || !current()) {
         return;
       }
-      final plan = await controller.previewBatch(
-        selected,
-        kind,
-        input,
-        replacement,
-      );
+      final plan = convert
+          ? await (controller as BrowserConversionController).previewConversion(
+              selected,
+              input,
+              (info) async {
+                if (!mounted || !current()) return null;
+                return showConversionMapping(context, info);
+              },
+            )
+          : await controller.previewBatch(selected, kind, input, replacement);
       if (!mounted || !current()) return;
-      final detail = grade
+      if (convert && plan.cards == 0) return;
+      final detail = export
+          ? s.batchExport
+          : reset
+          ? s.batchResetWarning
+          : move
+          ? decks.firstWhere((d) => d.id.toString() == input).name
+          : tag || reorder
+          ? input
+          : grade
           ? ratings[int.parse(input)]
           : replace
           ? '$input → $replacement'
@@ -1924,13 +2050,17 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
               onPressed: plan.notes == 0
                   ? null
                   : () => Navigator.pop(context, true),
-              child: Text(s.batchCommit),
+              child: Text(export ? s.batchExport : s.batchCommit),
             ),
           ],
         ),
       );
       if (mounted && confirmed == true && current()) {
-        await _runBulkCollectionAction(plan.apply);
+        if (export) {
+          await plan.apply();
+        } else {
+          await _runBulkCollectionAction(plan.apply);
+        }
       }
     } on UnsupportedError {
       if (mounted) {
@@ -2001,7 +2131,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
         Error.throwWithStackTrace(actionError, StackTrace.current);
       }
       if (!mounted) return;
-      await _search(_searchController.text);
+      await _search(_searchController.text, retain: true);
       if (!mounted) return;
       if (actionError != null) _showActionError(actionError);
       if (undoController != null &&
@@ -2202,323 +2332,132 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
           leading: widget.onClose == null
               ? null
               : BackButton(onPressed: widget.onClose),
-          title: Text(s.cardBrowserTitle),
-          actions: [
-            SizedBox(
-              width: MediaQuery.sizeOf(context).width * .55,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (widget.controller is CardBrowserNewNoteEditorController)
-                      IconButton(
-                        key: const ValueKey('browser-add-note'),
-                        tooltip: s.noteEditorAddTitle,
-                        onPressed: _addNewNote,
-                        icon: Icon(
-                          Icons.add,
-                          semanticLabel: s.noteEditorAddTitle,
-                        ),
-                      ),
-                    if (_noteUpdateUndoAvailable)
-                      PopupMenuButton<String>(
-                        key: const ValueKey('browser-note-update-undo-menu'),
-                        tooltip: s.browserUndoNoteEdit,
-                        icon: Icon(
-                          Icons.more_vert,
-                          semanticLabel: s.browserUndoNoteEdit,
-                        ),
-                        onOpened: _refreshNoteUpdateUndoStatus,
-                        itemBuilder: (context) => [
-                          PopupMenuItem(
-                            key: const ValueKey('browser-note-update-undo'),
-                            value: 'undo',
-                            enabled: _undoActionAvailable,
-                            child: Text(s.browserUndoNoteEdit),
-                          ),
-                        ],
-                        onSelected: (_) => _undoLastNoteUpdate(),
-                      ),
-                    IconButton(
-                      key: const ValueKey('browser-manage-columns'),
-                      tooltip: s.browserManageColumns,
-                      onPressed: _manageColumns,
-                      icon: Icon(
-                        Icons.view_column_outlined,
-                        semanticLabel: s.browserManageColumns,
-                      ),
-                    ),
-                    if (_snapshot != null &&
-                        widget.controller is CardBrowserModeController)
-                      PopupMenuButton<BrowserColumnMode>(
-                        key: const ValueKey('browser-mode-menu'),
-                        tooltip: s.browserMode,
-                        enabled: _loadState == _BrowserLoadState.loaded,
-                        icon: Icon(
-                          Icons.view_list_outlined,
-                          semanticLabel: s.browserMode,
-                        ),
-                        itemBuilder: (context) => [
-                          PopupMenuItem(
-                            value: BrowserColumnMode.cards,
-                            child: Text(s.browserModeCards),
-                          ),
-                          PopupMenuItem(
-                            value: BrowserColumnMode.notes,
-                            child: Text(s.browserModeNotes),
-                          ),
-                        ],
-                        onSelected: _setMode,
-                      ),
-                    IconButton(
-                      key: const ValueKey('browser-save-search'),
-                      tooltip: s.browserSaveSearch,
-                      onPressed: _saveSearch,
-                      icon: Icon(
-                        Icons.bookmark_add_outlined,
-                        semanticLabel: s.browserSaveSearch,
-                      ),
-                    ),
-                    IconButton(
-                      key: const ValueKey('browser-saved-searches'),
-                      tooltip: s.browserSavedSearches,
-                      onPressed: _showSavedSearches,
-                      icon: Icon(
-                        Icons.bookmarks_outlined,
-                        semanticLabel: s.browserSavedSearches,
-                      ),
-                    ),
-                    if (snapshot != null)
-                      PopupMenuButton<BrowserColumn>(
-                        key: const ValueKey('browser-column-options-menu'),
-                        tooltip: s.browserColumnOptions,
-                        icon: Icon(
-                          Icons.more_horiz,
-                          semanticLabel: s.browserColumnOptions,
-                        ),
-                        itemBuilder: (context) => [
-                          for (final column in snapshot.columns)
-                            PopupMenuItem(
-                              value: column.type,
-                              child: Text(column.label),
-                            ),
-                        ],
-                        onSelected: _openColumnOptions,
-                      ),
-                    if (snapshot != null)
-                      PopupMenuButton<BrowserSortType>(
-                        key: const ValueKey('browser-sort-menu'),
-                        tooltip: s.browserSort,
-                        enabled: _loadState == _BrowserLoadState.loaded,
-                        icon: Icon(Icons.sort, semanticLabel: s.browserSort),
-                        itemBuilder: (context) {
-                          final options = buildBrowserSortOptions(
-                            mode: snapshot.mode,
-                            activeColumns: snapshot.columns.map(
-                              (column) => column.type,
-                            ),
-                            labels: {
-                              for (final column in BrowserColumn.values)
-                                column: _browserColumnSortLabel(
-                                  s,
-                                  column,
-                                  snapshot.mode,
-                                ),
-                              for (final column in snapshot.columns)
-                                column.type: column.label,
-                            },
-                            selectedSort: snapshot.sortType,
-                          );
-                          final entries = <PopupMenuEntry<BrowserSortType>>[
-                            PopupMenuItem(
-                              value: const BrowserSortNoOrdering(),
-                              child: Text(s.browserSortNoOrdering),
-                            ),
-                          ];
-                          BrowserSortOptionSection? previousSection;
-                          for (final option in options) {
-                            if (previousSection != option.section) {
-                              entries.add(
-                                PopupMenuItem<BrowserSortType>(
-                                  enabled: false,
-                                  child: Text(switch (option.section) {
-                                    BrowserSortOptionSection.active =>
-                                      s.browserSortActiveSection,
-                                    BrowserSortOptionSection.other =>
-                                      s.browserSortOtherSection,
-                                    BrowserSortOptionSection.unavailable =>
-                                      s.browserSortUnavailableSection,
-                                  }),
-                                ),
-                              );
-                              previousSection = option.section;
-                            }
-                            entries.add(
-                              PopupMenuItem(
-                                value: BrowserSortCollectionOrdering(
-                                  key: option.column.key,
-                                  reverse:
-                                      snapshot.sortType
-                                              is BrowserSortCollectionOrdering &&
-                                          (snapshot.sortType
-                                                      as BrowserSortCollectionOrdering)
-                                                  .key ==
-                                              option.column.key
-                                      ? !(snapshot.sortType
-                                                as BrowserSortCollectionOrdering)
-                                            .reverse
-                                      : false,
-                                ),
-                                enabled: option.column.canSort(snapshot.mode),
-                                child: ListTile(
-                                  dense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(option.label),
-                                  subtitle: Text(
-                                    _sortOptionSubtitle(s, option),
-                                  ),
-                                ),
-                              ),
-                            );
-                          }
-                          return entries;
-                        },
-                        onSelected: (sortType) =>
-                            _runAction(() => _sort(sortType)),
-                      ),
-                    if (_snapshot?.rows.isNotEmpty == true && _canPreview)
-                      IconButton(
-                        key: const ValueKey('browser-preview'),
-                        tooltip: s.browserPreview,
-                        onPressed: _previewSelected,
-                        icon: Icon(
-                          Icons.visibility_outlined,
-                          semanticLabel: s.browserPreview,
-                        ),
-                      ),
-                    if (_snapshot?.rows.any((row) => row.error == null) == true)
-                      MediaQuery.sizeOf(context).width < 600
-                          ? PopupMenuButton<String>(
-                              key: const ValueKey('browser-select-all-menu'),
-                              tooltip: s.browserSelectAll,
-                              enabled: _loadState == _BrowserLoadState.loaded,
-                              icon: const Icon(Icons.more_horiz),
-                              itemBuilder: (context) => [
-                                PopupMenuItem(
-                                  key: const ValueKey('browser-select-all'),
-                                  value: 'select-all',
-                                  child: Text(s.browserSelectAll),
-                                ),
-                              ],
-                              onSelected: (_) => _selectAllVisibleRows(),
-                            )
-                          : IconButton(
-                              key: const ValueKey('browser-select-all'),
-                              tooltip: s.browserSelectAll,
-                              onPressed: _loadState == _BrowserLoadState.loaded
-                                  ? _selectAllVisibleRows
-                                  : null,
-                              icon: Icon(
-                                Icons.select_all,
-                                semanticLabel: s.browserSelectAll,
-                              ),
-                            ),
-                    if (_selectedRows.isNotEmpty) ...[
-                      if (_selectedRows.length == 1 &&
-                          _snapshot?.mode == BrowserColumnMode.cards &&
-                          widget.controller is CardBrowserCardInfoController &&
-                          (widget.controller
-                                  is! CardBrowserCardInfoAvailability ||
+          titleSpacing: 0,
+          title: Row(
+            children: [
+              if (MediaQuery.sizeOf(context).width >= 380)
+                Flexible(
+                  flex: 1,
+                  child: Text(
+                    s.cardBrowserTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              Expanded(
+                flex: 5,
+                child: SizedBox(
+                  height: 48,
+                  width: double.infinity,
+                  child: SingleChildScrollView(
+                    key: ValueKey(_selectedRows.isNotEmpty),
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_selectedRows.isNotEmpty) ...[
+                          if (_selectedRows.length == 1 &&
+                              _snapshot?.mode == BrowserColumnMode.cards &&
+                              widget.controller
+                                  is CardBrowserCardInfoController &&
                               (widget.controller
-                                      as CardBrowserCardInfoAvailability)
-                                  .canLoadCardInfo))
-                        IconButton(
-                          key: const ValueKey('browser-card-info'),
-                          tooltip: s.cardInfoTitle,
-                          onPressed: _openCardInfo,
-                          icon: const Icon(Icons.info_outline),
-                        ),
-                      IconButton(
-                        key: const ValueKey('browser-edit'),
-                        tooltip: s.browserEdit,
-                        onPressed: _editSelected,
-                        icon: Icon(
-                          Icons.edit_outlined,
-                          semanticLabel: s.browserEdit,
-                        ),
-                      ),
-                      if (_canPerformBulkActions)
-                        Builder(
-                          builder: (anchor) => IconButton(
-                            tooltip: s.browserBulkActions,
-                            icon: Icon(
-                              Icons.more_vert,
-                              semanticLabel: s.browserBulkActions,
+                                      is! CardBrowserCardInfoAvailability ||
+                                  (widget.controller
+                                          as CardBrowserCardInfoAvailability)
+                                      .canLoadCardInfo))
+                            IconButton(
+                              key: const ValueKey('browser-card-info'),
+                              tooltip: s.cardInfoTitle,
+                              onPressed: _openCardInfo,
+                              icon: const Icon(Icons.info_outline),
                             ),
-                            onPressed: () async {
-                              final controller = widget.controller;
-                              final rows = List<BrowserRowId>.unmodifiable(
-                                _selectedRows,
-                              );
-                              final snapshot = _snapshot;
-                              bool current() =>
-                                  mounted &&
-                                  anchor.mounted &&
-                                  identical(snapshot, _snapshot) &&
-                                  identical(controller, widget.controller) &&
-                                  _canPerformBulkActions &&
-                                  rows.length == _selectedRows.length &&
-                                  _selectedRows.containsAll(rows);
-                              var dueReason = s.batchCore;
-                              var gradeReason = s.batchCore;
-                              var due = false;
-                              var grade = false;
-                              if (controller is BrowserBatchController) {
-                                try {
-                                  await (controller as BrowserBatchController)
-                                      .checkBatchSelection(
-                                        rows,
-                                        BrowserBatchKind.due,
-                                      );
-                                  due = true;
-                                } on BrowserSchedulingLimit catch (limit) {
-                                  dueReason = limit.describe(s);
-                                } on UnsupportedError {
-                                  due = false;
-                                } catch (e) {
-                                  if (current()) _showActionError(e);
-                                  return;
-                                }
-                                if (!current()) return;
-                                try {
-                                  if ((controller as BrowserBatchController)
-                                      .supportsBatch(BrowserBatchKind.grade)) {
-                                    await (controller as BrowserBatchController)
-                                        .checkBatchSelection(
-                                          rows,
-                                          BrowserBatchKind.grade,
-                                        );
-                                    grade = true;
+                          IconButton(
+                            key: const ValueKey('browser-edit'),
+                            tooltip: s.browserEdit,
+                            onPressed: _editSelected,
+                            icon: Icon(
+                              Icons.edit_outlined,
+                              semanticLabel: s.browserEdit,
+                            ),
+                          ),
+                          if (_canPerformBulkActions)
+                            Builder(
+                              builder: (anchor) => IconButton(
+                                tooltip: s.browserBulkActions,
+                                icon: Icon(
+                                  Icons.more_vert,
+                                  semanticLabel: s.browserBulkActions,
+                                ),
+                                onPressed: () async {
+                                  final controller = widget.controller;
+                                  final rows = List<BrowserRowId>.unmodifiable(
+                                    _selectedRows,
+                                  );
+                                  final snapshot = _snapshot;
+                                  bool current() =>
+                                      mounted &&
+                                      anchor.mounted &&
+                                      identical(snapshot, _snapshot) &&
+                                      identical(
+                                        controller,
+                                        widget.controller,
+                                      ) &&
+                                      _canPerformBulkActions &&
+                                      rows.length == _selectedRows.length &&
+                                      _selectedRows.containsAll(rows);
+                                  var dueReason = s.batchCore;
+                                  var gradeReason = s.batchCore;
+                                  var due = false;
+                                  var grade = false;
+                                  if (controller is BrowserBatchController) {
+                                    try {
+                                      await (controller
+                                              as BrowserBatchController)
+                                          .checkBatchSelection(
+                                            rows,
+                                            BrowserBatchKind.due,
+                                          );
+                                      due = true;
+                                    } on BrowserSchedulingLimit catch (limit) {
+                                      dueReason = limit.describe(s);
+                                    } on UnsupportedError {
+                                      due = false;
+                                    } catch (e) {
+                                      if (current()) _showActionError(e);
+                                      return;
+                                    }
+                                    if (!current()) return;
+                                    try {
+                                      if ((controller as BrowserBatchController)
+                                          .supportsBatch(
+                                            BrowserBatchKind.grade,
+                                          )) {
+                                        await (controller
+                                                as BrowserBatchController)
+                                            .checkBatchSelection(
+                                              rows,
+                                              BrowserBatchKind.grade,
+                                            );
+                                        grade = true;
+                                      }
+                                    } on BrowserSchedulingLimit catch (limit) {
+                                      gradeReason = limit.describe(s);
+                                    } on UnsupportedError {
+                                      grade = false;
+                                    } catch (e) {
+                                      if (current()) _showActionError(e);
+                                      return;
+                                    }
                                   }
-                                } on BrowserSchedulingLimit catch (limit) {
-                                  gradeReason = limit.describe(s);
-                                } on UnsupportedError {
-                                  grade = false;
-                                } catch (e) {
-                                  if (current()) _showActionError(e);
-                                  return;
-                                }
-                              }
-                              if (!mounted || !anchor.mounted || !current())
-                                return;
-                              final button =
-                                  anchor.findRenderObject()! as RenderBox;
-                              final overlay =
-                                  Overlay.of(anchor).context.findRenderObject()!
-                                      as RenderBox;
-                              final action =
-                                  await showMenu<_BrowserBulkMenuAction>(
+                                  if (!mounted || !anchor.mounted || !current())
+                                    return;
+                                  final button =
+                                      anchor.findRenderObject()! as RenderBox;
+                                  final overlay =
+                                      Overlay.of(anchor).context
+                                              .findRenderObject()!
+                                          as RenderBox;
+                                  final action = await showMenu<_BrowserBulkMenuAction>(
                                     context: anchor,
                                     position: RelativeRect.fromRect(
                                       button.localToGlobal(
@@ -2553,6 +2492,63 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                                           value: _BrowserBulkMenuAction.replace,
                                           child: Text(s.batchReplace),
                                         ),
+                                        for (final item in [
+                                          (
+                                            _BrowserBulkMenuAction.reset,
+                                            BrowserBatchKind.reset,
+                                            s.reviewResetProgress,
+                                          ),
+                                          if (controller is NewNoteEditorPort)
+                                            (
+                                              _BrowserBulkMenuAction.move,
+                                              BrowserBatchKind.move,
+                                              s.batchMove,
+                                            ),
+                                          (
+                                            _BrowserBulkMenuAction.reorder,
+                                            BrowserBatchKind.reorder,
+                                            s.batchReorder,
+                                          ),
+                                          (
+                                            _BrowserBulkMenuAction.addTag,
+                                            BrowserBatchKind.addTag,
+                                            s.noteEditorAddTag,
+                                          ),
+                                          (
+                                            _BrowserBulkMenuAction.removeTag,
+                                            BrowserBatchKind.removeTag,
+                                            s.batchRemoveTag,
+                                          ),
+                                          if (controller
+                                                  is BrowserConversionController &&
+                                              controller
+                                                  is NoteTypeManagementPort &&
+                                              snapshot?.mode ==
+                                                  BrowserColumnMode.notes)
+                                            (
+                                              _BrowserBulkMenuAction.convert,
+                                              BrowserBatchKind.convert,
+                                              s.noteEditorNoteType,
+                                            ),
+                                          (
+                                            _BrowserBulkMenuAction.exportNotes,
+                                            BrowserBatchKind.exportNotes,
+                                            s.batchExport,
+                                          ),
+                                        ])
+                                          PopupMenuItem(
+                                            value: item.$1,
+                                            enabled:
+                                                (controller
+                                                        as BrowserBatchController)
+                                                    .supportsBatch(item.$2),
+                                            child: Text(
+                                              (controller as BrowserBatchController)
+                                                      .supportsBatch(item.$2)
+                                                  ? item.$3
+                                                  : '${item.$3} — Anki Core',
+                                            ),
+                                          ),
                                       ],
                                       PopupMenuItem(
                                         key: const ValueKey(
@@ -2595,40 +2591,292 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                                         ),
                                     ],
                                   );
-                              if (!current() || action == null) return;
-                              void run() => switch (action) {
-                                _BrowserBulkMenuAction.due => _batch(
-                                  BrowserBatchKind.due,
-                                ),
-                                _BrowserBulkMenuAction.grade => _batch(
-                                  BrowserBatchKind.grade,
-                                ),
-                                _BrowserBulkMenuAction.replace => _batch(
-                                  BrowserBatchKind.replace,
-                                ),
-                                _BrowserBulkMenuAction.mark =>
-                                  _runBulkMarkAction(),
-                                _BrowserBulkMenuAction.setFlag =>
-                                  _chooseBulkFlag(),
-                                _BrowserBulkMenuAction.suspend =>
-                                  _runBulkAction(CardBrowserBulkAction.suspend),
-                                _BrowserBulkMenuAction.bury => _runBulkAction(
-                                  CardBrowserBulkAction.bury,
-                                ),
-                                _BrowserBulkMenuAction.delete => _runBulkAction(
-                                  CardBrowserBulkAction.delete,
-                                ),
-                              };
-                              run();
-                            },
+                                  if (!current() || action == null) return;
+                                  void run() => switch (action) {
+                                    _BrowserBulkMenuAction.due => _batch(
+                                      BrowserBatchKind.due,
+                                    ),
+                                    _BrowserBulkMenuAction.grade => _batch(
+                                      BrowserBatchKind.grade,
+                                    ),
+                                    _BrowserBulkMenuAction.replace => _batch(
+                                      BrowserBatchKind.replace,
+                                    ),
+                                    _BrowserBulkMenuAction.convert => _batch(
+                                      BrowserBatchKind.convert,
+                                    ),
+                                    _BrowserBulkMenuAction.exportNotes =>
+                                      _batch(BrowserBatchKind.exportNotes),
+                                    _BrowserBulkMenuAction.reset => _batch(
+                                      BrowserBatchKind.reset,
+                                    ),
+                                    _BrowserBulkMenuAction.move => _batch(
+                                      BrowserBatchKind.move,
+                                    ),
+                                    _BrowserBulkMenuAction.reorder => _batch(
+                                      BrowserBatchKind.reorder,
+                                    ),
+                                    _BrowserBulkMenuAction.addTag => _batch(
+                                      BrowserBatchKind.addTag,
+                                    ),
+                                    _BrowserBulkMenuAction.removeTag => _batch(
+                                      BrowserBatchKind.removeTag,
+                                    ),
+                                    _BrowserBulkMenuAction.mark =>
+                                      _runBulkMarkAction(),
+                                    _BrowserBulkMenuAction.setFlag =>
+                                      _chooseBulkFlag(),
+                                    _BrowserBulkMenuAction.suspend =>
+                                      _runBulkAction(
+                                        CardBrowserBulkAction.suspend,
+                                      ),
+                                    _BrowserBulkMenuAction.bury =>
+                                      _runBulkAction(
+                                        CardBrowserBulkAction.bury,
+                                      ),
+                                    _BrowserBulkMenuAction.delete =>
+                                      _runBulkAction(
+                                        CardBrowserBulkAction.delete,
+                                      ),
+                                  };
+                                  run();
+                                },
+                              ),
+                            ),
+                        ],
+                        if (widget.controller
+                            is CardBrowserNewNoteEditorController)
+                          IconButton(
+                            key: const ValueKey('browser-add-note'),
+                            tooltip: s.noteEditorAddTitle,
+                            onPressed: _addNewNote,
+                            icon: Icon(
+                              Icons.add,
+                              semanticLabel: s.noteEditorAddTitle,
+                            ),
+                          ),
+                        if (_noteUpdateUndoAvailable)
+                          PopupMenuButton<String>(
+                            key: const ValueKey(
+                              'browser-note-update-undo-menu',
+                            ),
+                            tooltip: s.browserUndoNoteEdit,
+                            icon: Icon(
+                              Icons.more_vert,
+                              semanticLabel: s.browserUndoNoteEdit,
+                            ),
+                            onOpened: _refreshNoteUpdateUndoStatus,
+                            itemBuilder: (context) => [
+                              PopupMenuItem(
+                                key: const ValueKey('browser-note-update-undo'),
+                                value: 'undo',
+                                enabled: _undoActionAvailable,
+                                child: Text(s.browserUndoNoteEdit),
+                              ),
+                            ],
+                            onSelected: (_) => _undoLastNoteUpdate(),
+                          ),
+                        IconButton(
+                          key: const ValueKey('browser-manage-columns'),
+                          tooltip: s.browserManageColumns,
+                          onPressed: _manageColumns,
+                          icon: Icon(
+                            Icons.view_column_outlined,
+                            semanticLabel: s.browserManageColumns,
                           ),
                         ),
-                    ],
-                  ],
+                        if (_snapshot != null &&
+                            widget.controller is CardBrowserModeController)
+                          PopupMenuButton<BrowserColumnMode>(
+                            key: const ValueKey('browser-mode-menu'),
+                            tooltip: s.browserMode,
+                            enabled: _loadState == _BrowserLoadState.loaded,
+                            icon: Icon(
+                              Icons.view_list_outlined,
+                              semanticLabel: s.browserMode,
+                            ),
+                            itemBuilder: (context) => [
+                              PopupMenuItem(
+                                value: BrowserColumnMode.cards,
+                                child: Text(s.browserModeCards),
+                              ),
+                              PopupMenuItem(
+                                value: BrowserColumnMode.notes,
+                                child: Text(s.browserModeNotes),
+                              ),
+                            ],
+                            onSelected: _setMode,
+                          ),
+                        IconButton(
+                          key: const ValueKey('browser-save-search'),
+                          tooltip: s.browserSaveSearch,
+                          onPressed: _saveSearch,
+                          icon: Icon(
+                            Icons.bookmark_add_outlined,
+                            semanticLabel: s.browserSaveSearch,
+                          ),
+                        ),
+                        IconButton(
+                          key: const ValueKey('browser-saved-searches'),
+                          tooltip: s.browserSavedSearches,
+                          onPressed: _showSavedSearches,
+                          icon: Icon(
+                            Icons.bookmarks_outlined,
+                            semanticLabel: s.browserSavedSearches,
+                          ),
+                        ),
+                        if (snapshot != null)
+                          PopupMenuButton<BrowserColumn>(
+                            key: const ValueKey('browser-column-options-menu'),
+                            tooltip: s.browserColumnOptions,
+                            icon: Icon(
+                              Icons.more_horiz,
+                              semanticLabel: s.browserColumnOptions,
+                            ),
+                            itemBuilder: (context) => [
+                              for (final column in snapshot.columns)
+                                PopupMenuItem(
+                                  value: column.type,
+                                  child: Text(column.label),
+                                ),
+                            ],
+                            onSelected: _openColumnOptions,
+                          ),
+                        if (snapshot != null)
+                          PopupMenuButton<BrowserSortType>(
+                            key: const ValueKey('browser-sort-menu'),
+                            tooltip: s.browserSort,
+                            enabled: _loadState == _BrowserLoadState.loaded,
+                            icon: Icon(
+                              Icons.sort,
+                              semanticLabel: s.browserSort,
+                            ),
+                            itemBuilder: (context) {
+                              final options = buildBrowserSortOptions(
+                                mode: snapshot.mode,
+                                activeColumns: snapshot.columns.map(
+                                  (column) => column.type,
+                                ),
+                                labels: {
+                                  for (final column in BrowserColumn.values)
+                                    column: _browserColumnSortLabel(
+                                      s,
+                                      column,
+                                      snapshot.mode,
+                                    ),
+                                  for (final column in snapshot.columns)
+                                    column.type: column.label,
+                                },
+                                selectedSort: snapshot.sortType,
+                              );
+                              final entries = <PopupMenuEntry<BrowserSortType>>[
+                                PopupMenuItem(
+                                  value: const BrowserSortNoOrdering(),
+                                  child: Text(s.browserSortNoOrdering),
+                                ),
+                              ];
+                              BrowserSortOptionSection? previousSection;
+                              for (final option in options) {
+                                if (previousSection != option.section) {
+                                  entries.add(
+                                    PopupMenuItem<BrowserSortType>(
+                                      enabled: false,
+                                      child: Text(switch (option.section) {
+                                        BrowserSortOptionSection.active =>
+                                          s.browserSortActiveSection,
+                                        BrowserSortOptionSection.other =>
+                                          s.browserSortOtherSection,
+                                        BrowserSortOptionSection.unavailable =>
+                                          s.browserSortUnavailableSection,
+                                      }),
+                                    ),
+                                  );
+                                  previousSection = option.section;
+                                }
+                                entries.add(
+                                  PopupMenuItem(
+                                    value: BrowserSortCollectionOrdering(
+                                      key: option.column.key,
+                                      reverse:
+                                          snapshot.sortType
+                                                  is BrowserSortCollectionOrdering &&
+                                              (snapshot.sortType
+                                                          as BrowserSortCollectionOrdering)
+                                                      .key ==
+                                                  option.column.key
+                                          ? !(snapshot.sortType
+                                                    as BrowserSortCollectionOrdering)
+                                                .reverse
+                                          : false,
+                                    ),
+                                    enabled: option.column.canSort(
+                                      snapshot.mode,
+                                    ),
+                                    child: ListTile(
+                                      dense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                      title: Text(option.label),
+                                      subtitle: Text(
+                                        _sortOptionSubtitle(s, option),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }
+                              return entries;
+                            },
+                            onSelected: (sortType) =>
+                                _runAction(() => _sort(sortType)),
+                          ),
+                        if (_snapshot?.rows.isNotEmpty == true && _canPreview)
+                          IconButton(
+                            key: const ValueKey('browser-preview'),
+                            tooltip: s.browserPreview,
+                            onPressed: _previewSelected,
+                            icon: Icon(
+                              Icons.visibility_outlined,
+                              semanticLabel: s.browserPreview,
+                            ),
+                          ),
+                        if (_snapshot?.rows.any((row) => row.error == null) ==
+                            true)
+                          MediaQuery.sizeOf(context).width < 600
+                              ? PopupMenuButton<String>(
+                                  key: const ValueKey(
+                                    'browser-select-all-menu',
+                                  ),
+                                  tooltip: s.browserSelectAll,
+                                  enabled:
+                                      _loadState == _BrowserLoadState.loaded,
+                                  icon: const Icon(Icons.more_horiz),
+                                  itemBuilder: (context) => [
+                                    PopupMenuItem(
+                                      key: const ValueKey('browser-select-all'),
+                                      value: 'select-all',
+                                      child: Text(s.browserSelectAll),
+                                    ),
+                                  ],
+                                  onSelected: (_) => _selectAllVisibleRows(),
+                                )
+                              : IconButton(
+                                  key: const ValueKey('browser-select-all'),
+                                  tooltip: s.browserSelectAll,
+                                  onPressed:
+                                      _loadState == _BrowserLoadState.loaded
+                                      ? _selectAllVisibleRows
+                                      : null,
+                                  icon: Icon(
+                                    Icons.select_all,
+                                    semanticLabel: s.browserSelectAll,
+                                  ),
+                                ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         body: LayoutBuilder(
           builder: (context, constraints) {

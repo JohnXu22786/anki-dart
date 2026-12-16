@@ -33,7 +33,8 @@ repeats across process restart. The day history is bounded to 14 entries.
 | Android | AlarmManager callback evaluates the current profile and Core collection at firing time. | Requests notification permission through the Android adapter. Exact-alarm and notification permission may differ; permission revocation blocks delivery. Background evaluation retries when Core is busy or unavailable. |
 | iOS/macOS | Native repeating local alerts are scheduled for simple global reminders. Rules requiring collection data are evaluated when the app is foregrounded. | Uses the system notification permission. Zone changes refresh the schedule. Darwin alerts may appear while the app is closed without current due-count evaluation; foreground reconciliation marks elapsed occurrences consumed to avoid a second alert. |
 | Web | Foreground polling evaluates the shared policy and can post a browser notification through an active service worker or the page Notification API. | Requires browser support and user permission. No timer runs while the page is closed; closed-browser delivery is not promised. Web notifications have no registered click handler, so tap routing is unsupported. |
-| Linux/Windows/other unsupported hosts | Reminder settings remain stored; collection-backed evaluation can run while the app is open where the shared runtime supports it. | The adapter reports unsupported notification scheduling. It does not repeatedly request permission or claim a background alarm exists. |
+| Linux/Windows | Reminder settings remain stored and collection-backed evaluation runs while the app is open. The notification plugin can show a foreground notification, but the adapter schedules no background alarm. | The adapter treats these hosts as supported for foreground notification display. It does not claim closed-app delivery. |
+| Fuchsia/other unsupported hosts | Reminder settings remain stored; collection-backed evaluation can run while the app is open where the shared runtime supports it. | The adapter reports unsupported notification scheduling. It does not repeatedly request permission or claim a background alarm exists. |
 
 All hosts use the same persisted reminder schema, threshold, suppression,
 generation, and per-day deduplication rules. The operating-system trigger is a
@@ -89,9 +90,9 @@ Focused command: `cd apps/anki && flutter test test/review_reminder_background_t
   app is closed. Due-count threshold and review suppression are therefore
   rechecked in foreground for the collection-aware reminder cases; simple
   unconditional system alerts are subject to the OS trigger behavior.
-- Unsupported desktop notification hosts can store reminder settings but do
-  not provide OS-level alarms. They must continue to expose the adapter's
-  unavailable message instead of claiming background coverage.
+- Linux and Windows can show foreground notifications, but do not schedule
+  OS-level background alarms. Fuchsia is explicitly unsupported and must
+  continue to expose the adapter's unavailable message.
 - OS notification permission can be revoked after scheduling. Android checks
   delivery permission before posting and foreground/profile reconciliation
   realigns schedules; system-level delivery already handed to iOS/macOS is

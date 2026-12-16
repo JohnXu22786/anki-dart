@@ -156,6 +156,22 @@ void main() {
         'Roundtrip front',
       );
 
+      for (final suffix in ['tsv', 'txt']) {
+        final content = utf8.encode('Front$suffix\tBack$suffix\n');
+        expect(
+          await importedFlows.importCsv(
+            ImportFile.fromBytes(name: 'notes.$suffix', bytes: content),
+            configure: (metadata, {required refreshPreview}) async => metadata,
+          ),
+          '1 new, 0 updated',
+        );
+        final saved = await importedServices.searchNotes('Front$suffix');
+        expect(
+          (await importedServices.getNote(saved.ids.single)).fields.take(2),
+          ['Front$suffix', 'Back$suffix'],
+        );
+      }
+
       final preserved = await importedServices.newDeck();
       preserved.name = 'Survives invalid replacement';
       final preservedDeck = await importedServices.addDeck(preserved);

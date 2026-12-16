@@ -12,6 +12,17 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('TXT uses tabs unless its header specifies another separator', () {
+    expect(
+      localCsvDelimiterForFile('notes.TXT', const {}),
+      import_proto.CsvMetadata_Delimiter.TAB,
+    );
+    expect(
+      localCsvDelimiterForFile('notes.txt', const {'separator': 'comma'}),
+      import_proto.CsvMetadata_Delimiter.COMMA,
+    );
+  });
+
   test(
     'CSV routing resolves each row and rejects missing targets before import',
     () {

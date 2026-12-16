@@ -379,7 +379,7 @@ import_enum.CsvMetadata_Delimiter localCsvDelimiterForFile(
 ) {
   final declaredDelimiter = _declaredLocalCsvDelimiter(directives['separator']);
   return declaredDelimiter ??
-      (fileName.toLowerCase().endsWith('.tsv')
+      (RegExp(r'\.(tsv|txt)$', caseSensitive: false).hasMatch(fileName)
           ? import_enum.CsvMetadata_Delimiter.TAB
           : import_enum.CsvMetadata_Delimiter.COMMA);
 }

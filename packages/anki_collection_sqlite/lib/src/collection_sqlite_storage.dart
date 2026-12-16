@@ -7081,6 +7081,16 @@ GROUP BY deck_id
   Future<String> queryString(String sql) async =>
       _database.select(sql).first.columnAt(0) as String;
 
+  /// Serialize the final reference scan and trash operation with note edits.
+  Future<void> withStableMediaReferences(Future<void> Function() action) =>
+      _withExternalCollectionMutation(action);
+
+  // Cast before crossing the browser number boundary.
+  Map<Int64,String> mediaFieldsByNote() => {
+    for (final row in _database.select('SELECT cast(id as text), flds FROM notes'))
+      Int64.parseInt(row.columnAt(0) as String): row.columnAt(1) as String,
+  };
+
   /// Reads stored note fields for a read-only collection media report.
   List<String> noteFieldsForMediaReport() => _database
       .select('SELECT flds FROM notes')

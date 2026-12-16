@@ -717,6 +717,20 @@ Future<void> main() async {
     if (!await mediaStorage.hasTrash())
       throw StateError('Media trash lost across reopen');
     await mediaStorage.restoreTrash();
+    await mediaStorage.write('purge.bin', Uint8List.fromList([5]));
+    await mediaStorage.moveToTrash(['purge.bin'], version: await mediaStorage.mediaVersion());
+    final purgeNames = await mediaStorage.trashNames();
+    final purgeVersion = await mediaStorage.mediaVersion();
+    await mediaStorage.write('independent.bin', Uint8List.fromList([3]));
+    var refused = false;
+    try {
+      await mediaStorage.purgeTrash(purgeNames, version: purgeVersion);
+    } on StateError {
+      refused = true;
+    }
+    if (!refused || !await mediaStorage.hasTrash()) throw StateError('Stale purge');
+    await mediaStorage.purgeTrash(purgeNames, version: await mediaStorage.mediaVersion());
+    if (await mediaStorage.hasTrash()) throw StateError('Purge did not persist');
     await mediaStorage.write('replace.bin', Uint8List.fromList([1]));
     await mediaStorage.write('independent.bin', Uint8List.fromList([3]));
     await mediaStorage.moveToTrash([

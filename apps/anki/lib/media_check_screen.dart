@@ -75,7 +75,33 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
     );
   }
 
-  Future<void> _emptyTrash() async {
+  Future<void> _emptyTrash(MediaCheckResponse report) async {
+    if (_busy) return;
+    final purge = report.purge;
+    if (purge != null) {
+      final s = AppLocalizations.of(context)!;
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: Text(
+            '${s.mediaCheckEmptyTrash} (${report.trashNames.length})',
+          ),
+          content: Text(report.trashNames.join('\n')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(s.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(s.mediaCheckEmptyTrash),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || proceed != true) return;
+    }
     final strings = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
@@ -94,7 +120,7 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
       ),
     );
     if (confirmed == true && mounted) {
-      await _perform(widget.provider.emptyMediaTrash);
+      await _perform(purge ?? widget.provider.emptyMediaTrash);
     }
   }
 
@@ -105,10 +131,12 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
     try {
       final tag = AppLocalizations.of(context)!.mediaCheckMissingTag
           .replaceAll(RegExp(r'\s+'), '-');
-      final count = await widget.provider.tagMissingMediaNotes(
-        result.missingMediaNotes,
-        tag: tag,
-      );
+      final count =
+          await (result.tagLocal?.call(tag) ??
+              widget.provider.tagMissingMediaNotes(
+                result.missingMediaNotes,
+                tag: tag,
+              ));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -235,7 +263,8 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
                     for (final filename in result.missing)
                       ListTile(title: Text(filename)),
                   if (widget.provider.canModifyMedia &&
-                      result.missingMediaNotes.isNotEmpty)
+                      (result.tagLocal != null ||
+                          result.missingMediaNotes.isNotEmpty))
                     FilledButton.icon(
                       onPressed: _busy ? null : _tagMissingNotes,
                       icon: const Icon(Icons.label_outline),
@@ -293,13 +322,15 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
                         OutlinedButton(
                           onPressed: _busy
                               ? null
-                              : () =>
-                                    _perform(widget.provider.restoreMediaTrash),
+                              : () => _perform(
+                                  result.restoreLocal ??
+                                      widget.provider.restoreMediaTrash,
+                                ),
                           child: Text(strings.mediaCheckRestoreTrash),
                         ),
-                        if (!local)
+                        if (!local || result.purge != null)
                           OutlinedButton(
-                            onPressed: _busy ? null : _emptyTrash,
+                            onPressed: _busy ? null : () => _emptyTrash(result),
                             child: Text(strings.mediaCheckEmptyTrash),
                           ),
                       ],

@@ -2277,12 +2277,14 @@ final class CollectionCardBrowserController
 
   @override
   Future<NoteEditorContent> loadNote(Int64 noteId) async {
+    final owner = _draftOwner;
     if (collections.coreOwnsCollection) {
       final note = await _core.getNote(noteId);
       final notetype = await _core.getNotetype(note.notetypeId);
       final imageFieldIndex = await _imageOcclusionImageFieldIndex(notetype.id);
       final availableTags = await _core.getAllTags();
       return NoteEditorContent(
+        owner: owner,
         labels: notetype.fields.map((field) => field.name).toList(),
         values: note.fields,
         tags: note.tags,
@@ -2309,6 +2311,7 @@ final class CollectionCardBrowserController
     if (notetype.isEmpty) throw StateError('Note type does not exist.');
     final fields = notetype.single.fields;
     return NoteEditorContent(
+      owner: owner,
       notetypeId: note.notetypeId,
       noteTypes: _sortedNewNoteTypes(
         await storage.getNotetypesByIds(await storage.getAllNotetypeIds()),
@@ -2559,7 +2562,18 @@ final class CollectionCardBrowserController
   Future<NewNoteEditorDraft> loadNewNote() => _newDraft(null);
   @override
   Future<NewNoteEditorDraft> duplicateDraft(Int64 type) => _newDraft(type);
+  Object? get _draftOwner => collections.coreOwnsCollection
+      ? collections.coreBackend
+      : collections.storage;
+
+  void _checkDraftOwner(Object? owner) {
+    if (owner != null && !identical(owner, _draftOwner)) {
+      throw StateError('Draft collection changed');
+    }
+  }
+
   Future<NewNoteEditorDraft> _newDraft(Int64? sourceType) async {
+    final owner = _draftOwner;
     if (collections.coreOwnsCollection) {
       final requestedDeckId = selectedNewNoteDeckId?.call() ?? Int64.ZERO;
       final defaults = await _core.defaultsForAdding();
@@ -2583,7 +2597,13 @@ final class CollectionCardBrowserController
       }
       final types = await _core.getNotetypeNames();
       final tags = await _core.getAllTags();
+      _checkDraftOwner(owner);
       return NewNoteEditorDraft(
+        owner: owner,
+        stickyFields: {
+          for (final field in notetype.fields.indexed)
+            if (field.$2.config.sticky) field.$1,
+        },
         notetypeId: notetype.id,
         deckId: selectedDeckId,
         deckName: selectedDeck.single.name,
@@ -2657,7 +2677,13 @@ final class CollectionCardBrowserController
             BigInt.from(random.nextInt(0x100000000));
       },
     );
+    _checkDraftOwner(owner);
     return NewNoteEditorDraft(
+      owner: owner,
+      stickyFields: {
+        for (final field in notetype.fields.indexed)
+          if (field.$2.config.sticky) field.$1,
+      },
       notetypeId: notetype.id.value,
       deckId: selectedDeck,
       deckName: storage.decks.getDeck(selectedDeck)!.name,
@@ -3115,6 +3141,8 @@ final class CollectionCardBrowserController
     required List<String> fields,
     required List<String> tags,
   }) async {
+    final owner = draft.owner ?? _draftOwner;
+    _checkDraftOwner(owner);
     if (collections.coreOwnsCollection) {
       if (notetypeId == draft.notetypeId) return draft;
       final notetype = await _core.getNotetype(notetypeId);
@@ -3128,7 +3156,13 @@ final class CollectionCardBrowserController
         ..addAll(tags);
       final types = await _core.getNotetypeNames();
       final availableTags = await _core.getAllTags();
+      _checkDraftOwner(owner);
       return NewNoteEditorDraft(
+        owner: owner,
+        stickyFields: {
+          for (final field in notetype.fields.indexed)
+            if (field.$2.config.sticky) field.$1,
+        },
         notetypeId: notetypeId,
         deckId: draft.deckId,
         deckName: draft.deckName,
@@ -3209,7 +3243,13 @@ final class CollectionCardBrowserController
     note.tags
       ..clear()
       ..addAll(tags);
+    _checkDraftOwner(owner);
     return NewNoteEditorDraft(
+      owner: owner,
+      stickyFields: {
+        for (final field in notetype.fields.indexed)
+          if (field.$2.config.sticky) field.$1,
+      },
       notetypeId: notetype.id.value,
       deckId: deckId,
       deckName: storage.decks.getDeck(deckId)?.name ?? draft.deckName,
@@ -3393,6 +3433,7 @@ final class CollectionCardBrowserController
     required List<String> fields,
     required List<String> tags,
   }) async {
+    _checkDraftOwner(draft.owner);
     // A profile switch during notetype lookup or a pending Web flush
     // must never redirect a draft into the newly opened collection.
     final owner = collections.coreBackend;

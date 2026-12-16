@@ -4,6 +4,10 @@
  */
 
 import 'dart:async';
+
+import 'package:html/dom.dart' as dom;
+import 'package:html/parser.dart' as html;
+
 import 'dart:typed_data';
 
 import 'occlusion_editor.dart';
@@ -24,6 +28,7 @@ import 'note_editor_media.dart';
 /// The fields and tag choices shown for one existing collection note.
 final class NoteEditorContent {
   NoteEditorContent({
+    this.owner,
     required List<String> labels,
     required List<String> values,
     List<String> tags = const [],
@@ -44,6 +49,7 @@ final class NoteEditorContent {
     }
   }
 
+  final Object? owner;
   final List<String> labels;
   final List<String> values;
   final List<String> tags;
@@ -70,6 +76,8 @@ final class NewNoteEditorDraft {
     this.note,
     this.coreNote,
     this.pendingImageOcclusionCreation,
+    this.owner,
+    this.stickyFields = const <int>{},
   });
 
   final Int64 notetypeId;
@@ -79,6 +87,8 @@ final class NewNoteEditorDraft {
   final List<NewNoteEditorNoteType> noteTypes;
   final models.Note? note;
   final notes_proto.Note? coreNote;
+  final Object? owner;
+  final Set<int> stickyFields;
   PendingImageOcclusionCreation? pendingImageOcclusionCreation;
 
   NewNoteEditorDraft copyWith({
@@ -93,6 +103,8 @@ final class NewNoteEditorDraft {
     note: note,
     coreNote: coreNote,
     pendingImageOcclusionCreation: pendingImageOcclusionCreation,
+    owner: owner,
+    stickyFields: stickyFields,
   );
 }
 
@@ -276,6 +288,9 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         oldWidget.port != widget.port ||
         oldWidget._isNewNote != widget._isNewNote) {
       _maskFloor = 0;
+      _saving = false;
+      _changingType = false;
+      _newNoteDraft = null;
       _disposeFields();
       _load();
     }
@@ -302,13 +317,14 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   FocusNode _focusFor(int index) => _fieldFocus.putIfAbsent(index, () {
     final node = FocusNode();
     node.addListener(() {
-      if (node.hasFocus) _lastField = index;
+      if (mounted && node.hasFocus && _lastField != index)
+        setState(() => _lastField = index);
     });
     return node;
   });
   int _lastField = 0;
   bool _seedConsumed = false;
-  final _undoCase = <int, (TextEditingValue, String)>{};
+  final _undoCase = <int, (TextEditingValue, String, bool)>{};
   void _disposeFields() {
     for (final node in _fieldFocus.values) {
       node.dispose();
@@ -322,7 +338,13 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     _fields = [];
   }
 
-  Future<void> _load() async {
+  bool _toolbar = false;
+  int _generation = 0;
+  Future<void> _load({
+    NewNoteEditorDraft? previous,
+    List<String>? saved,
+  }) async {
+    final generation = ++_generation;
     setState(() {
       _loading = true;
       _loadError = null;
@@ -339,7 +361,11 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                 seed!.notetypeId!,
               )
             : await port.loadNewNote();
+        if (!mounted || generation != _generation) return;
         if (seed != null) {
+          if (seed.owner != null && !identical(seed.owner, draft.owner)) {
+            throw StateError("Duplicate collection changed");
+          }
           if (seed.notetypeId != null && seed.notetypeId != draft.notetypeId) {
             throw StateError('Missing source type');
           }
@@ -353,6 +379,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       } else {
         final noteId = widget.noteId ?? await widget.resolveNoteId!();
         content = await widget.port.loadNote(noteId);
+        if (!mounted || generation != _generation) return;
         _resolvedNoteId = noteId;
       }
       if (!mounted) return;
@@ -361,11 +388,32 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       _fields = [
         for (final value in content.values) TextEditingController(text: value),
       ];
+      final next = _newNoteDraft;
+      if (previous != null &&
+          next != null &&
+          saved != null &&
+          identical(next.owner, previous.owner) &&
+          next.notetypeId == previous.notetypeId &&
+          next.deckId == previous.deckId &&
+          !content.isImageOcclusion &&
+          !previous.content.isImageOcclusion &&
+          listEquals(content.labels, previous.content.labels)) {
+        for (final index in next.stickyFields.intersection(
+          previous.stickyFields,
+        )) {
+          if (index >= 0 &&
+              index < saved.length &&
+              index < _fields.length &&
+              _fields[index].text.isEmpty) {
+            _fields[index].text = saved[index];
+          }
+        }
+      }
       _tags = List.of(content.tags);
       setState(() => _loading = false);
       if (widget.openTags) await _editTags();
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() {
         _content = null;
         _loadError = AppLocalizations.of(context)!.noteEditorLoadError;
@@ -377,6 +425,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   void _duplicate() {
     final source = _content!;
     final seed = NoteEditorContent(
+      owner: source.owner,
       labels: source.labels,
       values: [for (final f in _fields) f.text],
       tags: _tags,
@@ -397,6 +446,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   void _changeCase(int index, String action) {
     final field = _fields[index];
     final before = field.value;
+    if (before.composing.isValid) return;
     if (action == 'undo') {
       final entry = _undoCase.remove(index);
       if (entry != null && entry.$2 == before.text) {
@@ -406,43 +456,115 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     }
     final range = before.selection;
     final protected = RegExp(
-      r'\\\(.*?\\\)|\\\[.*?\\\]|<(script|style|svg|math)\b.*?</\1\s*>|\[(latex|\${1,2})\].*?\[/\2\]|\{\{c\d+::image-occlusion:.*?\}\}|'
-      r'''<(?:[^>"']|"[^"]*"|'[^']*')*>|\[sound:[^\]]*\]|&[#\w]+;|\{\{c\d+::''',
+      r'\\\(.*?\\\)|\\\[.*?\\\]|<!--.*?-->|\[(latex|\${1,2})\].*?\[/\1\]|\{\{c\d+::image-occlusion:.*?\}\}|'
+      r'\[sound:[^\]]*\]|&#(?:x[0-9a-f]+|[0-9]+);?|&\w+;|\{\{c\d+::',
       caseSensitive: false,
       dotAll: true,
     );
+    bool overlapsMarkup() {
+      if (protected
+          .allMatches(before.text)
+          .any((m) => m.start < range.end && m.end > range.start))
+        return true;
+      for (final ref in RegExp(
+        r'&[a-zA-Z][a-zA-Z0-9]{0,31}',
+      ).allMatches(before.text)) {
+        if (ref.start >= range.end || ref.end <= range.start) continue;
+        final raw = ref[0]!;
+        if (html.parseFragment(raw).text != raw) return true;
+      }
+      if (!before.text.contains('<')) return false;
+      // Only edit a single source text node, never a tag or a raw-text element.
+      final document = html.parseFragment(before.text, generateSpans: true);
+      final pending = <dom.Node>[document];
+      while (pending.isNotEmpty) {
+        final node = pending.removeLast();
+        if (node is dom.Element &&
+            const {
+              'script',
+              'style',
+              'textarea',
+              'title',
+              'xmp',
+              'iframe',
+              'noembed',
+              'noframes',
+              'svg',
+              'math',
+              'plaintext',
+              'option',
+              'select',
+              'template',
+            }.contains(node.localName))
+          continue;
+        final span = node.sourceSpan;
+        if (node is dom.Text &&
+            span != null &&
+            span.start.offset <= range.start &&
+            span.end.offset >= range.end)
+          return false;
+        pending.addAll(node.nodes);
+      }
+      return true;
+    }
+
+    var depth = 0;
+    var touchesDelimiter = false;
+    for (final token in RegExp(
+      r'\{\{c\d+::|::|\}\}',
+      caseSensitive: false,
+    ).allMatches(before.text)) {
+      if (token[0]!.startsWith('{{')) depth++;
+      if (depth == 0) continue;
+      if (token.start < range.end && token.end > range.start) {
+        touchesDelimiter = true;
+        break;
+      }
+      if (token[0] == '}}') depth--;
+    }
     // Mask shape names and parameters are case-sensitive serialized data.
     if ((_content!.isImageOcclusion &&
             (_content!.imageFieldIndex == null ||
                 _content!.imageFieldIndex == index)) ||
         !range.isValid ||
         range.isCollapsed ||
-        protected
-            .allMatches(before.text)
-            .any((m) => m.start < range.end && m.end > range.start)) {
+        touchesDelimiter ||
+        overlapsMarkup()) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context)!.editSelect)),
       );
       return;
     }
     final part = range.textInside(before.text);
-    final changed = action == 'upper' ? part.toUpperCase() : part.toLowerCase();
+    final changed = switch (action) {
+      'upper' => part.toUpperCase(),
+      'lower' => part.toLowerCase(),
+      'b' || 'i' || 'u' => '<$action>$part</$action>',
+      _ => part,
+    };
+    final wraps = const {"b", "i", "u"}.contains(action);
     final text = before.text.replaceRange(range.start, range.end, changed);
     if (text == before.text) return;
     setState(() {
-      _undoCase[index] = (before, text);
+      _undoCase[index] = (before, text, wraps);
       field.value = TextEditingValue(
         text: text,
         selection: TextSelection(
-          baseOffset: range.start,
-          extentOffset: range.start + changed.length,
+          baseOffset: range.start + (wraps ? 3 : 0),
+          extentOffset: range.start + changed.length - (wraps ? 4 : 0),
         ),
       );
     });
   }
 
   Future<void> _save() async {
-    if (_saving || _insertingImage || _content == null) return;
+    final generation = _generation;
+    if (_loading ||
+        _changingType ||
+        _saving ||
+        _insertingImage ||
+        _content == null)
+      return;
     setState(() {
       _saving = true;
       _saveError = null;
@@ -457,8 +579,8 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             draft.coreNote != null && draft.coreNote!.id != Int64.ZERO;
         if (!coreNoteAlreadyCommitted) {
           final result = await port.validateNewNote(draft.notetypeId, fields);
+          if (!mounted || generation != _generation) return;
           if (result case NoteFieldsCheckFailure(:final localizedMessage)) {
-            if (!mounted) return;
             setState(() {
               _saving = false;
               _saveError =
@@ -473,7 +595,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
           fields: fields,
           tags: tags,
         );
-        if (!mounted) return;
+        if (!mounted || generation != _generation) return;
         _discardStagedImages();
         final strings = AppLocalizations.of(context)!;
         setState(() {
@@ -483,11 +605,11 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(strings.noteEditorAddedCards(cardCount))),
         );
-        await _load();
+        await _load(previous: draft, saved: fields);
         return;
       }
       await widget.port.saveNote(_resolvedNoteId!, fields, tags);
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       _discardStagedImages();
       setState(() => _saving = false);
       final strings = AppLocalizations.of(context)!;
@@ -497,7 +619,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         if (mounted) Navigator.of(context).maybePop();
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       final draftNoteId = _newNoteDraft?.note?.id;
       final coreDraftNoteId = _newNoteDraft?.coreNote?.id;
       final committedButNotFlushed =
@@ -720,7 +842,10 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             icon: const Icon(Icons.arrow_back),
           ),
           actions: [
-            if (!_loading && !_committedRetryPending && _fields.isNotEmpty)
+            if (_content != null &&
+                !_loading &&
+                !_committedRetryPending &&
+                _fields.isNotEmpty)
               PopupMenuButton<String>(
                 tooltip: strings.editCase,
                 icon: const Icon(Icons.text_fields),
@@ -730,6 +855,10 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                     !_insertingImage &&
                     !_committedRetryPending,
                 onSelected: (value) {
+                  if (value == 'toolbar') {
+                    setState(() => _toolbar = !_toolbar);
+                    return;
+                  }
                   if (value == 'copy') {
                     _duplicate();
                     return;
@@ -747,12 +876,22 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                       enabled: _stagedImageNames.isEmpty,
                       child: Text(strings.editCopy),
                     ),
+                  if (!_content!.isImageOcclusion)
+                    CheckedPopupMenuItem(
+                      value: 'toolbar',
+                      checked: _toolbar,
+                      child: Text(strings.editToolbar),
+                    ),
                   PopupMenuItem(value: 'upper', child: Text(strings.editUpper)),
                   PopupMenuItem(value: 'lower', child: Text(strings.editLower)),
                   if (_undoCase[_lastField]?.$2 == _fields[_lastField].text)
                     PopupMenuItem(
                       value: 'undo',
-                      child: Text(strings.editRevert),
+                      child: Text(
+                        _undoCase[_lastField]!.$3
+                            ? strings.controlsUndoFormatting
+                            : strings.editRevert,
+                      ),
                     ),
                 ],
               ),
@@ -961,6 +1100,44 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                 icon: const Icon(Icons.crop_square),
                 label: Text(strings.maskEdit),
               ),
+            if (_toolbar && !_content!.isImageOcclusion)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final action in [
+                      ('b', strings.editBold, Icons.format_bold),
+                      ('i', strings.editItalic, Icons.format_italic),
+                      ('u', strings.editUnderline, Icons.format_underline),
+                      (
+                        'undo',
+                        _undoCase[_lastField]?.$3 == false
+                            ? strings.editRevert
+                            : strings.controlsUndoFormatting,
+                        Icons.undo,
+                      ),
+                    ])
+                      IconButton(
+                        key: ValueKey('format-${action.$1}'),
+                        tooltip: action.$2,
+                        icon: Icon(action.$3),
+                        onPressed:
+                            (action.$1 == "undo" &&
+                                    _undoCase[_lastField]?.$2 !=
+                                        _fields[_lastField].text) ||
+                                _saving ||
+                                _changingType ||
+                                _insertingImage ||
+                                _committedRetryPending
+                            ? null
+                            : () {
+                                _changeCase(_lastField, action.$1);
+                                _focusFor(_lastField).requestFocus();
+                              },
+                      ),
+                  ],
+                ),
+              ),
             FocusTraversalGroup(
               child: Column(
                 children: [
@@ -973,7 +1150,10 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                       key: Key('note-field-$index'),
                       controller: _fields[index],
                       focusNode: _focusFor(index),
-                      onChanged: (_) => _lastField = index,
+                      onChanged: (_) => setState(() {
+                        _lastField = index;
+                        _undoCase.remove(index);
+                      }),
                       enabled:
                           !_saving &&
                           !_changingType &&
@@ -984,6 +1164,15 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                       textCapitalization: TextCapitalization.sentences,
                       decoration: InputDecoration(
                         labelText: _content!.labels[index],
+                        prefixIcon:
+                            _newNoteDraft?.stickyFields.contains(index) ==
+                                    true &&
+                                !_content!.isImageOcclusion
+                            ? Tooltip(
+                                message: strings.noteEditorSticky,
+                                child: const Icon(Icons.push_pin_outlined),
+                              )
+                            : null,
                         alignLabelWithHint: true,
                         border: const OutlineInputBorder(),
                         suffixIcon: widget.port is NoteEditorMediaPort
@@ -1112,12 +1301,13 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   }
 
   Future<void> _selectDeck() async {
+    final generation = _generation;
     final port = widget.port as NewNoteEditorPort;
     final selected = await showDialog<NewNoteEditorDeck>(
       context: context,
       builder: (context) => _NewNoteDeckDialog(port: port),
     );
-    if (selected != null && mounted) {
+    if (selected != null && mounted && generation == _generation) {
       setState(() {
         _newNoteDraft = _newNoteDraft!.copyWith(
           deckId: selected.id,
@@ -1129,6 +1319,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   }
 
   Future<void> _selectNoteType(Int64 notetypeId) async {
+    final generation = _generation;
     final draft = _newNoteDraft!;
     if (notetypeId == draft.notetypeId || _changingType || _insertingImage) {
       return;
@@ -1146,8 +1337,8 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             fields: fields,
             tags: List<String>.of(_tags),
           );
+      if (!mounted || generation != _generation) return;
       if (!updated.content.isImageOcclusion) _discardStagedImages();
-      if (!mounted) return;
       _disposeFields();
       setState(() {
         _newNoteDraft = updated;
@@ -1160,7 +1351,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         _changingType = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() {
         _changingType = false;
         _noteTypeSelectionRevision++;
@@ -1170,6 +1361,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   }
 
   Future<void> _changeExistingNoteType(Int64 notetypeId) async {
+    final generation = _generation;
     final noteId = _resolvedNoteId;
     final port = widget.port;
     if (noteId == null ||
@@ -1184,9 +1376,9 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     });
     try {
       final info = await typePort.prepareConversion(noteId, notetypeId);
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       final mapping = await showConversionMapping(context, info);
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       if (mapping == null) {
         setState(() {
           _changingType = false;
@@ -1202,7 +1394,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         fields: _fields.map((field) => field.text).toList(growable: false),
         tags: List<String>.of(_tags),
       );
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       _disposeFields();
       setState(() {
         _content = content;
@@ -1214,7 +1406,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         _changingType = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() {
         _changingType = false;
         _conversionRevision++;
@@ -1224,6 +1416,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   }
 
   Future<void> _manageNoteTypes(String action) async {
+    final generation = _generation;
     if (_saving || _changingType || _insertingImage || _committedRetryPending) {
       return;
     }
@@ -1253,17 +1446,21 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
           if (notetypeId != null) await typePort.restoreNoteType(notetypeId);
           break;
       }
+      if (!mounted || generation != _generation) return;
       final noteTypes = await typePort.loadNoteTypes();
+      if (!mounted || generation != _generation) return;
       final refreshedContent =
           _newNoteDraft == null &&
               _resolvedNoteId != null &&
               (action == 'remove' || action == 'restore')
           ? await widget.port.loadNote(_resolvedNoteId!)
           : null;
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() {
         if (_newNoteDraft != null) {
           _newNoteDraft = NewNoteEditorDraft(
+            owner: _newNoteDraft!.owner,
+            stickyFields: _newNoteDraft!.stickyFields,
             notetypeId: _newNoteDraft!.notetypeId,
             deckId: _newNoteDraft!.deckId,
             deckName: _newNoteDraft!.deckName,
@@ -1277,6 +1474,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         }
         if (_content != null) {
           _content = NoteEditorContent(
+            owner: refreshedContent?.owner ?? _content!.owner,
             labels: refreshedContent?.labels ?? _content!.labels,
             values: refreshedContent?.values ?? _content!.values,
             tags: refreshedContent?.tags ?? _content!.tags,
@@ -1302,7 +1500,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         _changingType = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() {
         _changingType = false;
         _saveError = AppLocalizations.of(context)!.noteEditorSaveError;

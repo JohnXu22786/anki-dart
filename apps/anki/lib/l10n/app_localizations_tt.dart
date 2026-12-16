@@ -2992,6 +2992,24 @@ class AppLocalizationsTt extends AppLocalizations {
   String get browserSortDateDescending => 'Newest first';
 
   @override
+  String get editToolbar => 'Formatting toolbar';
+
+  @override
+  String get editBold => 'Bold';
+
+  @override
+  String get editItalic => 'Italic';
+
+  @override
+  String get editUnderline => 'Underline';
+
+  @override
+  String get controlsUndoFormatting => 'Undo formatting';
+
+  @override
+  String get noteEditorSticky => 'Keep this field for the next note';
+
+  @override
   String get noteEditorTitle => 'Язуны үзгәртү';
 
   @override

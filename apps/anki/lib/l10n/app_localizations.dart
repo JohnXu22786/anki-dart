@@ -5256,6 +5256,42 @@ abstract class AppLocalizations {
   /// **'Newest first'**
   String get browserSortDateDescending;
 
+  /// No description provided for @editToolbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Formatting toolbar'**
+  String get editToolbar;
+
+  /// No description provided for @editBold.
+  ///
+  /// In en, this message translates to:
+  /// **'Bold'**
+  String get editBold;
+
+  /// No description provided for @editItalic.
+  ///
+  /// In en, this message translates to:
+  /// **'Italic'**
+  String get editItalic;
+
+  /// No description provided for @editUnderline.
+  ///
+  /// In en, this message translates to:
+  /// **'Underline'**
+  String get editUnderline;
+
+  /// No description provided for @controlsUndoFormatting.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo formatting'**
+  String get controlsUndoFormatting;
+
+  /// No description provided for @noteEditorSticky.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this field for the next note'**
+  String get noteEditorSticky;
+
   /// No description provided for @noteEditorTitle.
   ///
   /// In en, this message translates to:

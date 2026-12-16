@@ -2943,6 +2943,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get browserSortDateDescending => '최신 순';
 
   @override
+  String get editToolbar => 'Formatting toolbar';
+
+  @override
+  String get editBold => 'Bold';
+
+  @override
+  String get editItalic => 'Italic';
+
+  @override
+  String get editUnderline => 'Underline';
+
+  @override
+  String get controlsUndoFormatting => 'Undo formatting';
+
+  @override
+  String get noteEditorSticky => 'Keep this field for the next note';
+
+  @override
   String get noteEditorTitle => '노트 편집하기';
 
   @override

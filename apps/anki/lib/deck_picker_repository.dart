@@ -992,12 +992,12 @@ final class CollectionDeckPickerRepository
   }
 
   @override
-  Future<void> performAction(DeckPickerAction action, int deckId) async {
+  Future<void> performAction(DeckPickerAction action, Int64 deckId) async {
     if (collections.coreOwnsCollection) {
       if (action == DeckPickerAction.rebuildFilteredDeck) {
         final result = await collections.withCoreCollection(
           (backend, _) =>
-              _coreServices(backend).rebuildFilteredDeck(Int64(deckId)),
+              _coreServices(backend).rebuildFilteredDeck(deckId),
         );
         if (result.count > 0 ||
             result.changes.card ||
@@ -1010,7 +1010,7 @@ final class CollectionDeckPickerRepository
       if (action == DeckPickerAction.emptyFilteredDeck) {
         final result = await collections.withCoreCollection(
           (backend, _) =>
-              _coreServices(backend).emptyFilteredDeck(Int64(deckId)),
+              _coreServices(backend).emptyFilteredDeck(deckId),
         );
         if (result.card || result.note || result.deck || result.studyQueues) {
           await _refreshCoreUndoStatus(mutation: true);
@@ -1025,7 +1025,7 @@ final class CollectionDeckPickerRepository
       );
     }
     if (action == DeckPickerAction.rebuildFilteredDeck) {
-      final id = Int64(deckId);
+      final id = deckId;
       final deck = _storage.decks.getDeck(id);
       if (deck == null) throw StateError('deck not found: $deckId');
       if (deck.kind case FilteredDeckKind(:final value)) {
@@ -1042,7 +1042,7 @@ final class CollectionDeckPickerRepository
       throw StateError('filtered deck required: $deckId');
     }
     if (action == DeckPickerAction.emptyFilteredDeck) {
-      await _storage.emptyFilteredDeck(Int64(deckId));
+      await _storage.emptyFilteredDeck(deckId);
       return;
     }
     // NOT_IMPLEMENTED: add an explicit SQLite implementation before exposing
@@ -2759,7 +2759,7 @@ final class CollectionDeckPickerRepository
   Future<void> emptyFilteredDeck(DeckPickerDeck deck) async {
     await performAction(
       DeckPickerAction.emptyFilteredDeck,
-      (deck.exactId ?? Int64(deck.id)).toInt(),
+      deck.exactId ?? Int64(deck.id),
     );
   }
 
@@ -2767,7 +2767,7 @@ final class CollectionDeckPickerRepository
   Future<void> rebuildFilteredDeck(DeckPickerDeck deck) async {
     final id = deck.exactId ?? Int64(deck.id);
     if (collections.coreOwnsCollection) {
-      await performAction(DeckPickerAction.rebuildFilteredDeck, id.toInt());
+      await performAction(DeckPickerAction.rebuildFilteredDeck, id);
       return;
     }
     final stored = _storage.decks.getDeck(id);

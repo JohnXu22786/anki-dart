@@ -2229,7 +2229,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repository.dailyLimitLoads, isEmpty);
-    expect(repository.actions, [(DeckPickerAction.deckOptions, 9)]);
+    expect(repository.actions, [(DeckPickerAction.deckOptions, Int64(9))]);
     expect(find.byType(DeckOptionsEditor), findsNothing);
   });
 
@@ -3800,7 +3800,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Browse cards'));
     await tester.pumpAndSettle();
-    expect(repository.actions, [(DeckPickerAction.browseCards, 8)]);
+    expect(repository.actions, [(DeckPickerAction.browseCards, Int64(8))]);
   });
 
   testWidgets(
@@ -4193,7 +4193,7 @@ final class _BasicDeckRepository
   bool get isLocalStatisticsAvailable => isCoreStatisticsAvailable;
   @override
   bool get canModifyMedia => isCoreStatisticsAvailable;
-  final List<(DeckPickerAction, int)> actions = [];
+  final List<(DeckPickerAction, Int64)> actions = [];
 
   @override
   int? get currentDeckId => null;
@@ -4212,7 +4212,7 @@ final class _BasicDeckRepository
   @override
   Future<void> toggleDeckExpand(int deckId) async {}
   @override
-  Future<void> performAction(DeckPickerAction action, int deckId) async =>
+  Future<void> performAction(DeckPickerAction action, Int64 deckId) async =>
       actions.add((action, deckId));
   @override
   Future<void> createDeck(String name) async {}
@@ -4473,7 +4473,7 @@ class _DeckRepository
   final selectedExact = <Int64>[];
   int currentDeckNewNoteRequests = 0;
   Int64? currentDeckNewNoteDeckId;
-  final actions = <(DeckPickerAction, int)>[];
+  final actions = <(DeckPickerAction, Int64)>[];
   final createdSubdecks = <(Int64, String)>[];
   bool failNextSubdeck = false;
   final renamedNames = <String>[];
@@ -4843,7 +4843,7 @@ class _DeckRepository
   }
 
   @override
-  Future<void> performAction(DeckPickerAction action, int deckId) async =>
+  Future<void> performAction(DeckPickerAction action, Int64 deckId) async =>
       actions.add((action, deckId));
 
   @override

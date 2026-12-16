@@ -401,7 +401,7 @@ final class _StudyRepository
   @override
   Future<void> toggleDeckExpand(int deckId) async {}
   @override
-  Future<void> performAction(DeckPickerAction action, int deckId) async {}
+  Future<void> performAction(DeckPickerAction action, Int64 deckId) async {}
   @override
   Future<void> createDeck(String name) async {}
   @override

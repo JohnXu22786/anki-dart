@@ -176,7 +176,7 @@ abstract interface class DeckPickerRepository {
   Future<void> selectDeck(int deckId);
   Future<void> study(int deckId);
   Future<void> toggleDeckExpand(int deckId);
-  Future<void> performAction(DeckPickerAction action, int deckId);
+  Future<void> performAction(DeckPickerAction action, Int64 deckId);
   Future<void> createDeck(String name);
   Future<void> createSharedDeck();
   Future<void> buildFilteredDeck(FilteredDeckRequest request);
@@ -702,7 +702,7 @@ final class UnavailableDeckPickerRepository implements DeckPickerRepository {
   @override
   Future<void> toggleDeckExpand(int deckId) => _unavailable();
   @override
-  Future<void> performAction(DeckPickerAction action, int deckId) =>
+  Future<void> performAction(DeckPickerAction action, Int64 deckId) =>
       _unavailable();
   @override
   Future<void> createDeck(String name) => _unavailable();
@@ -2732,7 +2732,12 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           widget.repository is DeckPickerOptionsProvider) {
         await _editDeckOptions(deck);
       } else {
-        await _invoke(() => widget.repository.performAction(action, deck.id));
+        await _invoke(
+          () => widget.repository.performAction(
+            action,
+            deck.exactId ?? Int64(deck.id),
+          ),
+        );
       }
     }
   }

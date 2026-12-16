@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import 'dart:ui' show Tristate;
+
 import 'package:anki_app/global_preferences_screen.dart';
 import 'package:anki_app/display_import.dart';
 import 'package:anki_app/core_collection_flows.dart' show BackupHistoryActions;
@@ -10,6 +12,7 @@ import 'package:anki_app/reviewer_display_preferences.dart';
 import 'package:anki_app/l10n/app_localization_delegates.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -408,6 +411,90 @@ void main() {
       'relativeCardBrowserFontSize',
     );
     expect(browserFontSize, inInclusiveRange(10, 200));
+  });
+
+  testWidgets('Arabic XML preview keeps indexed decisions and keyboard access', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ar'),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: const TextScaler.linear(2),
+            disableAnimations: true,
+          ),
+          child: child!,
+        ),
+        home: GlobalPreferencesScreen(
+          displayPicker: () async => inspectDisplayPreferences(
+            '<map><int name="cardZoom" value="110"/>'
+            '${List.filled(22, '<int name="unknown" value="12345"/>').join()}</map>',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final heading = find.text('القراءة والعرض');
+    await tester.scrollUntilVisible(
+      heading,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(heading);
+    await tester.pumpAndSettle();
+    final pick = find.textContaining('(XML)');
+    await tester.ensureVisible(pick);
+    await tester.pumpAndSettle();
+    await tester.tap(pick);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.textContaining('حجم نص البطاقة'), findsWidgets);
+    final list = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(ListView),
+    );
+    await tester.scrollUntilVisible(
+      find.textContaining('#23 '),
+      180,
+      scrollable: find
+          .descendant(of: list, matching: find.byType(Scrollable))
+          .first,
+    );
+    expect(find.textContaining('12345'), findsNothing);
+    final confirm = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(FilledButton),
+    );
+    await tester.ensureVisible(confirm);
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(confirm).label, contains('استيراد'));
+    for (var i = 0; i < 5; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      if (tester.getSemantics(confirm).flagsCollection.isFocused ==
+          Tristate.isTrue) {
+        break;
+      }
+    }
+    expect(
+      tester.getSemantics(confirm).flagsCollection.isFocused,
+      Tristate.isTrue,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(
+      await SharedPreferencesAsync().getInt('imported_reviewer_card_zoom'),
+      isNull,
+    );
   });
 
   testWidgets('preferences layout fits narrow and wide viewports', (

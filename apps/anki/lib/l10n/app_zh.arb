@@ -1,4 +1,7 @@
 {
+  "importComplete": "导入完成：{summary}",
+  "@importComplete": {"placeholders": {"summary": {"type": "String"}}},
+  "importFailed": "导入失败，请检查文件后重试。",
   "displayImportInvalid": "无效值",
   "displayImportDuplicate": "重复设置",
   "displayImportKeep": "保留当前设置",

@@ -23,6 +23,7 @@ import 'reviewer_controls.dart';
 final class GlobalPreferencesScreen extends StatefulWidget {
   const GlobalPreferencesScreen({
     this.preferences,
+    this.displayPicker = pickDisplayPreferences,
     this.onClose,
     this.onThemeModeChanged,
     this.onLocaleChanged,
@@ -33,6 +34,7 @@ final class GlobalPreferencesScreen extends StatefulWidget {
   });
 
   final SharedPreferencesAsync? preferences;
+  final Future<DisplayImport?> Function() displayPicker;
   final VoidCallback? onClose;
   final ValueChanged<ThemeMode>? onThemeModeChanged;
   final ValueChanged<Locale?>? onLocaleChanged;
@@ -95,7 +97,7 @@ final class _GlobalPreferencesScreenState
     setState(() => _importing = true);
     final strings = AppLocalizations.of(context)!;
     try {
-      final result = await pickDisplayPreferences();
+      final result = await widget.displayPicker();
       if (!mounted || result == null) return;
       final values = result.values;
       final labels = {
@@ -123,15 +125,24 @@ final class _GlobalPreferencesScreenState
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (dialog) => AlertDialog(
-            scrollable: true,
-            title: Text('${strings.displayHeading} · ${pending.length}'),
+            semanticLabel: strings.displayHeading,
+            insetPadding: const EdgeInsets.all(16),
             content: SizedBox(
               width: 420,
               height: MediaQuery.sizeOf(dialog).height * .45,
               child: ListView.builder(
-                itemCount: result.entries.length + 1,
+                itemCount: result.entries.length + 2,
                 itemBuilder: (_, index) {
                   if (index == 0) {
+                    return Semantics(
+                      header: true,
+                      child: Text(
+                        '${strings.displayHeading} · ${pending.length}',
+                        style: Theme.of(dialog).textTheme.titleLarge,
+                      ),
+                    );
+                  }
+                  if (index == 1) {
                     return Text([
                       for (final key in pending) labels[key]!,
                       if (result.unknown > 0)
@@ -140,7 +151,7 @@ final class _GlobalPreferencesScreenState
                         '${strings.displaySkippedKeys} · ${result.total - result.unknown - pending.length}',
                     ].join('\n'));
                   }
-                  final entry = result.entries[index - 1];
+                  final entry = result.entries[index - 2];
                   final reason = switch (decisions[entry]!) {
                     ImportDecision.unsupported => strings.displayUnknownKeys,
                     ImportDecision.invalid => strings.displayImportInvalid,
@@ -563,6 +574,8 @@ final class _GlobalPreferencesScreenState
               DropdownButtonFormField<String>(
                 key: const ValueKey('answer-button-position'),
                 initialValue: _answerButtonPosition,
+                isExpanded: true,
+                itemHeight: null,
                 decoration: InputDecoration(
                   labelText: strings.preferencesAnswerButtonPosition,
                 ),

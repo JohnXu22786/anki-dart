@@ -54,23 +54,23 @@ class AppLocalizationsAr extends AppLocalizations {
   String get controlsPageDown => 'Page down';
 
   @override
-  String get displayHeading => 'Reading and display';
+  String get displayHeading => 'القراءة والعرض';
 
   @override
-  String get displayCard => 'Card text size';
+  String get displayCard => 'حجم نص البطاقة';
 
   @override
-  String get displayImage => 'Image size';
+  String get displayImage => 'حجم الصورة';
 
   @override
-  String get displayButtons => 'Answer button size';
+  String get displayButtons => 'حجم أزرار الإجابة';
 
   @override
-  String get displayAwake => 'Keep screen on during review';
+  String get displayAwake => 'إبقاء الشاشة مضاءة أثناء المراجعة';
 
   @override
   String get displayAwakeHelp =>
-      'Only while the review is visible. Device and browser power settings may override this.';
+      'يسري هذا الخيار عند ظهور المراجعة فقط. قد تتجاوز إعدادات توفير الطاقة في الجهاز أو المتصفح هذا الخيار.';
 
   @override
   String get displayUnavailable =>
@@ -2240,12 +2240,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String importComplete(String summary) {
-    return 'Import complete: $summary';
+    return 'اكتمل الاستيراد: $summary';
   }
 
   @override
-  String get importFailed =>
-      'The file could not be imported. Check the file and try again.';
+  String get importFailed => 'فشل الاستيراد. تحقّق من الملف ثم أعد المحاولة.';
 
   @override
   String get importRetry => 'Choose file again';

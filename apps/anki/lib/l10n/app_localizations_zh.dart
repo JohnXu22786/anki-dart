@@ -2078,12 +2078,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String importComplete(String summary) {
-    return 'Import complete: $summary';
+    return '导入完成：$summary';
   }
 
   @override
-  String get importFailed =>
-      'The file could not be imported. Check the file and try again.';
+  String get importFailed => '导入失败，请检查文件后重试。';
 
   @override
   String get importRetry => 'Choose file again';
@@ -6259,7 +6258,31 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get noteMediaRecovery => '圖片已單獨儲存。若放棄編輯，請先透過媒體檢查確認檔案未被使用，再決定是否移除。';
 
   @override
+  String get displayUnknownKeys => '未知設定';
+
+  @override
+  String get displaySkippedKeys => '無效、重複或已設定';
+
+  @override
   String get reviewResetProgress => '重設學習進度';
+
+  @override
+  String get displayHeading => '閱讀與顯示';
+
+  @override
+  String get displayCard => '卡片文字大小';
+
+  @override
+  String get displayImage => '圖片大小';
+
+  @override
+  String get displayButtons => '答案按鈕大小';
+
+  @override
+  String get displayAwake => '複習時保持螢幕開啟';
+
+  @override
+  String get displayAwakeHelp => '僅在顯示複習畫面時生效。裝置或瀏覽器的省電設定可能限制此功能。';
 
   @override
   String get reviewerBack => '上一個';
@@ -7077,6 +7100,14 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get importInProgress => '匯入檔案中...';
+
+  @override
+  String importComplete(String summary) {
+    return '匯入完成：$summary';
+  }
+
+  @override
+  String get importFailed => '匯入失敗，請檢查檔案後再試。';
 
   @override
   String get exportReadyTitle => '已準備好要匯出';

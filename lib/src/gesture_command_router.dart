@@ -82,6 +82,9 @@ enum ViewerCommand {
   STATISTICS,
   DECK_OPTIONS,
   RESET_PROGRESS,
+  FLAG_MENU,
+  BURY_MENU,
+  SUSPEND_MENU,
 }
 
 /// Executes a command selected for a parsed reviewer gesture.

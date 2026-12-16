@@ -626,15 +626,18 @@ final class CollectionStatisticsMediaProvider
         moveSelected: trash == null || version == null
             ? null
             : (names) async {
-                final refreshed = await checkMedia();
-                if (storage != _collections.storage ||
-                    refreshed.uncertain.isNotEmpty ||
-                    !refreshed.unused.toSet().containsAll(names)) {
-                  throw StateError(
-                    'Media references changed. Check media again.',
-                  );
-                }
-                await trash.moveToTrash(names, version: version);
+                await storage.withStableMediaReferences(() async {
+                  await validate();
+                  final refreshed = await checkMedia();
+                  if (storage != _collections.storage ||
+                      refreshed.uncertain.isNotEmpty ||
+                      !refreshed.unused.toSet().containsAll(names)) {
+                    throw StateError(
+                      'Media references changed. Check media again.',
+                    );
+                  }
+                  await trash.moveToTrash(names, version: version);
+                });
               },
         css: types.map((type) => ('${type.name} / CSS', type.config.css)),
         templates: [

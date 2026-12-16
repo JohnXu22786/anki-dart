@@ -5,6 +5,8 @@
 
 import 'dart:typed_data';
 
+import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
+
 import 'package:path/path.dart' as paths;
 import 'package:anki_backend_protocol/anki/generic.pb.dart' show Empty;
 import 'package:anki_backend_protocol/anki/collection.pb.dart'
@@ -71,12 +73,20 @@ final class MediaCheckResponse {
     required this.missing,
     this.uncertain = const [],
     this.moveSelected,
+    this.tagLocal,
+    this.restoreLocal,
+    this.purge,
+    this.trashNames = const [],
     required this.unused,
     required this.missingMediaNotes,
     required this.haveTrash,
     required this.report,
   });
 
+  final Future<int> Function(String)? tagLocal;
+  final Future<void> Function()? restoreLocal;
+  final Future<void> Function()? purge;
+  final List<String> trashNames;
   final Future<void> Function(List<String>)? moveSelected;
   final List<String> uncertain;
   final List<String> missing;
@@ -95,6 +105,10 @@ MediaCheckResponse localMediaCheckResponse(
   Iterable<(String, String)> css = const [],
   bool haveTrash = false,
   Future<void> Function(List<String>)? moveSelected,
+  Future<int> Function(String)? tagLocal,
+  Future<void> Function()? restoreLocal,
+  Future<void> Function()? purge,
+  List<String> trashNames = const [],
 }) {
   final references = <String>{};
   final uncertain = <String>{};
@@ -391,6 +405,10 @@ MediaCheckResponse localMediaCheckResponse(
     missingMediaNotes: const [],
     haveTrash: haveTrash,
     moveSelected: moveSelected,
+    tagLocal: tagLocal,
+    restoreLocal: restoreLocal,
+    purge: purge,
+    trashNames: trashNames,
     report: '',
   );
 }
@@ -521,9 +539,89 @@ final class CollectionStatisticsMediaProvider
       );
       final trash = storage.mediaTrash;
       final version = await trash?.mediaVersion();
+      final media = await storage.listMedia();
+      final mediaSet = media.toSet();
+      final fields = storage.mediaFieldsByNote();
+      final missingIds = {
+        for (final entry in fields.entries)
+          if (localMediaCheckResponse([
+            entry.value,
+          ], const []).missing.any((name) => !mediaSet.contains(name)))
+            entry.key,
+      };
+      final cleaner = trash is CollectionMediaTrashPurge
+          ? trash as CollectionMediaTrashPurge
+          : null;
+      final names = List<String>.unmodifiable(
+        await cleaner?.trashNames() ?? const <String>[],
+      );
+      Future<void> validate() async {
+        if (version != await trash?.mediaVersion() ||
+            storage != _collections.storage ||
+            !_collections.isInitialized) {
+          throw StateError('Profile or media changed');
+        }
+      }
+
       return localMediaCheckResponse(
-        storage.noteFieldsForMediaReport(),
-        await storage.listMedia(),
+        fields.values,
+        media,
+        trashNames: names,
+        restoreLocal: trash == null
+            ? null
+            : () async {
+                await validate();
+                if (cleaner != null && version != null) {
+                  await cleaner.restoreTrashAtVersion(version);
+                } else {
+                  await trash.restoreTrash();
+                }
+              },
+        purge: cleaner == null || version == null || names.isEmpty
+            ? null
+            : () => storage.withStableMediaReferences(() async {
+                await validate();
+                final fresh = await checkMedia();
+                await validate();
+                if (fresh.uncertain.isNotEmpty ||
+                    fresh.missing.any(names.toSet().contains)) {
+                  throw StateError('Restore referenced media before cleanup');
+                }
+                await cleaner.purgeTrash(names, version: version);
+              }),
+        tagLocal: missingIds.isEmpty || version == null
+            ? null
+            : (tag) async {
+                await validate();
+                var count = 0;
+                await storage.runUndoableCollectionOperation(
+                  operation: CollectionUndoOperation.custom,
+                  label: 'Tag missing media',
+                  apply: () async {
+                    final current = storage.mediaFieldsByNote();
+                    final seconds =
+                        DateTime.now().millisecondsSinceEpoch ~/ 1000;
+                    for (final id in missingIds) {
+                      if (current[id] != fields[id]) {
+                        throw StateError('Note changed');
+                      }
+                      final note = await storage.getNote(id);
+                      if (note == null) throw StateError('Note removed');
+                      if (note.tags.any(
+                        (t) => t.toLowerCase() == tag.toLowerCase(),
+                      )) {
+                        continue;
+                      }
+                      note.tags.add(tag);
+                      note.markModified(-1, mtimeSecs: seconds);
+                      await storage.updateNote(note);
+                      count++;
+                    }
+                    await validate();
+                  },
+                );
+                return count;
+              },
         haveTrash: await storage.mediaTrash?.hasTrash() ?? false,
         moveSelected: trash == null || version == null
             ? null

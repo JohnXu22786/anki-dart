@@ -15,6 +15,42 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('local purge requires preview and a second confirmation', (
+    tester,
+  ) async {
+    var count = 0;
+    final provider = _Provider(
+      () async => MediaCheckResponse(
+        missing: [],
+        unused: [],
+        missingMediaNotes: [],
+        haveTrash: true,
+        report: '',
+        trashNames: ['trash.png'],
+        purge: () async {
+          count++;
+        },
+      ),
+      local: true,
+      writable: true,
+    );
+    await tester.pumpWidget(_app(provider));
+    await tester.pumpAndSettle();
+    Future<void> tap(String name) async {
+      await tester.tap(find.text(name).last);
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Empty media trash');
+    expect(find.text('trash.png'), findsOneWidget);
+    await tap('Empty media trash');
+    await tap('Cancel');
+    expect(count, 0);
+    for (var i = 0; i < 3; i++) {
+      await tap('Empty media trash');
+    }
+    expect(count, 1);
+  });
   for (final width in [320.0, 1100.0]) {
     testWidgets('read only media report at $width', (tester) async {
       await tester.binding.setSurfaceSize(Size(width, 800));
@@ -233,10 +269,15 @@ String _mediaCheckTagMissing(WidgetTester tester) =>
         .mediaCheckTagMissing;
 
 final class _Provider implements StatisticsMediaProvider {
-  _Provider(this.load, {this.taggedCount = 0, this.local = false});
+  _Provider(
+    this.load, {
+    this.taggedCount = 0,
+    this.local = false,
+    this.writable = false,
+  });
   final Future<MediaCheckResponse> Function() load;
   final int taggedCount;
-  final bool local;
+  final bool local, writable;
   List<int> taggedNotes = [];
   String? taggedTag;
   @override
@@ -246,7 +287,7 @@ final class _Provider implements StatisticsMediaProvider {
   bool get isLocalStatisticsAvailable => true;
 
   @override
-  bool get canModifyMedia => !local;
+  bool get canModifyMedia => !local || writable;
   @override
   Future<MediaCheckResponse> checkMedia() => load();
   @override

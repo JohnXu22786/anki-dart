@@ -5,6 +5,8 @@
 
 import 'dart:async';
 
+import 'package:anki_app/statistics_media_repository.dart';
+
 import 'package:anki_app/note_editor_media.dart';
 
 import 'package:anki_app/card_template_editor_screen.dart'
@@ -94,6 +96,55 @@ void main() {
       }
     }
   });
+
+  test('restore rejects a report from a closed collection', () async {
+    final report = await CollectionStatisticsMediaProvider(runtime)
+        .checkMedia();
+    await runtime.close();
+    await expectLater(report.restoreLocal!(), throwsStateError);
+  });
+
+  test('media purge holds note mutations until deletion finishes', () async {
+    final note = (await storage.getNote(noteIds.first))!;
+    final locked = Completer<void>();
+    final release = Completer<void>();
+    final purge = storage.withStableMediaReferences(() async {
+      locked.complete();
+      await release.future;
+    });
+    await locked.future;
+    var edited = false;
+    final edit = storage.updateNote(note).then((_) => edited = true);
+    await Future<void>.delayed(Duration.zero);
+    expect(edited, isFalse);
+    release.complete();
+    await purge;
+    await edit;
+    expect(edited, isTrue);
+  });
+
+  test(
+    'tag missing files once, reject stale reports and support undo',
+    () async {
+      final provider = CollectionStatisticsMediaProvider(runtime);
+      final note = (await storage.getNote(noteIds.first))!;
+      note.setField(0, '[sound:lost.mp3]');
+      note.prepareForUpdate(basicNotetype, normalizeText: false);
+      await storage.updateNote(note);
+      final report = await provider.checkMedia();
+      expect(report.missing, contains('lost.mp3'));
+      expect(await report.tagLocal!('missing-media'), 1);
+      expect((await storage.getNote(note.id))!.tags, contains('missing-media'));
+      expect((await storage.getNote(noteIds.last))!.tags, isEmpty);
+      expect(await report.tagLocal!('missing-media'), 0);
+      await storage.undoLastCollectionOperation();
+      expect((await storage.getNote(note.id))!.tags, isEmpty);
+      note.setField(0, 'fixed');
+      note.prepareForUpdate(basicNotetype, normalizeText: false);
+      await storage.updateNote(note);
+      await expectLater(report.tagLocal!('missing-media'), throwsStateError);
+    },
+  );
 
   test(
     'SQLite conversion preserves mapped history and rejects stale mappings',
@@ -1559,7 +1610,23 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
   );
 }
 
-class _Images implements CollectionMediaStorage, CollectionMediaImportStorage {
+class _Images
+    implements
+        CollectionMediaStorage,
+        CollectionMediaImportStorage,
+        CollectionMediaTrash {
+  @override
+  Future<String> mediaVersion() async => 'version';
+  @override
+  Future<bool> hasTrash() async => false;
+  @override
+  Future<void> moveToTrash(
+    List<String> names, {
+    required String version,
+  }) async {}
+  @override
+  Future<void> restoreTrash() async {}
+
   final files = <String, List<int>>{};
   bool fail = false;
   @override

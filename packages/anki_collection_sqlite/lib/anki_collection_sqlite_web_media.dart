@@ -26,6 +26,7 @@ final class IndexedDbCollectionMediaStorage
     implements
         CollectionMediaStorage,
         CollectionMediaImportStorage,
+        CollectionMediaTrashPurge,
         CollectionMediaTrash {
   IndexedDbCollectionMediaStorage._(this._database);
 
@@ -93,9 +94,9 @@ final class IndexedDbCollectionMediaStorage
     final completed = _transactionCompleted(transaction);
     try {
       final store = transaction.objectStore(_storeName);
-      final keys = (await _requestResult<JSArray>(
-        store.getAllKeys(),
-      )).toDart.map((key) => (key as JSString).toDart).toSet();
+      final keys = (await _requestResult<JSArray>(store.getAllKeys())).toDart
+          .map((key) => (key as JSString).toDart)
+          .toSet();
       if (safeFiles.keys.any(keys.contains)) {
         transaction.abort();
         try {
@@ -211,16 +212,19 @@ final class IndexedDbCollectionMediaStorage
   }
 
   @override
-  Future<bool> hasTrash() async {
+  Future<bool> hasTrash() async => (await trashNames()).isNotEmpty;
+
+  @override
+  Future<List<String>> trashNames() async {
     _ensureOpen();
     final tx = _database.transaction(_storeName.toJS, 'readonly');
     final keys = await _requestAndTransaction<JSArray>(
       tx.objectStore(_storeName).getAllKeys(),
       _transactionCompleted(tx),
     );
-    return keys.toDart.any(
-      (k) => (k as JSString).toDart.startsWith(_trashPrefix),
-    );
+    return keys.toDart.map((k) => (k as JSString).toDart)
+      .where((name) => name.startsWith(_trashPrefix))
+      .map((name) => name.substring(_trashPrefix.length)).toList()..sort();
   }
 
   @override
@@ -239,6 +243,60 @@ final class IndexedDbCollectionMediaStorage
       _move(names, version);
   @override
   Future<void> restoreTrash() => _move(null, null);
+  @override
+  Future<void> restoreTrashAtVersion(String version) => _move(null, version);
+
+  @override
+  Future<void> purgeTrash(List<String> names, {required String version}) async {
+    _ensureOpen();
+    final selected = names.toSet();
+    if (selected.length != names.length) {
+      throw ArgumentError('Duplicate media trash filename');
+    }
+    for (final name in selected) {
+      validateAnkiMediaFilename(name);
+    }
+    final tx = _database.transaction(_storeName.toJS, 'readwrite');
+    final done = _transactionCompleted(tx);
+    try {
+      final store = tx.objectStore(_storeName);
+      final value = await _requestResult<JSAny?>(store.get(_versionKey.toJS));
+      if (version != (value == null ? '' : (value as JSString).toDart)) {
+        throw StateError('Media changed since preview.');
+      }
+      final keys = (await _requestResult<JSArray>(store.getAllKeys())).toDart
+          .map((key) => (key as JSString).toDart)
+          .toSet();
+      final trash = {
+        for (final key in keys)
+          if (key.startsWith(_trashPrefix)) key.substring(_trashPrefix.length),
+      };
+      if (trash.length != selected.length || !trash.containsAll(selected)) {
+        throw StateError('Media trash changed since preview.');
+      }
+      // Refuse any ambiguous active or staged same-name entry; only trash keys
+      // validated against the preview may be permanently removed.
+      if (selected.any(
+        (name) =>
+            keys.contains(name) || keys.contains('$_importStagePrefix$name'),
+      )) {
+        throw StateError('Media name is active or being imported.');
+      }
+      store.put(_newVersion().toJS, _versionKey.toJS);
+      for (final name in selected) {
+        store.delete('$_trashPrefix$name'.toJS);
+      }
+      await done;
+    } catch (_) {
+      try {
+        tx.abort();
+      } catch (_) {}
+      try {
+        await done;
+      } catch (_) {}
+      rethrow;
+    }
+  }
 
   // Keep source and target in the same IDB transaction. Never overwrite a
   // replacement, or move an incompletely staged package file.
@@ -249,13 +307,13 @@ final class IndexedDbCollectionMediaStorage
     try {
       final store = tx.objectStore(_storeName);
       final v = await _requestResult<JSAny?>(store.get(_versionKey.toJS));
-      if (selected != null &&
+      if (version != null &&
           version != (v == null ? '' : (v as JSString).toDart))
         throw StateError('Media changed since preview.');
       store.put(_newVersion().toJS, _versionKey.toJS);
-      final keys = (await _requestResult<JSArray>(
-        store.getAllKeys(),
-      )).toDart.map((key) => (key as JSString).toDart).toSet();
+      final keys = (await _requestResult<JSArray>(store.getAllKeys())).toDart
+          .map((key) => (key as JSString).toDart)
+          .toSet();
       final names =
           selected?.toSet() ??
           {

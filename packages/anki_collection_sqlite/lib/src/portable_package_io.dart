@@ -56,3 +56,10 @@ abstract interface class CollectionMediaTrash {
   Future<void> moveToTrash(List<String> names, {required String version});
   Future<void> restoreTrash();
 }
+
+/// Optional guarded permanent deletion for stores that support media trash.
+abstract interface class CollectionMediaTrashPurge {
+  Future<void> restoreTrashAtVersion(String version);
+  Future<List<String>> trashNames();
+  Future<void> purgeTrash(List<String> names, {required String version});
+}

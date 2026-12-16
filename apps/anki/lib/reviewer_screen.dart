@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import 'study_preferences.dart';
+import 'audio_button_preferences.dart';
 import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:html/parser.dart' as html;
 
@@ -1778,7 +1780,9 @@ final class _ReviewerInputBindings {
       handleToolCommand: handleToolCommand,
       showAnswer: showAnswer,
       gesturesEnabled: inputPreferences.gesturesEnabled,
-      showAudioPlayButtons: inputPreferences.showAudioPlayButtons,
+      showAudioPlayButtons: controller is CollectionReviewerSessionController
+          ? (await StudyPreferences(controller.collections).tryReadAudioButtons() ?? true)
+          : inputPreferences.showAudioPlayButtons,
       showAnswerButtons: inputPreferences.showAnswerButtons,
       hideHardAndEasy: inputPreferences.hideHardAndEasy,
       centerVertically: inputPreferences.centerVertically,

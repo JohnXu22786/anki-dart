@@ -27,7 +27,17 @@ final class ReviewerDisplayPreferences {
   static const legacyCardZoomKey = 'cardZoom';
   static const legacyImageZoomKey = 'imageZoom';
   static const legacyKeepScreenOnKey = 'keepScreenOn';
+  static const importedPrefix = 'imported_';
   static const legacyPreferenceKeys = <String>{
+    '$importedPrefix$cardZoomKey',
+    '$importedPrefix$imageZoomKey',
+    '$importedPrefix$answerButtonSizeKey',
+    '$importedPrefix$keepScreenOnKey',
+    ...xmlKeys,
+  };
+  static const xmlKeys = <String>{
+    'answerButtonSize',
+    'answerBtnSize',
     legacyCardZoomKey,
     legacyImageZoomKey,
     legacyKeepScreenOnKey,
@@ -71,7 +81,16 @@ final class ReviewerDisplayPreferences {
   static Map<String, Object?> withLegacyFallbacks(
     Map<String, Object?> values,
   ) => {
+    for (final key in preferenceKeys)
+      if (values.containsKey('$importedPrefix$key'))
+        key: values['$importedPrefix$key'],
     ...values,
+    // Prefer the visible classic percentage over the hidden new-screen key.
+    if (!values.containsKey(answerButtonSizeKey))
+      if (values['answerButtonSize'] is int)
+        answerButtonSizeKey: values['answerButtonSize']
+      else if (values['answerBtnSize'] is int)
+        answerButtonSizeKey: values['answerBtnSize'],
     if (!values.containsKey(cardZoomKey) &&
         values[legacyCardZoomKey] is int)
       cardZoomKey: values[legacyCardZoomKey],

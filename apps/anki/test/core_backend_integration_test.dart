@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:async';
 import 'package:anki_app/study_preferences.dart';
+import 'package:anki_app/audio_button_preferences.dart';
 import 'dart:typed_data';
 
 import "package:anki_app/occlusion_editor.dart";
@@ -958,6 +959,11 @@ void main() {
       );
       final study=StudyPreferences(runtime);
       final oldStudy=await study.load();
+      await study.saveAudioButtons(false);
+      expect((await services.getPreferences()).reviewing.hideAudioPlayButtons, isTrue);
+      expect(await study.readAudioButtons(), isFalse);
+      await study.saveAudioButtons(true);
+      expect(await study.readAudioButtons(), isTrue);
       await study.save(StudySetting.limit,120);
       await study.save(StudySetting.ahead,300);
       await study.save(StudySetting.rollover,5);

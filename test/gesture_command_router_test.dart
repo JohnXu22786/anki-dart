@@ -77,10 +77,14 @@ void main() {
         'USER_ACTION_7',
         'USER_ACTION_8',
         'USER_ACTION_9',
+        // Flutter extensions follow the upstream commands.
         'BROWSE',
         'STATISTICS',
         'DECK_OPTIONS',
         'RESET_PROGRESS',
+        'FLAG_MENU',
+        'BURY_MENU',
+        'SUSPEND_MENU',
       ]);
 
       final router = GestureCommandRouter(
@@ -95,6 +99,26 @@ void main() {
       );
 
       expect(router.route(Gesture.tapCenter), isTrue);
+    });
+
+    test('a duplicate menu gesture runs only the last declared command', () {
+      final executed = <ViewerCommand>[];
+      final router = GestureCommandRouter(
+        isEnabled: true,
+        cornerTouchEnabled: true,
+        bindingsByCommand: {
+          ViewerCommand.SUSPEND_MENU: [Gesture.tapCenter],
+          ViewerCommand.BURY_MENU: [Gesture.tapCenter],
+          ViewerCommand.FLAG_MENU: [Gesture.tapCenter],
+        },
+        executeCommand: (command, _) {
+          executed.add(command);
+          return true;
+        },
+      );
+
+      expect(router.route(Gesture.tapCenter), isTrue);
+      expect(executed, [ViewerCommand.SUSPEND_MENU]);
     });
 
     test('matches GestureProcessor center-tap command dispatch', () {

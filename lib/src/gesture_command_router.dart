@@ -23,7 +23,7 @@
 import 'gesture_parser.dart';
 import 'reviewer_binding_codec.dart';
 
-/// AnkiDroid reviewer commands in the declaration order of `ViewerCommand`.
+/// AnkiDroid reviewer commands in source order, then shared app extensions.
 ///
 /// The source identifiers and order are retained so duplicate gesture
 /// assignments resolve to the same last command as AnkiDroid.
@@ -78,6 +78,7 @@ enum ViewerCommand {
   USER_ACTION_7,
   USER_ACTION_8,
   USER_ACTION_9,
+  // Keep extensions after the AnkiDroid 2.25.3 commands.
   BROWSE,
   STATISTICS,
   DECK_OPTIONS,

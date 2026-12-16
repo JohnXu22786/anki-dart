@@ -4,6 +4,10 @@
  */
 
 import 'dart:convert';
+import 'package:anki_app/app_collection_callbacks.dart';
+import 'package:anki_app/l10n/app_localizations_en.dart';
+import 'package:anki_collection_sqlite/anki_collection_sqlite.dart' show CollectionSqliteDriver;
+import 'package:sqlite3/sqlite3.dart' as sqlite;
 import 'dart:io';
 import 'dart:async';
 import 'package:anki_app/study_preferences.dart';
@@ -560,6 +564,45 @@ void main() {
         name: (await services.getDeck(defaults.deckId)).name,
         exactId: defaults.deckId,
       );
+      final originalOptions = await repository.loadDeckOptions(deck);
+      Future<void> steps(List<double> learn, List<double> relearn) =>
+          repository.saveDeckOptions(
+            deck,
+            newPerDay: originalOptions.newPerDay,
+            reviewsPerDay: originalOptions.reviewsPerDay,
+            autoAdvance: originalOptions.autoAdvance,
+            learnSteps: learn,
+            relearnSteps: relearn,
+          );
+      await steps([1440], [1440]);
+      for (final relearn in [false, true]) {
+        Future<void> apply(BrowserBatchKind kind, int value) async =>
+            (await samples.previewBatch(rows, kind, '$value', '')).apply();
+        if (relearn) await apply(BrowserBatchKind.due, 10);
+        await apply(BrowserBatchKind.grade, 0);
+        final interday = await services.getCard(cardIds.first);
+        final today = (await services.schedulerTimingToday()).daysElapsed;
+        expect(interday.queue, 3);
+        expect(interday.due, today + 1);
+        expect(interday.ctype, relearn ? 3 : 1);
+        await apply(BrowserBatchKind.grade, 3);
+        final graduated = await services.getCard(cardIds.first);
+        expect(graduated.queue, 2);
+        expect(graduated.due, today + graduated.interval);
+        expect(graduated.interval, relearn ? 2 : inInclusiveRange(3, 5));
+        final studied = (await services.getDeck(defaults.deckId)).common;
+        expect(studied.newStudied, relearn ? 0 : 1);
+        expect(studied.reviewStudied, relearn ? 2 : 1);
+        expect(await logs(cardIds.first), [[1, 0], [4, 0]]);
+        await samples.undoLastCollectionOperation();
+        expect(await services.getCard(cardIds.first), interday);
+        await samples.redoLastCollectionOperation();
+        expect(await services.getCard(cardIds.first), graduated);
+        await samples.undoLastCollectionOperation();
+        await samples.undoLastCollectionOperation();
+        if (relearn) await samples.undoLastCollectionOperation();
+      }
+      await samples.undoLastCollectionOperation();
       await repository.selectStudyDeck(deck);
       session = repository.createReviewSession(deck);
       await session.start();
@@ -727,8 +770,106 @@ void main() {
         persisted[id] = rating;
         await (await samples.previewBatch([BrowserRowId.bigInt(BigInt.parse(id.toString()))], BrowserBatchKind.grade, '$rating', '')).apply();
       }
+      await steps([1440], [1440]);
+      final extra = await services.newNote(defaults.notetypeId);
+      extra.fields[0] = 'Persist interday step';
+      final added = await services.addNote(notes.AddNoteRequest(
+        note: extra, deckId: defaults.deckId,
+      ));
+      final id = (await services.cardsOfNote(added.noteId)).cids.single;
+      extra.fields[0] = 'Relearn after lapse';
+      final second = await services.addNote(notes.AddNoteRequest(
+        note: extra, deckId: defaults.deckId,
+      ));
+      final lapse = (await services.cardsOfNote(second.noteId)).cids.single;
       await runtime.close();
+      final copy = await File(
+        '${root.path}/${ProfileId.defaultId.value}/collection.anki2',
+      ).copy('${root.path}/mirror.anki2');
       await runtime.openCore(ProfileId.defaultId);
+      late sqlite.Database db;
+      final mirror = CollectionRuntime(
+        locationForProfile: (_) async => copy.path,
+        createDriver: () async => CollectionSqliteDriver(
+          openDatabase: (path) => db = sqlite.sqlite3.open(path),
+        ),
+      );
+      Future<void> openMirror() => mirror.openOrCreate(
+        ProfileId.defaultId,
+        callbacks: (storage) =>
+            appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+      );
+      try {
+        await openMirror();
+        final browser = CollectionCardBrowserController(mirror);
+        Future<void> compare(Int64 cid) async {
+          final saved = await services.getCard(cid);
+          final other = (await mirror.storage!.getCard(cid))!.toProto();
+          expect(other.queue, saved.queue);
+          expect(other.ctype, saved.ctype);
+          expect(other.due, saved.due);
+          expect(other.interval, saved.interval);
+          final daily = mirror.storage!.decks.getDeck(defaults.deckId)!.common;
+          final counts = (await services.getDeck(defaults.deckId)).common;
+          expect(daily.newStudied, counts.newStudied);
+          expect(daily.reviewStudied, counts.reviewStudied);
+          const query = 'select ease,time,type,ivl,lastIvl from revlog '
+              'where cid=? order by id';
+          final nativeLogs = jsonDecode(utf8.decode(
+            await _db(runtime.coreBackend!, jsonEncode({
+              'kind': 'query', 'sql': query,
+              'args': [cid.toInt()], 'first_row_only': false,
+            })),
+          ));
+          expect(db.select(query, [cid.toInt()]).map((row) => row.values.toList()),
+              nativeLogs);
+
+        }
+        for (final cid in [id, lapse]) {
+          final selection = [BrowserRowId.bigInt(BigInt.parse(cid.toString()))];
+          for (final controller in [samples, browser]) {
+            if (cid == lapse) {
+              await (await controller.previewBatch(
+                selection, BrowserBatchKind.due, '10', '',
+              )).apply();
+            }
+            await (await controller.previewBatch(
+              selection, BrowserBatchKind.grade, '0', '',
+            )).apply();
+          }
+          expect((await services.getCard(cid)).queue, 3);
+          await compare(cid);
+          await samples.undoLastCollectionOperation();
+          await browser.undoLastCollectionOperation();
+          await compare(cid);
+          await samples.redoLastCollectionOperation();
+          await browser.redoLastCollectionOperation();
+          await compare(cid);
+          // Good graduates the single step at the one-day minimum, outside
+          // the randomized Easy band. Compare the exact due day and interval.
+          for (final controller in [samples, browser]) {
+            await (await controller.previewBatch(
+              selection, BrowserBatchKind.grade, '2', '',
+            )).apply();
+          }
+          expect((await services.getCard(cid)).queue, 2);
+          await compare(cid);
+          await samples.undoLastCollectionOperation();
+          await browser.undoLastCollectionOperation();
+          await compare(cid);
+          await samples.redoLastCollectionOperation();
+          await browser.redoLastCollectionOperation();
+          await compare(cid);
+        }
+        await mirror.close();
+        await runtime.close();
+        await runtime.openCore(ProfileId.defaultId);
+        await openMirror();
+        await compare(id);
+        await compare(lapse);
+      } finally {
+        await mirror.close();
+      }
       for (final entry in persisted.entries) {
         expect((await services.getCard(entry.key)).reps, 1);
         expect(await logs(entry.key), [[entry.value+1,0]]);

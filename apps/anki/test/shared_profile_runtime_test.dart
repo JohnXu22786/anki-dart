@@ -83,6 +83,27 @@ void main() {
   });
 
   test(
+    'separate runtimes sharing a store serialize profile mutations',
+    () async {
+      final storage = _MemoryStore();
+      final firstRuntime = SharedProfileRuntime(storage);
+      final secondRuntime = SharedProfileRuntime(storage);
+      final first = (ProfileName.validate('First') as ProfileNameValid).name;
+      final second = (ProfileName.validate('Second') as ProfileNameValid).name;
+
+      await Future.wait([
+        firstRuntime.create(const ProfileId('first'), first),
+        secondRuntime.create(const ProfileId('second'), second),
+      ]);
+
+      expect((await SharedProfileRuntime(storage).load()).items, const [
+        ProfileItem(id: ProfileId('first'), name: 'First'),
+        ProfileItem(id: ProfileId('second'), name: 'Second'),
+      ]);
+    },
+  );
+
+  test(
     'failed profile writes propagate without changing stored data',
     () async {
       final storage = _MemoryStore();

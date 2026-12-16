@@ -29,6 +29,11 @@ final class SharedPreferencesKeyValueStore implements AppKeyValueStore {
 
   final SharedPreferencesAsync _preferences;
 
+  // SharedPreferencesAsync instances use the same platform store for the
+  // default options. Serialize their read/modify/write sequences together.
+  Object get _mutationIdentity => _sharedPreferencesMutationIdentity;
+  static final Object _sharedPreferencesMutationIdentity = Object();
+
   @override
   Future<String?> read(String key) => _preferences.getString(key);
 
@@ -52,10 +57,12 @@ final class SharedProfileRuntime implements StartupService, ProfileRepository {
 
   static const storageKey = 'anki.shared.runtime.v1';
   static const _schemaVersion = 1;
+  static final Expando<Future<void>> _mutationQueues = Expando<Future<void>>(
+    'profile runtime mutation queues',
+  );
 
   final AppKeyValueStore _store;
   final List<Future<ProfileSwitchBlockReason?> Function()> _profileSwitchChecks;
-  Future<void> _mutationQueue = Future<void>.value();
 
   @override
   Iterable<Future<ProfileSwitchBlockReason?> Function()>
@@ -128,10 +135,14 @@ final class SharedProfileRuntime implements StartupService, ProfileRepository {
       });
 
   Future<void> _serializeMutation(Future<void> Function() mutation) {
-    final result = _mutationQueue.then((_) => mutation());
+    final identity = _store is SharedPreferencesKeyValueStore
+        ? _store._mutationIdentity
+        : _store;
+    final queue = _mutationQueues[identity] ?? Future<void>.value();
+    final result = queue.then((_) => mutation());
     // Keep the queue usable after a failed write while returning that failure
     // to the caller of this mutation.
-    _mutationQueue = result.then<void>(
+    _mutationQueues[identity] = result.then<void>(
       (_) {},
       onError: (Object error, StackTrace stackTrace) {},
     );

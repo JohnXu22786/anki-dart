@@ -6,10 +6,14 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:anki_dart/profile_onboarding.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_services.dart';
+import 'profile_write_native.dart'
+    if (dart.library.js_interop) 'profile_write_web.dart';
 import 'collection_runtime.dart';
 import 'review_reminder_notifications.dart';
 import 'review_reminder_background.dart';
@@ -72,10 +76,9 @@ final class SharedProfileRuntime implements StartupService, ProfileRepository {
   Future<bool> isFirstRun() async => !(await _readState()).onboardingComplete;
 
   @override
-  Future<void> completeOnboarding() => _serializeMutation(() async {
-    final state = await _readState();
-    if (state.onboardingComplete) return;
-    await _writeState(state.copyWith(onboardingComplete: true));
+  Future<void> completeOnboarding() => _serializeMutation((state) {
+    if (state.onboardingComplete) return state;
+    return (state.copyWith(onboardingComplete: true));
   });
 
   @override
@@ -96,8 +99,7 @@ final class SharedProfileRuntime implements StartupService, ProfileRepository {
     ProfileId id,
     ProfileName name, {
     bool isActive = false,
-  }) => _serializeMutation(() async {
-    final state = await _readState();
+  }) => _serializeMutation((state) {
     if (state.profiles.any((profile) => profile.id == id)) {
       throw StateError('Profile ID already exists: ${id.value}');
     }
@@ -105,41 +107,56 @@ final class SharedProfileRuntime implements StartupService, ProfileRepository {
       ...state.profiles,
       _StoredProfile(id: id, name: name.value),
     ];
-    await _writeState(
-      state.copyWith(
-        profiles: profiles,
-        activeProfileId: isActive ? id : state.activeProfileId,
-      ),
+    return state.copyWith(
+      profiles: profiles,
+      activeProfileId: isActive ? id : state.activeProfileId,
     );
   });
 
   @override
   Future<void> rename(ProfileId id, ProfileName name) =>
-      _serializeMutation(() async {
-        final state = await _readState();
+      _serializeMutation((state) {
         final index = state.profiles.indexWhere((profile) => profile.id == id);
         if (index < 0) throw StateError('Unknown profile ID: ${id.value}');
         final profiles = [...state.profiles];
         profiles[index] = _StoredProfile(id: id, name: name.value);
-        await _writeState(state.copyWith(profiles: profiles));
+        return (state.copyWith(profiles: profiles));
       });
 
   @override
   Future<void> persistActiveProfile(ProfileId id) =>
-      _serializeMutation(() async {
-        final state = await _readState();
+      _serializeMutation((state) {
         if (!state.profiles.any((profile) => profile.id == id)) {
           throw StateError('Unknown profile ID: ${id.value}');
         }
-        await _writeState(state.copyWith(activeProfileId: id));
+        return (state.copyWith(activeProfileId: id));
       });
 
-  Future<void> _serializeMutation(Future<void> Function() mutation) {
+  bool get _native => !kIsWeb && _store is SharedPreferencesKeyValueStore;
+
+  Future<void> _serializeMutation(
+    _RuntimeState Function(_RuntimeState) mutation,
+  ) {
     final identity = _store is SharedPreferencesKeyValueStore
         ? _store._mutationIdentity
         : _store;
     final queue = _mutationQueues[identity] ?? Future<void>.value();
-    final result = queue.then((_) => mutation());
+    final result = queue.then(
+      (_) => withProfileWrite(() async {
+        if (_native) {
+          await nativeProfileRecord(
+            _legacyProfile,
+            (raw) => _encode(mutation(_decode(raw))),
+          );
+          return;
+        }
+        final before = await _readState();
+        final after = mutation(before);
+        if (!identical(before, after)) {
+          await _store.write(storageKey, _encode(after));
+        }
+      }),
+    );
     // Keep the queue usable after a failed write while returning that failure
     // to the caller of this mutation.
     _mutationQueues[identity] = result.then<void>(
@@ -149,8 +166,20 @@ final class SharedProfileRuntime implements StartupService, ProfileRepository {
     return result;
   }
 
+  Future<String?> _legacyProfile() async {
+    final raw = await _store.read(storageKey);
+    _decode(raw);
+    return raw;
+  }
+
   Future<_RuntimeState> _readState() async {
-    final encoded = await _store.read(storageKey);
+    final encoded = _native
+        ? await nativeProfileRecord(_legacyProfile, null)
+        : await _store.read(storageKey);
+    return _decode(encoded);
+  }
+
+  _RuntimeState _decode(String? encoded) {
     if (encoded == null) return const _RuntimeState.empty();
 
     final Object? decoded;
@@ -197,7 +226,7 @@ final class SharedProfileRuntime implements StartupService, ProfileRepository {
     );
   }
 
-  Future<void> _writeState(_RuntimeState state) async {
+  String _encode(_RuntimeState state) {
     final encoded = jsonEncode({
       'version': _schemaVersion,
       'onboardingComplete': state.onboardingComplete,
@@ -207,7 +236,7 @@ final class SharedProfileRuntime implements StartupService, ProfileRepository {
       ],
       'activeProfileId': state.activeProfileId?.value,
     });
-    await _store.write(storageKey, encoded);
+    return encoded;
   }
 }
 

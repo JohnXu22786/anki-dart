@@ -203,6 +203,11 @@ final class LocalReviewReminderNotifications
   @override
   Future<String?> takePendingReminderTap() async {
     if (!_supported || kIsWeb) return null;
+    // The Linux plugin exposes live taps but no cold-launch details.
+    // Defer D-Bus initialization until a notification operation needs it.
+    if (defaultTargetPlatform == TargetPlatform.linux) {
+      return _consumePendingTap();
+    }
     await _initialize();
     if (_android) {
       final nativePayload = await _backgroundChannel.invokeMethod<String?>(
@@ -218,6 +223,10 @@ final class LocalReviewReminderNotifications
         _hasPendingTap = true;
       }
     }
+    return _consumePendingTap();
+  }
+
+  String? _consumePendingTap() {
     if (!_hasPendingTap) return null;
     _hasPendingTap = false;
     final payload = _pendingTapPayload;

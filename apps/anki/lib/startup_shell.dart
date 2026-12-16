@@ -780,19 +780,18 @@ final class _StartupShellState extends State<StartupShell>
           }
         }
       }
-    } catch (e) {
-      if (mounted) _showError(strings.automaticBackupFailed('$e'));
+    } on Object {
+      if (mounted) _showError(strings.automaticBackupFailed(strings.tryAgain));
     }
   }
 
   Future<void> _createCoreBackup() async {
     try {
       await CoreCollectionFlows(widget.services.collections).createBackup();
-    } on Object catch (error) {
+    } on Object {
       if (mounted) {
-        _showError(
-          AppLocalizations.of(context)!.automaticBackupFailed(error.toString()),
-        );
+        final strings = AppLocalizations.of(context)!;
+        _showError(strings.automaticBackupFailed(strings.tryAgain));
       }
     }
   }

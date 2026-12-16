@@ -356,10 +356,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Could not restore backup: Bad state: corrupt package'),
+      find.text(
+        'Could not restore backup: Try again',
+      ),
       findsOneWidget,
     );
     expect(find.text('backup-2025-01-02.colpkg'), findsOneWidget);
+    expect(find.textContaining('corrupt package'), findsNothing);
     expect(actions.historyReads, 2);
   });
 

@@ -13,6 +13,10 @@ class AppLocalizationsMk extends AppLocalizations {
   AppLocalizationsMk([String locale = 'mk']) : super(locale);
 
   @override
+  String get noteMediaRecovery =>
+      'Images are stored separately. If you discard this edit, check for unused files in Media Check before removing anything.';
+
+  @override
   String get htmlPasteFailed =>
       'Cannot paste HTML. Allow clipboard access or copy HTML source (up to 1 MiB, local images only).';
 

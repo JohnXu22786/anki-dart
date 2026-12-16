@@ -692,6 +692,29 @@ void main() {
     },
   );
 
+  testWidgets('media recovery follows a draft across type changes', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: NoteEditorScreen.newNote(
+        newNotePort: _NewMediaPort(),
+        imagePicker: _FakeNoteEditorImagePicker(
+          PickedNoteImage(name: 'picked.png', bytes: [1]),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('note-editor-insert-image-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('note-editor-select-note-type')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cloze').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Cloze'), findsOneWidget);
+    final hint = tester.widget<Text>(find.byKey(const Key('note-media-recovery')));
+    expect(hint.data, contains('stored.png'));
+  });
+
   testWidgets('failed type change restores the selected type display', (
     tester,
   ) async {
@@ -1259,6 +1282,9 @@ void main() {
 
     expect(port.addImageCalls, 1);
     expect(port.lastImage?.bytes, [1, 2, 3]);
+    final hint = tester.widget<Text>(find.byKey(const Key('note-media-recovery')));
+    expect(hint.data, contains('Media Check'));
+    expect(hint.data, contains('a&b.png'));
     expect(field.controller!.text, 'front<img src="a&amp;b.png"> value');
   });
 
@@ -1878,4 +1904,14 @@ Future<void> _scrollToEditorSave(WidgetTester tester) async {
     250,
     scrollable: find.byType(Scrollable).first,
   );
+}
+
+final class _NewMediaPort extends _FakeNewNoteEditorPort implements NoteEditorMediaPort {
+  @override
+  bool get canInsertImages => true;
+  @override
+  Future<String> addImage(PickedNoteImage image, {bool retainForImageOcclusion = false}) async =>
+      'stored.png';
+  @override
+  void discardImage(String filename) {}
 }

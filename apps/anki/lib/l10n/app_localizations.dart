@@ -261,6 +261,12 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// No description provided for @noteMediaRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Images are stored separately. If you discard this edit, check for unused files in Media Check before removing anything.'**
+  String get noteMediaRecovery;
+
   /// No description provided for @htmlPasteFailed.
   ///
   /// In en, this message translates to:

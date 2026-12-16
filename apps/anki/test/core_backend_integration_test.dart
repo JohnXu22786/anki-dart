@@ -259,6 +259,14 @@ void main() {
         retainForImageOcclusion: true,
       );
       expect(filename, 'a&copy;.png');
+      // Core's profile media store is the durable recovery inventory, including
+      // uploads that complete after the originating editor has closed.
+      final abandoned = await controller.addImage(
+        PickedNoteImage(name: 'abandoned.png', bytes: [137, 80, 78, 72]),
+      );
+      controller.discardImage(abandoned);
+      final mediaChecks = CollectionStatisticsMediaProvider(runtime);
+      expect((await mediaChecks.checkMedia()).unused, contains(abandoned));
       expect(
         (await (await runtime.readCoreMedia(
           filename,

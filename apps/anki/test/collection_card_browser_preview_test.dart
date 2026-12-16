@@ -1422,6 +1422,28 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
     expect(await positions(), [7, 7, 8]);
   });
 
+  test('mixed reset rejects a newly filtered card without partial logs', () async {
+    final controller = CollectionCardBrowserController(runtime, preferences: preferences);
+    await controller.load();
+    final rows = [
+      for (final id in cardIds) BrowserRowId.bigInt(BigInt.parse(id.toString())),
+    ];
+    await (await controller.previewBatch(rows, BrowserBatchKind.due, '3', '')).apply();
+    final before = (await storage.getCard(cardIds.first))!.toProto();
+    final plan = await controller.previewBatch(rows, BrowserBatchKind.reset, 'reset', '');
+    database.execute('update cards set odid=1 where id=?', [cardIds.last.toInt()]);
+    await expectLater(plan.apply(), throwsStateError);
+    await expectLater(
+      controller.previewBatch(rows, BrowserBatchKind.reset, 'reset', ''),
+      throwsUnsupportedError,
+    );
+    expect((await storage.getCard(cardIds.first))!.toProto(), before);
+    expect(database.select('select * from revlog'), hasLength(rows.length));
+    database.execute('update cards set odid=0 where id=?', [cardIds.last.toInt()]);
+    await controller.undoLastCollectionOperation();
+    expect(database.select('select * from revlog'), isEmpty);
+  });
+
   test('local reorder rejects stale last card and rolls back earlier rows', () async {
     final controller = CollectionCardBrowserController(runtime, preferences: preferences);
     await controller.load();

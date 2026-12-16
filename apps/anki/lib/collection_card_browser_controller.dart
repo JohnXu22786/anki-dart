@@ -3382,6 +3382,10 @@ final class CollectionCardBrowserController
     required List<String> fields,
     required List<String> tags,
   }) async {
+    // A profile switch during notetype lookup or a pending Web flush
+    // must never redirect a draft into the newly opened collection.
+    final owner = collections.coreBackend;
+    final profile = collections.openProfileId;
     if (collections.coreOwnsCollection) {
       final note = draft.coreNote;
       if (note == null || note.notetypeId != draft.notetypeId) {
@@ -3412,6 +3416,10 @@ final class CollectionCardBrowserController
         }
         String field(int index) => index < fields.length ? fields[index] : '';
         return collections.withCoreCollection((backend, _) async {
+          if (!identical(backend, owner) ||
+              collections.openProfileId != profile) {
+            throw StateError('New-note collection changed');
+          }
           final services = _coreServicesFor(backend);
           final normalizeText = await _coreNormalizesNoteText(services);
           final imageFilename = imageFilenameFromNoteEditorField(
@@ -3648,6 +3656,10 @@ final class CollectionCardBrowserController
       note.tags
         ..clear()
         ..addAll(tags);
+      if (!identical(collections.coreBackend, owner) ||
+          collections.openProfileId != profile) {
+        throw StateError('New-note collection changed');
+      }
       final response = await _core.addNote(
         notes_proto.AddNoteRequest(note: note, deckId: draft.deckId),
       );
@@ -3664,6 +3676,10 @@ final class CollectionCardBrowserController
       // failed, retry persistence then reconcile any edits made after the
       // failed save without adding the note or its cards twice.
       await storage.flushPendingWrites();
+      if (!identical(collections.storage, storage) ||
+          collections.openProfileId != profile) {
+        throw StateError('New-note collection changed');
+      }
       await saveNote(note.id, fields, tags);
       return (await storage.allCardIdsOfNoteInTemplateOrder(note.id)).length;
     }

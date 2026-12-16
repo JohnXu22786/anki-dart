@@ -273,10 +273,12 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
       setState(() {
         _history = history;
       });
-    } on Object catch (error) {
+    } on Object {
       if (!mounted || !identical(owner, widget.flows)) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.backupCreateFailed(error.toString()))),
+        // Exception text can contain profile paths, package contents or other
+        // implementation details. Keep release UI actionable without exposing it.
+        SnackBar(content: Text(strings.backupCreateFailed(strings.packageInvalid))),
       );
     } finally {
       if (mounted) setState(() => _creating = false);
@@ -295,7 +297,7 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
         title: Text(strings.backupRestoreConfirmTitle),
         content: Text(
           widget.flows.isBrowserLocal && backup.path.endsWith('.ankibackup')
-              ? '${backup.path}\n\n${strings.portableReplace}'
+              ? strings.portableReplace
               : strings.backupRestoreConfirmBody(
                   date,
                   path.basename(backup.path),
@@ -335,10 +337,10 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
       setState(() {
         _history = history;
       });
-    } on Object catch (error) {
+    } on Object {
       if (!mounted || !identical(widget.flows, flowsAtStart)) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.backupRestoreFailed(error.toString()))),
+        SnackBar(content: Text(strings.backupRestoreFailed(strings.packageInvalid))),
       );
       final history = widget.flows.listBackupHistory();
       setState(() {
@@ -367,7 +369,7 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
                 child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text(
-                    strings.backupHistoryLoadFailed('${snapshot.error}'),
+                    strings.backupHistoryLoadFailed(strings.packageInvalid),
                   ),
                 ),
               );

@@ -284,6 +284,31 @@ void main() {
     expect(report.cardCounts.excludingInactive.mature, 1);
   });
 
+  test('unfiltered report retains history for cards absent from current set', () {
+    final now = DateTime(2026, 3, 9, 12);
+    final oldCardReview = RevlogEntry(
+      id: RevlogId(Int64(now.millisecondsSinceEpoch)),
+      cardId: Int64(99),
+      buttonChosen: 3,
+      takenMillis: 1200,
+      lastInterval: 21,
+      reviewKind: RevlogReviewKind.review,
+    );
+
+    final report = localStatisticsReport(
+      [oldCardReview],
+      now: now,
+      days: 7,
+      cards: {Int64.ONE: (type: 0, queue: 0, interval: 0)},
+    );
+
+    expect(report.cardCounts.includingInactive.newCards, 1);
+    expect(report.cardCounts.includingInactive.mature, 0);
+    expect(report.today.answerCount, 1);
+    expect(report.today.answerMillis, 1200);
+    expect(report.reviews.count[0]!.mature, 1);
+  });
+
   test('CSS hexadecimal escape followed by CRLF', () {
     final result = localMediaCheckResponse(
       [],

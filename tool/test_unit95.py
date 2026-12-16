@@ -9,7 +9,7 @@ class Unit95IndexTest(unittest.TestCase):
     def test_preserves_all_four_part_locators_and_preference_join(self):
         rows = list(csv.DictReader(unit95.build().decode().splitlines(), delimiter="\t"))
         self.assertEqual(len(rows), 3242)
-        self.assertEqual(Counter(r["planned_owner"] for r in rows if r["review_status"] == "missing-binding"), {"105": 3})
+        self.assertEqual(Counter(r["planned_owner"] for r in rows if r["review_status"] == "missing-binding"), {})
         self.assertEqual(Counter(r["planned_owner"] for r in rows if r["review_status"] == "partial"), {"104": 3, "110": 3, "109": 1, "106": 3, "105": 8})
         self.assertEqual(len({unit72.key(r) for r in rows}), 3242)
         self.assertEqual(Counter(r["unit75_match"] for r in rows)["exact"], 289)

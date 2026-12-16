@@ -74,7 +74,7 @@ do not register a click handler, so tap routing is unsupported.
   denial and permission retry, schedule/cancel, profile reconciliation,
   restart, operation serialization, and restoration after persistence errors.
 - `apps/anki/test/review_reminder_tap_routing_test.dart` covers tap payload
-  handling and routing, including delayed callback setup.
+  handling and routing, including cold-start pending payloads.
 - `apps/anki/lib/review_reminder_notifications.dart` implements local-zone
   scheduling; `review_reminder_background.dart` evaluates the shared rules;
   `startup_shell.dart` performs lifecycle and profile reconciliation.

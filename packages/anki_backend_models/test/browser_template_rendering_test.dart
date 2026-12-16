@@ -231,8 +231,52 @@ void main() {
           cloze: true,
         ),
       );
-      expect(nestedCloze.isAvailable, isFalse);
-      expect(nestedCloze.unavailableReason, 'unsupported-complex-cloze');
+      expect(nestedCloze.isAvailable, isTrue);
+      expect(nestedCloze.questionHtml, contains('data-cloze="a&#x7B;'));
+
+      final nestedOrdinals = BrowserCardTemplateRenderer().render(
+        note: Note(fields: ['{{c1::outer {{c2::inner}}::outer hint}}']),
+        card: Card(templateIdx: 1),
+        notetype: _notetype(
+          question: '{{cloze:Text}}',
+          answer: '{{cloze-only:Text}}',
+          fields: ['Text'],
+          cloze: true,
+        ),
+      );
+      expect(nestedOrdinals.isAvailable, isTrue);
+      expect(nestedOrdinals.questionHtml, contains('data-cloze="inner"'));
+      expect(nestedOrdinals.answerHtml, contains('inner'));
+
+      BrowserCardSides preview(String text) =>
+          BrowserCardTemplateRenderer().render(
+            note: Note(fields: [text]),
+            card: Card(templateIdx: 0),
+            includeFrontSide: true,
+            notetype: _notetype(
+                question: '{{cloze:Text}} {{cloze-only:Text}}',
+                answer: '{{FrontSide}}|{{cloze-only:Text}}',
+                fields: ['Text'],
+                cloze: true),
+          );
+      final comma = preview('{{c2::outer {{c1,::secret}} tail}} {{c1::other}}');
+      expect(comma.questionHtml, contains('data-cloze="secret"'));
+      expect(comma.questionHtml, isNot(contains('::secret')));
+      expect(preview('{{c,::bad}} {{c1::other}}').isAvailable, isFalse);
+      final sorted = preview('{{c2::outer {{c2,1,2::[sound:x.mp3]}}}}');
+      expect(sorted.questionHtml, contains('data-ordinal="1,2"'));
+      expect(
+          sorted.questionHtml, contains('&#x5B;sound&#x3A;x&#x2E;mp3&#x5D;'));
+      final both = preview('{{c1::outer {{c1,2::inner::B}}::A}}');
+      expect(both.questionHtml, endsWith('[A]</span> A, B'));
+      expect(both.questionHtml,
+          contains('&lt;span&#x20;class&#x3D;&quot;cloze&quot;'));
+      expect(both.answerHtml, '${both.questionHtml}|outer inner, inner');
+      expect(preview('{{c1::' * 10 + 'a' + '}}' * 10).isAvailable, isTrue);
+      expect(preview('{{c1::' * 11 + 'a' + '}}' * 11).unavailableReason,
+          'cloze-nesting-too-deep');
+      expect(preview('{{c1::outer {{c2::inner}}').unavailableReason,
+          'unclosed-cloze');
 
       final missingCloze = BrowserCardTemplateRenderer().render(
         note: Note(fields: ['before {{c1::word}} after']),

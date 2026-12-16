@@ -2959,6 +2959,9 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String get browserSelectAll => 'Select all results';
+
+  @override
   String get browserLoading => 'Loading cards…';
 
   @override

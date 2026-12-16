@@ -1511,6 +1511,7 @@
   "browserBury": "Bury",
   "browserDelete": "Delete",
   "browserSelectRow": "Select {name}",
+  "browserSelectAll": "Select all results",
   "@browserSelectRow": {
     "placeholders": {
       "name": {

@@ -105,7 +105,7 @@ void main() {
     await tester.tap(toggle);
     await tester.pump();
     final field = find.byKey(const Key('card-template-editor-text'));
-    await tester.enterText(field, 'latest sample {{');
+    await tester.enterText(field, '[sound:missing.mp3]latest sample {{');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
@@ -119,11 +119,23 @@ void main() {
         contains('<body class="card card1">'),
       );
     }
+    expect(find.text('Some media cannot be played here.'),findsOneWidget);
+    expect(find.byKey(const Key('preview-allow-script')),findsNWidgets(2));
     final preview = find.byKey(const Key('card-template-preview-question'));
     expect(
       tester.widget<PreviewerScriptView>(preview).document,
       contains('latest sample {{'),
     );
+    await tester.enterText(field, '<video src="missing.mp4"></video>');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(find.text('Some media cannot be played here.'),findsOneWidget);
+    await tester.enterText(field, '<img src="diagram.png">');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(find.text("Some media cannot be played here."),findsOneWidget);
     expect(port.saveCalls, 0);
     await tester.tap(find.byKey(const Key('card-template-save')));
     await tester.pumpAndSettle();

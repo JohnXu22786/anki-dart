@@ -745,6 +745,30 @@ class AppLocalizationsTe extends AppLocalizations {
       'Restore the original stock templates?';
 
   @override
+  String get previewMediaUnavailable => 'Some media cannot be played here.';
+
+  @override
+  String get reviewScriptUnavailable =>
+      'Card scripts do not run during review.';
+
+  @override
+  String get previewScriptWarning =>
+      'This preview runs JavaScript and may load external content. Only open content you trust.';
+
+  @override
+  String get previewAllowScript => 'Run this preview';
+
+  @override
+  String get templateOverrides => 'Deck and browser formats';
+
+  @override
+  String get templateTarget => 'Deck for new cards';
+
+  @override
+  String get templateBrowserHelp =>
+      'Browser only. Leave a side blank to use the regular template.';
+
+  @override
   String get cardTemplateQuestion => 'Question template';
 
   @override

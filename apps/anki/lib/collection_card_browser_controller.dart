@@ -34,6 +34,9 @@ import 'package:anki_search_parser/anki_search_parser.dart';
 import 'package:anki_search_sql/anki_search_sql.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
+
+import 'reviewer_card_audio.dart' show reviewerFrontSideContent;
+
 import 'package:html/parser.dart' as html_parser;
 import 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -73,6 +76,7 @@ final class CollectionCardBrowserController
         MaskPort,
         CardBrowserNewNoteEditorController,
         CardTemplateEditorPort,
+        TemplateDeckPort,
         CardBrowserNoteUpdateUndoController,
         CardBrowserCollectionUndoController,
         CardBrowserModeController,
@@ -1615,28 +1619,27 @@ final class CollectionCardBrowserController
       final rendered = await _core.renderExistingCard(
         rendering_proto.RenderExistingCardRequest(
           cardId: Int64.parseInt(cardId.toString()),
-          browser: true,
+          browser: false,
         ),
       );
-      String renderNodes(
-        Iterable<rendering_proto.RenderedTemplateNode> nodes,
-      ) => nodes
-          .map(
-            (node) => node.hasText()
-                ? node.text
-                : node.hasReplacement()
-                ? node.replacement.currentText
-                : '',
-          )
-          .join();
-      final style = rendered.css.isEmpty
-          ? ''
-          : '<style>\n${rendered.css}\n</style>';
+      final ordinal = (await _core.getCard(Int64.parseInt(cardId.toString())))
+          .templateIdx;
+      final sides = coreStudySides(
+        rendered.questionNodes,
+        rendered.answerNodes,
+        css: rendered.css,
+        ordinal: ordinal,
+      );
+      String wrap(String html) => models.BrowserCardTemplateRenderer.studyHtml(
+        html,
+        rendered.css,
+        ordinal,
+      );
       cards.add(
         CardBrowserPreviewCard(
           id: cardId,
-          questionHtml: '$style${renderNodes(rendered.questionNodes)}',
-          answerHtml: '$style${renderNodes(rendered.answerNodes)}',
+          questionHtml: wrap(sides.question),
+          answerHtml: wrap(sides.answer),
         ),
       );
     }
@@ -2727,6 +2730,9 @@ final class CollectionCardBrowserController
             CardTemplateEditorTemplate(
               name: template.name,
               question: template.config.qFormat,
+              deck: template.config.targetDeckId,
+              browserQ: template.config.qFormatBrowser,
+              browserA: template.config.aFormatBrowser,
               answer: template.config.aFormat,
               sourceOrdinal: index,
             ),
@@ -2756,6 +2762,9 @@ final class CollectionCardBrowserController
           CardTemplateEditorTemplate(
             name: template.name,
             question: template.config.qFormat,
+            deck: template.config.targetDeckId,
+            browserQ: template.config.qFormatBrowser,
+            browserA: template.config.aFormatBrowser,
             answer: template.config.aFormat,
             sourceOrdinal: index,
           ),
@@ -2768,6 +2777,11 @@ final class CollectionCardBrowserController
 
   @override
   String? get saveUnavailableMessage => null;
+
+  @override
+  Future<Map<Int64, String>> templateDecks() async => {
+    for (final d in await loadSelectableDecks()) d.id: d.name,
+  };
 
   @override
   Future<void> saveNotetypeTemplates(CardTemplateEditorDocument edited) async {
@@ -2835,8 +2849,29 @@ final class CollectionCardBrowserController
       source: original,
       edited: edited,
     );
+    for (final (index, t) in updated.templates.indexed) {
+      final ord = edited.templates[index].sourceOrdinal;
+      // Core needs the previous ordinal for card migration, unlike SQLite which receives an explicit map.
+      if (ord == null) {
+        t.clearOrd();
+      } else {
+        t.ord = generic.UInt32(val: ord);
+      }
+      final id = t.config.targetDeckId;
+      if (ord != null && original.templates[ord].config.targetDeckId == id) {
+        continue;
+      }
+      if (id != Int64.ZERO && !(await _core.getDeck(id)).hasNormal()) {
+        throw StateError('Invalid template deck');
+      }
+    }
+    if (await _core.getNotetype(original.id) != original) {
+      throw StateError('Note type changed');
+    }
     await _core.updateNotetype(updated);
-    _templateNotetypeSnapshots[edited.notetypeId] = updated.deepCopy();
+    _templateNotetypeSnapshots[edited.notetypeId] = (await _core.getNotetype(
+      edited.notetypeId,
+    )).deepCopy();
     _coreCanUndoNoteUpdate = false;
   }
 
@@ -2901,6 +2936,8 @@ final class CollectionCardBrowserController
         prettifyAv: false,
         rejectCustomFilters: true,
         includeFrontSide: true,
+        frontSideContent: (q) =>
+            reviewerFrontSideContent(q, css: edited.styling, ordinal: ordinal),
       );
       if (!rendered.isAvailable) {
         throw UnsupportedError(
@@ -2961,20 +2998,16 @@ final class CollectionCardBrowserController
         fillEmpty: samples.ids.isEmpty,
       ),
     );
-    String renderNodes(
-      Iterable<rendering_proto.RenderedTemplateNode> nodes, {
-      String front = '',
-    }) => nodes.map((node) {
-      if (node.hasText()) return node.text;
-      if (!node.hasReplacement()) return '';
-      if (node.replacement.fieldName == 'FrontSide') return front;
-      return node.replacement.currentText;
-    }).join();
-    final question = renderNodes(result.questionNodes);
+    final sides = coreStudySides(
+      result.questionNodes,
+      result.answerNodes,
+      css: edited.styling,
+      ordinal: ordinal,
+    );
     return CardTemplateEditorPreview(
       cardNumber: ordinal + 1,
-      question: question,
-      answer: renderNodes(result.answerNodes, front: question),
+      question: sides.question,
+      answer: sides.answer,
       // Core renders the stored note type, while this editor may have
       // unsaved CSS changes. Apply the current draft stylesheet in preview.
       styling: edited.styling,
@@ -3105,6 +3138,9 @@ final class CollectionCardBrowserController
                     ? snapshot.templates.single.name
                     : t.name,
                 question: t.config.qFormat,
+                deck: t.config.targetDeckId,
+                browserQ: t.config.qFormatBrowser,
+                browserA: t.config.aFormatBrowser,
                 answer: t.config.aFormat,
                 sourceOrdinal: ordinals[i] >= 0
                     ? ordinals[i]
@@ -4113,7 +4149,9 @@ final class CollectionCardBrowserController
                   log: true,
                   restorePosition: true,
                   resetCounts: true,
-                  context: scheduler_proto.ScheduleCardsAsNewRequest_Context.REVIEWER,
+                  context: scheduler_proto
+                      .ScheduleCardsAsNewRequest_Context
+                      .REVIEWER,
                 ),
               );
             } else if (delete) {
@@ -4827,7 +4865,12 @@ final class CollectionCardBrowserPreviewLoader
       final deckId = card.originalDeckId.toInt() == 0
           ? card.deckId
           : card.originalDeckId;
-      final sides = const models.BrowserCardTemplateRenderer().render(
+      final sides = const models.BrowserCardTemplateRenderer().renderStudy(
+        frontSideContent: (q) => reviewerFrontSideContent(
+          q,
+          css: notetype.config.css,
+          ordinal: card.templateIdx,
+        ),
         note: note,
         card: card,
         notetype: notetype,
@@ -4991,4 +5034,30 @@ void _checkSample(CardTemplateEditorDocument edited, int index, int ordinal) {
   )) {
     throw SampleTemplateIssue(ordinal + 1);
   }
+}
+
+({String question, String answer}) coreStudySides(
+  Iterable<rendering_proto.RenderedTemplateNode> questionNodes,
+  Iterable<rendering_proto.RenderedTemplateNode> answerNodes, {
+  String css = '',
+  int ordinal = 0,
+}) {
+  String render(
+    Iterable<rendering_proto.RenderedTemplateNode> nodes,
+    String front,
+  ) => nodes.map((node) {
+    if (node.hasText()) return node.text;
+    if (!node.hasReplacement()) return '';
+    return node.replacement.fieldName == 'FrontSide'
+        ? front
+        : node.replacement.currentText;
+  }).join();
+  final question = render(questionNodes, '');
+  return (
+    question: question,
+    answer: render(
+      answerNodes,
+      reviewerFrontSideContent(question, css: css, ordinal: ordinal),
+    ),
+  );
 }

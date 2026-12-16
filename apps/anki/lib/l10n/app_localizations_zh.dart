@@ -720,6 +720,27 @@ class AppLocalizationsZh extends AppLocalizations {
       'Restore the original stock templates?';
 
   @override
+  String get previewMediaUnavailable => '部分媒体无法在此处播放。';
+
+  @override
+  String get reviewScriptUnavailable => '复习时不会运行卡片脚本。';
+
+  @override
+  String get previewScriptWarning => '此预览会执行 JavaScript，可能加载外部内容。请仅打开可信内容。';
+
+  @override
+  String get previewAllowScript => '运行本次预览';
+
+  @override
+  String get templateOverrides => '牌组和浏览器格式';
+
+  @override
+  String get templateTarget => '新卡片目标牌组';
+
+  @override
+  String get templateBrowserHelp => '以下格式仅用于浏览器。留空则使用常规模板。';
+
+  @override
   String get cardTemplateQuestion => '正面内容模版';
 
   @override

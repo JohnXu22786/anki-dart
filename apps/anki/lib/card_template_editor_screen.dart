@@ -5,6 +5,10 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
+import 'package:html/parser.dart' as parser;
+
 import 'template_issue.dart';
 
 import 'package:anki_dart/anki_dart.dart'
@@ -17,12 +21,19 @@ import 'previewer_javascript.dart'
     show PreviewerScriptView, buildPreviewerScriptDocument;
 
 /// A user-editable projection of one collection note type's card templates.
+abstract interface class TemplateDeckPort {
+  Future<Map<Int64, String>> templateDecks();
+}
+
 final class CardTemplateEditorTemplate {
   const CardTemplateEditorTemplate({
     required this.name,
     required this.question,
     required this.answer,
     this.sourceOrdinal,
+    this.deck,
+    this.browserQ,
+    this.browserA,
   });
 
   final String name;
@@ -31,17 +42,25 @@ final class CardTemplateEditorTemplate {
 
   /// The template's original collection ordinal, kept stable across reordering.
   final int? sourceOrdinal;
+  final Int64? deck;
+  final String? browserQ, browserA;
 
   CardTemplateEditorTemplate copyWith({
     String? name,
     String? question,
     String? answer,
     int? sourceOrdinal,
+    Int64? deck,
+    String? browserQ,
+    String? browserA,
   }) => CardTemplateEditorTemplate(
     name: name ?? this.name,
     question: question ?? this.question,
     answer: answer ?? this.answer,
     sourceOrdinal: sourceOrdinal ?? this.sourceOrdinal,
+    deck: deck ?? this.deck,
+    browserQ: browserQ ?? this.browserQ,
+    browserA: browserA ?? this.browserA,
   );
 
   @override
@@ -50,10 +69,21 @@ final class CardTemplateEditorTemplate {
       other.name == name &&
       other.question == question &&
       other.answer == answer &&
-      other.sourceOrdinal == sourceOrdinal;
+      other.sourceOrdinal == sourceOrdinal &&
+      other.deck == deck &&
+      other.browserQ == browserQ &&
+      other.browserA == browserA;
 
   @override
-  int get hashCode => Object.hash(name, question, answer, sourceOrdinal);
+  int get hashCode => Object.hash(
+    name,
+    question,
+    answer,
+    sourceOrdinal,
+    deck,
+    browserQ,
+    browserA,
+  );
 }
 
 /// The source template values displayed and edited by the Flutter surface.
@@ -513,6 +543,98 @@ final class _CardTemplateEditorScreenState
     }
   }
 
+  Future<void> _overrides(AppLocalizations s) async {
+    final source = _edited!;
+    final index = _templateIndex;
+    final port = _activePort;
+    bool current() =>
+        mounted &&
+        identical(source, _edited) &&
+        index == _templateIndex &&
+        identical(port, _activePort) &&
+        !_saving;
+    try {
+      final decks = source.isCloze
+          ? <Int64, String>{}
+          : await (port as TemplateDeckPort).templateDecks();
+      if (!mounted || !current()) return;
+      final t = source.templates[index];
+      var deck = t.deck ?? Int64.ZERO;
+      var q = t.browserQ ?? '', a = t.browserA ?? '';
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(s.templateOverrides),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!source.isCloze)
+                DropdownButtonFormField<Int64>(
+                  initialValue: deck,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: s.templateTarget),
+                  items: [
+                    DropdownMenuItem(
+                      value: Int64.ZERO,
+                      child: Text(s.controlsOriginal),
+                    ),
+                    if (deck != Int64.ZERO && !decks.containsKey(deck))
+                      DropdownMenuItem(
+                        value: deck,
+                        child: Text(deck.toString()),
+                      ),
+                    for (final entry in decks.entries)
+                      DropdownMenuItem(
+                        value: entry.key,
+                        child: Text(
+                          entry.value,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (v) => deck = v ?? Int64.ZERO,
+                ),
+              Text(s.templateBrowserHelp),
+              TextFormField(
+                initialValue: q,
+                maxLines: 3,
+                decoration: InputDecoration(labelText: s.cardTemplateQuestion),
+                onChanged: (v) => q = v,
+              ),
+              TextFormField(
+                initialValue: a,
+                maxLines: 3,
+                decoration: InputDecoration(labelText: s.cardTemplateAnswer),
+                onChanged: (v) => a = v,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c),
+              child: Text(s.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(s.controlsApply),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !current()) return;
+      final templates = source.templates.toList();
+      templates[index] = t.copyWith(deck: deck, browserQ: q, browserA: a);
+      setState(() {
+        _edited = source.copyWith(templates: templates);
+        _savedMessage = null;
+        _error = null;
+      });
+    } catch (_) {
+      if (current()) setState(() => _error = s.deckLoadFailed);
+    }
+  }
+
   Future<void> _preview(AppLocalizations strings) async {
     if (_locateIssue(currentOnly: true)) return;
     final draft = _edited!;
@@ -871,6 +993,14 @@ final class _CardTemplateEditorScreenState
                       ),
                     ),
                   ),
+                if (document.templates.isNotEmpty &&
+                    _activePort.canSave &&
+                    _activePort is TemplateDeckPort)
+                  TextButton.icon(
+                    onPressed: _saving ? null : () => _overrides(strings),
+                    icon: const Icon(Icons.tune),
+                    label: Text(strings.templateOverrides),
+                  ),
                 if (document.templates.isNotEmpty && _activePort.canSave)
                   Align(
                     alignment: Alignment.centerRight,
@@ -983,9 +1113,44 @@ Widget _previewBody(
     );
   }
 
+  bool unsupported(String source) {
+    final fragment = parser.parseFragment(source);
+    fragment.querySelectorAll('script,style').forEach((node) => node.remove());
+    if (fragment.querySelector('tts,[data-anki-tts-unavailable]') != null ||
+        RegExp(
+          r'\[sound:[^\]]+\]|\[anki:tts\b',
+          caseSensitive: false,
+        ).hasMatch(fragment.text ?? '')) {
+      return true;
+    }
+    for (final element in fragment.querySelectorAll('audio,video,img')) {
+      final refs = [
+        element.attributes['src'],
+        for (final child in element.querySelectorAll('source'))
+          child.attributes['src'],
+      ].whereType<String>().where((v) => v.isNotEmpty);
+      if (refs.isNotEmpty &&
+          refs.every(
+            (v) =>
+                !const {
+                  'https',
+                  'http',
+                  'data',
+                  'blob',
+                }.contains(Uri.tryParse(v.trim())?.scheme) &&
+                !(kIsWeb && v.trim().startsWith('//')),
+          )) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
+      if (unsupported(preview.question) || unsupported(preview.answer))
+        Text(strings.previewMediaUnavailable),
       Text(strings.cardTemplateQuestion),
       side('question', preview.question),
       const SizedBox(height: 16),

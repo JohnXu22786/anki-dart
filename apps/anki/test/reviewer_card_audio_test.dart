@@ -5,6 +5,13 @@
 
 import 'dart:async';
 
+import 'package:html/parser.dart' as html_parser;
+
+import 'dart:ui' show Size;
+
+import 'package:anki_backend_models/anki_backend_models.dart'
+    show BrowserCardTemplateRenderer;
+
 import 'package:anki_app/reviewer_card_audio.dart';
 import 'package:audioplayers/audioplayers.dart' as audioplayers;
 import 'package:audioplayers_platform_interface/audioplayers_platform_interface.dart';
@@ -12,6 +19,58 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('FrontSide keeps question text without repeating media', () async {
+    const q =
+        '<tts service="android" hidden>secret</tts>Q[sound:q.mp3]<tts service="android">text</tts><audio src="clip.mp3"></audio>';
+    final front = reviewerFrontSideContent(q);
+    expect(front, contains('text'));
+    Future<ReviewerCardAudioContent> prepare(
+      String source,
+      ReviewerAudioSide side,
+    ) => prepareReviewerCardAudio(
+      source,
+      cardIdentity: 'front',
+      side: side,
+      readMedia: (_) async => Stream.value([1]),
+    );
+    final question = await prepare(q, ReviewerAudioSide.question);
+    final answer = await prepare(
+      '${front}A[sound:a.mp3]',
+      ReviewerAudioSide.answer,
+    );
+    expect(answer.speechClips, isEmpty);
+    expect(answer.html, contains('hidden='));
+    expect(answer.voiceFallback?.text, isNot(contains('secret')));
+    expect(answer.tracks.single.filename, 'a.mp3');
+    for (final repeat in [true, false]) {
+      expect(
+        reviewerReplayAudioTracks(
+          question: question.tracks,
+          answer: answer.tracks,
+          showingAnswer: true,
+          replayQuestionOnAnswer: repeat,
+        ).map((track) => track.filename),
+        [
+          if (repeat) ...['q.mp3', 'clip.mp3'],
+          'a.mp3',
+        ],
+      );
+    }
+  });
+  test(
+    'unknown TTS service preserves text and reports unavailability',
+    () async {
+      final result = await prepareReviewerCardAudio(
+        '<tts service="unknown">hello</tts>',
+        cardIdentity: 'unknown',
+        side: ReviewerAudioSide.question,
+        readMedia: (_) async => null,
+      );
+      expect(result.speechClips, isEmpty);
+      expect(result.html, contains('data-anki-tts-unavailable'));
+      expect(result.html, contains('hello'));
+    },
+  );
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('a stop during source startup settles the real player waiter', () async {
@@ -250,7 +309,7 @@ void main() {
 
       expect(
         content.speechClips.map((clip) => (clip.text, clip.locale, clip.speed)),
-        [('語 字 shown', 'ja_JP', 0.8), ('hello', 'en_GB', 1.0)],
+        [('語 字 [...]', 'ja_JP', 0.8), ('hello', 'en_GB', 1.0)],
       );
       expect(content.speechClips.first.requestedVoices, [
         'voice-one',
@@ -282,13 +341,276 @@ void main() {
     ]);
   });
 
+  test('question speech never substitutes data-cloze answers', () async {
+    const source =
+        '<tts service="android"><span data-cloze="secret">[...]</span></tts>';
+    final content = await prepareReviewerCardAudio(
+      source,
+      cardIdentity: 'masked',
+      side: ReviewerAudioSide.question,
+      clozeReplacement: reviewerClozeReplacementFromHtml(source),
+      readMedia: (_) async => null,
+    );
+    expect(content.speechClips.single.text, '[...]');
+    expect(content.voiceFallback?.text, '[...]');
+  });
+
+  test('template CSS excludes hidden answer tracks and fallback', () async {
+    final content = await prepareReviewerCardAudio(
+      BrowserCardTemplateRenderer.studyHtml(
+        'Question<div class="answer">secret [sound:answer.mp3]</div>',
+        '.card.card2 .answer{display:none}',
+        1,
+      ),
+      cardIdentity: 'style',
+      side: ReviewerAudioSide.question,
+      readMedia: (_) async => Stream.value([1]),
+    );
+    expect(content.tracks, isEmpty);
+    expect(content.voiceFallback?.text, 'Question');
+  });
+
+  for (final preview in [true, false]) {
+    test(
+      'CSS sibling selectors suppress hidden audio preview=$preview',
+      () async {
+        final content = await prepareReviewerCardAudio(
+          '<style>img + span {display:none}</style><img src="x.png"><span>[sound:answer.mp3]</span>',
+          cardIdentity: 'sibling',
+          side: ReviewerAudioSide.question,
+          preserveEmbeddedMedia: preview,
+          readMedia: (_) async => Stream.value([1]),
+        );
+        expect(content.tracks, isEmpty);
+        expect(content.mediaItems, isEmpty);
+      },
+    );
+  }
+
+  test('hidden embedded media cannot autoplay in script previews', () async {
+    final content = await prepareReviewerCardAudio(
+      '<script>void 0</script><audio hidden autoplay src="a.mp3"></audio><div hidden><audio autoplay src="b.mp3"></audio><video autoplay src="v.mp4"></video></div>',
+      cardIdentity: 'hidden',
+      side: ReviewerAudioSide.question,
+      preserveEmbeddedMedia: true,
+      readMedia: (_) async => null,
+    );
+    expect(content.html, isNot(contains('autoplay')));
+    expect(content.mediaItems, isEmpty);
+  });
+
+  for (final preview in [false, true]) {
+    test(
+      'TTS markers in cloze attributes stay inert preview=$preview',
+      () async {
+        final content = await prepareReviewerCardAudio(
+          '<span data-cloze="[anki:tts lang=en_US]secret[/anki:tts]">[...]</span>',
+          cardIdentity: 'attribute',
+          side: ReviewerAudioSide.question,
+          preserveEmbeddedMedia: preview,
+          readMedia: (_) async => null,
+        );
+        expect(
+          content.html,
+          contains('data-cloze="[anki:tts lang=en_US]secret[/anki:tts]"'),
+        );
+        expect(content.speechClips, isEmpty);
+        expect(content.voiceFallback?.text, '[...]');
+      },
+    );
+  }
+  test('hidden TTS descendants stay hidden after unwrapping', () async {
+    const q =
+        '<style>tts .answer{display:none}</style><tts service="android">Q<span class="answer">secret</span></tts>';
+    for (final source in [q, reviewerFrontSideContent(q)]) {
+      final content = await prepareReviewerCardAudio(
+        source,
+        cardIdentity: 'tts',
+        side: ReviewerAudioSide.question,
+        readMedia: (_) async => null,
+      );
+      expect(content.html, contains('hidden='));
+      expect(content.voiceFallback?.text, 'Q');
+    }
+  });
+
+  for (final preview in [false, true]) {
+    test('hidden sibling survives speech preparation preview=$preview', () async {
+      const q =
+          '<style>tts + span{display:none}</style><tts service="android">Q</tts><span>secret</span>';
+      for (final source in [q, reviewerFrontSideContent(q)]) {
+        final content = await prepareReviewerCardAudio(
+          source,
+          cardIdentity: 'sibling',
+          side: ReviewerAudioSide.question,
+          preserveEmbeddedMedia: preview,
+          readMedia: (_) async => null,
+        );
+        expect(content.html, contains('hidden='));
+        expect(content.voiceFallback?.text, 'Q');
+      }
+    });
+  }
+
+  test('print-specific rules do not erase visible content', () async {
+    final content = await prepareReviewerCardAudio(
+      '<style>@media print{.question{display:none}}</style><span class="question">Visible</span>',
+      cardIdentity: 'print',
+      side: ReviewerAudioSide.question,
+      readMedia: (_) async => null,
+    );
+    expect(staticCardHtml(content.html), contains('Visible'));
+    expect(content.html, isNot(contains('hidden=')));
+  });
+
+  test('screen rules and card-scoped front styles hide answers', () {
+    expect(
+      staticCardHtml(
+        '<style>@media screen{.answer{display:none}}</style><span class="answer">secret</span>',
+      ),
+      isNot(contains('secret')),
+    );
+    expect(
+      staticCardHtml(
+        reviewerFrontSideContent(
+          '<tts service="android">Q<span class="answer">secret</span></tts>',
+          css: '.card tts .answer{display:none}',
+        ),
+      ),
+      isNot(contains('secret')),
+    );
+  });
+
+  test('card-specific display takes priority over generic hiding', () {
+    for (final css in [
+      '.answer{display:none}.card2 .answer{display:block}',
+      '.card2 .answer{display:block}.answer{display:none}',
+      '.answer{display:none;display:block}',
+    ]) {
+      final shown = staticCardHtml(
+        BrowserCardTemplateRenderer.studyHtml(
+          '<span class="answer">Visible</span>',
+          css,
+          1,
+        ),
+      );
+      expect(shown, contains('Visible'));
+    }
+  });
+
+  test('conditional speech wrappers and print overrides do not disclose answers', () async {
+    const source =
+        '<style>@media screen{.answer{display:none}} @media print{.answer{display:block}} @media (min-width:1px){tts .hinted{display:none}}</style><tts service="android">Q<span class="hinted">secret</span></tts><span class="answer">secret [sound:a.mp3]</span>';
+    final content = await prepareReviewerCardAudio(
+      source,
+      cardIdentity: 'media',
+      side: ReviewerAudioSide.question,
+      readMedia: (_) async => Stream.value([1]),
+    );
+    expect(content.tracks, isEmpty);
+    expect(content.voiceFallback?.text, 'Q');
+    expect(
+      staticCardHtml(content.html, viewport: const Size(320, 640)),
+      isNot(contains('secret')),
+    );
+  });
+
+  test('responsive visibility survives audio link replacement', () async {
+    final content = await prepareReviewerCardAudio(
+      '<style>.prompt{display:none}@media (min-width:1px){audio + span{display:none}.prompt{display:block}}</style><audio src="q.mp3"></audio><span>secret</span><div class="prompt">prompt text</div>',
+      cardIdentity: 'responsive',
+      side: ReviewerAudioSide.question,
+      readMedia: (_) async => Stream.value([1]),
+    );
+    final display = staticCardHtml(
+      content.html,
+      viewport: const Size(320, 640),
+    );
+    expect(display, isNot(contains('secret')));
+    expect(display, contains('prompt text'));
+  });
+
+  for (final preview in [false, true]) {
+    test(
+      'responsive sibling visibility survives inserted links preview=$preview',
+      () async {
+        final content = await prepareReviewerCardAudio(
+          '<style>@media (min-width:1px){img + span{display:none}}</style><img src="q.png">[sound:q.mp3]<span>secret</span>',
+          cardIdentity: 'insert',
+          side: ReviewerAudioSide.question,
+          preserveEmbeddedMedia: preview,
+          readMedia: (_) async => Stream.value([1]),
+        );
+        expect(content.tracks.single.filename, 'q.mp3');
+        expect(
+          staticCardHtml(content.html, viewport: const Size(320, 640)),
+          isNot(contains('secret')),
+        );
+      },
+    );
+  }
+
+  test('unconditional sibling hiding survives conditional overrides', () async {
+    final content = await prepareReviewerCardAudio(
+      '<style>img + span{display:none}@media(max-width:1px){span{display:block}}</style><img src="q.png">[sound:q.mp3]<span>secret</span>',
+      cardIdentity: 'conditional',
+      side: ReviewerAudioSide.question,
+      readMedia: (_) async => Stream.value([1]),
+    );
+    expect(
+      staticCardHtml(content.html, viewport: const Size(320, 640)),
+      isNot(contains('secret')),
+    );
+  });
+
+  for (final preview in [true, false]) {
+    test('generated link cannot reveal a sibling preview=$preview', () async {
+      final content = await prepareReviewerCardAudio(
+        '<style>@media (min-width:1px){.answer{display:none} a + .answer{display:block}}</style>[sound:q.mp3]<span class="answer">secret</span>',
+        cardIdentity: 'negative',
+        side: ReviewerAudioSide.question,
+        preserveEmbeddedMedia: preview,
+        readMedia: (_) async => Stream.value([1]),
+      );
+      expect(
+        staticCardHtml(content.html, viewport: const Size(320, 640)),
+        isNot(contains('secret')),
+      );
+    });
+  }
+
+  test('print styles and inline comments cannot disclose answers', () async {
+    const q =
+        '<style>.answer{display:none}</style><style media="print">.answer{display:block}</style>Q<span class="answer">secret[sound:a.mp3]</span><span style="display: /* concealed */ none !important">secret[sound:b.mp3]</span>';
+    final content = await prepareReviewerCardAudio(
+      q,
+      cardIdentity: 'inline',
+      side: ReviewerAudioSide.question,
+      readMedia: (_) async => Stream.value([1]),
+    );
+    expect(content.tracks, isEmpty);
+    expect(content.voiceFallback?.text, 'Q');
+    expect(staticCardHtml(content.html), isNot(contains('secret')));
+  });
+
+  test('nested hidden answers stay out of speech and fallback', () async {
+    final content = await prepareReviewerCardAudio(
+      '<tts service="android">Question<span hidden>secret</span><div style="display:none">answer</div></tts>',
+      cardIdentity: 'nested',
+      side: ReviewerAudioSide.question,
+      readMedia: (_) async => null,
+    );
+    expect(content.speechClips.single.text, 'Question');
+    expect(content.voiceFallback?.text, 'Question');
+  });
+
   test(
     'TTS extraction spaces adjacent inline text and reads cloze answers',
     () async {
       final content = await prepareReviewerCardAudio(
         '<tts service="android" voice="en_GB">hello<b>there</b> [...].</tts>',
         cardIdentity: 'inline-tts',
-        side: ReviewerAudioSide.question,
+        side: ReviewerAudioSide.answer,
         clozeReplacement: 'hidden word',
         readMedia: (_) async => null,
       );
@@ -332,7 +654,10 @@ void main() {
 
       expect(content.speechClips.map((clip) => clip.text), ['outer inner']);
       expect(content.speechClips, hasLength(1));
-      expect(content.html, contains('outer inner'));
+      expect(
+        html_parser.parseFragment(content.html).text,
+        contains('outer inner'),
+      );
     },
   );
 
@@ -465,7 +790,6 @@ void main() {
       ),
       const [
         ReviewerAudioMediaItem(0),
-        ReviewerVideoMediaItem('card:q:1'),
         ReviewerAudioMediaItem(1),
         ReviewerVideoMediaItem('card:a:0'),
         ReviewerAudioMediaItem(2),

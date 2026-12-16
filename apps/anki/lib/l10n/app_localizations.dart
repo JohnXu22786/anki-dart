@@ -1587,6 +1587,48 @@ abstract class AppLocalizations {
   /// **'Restore the original stock templates?'**
   String get cardTemplateRestoreStockConfirm;
 
+  /// No description provided for @previewMediaUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Some media cannot be played here.'**
+  String get previewMediaUnavailable;
+
+  /// No description provided for @reviewScriptUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Card scripts do not run during review.'**
+  String get reviewScriptUnavailable;
+
+  /// No description provided for @previewScriptWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This preview runs JavaScript and may load external content. Only open content you trust.'**
+  String get previewScriptWarning;
+
+  /// No description provided for @previewAllowScript.
+  ///
+  /// In en, this message translates to:
+  /// **'Run this preview'**
+  String get previewAllowScript;
+
+  /// No description provided for @templateOverrides.
+  ///
+  /// In en, this message translates to:
+  /// **'Deck and browser formats'**
+  String get templateOverrides;
+
+  /// No description provided for @templateTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Deck for new cards'**
+  String get templateTarget;
+
+  /// No description provided for @templateBrowserHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser only. Leave a side blank to use the regular template.'**
+  String get templateBrowserHelp;
+
   /// No description provided for @cardTemplateQuestion.
   ///
   /// In en, this message translates to:

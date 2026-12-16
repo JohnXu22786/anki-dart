@@ -222,7 +222,15 @@ void main() {
       final after = await controller.loadNotetypeTemplates(id);
       expect(after.canRestoreStock, isFalse);
       await controller.saveNotetypeTemplates(
-        after.copyWith(templates: [after.templates.last]),
+        after.copyWith(
+          templates: [
+            after.templates.last.copyWith(
+              deck: Int64.ONE,
+              browserQ: "override",
+              browserA: "override",
+            ),
+          ],
+        ),
       );
       await controller.restoreNotetypeToStock(id);
       expect(
@@ -230,6 +238,13 @@ void main() {
         cardIds.last,
       );
       expect((await controller.loadNotetypeTemplates(id)).templates.length, 1);
+      final restored = (await controller.loadNotetypeTemplates(id))
+          .templates
+          .single;
+      expect(restored.deck, Int64.ZERO);
+      expect(restored.browserQ, isEmpty);
+      expect(restored.browserA, isEmpty);
+      await storage.undoLastCollectionOperation();
       await storage.undoLastCollectionOperation();
       expect((await storage.allCardsOfNote(noteIds.last)).length, 2);
     },
@@ -497,6 +512,9 @@ void main() {
         templates: [
           for (var index = 0; index < original.templates.length; index++)
             original.templates[index].copyWith(
+              deck: Int64.ONE,
+              browserQ: "{{Back}} browse",
+              browserA: "{{Back}} browse",
               question: index == 0 ? '{{Front}} <b>edited</b>' : null,
               answer: index == 0 ? '{{FrontSide}} {{Back}}' : null,
             ),
@@ -526,8 +544,21 @@ void main() {
         basicNotetype.id.value,
       );
       expect(saved.styling, '.card { color: purple; }');
+      expect(saved.templates.first.deck, Int64.ONE);
+      expect(saved.templates.first.browserQ, "{{Back}} browse");
+      expect(saved.templates.first.browserA, "{{Back}} browse");
       expect(saved.templates.first.question, '{{Front}} <b>edited</b>');
       expect(saved.templates.first.answer, '{{FrontSide}} {{Back}}');
+      final rows = await controller.load();
+      final preview = await controller.loadPreview(
+        selectedRows: [rows.rows.first.id],
+      );
+      final question = preview.cards.first.questionHtml;
+      expect(question, contains('.card { color: purple; }'));
+      expect(question, contains('edited'));
+      expect(question, isNot(contains(' browse')));
+      expect(preview.cards.first.answerHtml, contains('edited'));
+
       expect(
         (await storage.getNotetypesByIds([basicNotetype.id])).single.id.value,
         basicNotetype.id.value,
@@ -713,7 +744,7 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
       );
       final media = await controller.previewNotetypeTemplate(draft, 0);
       expect(media.question, '<img src="a.png">Question 1[sound:voice.mp3]');
-      expect(media.answer, '${media.question} Answer 1');
+      expect(media.answer, '<img src="a.png">Question 1 Answer 1');
       for (final syntax in [
         '{{custom:Front}}',
         '{{custom:FrontSide}}',
@@ -876,15 +907,20 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
     final id = cardIds.first;
     final rows = [BrowserRowId.bigInt(BigInt.parse(id.toString()))];
     for (final queue in [-2, -3]) {
-      database.execute('update cards set queue=? where id=?', [queue, id.toInt()]);
+      database.execute('update cards set queue=? where id=?', [
+        queue,
+        id.toInt(),
+      ]);
       for (final kind in [BrowserBatchKind.due, BrowserBatchKind.grade]) {
         await expectLater(
           controller.checkBatchSelection(rows, kind),
-          throwsA(isA<BrowserSchedulingLimit>().having(
-            (e) => e.describe(AppLocalizationsEn()),
-            'description',
-            contains('Buried'),
-          )),
+          throwsA(
+            isA<BrowserSchedulingLimit>().having(
+              (e) => e.describe(AppLocalizationsEn()),
+              'description',
+              contains('Buried'),
+            ),
+          ),
         );
       }
     }
@@ -1121,11 +1157,13 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
       expect(card.due, today + 1);
       await expectLater(
         controller.checkBatchSelection(rows, BrowserBatchKind.due),
-        throwsA(isA<BrowserSchedulingLimit>().having(
-          (e) => e.describe(AppLocalizationsEn()),
-          'description',
-          contains('Learning'),
-        )),
+        throwsA(
+          isA<BrowserSchedulingLimit>().having(
+            (e) => e.describe(AppLocalizationsEn()),
+            'description',
+            contains('Learning'),
+          ),
+        ),
       );
       var checks = 0;
       await expectLater(

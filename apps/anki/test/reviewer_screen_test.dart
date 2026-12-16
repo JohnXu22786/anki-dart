@@ -4,8 +4,11 @@
  */
 
 import 'dart:async';
-import 'package:anki_app/card_browser_screen.dart' show CardBrowserScreen, CardBrowserBulkAction;
+
+import 'package:anki_app/card_browser_screen.dart'
+    show CardBrowserScreen, CardBrowserBulkAction;
 import 'package:anki_app/collection_card_browser_controller.dart';
+
 import 'dart:ui' show PointerDeviceKind;
 import 'dart:io' as io;
 
@@ -61,7 +64,10 @@ void main() {
     tester,
   ) async {
     _setAsyncPreferences({
-      controlsKey: <String>['review.X=USER_ACTION_1', 'slot.USER_ACTION_1=STATISTICS'],
+      controlsKey: <String>[
+        'review.X=USER_ACTION_1',
+        'slot.USER_ACTION_1=STATISTICS',
+      ],
     });
     late sqlite.Database db;
     var failures = 0;
@@ -123,8 +129,11 @@ void main() {
     expect(controller.error, isNull);
     expect(controller.current?.schedulingSnapshot, sibling);
     await menu(ViewerCommand.BROWSE);
-    final browser = tester.widget<CardBrowserScreen>(find.byType(CardBrowserScreen)).controller
-        as CollectionCardBrowserController;
+    final browser =
+        tester
+                .widget<CardBrowserScreen>(find.byType(CardBrowserScreen))
+                .controller
+            as CollectionCardBrowserController;
     await browser.performBulkAction(CardBrowserBulkAction.suspend, [
       BrowserRowId.bigInt(BigInt.parse(sibling.toString())),
     ]);
@@ -153,7 +162,10 @@ void main() {
     tester,
   ) async {
     _setAsyncPreferences({
-      controlsKey: <String>['review.X=USER_ACTION_1', 'slot.USER_ACTION_1=STATISTICS'],
+      controlsKey: <String>[
+        'review.X=USER_ACTION_1',
+        'slot.USER_ACTION_1=STATISTICS',
+      ],
     });
     late sqlite.Database db;
     var failures = 0;
@@ -195,11 +207,18 @@ void main() {
     final controller = CollectionReviewerSessionController(runtime, Int64.ONE);
     var statistics = 0;
     var options = 0;
-    await tester.pumpWidget(_app(ReviewerScreen(
-      controller: controller,
-      onOpenStatistics: () => statistics++,
-      onOpenDeckOptions: () async { options++; return false; },
-    )));
+    await tester.pumpWidget(
+      _app(
+        ReviewerScreen(
+          controller: controller,
+          onOpenStatistics: () => statistics++,
+          onOpenDeckOptions: () async {
+            options++;
+            return false;
+          },
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     Future<void> menu(ViewerCommand command) async {
       await tester.tap(find.byKey(const Key('review-tools')));
@@ -221,7 +240,12 @@ void main() {
     await menu(ViewerCommand.DECK_OPTIONS);
     expect(options, 1);
     await menu(ViewerCommand.BROWSE);
-    expect(tester.widget<CardBrowserScreen>(find.byType(CardBrowserScreen)).launchDeckId, Int64.ONE);
+    expect(
+      tester
+          .widget<CardBrowserScreen>(find.byType(CardBrowserScreen))
+          .launchDeckId,
+      Int64.ONE,
+    );
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(controller.current, isNotNull);
@@ -598,7 +622,10 @@ void main() {
     (tester) async {
       _setAsyncPreferences({
         controlsKey: <String>[
-          'board.Z=UNDO', 'board.Y=REDO', 'board.X=CLEAR', 'board.E=TOGGLE_ERASER',
+          'board.Z=UNDO',
+          'board.Y=REDO',
+          'board.X=CLEAR',
+          'board.E=TOGGLE_ERASER',
           'pin.TOGGLE_ERASER=true',
           'review.G=ANSWER_GOOD',
           'review.W=TOGGLE_WHITEBOARD',
@@ -2313,7 +2340,7 @@ void main() {
         _state(
           41,
           queue: ReviewQueueKind.newCards,
-          questionHtml: '<p>Question</p><a class="replay-button soundLink" href="playsound:q:0">▶</a>',
+          questionHtml: '[sound:missing.mp3]<p>Question</p><a class="replay-button soundLink" href="playsound:q:0">▶</a>',
         ),
       ]);
       final controller = ReviewSessionControllerAdapter(scheduler);
@@ -2323,9 +2350,92 @@ void main() {
 
       expect(find.byTooltip('Replay audio'), findsNothing);
       expect(find.text('▶'), findsNothing);
+      expect(find.text('Some media cannot be played here.'), findsOneWidget);
       expect(scheduler.audioLinks, isEmpty);
     },
   );
+
+  testWidgets('missing local image has a media notice', (tester) async {
+    final scheduler = _FakeReviewScheduler([
+      _state(
+        41,
+        queue: ReviewQueueKind.newCards,
+        questionHtml: '<img src="missing.png">',
+      ),
+    ]);
+    await tester.pumpWidget(
+      _app(
+        ReviewerScreen(controller: ReviewSessionControllerAdapter(scheduler)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Some media cannot be played here.'), findsOneWidget);
+  });
+
+  test('hint audio is manual and revealed with the hint', () async {
+    final content = await prepareReviewerCardAudio(
+      '<div class="hint" id="hint1" style="display:none">[sound:hint.mp3]<video autoplay src="hint.mp4"></video><b><tts service="android">secret</tts></b></div>',
+      cardIdentity: 'hint',
+      side: ReviewerAudioSide.question,
+      prepareHintLinks: true,
+      readMedia: (_) async => Stream.value([1]),
+    );
+    expect(content.tracks.single.filename, 'hint.mp3');
+    expect(revealReviewHints(content.html, 1), isNot(contains('autoplay')));
+    expect(revealReviewHints(content.html, 1), contains('hint:q:hint-0'));
+    expect(content.mediaItems, isEmpty);
+    expect(content.speechClips, isEmpty);
+    expect(revealReviewHints(content.html, 0), contains('display:none'));
+    expect(revealReviewHints(content.html, 1), isNot(contains('display:none')));
+    expect(revealReviewHints(content.html, 1), contains('playsound:q:0'));
+    expect(
+      revealReviewHints(reviewerHtmlWithoutAudioPlayLinks(content.html), 1),
+      contains('playsound:q:0'),
+    );
+    expect(
+      revealReviewHints(content.html, 1),
+      contains('data-anki-tts-unavailable'),
+    );
+  });
+
+  testWidgets('hidden cloze audio does not leak into notices', (tester) async {
+    final scheduler = _FakeReviewScheduler([
+      _state(
+        41,
+        queue: ReviewQueueKind.newCards,
+        questionHtml: '<style>@media screen and (min-width: 1px){.conceal{display:none}}</style><span class="conceal">SecretThree</span><span hidden>SecretOne</span><span style="visibility:hidden">SecretTwo</span><span data-cloze="[sound:answer.mp3]">[...]</span><style>/*[sound:hidden.mp3]*/</style><div class="hint" id="hint1" style="display:none">[sound:missing.mp3]</div>',
+      ),
+    ]);
+    await tester.pumpWidget(
+      _app(
+        ReviewerScreen(controller: ReviewSessionControllerAdapter(scheduler)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Secret', findRichText: true), findsNothing);
+    expect(find.textContaining('[...]', findRichText: true), findsWidgets);
+    expect(find.text('Some media cannot be played here.'), findsNothing);
+  });
+
+  testWidgets('unresolved audio and unsupported script notices', (
+    tester,
+  ) async {
+    final scheduler = _FakeReviewScheduler([
+      _state(
+        41,
+        queue: ReviewQueueKind.newCards,
+        questionHtml: '<audio src="missing.mp3"></audio><button onclick="void 0">test</button>',
+      ),
+    ]);
+    await tester.pumpWidget(
+      _app(
+        ReviewerScreen(controller: ReviewSessionControllerAdapter(scheduler)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Some media cannot be played here.'), findsOneWidget);
+    expect(find.text('Card scripts do not run during review.'), findsOneWidget);
+  });
 
   testWidgets('showAnswerButtons hides rating controls but keeps reveal', (
     tester,

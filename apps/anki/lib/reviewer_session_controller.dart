@@ -1534,14 +1534,13 @@ final class _CollectionReviewScheduler
 
   @override
   bool hasAudioOnSide({required bool showingAnswer}) =>
-      reviewerHasAudioOnSide(
-        question: _questionAudio?.tracks ?? const [],
-        answer: _answerAudio?.tracks ?? const [],
-        questionItems: _questionAudio?.mediaItems ?? const [],
-        answerItems: _answerAudio?.mediaItems ?? const [],
-        showingAnswer: showingAnswer,
-      ) ||
-      (_showingMediaContent(showingAnswer)?.mediaItems.isNotEmpty ?? false);
+      (_showingMediaContent(showingAnswer)?.mediaItems.isNotEmpty ?? false) ||
+      (showingAnswer &&
+          _replayQuestionOnAnswer &&
+          (_questionAudio?.mediaItems.any(
+                (item) => item is! ReviewerVideoMediaItem,
+              ) ??
+              false));
 
   ReviewerCardAudioContent? _showingMediaContent(bool showingAnswer) =>
       showingAnswer ? _answerAudio : _questionAudio;
@@ -1764,12 +1763,16 @@ final class _CollectionReviewScheduler
     final homeDeckId = card.originalDeckId == Int64.ZERO
         ? card.deckId
         : card.originalDeckId;
-    final sides = const models.BrowserCardTemplateRenderer().render(
+    final sides = const models.BrowserCardTemplateRenderer().renderStudy(
+      frontSideContent: (q) => reviewerFrontSideContent(
+        q,
+        css: notetype.config.css,
+        ordinal: card.templateIdx,
+      ),
       note: note,
       card: card,
       notetype: notetype,
       deckName: storage.decks.getDeck(homeDeckId)?.name ?? '(Deck)',
-      prettifyAv: false,
     );
     if (!sides.isAvailable) {
       throw StateError('The card template could not be rendered.');
@@ -1779,6 +1782,7 @@ final class _CollectionReviewScheduler
       cardIdentity: selected.id.toString(),
       side: ReviewerAudioSide.question,
       readMedia: storage.readMedia,
+      prepareHintLinks: true,
       clozeReplacement: reviewerClozeReplacementFromHtml(sides.questionHtml!),
     );
     final answerAudio = await prepareReviewerCardAudio(
@@ -1786,6 +1790,7 @@ final class _CollectionReviewScheduler
       cardIdentity: selected.id.toString(),
       side: ReviewerAudioSide.answer,
       readMedia: storage.readMedia,
+      prepareHintLinks: true,
       clozeReplacement: reviewerClozeReplacementFromHtml(sides.answerHtml!),
     );
     final homeDeckConfig = storage.deckConfigs
@@ -1868,22 +1873,25 @@ final class _CollectionReviewScheduler
         card_rendering.RenderExistingCardRequest(cardId: selected.id),
       ),
     );
-    String renderNodes(Iterable<card_rendering.RenderedTemplateNode> nodes) =>
-        nodes.map((node) {
-          if (node.hasText()) return node.text;
-          if (node.hasReplacement()) return node.replacement.currentText;
-          return '';
-        }).join();
-    final style = rendered.css.isEmpty
-        ? ''
-        : '<style>\n${rendered.css}\n</style>';
-    final question = '$style${renderNodes(rendered.questionNodes)}';
-    final answer = '$style${renderNodes(rendered.answerNodes)}';
+    final sides = coreStudySides(
+      rendered.questionNodes,
+      rendered.answerNodes,
+      css: rendered.css,
+      ordinal: card.templateIdx,
+    );
+    String wrap(String html) => models.BrowserCardTemplateRenderer.studyHtml(
+      html,
+      rendered.css,
+      card.templateIdx,
+    );
+    final question = wrap(sides.question);
+    final answer = wrap(sides.answer);
     final questionAudio = await prepareReviewerCardAudio(
       question,
       cardIdentity: selected.id.toString(),
       side: ReviewerAudioSide.question,
       readMedia: collections.readCoreMedia,
+      prepareHintLinks: true,
       clozeReplacement: reviewerClozeReplacementFromHtml(question),
     );
     final answerAudio = await prepareReviewerCardAudio(
@@ -1891,6 +1899,7 @@ final class _CollectionReviewScheduler
       cardIdentity: selected.id.toString(),
       side: ReviewerAudioSide.answer,
       readMedia: collections.readCoreMedia,
+      prepareHintLinks: true,
       clozeReplacement: reviewerClozeReplacementFromHtml(answer),
     );
     configureCardAudio(

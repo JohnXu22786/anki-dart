@@ -27,8 +27,9 @@ import 'reviewer_card_audio.dart'
         ReviewerAudioPlayer,
         ReviewerAudioSide,
         ReviewerCardAudioContent,
+        staticCardHtml,
+        removeHiddenMediaNodes,
         prepareReviewerCardAudio;
-import 'reviewer_video.dart' show reviewerIsVideoReference;
 import 'previewer_javascript.dart'
     show
         PreviewerScriptCommand,
@@ -358,52 +359,14 @@ final class _CardBrowserPreviewScreenState
         }
       }
 
-      final preservedMarkup = <String, String>{};
-      var placeholderIndex = 0;
-      String preserve(String markup) {
-        final placeholder = '__anki_preview_preserved_${placeholderIndex++}__';
-        preservedMarkup[placeholder] = markup;
-        return placeholder;
-      }
-
-      final fragment = html_parser.parseFragment(html);
-      void maskNonAudioNode(html_dom.Node node) {
-        if (node is html_dom.Text) {
-          node.data = node.data.replaceAllMapped(
-            RegExp(r'\[sound:([^\]]+)\]'),
-            (match) => reviewerIsVideoReference(match.group(1)!.trim())
-                ? preserve(match.group(0)!)
-                : match.group(0)!,
-          );
-          return;
-        }
-        if (node is html_dom.Element &&
-            (node.localName == 'img' || node.localName == 'audio')) {
-          final parent = node.parentNode;
-          if (parent != null) {
-            final index = parent.nodes.indexOf(node);
-            parent.nodes[index] = html_dom.Text(preserve(node.outerHtml));
-          }
-          return;
-        }
-        for (final child in node.nodes.toList()) {
-          maskNonAudioNode(child);
-        }
-      }
-
-      for (final child in fragment.nodes.toList()) {
-        maskNonAudioNode(child);
-      }
       return prepareReviewerCardAudio(
-        fragment.outerHtml,
+        html,
+        preserveEmbeddedMedia: true,
         cardIdentity: card.id.toString(),
         side: side,
         readMedia: readMedia,
       ).then((content) async {
-        var renderHtml = content.html;
-        for (final entry in preservedMarkup.entries) {
-          renderHtml = renderHtml.replaceAll(entry.key, entry.value);
-        }
+        final renderHtml = content.html;
         final mediaHtml = previewerHtmlHasScripts(renderHtml)
             ? await inlinePreviewerLocalMedia(renderHtml, readMedia)
             : renderHtml;
@@ -417,6 +380,41 @@ final class _CardBrowserPreviewScreenState
             tracks: content.tracks,
             mediaItems: content.mediaItems,
           ),
+          unsupportedMedia: (viewport) {
+            final beforeAudio = html_parser.parseFragment(html);
+            removeHiddenMediaNodes(beforeAudio, viewport: viewport);
+            final unsupportedSpeech =
+                beforeAudio.querySelector('tts,[data-anki-tts-unavailable]') !=
+                    null ||
+                RegExp(
+                  r'\[anki:tts\b',
+                  caseSensitive: false,
+                ).hasMatch(beforeAudio.text ?? '');
+            final visible = html_parser.parseFragment(mediaHtml);
+            removeHiddenMediaNodes(visible, viewport: viewport);
+            final unsupportedInHtml =
+                (!previewerHtmlHasScripts(renderHtml) &&
+                    visible.querySelector('audio,video') != null) ||
+                visible
+                    .querySelectorAll(
+                      'img[src],video[src],audio[src],source[src]',
+                    )
+                    .any((image) {
+                      final src = image.attributes['src']!.trim();
+                      return src.isNotEmpty &&
+                          !const {
+                            'https',
+                            'http',
+                            'data',
+                          }.contains(Uri.tryParse(src)?.scheme);
+                    });
+            return RegExp(
+                  r'\[sound:[^\]]+\]',
+                  caseSensitive: false,
+                ).hasMatch(visible.text ?? '') ||
+                unsupportedInHtml ||
+                unsupportedSpeech;
+          },
           mediaReadFailed: readFailed,
           audioKey: key,
           mathJaxScriptBase64: mathJaxScriptBase64,
@@ -926,6 +924,11 @@ final class _CardBrowserPreviewScreenState
                                       ),
                                     ),
                                   ),
+                                  if (prepared?.unsupportedMedia(
+                                        MediaQuery.sizeOf(context),
+                                      ) ??
+                                      false)
+                                    Text(strings.previewMediaUnavailable),
                                   if (prepared?.mediaReadFailed ?? false)
                                     Padding(
                                       padding: const EdgeInsets.symmetric(
@@ -960,7 +963,10 @@ final class _CardBrowserPreviewScreenState
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   Html(
-                                    data: audio?.html ?? html,
+                                    data: staticCardHtml(
+                                      audio?.html ?? html,
+                                      viewport: MediaQuery.sizeOf(context),
+                                    ),
                                     onLinkTap: (url, _, _) {
                                       if (url?.startsWith('playsound:') ??
                                           false) {
@@ -976,6 +982,11 @@ final class _CardBrowserPreviewScreenState
                                       }
                                     },
                                   ),
+                                  if (prepared?.unsupportedMedia(
+                                        MediaQuery.sizeOf(context),
+                                      ) ??
+                                      false)
+                                    Text(strings.previewMediaUnavailable),
                                   if (prepared?.mediaReadFailed ?? false)
                                     Padding(
                                       padding: const EdgeInsets.symmetric(
@@ -1373,12 +1384,14 @@ final class _PreviewError extends StatelessWidget {
 final class _PreparedPreviewAudio {
   const _PreparedPreviewAudio({
     required this.content,
+    required this.unsupportedMedia,
     required this.mediaReadFailed,
     required this.audioKey,
     required this.mathJaxScriptBase64,
   });
 
   final ReviewerCardAudioContent content;
+  final bool Function(Size) unsupportedMedia;
   final bool mediaReadFailed;
   final String audioKey;
   final String? mathJaxScriptBase64;

@@ -588,10 +588,13 @@ final class _StartupShellState extends State<StartupShell>
     late final bool firstRun;
     try {
       firstRun = await widget.services.startup.isFirstRun();
-    } on Object {
+    } on Object catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = AppLocalizations.of(context)!.startupCheckFailed;
+        _error = _collectionOpenError(
+          error,
+          fallback: AppLocalizations.of(context)!.startupCheckFailed,
+        );
         _loading = false;
       });
       return;
@@ -602,10 +605,13 @@ final class _StartupShellState extends State<StartupShell>
       try {
         _snapshot = await widget.services.profileManager
             .initializeActiveProfile();
-      } on Object {
+      } on Object catch (error) {
         if (!mounted) return;
         setState(() {
-          _error = AppLocalizations.of(context)!.profileLoadFailed;
+          _error = _collectionOpenError(
+            error,
+            fallback: AppLocalizations.of(context)!.profileLoadFailed,
+          );
           _loading = false;
         });
         return;
@@ -647,10 +653,13 @@ final class _StartupShellState extends State<StartupShell>
     });
     try {
       await widget.services.startup.completeOnboarding();
-    } on Object {
+    } on Object catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = AppLocalizations.of(context)!.storageSetupFailed;
+        _error = _collectionOpenError(
+          error,
+          fallback: AppLocalizations.of(context)!.storageSetupFailed,
+        );
         _loading = false;
       });
       return;
@@ -661,10 +670,13 @@ final class _StartupShellState extends State<StartupShell>
     late final ProfileSnapshot snapshot;
     try {
       snapshot = await widget.services.profileManager.initializeActiveProfile();
-    } on Object {
+    } on Object catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = AppLocalizations.of(context)!.profileLoadFailed;
+        _error = _collectionOpenError(
+          error,
+          fallback: AppLocalizations.of(context)!.profileLoadFailed,
+        );
         _loading = false;
       });
       return;
@@ -697,7 +709,7 @@ final class _StartupShellState extends State<StartupShell>
     }
   }
 
-  String _collectionOpenError(Object error) {
+  String _collectionOpenError(Object error, {String? fallback}) {
     final strings = AppLocalizations.of(context)!;
     if (error case WebProfileLockSupportError(:final issue)) {
       return switch (issue) {
@@ -710,7 +722,7 @@ final class _StartupShellState extends State<StartupShell>
     if (error is WebProfileAlreadyOpenError) {
       return strings.webProfileAlreadyOpen;
     }
-    return strings.collectionOpenFailed;
+    return fallback ?? strings.collectionOpenFailed;
   }
 
   Future<void> _refreshProfiles() async {

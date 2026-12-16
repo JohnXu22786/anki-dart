@@ -10,6 +10,7 @@ import 'package:anki_dart/profile_onboarding.dart';
 import 'package:anki_dart/anki_dart.dart'
     show BrowserLaunchDeepLink, BrowserLaunchScrollToCard;
 import 'package:anki_app/app.dart';
+import 'package:anki_app/web_backup_lifecycle.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
@@ -171,6 +172,38 @@ void main() {
       expect(find.byKey(const Key('profile-name')), findsNothing);
     },
   );
+
+  for (final issue in WebProfileLockSupportIssue.values) {
+    testWidgets('onboarding explains $issue and supports retry', (tester) async {
+      final startup = _Startup(firstRun: true, events: <String>[])
+        ..setupIssue = issue;
+      await tester.pumpWidget(
+        AppRouter(
+          services: AppServices(
+            startup: startup,
+            profiles: _Profiles(startup.events),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Set up Anki'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining(
+          issue == WebProfileLockSupportIssue.insecureOrigin
+              ? 'Anki Web needs a secure browser origin'
+              : 'This browser does not support the tab locks',
+        ),
+        findsOneWidget,
+      );
+      startup.setupIssue = null;
+      await tester.ensureVisible(find.text('Try again'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.text('Active profile: Default'), findsOneWidget);
+    });
+  }
 
   testWidgets('storage failure is surfaced and setup can be retried', (
     tester,
@@ -628,6 +661,7 @@ final class _Startup implements StartupService {
   final bool firstRun;
   final List<String> events;
   bool failOnce = false;
+  WebProfileLockSupportIssue? setupIssue;
   bool failInspectOnce = false;
   bool _completed = false;
   int completionCount = 0;
@@ -646,6 +680,7 @@ final class _Startup implements StartupService {
   Future<void> completeOnboarding() async {
     events.add('complete');
     completionCount++;
+    if (setupIssue case final issue?) throw WebProfileLockSupportError(issue);
     if (failOnce) {
       failOnce = false;
       throw StateError('storage unavailable');

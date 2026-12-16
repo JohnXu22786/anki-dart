@@ -274,6 +274,43 @@ void main() {
     },
   );
 
+  testWidgets('stale backup confirmation cannot restore a replaced profile', (
+    tester,
+  ) async {
+    final original = _BackupHistoryFake();
+    final replacement = _BackupHistoryFake();
+    var current = original;
+    final switcherKey = GlobalKey();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: StatefulBuilder(
+          key: switcherKey,
+          builder: (context, setState) => Column(
+            children: [
+              TextButton(
+                onPressed: () => setState(() => current = replacement),
+                child: const Text('Switch profile'),
+              ),
+              Expanded(child: BackupHistoryScreen(flows: current)),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('backup-2025-01-01.colpkg'));
+    await tester.pumpAndSettle();
+    switcherKey.currentState!.setState(() => current = replacement);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Restore backup?'), findsNothing);
+    expect(original.restoreCount, 0);
+    expect(replacement.restoreCount, 0);
+    expect(replacement.historyReads, greaterThan(0));
+  });
+
   testWidgets('failed restore refreshes history and keeps its error visible', (
     tester,
   ) async {

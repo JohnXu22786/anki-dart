@@ -28,11 +28,23 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
   late Future<List<CoreBackupHistoryEntry>> _history;
   bool _creating = false;
   bool _restoring = false;
+  bool _restoreConfirmationOpen = false;
 
   @override
   void initState() {
     super.initState();
     _history = widget.flows.listBackupHistory();
+  }
+
+  @override
+  void didUpdateWidget(covariant BackupHistoryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.flows, widget.flows)) {
+      _history = widget.flows.listBackupHistory();
+      if (_restoreConfirmationOpen) {
+        Navigator.of(context, rootNavigator: true).pop(false);
+      }
+    }
   }
 
   Future<void> _portable(
@@ -41,34 +53,43 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
     CollectionPackageActions? package,
   }) async {
     if (_creating || _restoring) return;
+    final actionsAtStart = widget.flows;
     final s = AppLocalizations.of(context)!;
     setState(() => _restoring = true);
     try {
       if (restore) {
         final restored = await actions.importPortable((name) async {
-          if (!mounted) return false;
-          return await showDialog<bool>(
-                context: context,
-                builder: (context) => AlertDialog(
-                  scrollable: true,
-                  title: Text(s.backupRestoreConfirmTitle),
-                  content: Text('$name\n\n${s.portableReplace}'),
-                  actions: [
-                    TextButton(
-                      autofocus: true,
-                      onPressed: () => Navigator.pop(context, false),
-                      child: Text(s.cancel),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(context, true),
-                      child: Text(s.backupRestoreAction),
-                    ),
-                  ],
+          if (!mounted || !identical(widget.flows, actionsAtStart)) {
+            return false;
+          }
+          _restoreConfirmationOpen = true;
+          final confirmed = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              scrollable: true,
+              title: Text(s.backupRestoreConfirmTitle),
+              content: Text('$name\n\n${s.portableReplace}'),
+              actions: [
+                TextButton(
+                  autofocus: true,
+                  onPressed: () => Navigator.pop(context, false),
+                  child: Text(s.cancel),
                 ),
-              ) ==
-              true;
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text(s.backupRestoreAction),
+                ),
+              ],
+            ),
+          );
+          _restoreConfirmationOpen = false;
+          return confirmed == true &&
+              mounted &&
+              identical(widget.flows, actionsAtStart);
         });
-        if (!restored) return;
+        if (!restored || !mounted || !identical(widget.flows, actionsAtStart)) {
+          return;
+        }
         await widget.onRestoreCompleted?.call();
         if (!mounted) return;
         setState(() => _history = widget.flows.listBackupHistory());
@@ -230,9 +251,11 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
 
   Future<void> _confirmRestore(CoreBackupHistoryEntry backup) async {
     if (_creating || _restoring) return;
+    final flowsAtStart = widget.flows;
     final strings = AppLocalizations.of(context)!;
     final date = MaterialLocalizations.of(context)
         .formatMediumDate(backup.modified);
+    _restoreConfirmationOpen = true;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -258,14 +281,19 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    _restoreConfirmationOpen = false;
+    if (confirmed != true ||
+        !mounted ||
+        !identical(widget.flows, flowsAtStart)) {
+      return;
+    }
     final messenger = ScaffoldMessenger.of(context);
     messenger.clearSnackBars();
     messenger.removeCurrentSnackBar();
     setState(() => _restoring = true);
     final onRestoreCompleted = widget.onRestoreCompleted;
     try {
-      await widget.flows.restoreBackup(backup);
+      await flowsAtStart.restoreBackup(backup);
       await onRestoreCompleted?.call();
       if (!mounted) return;
       ScaffoldMessenger.of(context)

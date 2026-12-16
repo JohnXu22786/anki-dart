@@ -5687,6 +5687,92 @@ GROUP BY deck_id
     );
   }
 
+  Future<bool> changeSelectedCards(
+    List<Card> expected, {
+    Int64? destination,
+    int? start,
+    bool reset = false,
+    required Future<void> Function() validateSelection,
+  }) async {
+    if ([destination != null, start != null, reset].where((v) => v).length != 1 ||
+        expected.isEmpty ||
+        expected.map((c) => c.id).toSet().length != expected.length ||
+        (start != null && (start < 0 || start > 36500))) {
+      throw ArgumentError('Invalid card operation');
+    }
+    return runUndoableCollectionOperation(
+      operation: CollectionUndoOperation.custom,
+      label: reset ? 'Reset cards' : start != null ? 'Reorder cards' : 'Move cards',
+      apply: () async {
+        await validateSelection();
+        if (destination != null &&
+            _deckStorage.getDeck(destination)?.configId == null) {
+          throw StateError('Invalid destination');
+        }
+        final now = _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;
+        final positions = <Int64, int>{};
+        for (final snapshot in expected) {
+          final card = await getCard(snapshot.id);
+          if (card == null || !_sameCardSnapshot(card, snapshot) ||
+              !supportsManualDue(card) ||
+              _deckStorage.getDeck(card.deckId)?.configId == null ||
+              (start != null && card.ctype != CardType.newCard)) {
+            throw StateError('Card changed or requires Core');
+          }
+          final proto = card.toProto();
+          if (destination != null) {
+            if (card.deckId == destination) continue;
+            proto.deckId = destination;
+          } else if (start != null) {
+            final due = positions.putIfAbsent(card.noteId, () => start + positions.length);
+            if (due == card.due) continue;
+            proto.due = due;
+          } else {
+            final position = card.originalPosition ??
+                (card.ctype == CardType.newCard ? card.due :
+                    _nextGeneratedCardPosition(modifiedAtMillis: now));
+            if (position < 0 || position >= 0x7fffffff) {
+              throw StateError('Invalid new position');
+            }
+            proto
+              ..ctype = CardType.newCard.value
+              ..queue = CardQueue.newCard.value
+              ..due = position
+              ..interval = 0
+              ..easeFactor = 0
+              ..reps = 0
+              ..lapses = 0
+              ..remainingSteps = 0
+              ..clearOriginalPosition()
+              ..clearLastReviewTimeSecs()
+              ..clearDesiredRetention()
+              ..clearDecay();
+            if (_revlogStorage.addRevlogEntry(
+              RevlogEntry(
+                id: RevlogId(Int64(now)),
+                cardId: card.id,
+                usn: -1,
+                buttonChosen: 0,
+                interval: 0,
+                lastInterval: card.interval,
+                easeFactor: 0,
+                takenMillis: 0,
+                reviewKind: RevlogReviewKind.manual,
+              ), uniquify: true,
+            ) == null) throw StateError('Reset log failed');
+          }
+          proto
+            ..mtimeSecs = Int64(now ~/ 1000)
+            ..usn = -1;
+          if (_updateCardSync(Card.fromProto(proto)) != 1) {
+            throw StateError('Card write failed');
+          }
+        }
+        await validateSelection();
+      },
+    );
+  }
+
   Future<bool> setSelectedDueDays(
     List<Card> expected,
     int days,

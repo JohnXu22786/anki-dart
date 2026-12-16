@@ -1,4 +1,5 @@
 {
+  "htmlPasteFailed": "Cannot paste HTML. Allow clipboard access or copy HTML source (up to 1 MiB, local images only).",
   "displayUnknownKeys": "Unknown settings",
   "displaySkippedKeys": "Invalid, duplicate or already configured",
   "reviewResetProgress": "Reset progress",

@@ -4,6 +4,7 @@
  */
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:anki_backend_protocol/anki/notetypes.pb.dart' as nt;
 
@@ -15,10 +16,152 @@ import 'package:anki_backend_models/anki_backend_models.dart' as models;
 import 'package:anki_dart/anki_dart.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart' show Clipboard, LogicalKeyboardKey, SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('CF_HTML excludes private metadata and surrounding Unicode text', () {
+    const prefix = 'Version:1.0\r\nStartFragment:0000000000\r\nEndFragment:0000000000\r\n'
+        'SourceURL:https://private.invalid/\r\n<html>前文';
+    const selected = '<tr><td>你好</td><td>34</td></tr>';
+    final start = utf8.encode(prefix).length;
+    final end = start + utf8.encode(selected).length;
+    final header = prefix.replaceFirst('0000000000', '$start'.padLeft(10, '0'))
+        .replaceFirst('0000000000', '$end'.padLeft(10, '0'));
+    final fragment = clipboardHtmlFragment('$header$selected后文</html>');
+    expect(fragment, selected);
+    expect(clipboardHtmlContext('<!--StartFragment-->$fragment<!--EndFragment-->'),
+        startsWith('<table><tbody>'));
+    expect(clipboardHtmlContext(fragment), '<table><tbody>$selected</tbody></table>');
+    expect(clipboardHtmlFragment('$prefix<!--StartFragment-->ok<!--EndFragment-->'), 'ok');
+    expect(() => clipboardHtmlFragment(prefix), throwsFormatException);
+    const plainHeader = 'Version:1.0\r\nStartHTML:-1\r\nEndHTML:-1\r\n'
+        'StartFragment:0000000000\r\nEndFragment:0000000000\r\n';
+    const plain = 'Hello <b>world</b>';
+    final noContext = plainHeader.replaceFirst('0000000000', plainHeader.length.toString().padLeft(10, '0'))
+        .replaceFirst('0000000000', (plainHeader.length + plain.length).toString().padLeft(10, '0'));
+    expect(clipboardHtmlFragment('$noContext$plain'), plain);
+    const selectionHeader = 'Version:1.0\r\nStartFragment:0000000000\r\n'
+        'EndFragment:0000000000\r\nStartSelection:0000000000\r\nEndSelection:0000000000\r\n';
+    expect(() => clipboardHtmlFragment(
+        '$selectionHeader<!--StartFragment-->unselected<!--EndFragment-->'),
+        throwsFormatException);
+    final offset = selectionHeader.length;
+    var narrow = selectionHeader;
+    for (final n in [offset, offset + 9, offset + 3, offset + 6]) {
+      narrow = narrow.replaceFirst('0000000000', '$n'.padLeft(10, '0'));
+    }
+    expect(clipboardHtmlFragment('$narrow<b>中</b>'), '<b>中');
+    expect(() => clipboardHtmlFragment(
+        '${narrow.replaceFirst("StartSelection:0", "StartSelection:-")}<b>中</b>'),
+        throwsFormatException);
+  });
+
+  // AnkiDroid NoteEditorTest.pasteHtmlAsPlainTextTest. The Flutter text
+  // field requests the plain representation of a rich clipboard item.
+  testWidgets('paste replaces forward and reversed ranges without HTML', (tester) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.getData') {
+        expect(call.arguments, Clipboard.kTextPlain);
+        return {'text': 'text', 'html': '<span style="color:red">text</span>'};
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: NoteEditorScreen(noteId: Int64(7), port: _FakeNewNoteEditorPort()),
+    ));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const Key('note-field-0'));
+    final input = tester.widget<TextField>(field).controller!;
+    for (final (start, end, expected, caret) in [
+      (1, 2, '0text2345', 5),
+      (2, 1, '0text2345', 5),
+      (4, 4, '0123text45', 8),
+    ]) {
+      await tester.enterText(field, '012345');
+      input.selection = TextSelection(baseOffset: start, extentOffset: end);
+      await tester.pump();
+      final editable = tester.state<EditableTextState>(
+        find.descendant(of: field, matching: find.byType(EditableText)),
+      );
+      await editable.pasteText(SelectionChangedCause.toolbar);
+      await tester.pump();
+      expect(input.text, expected);
+      expect(input.selection, TextSelection.collapsed(offset: caret));
+    }
+  });
+
+  for (final rich in [true, false]) {
+  testWidgets('pasted markup and local media survive save with HTML support $rich', (tester) async {
+    const source = '<h2>One</h2><h2>Two</h2><b>fine</b><img src="photo%201.png">[sound:audio.mp3]'
+        '<table><tbody><tr><td>12</td><td>34</td></tr></tbody></table>';
+    var empty = true;
+    final expected = source.replaceFirst('photo%201.png', 'photo 1.png');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async =>
+        call.method == 'Clipboard.getData'
+          ? {'text': rich ? 'fine' : empty ? 'Hello <name>' : source}
+          : null);
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final port = _FakeNoteEditorPort();
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: NoteEditorScreen(
+        noteId: Int64(7), port: port,
+        readHtml: () async => empty && rich ? "<div><svg></svg></div>" : rich
+            ? '<script>bad()</script><span onclick="bad()">$source</span>'
+            : null,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const Key('note-field-0'));
+    await tester.tap(field);
+    await tester.pump();
+    final input = tester.widget<TextField>(field).controller!;
+    {
+      final original = input.text;
+      await tester.tap(find.byTooltip('Change selected text'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('note-paste-html')));
+      await tester.pumpAndSettle();
+      expect(input.text, original);
+      empty = false;
+    }
+    for (final (text, start, end) in [
+      ('<b>a</b><i>b</i>', 3, 12),
+      ('[sound:audio.mp3]', 3, 12),
+      ('<!-- a > b -->front', 9, 9),
+      ('{{c1::answer}}', 3, 4),
+      (r'\(x + y\)', 2, 3),
+    ]) {
+      input.value = TextEditingValue(
+        text: text, selection: TextSelection(baseOffset: start, extentOffset: end),
+      );
+      await tester.tap(find.byTooltip('Change selected text'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('note-paste-html')));
+      await tester.pumpAndSettle();
+      expect(input.text, text);
+    }
+    input.text = 'front value';
+    input.selection = const TextSelection(baseOffset: 5, extentOffset: 0);
+    await tester.tap(find.byTooltip('Change selected text'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('note-paste-html')));
+    await tester.pumpAndSettle();
+    expect(input.text, '$expected value');
+    await tester.tap(find.byKey(const Key('note-editor-save')));
+    await tester.pumpAndSettle();
+    expect(port.savedFields, ['$expected value', 'back value']);
+  });
+
+  }
+
   testWidgets('case actions leave bare occlusion filenames intact', (
     tester,
   ) async {

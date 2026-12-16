@@ -4,6 +4,9 @@
  */
 
 import 'dart:async';
+import 'dart:convert' show HtmlEscape, HtmlEscapeMode, utf8;
+import 'package:flutter/services.dart' show Clipboard;
+import 'package:pasteboard/pasteboard.dart' show Pasteboard;
 
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html;
@@ -211,6 +214,93 @@ abstract interface class NoteEditorMediaPort {
   void discardImage(String filename);
 }
 
+/// CF_HTML offsets count UTF-8 bytes, including the metadata header.
+/// Never paste SourceURL or the unselected surrounding document.
+String clipboardHtmlFragment(String source) {
+  if (!RegExp(r'^\uFEFF?Version:', caseSensitive: false).hasMatch(source)) {
+    return source;
+  }
+  final header = RegExp(
+    r'^(?:\uFEFF?(?:Version|StartHTML|EndHTML|StartFragment|EndFragment|StartSelection|EndSelection|SourceURL):[^\r\n]*(?:\r\n|\n|\r))+',
+    caseSensitive: false,
+  ).firstMatch(source)?.group(0);
+  if (header == null) throw const FormatException();
+  int? offset(String name) => int.tryParse(
+    RegExp('^$name:[ \\t]*([0-9]+)[ \\t]*\$', multiLine: true,
+        caseSensitive: false).firstMatch(header)?.group(1) ?? '',
+  );
+  final selectionHeaders = RegExp(r'^(?:Start|End)Selection:', multiLine: true,
+      caseSensitive: false).allMatches(header).length;
+  final start = offset('StartFragment');
+  final end = offset('EndFragment');
+  final bytes = utf8.encode(source);
+  if (start != null && end != null && start >= utf8.encode(header).length &&
+      start < end && end <= bytes.length) {
+    final selectedStart = offset('StartSelection');
+    final selectedEnd = offset('EndSelection');
+    if (selectionHeaders > 0) {
+      if (selectionHeaders != 2 || selectedStart == null || selectedEnd == null ||
+          selectedStart < start || selectedEnd > end || selectedEnd <= selectedStart) {
+        throw const FormatException();
+      }
+      final selection = utf8.decode(bytes.sublist(selectedStart, selectedEnd));
+      if (selectedStart == start && selectedEnd == end) return selection;
+      // Restore enclosing element names only. Never copy text or attributes
+      // outside the user's selection, even when the clipboard claims more.
+      final prefix = utf8.decode(bytes.sublist(start, selectedStart));
+      final context = html.parseFragment(
+        clipboardHtmlContext('$prefix<anki-selection-start></anki-selection-start>'),
+      );
+      dom.Element? parent = context.querySelector('anki-selection-start')?.parent;
+      final ancestors = <String>[];
+      while (parent != null && ancestors.length < 64) {
+        final name = parent.localName;
+        if (name != null && RegExp(r'^[a-z][a-z0-9]*$').hasMatch(name)) {
+          ancestors.add('<$name>');
+        }
+        parent = parent.parent;
+      }
+      return ancestors.reversed.join() + selection;
+    }
+    return utf8.decode(bytes.sublist(start, end));
+  }
+  // Marker fallback cannot reliably delimit a separate narrow selection.
+  if (selectionHeaders != 0) throw const FormatException();
+  const open = '<!--StartFragment-->';
+  const close = '<!--EndFragment-->';
+  final first = source.indexOf(open);
+  final last = source.indexOf(close);
+  if (first < 0 || last <= first + open.length) throw const FormatException();
+  return source.substring(first + open.length, last);
+}
+
+/// A Windows selection can exclude its enclosing table. Parsing a row
+/// in a div context would discard its cells and concatenate their text.
+String clipboardHtmlContext(String fragment) {
+  var start = 0;
+  while (start < fragment.length) {
+    if (fragment.startsWith('<!--', start)) {
+      final end = fragment.indexOf('-->', start + 4);
+      if (end < 0) throw const FormatException();
+      start = end + 3;
+    } else if (fragment[start].trim().isEmpty) {
+      start++;
+    } else {
+      break;
+    }
+  }
+  final first = RegExp(r'<([a-z]+)\b', caseSensitive: false)
+      .matchAsPrefix(fragment, start)?.group(1)?.toLowerCase();
+  return switch (first) {
+    'td' || 'th' => '<table><tbody><tr>$fragment</tr></tbody></table>',
+    'tr' => '<table><tbody>$fragment</tbody></table>',
+    'thead' || 'tbody' || 'tfoot' || 'caption' => '<table>$fragment</table>',
+    _ => fragment,
+  };
+}
+
+Future<String?> _readHtml() => Pasteboard.html;
+
 /// Shared, responsive editor for an existing note's fields and tags.
 final class NoteEditorScreen extends StatefulWidget {
   const NoteEditorScreen({
@@ -220,6 +310,7 @@ final class NoteEditorScreen extends StatefulWidget {
     this.openTags = false,
     this.onCancel,
     this.imagePicker = const PlatformNoteEditorImagePicker(),
+    this.readHtml = _readHtml,
     super.key,
   }) : assert(noteId != null || resolveNoteId != null),
        seed = null,
@@ -230,6 +321,7 @@ final class NoteEditorScreen extends StatefulWidget {
     this.seed,
     this.onCancel,
     this.imagePicker = const PlatformNoteEditorImagePicker(),
+    this.readHtml = _readHtml,
     super.key,
   }) : noteId = null,
        resolveNoteId = null,
@@ -245,6 +337,7 @@ final class NoteEditorScreen extends StatefulWidget {
   final bool _isNewNote;
   final VoidCallback? onCancel;
   final NoteEditorImagePicker imagePicker;
+  final Future<String?> Function() readHtml;
 
   @override
   State<NoteEditorScreen> createState() => _NoteEditorScreenState();
@@ -444,6 +537,130 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     );
   }
 
+  static final _protectedMarkup = RegExp(
+      r'\\\(.*?\\\)|\\\[.*?\\\]|<!--.*?-->|\[(latex|\${1,2})\].*?\[/\1\]|\{\{c\d+::image-occlusion:.*?\}\}|'
+      r'\[sound:[^\]]*\]|&#(?:x[0-9a-f]+|[0-9]+);?|&\w+;|\{\{c\d+::',
+      caseSensitive: false,
+      dotAll: true,
+    );
+
+  Future<void> _pasteHtml() async {
+    final index = _lastField;
+    final field = _fields[index];
+    final before = field.value;
+    final generation = _generation;
+    if (before.composing.isValid || _content!.isImageOcclusion) return;
+    bool current() => mounted && generation == _generation &&
+        !_saving && !_loading && !_changingType && !_insertingImage &&
+        !_committedRetryPending && index == _lastField &&
+        index < _fields.length && identical(field, _fields[index]) &&
+        before == field.value;
+    try {
+      // Some Flutter hosts expose only text/plain. On those hosts the user
+      // can copy HTML source explicitly. Never read on focus or route entry.
+      String? source;
+      try {
+        source = await widget.readHtml();
+        if (source?.isEmpty == true) source = null;
+      } on Object {
+        // Unsupported MIME request. Use the shared source-text fallback.
+      }
+      if (!mounted || !current()) return;
+      final fromPlainText = source == null;
+      if (source == null) {
+        source = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+        // Never silently downgrade the explicit HTML action to plain paste.
+        if (source == null || source.length > 1024 * 1024 ||
+            !source.contains(RegExp(r'<[a-zA-Z][^<>]*>'))) {
+          throw const FormatException();
+        }
+      }
+      if (!mounted || !current()) return;
+      if (source.isEmpty || source.length > 1024 * 1024 || utf8.encode(source).length > 1024 * 1024) {
+        throw const FormatException();
+      }
+      final fragment = html.parseFragment(clipboardHtmlContext(clipboardHtmlFragment(source)));
+      final out = StringBuffer();
+      var usable = false;
+      var hasMarkup = false;
+      void append(dom.Node node, int depth) {
+        if (depth > 64) throw const FormatException();
+        if (node is dom.Text) {
+          if (node.data.trim().isNotEmpty) usable = true;
+          out.write(const HtmlEscape(HtmlEscapeMode.element).convert(node.data));
+        } else if (node is dom.Element) {
+          final tag = node.localName;
+          if (const {'style', 'script', 'iframe', 'object', 'svg', 'template'}.contains(tag)) return;
+          if (tag == 'br') {
+            hasMarkup = true;
+            usable = true;
+            out.write('<br>');
+            return;
+          }
+          if (tag == 'img') {
+            hasMarkup = true;
+            final name = Uri.decodeComponent(node.attributes['src'] ?? '');
+            if (name.isEmpty || RegExp(r'[:/\\%?#]').hasMatch(name)) {
+              throw const FormatException();
+            }
+            usable = true;
+            out.write(noteEditorImageMarkup(name));
+            return;
+          }
+          final keep = const {'b','strong','em','i','s','u','sub','sup','p','div','ul','ol','li','code','pre','h1','h2','h3','h4','h5','h6','blockquote','section','article','header','footer','main','address','aside','dl','dt','dd','figure','figcaption','table','thead','tbody','tfoot','tr','th','td','caption'}.contains(tag);
+          if (keep) {
+            hasMarkup = true;
+            out.write('<$tag>');
+          } else if (fromPlainText && tag != 'span' && tag != 'a') {
+            throw const FormatException();
+          }
+          for (final child in node.nodes) {
+            append(child, depth + 1);
+          }
+          if (keep) out.write('</$tag>');
+        }
+      }
+      for (final node in fragment.nodes) {
+        append(node, 0);
+      }
+      final markup = out.toString();
+      if (!usable || markup.isEmpty || (fromPlainText && !hasMarkup)) throw const FormatException();
+      // Restrict replacement to a single source-text run or the entire
+      // field. A selection crossing tag boundaries can unbalance the HTML.
+      final selection = before.selection;
+      if (selection.isValid &&
+          !(selection.start == 0 && selection.end == before.text.length)) {
+        final text = before.text;
+        final unsafe = _protectedMarkup.allMatches(text).any((match) =>
+                match.start < selection.end && match.end > selection.start) ||
+            RegExp(r'::|\{\{|\}\}').allMatches(text).any((match) =>
+                match.start < selection.end && match.end > selection.start) ||
+            selection.textInside(text).contains(RegExp('[<>]')) ||
+            RegExp(r'''<!--[\s\S]*?(?:-->|$)|<(?:[^"'<>]|"[^"]*"|'[^']*')*>|\[sound:[^\]]*\]|&[#a-zA-Z0-9]+;''',
+              caseSensitive: false,
+            ).allMatches(text).any((match) =>
+                match.start < selection.end && match.end > selection.start);
+        if (unsafe) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(AppLocalizations.of(context)!.editSelect)),
+          );
+          return;
+        }
+      }
+      final next = insertNoteEditorMarkup(before, markup);
+      setState(() {
+        _undoCase[index] = (before, next.text, true);
+        field.value = next;
+      });
+      _focusFor(index).requestFocus();
+    } on Object {
+      if (!mounted || !current()) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context)!.htmlPasteFailed)),
+      );
+    }
+  }
+
   void _changeCase(int index, String action) {
     final field = _fields[index];
     final before = field.value;
@@ -456,12 +673,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       return;
     }
     final range = before.selection;
-    final protected = RegExp(
-      r'\\\(.*?\\\)|\\\[.*?\\\]|<!--.*?-->|\[(latex|\${1,2})\].*?\[/\1\]|\{\{c\d+::image-occlusion:.*?\}\}|'
-      r'\[sound:[^\]]*\]|&#(?:x[0-9a-f]+|[0-9]+);?|&\w+;|\{\{c\d+::',
-      caseSensitive: false,
-      dotAll: true,
-    );
+    final protected = _protectedMarkup;
     bool overlapsMarkup() {
       if (protected
           .allMatches(before.text)
@@ -884,6 +1096,10 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                     !_insertingImage &&
                     !_committedRetryPending,
                 onSelected: (value) {
+                  if (value == 'paste-html') {
+                    unawaited(_pasteHtml());
+                    return;
+                  }
                   if (value == 'toolbar') {
                     setState(() => _toolbar = !_toolbar);
                     return;
@@ -910,6 +1126,12 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                       value: 'toolbar',
                       checked: _toolbar,
                       child: Text(strings.editToolbar),
+                    ),
+                  if (!_content!.isImageOcclusion)
+                    PopupMenuItem(
+                      key: const Key('note-paste-html'),
+                      value: 'paste-html',
+                      child: Text('${MaterialLocalizations.of(context).pasteButtonLabel} HTML'),
                     ),
                   PopupMenuItem(value: 'upper', child: Text(strings.editUpper)),
                   PopupMenuItem(value: 'lower', child: Text(strings.editLower)),

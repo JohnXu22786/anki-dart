@@ -261,6 +261,12 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// No description provided for @htmlPasteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot paste HTML. Allow clipboard access or copy HTML source (up to 1 MiB, local images only).'**
+  String get htmlPasteFailed;
+
   /// No description provided for @displayUnknownKeys.
   ///
   /// In en, this message translates to:

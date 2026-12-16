@@ -386,6 +386,20 @@ class AnkiHomeWidgetBootReceiver : BroadcastReceiver() {
     }
 }
 
+// Match the ten-minute AnkiDroid rollover window. An alarm quota or policy
+// rejection must not prevent widget publication or background job cleanup.
+internal fun scheduleWidgetAlarm(schedule: () -> Unit): Boolean = try {
+    schedule()
+    true
+} catch (_: SecurityException) {
+    false
+} catch (_: IllegalStateException) {
+    // AlarmManager may enforce the per-UID alarm limit this way.
+    false
+}
+
+internal const val WIDGET_ROLLOVER_WINDOW_MS = 10L * 60L * 1000L
+
 internal object HomeWidgetDayRollover {
     private const val ACTION = "net.anki.anki_app.HOME_WIDGET_DAY_ROLLOVER"
 
@@ -407,8 +421,9 @@ internal object HomeWidgetDayRollover {
             Intent(context, HomeWidgetRefreshReceiver::class.java).setAction(ACTION),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, alarmAtMillis, pending)
-        return true
+        return scheduleWidgetAlarm {
+            alarm.setWindow(AlarmManager.RTC_WAKEUP, alarmAtMillis, WIDGET_ROLLOVER_WINDOW_MS, pending)
+        }
     }
 
     fun scheduleRetry(context: Context) {
@@ -425,11 +440,13 @@ internal object HomeWidgetDayRollover {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        alarm.setAndAllowWhileIdle(
-            AlarmManager.RTC_WAKEUP,
-            System.currentTimeMillis() + RETRY_DELAY_MILLIS,
-            pending,
-        )
+        scheduleWidgetAlarm {
+            alarm.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                System.currentTimeMillis() + RETRY_DELAY_MILLIS,
+                pending,
+            )
+        }
     }
 
     fun cancel(context: Context) {

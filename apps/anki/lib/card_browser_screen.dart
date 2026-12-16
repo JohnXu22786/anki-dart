@@ -2344,6 +2344,14 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                         await (controller as BrowserBatchController)
                             .checkBatchSelection(rows, BrowserBatchKind.due);
                         due = true;
+                      } on UnsupportedError {
+                        due = false;
+                      } catch (e) {
+                        if (current()) _showActionError(e);
+                        return;
+                      }
+                      if (!current()) return;
+                      try {
                         if ((controller as BrowserBatchController)
                             .supportsBatch(BrowserBatchKind.grade)) {
                           await (controller as BrowserBatchController)

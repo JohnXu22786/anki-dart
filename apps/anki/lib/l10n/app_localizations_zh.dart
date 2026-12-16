@@ -13,6 +13,10 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get htmlPasteFailed =>
+      '无法粘贴 HTML。请允许访问剪贴板或复制 HTML 源码（最多 1 MiB，仅限本地图片）。';
+
+  @override
   String get displayUnknownKeys => '未知设置';
 
   @override

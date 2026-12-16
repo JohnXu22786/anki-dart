@@ -168,7 +168,9 @@ void main() {
       renderCall.$3,
     );
     expect(request.cardId, Int64(42));
-    expect(request.browser, isTrue);
+    // Full preview uses study templates. Browser-specific overrides belong
+    // to the compact table cells only.
+    expect(request.browser, isFalse);
 
     await controller.performBulkFlagAction([
       snapshot.rows.single.id,

@@ -13,6 +13,10 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get htmlPasteFailed =>
+      'تعذّر لصق HTML. اسمح بالوصول إلى الحافظة وانسخ مصدر HTML يحتوي على صور محلية فقط بحجم لا يتجاوز 1 ميبيبايت.';
+
+  @override
   String get displayUnknownKeys => 'إعدادات غير معروفة';
 
   @override

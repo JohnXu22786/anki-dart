@@ -13,6 +13,10 @@ class AppLocalizationsKn extends AppLocalizations {
   AppLocalizationsKn([String locale = 'kn']) : super(locale);
 
   @override
+  String get htmlPasteFailed =>
+      'Cannot paste HTML. Allow clipboard access or copy HTML source (up to 1 MiB, local images only).';
+
+  @override
   String get displayUnknownKeys => 'Unknown settings';
 
   @override

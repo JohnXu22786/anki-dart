@@ -1,4 +1,5 @@
 {
+  "htmlPasteFailed": "无法粘贴 HTML。请允许访问剪贴板或复制 HTML 源码（最多 1 MiB，仅限本地图片）。",
   "displayUnknownKeys": "未知设置",
   "displaySkippedKeys": "无效、重复或已有设置",
   "browserSelectAll": "全选所有结果",

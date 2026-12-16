@@ -31,3 +31,13 @@ backend combinations. `REQUIRES_SERVER` and `REQUIRES_NATIVE` identify missing
 dependencies rather than a frontend-only limitation. When the dependency is
 connected, capability checks should enable the existing route; until then the
 UI must explain the requirement and must not report a successful operation.
+
+### Editor clipboard
+
+Normal paste uses plain text. Choose Paste HTML from the field formatting
+menu to request HTML via pasteboard on Android, Windows and supported browsers.
+On iOS, macOS and Linux copy HTML source as text. If only unformatted text is available, the action asks for HTML source and leaves the field unchanged. The action keeps basic formatting
+and local image references, removes active elements and styles and rejects
+remote images. It cannot import binary clipboard files. Use the media picker
+to attach files. Browser support depends on permissions and clipboard formats.
+Supports basic emphasis, lists and table cells. Pasted layout, source styling, embedded applications and exact rich-document fidelity are outside this subset.

@@ -112,6 +112,14 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   String? _typedAnswerComparisonHtml;
   bool _typedAnswerComparisonFailed = false;
   bool _drawing = false;
+  Object? _boardCard;
+  var _boardKey = GlobalKey<ReviewerBoardState>();
+
+  void _toggleDrawing() {
+    _reviewFocus.requestFocus();
+    setState(() => _drawing = !_drawing);
+  }
+
   final _reviewFocus = FocusNode();
   Object? _typedAnswerCard;
   int _typedAnswerEpoch = 0;
@@ -232,7 +240,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
         preferences,
         widget.controller,
         strings: AppLocalizations.of(context)!,
-        handleVoiceCommand: (command) {
+        handleToolCommand: (command) {
           final phase = widget.controller.phase;
           if (widget.controller.current?.card == null ||
               (phase != ReviewSessionPhase.question &&
@@ -240,6 +248,28 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
             return false;
           }
           final strings = AppLocalizations.of(context)!;
+          if (command == ViewerCommand.TOGGLE_WHITEBOARD) {
+            _toggleDrawing();
+            return true;
+          }
+          final board = _boardKey.currentState;
+          if (_drawing &&
+              board != null &&
+              identical(_boardCard, widget.controller.current?.card)) {
+            switch (command) {
+              case ViewerCommand.TOGGLE_ERASER:
+                board.toggleEraser();
+                return true;
+              case ViewerCommand.CLEAR_WHITEBOARD:
+                board.clearInk();
+                return true;
+              case ViewerCommand.CHANGE_WHITEBOARD_PEN_COLOR:
+                board.chooseColor();
+                return true;
+              default:
+                break;
+            }
+          }
           switch (reviewerVoiceCommandOperation(command)) {
             case ReviewerVoiceCommandOperation.record:
               unawaited(_toggleReviewerVoice(strings));
@@ -659,6 +689,10 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
 
     final content = controller.visibleContent;
     if (content == null) return const SizedBox.shrink();
+    if (!identical(_boardCard, controller.current?.card)) {
+      _boardCard = controller.current?.card;
+      _boardKey = GlobalKey<ReviewerBoardState>();
+    }
     final voiceControlsAvailable =
         controller.current?.card != null &&
         (controller.phase == ReviewSessionPhase.question ||
@@ -726,10 +760,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
               _reviewContent(content, controller),
               Offstage(
                 offstage: !_drawing,
-                child: ReviewerWhiteboard(
-                  key: ObjectKey(controller.current?.card),
-                  visible: _drawing,
-                ),
+                child: ReviewerWhiteboard(key: _boardKey, visible: _drawing),
               ),
             ],
           ),
@@ -751,6 +782,13 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                       for (final action in bindings.pinned)
                         PopupMenuItem(
                           value: action,
+                          enabled:
+                              _drawing ||
+                              !const {
+                                ViewerCommand.TOGGLE_ERASER,
+                                ViewerCommand.CLEAR_WHITEBOARD,
+                                ViewerCommand.CHANGE_WHITEBOARD_PEN_COLOR,
+                              }.contains(action),
                           child: Text(controlLabels(strings)[action]!),
                         ),
                     ],
@@ -761,12 +799,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                   tooltip: _drawing ? strings.boardHide : strings.boardOpen,
                   isSelected: _drawing,
                   icon: const Icon(Icons.draw_outlined),
-                  onPressed: voiceControlsAvailable
-                      ? () {
-                          _reviewFocus.requestFocus();
-                          setState(() => _drawing = !_drawing);
-                        }
-                      : null,
+                  onPressed: voiceControlsAvailable ? _toggleDrawing : null,
                 ),
                 // Keep controls inert until asynchronous card cleanup completes.
                 IconButton(
@@ -1314,7 +1347,7 @@ final class _ReviewerInputBindings {
     required this.strings,
     required this.showFeedback,
     required this.openCardInfoAction,
-    required this.handleVoiceCommand,
+    required this.handleToolCommand,
     required this.showAnswer,
     required this.gesturesEnabled,
     required this.showAudioPlayButtons,
@@ -1334,7 +1367,7 @@ final class _ReviewerInputBindings {
   final AppLocalizations strings;
   final void Function(String message) showFeedback;
   final ValueChanged<ReviewerViewAction> openCardInfoAction;
-  final bool Function(ViewerCommand command) handleVoiceCommand;
+  final bool Function(ViewerCommand command) handleToolCommand;
   final Future<void> Function() showAnswer;
   final bool gesturesEnabled;
   final bool showAudioPlayButtons;
@@ -1374,7 +1407,7 @@ final class _ReviewerInputBindings {
     required AppLocalizations strings,
     required void Function(String message) showFeedback,
     required ValueChanged<ReviewerViewAction> openCardInfoAction,
-    required bool Function(ViewerCommand command) handleVoiceCommand,
+    required bool Function(ViewerCommand command) handleToolCommand,
     required Future<void> Function() showAnswer,
   }) async {
     final preferenceValues = await preferences.getAll(
@@ -1431,7 +1464,7 @@ final class _ReviewerInputBindings {
       strings: strings,
       showFeedback: showFeedback,
       openCardInfoAction: openCardInfoAction,
-      handleVoiceCommand: handleVoiceCommand,
+      handleToolCommand: handleToolCommand,
       showAnswer: showAnswer,
       gesturesEnabled: inputPreferences.gesturesEnabled,
       showAudioPlayButtons: inputPreferences.showAudioPlayButtons,
@@ -1538,7 +1571,7 @@ final class _ReviewerInputBindings {
     ReviewerSessionController controller,
   ) {
     if (controller.isBusy) return false;
-    if (handleVoiceCommand(command)) return true;
+    if (handleToolCommand(command)) return true;
     final flagOperation = reviewerFlagCommandOperation(command);
     if (flagOperation case ReviewerSetFlagCommand(:final flag)) {
       unawaited(controller.setFlag(flag));

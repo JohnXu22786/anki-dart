@@ -18,6 +18,7 @@
   "controlsUndo": "撤销复习",
   "controlsRedo": "重做复习",
   "controlsBury": "搁置卡片",
+  "controlsSuspendNote": "暂停笔记",
   "controlsSuspend": "暂停卡片",
   "controlsLeft": "向左滑动",
   "controlsRight": "向右滑动",

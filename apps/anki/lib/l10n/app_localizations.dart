@@ -375,6 +375,12 @@ abstract class AppLocalizations {
   /// **'Bury card'**
   String get controlsBury;
 
+  /// No description provided for @controlsSuspendNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspend note'**
+  String get controlsSuspendNote;
+
   /// No description provided for @controlsSuspend.
   ///
   /// In en, this message translates to:

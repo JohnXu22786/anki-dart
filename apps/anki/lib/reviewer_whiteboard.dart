@@ -27,18 +27,38 @@ class ReviewerWhiteboard extends StatefulWidget {
   final bool visible;
   final TextFileSaveAs saver;
   @override
-  State<ReviewerWhiteboard> createState() => _BoardState();
+  State<ReviewerWhiteboard> createState() => ReviewerBoardState();
 }
 
-class _BoardState extends State<ReviewerWhiteboard> {
+class ReviewerBoardState extends State<ReviewerWhiteboard> {
   final history = WhiteboardDrawingHistory<List<Offset>>();
   final tools = WhiteboardToolState(
     brushes: const [BrushInfo(color: 0xff1565c0, width: 3)],
     brushColor: 0xff1565c0,
   );
+  final _palette = GlobalKey<PopupMenuButtonState<int>>();
   Size? sheet;
+
+  void toggleEraser() {
+    if (pointer == null && widget.visible) {
+      setState(() => tools.toggleEraser(displayWidth: context.size!.width));
+    }
+  }
+
+  void clearInk() {
+    if (pointer == null && widget.visible && history.paths.isNotEmpty) {
+      setState(history.clearCanvas);
+    }
+  }
+
+  void chooseColor() {
+    if (pointer == null && widget.visible) {
+      _palette.currentState?.showButtonMenu();
+    }
+  }
+
   int? pointer;
-  _Stroke? pending;
+  _Stroke? _pending;
   bool saving = false;
   @override
   void didUpdateWidget(ReviewerWhiteboard oldWidget) {
@@ -47,7 +67,7 @@ class _BoardState extends State<ReviewerWhiteboard> {
   }
 
   void cancel() {
-    pending = null;
+    _pending = null;
     pointer = null;
   }
 
@@ -135,7 +155,7 @@ class _BoardState extends State<ReviewerWhiteboard> {
                   setState(() {
                     sheet ??= size;
                     pointer = e.pointer;
-                    pending = _Stroke(
+                    _pending = _Stroke(
                       path: [point(e)],
                       color: tools.brushColor,
                       strokeWidth: erase ? 24 : 3,
@@ -149,7 +169,7 @@ class _BoardState extends State<ReviewerWhiteboard> {
                     return;
                   }
                   if (e.pointer == pointer) {
-                    setState(() => pending!.path.add(point(e)));
+                    setState(() => _pending!.path.add(point(e)));
                   }
                 },
                 onPointerCancel: (e) {
@@ -163,10 +183,10 @@ class _BoardState extends State<ReviewerWhiteboard> {
                   if (e.pointer == pointer) {
                     setState(() {
                       final end = point(e);
-                      if (end != pending!.path.last) pending!.path.add(end);
-                      if (!pending!.isEraser ||
-                          _hitsInk(pending!, history.paths, sheet!)) {
-                        history.addCompletedAction(pending!);
+                      if (end != _pending!.path.last) _pending!.path.add(end);
+                      if (!_pending!.isEraser ||
+                          _hitsInk(_pending!, history.paths, sheet!)) {
+                        history.addCompletedAction(_pending!);
                       }
                       cancel();
                     });
@@ -174,7 +194,7 @@ class _BoardState extends State<ReviewerWhiteboard> {
                 },
                 child: CustomPaint(
                   size: size,
-                  painter: _Ink([...history.paths, ?pending], sheet ?? size),
+                  painter: _Ink([...history.paths, ?_pending], sheet ?? size),
                 ),
               ),
             ),
@@ -186,6 +206,7 @@ class _BoardState extends State<ReviewerWhiteboard> {
                   scrollDirection: Axis.horizontal,
                   children: [
                     PopupMenuButton<int>(
+                      key: _palette,
                       tooltip: s.boardPen,
                       enabled: pointer == null,
                       icon: Icon(

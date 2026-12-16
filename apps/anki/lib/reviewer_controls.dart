@@ -21,6 +21,7 @@ Map<String, String> previewLabels(AppLocalizations s) => {
   'flag': s.browserPreviewFlag,
   'edit': s.browserPreviewEdit,
   'replay': s.controlsReplay,
+  'backSideOnly': s.browserPreviewBackSideOnly,
 };
 final controlKeys = [...controlLetters.split(''), ...'1234567'.split(''), 'F5'];
 
@@ -42,6 +43,26 @@ Map<ViewerCommand, String> controlLabels(AppLocalizations s) => {
   ViewerCommand.PLAY_MEDIA: s.reviewerReplayAudio,
   ViewerCommand.BURY_CARD: s.controlsBury,
   ViewerCommand.SUSPEND_CARD: s.controlsSuspend,
+  ViewerCommand.SUSPEND_NOTE: s.controlsSuspendNote,
+  ViewerCommand.RECORD_VOICE: s.reviewerRecordVoice,
+  ViewerCommand.SAVE_VOICE: s.reviewerSaveVoice,
+  ViewerCommand.UNSET_FLAG: s.browserPreviewFlagNone,
+  ViewerCommand.TOGGLE_FLAG_RED: s.browserPreviewFlagRed,
+  ViewerCommand.TOGGLE_FLAG_ORANGE: s.browserPreviewFlagOrange,
+  ViewerCommand.TOGGLE_FLAG_GREEN: s.browserPreviewFlagGreen,
+  ViewerCommand.TOGGLE_FLAG_BLUE: s.browserPreviewFlagBlue,
+  ViewerCommand.TOGGLE_FLAG_PINK: s.browserPreviewFlagPink,
+  ViewerCommand.TOGGLE_FLAG_TURQUOISE: s.browserPreviewFlagTurquoise,
+  ViewerCommand.TOGGLE_FLAG_PURPLE: s.browserPreviewFlagPurple,
+
+  ViewerCommand.CARD_INFO: s.reviewerCardInfoActions,
+  ViewerCommand.PREVIOUS_CARD_INFO: s.reviewerPreviousCardInfo,
+  ViewerCommand.TOGGLE_AUTO_ADVANCE: s.reviewerAutoAdvance,
+  ViewerCommand.REPLAY_VOICE: s.reviewerReplayVoice,
+  ViewerCommand.TOGGLE_WHITEBOARD: s.boardOpen,
+  ViewerCommand.TOGGLE_ERASER: s.boardErase,
+  ViewerCommand.CLEAR_WHITEBOARD: s.boardClear,
+  ViewerCommand.CHANGE_WHITEBOARD_PEN_COLOR: s.boardPen,
 };
 
 Map<String, String> readControls(Object? raw) {
@@ -183,6 +204,11 @@ class _ControlsState extends State<ReviewerControls> {
     final review = {
       for (final e in controlLabels(s).entries) e.key.name: e.value,
     };
+    // The board consumes drawing pointers before the card gesture parser.
+    final gestureActions = {...review}
+      ..remove(ViewerCommand.CLEAR_WHITEBOARD.name)
+      ..remove(ViewerCommand.TOGGLE_ERASER.name)
+      ..remove(ViewerCommand.CHANGE_WHITEBOARD_PEN_COLOR.name);
     final preview = previewLabels(s);
     final inputs = {
       'left': s.controlsLeft,
@@ -250,7 +276,13 @@ class _ControlsState extends State<ReviewerControls> {
                 ),
                 onTap: busy
                     ? null
-                    : () => pick('$prefix.${e.key}', e.value, actions),
+                    : () => pick(
+                        '$prefix.${e.key}',
+                        e.value,
+                        prefix == 'review' && controlGestures.containsKey(e.key)
+                            ? gestureActions
+                            : actions,
+                      ),
               ),
           ],
         );

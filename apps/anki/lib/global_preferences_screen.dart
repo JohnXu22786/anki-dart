@@ -92,13 +92,16 @@ final class _GlobalPreferencesScreenState
           _showBrowserMediaFilenamesKey,
           ...ReviewerInputPreferences.preferenceKeys,
           ...ReviewerDisplayPreferences.preferenceKeys,
+          ...ReviewerDisplayPreferences.legacyPreferenceKeys,
         },
       );
       final settings = ReviewerInputPreferences.fromValues(values);
       if (!mounted) return;
       setState(() {
         _loadError = null;
-        final display = ReviewerDisplayPreferences.fromValues(values);
+        final display = ReviewerDisplayPreferences.fromValues(
+          ReviewerDisplayPreferences.withLegacyFallbacks(values),
+        );
         _awake = display.keepScreenOn;
         _sizes[ReviewerDisplayPreferences.cardZoomKey] = display.cardZoom
             .toDouble();

@@ -1723,6 +1723,7 @@ final class _ReviewerInputBindings {
         for (final command in ViewerCommand.values) 'binding_${command.name}',
         ...ReviewerInputPreferences.preferenceKeys,
         ...ReviewerDisplayPreferences.preferenceKeys,
+        ...ReviewerDisplayPreferences.legacyPreferenceKeys,
         controlsKey,
       },
     );
@@ -1760,7 +1761,9 @@ final class _ReviewerInputBindings {
       ),
     );
     return _ReviewerInputBindings(
-      display: ReviewerDisplayPreferences.fromValues(preferenceValues),
+      display: ReviewerDisplayPreferences.fromValues(
+        ReviewerDisplayPreferences.withLegacyFallbacks(preferenceValues),
+      ),
       custom: custom,
       pinned: [
         for (final a in controlLabels(strings).keys)

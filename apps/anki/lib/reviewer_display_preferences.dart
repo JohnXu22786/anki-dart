@@ -24,6 +24,14 @@ final class ReviewerDisplayPreferences {
   static const imageZoomKey = 'reviewer_image_zoom';
   static const answerButtonSizeKey = 'reviewer_answer_button_size';
   static const keepScreenOnKey = 'reviewer_keep_screen_on';
+  static const legacyCardZoomKey = 'cardZoom';
+  static const legacyImageZoomKey = 'imageZoom';
+  static const legacyKeepScreenOnKey = 'keepScreenOn';
+  static const legacyPreferenceKeys = <String>{
+    legacyCardZoomKey,
+    legacyImageZoomKey,
+    legacyKeepScreenOnKey,
+  };
   static const preferenceKeys = <String>{
     cardZoomKey,
     imageZoomKey,
@@ -56,6 +64,24 @@ final class ReviewerDisplayPreferences {
           : false,
     );
   }
+
+  /// Fills absent current keys from AnkiDroid's pre-parity device preferences.
+  /// Invalid legacy values and unknown entries are retained untouched; current
+  /// keys always win and this projection never writes to storage.
+  static Map<String, Object?> withLegacyFallbacks(
+    Map<String, Object?> values,
+  ) => {
+    ...values,
+    if (!values.containsKey(cardZoomKey) &&
+        values[legacyCardZoomKey] is int)
+      cardZoomKey: values[legacyCardZoomKey],
+    if (!values.containsKey(imageZoomKey) &&
+        values[legacyImageZoomKey] is int)
+      imageZoomKey: values[legacyImageZoomKey],
+    if (!values.containsKey(keepScreenOnKey) &&
+        values[legacyKeepScreenOnKey] is bool)
+      keepScreenOnKey: values[legacyKeepScreenOnKey],
+  };
 }
 
 /// Serialize platform requests so a late enable cannot outlive the review.

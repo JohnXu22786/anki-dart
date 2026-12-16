@@ -31,6 +31,32 @@ void main() {
       [50, 200, 100, false],
     );
   });
+  test('legacy reviewer display keys are fallback-only and read-only', () {
+    final source = <String, Object?>{
+      'cardZoom': 125,
+      'imageZoom': 'invalid',
+      'keepScreenOn': true,
+      'unknownLegacyValue': 'preserved',
+      'reviewer_card_zoom': 150,
+    };
+    final projected = ReviewerDisplayPreferences.withLegacyFallbacks(source);
+    final display = ReviewerDisplayPreferences.fromValues(projected);
+    expect(display.cardZoom, 150); // Current preference takes precedence.
+    expect(display.imageZoom, 100); // Invalid old value is ignored.
+    expect(display.keepScreenOn, isTrue);
+    expect(projected['imageZoom'], 'invalid');
+    expect(projected['unknownLegacyValue'], 'preserved');
+    expect(source, isNot(contains('reviewer_image_zoom')));
+
+    final fallback = ReviewerDisplayPreferences.fromValues(
+      ReviewerDisplayPreferences.withLegacyFallbacks({
+        'cardZoom': 125,
+        'imageZoom': 90,
+      }),
+    );
+    expect(fallback.cardZoom, 125);
+    expect(fallback.imageZoom, 90);
+  });
   test(
     'screen awake requests are ordered and failures do not block release',
     () async {

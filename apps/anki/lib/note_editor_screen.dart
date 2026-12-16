@@ -715,6 +715,12 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
   int _maskFloor = 0;
   Future<void> _editMasks() async {
+    final generation = _generation;
+    final port = widget.port;
+    final media = port is NoteEditorMediaPort
+        ? port as NoteEditorMediaPort
+        : null;
+    MaskFrame? frame;
     final fields = _fields;
     final content = _content!;
     setState(() {
@@ -739,12 +745,30 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       final result = await showDialog<(String, int)>(
         context: context,
         builder: (_) => MaskEditor(
+          onTransform: media?.canInsertImages == true ? (v) => frame = v : null,
           initial: masks,
           image: image,
           floor: floor > _maskFloor ? floor : _maskFloor,
         ),
       );
       if (result != null && mounted && fields == _fields) {
+        if (frame != null) {
+          final png = await frame!.render(bytes);
+          if (!mounted || generation != _generation) return;
+          final name = await media!.addImage(
+            PickedNoteImage(
+              name: 'mask-${DateTime.now().microsecondsSinceEpoch}.png',
+              bytes: png,
+            ),
+            retainForImageOcclusion: widget._isNewNote,
+          );
+          if (!mounted || generation != _generation) {
+            media.discardImage(name);
+            return;
+          }
+          if (widget._isNewNote) _stagedImageNames.add(name);
+          fields[content.imageFieldIndex!].text = noteEditorImageMarkup(name);
+        }
         fields[index].text = result.$1;
         _maskFloor = result.$2;
       }

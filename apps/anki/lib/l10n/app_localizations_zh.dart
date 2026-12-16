@@ -178,6 +178,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get maskPolygonHelp => '按顺序点击至少三个顶点，然后保存。';
 
   @override
+  String get maskTransform => '变换图片';
+
+  @override
+  String get maskClockwise => '顺时针旋转';
+
+  @override
+  String get maskHorizontal => '水平翻转';
+
+  @override
+  String get maskVertical => '垂直翻转';
+
+  @override
+  String get maskTrim => '裁剪到所有遮罩边界';
+
+  @override
   String get maskEdit => '编辑遮挡';
 
   @override

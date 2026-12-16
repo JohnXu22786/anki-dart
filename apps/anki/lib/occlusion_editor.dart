@@ -228,13 +228,156 @@ Future<ui.Image> maskImage(Uint8List bytes) async {
   }
 }
 
+enum MaskTransform { rotate, mirror, invert, trim }
+
+class MaskFrame {
+  const MaskFrame(this.width, this.height, this.matrix);
+  final int width, height;
+  final Matrix4 matrix;
+  Future<Uint8List> render(Uint8List bytes) async {
+    final codec = await ui.instantiateImageCodec(bytes);
+    try {
+      if (codec.frameCount != 1 || width * height > 20000000)
+        throw const FormatException();
+      final source = (await codec.getNextFrame()).image;
+      try {
+        final recorder = ui.PictureRecorder();
+        _SourcePainter(
+          source,
+          this,
+        ).paint(Canvas(recorder), Size(width.toDouble(), height.toDouble()));
+        final picture = recorder.endRecording();
+        try {
+          final result = await picture.toImage(width, height);
+          try {
+            final data = await result.toByteData(
+              format: ui.ImageByteFormat.png,
+            );
+            if (data == null || data.lengthInBytes > 20 * 1024 * 1024)
+              throw const FormatException();
+            return data.buffer.asUint8List(
+              data.offsetInBytes,
+              data.lengthInBytes,
+            );
+          } finally {
+            result.dispose();
+          }
+        } finally {
+          picture.dispose();
+        }
+      } finally {
+        source.dispose();
+      }
+    } finally {
+      codec.dispose();
+    }
+  }
+
+  (MaskFrame, List<Mask>) apply(MaskTransform op, List<Mask> masks) {
+    if (masks.any((m) => m.shape == MaskShape.text))
+      throw const FormatException();
+    var w = width, h = height;
+    var crop = const Rect.fromLTWH(0, 0, 1, 1);
+    switch (op) {
+      case MaskTransform.rotate:
+        w = height;
+        h = width;
+      case MaskTransform.trim:
+        final r = masks
+            .map((m) => m.rect)
+            .reduce((a, b) => a.expandToInclude(b));
+        final x = (r.left * width).floor().clamp(0, width - 1);
+        final y = (r.top * height).floor().clamp(0, height - 1);
+        w = (r.right * width).ceil().clamp(x + 1, width) - x;
+        h = (r.bottom * height).ceil().clamp(y + 1, height) - y;
+        crop = Rect.fromLTWH(x / width, y / height, w / width, h / height);
+      default:
+        break;
+    }
+    Offset project(Offset p) => switch (op) {
+      MaskTransform.rotate => Offset(1 - p.dy, p.dx),
+      MaskTransform.mirror => Offset(1 - p.dx, p.dy),
+      MaskTransform.invert => Offset(p.dx, 1 - p.dy),
+      MaskTransform.trim => Offset(
+        (p.dx - crop.left) / crop.width,
+        (p.dy - crop.top) / crop.height,
+      ),
+    };
+    final o = project(Offset.zero),
+        x = project(const Offset(1, 0)) - o,
+        y = project(const Offset(0, 1)) - o;
+    final next = Matrix4(
+      x.dx,
+      x.dy,
+      0,
+      0,
+      y.dx,
+      y.dy,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      o.dx,
+      o.dy,
+      0,
+      1,
+    )..multiply(matrix);
+    Offset bounded(Offset p) => Offset(p.dx.clamp(0, 1), p.dy.clamp(0, 1));
+    final result = <Mask>[];
+    for (final mask in masks) {
+      final r = mask.rect;
+      final box = Rect.fromPoints(
+        bounded(project(r.topLeft)),
+        bounded(project(r.bottomRight)),
+      );
+      if (box.isEmpty) throw const FormatException();
+      final vertices = <Offset>[];
+      for (final p in mask.points) {
+        final q = project(r.topLeft + p.scale(r.width, r.height)) - box.topLeft;
+        vertices.add(bounded(q.scale(1 / box.width, 1 / box.height)));
+      }
+      result.add(mask.change(bounds: box, vertices: vertices));
+    }
+    Mask.parse(result.map((m) => m.encode()).join());
+    return (MaskFrame(w, h, next), result);
+  }
+}
+
+class _SourcePainter extends CustomPainter {
+  _SourcePainter(this.image, this.frame);
+  final ui.Image image;
+  final MaskFrame frame;
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    canvas.scale(size.width, size.height);
+    canvas.transform(frame.matrix.storage);
+    canvas.scale(1 / image.width, 1 / image.height);
+    canvas.drawImage(
+      image,
+      Offset.zero,
+      Paint()..filterQuality = FilterQuality.none,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_SourcePainter old) =>
+      old.frame != frame || old.image != image;
+}
+
 class MaskEditor extends StatefulWidget {
   const MaskEditor({
     super.key,
+    this.onTransform,
     required this.initial,
     required this.image,
     required this.floor,
   });
+  final void Function(MaskFrame)? onTransform;
   final List<Mask> initial;
   final ui.Image image;
   final int floor;
@@ -248,7 +391,34 @@ class _MaskEditorState extends State<MaskEditor> {
       1 + masks.fold(widget.floor, (a, m) => a > m.number ? a : m.number);
   int selected = 0;
   bool resizing = true;
-  final past = <List<Mask>>[], future = <List<Mask>>[];
+  late final original = MaskFrame(
+    widget.image.width,
+    widget.image.height,
+    Matrix4.identity(),
+  );
+  late MaskFrame frame = original;
+  final past = <(List<Mask>, MaskFrame)>[],
+      future = <(List<Mask>, MaskFrame)>[];
+  Widget get photo => frame == original
+      ? RawImage(image: widget.image, fit: BoxFit.fill)
+      : CustomPaint(painter: _SourcePainter(widget.image, frame));
+  void transform(MaskTransform op) {
+    if (start != null) return;
+    try {
+      final result = frame.apply(op, masks);
+      setState(() {
+        record(masks);
+        frame = result.$1;
+        masks = result.$2;
+        selected = 0;
+      });
+    } on FormatException {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context)!.maskError)),
+      );
+    }
+  }
+
   List<Mask>? start;
   (int, bool)? owner;
   Offset distance = Offset.zero;
@@ -260,13 +430,18 @@ class _MaskEditorState extends State<MaskEditor> {
   }
 
   void record(List<Mask> before) {
-    past.add(before);
+    past.add((before, frame));
     future.clear();
   }
 
-  void travel(List<List<Mask>> from, List<List<Mask>> to) => setState(() {
-    to.add(masks);
-    masks = from.removeLast();
+  void travel(
+    List<(List<Mask>, MaskFrame)> from,
+    List<(List<Mask>, MaskFrame)> to,
+  ) => setState(() {
+    to.add((masks, frame));
+    final state = from.removeLast();
+    masks = state.$1;
+    frame = state.$2;
     selected = 0;
   });
   void add([
@@ -364,7 +539,7 @@ class _MaskEditorState extends State<MaskEditor> {
                   Expanded(
                     child: Center(
                       child: AspectRatio(
-                        aspectRatio: widget.image.width / widget.image.height,
+                        aspectRatio: frame.width / frame.height,
                         child: LayoutBuilder(
                           builder: (_, c) => GestureDetector(
                             key: const Key('polygon-canvas'),
@@ -381,12 +556,7 @@ class _MaskEditorState extends State<MaskEditor> {
                             ),
                             child: Stack(
                               children: [
-                                Positioned.fill(
-                                  child: RawImage(
-                                    image: widget.image,
-                                    fit: BoxFit.fill,
-                                  ),
-                                ),
+                                Positioned.fill(child: photo),
                                 if (polygon != null)
                                   Positioned.fill(
                                     child: CustomPaint(
@@ -728,10 +898,14 @@ class _MaskEditorState extends State<MaskEditor> {
                     onPressed:
                         busy || past.isEmpty || !masks.any((m) => m.number > 0)
                         ? null
-                        : () => Navigator.pop(context, (
-                            masks.map((e) => e.encode()).join(),
-                            next - 1,
-                          )),
+                        : () {
+                            if (frame != original)
+                              widget.onTransform?.call(frame);
+                            Navigator.pop(context, (
+                              masks.map((e) => e.encode()).join(),
+                              next - 1,
+                            ));
+                          },
                     child: Text(
                       MaterialLocalizations.of(context).okButtonLabel,
                     ),
@@ -741,18 +915,13 @@ class _MaskEditorState extends State<MaskEditor> {
               Expanded(
                 child: Center(
                   child: AspectRatio(
-                    aspectRatio: widget.image.width / widget.image.height,
+                    aspectRatio: frame.width / frame.height,
                     child: LayoutBuilder(
                       builder: (_, c) {
                         canvas = c.biggest;
                         return Stack(
                           children: [
-                            Positioned.fill(
-                              child: RawImage(
-                                image: widget.image,
-                                fit: BoxFit.fill,
-                              ),
-                            ),
+                            Positioned.fill(child: photo),
                             for (int i = 0; i < masks.length; i++)
                               if (i != selected) box(i, c.biggest),
                             if (masks.isNotEmpty) box(selected, c.biggest),
@@ -834,6 +1003,31 @@ class _MaskEditorState extends State<MaskEditor> {
                         tooltip: "${s.browserEdit} · ${s.maskText}",
                         onPressed: busy ? null : () => editText(editing: true),
                         icon: const Icon(Icons.edit),
+                      ),
+                    if (widget.onTransform != null)
+                      PopupMenuButton<MaskTransform>(
+                        tooltip: s.maskTransform,
+                        enabled: !busy,
+                        icon: const Icon(Icons.crop_rotate),
+                        onSelected: transform,
+                        itemBuilder: (_) => [
+                          for (final op in MaskTransform.values)
+                            PopupMenuItem(
+                              value: op,
+                              enabled:
+                                  !masks.any(
+                                    (m) => m.shape == MaskShape.text,
+                                  ) &&
+                                  (op != MaskTransform.trim ||
+                                      masks.isNotEmpty),
+                              child: Text(switch (op) {
+                                MaskTransform.rotate => s.maskClockwise,
+                                MaskTransform.mirror => s.maskHorizontal,
+                                MaskTransform.invert => s.maskVertical,
+                                MaskTransform.trim => s.maskTrim,
+                              }),
+                            ),
+                        ],
                       ),
                     if (masks.isNotEmpty && masks[selected].number != 0)
                       PopupMenuButton<int>(

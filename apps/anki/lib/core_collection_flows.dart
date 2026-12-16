@@ -165,7 +165,11 @@ final class CoreCollectionFlows implements BackupHistoryActions {
     ({String path, int size, DateTime modified}) selectedBackup,
   ) async {
     _requireAvailable();
+    final expectedBackend = collections.coreBackend;
     await collections.withCoreCollection((backend, collectionPath) async {
+      if (!identical(expectedBackend, backend)) {
+        throw StateError('The active collection changed before restore.');
+      }
       final backupFolder = await collections
           .ensureCoreBackupDirectoryForCollection(collectionPath);
       final expectedPath = path.normalize(selectedBackup.path);

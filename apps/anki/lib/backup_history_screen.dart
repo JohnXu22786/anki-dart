@@ -28,7 +28,33 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
   late Future<List<CoreBackupHistoryEntry>> _history;
   bool _creating = false;
   bool _restoring = false;
-  bool _restoreConfirmationOpen = false;
+  DialogRoute<bool>? _confirmation;
+
+  Future<bool?> _confirm({
+    required BuildContext context,
+    required WidgetBuilder builder,
+  }) async {
+    if (_confirmation != null) return false;
+    final flows = widget.flows;
+    final backend = flows is CoreCollectionFlows
+        ? flows.collections.coreBackend
+        : null;
+    final route = DialogRoute<bool>(context: context, builder: builder);
+    _confirmation = route;
+    try {
+      final result = await Navigator.of(
+        context,
+        rootNavigator: true,
+      ).push(route);
+      return mounted &&
+          identical(flows, widget.flows) &&
+          (flows is! CoreCollectionFlows ||
+              identical(backend, flows.collections.coreBackend)) &&
+          result == true;
+    } finally {
+      _confirmation = null;
+    }
+  }
 
   @override
   void initState() {
@@ -41,8 +67,11 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.flows, widget.flows)) {
       _history = widget.flows.listBackupHistory();
-      if (_restoreConfirmationOpen) {
-        Navigator.of(context, rootNavigator: true).pop(false);
+      final route = _confirmation;
+      if (route != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (route.isActive) route.navigator?.removeRoute(route);
+        });
       }
     }
   }
@@ -62,8 +91,7 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
           if (!mounted || !identical(widget.flows, actionsAtStart)) {
             return false;
           }
-          _restoreConfirmationOpen = true;
-          final confirmed = await showDialog<bool>(
+          final confirmed = await _confirm(
             context: context,
             builder: (context) => AlertDialog(
               scrollable: true,
@@ -82,7 +110,6 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
               ],
             ),
           );
-          _restoreConfirmationOpen = false;
           return confirmed == true &&
               mounted &&
               identical(widget.flows, actionsAtStart);
@@ -91,7 +118,7 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
           return;
         }
         await widget.onRestoreCompleted?.call();
-        if (!mounted) return;
+        if (!mounted || !identical(widget.flows, actionsAtStart)) return;
         setState(() => _history = widget.flows.listBackupHistory());
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(s.backupRestoreSuccess)));
@@ -103,7 +130,7 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
         }
       }
     } on Object catch (error) {
-      if (mounted) {
+      if (mounted && identical(widget.flows, actionsAtStart)) {
         final reason = error.toString().contains('could not be reopened')
             ? s.packageRecovery
             : RegExp(
@@ -134,6 +161,7 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
 
   Future<void> _bridge(SnapshotBridgeActions actions, bool upload) async {
     final strings = AppLocalizations.of(context)!;
+    final owner = widget.flows;
     var input = '';
     final label = upload ? strings.bridgeUpload : strings.bridgeDownload;
     final token = await showDialog<String>(
@@ -162,15 +190,20 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
       ),
     );
     input = '';
-    if (!mounted || token == null || token.isEmpty) return;
+    if (!mounted ||
+        !identical(owner, widget.flows) ||
+        token == null ||
+        token.isEmpty) {
+      return;
+    }
     setState(() => _restoring = true);
     try {
       final done = await actions.transferSnapshot(
         token,
         upload: upload,
         confirm: (version) async {
-          if (!mounted) return false;
-          return await showDialog<bool>(
+          if (!mounted || !identical(owner, widget.flows)) return false;
+          return await _confirm(
                 context: context,
                 builder: (c) => AlertDialog(
                   scrollable: true,
@@ -199,23 +232,23 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
               true;
         },
       );
-      if (!mounted || !done) return;
+      if (!mounted || !identical(owner, widget.flows) || !done) return;
       if (!upload) {
         await widget.onRestoreCompleted?.call();
       }
-      if (mounted) {
+      if (mounted && identical(widget.flows, owner)) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(strings.bridgeDone)));
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && identical(widget.flows, owner)) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(strings.bridgeFailed)));
       }
     } finally {
       if (mounted) {
         setState(() {
-          _history = widget.flows.listBackupHistory();
+          if (identical(widget.flows, owner)) _history = owner.listBackupHistory();
           _restoring = false;
         });
       }
@@ -223,11 +256,12 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
   }
 
   Future<void> _createBackup() async {
+    final owner = widget.flows;
     setState(() => _creating = true);
     final strings = AppLocalizations.of(context)!;
     try {
-      final created = await widget.flows.createBackup(force: true);
-      if (!mounted) return;
+      final created = await owner.createBackup(force: true);
+      if (!mounted || !identical(owner, widget.flows)) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -240,7 +274,7 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
         _history = history;
       });
     } on Object catch (error) {
-      if (!mounted) return;
+      if (!mounted || !identical(owner, widget.flows)) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(strings.backupCreateFailed(error.toString()))),
       );
@@ -255,8 +289,7 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
     final strings = AppLocalizations.of(context)!;
     final date = MaterialLocalizations.of(context)
         .formatMediumDate(backup.modified);
-    _restoreConfirmationOpen = true;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await _confirm(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(strings.backupRestoreConfirmTitle),
@@ -281,7 +314,6 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
         ],
       ),
     );
-    _restoreConfirmationOpen = false;
     if (confirmed != true ||
         !mounted ||
         !identical(widget.flows, flowsAtStart)) {
@@ -294,8 +326,9 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
     final onRestoreCompleted = widget.onRestoreCompleted;
     try {
       await flowsAtStart.restoreBackup(backup);
+      if (!mounted || !identical(widget.flows, flowsAtStart)) return;
       await onRestoreCompleted?.call();
-      if (!mounted) return;
+      if (!mounted || !identical(widget.flows, flowsAtStart)) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(strings.backupRestoreSuccess)));
       final history = widget.flows.listBackupHistory();
@@ -303,7 +336,7 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
         _history = history;
       });
     } on Object catch (error) {
-      if (!mounted) return;
+      if (!mounted || !identical(widget.flows, flowsAtStart)) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(strings.backupRestoreFailed(error.toString()))),
       );

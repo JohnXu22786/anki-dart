@@ -279,34 +279,61 @@ void main() {
   ) async {
     final original = _BackupHistoryFake();
     final replacement = _BackupHistoryFake();
-    var current = original;
-    final switcherKey = GlobalKey();
+    final current = ValueNotifier(original);
+    addTearDown(current.dispose);
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: StatefulBuilder(
-          key: switcherKey,
-          builder: (context, setState) => Column(
-            children: [
-              TextButton(
-                onPressed: () => setState(() => current = replacement),
-                child: const Text('Switch profile'),
-              ),
-              Expanded(child: BackupHistoryScreen(flows: current)),
-            ],
-          ),
+        home: ValueListenableBuilder(
+          valueListenable: current,
+          builder: (context, flows, _) => BackupHistoryScreen(flows: flows),
         ),
       ),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('backup-2025-01-01.colpkg'));
     await tester.pumpAndSettle();
-    switcherKey.currentState!.setState(() => current = replacement);
+    current.value = replacement;
     await tester.pumpAndSettle();
 
     expect(find.text('Restore backup?'), findsNothing);
     expect(original.restoreCount, 0);
+    expect(replacement.restoreCount, 0);
+    expect(replacement.historyReads, greaterThan(0));
+  });
+
+  testWidgets('delayed restore does not invalidate a replacement profile', (
+    tester,
+  ) async {
+    final original = _BackupHistoryFake()..finishRestore = Completer<void>();
+    var completed = false;
+    final replacement = _BackupHistoryFake();
+    final current = ValueNotifier(original);
+    addTearDown(current.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ValueListenableBuilder(
+          valueListenable: current,
+          builder: (context, flows, _) => BackupHistoryScreen(flows: flows, onRestoreCompleted: () async { completed = true; }),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('backup-2025-01-01.colpkg'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Restore'));
+    await tester.pump();
+    current.value = replacement;
+    await tester.pump();
+    original.finishRestore!.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Restore backup?'), findsNothing);
+    expect(original.restoreCount, 1);
+    expect(completed, isFalse);
     expect(replacement.restoreCount, 0);
     expect(replacement.historyReads, greaterThan(0));
   });

@@ -15,6 +15,7 @@ import 'package:web/web.dart' as web;
 
 import 'package:file_picker/file_picker.dart';
 
+import 'profile_write_web.dart' show withBrowserLock;
 import 'portable_backup.dart';
 import 'snapshot_bridge_web.dart';
 import 'import_options_web.dart';
@@ -850,29 +851,7 @@ Future<T> _withBrowserRestoreLock<T>(
   Future<T> Function() operation,
 ) async {
   _requireWebProfileLockSupport();
-  // Keep failure and stack in Dart. Passing a rejected future through the
-  // Web Locks callback can strand the UI after a failed generation reopen.
-  late T value;
-  Object? failure;
-  StackTrace? trace;
-  Future<JSAny?> run() async {
-    try {
-      value = await operation();
-    } catch (error, stack) {
-      failure = error;
-      trace = stack;
-    }
-    return null;
-  }
-
-  await web.window.navigator.locks
-      .request(
-        'anki.collection.restore.${collectionProfileKey(profileId)}',
-        (() => run().toJS).toJS,
-      )
-      .toDart;
-  if (failure != null) Error.throwWithStackTrace(failure!, trace!);
-  return value;
+  return withBrowserLock('anki.collection.restore.${collectionProfileKey(profileId)}',operation);
 }
 
 void _requireWebProfileLockSupport() {

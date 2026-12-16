@@ -54,6 +54,8 @@ import 'package:anki_dart/deck_picker.dart'
         DeckPickerExportOptions;
 import 'package:flutter_test/flutter_test.dart';
 
+import 'browser_search_race.dart';
+
 void main() {
   test('native Core roundtrips APKG media and CSV and recovers invalid replacement', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -484,6 +486,7 @@ void main() {
       }
       expect(cardIds, hasLength(4));
 
+      await checkOverlappingSearch(runtime, 'cid:${cardIds.first}');
       final samples = CollectionCardBrowserController(runtime);
       final rows = [BrowserRowId.bigInt(BigInt.parse(cardIds.first.toString()))];
       Future<List<dynamic>> logs(Int64 id) async => jsonDecode(utf8.decode(

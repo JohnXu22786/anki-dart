@@ -32,6 +32,8 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
+import 'browser_search_race.dart';
+
 void main() {
   late io.Directory directory;
   late CollectionRuntime runtime;
@@ -95,6 +97,10 @@ void main() {
         );
       }
     }
+  });
+
+  test('late search cannot replace the current browser snapshot', () async {
+    await checkOverlappingSearch(runtime, 'nid:${noteIds.last}');
   });
 
   test('restore rejects a report from a closed collection', () async {

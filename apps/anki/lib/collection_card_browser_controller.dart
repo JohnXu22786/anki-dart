@@ -152,11 +152,18 @@ final class CollectionCardBrowserController
   BrowserColumnMode _mode = BrowserColumnMode.cards;
   bool _modeLoaded = false;
   bool _showMediaFilenames = false;
+  // Failed refreshes leave the previous rows visible and previewable.
+  // Only a successful current search may make them reusable as fresh results.
   CardBrowserSnapshot? _lastSnapshot;
+  BrowserSearchRequest? _cachedRequest;
+  Int64? _cachedDeck;
+  bool get _cacheValid =>
+      _cachedRequest == _activeRequest && _cachedDeck == _selectedBrowserDeckId;
+  int _searchGeneration = 0;
   List<BrowserRowId> _selectedRows = const [];
   String _query = '';
   BrowserSearchRequest _activeRequest = const BrowserSearchRequest(query: '');
-  Future<void> _historyWriteTail = Future<void>.value();
+  Future<void> _browserWriteTail = Future<void>.value();
   bool _noteUpdateUndoPending = false;
   bool _coreCanUndoNoteUpdate = false;
   collection_proto.UndoStatus? _coreUndoStatus;
@@ -267,22 +274,21 @@ final class CollectionCardBrowserController
 
   @override
   Future<CardBrowserSnapshot> load() async {
-    _showMediaFilenames =
-        await _preferences.getBool(_showMediaFilenamesKey) ?? false;
-    if (collections.coreOwnsCollection) {
+    final generation = ++_searchGeneration;
+    await _serializeBrowserChange(() async {
+      _cachedRequest = null;
+      _showMediaFilenames =
+          await _preferences.getBool(_showMediaFilenamesKey) ?? false;
       await _initializeSelectedBrowserDeck();
-      _mode = await _preferences.getBool(_modeConfigKey) == true
-          ? BrowserColumnMode.notes
-          : BrowserColumnMode.cards;
+      _mode = collections.coreOwnsCollection
+          ? (await _preferences.getBool(_modeConfigKey) == true
+                ? BrowserColumnMode.notes
+                : BrowserColumnMode.cards)
+          : _readMode();
       _modeLoaded = true;
       await _loadSortType();
-      return _search(_query);
-    }
-    await _initializeSelectedBrowserDeck();
-    _mode = _readMode();
-    _modeLoaded = true;
-    await _loadSortType();
-    return _search(_query);
+    });
+    return _searchRequest(_activeRequest, issued: generation);
   }
 
   @override
@@ -505,68 +511,79 @@ final class CollectionCardBrowserController
 
   @override
   Future<CardBrowserSnapshot> selectBrowserDeck(Int64? deckId) async {
-    if (collections.coreOwnsCollection) {
-      final decks = await _core.getDeckNames();
-      final selectedDeck = deckId == null
-          ? null
-          : decks.entries.where((deck) => deck.id == deckId).firstOrNull;
-      if (deckId != null && selectedDeck == null) {
-        throw StateError('Card Browser deck no longer exists.');
+    final generation = ++_searchGeneration;
+    final unchanged = await _serializeBrowserChange(() async {
+      if (collections.coreOwnsCollection) {
+        final decks = await _core.getDeckNames();
+        final selectedDeck = deckId == null
+            ? null
+            : decks.entries.where((deck) => deck.id == deckId).firstOrNull;
+        if (deckId != null && selectedDeck == null) {
+          throw StateError('Card Browser deck no longer exists.');
+        }
+        _selectedBrowserDeckId = deckId ?? Int64.ZERO;
+        await _preferences.setString(
+          _lastDeckIdKey,
+          (deckId?.toString() ?? _allDecksLastId.toString()),
+        );
+        _activeRequest = BrowserSearchRequest(
+          query: _query,
+          filters: BrowserSearchFilters(
+            decks: selectedDeck == null
+                ? const []
+                : [
+                    BrowserDeckNameId(
+                      name: selectedDeck.name,
+                      id: BigInt.parse(selectedDeck.id.toString()),
+                    ),
+                  ],
+            flags: _activeRequest.filters.flags,
+            tags: _activeRequest.filters.tags,
+            noteTypes: _activeRequest.filters.noteTypes,
+            cardStateCodes: _activeRequest.filters.cardStateCodes,
+          ),
+        );
+        _cachedRequest = null;
+        return false;
       }
-      _selectedBrowserDeckId = deckId ?? Int64.ZERO;
-      await _preferences.setString(
-        _lastDeckIdKey,
-        (deckId?.toString() ?? _allDecksLastId.toString()),
-      );
-      _activeRequest = BrowserSearchRequest(
-        query: _query,
-        filters: BrowserSearchFilters(
-          decks: selectedDeck == null
-              ? const []
-              : [
-                  BrowserDeckNameId(
-                    name: selectedDeck.name,
-                    id: BigInt.parse(selectedDeck.id.toString()),
-                  ),
-                ],
-          flags: _activeRequest.filters.flags,
-          tags: _activeRequest.filters.tags,
-          noteTypes: _activeRequest.filters.noteTypes,
-          cardStateCodes: _activeRequest.filters.cardStateCodes,
-        ),
-      );
-      return _searchRequest(_activeRequest);
-    }
-    final storage = _storage;
-    final selectedDeck = deckId == null
-        ? const BrowserSelectAllDecks()
-        : () {
-            final deck = storage.decks.getDeck(deckId);
-            if (deck == null) {
-              throw StateError('Card Browser deck no longer exists.');
-            }
-            return BrowserSelectSpecificDeck(
-              id: BigInt.parse(deck.id.toString()),
-              deckNameId: BrowserDeckNameId(
-                name: deck.name,
+      final storage = _storage;
+      final selectedDeck = deckId == null
+          ? const BrowserSelectAllDecks()
+          : () {
+              final deck = storage.decks.getDeck(deckId);
+              if (deck == null) {
+                throw StateError('Card Browser deck no longer exists.');
+              }
+              return BrowserSelectSpecificDeck(
                 id: BigInt.parse(deck.id.toString()),
-              ),
-            );
-          }();
-    final plan = planBrowserSelectedDeckUpdate(
-      selectedDeck: selectedDeck,
-      allDecksId: _allDecksLastId,
-      currentRequest: _activeRequest,
-    );
-    final unchangedSelection =
-        _selectedBrowserDeckId == (deckId ?? Int64.ZERO) &&
-        plan.updatedRequest == _activeRequest;
-    await _preferences.setString(_lastDeckIdKey, plan.lastDeckId.toString());
-    _selectedBrowserDeckId = deckId ?? Int64.ZERO;
-    _query = plan.updatedRequest.query;
-    _activeRequest = plan.updatedRequest;
-    if (unchangedSelection && _lastSnapshot != null) return _lastSnapshot!;
-    return _searchRequest(plan.updatedRequest);
+                deckNameId: BrowserDeckNameId(
+                  name: deck.name,
+                  id: BigInt.parse(deck.id.toString()),
+                ),
+              );
+            }();
+      final plan = planBrowserSelectedDeckUpdate(
+        selectedDeck: selectedDeck,
+        allDecksId: _allDecksLastId,
+        currentRequest: _activeRequest,
+      );
+      final unchangedSelection =
+          _selectedBrowserDeckId == (deckId ?? Int64.ZERO) &&
+          plan.updatedRequest == _activeRequest;
+      await _preferences.setString(_lastDeckIdKey, plan.lastDeckId.toString());
+      _selectedBrowserDeckId = deckId ?? Int64.ZERO;
+      _query = plan.updatedRequest.query;
+      _activeRequest = plan.updatedRequest;
+      if (!unchangedSelection) _cachedRequest = null;
+      return unchangedSelection;
+    });
+    if (unchanged &&
+        _cacheValid &&
+        generation == _searchGeneration &&
+        _lastSnapshot != null) {
+      return _lastSnapshot!;
+    }
+    return _searchRequest(_activeRequest, issued: generation);
   }
 
   BrowserColumnMode _readMode() =>
@@ -623,17 +640,7 @@ final class CollectionCardBrowserController
     );
   }
 
-  @override
-  Future<CardBrowserSnapshot> updateMode(BrowserColumnMode mode) async {
-    if (!_modeLoaded) {
-      _mode = _readMode();
-      _modeLoaded = true;
-    }
-    if (_mode == mode) {
-      final snapshot = _lastSnapshot;
-      return snapshot ?? _search(_query);
-    }
-
+  Future<void> _persistMode(BrowserColumnMode mode) async {
     if (!collections.coreOwnsCollection) {
       await _storage.writeCollectionConfig(
         _modeConfigKey,
@@ -645,13 +652,52 @@ final class CollectionCardBrowserController
         mode == BrowserColumnMode.notes,
       );
     }
-    _mode = mode;
-    if (collections.coreOwnsCollection) {
-      await _loadSortType();
-    } else {
-      await _loadSortType();
+  }
+
+  @override
+  Future<CardBrowserSnapshot> updateMode(BrowserColumnMode mode) async {
+    final generation = ++_searchGeneration;
+    BrowserColumnMode? former;
+    late BrowserSortType oldSort;
+    try {
+      final unchanged = await _serializeBrowserChange(() async {
+        if (!_modeLoaded) {
+          _mode = collections.coreOwnsCollection
+              ? (await _preferences.getBool(_modeConfigKey) == true
+                    ? BrowserColumnMode.notes
+                    : BrowserColumnMode.cards)
+              : _readMode();
+          _modeLoaded = true;
+        }
+        if (_mode == mode) return true;
+        await _persistMode(mode);
+        oldSort = _sortType;
+        former = _mode;
+        _mode = mode;
+        _cachedRequest = null;
+        await _loadSortType();
+        return false;
+      });
+      final cached = _lastSnapshot;
+      if (unchanged &&
+          _cacheValid &&
+          generation == _searchGeneration &&
+          cached != null &&
+          cached.mode == mode &&
+          cached.sortType == _sortType) {
+        return cached;
+      }
+      return await _searchRequest(_activeRequest, issued: generation);
+    } catch (_) {
+      if (generation == _searchGeneration && former != null) {
+        final previous = former!;
+        _mode = previous;
+        _sortType = oldSort;
+        _cachedRequest = null;
+        await _serializeBrowserChange(() => _persistMode(previous));
+      }
+      rethrow;
     }
-    return _search(_query);
   }
 
   @override
@@ -662,9 +708,11 @@ final class CollectionCardBrowserController
   Future<CardBrowserSnapshot> searchRequest(
     BrowserSearchRequest request,
   ) async {
-    _query = request.query;
-    _activeRequest = request;
-    await _serializeHistoryChange(() async {
+    final generation = ++_searchGeneration;
+    await _serializeBrowserChange(() async {
+      _cachedRequest = null;
+      _query = request.query;
+      _activeRequest = request;
       final history = BrowserSearchHistoryModel(entries: await _readHistory());
       final effects = browserSubmitCurrentSearchEffects(
         request,
@@ -676,12 +724,12 @@ final class CollectionCardBrowserController
         BrowserSearchHistoryJsonCodec.encode(historyEffect.history.input),
       );
     });
-    return _searchRequest(request);
+    return _searchRequest(request, issued: generation);
   }
 
-  Future<T> _serializeHistoryChange<T>(Future<T> Function() change) {
-    final result = _historyWriteTail.then((_) => change());
-    _historyWriteTail = result.then<void>(
+  Future<T> _serializeBrowserChange<T>(Future<T> Function() change) {
+    final result = _browserWriteTail.then((_) => change());
+    _browserWriteTail = result.then<void>(
       (_) {},
       onError: (Object _, StackTrace _) {},
     );
@@ -804,7 +852,7 @@ final class CollectionCardBrowserController
 
   @override
   Future<void> removeSearchHistoryEntry(BrowserSearchHistoryEntry entry) =>
-      _serializeHistoryChange(() async {
+      _serializeBrowserChange(() async {
         final history = BrowserSearchHistoryModel(
           entries: await _readHistory(),
         );
@@ -813,12 +861,12 @@ final class CollectionCardBrowserController
 
   @override
   Future<void> clearSearchHistory() =>
-      _serializeHistoryChange(() => _writeHistory(const []));
+      _serializeBrowserChange(() => _writeHistory(const []));
 
   @override
   Future<BrowserSearchRequest> restoreSearchHistoryEntry(
     BrowserSearchHistoryEntry entry,
-  ) async {
+  ) => _serializeBrowserChange(() async {
     final List<BrowserDeckNameId> deckNameMap;
     final List<BrowserNoteTypeNameId> noteTypeMap;
     if (collections.coreOwnsCollection) {
@@ -867,6 +915,7 @@ final class CollectionCardBrowserController
         ) ??
         BrowserSearchRequest(query: entry.query);
     final restoredDeck = request.filters.decks.firstOrNull;
+    _cachedRequest = null;
     _selectedBrowserDeckId = restoredDeck == null
         ? Int64.ZERO
         : Int64.parseInt(restoredDeck.id.toString());
@@ -876,7 +925,7 @@ final class CollectionCardBrowserController
     _query = request.query;
     _activeRequest = request;
     return request;
-  }
+  });
 
   @override
   Future<CardBrowserSearchFilterOptions> loadSearchFilterOptions() async {
@@ -1067,49 +1116,65 @@ final class CollectionCardBrowserController
 
   @override
   Future<CardBrowserSnapshot> updateSort(BrowserSortType sortType) async {
-    if (sortType case BrowserSortCollectionOrdering(:final key)
-        when !browserSortKeyAvailable(key, _mode)) {
-      throw UnsupportedError('Card Browser sorting by "$key" is unavailable.');
-    }
-    final plan = buildBrowserSortSavePlan(
-      sortType: sortType,
-      configKeys: _sortKeysFor(_mode),
-    );
-    if (collections.coreOwnsCollection) {
-      final prefix = _mode.name;
-      for (final write in plan.collectionConfigWrites) {
-        if (write.key == _sortKeysFor(_mode).columnKey) {
-          await _preferences.setString(
-            '$_coreSortColumnPrefix$prefix',
-            write.value as String,
-          );
-        } else if (write.key == _sortKeysFor(_mode).reverseKey) {
-          await _preferences.setBool(
-            '$_coreSortReversePrefix$prefix',
-            write.value as bool,
-          );
+    final generation = ++_searchGeneration;
+    // Order sort writes with submitted searches before reading their rows.
+    await _serializeBrowserChange(() async {
+      final mode = _mode;
+      if (sortType case BrowserSortCollectionOrdering(:final key)
+          when !browserSortKeyAvailable(key, _mode)) {
+        throw UnsupportedError(
+          'Card Browser sorting by "$key" is unavailable.',
+        );
+      }
+      final plan = buildBrowserSortSavePlan(
+        sortType: sortType,
+        configKeys: _sortKeysFor(mode),
+      );
+      if (collections.coreOwnsCollection) {
+        final prefix = mode.name;
+        for (final write in plan.collectionConfigWrites) {
+          if (write.key == _sortKeysFor(mode).columnKey) {
+            await _preferences.setString(
+              '$_coreSortColumnPrefix$prefix',
+              write.value as String,
+            );
+          } else if (write.key == _sortKeysFor(mode).reverseKey) {
+            await _preferences.setBool(
+              '$_coreSortReversePrefix$prefix',
+              write.value as bool,
+            );
+          }
+        }
+      } else {
+        for (final write in plan.collectionConfigWrites) {
+          await _storage.writeCollectionConfig(write.key, write.value);
         }
       }
-    } else {
-      for (final write in plan.collectionConfigWrites) {
-        await _storage.writeCollectionConfig(write.key, write.value);
+      await _preferences.setBool(_noSortingKey, plan.cardBrowserNoSorting);
+      if (_mode == mode) {
+        _sortType = sortType;
+        _cachedRequest = null;
       }
-    }
-    await _preferences.setBool(_noSortingKey, plan.cardBrowserNoSorting);
-    _sortType = sortType;
-    return _search(_query);
+    });
+    return _searchRequest(_activeRequest, issued: generation);
   }
 
-  Future<CardBrowserSnapshot> _search(String query) => _searchRequest(
-    query == _activeRequest.query
-        ? _activeRequest
-        : BrowserSearchRequest(query: query),
-  );
-
   Future<CardBrowserSnapshot> _searchRequest(
-    BrowserSearchRequest request,
-  ) async {
-    if (collections.coreOwnsCollection) return _searchCoreRequest(request);
+    BrowserSearchRequest request, {
+    int? issued,
+  }) async {
+    final generation = issued ?? ++_searchGeneration;
+    if (issued == null) _cachedRequest = null;
+    // Direct refreshes must observe sort writes already in flight.
+    await _browserWriteTail;
+    if (generation != _searchGeneration) {
+      throw StateError('Browser search was superseded');
+    }
+    if (issued == null) request = _activeRequest;
+    if (collections.coreOwnsCollection) {
+      return _searchCoreRequest(request, generation);
+    }
+    final selector = _selectedBrowserDeckId;
     final mode = _mode;
     final sortType = _sortType;
     final storage = _storage;
@@ -1259,18 +1324,32 @@ final class CollectionCardBrowserController
       sortType: sortType,
       mode: mode,
     );
-    if (_mode == mode && _sortType == sortType) _lastSnapshot = snapshot;
+    if (generation != _searchGeneration ||
+        _mode != mode ||
+        _sortType != sortType) {
+      throw StateError('Browser search was superseded');
+    }
+    _lastSnapshot = snapshot;
+    _cachedDeck = selector;
+    _cachedRequest = request;
     return snapshot;
   }
 
   Future<CardBrowserSnapshot> _searchCoreRequest(
     BrowserSearchRequest request,
+    int generation,
   ) async {
+    final selector = _selectedBrowserDeckId;
+    final mode = _mode;
+    final sortType = _sortType;
     final configuredColumns = BrowserColumnCollection.load(
-      preferenceValue: await _preferences.getString(_columnsKeyFor(_mode)),
-      defaultColumnKeys: _defaultColumnsFor(_mode),
+      preferenceValue: await _preferences.getString(_columnsKeyFor(mode)),
+      defaultColumnKeys: _defaultColumnsFor(mode),
     );
     final columns = configuredColumns.columns;
+    if (generation != _searchGeneration) {
+      throw StateError('Browser search was superseded');
+    }
     await _core.setActiveBrowserColumns(
       columns.map((column) => column.key).toList(growable: false),
     );
@@ -1312,7 +1391,7 @@ final class CollectionCardBrowserController
       addOrGroup(cardStateTerms);
     }
     final searchQuery = searchTerms.where((term) => term.isNotEmpty).join(' ');
-    final sortOrder = switch (_sortType) {
+    final sortOrder = switch (sortType) {
       BrowserSortNoOrdering() => search_proto.SortOrder(none: generic.Empty()),
       BrowserSortCollectionOrdering(:final key, :final reverse) =>
         search_proto.SortOrder(
@@ -1322,11 +1401,14 @@ final class CollectionCardBrowserController
           ),
         ),
     };
-    final ids = _mode == BrowserColumnMode.cards
+    final ids = mode == BrowserColumnMode.cards
         ? (await _core.searchCards(searchQuery, order: sortOrder)).ids
         : (await _core.searchNotes(searchQuery, order: sortOrder)).ids;
     final rows = <CardBrowserRow>[];
     for (final id in ids) {
+      if (generation != _searchGeneration) {
+        throw StateError('Browser search was superseded');
+      }
       final browserRow = await _core.browserRowForId(id);
       rows.add(
         CardBrowserRow(
@@ -1348,13 +1430,20 @@ final class CollectionCardBrowserController
     final snapshot = CardBrowserSnapshot(
       columns: [
         for (final column in columns)
-          CardBrowserColumn(type: column, label: _columnLabel(column, _mode)),
+          CardBrowserColumn(type: column, label: _columnLabel(column, mode)),
       ],
       rows: rows,
-      sortType: _sortType,
-      mode: _mode,
+      sortType: sortType,
+      mode: mode,
     );
+    if (generation != _searchGeneration ||
+        _mode != mode ||
+        _sortType != sortType) {
+      throw StateError('Browser search was superseded');
+    }
     _lastSnapshot = snapshot;
+    _cachedDeck = selector;
+    _cachedRequest = request;
     return snapshot;
   }
 

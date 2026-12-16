@@ -13,6 +13,15 @@ class AppLocalizationsMy extends AppLocalizations {
   AppLocalizationsMy([String locale = 'my']) : super(locale);
 
   @override
+  String get displayImportInvalid => 'Invalid value';
+
+  @override
+  String get displayImportDuplicate => 'Duplicate setting';
+
+  @override
+  String get displayImportKeep => 'Keep current setting';
+
+  @override
   String get noteMediaRecovery =>
       'Images are stored separately. If you discard this edit, check for unused files in Media Check before removing anything.';
 

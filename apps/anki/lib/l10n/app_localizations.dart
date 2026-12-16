@@ -261,6 +261,24 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// No description provided for @displayImportInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid value'**
+  String get displayImportInvalid;
+
+  /// No description provided for @displayImportDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate setting'**
+  String get displayImportDuplicate;
+
+  /// No description provided for @displayImportKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep current setting'**
+  String get displayImportKeep;
+
   /// No description provided for @noteMediaRecovery.
   ///
   /// In en, this message translates to:

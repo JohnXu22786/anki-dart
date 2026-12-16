@@ -61,7 +61,10 @@ void main() {
       'reviewer_card_zoom': 150,
     };
     final projected = ReviewerDisplayPreferences.withLegacyFallbacks(source);
-    expect(ReviewerDisplayPreferences.withLegacyFallbacks(projected), projected);
+    expect(
+      ReviewerDisplayPreferences.withLegacyFallbacks(projected),
+      projected,
+    );
     final display = ReviewerDisplayPreferences.fromValues(projected);
     expect(display.cardZoom, 150); // Current preference takes precedence.
     expect(display.imageZoom, 100); // Invalid old value is ignored.
@@ -78,12 +81,16 @@ void main() {
     );
     expect(fallback.cardZoom, 125);
     expect(fallback.imageZoom, 90);
-    int size(Map<String, Object?> values) => ReviewerDisplayPreferences.fromValues(
-      ReviewerDisplayPreferences.withLegacyFallbacks(values),
-    ).answerButtonSize;
+    int size(Map<String, Object?> values) =>
+        ReviewerDisplayPreferences.fromValues(
+          ReviewerDisplayPreferences.withLegacyFallbacks(values),
+        ).answerButtonSize;
     expect(size({'answerBtnSize': 130}), 130);
     expect(size({'answerBtnSize': 130, 'answerButtonSize': 125}), 125);
-    expect(size({'answerButtonSize': 125, 'reviewer_answer_button_size': 100}), 100);
+    expect(
+      size({'answerButtonSize': 125, 'reviewer_answer_button_size': 100}),
+      100,
+    );
   });
   test(
     'screen awake requests are ordered and failures do not block release',
@@ -139,12 +146,17 @@ void main() {
 
   test('import preserves an edit made during a preceding write', () async {
     final store = _InterleavedStore();
-    expect(await importDisplayPreferences(store, {
-      'cardZoom': 110,
-      'imageZoom': 120,
-    }), 1);
+    expect(
+      await importDisplayPreferences(store, {
+        'cardZoom': 110,
+        'imageZoom': 120,
+      }),
+      1,
+    );
     expect(await store.getInt('reviewer_image_zoom'), 155);
-    final projected = ReviewerDisplayPreferences.withLegacyFallbacks(await store.getAll());
+    final projected = ReviewerDisplayPreferences.withLegacyFallbacks(
+      await store.getAll(),
+    );
     expect(ReviewerDisplayPreferences.fromValues(projected).cardZoom, 145);
   });
 
@@ -155,9 +167,35 @@ void main() {
       );
       expect(result.unknown, 1);
       expect(result.names, ['account']);
+      expect(
+        displayDecisions(result, {})[result.entries.firstWhere(
+          (entry) => entry.key == 'account',
+        )],
+        ImportDecision.unsupported,
+      );
       expect(result.total, known.isEmpty ? 1 : 2);
       expect(result.values.keys, known.isEmpty ? isEmpty : ['cardZoom']);
     }
+  });
+
+  test('preview explains invalid entries, aliases and preserved values', () {
+    final input = inspectDisplayPreferences(
+      '<map><int name="answerBtnSize" value="100"/>'
+      '<int name="answerButtonSize" value="120"/>'
+      '<int name="cardZoom" value="201"/>'
+      '<int name="cardZoom" value="99"/>'
+      '<int name="imageZoom" value="80"/>'
+      '<int name="imageZoom" value="90"/></map>',
+    );
+    final result = displayDecisions(input, {'reviewer_card_zoom': 101});
+    expect(input.entries.map((e) => result[e]), [
+      ImportDecision.duplicate,
+      ImportDecision.apply,
+      ImportDecision.invalid,
+      ImportDecision.keep,
+      ImportDecision.duplicate,
+      ImportDecision.apply,
+    ]);
   });
 
   test('browser imports preserve manual edits and skip invalid siblings', () async {
@@ -181,9 +219,12 @@ void main() {
     );
     expect(projected['card_browser_show_media_filenames'], false);
     expect(projected['relativeCardBrowserFontSize'], 200);
-    expect(() => parseDisplayPreferences(
-      '<map><int name="relativeCardBrowserFontSize" value="201"/></map>',
-    ), throwsFormatException);
+    expect(
+      () => parseDisplayPreferences(
+        '<map><int name="relativeCardBrowserFontSize" value="201"/></map>',
+      ),
+      throwsFormatException,
+    );
   });
 
   test('external preferences import is isolated and idempotent', () async {
@@ -201,14 +242,21 @@ void main() {
       'imported_reviewer_keep_screen_on': true,
     });
     expect(() => parseDisplayPreferences('<map/>'), throwsFormatException);
-    expect(() => parseDisplayPreferences(
-      '<map><int name="imported_reviewer_card_zoom" value="150"/></map>',
-    ), throwsFormatException);
+    expect(
+      () => parseDisplayPreferences(
+        '<map><int name="imported_reviewer_card_zoom" value="150"/></map>',
+      ),
+      throwsFormatException,
+    );
   });
 
   for (final web in [true, false]) {
-    testWidgets('search indexes only current backup summary web=$web', (tester) async {
-      await tester.pumpWidget(_app(GlobalPreferencesScreen(backupFlows: _BackupSettings(web))));
+    testWidgets('search indexes only current backup summary web=$web', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _app(GlobalPreferencesScreen(backupFlows: _BackupSettings(web))),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.search));
       await tester.pumpAndSettle();
@@ -222,7 +270,9 @@ void main() {
     });
   }
 
-  testWidgets('settings search matches localized display controls', (tester) async {
+  testWidgets('settings search matches localized display controls', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(360, 720);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -240,7 +290,12 @@ void main() {
     await tester.scrollUntilVisible(
       find.textContaining('(XML)'),
       150,
-      scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     expect(find.textContaining('(XML)'), findsOneWidget);
     await tester.ensureVisible(find.text('Reading and display'));

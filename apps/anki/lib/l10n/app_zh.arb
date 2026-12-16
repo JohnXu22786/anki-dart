@@ -1,4 +1,8 @@
 {
+  "displayImportInvalid": "无效值",
+  "displayImportDuplicate": "重复设置",
+  "displayImportKeep": "保留当前设置",
+
   "noteMediaRecovery": "图片已单独保存。若放弃编辑，请先通过媒体检查确认文件未被使用，再决定是否移除。",
   "htmlPasteFailed": "无法粘贴 HTML。请允许访问剪贴板或复制 HTML 源码（最多 1 MiB，仅限本地图片）。",
   "displayUnknownKeys": "未知设置",

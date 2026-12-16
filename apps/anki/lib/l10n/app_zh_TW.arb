@@ -1,7 +1,18 @@
 {
+  "displayCard": "卡片文字大小",
+  "displayImage": "圖片大小",
+  "displayButtons": "答案按鈕大小",
+  "displayAwake": "複習時保持螢幕開啟",
+  "displayAwakeHelp": "僅在顯示複習畫面時生效。裝置或瀏覽器的省電設定可能限制此功能。",
+  "displaySkippedKeys": "無效、重複或已設定",
   "displayImportInvalid": "無效值",
   "displayImportDuplicate": "重複設定",
   "displayImportKeep": "保留目前設定",
+  "displayUnknownKeys": "未知設定",
+  "displayHeading": "閱讀與顯示",
+  "importComplete": "匯入完成：{summary}",
+  "@importComplete": {"placeholders": {"summary": {"type": "String"}}},
+  "importFailed": "匯入失敗，請檢查檔案後再試。",
 
   "noteMediaRecovery": "圖片已單獨儲存。若放棄編輯，請先透過媒體檢查確認檔案未被使用，再決定是否移除。",
   "reviewResetProgress": "重設學習進度",

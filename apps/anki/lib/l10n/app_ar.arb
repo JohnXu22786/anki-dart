@@ -1,7 +1,16 @@
 {
+  "displayCard": "حجم نص البطاقة",
+  "displayImage": "حجم الصورة",
+  "displayButtons": "حجم أزرار الإجابة",
+  "displayAwake": "إبقاء الشاشة مضاءة أثناء المراجعة",
+  "displayAwakeHelp": "يسري هذا الخيار عند ظهور المراجعة فقط. قد تتجاوز إعدادات توفير الطاقة في الجهاز أو المتصفح هذا الخيار.",
   "displayImportInvalid": "قيمة غير صالحة",
   "displayImportDuplicate": "إعداد مكرر",
   "displayImportKeep": "الاحتفاظ بالإعداد الحالي",
+  "displayHeading": "القراءة والعرض",
+  "importComplete": "اكتمل الاستيراد: {summary}",
+  "@importComplete": {"placeholders": {"summary": {"type": "String"}}},
+  "importFailed": "فشل الاستيراد. تحقّق من الملف ثم أعد المحاولة.",
 
   "noteMediaRecovery": "تُحفظ الصور بشكل منفصل. إذا ألغيت التعديل، فتحقق من الملفات غير المستخدمة عبر فحص الوسائط قبل حذف أي ملف.",
   "htmlPasteFailed": "تعذّر لصق HTML. اسمح بالوصول إلى الحافظة وانسخ مصدر HTML يحتوي على صور محلية فقط بحجم لا يتجاوز 1 ميبيبايت.",

@@ -13,6 +13,9 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get noteMediaRecovery => '图片已单独保存。若放弃编辑，请先通过媒体检查确认文件未被使用，再决定是否移除。';
+
+  @override
   String get htmlPasteFailed =>
       '无法粘贴 HTML。请允许访问剪贴板或复制 HTML 源码（最多 1 MiB，仅限本地图片）。';
 
@@ -4220,6 +4223,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   AppLocalizationsZhCn() : super('zh_CN');
 
   @override
+  String get noteMediaRecovery => '图片已单独保存。若放弃编辑，请先通过媒体检查确认文件未被使用，再决定是否移除。';
+
+  @override
   String get reviewResetProgress => '重置学习进度';
 
   @override
@@ -6221,6 +6227,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
 class AppLocalizationsZhTw extends AppLocalizationsZh {
   AppLocalizationsZhTw() : super('zh_TW');
+
+  @override
+  String get noteMediaRecovery => '圖片已單獨儲存。若放棄編輯，請先透過媒體檢查確認檔案未被使用，再決定是否移除。';
 
   @override
   String get reviewResetProgress => '重設學習進度';

@@ -361,6 +361,8 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   bool _allowPendingRecoveryExit = false;
   bool _pendingRecoveryDialogOpen = false;
   bool _insertingImage = false;
+  // Returned names may already belong to another note. Never delete by name.
+  final _uploadedMedia = <String>{};
   final Set<String> _stagedImageNames = {};
   PendingMaskImage? _pendingMask;
   String? _loadError;
@@ -411,7 +413,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     _cleanupQueue = _cleanupQueue.then((_) => cleanup());
   }
 
-  void _discardStagedImages({List<String>? saved}) {
+  void _discardStagedImages({List<String>? saved, bool endDraft = true}) {
     for (final entry in _maskCleanup.entries) {
       if (saved == null || !saved.contains(noteEditorImageMarkup(entry.key))) {
         _queueCleanup(entry.value);
@@ -426,6 +428,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       }
     }
     _stagedImageNames.clear();
+    if (endDraft) _uploadedMedia.clear();
   }
 
   final _fieldFocus = <int, FocusNode>{};
@@ -464,6 +467,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   }) async {
     final generation = ++_generation;
     setState(() {
+      _insertingImage = false;
       _loading = true;
       _loadError = null;
       _saveError = null;
@@ -892,6 +896,15 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     final replacesImage =
         content.isImageOcclusion && content.imageFieldIndex == fieldIndex;
     final mediaPort = widget.port as NoteEditorMediaPort;
+    final generation = _generation;
+    final owner = _newNoteDraft?.owner ?? content.owner;
+    bool current() => mounted && generation == _generation &&
+        identical(content, _content) && identical(mediaPort, widget.port);
+    void checkOwner() {
+      if (mediaPort is MaskOwnerGuard) {
+        (mediaPort as MaskOwnerGuard).checkMaskOwner(owner);
+      }
+    }
     setState(() => _insertingImage = true);
     try {
       if (replacesImage) {
@@ -916,19 +929,22 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             ],
           ),
         );
-        if (confirmed != true || !mounted) return;
+        if (confirmed != true || !current()) return;
       }
 
       final picked = await widget.imagePicker.pickImage();
-      if (picked == null || !mounted) return;
+      if (picked == null || !current()) return;
+      checkOwner();
       final filename = await mediaPort.addImage(
         picked,
         retainForImageOcclusion: widget._isNewNote && content.isImageOcclusion,
       );
-      if (!mounted) {
+      if (!current()) {
         mediaPort.discardImage(filename);
         return;
       }
+      checkOwner();
+      _uploadedMedia.add(filename);
       if (widget._isNewNote && content.isImageOcclusion) {
         _stagedImageNames.add(filename);
       }
@@ -946,7 +962,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         noteEditorImageMarkup(filename),
       );
     } catch (_) {
-      if (mounted) {
+      if (current()) {
         setState(
           () =>
               _saveError = AppLocalizations.of(context)!
@@ -954,7 +970,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         );
       }
     } finally {
-      if (mounted) setState(() => _insertingImage = false);
+      if (current()) setState(() => _insertingImage = false);
     }
   }
 
@@ -984,6 +1000,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       throw StateError('Editor changed');
     }
     checkOwner();
+    _uploadedMedia.add(name);
     _stagedImageNames.add(name);
     // The upload has committed independently of the note. If saving fails,
     // retry the actual returned name without creating another media file.
@@ -1046,7 +1063,9 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         setState(() => _saveError = AppLocalizations.of(context)!.maskError);
       }
     } finally {
-      if (mounted) setState(() => _insertingImage = false);
+      if (mounted && generation == _generation) {
+        setState(() => _insertingImage = false);
+      }
     }
   }
 
@@ -1545,6 +1564,16 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
               ],
             ),
             const SizedBox(height: 20),
+            if (_uploadedMedia.isNotEmpty) ...[
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  [strings.noteMediaRecovery, ..._uploadedMedia].join('\n'),
+                  key: const Key('note-media-recovery'),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             if (_saveError case final error?) ...[
               Semantics(liveRegion: true, child: Text(error)),
               const SizedBox(height: 12),
@@ -1644,7 +1673,9 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             tags: List<String>.of(_tags),
           );
       if (!mounted || generation != _generation) return;
-      if (!updated.content.isImageOcclusion) _discardStagedImages();
+      if (!updated.content.isImageOcclusion) {
+        _discardStagedImages(endDraft: false);
+      }
       _disposeFields();
       setState(() {
         _newNoteDraft = updated;

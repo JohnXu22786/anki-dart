@@ -13,6 +13,10 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get noteMediaRecovery =>
+      'تُحفظ الصور بشكل منفصل. إذا ألغيت التعديل، فتحقق من الملفات غير المستخدمة عبر فحص الوسائط قبل حذف أي ملف.';
+
+  @override
   String get htmlPasteFailed =>
       'تعذّر لصق HTML. اسمح بالوصول إلى الحافظة وانسخ مصدر HTML يحتوي على صور محلية فقط بحجم لا يتجاوز 1 ميبيبايت.';
 

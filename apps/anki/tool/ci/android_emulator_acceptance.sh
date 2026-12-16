@@ -54,8 +54,24 @@ bash -euo pipefail -c '
   gradle :app:connectedDebugAndroidTest
 )
 
+# Keep Flutter's real status as the script status. The classifier only adds a
+# diagnostic: an early VM disconnect is distinct from an assertion once the
+# isolated-Core acceptance journey has started.
+log_file=$(mktemp)
+trap 'rm -f "$log_file"' EXIT
+set +e
 (
   cd apps/anki
   flutter test integration_test/platform_acceptance_journey_test.dart \
     --device-id emulator-5554
-)
+) 2>&1 | tee "$log_file"
+pipeline_status=("${PIPESTATUS[@]}")
+flutter_status=${pipeline_status[0]}
+tee_status=${pipeline_status[1]}
+set -e
+python3 apps/anki/tool/ci/classify_android_acceptance.py "$log_file" "$flutter_status" || true
+if ((tee_status != 0)); then
+  printf "Could not capture the complete Flutter acceptance log (tee exit %s).\n" "$tee_status" >&2
+  if ((flutter_status == 0)); then exit "$tee_status"; fi
+fi
+exit "$flutter_status"

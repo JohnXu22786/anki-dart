@@ -1141,7 +1141,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         final strings = AppLocalizations.of(context)!;
         final message = error is CollectionIntegrityException
             ? strings.databaseCheckCorrupt
-            : strings.databaseCheckFailed(error.toString());
+            : strings.databaseCheckFailed(strings.tryAgain);
         await showDialog<void>(
           context: context,
           builder: (dialogContext) => AlertDialog(

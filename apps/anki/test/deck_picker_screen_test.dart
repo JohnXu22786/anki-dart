@@ -141,6 +141,28 @@ void main() {
     );
   });
 
+  testWidgets('database check does not expose exception details', (
+    tester,
+  ) async {
+    final repository = _DatabaseCheckDeckRepository([
+      DeckPickerDeck(id: 1, name: 'Default'),
+    ])..databaseCheckCompleter = Completer<DatabaseCheckResult>();
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Check Database').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check Database').last);
+    await tester.pump();
+
+    expect(repository.databaseCheckCalls, 1);
+    repository.databaseCheckCompleter!.completeError(StateError('/private/secret-note?token=credential'));
+    await tester.pumpAndSettle();
+    expect(find.text('Database check failed: Try again'), findsOneWidget);
+    expect(find.textContaining('secret-note'), findsNothing);
+    expect(find.textContaining('credential'), findsNothing);
+  });
+
   testWidgets('database check shows progress and a repair summary', (
     tester,
   ) async {

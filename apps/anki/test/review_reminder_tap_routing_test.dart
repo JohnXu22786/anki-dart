@@ -211,6 +211,22 @@ void main() {
   );
 
   test(
+    'Linux startup skips unsupported notification launch details',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      var initializationCount = 0;
+      final notifications = LocalReviewReminderNotifications(
+        initializePlugin: () async => initializationCount++,
+      );
+
+      expect(await notifications.takePendingReminderTap(), isNull);
+      expect(initializationCount, 0);
+    },
+  );
+
+  test(
     'unsupported targets do not initialize the notification plugin',
     () async {
       TestWidgetsFlutterBinding.ensureInitialized();

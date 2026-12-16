@@ -201,4 +201,22 @@ void main() {
     );
     expect(result, isEmpty);
   });
+
+  test('corrupt newest backup does not displace the last verified copy', () {
+    final now = DateTime.utc(2025, 2, 1);
+    final old = now.subtract(const Duration(days: 60));
+    final result = previewBackupRetention(
+      [
+        BackupRetentionCandidate(id: 'last-good', createdAt: old),
+        BackupRetentionCandidate(
+          id: 'newest-corrupt',
+          createdAt: now,
+          isValid: false,
+        ),
+      ],
+      now,
+      const BackupRetentionSettings(),
+    );
+    expect(result, isEmpty);
+  });
 }

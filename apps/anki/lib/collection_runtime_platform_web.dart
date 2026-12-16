@@ -317,13 +317,14 @@ Future<CollectionRuntime> createPlatformCollectionRuntime() async =>
         final lease = await _acquireWebProfileLease(profileId);
         IndexedDbCollectionMediaStorage? mediaStorage;
         try {
-          final selectedMedia = await _activeMediaName(profileId);
+          final trial = restoreCandidateFor(collectionProfileKey(profileId));
+          final selectedMedia = trial?.media ?? await _activeMediaName(profileId);
           mediaStorage = await IndexedDbCollectionMediaStorage.open(
             selectedMedia,
             existingOnly:
                 selectedMedia != collectionMediaDatabaseName(profileId),
           );
-          final databaseName = await _activeDatabaseName(profileId);
+          final databaseName = trial?.database ?? await _activeDatabaseName(profileId);
           return await experimentalWebCollectionSqliteDriver(
             sqliteWasmUrl: _webSqliteAsset,
             indexedDbName: databaseName,
@@ -789,12 +790,16 @@ final class WebBackupHistoryFlows
             rethrow;
           }
           try {
-            await _writeActiveDatabaseName(
-              profileId,
-              generation,
-              mediaName: stagedMedia,
+            await openBeforePublishing(
+              profile: collectionProfileKey(profileId),
+              candidate: (database: generation, media: stagedMedia ?? oldMedia),
+              reopen: reopenCurrent,
+              publish: () => _writeActiveDatabaseName(
+                profileId,
+                generation,
+                mediaName: stagedMedia,
+              ),
             );
-            await reopenCurrent();
           } catch (error, stackTrace) {
             try {
               await closeCurrent();
@@ -802,7 +807,8 @@ final class WebBackupHistoryFlows
             final restoredPrevious =
                 await restorePreviousWebCollectionGeneration(
                   isPreviousSelected: () async =>
-                      await _activeDatabaseName(profileId) == previous,
+                      await _activeDatabaseName(profileId) == previous &&
+                      await _activeMediaName(profileId) == oldMedia,
                   restorePointer: () async {
                     try {
                       await _writeActiveDatabaseName(
@@ -810,7 +816,7 @@ final class WebBackupHistoryFlows
                         previous,
                         mediaName: oldMedia,
                       );
-                      return await _activeDatabaseName(profileId) == previous;
+                      return true;
                     } on Object {
                       return false;
                     }

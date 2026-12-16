@@ -3,6 +3,35 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import 'dart:async';
+
+final _candidateKey = Object();
+
+typedef RestoreCandidate = ({String database, String media});
+
+/// Scope a trial open to its caller, never to other tabs or a later reload.
+RestoreCandidate? restoreCandidateFor(String profile) {
+  final lookup = Zone.current[_candidateKey] as RestoreCandidate? Function(String)?;
+  return lookup?.call(profile);
+}
+
+Future<void> openBeforePublishing({
+  required String profile,
+  required RestoreCandidate candidate,
+  required Future<void> Function() reopen,
+  required Future<void> Function() publish,
+}) async {
+  var active = true;
+  try {
+    await runZoned(reopen, zoneValues: {
+      _candidateKey: (String key) => active && key == profile ? candidate : null,
+    });
+  } finally {
+    active = false;
+  }
+  await publish();
+}
+
 /// Restores the prior active collection pointer before reopening that profile.
 ///
 /// A false result means the old collection was not safely selected and opened.
@@ -17,8 +46,11 @@ Future<bool> restorePreviousWebCollectionGeneration({
   } on Object {
     // Fall back to explicitly restoring the pointer when it cannot be read.
   }
-  if (!alreadySelected && !await restorePointer()) return false;
   try {
+    if (!alreadySelected) {
+      // A completed write alone does not prove both pointers can be read.
+      if (!await restorePointer() || !await isPreviousSelected()) return false;
+    }
     await reopenPrevious();
   } on Object {
     return false;

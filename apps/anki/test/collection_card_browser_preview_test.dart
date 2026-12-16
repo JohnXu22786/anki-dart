@@ -1221,6 +1221,49 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
     );
   });
 
+  test(
+    'FSRS without memory permits manual due but never local grading',
+    () async {
+      await storage.writeCollectionConfig('fsrs', true);
+      final controller = CollectionCardBrowserController(
+        runtime,
+        preferences: preferences,
+      );
+      await controller.load();
+      final id = cardIds.first;
+      final rows = [BrowserRowId.bigInt(BigInt.parse(id.toString()))];
+      for (final days in [4, 0]) {
+        await expectLater(
+          controller.checkBatchSelection(rows, BrowserBatchKind.grade),
+          throwsUnsupportedError,
+        );
+        await controller.checkBatchSelection(rows, BrowserBatchKind.due);
+        await (await controller.previewBatch(
+          rows,
+          BrowserBatchKind.due,
+          '$days',
+          '',
+        )).apply();
+        final card = (await storage.getCard(id))!;
+        expect(card.memoryState, isNull);
+        expect(card.interval, 4);
+        expect(card.due, storage.timingTodayForNow().daysElapsed + days);
+      }
+      final logs = database.select('select * from revlog order by id');
+      expect(logs.map((row) => row['lastIvl']), [0, 4]);
+      expect(logs.map((row) => row['type']), [4, 4]);
+      database.execute('update cards set data=? where id=?', [
+        '{"s":2.5,"d":4.5}',
+        id.toInt(),
+      ]);
+      expect((await storage.getCard(id))!.memoryState, isNotNull);
+      await expectLater(
+        controller.checkBatchSelection(rows, BrowserBatchKind.due),
+        throwsUnsupportedError,
+      );
+    },
+  );
+
   test('manual due rejects a changed study day and filtered cards', () async {
     final controller = CollectionCardBrowserController(
       runtime,

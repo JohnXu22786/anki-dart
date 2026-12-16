@@ -1755,6 +1755,14 @@ final class CollectionCardBrowserController
       if (!(kind == BrowserBatchKind.grade
           ? storage.supportsManualGrade(card)
           : storage.supportsManualDue(card))) {
+        if (card.originalDeckId != Int64.ZERO || card.originalDue != 0) {
+          throw BrowserSchedulingLimit.filtered();
+        }
+        if (card.memoryState != null ||
+            (kind == BrowserBatchKind.grade &&
+                storage.readCollectionConfig('fsrs') == true)) {
+          throw BrowserSchedulingLimit.fsrs();
+        }
         throw UnsupportedError('Requires Core');
       }
     }

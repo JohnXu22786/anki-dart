@@ -328,7 +328,7 @@ final class CoreCollectionFlows implements BackupHistoryActions {
     void Function(ImportProgress progress)? onProgress,
   }) async {
     _requireAvailable();
-    if (file.kind != ImportFileKind.csv) {
+    if (!file.isDelimitedText) {
       throw ArgumentError.value(file.kind, 'file.kind', 'not a CSV import');
     }
     onProgress?.call(ImportProgress(completed: 0));

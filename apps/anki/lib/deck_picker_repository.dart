@@ -397,9 +397,9 @@ final class CollectionDeckPickerRepository
         onProgress: onProgress,
       );
     }
-    if (file.kind != ImportFileKind.csv) {
+    if (!file.isDelimitedText) {
       throw UnsupportedError(
-        'Only CSV and TSV imports are supported in this collection.',
+        'Only CSV, TSV and TXT imports are supported in this collection.',
       );
     }
     final storage = collections.storage;

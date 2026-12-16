@@ -1576,6 +1576,27 @@ void main() {
     expect(find.text('Import complete: 1 note added'), findsOneWidget);
   });
 
+  testWidgets('TXT picker previews columns and cancels without importing', (
+    tester,
+  ) async {
+    final file = ImportFile.fromBytes(name: 'notes.TXT', bytes: [65, 9, 66]);
+    final picker = _FakeImportFilePicker([file]);
+    final repository = _DeckRepository([
+      const DeckPickerDeck(id: 1, name: 'Default'),
+    ])..canImportFiles = true;
+    await tester.pumpWidget(_app(repository, importFilePicker: picker));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Import CSV'), findsOneWidget);
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
+    expect(repository.configuredCsvMetadata, isNull);
+    expect(repository.importedFiles, isEmpty);
+  });
+
   testWidgets('CSV delimiter refresh preserves duplicate policy', (
     tester,
   ) async {

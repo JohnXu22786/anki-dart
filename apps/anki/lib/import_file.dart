@@ -53,6 +53,10 @@ final class ImportFile {
   final String name;
   final int? size;
   final ImportFileKind kind;
+
+  /// Exported notes.txt uses the same reviewed column mapping as CSV/TSV.
+  bool get isDelimitedText =>
+      kind == ImportFileKind.csv || kind == ImportFileKind.text;
   final Uint8List? _snapshot;
   final Stream<Uint8List>? _byteStream;
   bool _streamConsumed = false;

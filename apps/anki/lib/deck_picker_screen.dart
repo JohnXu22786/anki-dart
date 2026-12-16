@@ -4471,7 +4471,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           progressValue.value = value;
         }
 
-        final summary = file.kind == ImportFileKind.csv
+        final summary = file.isDelimitedText
             ? importer is DeckPickerCsvImportProvider
                   ? await (importer as DeckPickerCsvImportProvider).importCsv(
                       file,

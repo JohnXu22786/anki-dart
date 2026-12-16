@@ -14,6 +14,16 @@ import java.time.Instant
 
 class DeckShortcutBridgeTest {
     @Test
+    fun rolloverWindowAndAlarmRejections() {
+        assertEquals(600_000L, WIDGET_ROLLOVER_WINDOW_MS)
+        var calls = 0
+        assertTrue(scheduleWidgetAlarm { calls++ })
+        assertEquals(1, calls)
+        assertFalse(scheduleWidgetAlarm { throw SecurityException("too many alarms") })
+        assertFalse(scheduleWidgetAlarm { throw IllegalStateException("alarm quota") })
+    }
+
+    @Test
     fun widgetLaunchIdentityMatchesTargetAndProfile() {
         val action = HomeWidgetLaunch.ACTION_DECK_OPTIONS
         assertTrue(HomeWidgetLaunch.validTarget("root", HomeWidgetLaunch.ACTION_DECK_PICKER, null, null, false))

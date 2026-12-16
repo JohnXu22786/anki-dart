@@ -1,3 +1,5 @@
+import 'dart:io';
+
 /*
  * Copyright (c) 2026 John Tsui <110079544+JohnXu22786@users.noreply.github.com>
  * SPDX-License-Identifier: GPL-3.0-or-later
@@ -28,6 +30,56 @@ void main() {
         monthly: 0,
       ),
       paths.take(3).toList().reversed,
+    );
+  });
+  test('native weekly buckets match Core across calendar year boundaries', () {
+    final paths = [
+      'backup-2025-12-29-12.00.00.colpkg',
+      'backup-2026-01-04-12.00.00.colpkg',
+      'backup-2026-01-05-12.00.00.colpkg',
+      'manual-backup-2026-01-05-12.00.00.colpkg',
+      'backup-2026-01-06-99.00.00.colpkg',
+    ];
+    final dstGap = DateTime(2026, 3, 8, 2, 30);
+    final hasDstGap = dstGap.hour != 2;
+    final dstGapName = 'backup-2026-03-08-02.30.00.colpkg';
+    if (hasDstGap) paths.add(dstGapName);
+    expect(
+      nativeRetentionPreview(
+        paths,
+        DateTime(2026, 1, 12),
+        daily: 0,
+        weekly: 3,
+        monthly: 0,
+      ),
+      // Jan 5 and Jan 4 occupy distinct Core buckets; Dec 29 shares a
+      // bucket with Jan 4. The manual copy must not consume a bucket.
+      [paths[0]],
+    );
+    if (hasDstGap) {
+      expect(
+        nativeRetentionPreview(
+          [dstGapName],
+          DateTime(2026, 3, 10),
+          daily: 0,
+          weekly: 0,
+          monthly: 0,
+        ),
+        isEmpty,
+      );
+    }
+  });
+  test('native preview ignores prefixed file basenames on POSIX', () {
+    if (Platform.isWindows) return;
+    expect(
+      nativeRetentionPreview(
+        [r'/automatic/manual\backup-2026-01-05-12.00.00.colpkg'],
+        DateTime(2026, 1, 10),
+        daily: 0,
+        weekly: 0,
+        monthly: 0,
+      ),
+      isEmpty,
     );
   });
   test(

@@ -15,6 +15,7 @@ import 'package:anki_app/note_editor_screen.dart';
 import 'package:anki_dart/anki_dart.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,6 +23,146 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
+  testWidgets('select all selects every row in the loaded result set', (
+    tester,
+  ) async {
+    final controller = _Controller(_sample());
+    await tester.binding.setSurfaceSize(const Size(320, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_app(controller, const Size(320, 800)));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('browser-select-all-menu')),
+    );
+    await tester.tap(find.byKey(const ValueKey('browser-select-all-menu')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('browser-select-all')),
+    );
+    await tester.tap(find.byKey(const ValueKey('browser-select-all')));
+    await tester.pumpAndSettle();
+
+    expect(controller.selectedRows, [
+      const BrowserRowId(41),
+      const BrowserRowId(42),
+    ]);
+    expect(find.byKey(const ValueKey('browser-edit')), findsOneWidget);
+  });
+
+  testWidgets('Ctrl+A selects results before and after search submit', (
+    tester,
+  ) async {
+    final controller = _Controller(_sample());
+    await tester.pumpWidget(_app(controller, const Size(400, 800)));
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyA);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyA);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(controller.selectedRows.length, 2);
+
+    controller.selectedRows.clear();
+    final search = find.byKey(const ValueKey('browser-search'));
+    await tester.tap(search);
+    await tester.enterText(search, 'answer');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyA);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyA);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(controller.selectedRows.length, 2);
+  });
+
+  testWidgets('refreshing results blocks sort and select-all shortcuts', (
+    tester,
+  ) async {
+    final controller = _Controller(_sample())
+      ..searchCompleter = Completer<CardBrowserSnapshot>();
+    await tester.pumpWidget(_app(controller, const Size(400, 800)));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('browser-search')),
+      'next',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyA);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyA);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(controller.selectedRows, isEmpty);
+    expect(
+      tester
+          .widget<PopupMenuButton<BrowserSortType>>(
+            find.byKey(const ValueKey('browser-sort-menu')),
+          )
+          .enabled,
+      isFalse,
+    );
+    expect(
+      tester
+          .widget<PopupMenuButton<String>>(
+            find.byKey(const ValueKey('browser-select-all-menu')),
+          )
+          .enabled,
+      isFalse,
+    );
+
+    controller.searchCompleter!.complete(_sample());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('refreshing results ignores long-press selection of stale rows', (
+    tester,
+  ) async {
+    final controller = _Controller(_sample())
+      ..searchCompleter = Completer<CardBrowserSnapshot>();
+    await tester.pumpWidget(_app(controller, const Size(800, 800)));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('browser-search')),
+      'next',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+
+    await tester.longPress(find.byKey(const ValueKey('browser-row-41')));
+    await tester.pump();
+    expect(controller.selectedRows, isEmpty);
+
+    controller.searchCompleter!.complete(_sample());
+    await tester.pumpAndSettle();
+    expect(controller.selectedRows, isEmpty);
+  });
+
+  testWidgets('failed mode change restores select-all for retained results', (
+    tester,
+  ) async {
+    final controller = _UndoModeController(_sample());
+    await tester.pumpWidget(_app(controller, const Size(400, 800)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('browser-mode-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Notes').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('browser-search-progress')), findsNothing);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyA);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyA);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(controller.selectedRows.length, 2);
+  });
+
   testWidgets('browser search submits on Enter and skips IME composition', (
     tester,
   ) async {
@@ -1215,6 +1356,12 @@ void main() {
       expect(controller.submittedRequests, hasLength(1));
       expect(controller.submittedRequests.single.query, 'tag:history0');
       expect(controller.submittedRequests.single.filters.tags, ['biology']);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyA);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyA);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(controller.selectedRows.length, 2);
 
       await tester.tap(find.byKey(const ValueKey('browser-search')));
       await tester.pumpAndSettle();

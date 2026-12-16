@@ -5172,6 +5172,12 @@ abstract class AppLocalizations {
   /// **'Select {name}'**
   String browserSelectRow(String name);
 
+  /// No description provided for @browserSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all results'**
+  String get browserSelectAll;
+
   /// No description provided for @browserLoading.
   ///
   /// In en, this message translates to:

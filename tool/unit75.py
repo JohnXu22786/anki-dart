@@ -64,6 +64,8 @@ def generate(root):
             kind, layer, timing = "int", "collection", "study preferences read"
         elif key in bindings:
             kind, layer, timing = "string", "device", "reviewer bindings load"
+        elif key.startswith("binding_whiteboard_"):
+            layer, timing = "device (manual board mapping)", "whiteboard key dispatch, no legacy import"
         elif key.startswith("binding_"):
             layer = timing = "unsupported by ViewerCommand reader"
         elif ref == "-":

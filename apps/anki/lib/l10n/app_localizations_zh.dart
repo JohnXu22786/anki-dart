@@ -115,6 +115,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get controlsReplay => '重播第一段音频';
 
   @override
+  String get boardWidth => '笔画宽度';
+
+  @override
+  String get boardPosition => '工具栏位置';
+
+  @override
+  String get boardLeft => '左侧';
+
+  @override
+  String get boardRight => '右侧';
+
+  @override
   String get boardOpen => '白板';
 
   @override

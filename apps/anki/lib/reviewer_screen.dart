@@ -680,6 +680,23 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
     if (event is KeyUpEvent || inputBindings == null) {
       return KeyEventResult.ignored;
     }
+    final kb = HardwareKeyboard.instance;
+    final action =
+        inputBindings.boardKeys[event.logicalKey.keyLabel.toUpperCase()];
+    if (_drawing &&
+        action != null &&
+        !kb.isAltPressed &&
+        !kb.isControlPressed &&
+        !kb.isMetaPressed &&
+        !kb.isShiftPressed) {
+      if (_isEditableControlFocused()) return KeyEventResult.ignored;
+      if (event is KeyDownEvent &&
+          !_reviewBlocked(widget.controller) &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        _boardKey.currentState?.shortcut(action);
+      }
+      return KeyEventResult.handled;
+    }
     final handled = inputBindings.dispatchKey(
       event,
       widget.controller,
@@ -1806,6 +1823,7 @@ final class _ReviewerInputBindings {
     required this.bindingMap,
     required this.display,
     required this.pinned,
+    required this.boardKeys,
     required this.userButtons,
     required this.custom,
     required this.gestureParser,
@@ -1826,6 +1844,7 @@ final class _ReviewerInputBindings {
   });
 
   final ReviewerDisplayPreferences display;
+  final Map<String, String> boardKeys;
   final List<ViewerCommand> pinned;
   final Map<ViewerCommand, ViewerCommand> userButtons;
   final Map<String, ViewerCommand> custom;
@@ -1926,6 +1945,10 @@ final class _ReviewerInputBindings {
       display: ReviewerDisplayPreferences.fromValues(
         ReviewerDisplayPreferences.withLegacyFallbacks(preferenceValues),
       ),
+      boardKeys: {
+        for (final k in controlKeys)
+          if (values['board.$k'] case final String action) k: action,
+      },
       custom: custom,
       userButtons: reviewUserButtons(values, strings),
       pinned: [

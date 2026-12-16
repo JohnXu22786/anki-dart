@@ -119,6 +119,18 @@ class AppLocalizationsKy extends AppLocalizations {
   String get controlsReplay => 'Replay first audio track';
 
   @override
+  String get boardWidth => 'Stroke width';
+
+  @override
+  String get boardPosition => 'Toolbar position';
+
+  @override
+  String get boardLeft => 'Left';
+
+  @override
+  String get boardRight => 'Right';
+
+  @override
   String get boardOpen => 'Whiteboard';
 
   @override

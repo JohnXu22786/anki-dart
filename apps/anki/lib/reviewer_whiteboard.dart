@@ -10,6 +10,7 @@ import 'package:anki_dart/anki_dart.dart'
         WhiteboardDrawingHistory,
         WhiteboardDrawingAction,
         WhiteboardToolState,
+        WhiteboardToolbarAlignment,
         BrushInfo;
 import 'package:flutter/material.dart';
 
@@ -33,11 +34,26 @@ class ReviewerWhiteboard extends StatefulWidget {
 class ReviewerBoardState extends State<ReviewerWhiteboard> {
   final history = WhiteboardDrawingHistory<List<Offset>>();
   final tools = WhiteboardToolState(
+    activeStrokeWidth: 3,
     brushes: const [BrushInfo(color: 0xff1565c0, width: 3)],
     brushColor: 0xff1565c0,
   );
   final _palette = GlobalKey<PopupMenuButtonState<int>>();
   Size? sheet;
+
+  void shortcut(String action) {
+    if (!widget.visible || pointer != null) return;
+    switch (action) {
+      case 'UNDO':
+        if (history.undoStack.isNotEmpty) setState(history.undo);
+      case 'REDO':
+        if (history.redoStack.isNotEmpty) setState(history.redo);
+      case 'CLEAR':
+        clearInk();
+      case 'TOGGLE_ERASER':
+        toggleEraser();
+    }
+  }
 
   void toggleEraser() {
     if (pointer == null && widget.visible) {
@@ -118,7 +134,12 @@ class ReviewerBoardState extends State<ReviewerWhiteboard> {
     return LayoutBuilder(
       builder: (context, c) {
         final height = c.maxHeight.clamp(0.0, 48.0);
-        final size = Size(c.maxWidth, c.maxHeight - height);
+        final vertical =
+            c.maxWidth >= 112 &&
+            tools.toolbarAlignment != WhiteboardToolbarAlignment.bottom;
+        final size = vertical
+            ? Size(c.maxWidth - 56, c.maxHeight)
+            : Size(c.maxWidth, c.maxHeight - height);
         Offset point(PointerEvent e) => Offset(
           e.localPosition.dx / size.width,
           e.localPosition.dy / size.height,
@@ -136,141 +157,180 @@ class ReviewerBoardState extends State<ReviewerWhiteboard> {
               ? null
               : () => setState(action),
         );
+        final toolbar = Material(
+          color: Theme.of(context).colorScheme.surfaceContainer,
+          child: ListView(
+            scrollDirection: vertical ? Axis.vertical : Axis.horizontal,
+            children: [
+              PopupMenuButton<int>(
+                key: _palette,
+                tooltip: s.boardPen,
+                enabled: pointer == null,
+                icon: Icon(Icons.color_lens, color: Color(tools.brushColor)),
+                onSelected: (value) => setState(() {
+                  if (tools.isEraserActive) tools.setActiveBrush(0);
+                  tools.updateBrushColor(value);
+                }),
+                itemBuilder: (_) => [
+                  for (final item in {
+                    0xff1565c0: s.boardBlue,
+                    0xffe53935: s.boardRed,
+                    0xff00897b: s.boardGreen,
+                  }.entries)
+                    PopupMenuItem(value: item.key, child: Text(item.value)),
+                ],
+              ),
+              button(
+                s.boardErase,
+                Icons.auto_fix_normal,
+                () => tools.toggleEraser(displayWidth: size.width),
+                tools.isEraserActive,
+              ),
+              PopupMenuButton<double>(
+                tooltip: s.boardWidth,
+                enabled: pointer == null && !tools.isEraserActive,
+                icon: const Icon(Icons.line_weight),
+                initialValue: tools.activeStrokeWidth,
+                onSelected: (width) =>
+                    setState(() => tools.setActiveStrokeWidth(width)),
+                itemBuilder: (_) => [
+                  for (final width in const [1.0, 3.0, 6.0, 12.0, 24.0])
+                    PopupMenuItem(
+                      value: width,
+                      child: Text('${width.round()} px'),
+                    ),
+                ],
+              ),
+              PopupMenuButton<WhiteboardToolbarAlignment>(
+                tooltip: s.boardPosition,
+                enabled: pointer == null,
+                icon: const Icon(Icons.align_horizontal_left),
+                onSelected: (v) => setState(() => tools.setToolbarAlignment(v)),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: WhiteboardToolbarAlignment.bottom,
+                    child: Text(s.preferencesPositionBottom),
+                  ),
+                  PopupMenuItem(
+                    value: WhiteboardToolbarAlignment.left,
+                    child: Text(s.boardLeft),
+                  ),
+                  PopupMenuItem(
+                    value: WhiteboardToolbarAlignment.right,
+                    child: Text(s.boardRight),
+                  ),
+                ],
+              ),
+              button(
+                s.boardUndo,
+                Icons.undo,
+                history.undoStack.isEmpty ? null : history.undo,
+              ),
+              button(
+                s.boardRedo,
+                Icons.redo,
+                history.redoStack.isEmpty ? null : history.redo,
+              ),
+              button(
+                s.boardClear,
+                Icons.delete_outline,
+                history.paths.isEmpty ? null : history.clearCanvas,
+              ),
+              button(
+                s.boardStylus,
+                Icons.edit,
+                tools.toggleStylusOnlyMode,
+                tools.isStylusOnlyMode,
+              ),
+              IconButton(
+                tooltip: s.boardSave,
+                icon: const Icon(Icons.download),
+                onPressed:
+                    saving ||
+                        pointer != null ||
+                        history.paths.isEmpty ||
+                        size.isEmpty
+                    ? null
+                    : () => save(size),
+              ),
+            ],
+          ),
+        );
+        final canvas = Expanded(
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: (e) {
+              final inverted = e.kind == ui.PointerDeviceKind.invertedStylus;
+              if (pointer != null ||
+                  size.isEmpty ||
+                  tools.isStylusOnlyMode &&
+                      !inverted &&
+                      e.kind != ui.PointerDeviceKind.stylus) {
+                return;
+              }
+              final erase = inverted || tools.isEraserActive;
+              setState(() {
+                sheet ??= size;
+                pointer = e.pointer;
+                _pending = _Stroke(
+                  path: [point(e)],
+                  color: tools.brushColor,
+                  strokeWidth: erase ? 24 : tools.activeStrokeWidth,
+                  isEraser: erase,
+                );
+              });
+            },
+            onPointerMove: (e) {
+              if (size.isEmpty && e.pointer == pointer) {
+                setState(cancel);
+                return;
+              }
+              if (e.pointer == pointer) {
+                setState(() => _pending!.path.add(point(e)));
+              }
+            },
+            onPointerCancel: (e) {
+              if (e.pointer == pointer) setState(cancel);
+            },
+            onPointerUp: (e) {
+              if (size.isEmpty && e.pointer == pointer) {
+                setState(cancel);
+                return;
+              }
+              if (e.pointer == pointer) {
+                setState(() {
+                  final end = point(e);
+                  if (end != _pending!.path.last) _pending!.path.add(end);
+                  if (!_pending!.isEraser ||
+                      _hitsInk(_pending!, history.paths, sheet!)) {
+                    history.addCompletedAction(_pending!);
+                  }
+                  cancel();
+                });
+              }
+            },
+            child: CustomPaint(
+              size: size,
+              painter: _Ink([...history.paths, ?_pending], sheet ?? size),
+            ),
+          ),
+        );
+        if (vertical) {
+          return Row(
+            textDirection: TextDirection.ltr,
+            children: [
+              if (tools.toolbarAlignment == WhiteboardToolbarAlignment.left)
+                SizedBox(width: 56, child: toolbar),
+              canvas,
+              if (tools.toolbarAlignment == WhiteboardToolbarAlignment.right)
+                SizedBox(width: 56, child: toolbar),
+            ],
+          );
+        }
         return Column(
           children: [
-            Expanded(
-              child: Listener(
-                behavior: HitTestBehavior.opaque,
-                onPointerDown: (e) {
-                  final inverted =
-                      e.kind == ui.PointerDeviceKind.invertedStylus;
-                  if (pointer != null ||
-                      size.isEmpty ||
-                      tools.isStylusOnlyMode &&
-                          !inverted &&
-                          e.kind != ui.PointerDeviceKind.stylus) {
-                    return;
-                  }
-                  final erase = inverted || tools.isEraserActive;
-                  setState(() {
-                    sheet ??= size;
-                    pointer = e.pointer;
-                    _pending = _Stroke(
-                      path: [point(e)],
-                      color: tools.brushColor,
-                      strokeWidth: erase ? 24 : 3,
-                      isEraser: erase,
-                    );
-                  });
-                },
-                onPointerMove: (e) {
-                  if (size.isEmpty && e.pointer == pointer) {
-                    setState(cancel);
-                    return;
-                  }
-                  if (e.pointer == pointer) {
-                    setState(() => _pending!.path.add(point(e)));
-                  }
-                },
-                onPointerCancel: (e) {
-                  if (e.pointer == pointer) setState(cancel);
-                },
-                onPointerUp: (e) {
-                  if (size.isEmpty && e.pointer == pointer) {
-                    setState(cancel);
-                    return;
-                  }
-                  if (e.pointer == pointer) {
-                    setState(() {
-                      final end = point(e);
-                      if (end != _pending!.path.last) _pending!.path.add(end);
-                      if (!_pending!.isEraser ||
-                          _hitsInk(_pending!, history.paths, sheet!)) {
-                        history.addCompletedAction(_pending!);
-                      }
-                      cancel();
-                    });
-                  }
-                },
-                child: CustomPaint(
-                  size: size,
-                  painter: _Ink([...history.paths, ?_pending], sheet ?? size),
-                ),
-              ),
-            ),
-            SizedBox(
-              height: height,
-              child: Material(
-                color: Theme.of(context).colorScheme.surfaceContainer,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    PopupMenuButton<int>(
-                      key: _palette,
-                      tooltip: s.boardPen,
-                      enabled: pointer == null,
-                      icon: Icon(
-                        Icons.color_lens,
-                        color: Color(tools.brushColor),
-                      ),
-                      onSelected: (value) => setState(() {
-                        if (tools.isEraserActive) tools.setActiveBrush(0);
-                        tools.updateBrushColor(value);
-                      }),
-                      itemBuilder: (_) => [
-                        for (final item in {
-                          0xff1565c0: s.boardBlue,
-                          0xffe53935: s.boardRed,
-                          0xff00897b: s.boardGreen,
-                        }.entries)
-                          PopupMenuItem(
-                            value: item.key,
-                            child: Text(item.value),
-                          ),
-                      ],
-                    ),
-                    button(
-                      s.boardErase,
-                      Icons.auto_fix_normal,
-                      () => tools.toggleEraser(displayWidth: size.width),
-                      tools.isEraserActive,
-                    ),
-                    button(
-                      s.boardUndo,
-                      Icons.undo,
-                      history.undoStack.isEmpty ? null : history.undo,
-                    ),
-                    button(
-                      s.boardRedo,
-                      Icons.redo,
-                      history.redoStack.isEmpty ? null : history.redo,
-                    ),
-                    button(
-                      s.boardClear,
-                      Icons.delete_outline,
-                      history.paths.isEmpty ? null : history.clearCanvas,
-                    ),
-                    button(
-                      s.boardStylus,
-                      Icons.edit,
-                      tools.toggleStylusOnlyMode,
-                      tools.isStylusOnlyMode,
-                    ),
-                    IconButton(
-                      tooltip: s.boardSave,
-                      icon: const Icon(Icons.download),
-                      onPressed:
-                          saving ||
-                              pointer != null ||
-                              history.paths.isEmpty ||
-                              size.isEmpty
-                          ? null
-                          : () => save(size),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            canvas,
+            SizedBox(height: height, child: toolbar),
           ],
         );
       },

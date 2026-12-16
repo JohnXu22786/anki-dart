@@ -1368,6 +1368,57 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
     },
   );
 
+  test('local move, sibling reorder and reset use reversible transactions', () async {
+    final controller = CollectionCardBrowserController(runtime, preferences: preferences);
+    await controller.load();
+    final rows = [
+      for (final id in cardIds) BrowserRowId.bigInt(BigInt.parse(id.toString())),
+    ];
+    Future<BrowserBatchPlan> plan(BrowserBatchKind kind, String input) =>
+        controller.previewBatch(rows, kind, input, '');
+    final target = storage.decks.addDeck(models.Deck(name: 'Target', kind: models.Deck.newNormal().kind));
+    final move = await plan(BrowserBatchKind.move, target.id.toString());
+    expect(move.cards, 3);
+    expect(move.notes, 2);
+    await move.apply();
+    for (final id in cardIds) {
+      expect((await storage.getCard(id))!.deckId, target.id);
+    }
+    await controller.undoLastCollectionOperation();
+    expect((await storage.getCard(cardIds.first))!.deckId, Int64.ONE);
+    await controller.redoLastCollectionOperation();
+    expect((await storage.getCard(cardIds.first))!.deckId, target.id);
+    await (await plan(BrowserBatchKind.reorder, '7')).apply();
+    Future<List<int>> positions() async => [
+      for (final id in cardIds) (await storage.getCard(id))!.due,
+    ];
+    expect(await positions(), [7, 7, 8]);
+    await (await plan(BrowserBatchKind.due, '3')).apply();
+    await expectLater(plan(BrowserBatchKind.reorder, '1'), throwsStateError);
+    final before = (await storage.getCard(cardIds.first))!.toProto();
+    await (await plan(BrowserBatchKind.reset, 'reset')).apply();
+    expect(await positions(), [7, 7, 8]);
+    expect(database.select('select * from revlog'), hasLength(6));
+    await controller.undoLastCollectionOperation();
+    expect(database.select('select * from revlog'), hasLength(3));
+    expect((await storage.getCard(cardIds.first))!.toProto(), before);
+    await controller.redoLastCollectionOperation();
+    expect(await positions(), [7, 7, 8]);
+  });
+
+  test('local reorder rejects stale last card and rolls back earlier rows', () async {
+    final controller = CollectionCardBrowserController(runtime, preferences: preferences);
+    await controller.load();
+    final rows = [
+      for (final id in cardIds) BrowserRowId.bigInt(BigInt.parse(id.toString())),
+    ];
+    final plan = await controller.previewBatch(rows, BrowserBatchKind.reorder, '9', '');
+    database.execute('update cards set queue=-1 where id=?', [cardIds.last.toInt()]);
+    await expectLater(plan.apply(), throwsStateError);
+    expect((await storage.getCard(cardIds.first))!.due, 0);
+    await expectLater(controller.previewBatch(rows, BrowserBatchKind.move, '999', ''), throwsStateError);
+  });
+
   test('manual due rolls back prior writes on a stale last card', () async {
     final controller = CollectionCardBrowserController(
       runtime,

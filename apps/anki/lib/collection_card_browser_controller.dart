@@ -1831,6 +1831,9 @@ final class CollectionCardBrowserController
   bool supportsBatch(BrowserBatchKind kind) =>
       collections.coreOwnsCollection ||
       (const {
+            BrowserBatchKind.move,
+            BrowserBatchKind.reorder,
+            BrowserBatchKind.reset,
             BrowserBatchKind.due,
             BrowserBatchKind.grade,
             BrowserBatchKind.replace,
@@ -1987,7 +1990,10 @@ final class CollectionCardBrowserController
         )) {
       throw StateError('Expected new cards');
     }
-    final deck = dest == null ? null : await _core.getDeck(dest);
+    final deck = dest == null ? null : core
+        ? await _core.getDeck(dest)
+        : _storage.decks.getDeck(dest)?.toProto();
+    if (move && deck == null) throw StateError('Missing destination');
     if (deck != null && !deck.hasNormal()) throw StateError('Invalid deck');
     check();
     notetypes_proto.ChangeNotetypeRequest? conversion;
@@ -2036,12 +2042,14 @@ final class CollectionCardBrowserController
         ..addAll(notes.keys);
     }
     final localSchedule =
-        !core && !replace && kind != BrowserBatchKind.exportNotes;
-    final snapshots = localSchedule
+        !core && (kind == BrowserBatchKind.grade || kind == BrowserBatchKind.due);
+    final localChange = !core && (move || kind == BrowserBatchKind.reset ||
+        kind == BrowserBatchKind.reorder);
+    final snapshots = localSchedule || localChange
         ? cards.map(models.Card.fromProto).toList()
         : <models.Card>[];
     final today = localSchedule ? _storage.timingTodayForNow().daysElapsed : 0;
-    if (localSchedule &&
+    if ((localSchedule || localChange) &&
         (!(kind == BrowserBatchKind.grade
                 ? snapshots.every(_storage.supportsManualGrade)
                 : snapshots.every(_storage.supportsManualDue)) ||
@@ -2164,6 +2172,22 @@ final class CollectionCardBrowserController
               bytes: data,
               mimeType: 'application/json',
             ),
+          );
+          return;
+        }
+        if (localChange) {
+          final storage = _storage;
+          _lastBulkActionChanged = await storage.changeSelectedCards(
+            snapshots,
+            destination: dest,
+            start: reposition ? number : null,
+            reset: kind == BrowserBatchKind.reset,
+            validateSelection: () async {
+              if (!listEquals(ids, await resolve()) ||
+                  (dest != null && storage.decks.getDeck(dest)?.toProto() != deck)) {
+                throw StateError('Selection or destination changed');
+              }
+            },
           );
           return;
         }

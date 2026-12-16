@@ -517,6 +517,43 @@ void main() {
         if (review) await samples.undoLastCollectionOperation();
       }
 
+      final staleReview = await samples.prepareReviewChange(
+        cardIds.first,
+        delete: false,
+        current: () => true,
+        onCommitted: (_) => fail('Unexpected SQLite commit'),
+      );
+      final intervening = await samples.previewBatch(
+        [BrowserRowId.bigInt(BigInt.parse(cardIds.first.toString()))],
+        BrowserBatchKind.due,
+        '7',
+        '',
+      );
+      final pending = intervening.apply();
+      await pending;
+      await expectLater(staleReview.apply(5), throwsStateError);
+      expect((await services.getCard(cardIds.first)).interval, 7);
+      await samples.undoLastCollectionOperation();
+
+      for (final delete in [false, true]) {
+        final before = await services.getCard(cardIds.first);
+        final change = await samples.prepareReviewChange(
+          before.id,
+          delete: delete,
+          current: () => true,
+          onCommitted: (_) => fail('Unexpected SQLite commit'),
+        );
+        expect(change.affected, {before.id});
+        await change.apply(5);
+        if (delete) {
+          expect((await services.cardsOfNote(before.noteId)).cids, isEmpty);
+        } else {
+          expect((await services.getCard(before.id)).interval, 5);
+        }
+        await samples.undoLastCollectionOperation();
+        expect(await services.getCard(before.id), before);
+      }
+
       final repository = CollectionDeckPickerRepository(runtime);
       final deck = DeckPickerDeck(
         id: defaults.deckId.toInt(),

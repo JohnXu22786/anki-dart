@@ -3938,11 +3938,160 @@ final class CollectionCardBrowserController
   @override
   Future<CardBrowserSnapshot> refresh() => _searchRequest(_activeRequest);
 
+  // Flags and marks can change in place without a new presentation. Compare
+  // content and scheduling here, then the complete snapshots at confirmation.
+  static (Object, Object) reviewRevision(
+    cards_proto.Card card,
+    notes_proto.Note note,
+  ) {
+    final schedule = card.deepCopy()
+      ..clearFlags()
+      ..clearUsn()
+      ..clearMtimeSecs();
+    final content = note.deepCopy()
+      ..clearUsn()
+      ..clearMtimeSecs();
+    content.tags.removeWhere((tag) => tag.toLowerCase() == 'marked');
+    return (schedule, content);
+  }
+
+  // Reviewer actions start in card mode, regardless of the last browser view.
+  // AnkiDroid removes the note for DELETE but sets due on just the active card.
+  Future<
+    ({
+      (Object, Object) revision,
+      Set<Int64> affected,
+      Future<void> Function(int) apply,
+    })
+  >
+  prepareReviewChange(
+    Int64 id, {
+    required bool delete,
+    required void Function(int) onCommitted,
+    required bool Function() current,
+  }) async {
+    final rows = [BrowserRowId.bigInt(BigInt.parse(id.toString()))];
+    final core = collections.coreOwnsCollection;
+    final owner = core ? collections.coreBackend : collections.storage;
+    void check() {
+      if (!current() ||
+          !identical(
+            owner,
+            core ? collections.coreBackend : collections.storage,
+          ) ||
+          _mode != BrowserColumnMode.cards) {
+        throw StateError('Review selection changed');
+      }
+    }
+
+    check();
+    if (!delete) await checkBatchSelection(rows, BrowserBatchKind.due);
+    check();
+    Future<(cards_proto.Card, notes_proto.Note, List<Int64>)> snapshot(
+      CoreCollectionServices services,
+    ) async {
+      check();
+      final card = core
+          ? await services.getCard(id)
+          : (await _storage.getCard(id))?.toProto();
+      check();
+      if (card == null || card.id != id) {
+        throw StateError('Missing review card');
+      }
+      final note = core
+          ? await services.getNote(card.noteId)
+          : (await _storage.getNote(card.noteId))?.toProto();
+      check();
+      if (note == null || note.id != card.noteId) {
+        throw StateError('Missing review note');
+      }
+      final ids = !delete
+          ? [id]
+          : core
+          ? (await services.cardsOfNote(card.noteId)).cids.toList()
+          : (await _storage.allCardsOfNote(card.noteId))
+                .map((c) => c.id)
+                .toList();
+      check();
+      if (!ids.contains(id)) throw StateError('Review card changed');
+      return (card, note, ids..sort());
+    }
+
+    final today = core || delete ? 0 : _storage.timingTodayForNow().daysElapsed;
+    final before = await snapshot(_core);
+    Future<void> validate(CoreCollectionServices services) async {
+      final after = await snapshot(services);
+      if (before.$1 != after.$1 ||
+          before.$2 != after.$2 ||
+          !listEquals(before.$3, after.$3)) {
+        throw StateError('Review selection changed');
+      }
+      check();
+    }
+
+    var used = false;
+    return (
+      revision: reviewRevision(before.$1, before.$2),
+      affected: Set<Int64>.unmodifiable(before.$3),
+      apply: (days) async {
+        if (used) throw StateError('Review action already used');
+        used = true;
+        check();
+        if (!delete && (days < 0 || days > 36500)) {
+          throw ArgumentError.value(days);
+        }
+        if (core) {
+          // Reserve one Core turn for the complete check and mutation. Calling
+          // the normal queued services inside this turn would deadlock.
+          await collections.withCoreCollection((backend, _) async {
+            if (!identical(owner, backend)) {
+              throw StateError('Collection changed');
+            }
+            final services = _coreServicesFor(backend);
+            await validate(services);
+            check();
+            if (delete) {
+              await services.removeNotes(
+                notes_proto.RemoveNotesRequest(cardIds: [id]),
+              );
+            } else {
+              await services.setSelectedDueDate(
+                scheduler_proto.SetDueDateRequest(
+                  cardIds: [id],
+                  days: days.toString(),
+                ),
+              );
+            }
+          }, exclusive: true);
+          return;
+        }
+        if (delete) {
+          await performBulkAction(
+            CardBrowserBulkAction.delete,
+            rows,
+            validateDelete: () => validate(_core),
+            onCommitted: onCommitted,
+          );
+        } else {
+          await _storage.setSelectedDueDays(
+            [models.Card.fromProto(before.$1)],
+            days,
+            today,
+            validateSelection: () => validate(_core),
+            onCommitted: onCommitted,
+          );
+        }
+      },
+    );
+  }
+
   @override
   Future<void> performBulkAction(
     CardBrowserBulkAction action,
-    List<BrowserRowId> selectedRows,
-  ) async {
+    List<BrowserRowId> selectedRows, {
+    Future<void> Function()? validateDelete,
+    void Function(int)? onCommitted,
+  }) async {
     _lastBulkActionChanged = !collections.coreOwnsCollection;
     if (selectedRows.isEmpty) return;
     if (collections.coreOwnsCollection) {
@@ -3964,10 +4113,12 @@ final class CollectionCardBrowserController
       late Int64 mtimeAfter;
       final committed = await storage.runUndoableCollectionOperation(
         operation: CollectionUndoOperation.deleteCards,
+        onCommitted: onCommitted,
         // Core's graveyard table has no primary key, so append its typed
         // Core card/note grave variants alongside the captured table rows.
         captureSqlChanges: true,
         prepare: () async {
+          if (validateDelete != null) await validateDelete();
           operationTimeMillis = DateTime.now().toUtc().millisecondsSinceEpoch;
           mtimeAfter = Int64(operationTimeMillis);
           // AnkiDroid resolves selected note rows to their card IDs before

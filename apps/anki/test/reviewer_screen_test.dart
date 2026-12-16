@@ -36,6 +36,190 @@ import 'package:shared_preferences_platform_interface/types.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 void main() {
+  testWidgets('review change scope, invalid days, undo and stale siblings', (
+    tester,
+  ) async {
+    _setAsyncPreferences({});
+    late sqlite.Database db;
+    var failures = 0;
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => ':memory:',
+      createDriver: () async => CollectionSqliteDriver(
+        openDatabase: (_) => db = sqlite.sqlite3.openInMemory(),
+        flush: () {
+          if (failures > 0) {
+            failures--;
+            throw StateError('flush failed');
+          }
+        },
+      ),
+    );
+    await runtime.openOrCreate(
+      ProfileId.defaultId,
+      callbacks: (storage) =>
+          appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+    );
+    final storage = runtime.storage!;
+    final types = await storage.getNotetypesByIds(
+      await storage.getAllNotetypeIds(),
+    );
+    final basic = types.firstWhere((type) => type.name == 'Basic');
+    final note = backend.Note.newNote(basic, randomU64: () => BigInt.one)
+      ..setField(0, 'Question')
+      ..setField(1, 'Answer');
+    note.prepareForUpdate(basic, normalizeText: false);
+    await storage.addNoteToDeck(note, Int64.ONE);
+    final sibling = await storage.addCard(
+      backend.Card.newCard(
+        noteId: note.id,
+        templateIdx: 0,
+        deckId: Int64.ONE,
+        due: 2,
+      ),
+    );
+    final controller = CollectionReviewerSessionController(runtime, Int64.ONE);
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    Future<void> menu(ViewerCommand command) async {
+      await tester.tap(find.byKey(const Key('review-tools')));
+      await tester.pumpAndSettle();
+      final item = find.byWidgetPredicate(
+        (w) => w is PopupMenuItem<ViewerCommand> && w.value == command,
+      );
+      await tester.ensureVisible(item);
+      await tester.pumpAndSettle();
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+    }
+
+    final edited = (await storage.getNote(note.id))!;
+    edited.setField(0, 'New revision');
+    edited.prepareForUpdate(basic, normalizeText: false);
+    await storage.updateNote(edited);
+    await menu(ViewerCommand.DELETE);
+    expect(find.byKey(const Key('review-confirm-change')), findsNothing);
+    expect(controller.current!.card.questionHtml, contains('New revision'));
+    final first = controller.current!.schedulingSnapshot;
+    final confirm = find.byKey(const Key('review-confirm-change'));
+    final input = find.byKey(const Key('review-due-days'));
+    await menu(ViewerCommand.RESCHEDULE_NOTE);
+    expect(find.text('Cards · 1'), findsOneWidget);
+    for (final bad in ['-1', '36501', '0x10', '']) {
+      await tester.enterText(input, bad);
+      await tester.pump();
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    }
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(controller.current!.schedulingSnapshot, first);
+    await menu(ViewerCommand.RESCHEDULE_NOTE);
+    await tester.enterText(input, '5');
+    await tester.pump();
+    failures = 2;
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 2; i++) {
+      expect(controller.error, isA<StateError>());
+      expect(storage.revlog.getRevlogEntriesForCard(first), hasLength(1));
+      await controller.retry();
+      await tester.pumpAndSettle();
+    }
+    expect(storage.revlog.getRevlogEntriesForCard(first), hasLength(1));
+    expect(controller.error, isNull);
+    expect((await storage.getCard(first))!.interval, 5);
+    expect((await storage.getCard(sibling))!.queue, backend.CardQueue.newCard);
+    expect(controller.current?.schedulingSnapshot, sibling);
+    await controller.undo();
+    await tester.pumpAndSettle();
+    expect((await storage.getCard(first))!.queue, backend.CardQueue.newCard);
+    await controller.setFlag(PreviewerFlag.red);
+    await controller.toggleMark();
+    await tester.pumpAndSettle();
+    await menu(ViewerCommand.DELETE);
+    expect(find.text('Notes · 1'), findsOneWidget);
+    expect(find.text('Cards · 2'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(await storage.getNote(note.id), isNotNull);
+    await menu(ViewerCommand.DELETE);
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(controller.error, isNull);
+    expect(await storage.getCard(first), isNull);
+    expect(await storage.getCard(sibling), isNull);
+    expect(await storage.getNote(note.id), isNull);
+    expect(controller.canUndoFinishedRemoval, isTrue);
+    await controller.undo();
+    await tester.pumpAndSettle();
+    expect(await storage.getCard(first), isNotNull);
+    expect(await storage.getCard(sibling), isNotNull);
+    expect(controller.current, isNotNull);
+    await menu(ViewerCommand.DELETE);
+    final extra = await storage.addCard(
+      backend.Card.newCard(
+        noteId: note.id,
+        templateIdx: 2,
+        deckId: Int64.ONE,
+        due: 3,
+      ),
+    );
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(controller.error, isA<StateError>());
+    expect(await storage.getCard(extra), isNotNull);
+    expect(await storage.getNote(note.id), isNotNull);
+    final staleId = controller.current!.schedulingSnapshot;
+    final finished = CollectionReviewerSessionController(runtime, Int64.ONE);
+    await finished.start();
+    await finished.changeReviewCard(
+      delete: true,
+      isCurrent: () => true,
+      confirm: (_) async => 0,
+      unsupported: (_) => fail('Unexpected rejection'),
+    );
+    expect(finished.canUndoFinishedRemoval, isTrue);
+    await runtime.switchProfile(const ProfileId('other'), () async {});
+    await runtime.openOrCreate(
+      const ProfileId('other'),
+      callbacks: (storage) =>
+          appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+    );
+    final other = runtime.storage!;
+    final otherTypes = await other.getNotetypesByIds(
+      await other.getAllNotetypeIds(),
+    );
+    final type = otherTypes.firstWhere((t) => t.name == 'Basic');
+    final copy = backend.Note.newNote(type, randomU64: () => BigInt.two)
+      ..setField(0, 'Other profile');
+    copy.prepareForUpdate(type, normalizeText: false);
+    await other.addNoteToDeck(copy, Int64.ONE);
+    db.execute('update cards set id=?', [staleId.toInt()]);
+    await other.setSelectedDueDays(
+      [(await other.getCard(staleId))!],
+      6,
+      other.timingTodayForNow().daysElapsed,
+      validateSelection: () async {},
+    );
+    final before = (await other.getCard(staleId))!.toProto();
+    expect(finished.canUndoFinishedRemoval, isFalse);
+    await finished.undo();
+    expect((await other.getCard(staleId))!.toProto(), before);
+    finished.dispose();
+    var prompts = 0;
+    for (final delete in [true, false]) {
+      await controller.changeReviewCard(
+        delete: delete,
+        isCurrent: () => true,
+        confirm: (_) async => ++prompts,
+        unsupported: (_) => fail('Unexpected rejection'),
+      );
+    }
+    expect(prompts, 0);
+    expect((await other.getCard(staleId))!.toProto(), before);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await runtime.close();
+  });
+
   testWidgets('review tools and keys preserve the answer on add cancellation', (
     tester,
   ) async {
@@ -133,6 +317,18 @@ void main() {
         greaterThanOrEqualTo(elapsed),
       );
     }
+    await menu(ViewerCommand.RESCHEDULE_NOTE);
+    await tester.enterText(find.byKey(const Key('review-due-days')), '0');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('review-confirm-change')));
+    await tester.pumpAndSettle();
+    expect(controller.error, isNull);
+    expect(controller.current?.card.id, shown.id);
+    expect(controller.phase, ReviewSessionPhase.question);
+    expect(
+      (await storage.getCard(controller.current!.schedulingSnapshot))!.queue,
+      backend.CardQueue.review,
+    );
     await menu(ViewerCommand.EXIT);
     await key(LogicalKeyboardKey.keyZ);
     expect(exits, 2);

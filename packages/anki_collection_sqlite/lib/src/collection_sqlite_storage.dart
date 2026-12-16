@@ -5686,6 +5686,7 @@ GROUP BY deck_id
     int days,
     int today, {
     required Future<void> Function() validateSelection,
+    void Function(int)? onCommitted,
   }) async {
     if (days < 0 ||
         days > 36500 ||
@@ -5695,6 +5696,7 @@ GROUP BY deck_id
     }
     return runUndoableCollectionOperation(
       operation: CollectionUndoOperation.custom,
+      onCommitted: onCommitted,
       label: 'Set due date',
       apply: () async {
         await validateSelection();

@@ -50,6 +50,8 @@ Map<ViewerCommand, String> controlLabels(AppLocalizations s) => {
   ViewerCommand.SHOW_ALL_HINTS: s.controlsAllHints,
   ViewerCommand.PAGE_UP: s.controlsPageUp,
   ViewerCommand.PAGE_DOWN: s.controlsPageDown,
+  ViewerCommand.DELETE: s.browserDelete,
+  ViewerCommand.RESCHEDULE_NOTE: s.batchDue,
   ViewerCommand.ADD_NOTE: s.deckPickerAdd,
   ViewerCommand.EXIT: s.reviewerBack,
   ViewerCommand.SUSPEND_NOTE: s.controlsSuspendNote,

@@ -10,7 +10,6 @@ import 'collection_card_browser_controller.dart';
 import 'note_editor_screen.dart';
 import 'note_editor_media.dart';
 
-
 import 'dart:async';
 
 import 'reviewer_controls.dart';
@@ -118,6 +117,8 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
     ViewerCommand.SHOW_ALL_HINTS,
     ViewerCommand.PAGE_UP,
     ViewerCommand.PAGE_DOWN,
+    ViewerCommand.DELETE,
+    ViewerCommand.RESCHEDULE_NOTE,
     ViewerCommand.ADD_NOTE,
     ViewerCommand.EXIT,
   };
@@ -149,8 +150,58 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                     : pos.extentAfter) >
                 0;
       default:
-        return controller is CollectionReviewerSessionController;
+        return controller is CollectionReviewerSessionController &&
+            controller.ownsOpenCollection;
     }
+  }
+
+  Future<int?> _confirmChange(bool delete, int count) {
+    final s = AppLocalizations.of(context)!;
+    int? days = delete ? 0 : null;
+    return showDialog<int>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: Text(delete ? s.browserDelete : s.batchDue),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (delete) Text('${s.browserModeNotes} · 1'),
+                Text('${s.browserModeCards} · $count'),
+                if (!delete)
+                  TextField(
+                    key: const Key('review-due-days'),
+                    autofocus: true,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(labelText: s.batchDays),
+                    onChanged: (value) => update(() {
+                      final n = RegExp(r'^[0-9]{1,5}$').hasMatch(value)
+                          ? int.tryParse(value)
+                          : null;
+                      days = n != null && n <= 36500 ? n : null;
+                    }),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: Text(s.cancel),
+            ),
+            FilledButton(
+              key: const Key('review-confirm-change'),
+              onPressed: days == null
+                  ? null
+                  : () => Navigator.pop(dialog, days),
+              child: Text(delete ? s.browserDelete : s.batchCommit),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _tool(ViewerCommand command) {
@@ -198,6 +249,25 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
             profile == collections.openProfileId &&
             identical(backend, collections.coreBackend) &&
             identical(storage, collections.storage);
+        if (command == ViewerCommand.DELETE ||
+            command == ViewerCommand.RESCHEDULE_NOTE) {
+          final delete = command == ViewerCommand.DELETE;
+          unawaited(
+            controller.changeReviewCard(
+              delete: delete,
+              isCurrent: current,
+              confirm: (count) => _confirmChange(delete, count),
+              unsupported: (limit) {
+                if (current()) {
+                  _showVoiceFeedback(
+                    limit.describe(AppLocalizations.of(context)!),
+                  );
+                }
+              },
+            ),
+          );
+          return;
+        }
         final editor = CollectionCardBrowserController(
           collections,
           selectedNewNoteDeckId: () => controller.deckId,

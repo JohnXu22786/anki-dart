@@ -41,22 +41,27 @@ void main() {
           return {
             'action': 'card_analysis',
             'deckId': '9007199254740993',
-            'profileId': 'profile_one',
+            'profileId': 'p_1234abcd',
           };
         });
 
     final launch = await host.takePendingLaunch();
     expect(launch?.action, 'card_analysis');
     expect(launch?.deckId, 9007199254740993);
-    expect(launch?.profileId, 'profile_one');
+    expect(launch?.profileId, 'p_1234abcd');
   });
 
   test('ignores malformed and unknown widget routes', () async {
     final responses = <Object?>[
       {'action': 'unknown'},
       {'action': 'card_analysis', 'deckId': 'not-a-deck'},
-      {'action': 'deck_options', 'profileId': 'profile_one'},
+      {'action': 'deck_options', 'profileId': 'default'},
+      {'action': 'card_analysis', 'deckId': '+7'},
+      {'action': 'deck_options', 'deckId': '07'},
+      {'action': 'deck_picker', 'profileId': 12},
+      {'action': 'add_note', 'profileId': ' profile '},
       {'action': 'add_note', 'deckId': '0'},
+      {'action': 'deck_picker', 'profileId': null},
     ];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (_) async => responses.removeAt(0));
@@ -64,9 +69,14 @@ void main() {
     expect(await host.takePendingLaunch(), isNull);
     expect(await host.takePendingLaunch(), isNull);
     expect(await host.takePendingLaunch(), isNull);
+    expect(await host.takePendingLaunch(), isNull);
+    expect(await host.takePendingLaunch(), isNull);
+    expect(await host.takePendingLaunch(), isNull);
+    expect(await host.takePendingLaunch(), isNull);
     final addNote = await host.takePendingLaunch();
     expect(addNote?.action, 'add_note');
     expect(addNote?.deckId, isNull);
+    expect((await host.takePendingLaunch())?.action, 'deck_picker');
   });
 
   test(
@@ -78,14 +88,14 @@ void main() {
             return {
               'action': 'deck_options',
               'deckId': '9007199254740995',
-              'profileId': 'profile_two',
+              'profileId': 'p_89abcdef',
             };
           });
 
       final launch = await host.takePendingLaunch();
       expect(launch?.action, 'deck_options');
       expect(launch?.deckId, 9007199254740995);
-      expect(launch?.profileId, 'profile_two');
+      expect(launch?.profileId, 'p_89abcdef');
     },
   );
 

@@ -202,12 +202,22 @@ final class AndroidHomeWidgetHost {
     }
     final rawDeckId = value?['deckId'];
     final profileId = value?['profileId'];
-    final needsDeckId = action == 'card_analysis' || action == 'deck_options';
-    final deckId = !needsDeckId || rawDeckId == null
-        ? null
-        : int.tryParse('$rawDeckId');
-    if (needsDeckId && (deckId == null || deckId <= 0)) {
+    if (profileId != null &&
+        (profileId is! String ||
+            !RegExp(r'^(default|p_[0-9a-f]{8})$').hasMatch(profileId))) {
       return null;
+    }
+    final needsDeckId = action == 'card_analysis' || action == 'deck_options';
+    int? deckId;
+    if (needsDeckId) {
+      if (rawDeckId is! String ||
+          !RegExp(r'^[1-9][0-9]*$').hasMatch(rawDeckId)) {
+        return null;
+      }
+      deckId = int.tryParse(rawDeckId);
+      if (deckId == null || deckId <= 0 || deckId.toString() != rawDeckId) {
+        return null;
+      }
     }
     return AndroidHomeWidgetLaunch(
       action: action,

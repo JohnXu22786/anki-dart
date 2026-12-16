@@ -278,7 +278,9 @@ final class CollectionCardBrowserController
     await _serializeBrowserChange(() async {
       _cachedRequest = null;
       _showMediaFilenames =
-          await _preferences.getBool(_showMediaFilenamesKey) ?? false;
+          await _preferences.getBool(_showMediaFilenamesKey) ??
+          await _preferences.getBool('imported_$_showMediaFilenamesKey') ??
+          false;
       await _initializeSelectedBrowserDeck();
       _mode = collections.coreOwnsCollection
           ? (await _preferences.getBool(_modeConfigKey) == true

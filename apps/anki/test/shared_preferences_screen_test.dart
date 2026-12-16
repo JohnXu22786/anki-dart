@@ -148,6 +148,44 @@ void main() {
     expect(ReviewerDisplayPreferences.fromValues(projected).cardZoom, 145);
   });
 
+  test('preview counts unknown keys without exposing values', () {
+    for (final known in ['', '<int name="cardZoom" value="100"/>']) {
+      final result = inspectDisplayPreferences(
+        '<map><string name="account">private</string>$known</map>',
+      );
+      expect(result.unknown, 1);
+      expect(result.names, ['account']);
+      expect(result.total, known.isEmpty ? 1 : 2);
+      expect(result.values.keys, known.isEmpty ? isEmpty : ['cardZoom']);
+    }
+  });
+
+  test('browser imports preserve manual edits and skip invalid siblings', () async {
+    final store = SharedPreferencesAsync();
+    final values = parseDisplayPreferences(
+      '<map><int name="cardZoom" value="0x64"/>'
+      '<int name="answerButtonSize" value="161"/>'
+      '<int name="relativeCardBrowserFontSize" value="10"/>'
+      '<int name="relativeCardBrowserFontSize" value="200"/>'
+      '<boolean name="card_browser_show_media_filenames" value="true"/></map>',
+    );
+    expect(await importDisplayPreferences(store, values), 2);
+    expect(await store.getAll(), {
+      'imported_relativeCardBrowserFontSize': 200,
+      'imported_card_browser_show_media_filenames': true,
+    });
+    await store.setBool('card_browser_show_media_filenames', false);
+    expect(await importDisplayPreferences(store, values), 0);
+    final projected = ReviewerDisplayPreferences.withLegacyFallbacks(
+      await SharedPreferencesAsync().getAll(),
+    );
+    expect(projected['card_browser_show_media_filenames'], false);
+    expect(projected['relativeCardBrowserFontSize'], 200);
+    expect(() => parseDisplayPreferences(
+      '<map><int name="relativeCardBrowserFontSize" value="201"/></map>',
+    ), throwsFormatException);
+  });
+
   test('external preferences import is isolated and idempotent', () async {
     final store = SharedPreferencesAsync();
     await store.setInt('reviewer_card_zoom', 150);

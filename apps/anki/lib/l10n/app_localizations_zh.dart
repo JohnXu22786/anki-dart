@@ -13,6 +13,12 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get displayUnknownKeys => '未知设置';
+
+  @override
+  String get displaySkippedKeys => '无效、重复或已有设置';
+
+  @override
   String get reviewResetProgress => '重置学习进度';
 
   @override

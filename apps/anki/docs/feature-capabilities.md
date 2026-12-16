@@ -41,3 +41,13 @@ and local image references, removes active elements and styles and rejects
 remote images. It cannot import binary clipboard files. Use the media picker
 to attach files. Browser support depends on permissions and clipboard formats.
 Supports basic emphasis, lists and table cells. Pasted layout, source styling, embedded applications and exact rich-document fidelity are outside this subset.
+
+### Occlusion transforms
+
+Crop and rotation previews keep the new pixels in memory until Save. Reopening
+the mask dialog uses the pending pixels. Cancel before saving drops them.
+After media storage accepts a file, a failed note save can be retried with
+the returned filename. Media and note writes are separate operations. If
+the editor is closed after a failed write, run Check Media to inspect unused
+files. Never delete by filename alone because another note may share the file.
+SQLite attempts to move abandoned crops to recoverable trash only when bytes, owner, references and version can be verified. Core and uncertain reports require manual inspection.

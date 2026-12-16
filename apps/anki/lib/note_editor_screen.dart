@@ -196,6 +196,11 @@ abstract interface class NoteTypeManagementPort {
   Future<void> restoreNoteType(Int64 notetypeId);
 }
 
+abstract interface class MaskOwnerGuard {
+  void checkMaskOwner(Object? owner);
+  Future<void> discardUnusedMask(Object? owner, String name, PickedNoteImage image);
+}
+
 abstract interface class MaskPort {
   Future<(int, Uint8List, int)> loadMaskImage(
     Int64 mid,
@@ -357,6 +362,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   bool _pendingRecoveryDialogOpen = false;
   bool _insertingImage = false;
   final Set<String> _stagedImageNames = {};
+  PendingMaskImage? _pendingMask;
   String? _loadError;
   String? _saveError;
   Int64? _resolvedNoteId;
@@ -384,6 +390,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       _saving = false;
       _changingType = false;
       _newNoteDraft = null;
+      _discardStagedImages();
       _disposeFields();
       _load();
     }
@@ -396,7 +403,22 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     super.dispose();
   }
 
-  void _discardStagedImages() {
+  final _maskCleanup = <String, Future<void> Function()>{};
+  Future<void> _cleanupQueue = Future<void>.value();
+
+  void _queueCleanup(Future<void> Function() cleanup) {
+    // Each trash move changes the version checked by the next report.
+    _cleanupQueue = _cleanupQueue.then((_) => cleanup());
+  }
+
+  void _discardStagedImages({List<String>? saved}) {
+    for (final entry in _maskCleanup.entries) {
+      if (saved == null || !saved.contains(noteEditorImageMarkup(entry.key))) {
+        _queueCleanup(entry.value);
+      }
+    }
+    _maskCleanup.clear();
+    _pendingMask = null;
     if (widget.port is NoteEditorMediaPort) {
       final mediaPort = widget.port as NoteEditorMediaPort;
       for (final filename in _stagedImageNames) {
@@ -420,6 +442,8 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   bool _seedConsumed = false;
   final _undoCase = <int, (TextEditingValue, String, bool)>{};
   void _disposeFields() {
+    _pendingMask = null;
+    _maskFloor = 0;
     for (final node in _fieldFocus.values) {
       node.dispose();
     }
@@ -807,13 +831,15 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             return;
           }
         }
+        await _materializePendingMaskImage(fields);
+        if (!mounted || generation != _generation) return;
         final cardCount = await port.saveNewNote(
           draft: draft,
           fields: fields,
           tags: tags,
         );
         if (!mounted || generation != _generation) return;
-        _discardStagedImages();
+        _discardStagedImages(saved: fields);
         final strings = AppLocalizations.of(context)!;
         setState(() {
           _saving = false;
@@ -825,9 +851,11 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         await _load(previous: draft, saved: fields);
         return;
       }
+      await _materializePendingMaskImage(fields);
+      if (!mounted || generation != _generation) return;
       await widget.port.saveNote(_resolvedNoteId!, fields, tags);
       if (!mounted || generation != _generation) return;
-      _discardStagedImages();
+      _discardStagedImages(saved: fields);
       setState(() => _saving = false);
       final strings = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context)
@@ -931,6 +959,38 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   }
 
   int _maskFloor = 0;
+  Future<void> _materializePendingMaskImage(List<String> fields) async {
+    final pending = _pendingMask;
+    if (pending == null) return;
+    final media = widget.port as NoteEditorMediaPort;
+    final owner = _newNoteDraft?.owner ?? _content!.owner;
+    void checkOwner() {
+      if (media is MaskOwnerGuard) (media as MaskOwnerGuard).checkMaskOwner(owner);
+    }
+    checkOwner();
+    final name = await pending.materialize(fields, (image) =>
+        media.addImage(image, retainForImageOcclusion: widget._isNewNote));
+    if (media is MaskOwnerGuard) {
+      final guard = media as MaskOwnerGuard;
+      Future<void> cleanup() => guard.discardUnusedMask(owner, name, pending.image);
+      if (mounted && identical(_pendingMask, pending)) {
+        _maskCleanup[name] = cleanup;
+      } else {
+        _queueCleanup(cleanup);
+      }
+    }
+    if (!mounted || !identical(_pendingMask, pending)) {
+      media.discardImage(name);
+      throw StateError('Editor changed');
+    }
+    checkOwner();
+    _stagedImageNames.add(name);
+    // The upload has committed independently of the note. If saving fails,
+    // retry the actual returned name without creating another media file.
+    _fields[pending.index].text = fields[pending.index];
+    _pendingMask = null;
+  }
+
   Future<void> _editMasks() async {
     final generation = _generation;
     final port = widget.port;
@@ -945,7 +1005,10 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       _saveError = null;
     });
     try {
-      final (index, bytes, floor) = await (widget.port as MaskPort)
+      final pending = _pendingMask;
+      final (index, bytes, floor) = pending != null
+          ? (pending.maskIndex, pending.image.bytes, _maskFloor)
+          : await (widget.port as MaskPort)
           .loadMaskImage(
             _newNoteDraft?.notetypeId ?? content.notetypeId!,
             _resolvedNoteId,
@@ -971,20 +1034,9 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       if (result != null && mounted && fields == _fields) {
         if (frame != null) {
           final png = await frame!.render(bytes);
-          if (!mounted || generation != _generation) return;
-          final name = await media!.addImage(
-            PickedNoteImage(
-              name: 'mask-${DateTime.now().microsecondsSinceEpoch}.png',
-              bytes: png,
-            ),
-            retainForImageOcclusion: widget._isNewNote,
-          );
-          if (!mounted || generation != _generation) {
-            media.discardImage(name);
-            return;
-          }
-          if (widget._isNewNote) _stagedImageNames.add(name);
-          fields[content.imageFieldIndex!].text = noteEditorImageMarkup(name);
+          if (!mounted || generation != _generation || fields != _fields) return;
+          final imageIndex = content.imageFieldIndex!;
+          _pendingMask = PendingMaskImage(imageIndex, fields[imageIndex].text, png, maskIndex: index);
         }
         fields[index].text = result.$1;
         _maskFloor = result.$2;
@@ -1152,6 +1204,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
               PopupMenuButton<String>(
                 key: const Key('note-editor-manage-types'),
                 enabled:
+                    _pendingMask == null &&
                     !_saving &&
                     !_changingType &&
                     !_insertingImage &&
@@ -1259,7 +1312,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                         ),
                     ],
                     onChanged:
-                        _saving ||
+                        _pendingMask != null || _saving ||
                             _changingType ||
                             _insertingImage ||
                             _committedRetryPending
@@ -1326,7 +1379,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                     DropdownMenuItem(value: type.id, child: Text(type.name)),
                 ],
                 onChanged:
-                    _saving ||
+                    _pendingMask != null || _saving ||
                         _changingType ||
                         _insertingImage ||
                         _committedRetryPending
@@ -1400,6 +1453,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                     TextField(
                       key: Key('note-field-$index'),
                       controller: _fields[index],
+                      readOnly: _pendingMask?.index == index,
                       focusNode: _focusFor(index),
                       onChanged: (_) => setState(() {
                         _lastField = index;
@@ -1439,6 +1493,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                                         _changingType ||
                                         _insertingImage ||
                                         _committedRetryPending ||
+                                        _pendingMask?.index == index ||
                                         !(widget.port as NoteEditorMediaPort)
                                             .canInsertImages
                                     ? null

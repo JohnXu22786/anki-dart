@@ -261,6 +261,12 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// No description provided for @reviewResetProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset progress'**
+  String get reviewResetProgress;
+
   /// No description provided for @controlsBuryNote.
   ///
   /// In en, this message translates to:

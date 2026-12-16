@@ -13,6 +13,9 @@ class AppLocalizationsSq extends AppLocalizations {
   AppLocalizationsSq([String locale = 'sq']) : super(locale);
 
   @override
+  String get reviewResetProgress => 'Reset progress';
+
+  @override
   String get controlsBuryNote => 'Bury note';
 
   @override

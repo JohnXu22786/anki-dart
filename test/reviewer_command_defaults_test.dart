@@ -103,6 +103,8 @@ void main() {
           ViewerCommand.USER_ACTION_9,
           ViewerCommand.BROWSE,
           ViewerCommand.STATISTICS,
+          ViewerCommand.DECK_OPTIONS,
+          ViewerCommand.RESET_PROGRESS,
         });
         for (final command in emptyDefaults) {
           expect(

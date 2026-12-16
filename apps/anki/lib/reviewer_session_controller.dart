@@ -474,6 +474,18 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   String _answerReminderMessage = '';
   void Function(String message)? _autoAdvanceFeedbackHandler;
   bool _wasPlayingAudio = false;
+  bool _drawing = false;
+  void setDrawing(bool drawing) {
+    if (_drawing == drawing) return;
+    _drawing = drawing;
+    _autoAdvanceLifecycleGeneration++;
+    if (drawing) {
+      stopAutoAdvance();
+    } else {
+      unawaited(_scheduleAutoAdvanceForVisibleSide().catchError((Object _) {}));
+    }
+  }
+
   bool _autoAdvanceLifecycleActive = true;
   int _autoAdvanceLifecycleGeneration = 0;
   Object? _error;
@@ -791,6 +803,10 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
       _collectionActionSource ??
       (throw StateError('The active Reviewer scheduler cannot mutate cards.'));
 
+  Future<void> get whenIdle => _operationIdle.future;
+
+  bool get canUndoFinishedReview => _finishedHistoryCardId != null;
+
   Int64? get _finishedHistoryCardId => phase == ReviewSessionPhase.finished
       ? _removedHistoryCardId ?? _answeredHistoryCardId
       : null;
@@ -979,6 +995,7 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
 
   bool _isAutoAdvanceLifecycleGenerationCurrent(int generation) =>
       !_disposed &&
+      !_drawing &&
       _autoAdvanceLifecycleActive &&
       _autoAdvanceLifecycleGeneration == generation;
 
@@ -1155,6 +1172,8 @@ final class CollectionReviewerSessionController
     Future<bool> Function(Int64) edit, {
     Future<void> Function()? refreshInput,
     Future<void> Function()? flushEdit,
+    bool rebuildQueue = false,
+    bool Function()? canUndoRemoval,
   }) => _perform(() async {
     final id = current?.schedulingSnapshot;
     if (id == null) return;
@@ -1175,7 +1194,16 @@ final class CollectionReviewerSessionController
       }
       final scheduler = _session.scheduler as _CollectionReviewScheduler;
       final paused = scheduler._cardTimer;
-      scheduler.revisit(id, flushEdit);
+      if (rebuildQueue) {
+        // Detach the paused timer before invalidation stops cached timers.
+        scheduler._cardTimer = null;
+        if (canUndoRemoval?.call() == true) _removedHistoryCardId = id;
+        // The browser can remove, move or suspend any number of cards.
+        scheduler._resetQueueAfterHistoryChange(id);
+        scheduler._lastState = null;
+      } else {
+        scheduler.revisit(id, flushEdit);
+      }
       // Retry the read only. The editor has already committed its changes.
       Future<void> restore() async {
         if (_disposed || profile != collections.openProfileId) {
@@ -1210,12 +1238,17 @@ final class CollectionReviewerSessionController
     }
   });
 
+  @override
+  bool get canUndoFinishedReview =>
+      ownsOpenCollection && super.canUndoFinishedReview;
+
   bool get canUndoFinishedRemoval =>
       ownsOpenCollection &&
       phase == ReviewSessionPhase.finished &&
       _removedHistoryCardId != null;
 
   Future<void> changeReviewCard({
+    bool resetProgress = false,
     required bool delete,
     required bool Function() isCurrent,
     required Future<int?> Function(int count) confirm,
@@ -1238,6 +1271,7 @@ final class CollectionReviewerSessionController
         var committed = false;
         final plan = await browser.prepareReviewChange(
           id,
+          reset: resetProgress,
           onCommitted: (_) => committed = true,
           delete: delete,
           current: valid,
@@ -1419,7 +1453,15 @@ final class _CollectionReviewScheduler
   final Int64 deckId;
 
   @override
-  bool get supportsPostFinishHistory => collections.coreOwnsCollection;
+  bool get supportsPostFinishHistory {
+    if (!ownsOpenCollection) return false;
+    if (collections.coreOwnsCollection) return true;
+    final storage = collections.storage!;
+    return storage.canUndoCollectionOperation &&
+        _lastAnswerGeneration == storage.collectionUndoGeneration;
+  }
+
+  int? _lastAnswerGeneration;
   final Stopwatch _monotonicClock = Stopwatch()..start();
   final int Function()? _providedTimeboxTimeNowMilliseconds;
   final ReviewerAudioPlayback _audioPlayback;
@@ -2375,6 +2417,7 @@ final class _CollectionReviewScheduler
       _queue == null && _cards.isEmpty && _queueResumeCardId == cardId;
 
   void _resetQueueAfterHistoryChange(Int64 currentCardId) {
+    _coreDeckSettings.clear();
     if (collections.coreOwnsCollection) {
       _queuePresentedCardIds = {..._corePresentedCardIds}
         ..remove(currentCardId);
@@ -2658,8 +2701,10 @@ final class _CollectionReviewScheduler
       await storage.flushPendingWrites();
     } else {
       await storage.answerCard(
-        onAnswerCommitted: () =>
-            _committedLocalAnswer = state.schedulingSnapshot,
+        onAnswerCommitted: () {
+          _committedLocalAnswer = state.schedulingSnapshot;
+          _lastAnswerGeneration = storage.collectionUndoGeneration;
+        },
         cardId: state.schedulingSnapshot,
         rating: _rating(rating),
         millisecondsTaken: millisecondsTaken,

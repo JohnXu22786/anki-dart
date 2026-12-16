@@ -80,6 +80,8 @@ enum ViewerCommand {
   USER_ACTION_9,
   BROWSE,
   STATISTICS,
+  DECK_OPTIONS,
+  RESET_PROGRESS,
 }
 
 /// Executes a command selected for a parsed reviewer gesture.

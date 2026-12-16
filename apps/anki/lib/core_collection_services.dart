@@ -193,6 +193,15 @@ final class CoreCollectionServices {
 
   // BackendSchedulerService prepends three methods. Keep the method
   // numbers in sync with the pinned scheduler and search protobuf services.
+  Future<collection.OpChanges> resetCards(
+    scheduler.ScheduleCardsAsNewRequest request,
+  ) => _call(
+    backendSchedulerServiceId,
+    17,
+    request,
+    collection.OpChanges.fromBuffer,
+  );
+
   Future<collection.OpChanges> setSelectedDueDate(
     scheduler.SetDueDateRequest request,
   ) => _call(

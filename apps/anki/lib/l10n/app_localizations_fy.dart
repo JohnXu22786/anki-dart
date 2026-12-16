@@ -13,6 +13,9 @@ class AppLocalizationsFy extends AppLocalizations {
   AppLocalizationsFy([String locale = 'fy']) : super(locale);
 
   @override
+  String get reviewResetProgress => 'Reset progress';
+
+  @override
   String get controlsBuryNote => 'Bury note';
 
   @override

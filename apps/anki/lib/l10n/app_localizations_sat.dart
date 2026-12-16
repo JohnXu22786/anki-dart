@@ -13,6 +13,9 @@ class AppLocalizationsSat extends AppLocalizations {
   AppLocalizationsSat([String locale = 'sat']) : super(locale);
 
   @override
+  String get reviewResetProgress => 'Reset progress';
+
+  @override
   String get controlsBuryNote => 'Bury note';
 
   @override

@@ -278,7 +278,7 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         // Exception text can contain profile paths, package contents or other
         // implementation details. Keep release UI actionable without exposing it.
-        SnackBar(content: Text(strings.backupCreateFailed(strings.packageInvalid))),
+        SnackBar(content: Text(strings.backupCreateFailed(strings.tryAgain))),
       );
     } finally {
       if (mounted) setState(() => _creating = false);
@@ -297,7 +297,7 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
         title: Text(strings.backupRestoreConfirmTitle),
         content: Text(
           widget.flows.isBrowserLocal && backup.path.endsWith('.ankibackup')
-              ? strings.portableReplace
+              ? '${path.basename(backup.path)} · $date\n\n${strings.portableReplace}'
               : strings.backupRestoreConfirmBody(
                   date,
                   path.basename(backup.path),
@@ -340,7 +340,7 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
     } on Object {
       if (!mounted || !identical(widget.flows, flowsAtStart)) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.backupRestoreFailed(strings.packageInvalid))),
+        SnackBar(content: Text(strings.backupRestoreFailed(strings.tryAgain))),
       );
       final history = widget.flows.listBackupHistory();
       setState(() {
@@ -369,7 +369,7 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
                 child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text(
-                    strings.backupHistoryLoadFailed(strings.packageInvalid),
+                    strings.backupHistoryLoadFailed(strings.tryAgain),
                   ),
                 ),
               );

@@ -19,7 +19,7 @@ Check Database shows progress, repair counts, a corruption explanation or a
 localized retry message. The failure dialog no longer prints raw exceptions.
 See apps/anki/test/deck_picker_screen_test.dart. No support report is sent.
 The local_report_test.dart suite covers local statistics and media, not crash
-telemetry. Other dialogs (e.g. backup failures) can still show raw errors.
+telemetry. Unit 117 also redacts backup history and automatic backup exceptions. Other dialogs require separate checks.
 Do not share screenshots without checking them for private details.
 
 ## Reviewed source locators

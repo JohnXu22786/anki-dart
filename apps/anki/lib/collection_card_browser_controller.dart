@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'app_collection_callbacks.dart';
+import 'text_export_delivery.dart';
 
 import 'dart:typed_data';
 
@@ -63,6 +64,7 @@ final class CollectionCardBrowserController
     implements
         CardBrowserController,
         BrowserBatchController,
+        BrowserConversionController,
         DuplicateDraftPort,
         CardBrowserCardInfoController,
         CardBrowserCardInfoAvailability,
@@ -1733,13 +1735,22 @@ final class CollectionCardBrowserController
 
   @override
   bool supportsBatch(BrowserBatchKind kind) =>
-      collections.coreOwnsCollection || collections.storage != null;
+      collections.coreOwnsCollection ||
+      (const {
+            BrowserBatchKind.due,
+            BrowserBatchKind.grade,
+            BrowserBatchKind.replace,
+            BrowserBatchKind.exportNotes,
+          }.contains(kind) &&
+          collections.storage != null);
   @override
   Future<void> checkBatchSelection(
     List<BrowserRowId> rows,
     BrowserBatchKind kind,
   ) async {
-    if (kind == BrowserBatchKind.replace || collections.coreOwnsCollection) {
+    if (kind == BrowserBatchKind.exportNotes ||
+        kind == BrowserBatchKind.replace ||
+        collections.coreOwnsCollection) {
       return;
     }
     if (!supportsBatch(kind)) throw UnsupportedError('Requires Core');
@@ -1784,25 +1795,47 @@ final class CollectionCardBrowserController
   }
 
   @override
+  Future<BrowserBatchPlan> previewConversion(
+    List<BrowserRowId> rows,
+    String target,
+    ChooseMapping choose,
+  ) => previewBatch(rows, BrowserBatchKind.convert, target, '', choose: choose);
+  @override
   Future<BrowserBatchPlan> previewBatch(
     List<BrowserRowId> selected,
     BrowserBatchKind kind,
     String input,
-    String replacement,
-  ) async {
+    String replacement, {
+    ChooseMapping? choose,
+  }) async {
     final rows = List<BrowserRowId>.unmodifiable(selected);
     final replace = kind == BrowserBatchKind.replace;
     final number = int.tryParse(input);
+    final move = kind == BrowserBatchKind.move;
+    final dest = move && RegExp(r'^[1-9][0-9]*$').hasMatch(input)
+        ? Int64.parseInt(input)
+        : null;
+    if (!supportsBatch(kind)) throw UnsupportedError('Requires Core');
     if (rows.isEmpty ||
         input.isEmpty ||
-        (replace
-            ? input == replacement
-            : !supportsBatch(kind) ||
-                  number == null ||
-                  number < 0 ||
-                  number > (kind == BrowserBatchKind.grade ? 3 : 36500))) {
+        !(switch (kind) {
+          BrowserBatchKind.move => dest != null && dest.toString() == input,
+          BrowserBatchKind.addTag ||
+          BrowserBatchKind.removeTag => RegExp(r'^[^\s*,?]+$').hasMatch(input),
+          BrowserBatchKind.convert =>
+            _mode == BrowserColumnMode.notes &&
+                choose != null &&
+                RegExp(r'^[1-9][0-9]*$').hasMatch(input) &&
+                Int64.parseInt(input).toString() == input,
+          BrowserBatchKind.exportNotes => input == 'json',
+          BrowserBatchKind.reset => input == 'reset',
+          BrowserBatchKind.replace => input != replacement,
+          _ =>
+            number != null &&
+                number >= 0 &&
+                number <= (kind == BrowserBatchKind.grade ? 3 : 36500),
+        }))
       throw ArgumentError('Invalid batch');
-    }
     final mode = _mode;
     final core = collections.coreOwnsCollection;
     final owner = core ? collections.coreBackend : collections.storage;
@@ -1853,7 +1886,58 @@ final class CollectionCardBrowserController
         notes.length != rows.toSet().length) {
       throw StateError('Missing notes');
     }
-    final localSchedule = !core && !replace;
+    if (kind == BrowserBatchKind.reorder &&
+        cards.any(
+          (c) => c.ctype != 0 || c.queue != 0 || c.originalDeckId != Int64.ZERO,
+        ))
+      throw StateError('Expected new cards');
+    final deck = dest == null ? null : await _core.getDeck(dest);
+    if (deck != null && !deck.hasNormal()) throw StateError('Invalid deck');
+    check();
+    notetypes_proto.ChangeNotetypeRequest? conversion;
+    notetypes_proto.ChangeNotetypeInfo? original;
+    if (kind == BrowserBatchKind.convert) {
+      final types = notes.values.map((n) => n.notetypeId).toSet();
+      if (types.length != 1 || types.single.toString() == input)
+        throw StateError('Choose one source type and a different destination');
+      original = await _core.getChangeNotetypeInfo(
+        oldNotetypeId: types.single,
+        newNotetypeId: Int64.parseInt(input),
+      );
+      check();
+      final mapping = await choose!(
+        notetypes_proto.ChangeNotetypeInfo.fromBuffer(original.writeToBuffer()),
+      );
+      if (mapping == null)
+        return (cards: 0, notes: 0, sample: '', apply: () async {});
+      if (!validMapping(
+            mapping.newFields,
+            original.oldFieldNames.length,
+            original.newFieldNames.length,
+          ) ||
+          mapping.newFields.isEmpty ||
+          mapping.newFields.first < 0 ||
+          !validMapping(
+            mapping.newTemplates,
+            original.oldTemplateNames.length,
+            original.input.isCloze ? 0 : original.newTemplateNames.length,
+          ))
+        throw StateError('Invalid mapping');
+      conversion = notetypes_proto.ChangeNotetypeRequest.fromBuffer(
+        original.input.writeToBuffer(),
+      );
+      conversion.newFields
+        ..clear()
+        ..addAll(mapping.newFields);
+      conversion.newTemplates
+        ..clear()
+        ..addAll(mapping.newTemplates);
+      conversion.noteIds
+        ..clear()
+        ..addAll(notes.keys);
+    }
+    final localSchedule =
+        !core && !replace && kind != BrowserBatchKind.exportNotes;
     final snapshots = localSchedule
         ? cards.map(models.Card.fromProto).toList()
         : <models.Card>[];
@@ -1868,13 +1952,66 @@ final class CollectionCardBrowserController
         'Manual scheduling requires Core for this selection',
       );
     }
+    final isTag =
+        kind == BrowserBatchKind.addTag || kind == BrowserBatchKind.removeTag;
+    final normalizedTag = isTag
+        ? models.normalizeNoteField(input, normalizeText: true)
+        : '';
+    final tag = isTag ? _coreTagKeys([normalizedTag]).single : '';
+    // Core preserves first occurrence order and positions siblings together.
+    final reposition = kind == BrowserBatchKind.reorder;
+    final positions = <Int64, int>{};
+    final moving = cards
+        .where(
+          (c) => reposition
+              ? c.due !=
+                    positions.putIfAbsent(
+                      c.noteId,
+                      () => number! + positions.length,
+                    )
+              : c.deckId != dest,
+        )
+        .toList();
+    final movingNotes = moving.map((c) => c.noteId).toSet();
     final matched = notes.values
         .where(
-          (note) =>
-              !replace || note.fields.any((field) => field.contains(input)),
+          (note) => switch (kind) {
+            BrowserBatchKind.reorder ||
+            BrowserBatchKind.move => movingNotes.contains(note.id),
+            BrowserBatchKind.addTag => !_coreTagKeys(note.tags).contains(tag),
+            BrowserBatchKind.removeTag => _coreTagKeys(
+              note.tags,
+            ).any((t) => t == tag || t.startsWith('$tag::')),
+            BrowserBatchKind.replace => note.fields.any(
+              (f) => f.contains(input),
+            ),
+            _ => true,
+          },
         )
         .map((n) => n.id)
         .toSet();
+    Future<Set<Int64>> siblings(CoreCollectionServices? service) async {
+      final result = <Int64>{};
+      for (final nid in matched) {
+        check();
+        if (service == null) {
+          result.addAll((await _storage.allCardsOfNote(nid)).map((c) => c.id));
+        } else {
+          result.addAll((await service.cardsOfNote(nid)).cids);
+        }
+      }
+      check();
+      return result;
+    }
+
+    final related = isTag || replace
+        ? await siblings(core ? _core : null)
+        : null;
+    final affected =
+        related?.length ??
+        (move || reposition
+            ? moving.length
+            : cards.where((c) => matched.contains(c.noteId)).length);
     var sample = '';
     if (replace && matched.isNotEmpty) {
       final field = notes[matched.first]!.fields.firstWhere(
@@ -1885,7 +2022,7 @@ final class CollectionCardBrowserController
     }
     var used = false;
     return (
-      cards: ids.length,
+      cards: affected,
       notes: matched.length,
       sample: sample,
       apply: () async {
@@ -1893,6 +2030,43 @@ final class CollectionCardBrowserController
         used = true;
         if (!listEquals(ids, await resolve())) {
           throw StateError('Selection changed');
+        }
+        if (kind == BrowserBatchKind.exportNotes) {
+          for (final card in cards) {
+            check();
+            final live = core
+                ? await _core.getCard(card.id)
+                : (await _storage.getCard(card.id))?.toProto();
+            if (live != card) throw StateError('Card changed');
+          }
+          for (final note in notes.values) {
+            check();
+            final live = core
+                ? await _core.getNote(note.id)
+                : (await _storage.getNote(note.id))!.toProto();
+            if (live != note) throw StateError('Note changed');
+          }
+          check();
+          final data = utf8.encode(
+            jsonEncode([
+              for (final n in notes.values)
+                {
+                  'id': n.id.toString(),
+                  'guid': n.guid,
+                  'noteTypeId': n.notetypeId.toString(),
+                  'fields': n.fields,
+                  'tags': n.tags,
+                },
+            ]),
+          );
+          await const PlatformTextExportDelivery().save(
+            TextExportArtifact(
+              fileName: 'notes.json',
+              bytes: data,
+              mimeType: 'application/json',
+            ),
+          );
+          return;
         }
         if (localSchedule) {
           final schedule = kind == BrowserBatchKind.grade
@@ -1911,6 +2085,8 @@ final class CollectionCardBrowserController
           return;
         }
         if (!core) {
+          if (!setEquals(related, await siblings(null)))
+            throw StateError('Note cards changed');
           _lastBulkActionChanged = await _storage.replaceSelectedText(
             local.where((n) => matched.contains(n.id)).toList(),
             {for (final c in cards) c.id: c.noteId},
@@ -1920,48 +2096,122 @@ final class CollectionCardBrowserController
           );
           return;
         }
-        for (final card in cards) {
+        await collections.withCoreCollection((backend, _) async {
           check();
-          if (await _core.getCard(card.id) != card) {
-            throw StateError('Card changed');
+          if (!identical(owner, backend))
+            throw StateError('Collection changed');
+          final service = _coreServicesFor(backend);
+          if (related != null && !setEquals(related, await siblings(service)))
+            throw StateError('Note cards changed');
+          if (mode == BrowserColumnMode.notes) {
+            final locked = <Int64>{};
+            for (final id in notes.keys) {
+              locked.addAll((await service.cardsOfNote(id)).cids);
+            }
+            if (!setEquals(locked, ids.toSet()))
+              throw StateError('Note cards changed');
           }
-        }
-        for (final note in notes.values) {
+          for (final card in cards) {
+            check();
+            if (await service.getCard(card.id) != card) {
+              throw StateError('Card changed');
+            }
+          }
+          for (final note in notes.values) {
+            check();
+            if (await service.getNote(note.id) != note) {
+              throw StateError('Note changed');
+            }
+          }
           check();
-          if (await _core.getNote(note.id) != note) {
-            throw StateError('Note changed');
+          switch (kind) {
+            case BrowserBatchKind.convert:
+              final request = conversion!;
+              if (await service.getChangeNotetypeInfo(
+                    oldNotetypeId: request.oldNotetypeId,
+                    newNotetypeId: request.newNotetypeId,
+                  ) !=
+                  original)
+                throw StateError('Schema changed');
+              check();
+              await service.changeNotetype(request);
+              _lastBulkActionChanged = true;
+            case BrowserBatchKind.exportNotes:
+              throw StateError('Unexpected mutation');
+            case BrowserBatchKind.reset:
+              await service.resetCards(
+                scheduler_proto.ScheduleCardsAsNewRequest(
+                  cardIds: ids,
+                  log: true,
+                  restorePosition: true,
+                  resetCounts: true,
+                  context:
+                      scheduler_proto.ScheduleCardsAsNewRequest_Context.BROWSER,
+                ),
+              );
+              _lastBulkActionChanged = true;
+            case BrowserBatchKind.reorder:
+              _lastBulkActionChanged =
+                  (await service.reorderCards(
+                    scheduler_proto.SortCardsRequest(
+                      cardIds: ids,
+                      startingFrom: number!,
+                      stepSize: 1,
+                      randomize: false,
+                      shiftExisting: false,
+                    ),
+                  )).count >
+                  0;
+            case BrowserBatchKind.move:
+              if (await service.getDeck(dest!) != deck)
+                throw StateError('Deck changed');
+              check();
+              _lastBulkActionChanged =
+                  (await service.setCardsDeck(
+                    cards_proto.SetDeckRequest(
+                      cardIds: moving.map((c) => c.id),
+                      deckId: dest,
+                    ),
+                  )).count >
+                  0;
+            case BrowserBatchKind.addTag:
+            case BrowserBatchKind.removeTag:
+              _lastBulkActionChanged =
+                  (await service.changeTags(
+                    matched,
+                    normalizedTag,
+                    remove: kind == BrowserBatchKind.removeTag,
+                  )).count >
+                  0;
+            case BrowserBatchKind.replace:
+              final result = await service.replaceSelectedText(
+                search_proto.FindAndReplaceRequest(
+                  nids: matched,
+                  search: input,
+                  replacement: replacement,
+                  regex: false,
+                  matchCase: true,
+                ),
+              );
+              _lastBulkActionChanged = result.count > 0;
+            case BrowserBatchKind.grade:
+              await service.gradeSelectedNow(
+                scheduler_proto.GradeNowRequest(
+                  cardIds: ids,
+                  rating: scheduler_proto.CardAnswer_Rating.values[number!],
+                ),
+              );
+              _lastBulkActionChanged = true;
+            case BrowserBatchKind.due:
+              await service.setSelectedDueDate(
+                scheduler_proto.SetDueDateRequest(
+                  cardIds: ids,
+                  days: number!.toString(),
+                ),
+              );
+              _lastBulkActionChanged = true;
           }
-        }
-        check();
-        switch (kind) {
-          case BrowserBatchKind.replace:
-            final result = await _core.replaceSelectedText(
-              search_proto.FindAndReplaceRequest(
-                nids: matched,
-                search: input,
-                replacement: replacement,
-                regex: false,
-                matchCase: true,
-              ),
-            );
-            _lastBulkActionChanged = result.count > 0;
-          case BrowserBatchKind.grade:
-            await _core.gradeSelectedNow(
-              scheduler_proto.GradeNowRequest(
-                cardIds: ids,
-                rating: scheduler_proto.CardAnswer_Rating.values[number!],
-              ),
-            );
-            _lastBulkActionChanged = true;
-          case BrowserBatchKind.due:
-            await _core.setSelectedDueDate(
-              scheduler_proto.SetDueDateRequest(
-                cardIds: ids,
-                days: number!.toString(),
-              ),
-            );
-            _lastBulkActionChanged = true;
-        }
+        }, exclusive: true);
         if (_lastBulkActionChanged) await _recordCoreCollectionMutation();
       },
     );
@@ -4113,7 +4363,9 @@ final class CollectionCardBrowserController
                   log: true,
                   restorePosition: true,
                   resetCounts: true,
-                  context: scheduler_proto.ScheduleCardsAsNewRequest_Context.REVIEWER,
+                  context: scheduler_proto
+                      .ScheduleCardsAsNewRequest_Context
+                      .REVIEWER,
                 ),
               );
             } else if (delete) {

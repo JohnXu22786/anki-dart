@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import 'package:anki_backend_protocol/anki/tags.pb.dart' as tags;
+
 import 'dart:typed_data';
 
 import 'package:anki_backend_protocol/anki/image_occlusion.pb.dart' as io;
@@ -193,6 +195,24 @@ final class CoreCollectionServices {
 
   // BackendSchedulerService prepends three methods. Keep the method
   // numbers in sync with the pinned scheduler and search protobuf services.
+  Future<collection.OpChangesWithCount> reorderCards(
+    scheduler.SortCardsRequest request,
+  ) => _call(
+    backendSchedulerServiceId,
+    21,
+    request,
+    collection.OpChangesWithCount.fromBuffer,
+  );
+  Future<collection.OpChangesWithCount> changeTags(
+    Iterable<Int64> ids,
+    String tag, {
+    required bool remove,
+  }) => _call(
+    backendTagsServiceId,
+    remove ? 8 : 7,
+    tags.NoteIdsAndTagsRequest(noteIds: ids, tags: tag),
+    collection.OpChangesWithCount.fromBuffer,
+  );
   Future<collection.OpChanges> resetCards(
     scheduler.ScheduleCardsAsNewRequest request,
   ) => _call(

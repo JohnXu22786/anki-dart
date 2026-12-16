@@ -3359,6 +3359,22 @@ class AppLocalizationsFr extends AppLocalizations {
   String get editSelect => 'Select plain text outside markup or media first.';
 
   @override
+  String get batchMove => 'Move to deck';
+
+  @override
+  String get batchReorder => 'New card starting position';
+
+  @override
+  String get batchRemoveTag => 'Remove tag and child tags';
+
+  @override
+  String get batchResetWarning =>
+      'Reset counts and progress and log this change?';
+
+  @override
+  String get batchExport => 'Export selected notes (JSON, no media)';
+
+  @override
   String get batchDue => 'Set due date';
 
   @override
@@ -3377,7 +3393,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get batchDays => 'Days from today (0–36500)';
 
   @override
-  String get batchScope => 'Selected cards';
+  String get batchScope => 'Affected cards';
 
   @override
   String get batchNotes => 'Matching notes';

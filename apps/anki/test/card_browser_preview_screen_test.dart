@@ -212,6 +212,7 @@ void main() {
       'preview.left=next',
       'preview.F=flip',
       'preview.A=previous',
+      'preview.B=backSideOnly',
     ]);
     await tester.pumpWidget(
       _app(
@@ -244,6 +245,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Q2'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await tester.pumpAndSettle();
+    expect(find.text('Q1'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+    await tester.pumpAndSettle();
+    expect(find.text('A1'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
     await tester.pumpAndSettle();
     expect(find.text('Q1'), findsOneWidget);
   });

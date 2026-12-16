@@ -105,6 +105,11 @@ void main() {
     }
 
     await tap('Study screen');
+    await tap('Swipe left');
+    expect(find.text('Eraser'), findsNothing);
+    expect(find.text('Clear whiteboard'), findsNothing);
+    Navigator.of(tester.element(find.byType(SimpleDialog))).pop();
+    await tester.pumpAndSettle();
     await tap('Press a key (A–Z, 1–7 or F5)');
     await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
     await tester.pumpAndSettle();
@@ -132,6 +137,12 @@ void main() {
     'whiteboard consumes gestures, survives reveal and resets on repeated id',
     (tester) async {
       _setAsyncPreferences({
+        controlsKey: <String>[
+          'pin.TOGGLE_ERASER=true',
+          'review.W=TOGGLE_WHITEBOARD',
+          'review.E=TOGGLE_ERASER',
+          'review.C=CLEAR_WHITEBOARD',
+        ],
         'binding_SHOW_ANSWER': const ReviewerBindingCodec().encode([
           ReviewerBindingValue.forKeyCode(10),
         ]),
@@ -157,12 +168,37 @@ void main() {
               )
               .onPressed !=
           null;
-      await press('Whiteboard');
+      Future<void> checkToolbar(bool enabled) async {
+        await press('Quick actions');
+        final item = find.ancestor(
+          of: find.text('Eraser'),
+          matching: find.byWidgetPredicate((w) => w is PopupMenuItem),
+        );
+        expect(tester.widget<PopupMenuItem>(item).enabled, enabled);
+        await tester.tapAt(const Offset(1, 1));
+        await tester.pumpAndSettle();
+      }
+
+      await checkToolbar(false);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
+      await tester.pumpAndSettle();
+      await checkToolbar(true);
       final board = find.byType(ReviewerWhiteboard);
       final center = tester.getCenter(board);
       await tester.tapAt(center);
       await tester.pumpAndSettle();
-      await press('Eraser');
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<IconButton>(
+              find.byWidgetPredicate(
+                (w) => w is IconButton && w.tooltip == 'Eraser',
+              ),
+            )
+            .isSelected,
+        isTrue,
+      );
       await tester.tapAt(center);
       await tester.pumpAndSettle();
       await press('Eraser');

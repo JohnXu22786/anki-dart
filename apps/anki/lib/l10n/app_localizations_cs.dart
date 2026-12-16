@@ -74,6 +74,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get controlsBury => 'Bury card';
 
   @override
+  String get controlsSuspendNote => 'Suspend note';
+
+  @override
   String get controlsSuspend => 'Suspend card';
 
   @override

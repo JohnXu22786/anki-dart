@@ -70,6 +70,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get controlsBury => '搁置卡片';
 
   @override
+  String get controlsSuspendNote => '暂停笔记';
+
+  @override
   String get controlsSuspend => '暂停卡片';
 
   @override

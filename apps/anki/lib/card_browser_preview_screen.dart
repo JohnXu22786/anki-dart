@@ -95,6 +95,7 @@ final class _CardBrowserPreviewScreenState
       'flip' when !nav.backSideOnly => () => _navigate(() {
         nav.showingAnswer = !nav.showingAnswer;
       }),
+      'backSideOnly' => () => _toggleBackSideOnly(!nav.backSideOnly),
       'mark' when ready => () => _toggleMark(card),
       'edit' when widget.onEditCard != null && !_actionLoading =>
         () => _editCard(card),

@@ -18,6 +18,7 @@
   "controlsUndo": "Undo review",
   "controlsRedo": "Redo review",
   "controlsBury": "Bury card",
+  "controlsSuspendNote": "Suspend note",
   "controlsSuspend": "Suspend card",
   "controlsLeft": "Swipe left",
   "controlsRight": "Swipe right",

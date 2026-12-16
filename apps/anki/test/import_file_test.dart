@@ -102,6 +102,26 @@ void main() {
     await expectLater(file.openRead().drain<void>(), throwsArgumentError);
   });
 
+  test('picker stream size mismatch is rejected before staged import', () async {
+    final file = ImportFile.fromByteStream(
+      name: 'notes.csv',
+      size: 3,
+      byteStream: Stream.value(Uint8List.fromList([1, 2])),
+    );
+
+    await expectLater(file.openRead().drain<void>(), throwsArgumentError);
+  });
+
+  test('picker stream cannot exceed its declared size', () async {
+    final file = ImportFile.fromByteStream(
+      name: 'notes.csv',
+      size: 2,
+      byteStream: Stream.value(Uint8List.fromList([1, 2, 3])),
+    );
+
+    await expectLater(file.openRead().drain<void>(), throwsArgumentError);
+  });
+
   test('unknown and empty filenames are rejected before backend delivery', () {
     expect(
       () => ImportFile.fromBytes(name: 'collection.zip', bytes: [1]),

@@ -175,7 +175,7 @@ String _browserFormat(String browser, String standard) =>
     browser.isEmpty ? standard : browser;
 
 bool _containsClozeOrdinal(Iterable<String> fields, int ordinal) {
-  final opening = RegExp(r'\{\{c([0-9]+(?:,[0-9]+)*)::');
+  final opening = RegExp(r'\{\{c([0-9,]+)::');
   for (final field in fields) {
     for (final match in opening.allMatches(field)) {
       if (_ordinals(match).contains(ordinal) &&
@@ -490,68 +490,101 @@ String _renderClozes(String input, int ordinal, bool question, bool withHtml) {
       _containsClozeOrdinal([input], ordinal)) {
     throw const _TemplateFailure('unsupported-mathjax-cloze');
   }
-  if (RegExp(r'\{\{c\d+(?:,\d+)*::image-occlusion:').hasMatch(input)) {
+  if (RegExp(r'\{\{c[0-9,]+::image-occlusion:').hasMatch(input)) {
     throw const _TemplateFailure('unsupported-image-occlusion');
   }
-  if (_containsNestedCloze(input)) {
-    throw const _TemplateFailure('unsupported-complex-cloze');
-  }
-  final matches = RegExp(
-    r'\{\{c(\d+(?:,\d+)*)::(.*?)(?:::(.*?))?\}\}',
-    dotAll: true,
-  ).allMatches(input).toList();
-  if (matches.isEmpty ||
-      !matches.any((match) => _ordinals(match).contains(ordinal))) return '';
-  if (!withHtml) {
-    return matches
-        .where((match) => _ordinals(match).contains(ordinal))
-        .map((match) => question ? (match[3] ?? '...') : match[2]!)
-        .join(', ');
-  }
-  final output = StringBuffer();
-  var cursor = 0;
-  for (final match in matches) {
-    output.write(input.substring(cursor, match.start));
-    final ordinals = _ordinals(match);
-    if (ordinals.isEmpty) throw const _TemplateFailure('invalid-ordinal');
-    final index = ordinals.join(',');
-    final active = ordinals.contains(ordinal);
-    final text = match[2]!;
-    final hint = match[3] ?? '...';
-    if (withHtml && question && active) {
-      output.write(
-        '<span class="cloze" data-cloze="${_escapeAttribute(text)}" data-ordinal="$index">[$hint]</span>',
-      );
+  // Core cloze.rs splits hints per text token. A child can be active even
+  // when its parent isn't. Never render the raw child markup as a hint.
+  final stack = [_ClozeFrame(const [])];
+  final token = RegExp(r'\{\{c([0-9,]+)::|\}\}');
+  var offset = 0;
+  var found = false;
+  for (final match in token.allMatches(input)) {
+    stack.last.append(input.substring(offset, match.start));
+    offset = match.end;
+    if (match[1] != null) {
+      // Decline excessive nesting rather than exposing hidden answers.
+      if (stack.length > 10) {
+        throw const _TemplateFailure('cloze-nesting-too-deep');
+      }
+      final ids = _ordinals(match).toSet().toList()..sort();
+      if (ids.isEmpty) throw const _TemplateFailure('invalid-ordinal');
+      stack.add(_ClozeFrame(ids));
+    } else if (stack.length == 1) {
+      stack.last.append('}}');
     } else {
-      output.write(
-        '<span class="cloze${active ? '' : '-inactive'}" data-ordinal="$index">$text</span>',
-      );
+      final child = stack.removeLast();
+      final active = child.ids.contains(ordinal);
+      found |= active;
+      final parent = stack.last;
+      parent.plain.write(child.plain);
+      if (!withHtml) {
+        if (active) {
+          parent.answers.add(question ? child.hint : child.plain.toString());
+        }
+        parent.answers.addAll(child.answers);
+        continue;
+      }
+      final index = child.ids.join(',');
+      if (question && active) {
+        parent.html.write(
+          '<span class="cloze" data-cloze="${_escapeAttribute(child.html.toString())}" data-ordinal="$index">[${child.hint}]</span>',
+        );
+      } else {
+        parent.html.write(
+          '<span class="cloze${active ? '' : '-inactive'}" data-ordinal="$index">${child.html}</span>',
+        );
+      }
     }
-    cursor = match.end;
   }
-  output.write(input.substring(cursor));
-  return output.toString();
+  if (stack.length != 1) throw const _TemplateFailure('unclosed-cloze');
+  if (!found) return '';
+  stack.single.append(input.substring(offset));
+  return withHtml ? stack.single.html.toString() : stack.single.answers.join(', ');
 }
 
-bool _containsNestedCloze(String input) {
-  final tokens = RegExp(r'\{\{c\d+(?:,\d+)*::|\}\}').allMatches(input);
-  var depth = 0;
-  for (final token in tokens) {
-    if (token[0]!.startsWith('{{c')) {
-      if (depth > 0) return true;
-      depth++;
-    } else if (depth > 0) {
-      depth--;
+final class _ClozeFrame {
+  _ClozeFrame(this.ids);
+  final List<int> ids;
+  final html = StringBuffer();
+  final plain = StringBuffer();
+  final answers = <String>[];
+  String hint = '...';
+
+  void append(String text) {
+    final separator = ids.isEmpty ? -1 : text.indexOf('::');
+    if (separator >= 0) {
+      hint = text.substring(separator + 2);
+      text = text.substring(0, separator);
     }
+    html.write(text);
+    plain.write(text);
   }
-  return false;
 }
 
-String _escapeAttribute(String value) => value
-    .replaceAll('&', '&amp;')
-    .replaceAll('"', '&quot;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;');
+// Core uses htmlescape::encode_attribute, including Latin-1 punctuation.
+// Bound expansion when active clozes recursively encode child attributes.
+String _escapeAttribute(String value) {
+  final result = StringBuffer();
+  for (final c in value.runes) {
+    if (result.length > 8 * 1024 * 1024) {
+      throw const _TemplateFailure('cloze-attribute-too-large');
+    }
+    if (c >= 256 || (c >= 48 && c <= 57) || (c >= 65 && c <= 90) ||
+        (c >= 97 && c <= 122)) {
+      result.writeCharCode(c);
+    } else {
+      result.write(switch (c) {
+        34 => '&quot;',
+        38 => '&amp;',
+        60 => '&lt;',
+        62 => '&gt;',
+        _ => '&#x${c.toRadixString(16).toUpperCase().padLeft(2, '0')};',
+      });
+    }
+  }
+  return result.toString();
+}
 
 String _prettifyAv(String value) {
   return value.replaceAllMapped(

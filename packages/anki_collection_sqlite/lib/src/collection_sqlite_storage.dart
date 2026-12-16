@@ -5588,24 +5588,26 @@ GROUP BY deck_id
     _collectionUndoLastEntryGeneration = _collectionUndoGeneration;
   }
 
-  // Core scheduler/reviews.rs uses a different interval calculation for
-  // memory states. Keep filtered and FSRS cards on Core until supported.
-  bool supportsManualDue(Card card) =>
+  // Core e64c6b1 scheduler/reviews.rs set_due_date checks the card's
+  // memory state, independent of the collection FSRS switch. Defer the
+  // elapsed-time calculation and filtered deck restoration to Core.
+  bool _plainSchedule(Card card) =>
       card.originalDeckId == Int64.ZERO &&
       card.originalDue == 0 &&
-      card.memoryState == null &&
-      readCollectionConfig('fsrs') != true &&
+      card.memoryState == null;
+
+  bool supportsManualDue(Card card) =>
+      _plainSchedule(card) &&
       ((card.ctype == CardType.newCard && card.queue == CardQueue.newCard) ||
           (card.ctype == CardType.review && card.queue == CardQueue.review));
 
+  // Grading needs the FSRS scheduler even for a first answer.
   bool supportsManualGrade(Card card) =>
-      supportsManualDue(card) ||
-      (card.originalDeckId == Int64.ZERO &&
-          card.originalDue == 0 &&
-          card.memoryState == null &&
-          readCollectionConfig('fsrs') != true &&
-          (card.ctype == CardType.learn || card.ctype == CardType.relearn) &&
-          (card.queue == CardQueue.learn || card.queue == CardQueue.dayLearn));
+      readCollectionConfig('fsrs') != true &&
+      (supportsManualDue(card) ||
+          (_plainSchedule(card) &&
+              (card.ctype == CardType.learn || card.ctype == CardType.relearn) &&
+              (card.queue == CardQueue.learn || card.queue == CardQueue.dayLearn)));
 
   // Core reviews.rs grades in order. A newly buried sibling is still
   // graded but answering/mod.rs counts only the original New queue.

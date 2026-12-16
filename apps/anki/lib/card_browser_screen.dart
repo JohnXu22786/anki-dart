@@ -90,6 +90,16 @@ enum _BrowserBulkMenuAction {
   replace,
 }
 
+final class BrowserSchedulingLimit extends UnsupportedError {
+  BrowserSchedulingLimit.filtered() : super('Filtered deck');
+  BrowserSchedulingLimit.fsrs() : super('FSRS');
+
+  String describe(AppLocalizations strings) {
+    final reason = message == 'FSRS' ? 'FSRS' : strings.browserDueFiltered;
+    return '$reason — ${strings.batchCore}';
+  }
+}
+
 enum BrowserBatchKind { due, grade, replace }
 
 typedef BrowserBatchPlan = ({
@@ -2337,6 +2347,8 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                         _canPerformBulkActions &&
                         rows.length == _selectedRows.length &&
                         _selectedRows.containsAll(rows);
+                    var dueReason = s.batchCore;
+                    var gradeReason = s.batchCore;
                     var due = false;
                     var grade = false;
                     if (controller is BrowserBatchController) {
@@ -2344,6 +2356,8 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                         await (controller as BrowserBatchController)
                             .checkBatchSelection(rows, BrowserBatchKind.due);
                         due = true;
+                      } on BrowserSchedulingLimit catch (limit) {
+                        dueReason = limit.describe(s);
                       } on UnsupportedError {
                         due = false;
                       } catch (e) {
@@ -2361,6 +2375,8 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                               );
                           grade = true;
                         }
+                      } on BrowserSchedulingLimit catch (limit) {
+                        gradeReason = limit.describe(s);
                       } on UnsupportedError {
                         grade = false;
                       } catch (e) {
@@ -2386,9 +2402,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                             value: _BrowserBulkMenuAction.due,
                             enabled: due,
                             child: Text(
-                              due
-                                  ? s.batchDue
-                                  : '${s.batchDue} — ${s.batchCore}',
+                              due ? s.batchDue : '${s.batchDue} — $dueReason',
                             ),
                           ),
                           PopupMenuItem(
@@ -2397,7 +2411,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                             child: Text(
                               grade
                                   ? s.batchGrade
-                                  : '${s.batchGrade} — ${s.batchCore}',
+                                  : '${s.batchGrade} — $gradeReason',
                             ),
                           ),
                           PopupMenuItem(

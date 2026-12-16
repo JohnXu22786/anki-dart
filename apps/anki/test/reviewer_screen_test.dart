@@ -2584,6 +2584,36 @@ void main() {
     },
   );
 
+  testWidgets('bound menus cancel and dispatch only the chosen action', (tester) async {
+    const codec = ReviewerBindingCodec();
+    _setAsyncPreferences({
+      'binding_FLAG_MENU': codec.encode([ReviewerBindingValue.forKeyCode(45)]),
+      'binding_BURY_MENU': codec.encode([ReviewerBindingValue.forKeyCode(30)]),
+      'binding_SUSPEND_MENU': codec.encode([ReviewerBindingValue.forKeyCode(31)]),
+    });
+    final scheduler = _FakeReviewScheduler([
+      for (final id in [43, 44, 45]) _state(id, queue: ReviewQueueKind.review),
+    ]);
+    final controller = ReviewSessionControllerAdapter(scheduler);
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    Future<void> choose(LogicalKeyboardKey key, String text) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+      expect(find.byType(SimpleDialog), findsOneWidget);
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+    }
+    await choose(LogicalKeyboardKey.keyQ, 'Red flag');
+    expect(scheduler.setFlags, [(Int64(43), PreviewerFlag.red)]);
+    await choose(LogicalKeyboardKey.keyB, 'Cancel');
+    expect(scheduler.buriedCards, isEmpty);
+    await choose(LogicalKeyboardKey.keyB, 'Bury card');
+    expect(scheduler.buriedCards, [Int64(43)]);
+    await choose(LogicalKeyboardKey.keyC, 'Suspend note');
+    expect(scheduler.suspendedNotes, [Int64(44)]);
+  });
+
   testWidgets('configured Reviewer gesture binding dispatches from card HTML', (
     tester,
   ) async {

@@ -138,7 +138,13 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   Object? _hintCard;
   ReviewSessionPhase? _hintPhase;
 
+  static const _choiceMenus = {
+    ViewerCommand.FLAG_MENU,
+    ViewerCommand.BURY_MENU,
+    ViewerCommand.SUSPEND_MENU,
+  };
   static const _tools = {
+    ..._choiceMenus,
     ViewerCommand.BROWSE,
     ViewerCommand.STATISTICS,
     ViewerCommand.DECK_OPTIONS,
@@ -170,6 +176,10 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
       return false;
     }
     switch (command) {
+      case ViewerCommand.FLAG_MENU:
+      case ViewerCommand.BURY_MENU:
+      case ViewerCommand.SUSPEND_MENU:
+        return _inputBindings != null && !_choosingAction;
       case ViewerCommand.STATISTICS:
         return widget.onOpenStatistics != null;
       case ViewerCommand.DECK_OPTIONS:
@@ -256,8 +266,72 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
     );
   }
 
+  bool _choosingAction = false;
+
+  Future<void> _chooseAction(ViewerCommand command) async {
+    final bindings = _inputBindings;
+    if (bindings == null || _choosingAction) return;
+    final controller = widget.controller;
+    final card = controller.current?.card;
+    final phase = controller.phase;
+    final labels = controlLabels(AppLocalizations.of(context)!);
+    final choices = switch (command) {
+      ViewerCommand.FLAG_MENU => [
+        for (final action in ViewerCommand.values)
+          if (reviewerFlagCommandOperation(action) != null) action,
+      ],
+      ViewerCommand.BURY_MENU => [
+        ViewerCommand.BURY_CARD,
+        if (_available(ViewerCommand.BURY_NOTE)) ViewerCommand.BURY_NOTE,
+      ],
+      ViewerCommand.SUSPEND_MENU => [
+        ViewerCommand.SUSPEND_CARD,
+        ViewerCommand.SUSPEND_NOTE,
+      ],
+      _ => throw ArgumentError.value(command),
+    };
+    _choosingAction = true;
+    ViewerCommand? selected;
+    try {
+      selected = await showDialog<ViewerCommand>(
+        context: context,
+        builder: (dialog) => SimpleDialog(
+          title: Text(labels[command]!),
+          children: [
+            for (final choice in choices)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(dialog, choice),
+                child: Text(labels[choice]!),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialog),
+              child: Text(MaterialLocalizations.of(dialog).cancelButtonLabel),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      _choosingAction = false;
+    }
+    if (selected == null || !mounted ||
+        !identical(widget.controller, controller) ||
+        !identical(bindings, _inputBindings) ||
+        !identical(card, controller.current?.card) ||
+        controller.phase != phase || !_available(command)) return;
+    // Menu color choices set the flag. Direct shortcuts still toggle it.
+    if (reviewerFlagCommandOperation(selected) case ReviewerToggleFlagCommand(:final flag)) {
+      await controller.setFlag(flag);
+      return;
+    }
+    bindings._executeCommand(selected, controller);
+  }
+
   void _tool(ViewerCommand command) {
     if (!_available(command)) return;
+    if (_choiceMenus.contains(command)) {
+      unawaited(_chooseAction(command));
+      return;
+    }
     if (command == ViewerCommand.STATISTICS) {
       _openStatistics();
       return;

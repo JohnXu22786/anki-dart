@@ -48,6 +48,7 @@ final class BrowserCardTemplateRenderer {
     bool useBrowserFormats = true,
     bool includeFrontSide = false,
     bool prettifyAv = true,
+    bool rejectCustomFilters = false,
   }) {
     final template = _templateFor(notetype, card);
     if (template == null) {
@@ -86,6 +87,7 @@ final class BrowserCardTemplateRenderer {
         nonempty,
         card.templateIdx,
         null,
+        rejectCustomFilters,
       );
       if (notetype.isCloze &&
           !_containsClozeOrdinal(fields.values, card.templateIdx + 1)) {
@@ -100,6 +102,7 @@ final class BrowserCardTemplateRenderer {
         nonempty,
         card.templateIdx,
         includeFrontSide ? question : '',
+        rejectCustomFilters,
       );
       return BrowserCardSides.available(
         prettifyAv ? _prettifyAv(question) : question,
@@ -172,10 +175,10 @@ String _browserFormat(String browser, String standard) =>
     browser.isEmpty ? standard : browser;
 
 bool _containsClozeOrdinal(Iterable<String> fields, int ordinal) {
-  final opening = RegExp(r'\{\{c([0-9]+)::');
+  final opening = RegExp(r'\{\{c([0-9]+(?:,[0-9]+)*)::');
   for (final field in fields) {
     for (final match in opening.allMatches(field)) {
-      if (int.tryParse(match[1]!) == ordinal &&
+      if (_ordinals(match).contains(ordinal) &&
           field.indexOf('}}', match.end) >= 0) {
         return true;
       }
@@ -190,6 +193,7 @@ String _renderSide(
   Set<String> nonempty,
   int cardOrdinal,
   String? frontSide,
+  bool rejectCustomFilters,
 ) {
   const alternateDirective = '{{=<% %>=}}';
   var source = template;
@@ -205,7 +209,8 @@ String _renderSide(
   final end = alternate ? '%>' : '}}';
   final tokens = _tokenize(source, start, end);
   final nodes = _parse(tokens);
-  return _renderNodes(nodes, fields, nonempty, cardOrdinal, frontSide);
+  return _renderNodes(
+      nodes, fields, nonempty, cardOrdinal, frontSide, rejectCustomFilters);
 }
 
 List<_Token> _tokenize(String source, String start, String end) {
@@ -307,6 +312,7 @@ String _renderNodes(
   Set<String> nonempty,
   int ordinal,
   String? frontSide,
+  bool rejectCustomFilters,
 ) {
   final output = StringBuffer();
   for (final node in nodes) {
@@ -314,6 +320,29 @@ String _renderNodes(
       case _NodeKind.text:
         output.write(node.value);
       case _NodeKind.replacement:
+        // Check before the FrontSide, empty-field and type shortcuts.
+        if (rejectCustomFilters) {
+          const known = {
+            'text',
+            'kanji',
+            'kana',
+            'furigana',
+            'hint',
+            'cloze',
+            'cloze-only',
+            'type'
+          };
+          for (final filter in node.filters) {
+            final nc = filter == 'nc' && node.filters.join(':') == 'type:nc';
+            if (!nc && !known.contains(filter) && !filter.startsWith('tts ')) {
+              throw const _TemplateFailure('unsupported-custom-filter');
+            }
+          }
+          if (node.filters.isNotEmpty &&
+              (node.value == 'FrontSide' || node.value.isEmpty)) {
+            throw const _TemplateFailure('unsupported-filter-target');
+          }
+        }
         if (node.value == 'FrontSide') {
           output.write(frontSide ?? '');
           continue;
@@ -324,7 +353,8 @@ String _renderNodes(
         final value = fields[node.value];
         if (value == null) throw const _TemplateFailure('unknown-field');
         output.write(
-          _applyFilters(value, node.filters, node.value, ordinal, frontSide),
+          _applyFilters(value, node.filters, node.value, ordinal, frontSide,
+              rejectCustomFilters),
         );
       case _NodeKind.conditional:
         final knownCloze = isClozeConditional(node.value);
@@ -339,6 +369,7 @@ String _renderNodes(
           nonempty,
           ordinal,
           frontSide,
+          rejectCustomFilters,
         );
         if (show) output.write(rendered);
     }
@@ -358,6 +389,7 @@ String _applyFilters(
   String field,
   int ordinal,
   String? frontSide,
+  bool rejectCustomFilters,
 ) {
   var value = input;
   var names = filters.reversed.toList();
@@ -405,6 +437,9 @@ String _applyFilters(
         if (filter.startsWith('tts ')) {
           value = '[anki:tts lang=${filter.substring(4)}]$value[/anki:tts]';
         } else {
+          if (rejectCustomFilters) {
+            throw const _TemplateFailure('unsupported-custom-filter');
+          }
           // Browser partial rendering stops at the first custom filter and
           // passes the current text to the caller unchanged.
           return value;
@@ -442,26 +477,34 @@ $field</a>
 ''';
 }
 
+// Match Core cloze.rs: the active ordinal can be any member of the list.
+List<int> _ordinals(Match match) => match[1]!
+    .split(',')
+    .map(int.tryParse)
+    .whereType<int>()
+    .where((value) => value <= 65535)
+    .toList();
+
 String _renderClozes(String input, int ordinal, bool question, bool withHtml) {
-  if (input.contains('<anki-mathjax') && input.contains('{{c$ordinal::')) {
+  if (input.contains('<anki-mathjax') &&
+      _containsClozeOrdinal([input], ordinal)) {
     throw const _TemplateFailure('unsupported-mathjax-cloze');
   }
-  if (input.contains('{{c$ordinal::image-occlusion:')) {
+  if (RegExp(r'\{\{c\d+(?:,\d+)*::image-occlusion:').hasMatch(input)) {
     throw const _TemplateFailure('unsupported-image-occlusion');
   }
-  if (RegExp(r'\{\{c\d+(?:,\d+)+::').hasMatch(input) ||
-      _containsNestedCloze(input)) {
+  if (_containsNestedCloze(input)) {
     throw const _TemplateFailure('unsupported-complex-cloze');
   }
   final matches = RegExp(
-    r'\{\{c(\d+)::(.*?)(?:::(.*?))?\}\}',
+    r'\{\{c(\d+(?:,\d+)*)::(.*?)(?:::(.*?))?\}\}',
     dotAll: true,
   ).allMatches(input).toList();
   if (matches.isEmpty ||
-      !matches.any((match) => int.tryParse(match[1]!) == ordinal)) return '';
+      !matches.any((match) => _ordinals(match).contains(ordinal))) return '';
   if (!withHtml) {
     return matches
-        .where((match) => int.tryParse(match[1]!) == ordinal)
+        .where((match) => _ordinals(match).contains(ordinal))
         .map((match) => question ? (match[3] ?? '...') : match[2]!)
         .join(', ');
   }
@@ -469,15 +512,17 @@ String _renderClozes(String input, int ordinal, bool question, bool withHtml) {
   var cursor = 0;
   for (final match in matches) {
     output.write(input.substring(cursor, match.start));
-    final index = int.tryParse(match[1]!) ?? 0;
+    final ordinals = _ordinals(match);
+    if (ordinals.isEmpty) throw const _TemplateFailure('invalid-ordinal');
+    final index = ordinals.join(',');
+    final active = ordinals.contains(ordinal);
     final text = match[2]!;
     final hint = match[3] ?? '...';
-    if (withHtml && question && index == ordinal) {
+    if (withHtml && question && active) {
       output.write(
         '<span class="cloze" data-cloze="${_escapeAttribute(text)}" data-ordinal="$index">[$hint]</span>',
       );
     } else {
-      final active = index == ordinal;
       output.write(
         '<span class="cloze${active ? '' : '-inactive'}" data-ordinal="$index">$text</span>',
       );

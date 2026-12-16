@@ -205,6 +205,22 @@ void main() {
       expect(result.answerHtml, startsWith('<hr id=answer>'));
       expect(result.answerHtml, contains('🔉voice.mp3🔉'));
 
+      for (final index in [0, 1]) {
+        final shared = BrowserCardTemplateRenderer().render(
+          note: Note(fields: ['{{c1,2::A & B::shared}} {{c3::other}}']),
+          card: Card(templateIdx: index),
+          notetype: _notetype(
+              question: '{{cloze:Text}}',
+              answer: '{{cloze:Text}} {{cloze-only:Text}}',
+              fields: ['Text'],
+              cloze: true),
+        );
+        expect(shared.questionHtml, contains('data-ordinal="1,2">[shared]'));
+        expect(shared.questionHtml, contains('cloze-inactive'));
+        expect(shared.answerHtml, contains('data-ordinal="1,2">A & B'));
+        expect(shared.answerHtml, endsWith(' A & B'));
+      }
+
       final nestedCloze = BrowserCardTemplateRenderer().render(
         note: Note(fields: ['{{c1::a{ {{c2::b}} c}}']),
         card: Card(templateIdx: 0),

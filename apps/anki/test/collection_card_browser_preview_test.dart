@@ -703,6 +703,41 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
       expect(preview.answer, contains('Answer 1'));
       expect(preview.answer, contains('<b>Question 1</b>'));
       expect(preview.styling, 'preview css');
+      final draft = edited.copyWith(
+        templates: [
+          edited.templates.first.copyWith(
+            question: '{{#Front}}<img src="a.png">{{Front}}[sound:voice.mp3]{{/Front}}{{^Back}}no{{/Back}}',
+            answer: '{{#Back}}{{FrontSide}}{{/Back}} {{Back}}',
+          ),
+        ],
+      );
+      final media = await controller.previewNotetypeTemplate(draft, 0);
+      expect(media.question, '<img src="a.png">Question 1[sound:voice.mp3]');
+      expect(media.answer, '${media.question} Answer 1');
+      for (final syntax in [
+        '{{custom:Front}}',
+        '{{custom:FrontSide}}',
+        '{{custom:}}',
+        '{{type:custom:Front}}',
+      ]) {
+        await expectLater(
+          controller.previewNotetypeTemplate(
+            edited.copyWith(
+              templates: [edited.templates.first.copyWith(question: syntax)],
+            ),
+            0,
+          ),
+          throwsA(isA<UnsupportedError>()),
+        );
+      }
+      final stored = await controller.loadNotetypeTemplates(
+        basicNotetype.id.value,
+      );
+      expect(
+        stored.templates.first.question,
+        original.templates.first.question,
+      );
+      expect(stored.styling, original.styling);
       final unsupported = edited.copyWith(
         templates: [
           edited.templates.first.copyWith(question: '{{#Front}}oops'),

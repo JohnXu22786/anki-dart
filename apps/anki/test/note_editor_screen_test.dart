@@ -85,6 +85,78 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      await action('Formatting toolbar');
+      final original = input.value;
+      const cloze = '{{c1::Paris}}';
+      input.value = const TextEditingValue(
+        text: cloze,
+        selection: TextSelection(baseOffset: 6, extentOffset: 12),
+      );
+      await tester.tap(find.byKey(const ValueKey('format-b')));
+      await tester.pumpAndSettle();
+      expect(input.text, cloze);
+      input.value = const TextEditingValue(
+        text: "<!-- x > hidden -->",
+        selection: TextSelection(baseOffset: 9, extentOffset: 15),
+      );
+      await tester.tap(find.byKey(const ValueKey("format-b")));
+      await tester.pumpAndSettle();
+      expect(input.text, "<!-- x > hidden -->");
+      const svg = "<svg><svg></svg><text>Paris</text></svg>";
+      input.value = const TextEditingValue(
+        text: svg,
+        selection: TextSelection(baseOffset: 22, extentOffset: 27),
+      );
+      await tester.tap(find.byKey(const ValueKey("format-b")));
+      await tester.pumpAndSettle();
+      expect(input.text, svg);
+      const area = '<textarea title="</textarea>">Paris</textarea>';
+      input.value = TextEditingValue(
+        text: area,
+        selection: TextSelection(
+          baseOffset: area.indexOf("Paris"),
+          extentOffset: area.indexOf("Paris") + 5,
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey("format-b")));
+      await tester.pumpAndSettle();
+      expect(input.text, area);
+      input.value = const TextEditingValue(
+        text: '&#65',
+        selection: TextSelection(baseOffset: 2, extentOffset: 4),
+      );
+      await tester.tap(find.byKey(const ValueKey("format-b")));
+      await tester.pumpAndSettle();
+      expect(input.text, '&#65');
+      const script =
+          '<select><option>A</select><script>if (a < b) f()</script>';
+      input.value = TextEditingValue(
+        text: '${script}Paris',
+        selection: TextSelection(
+          baseOffset: script.length,
+          extentOffset: script.length + 5,
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey("format-b")));
+      await tester.pumpAndSettle();
+      expect(input.text, '${script}<b>Paris</b>');
+      input.value = const TextEditingValue(
+        text: 'std::string',
+        selection: TextSelection(baseOffset: 0, extentOffset: 11),
+      );
+      await action('Uppercase');
+      expect(input.text, 'STD::STRING');
+      input.value = original;
+      await tester.tap(find.byKey(const ValueKey('format-i')));
+      await tester.pumpAndSettle();
+      expect(input.text, '<b><i>front</i></b>');
+      await tester.tap(find.byKey(const ValueKey("format-u")));
+      await tester.pumpAndSettle();
+      expect(input.text, "<b><i><u>front</u></i></b>");
+      await tester.tap(find.byKey(const ValueKey('format-undo')));
+      await tester.pumpAndSettle();
+      expect(input.text, '<b><i>front</i></b>');
+      input.value = original;
       await action('Uppercase');
       expect(input.text, '<b>FRONT</b>');
       await action('Undo case change');
@@ -602,6 +674,43 @@ void main() {
 
     expect(find.text('No selectable decks are available.'), findsOneWidget);
     expect(find.byKey(const Key('note-editor-deck-34')), findsNothing);
+  });
+
+  testWidgets('sticky fields carry only within the same collection', (
+    tester,
+  ) async {
+    final port = _FakeNewNoteEditorPort()..sticky = {0};
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: NoteEditorScreen.newNote(newNotePort: port),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final front = find.byKey(const Key('note-field-0'));
+    final back = find.byKey(const Key('note-field-1'));
+    await tester.enterText(front, 'repeat');
+    await tester.enterText(back, 'once');
+    Future<void> save() async {
+      await _scrollToEditorSave(tester);
+      await tester.tap(find.byKey(const Key('note-editor-save')));
+      await tester.pumpAndSettle();
+    }
+
+    await save();
+    expect(tester.widget<TextField>(front).controller!.text, 'repeat');
+    expect(tester.widget<TextField>(back).controller!.text, isEmpty);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    port.owner = Object();
+    await save();
+    expect(tester.widget<TextField>(front).controller!.text, isEmpty);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.enterText(front, "third");
+    port.failDraft = true;
+    await save();
+    expect(find.byTooltip("Change selected text"), findsNothing);
   });
 
   testWidgets('new note validates and treats duplicate as nonfatal', (
@@ -1404,6 +1513,9 @@ final class _FakeNoteEditorPort implements NoteEditorPort {
 final class _FakeNewNoteEditorPort
     implements NewNoteEditorPort, CardTemplateEditorPort {
   final _FakeNoteEditorPort _existing = _FakeNoteEditorPort();
+  Set<int> sticky = {};
+  Object owner = Object();
+  bool failDraft = false;
   int loadedDrafts = 0;
   int validationCalls = 0;
   int addCalls = 0;
@@ -1471,10 +1583,13 @@ final class _FakeNewNoteEditorPort
 
   @override
   Future<NewNoteEditorDraft> loadNewNote() async {
+    if (failDraft) throw StateError("draft unavailable");
     loadedDrafts++;
     lastNotetypeId = Int64(12);
     lastDeckId = Int64(34);
     return NewNoteEditorDraft(
+      owner: owner,
+      stickyFields: sticky,
       notetypeId: lastNotetypeId!,
       deckId: lastDeckId!,
       deckName: 'Default',

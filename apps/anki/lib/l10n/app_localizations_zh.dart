@@ -2890,6 +2890,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get browserSortDateDescending => 'Newest first';
 
   @override
+  String get editToolbar => '格式工具栏';
+
+  @override
+  String get editBold => '粗体';
+
+  @override
+  String get editItalic => '斜体';
+
+  @override
+  String get editUnderline => '下划线';
+
+  @override
+  String get controlsUndoFormatting => '撤销格式更改';
+
+  @override
+  String get noteEditorSticky => '保留此字段供下条笔记使用';
+
+  @override
   String get noteEditorTitle => 'Edit note';
 
   @override
@@ -5498,6 +5516,24 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get browserSortDateDescending => '最新在前';
 
   @override
+  String get editToolbar => '格式工具栏';
+
+  @override
+  String get editBold => '粗体';
+
+  @override
+  String get editItalic => '斜体';
+
+  @override
+  String get editUnderline => '下划线';
+
+  @override
+  String get controlsUndoFormatting => '撤销格式更改';
+
+  @override
+  String get noteEditorSticky => '保留此字段供下条笔记使用';
+
+  @override
   String get noteEditorTitle => '编辑笔记';
 
   @override
@@ -7367,6 +7403,24 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get browserSort => '選擇顯示順序';
+
+  @override
+  String get editToolbar => '格式工具列';
+
+  @override
+  String get editBold => '粗體';
+
+  @override
+  String get editItalic => '斜體';
+
+  @override
+  String get editUnderline => '底線';
+
+  @override
+  String get controlsUndoFormatting => '復原格式變更';
+
+  @override
+  String get noteEditorSticky => '保留此欄位供下一則筆記使用';
 
   @override
   String get noteEditorTitle => '編輯筆記';

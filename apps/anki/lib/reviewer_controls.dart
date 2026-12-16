@@ -257,76 +257,79 @@ class _ControlsState extends State<ReviewerControls> {
       'double': s.controlsDouble,
       for (final letter in controlKeys) letter: letter,
     };
-    Widget group(String prefix, String title, Map<String, String> actions) =>
-        ExpansionTile(
-          title: Text(title),
-          children: [
+    Widget group(
+      String prefix,
+      String title,
+      Map<String, String> actions,
+    ) => ExpansionTile(
+      title: Text(title),
+      children: [
+        ListTile(
+          title: Text(s.controlsCapture),
+          leading: const Icon(Icons.keyboard),
+          onTap: busy
+              ? null
+              : () async {
+                  final input = await showDialog<String>(
+                    context: context,
+                    builder: (context) => Focus(
+                      autofocus: true,
+                      onKeyEvent: (_, event) {
+                        final kb = HardwareKeyboard.instance;
+                        final name = event.logicalKey.keyLabel.toUpperCase();
+                        if (event is! KeyDownEvent ||
+                            kb.isControlPressed ||
+                            kb.isAltPressed ||
+                            kb.isMetaPressed ||
+                            kb.isShiftPressed ||
+                            !controlKeys.contains(name)) {
+                          return KeyEventResult.ignored;
+                        }
+                        Navigator.pop(context, name);
+                        return KeyEventResult.handled;
+                      },
+                      child: AlertDialog(
+                        title: Text(s.controlsCapture),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(context),
+                            child: Text(
+                              MaterialLocalizations.of(context)
+                                  .cancelButtonLabel,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                  if (mounted && input != null) {
+                    await pick('$prefix.$input', input, actions);
+                  }
+                },
+        ),
+        for (final e in inputs.entries)
+          if (prefix != 'board' || controlKeys.contains(e.key))
             ListTile(
-              title: Text(s.controlsCapture),
-              leading: const Icon(Icons.keyboard),
+              key: ValueKey('$prefix.${e.key}'),
+              title: Text(e.value),
+              subtitle: Text(
+                actions[values['$prefix.${e.key}']] ??
+                    (values.containsKey('$prefix.${e.key}')
+                        ? s.controlsUnsupported
+                        : s.controlsOriginal),
+              ),
               onTap: busy
                   ? null
-                  : () async {
-                      final input = await showDialog<String>(
-                        context: context,
-                        builder: (context) => Focus(
-                          autofocus: true,
-                          onKeyEvent: (_, event) {
-                            final kb = HardwareKeyboard.instance;
-                            final name = event.logicalKey.keyLabel
-                                .toUpperCase();
-                            if (event is! KeyDownEvent ||
-                                kb.isControlPressed ||
-                                kb.isAltPressed ||
-                                kb.isMetaPressed ||
-                                kb.isShiftPressed ||
-                                !controlKeys.contains(name)) {
-                              return KeyEventResult.ignored;
-                            }
-                            Navigator.pop(context, name);
-                            return KeyEventResult.handled;
-                          },
-                          child: AlertDialog(
-                            title: Text(s.controlsCapture),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(context),
-                                child: Text(
-                                  MaterialLocalizations.of(context)
-                                      .cancelButtonLabel,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                      if (mounted && input != null) {
-                        await pick('$prefix.$input', input, actions);
-                      }
-                    },
+                  : () => pick(
+                      '$prefix.${e.key}',
+                      e.value,
+                      prefix == 'review' && controlGestures.containsKey(e.key)
+                          ? gestureActions
+                          : actions,
+                    ),
             ),
-            for (final e in inputs.entries)
-              ListTile(
-                key: ValueKey('$prefix.${e.key}'),
-                title: Text(e.value),
-                subtitle: Text(
-                  actions[values['$prefix.${e.key}']] ??
-                      (values.containsKey('$prefix.${e.key}')
-                          ? s.controlsUnsupported
-                          : s.controlsOriginal),
-                ),
-                onTap: busy
-                    ? null
-                    : () => pick(
-                        '$prefix.${e.key}',
-                        e.value,
-                        prefix == 'review' && controlGestures.containsKey(e.key)
-                            ? gestureActions
-                            : actions,
-                      ),
-              ),
-          ],
-        );
+      ],
+    );
     return Scaffold(
       appBar: AppBar(title: Text(s.controlsTitle)),
       body: SafeArea(
@@ -342,6 +345,12 @@ class _ControlsState extends State<ReviewerControls> {
                     child: Text(s.controlsReset),
                   ),
                   group('review', s.preferencesReviewer, review),
+                  group('board', s.boardOpen, {
+                    'UNDO': s.boardUndo,
+                    'REDO': s.boardRedo,
+                    'CLEAR': s.boardClear,
+                    'TOGGLE_ERASER': s.boardErase,
+                  }),
                   group('preview', s.browserPreviewTitle, preview),
                   ExpansionTile(
                     title: Text(s.controlsToolbar),

@@ -465,6 +465,30 @@ abstract class AppLocalizations {
   /// **'Replay first audio track'**
   String get controlsReplay;
 
+  /// No description provided for @boardWidth.
+  ///
+  /// In en, this message translates to:
+  /// **'Stroke width'**
+  String get boardWidth;
+
+  /// No description provided for @boardPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Toolbar position'**
+  String get boardPosition;
+
+  /// No description provided for @boardLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get boardLeft;
+
+  /// No description provided for @boardRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get boardRight;
+
   /// No description provided for @boardOpen.
   ///
   /// In en, this message translates to:

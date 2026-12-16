@@ -598,6 +598,7 @@ void main() {
     (tester) async {
       _setAsyncPreferences({
         controlsKey: <String>[
+          'board.Z=UNDO', 'board.Y=REDO', 'board.X=CLEAR', 'board.E=TOGGLE_ERASER',
           'pin.TOGGLE_ERASER=true',
           'review.G=ANSWER_GOOD',
           'review.W=TOGGLE_WHITEBOARD',
@@ -646,7 +647,29 @@ void main() {
       await checkToolbar(true);
       final board = find.byType(ReviewerWhiteboard);
       final center = tester.getCenter(board);
+      await press('Stroke width');
+      await tester.tap(find.text('6 px'));
+      await tester.pumpAndSettle();
+      await press('Toolbar position');
+      await tester.tap(find.text('Left'));
+      await tester.pumpAndSettle();
       await tester.tapAt(center);
+      await tester.pumpAndSettle();
+      final state = tester.state<ReviewerBoardState>(board);
+      expect(state.history.paths.single.strokeWidth, 6);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+      await tester.pumpAndSettle();
+      expect(state.history.paths, isEmpty);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyY);
+      await tester.pumpAndSettle();
+      expect(state.history.paths, hasLength(1));
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyX);
+      await tester.pumpAndSettle();
+      expect(state.history.paths, isEmpty);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+      await tester.pumpAndSettle();
+      await press('Toolbar position');
+      await tester.tap(find.text('Bottom'));
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
       await tester.pumpAndSettle();

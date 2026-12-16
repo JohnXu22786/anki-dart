@@ -93,9 +93,20 @@ enum _BrowserBulkMenuAction {
 final class BrowserSchedulingLimit extends UnsupportedError {
   BrowserSchedulingLimit.filtered() : super('Filtered deck');
   BrowserSchedulingLimit.fsrs() : super('FSRS');
+  BrowserSchedulingLimit.siblings() : super('Sibling burial');
+  BrowserSchedulingLimit.buried() : super('Buried');
+  BrowserSchedulingLimit.learning() : super('Learning');
+  BrowserSchedulingLimit.suspended() : super('Suspended');
 
   String describe(AppLocalizations strings) {
-    final reason = message == 'FSRS' ? 'FSRS' : strings.browserDueFiltered;
+    final reason = switch (message) {
+      'FSRS' => 'FSRS',
+      'Sibling burial' => strings.deckOptionsBurySiblingsTitle,
+      'Buried' => strings.browserFilterCardStateBuried,
+      'Learning' => strings.browserFilterCardStateLearning,
+      'Suspended' => strings.browserFilterCardStateSuspended,
+      _ => strings.browserDueFiltered,
+    };
     return '$reason — ${strings.batchCore}';
   }
 }

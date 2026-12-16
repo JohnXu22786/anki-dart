@@ -1763,12 +1763,23 @@ final class CollectionCardBrowserController
                 storage.readCollectionConfig('fsrs') == true)) {
           throw BrowserSchedulingLimit.fsrs();
         }
+        if (card.queue == models.CardQueue.userBuried ||
+            card.queue == models.CardQueue.schedBuried) {
+          throw BrowserSchedulingLimit.buried();
+        }
+        if (card.queue == models.CardQueue.suspended) {
+          throw BrowserSchedulingLimit.suspended();
+        }
+        if (card.queue == models.CardQueue.learn ||
+            card.queue == models.CardQueue.dayLearn) {
+          throw BrowserSchedulingLimit.learning();
+        }
         throw UnsupportedError('Requires Core');
       }
     }
     if (kind == BrowserBatchKind.grade &&
         !storage.supportsSelectedGrade(cards)) {
-      throw UnsupportedError('Requires Core');
+      throw BrowserSchedulingLimit.siblings();
     }
   }
 

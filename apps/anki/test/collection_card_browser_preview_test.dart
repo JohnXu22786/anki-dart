@@ -867,6 +867,29 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
       );
     },
   );
+  test('both manual actions explain existing burial', () async {
+    final controller = CollectionCardBrowserController(
+      runtime,
+      preferences: preferences,
+    );
+    await controller.load();
+    final id = cardIds.first;
+    final rows = [BrowserRowId.bigInt(BigInt.parse(id.toString()))];
+    for (final queue in [-2, -3]) {
+      database.execute('update cards set queue=? where id=?', [queue, id.toInt()]);
+      for (final kind in [BrowserBatchKind.due, BrowserBatchKind.grade]) {
+        await expectLater(
+          controller.checkBatchSelection(rows, kind),
+          throwsA(isA<BrowserSchedulingLimit>().having(
+            (e) => e.describe(AppLocalizationsEn()),
+            'description',
+            contains('Buried'),
+          )),
+        );
+      }
+    }
+  });
+
   test('interday sibling burial stays on Core even after preview', () async {
     final controller = CollectionCardBrowserController(
       runtime,
@@ -889,7 +912,13 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
     await controller.checkBatchSelection(rows, BrowserBatchKind.due);
     await expectLater(
       controller.checkBatchSelection(rows, BrowserBatchKind.grade),
-      throwsUnsupportedError,
+      throwsA(
+        isA<BrowserSchedulingLimit>().having(
+          (e) => e.describe(AppLocalizationsEn()),
+          'description',
+          contains(AppLocalizationsEn().deckOptionsBurySiblingsTitle),
+        ),
+      ),
     );
     await expectLater(plan.apply(), throwsUnsupportedError);
     expect(database.select('select * from revlog'), isEmpty);
@@ -1063,6 +1092,105 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
       }
     },
   );
+
+  for (final relearn in [false, true]) {
+    test('interday grade and rollover rollback, relearn $relearn', () async {
+      final config = storage.deckConfigs.getDeckConfig(Int64.ONE)!;
+      (relearn ? config.inner.relearnSteps : config.inner.learnSteps)
+        ..clear()
+        ..add(1440);
+      storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(config);
+      final controller = CollectionCardBrowserController(
+        runtime,
+        preferences: preferences,
+      );
+      await controller.load();
+      final id = cardIds.first;
+      final rows = [BrowserRowId.bigInt(BigInt.parse(id.toString()))];
+      Future<void> apply(BrowserBatchKind kind, int value) async =>
+          (await controller.previewBatch(rows, kind, '$value', '')).apply();
+      if (relearn) await apply(BrowserBatchKind.due, 10);
+      await apply(BrowserBatchKind.grade, 0);
+      final card = (await storage.getCard(id))!;
+      expect(card.queue, models.CardQueue.dayLearn);
+      expect(
+        card.ctype,
+        relearn ? models.CardType.relearn : models.CardType.learn,
+      );
+      final today = storage.timingTodayForNow().daysElapsed;
+      expect(card.due, today + 1);
+      await expectLater(
+        controller.checkBatchSelection(rows, BrowserBatchKind.due),
+        throwsA(isA<BrowserSchedulingLimit>().having(
+          (e) => e.describe(AppLocalizationsEn()),
+          'description',
+          contains('Learning'),
+        )),
+      );
+      var checks = 0;
+      await expectLater(
+        storage.gradeSelectedNow(
+          [card],
+          3,
+          today,
+          validateSelection: () async {
+            if (++checks == 2) {
+              database.execute('update col set crt=crt-172800');
+            }
+          },
+        ),
+        throwsStateError,
+      );
+      expect(checks, 2);
+      expect(storage.timingTodayForNow().daysElapsed, today);
+      expect((await storage.getCard(id))!.toProto(), card.toProto());
+      expect(
+        database.select('select ease from revlog where ease>0'),
+        hasLength(1),
+      );
+      await apply(BrowserBatchKind.grade, 3);
+      expect((await storage.getCard(id))!.queue, models.CardQueue.review);
+      final studied = storage.decks.getDeck(Int64.ONE)!.common;
+      expect(studied.newStudied, relearn ? 0 : 1);
+      expect(studied.reviewStudied, relearn ? 2 : 1);
+      expect(
+        database
+            .select('select ease from revlog where ease>0 order by id')
+            .map((r) => r['ease']),
+        [1, 4],
+      );
+      await controller.undoLastCollectionOperation();
+      expect((await storage.getCard(id))!.toProto(), card.toProto());
+      await controller.redoLastCollectionOperation();
+      final saved = (await storage.getCard(id))!;
+      expect(saved.due, today + saved.interval);
+      expect(saved.interval, relearn ? 2 : inInclusiveRange(3, 5));
+      await runtime.close();
+      runtime = CollectionRuntime(
+        locationForProfile: (_) async => '${directory.path}/collection.anki2',
+        createDriver: () async => CollectionSqliteDriver(
+          openDatabase: (location) => database = sqlite.sqlite3.open(location),
+        ),
+      );
+      await runtime.openOrCreate(
+        ProfileId.defaultId,
+        callbacks: (storage) =>
+            appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+      );
+      storage = runtime.storage!;
+      expect((await storage.getCard(id))!.toProto(), saved.toProto());
+      expect(
+        storage.decks.getDeck(Int64.ONE)!.common.reviewStudied,
+        studied.reviewStudied,
+      );
+      expect(
+        database
+            .select('select ease from revlog where ease>0 order by id')
+            .map((r) => r['ease']),
+        [1, 4],
+      );
+    });
+  }
 
   for (final relearn in [false, true]) {
     for (var rating = 0; rating < 4; rating++) {

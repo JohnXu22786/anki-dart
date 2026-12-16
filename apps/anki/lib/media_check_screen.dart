@@ -20,8 +20,20 @@ final class MediaCheckScreen extends StatefulWidget {
 
 final class _MediaCheckScreenState extends State<MediaCheckScreen> {
   late Future<MediaCheckResponse> _result;
+  int _epoch = 0;
   bool _busy = false;
   final _selected = <String>{};
+
+  @override
+  void didUpdateWidget(covariant MediaCheckScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.provider, widget.provider)) {
+      _epoch++;
+      _selected.clear();
+      _busy = false;
+      _result = widget.provider.checkMedia();
+    }
+  }
 
   @override
   void initState() {
@@ -41,6 +53,8 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
     List<String> files,
     MediaCheckResponse report,
   ) async {
+    final epoch = _epoch;
+    final provider = widget.provider;
     final strings = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
@@ -67,16 +81,17 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !mounted || epoch != _epoch) return;
     await _perform(
       () =>
-          report.moveSelected?.call(files) ??
-          widget.provider.trashUnusedMedia(files),
+          report.moveSelected?.call(files) ?? provider.trashUnusedMedia(files),
     );
   }
 
   Future<void> _emptyTrash(MediaCheckResponse report) async {
     if (_busy) return;
+    final epoch = _epoch;
+    final provider = widget.provider;
     final purge = report.purge;
     if (purge != null) {
       final s = AppLocalizations.of(context)!;
@@ -100,7 +115,7 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
           ],
         ),
       );
-      if (!mounted || proceed != true) return;
+      if (!mounted || proceed != true || epoch != _epoch) return;
     }
     final strings = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
@@ -119,25 +134,27 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
         ],
       ),
     );
-    if (confirmed == true && mounted) {
-      await _perform(purge ?? widget.provider.emptyMediaTrash);
+    if (confirmed == true && mounted && epoch == _epoch) {
+      await _perform(purge ?? provider.emptyMediaTrash);
     }
   }
 
   Future<void> _tagMissingNotes() async {
+    final epoch = _epoch;
+    final provider = widget.provider;
     final result = await _result;
-    if (!mounted) return;
+    if (!mounted || _busy || epoch != _epoch) return;
     setState(() => _busy = true);
     try {
       final tag = AppLocalizations.of(context)!.mediaCheckMissingTag
           .replaceAll(RegExp(r'\s+'), '-');
       final count =
           await (result.tagLocal?.call(tag) ??
-              widget.provider.tagMissingMediaNotes(
+              provider.tagMissingMediaNotes(
                 result.missingMediaNotes,
                 tag: tag,
               ));
-      if (mounted) {
+      if (mounted && epoch == _epoch) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -146,9 +163,9 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
           ),
         );
       }
-      if (mounted) _reload();
+      if (mounted && epoch == _epoch) _reload();
     } catch (_) {
-      if (mounted) {
+      if (mounted && epoch == _epoch) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(AppLocalizations.of(context)!.mediaCheckActionFailed),
@@ -156,17 +173,19 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
         );
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted && epoch == _epoch) setState(() => _busy = false);
     }
   }
 
   Future<void> _perform(Future<void> Function() action) async {
+    if (_busy) return;
+    final epoch = _epoch;
     setState(() => _busy = true);
     try {
       await action();
-      if (mounted) _reload();
+      if (mounted && epoch == _epoch) _reload();
     } catch (_) {
-      if (mounted) {
+      if (mounted && epoch == _epoch) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(AppLocalizations.of(context)!.mediaCheckActionFailed),
@@ -174,7 +193,7 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
         );
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted && epoch == _epoch) setState(() => _busy = false);
     }
   }
 

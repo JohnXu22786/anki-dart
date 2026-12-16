@@ -78,9 +78,11 @@ void main() {
     final field = find.byKey(const Key('note-field-0'));
     final input = tester.widget<TextField>(field).controller!;
     for (final (start, end, expected, caret) in [
+      (0, 0, 'text012345', 4),
       (1, 2, '0text2345', 5),
       (2, 1, '0text2345', 5),
       (4, 4, '0123text45', 8),
+      (6, 6, '012345text', 10),
     ]) {
       await tester.enterText(field, '012345');
       input.selection = TextSelection(baseOffset: start, extentOffset: end);

@@ -8,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'l10n/app_localizations.dart';
 import 'study_preferences.dart';
+import 'audio_button_preferences.dart';
+import 'display_import.dart';
 import 'core_collection_flows.dart';
 import 'backup_history_screen.dart';
 import 'reviewer_input_preferences.dart';
@@ -45,6 +47,8 @@ final class GlobalPreferencesScreen extends StatefulWidget {
 
 final class _GlobalPreferencesScreenState
     extends State<GlobalPreferencesScreen> {
+  String? _query;
+
   static const _themeKey = 'appTheme';
   static const _languageKey = 'language';
   static const _browserFontSizeKey = 'relativeCardBrowserFontSize';
@@ -63,6 +67,7 @@ final class _GlobalPreferencesScreenState
   final _sizes = <String, double>{};
   bool _gestureCornerTouch = false;
   bool _gesturesEnabled = false;
+  bool _audioAvailable = true;
   bool _showAudioPlayButtons = true;
   bool _showAnswerButtons = true;
   bool _hideHardAndEasy = false;
@@ -82,6 +87,40 @@ final class _GlobalPreferencesScreenState
     _loading = _load();
   }
 
+  bool _importing = false;
+  int _saving = 0;
+
+  Future<void> _importDisplay() async {
+    if (_importing || _saving != 0) return;
+    setState(() => _importing = true);
+    final strings = AppLocalizations.of(context)!;
+    try {
+      final values = await pickDisplayPreferences();
+      if (!mounted || values == null) return;
+      final count = await importDisplayPreferences(_store, values);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            strings.importComplete('${strings.displayHeading} · $count'),
+          ),
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(strings.importFailed)));
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _importing = false;
+          _loading = _load();
+        });
+      }
+    }
+  }
+
   Future<void> _load() async {
     try {
       final values = await _store.getAll(
@@ -92,13 +131,20 @@ final class _GlobalPreferencesScreenState
           _showBrowserMediaFilenamesKey,
           ...ReviewerInputPreferences.preferenceKeys,
           ...ReviewerDisplayPreferences.preferenceKeys,
+          ...ReviewerDisplayPreferences.legacyPreferenceKeys,
         },
       );
       final settings = ReviewerInputPreferences.fromValues(values);
+      final collection = widget.studyPreferences;
+      final audio = collection == null
+          ? settings.showAudioPlayButtons
+          : await collection.tryReadAudioButtons();
       if (!mounted) return;
       setState(() {
         _loadError = null;
-        final display = ReviewerDisplayPreferences.fromValues(values);
+        final display = ReviewerDisplayPreferences.fromValues(
+          ReviewerDisplayPreferences.withLegacyFallbacks(values),
+        );
         _awake = display.keepScreenOn;
         _sizes[ReviewerDisplayPreferences.cardZoomKey] = display.cardZoom
             .toDouble();
@@ -113,7 +159,8 @@ final class _GlobalPreferencesScreenState
             : '';
         _gestureCornerTouch = settings.gestureCornerTouch;
         _gesturesEnabled = settings.gesturesEnabled;
-        _showAudioPlayButtons = settings.showAudioPlayButtons;
+        _audioAvailable = audio != null;
+        _showAudioPlayButtons = audio ?? true;
         _showAnswerButtons = settings.showAnswerButtons;
         _hideHardAndEasy = settings.hideHardAndEasy;
         _centerVertically = settings.centerVertically;
@@ -140,8 +187,17 @@ final class _GlobalPreferencesScreenState
     Object value, {
     required VoidCallback afterSave,
   }) async {
+    if (_importing) return;
+    _saving++;
     setState(() => _saveError = null);
     try {
+      final collection = widget.studyPreferences;
+      if (collection != null &&
+          key == ReviewerInputPreferences.showAudioPlayButtonsKey) {
+        await collection.saveAudioButtons(value as bool);
+        if (mounted) setState(afterSave);
+        return;
+      }
       switch (value) {
         case bool value:
           await _store.setBool(key, value);
@@ -164,6 +220,8 @@ final class _GlobalPreferencesScreenState
       if (!mounted) return;
       setState(() => _saveError = error.toString());
       await _load();
+    } finally {
+      if (mounted) setState(() => _saving--);
     }
   }
 
@@ -177,7 +235,22 @@ final class _GlobalPreferencesScreenState
           onPressed: widget.onClose ?? () => Navigator.of(context).maybePop(),
           icon: const Icon(Icons.arrow_back),
         ),
-        title: Text(strings.preferencesTitle),
+        title: _query == null
+            ? Text(strings.preferencesTitle)
+            : TextField(
+                autofocus: true,
+                decoration: InputDecoration(hintText: strings.search),
+                onChanged: (text) =>
+                    setState(() => _query = text.trim().toLowerCase()),
+              ),
+        actions: [
+          IconButton(
+            tooltip: _query == null ? strings.search : strings.closeSearch,
+            icon: Icon(_query == null ? Icons.search : Icons.close),
+            onPressed: () =>
+                setState(() => _query = _query == null ? '' : null),
+          ),
+        ],
       ),
       body: FutureBuilder<void>(
         future: _loading,
@@ -211,9 +284,42 @@ final class _GlobalPreferencesScreenState
               ),
             );
           }
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
+          if (_importing) {
+            return Center(child: Text(strings.importInProgress));
+          }
+          final importLabel =
+              '${strings.importDeck} · ${strings.displayHeading} (XML)';
+          final query = _query ?? '';
+          final results = <Widget>[];
+          void section(List<String> labels, List<Widget> items) {
+            if (query.isNotEmpty &&
+                !labels.any((label) => label.toLowerCase().contains(query))) {
+              return;
+            }
+            if (results.isNotEmpty) results.add(const SizedBox(height: 24));
+            results.addAll(items);
+          }
+
+          section(
+            [
+              strings.preferencesGeneral,
+              strings.preferencesTheme,
+              strings.preferencesThemeSystem,
+              strings.preferencesThemeLight,
+              strings.preferencesThemeDark,
+              strings.preferencesLanguage,
+              strings.preferencesLanguageSystem,
+              ...AppLocalizations.supportedLocales.map(_languageTag),
+              if (widget.backupFlows != null && widget.studyPreferences != null)
+                strings.studySettings,
+              if (widget.backupFlows case final flows?) ...[
+                strings.backupHistoryTitle,
+                flows.isBrowserLocal
+                    ? strings.backupWebSummary
+                    : strings.backupHistorySummary,
+              ],
+            ],
+            [
               Text(
                 strings.preferencesGeneral,
                 style: Theme.of(context).textTheme.titleLarge,
@@ -253,13 +359,34 @@ final class _GlobalPreferencesScreenState
                     MaterialPageRoute<void>(
                       builder: (_) => BackupHistoryScreen(
                         flows: widget.backupFlows!,
-                        onRestoreCompleted: widget.onBackupRestoreCompleted,
+                        onRestoreCompleted: () async {
+                          try {
+                            await widget.onBackupRestoreCompleted?.call();
+                          } finally {
+                            if (mounted) {
+                              setState(() {
+                                _loading = _load();
+                              });
+                            }
+                          }
+                        },
                       ),
                     ),
                   ),
                 ),
               ],
-              const SizedBox(height: 24),
+            ],
+          );
+          section(
+            [
+              strings.preferencesReviewer,
+              strings.controlsTitle,
+              strings.preferencesShowAudioPlayButtons,
+              strings.preferencesShowAudioPlayButtonsSummary,
+              strings.preferencesShowAnswerButtons,
+              strings.preferencesHideHardAndEasy,
+            ],
+            [
               Text(
                 strings.preferencesReviewer,
                 style: Theme.of(context).textTheme.titleLarge,
@@ -277,13 +404,21 @@ final class _GlobalPreferencesScreenState
                 key: const ValueKey('show-audio-play-buttons'),
                 contentPadding: EdgeInsets.zero,
                 title: Text(strings.preferencesShowAudioPlayButtons),
-                subtitle: Text(strings.preferencesShowAudioPlayButtonsSummary),
-                value: _showAudioPlayButtons,
-                onChanged: (value) => _save(
-                  ReviewerInputPreferences.showAudioPlayButtonsKey,
-                  value,
-                  afterSave: () => _showAudioPlayButtons = value,
+                subtitle: Text(
+                  _audioAvailable
+                      ? strings.preferencesShowAudioPlayButtonsSummary
+                      : strings.preferencesLoadFailed(
+                          strings.preferencesShowAudioPlayButtons,
+                        ),
                 ),
+                value: _showAudioPlayButtons,
+                onChanged: !_audioAvailable
+                    ? null
+                    : (value) => _save(
+                        ReviewerInputPreferences.showAudioPlayButtonsKey,
+                        value,
+                        afterSave: () => _showAudioPlayButtons = value,
+                      ),
               ),
               SwitchListTile(
                 key: const ValueKey('show-answer-buttons'),
@@ -309,7 +444,24 @@ final class _GlobalPreferencesScreenState
                         afterSave: () => _hideHardAndEasy = value,
                       ),
               ),
-              const SizedBox(height: 24),
+            ],
+          );
+          section(
+            [
+              strings.preferencesControls,
+              strings.preferencesGestures,
+              strings.preferencesGesturesSummary,
+              strings.preferencesCenterVertically,
+              strings.preferencesAnswerButtonPosition,
+              strings.preferencesPositionTop,
+              strings.preferencesPositionBottom,
+              strings.preferencesPositionHidden,
+              strings.preferencesShowTopbar,
+              strings.preferencesCornerGestures,
+              strings.preferencesCornerGesturesSummary,
+              strings.preferencesSwipeSensitivity,
+            ],
+            [
               Text(
                 strings.preferencesControls,
                 style: Theme.of(context).textTheme.titleLarge,
@@ -410,7 +562,14 @@ final class _GlobalPreferencesScreenState
                         afterSave: () => _swipeSensitivity = value,
                       ),
               ),
-              const SizedBox(height: 24),
+            ],
+          );
+          section(
+            [
+              strings.preferencesAccessibility,
+              strings.preferencesDoubleTapTimeout,
+            ],
+            [
               Text(
                 strings.preferencesAccessibility,
                 style: Theme.of(context).textTheme.titleLarge,
@@ -430,7 +589,23 @@ final class _GlobalPreferencesScreenState
                   afterSave: () => _doubleTapTimeout = value,
                 ),
               ),
-              const SizedBox(height: 24),
+            ],
+          );
+          section(
+            [
+              strings.preferencesBrowser,
+              strings.preferencesShowBrowserMediaFilenames,
+              strings.preferencesBrowserFontSize,
+              strings.displayHeading,
+              importLabel,
+              strings.displayCard,
+              strings.displayImage,
+              strings.displayButtons,
+              strings.displayDefault,
+              strings.displayAwake,
+              strings.displayAwakeHelp,
+            ],
+            [
               Text(
                 strings.preferencesBrowser,
                 style: Theme.of(context).textTheme.titleLarge,
@@ -462,8 +637,14 @@ final class _GlobalPreferencesScreenState
                 ),
               ),
               ExpansionTile(
+                key: ValueKey(query),
+                initiallyExpanded: query.isNotEmpty,
                 title: Text(strings.displayHeading),
                 children: [
+                  ListTile(
+                    title: Text(importLabel),
+                    onTap: _importing || _saving != 0 ? null : _importDisplay,
+                  ),
                   for (final item in [
                     (
                       ReviewerDisplayPreferences.cardZoomKey,
@@ -527,6 +708,13 @@ final class _GlobalPreferencesScreenState
                   ),
                 ],
               ),
+            ],
+          );
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              ...results,
+              if (results.isEmpty) Center(child: Text('${strings.search} · 0')),
               if (_saveError case final error?)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),

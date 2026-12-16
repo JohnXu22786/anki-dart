@@ -904,6 +904,7 @@ final class _StartupShellState extends State<StartupShell>
     }
     if (_showPreferences) {
       return GlobalPreferencesScreen(
+        key: ObjectKey(widget.services.collections.coreBackend ?? widget.services.collections.storage),
         onClose: () => setState(_popRoute),
         onThemeModeChanged: widget.onThemeModeChanged,
         onLocaleChanged: widget.onLocaleChanged,
@@ -920,11 +921,18 @@ final class _StartupShellState extends State<StartupShell>
                   AppLocalizations.of(context)!,
                 ),
               ),
-        onBackupRestoreCompleted:
-            widget.services.deckPicker is CollectionDeckPickerRepository
-            ? (widget.services.deckPicker as CollectionDeckPickerRepository)
-                  .invalidateUndoAfterCollectionRestore
-            : null,
+        onBackupRestoreCompleted: () async {
+          try {
+            final picker = widget.services.deckPicker;
+            if (picker is CollectionDeckPickerRepository) {
+              await picker.invalidateUndoAfterCollectionRestore();
+            }
+          } finally {
+            // Web restores reopen SQLite. Recreate the owner-bound settings
+            // and backup actions even when there is no native undo history.
+            if (mounted) setState(() {});
+          }
+        },
       );
     }
     if (_showDeckPicker) {

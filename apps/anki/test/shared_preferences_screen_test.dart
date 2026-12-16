@@ -4,6 +4,8 @@
  */
 
 import 'package:anki_app/global_preferences_screen.dart';
+import 'package:anki_app/display_import.dart';
+import 'package:anki_app/core_collection_flows.dart' show BackupHistoryActions;
 import 'package:anki_app/reviewer_display_preferences.dart';
 import 'package:anki_app/l10n/app_localization_delegates.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
@@ -12,6 +14,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+class _BackupSettings implements BackupHistoryActions {
+  _BackupSettings(this.isBrowserLocal);
+  @override
+  final bool isBrowserLocal;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _InterleavedStore extends SharedPreferencesAsync {
+  @override
+  Future<void> setInt(String key, int value) async {
+    if (key == 'imported_reviewer_card_zoom') {
+      await super.setInt('reviewer_card_zoom', 145);
+      await super.setInt('reviewer_image_zoom', 155);
+    }
+    await super.setInt(key, value);
+  }
+}
 
 void main() {
   test('display preferences bound invalid scales and preserve defaults', () {
@@ -30,6 +51,39 @@ void main() {
       ],
       [50, 200, 100, false],
     );
+  });
+  test('legacy reviewer display keys are fallback-only and read-only', () {
+    final source = <String, Object?>{
+      'cardZoom': 125,
+      'imageZoom': 'invalid',
+      'keepScreenOn': true,
+      'unknownLegacyValue': 'preserved',
+      'reviewer_card_zoom': 150,
+    };
+    final projected = ReviewerDisplayPreferences.withLegacyFallbacks(source);
+    expect(ReviewerDisplayPreferences.withLegacyFallbacks(projected), projected);
+    final display = ReviewerDisplayPreferences.fromValues(projected);
+    expect(display.cardZoom, 150); // Current preference takes precedence.
+    expect(display.imageZoom, 100); // Invalid old value is ignored.
+    expect(display.keepScreenOn, isTrue);
+    expect(projected['imageZoom'], 'invalid');
+    expect(projected['unknownLegacyValue'], 'preserved');
+    expect(source, isNot(contains('reviewer_image_zoom')));
+
+    final fallback = ReviewerDisplayPreferences.fromValues(
+      ReviewerDisplayPreferences.withLegacyFallbacks({
+        'cardZoom': 125,
+        'imageZoom': 90,
+      }),
+    );
+    expect(fallback.cardZoom, 125);
+    expect(fallback.imageZoom, 90);
+    int size(Map<String, Object?> values) => ReviewerDisplayPreferences.fromValues(
+      ReviewerDisplayPreferences.withLegacyFallbacks(values),
+    ).answerButtonSize;
+    expect(size({'answerBtnSize': 130}), 130);
+    expect(size({'answerBtnSize': 130, 'answerButtonSize': 125}), 125);
+    expect(size({'answerButtonSize': 125, 'reviewer_answer_button_size': 100}), 100);
   });
   test(
     'screen awake requests are ordered and failures do not block release',
@@ -81,6 +135,89 @@ void main() {
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
+  });
+
+  test('import preserves an edit made during a preceding write', () async {
+    final store = _InterleavedStore();
+    expect(await importDisplayPreferences(store, {
+      'cardZoom': 110,
+      'imageZoom': 120,
+    }), 1);
+    expect(await store.getInt('reviewer_image_zoom'), 155);
+    final projected = ReviewerDisplayPreferences.withLegacyFallbacks(await store.getAll());
+    expect(ReviewerDisplayPreferences.fromValues(projected).cardZoom, 145);
+  });
+
+  test('external preferences import is isolated and idempotent', () async {
+    final store = SharedPreferencesAsync();
+    await store.setInt('reviewer_card_zoom', 150);
+    final values = parseDisplayPreferences(
+      '<map><int name="cardZoom" value="110"/><int name="answerBtnSize" value="130"/>'
+      '<boolean name="keepScreenOn" value="true"/><string name="secret">unused</string></map>',
+    );
+    expect(await importDisplayPreferences(store, values), 2);
+    expect(await importDisplayPreferences(store, values), 0);
+    expect(await store.getAll(), {
+      'reviewer_card_zoom': 150,
+      'imported_reviewer_answer_button_size': 130,
+      'imported_reviewer_keep_screen_on': true,
+    });
+    expect(() => parseDisplayPreferences('<map/>'), throwsFormatException);
+    expect(() => parseDisplayPreferences(
+      '<map><int name="imported_reviewer_card_zoom" value="150"/></map>',
+    ), throwsFormatException);
+  });
+
+  for (final web in [true, false]) {
+    testWidgets('search indexes only current backup summary web=$web', (tester) async {
+      await tester.pumpWidget(_app(GlobalPreferencesScreen(backupFlows: _BackupSettings(web))));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.search));
+      await tester.pumpAndSettle();
+      final input = find.byType(TextField);
+      await tester.enterText(input, web ? 'snapshots' : 'create collection');
+      await tester.pumpAndSettle();
+      expect(find.text('Backups'), findsOneWidget);
+      await tester.enterText(input, web ? 'create collection' : 'snapshots');
+      await tester.pumpAndSettle();
+      expect(find.text('Backups'), findsNothing);
+    });
+  }
+
+  testWidgets('settings search matches localized display controls', (tester) async {
+    tester.view.physicalSize = const Size(360, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(_app(const GlobalPreferencesScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.search));
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.enterText(find.byType(TextField), ' CARD TEXT ');
+    await tester.pumpAndSettle();
+    expect(find.text('Card text size: 100%'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'XML');
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.textContaining('(XML)'),
+      150,
+      scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first,
+    );
+    expect(find.textContaining('(XML)'), findsOneWidget);
+    await tester.ensureVisible(find.text('Reading and display'));
+    await tester.tap(find.text('Reading and display'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('(XML)'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'Card text');
+    await tester.pumpAndSettle();
+    expect(find.text('Card text size: 100%'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'zzzz');
+    await tester.pumpAndSettle();
+    expect(find.text('Search · 0'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.search), findsOneWidget);
   });
 
   testWidgets('defaults load and controls persist compatible gesture keys', (

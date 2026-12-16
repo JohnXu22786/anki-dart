@@ -440,9 +440,14 @@ void main() {
       expect(repository.canRedoCollectionOperation, isFalse);
       expect(repository.collectionUndoGeneration, 3);
 
-      await repository.emptyFilteredDeck(
-        const DeckPickerDeck(id: 52, name: 'Filtered', filtered: true),
+      final wideDeckId = Int64.parseInt('9007199254740995');
+      final filteredDeck = DeckPickerDeck(
+        id: 52,
+        exactId: wideDeckId,
+        name: 'Filtered',
+        filtered: true,
       );
+      await repository.emptyFilteredDeck(filteredDeck);
       final emptyCall = calls.lastWhere(
         (call) =>
             call.$1 == CoreCollectionServices.backendSchedulerServiceId &&
@@ -450,12 +455,10 @@ void main() {
                 CoreCollectionServices
                     .backendSchedulerEmptyFilteredDeckMethodId,
       );
-      expect(decks.DeckId.fromBuffer(emptyCall.$3).did, Int64(52));
+      expect(decks.DeckId.fromBuffer(emptyCall.$3).did, wideDeckId);
       expect(repository.collectionUndoLabel, 'Empty Filtered Deck');
 
-      await repository.rebuildFilteredDeck(
-        const DeckPickerDeck(id: 52, name: 'Filtered', filtered: true),
-      );
+      await repository.rebuildFilteredDeck(filteredDeck);
       final rebuildCall = calls.lastWhere(
         (call) =>
             call.$1 == CoreCollectionServices.backendSchedulerServiceId &&
@@ -463,7 +466,7 @@ void main() {
                 CoreCollectionServices
                     .backendSchedulerRebuildFilteredDeckMethodId,
       );
-      expect(decks.DeckId.fromBuffer(rebuildCall.$3).did, Int64(52));
+      expect(decks.DeckId.fromBuffer(rebuildCall.$3).did, wideDeckId);
       expect(repository.collectionUndoLabel, 'Rebuild Filtered Deck');
     },
   );

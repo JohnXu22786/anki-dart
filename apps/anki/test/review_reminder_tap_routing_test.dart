@@ -8,6 +8,7 @@ import 'package:anki_app/review_reminder_service.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_app/review_reminder_notifications.dart';
 import 'package:anki_dart/anki_dart.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -274,7 +275,7 @@ final class _ReminderDeckPicker implements DeckPickerRepository {
   Future<void> toggleDeckExpand(int deckId) async {}
 
   @override
-  Future<void> performAction(DeckPickerAction action, int deckId) async {}
+  Future<void> performAction(DeckPickerAction action, Int64 deckId) async {}
 
   @override
   Future<void> createDeck(String name) async {}

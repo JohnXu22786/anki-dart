@@ -477,6 +477,46 @@ void main() {
       }
       expect(cardIds, hasLength(4));
 
+      final samples = CollectionCardBrowserController(runtime);
+      final rows = [BrowserRowId.bigInt(BigInt.parse(cardIds.first.toString()))];
+      Future<List<dynamic>> logs(Int64 id) async => jsonDecode(utf8.decode(
+        await _db(runtime.coreBackend!, jsonEncode({
+          'kind':'query', 'sql':'select ease,time from revlog where cid=? and ease>0 order by id',
+          'args':[id.toInt()], 'first_row_only':false,
+        })),
+      )) as List<dynamic>;
+      for (final review in [false, true]) {
+        if (review) {
+          await (await samples.previewBatch(rows, BrowserBatchKind.due, '10', '')).apply();
+        }
+        for (var rating = 0; rating < 4; rating++) {
+          final before = await services.getCard(cardIds.first);
+          await (await samples.previewBatch(rows, BrowserBatchKind.grade, '$rating', '')).apply();
+          final card = await services.getCard(cardIds.first);
+          // Core fuzz depends on card ID. Compare the same interval bands
+          // and exact ease factors in the SQLite fixture.
+          if (review) {
+            expect(card.easeFactor, [2300, 2350, 2500, 2650][rating]);
+            expect(card.interval, inInclusiveRange(
+              [1, 10, 21, 28][rating], [1, 14, 29, 37][rating],
+            ));
+          } else if (rating == 3) {
+            expect(card.interval, inInclusiveRange(3, 5));
+          } else {
+            expect(card.ctype, 1);
+          }
+          final stats = (await services.getDeck(defaults.deckId)).common;
+          expect(review ? stats.reviewStudied : stats.newStudied, 1);
+          expect(await logs(cardIds.first), [[rating+1,0]]);
+          await samples.undoLastCollectionOperation();
+          expect(await logs(cardIds.first), isEmpty);
+          expect(await services.getCard(cardIds.first), before);
+          final restored = (await services.getDeck(defaults.deckId)).common;
+          expect(review ? restored.reviewStudied : restored.newStudied, 0);
+        }
+        if (review) await samples.undoLastCollectionOperation();
+      }
+
       final repository = CollectionDeckPickerRepository(runtime);
       final deck = DeckPickerDeck(
         id: defaults.deckId.toInt(),
@@ -641,6 +681,21 @@ void main() {
         (await editor.loadNotetypeTemplates(target.id)).hasSameValues(original),
         isTrue,
       );
+      final persisted = <Int64, int>{};
+      for (var rating = 0; rating < 4; rating++) {
+        final note = await services.newNote(defaults.notetypeId);
+        note.fields[0] = 'Persist grade $rating';
+        final added = await services.addNote(notes.AddNoteRequest(note: note, deckId: defaults.deckId));
+        final id = (await services.cardsOfNote(added.noteId)).cids.first;
+        persisted[id] = rating;
+        await (await samples.previewBatch([BrowserRowId.bigInt(BigInt.parse(id.toString()))], BrowserBatchKind.grade, '$rating', '')).apply();
+      }
+      await runtime.close();
+      await runtime.openCore(ProfileId.defaultId);
+      for (final entry in persisted.entries) {
+        expect((await services.getCard(entry.key)).reps, 1);
+        expect(await logs(entry.key), [[entry.value+1,0]]);
+      }
     } finally {
       session?.dispose();
       await runtime.close();

@@ -781,6 +781,190 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
       );
     },
   );
+  test('auto-bury sibling batches stay on Core even after preview', () async {
+    final controller = CollectionCardBrowserController(
+      runtime,
+      preferences: preferences,
+    );
+    await controller.load();
+    final rows = [
+      for (final id in cardIds)
+        BrowserRowId.bigInt(BigInt.parse(id.toString())),
+    ];
+    final plan = await controller.previewBatch(
+      rows,
+      BrowserBatchKind.grade,
+      '1',
+      '',
+    );
+    final config = storage.deckConfigs.getDeckConfig(Int64.ONE)!
+      ..inner.buryNew = true;
+    storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(config);
+    await controller.checkBatchSelection(rows, BrowserBatchKind.due);
+    await expectLater(
+      controller.checkBatchSelection(rows, BrowserBatchKind.grade),
+      throwsUnsupportedError,
+    );
+    await expectLater(plan.apply(), throwsUnsupportedError);
+    expect(database.select('select * from revlog'), isEmpty);
+  });
+
+  for (var rating = 0; rating < 4; rating++) {
+    test(
+      'grade now $rating schedules once and undoes as one operation',
+      () async {
+        final controller = CollectionCardBrowserController(
+          runtime,
+          preferences: preferences,
+        );
+        await controller.load();
+        final rows = [
+          for (final id in cardIds)
+            BrowserRowId.bigInt(BigInt.parse(id.toString())),
+        ];
+        final before = [
+          for (final id in cardIds) (await storage.getCard(id))!.toProto(),
+        ];
+        final plan = await controller.previewBatch(
+          rows,
+          BrowserBatchKind.grade,
+          '$rating',
+          '',
+        );
+        await plan.apply();
+        expect(
+          database.select('select * from revlog where ease=? and time=0', [
+            rating + 1,
+          ]),
+          hasLength(3),
+        );
+        for (final id in cardIds) {
+          final card = (await storage.getCard(id))!;
+          expect(card.reps, 1);
+          if (rating == 3) expect(card.interval, inInclusiveRange(3, 5));
+          expect(
+            card.ctype,
+            rating == 3 ? models.CardType.review : models.CardType.learn,
+          );
+        }
+        // Core grade_now uses the ordinary learning steps (1m, 10m)
+        // and the midpoint for Hard. Easy graduates with interval fuzz.
+        expect(storage.decks.getDeck(Int64.ONE)!.common.newStudied, 3);
+        if (rating < 3) {
+          final delay = [60, 330, 600][rating];
+          final interday =
+              (await storage.getCard(cardIds.first))!.queue ==
+              models.CardQueue.dayLearn;
+          expect(
+            database.select('select ivl from revlog').map((row) => row['ivl']),
+            everyElement(interday ? 1 : -delay),
+          );
+        }
+        await expectLater(plan.apply(), throwsStateError);
+        await controller.undoLastCollectionOperation();
+        expect(database.select('select * from revlog'), isEmpty);
+        expect([
+          for (final id in cardIds) (await storage.getCard(id))!.toProto(),
+        ], before);
+        await controller.redoLastCollectionOperation();
+        expect(database.select('select * from revlog'), hasLength(3));
+        await runtime.close();
+        runtime = CollectionRuntime(
+          locationForProfile: (_) async => '${directory.path}/collection.anki2',
+          createDriver: () async => CollectionSqliteDriver(
+            openDatabase: (location) =>
+                database = sqlite.sqlite3.open(location),
+          ),
+        );
+        await runtime.openOrCreate(
+          ProfileId.defaultId,
+          callbacks: (storage) =>
+              appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+        );
+        storage = runtime.storage!;
+        expect(storage.decks.getDeck(Int64.ONE)!.common.newStudied, 3);
+        expect((await storage.getCard(cardIds.first))!.reps, 1);
+        expect(
+          database.select('select * from revlog where ease=?', [rating + 1]),
+          hasLength(3),
+        );
+      },
+    );
+    test('grade review $rating updates interval and stats', () async {
+      final controller = CollectionCardBrowserController(
+        runtime,
+        preferences: preferences,
+      );
+      await controller.load();
+      final id = cardIds.first;
+      final rows = [BrowserRowId.bigInt(BigInt.parse(id.toString()))];
+      await (await controller.previewBatch(
+        rows,
+        BrowserBatchKind.due,
+        '10',
+        '',
+      )).apply();
+      await (await controller.previewBatch(
+        rows,
+        BrowserBatchKind.grade,
+        '$rating',
+        '',
+      )).apply();
+      final card = (await storage.getCard(id))!;
+      expect(
+        (card.easeFactor * 1000).round(),
+        [2300, 2350, 2500, 2650][rating],
+      );
+      expect(
+        card.interval,
+        inInclusiveRange([1, 10, 21, 28][rating], [1, 14, 29, 37][rating]),
+      );
+      final log = database.select('select * from revlog where ease=?', [
+        rating + 1,
+      ]).single;
+      expect(log['lastIvl'], 10);
+      expect(log['time'], 0);
+      expect(storage.decks.getDeck(Int64.ONE)!.common.reviewStudied, 1);
+      if (rating == 0) {
+        expect(card.lapses, 1);
+        expect(card.ctype, models.CardType.relearn);
+      } else {
+        expect(
+          card.due,
+          storage.timingTodayForNow().daysElapsed + card.interval,
+        );
+        expect(log['ivl'], card.interval);
+        expect(card.ctype, models.CardType.review);
+      }
+      await controller.undoLastCollectionOperation();
+      expect(storage.decks.getDeck(Int64.ONE)!.common.reviewStudied, 0);
+    });
+  }
+
+  test('failed final grade rolls back prior cards and logs', () async {
+    final controller = CollectionCardBrowserController(
+      runtime,
+      preferences: preferences,
+    );
+    await controller.load();
+    final rows = [
+      for (final id in cardIds)
+        BrowserRowId.bigInt(BigInt.parse(id.toString())),
+    ];
+    final plan = await controller.previewBatch(
+      rows,
+      BrowserBatchKind.grade,
+      '2',
+      '',
+    );
+    database.execute(
+      "CREATE TRIGGER fail_grade BEFORE INSERT ON revlog WHEN NEW.cid=${cardIds.last} BEGIN SELECT RAISE(ABORT, 'failed'); END",
+    );
+    await expectLater(plan.apply(), throwsA(anything));
+    expect(database.select('select * from revlog'), isEmpty);
+    expect(database.select('select * from cards where reps>0'), isEmpty);
+  });
+
   test(
     'manual due preserves review intervals and undoes the whole selection',
     () async {

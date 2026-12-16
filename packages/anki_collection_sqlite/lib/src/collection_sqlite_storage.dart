@@ -5598,6 +5598,77 @@ GROUP BY deck_id
       ((card.ctype == CardType.newCard && card.queue == CardQueue.newCard) ||
           (card.ctype == CardType.review && card.queue == CardQueue.review));
 
+  // An earlier answer can bury a selected sibling and change the queue
+  // used for deck statistics. Leave those batches to Core.
+  bool supportsSelectedGrade(List<Card> cards) {
+    final counts = <NoteId, int>{};
+    for (final card in cards) {
+      counts.update(card.noteId, (n) => n + 1, ifAbsent: () => 1);
+    }
+    for (final card in cards) {
+      if (counts[card.noteId] == 1) continue;
+      final config = _homeDeckAndConfigForCard(card).config.inner;
+      if (config.buryNew || config.buryReviews || config.buryInterdayLearning) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static final _batchGradeKey = Object();
+
+  Future<bool> gradeSelectedNow(
+    List<Card> expected,
+    int rating,
+    int today, {
+    required Future<void> Function() validateSelection,
+  }) async {
+    if (rating < 0 ||
+        rating > 3 ||
+        expected.isEmpty ||
+        expected.map((c) => c.id).toSet().length != expected.length) {
+      throw ArgumentError('Invalid manual scheduling request');
+    }
+    return runUndoableCollectionOperation(
+      operation: CollectionUndoOperation.custom,
+      label: 'Grade now',
+      apply: () async {
+        await validateSelection();
+        if (timingTodayForNow().daysElapsed != today) {
+          throw StateError('Study day changed');
+        }
+        final timing = answerTimingForNow();
+        for (final snapshot in expected) {
+          final card = await getCard(snapshot.id);
+          if (card == null ||
+              !_sameCardSnapshot(card, snapshot) ||
+              !supportsManualDue(card)) {
+            throw StateError('Card changed before grading');
+          }
+        }
+        if (!supportsSelectedGrade(expected)) {
+          throw UnsupportedError('Sibling burial requires Core');
+        }
+        await runZoned(() async {
+          for (final card in expected) {
+            await answerCard(
+              cardId: card.id,
+              rating: protoScheduler.CardAnswer_Rating.values[rating],
+              millisecondsTaken: 0,
+              baseContext: ReviewSchedulingContext(),
+              loadBalancerEnabled: false,
+              answerTiming: timing,
+            );
+          }
+        }, zoneValues: {_batchGradeKey: this});
+        await validateSelection();
+        if (timingTodayForNow().daysElapsed != today) {
+          throw StateError('Study day changed');
+        }
+      },
+    );
+  }
+
   Future<bool> setSelectedDueDays(
     List<Card> expected,
     int days,
@@ -10232,8 +10303,32 @@ WHERE queue IN (-2, -3)
     var registerLeechTag = false;
     List<Deck>? decksAfterAnswer;
     var siblingsAfterAnswer = const <Card>[];
-    await runUndoableCollectionOperation(
-      operation: CollectionUndoOperation.answerCard,
+    final batch = identical(Zone.current[_batchGradeKey], this);
+    Future<void> commitAnswer({
+      required Future<bool> Function() prepare,
+      required Future<void> Function() apply,
+      required void Function(int) onCommitted,
+    }) async {
+      if (batch) {
+        // The outer transaction owns history and flushes once for all rows.
+        if (!identical(Zone.current[_collectionUndoOperationZoneKey], this) ||
+            loadBalancerContext != null ||
+            onAnswerCommitted != null ||
+            !await prepare()) {
+          throw StateError('Invalid batch answer');
+        }
+        await apply();
+        return;
+      }
+      await runUndoableCollectionOperation(
+        operation: CollectionUndoOperation.answerCard,
+        prepare: prepare,
+        apply: apply,
+        onCommitted: onCommitted,
+      );
+    }
+
+    await commitAnswer(
       prepare: () async {
         final existingCard = await getCard(card.id);
         if (existingCard == null) {
@@ -10323,7 +10418,7 @@ WHERE queue IN (-2, -3)
         if (updatedRows == 0) {
           throw StateError('card update did not affect card: ${card.id}');
         }
-        if (_revlogStorage.addRevlogEntry(revlog) == null) {
+        if (_revlogStorage.addRevlogEntry(revlog, uniquify: batch) == null) {
           throw StateError('revlog ID is already in use: ${revlog.id.value}');
         }
         if (noteWithLeechTag case final note?) {

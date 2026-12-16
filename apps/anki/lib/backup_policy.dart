@@ -7,6 +7,8 @@
 /// Deletion is deliberately a separate, explicit operation by the caller.
 library;
 
+import 'package:path/path.dart' as path;
+
 final class BackupRetentionSettings {
   const BackupRetentionSettings({
     this.intervalHours = 24,
@@ -103,18 +105,41 @@ List<String> nativeRetentionPreview(
   required int monthly,
 }) {
   final pattern = RegExp(
-    r'backup-(\d{4})-(\d\d)-(\d\d)-\d\d\.\d\d\.\d\d\.colpkg$',
+    r'^backup-(\d{4})-(\d\d)-(\d\d)-(\d\d)\.(\d\d)\.(\d\d)\.colpkg$',
   );
-  final names =
-      paths
-          .map((p) => pattern.firstMatch(p)?.group(0))
-          .whereType<String>()
-          .toList()
-        ..sort();
+  bool validName(String name) {
+    final match = pattern.firstMatch(name);
+    if (match == null) return false;
+    final year = int.parse(match[1]!);
+    final month = int.parse(match[2]!);
+    final day = int.parse(match[3]!);
+    final hour = int.parse(match[4]!);
+    final minute = int.parse(match[5]!);
+    final second = int.parse(match[6]!);
+    final local = DateTime(year, month, day, hour, minute, second);
+    final date = DateTime.utc(year, month, day);
+    return date.year == year &&
+        date.month == month &&
+        date.day == day &&
+        hour < 24 &&
+        minute < 60 &&
+        second < 60 &&
+        local.year == year &&
+        local.month == month &&
+        local.day == day &&
+        local.hour == hour &&
+        local.minute == minute &&
+        local.second == second;
+  }
+
+  final names = paths.map(path.basename).where(validName).toList()..sort();
   final yesterday = DateTime.utc(now.year, now.month, now.day - 1);
   DateTime? last;
   final obsolete = <String>[];
-  DateTime monday(DateTime d) => d.subtract(Duration(days: d.weekday - 1));
+  // Match Core's serial week buckets: day 1 (0001-01-01) is Monday and
+  // each bucket is exactly seven days. This stays continuous across ISO year
+  // boundaries, where an ISO week-year can differ from the calendar year.
+  int coreWeek(DateTime date) => (date.difference(DateTime.utc(1)).inDays) ~/ 7;
   for (final name in names.reversed) {
     final match = pattern.firstMatch(name)!;
     final date = DateTime.utc(
@@ -130,7 +155,7 @@ List<String> nativeRetentionPreview(
         }
         daily--;
       } else if (weekly > 0) {
-        if (last != null && monday(date) == monday(last)) {
+        if (last != null && coreWeek(date) == coreWeek(last)) {
           obsolete.add(name);
           continue;
         }

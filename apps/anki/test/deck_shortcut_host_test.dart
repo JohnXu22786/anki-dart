@@ -29,6 +29,32 @@ void main() {
         .setMockMethodCallHandler(channel, null);
   });
 
+  test(
+    "pending delivery validates types and consumes the exact ID once",
+    () async {
+      final queue = <Object?>[
+        42,
+        true,
+        "bad",
+        "01",
+        "-0",
+        "9223372036854775808",
+        "9007199254740995",
+        null,
+      ];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async => queue.removeAt(0));
+      for (var i = 0; i < 6; i++) {
+        expect(await host.takePendingReviewDeckLaunch(), isNull);
+      }
+      expect(
+        (await host.takePendingReviewDeckLaunch())!.deckId,
+        9007199254740995,
+      );
+      expect(await host.takePendingReviewDeckLaunch(), isNull);
+    },
+  );
+
   test('reports Android capability and sends exact shortcut fields', () async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {

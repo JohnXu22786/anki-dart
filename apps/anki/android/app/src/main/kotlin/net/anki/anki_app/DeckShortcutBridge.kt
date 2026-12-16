@@ -35,8 +35,8 @@ internal object ReviewDeckIntentContract {
     const val ACTION_VIEW = "android.intent.action.VIEW"
     const val EXTRA_DECK_ID = "deckId"
 
-    fun deckId(action: String?, hasDeckId: Boolean, value: Long): Long? =
-        value.takeIf { action == ACTION_VIEW && hasDeckId }
+    fun deckId(action: String?, hasDeckId: Boolean, value: Any?): Long? =
+        (value as? Long)?.takeIf { action == ACTION_VIEW && hasDeckId }
 }
 
 internal class ReviewDeckLaunchState {

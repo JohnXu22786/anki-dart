@@ -14,6 +14,16 @@ import java.time.Instant
 
 class DeckShortcutBridgeTest {
     @Test
+    fun widgetLaunchIdentityMatchesTargetAndProfile() {
+        val action = HomeWidgetLaunch.ACTION_DECK_OPTIONS
+        assertTrue(HomeWidgetLaunch.validTarget("root", HomeWidgetLaunch.ACTION_DECK_PICKER, null, null, false))
+        assertTrue(HomeWidgetLaunch.validTarget("deck-0-42", action, 42L, "default", true))
+        assertFalse(HomeWidgetLaunch.validTarget("deck-0-42", action, 43L, "default", true))
+        assertFalse(HomeWidgetLaunch.validTarget("deck-0-42", action, 42L, 42, true))
+        assertFalse(HomeWidgetLaunch.validTarget("deck-0-42", action, 42L, null, true))
+    }
+
+    @Test
     fun requestPreservesWideDeckIdAndBothLabels() {
         val platform = FakePlatform(supported = true, requestAccepted = true)
         val bridge = DeckShortcutBridge(platform)
@@ -64,6 +74,9 @@ class DeckShortcutBridgeTest {
     @Test
     fun externalViewIntentConsumesTheExactDeckId() {
         val exactId = Long.MIN_VALUE
+        for (invalid in listOf(null, "42", 42, false)) {
+            assertNull(ReviewDeckIntentContract.deckId(ReviewDeckIntentContract.ACTION_VIEW, true, invalid))
+        }
 
         assertEquals(
             exactId,

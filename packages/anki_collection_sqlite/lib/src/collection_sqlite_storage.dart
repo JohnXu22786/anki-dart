@@ -5598,8 +5598,18 @@ GROUP BY deck_id
       ((card.ctype == CardType.newCard && card.queue == CardQueue.newCard) ||
           (card.ctype == CardType.review && card.queue == CardQueue.review));
 
-  // An earlier answer can bury a selected sibling and change the queue
-  // used for deck statistics. Leave those batches to Core.
+  bool supportsManualGrade(Card card) =>
+      supportsManualDue(card) ||
+      (card.originalDeckId == Int64.ZERO &&
+          card.originalDue == 0 &&
+          card.memoryState == null &&
+          readCollectionConfig('fsrs') != true &&
+          (card.ctype == CardType.learn || card.ctype == CardType.relearn) &&
+          (card.queue == CardQueue.learn || card.queue == CardQueue.dayLearn));
+
+  // Core reviews.rs grades in order. A newly buried sibling is still
+  // graded but answering/mod.rs counts only the original New queue.
+  // Leave interday and review burial combinations to Core.
   bool supportsSelectedGrade(List<Card> cards) {
     final counts = <NoteId, int>{};
     for (final card in cards) {
@@ -5608,7 +5618,7 @@ GROUP BY deck_id
     for (final card in cards) {
       if (counts[card.noteId] == 1) continue;
       final config = _homeDeckAndConfigForCard(card).config.inner;
-      if (config.buryNew || config.buryReviews || config.buryInterdayLearning) {
+      if (config.buryReviews || config.buryInterdayLearning) {
         return false;
       }
     }
@@ -5642,7 +5652,7 @@ GROUP BY deck_id
           final card = await getCard(snapshot.id);
           if (card == null ||
               !_sameCardSnapshot(card, snapshot) ||
-              !supportsManualDue(card)) {
+              !supportsManualGrade(card)) {
             throw StateError('Card changed before grading');
           }
         }

@@ -1752,7 +1752,9 @@ final class CollectionCardBrowserController
         throw StateError('Selection changed');
       }
       cards.add(card);
-      if (!storage.supportsManualDue(card)) {
+      if (!(kind == BrowserBatchKind.grade
+          ? storage.supportsManualGrade(card)
+          : storage.supportsManualDue(card))) {
         throw UnsupportedError('Requires Core');
       }
     }
@@ -1838,7 +1840,9 @@ final class CollectionCardBrowserController
         : <models.Card>[];
     final today = localSchedule ? _storage.timingTodayForNow().daysElapsed : 0;
     if (localSchedule &&
-        (!snapshots.every(_storage.supportsManualDue) ||
+        (!(kind == BrowserBatchKind.grade
+                ? snapshots.every(_storage.supportsManualGrade)
+                : snapshots.every(_storage.supportsManualDue)) ||
             (kind == BrowserBatchKind.grade &&
                 !_storage.supportsSelectedGrade(snapshots)))) {
       throw UnsupportedError(

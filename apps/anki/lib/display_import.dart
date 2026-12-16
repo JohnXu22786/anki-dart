@@ -16,7 +16,49 @@ import 'reviewer_display_preferences.dart';
 
 /// The original app's private Android store cannot be opened by this app.
 /// Only read an explicitly selected export. Never copy unrelated settings.
-typedef DisplayImport = ({Map<String, Object> values, int unknown, List<String> names, int total});
+typedef DisplayImport = ({
+  Map<String, Object> values,
+  int unknown,
+  List<String> names,
+  int total,
+  List<DisplayEntry> entries,
+});
+
+enum ImportDecision { unsupported, invalid, duplicate, keep, apply }
+
+typedef DisplayEntry = ({int index, String key, bool valid});
+
+Map<DisplayEntry, ImportDecision> displayDecisions(
+  DisplayImport input,
+  Map<String, Object?> current,
+) {
+  final result = <DisplayEntry, ImportDecision>{};
+  final seen = <String>{};
+  for (final entry in input.entries.reversed) {
+    final target = switch (entry.key) {
+      'answerButtonSize' ||
+      'answerBtnSize' => ReviewerDisplayPreferences.answerButtonSizeKey,
+      'cardZoom' => ReviewerDisplayPreferences.cardZoomKey,
+      'imageZoom' => ReviewerDisplayPreferences.imageZoomKey,
+      'keepScreenOn' => ReviewerDisplayPreferences.keepScreenOnKey,
+      _ => entry.key,
+    };
+    if (!ReviewerDisplayPreferences.xmlKeys.contains(entry.key)) {
+      result[entry] = ImportDecision.unsupported;
+    } else if (!entry.valid) {
+      result[entry] = ImportDecision.invalid;
+    } else if ((entry.key == 'answerBtnSize' &&
+            input.values.containsKey('answerButtonSize')) ||
+        !seen.add(target)) {
+      result[entry] = ImportDecision.duplicate;
+    } else {
+      result[entry] = current.containsKey(target)
+          ? ImportDecision.keep
+          : ImportDecision.apply;
+    }
+  }
+  return result;
+}
 
 Future<DisplayImport?> pickDisplayPreferences() async {
   final file = await FilePicker.pickFile(
@@ -41,6 +83,7 @@ Map<String, Object> parseDisplayPreferences(String source) {
 }
 
 DisplayImport inspectDisplayPreferences(String source) {
+  final entries = <DisplayEntry>[];
   var unknown = 0;
   final names = <String>{};
   var total = 0;
@@ -53,19 +96,23 @@ DisplayImport inspectDisplayPreferences(String source) {
     final key = item.getAttribute('name');
     if (key == null || !ReviewerDisplayPreferences.xmlKeys.contains(key)) {
       unknown++;
-      // Limit untrusted labels to a small sample of ordinary identifiers.
-      if (key != null && names.length < 20 &&
-          RegExp(r'^[a-zA-Z_][a-zA-Z_0-9.-]{0,79}$').hasMatch(key)) {
-        names.add(key);
-      }
+      final safe =
+          key != null &&
+              RegExp(r'^[a-zA-Z_][a-zA-Z_0-9.-]{0,79}$').hasMatch(key)
+          ? key
+          : '';
+      entries.add((index: total, key: safe, valid: false));
+      if (safe.isNotEmpty && names.length < 20) names.add(safe);
       continue;
     }
+    entries.add((index: total, key: key, valid: false));
     final raw = item.getAttribute('value');
     if (raw == null) continue;
     if (key == ReviewerDisplayPreferences.legacyKeepScreenOnKey ||
         key == ReviewerDisplayPreferences.filenamesKey) {
       if (item.name.qualified == 'boolean' && bool.tryParse(raw) != null) {
         values[key] = bool.parse(raw);
+        entries.last = (index: total, key: key, valid: true);
       }
     } else if (item.name.qualified == 'int') {
       if (!RegExp(r'^[0-9]+$').hasMatch(raw)) continue;
@@ -82,9 +129,16 @@ DisplayImport inspectDisplayPreferences(String source) {
       };
       if (!validRange) continue;
       values[key] = parsed;
+      entries.last = (index: total, key: key, valid: true);
     }
   }
-  return (values: values, unknown: unknown, names: names.toList(), total: total);
+  return (
+    values: values,
+    unknown: unknown,
+    names: names.toList(),
+    total: total,
+    entries: entries,
+  );
 }
 
 Future<int> importDisplayPreferences(

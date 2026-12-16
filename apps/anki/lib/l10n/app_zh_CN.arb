@@ -1,4 +1,8 @@
 {
+  "displayImportInvalid": "无效值",
+  "displayImportDuplicate": "重复设置",
+  "displayImportKeep": "保留当前设置",
+
   "noteMediaRecovery": "图片已单独保存。若放弃编辑，请先通过媒体检查确认文件未被使用，再决定是否移除。",
   "reviewResetProgress": "重置学习进度",
   "@@locale": "zh_CN",

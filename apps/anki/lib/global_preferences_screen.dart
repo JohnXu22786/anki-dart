@@ -117,6 +117,7 @@ final class _GlobalPreferencesScreenState
       final pending = labels.keys.where(
         (key) => incoming.containsKey(key) && !current.containsKey(key),
       ).toList();
+      final decisions = displayDecisions(result, current);
       if (result.total == 0) throw const FormatException();
       {
         final confirmed = await showDialog<bool>(
@@ -124,14 +125,33 @@ final class _GlobalPreferencesScreenState
           builder: (dialog) => AlertDialog(
             scrollable: true,
             title: Text('${strings.displayHeading} · ${pending.length}'),
-            content: Text([
-              for (final key in pending) labels[key]!,
-              if (result.unknown > 0)
-                '${strings.displayUnknownKeys} · ${result.unknown}',
-              for (final name in result.names) '• $name',
-              if (result.total - result.unknown > pending.length)
-                '${strings.displaySkippedKeys} · ${result.total - result.unknown - pending.length}',
-            ].join('\n')),
+            content: SizedBox(
+              width: 420,
+              height: MediaQuery.sizeOf(dialog).height * .45,
+              child: ListView.builder(
+                itemCount: result.entries.length + 1,
+                itemBuilder: (_, index) {
+                  if (index == 0) {
+                    return Text([
+                      for (final key in pending) labels[key]!,
+                      if (result.unknown > 0)
+                        '${strings.displayUnknownKeys} · ${result.unknown}',
+                      if (result.total - result.unknown > pending.length)
+                        '${strings.displaySkippedKeys} · ${result.total - result.unknown - pending.length}',
+                    ].join('\n'));
+                  }
+                  final entry = result.entries[index - 1];
+                  final reason = switch (decisions[entry]!) {
+                    ImportDecision.unsupported => strings.displayUnknownKeys,
+                    ImportDecision.invalid => strings.displayImportInvalid,
+                    ImportDecision.duplicate => strings.displayImportDuplicate,
+                    ImportDecision.keep => strings.displayImportKeep,
+                    ImportDecision.apply => strings.importDeck,
+                  };
+                  return Text('#${entry.index} ${entry.key} · $reason');
+                },
+              ),
+            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialog, false),

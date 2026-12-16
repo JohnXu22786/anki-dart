@@ -13,6 +13,15 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get displayImportInvalid => 'قيمة غير صالحة';
+
+  @override
+  String get displayImportDuplicate => 'إعداد مكرر';
+
+  @override
+  String get displayImportKeep => 'الاحتفاظ بالإعداد الحالي';
+
+  @override
   String get noteMediaRecovery =>
       'تُحفظ الصور بشكل منفصل. إذا ألغيت التعديل، فتحقق من الملفات غير المستخدمة عبر فحص الوسائط قبل حذف أي ملف.';
 

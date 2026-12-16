@@ -1732,7 +1732,30 @@ final class CollectionCardBrowserController
   }
 
   @override
-  bool get batchScheduling => collections.coreOwnsCollection;
+  bool supportsBatch(BrowserBatchKind kind) =>
+      kind != BrowserBatchKind.grade || collections.coreOwnsCollection;
+  @override
+  Future<void> checkBatchSelection(
+    List<BrowserRowId> rows,
+    BrowserBatchKind kind,
+  ) async {
+    if (kind == BrowserBatchKind.replace || collections.coreOwnsCollection) {
+      return;
+    }
+    if (!supportsBatch(kind)) throw UnsupportedError('Requires Core');
+    final storage = _storage;
+    final ids = await _selectedCardIds(storage, rows);
+    for (final id in ids) {
+      final card = await storage.getCard(id);
+      if (card == null || !identical(storage, collections.storage)) {
+        throw StateError('Selection changed');
+      }
+      if (!storage.supportsManualDue(card)) {
+        throw UnsupportedError('Requires Core');
+      }
+    }
+  }
+
   @override
   Future<BrowserBatchPlan> previewBatch(
     List<BrowserRowId> selected,
@@ -1747,22 +1770,21 @@ final class CollectionCardBrowserController
         input.isEmpty ||
         (replace
             ? input == replacement
-            : !batchScheduling ||
+            : !supportsBatch(kind) ||
                   number == null ||
                   number < 0 ||
                   number > (kind == BrowserBatchKind.grade ? 3 : 36500))) {
       throw ArgumentError('Invalid batch');
     }
     final mode = _mode;
-    final owner = batchScheduling
-        ? collections.coreBackend
-        : collections.storage;
+    final core = collections.coreOwnsCollection;
+    final owner = core ? collections.coreBackend : collections.storage;
     void check() {
       if (mode != _mode ||
           owner == null ||
           !identical(
             owner,
-            batchScheduling ? collections.coreBackend : collections.storage,
+            core ? collections.coreBackend : collections.storage,
           )) {
         throw StateError('Collection changed');
       }
@@ -1770,7 +1792,7 @@ final class CollectionCardBrowserController
 
     Future<List<Int64>> resolve() async {
       check();
-      final ids = batchScheduling
+      final ids = core
           ? await _selectedCoreCardIds(rows)
           : await _selectedCardIds(_storage, rows);
       check();
@@ -1784,14 +1806,14 @@ final class CollectionCardBrowserController
     final local = <models.Note>[];
     for (final id in ids) {
       check();
-      final card = batchScheduling
+      final card = core
           ? await _core.getCard(id)
           : (await _storage.getCard(id))!.toProto();
       if (card.id != id) throw StateError('Card missing');
       cards.add(card);
       if (notes.containsKey(card.noteId)) continue;
       check();
-      if (batchScheduling) {
+      if (core) {
         notes[card.noteId] = await _core.getNote(card.noteId);
       } else {
         final note = (await _storage.getNote(card.noteId))!;
@@ -1803,6 +1825,16 @@ final class CollectionCardBrowserController
     if (mode == BrowserColumnMode.notes &&
         notes.length != rows.toSet().length) {
       throw StateError('Missing notes');
+    }
+    final localDue = !core && kind == BrowserBatchKind.due;
+    final snapshots = localDue
+        ? cards.map(models.Card.fromProto).toList()
+        : <models.Card>[];
+    final today = localDue ? _storage.timingTodayForNow().daysElapsed : 0;
+    if (localDue && !snapshots.every(_storage.supportsManualDue)) {
+      throw UnsupportedError(
+        'Manual scheduling requires Core for this selection',
+      );
     }
     final matched = notes.values
         .where(
@@ -1830,7 +1862,20 @@ final class CollectionCardBrowserController
         if (!listEquals(ids, await resolve())) {
           throw StateError('Selection changed');
         }
-        if (!batchScheduling) {
+        if (localDue) {
+          _lastBulkActionChanged = await _storage.setSelectedDueDays(
+            snapshots,
+            number!,
+            today,
+            validateSelection: () async {
+              if (!listEquals(ids, await resolve())) {
+                throw StateError('Selection changed');
+              }
+            },
+          );
+          return;
+        }
+        if (!core) {
           _lastBulkActionChanged = await _storage.replaceSelectedText(
             local.where((n) => matched.contains(n.id)).toList(),
             {for (final c in cards) c.id: c.noteId},

@@ -100,7 +100,11 @@ typedef BrowserBatchPlan = ({
 });
 
 abstract interface class BrowserBatchController {
-  bool get batchScheduling;
+  bool supportsBatch(BrowserBatchKind kind);
+  Future<void> checkBatchSelection(
+    List<BrowserRowId> rows,
+    BrowserBatchKind kind,
+  );
   Future<BrowserBatchPlan> previewBatch(
     List<BrowserRowId> selected,
     BrowserBatchKind kind,
@@ -1731,18 +1735,24 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     if (_batchPending || _selectedRows.isEmpty) return;
     final controller = widget.controller as BrowserBatchController;
     final selected = List<BrowserRowId>.unmodifiable(_selectedRows);
+    final snapshot = _snapshot;
+    bool current() =>
+        identical(widget.controller, controller) &&
+        identical(_snapshot, snapshot) &&
+        _selectedRows.length == selected.length &&
+        _selectedRows.containsAll(selected);
     final s = AppLocalizations.of(context)!;
     final replace = kind == BrowserBatchKind.replace;
     final grade = kind == BrowserBatchKind.grade;
-    // SQLite/WASM lacks Core grade-now and manual reschedule history.
-    // Never approximate those operations by writing card.due directly.
-    if (!replace && !controller.batchScheduling) {
+    if (!controller.supportsBatch(kind)) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(s.batchCore)));
       return;
     }
     _batchPending = true;
     try {
+      await controller.checkBatchSelection(selected, kind);
+      if (!mounted || !current()) return;
       final title = replace
           ? s.batchReplace
           : grade
@@ -1814,9 +1824,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
           },
         ),
       );
-      if (!mounted ||
-          proceed != true ||
-          !identical(widget.controller, controller)) {
+      if (!mounted || proceed != true || !current()) {
         return;
       }
       final plan = await controller.previewBatch(
@@ -1825,7 +1833,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
         input,
         replacement,
       );
-      if (!mounted || !identical(widget.controller, controller)) return;
+      if (!mounted || !current()) return;
       final detail = grade
           ? ratings[int.parse(input)]
           : replace
@@ -1853,10 +1861,13 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
           ],
         ),
       );
-      if (mounted &&
-          confirmed == true &&
-          identical(widget.controller, controller)) {
+      if (mounted && confirmed == true && current()) {
         await _runBulkCollectionAction(plan.apply);
+      }
+    } on UnsupportedError {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(s.batchCore)));
       }
     } catch (e) {
       _showActionError(e);
@@ -2307,75 +2318,133 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
               icon: Icon(Icons.edit_outlined, semanticLabel: s.browserEdit),
             ),
             if (_canPerformBulkActions)
-              PopupMenuButton<_BrowserBulkMenuAction>(
-                tooltip: s.browserBulkActions,
-                icon: Icon(
-                  Icons.more_vert,
-                  semanticLabel: s.browserBulkActions,
+              Builder(
+                builder: (anchor) => IconButton(
+                  tooltip: s.browserBulkActions,
+                  icon: Icon(
+                    Icons.more_vert,
+                    semanticLabel: s.browserBulkActions,
+                  ),
+                  onPressed: () async {
+                    final controller = widget.controller;
+                    final rows = List<BrowserRowId>.unmodifiable(_selectedRows);
+                    final snapshot = _snapshot;
+                    bool current() =>
+                        mounted &&
+                        anchor.mounted &&
+                        identical(snapshot, _snapshot) &&
+                        identical(controller, widget.controller) &&
+                        _canPerformBulkActions &&
+                        rows.length == _selectedRows.length &&
+                        _selectedRows.containsAll(rows);
+                    var due = false;
+                    if (controller is BrowserBatchController) {
+                      try {
+                        await (controller as BrowserBatchController)
+                            .checkBatchSelection(rows, BrowserBatchKind.due);
+                        due = true;
+                      } on UnsupportedError {
+                        due = false;
+                      } catch (e) {
+                        if (current()) _showActionError(e);
+                        return;
+                      }
+                    }
+                    if (!mounted || !anchor.mounted || !current()) return;
+                    final button = anchor.findRenderObject()! as RenderBox;
+                    final overlay =
+                        Overlay.of(anchor).context.findRenderObject()!
+                            as RenderBox;
+                    final action = await showMenu<_BrowserBulkMenuAction>(
+                      context: anchor,
+                      position: RelativeRect.fromRect(
+                        button.localToGlobal(Offset.zero, ancestor: overlay) &
+                            button.size,
+                        Offset.zero & overlay.size,
+                      ),
+                      items: [
+                        if (widget.controller is BrowserBatchController) ...[
+                          PopupMenuItem(
+                            value: _BrowserBulkMenuAction.due,
+                            enabled: due,
+                            child: Text(
+                              due
+                                  ? s.batchDue
+                                  : '${s.batchDue} — ${s.batchCore}',
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: _BrowserBulkMenuAction.grade,
+                            enabled:
+                                (widget.controller as BrowserBatchController)
+                                    .supportsBatch(BrowserBatchKind.grade),
+                            child: Text(
+                              (widget.controller as BrowserBatchController)
+                                      .supportsBatch(BrowserBatchKind.grade)
+                                  ? s.batchGrade
+                                  : '${s.batchGrade} — ${s.batchCore}',
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: _BrowserBulkMenuAction.replace,
+                            child: Text(s.batchReplace),
+                          ),
+                        ],
+                        PopupMenuItem(
+                          key: const ValueKey('browser-bulk-suspend'),
+                          value: _BrowserBulkMenuAction.suspend,
+                          child: Text(s.browserSuspend),
+                        ),
+                        PopupMenuItem(
+                          key: const ValueKey('browser-bulk-bury'),
+                          value: _BrowserBulkMenuAction.bury,
+                          child: Text(s.browserBury),
+                        ),
+                        PopupMenuItem(
+                          key: const ValueKey('browser-bulk-delete'),
+                          value: _BrowserBulkMenuAction.delete,
+                          child: Text(s.browserDelete),
+                        ),
+                        if (widget.controller is CardBrowserBulkMarkController)
+                          PopupMenuItem(
+                            key: const ValueKey('browser-bulk-mark'),
+                            value: _BrowserBulkMenuAction.mark,
+                            child: Text(s.browserPreviewMark),
+                          ),
+                        if (widget.controller is CardBrowserBulkFlagController)
+                          PopupMenuItem(
+                            key: const ValueKey('browser-bulk-flag'),
+                            value: _BrowserBulkMenuAction.setFlag,
+                            child: Text(s.browserPreviewFlag),
+                          ),
+                      ],
+                    );
+                    if (!current() || action == null) return;
+                    void run() => switch (action) {
+                      _BrowserBulkMenuAction.due => _batch(
+                        BrowserBatchKind.due,
+                      ),
+                      _BrowserBulkMenuAction.grade => _batch(
+                        BrowserBatchKind.grade,
+                      ),
+                      _BrowserBulkMenuAction.replace => _batch(
+                        BrowserBatchKind.replace,
+                      ),
+                      _BrowserBulkMenuAction.mark => _runBulkMarkAction(),
+                      _BrowserBulkMenuAction.setFlag => _chooseBulkFlag(),
+                      _BrowserBulkMenuAction.suspend => _runBulkAction(
+                        CardBrowserBulkAction.suspend,
+                      ),
+                      _BrowserBulkMenuAction.bury => _runBulkAction(
+                        CardBrowserBulkAction.bury,
+                      ),
+                      _BrowserBulkMenuAction.delete => _runBulkAction(
+                        CardBrowserBulkAction.delete,
+                      ),
+                    };
+                    run();
+                  },
                 ),
-                itemBuilder: (context) => [
-                  if (widget.controller is BrowserBatchController) ...[
-                    PopupMenuItem(
-                      value: _BrowserBulkMenuAction.due,
-                      child: Text(s.batchDue),
-                    ),
-                    PopupMenuItem(
-                      value: _BrowserBulkMenuAction.grade,
-                      child: Text(s.batchGrade),
-                    ),
-                    PopupMenuItem(
-                      value: _BrowserBulkMenuAction.replace,
-                      child: Text(s.batchReplace),
-                    ),
-                  ],
-                  PopupMenuItem(
-                    key: const ValueKey('browser-bulk-suspend'),
-                    value: _BrowserBulkMenuAction.suspend,
-                    child: Text(s.browserSuspend),
-                  ),
-                  PopupMenuItem(
-                    key: const ValueKey('browser-bulk-bury'),
-                    value: _BrowserBulkMenuAction.bury,
-                    child: Text(s.browserBury),
-                  ),
-                  PopupMenuItem(
-                    key: const ValueKey('browser-bulk-delete'),
-                    value: _BrowserBulkMenuAction.delete,
-                    child: Text(s.browserDelete),
-                  ),
-                  if (widget.controller is CardBrowserBulkMarkController)
-                    PopupMenuItem(
-                      key: const ValueKey('browser-bulk-mark'),
-                      value: _BrowserBulkMenuAction.mark,
-                      child: Text(s.browserPreviewMark),
-                    ),
-                  if (widget.controller is CardBrowserBulkFlagController)
-                    PopupMenuItem(
-                      key: const ValueKey('browser-bulk-flag'),
-                      value: _BrowserBulkMenuAction.setFlag,
-                      child: Text(s.browserPreviewFlag),
-                    ),
-                ],
-                onSelected: (action) => switch (action) {
-                  _BrowserBulkMenuAction.due => _batch(BrowserBatchKind.due),
-                  _BrowserBulkMenuAction.grade => _batch(
-                    BrowserBatchKind.grade,
-                  ),
-                  _BrowserBulkMenuAction.replace => _batch(
-                    BrowserBatchKind.replace,
-                  ),
-                  _BrowserBulkMenuAction.mark => _runBulkMarkAction(),
-                  _BrowserBulkMenuAction.setFlag => _chooseBulkFlag(),
-                  _BrowserBulkMenuAction.suspend => _runBulkAction(
-                    CardBrowserBulkAction.suspend,
-                  ),
-                  _BrowserBulkMenuAction.bury => _runBulkAction(
-                    CardBrowserBulkAction.bury,
-                  ),
-                  _BrowserBulkMenuAction.delete => _runBulkAction(
-                    CardBrowserBulkAction.delete,
-                  ),
-                },
               ),
           ],
         ],

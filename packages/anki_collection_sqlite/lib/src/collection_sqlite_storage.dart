@@ -5588,6 +5588,81 @@ GROUP BY deck_id
     _collectionUndoLastEntryGeneration = _collectionUndoGeneration;
   }
 
+  // Core scheduler/reviews.rs uses a different interval calculation for
+  // memory states. Keep filtered and FSRS cards on Core until supported.
+  bool supportsManualDue(Card card) =>
+      card.originalDeckId == Int64.ZERO &&
+      card.originalDue == 0 &&
+      card.memoryState == null &&
+      readCollectionConfig('fsrs') != true &&
+      ((card.ctype == CardType.newCard && card.queue == CardQueue.newCard) ||
+          (card.ctype == CardType.review && card.queue == CardQueue.review));
+
+  Future<bool> setSelectedDueDays(
+    List<Card> expected,
+    int days,
+    int today, {
+    required Future<void> Function() validateSelection,
+  }) async {
+    if (days < 0 ||
+        days > 36500 ||
+        expected.isEmpty ||
+        expected.map((c) => c.id).toSet().length != expected.length) {
+      throw ArgumentError('Invalid manual scheduling request');
+    }
+    return runUndoableCollectionOperation(
+      operation: CollectionUndoOperation.custom,
+      label: 'Set due date',
+      apply: () async {
+        await validateSelection();
+        if (timingTodayForNow().daysElapsed != today) {
+          throw StateError('Study day changed');
+        }
+        final now = _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;
+        for (final snapshot in expected) {
+          final card = await getCard(snapshot.id);
+          if (card == null ||
+              !_sameCardSnapshot(card, snapshot) ||
+              !supportsManualDue(card)) {
+            throw StateError('Card changed before rescheduling');
+          }
+          final fresh = card.ctype == CardType.newCard;
+          final config = _homeDeckAndConfigForCard(card).config.inner;
+          final proto = card.toProto()
+            ..mtimeSecs = Int64(now ~/ 1000)
+            ..usn = -1
+            ..due = today + days
+            ..ctype = CardType.review.value
+            ..queue = CardQueue.review.value
+            ..interval = max(1, fresh ? days : card.interval);
+          if (fresh) proto.originalPosition = card.due;
+          if (card.easeFactorRaw == 0) {
+            proto.easeFactor = (config.initialEase * 1000).round();
+          }
+          final updated = Card.fromProto(proto);
+          if (_updateCardSync(updated) != 1 ||
+              _revlogStorage.addRevlogEntry(
+                    RevlogEntry(
+                      id: RevlogId(Int64(now)),
+                      cardId: card.id,
+                      usn: -1,
+                      buttonChosen: 0,
+                      interval: updated.interval,
+                      lastInterval: card.interval,
+                      easeFactor: updated.easeFactorRaw,
+                      takenMillis: 0,
+                      reviewKind: RevlogReviewKind.manual,
+                    ),
+                    uniquify: true,
+                  ) ==
+                  null) {
+            throw StateError('Manual scheduling write failed');
+          }
+        }
+      },
+    );
+  }
+
   /// Commits one collection operation and retains its exact inverse in the
   /// same bounded, process-local history used by Card Browser bulk actions.
   Future<bool> runUndoableCollectionOperation({

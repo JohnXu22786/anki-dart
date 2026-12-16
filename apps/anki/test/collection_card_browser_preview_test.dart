@@ -782,6 +782,99 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
     },
   );
   test(
+    'manual due preserves review intervals and undoes the whole selection',
+    () async {
+      final controller = CollectionCardBrowserController(
+        runtime,
+        preferences: preferences,
+      );
+      await controller.load();
+      final ids = [
+        for (final id in cardIds)
+          BrowserRowId.bigInt(BigInt.parse(id.toString())),
+      ];
+      final first = (await storage.getCard(cardIds.first))!;
+      final today = storage.timingTodayForNow().daysElapsed;
+      Future<BrowserBatchPlan> preview(int days) =>
+          controller.previewBatch(ids, BrowserBatchKind.due, '$days', '');
+      final plan = await preview(4);
+      final stale = await preview(2);
+      await plan.apply();
+      final updated = (await storage.getCard(first.id))!;
+      expect(updated.due, today + 4);
+      expect(updated.originalPosition, first.due);
+      expect(updated.interval, 4);
+      expect(updated.queue, models.CardQueue.review);
+      expect(
+        database.select('select * from revlog where type=4 and ease=0'),
+        hasLength(3),
+      );
+      await expectLater(stale.apply(), throwsStateError);
+      await (await preview(0)).apply();
+      expect((await storage.getCard(first.id))!.interval, 4);
+      await controller.undoLastCollectionOperation();
+      await controller.undoLastCollectionOperation();
+      expect((await storage.getCard(first.id))!.toProto(), first.toProto());
+      expect(database.select('select * from revlog'), isEmpty);
+      await controller.redoLastCollectionOperation();
+      expect((await storage.getCard(first.id))!.due, today + 4);
+    },
+  );
+
+  test('manual due rolls back prior writes on a stale last card', () async {
+    final controller = CollectionCardBrowserController(
+      runtime,
+      preferences: preferences,
+    );
+    await controller.load();
+    final ids = [
+      for (final id in cardIds)
+        BrowserRowId.bigInt(BigInt.parse(id.toString())),
+    ];
+    Future<BrowserBatchPlan> preview() =>
+        controller.previewBatch(ids, BrowserBatchKind.due, '3', '');
+    final plan = await preview();
+    database.execute('update cards set queue=-1 where id=?', [
+      cardIds.last.toInt(),
+    ]);
+    await expectLater(plan.apply(), throwsStateError);
+    await expectLater(preview(), throwsUnsupportedError);
+    expect(database.select('select * from revlog'), isEmpty);
+    expect(
+      (await storage.getCard(cardIds.first))!.queue,
+      models.CardQueue.newCard,
+    );
+  });
+
+  test('manual due rejects a changed study day and filtered cards', () async {
+    final controller = CollectionCardBrowserController(
+      runtime,
+      preferences: preferences,
+    );
+    await controller.load();
+    final rows = [BrowserRowId.bigInt(BigInt.parse(cardIds.first.toString()))];
+    final before = storage.canUndoCollectionOperation;
+    final plan = await controller.previewBatch(
+      rows,
+      BrowserBatchKind.due,
+      '1',
+      '',
+    );
+    // Shift creation back two days, advancing the relative study day even at DST.
+    database.execute('update col set crt=crt-172800');
+    await expectLater(plan.apply(), throwsStateError);
+    database.execute('update cards set odid=1 where id=?', [
+      cardIds.first.toInt(),
+    ]);
+    await expectLater(
+      controller.checkBatchSelection(rows, BrowserBatchKind.due),
+      throwsUnsupportedError,
+    );
+    expect(database.select('select * from revlog'), isEmpty);
+    expect(storage.canUndoCollectionOperation, before);
+  });
+
+  test(
     'removed card cannot change a sibling through a stale preview',
     () async {
       final controller = CollectionCardBrowserController(

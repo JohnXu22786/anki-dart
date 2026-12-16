@@ -7,6 +7,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'reviewer_card_audio.dart';
+import 'collection_card_browser_controller.dart';
+import 'card_browser_screen.dart' show BrowserSchedulingLimit;
 import 'reviewer_video.dart';
 
 import 'package:anki_backend_models/anki_backend_models.dart'
@@ -1121,6 +1123,9 @@ final class CollectionReviewerSessionController
          ),
        );
 
+  bool get ownsOpenCollection =>
+      (_session.scheduler as _CollectionReviewScheduler).ownsOpenCollection;
+
   final CollectionRuntime collections;
   final Int64 deckId;
 
@@ -1206,7 +1211,105 @@ final class CollectionReviewerSessionController
   });
 
   bool get canUndoFinishedRemoval =>
-      phase == ReviewSessionPhase.finished && _removedHistoryCardId != null;
+      ownsOpenCollection &&
+      phase == ReviewSessionPhase.finished &&
+      _removedHistoryCardId != null;
+
+  Future<void> changeReviewCard({
+    required bool delete,
+    required bool Function() isCurrent,
+    required Future<int?> Function(int count) confirm,
+    required void Function(BrowserSchedulingLimit limitation) unsupported,
+  }) {
+    final id = current?.schedulingSnapshot;
+    final storage = collections.storage;
+    bool valid() =>
+        !_disposed &&
+        ownsOpenCollection &&
+        isCurrent() &&
+        current?.schedulingSnapshot == id;
+    return _perform(() async {
+      if (id == null || !valid()) return;
+      stopAutoAdvance();
+      _timerSource?.pauseAnswerTimer();
+      final scheduler = _session.scheduler as _CollectionReviewScheduler;
+      try {
+        final browser = CollectionCardBrowserController(collections);
+        var committed = false;
+        final plan = await browser.prepareReviewChange(
+          id,
+          onCommitted: (_) => committed = true,
+          delete: delete,
+          current: valid,
+        );
+        if (!valid()) return;
+        if (scheduler._displayRevision != plan.revision) {
+          // Do not offer destruction of a newer revision than the one shown.
+          scheduler._resetQueueAfterHistoryChange(id);
+          scheduler._lastState = null;
+          await _session.reloadAfterHistoryChange();
+          await _refreshAfterHistoryChange();
+          return;
+        }
+        final days = await confirm(plan.affected.length);
+        if (days == null || !valid()) return;
+        void reset() {
+          scheduler._clearPendingReviewerWriteRetries();
+          scheduler._resetQueueAfterCurrentCard(
+            id,
+            removedCardIds: plan.affected,
+          );
+          if (!delete && days == 0) {
+            // Due today can still be at the head. A removal cursor would
+            // incorrectly finish a one-card queue instead of presenting it.
+            scheduler._queueResumeCardId = null;
+            scheduler._queueResumeIndex = null;
+            scheduler._queuePresentedCardIds = null;
+            scheduler._queueResumeSuccessorIds = const [];
+          }
+          scheduler._lastState = null;
+          _removedHistoryCardId = id;
+        }
+
+        await _session.performCurrentCardOperation((state) async {
+          if (!valid() || state.schedulingSnapshot != id) {
+            throw StateError('Review card changed');
+          }
+          try {
+            await plan.apply(days);
+          } catch (_) {
+            if (storage != null && committed && valid()) {
+              // SQLite commits before the Web driver flushes. Never repeat
+              // deletion or write a second manual log when retrying that flush.
+              _failedOperation = () async {
+                if (!valid()) return;
+                await storage.flushPendingWrites();
+                if (!valid()) return;
+                reset();
+                if (_autoAdvanceLifecycleActive) {
+                  _timerSource?.resumeAnswerTimer();
+                }
+                await _session.reloadAfterHistoryChange();
+                await _refreshAfterHistoryChange();
+              };
+            }
+            rethrow;
+          }
+          reset();
+        });
+        await _refreshAfterHistoryChange();
+      } on BrowserSchedulingLimit catch (limit) {
+        unsupported(limit);
+      } finally {
+        if (!_disposed &&
+            _failedOperation == null &&
+            _autoAdvanceLifecycleActive) {
+          _timerSource?.resumeAnswerTimer();
+          if (valid()) await _scheduleAutoAdvanceForVisibleSide();
+        }
+      }
+    });
+  }
 
   Future<void> buryNote() => _perform(() async {
     final id = current?.schedulingSnapshot;
@@ -1294,12 +1397,23 @@ final class _CollectionReviewScheduler
     this.deckId, {
     int Function()? timeboxTimeNowMilliseconds,
     ReviewerAudioPlayer? audioPlayer,
-  }) : _providedTimeboxTimeNowMilliseconds = timeboxTimeNowMilliseconds,
+  }) : _owner = collections.coreBackend ?? collections.storage,
+       _profile = collections.openProfileId,
+       _providedTimeboxTimeNowMilliseconds = timeboxTimeNowMilliseconds,
        _audioPlayback = ReviewerAudioPlayback(
          audioPlayer ?? AudioplayersReviewerAudioPlayer(),
        ) {
     _audioPlayback.addListener(_audioNotifier.emit);
   }
+
+  // Card IDs are collection-local. A stale screen can display an ID that
+  // also exists in a newly opened profile, even before a dialog is shown.
+  final Object? _owner;
+  final Object? _profile;
+  bool get ownsOpenCollection =>
+      _owner != null &&
+      _profile == collections.openProfileId &&
+      identical(_owner, collections.coreBackend ?? collections.storage);
 
   final CollectionRuntime collections;
   final Int64 deckId;
@@ -1559,7 +1673,7 @@ final class _CollectionReviewScheduler
 
   CollectionSqliteStorage get _storage {
     final storage = collections.storage;
-    if (storage == null || !collections.isInitialized) {
+    if (!ownsOpenCollection || storage == null || !collections.isInitialized) {
       throw StateError(collections.sqliteStorageUnavailableMessage);
     }
     return storage;
@@ -1670,6 +1784,10 @@ final class _CollectionReviewScheduler
       );
     }
     _nextIndex++;
+    _displayRevision = CollectionCardBrowserController.reviewRevision(
+      card.toProto(),
+      note.toProto(),
+    );
     _lastState = state;
     final timerConfiguration = reviewerAnswerTimerConfigurationForCard(
       card,
@@ -1700,6 +1818,9 @@ final class _CollectionReviewScheduler
     }
     final card = models.Card.fromProto(entry.card);
     final deckSettings = await _coreDeckSettingsForCard(card);
+    final displayedNote = await _withCoreServices(
+      (services) => services.getNote(card.noteId),
+    );
     final rendered = await _withCoreServices(
       (services) => services.renderExistingCard(
         card_rendering.RenderExistingCardRequest(cardId: selected.id),
@@ -1763,6 +1884,10 @@ final class _CollectionReviewScheduler
     }
     _nextIndex++;
     _corePresentedCardIds.add(selected.id);
+    _displayRevision = CollectionCardBrowserController.reviewRevision(
+      entry.card,
+      displayedNote,
+    );
     _lastState = state;
     final timerConfiguration = reviewerAnswerTimerConfigurationForCard(
       card,
@@ -1827,14 +1952,17 @@ final class _CollectionReviewScheduler
 
   Future<T> _withCoreServices<T>(
     Future<T> Function(CoreCollectionServices services) action,
-  ) => collections.withCoreCollection(
-    (backend, _) => action(
+  ) => collections.withCoreCollection((backend, _) {
+    if (!ownsOpenCollection || !identical(_owner, backend)) {
+      throw StateError('Review collection changed');
+    }
+    return action(
       CoreCollectionServices(
         (serviceId, methodId, request) =>
             backend.runServiceMethod(serviceId, methodId, request),
       ),
-    ),
-  );
+    );
+  });
 
   Future<({models.Deck deck, models.DeckConfig config})>
   _coreDeckSettingsForCard(models.Card card) async {
@@ -1863,6 +1991,7 @@ final class _CollectionReviewScheduler
   @override
   Future<ReviewQueueState<Int64>?> waitForCurrentCardStateMutation() async =>
       _lastState;
+  (Object, Object)? _displayRevision;
   ReviewQueueState<Int64>? _lastState;
 
   @override

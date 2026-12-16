@@ -4,6 +4,9 @@ This matrix describes the Flutter app's collection/runtime boundaries. A
 capability is determined by its connected backend and host adapter; it is not
 inferred from the fact that a screen or protocol type exists.
 
+See [V10 six-target validation](../../../docs/UNIT120.md) for candidate-specific
+build, launch, and browser journey evidence and the limits of that evidence.
+
 | Feature | Status | Current behavior and dependency |
 | --- | --- | --- |
 | Deck review, note editing, scheduling, and collection changes | IMPLEMENTED | Core is the complete supported collection backend. SQLite supports the implemented local paths and keeps its existing behavior. |

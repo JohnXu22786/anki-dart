@@ -13,6 +13,12 @@ class AppLocalizationsUr extends AppLocalizations {
   AppLocalizationsUr([String locale = 'ur']) : super(locale);
 
   @override
+  String get displayUnknownKeys => 'Unknown settings';
+
+  @override
+  String get displaySkippedKeys => 'Invalid, duplicate or already configured';
+
+  @override
   String get reviewResetProgress => 'Reset progress';
 
   @override

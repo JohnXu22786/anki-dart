@@ -261,6 +261,18 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// No description provided for @displayUnknownKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown settings'**
+  String get displayUnknownKeys;
+
+  /// No description provided for @displaySkippedKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid, duplicate or already configured'**
+  String get displaySkippedKeys;
+
   /// No description provided for @reviewResetProgress.
   ///
   /// In en, this message translates to:

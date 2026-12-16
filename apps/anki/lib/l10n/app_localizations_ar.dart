@@ -13,6 +13,12 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get displayUnknownKeys => 'إعدادات غير معروفة';
+
+  @override
+  String get displaySkippedKeys => 'غير صالحة أو مكررة أو مضبوطة مسبقًا';
+
+  @override
   String get reviewResetProgress => 'Reset progress';
 
   @override

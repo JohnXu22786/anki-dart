@@ -1,4 +1,6 @@
 {
+  "displayUnknownKeys": "未知设置",
+  "displaySkippedKeys": "无效、重复或已有设置",
   "browserSelectAll": "全选所有结果",
   "reviewResetProgress": "重置学习进度",
   "controlsBuryNote": "埋藏笔记",

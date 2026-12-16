@@ -27,12 +27,16 @@ final class ReviewerDisplayPreferences {
   static const legacyCardZoomKey = 'cardZoom';
   static const legacyImageZoomKey = 'imageZoom';
   static const legacyKeepScreenOnKey = 'keepScreenOn';
+  static const browserFontKey = 'relativeCardBrowserFontSize';
+  static const filenamesKey = 'card_browser_show_media_filenames';
   static const importedPrefix = 'imported_';
   static const legacyPreferenceKeys = <String>{
     '$importedPrefix$cardZoomKey',
     '$importedPrefix$imageZoomKey',
     '$importedPrefix$answerButtonSizeKey',
     '$importedPrefix$keepScreenOnKey',
+    '$importedPrefix$browserFontKey',
+    '$importedPrefix$filenamesKey',
     ...xmlKeys,
   };
   static const xmlKeys = <String>{
@@ -41,12 +45,16 @@ final class ReviewerDisplayPreferences {
     legacyCardZoomKey,
     legacyImageZoomKey,
     legacyKeepScreenOnKey,
+    browserFontKey,
+    filenamesKey,
   };
   static const preferenceKeys = <String>{
     cardZoomKey,
     imageZoomKey,
     answerButtonSizeKey,
     keepScreenOnKey,
+    browserFontKey,
+    filenamesKey,
   };
 
   final int cardZoom;

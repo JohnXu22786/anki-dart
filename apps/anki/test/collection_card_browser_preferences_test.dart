@@ -448,7 +448,12 @@ void main() {
     );
     await Future<void>.delayed(Duration.zero);
     gatedPreferences.releaseFirstHistoryRead.complete();
-    await Future.wait([first, second]);
+    // Superseded rows must not replace the new result, but both queries
+    // must still be persisted in submission order.
+    await expectLater(first, throwsA(isA<StateError>().having(
+      (error) => error.message, 'message', 'Browser search was superseded',
+    )));
+    await second;
 
     expect((await controller.loadSearchHistory()).map((entry) => entry.query), [
       'tag:second',

@@ -95,9 +95,60 @@ final class _GlobalPreferencesScreenState
     setState(() => _importing = true);
     final strings = AppLocalizations.of(context)!;
     try {
-      final values = await pickDisplayPreferences();
-      if (!mounted || values == null) return;
-      final count = await importDisplayPreferences(_store, values);
+      final result = await pickDisplayPreferences();
+      if (!mounted || result == null) return;
+      final values = result.values;
+      final labels = {
+        ReviewerDisplayPreferences.cardZoomKey: strings.displayCard,
+        ReviewerDisplayPreferences.imageZoomKey: strings.displayImage,
+        ReviewerDisplayPreferences.answerButtonSizeKey: strings.displayButtons,
+        ReviewerDisplayPreferences.keepScreenOnKey: strings.displayAwake,
+        ReviewerDisplayPreferences.browserFontKey: strings.preferencesBrowserFontSize,
+        ReviewerDisplayPreferences.filenamesKey: strings.preferencesShowBrowserMediaFilenames,
+      };
+      final incoming = ReviewerDisplayPreferences.withLegacyFallbacks(values);
+      final current = ReviewerDisplayPreferences.withLegacyFallbacks(
+        await _store.getAll(allowList: {
+          ...ReviewerDisplayPreferences.preferenceKeys,
+          ...ReviewerDisplayPreferences.legacyPreferenceKeys,
+        }),
+      );
+      if (!mounted) return;
+      final pending = labels.keys.where(
+        (key) => incoming.containsKey(key) && !current.containsKey(key),
+      ).toList();
+      if (result.total == 0) throw const FormatException();
+      {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+            scrollable: true,
+            title: Text('${strings.displayHeading} · ${pending.length}'),
+            content: Text([
+              for (final key in pending) labels[key]!,
+              if (result.unknown > 0)
+                '${strings.displayUnknownKeys} · ${result.unknown}',
+              for (final name in result.names) '• $name',
+              if (result.total - result.unknown > pending.length)
+                '${strings.displaySkippedKeys} · ${result.total - result.unknown - pending.length}',
+            ].join('\n')),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog, false),
+                child: Text(MaterialLocalizations.of(dialog).cancelButtonLabel),
+              ),
+              if (pending.isNotEmpty) FilledButton(
+                onPressed: () => Navigator.pop(dialog, true),
+                child: Text(strings.importDeck),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || confirmed != true) return;
+      }
+      final count = pending.isEmpty
+          ? 0
+          : await importDisplayPreferences(_store, values);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -123,7 +174,7 @@ final class _GlobalPreferencesScreenState
 
   Future<void> _load() async {
     try {
-      final values = await _store.getAll(
+      final values = ReviewerDisplayPreferences.withLegacyFallbacks(await _store.getAll(
         allowList: {
           _themeKey,
           _languageKey,
@@ -133,7 +184,7 @@ final class _GlobalPreferencesScreenState
           ...ReviewerDisplayPreferences.preferenceKeys,
           ...ReviewerDisplayPreferences.legacyPreferenceKeys,
         },
-      );
+      ));
       final settings = ReviewerInputPreferences.fromValues(values);
       final collection = widget.studyPreferences;
       final audio = collection == null
@@ -143,7 +194,7 @@ final class _GlobalPreferencesScreenState
       setState(() {
         _loadError = null;
         final display = ReviewerDisplayPreferences.fromValues(
-          ReviewerDisplayPreferences.withLegacyFallbacks(values),
+          values,
         );
         _awake = display.keepScreenOn;
         _sizes[ReviewerDisplayPreferences.cardZoomKey] = display.cardZoom

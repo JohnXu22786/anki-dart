@@ -1,4 +1,6 @@
 {
+  "displayUnknownKeys": "إعدادات غير معروفة",
+  "displaySkippedKeys": "غير صالحة أو مكررة أو مضبوطة مسبقًا",
   "browserSelectAll": "تحديد كل النتائج",
   "@@locale": "ar",
   "tryAgain": "إعادة المحاولة",

@@ -424,9 +424,9 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
 
   Future<void> _restoreBrowserFontScale() async {
     try {
-      final value = await SharedPreferencesAsync().getInt(
-        'relativeCardBrowserFontSize',
-      );
+      final store = SharedPreferencesAsync();
+      final value = await store.getInt('relativeCardBrowserFontSize') ??
+          await store.getInt('imported_relativeCardBrowserFontSize');
       if (!mounted) return;
       setState(() => _fontScale = ((value ?? 100).clamp(10, 200)) / 100);
     } on Object {

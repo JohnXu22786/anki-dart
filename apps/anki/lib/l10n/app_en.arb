@@ -1,4 +1,6 @@
 {
+  "displayUnknownKeys": "Unknown settings",
+  "displaySkippedKeys": "Invalid, duplicate or already configured",
   "reviewResetProgress": "Reset progress",
   "controlsBuryNote": "Bury note",
   "controlsShowHint": "Show hint",

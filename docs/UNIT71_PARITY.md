@@ -12,7 +12,7 @@ source declarations in
 Current `reviewer_screen.dart` includes `DELETE` (ViewerCommand occurrence 29),
 `EXIT` (occurrence 31), `ADD_NOTE` (occurrence 56), and `RESCHEDULE_NOTE`
 (occurrence 57) in `_tools` and handles them through `_tool`. Keyboard shortcut
-commands delegate through `handleToolCommand`; touch menu actions invoke
+commands delegate through `handleToolCommand`. Touch menu actions invoke
 `_tool` directly. DELETE confirms and removes the note and all its sibling
 cards. RESCHEDULE_NOTE edits only the current card's due date. EXIT closes the
 reviewer without writing collection state. ADD_NOTE opens the note editor and
@@ -23,7 +23,7 @@ another enum is not treated as evidence for these `ViewerCommand` rows.
 The overlay supersedes the Unit 64 status only for these exact
 `kind + source + occurrence + identifier` keys. It does not edit or regenerate
 the historical inventory. Three reviewer.xml menu actions now have shared
-counterparts; other menu and preference records remain to be checked. The
+counterparts. Other menu and preference records remain to be checked. The
 remaining 219 Unit 64 entries (84 menu entries and 135 preferences) remain
 unverified. The historical counts and locations are preserved in
 [UNIT64_PARITY.md](UNIT64_PARITY.md) and [UNIT64_GAPS.tsv](UNIT64_GAPS.tsv).
@@ -32,19 +32,19 @@ unverified. The historical counts and locations are preserved in
 
 | Target | Evidence | Result and limit |
 | --- | --- | --- |
-| Web, Chromium | `web_lifecycle_smoke.cjs`; `web_persistence_browser_smoke.cjs` | Both passed on candidate `afff03fc`. Lifecycle smoke verified one persisted Good rating through reload. |
-| Web, Firefox | `web_lifecycle_smoke.cjs`; `web_persistence_browser_smoke.cjs` | Both passed on candidate `afff03fc`. Lifecycle smoke verified one persisted Good rating through reload. |
-| Web, WebKit | `web_lifecycle_smoke.cjs`; `web_persistence_browser_smoke.cjs` | Both passed on candidate `afff03fc`. Lifecycle smoke verified one persisted Good rating through reload. |
-| Linux host, native Core bridge | Flutter test suite and SQLite checks | Covered by 295 Flutter tests on `afff03fc`; this is a Linux-host Core bridge regression, not a physical device run. |
-| Android, iOS, macOS, Windows, Linux, Web | CI | Six-target CI run `49741961864` was queued for `afff03fc`; no completed six-target result is claimed here. |
+| Web, Chromium | `web_lifecycle_smoke.cjs`, `web_persistence_browser_smoke.cjs` | Both passed on candidate `afff03fc`. Lifecycle smoke verified one persisted Good rating through reload. |
+| Web, Firefox | `web_lifecycle_smoke.cjs`, `web_persistence_browser_smoke.cjs` | Both passed on candidate `afff03fc`. Lifecycle smoke verified one persisted Good rating through reload. |
+| Web, WebKit | `web_lifecycle_smoke.cjs`, `web_persistence_browser_smoke.cjs` | Both passed on candidate `afff03fc`. Lifecycle smoke verified one persisted Good rating through reload. |
+| Linux host, native Core bridge | Flutter test suite and SQLite checks | Covered by 295 Flutter tests on `afff03fc`. This is a Linux-host Core bridge regression, not a physical device run. |
+| Android, iOS, macOS, Windows, Linux, Web | CI | Six-target CI run `49741961864` was queued for `afff03fc`. No completed six-target result is claimed here. |
 
 The [lifecycle smoke](../apps/anki/tool/web_lifecycle_smoke.cjs) and
 [persistence smoke](../apps/anki/tool/web_persistence_browser_smoke.cjs)
-scripts are under `apps/anki/tool/`.
-Parent-provided Web evidence also records APKG import and text export as
-passed. Local browser runs do not establish sync with a remote server. The
+scripts are under `apps/anki/tool/`. The browser validation record also
+includes APKG import and text export as passed. Local browser runs do not
+establish sync with a remote server. The
 [self-hosted sync guide](../apps/anki/docs/self-hosted-sync.md) explains that
-native sync depends on a configured private server and account; the optional
+native sync depends on a configured private server and account. The optional
 Web snapshot bridge is a separate full-snapshot transfer and is not Anki sync.
 No server-backed sync validation is claimed in this report.
 
@@ -54,9 +54,12 @@ The integrated candidate `afff03fc` (#482) had 295 Flutter tests pass (including
 the pinned native Core bridge on Linux and SQLite checks), clean `flutter
 analyze`, and a successful Web release build. Unit 56 and Unit 64 checks and
 five Python tests also passed. The three-browser smoke outcomes are listed
-above. These are passed checks; six-target CI was still queued at the time of
+above. These are passed checks. Six-target CI was still queued at the time of
 the supplied evidence and is therefore unverified, not failed. No six physical
 platform runs are claimed.
+
+Reviewer command behavior is covered by the focused
+[reviewer screen tests](../apps/anki/test/reviewer_screen_test.dart).
 
 Related unit PRs: [Unit 65 #476](https://github.com/JohnXu22786/anki-dart/pull/476),
 [Unit 66 #477](https://github.com/JohnXu22786/anki-dart/pull/477),

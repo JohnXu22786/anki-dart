@@ -69,3 +69,21 @@ stop and compare copies. Download saves a local .ankibackup with media before
 switching to the downloaded collection. The bridge retains previous unencrypted
 .ankibackup files by SHA-256. Protect these files and monitor free space.
 To recover a prior revision, import the corresponding file manually.
+
+### Optional smaller uploads
+
+The bridge advertises `Anki-Snapshot-Delta: adl1` on authenticated HEAD
+and GET. Forward that header and the PUT Content-Type unchanged. Older servers
+continue to receive complete snapshots. Downloads always transfer the complete
+backup. A live browser runtime can retain one verified snapshot in memory
+(up to 128 MiB) for its last bridge profile. Closing the page loses this cache.
+
+When the token and strong ETag match, the client can send a smaller PUT with
+`application/vnd.anki.snapshot-delta-v1`. ADL1 contains four ASCII magic bytes,
+then three big-endian uint32 lengths for the base, retained prefix and retained
+suffix, followed by the replacement middle bytes. The single writer verifies
+the base hash, reconstructs the entire backup, checks it and publishes a new
+revision. Unchanged media at the end can reduce transfer size. This still
+replaces a whole snapshot and cannot merge edits. After a disconnect or
+conflict, compare revisions before confirming another transfer. There is
+no automatic retry or offline upload queue.

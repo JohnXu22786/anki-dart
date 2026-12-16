@@ -15,6 +15,40 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('switching profiles invalidates an open purge confirmation', (
+    tester,
+  ) async {
+    var deleted = 0;
+    _Provider provider(String file) => _Provider(
+      () async => MediaCheckResponse(
+        missing: [],
+        unused: [],
+        missingMediaNotes: [],
+        haveTrash: true,
+        report: file,
+        trashNames: [file],
+        purge: () async {
+          deleted++;
+        },
+      ),
+      local: true,
+      writable: true,
+    );
+    final original = provider('one.png');
+    await tester.pumpWidget(_app(original));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.text('Empty media trash').last);
+      await tester.pumpAndSettle();
+    }
+    await tester.pumpWidget(_app(provider('two.png')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Empty media trash').last);
+    await tester.pumpAndSettle();
+    expect(deleted, 0);
+    expect(find.text('two.png'), findsOneWidget);
+  });
+
   testWidgets('local purge requires preview and a second confirmation', (
     tester,
   ) async {

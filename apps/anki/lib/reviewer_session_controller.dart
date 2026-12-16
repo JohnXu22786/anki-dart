@@ -475,11 +475,12 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   bool _autoAdvanceLifecycleActive = true;
   int _autoAdvanceLifecycleGeneration = 0;
   Object? _error;
-  ReviewRating? _failedRating;
+  ({ReviewRating rating, Int64 cardId})? _failedRating;
   bool get ratingPending => _failedRating != null;
   Future<void> Function()? _failedOperation;
   bool _busy = false;
   Int64? _previousAnsweredCardId;
+  Int64? _removedHistoryCardId;
   Completer<void> _operationIdle = Completer<void>()..complete();
   bool _disposed = false;
 
@@ -569,12 +570,13 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
   @override
   Future<void> retry() {
     final failedRating = _failedRating;
-    if (failedRating != null) {
+    if (failedRating != null &&
+        failedRating.cardId == current?.schedulingSnapshot) {
       return _perform(() async {
         final answeredCardId =
             current?.schedulingSnapshot ?? _previousAnsweredCardId;
         try {
-          await _session.answerCard(failedRating);
+          await _session.answerCard(failedRating.rating);
           _previousAnsweredCardId = answeredCardId;
           if (_disposed) return;
           _failedRating = null;
@@ -591,7 +593,7 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
           }
           rethrow;
         }
-      });
+      }, retryRating: true);
     }
     final failedOperation = _failedOperation;
     if (failedOperation != null && phase != ReviewSessionPhase.loading) {
@@ -628,7 +630,9 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
 
   @override
   Future<void> answerCard(ReviewRating rating) => _perform(() async {
-    _failedRating = rating;
+    final id = current?.schedulingSnapshot;
+    if (id == null) return;
+    _failedRating = (rating: rating, cardId: id);
     // Invalidate restoration before a write whose response may be lost.
     notifyListeners();
     final answeredCardId = current?.schedulingSnapshot;
@@ -723,6 +727,7 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
     final finishedCardId = _finishedHistoryCardId;
     if (finishedCardId != null) {
       await source.undoReviewerAction(finishedCardId);
+      _removedHistoryCardId = null;
       await _session.reloadAfterHistoryChange();
       await _refreshAfterHistoryChange();
       return;
@@ -758,6 +763,7 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
     try {
       await _session.performCurrentCardOperation((state) async {
         await source.redoReviewerAction(state.schedulingSnapshot);
+        _removedHistoryCardId = state.schedulingSnapshot;
         mutationCompleted = true;
       });
     } on Object {
@@ -783,7 +789,11 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
       _collectionActionSource ??
       (throw StateError('The active Reviewer scheduler cannot mutate cards.'));
 
-  Int64? get _finishedHistoryCardId =>
+  Int64? get _finishedHistoryCardId => phase == ReviewSessionPhase.finished
+      ? _removedHistoryCardId ?? _answeredHistoryCardId
+      : null;
+
+  Int64? get _answeredHistoryCardId =>
       _session.current == null &&
           _session.phase == ReviewSessionPhase.finished &&
           _collectionActionSource is ReviewerPostFinishHistorySource &&
@@ -1046,8 +1056,11 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
     notifyListeners();
   }
 
-  Future<void> _perform(Future<void> Function() action) async {
-    if (_busy || _disposed) return;
+  Future<void> _perform(
+    Future<void> Function() action, {
+    bool retryRating = false,
+  }) async {
+    if (_busy || _disposed || (ratingPending && !retryRating)) return;
     _busy = true;
     _operationIdle = Completer<void>();
     _error = null;
@@ -1059,6 +1072,12 @@ class ReviewSessionControllerAdapter extends ChangeNotifier
       _error = error;
       _failedOperation ??= action;
     } finally {
+      // A removal can finish loading through retry as well as the initial
+      // operation. Only the immediately finished queue owns that undo ID.
+      if (current != null) _removedHistoryCardId = null;
+      if (_failedRating?.cardId != current?.schedulingSnapshot) {
+        _failedRating = null;
+      }
       _busy = false;
       if (!_operationIdle.isCompleted) _operationIdle.complete();
       if (_disposed) {
@@ -1104,6 +1123,102 @@ final class CollectionReviewerSessionController
 
   final CollectionRuntime collections;
   final Int64 deckId;
+
+  @visibleForTesting
+  int get elapsedReviewMilliseconds =>
+      _timerSource?.answerTimerElapsedMilliseconds ?? 0;
+
+  Future<void> Function()? _pendingEditRestore;
+
+  @override
+  Future<void> retry() {
+    final restore = _pendingEditRestore;
+    return restore == null ? super.retry() : _perform(restore);
+  }
+
+  @override
+  Future<void> continueAfterTimebox() {
+    final restore = _pendingEditRestore;
+    if (restore == null) return super.continueAfterTimebox();
+    return _perform(() async {
+      await _session.continueAfterTimebox();
+      await restore();
+    });
+  }
+
+  Future<void> editCurrent(
+    Future<bool> Function(Int64) edit, {
+    Future<void> Function()? refreshInput,
+    Future<void> Function()? flushEdit,
+  }) => _perform(() async {
+    final id = current?.schedulingSnapshot;
+    if (id == null) return;
+    final profile = collections.openProfileId;
+    final wasAnswer = phase == ReviewSessionPhase.answer;
+    stopAutoAdvance();
+    _timerSource?.pauseAnswerTimer();
+    try {
+      final saved = await edit(id);
+      if (_disposed ||
+          collections.openProfileId != profile ||
+          current?.schedulingSnapshot != id) {
+        return;
+      }
+      if (!saved) {
+        await _scheduleAutoAdvanceForVisibleSide();
+        return;
+      }
+      final scheduler = _session.scheduler as _CollectionReviewScheduler;
+      final paused = scheduler._cardTimer;
+      scheduler.revisit(id, flushEdit);
+      // Retry the read only. The editor has already committed its changes.
+      Future<void> restore() async {
+        if (_disposed || profile != collections.openProfileId) {
+          throw StateError('Review profile changed');
+        }
+        if (phase == ReviewSessionPhase.loading) {
+          await _session.retryCurrentQueueState();
+        }
+        if (phase == ReviewSessionPhase.timeboxReached) return;
+        if (current?.schedulingSnapshot == id) {
+          if (!identical(scheduler._cardTimer, paused)) {
+            scheduler._cardTimer?.stop();
+            scheduler._cardTimer = paused;
+          }
+          await refreshInput?.call();
+          if (wasAnswer && phase == ReviewSessionPhase.question) {
+            await _session.showAnswer();
+          }
+        }
+        _pendingEditRestore = null;
+        if (!_disposed) _timerSource?.resumeAnswerTimer();
+        await _presentRestoredSide();
+      }
+
+      _pendingEditRestore = restore;
+      await _session.reloadAfterHistoryChange();
+      await restore();
+    } finally {
+      if (!_disposed && _pendingEditRestore == null) {
+        _timerSource?.resumeAnswerTimer();
+      }
+    }
+  });
+
+  bool get canUndoFinishedRemoval =>
+      phase == ReviewSessionPhase.finished && _removedHistoryCardId != null;
+
+  Future<void> buryNote() => _perform(() async {
+    final id = current?.schedulingSnapshot;
+    if (id == null) return;
+    final scheduler = _session.scheduler as _CollectionReviewScheduler;
+    await _session.performCurrentCardOperation((state) async {
+      await scheduler._changeNoteQueue(state.schedulingSnapshot, bury: true);
+      _removedHistoryCardId = id;
+    });
+
+    await _refreshAfterHistoryChange();
+  });
 
   @override
   Future<String> compareTypedAnswer({
@@ -1235,6 +1350,7 @@ final class _CollectionReviewScheduler
   Set<Int64>? _queuePresentedCardIds;
   List<Int64> _queueResumeSuccessorIds = const [];
   ReviewerAnswerTimer? _cardTimer;
+  bool _pendingBury = false;
   final Map<Int64, List<Int64>> _pendingReviewerSuspensions = {};
   final Map<Int64, bool> _pendingReviewerMarkFlushes = {};
   ({Int64 cardId, int repsBefore})? _pendingCoreAnswer;
@@ -1449,8 +1565,24 @@ final class _CollectionReviewScheduler
     return storage;
   }
 
+  // currentQueueState advances the cursor when presenting a card.
+  Future<void> Function()? _flushBeforeRead;
+  void revisit(Int64 id, Future<void> Function()? flushEdit) {
+    if (_nextIndex < 1 || _cards[_nextIndex - 1].id != id) {
+      throw StateError('Review card changed during editing');
+    }
+    _flushBeforeRead = flushEdit;
+    _nextIndex--;
+  }
+
   @override
   Future<ReviewQueueState<Int64>?> currentQueueState() async {
+    // Flush before publishing the next presentation. A failure leaves the
+    // session loading and retryable, without exposing a half-restored card.
+    if (_flushBeforeRead case final flush?) {
+      await flush();
+      _flushBeforeRead = null;
+    }
     if (collections.coreOwnsCollection) await _loadCoreTimeboxIfNeeded();
     _startTimeboxIfNeeded();
     if (collections.coreOwnsCollection) {
@@ -1866,7 +1998,10 @@ final class _CollectionReviewScheduler
       _suspendReviewerCards([cardId], currentCardId: cardId);
 
   @override
-  Future<void> suspendReviewNoteForCard(Int64 cardId) async {
+  Future<void> suspendReviewNoteForCard(Int64 cardId) =>
+      _changeNoteQueue(cardId, bury: false);
+
+  Future<void> _changeNoteQueue(Int64 cardId, {required bool bury}) async {
     if (collections.coreOwnsCollection) {
       final card = await _withCoreServices(
         (services) => services.getCard(cardId),
@@ -1879,6 +2014,7 @@ final class _CollectionReviewScheduler
         const [],
         noteIds: [card.noteId],
         currentCardId: cardId,
+        bury: bury,
         affectedQueueCardIds: removedCardIds,
       );
       return;
@@ -1894,6 +2030,7 @@ final class _CollectionReviewScheduler
           .map((candidate) => candidate.id)
           .toList(growable: false),
       currentCardId: cardId,
+      bury: bury,
     );
   }
 
@@ -1902,6 +2039,7 @@ final class _CollectionReviewScheduler
     List<Int64> noteIds = const [],
     Set<Int64> affectedQueueCardIds = const {},
     required Int64 currentCardId,
+    bool bury = false,
   }) async {
     if (collections.coreOwnsCollection) {
       final result = await _withCoreServices(
@@ -1909,7 +2047,9 @@ final class _CollectionReviewScheduler
           scheduler.BuryOrSuspendCardsRequest(
             cardIds: cardIds,
             noteIds: noteIds,
-            mode: scheduler.BuryOrSuspendCardsRequest_Mode.SUSPEND,
+            mode: bury
+                ? scheduler.BuryOrSuspendCardsRequest_Mode.BURY_USER
+                : scheduler.BuryOrSuspendCardsRequest_Mode.SUSPEND,
           ),
         ),
       );
@@ -1933,10 +2073,11 @@ final class _CollectionReviewScheduler
       await storage.flushPendingWrites();
       _clearPendingReviewerWriteRetries();
       flushedPendingCardIds = pending;
-      if (reviewerSuspensionRequestMatchesPending(
-        requestedCardIds: cardIds,
-        pendingCardIds: pending,
-      )) {
+      if (_pendingBury == bury &&
+          reviewerSuspensionRequestMatchesPending(
+            requestedCardIds: cardIds,
+            pendingCardIds: pending,
+          )) {
         if (queueResetForCurrentCard) {
           _queueResumeSuccessorIds = [
             for (final successorId in _queueResumeSuccessorIds)
@@ -1966,7 +2107,9 @@ final class _CollectionReviewScheduler
     late final bool changed;
     try {
       changed = await storage.runUndoableCollectionOperation(
-        operation: CollectionUndoOperation.suspendCards,
+        operation: bury
+            ? CollectionUndoOperation.buryCards
+            : CollectionUndoOperation.suspendCards,
         prepare: () async {
           final now = DateTime.now().toUtc().millisecondsSinceEpoch;
           for (final cardId in cardIds) {
@@ -1974,12 +2117,19 @@ final class _CollectionReviewScheduler
             if (card == null) {
               throw StateError('review card no longer exists: $cardId');
             }
-            if (card.queue == models.CardQueue.suspended) continue;
+            if (card.queue == models.CardQueue.suspended ||
+                (bury && card.queue == models.CardQueue.userBuried)) {
+              continue;
+            }
             before.add(card);
             after.add(
               models.Card.fromProto(
                 card.toProto()
-                  ..queue = models.CardQueue.suspended.value
+                  ..queue =
+                      (bury
+                              ? models.CardQueue.userBuried
+                              : models.CardQueue.suspended)
+                          .value
                   ..usn = -1
                   ..mtimeSecs = Int64(now ~/ 1000),
               ),
@@ -2015,8 +2165,11 @@ final class _CollectionReviewScheduler
         if (after.isNotEmpty) {
           final cards = await Future.wait(cardIds.map(storage.getCard));
           if (cards.every(
-            (card) => card?.queue == models.CardQueue.suspended,
+            (card) =>
+                card?.queue == models.CardQueue.suspended ||
+                (bury && card?.queue == models.CardQueue.userBuried),
           )) {
+            _pendingBury = bury;
             _pendingReviewerSuspensions[currentCardId] = cardIds;
           }
         }
@@ -2107,7 +2260,9 @@ final class _CollectionReviewScheduler
       return;
     }
     final oldIndex = _cards.indexWhere((card) => card.id == currentCardId);
-    final previouslyPassedCount = oldIndex < 0 ? _nextIndex - 1 : oldIndex;
+    final previouslyPassedCount = oldIndex < 0
+        ? math.max(0, _nextIndex - 1)
+        : oldIndex;
     _queuePresentedCardIds = {
       for (final card in _cards.take(previouslyPassedCount)) card.id,
     };

@@ -1,4 +1,9 @@
 {
+  "controlsBuryNote": "Bury note",
+  "controlsShowHint": "Show hint",
+  "controlsAllHints": "Show all hints",
+  "controlsPageUp": "Page up",
+  "controlsPageDown": "Page down",
   "displayHeading": "Reading and display",
   "displayCard": "Card text size",
   "displayImage": "Image size",

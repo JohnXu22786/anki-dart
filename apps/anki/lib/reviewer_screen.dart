@@ -3,6 +3,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import 'package:fixnum/fixnum.dart' show Int64;
+import 'package:html/parser.dart' as html;
+
+import 'collection_card_browser_controller.dart';
+import 'note_editor_screen.dart';
+
 import 'dart:async';
 
 import 'reviewer_controls.dart';
@@ -96,6 +102,150 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   Timer? _answerTimerTicker;
   bool _timeboxDialogShowing = false;
   _ReviewerInputBindings? _inputBindings;
+  Object? _menuCard;
+  int _shownHints = 0;
+  Object? _hintCard;
+  ReviewSessionPhase? _hintPhase;
+
+  static const _tools = {
+    ViewerCommand.EDIT,
+    ViewerCommand.TAG,
+    ViewerCommand.BURY_NOTE,
+    ViewerCommand.SHOW_HINT,
+    ViewerCommand.SHOW_ALL_HINTS,
+    ViewerCommand.PAGE_UP,
+    ViewerCommand.PAGE_DOWN,
+  };
+
+  bool _available(ViewerCommand command) {
+    final controller = widget.controller;
+    if (_drawing ||
+        controller.isBusy ||
+        controller.current == null ||
+        (controller is ReviewSessionControllerAdapter &&
+            controller.ratingPending)) {
+      return false;
+    }
+    switch (command) {
+      case ViewerCommand.SHOW_HINT:
+      case ViewerCommand.SHOW_ALL_HINTS:
+        return html
+                .parseFragment(controller.visibleContent ?? '')
+                .querySelectorAll('div.hint[id^="hint"]')
+                .length >
+            _shownHints;
+      case ViewerCommand.PAGE_UP:
+      case ViewerCommand.PAGE_DOWN:
+        if (!_reviewScrollController.hasClients) return false;
+        final pos = _reviewScrollController.position;
+        return pos.hasContentDimensions &&
+            (command == ViewerCommand.PAGE_UP
+                    ? pos.extentBefore
+                    : pos.extentAfter) >
+                0;
+      default:
+        return controller is CollectionReviewerSessionController;
+    }
+  }
+
+  void _tool(ViewerCommand command) {
+    if (!_available(command)) return;
+    switch (command) {
+      case ViewerCommand.PAGE_UP:
+      case ViewerCommand.PAGE_DOWN:
+        final pos = _reviewScrollController.position;
+        final delta =
+            pos.viewportDimension *
+            (command == ViewerCommand.PAGE_UP ? -0.9 : 0.9);
+        _reviewScrollController.jumpTo(
+          (pos.pixels + delta)
+              .clamp(pos.minScrollExtent, pos.maxScrollExtent)
+              .toDouble(),
+        );
+        return;
+      case ViewerCommand.SHOW_HINT:
+      case ViewerCommand.SHOW_ALL_HINTS:
+        setState(
+          () => _shownHints = command == ViewerCommand.SHOW_HINT
+              ? _shownHints + 1
+              : 0x7fffffff,
+        );
+        return;
+      default:
+        final controller =
+            widget.controller as CollectionReviewerSessionController;
+        if (command == ViewerCommand.BURY_NOTE) {
+          unawaited(controller.buryNote());
+          return;
+        }
+        final collections = controller.collections;
+        final profile = collections.openProfileId;
+        final backend = collections.coreBackend;
+        final storage = collections.storage;
+        bool current() =>
+            mounted &&
+            widget.controller == controller &&
+            profile != null &&
+            profile == collections.openProfileId &&
+            identical(backend, collections.coreBackend) &&
+            identical(storage, collections.storage);
+        final editor = CollectionCardBrowserController(collections);
+        final port = _ReviewEditor(editor, current, editor.finishReviewEdit);
+        final editingAnswer = controller.phase == ReviewSessionPhase.answer;
+        unawaited(
+          controller.editCurrent(
+            (cardId) async {
+              if (!current()) return false;
+              final id = await editor.resolveNoteIdForPreviewCard(
+                BigInt.parse(cardId.toString()),
+              );
+              if (!mounted || !current()) return false;
+              await Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => NoteEditorScreen(
+                    port: port,
+                    noteId: id,
+                    openTags: command == ViewerCommand.TAG,
+                  ),
+                ),
+              );
+              return current() && port.attemptedSave;
+            },
+            flushEdit: port.retryFlush,
+            refreshInput: () async {
+              if (!current()) return;
+              final card = controller.current!.card;
+              final question = card.questionHtml;
+              // Keep the typed response only for this exact editor return.
+              _typedAnswerCard = card;
+              _typedAnswerComparisonRequest++;
+              _typedAnswerComparisonHtml = null;
+              _typedAnswerComparisonFailed = false;
+              if (typeAnswerDeclarationForQuestion(question, 0) == null) {
+                _typedAnswer = '';
+                _typedAnswerEpoch++;
+                return;
+              }
+              if (editingAnswer) {
+                _typedAnswerComparisonHtml = '';
+                try {
+                  final comparison = await controller.compareTypedAnswer(
+                    question: question,
+                    provided: _typedAnswer,
+                  );
+                  if (current() && identical(card, controller.current?.card)) {
+                    _typedAnswerComparisonHtml = comparison;
+                  }
+                } on Object {
+                  if (current()) _typedAnswerComparisonFailed = true;
+                }
+              }
+            },
+          ),
+        );
+    }
+  }
+
   final ScrollController _reviewScrollController = ScrollController();
   bool _inputBindingsLoading = false;
   String? _scrollDirection;
@@ -248,6 +398,10 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
             return false;
           }
           final strings = AppLocalizations.of(context)!;
+          if (_tools.contains(command)) {
+            _tool(command);
+            return true;
+          }
           if (command == ViewerCommand.TOGGLE_WHITEBOARD) {
             _toggleDrawing();
             return true;
@@ -679,6 +833,12 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(strings.reviewerNoCards, textAlign: TextAlign.center),
+              if (controller is CollectionReviewerSessionController &&
+                  controller.canUndoFinishedRemoval)
+                TextButton(
+                  onPressed: controller.isBusy ? null : controller.undo,
+                  child: Text(strings.controlsUndo),
+                ),
               const SizedBox(height: 16),
               FilledButton(onPressed: _close, child: Text(strings.backToDecks)),
             ],
@@ -687,10 +847,26 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
       );
     }
 
+    if (!identical(_hintCard, controller.current?.card) ||
+        _hintPhase != controller.phase) {
+      _hintCard = controller.current?.card;
+      _hintPhase = controller.phase;
+      _shownHints = 0;
+    }
     final content = controller.visibleContent;
     if (content == null) return const SizedBox.shrink();
     if (!identical(_boardCard, controller.current?.card)) {
       _boardCard = controller.current?.card;
+      final presented = _boardCard;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            identical(presented, _boardCard) &&
+            _reviewScrollController.hasClients) {
+          _reviewScrollController.jumpTo(
+            _reviewScrollController.position.minScrollExtent,
+          );
+        }
+      });
       _boardKey = GlobalKey<ReviewerBoardState>();
     }
     final voiceControlsAvailable =
@@ -772,28 +948,65 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
             child: Wrap(
               alignment: WrapAlignment.center,
               children: [
+                PopupMenuButton<ViewerCommand>(
+                  onOpened: () => _menuCard = controller.current?.card,
+                  key: const Key('review-tools'),
+                  enabled:
+                      voiceControlsAvailable &&
+                      !_reviewBlocked(controller) &&
+                      !_drawing,
+                  icon: const Icon(Icons.more_horiz),
+                  itemBuilder: (_) => [
+                    for (final action in _tools)
+                      if (_available(action))
+                        PopupMenuItem(
+                          value: action,
+                          child: Text(controlLabels(strings)[action]!),
+                        ),
+                    for (final action in ViewerCommand.values)
+                      if (reviewerFlagCommandOperation(action) != null)
+                        PopupMenuItem(
+                          value: action,
+                          child: Text(controlLabels(strings)[action]!),
+                        ),
+                  ],
+                  onSelected: (action) {
+                    if (!_drawing &&
+                        !_reviewBlocked(controller) &&
+                        identical(_menuCard, controller.current?.card) &&
+                        !_dispatchFlag(action, controller)) {
+                      _tool(action);
+                    }
+                  },
+                ),
                 if (_inputBindings case final bindings?
                     when bindings.pinned.isNotEmpty)
                   PopupMenuButton<ViewerCommand>(
+                    onOpened: () => _menuCard = controller.current?.card,
                     tooltip: strings.controlsToolbar,
                     icon: const Icon(Icons.bolt),
-                    enabled: voiceControlsAvailable && !controller.isBusy,
+                    enabled:
+                        voiceControlsAvailable && !_reviewBlocked(controller),
                     itemBuilder: (_) => [
                       for (final action in bindings.pinned)
                         PopupMenuItem(
                           value: action,
-                          enabled:
-                              _drawing ||
-                              !const {
-                                ViewerCommand.TOGGLE_ERASER,
-                                ViewerCommand.CLEAR_WHITEBOARD,
-                                ViewerCommand.CHANGE_WHITEBOARD_PEN_COLOR,
-                              }.contains(action),
+                          enabled: _tools.contains(action)
+                              ? _available(action)
+                              : _drawing ||
+                                    !const {
+                                      ViewerCommand.TOGGLE_ERASER,
+                                      ViewerCommand.CLEAR_WHITEBOARD,
+                                      ViewerCommand.CHANGE_WHITEBOARD_PEN_COLOR,
+                                    }.contains(action),
                           child: Text(controlLabels(strings)[action]!),
                         ),
                     ],
-                    onSelected: (action) =>
-                        bindings._executeCommand(action, controller),
+                    onSelected: (action) {
+                      if (identical(_menuCard, controller.current?.card)) {
+                        bindings._executeCommand(action, controller);
+                      }
+                    },
                   ),
                 IconButton(
                   tooltip: _drawing ? strings.boardHide : strings.boardOpen,
@@ -1052,7 +1265,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                   ),
                 ),
                 child: Html(
-                  data: renderedCardContent,
+                  data: revealReviewHints(renderedCardContent, _shownHints),
                   extensions: [
                     if (imageFactor != 1)
                       TagWrapExtension(
@@ -1128,7 +1341,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
             (rating != ReviewRating.hard && rating != ReviewRating.easy))
           FilledButton.tonal(
             key: ValueKey('review-rating-${rating.name}'),
-            onPressed: controller.isBusy
+            onPressed: _reviewBlocked(controller)
                 ? null
                 : () => controller.answerCard(rating),
             child: Text(switch (rating) {
@@ -1570,17 +1783,9 @@ final class _ReviewerInputBindings {
     ViewerCommand command,
     ReviewerSessionController controller,
   ) {
-    if (controller.isBusy) return false;
+    if (_reviewBlocked(controller)) return false;
     if (handleToolCommand(command)) return true;
-    final flagOperation = reviewerFlagCommandOperation(command);
-    if (flagOperation case ReviewerSetFlagCommand(:final flag)) {
-      unawaited(controller.setFlag(flag));
-      return true;
-    }
-    if (flagOperation case ReviewerToggleFlagCommand(:final flag)) {
-      unawaited(controller.toggleFlag(flag));
-      return true;
-    }
+    if (_dispatchFlag(command, controller)) return true;
     final viewAction = switch (command) {
       ViewerCommand.SHOW_ANSWER => ReviewerViewAction.SHOW_ANSWER,
       ViewerCommand.ANSWER_AGAIN => ReviewerViewAction.ANSWER_AGAIN,
@@ -1684,3 +1889,81 @@ class _CardScaler extends TextScaler {
   @override
   double get textScaleFactor => scale(14) / 14;
 }
+
+// Reveal only renderer-generated hint containers, without evaluating onclick.
+String revealReviewHints(String source, int count) {
+  if (count == 0) return source;
+  final fragment = html.parseFragment(source);
+  for (final block
+      in fragment.querySelectorAll('div.hint[id^="hint"]').take(count)) {
+    block.attributes.remove('style');
+    final link = block.previousElementSibling;
+    if (link != null &&
+        link.localName == 'a' &&
+        link.classes.contains('hint')) {
+      link.remove();
+    }
+  }
+  return fragment.outerHtml;
+}
+
+final class _ReviewEditor implements NoteEditorPort {
+  _ReviewEditor(this.delegate, this.current, this.flush);
+  final NoteEditorPort delegate;
+  final Future<void> Function(Int64) flush;
+  bool attemptedSave = false;
+  Int64? _pendingNote;
+
+  Future<void> retryFlush() async {
+    final id = _pendingNote;
+    if (id == null) return;
+    if (!current()) throw StateError('Review profile changed');
+    await flush(id);
+    _pendingNote = null;
+  }
+
+  final bool Function() current;
+
+  @override
+  Future<NoteEditorContent> loadNote(Int64 id) async {
+    if (!current()) throw StateError('Review profile changed');
+    return delegate.loadNote(id);
+  }
+
+  @override
+  Future<void> saveNote(
+    Int64 id,
+    List<String> fields,
+    List<String> tags,
+  ) async {
+    if (!current()) throw StateError('Review profile changed');
+    // A local save may commit before the browser flush reports an error.
+    // Retry persistence even if the next submission has identical fields.
+    await retryFlush();
+    if (!current()) throw StateError('Review profile changed');
+    attemptedSave = true;
+    _pendingNote = id;
+    await delegate.saveNote(id, fields, tags);
+    _pendingNote = null;
+  }
+}
+
+bool _dispatchFlag(
+  ViewerCommand command,
+  ReviewerSessionController controller,
+) {
+  final flagOperation = reviewerFlagCommandOperation(command);
+  if (flagOperation case ReviewerSetFlagCommand(:final flag)) {
+    unawaited(controller.setFlag(flag));
+    return true;
+  }
+  if (flagOperation case ReviewerToggleFlagCommand(:final flag)) {
+    unawaited(controller.toggleFlag(flag));
+    return true;
+  }
+  return false;
+}
+
+bool _reviewBlocked(ReviewerSessionController controller) =>
+    controller.isBusy ||
+    (controller is ReviewSessionControllerAdapter && controller.ratingPending);

@@ -13,6 +13,21 @@ class AppLocalizationsSq extends AppLocalizations {
   AppLocalizationsSq([String locale = 'sq']) : super(locale);
 
   @override
+  String get controlsBuryNote => 'Bury note';
+
+  @override
+  String get controlsShowHint => 'Show hint';
+
+  @override
+  String get controlsAllHints => 'Show all hints';
+
+  @override
+  String get controlsPageUp => 'Page up';
+
+  @override
+  String get controlsPageDown => 'Page down';
+
+  @override
   String get displayHeading => 'Reading and display';
 
   @override

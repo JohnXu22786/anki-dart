@@ -261,6 +261,36 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// No description provided for @controlsBuryNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Bury note'**
+  String get controlsBuryNote;
+
+  /// No description provided for @controlsShowHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Show hint'**
+  String get controlsShowHint;
+
+  /// No description provided for @controlsAllHints.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all hints'**
+  String get controlsAllHints;
+
+  /// No description provided for @controlsPageUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Page up'**
+  String get controlsPageUp;
+
+  /// No description provided for @controlsPageDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Page down'**
+  String get controlsPageDown;
+
   /// No description provided for @displayHeading.
   ///
   /// In en, this message translates to:

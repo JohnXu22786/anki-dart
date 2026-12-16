@@ -205,6 +205,7 @@ final class NoteEditorScreen extends StatefulWidget {
     required this.port,
     this.noteId,
     this.resolveNoteId,
+    this.openTags = false,
     this.onCancel,
     this.imagePicker = const PlatformNoteEditorImagePicker(),
     super.key,
@@ -220,10 +221,12 @@ final class NoteEditorScreen extends StatefulWidget {
     super.key,
   }) : noteId = null,
        resolveNoteId = null,
+       openTags = false,
        port = newNotePort,
        _isNewNote = true;
 
   final Int64? noteId;
+  final bool openTags;
   final Future<Int64> Function()? resolveNoteId;
   final NoteEditorPort port;
   final NoteEditorContent? seed;
@@ -360,6 +363,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       ];
       _tags = List.of(content.tags);
       setState(() => _loading = false);
+      if (widget.openTags) await _editTags();
     } catch (_) {
       if (!mounted) return;
       setState(() {

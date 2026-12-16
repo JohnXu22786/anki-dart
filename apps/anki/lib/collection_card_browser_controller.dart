@@ -3788,6 +3788,16 @@ final class CollectionCardBrowserController
     await storage.updateExistingNote(note);
   }
 
+  /// Complete a failed save before the reviewer reloads the edited card.
+  /// Core tracks post-update work on this specific service instance.
+  Future<void> finishReviewEdit(Int64 id) async {
+    if (collections.coreOwnsCollection) {
+      await _core.finishPendingNoteUpdate(id);
+    } else {
+      await _storage.flushPendingWrites();
+    }
+  }
+
   /// Compatibility entry point for callers which edit fields only.
   Future<void> saveFields(Int64 noteId, List<String> fields) async {
     final note = await _storage.getNote(noteId);

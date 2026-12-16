@@ -1,12 +1,27 @@
 # Self-hosted transfers
 
-AnkiWeb [terms](https://ankiweb.net/account/terms) restrict third-party access.
-Using the upstream Core library [does not grant an exception](https://forums.ankiweb.net/t/74944).
-This app has no AnkiWeb authorization. Never enter AnkiWeb credentials.
+AnkiWeb's terms, under [Access to the Service](https://ankiweb.net/account/terms),
+allow browser access and synchronization by the approved Anki, AnkiMobile,
+AnkiDroid, and AnkiUniversal clients. The terms do not currently allow browser
+extensions or other third-party clients. This app is not one of those approved
+clients; GPL licensing, protocol compatibility, and using the upstream Core
+library do not grant authorization. This app has no AnkiWeb authorization.
+Never enter AnkiWeb credentials here. The upstream [Core clarification](https://forums.ankiweb.net/t/74944)
+also explains that using Core does not authorize third-party access.
 
 ## Native Core
 
+AnkiConnect is an add-on API for accessing a local Anki Desktop instance. It
+does not provide AnkiWeb synchronization or authorize this app
+to connect to AnkiWeb.
+
 Run a private [Anki sync server](https://docs.ankiweb.net/sync-server.html).
+This server is self-hosted and configured explicitly. It is not AnkiWeb. The
+official documentation describes desktop-bundled, Python, and Rust server
+options and warns that client/server protocol versions need to stay compatible.
+This app's native Core client can target a configured server. Web cannot use
+the native Core sync transport; its optional same-origin snapshot bridge below
+is a separate full-snapshot transfer and is not compatible with Anki sync.
 In the deck picker open Sync account, enter the HTTPS server base URL and that
 server's credentials. Plain HTTP is limited to loopback. Redirects are rejected.
 Opening the dialog loads a saved session locally. Only Sign in or Sync contacts the server. Choose Forget

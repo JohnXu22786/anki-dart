@@ -622,6 +622,10 @@ void main() {
     (tester) async {
       _setAsyncPreferences({
         controlsKey: <String>[
+          'review.P=CHANGE_WHITEBOARD_PEN_COLOR',
+          'board.H=HIDE',
+          'board.T=TOGGLE_TOOLBAR',
+          'board.S=TOGGLE_STYLUS',
           'board.Z=UNDO',
           'board.Y=REDO',
           'board.X=CLEAR',
@@ -727,7 +731,16 @@ void main() {
       await gesture.cancel();
       await tester.pumpAndSettle();
       expect(enabled('Undo stroke'), isFalse);
-      await press('Stylus only');
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Stylus only'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyP);
+      await tester.pumpAndSettle();
+      expect(find.text('Blue'), findsOneWidget);
+      await tester.tap(find.text('Blue'));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.pumpAndSettle();
       await tester.tapAt(center);
       await tester.pumpAndSettle();
       expect(enabled('Undo stroke'), isFalse);
@@ -760,7 +773,8 @@ void main() {
       await press('Clear whiteboard');
       expect(enabled('Clear whiteboard'), isFalse);
       await press('Undo stroke');
-      await press('Hide whiteboard');
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyH);
+      await tester.pumpAndSettle();
       expect(find.text('Question 41'), findsOneWidget);
       await press('Whiteboard');
       await tester.sendKeyEvent(LogicalKeyboardKey.digit3);

@@ -348,6 +348,16 @@ void main() {
           SaveWhiteboardToolbarShownEffect,
         ]);
         expect(state.setIsToolbarShown(true), isEmpty);
+        expect(state.toggleToolbar().map((e) => e.runtimeType), [
+          PublishWhiteboardToolbarShownEffect,
+          SaveWhiteboardToolbarShownEffect,
+        ]);
+        expect(state.isToolbarShown, isFalse);
+        expect(state.toggleToolbar().map((e) => e.runtimeType), [
+          PublishWhiteboardToolbarShownEffect,
+          SaveWhiteboardToolbarShownEffect,
+        ]);
+        expect(state.isToolbarShown, isTrue);
       },
     );
   });

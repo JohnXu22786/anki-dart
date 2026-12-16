@@ -353,6 +353,10 @@ class _ControlsState extends State<ReviewerControls> {
                     'REDO': s.boardRedo,
                     'CLEAR': s.boardClear,
                     'TOGGLE_ERASER': s.boardErase,
+                    'TOGGLE_STYLUS': s.boardStylus,
+                    'TOGGLE_TOOLBAR': '${s.boardOpen} · ${s.controlsToolbar}',
+                    'SAVE': s.boardSave,
+                    'HIDE': s.boardHide,
                   }),
                   group('preview', s.browserPreviewTitle, preview),
                   ExpansionTile(

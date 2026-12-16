@@ -13,6 +13,9 @@ class AppLocalizationsEu extends AppLocalizations {
   AppLocalizationsEu([String locale = 'eu']) : super(locale);
 
   @override
+  String get reviewResetProgress => 'Reset progress';
+
+  @override
   String get controlsBuryNote => 'Bury note';
 
   @override

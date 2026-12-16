@@ -13,6 +13,9 @@ class AppLocalizationsNn extends AppLocalizations {
   AppLocalizationsNn([String locale = 'nn']) : super(locale);
 
   @override
+  String get reviewResetProgress => 'Reset progress';
+
+  @override
   String get controlsBuryNote => 'Bury note';
 
   @override

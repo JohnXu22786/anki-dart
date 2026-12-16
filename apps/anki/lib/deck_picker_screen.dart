@@ -1057,6 +1057,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   }
 
   void _closeReviewer() {
+    _deckActionGeneration++;
     setState(() {
       _reviewerDeckId.value = null;
       _reviewerProfileId.value = null;
@@ -1269,6 +1270,14 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     final s = AppLocalizations.of(context)!;
     if (_reviewerDeckId.value != null) {
       final session = _reviewerSession;
+      final reviewerDeck = session == null
+          ? null
+          : _findDeck(_loadedDecks, Int64.parseInt(_reviewerDeckId.value!));
+      final hasOptions =
+          reviewerDeck != null &&
+          (reviewerDeck.filtered
+              ? widget.repository is FilteredDeckEditorProvider
+              : widget.repository is DeckPickerOptionsProvider);
       final content = _reviewerRestoreError != null
           ? Scaffold(
               appBar: AppBar(
@@ -1302,6 +1311,39 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
               profileId: widget.profileId,
               onClose: _closeReviewer,
               onOpenStatistics: _openStatistics,
+              onOpenDeckOptions: !hasOptions
+                  ? null
+                  : () async {
+                      if (!identical(_reviewerSession, session)) return false;
+                      final deck = _findDeck(
+                        _loadedDecks,
+                        Int64.parseInt(_reviewerDeckId.value!),
+                      );
+                      if (deck == null ||
+                          deck.filtered != reviewerDeck.filtered) {
+                        return false;
+                      }
+                      final history =
+                          widget.repository is DeckPickerCollectionUndoProvider
+                          ? widget.repository
+                                as DeckPickerCollectionUndoProvider
+                          : null;
+                      final before = history?.collectionUndoGeneration;
+                      if (deck.filtered) {
+                        await _editFilteredOptions(
+                          deck,
+                          ++_deckActionGeneration,
+                        );
+                      } else {
+                        await _editDeckOptions(deck);
+                      }
+                      return mounted &&
+                          identical(session, _reviewerSession) &&
+                          history != null &&
+                          history.collectionUndoGeneration != before &&
+                          history.collectionUndoHasEntryAtCurrentGeneration &&
+                          history.canUndoCollectionOperation;
+                    },
               onOpenCardInfo: widget.cardInfoLoader == null
                   ? null
                   : (cardId) => unawaited(_openCardInfo(cardId)),
@@ -2721,12 +2763,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       } else if (action == DeckPickerAction.deckOptions &&
           deck.filtered &&
           widget.repository is FilteredDeckEditorProvider) {
-        await _invoke(() async {
-          final editor = await (widget.repository as FilteredDeckEditorProvider)
-              .editFilteredDeck(deck);
-          if (!mounted || generation != _deckActionGeneration) return;
-          await _createFilteredDeck(editor: editor);
-        });
+        await _editFilteredOptions(deck, generation);
       } else if (action == DeckPickerAction.deckOptions &&
           !deck.filtered &&
           widget.repository is DeckPickerOptionsProvider) {
@@ -2740,6 +2777,22 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         );
       }
     }
+  }
+
+  Future<void> _editFilteredOptions(DeckPickerDeck deck, int generation) async {
+    final session = _reviewerSession;
+    final reviewerId = _reviewerDeckId.value;
+    await _invoke(() async {
+      final editor = await (widget.repository as FilteredDeckEditorProvider)
+          .editFilteredDeck(deck);
+      if (!mounted ||
+          generation != _deckActionGeneration ||
+          !identical(session, _reviewerSession) ||
+          reviewerId != _reviewerDeckId.value) {
+        return;
+      }
+      await _createFilteredDeck(editor: editor);
+    });
   }
 
   bool _isCurrentNormalDeck(DeckPickerDeck deck) {
@@ -3105,6 +3158,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   }
 
   Future<void> _editDeckOptions(DeckPickerDeck deck) async {
+    final session = _reviewerSession;
+    final owner = widget.repository;
+    final reviewerId = _reviewerDeckId.value;
     final provider = widget.repository as DeckPickerOptionsProvider;
     final fsrsOptimizer =
         widget.repository is DeckPickerFsrsOptimizationProvider
@@ -3133,7 +3189,12 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         undoHistory?.collectionUndoGeneration;
     try {
       final limits = await provider.loadDeckOptions(deck);
-      if (!mounted) return;
+      if (!mounted ||
+          !identical(owner, widget.repository) ||
+          !identical(session, _reviewerSession) ||
+          reviewerId != _reviewerDeckId.value) {
+        return;
+      }
       final fsrsHealthCheckEnabled =
           canComputeCurrentPresetFsrs && fsrsHealthCheckProvider != null
           ? fsrsHealthCheckProvider.fsrsHealthCheckEnabled
@@ -4971,6 +5032,24 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         provider.collectionUndoGeneration != generation) {
       return;
     }
+    final session = _reviewerSession;
+    if (session is CollectionReviewerSessionController && session.isBusy) {
+      unawaited(
+        session.whenIdle.then((_) {
+          if (mounted &&
+              identical(session, _reviewerSession) &&
+              generation == provider.collectionUndoGeneration) {
+            _showCollectionUndoSnackbar(
+              provider,
+              generation: generation,
+              failedAfterCommit: failedAfterCommit,
+              completionMessage: completionMessage,
+            );
+          }
+        }),
+      );
+      return;
+    }
     final strings = AppLocalizations.of(context)!;
     final label = _localizedDeckPickerUndoLabel(
       strings,
@@ -4987,7 +5066,20 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         ),
         action: SnackBarAction(
           label: strings.collectionOperationUndo(label),
-          onPressed: () => _undoCollectionOperation(provider, generation),
+          onPressed: () {
+            if (!mounted ||
+                !identical(session, _reviewerSession) ||
+                provider.collectionUndoGeneration != generation ||
+                !provider.canUndoCollectionOperation) {
+              return;
+            }
+            if (session != null) {
+              // Reviewer undo invalidates the queue and refreshes the visible card.
+              unawaited(session.undo());
+            } else {
+              unawaited(_undoCollectionOperation(provider, generation));
+            }
+          },
         ),
       ),
     );

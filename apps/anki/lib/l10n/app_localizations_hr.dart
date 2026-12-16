@@ -13,6 +13,9 @@ class AppLocalizationsHr extends AppLocalizations {
   AppLocalizationsHr([String locale = 'hr']) : super(locale);
 
   @override
+  String get reviewResetProgress => 'Reset progress';
+
+  @override
   String get controlsBuryNote => 'Bury note';
 
   @override

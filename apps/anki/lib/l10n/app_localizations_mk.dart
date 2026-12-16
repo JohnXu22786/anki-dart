@@ -13,6 +13,9 @@ class AppLocalizationsMk extends AppLocalizations {
   AppLocalizationsMk([String locale = 'mk']) : super(locale);
 
   @override
+  String get reviewResetProgress => 'Reset progress';
+
+  @override
   String get controlsBuryNote => 'Bury note';
 
   @override

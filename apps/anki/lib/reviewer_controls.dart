@@ -31,7 +31,33 @@ const controlGestures = {
   'double': Gesture.doubleTap,
 };
 const controlLetters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+bool _slotTarget(ViewerCommand command) =>
+    !isUserButton(command) &&
+    !const {
+      ViewerCommand.TOGGLE_ERASER,
+      ViewerCommand.CLEAR_WHITEBOARD,
+      ViewerCommand.CHANGE_WHITEBOARD_PEN_COLOR,
+    }.contains(command);
+
+bool isUserButton(ViewerCommand command) =>
+    command.name.startsWith('USER_ACTION_');
+
+Map<ViewerCommand, ViewerCommand> reviewUserButtons(
+  Map<String, String> values,
+  AppLocalizations strings,
+) {
+  final labels = controlLabels(strings);
+  return {
+    for (final slot in labels.keys.where(isUserButton))
+      for (final target in labels.keys)
+        if (_slotTarget(target) && values['slot.${slot.name}'] == target.name)
+          slot: target,
+  };
+}
+
 Map<ViewerCommand, String> controlLabels(AppLocalizations s) => {
+  for (final slot in ViewerCommand.values.where(isUserButton))
+    slot: '${s.controlsToolbar} ${slot.name.split('_').last}',
   ViewerCommand.SHOW_ANSWER: s.reviewerShowAnswer,
   ViewerCommand.ANSWER_AGAIN: s.reviewerAgain,
   ViewerCommand.ANSWER_HARD: s.reviewerHard,
@@ -43,6 +69,10 @@ Map<ViewerCommand, String> controlLabels(AppLocalizations s) => {
   ViewerCommand.PLAY_MEDIA: s.reviewerReplayAudio,
   ViewerCommand.BURY_CARD: s.controlsBury,
   ViewerCommand.SUSPEND_CARD: s.controlsSuspend,
+  ViewerCommand.BROWSE: s.browseCards,
+  ViewerCommand.STATISTICS: s.statistics,
+  ViewerCommand.DECK_OPTIONS: s.deckOptions,
+  ViewerCommand.RESET_PROGRESS: s.reviewResetProgress,
   ViewerCommand.EDIT: s.browserPreviewEdit,
   ViewerCommand.TAG: s.noteEditorEditTags,
   ViewerCommand.BURY_NOTE: s.controlsBuryNote,
@@ -329,6 +359,30 @@ class _ControlsState extends State<ReviewerControls> {
                                 }),
                         ),
                       Text(s.preferencesReviewer),
+                      for (final slot in ViewerCommand.values.where(
+                        isUserButton,
+                      ))
+                        ListTile(
+                          key: ValueKey('slot.${slot.name}'),
+                          title: Text(review[slot.name]!),
+                          subtitle: Text(
+                            review[values['slot.${slot.name}']] ??
+                                s.controlsOriginal,
+                          ),
+                          onTap: busy
+                              ? null
+                              : () => pick(
+                                  'slot.${slot.name}',
+                                  review[slot.name]!,
+                                  {
+                                    for (final entry in review.entries)
+                                      if (_slotTarget(
+                                        ViewerCommand.values.byName(entry.key),
+                                      ))
+                                        entry.key: entry.value,
+                                  },
+                                ),
+                        ),
                       for (final e in review.entries)
                         CheckboxListTile(
                           title: Text(e.value),

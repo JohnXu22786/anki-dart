@@ -13,6 +13,9 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get reviewResetProgress => '重置学习进度';
+
+  @override
   String get controlsBuryNote => '埋藏笔记';
 
   @override
@@ -4126,6 +4129,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   AppLocalizationsZhCn() : super('zh_CN');
 
   @override
+  String get reviewResetProgress => '重置学习进度';
+
+  @override
   String get reviewerBack => '返回';
 
   @override
@@ -6106,6 +6112,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
 class AppLocalizationsZhTw extends AppLocalizationsZh {
   AppLocalizationsZhTw() : super('zh_TW');
+
+  @override
+  String get reviewResetProgress => '重設學習進度';
 
   @override
   String get reviewerBack => '上一個';

@@ -3977,6 +3977,7 @@ final class CollectionCardBrowserController
   >
   prepareReviewChange(
     Int64 id, {
+    bool reset = false,
     required bool delete,
     required void Function(int) onCommitted,
     required bool Function() current,
@@ -3996,7 +3997,10 @@ final class CollectionCardBrowserController
     }
 
     check();
-    if (!delete) await checkBatchSelection(rows, BrowserBatchKind.due);
+    if (reset && (!core || delete)) throw UnsupportedError('Requires Core');
+    if (!delete && !reset) {
+      await checkBatchSelection(rows, BrowserBatchKind.due);
+    }
     check();
     Future<(cards_proto.Card, notes_proto.Note, List<Int64>)> snapshot(
       CoreCollectionServices services,
@@ -4061,7 +4065,17 @@ final class CollectionCardBrowserController
             final services = _coreServicesFor(backend);
             await validate(services);
             check();
-            if (delete) {
+            if (reset) {
+              await services.resetCards(
+                scheduler_proto.ScheduleCardsAsNewRequest(
+                  cardIds: [id],
+                  log: true,
+                  restorePosition: true,
+                  resetCounts: true,
+                  context: scheduler_proto.ScheduleCardsAsNewRequest_Context.REVIEWER,
+                ),
+              );
+            } else if (delete) {
               await services.removeNotes(
                 notes_proto.RemoveNotesRequest(cardIds: [id]),
               );

@@ -13,6 +13,9 @@ class AppLocalizationsGot extends AppLocalizations {
   AppLocalizationsGot([String locale = 'got']) : super(locale);
 
   @override
+  String get reviewResetProgress => 'Reset progress';
+
+  @override
   String get controlsBuryNote => 'Bury note';
 
   @override

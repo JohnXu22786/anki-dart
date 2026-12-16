@@ -272,6 +272,10 @@ abstract final class ReviewerDefaultBindings {
     ViewerCommand.USER_ACTION_7: [],
     ViewerCommand.USER_ACTION_8: [],
     ViewerCommand.USER_ACTION_9: [],
+    ViewerCommand.BROWSE: [],
+    ViewerCommand.STATISTICS: [],
+    ViewerCommand.DECK_OPTIONS: [],
+    ViewerCommand.RESET_PROGRESS: [],
   };
 
   /// Resolves one command's defaults into the existing typed binding values.

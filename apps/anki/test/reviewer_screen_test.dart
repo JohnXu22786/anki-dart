@@ -4,6 +4,8 @@
  */
 
 import 'dart:async';
+import 'package:anki_app/card_browser_screen.dart' show CardBrowserScreen, CardBrowserBulkAction;
+import 'package:anki_app/collection_card_browser_controller.dart';
 import 'dart:ui' show PointerDeviceKind;
 import 'dart:io' as io;
 
@@ -36,10 +38,31 @@ import 'package:shared_preferences_platform_interface/types.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 void main() {
-  testWidgets('review change scope, invalid days, undo and stale siblings', (
+  testWidgets('supported final rating can be undone by touch', (tester) async {
+    _setAsyncPreferences({});
+    final scheduler = _FakeReviewScheduler([
+      _state(41, queue: ReviewQueueKind.newCards),
+    ])..supportsPostFinishHistory = true;
+    final controller = ReviewSessionControllerAdapter(scheduler);
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    await controller.showAnswer();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('review-rating-good')));
+    await tester.pumpAndSettle();
+    expect(controller.phase, ReviewSessionPhase.finished);
+    await tester.tap(find.text('Undo review'));
+    await tester.pumpAndSettle();
+    expect(scheduler.undoneAtCards, [Int64(41)]);
+    expect(controller.phase, ReviewSessionPhase.question);
+  });
+
+  testWidgets('browser suspension refreshes the eligible reviewer queue', (
     tester,
   ) async {
-    _setAsyncPreferences({});
+    _setAsyncPreferences({
+      controlsKey: <String>['review.X=USER_ACTION_1', 'slot.USER_ACTION_1=STATISTICS'],
+    });
     late sqlite.Database db;
     var failures = 0;
     final runtime = CollectionRuntime(
@@ -91,6 +114,117 @@ void main() {
       await tester.tap(item);
       await tester.pumpAndSettle();
     }
+
+    final suspended = controller.current!.schedulingSnapshot;
+    await menu(ViewerCommand.BROWSE);
+    db.execute('update cards set queue=-1 where id=?', [suspended.toInt()]);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(controller.error, isNull);
+    expect(controller.current?.schedulingSnapshot, sibling);
+    await menu(ViewerCommand.BROWSE);
+    final browser = tester.widget<CardBrowserScreen>(find.byType(CardBrowserScreen)).controller
+        as CollectionCardBrowserController;
+    await browser.performBulkAction(CardBrowserBulkAction.suspend, [
+      BrowserRowId.bigInt(BigInt.parse(sibling.toString())),
+    ]);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(controller.canUndoFinishedRemoval, isTrue);
+    await controller.undo();
+    await tester.pumpAndSettle();
+    expect(controller.current?.schedulingSnapshot, sibling);
+    await controller.showAnswer();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('review-rating-easy')));
+    await tester.pumpAndSettle();
+    expect(controller.phase, ReviewSessionPhase.finished);
+    expect(storage.revlog.getRevlogEntriesForCard(sibling), hasLength(1));
+    await tester.tap(find.text('Undo review'));
+    await tester.pumpAndSettle();
+    expect(controller.current?.schedulingSnapshot, sibling);
+    expect(storage.revlog.getRevlogEntriesForCard(sibling), isEmpty);
+    expect((await storage.getCard(sibling))!.queue, backend.CardQueue.newCard);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await runtime.close();
+  });
+
+  testWidgets('review change scope, invalid days, undo and stale siblings', (
+    tester,
+  ) async {
+    _setAsyncPreferences({
+      controlsKey: <String>['review.X=USER_ACTION_1', 'slot.USER_ACTION_1=STATISTICS'],
+    });
+    late sqlite.Database db;
+    var failures = 0;
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => ':memory:',
+      createDriver: () async => CollectionSqliteDriver(
+        openDatabase: (_) => db = sqlite.sqlite3.openInMemory(),
+        flush: () {
+          if (failures > 0) {
+            failures--;
+            throw StateError('flush failed');
+          }
+        },
+      ),
+    );
+    await runtime.openOrCreate(
+      ProfileId.defaultId,
+      callbacks: (storage) =>
+          appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+    );
+    final storage = runtime.storage!;
+    final types = await storage.getNotetypesByIds(
+      await storage.getAllNotetypeIds(),
+    );
+    final basic = types.firstWhere((type) => type.name == 'Basic');
+    final note = backend.Note.newNote(basic, randomU64: () => BigInt.one)
+      ..setField(0, 'Question')
+      ..setField(1, 'Answer');
+    note.prepareForUpdate(basic, normalizeText: false);
+    await storage.addNoteToDeck(note, Int64.ONE);
+    final sibling = await storage.addCard(
+      backend.Card.newCard(
+        noteId: note.id,
+        templateIdx: 0,
+        deckId: Int64.ONE,
+        due: 2,
+      ),
+    );
+    final controller = CollectionReviewerSessionController(runtime, Int64.ONE);
+    var statistics = 0;
+    var options = 0;
+    await tester.pumpWidget(_app(ReviewerScreen(
+      controller: controller,
+      onOpenStatistics: () => statistics++,
+      onOpenDeckOptions: () async { options++; return false; },
+    )));
+    await tester.pumpAndSettle();
+    Future<void> menu(ViewerCommand command) async {
+      await tester.tap(find.byKey(const Key('review-tools')));
+      await tester.pumpAndSettle();
+      final item = find.byWidgetPredicate(
+        (w) => w is PopupMenuItem<ViewerCommand> && w.value == command,
+      );
+      await tester.ensureVisible(item);
+      await tester.pumpAndSettle();
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+    }
+
+    await menu(ViewerCommand.STATISTICS);
+    expect(statistics, 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyX);
+    await tester.pumpAndSettle();
+    expect(statistics, 2);
+    await menu(ViewerCommand.DECK_OPTIONS);
+    expect(options, 1);
+    await menu(ViewerCommand.BROWSE);
+    expect(tester.widget<CardBrowserScreen>(find.byType(CardBrowserScreen)).launchDeckId, Int64.ONE);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(controller.current, isNotNull);
 
     final edited = (await storage.getNote(note.id))!;
     edited.setField(0, 'New revision');
@@ -465,6 +599,7 @@ void main() {
       _setAsyncPreferences({
         controlsKey: <String>[
           'pin.TOGGLE_ERASER=true',
+          'review.G=ANSWER_GOOD',
           'review.W=TOGGLE_WHITEBOARD',
           'review.E=TOGGLE_ERASER',
           'review.C=CLEAR_WHITEBOARD',
@@ -581,9 +716,16 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
       await tester.pumpAndSettle();
       expect(enabled('Clear whiteboard'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyG);
+      await tester.pumpAndSettle();
+      expect(controller.phase, ReviewSessionPhase.answer);
+      final good = find.byKey(const ValueKey("review-rating-good"));
+      expect(tester.widget<FilledButton>(good).onPressed, isNull);
+      await press("Hide whiteboard");
       await tester.tap(find.byKey(const ValueKey('review-rating-good')));
       await tester.pumpAndSettle();
       expect(find.text('Question 41'), findsOneWidget);
+      await press("Whiteboard");
       expect(enabled('Undo stroke'), isFalse);
     },
   );
@@ -3217,8 +3359,11 @@ final class _FakeReviewScheduler extends ChangeNotifier
         AutoAdvanceSettingsAdapter<Int64>,
         ReviewerCardBurySource,
         ReviewerCollectionActionSource,
+        ReviewerPostFinishHistorySource,
         ReviewerAudioSource {
   _FakeReviewScheduler(this.states);
+  @override
+  bool supportsPostFinishHistory = false;
 
   final List<ReviewQueueState<Int64>> states;
   final answers = <(Int64, ReviewRating)>[];
@@ -3316,6 +3461,7 @@ final class _FakeReviewScheduler extends ChangeNotifier
   @override
   Future<void> undoReviewerAction(Int64 currentCardId) async {
     undoneAtCards.add(currentCardId);
+    if (supportsPostFinishHistory) _index = 0;
   }
 
   @override

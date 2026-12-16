@@ -538,6 +538,20 @@ void main() {
       await pending;
       await expectLater(staleReview.apply(5), throwsStateError);
       expect((await services.getCard(cardIds.first)).interval, 7);
+      final scheduled = await services.getCard(cardIds.first);
+      final reset = await samples.prepareReviewChange(
+        scheduled.id,
+        delete: false,
+        reset: true,
+        current: () => true,
+        onCommitted: (_) => fail('Unexpected SQLite commit'),
+      );
+      await reset.apply(0);
+      final fresh = await services.getCard(scheduled.id);
+      expect(fresh.queue, 0);
+      expect(fresh.interval, 0);
+      await samples.undoLastCollectionOperation();
+      expect(await services.getCard(scheduled.id), scheduled);
       await samples.undoLastCollectionOperation();
 
       for (final delete in [false, true]) {

@@ -1,4 +1,5 @@
 {
+  "reviewResetProgress": "重置学习进度",
   "@@locale": "zh_CN",
   "tryAgain": "请重试",
   "reviewerBack": "返回",

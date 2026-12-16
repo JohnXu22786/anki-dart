@@ -130,6 +130,31 @@ void main() {
   );
 
   test(
+    'closing an editor retries Core post-update without resubmitting the note',
+    () async {
+      final calls = <int>[];
+      final service = CoreCollectionServices((_, method, request) async {
+        calls.add(method);
+        if (method == 5) return collection.OpChanges().writeToBuffer();
+        expect(notes.AfterNoteUpdatesRequest.fromBuffer(request).nids, [
+          Int64(42),
+        ]);
+        if (calls.length <= 3) throw StateError('post-update unavailable');
+        return collection.OpChangesWithCount().writeToBuffer();
+      });
+      final note = notes.Note(id: Int64(42), fields: ['changed', 'back']);
+      await expectLater(service.updateNote(note), throwsStateError);
+      await expectLater(
+        service.finishPendingNoteUpdate(note.id),
+        throwsStateError,
+      );
+      await service.finishPendingNoteUpdate(note.id);
+      await service.finishPendingNoteUpdate(note.id);
+      expect(calls, [5, 9, 9, 9]);
+    },
+  );
+
+  test(
     'edited Core values are saved after completing a pending update',
     () async {
       final calls = <int>[];

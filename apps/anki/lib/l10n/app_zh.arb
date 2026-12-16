@@ -1,4 +1,9 @@
 {
+  "controlsBuryNote": "埋藏笔记",
+  "controlsShowHint": "显示提示",
+  "controlsAllHints": "显示全部提示",
+  "controlsPageUp": "向上翻页",
+  "controlsPageDown": "向下翻页",
   "displayHeading": "阅读与显示",
   "displayCard": "卡片文字大小",
   "displayImage": "图片大小",

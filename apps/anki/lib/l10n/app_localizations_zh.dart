@@ -13,6 +13,21 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get controlsBuryNote => '埋藏笔记';
+
+  @override
+  String get controlsShowHint => '显示提示';
+
+  @override
+  String get controlsAllHints => '显示全部提示';
+
+  @override
+  String get controlsPageUp => '向上翻页';
+
+  @override
+  String get controlsPageDown => '向下翻页';
+
+  @override
   String get displayHeading => '阅读与显示';
 
   @override

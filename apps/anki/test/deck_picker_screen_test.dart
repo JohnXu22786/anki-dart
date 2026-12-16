@@ -132,6 +132,53 @@ void main() {
     expect(find.text('Import CSV'), findsOneWidget);
     expect(repository.importedFiles, isEmpty);
   });
+  testWidgets('paste table confirmation fits a narrow Arabic display', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(640, 1136);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repository = _DeckRepository([
+      const DeckPickerDeck(id: 1, name: 'Default'),
+    ])..canImportFiles = true;
+    await tester.pumpWidget(
+      _app(repository, locale: const Locale('ar'), largeText: true),
+    );
+    await tester.pumpAndSettle();
+    final screenContext = tester.element(find.byType(DeckPickerScreen));
+    expect(MediaQuery.sizeOf(screenContext).width, 320);
+    expect(MediaQuery.textScalerOf(screenContext).scale(10), 20);
+    expect(Directionality.of(screenContext), TextDirection.rtl);
+    await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byTooltip(
+        AppLocalizations.of(tester.element(find.byType(DeckPickerScreen)))!
+            .incomingPaste,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(TextFormField), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), 'front\tback');
+    final import = find.text(
+      AppLocalizations.of(tester.element(find.byType(DeckPickerScreen)))!
+          .importDeck,
+    );
+    expect(import.hitTestable(), findsOneWidget);
+    await tester.tap(import);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(
+      find.text(
+        AppLocalizations.of(tester.element(find.byType(DeckPickerScreen)))!
+            .csvPreviewTitle,
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
@@ -4101,11 +4148,19 @@ Widget _app(
   int addNoteGeneration = 0,
   String? initialDeckOptionsId,
   int deckOptionsLaunchGeneration = 0,
+  bool largeText = false,
 }) => MaterialApp(
   locale: locale ?? const Locale('en'),
   restorationScopeId: restorationScopeId,
   localizationsDelegates: appLocalizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
+  builder: largeText
+      ? (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        )
+      : null,
   home: DeckPickerScreen(
     repository: repository,
     onClose: onClose,

@@ -279,6 +279,13 @@
   "@cardTemplateRestoreStockConfirm": {
     "description": "Flutter-owned confirmation copy for the template editor."
   },
+  "previewMediaUnavailable": "Some media cannot be played here.",
+  "reviewScriptUnavailable": "Card scripts do not run during review.",
+  "previewScriptWarning": "This preview runs JavaScript and may load external content. Only open content you trust.",
+  "previewAllowScript": "Run this preview",
+  "templateOverrides": "Deck and browser formats",
+  "templateTarget": "Deck for new cards",
+  "templateBrowserHelp": "Browser only. Leave a side blank to use the regular template.",
   "cardTemplateQuestion": "Question template",
   "cardTemplateAnswer": "Answer template",
   "cardTemplateCss": "Template CSS",

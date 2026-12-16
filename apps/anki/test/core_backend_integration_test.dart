@@ -4,6 +4,8 @@
  */
 
 import 'dart:convert';
+import 'package:html/parser.dart' as html_parser;
+import 'package:anki_backend_protocol/anki/card_rendering.pb.dart' as rendering;
 import 'package:anki_app/app_collection_callbacks.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart' show CollectionSqliteDriver;
@@ -778,14 +780,22 @@ void main() {
           .firstWhere((entry) => entry.name == 'Cloze')
           .id;
       final clozeNote = await services.newNote(clozeId);
-      clozeNote.fields[0] = 'Sample {{c2::hidden}}';
-      await services.addNote(
+      clozeNote.fields[0] = r'Sample {{c2::hidden {{c3::nested}}}} \(x+1\)';
+      final insertedCloze=await services.addNote(
         notes.AddNoteRequest(note: clozeNote, deckId: defaults.deckId),
       );
       final clozePreview = await editor.previewNotetypeTemplate(
         await editor.loadNotetypeTemplates(clozeId),
         0,
       );
+      final clozeCard=(await services.cardsOfNote(insertedCloze.noteId)).cids.first;
+      final study=await services.renderExistingCard(rendering.RenderExistingCardRequest(cardId:clozeCard));
+      String flatten(Iterable<rendering.RenderedTemplateNode> nodes)=>nodes.map((n)=>n.hasText()?n.text:n.replacement.currentText).join();
+      for(final pair in [(clozePreview.question,clozePreview.answer),(flatten(study.questionNodes),flatten(study.answerNodes))]){
+        expect(pair.$1,contains('x+1'));
+        expect(html_parser.parseFragment(pair.$1).text,isNot(contains('hidden')));
+        expect(html_parser.parseFragment(pair.$2).text,contains('hidden'));
+      }
       expect(clozePreview.question, contains('Sample'));
       expect(clozePreview.answer, contains('hidden'));
       final clozeDraft = await editor.loadNotetypeTemplates(clozeId);
@@ -806,6 +816,29 @@ void main() {
         (await editor.loadNotetypeTemplates(target.id)).hasSameValues(original),
         isTrue,
       );
+      await editor.saveNotetypeTemplates(original.copyWith(templates:[
+        original.templates.first.copyWith(deck: defaults.deckId,browserQ:"{{Front}} browse",browserA:"{{Back}} browse"),
+        ...original.templates.skip(1),
+      ]));
+      await editor.saveNotetypeTemplates(original.copyWith(templates:[
+        original.templates.first.copyWith(deck: defaults.deckId,browserQ:"{{Front}} browse",browserA:"{{Back}} again"),
+        ...original.templates.skip(1),
+      ]));
+      final overrides = (await editor.loadNotetypeTemplates(target.id)).templates.first;
+      expect(overrides.deck,defaults.deckId);
+      expect(overrides.browserQ,"{{Front}} browse");
+      expect(overrides.browserA,"{{Back}} again");
+      final priorOrder=await editor.loadNotetypeTemplates(target.id);
+      await editor.saveNotetypeTemplates(priorOrder.copyWith(templates:priorOrder.templates.reversed.toList()));
+      final reordered=await editor.loadNotetypeTemplates(target.id);
+      expect(reordered.templates.first.name,priorOrder.templates.last.name);
+      expect((await services.getCard(cardIds.first)).templateIdx,0);
+      final newPreview=await editor.previewNotetypeTemplate(reordered,0);
+      final newStudy=await services.renderExistingCard(rendering.RenderExistingCardRequest(cardId:cardIds.first));
+      expect(newPreview.question,flatten(newStudy.questionNodes));
+      expect(newPreview.answer,contains('answer'));
+      expect(coreStudySides(newStudy.questionNodes,newStudy.answerNodes).answer,newPreview.answer);
+      await editor.saveNotetypeTemplates(reordered.copyWith(templates:reordered.templates.reversed.toList()));
       final persisted = <Int64, int>{};
       for (var rating = 0; rating < 4; rating++) {
         final note = await services.newNote(defaults.notetypeId);

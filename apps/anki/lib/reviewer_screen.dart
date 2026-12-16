@@ -64,7 +64,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'l10n/app_localizations.dart';
 import 'reviewer_whiteboard.dart';
-import 'reviewer_card_audio.dart' show reviewerHtmlWithoutAudioPlayLinks;
+import 'reviewer_card_audio.dart'
+    show
+        staticCardHtml,
+        removeHiddenMediaNodes,
+        reviewerHtmlWithoutAudioPlayLinks;
 import 'reviewer_input_preferences.dart';
 import 'reviewer_math.dart';
 import 'reviewer_session_controller.dart';
@@ -1526,6 +1530,10 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
           child: LayoutBuilder(
             builder: (context, constraints) {
               final imageFactor = _display.imageZoom / 100;
+              final displayedHtml = revealReviewHints(
+                renderedCardContent,
+                _shownHints,
+              );
               final card = MediaQuery(
                 data: MediaQuery.of(context).copyWith(
                   textScaler: _CardScaler(
@@ -1534,7 +1542,10 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                   ),
                 ),
                 child: Html(
-                  data: revealReviewHints(renderedCardContent, _shownHints),
+                  data: staticCardHtml(
+                    displayedHtml,
+                    viewport: MediaQuery.sizeOf(context),
+                  ),
                   extensions: [
                     if (imageFactor != 1)
                       TagWrapExtension(
@@ -1577,6 +1588,68 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                   },
                 ),
               );
+              // Playable sources have already become replay links.
+              final fragment = html.parseFragment(displayedHtml);
+              final script = fragment
+                  .querySelectorAll('*')
+                  .any(
+                    (element) =>
+                        element.localName == 'script' ||
+                        element.attributes.entries.any((attr) {
+                          final name = attr.key.toString().toLowerCase();
+                          return RegExp(r'^on[a-z]+$').hasMatch(name) ||
+                              (const {
+                                    'href',
+                                    'src',
+                                    'action',
+                                    'formaction',
+                                  }.contains(name) &&
+                                  attr.value
+                                      .trimLeft()
+                                      .toLowerCase()
+                                      .startsWith('javascript:'));
+                        }),
+                  );
+              removeHiddenMediaNodes(
+                fragment,
+                viewport: MediaQuery.sizeOf(context),
+              );
+              final media =
+                  fragment.querySelectorAll('img[src]').any((image) {
+                    final src = image.attributes['src']!.trim();
+                    return src.isNotEmpty &&
+                        !const {
+                          'data',
+                          'http',
+                          'https',
+                        }.contains(Uri.tryParse(src)?.scheme);
+                  }) ||
+                  fragment.querySelector(
+                        'audio,tts,[data-anki-tts-unavailable]',
+                      ) !=
+                      null ||
+                  RegExp(
+                    r'\[sound:[^\]]+\]|\[anki:tts\b',
+                    caseSensitive: false,
+                  ).hasMatch(fragment.text ?? '');
+              final display = media || script
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (script)
+                          Text(
+                            AppLocalizations.of(context)!
+                                .reviewScriptUnavailable,
+                          ),
+                        if (media)
+                          Text(
+                            AppLocalizations.of(context)!
+                                .previewMediaUnavailable,
+                          ),
+                        card,
+                      ],
+                    )
+                  : card;
               return SingleChildScrollView(
                 key: const ValueKey('review-scroll'),
                 controller: _reviewScrollController,
@@ -1586,9 +1659,9 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                         constraints: BoxConstraints(
                           minHeight: constraints.maxHeight,
                         ),
-                        child: Center(child: card),
+                        child: Center(child: display),
                       )
-                    : card,
+                    : display,
               );
             },
           ),

@@ -2723,6 +2723,12 @@ INSERT OR REPLACE INTO cards (
       label: 'Change card templates',
       operation: CollectionUndoOperation.custom,
       apply: () async {
+        for(final (index,template) in edited.templates.indexed){
+          final target=template.config.targetDeckId;
+          final old=mapping[index];
+          if(old>=0 && expected.templates[old].config.targetDeckId==target) continue;
+          if(target!=Int64.ZERO && _deckStorage.getDeck(target)?.configId==null) throw StateError("Invalid template deck");
+        }
         final current = (await getNotetypesByIds([expected.id])).single;
         if (!_sameBytes(
           current.toProto().writeToBuffer(),
@@ -12950,12 +12956,10 @@ WHERE queue IN (-2, -3)
       for (var index = 0; index < candidate.templates.length; index++) {
         final before = candidate.templates[index];
         final after = edited.templates[index];
-        final beforeConfig = before.config.deepCopy()
-          ..qFormat = ''
-          ..aFormat = '';
-        final afterConfig = after.config.deepCopy()
-          ..qFormat = ''
-          ..aFormat = '';
+        final id=after.config.targetDeckId;
+        if(id!=before.config.targetDeckId && id!=Int64.ZERO && _deckStorage.getDeck(id)?.configId==null)throw StateError('Invalid template deck');
+        final beforeConfig=before.config.deepCopy()..clearQFormat()..clearAFormat()..clearQFormatBrowser()..clearAFormatBrowser()..clearTargetDeckId();
+        final afterConfig=after.config.deepCopy()..clearQFormat()..clearAFormat()..clearQFormatBrowser()..clearAFormatBrowser()..clearTargetDeckId();
         if (before.ord != after.ord ||
             before.name != after.name ||
             !_sameBytes(
@@ -12984,20 +12988,8 @@ WHERE queue IN (-2, -3)
     }
     validateAgainstCurrent(current);
     final css = edited.config.css;
-    final templateFormats = [
-      for (final template in edited.templates)
-        (template.config.qFormat, template.config.aFormat),
-    ];
-    final changed =
-        current.config.css != css ||
-        List.generate(
-          current.templates.length,
-          (index) =>
-              current.templates[index].config.qFormat !=
-                  templateFormats[index].$1 ||
-              current.templates[index].config.aFormat !=
-                  templateFormats[index].$2,
-        ).any((value) => value);
+    final templateFormats=[for(final t in edited.templates)t.config.deepCopy()];
+    final changed=current.config.css!=css || current.templates.indexed.any((e)=>e.$2.config!=templateFormats[e.$1]);
     if (!changed) return false;
     final nowMillis =
         _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;
@@ -13038,9 +13030,7 @@ WHERE queue IN (-2, -3)
         _database.execute('UPDATE col SET mod = ?', [nowMillis]);
         for (var index = 0; index < current.templates.length; index++) {
           final template = current.templates[index];
-          final templateConfig = template.config.deepCopy()
-            ..qFormat = templateFormats[index].$1
-            ..aFormat = templateFormats[index].$2;
+          final templateConfig = templateFormats[index];
           _database.execute(
             'UPDATE templates SET mtime_secs = ?, usn = -1, config = ? '
             'WHERE ntid = ? AND ord = ? AND name = ?',
@@ -13060,7 +13050,7 @@ WHERE queue IN (-2, -3)
         }
         if (!current.isCloze &&
             current.templates.indexed.any(
-              (e) => e.$2.config.qFormat != templateFormats[e.$1].$1,
+              (e) => e.$2.config.qFormat != templateFormats[e.$1].qFormat,
             )) {
           for (final row in _database.select(
             'SELECT id FROM notes WHERE mid=?',
@@ -13086,9 +13076,9 @@ WHERE queue IN (-2, -3)
           saved.templates.length,
           (index) =>
               saved.templates[index].config.qFormat !=
-                  templateFormats[index].$1 ||
+                  templateFormats[index].qFormat ||
               saved.templates[index].config.aFormat !=
-                  templateFormats[index].$2,
+                  templateFormats[index].aFormat,
         ).any((value) => value)) {
       throw StateError('Saved template formats did not match the editor.');
     }

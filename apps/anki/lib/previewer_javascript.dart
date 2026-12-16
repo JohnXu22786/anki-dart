@@ -15,6 +15,7 @@ import 'package:webview_all_wkwebview/webview_all_wkwebview.dart'
         WebKitWebViewControllerCreationParams,
         WebKitWebViewPlatform;
 
+import 'l10n/app_localizations.dart';
 import 'previewer_script_web_view_stub.dart'
     if (dart.library.js_interop) 'previewer_script_web_view_web.dart'
     as web_renderer;
@@ -211,7 +212,7 @@ String buildPreviewerScriptDocument({
 }
 
 /// Browser-backed card surface used only when a card contains JavaScript.
-final class PreviewerScriptView extends StatelessWidget {
+final class PreviewerScriptView extends StatefulWidget {
   const PreviewerScriptView({
     required this.document,
     required this.documentToken,
@@ -224,7 +225,49 @@ final class PreviewerScriptView extends StatelessWidget {
   final ValueChanged<String> onCommand;
 
   @override
+  State<PreviewerScriptView> createState() => _ScriptConsentState();
+}
+
+class _ScriptConsentState extends State<PreviewerScriptView> {
+  bool allowed = false;
+  @override
+  void didUpdateWidget(PreviewerScriptView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.document != widget.document ||
+        oldWidget.documentToken != widget.documentToken) {
+      allowed = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (!allowed) {
+      final strings = AppLocalizations.of(context)!;
+      final source = widget.document;
+      final token = widget.documentToken;
+      return SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(strings.previewScriptWarning),
+            OutlinedButton(
+              key: const Key('preview-allow-script'),
+              onPressed: () {
+                if (mounted &&
+                    widget.document == source &&
+                    widget.documentToken == token) {
+                  setState(() => allowed = true);
+                }
+              },
+              child: Text(strings.previewAllowScript),
+            ),
+          ],
+        ),
+      );
+    }
+    final document = widget.document;
+    final documentToken = widget.documentToken;
+    final onCommand = widget.onCommand;
     if (kIsWeb) {
       return web_renderer.createPreviewerScriptWebView(
         document: document,

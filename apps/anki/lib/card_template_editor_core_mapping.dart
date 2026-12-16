@@ -69,6 +69,17 @@ notetypes.Notetype applyCardTemplateEditorDocumentToNotetype({
       ..name = value.name
       ..config.qFormat = value.question
       ..config.aFormat = value.answer;
+    if (value.deck != null && value.deck != template.config.targetDeckId) {
+      template.config.targetDeckId = value.deck!;
+    }
+    if (value.browserQ != null &&
+        value.browserQ != template.config.qFormatBrowser) {
+      template.config.qFormatBrowser = value.browserQ!;
+    }
+    if (value.browserA != null &&
+        value.browserA != template.config.aFormatBrowser) {
+      template.config.aFormatBrowser = value.browserA!;
+    }
     updated.templates.add(template);
   }
   return updated;

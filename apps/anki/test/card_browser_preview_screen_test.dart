@@ -741,6 +741,99 @@ void main() {
     expect(player.playedMimeTypes, ['audio/mpeg']);
   });
 
+  testWidgets('hidden sound is excluded from preview playback', (tester) async {
+    final actions = _FakePreviewActions();
+    final player = _FakeAudioPlayer();
+    await tester.pumpWidget(
+      _app(
+        () => _session([
+          CardBrowserPreviewCard(
+            id: BigInt.one,
+            questionHtml: '<div style="display:none">[sound:answer.mp3]</div><p>[sound:visible.mp3]</p>',
+            answerHtml: 'A',
+          ),
+        ]),
+        actions: actions,
+        audioPlayerFactory: () => player,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(actions.mediaReads, ['visible.mp3']);
+    await _tapPlayLink(tester);
+    await tester.pump();
+    expect(player.playedMimeTypes, ['audio/mpeg']);
+  });
+
+  testWidgets('screen width controls static preview visibility', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        () => _session([
+          CardBrowserPreviewCard(
+            id: BigInt.one,
+            questionHtml: '<style>.front{display:none}@media screen and (min-width: 1px){.answer{display:none}.front{display:block}} @media (max-width: 1px){.front{display:none}}</style><span class="front">Prompt</span><span class="answer">Secret</span>',
+            answerHtml: 'A',
+          ),
+        ]),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Secret', findRichText: true), findsNothing);
+    expect(find.textContaining('Prompt', findRichText: true), findsWidgets);
+  });
+
+  testWidgets('hidden speech has no media notice', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        () => _session([
+          CardBrowserPreviewCard(
+            id: BigInt.one,
+            questionHtml: '<div style="display:none"><tts service="unknown">hidden</tts></div>',
+            answerHtml: 'A',
+          ),
+        ]),
+        actions: _FakePreviewActions(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Some media cannot be played here.'), findsNothing);
+  });
+
+  for (final markup in [
+    '[sound:clip.mp3]',
+    '[sound:https://example.org/clip.mp3]',
+    '[sound:clip.mp4]',
+    '<script>void 0</script>[sound:clip.mp4]',
+    '<img src="diagram.png">',
+    '<script>void 0</script><img src="diagram.png">',
+    '<audio src="clip.mp3"></audio>',
+    '<video src="clip.mp4"></video>',
+    '<tts service="unknown">test</tts>',
+    '<script>void 0</script><tts service="unknown">test</tts>',
+  ]) {
+    testWidgets('unsupported media is visible in preview $markup', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _app(
+          () => _session([
+            CardBrowserPreviewCard(
+              id: BigInt.one,
+              questionHtml: markup,
+              answerHtml: 'a',
+            ),
+          ]),
+          actions:
+              markup == '[sound:clip.mp3]' || markup.contains('diagram.png')
+              ? null
+              : _FakePreviewActions(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Some media cannot be played here.'), findsOneWidget);
+    });
+  }
   testWidgets('script previews expose retry after a media read failure', (
     tester,
   ) async {

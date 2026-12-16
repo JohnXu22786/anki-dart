@@ -5,8 +5,11 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show Size;
 
 import 'package:audioplayers/audioplayers.dart' as audio;
+import 'package:csslib/parser.dart' as css;
+import 'package:csslib/visitor.dart' as ast;
 import 'package:flutter/foundation.dart';
 import 'package:html/dom.dart' as html;
 import 'package:html/parser.dart' as html_parser;
@@ -126,30 +129,43 @@ Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
   required ReviewerAudioSide side,
   required ReviewerMediaReader readMedia,
   String clozeReplacement = '',
+  bool prepareHintLinks = false,
+  bool preserveEmbeddedMedia = false,
 }) async {
-  final expandedTtsMarkup = sourceHtml.replaceAllMapped(
-    RegExp(r'\[anki:tts(?=\s|\])([^\]]*)\](.*?)\[/anki:tts\]', dotAll: true),
-    (match) {
-      final options = _parseTtsOptions(match.group(1)!);
-      final attributes = StringBuffer(' service="android" voice="')
-        ..write(_escapeMarkupAttribute(options['lang'] ?? ''))
-        ..write('"');
-      if (options['speed'] case final speed?) {
-        attributes
-          ..write(' data-speed="')
-          ..write(_escapeMarkupAttribute(speed))
+  // Core can put the answer in data-cloze on the question side.
+  final spokenCloze = side == ReviewerAudioSide.question
+      ? '[...]'
+      : clozeReplacement;
+  final expandedTtsMarkup = _mapCardText(
+    sourceHtml,
+    (markup) => markup.replaceAllMapped(
+      RegExp(r'\[anki:tts(?=\s|\])([^\]]*)\](.*?)\[/anki:tts\]', dotAll: true),
+      (match) {
+        final options = _parseTtsOptions(match.group(1)!);
+        final attributes = StringBuffer(' service="android" voice="')
+          ..write(_escapeMarkupAttribute(options['lang'] ?? ''))
           ..write('"');
-      }
-      if (options['voices'] case final voices?) {
-        attributes
-          ..write(' data-voices="')
-          ..write(_escapeMarkupAttribute(voices))
-          ..write('"');
-      }
-      return '<tts$attributes>${match.group(2)}</tts>';
-    },
+        if (options['speed'] case final speed?) {
+          attributes
+            ..write(' data-speed="')
+            ..write(_escapeMarkupAttribute(speed))
+            ..write('"');
+        }
+        if (options['voices'] case final voices?) {
+          attributes
+            ..write(' data-voices="')
+            ..write(_escapeMarkupAttribute(voices))
+            ..write('"');
+        }
+        return '<tts$attributes>${match.group(2)}</tts>';
+      },
+    ),
   );
   final fragment = html_parser.parseFragment(expandedTtsMarkup);
+  final styledHidden = _styledHiddenNodes(fragment, conditional: true);
+  _retainHiddenContent(fragment);
+  bool hidden(html.Element node) =>
+      styledHidden.contains(node) || _hiddenMediaNode(node);
   final tracks = <ReviewerAudioTrack>[];
   final speechClips = <ReviewerSpeechClip>[];
   final mediaItems = <ReviewerMediaItem>[];
@@ -157,6 +173,7 @@ Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
   String textOf(html.Node node) {
     final text = StringBuffer();
     void append(html.Node current) {
+      if (current is html.Element && hidden(current)) return;
       if (current is html.Text) {
         text.write(current.data);
         return;
@@ -175,6 +192,7 @@ Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
   String fallbackTextOf(html.Node node) {
     final text = StringBuffer();
     void append(html.Node current) {
+      if (current is html.Element && hidden(current)) return;
       if (current is html.Text) {
         text.write(current.data.replaceAll(RegExp(r'\[sound:[^\]]+\]'), ' '));
         return;
@@ -210,16 +228,18 @@ Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
       text: textOf(node),
       children: [
         for (final child in node.nodes)
-          if (child is html.Element) ttsNode(child),
+          if (child is html.Element && !hidden(child)) ttsNode(child),
       ],
     );
   }
 
   final voiceFallback = ReviewerSpeechClip(
-    text: fallbackTextOf(fragment).replaceAll('[...]', clozeReplacement),
+    text: fallbackTextOf(fragment).replaceAll('[...]', spokenCloze),
     locale: '',
   );
 
+  var manualHint = false;
+  var hintVideo = 0;
   Future<int?> addTrack(String reference) async {
     final filename = reference.trim();
     if (filename.isEmpty || _isRemoteMediaReference(filename)) return null;
@@ -230,7 +250,7 @@ Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
       if (bytes.isEmpty) return null;
       final index = tracks.length;
       tracks.add(ReviewerAudioTrack(filename, Uint8List.fromList(bytes)));
-      mediaItems.add(ReviewerAudioMediaItem(index));
+      if (!manualHint) mediaItems.add(ReviewerAudioMediaItem(index));
       return index;
     } on Object {
       return null;
@@ -238,7 +258,9 @@ Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
   }
 
   html.Element playLink(int index) => html.Element.tag('a')
-    ..classes.addAll(['replay-button', 'soundLink'])
+    ..classes.addAll(
+      manualHint ? ['hint-play'] : ['replay-button', 'soundLink'],
+    )
     ..attributes['href'] = 'playsound:${side.sourceCode}:$index'
     ..attributes['aria-label'] = 'Play ${tracks[index].filename}'
     ..text = '▶';
@@ -260,10 +282,41 @@ Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
   }
 
   Future<void> processNode(html.Node node, {bool allowSpeech = true}) async {
+    if (node is html.Element && hidden(node)) {
+      node.attributes.remove('autoplay');
+      for (final media in node.querySelectorAll(
+        'video[autoplay],audio[autoplay]',
+      )) {
+        media.attributes.remove('autoplay');
+      }
+      // Only the reviewer can reveal generated hints. Link their local audio
+      // without putting it in autoplay, replay or speech queues.
+      if (prepareHintLinks &&
+          !manualHint &&
+          node.localName == 'div' &&
+          node.classes.contains('hint') &&
+          node.id.startsWith('hint') &&
+          !node.attributes.containsKey('hidden')) {
+        manualHint = true;
+        try {
+          for (final child in node.nodes.toList()) {
+            await processNode(child, allowSpeech: false);
+          }
+        } finally {
+          manualHint = false;
+        }
+      }
+      return;
+    }
+    if (preserveEmbeddedMedia &&
+        node is html.Element &&
+        const {'audio', 'video', 'img'}.contains(node.localName)) {
+      return;
+    }
     if (node is html.Text) {
       final matches = RegExp(r'\[sound:([^\]]+)\]').allMatches(node.data);
       if (matches.isEmpty) return;
-      final parent = node.parent;
+      final parent = node.parentNode;
       if (parent == null) return;
       final replacements = <html.Node>[];
       var cursor = 0;
@@ -272,11 +325,13 @@ Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
           replacements.add(html.Text(node.data.substring(cursor, match.start)));
         }
         final reference = match.group(1)!.trim();
-        if (reviewerIsVideoReference(reference) &&
+        if (preserveEmbeddedMedia && reviewerIsVideoReference(reference)) {
+          replacements.add(html.Text(match.group(0)!));
+        } else if (reviewerIsVideoReference(reference) &&
             !_isRemoteMediaReference(reference)) {
           final playId =
-              '$cardIdentity:${side.sourceCode}:${mediaItems.length}';
-          mediaItems.add(ReviewerVideoMediaItem(playId));
+              '$cardIdentity:${side.sourceCode}:${manualHint ? 'hint-${hintVideo++}' : mediaItems.length}';
+          if (!manualHint) mediaItems.add(ReviewerVideoMediaItem(playId));
           replacements.add(videoTag(reference, playId));
         } else {
           final index = await addTrack(reference);
@@ -300,7 +355,13 @@ Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
       if (reference != null) {
         final index = await addTrack(reference);
         if (index != null) {
-          replaceNode(node, [playLink(index)]);
+          final link = playLink(index)..attributes['data-anki-audio'] = 'true';
+          link.classes.addAll(node.classes);
+          for (final name in ['id', 'style', 'data-anki-responsive']) {
+            final value = node.attributes[name];
+            if (value != null) link.attributes[name] = value;
+          }
+          replaceNode(node, [link]);
           return;
         }
       }
@@ -324,6 +385,13 @@ Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
       }
     }
     if (node is html.Element && node.localName == 'video') {
+      if (manualHint) {
+        node.attributes.remove('autoplay');
+        node.attributes['controls'] = '';
+        node.attributes['data-play'] =
+            '$cardIdentity:${side.sourceCode}:hint-${hintVideo++}';
+        return;
+      }
       final playId = '$cardIdentity:${side.sourceCode}:${mediaItems.length}';
       node.attributes['data-play'] = playId;
       final source =
@@ -347,7 +415,7 @@ Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
         final selected = selectTtsText(
           root: ttsNode(node),
           bodyText: '',
-          clozeReplacement: clozeReplacement,
+          clozeReplacement: spokenCloze,
         ).single;
         speechClips.add(
           ReviewerSpeechClip(
@@ -366,16 +434,16 @@ Future<ReviewerCardAudioContent> prepareReviewerCardAudio(
       for (final child in node.nodes.toList()) {
         await processNode(child, allowSpeech: allowSpeech && !isAndroidTts);
       }
-      replaceNode(node, node.nodes.toList());
-      return;
-    }
-    if (node is html.Element &&
-        (node.localName == 'script' || node.localName == 'style')) {
+      final span = _speechSpan(node);
+      if (manualHint || (!isAndroidTts && allowSpeech)) {
+        span.attributes['data-anki-tts-unavailable'] = 'true';
+      }
+      node.replaceWith(span);
       return;
     }
 
     for (final child in node.nodes.toList()) {
-      await processNode(child);
+      await processNode(child, allowSpeech: allowSpeech);
     }
   }
 
@@ -399,7 +467,15 @@ String reviewerHtmlWithoutAudioPlayLinks(String sourceHtml) {
     'a.soundLink, a.replay-button',
   )) {
     if (link.attributes['href']?.startsWith('playsound:') ?? false) {
-      link.remove();
+      if (link.attributes.containsKey('data-anki-audio')) {
+        link.replaceWith(
+          html.Element.tag('span')
+            ..attributes.addAll(link.attributes)
+            ..attributes.remove('href'),
+        );
+      } else {
+        link.remove();
+      }
     }
   }
   return fragment.outerHtml;
@@ -526,7 +602,8 @@ List<ReviewerMediaItem> reviewerReplayMediaItems({
       ? question?.speechClips.length ?? 0
       : 0;
   return _explicitReplayItems([
-    ...questionItems,
+    // Question video widgets are unmounted after revealing the answer.
+    ...questionItems.where((item) => item is! ReviewerVideoMediaItem),
     for (final item in answerItems)
       if (item case ReviewerAudioMediaItem(:final trackIndex))
         ReviewerAudioMediaItem(trackIndex + answerOffset)
@@ -859,4 +936,375 @@ final class ReviewerAudioPlayback extends ChangeNotifier {
     }
     super.dispose();
   }
+}
+
+void removeHiddenMediaNodes(html.DocumentFragment visible, {Size? viewport}) {
+  for (final node in _styledHiddenNodes(visible, viewport: viewport)) {
+    node.remove();
+  }
+  for (final node in visible.querySelectorAll(
+    'script,style,template,[hidden],[style]',
+  )) {
+    if (_hiddenMediaNode(node)) {
+      node.remove();
+    }
+  }
+}
+
+bool _hiddenMediaNode(html.Element node) =>
+    node.localName == 'script' ||
+    node.localName == 'style' ||
+    node.localName == 'template' ||
+    node.attributes.containsKey('hidden');
+
+// Exclude matching hidden subtrees conservatively even under conditional
+// media rules. This does not attempt a browser cascade or fetch external CSS.
+Set<html.Element> _styledHiddenNodes(
+  html.DocumentFragment fragment, {
+  bool conditional = false,
+  Set<html.Element>? responsive,
+  bool flattenStyles = false,
+  Size? viewport,
+}) {
+  final frozen = fragment.querySelectorAll('[data-anki-responsive]').toSet();
+  final winners = <(html.Element, String), ({int rank, bool hidden})>{};
+  void record(html.Element node, String property, String value, int rank) {
+    final key = (node, property);
+    if ((winners[key]?.rank ?? -1) > rank) return;
+    winners[key] = (
+      rank: rank,
+      hidden: property == 'display' ? value == 'none' : value == 'hidden',
+    );
+  }
+
+  final potentialHidden = <html.Element>{};
+  final activeRules = <String>[];
+  void inspect(List<ast.TreeNode> rules, {bool uncertain = false}) {
+    for (final rule in rules) {
+      if (rule is ast.MediaDirective &&
+          rule.mediaQueries.any((q) {
+            final screen =
+                !q.hasMediaType ||
+                const {'screen', 'all'}.contains(q.mediaType.toLowerCase());
+            if (q.expressions.isNotEmpty && viewport == null) {
+              return (conditional || responsive != null) &&
+                  (screen || (q.hasUnary && q.unary == 'NOT'));
+            }
+            final applies =
+                screen &&
+                q.expressions.every((expression) {
+                  final feature = expression.mediaFeature.toLowerCase();
+                  final value =
+                      expression.exprs.span?.text.trim().toLowerCase() ?? '';
+                  if (feature == 'orientation') {
+                    return value ==
+                        (viewport!.width > viewport.height
+                            ? 'landscape'
+                            : 'portrait');
+                  }
+                  final axis = RegExp(r'^(min-|max-)?(width|height)$')
+                      .firstMatch(feature);
+                  final amount = RegExp(r'^(\d+(?:\.\d+)?)(px|em|rem)?$')
+                      .firstMatch(value);
+                  if (axis == null || amount == null) return false;
+                  final extent = axis[2] == 'width'
+                      ? viewport!.width
+                      : viewport!.height;
+                  final target =
+                      double.parse(amount[1]!) *
+                      (const {'em', 'rem'}.contains(amount[2]) ? 16 : 1);
+                  return switch (axis[1]) {
+                    'min-' => extent >= target,
+                    'max-' => extent <= target,
+                    _ => extent == target,
+                  };
+                });
+            return q.hasUnary && q.unary == 'NOT' ? !applies : applies;
+          })) {
+        inspect(
+          rule.rules,
+          uncertain:
+              uncertain ||
+              ((conditional || responsive != null) &&
+                  rule.mediaQueries.any((q) => q.expressions.isNotEmpty)),
+        );
+      }
+      if (rule is! ast.RuleSet) continue;
+      if (flattenStyles) activeRules.add(rule.span.text);
+      final declarations = rule.declarationGroup.declarations
+          .whereType<ast.Declaration>()
+          .where(
+            (d) => const {
+              'display',
+              'visibility',
+            }.contains(d.property.toLowerCase()),
+          )
+          .toList();
+      if (declarations.isEmpty) continue;
+      for (final selector
+          in rule.selectorGroup?.selectors ?? const <ast.Selector>[]) {
+        final text = selector.span?.text.trim();
+        if (text == null || text.isEmpty) continue;
+        try {
+          var specificity = 0;
+          for (final part in selector.simpleSelectorSequences) {
+            final item = part.simpleSelector;
+            specificity += item is ast.IdSelector
+                ? 1000000
+                : item is ast.ElementSelector
+                ? (item.span?.text == '*' ? 0 : 1)
+                : 1000;
+          }
+          final alias = text.replaceAllMapped(
+            RegExp(
+              r'(^|[\s>+~])(tts|audio|video)(?=$|[\s>+~.#:\[])',
+              caseSensitive: false,
+            ),
+            (m) => "${m[1]}[data-anki-${m[2] == 'tts' ? 'speech' : m[2]}]",
+          );
+          final selectorKey = base64Url.encode(utf8.encode(text));
+          for (final node in {
+            ...fragment.querySelectorAll(
+              '[data-anki-responsive~="$selectorKey"]',
+            ),
+            ...fragment
+                .querySelectorAll(text)
+                .where((n) => !frozen.contains(n)),
+            if (alias != text)
+              ...fragment
+                  .querySelectorAll(alias)
+                  .where((n) => !frozen.contains(n)),
+          }) {
+            for (final d in declarations) {
+              final value = d.expression?.span?.text.trim().toLowerCase();
+              if (responsive != null) {
+                if (uncertain) responsive.add(node);
+                final keys =
+                    (node.attributes['data-anki-responsive'] ?? '')
+                        .split(' ')
+                        .toSet()
+                      ..remove('')
+                      ..add(selectorKey);
+                node.attributes['data-anki-responsive'] = keys.join(' ');
+              }
+              if (uncertain) {
+                if (value == 'none' || value == 'hidden') {
+                  potentialHidden.add(node);
+                }
+                continue;
+              }
+              if (value != null && value.isNotEmpty) {
+                record(
+                  node,
+                  d.property.toLowerCase(),
+                  value,
+                  specificity + (d.important ? 10000000000 : 0),
+                );
+              }
+            }
+          }
+        } on Object {
+          // Selectors outside the HTML parser's supported subset are ignored.
+        }
+      }
+    }
+  }
+
+  for (final style in fragment.querySelectorAll('style')) {
+    try {
+      activeRules.clear();
+      final media = style.attributes['media']?.trim() ?? '';
+      inspect(
+        css
+            .parse(
+              media.isEmpty ? style.text : '@media $media { ${style.text} }',
+            )
+            .topLevels,
+      );
+      if (flattenStyles &&
+          (media.isNotEmpty || style.text.toLowerCase().contains('@media'))) {
+        style.attributes.remove('media');
+        style.text = activeRules.join('\n');
+      }
+    } on Object {
+      if (flattenStyles) style.remove();
+      // A malformed author stylesheet must not prevent card display.
+    }
+  }
+  for (final node in fragment.querySelectorAll('[style]')) {
+    try {
+      final inline = node.attributes['style']!;
+      if (!RegExp(
+        'display|visibility',
+        caseSensitive: false,
+      ).hasMatch(inline)) {
+        continue;
+      }
+      final rule = css
+          .parse('x { $inline }')
+          .topLevels
+          .whereType<ast.RuleSet>()
+          .first;
+      for (final d
+          in rule.declarationGroup.declarations.whereType<ast.Declaration>()) {
+        final property = d.property.toLowerCase();
+        if (property != 'display' && property != 'visibility') continue;
+        final value = d.expression?.span?.text
+            .replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), '')
+            .trim()
+            .toLowerCase();
+        if (value != null && value.isNotEmpty) {
+          record(
+            node,
+            property,
+            value,
+            1000000000 + (d.important ? 10000000000 : 0),
+          );
+        }
+      }
+    } on Object {
+      // Ignore invalid inline declarations as the host renderer does.
+    }
+  }
+  return {
+    ...potentialHidden,
+    for (final entry in winners.entries)
+      if (entry.value.hidden) entry.key.$1,
+  };
+}
+
+/// FrontSide repeats the visual question. Its playback belongs to the
+/// question queue and is replayed only according to the deck preference.
+String reviewerFrontSideContent(
+  String question, {
+  String css = '',
+  int ordinal = 0,
+}) {
+  if (css.isNotEmpty &&
+      RegExp(
+        r'<(?:tts|audio|video)\b',
+        caseSensitive: false,
+      ).hasMatch(question)) {
+    final context = html_parser.parseFragment(
+      '<style>$css</style><div class="card card${ordinal + 1}"></div>',
+    );
+    final wrapper = context.querySelector('div.card')!;
+    wrapper.nodes.addAll(html_parser.parseFragment(question).nodes.toList());
+    _retainHiddenContent(context);
+    question = wrapper.innerHtml;
+  }
+  final text = _mapCardText(
+    question,
+    (markup) => markup.replaceAll(
+      RegExp(
+        r'\[sound:[^\]]+\]|\[anki:tts\b[^\]]*\]|\[/anki:tts\]',
+        caseSensitive: false,
+      ),
+      '',
+    ),
+  );
+  if (!RegExp(r'<(?:tts|audio|video)\b', caseSensitive: false).hasMatch(text)) {
+    return text;
+  }
+  final fragment = html_parser.parseFragment(text);
+  _retainHiddenContent(fragment);
+  for (final node in fragment.querySelectorAll('audio,video')) {
+    final replacement = html.Element.tag('span')
+      ..attributes['data-anki-${node.localName}'] = 'true';
+    replacement.classes.addAll(node.classes);
+    node.replaceWith(replacement);
+  }
+  for (final node in fragment.querySelectorAll('tts')) {
+    final span = _speechSpan(node);
+    node.replaceWith(span);
+  }
+  return fragment.outerHtml;
+}
+
+// Protect markup outside display text while retaining markup inside a TTS
+// range (for example, [anki:tts ...]one<b>two</b>[/anki:tts]).
+String _mapCardText(String source, String Function(String) convert) {
+  if (!source.contains('[')) return source;
+  final fragment = html_parser.parseFragment(source);
+  var token = '__anki_open_bracket__';
+  final serialized = fragment.outerHtml;
+  while (serialized.contains(token)) {
+    token += '_';
+  }
+  for (final node in fragment.querySelectorAll('*')) {
+    node.attributes.updateAll((_, value) => value.replaceAll('[', token));
+    if (node.localName == 'style' || node.localName == 'script') {
+      node.text = node.text.replaceAll('[', token);
+    }
+  }
+  return convert(fragment.outerHtml).replaceAll(token, '[');
+}
+
+// A selector can depend on an ancestor or sibling removed during playback
+// preparation. Preserve the original hidden state through DOM changes.
+void _retainHiddenContent(html.DocumentFragment fragment) {
+  final responsive = <html.Element>{};
+  final hidden = _styledHiddenNodes(fragment, responsive: responsive)
+    ..removeAll(responsive);
+  // Preserve negative matches too. A generated play link can otherwise
+  // activate a more specific sibling selector after preparation.
+  if (fragment
+      .querySelectorAll('style')
+      .any(
+        (s) => RegExp(
+          r'display|visibility',
+          caseSensitive: false,
+        ).hasMatch(s.text),
+      )) {
+    for (final node in fragment.querySelectorAll('*')) {
+      node.attributes.putIfAbsent('data-anki-responsive', () => '');
+    }
+  }
+  for (final node in hidden) {
+    if (node.localName == 'div' &&
+        node.classes.contains('hint') &&
+        node.id.startsWith('hint')) {
+      continue;
+    }
+    node.attributes['hidden'] = '';
+    node.attributes['style'] = '${node.attributes['style'] ?? ''};display:none';
+  }
+}
+
+/// Called after hint expansion, only for the static Flutter renderer.
+String staticCardHtml(String source, {Size? viewport}) {
+  final fragment = html_parser.parseFragment(source);
+  for (final node in _styledHiddenNodes(
+    fragment,
+    viewport: viewport,
+    flattenStyles: true,
+  )) {
+    node.remove();
+  }
+  for (final node in fragment.querySelectorAll(
+    'script,template,[hidden],[style]',
+  )) {
+    if (_hiddenMediaNode(node)) node.remove();
+  }
+  return fragment.outerHtml;
+}
+
+html.Element _speechSpan(html.Element node) {
+  final span = html.Element.tag('span');
+  for (final key in [
+    'hidden',
+    'style',
+    'class',
+    'id',
+    'dir',
+    'lang',
+    'aria-hidden',
+    'data-anki-responsive',
+  ]) {
+    final value = node.attributes[key];
+    if (value != null) span.attributes[key] = value;
+  }
+  span.nodes.addAll(node.nodes.toList());
+  span.attributes['data-anki-speech'] = 'true';
+  return span;
 }

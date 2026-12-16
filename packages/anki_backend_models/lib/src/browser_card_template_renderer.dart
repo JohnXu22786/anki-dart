@@ -40,6 +40,37 @@ final class BrowserCardSides {
 final class BrowserCardTemplateRenderer {
   const BrowserCardTemplateRenderer();
 
+  /// Study and preview share the card layout, never the list column overrides.
+  BrowserCardSides renderStudy({
+    required Note note,
+    required Card card,
+    required Notetype notetype,
+    required String deckName,
+    required String Function(String) frontSideContent,
+  }) {
+    final sides = render(
+      note: note,
+      card: card,
+      notetype: notetype,
+      deckName: deckName,
+      useBrowserFormats: false,
+      includeFrontSide: true,
+      frontSideContent: frontSideContent,
+      prettifyAv: false,
+    );
+    if (!sides.isAvailable) return sides;
+    String wrap(String html) => studyHtml(html, notetype.config.css, card.templateIdx);
+    return BrowserCardSides.available(
+      wrap(sides.questionHtml!),
+      wrap(sides.answerHtml!),
+    );
+  }
+
+  static String studyHtml(String html, String css, int ordinal) {
+    final style = css.isEmpty ? '' : '<style>\n$css\n</style>';
+    return '$style<div class="card card${ordinal + 1}">$html</div>';
+  }
+
   BrowserCardSides render({
     required Note note,
     required Card card,
@@ -47,6 +78,7 @@ final class BrowserCardTemplateRenderer {
     String deckName = '(Deck)',
     bool useBrowserFormats = true,
     bool includeFrontSide = false,
+    String Function(String)? frontSideContent,
     bool prettifyAv = true,
     bool rejectCustomFilters = false,
   }) {
@@ -101,7 +133,7 @@ final class BrowserCardTemplateRenderer {
         fields,
         nonempty,
         card.templateIdx,
-        includeFrontSide ? question : '',
+        includeFrontSide ? (frontSideContent?.call(question) ?? question) : '',
         rejectCustomFilters,
       );
       return BrowserCardSides.available(

@@ -1,7 +1,32 @@
-# Unit 72 parity evidence
+# V9 migration baseline
 
-`python3 tool/unit72.py` deterministically joins the 3,242 Unit 48 inventory rows with Unit 64's 554 evidence records and Unit 71's four command records. It writes `UNIT72_PARITY.tsv`; `python3 tool/unit72.py --check` verifies the checked-in export. Locator identity is `(kind, source, occurrence, identifier)`. For the 13 combined preference records, source and occurrence are expanded as aligned pairs before joining; this preserves 3,242 output rows while preventing evidence for a header from being mistaken for evidence for its destination.
+At anki-dart 0df06479 the Unit 48 source inventory reproduces against
+AnkiDroid 2.25.3 (d9bf072f814a0c37d30a694192593b31ff2df875).
+All 833 source and 562 test hashes match. The scheduling reference is
+Anki Core e64c6b1aee3e8d668fb8bbe084beada8e070d985.
 
-The export carries every inventory row, platform disposition, persistence, related test, evidence classification, feature/service/test paths, anchor, note, and evidence origin. The 39 Unit 64 records formerly labeled `unmapped` receive an identifier/source based module pointer while retaining the existing `unverified` status. They expand to 46 concrete output locators because several preferences describe both a header and a destination. Area precedence is: Unit 64's reviewed area for any matching evidence row, otherwise Unit 48's non-`unmapped` area, otherwise kind-aware identifier/source routing, then `system` as a conservative fallback. This also means an explicitly `unmapped` Unit 64 area does not erase a known Unit 48 module area. Unmapped `test-source` rows route to `test`; explicitly reviewed Unit 64 areas still take precedence. Command and action references retain their reviewed area or `bindings` when no stronger evidence exists. Inferred routing is only a module pointer and does not establish implementation.
+Run from the repository root with the pinned Android source.
 
-The checked-in sources do not carry a machine-readable snapshot of the requested AnkiDroid 2.25.3 and Core e64c6b1 versions, nor a paired old/current inventory. This join therefore records their existing evidence faithfully but does not claim a version-to-version difference or re-label unknown platform behavior as parity. Version-specific delta verification remains pending source evidence; current unknowns stay explicitly unverified.
+    python3 tool/audit_ankidroid.py --upstream /path/to/Anki-Android --check
+    python3 tool/unit64.py --check
+    python3 tool/unit72.py --check
+    python3 tool/unit72.py > /tmp/unit72.tsv
+    python3 tool/unit72.py --delta > /tmp/unit72-delta.tsv
+
+The first export retains all 3,242 locators including dynamic actions,
+background entries, keyless containers and tests. The 554 specialized records
+expand to 567 locations by pairing repeated preference paths and occurrences.
+The 39 previously unmapped records now have explicit module assignments
+(46 locations). Other inferred areas are leads only.
+
+The second export compares Unit 56 to Unit 64 (including the Unit 63
+command overlay) plus the four exact Unit 71 ViewerCommand locators.
+Of 142 status changes, 30 became wired, 109 moved from unverified to
+partial and three reviewer menu locations moved from unverified to missing
+bindings. Unit 71 supplies corresponding commands but original menu position
+and availability still need separate verification. No current platform
+coverage is inferred from these historical labels.
+
+The 554 records now include 72 wired, 150 partial, 47 missing bindings,
+22 unreachable from settings, 219 unverified, 36 excluded and eight
+platform-limited. Raw rows and specialized records overlap.

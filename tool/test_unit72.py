@@ -39,6 +39,14 @@ class Unit72Test(unittest.TestCase):
             area = unit72.infer_area({"kind": "source", "identifier": identifier, "source": "source.kt"})
             self.assertNotIn(area, {"sync", "media"})
 
-
-if __name__ == "__main__":
-    unittest.main()
+    def test_delta_and_missing_locator(self):
+        gaps = unit72.read(unit72.GAPS)
+        overlay = unit72.read(unit72.OVERLAY)
+        changes = unit72.delta(unit72.read(unit72.BASE), gaps, overlay)
+        self.assertEqual(142, len(changes))
+        self.assertEqual(30, sum(r[-1] == 'wired' for r in changes))
+        row = next(r for r in gaps if ';' in r['source'])
+        for field in ('source', 'occurrence'):
+            row[field] = row[field].split(';')[0]
+        with self.assertRaises(ValueError):
+            unit72.build(unit72.read(unit72.INVENTORY), gaps, overlay)

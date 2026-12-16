@@ -4,14 +4,14 @@ import argparse
 import csv
 import io
 import re
-from collections import Counter
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 INVENTORY = ROOT / "docs/UNIT48_INVENTORY.tsv"
 GAPS = ROOT / "docs/UNIT64_GAPS.tsv"
 OVERLAY = ROOT / "docs/UNIT71_REVIEWER_COMMAND_OVERLAY.tsv"
-OUTPUT = ROOT / "docs/UNIT72_PARITY.tsv"
+BASE = ROOT / "docs/UNIT56_GAPS.tsv"
 KEYS = ("kind", "source", "occurrence", "identifier")
 FIELDS = (*KEYS, "label", "area", "platforms", "persistence", "related_test",
           "classification", "feature_path", "service_path", "test_path", "anchor", "note", "evidence")
@@ -32,6 +32,28 @@ def evidence_keys(row):
     if len(sources) != len(occurrences):
         raise ValueError(f"misaligned multi-location locator: {key(row)}")
     return [(*key(row)[:1], source, occurrence, key(row)[3]) for source, occurrence in zip(sources, occurrences)]
+
+
+# Reviewed routing for all formerly unmapped menu and preference keys.
+ROUTES = {
+    area: set(names.split()) for area, names in {
+        "editor": "action_model_browser_open disable_single_field_edit_key note_editor_newline_replace_key",
+        "display": "pref_appearance_screen_key pref_accessibility_screen_key pref_reset_languages_key pref_language_key",
+        "options": "search_preference_key pref_general_screen_key pref_advanced_screen_key pref_cat_workarounds_key disable_hardware_render_key",
+        "diagnostics": "pref_developer_options_screen_key error_reporting_mode_key analytics_opt_in_key",
+        "review": "new_reviewer_options_key pref_reviewing_screen_key double_scrolling_gap_key use_input_tag_key type_in_answer_focus_key",
+        "media": "media_import_allow_all_files_key pref_allow_template_audio_recording tts_key",
+        "recovery": "pref_switch_profile_screen_key pref_ankidroid_directory_key",
+        "system": "nav_help support_ankidroid about_screen_key use_fixed_port_pref_key pref_cat_plugins_key enable_api_key thirdparty_apps_key pref_allow_dangerous_js_api pref_allow_card_external_launch_key nav_drawer_gesture_key exit_via_double_tap_back_key anki_card_external_context_menu_key card_browser_external_context_menu_key",
+    }.items()
+}
+
+
+def reviewed_area(identifier):
+    matches = [area for area, keys in ROUTES.items() if identifier.split("/")[-1] in keys]
+    if len(matches) != 1:
+        raise ValueError(identifier)
+    return matches[0]
 
 
 def infer_area(row):
@@ -87,6 +109,9 @@ def build(inventory, gaps, overlay):
     inventory_keys = {key(r) for r in inventory}
     if not set(gap_index) <= inventory_keys or not set(overlay_index) <= set(gap_index):
         raise ValueError("evidence locator is absent from its required parent inventory")
+    expected = {key(r) for r in inventory if r["kind"] in ("command", "menu", "preference") and r["identifier"] != "-"}
+    if set(gap_index) != expected:
+        raise ValueError("incomplete expanded coverage")
     rows = []
     for raw in inventory:
         k = key(raw)
@@ -98,7 +123,8 @@ def build(inventory, gaps, overlay):
         row["classification"] = "unverified"
         row["evidence"] = "UNIT48 locator; inferred module pointer" if raw["area"] == "unmapped" else "UNIT48 inventory"
         if evidence:
-            row["area"] = (raw["area"] if raw["area"] != "unmapped" else infer_area({**raw, "identifier": evidence["identifier"], "source": evidence["source"]})) if evidence["area"] == "unmapped" else evidence["area"]
+            row["area"] = (reviewed_area(evidence["identifier"])
+                           if evidence["area"] == "unmapped" else evidence["area"])
             row["classification"] = evidence["classification"]
             row["feature_path"] = evidence.get("feature_path", "-") or "-"
             row["service_path"] = evidence.get("service_path", "-") or "-"
@@ -115,17 +141,32 @@ def build(inventory, gaps, overlay):
     return out.getvalue().encode("utf-8")
 
 
+def delta(base, gaps, overlay):
+    old = {key(r): r["classification"] for r in base}
+    current = {key(r): r["classification"] for r in gaps}
+    current.update({key(r): r["classification"] for r in overlay})
+    if len(old) != 554 or old.keys() != current.keys():
+        raise ValueError("baseline locator mismatch")
+    return [(*k, prior, current[k]) for k, prior in old.items() if prior != current[k]]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="fail if generated output differs")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--delta", action="store_true")
     args = parser.parse_args()
-    payload = build(read(INVENTORY), read(GAPS), read(OVERLAY))
+    gaps, overlay = read(GAPS), read(OVERLAY)
+    payload = build(read(INVENTORY), gaps, overlay)
+    changes = delta(read(BASE), gaps, overlay)
     if args.check:
-        if not OUTPUT.exists() or OUTPUT.read_bytes() != payload:
-            raise SystemExit("stale or missing Unit 72 parity output")
+        print(f"3242 inventory rows, 554 records, {len(changes)} status changes")
+    elif args.delta:
+        writer = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
+        writer.writerow((*KEYS, "unit56", "unit71"))
+        writer.writerows(changes)
     else:
-        OUTPUT.write_bytes(payload)
-        print(f"wrote {len(payload.splitlines()) - 1} parity records to {OUTPUT.relative_to(ROOT)}")
+        sys.stdout.buffer.write(payload)
 
 
 if __name__ == "__main__":

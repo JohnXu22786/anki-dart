@@ -8,6 +8,8 @@ import 'package:html/parser.dart' as html;
 
 import 'collection_card_browser_controller.dart';
 import 'note_editor_screen.dart';
+import 'note_editor_media.dart';
+
 
 import 'dart:async';
 
@@ -15,6 +17,7 @@ import 'reviewer_controls.dart';
 
 import 'package:anki_dart/anki_dart.dart'
     show
+        NoteFieldsCheckResult,
         AnswerButtons,
         Gesture,
         GestureInput,
@@ -115,6 +118,8 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
     ViewerCommand.SHOW_ALL_HINTS,
     ViewerCommand.PAGE_UP,
     ViewerCommand.PAGE_DOWN,
+    ViewerCommand.ADD_NOTE,
+    ViewerCommand.EXIT,
   };
 
   bool _available(ViewerCommand command) {
@@ -174,6 +179,10 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
       default:
         final controller =
             widget.controller as CollectionReviewerSessionController;
+        if (command == ViewerCommand.EXIT) {
+          _close();
+          return;
+        }
         if (command == ViewerCommand.BURY_NOTE) {
           unawaited(controller.buryNote());
           return;
@@ -189,13 +198,29 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
             profile == collections.openProfileId &&
             identical(backend, collections.coreBackend) &&
             identical(storage, collections.storage);
-        final editor = CollectionCardBrowserController(collections);
+        final editor = CollectionCardBrowserController(
+          collections,
+          selectedNewNoteDeckId: () => controller.deckId,
+        );
+        final addingNote = command == ViewerCommand.ADD_NOTE;
         final port = _ReviewEditor(editor, current, editor.finishReviewEdit);
         final editingAnswer = controller.phase == ReviewSessionPhase.answer;
         unawaited(
           controller.editCurrent(
             (cardId) async {
               if (!current()) return false;
+              if (addingNote) {
+                await Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => NoteEditorScreen.newNote(
+                      newNotePort: _ReviewNewNoteEditor(editor, current),
+                    ),
+                  ),
+                );
+                // Adding a note does not edit the active card. Keep the
+                // current question/answer, queue and timer intact on return.
+                return false;
+              }
               final id = await editor.resolveNoteIdForPreviewCard(
                 BigInt.parse(cardId.toString()),
               );
@@ -1945,6 +1970,121 @@ final class _ReviewEditor implements NoteEditorPort {
     _pendingNote = id;
     await delegate.saveNote(id, fields, tags);
     _pendingNote = null;
+  }
+}
+
+final class _ReviewNewNoteEditor
+    implements NewNoteEditorPort, NoteEditorMediaPort, MaskPort {
+  _ReviewNewNoteEditor(this.delegate, this.current);
+
+  final CollectionCardBrowserController delegate;
+
+  @override
+  bool get canInsertImages => current() && delegate.canInsertImages;
+
+  @override
+  Future<String> addImage(
+    PickedNoteImage image, {
+    bool retainForImageOcclusion = false,
+  }) async {
+    _checkCurrent();
+    final result = await delegate.addImage(
+      image,
+      retainForImageOcclusion: retainForImageOcclusion,
+    );
+    _checkCurrent();
+    return result;
+  }
+
+  @override
+  void discardImage(String filename) {
+    if (current()) delegate.discardImage(filename);
+  }
+
+  @override
+  Future<(int, Uint8List, int)> loadMaskImage(
+    Int64 mid,
+    Int64? nid,
+    int imageIndex,
+    List<String> fields,
+  ) async {
+    _checkCurrent();
+    final result = await delegate.loadMaskImage(mid, nid, imageIndex, fields);
+    _checkCurrent();
+    return result;
+  }
+
+  final bool Function() current;
+
+  void _checkCurrent() {
+    if (!current()) throw StateError('Review profile changed');
+  }
+
+  @override
+  Future<NewNoteEditorDraft> loadNewNote() async {
+    _checkCurrent();
+    final result = await delegate.loadNewNote();
+    _checkCurrent();
+    return result;
+  }
+
+  @override
+  Future<NewNoteEditorDraft> changeNewNoteType({
+    required NewNoteEditorDraft draft,
+    required Int64 notetypeId,
+    required List<String> fields,
+    required List<String> tags,
+  }) async {
+    _checkCurrent();
+    final result = await delegate.changeNewNoteType(
+      draft: draft,
+      notetypeId: notetypeId,
+      fields: fields,
+      tags: tags,
+    );
+    _checkCurrent();
+    return result;
+  }
+
+  @override
+  Future<List<NewNoteEditorDeck>> loadSelectableDecks() async {
+    _checkCurrent();
+    final result = await delegate.loadSelectableDecks();
+    _checkCurrent();
+    return result;
+  }
+
+  @override
+  Future<NoteFieldsCheckResult> validateNewNote(
+    Int64 notetypeId,
+    List<String> fields,
+  ) async {
+    _checkCurrent();
+    final result = await delegate.validateNewNote(notetypeId, fields);
+    _checkCurrent();
+    return result;
+  }
+
+  @override
+  Future<int> saveNewNote({
+    required NewNoteEditorDraft draft,
+    required List<String> fields,
+    required List<String> tags,
+  }) {
+    _checkCurrent();
+    return delegate.saveNewNote(draft: draft, fields: fields, tags: tags);
+  }
+
+  @override
+  Future<NoteEditorContent> loadNote(Int64 noteId) {
+    _checkCurrent();
+    return delegate.loadNote(noteId);
+  }
+
+  @override
+  Future<void> saveNote(Int64 noteId, List<String> fields, List<String> tags) {
+    _checkCurrent();
+    return delegate.saveNote(noteId, fields, tags);
   }
 }
 

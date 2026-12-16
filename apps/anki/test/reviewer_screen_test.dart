@@ -13,6 +13,7 @@ import 'package:anki_app/core_backend_transport.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/reviewer_screen.dart';
+import 'package:anki_app/note_editor_screen.dart';
 import 'package:anki_app/reviewer_controls.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:anki_app/reviewer_whiteboard.dart';
@@ -35,6 +36,123 @@ import 'package:shared_preferences_platform_interface/types.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 void main() {
+  testWidgets('review tools and keys preserve the answer on add cancellation', (
+    tester,
+  ) async {
+    _setAsyncPreferences({
+      controlsKey: <String>[
+        'review.X=ADD_NOTE',
+        'review.Z=EXIT',
+        'review.W=TOGGLE_WHITEBOARD',
+      ],
+    });
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => ':memory:',
+      createDriver: () async => CollectionSqliteDriver(
+        openDatabase: (_) => sqlite.sqlite3.openInMemory(),
+      ),
+    );
+    await runtime.openOrCreate(
+      ProfileId.defaultId,
+      callbacks: (storage) =>
+          appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+    );
+    final storage = runtime.storage!;
+    final types = await storage.getNotetypesByIds(
+      await storage.getAllNotetypeIds(),
+    );
+    final basic = types.firstWhere((type) => type.name == 'Basic');
+    final note = backend.Note.newNote(basic, randomU64: () => BigInt.one)
+      ..setField(0, 'Question')
+      ..setField(1, 'Answer');
+    note.prepareForUpdate(basic, normalizeText: false);
+    await storage.addNoteToDeck(note, Int64.ONE);
+    final typed = (await storage.getNotetypesByIds([basic.id])).single;
+    typed.templates.first.config.qFormat = '{{Front}} {{type:Back}}';
+    await storage.updateNotetypeTemplateFormats(expected: basic, edited: typed);
+    final controller = CollectionReviewerSessionController(runtime, Int64.ONE);
+    var exits = 0;
+    await tester.pumpWidget(
+      _app(ReviewerScreen(controller: controller, onClose: () => exits++)),
+    );
+    await tester.pumpAndSettle();
+    Future<void> key(LogicalKeyboardKey value) async {
+      await tester.sendKeyEvent(value);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> menu(ViewerCommand command) async {
+      await tester.tap(find.byKey(const Key('review-tools')));
+      await tester.pumpAndSettle();
+      final item = find.byWidgetPredicate(
+        (w) => w is PopupMenuItem<ViewerCommand> && w.value == command,
+      );
+      await tester.ensureVisible(item);
+      await tester.pumpAndSettle();
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+    }
+
+    await key(LogicalKeyboardKey.keyW);
+    expect(find.byType(ReviewerWhiteboard), findsOneWidget);
+    await key(LogicalKeyboardKey.keyX);
+    await key(LogicalKeyboardKey.keyZ);
+    expect(exits, 0);
+    expect(find.byType(NoteEditorScreen), findsNothing);
+    await key(LogicalKeyboardKey.keyW);
+    await tester.enterText(find.byType(TextFormField), 'typed value');
+    await key(LogicalKeyboardKey.keyX);
+    await key(LogicalKeyboardKey.keyZ);
+    expect(exits, 0);
+    expect(find.byType(NoteEditorScreen), findsNothing);
+    await menu(ViewerCommand.ADD_NOTE);
+    await tester.tap(find.byTooltip(AppLocalizationsEn().noteEditorCancel));
+    await tester.pumpAndSettle();
+    expect(find.text('typed value'), findsOneWidget);
+    await tester.tap(find.text('Show answer'));
+    await tester.pumpAndSettle();
+    final shown = controller.current!.card;
+    for (final touch in [true, false]) {
+      final elapsed = controller.elapsedReviewMilliseconds;
+      if (touch) {
+        await menu(ViewerCommand.ADD_NOTE);
+      } else {
+        await key(LogicalKeyboardKey.keyX);
+      }
+      expect(
+        find.byType(NoteEditorScreen),
+        findsOneWidget,
+        reason: "touch=$touch",
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(controller.current!.card, same(shown));
+      expect(controller.phase, ReviewSessionPhase.answer);
+      expect(
+        controller.elapsedReviewMilliseconds,
+        greaterThanOrEqualTo(elapsed),
+      );
+    }
+    await menu(ViewerCommand.EXIT);
+    await key(LogicalKeyboardKey.keyZ);
+    expect(exits, 2);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await runtime.close();
+  });
+
+  test('review controls expose add note and exit commands', () {
+    final labels = controlLabels(AppLocalizationsEn());
+
+    expect(labels[ViewerCommand.ADD_NOTE], 'Add');
+    expect(labels[ViewerCommand.EXIT], isNotEmpty);
+    expect(
+      reviewShortcuts({
+        'review.X': ViewerCommand.ADD_NOTE.name,
+      }, AppLocalizationsEn())['X'],
+      ViewerCommand.ADD_NOTE,
+    );
+  });
+
   test('hints reveal one or all without executing template scripts', () {
     const hint =
         '<a class="hint" onclick="return false">Field</a><div id="hint1" class="hint" style="display: none">Answer</div>';

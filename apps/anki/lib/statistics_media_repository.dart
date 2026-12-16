@@ -494,11 +494,12 @@ final class CollectionStatisticsMediaProvider
       final cards = await storage.statisticsCards(search);
       final now = DateTime.now();
       final nextRollover = storage.timingTodayForNow(now: now).nextDayAt;
-      final currentOffset = now.toLocal().timeZoneOffset;
+      // Resolve the scheduled instant with its own timezone offset. The
+      // current offset can differ when the next rollover crosses a DST change.
       final rolloverWallTime = DateTime.fromMillisecondsSinceEpoch(
         nextRollover * 1000,
         isUtc: true,
-      ).add(currentOffset);
+      ).toLocal();
       return localStatisticsReport(
         storage.revlog.getAllRevlogEntriesInCardOrder(),
         cards: cards,

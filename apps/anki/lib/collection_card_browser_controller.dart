@@ -1733,7 +1733,7 @@ final class CollectionCardBrowserController
 
   @override
   bool supportsBatch(BrowserBatchKind kind) =>
-      kind != BrowserBatchKind.grade || collections.coreOwnsCollection;
+      collections.coreOwnsCollection || collections.storage != null;
   @override
   Future<void> checkBatchSelection(
     List<BrowserRowId> rows,
@@ -1745,14 +1745,20 @@ final class CollectionCardBrowserController
     if (!supportsBatch(kind)) throw UnsupportedError('Requires Core');
     final storage = _storage;
     final ids = await _selectedCardIds(storage, rows);
+    final cards = <models.Card>[];
     for (final id in ids) {
       final card = await storage.getCard(id);
       if (card == null || !identical(storage, collections.storage)) {
         throw StateError('Selection changed');
       }
+      cards.add(card);
       if (!storage.supportsManualDue(card)) {
         throw UnsupportedError('Requires Core');
       }
+    }
+    if (kind == BrowserBatchKind.grade &&
+        !storage.supportsSelectedGrade(cards)) {
+      throw UnsupportedError('Requires Core');
     }
   }
 
@@ -1826,12 +1832,15 @@ final class CollectionCardBrowserController
         notes.length != rows.toSet().length) {
       throw StateError('Missing notes');
     }
-    final localDue = !core && kind == BrowserBatchKind.due;
-    final snapshots = localDue
+    final localSchedule = !core && !replace;
+    final snapshots = localSchedule
         ? cards.map(models.Card.fromProto).toList()
         : <models.Card>[];
-    final today = localDue ? _storage.timingTodayForNow().daysElapsed : 0;
-    if (localDue && !snapshots.every(_storage.supportsManualDue)) {
+    final today = localSchedule ? _storage.timingTodayForNow().daysElapsed : 0;
+    if (localSchedule &&
+        (!snapshots.every(_storage.supportsManualDue) ||
+            (kind == BrowserBatchKind.grade &&
+                !_storage.supportsSelectedGrade(snapshots)))) {
       throw UnsupportedError(
         'Manual scheduling requires Core for this selection',
       );
@@ -1862,8 +1871,11 @@ final class CollectionCardBrowserController
         if (!listEquals(ids, await resolve())) {
           throw StateError('Selection changed');
         }
-        if (localDue) {
-          _lastBulkActionChanged = await _storage.setSelectedDueDays(
+        if (localSchedule) {
+          final schedule = kind == BrowserBatchKind.grade
+              ? _storage.gradeSelectedNow
+              : _storage.setSelectedDueDays;
+          _lastBulkActionChanged = await schedule(
             snapshots,
             number!,
             today,

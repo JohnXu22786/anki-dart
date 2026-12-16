@@ -2338,13 +2338,23 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                         rows.length == _selectedRows.length &&
                         _selectedRows.containsAll(rows);
                     var due = false;
+                    var grade = false;
                     if (controller is BrowserBatchController) {
                       try {
                         await (controller as BrowserBatchController)
                             .checkBatchSelection(rows, BrowserBatchKind.due);
                         due = true;
+                        if ((controller as BrowserBatchController)
+                            .supportsBatch(BrowserBatchKind.grade)) {
+                          await (controller as BrowserBatchController)
+                              .checkBatchSelection(
+                                rows,
+                                BrowserBatchKind.grade,
+                              );
+                          grade = true;
+                        }
                       } on UnsupportedError {
-                        due = false;
+                        grade = false;
                       } catch (e) {
                         if (current()) _showActionError(e);
                         return;
@@ -2375,12 +2385,9 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                           ),
                           PopupMenuItem(
                             value: _BrowserBulkMenuAction.grade,
-                            enabled:
-                                (widget.controller as BrowserBatchController)
-                                    .supportsBatch(BrowserBatchKind.grade),
+                            enabled: grade,
                             child: Text(
-                              (widget.controller as BrowserBatchController)
-                                      .supportsBatch(BrowserBatchKind.grade)
+                              grade
                                   ? s.batchGrade
                                   : '${s.batchGrade} — ${s.batchCore}',
                             ),

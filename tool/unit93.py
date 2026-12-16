@@ -58,7 +58,7 @@ SAMPLES = {
     "ReviewerKeyboardInput": ("whenDisplayingAnswerTyping1AnswersFarLeftButton", "reviewer_screen",
                               "ViewerCommand.ANSWER_AGAIN =>", "default reviewer keyboard binding answers"),
     "mediacheck/MediaCheckViewModel": ("tagMissing reports progress", "media_check_screen",
-                                     "widget.provider.tagMissingMediaNotes", "tags notes reported by Core"),
+                                     "provider.tagMissingMediaNotes", "tags notes reported by Core"),
 }
 ROUTES = {
     "action_save_search": ("card_browser_screen", "widget.controller.addSavedSearch("),
@@ -210,7 +210,7 @@ HANDLERS = {
         "search": "_search(", "search_by_flag": "_editSearchFilters(", "search_by_tag": "_editSearchFilters(",
     },
     "media_check_screen": {"restore_trash": "widget.provider.restoreMediaTrash",
-                           "empty_trash": "widget.provider.emptyMediaTrash"},
+                           "empty_trash": "provider.emptyMediaTrash"},
     "card_template_editor_screen": {
         "confirm": "_save(", "add": "_addTemplate(", "add_deck_override": "_overrides(",
         "card_browser_appearance": "_overrides(", "delete": "_removeTemplate(",

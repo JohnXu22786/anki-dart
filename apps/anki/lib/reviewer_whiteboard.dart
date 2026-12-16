@@ -40,10 +40,20 @@ class ReviewerBoardState extends State<ReviewerWhiteboard> {
   );
   final _palette = GlobalKey<PopupMenuButtonState<int>>();
   Size? sheet;
+  Size? _canvasSize;
 
   void shortcut(String action) {
     if (!widget.visible || pointer != null) return;
     switch (action) {
+      case 'TOGGLE_STYLUS':
+        setState(() => tools.toggleStylusOnlyMode());
+      case 'TOGGLE_TOOLBAR':
+        setState(() => tools.toggleToolbar());
+      case 'SAVE':
+        final size = _canvasSize;
+        if (!saving && size != null && !size.isEmpty && history.paths.isNotEmpty) {
+          save(size);
+        }
       case 'UNDO':
         if (history.undoStack.isNotEmpty) setState(history.undo);
       case 'REDO':
@@ -68,9 +78,17 @@ class ReviewerBoardState extends State<ReviewerWhiteboard> {
   }
 
   void chooseColor() {
-    if (pointer == null && widget.visible) {
+    if (pointer != null || !widget.visible) return;
+    if (tools.isToolbarShown) {
       _palette.currentState?.showButtonMenu();
+      return;
     }
+    setState(() => tools.setIsToolbarShown(true));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && pointer == null && widget.visible && tools.isToolbarShown) {
+        _palette.currentState?.showButtonMenu();
+      }
+    });
   }
 
   int? pointer;
@@ -140,6 +158,7 @@ class ReviewerBoardState extends State<ReviewerWhiteboard> {
         final size = vertical
             ? Size(c.maxWidth - 56, c.maxHeight)
             : Size(c.maxWidth, c.maxHeight - height);
+        _canvasSize = size;
         Offset point(PointerEvent e) => Offset(
           e.localPosition.dx / size.width,
           e.localPosition.dy / size.height,
@@ -157,11 +176,14 @@ class ReviewerBoardState extends State<ReviewerWhiteboard> {
               ? null
               : () => setState(action),
         );
-        final toolbar = Material(
+        final toolbar = !tools.isToolbarShown
+            ? Center(child: button('${s.boardOpen} · ${s.controlsToolbar}', Icons.more_horiz, tools.toggleToolbar))
+            : Material(
           color: Theme.of(context).colorScheme.surfaceContainer,
           child: ListView(
             scrollDirection: vertical ? Axis.vertical : Axis.horizontal,
             children: [
+              button('${s.boardOpen} · ${s.controlsToolbar}', Icons.expand_less, tools.toggleToolbar),
               PopupMenuButton<int>(
                 key: _palette,
                 tooltip: s.boardPen,

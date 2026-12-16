@@ -396,6 +396,10 @@ final class WhiteboardToolState {
       SaveWhiteboardToolbarShownEffect(isShown),
     ]);
   }
+
+  /// Toggles toolbar visibility without changing the drawing or undo history.
+  List<WhiteboardToolEffect> toggleToolbar() =>
+      setIsToolbarShown(!_isToolbarShown);
 }
 
 double _float32(double value) => Float32List.fromList([value])[0];

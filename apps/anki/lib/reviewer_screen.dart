@@ -771,7 +771,12 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
       if (event is KeyDownEvent &&
           !_reviewBlocked(widget.controller) &&
           ModalRoute.of(context)?.isCurrent == true) {
-        _boardKey.currentState?.shortcut(action);
+        final board = _boardKey.currentState;
+        if (action == 'HIDE') {
+          if (board != null && board.pointer == null) _toggleDrawing();
+        } else {
+          board?.shortcut(action);
+        }
       }
       return KeyEventResult.handled;
     }

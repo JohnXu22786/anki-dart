@@ -284,29 +284,89 @@ void main() {
     expect(report.cardCounts.excludingInactive.mature, 1);
   });
 
-  test('unfiltered report retains history for cards absent from current set', () {
-    final now = DateTime(2026, 3, 9, 12);
-    final oldCardReview = RevlogEntry(
-      id: RevlogId(Int64(now.millisecondsSinceEpoch)),
-      cardId: Int64(99),
-      buttonChosen: 3,
-      takenMillis: 1200,
-      lastInterval: 21,
+  test(
+    'unfiltered report retains history for cards absent from current set',
+    () {
+      final now = DateTime(2026, 3, 9, 12);
+      final oldCardReview = RevlogEntry(
+        id: RevlogId(Int64(now.millisecondsSinceEpoch)),
+        cardId: Int64(99),
+        buttonChosen: 3,
+        takenMillis: 1200,
+        lastInterval: 21,
+        reviewKind: RevlogReviewKind.review,
+      );
+
+      final report = localStatisticsReport(
+        [oldCardReview],
+        now: now,
+        days: 7,
+        cards: {Int64.ONE: (type: 0, queue: 0, interval: 0)},
+      );
+
+      expect(report.cardCounts.includingInactive.newCards, 1);
+      expect(report.cardCounts.includingInactive.mature, 0);
+      expect(report.today.answerCount, 1);
+      expect(report.today.answerMillis, 1200);
+      expect(report.reviews.count[0]!.mature, 1);
+    },
+  );
+
+  test('local report follows the configured study-day rollover', () {
+    final now = DateTime(2026, 3, 10, 2);
+    final entry = RevlogEntry(
+      id: RevlogId(Int64(DateTime(2026, 3, 9, 23).millisecondsSinceEpoch)),
+      buttonChosen: 2,
       reviewKind: RevlogReviewKind.review,
     );
 
     final report = localStatisticsReport(
-      [oldCardReview],
+      [entry],
       now: now,
       days: 7,
-      cards: {Int64.ONE: (type: 0, queue: 0, interval: 0)},
+      rollover: const Duration(hours: 4),
     );
 
-    expect(report.cardCounts.includingInactive.newCards, 1);
-    expect(report.cardCounts.includingInactive.mature, 0);
     expect(report.today.answerCount, 1);
-    expect(report.today.answerMillis, 1200);
-    expect(report.reviews.count[0]!.mature, 1);
+    expect(report.reviews.count.keys, [0]);
+  });
+
+  test('local report keeps the civil rollover across a DST transition', () {
+    final now = DateTime(2026, 3, 8, 4, 30);
+    final entry = RevlogEntry(
+      id: RevlogId(Int64(DateTime(2026, 3, 8, 4, 15).millisecondsSinceEpoch)),
+      buttonChosen: 2,
+      reviewKind: RevlogReviewKind.review,
+    );
+
+    final report = localStatisticsReport(
+      [entry],
+      now: now,
+      days: 7,
+      rollover: const Duration(hours: 4),
+    );
+
+    expect(report.today.answerCount, 1);
+    expect(report.reviews.count.keys, [0]);
+  });
+
+  test('local report preserves fractional collection rollover times', () {
+    final now = DateTime(2026, 3, 10, 4, 45);
+    final beforeCutoff = RevlogEntry(
+      id: RevlogId(Int64(DateTime(2026, 3, 10, 4, 15).millisecondsSinceEpoch)),
+      buttonChosen: 2,
+      reviewKind: RevlogReviewKind.review,
+    );
+
+    final report = localStatisticsReport(
+      [beforeCutoff],
+      now: now,
+      days: 7,
+      rollover: const Duration(hours: 4, minutes: 30),
+    );
+
+    expect(report.today.answerCount, 0);
+    expect(report.reviews.count.keys, [-1]);
   });
 
   test('CSS hexadecimal escape followed by CRLF', () {

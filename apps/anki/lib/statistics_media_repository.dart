@@ -492,12 +492,24 @@ final class CollectionStatisticsMediaProvider
         throw UnsupportedError('No active collection is available.');
       }
       final cards = await storage.statisticsCards(search);
+      final now = DateTime.now();
+      final nextRollover = storage.timingTodayForNow(now: now).nextDayAt;
+      final currentOffset = now.toLocal().timeZoneOffset;
+      final rolloverWallTime = DateTime.fromMillisecondsSinceEpoch(
+        nextRollover * 1000,
+        isUtc: true,
+      ).add(currentOffset);
       return localStatisticsReport(
         storage.revlog.getAllRevlogEntriesInCardOrder(),
         cards: cards,
         filter: search.trim().isNotEmpty,
-        now: DateTime.now(),
+        now: now,
         days: days,
+        rollover: Duration(
+          hours: rolloverWallTime.hour,
+          minutes: rolloverWallTime.minute,
+          seconds: rolloverWallTime.second,
+        ),
       );
     }
     final bytes = await _call(
@@ -728,6 +740,7 @@ GraphsResponse localStatisticsReport(
   Iterable<RevlogEntry> entries, {
   required DateTime now,
   required int days,
+  Duration rollover = Duration.zero,
   bool filter = false,
   Map<Int64, ({int type, int queue, int interval})> cards = const {},
 }) {
@@ -761,7 +774,25 @@ GraphsResponse localStatisticsReport(
     }
   }
   final summary = GraphsResponse_Today();
-  final today = DateTime.utc(now.year, now.month, now.day);
+  // Anki's day boundary is a local clock time, not midnight UTC. Compare
+  // local calendar dates after applying the configured rollover so DST days
+  // remain one study day even when they are 23 or 25 hours long.
+  DateTime studyDay(DateTime value) {
+    final local = value.toLocal();
+    final localTime = Duration(
+      hours: local.hour,
+      minutes: local.minute,
+      seconds: local.second,
+    );
+    final date = localTime < rollover
+        ? DateTime(local.year, local.month, local.day - 1)
+        : DateTime(local.year, local.month, local.day);
+    return date;
+  }
+
+  int localDay(DateTime date) =>
+      DateTime.utc(date.year, date.month, date.day).millisecondsSinceEpoch ~/
+      Duration.millisecondsPerDay;
   final counts = <int, GraphsResponse_ReviewCountsAndTimes_Reviews>{};
   final times = <int, GraphsResponse_ReviewCountsAndTimes_Reviews>{};
   for (final entry in entries) {
@@ -769,11 +800,7 @@ GraphsResponse localStatisticsReport(
     final entryDate = DateTime.fromMillisecondsSinceEpoch(
       entry.id.value.toInt(),
     );
-    final offset = DateTime.utc(
-      entryDate.year,
-      entryDate.month,
-      entryDate.day,
-    ).difference(today).inDays;
+    final offset = localDay(studyDay(entryDate)) - localDay(studyDay(now));
     if (offset > 0 || offset <= -days) continue;
     if (entry.buttonChosen < 1 ||
         entry.buttonChosen > 4 ||

@@ -16,6 +16,33 @@ import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 void main() {
+  test('fixed scheduler offset preserves 04:00 across both DST changes', () {
+    // New York before each transition. The offset at cutoff differs by 1h.
+    for (final (cutoff, offset) in [
+      (DateTime.utc(2025, 3, 9, 9), -5),
+      (DateTime.utc(2025, 11, 2, 8), -4),
+    ]) {
+      final start = cutoff.subtract(const Duration(days: 1));
+      final report = localStatisticsReport(
+        [
+          for (final second in [-1, 0, 1])
+            RevlogEntry(
+              id: RevlogId(Int64(start.millisecondsSinceEpoch + second * 1000)),
+              buttonChosen: 3,
+              reviewKind: RevlogReviewKind.review,
+              lastInterval: 21,
+            ),
+        ],
+        now: start.add(const Duration(hours: 2)),
+        nextDayAt: cutoff.millisecondsSinceEpoch ~/ 1000,
+        days: 31,
+      );
+      expect(start.add(Duration(hours: offset)).hour, 4);
+      expect(report.today.matureCorrect, 2);
+      expect(report.reviews.count[-1]!.mature, 2);
+      expect(report.reviews.count[0]!.mature, 1);
+    }
+  });
   test('table fragments require the template context', () {
     expect(
       localMediaCheckResponse(
@@ -226,14 +253,8 @@ void main() {
         note.id.toInt(),
       ]).single['id'];
       for (final day in [0, 6, 7]) {
-        final time =
-            DateTime(
-              now.year,
-              now.month,
-              now.day - day,
-              10,
-            ).millisecondsSinceEpoch +
-            id;
+        final cutoff = storage.timingTodayForNow(now: now).nextDayAt;
+        final time = (cutoff - 43200 - day * 86400) * 1000 + id;
         db.execute(
           'INSERT INTO revlog (id,cid,usn,ease,ivl,lastIvl,factor,time,type) VALUES (?,?,-1,3,10,5,2500,1000,1)',
           [time, cid],
@@ -244,7 +265,7 @@ void main() {
         .loadStatisticsReport(search: 'deck:Second (tag:x OR tag:y)', days: 7);
     expect(report.cardCounts.includingInactive.newCards, 1);
     expect(report.today.answerCount, 1);
-    expect(report.reviews.count.keys, unorderedEquals([0, -6]));
+    expect(report.reviews.count.keys, unorderedEquals([0, -6, -7]));
   });
 
   test('inline dynamic event references block media moves', () {
@@ -546,7 +567,7 @@ void main() {
       expect(report.today.answerCount, 2);
       expect(report.today.correctCount, 1);
       expect(report.today.answerMillis, 2000);
-      expect(report.reviews.count.keys, unorderedEquals([0, -1]));
+      expect(report.reviews.count.keys, unorderedEquals([0, -1, -2]));
       expect(report.reviews.count[0]!.mature, 1);
       expect(report.reviews.count[0]!.young, 1);
     },

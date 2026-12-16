@@ -494,23 +494,13 @@ final class CollectionStatisticsMediaProvider
       final cards = await storage.statisticsCards(search);
       final now = DateTime.now();
       final nextRollover = storage.timingTodayForNow(now: now).nextDayAt;
-      // Resolve the scheduled instant with its own timezone offset. The
-      // current offset can differ when the next rollover crosses a DST change.
-      final rolloverWallTime = DateTime.fromMillisecondsSinceEpoch(
-        nextRollover * 1000,
-        isUtc: true,
-      ).toLocal();
       return localStatisticsReport(
         storage.revlog.getAllRevlogEntriesInCardOrder(),
         cards: cards,
         filter: search.trim().isNotEmpty,
         now: now,
         days: days,
-        rollover: Duration(
-          hours: rolloverWallTime.hour,
-          minutes: rolloverWallTime.minute,
-          seconds: rolloverWallTime.second,
-        ),
+        nextDayAt: nextRollover,
       );
     }
     final bytes = await _call(
@@ -742,6 +732,7 @@ GraphsResponse localStatisticsReport(
   required DateTime now,
   required int days,
   Duration rollover = Duration.zero,
+  int? nextDayAt,
   bool filter = false,
   Map<Int64, ({int type, int queue, int interval})> cards = const {},
 }) {
@@ -775,44 +766,41 @@ GraphsResponse localStatisticsReport(
     }
   }
   final summary = GraphsResponse_Today();
-  // Anki's day boundary is a local clock time, not midnight UTC. Compare
-  // local calendar dates after applying the configured rollover so DST days
-  // remain one study day even when they are 23 or 25 hours long.
-  DateTime studyDay(DateTime value) {
-    final local = value.toLocal();
-    final localTime = Duration(
-      hours: local.hour,
-      minutes: local.minute,
-      seconds: local.second,
-    );
-    final date = localTime < rollover
-        ? DateTime(local.year, local.month, local.day - 1)
-        : DateTime(local.year, local.month, local.day);
-    return date;
-  }
-
-  int localDay(DateTime date) =>
-      DateTime.utc(date.year, date.month, date.day).millisecondsSinceEpoch ~/
-      Duration.millisecondsPerDay;
+  // Core uses fixed 86400-second buckets relative to the scheduler cutoff.
+  // Today includes the exact lower boundary, whereas the graph truncates
+  // signed seconds toward zero and puts that second in the prior bucket.
+  final local = now.toLocal();
+  final wall = DateTime.utc(local.year, local.month, local.day)
+      .add(rollover)
+      .subtract(local.timeZoneOffset);
+  final cutoff = nextDayAt ??
+      (wall.isAfter(now) ? wall : wall.add(const Duration(days: 1)))
+          .millisecondsSinceEpoch ~/ 1000;
   final counts = <int, GraphsResponse_ReviewCountsAndTimes_Reviews>{};
   final times = <int, GraphsResponse_ReviewCountsAndTimes_Reviews>{};
   for (final entry in entries) {
     if (filter && !cards.containsKey(entry.cardId)) continue;
-    final entryDate = DateTime.fromMillisecondsSinceEpoch(
-      entry.id.value.toInt(),
-    );
-    final offset = localDay(studyDay(entryDate)) - localDay(studyDay(now));
-    if (offset > 0 || offset <= -days) continue;
+    final seconds = entry.id.value.toInt() ~/ 1000 - cutoff;
+    if (seconds >= 0 ||
+        (days > 0 && seconds < -(days + 1) * Duration.secondsPerDay)) {
+      continue;
+    }
+    final offset = seconds ~/ Duration.secondsPerDay;
+    final today = seconds >= -Duration.secondsPerDay;
     if (entry.buttonChosen < 1 ||
         entry.buttonChosen > 4 ||
         entry.reviewKind == RevlogReviewKind.manual ||
         entry.reviewKind == RevlogReviewKind.rescheduled) {
       continue;
     }
-    if (offset == 0) {
+    if (today) {
+      if (entry.lastInterval >= 21) {
+        summary.matureCount++;
+        if (entry.buttonChosen > 1) summary.matureCorrect++;
+      }
       summary.answerCount++;
       if (entry.buttonChosen > 1) summary.correctCount++;
-      summary.answerMillis += entry.takenMillis;
+      if (entry.takenMillis != 0) summary.answerMillis += entry.takenMillis;
     }
     final count = counts.putIfAbsent(
       offset,
@@ -824,22 +812,26 @@ GraphsResponse localStatisticsReport(
     );
     switch (entry.reviewKind) {
       case RevlogReviewKind.learning:
+        if (today) summary.learnCount++;
         count.learn++;
-        time.learn += entry.takenMillis;
+        if (entry.takenMillis != 0) time.learn += entry.takenMillis;
       case RevlogReviewKind.relearning:
+        if (today) summary.relearnCount++;
         count.relearn++;
-        time.relearn += entry.takenMillis;
+        if (entry.takenMillis != 0) time.relearn += entry.takenMillis;
       case RevlogReviewKind.review:
+        if (today) summary.reviewCount++;
         if (entry.lastInterval >= 21) {
           count.mature++;
-          time.mature += entry.takenMillis;
+          if (entry.takenMillis != 0) time.mature += entry.takenMillis;
         } else {
           count.young++;
-          time.young += entry.takenMillis;
+          if (entry.takenMillis != 0) time.young += entry.takenMillis;
         }
       case RevlogReviewKind.filtered:
+        if (today) summary.earlyReviewCount++;
         count.filtered++;
-        time.filtered += entry.takenMillis;
+        if (entry.takenMillis != 0) time.filtered += entry.takenMillis;
       case RevlogReviewKind.manual || RevlogReviewKind.rescheduled:
         break;
     }

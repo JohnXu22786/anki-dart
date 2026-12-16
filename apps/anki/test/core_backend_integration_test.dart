@@ -889,6 +889,34 @@ void main() {
       }
       await samples.undoLastCollectionOperation();
       await runtime.close();
+      // Seed a retained history row without a live card and reviews on both
+      // sides of the graph range. Run with TZ=America/New_York for DST.
+      final fixture = sqlite.sqlite3.open(
+        '${root.path}/${ProfileId.defaultId.value}/collection.anki2',
+      );
+      try {
+        final now = DateTime.now();
+        final today = now.hour < 4 ? now.day - 1 : now.day;
+        final year = now.month > 3 ? now.year : now.year - 1;
+        final march = DateTime(year, 3, 8);
+        final sunday = 8 + (7 - march.weekday) % 7;
+        for (final (date, card) in [
+          (DateTime(now.year, now.month, today, 4), 99999999),
+          (DateTime(now.year, now.month, today - 31, 12), id.toInt()),
+          (DateTime(now.year, now.month, today - 32, 12), id.toInt()),
+          for (final day in [sunday - 1, sunday])
+            for (final hour in [3, 4])
+              (DateTime(year, 3, day, hour, 30), id.toInt()),
+        ]) {
+          fixture.execute(
+            'INSERT INTO revlog(id,cid,usn,ease,ivl,lastIvl,factor,time,type) '
+            'VALUES(?,?,-1,3,25,21,2500,1200,1)',
+            [date.millisecondsSinceEpoch, card],
+          );
+        }
+      } finally {
+        fixture.dispose();
+      }
       final copy = await File(
         '${root.path}/${ProfileId.defaultId.value}/collection.anki2',
       ).copy('${root.path}/mirror.anki2');
@@ -913,6 +941,15 @@ void main() {
       );
       try {
         await openMirror();
+        for (final (search, period) in [('', 31), ('Persist', 31), ('', 500)]) {
+          final core = await CollectionStatisticsMediaProvider(runtime)
+              .loadStatisticsReport(search: search, days: period);
+          final local = await CollectionStatisticsMediaProvider(mirror)
+              .loadStatisticsReport(search: search, days: period);
+          expect(local.cardCounts, core.cardCounts, reason: search);
+          expect(local.today, core.today, reason: search);
+          expect(local.reviews, core.reviews, reason: search);
+        }
         final browser = CollectionCardBrowserController(mirror);
         Future<void> compare(Int64 cid) async {
           final saved = await services.getCard(cid);

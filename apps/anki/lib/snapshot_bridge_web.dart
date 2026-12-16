@@ -10,6 +10,7 @@ import 'package:web/web.dart' as web;
 import 'package:crypto/crypto.dart';
 
 import 'portable_backup.dart';
+import 'snapshot_delta.dart';
 
 /// A snapshot bridge is separate from Core incremental sync. Opt in at build
 /// time. No browser passwords, persistent tokens or cross-origin requests.
@@ -18,6 +19,7 @@ const bridgeEnabled = bool.fromEnvironment('ANKI_SNAPSHOT_BRIDGE');
 Future<web.Response> bridgeRequest(
   String method,
   String token, {
+  bool delta = false,
   Uint8List? bytes,
   String? version,
 }) async {
@@ -31,7 +33,10 @@ Future<web.Response> bridgeRequest(
   }
   final headers = web.Headers()..set('Authorization', 'Bearer $token');
   if (bytes != null) {
-    headers.set('Content-Type', 'application/octet-stream');
+    headers.set(
+      'Content-Type',
+      delta ? SnapshotDelta.mime : 'application/octet-stream',
+    );
     if (version == null) {
       headers.set('If-None-Match', '*');
     } else {
@@ -66,7 +71,10 @@ String bridgeVersion(web.Response response) {
   return version;
 }
 
-Future<PortableBackup> downloadSnapshot(String token) async {
+Future<PortableBackup> downloadSnapshot(
+  String token,
+  SnapshotBaseline cache,
+) async {
   final response = await bridgeRequest('GET', token);
   final length = int.tryParse(response.headers.get('content-length') ?? '');
   if (length == null ||
@@ -80,22 +88,29 @@ Future<PortableBackup> downloadSnapshot(String token) async {
       bridgeVersion(response) != '"${sha256.convert(bytes)}"') {
     throw const FormatException('Snapshot checksum failed');
   }
-  return PortableBackup.decode(bytes);
+  final backup = PortableBackup.decode(bytes);
+  if (response.headers.get(SnapshotDelta.header) == SnapshotDelta.protocol) {
+    cache.remember(token, bridgeVersion(response), bytes);
+  }
+  return backup;
 }
 
 Future<void> uploadSnapshot(
   String token,
   Uint8List bytes,
   String? version,
-) async {
+  SnapshotBaseline cache,
+  String? capability,
+) => cache.upload(token, bytes, version, capability, (payload, delta) async {
   final response = await bridgeRequest(
     'PUT',
     token,
-    bytes: bytes,
+    bytes: payload,
+    delta: delta,
     version: version,
   );
-  if (response.status != 204 ||
-      bridgeVersion(response) != '"${sha256.convert(bytes)}"') {
-    throw const FormatException('Snapshot acknowledgement mismatch');
+  if (response.status != 204) {
+    throw const FormatException('Snapshot upload failed');
   }
-}
+  return bridgeVersion(response);
+});

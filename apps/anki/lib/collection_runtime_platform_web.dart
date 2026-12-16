@@ -18,6 +18,7 @@ import 'package:file_picker/file_picker.dart';
 import 'profile_write_web.dart' show withBrowserLock;
 import 'portable_backup.dart';
 import 'snapshot_bridge_web.dart';
+import 'snapshot_delta.dart';
 import 'import_options_web.dart';
 import 'collection_runtime.dart';
 import 'core_collection_flows.dart';
@@ -477,6 +478,18 @@ final class WebBackupHistoryFlows
   @override
   bool get bridgeAvailable => bridgeEnabled;
 
+  // Settings routes are rebuilt after restores. Retain one verified baseline
+  // per live runtime, and discard it when another profile uses the bridge.
+  static final _baselines = Expando<({String key, SnapshotBaseline cache})>();
+  SnapshotBaseline get _baseline {
+    final key = collectionProfileKey(profileId);
+    final current = _baselines[runtime];
+    if (current != null && current.key == key) return current.cache;
+    final cache = SnapshotBaseline();
+    _baselines[runtime] = (key: key, cache: cache);
+    return cache;
+  }
+
   @override
   Future<bool> transferSnapshot(
     String token, {
@@ -484,14 +497,16 @@ final class WebBackupHistoryFlows
     required Future<bool> Function(String? version) confirm,
   }) async {
     if (!bridgeEnabled) throw UnsupportedError('Snapshot bridge disabled');
+    final baseline = _baseline;
     if (upload) {
       final info = await bridgeRequest('HEAD', token);
       final version = info.status == 404 ? null : bridgeVersion(info);
       if (!await confirm(version)) return false;
       final bytes = await _portableBytes();
-      await uploadSnapshot(token, bytes, version);
+      await uploadSnapshot(token, bytes, version, baseline,
+        info.headers.get(SnapshotDelta.header));
     } else {
-      final backup = await downloadSnapshot(token);
+      final backup = await downloadSnapshot(token, baseline);
       if (!await confirm(null)) return false;
       // Complete the safety copy including media before switching generations.
       await _saveHistory(await _portableBytes());

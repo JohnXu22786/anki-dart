@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:anki_app/portable_backup.dart';
+import 'package:anki_app/snapshot_delta.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../tool/snapshot_bridge.dart';
@@ -28,6 +29,7 @@ void main() {
         String method, {
         String? version,
         List<int>? data,
+        bool delta = false,
         bool authorized = true,
       }) async {
         final r = await client.open(
@@ -38,7 +40,9 @@ void main() {
         );
         if (authorized) r.headers.set('authorization', 'Bearer $token');
         if (data != null) {
-          r.headers.contentType = ContentType.binary;
+          r.headers.contentType = delta
+              ? ContentType.parse(SnapshotDelta.mime)
+              : ContentType.binary;
           r.headers.set(
             version == null ? 'If-None-Match' : 'If-Match',
             version ?? '*',
@@ -46,6 +50,12 @@ void main() {
           r.add(data);
         }
         final response = await r.close();
+        if (method == 'HEAD' && response.statusCode == 200) {
+          expect(
+            response.headers.value(SnapshotDelta.header),
+            SnapshotDelta.protocol,
+          );
+        }
         return (
           response.statusCode,
           response.headers.value('etag'),
@@ -66,13 +76,79 @@ void main() {
       expect((await request('PUT', data: [1], version: put.$2)).$1, 400);
       expect((await request('GET')).$3, initial);
       final next = PortableBackup(Uint8List.fromList([2, 3]), {}).encode();
-      expect((await request('PUT', data: next, version: put.$2)).$1, 204);
+      final patch = SnapshotDelta.encode(initial, next);
+      expect(
+        (await request('PUT', data: [1], version: put.$2, delta: true)).$1,
+        400,
+      );
+      expect((await request('GET')).$3, initial);
+      expect(
+        (await request('PUT', data: patch, version: put.$2, delta: true)).$1,
+        204,
+      );
+      expect(
+        (await request('PUT', data: patch, version: put.$2, delta: true)).$1,
+        412,
+      );
       expect((await request('PUT', data: initial, version: put.$2)).$1, 412);
       expect((await request('GET')).$3, next);
       expect(
         root.listSync().where((f) => f.path.endsWith('.ankibackup')),
         hasLength(2),
       );
+
+      // Fault injection at both boundaries of an ambiguous PUT. Only a new
+      // HEAD can tell whether a lost response followed publication.
+      final cache = SnapshotBaseline();
+      final large = PortableBackup(Uint8List(2048), {}).encode();
+      final edited = PortableBackup(Uint8List(2048)..[0] = 1, {}).encode();
+      for (final published in [false, true]) {
+        final current = (await request('HEAD')).$2!;
+        final seed = await request('PUT', data: large, version: current);
+        expect(seed.$1, 204);
+        cache.remember(token, seed.$2!, large);
+        await expectLater(
+          cache.upload(token, edited, seed.$2, SnapshotDelta.protocol, (
+            payload,
+            delta,
+          ) async {
+            expect(delta, isTrue);
+            if (published) {
+              final result = await request(
+                'PUT',
+                data: payload,
+                delta: delta,
+                version: seed.$2,
+              );
+              expect(result.$1, 204);
+            }
+            throw const SocketException('connection lost');
+          }),
+          throwsA(isA<SocketException>()),
+        );
+        final revision = (await request('HEAD')).$2!;
+        expect(revision == seed.$2, !published);
+        expect((await request('GET')).$3, published ? edited : large);
+        await cache.upload(token, initial, revision, SnapshotDelta.protocol, (
+          payload,
+          delta,
+        ) async {
+          expect(delta, isFalse);
+          final result = await request('PUT', data: payload, version: revision);
+          expect(result.$1, 204);
+          return result.$2!;
+        });
+        expect((await request('GET')).$3, initial);
+      }
+      final revision = (await request('HEAD')).$2!;
+      await cache.upload(token, initial, revision, null, (
+        payload,
+        delta,
+      ) async {
+        expect(delta, isFalse);
+        expect(payload, initial);
+        return (await request('PUT', data: payload, version: revision)).$2!;
+      });
     },
   );
 }

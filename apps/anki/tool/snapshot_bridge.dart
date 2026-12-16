@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:anki_app/portable_backup.dart';
+import 'package:anki_app/snapshot_delta.dart';
 import 'package:crypto/crypto.dart';
 
 /// Single-user, single-writer snapshot store. Bind only to loopback and
@@ -50,6 +51,7 @@ Future<HttpServer> serveSnapshots(
       if (rev.isNotEmpty && !RegExp(r'^[0-9a-f]{64}$').hasMatch(rev)) {
         throw const FormatException();
       }
+      response.headers.set(SnapshotDelta.header, SnapshotDelta.protocol);
       if (request.method != 'PUT') {
         if (rev.isEmpty) {
           response.statusCode = 404;
@@ -71,7 +73,13 @@ Future<HttpServer> serveSnapshots(
         response.statusCode = 412;
         return;
       }
-      if (request.headers.contentType?.mimeType != 'application/octet-stream') {
+      final mime = request.headers.contentType?.mimeType;
+      final delta = mime == SnapshotDelta.mime;
+      if (delta && rev.isEmpty) {
+        response.statusCode = 412;
+        return;
+      }
+      if (!delta && mime != 'application/octet-stream') {
         response.statusCode = 415;
         return;
       }
@@ -87,7 +95,22 @@ Future<HttpServer> serveSnapshots(
           }
           buffer.add(chunk);
         }
-        final bytes = buffer.takeBytes();
+        var bytes = buffer.takeBytes();
+        if (delta) {
+          final file = File('${root.path}/$rev.ankibackup');
+          if (await file.length() > PortableBackup.maxBytes) {
+            throw const FormatException();
+          }
+          final base = await file.readAsBytes();
+          if (sha256.convert(base).toString() != rev) {
+            throw const FormatException();
+          }
+          bytes = SnapshotDelta.apply(
+            base,
+            bytes,
+            maxBytes: PortableBackup.maxBytes,
+          );
+        }
         PortableBackup.decode(bytes);
         final digest = sha256.convert(bytes).toString();
         final staged = File('${root.path}/incoming');

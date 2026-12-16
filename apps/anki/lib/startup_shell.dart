@@ -17,6 +17,7 @@ import 'app_collection_callbacks.dart';
 import 'app_services.dart';
 import 'core_collection_flows.dart';
 import 'android_home_widgets.dart';
+import 'android_external_launch.dart';
 import 'card_browser_screen.dart';
 import 'deck_picker_screen.dart';
 import 'l10n/app_localizations.dart';
@@ -163,13 +164,21 @@ final class _StartupShellState extends State<StartupShell>
   }
 
   void _pushRoute(String route) {
-    _setRoutes([..._routes, route]);
+    // The browser has one restorable launch state. Keep a single stack entry.
+    if (route == _browserRoute) _editedSearch = null;
+    final stack = <String>[];
+    for (final prior in _routes) {
+      if (route == _browserRoute && prior == route) continue;
+      if (stack.lastOrNull != prior) stack.add(prior);
+    }
+    if (stack.lastOrNull != route) stack.add(route);
+    _setRoutes(stack);
   }
 
   void _popRoute() {
     if (_routes.length <= 1) return;
     _setRoutes(_routes.sublist(0, _routes.length - 1));
-    if (!_showCardBrowser) {
+    if (!_routes.contains(_browserRoute)) {
       _browserLaunchDeckId.value = '';
       _browserLaunchRequest.value = '';
     }
@@ -177,6 +186,101 @@ final class _StartupShellState extends State<StartupShell>
 
   void _setRoutes(List<String> routes) {
     _routeStack.value = routes.join(',');
+  }
+
+  final _external = AndroidExternalLaunchSource();
+  IncomingShare? _incoming;
+  int _externalEpoch = 0;
+  String? _editedSearch;
+  int _externalBrowserGeneration = 0;
+  bool _switchingProfile = false;
+  bool _takingExternal = false;
+  bool _externalWaiting = false;
+
+  Future<void> _takeExternal() async {
+    if (_error != null || _switchingProfile || !_external.enabled || _loading || !mounted ||
+        !widget.services.collectionRuntimeConfigured ||
+        !widget.services.collections.isInitialized) {
+      return;
+    }
+    if (_takingExternal) {
+      _externalWaiting = true;
+      return;
+    }
+    var acknowledge = true;
+    _takingExternal = true;
+    final epoch = _externalEpoch;
+    final owner = _snapshot?.active?.id;
+    try {
+      final request = await _external.take();
+      if (request == null) return;
+      _externalWaiting = true;
+      // Keep a request behind an active review or dialog, bound to its owner.
+      while (mounted && epoch == _externalEpoch && owner != null &&
+          _snapshot?.active?.id == owner && !_loading) {
+        if (!mounted) return;
+        if (!_deckPickerReviewerActive && ModalRoute.isCurrentOf(context) != false) {
+          break;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+      if (_error != null || _loading) {
+        acknowledge = false;
+        return;
+      }
+      if (!mounted || epoch != _externalEpoch || owner == null ||
+          _snapshot?.active?.id != owner || _loading) {
+        return;
+      }
+      if (request is AppBrowserLaunchRequest) {
+        setState(() {
+          _editedSearch = null;
+          _externalBrowserGeneration++;
+          _browserLaunchRequest.value = request.serialize();
+          _browserLaunchDeckId.value = '';
+          if (!_showCardBrowser) _pushRoute(_browserRoute);
+        });
+        await WidgetsBinding.instance.endOfFrame;
+      } else if (request is IncomingShare) {
+        setState(() {
+          final edited = _editedSearch;
+          if (_showCardBrowser && edited != null) {
+            _browserLaunchRequest.value = AppBrowserLaunchRequest.fromInput(
+              searchQueryJs: edited,
+              launchDeckId: _restoredBrowserLaunchRequest?.launchDeckId ??
+                  _restoredBrowserLaunchDeckId,
+            )?.serialize() ?? '';
+          }
+          _incoming = request;
+          if (!_showDeckPicker) _pushRoute(_decksRoute);
+        });
+        await WidgetsBinding.instance.endOfFrame;
+        if (identical(_incoming, request)) _incoming = null;
+        if (request.started) {
+          if (mounted) unawaited(_external.acknowledge());
+          await request.done;
+        } else if (mounted && epoch == _externalEpoch) {
+          // A manual paste/drop can still own the picker after its dialog
+          // closes. Leave this request at the native queue head and retry.
+          acknowledge = false;
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+        }
+      }
+    } on FormatException {
+      _externalWaiting = true;
+      if (mounted && epoch == _externalEpoch) {
+        _showError(AppLocalizations.of(context)!.incomingInvalid);
+      }
+    } on Object {
+      if (mounted) _showError(AppLocalizations.of(context)!.incomingInvalid);
+    } finally {
+      if (mounted && acknowledge) unawaited(_external.acknowledge());
+      _takingExternal = false;
+      if (_externalWaiting && mounted) {
+        _externalWaiting = false;
+        unawaited(_takeExternal());
+      }
+    }
   }
 
   Future<void> _takePendingRouteRequestIfReady() async {
@@ -209,7 +313,8 @@ final class _StartupShellState extends State<StartupShell>
         });
       }
     }
-    await _takePendingShortcutReviewLaunchIfReady();
+    unawaited(_takeExternal());
+    if (mounted) await _takePendingShortcutReviewLaunchIfReady();
   }
 
   Future<void> _takePendingShortcutReviewLaunchIfReady() async {
@@ -430,6 +535,7 @@ final class _StartupShellState extends State<StartupShell>
       return;
     }
 
+    var switching = false;
     _processingReminderTap = true;
     try {
       var snapshot = await widget.services.profileManager.load();
@@ -442,6 +548,9 @@ final class _StartupShellState extends State<StartupShell>
         return;
       }
       if (snapshot.active?.id != target.id) {
+        if (_switchingProfile) return;
+        switching = true;
+        _beginProfileSwitch();
         final switchResult = await widget.services.profileManager
             .switchActiveProfile(target.id);
         if (!mounted) return;
@@ -478,6 +587,7 @@ final class _StartupShellState extends State<StartupShell>
         () => _error = strings.reminderProfileOpenFailed(error.toString()),
       );
     } finally {
+      if (switching) _endProfileSwitch();
       _processingReminderTap = false;
       if (mounted &&
           !_loading &&
@@ -525,6 +635,7 @@ final class _StartupShellState extends State<StartupShell>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _external.listen(() => unawaited(_takeExternal()));
     if (widget.services.reviewReminders != null) {
       _reminderTimer = Timer.periodic(
         const Duration(minutes: 1),
@@ -574,6 +685,7 @@ final class _StartupShellState extends State<StartupShell>
     _reminderTimer?.cancel();
     _lifecycleDisposed = true;
     WidgetsBinding.instance.removeObserver(this);
+    _external.listen(null);
     _androidHomeWidgetHost.dispose();
     widget.services.reminderTaps.setOnReminderTap(null);
     widget.services.deckShortcuts.setOnReviewDeckLaunch(null);
@@ -887,6 +999,8 @@ final class _StartupShellState extends State<StartupShell>
     }
     if (_showCardBrowser) {
       return CardBrowserScreen(
+        key: ValueKey(_externalBrowserGeneration),
+        onSearchEdited: (value) => _editedSearch = value,
         controller: widget.services.cardBrowser,
         launchDeckId:
             _restoredBrowserLaunchRequest?.launchDeckId ??
@@ -954,6 +1068,7 @@ final class _StartupShellState extends State<StartupShell>
     if (_showDeckPicker) {
       return DeckPickerScreen(
         repository: widget.services.deckPicker,
+        incomingShare: _incoming,
         profileId: _snapshot?.active?.id.toString(),
         shortcutHost: widget.services.deckShortcuts,
         initialReviewDeckId: _shortcutOwner.value == _snapshot?.active?.id.value
@@ -974,6 +1089,7 @@ final class _StartupShellState extends State<StartupShell>
             : null,
         onClose: () => setState(_popRoute),
         onBrowseCards: (deckId) => setState(() {
+          _browserLaunchRequest.value = '';
           _browserLaunchDeckId.value = deckId.toString();
           _pushRoute(_browserRoute);
         }),
@@ -1126,6 +1242,32 @@ final class _StartupShellState extends State<StartupShell>
       );
 
   Future<void> _switchProfile(ProfileId id) async {
+    if (_switchingProfile) return;
+    _beginProfileSwitch();
+    try {
+      await _switchProfileInner(id);
+    } finally {
+      _endProfileSwitch();
+    }
+  }
+
+  void _beginProfileSwitch() {
+    _editedSearch = null;
+    _switchingProfile = true;
+    unawaited(_external.clear());
+    _browserLaunchDeckId.value = '';
+    _browserLaunchRequest.value = '';
+    _externalEpoch++;
+    _incoming = null;
+  }
+
+  void _endProfileSwitch() {
+    // The channel is FIFO. Enqueue the clear before any subsequent take.
+    unawaited(_external.clear());
+    _switchingProfile = false;
+  }
+
+  Future<void> _switchProfileInner(ProfileId id) async {
     final previousProfile = _snapshot?.active?.id;
     try {
       final result = await widget.services.profileManager.switchActiveProfile(

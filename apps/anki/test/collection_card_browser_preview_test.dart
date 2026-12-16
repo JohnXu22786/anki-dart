@@ -403,6 +403,22 @@ void main() {
       expect(media.files.keys, unorderedEquals(['a.png', 'a_1.png']));
     },
   );
+  test('abandoned crop cleanup verifies owner, bytes and references', () async {
+    final editor = CollectionCardBrowserController(runtime);
+    final image = PickedNoteImage(name: 'crop.png', bytes: [1]);
+    final name = await editor.addImage(image);
+    await editor.discardUnusedMask(Object(), name, image);
+    media.files[name] = [2];
+    await editor.discardUnusedMask(storage, name, image);
+    media.files[name] = [1];
+    database.execute('UPDATE notes SET flds = ?', ['<img src="crop.png">\x1fA']);
+    await editor.discardUnusedMask(storage, name, image);
+    expect(media.moved, isEmpty);
+    database.execute('UPDATE notes SET flds = ?', ['Q\x1fA']);
+    await editor.discardUnusedMask(storage, name, image);
+    expect(media.moved, [name]);
+  });
+
   test('Basic card follows the only deletion c2 during conversion', () async {
     final type = (await storage.getNotetypesByIds(
       await storage.getAllNotetypeIds(),
@@ -2306,7 +2322,8 @@ class _Images
   Future<void> moveToTrash(
     List<String> names, {
     required String version,
-  }) async {}
+  }) async => moved.addAll(names);
+  final moved = <String>[];
   @override
   Future<void> restoreTrash() async {}
 

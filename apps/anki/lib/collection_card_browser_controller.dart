@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import 'statistics_media_repository.dart';
 import 'dart:convert';
 import 'dart:math';
 
@@ -75,6 +76,7 @@ final class CollectionCardBrowserController
         ExistingNoteTypeChangePort,
         NoteTypeManagementPort,
         NoteEditorMediaPort,
+        MaskOwnerGuard,
         MaskPort,
         CardBrowserNewNoteEditorController,
         CardTemplateEditorPort,
@@ -2944,6 +2946,36 @@ final class CollectionCardBrowserController
   Object? get _draftOwner => collections.coreOwnsCollection
       ? collections.coreBackend
       : collections.storage;
+
+  @override
+  void checkMaskOwner(Object? owner) => _checkDraftOwner(owner);
+
+  @override
+  Future<void> discardUnusedMask(Object? owner, String name, PickedNoteImage image) async {
+    // Core may reuse an existing file and has no guarded trash operation.
+    try {
+      if (owner == null || collections.coreOwnsCollection ||
+          !identical(owner, _draftOwner)) { return; }
+      final storage = _storage;
+      final report = await CollectionStatisticsMediaProvider(collections).checkMedia();
+      if (!identical(owner, _draftOwner) || report.uncertain.isNotEmpty ||
+          report.moveSelected == null || !report.unused.contains(name)) { return; }
+      final stream = await storage.readMedia(name);
+      if (stream == null) return;
+      var offset = 0;
+      await for (final chunk in stream) {
+        for (final byte in chunk) {
+          if (offset >= image.bytes.length || image.bytes[offset++] != byte) return;
+        }
+      }
+      // The report rechecks references and media version under the write lock.
+      if (offset == image.bytes.length && identical(owner, _draftOwner)) {
+        await report.moveSelected!([name]);
+      }
+    } catch (_) {
+      // A stale report or closed collection requires manual Check Media.
+    }
+  }
 
   void _checkDraftOwner(Object? owner) {
     if (owner != null && !identical(owner, _draftOwner)) {

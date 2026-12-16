@@ -76,3 +76,31 @@ TextEditingValue insertNoteEditorMarkup(TextEditingValue value, String markup) {
     selection: TextSelection.collapsed(offset: caret),
   );
 }
+
+/// Holds one transformed PNG until the user saves the note. The actual
+/// media name can differ after collision handling. Keep it for note retries.
+final class PendingMaskImage {
+  PendingMaskImage(this.index, this.original, Uint8List bytes, {required this.maskIndex})
+    : image = PickedNoteImage(
+        name: 'mask-${DateTime.now().microsecondsSinceEpoch}.png',
+        bytes: bytes,
+      );
+
+  final int index;
+  final String original;
+  final int maskIndex;
+  final PickedNoteImage image;
+  String? _uploaded;
+
+  Future<String> materialize(
+    List<String> fields,
+    Future<String> Function(PickedNoteImage) upload,
+  ) async {
+    if (index < 0 || index >= fields.length || fields[index] != original) {
+      throw StateError('Image field changed');
+    }
+    final name = _uploaded ??= await upload(image);
+    fields[index] = noteEditorImageMarkup(name);
+    return name;
+  }
+}

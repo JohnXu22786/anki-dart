@@ -2400,7 +2400,17 @@ final class _ReviewEditor implements NoteEditorPort {
 }
 
 final class _ReviewNewNoteEditor
-    implements NewNoteEditorPort, NoteEditorMediaPort, MaskPort {
+    implements NewNoteEditorPort, NoteEditorMediaPort, MaskPort, MaskOwnerGuard {
+  @override
+  void checkMaskOwner(Object? owner) {
+    _checkCurrent();
+    delegate.checkMaskOwner(owner);
+  }
+
+  @override
+  Future<void> discardUnusedMask(Object? owner, String name, PickedNoteImage image) =>
+      delegate.discardUnusedMask(owner, name, image);
+
   _ReviewNewNoteEditor(this.delegate, this.current);
 
   final CollectionCardBrowserController delegate;

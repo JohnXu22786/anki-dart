@@ -3,11 +3,31 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+
 import 'package:anki_app/note_editor_media.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('pending mask waits for save and reuses the uploaded name on retry', () async {
+    var uploads = 0;
+    final pending = PendingMaskImage(1, 'old', Uint8List.fromList([1, 2]), maskIndex: 0);
+    Future<String> upload(PickedNoteImage image) async {
+      uploads++;
+      expect(image.bytes, [1, 2]);
+      return 'crop-2.png';
+    }
+    expect(uploads, 0);
+    await expectLater(pending.materialize(['mask', 'other'], upload), throwsStateError);
+    expect(uploads, 0);
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final fields = ['mask', 'old'];
+      await pending.materialize(fields, upload);
+      expect(fields, ['mask', '<img src="crop-2.png">']);
+    }
+    expect(uploads, 1);
+  });
+
   test('image markup escapes an uploaded filename for an HTML attribute', () {
     expect(noteEditorImageMarkup('a&b.png'), '<img src="a&amp;b.png">');
   });

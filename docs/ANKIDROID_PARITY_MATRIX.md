@@ -6,6 +6,8 @@
 > SQLite/WASM and IndexedDB. The earlier Unit 17 Web Core gate is historical.
 > PR #202 remains outside this migration plan.
 
+See the [current locator comparison](UNIT93.md) and [V9 host validation](UNIT94.md).
+
 ## Baseline and how to read this ledger
 
 This ledger compares the repository at `origin/main` commit

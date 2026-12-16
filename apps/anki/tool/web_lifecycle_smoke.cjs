@@ -456,9 +456,12 @@ async function exerciseStudyJourney(page) {
   await button(/^Journey New: 1/).waitFor();
   await press(/^More actions for Journey/);
   await press('Browse cards');
-  await typeField('Search cards', 'Journey');
-  await button(/^Search( Search)?$/).click();
-  await button(/^Sort field: Journey question/).click();
+  // The deck already scopes this row. A second search can clear selection
+  // asynchronously. The two-note flow below exercises search explicitly.
+  await button(/^Sort field: Journey question/).waitFor();
+  await press(/^Select all results/);
+  await press(/^Edit selected/);
+  console.log('V9 select all and edit selected');
   await page.getByRole('heading', { name: 'Edit note' }).waitFor();
   await typeField('Back', 'Revised answer');
   await button('Save').click();
@@ -467,7 +470,7 @@ async function exerciseStudyJourney(page) {
   await press(/^Study Journey/);
   await page.getByText('Journey question', { exact: true }).waitFor();
   await button('Show answer').click();
-  await page.getByText('Revised answer', { exact: true }).waitFor();
+  await page.getByText('Journey question Revised answer', { exact: true }).waitFor();
   await button('Good').click();
   await button('Good').waitFor({ state: 'hidden' });
   await press('Back');

@@ -317,8 +317,9 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   FocusNode _focusFor(int index) => _fieldFocus.putIfAbsent(index, () {
     final node = FocusNode();
     node.addListener(() {
-      if (mounted && node.hasFocus && _lastField != index)
+      if (mounted && node.hasFocus && _lastField != index) {
         setState(() => _lastField = index);
+      }
     });
     return node;
   });
@@ -464,8 +465,9 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     bool overlapsMarkup() {
       if (protected
           .allMatches(before.text)
-          .any((m) => m.start < range.end && m.end > range.start))
+          .any((m) => m.start < range.end && m.end > range.start)) {
         return true;
+      }
       for (final ref in RegExp(
         r'&[a-zA-Z][a-zA-Z0-9]{0,31}',
       ).allMatches(before.text)) {
@@ -495,14 +497,16 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
               'option',
               'select',
               'template',
-            }.contains(node.localName))
+            }.contains(node.localName)) {
           continue;
+        }
         final span = node.sourceSpan;
         if (node is dom.Text &&
             span != null &&
             span.start.offset <= range.start &&
-            span.end.offset >= range.end)
+            span.end.offset >= range.end) {
           return false;
+        }
         pending.addAll(node.nodes);
       }
       return true;
@@ -563,8 +567,9 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         _changingType ||
         _saving ||
         _insertingImage ||
-        _content == null)
+        _content == null) {
       return;
+    }
     setState(() {
       _saving = true;
       _saveError = null;

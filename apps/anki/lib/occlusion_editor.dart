@@ -237,8 +237,9 @@ class MaskFrame {
   Future<Uint8List> render(Uint8List bytes) async {
     final codec = await ui.instantiateImageCodec(bytes);
     try {
-      if (codec.frameCount != 1 || width * height > 20000000)
+      if (codec.frameCount != 1 || width * height > 20000000) {
         throw const FormatException();
+      }
       final source = (await codec.getNextFrame()).image;
       try {
         final recorder = ui.PictureRecorder();
@@ -253,8 +254,9 @@ class MaskFrame {
             final data = await result.toByteData(
               format: ui.ImageByteFormat.png,
             );
-            if (data == null || data.lengthInBytes > 20 * 1024 * 1024)
+            if (data == null || data.lengthInBytes > 20 * 1024 * 1024) {
               throw const FormatException();
+            }
             return data.buffer.asUint8List(
               data.offsetInBytes,
               data.lengthInBytes,
@@ -274,8 +276,9 @@ class MaskFrame {
   }
 
   (MaskFrame, List<Mask>) apply(MaskTransform op, List<Mask> masks) {
-    if (masks.any((m) => m.shape == MaskShape.text))
+    if (masks.any((m) => m.shape == MaskShape.text)) {
       throw const FormatException();
+    }
     var w = width, h = height;
     var crop = const Rect.fromLTWH(0, 0, 1, 1);
     switch (op) {
@@ -899,8 +902,9 @@ class _MaskEditorState extends State<MaskEditor> {
                         busy || past.isEmpty || !masks.any((m) => m.number > 0)
                         ? null
                         : () {
-                            if (frame != original)
+                            if (frame != original) {
                               widget.onTransform?.call(frame);
+                            }
                             Navigator.pop(context, (
                               masks.map((e) => e.encode()).join(),
                               next - 1,

@@ -1837,8 +1837,9 @@ final class CollectionCardBrowserController
             number != null &&
                 number >= 0 &&
                 number <= (kind == BrowserBatchKind.grade ? 3 : 36500),
-        }))
+        })) {
       throw ArgumentError('Invalid batch');
+    }
     final mode = _mode;
     final core = collections.coreOwnsCollection;
     final owner = core ? collections.coreBackend : collections.storage;
@@ -1892,8 +1893,9 @@ final class CollectionCardBrowserController
     if (kind == BrowserBatchKind.reorder &&
         cards.any(
           (c) => c.ctype != 0 || c.queue != 0 || c.originalDeckId != Int64.ZERO,
-        ))
+        )) {
       throw StateError('Expected new cards');
+    }
     final deck = dest == null ? null : await _core.getDeck(dest);
     if (deck != null && !deck.hasNormal()) throw StateError('Invalid deck');
     check();
@@ -1901,8 +1903,9 @@ final class CollectionCardBrowserController
     notetypes_proto.ChangeNotetypeInfo? original;
     if (kind == BrowserBatchKind.convert) {
       final types = notes.values.map((n) => n.notetypeId).toSet();
-      if (types.length != 1 || types.single.toString() == input)
+      if (types.length != 1 || types.single.toString() == input) {
         throw StateError('Choose one source type and a different destination');
+      }
       original = await _core.getChangeNotetypeInfo(
         oldNotetypeId: types.single,
         newNotetypeId: Int64.parseInt(input),
@@ -1911,8 +1914,9 @@ final class CollectionCardBrowserController
       final mapping = await choose!(
         notetypes_proto.ChangeNotetypeInfo.fromBuffer(original.writeToBuffer()),
       );
-      if (mapping == null)
+      if (mapping == null) {
         return (cards: 0, notes: 0, sample: '', apply: () async {});
+      }
       if (!validMapping(
             mapping.newFields,
             original.oldFieldNames.length,
@@ -1924,8 +1928,9 @@ final class CollectionCardBrowserController
             mapping.newTemplates,
             original.oldTemplateNames.length,
             original.input.isCloze ? 0 : original.newTemplateNames.length,
-          ))
+          )) {
         throw StateError('Invalid mapping');
+      }
       conversion = notetypes_proto.ChangeNotetypeRequest.fromBuffer(
         original.input.writeToBuffer(),
       );
@@ -2088,8 +2093,9 @@ final class CollectionCardBrowserController
           return;
         }
         if (!core) {
-          if (!setEquals(related, await siblings(null)))
+          if (!setEquals(related, await siblings(null))) {
             throw StateError('Note cards changed');
+          }
           _lastBulkActionChanged = await _storage.replaceSelectedText(
             local.where((n) => matched.contains(n.id)).toList(),
             {for (final c in cards) c.id: c.noteId},
@@ -2101,18 +2107,21 @@ final class CollectionCardBrowserController
         }
         await collections.withCoreCollection((backend, _) async {
           check();
-          if (!identical(owner, backend))
+          if (!identical(owner, backend)) {
             throw StateError('Collection changed');
+          }
           final service = _coreServicesFor(backend);
-          if (related != null && !setEquals(related, await siblings(service)))
+          if (related != null && !setEquals(related, await siblings(service))) {
             throw StateError('Note cards changed');
+          }
           if (mode == BrowserColumnMode.notes) {
             final locked = <Int64>{};
             for (final id in notes.keys) {
               locked.addAll((await service.cardsOfNote(id)).cids);
             }
-            if (!setEquals(locked, ids.toSet()))
+            if (!setEquals(locked, ids.toSet())) {
               throw StateError('Note cards changed');
+            }
           }
           for (final card in cards) {
             check();
@@ -2134,8 +2143,9 @@ final class CollectionCardBrowserController
                     oldNotetypeId: request.oldNotetypeId,
                     newNotetypeId: request.newNotetypeId,
                   ) !=
-                  original)
+                  original) {
                 throw StateError('Schema changed');
+              }
               check();
               await service.changeNotetype(request);
               _lastBulkActionChanged = true;
@@ -2166,8 +2176,9 @@ final class CollectionCardBrowserController
                   )).count >
                   0;
             case BrowserBatchKind.move:
-              if (await service.getDeck(dest!) != deck)
+              if (await service.getDeck(dest!) != deck) {
                 throw StateError('Deck changed');
+              }
               check();
               _lastBulkActionChanged =
                   (await service.setCardsDeck(

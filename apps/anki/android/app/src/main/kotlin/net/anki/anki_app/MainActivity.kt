@@ -236,7 +236,7 @@ class MainActivity : FlutterActivity() {
             mapOf("deckId" to deckId.toString()),
             object : MethodChannel.Result {
                 override fun success(result: Any?) {
-                    intent.removeExtra(ReviewDeckIntentContract.EXTRA_DECK_ID)
+                    readLaunch { intent?.removeExtra(ReviewDeckIntentContract.EXTRA_DECK_ID) }
                 }
 
                 override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
@@ -250,13 +250,25 @@ class MainActivity : FlutterActivity() {
         )
     }
 
+    private inline fun <T> readLaunch(block: () -> T): T? = try {
+        block()
+    } catch (_: RuntimeException) {
+        // External callers may supply unreadable parcel data.
+        null
+    }
+
     private fun rememberReminderTap(intent: Intent?): String? {
-        val payload = intent?.getStringExtra(ReviewReminderAlarms.EXTRA_TAP_PAYLOAD)
+        if (intent?.action != "net.anki.anki_app.REVIEW_REMINDER_TAP") return null
+        val payload = readLaunch { intent?.getStringExtra(ReviewReminderAlarms.EXTRA_TAP_PAYLOAD) }
             ?: return null
+        val parts = payload.split(':')
+        if (parts.size != 2 || !Regex("default|p_[0-9a-f]{8}").matches(parts[0])) return null
+        val id = parts[1].toIntOrNull() ?: return null
+        if (parts[1] != id.toString() || intent.dataString != "anki-reminder-tap:///${parts[0]}/$id") return null
         synchronized(reminderTapLock) {
             pendingReminderTap = payload
         }
-        intent.removeExtra(ReviewReminderAlarms.EXTRA_TAP_PAYLOAD)
+        readLaunch { intent?.removeExtra(ReviewReminderAlarms.EXTRA_TAP_PAYLOAD) }
         return payload
     }
 
@@ -265,16 +277,16 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun rememberHomeWidgetLaunch(intent: Intent?): HomeWidgetLaunch? {
-        val launch = HomeWidgetLaunch.fromIntent(intent) ?: return null
+        val launch = readLaunch { HomeWidgetLaunch.fromIntent(intent) } ?: return null
         synchronized(this) { pendingHomeWidgetLaunch = launch }
-        intent?.removeExtra(HomeWidgetLaunch.ACTION_EXTRA)
-        intent?.removeExtra(HomeWidgetLaunch.DECK_ID_EXTRA)
-        intent?.removeExtra(HomeWidgetLaunch.PROFILE_ID_EXTRA)
+        readLaunch { intent?.removeExtra(HomeWidgetLaunch.ACTION_EXTRA) }
+        readLaunch { intent?.removeExtra(HomeWidgetLaunch.DECK_ID_EXTRA) }
+        readLaunch { intent?.removeExtra(HomeWidgetLaunch.PROFILE_ID_EXTRA) }
         return launch
     }
 
     private fun takePendingHomeWidgetLaunch(): Map<String, Any?>? = synchronized(this) {
-        val launch = pendingHomeWidgetLaunch ?: HomeWidgetLaunch.fromIntent(intent)
+        val launch = pendingHomeWidgetLaunch ?: readLaunch { HomeWidgetLaunch.fromIntent(intent) }
             ?: return@synchronized null
         pendingHomeWidgetLaunch = null
         mapOf(
@@ -296,9 +308,9 @@ class MainActivity : FlutterActivity() {
                 val deckId = reviewDeckLaunchState.takePending()
                     ?: reviewDeckIdFrom(intent)?.toString()
                 if (intent?.action == Intent.ACTION_VIEW &&
-                    intent?.hasExtra(ReviewDeckIntentContract.EXTRA_DECK_ID) == true
+                    readLaunch { intent?.hasExtra(ReviewDeckIntentContract.EXTRA_DECK_ID) } == true
                 ) {
-                    intent?.removeExtra(ReviewDeckIntentContract.EXTRA_DECK_ID)
+                    readLaunch { intent?.removeExtra(ReviewDeckIntentContract.EXTRA_DECK_ID) }
                 }
                 result.success(deckId)
             }
@@ -306,13 +318,19 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    @Suppress("DEPRECATION") // Typed lookup must distinguish a wrong-type extra from a real zero.
     private fun reviewDeckIdFrom(intent: Intent?): Long? {
-        if (intent == null) return null
-        return ReviewDeckIntentContract.deckId(
-            intent.action,
-            intent.hasExtra(ReviewDeckIntentContract.EXTRA_DECK_ID),
-            intent.getLongExtra(ReviewDeckIntentContract.EXTRA_DECK_ID, 0L),
-        )
+        if (intent?.action != ReviewDeckIntentContract.ACTION_VIEW) return null
+        return try {
+            ReviewDeckIntentContract.deckId(
+                intent.action,
+                intent.hasExtra(ReviewDeckIntentContract.EXTRA_DECK_ID),
+                intent.extras?.get(ReviewDeckIntentContract.EXTRA_DECK_ID),
+            )
+        } catch (_: RuntimeException) {
+            // An external activity can supply an unreadable parcel.
+            null
+        }
     }
 
     companion object {

@@ -145,7 +145,7 @@ final class MethodChannelDeckShortcutHost implements DeckShortcutHost {
       _pendingReviewDeckLaunch = null;
       return pending;
     }
-    final deckId = await _channel.invokeMethod<String>(
+    final deckId = await _channel.invokeMethod<Object?>(
       'takePendingReviewDeckLaunch',
     );
     return _parseDeckId(deckId);
@@ -173,6 +173,8 @@ final class MethodChannelDeckShortcutHost implements DeckShortcutHost {
       return null;
     }
     final deckId = int.tryParse(rawDeckId);
-    return deckId == null ? null : ReviewDeckExternalLaunch(deckId);
+    return deckId == null || deckId.toString() != rawDeckId
+        ? null
+        : ReviewDeckExternalLaunch(deckId);
   }
 }

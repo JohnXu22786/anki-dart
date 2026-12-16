@@ -37,8 +37,23 @@ internal data class HomeWidgetLaunch(
         const val DECK_ID_EXTRA = "net.anki.anki_app.widget_deck_id"
         const val PROFILE_ID_EXTRA = "net.anki.anki_app.widget_profile_id"
 
+        fun validTarget(identity: String, action: String, deckId: Long?, profile: Any?, present: Boolean): Boolean {
+            if (present && (profile !is String || !Regex("default|p_[0-9a-f]{8}").matches(profile))) return false
+            if (identity == "root") return when (action) {
+                ACTION_ADD_NOTE, ACTION_DECK_PICKER -> deckId == null
+                ACTION_CARD_ANALYSIS, ACTION_DECK_OPTIONS -> deckId != null
+                else -> false
+            }
+            if (action != ACTION_CARD_ANALYSIS && action != ACTION_DECK_OPTIONS) return false
+            return deckId != null && Regex("deck-[0-7]-$deckId").matches(identity)
+        }
+
         fun fromIntent(intent: Intent?): HomeWidgetLaunch? {
             val source = intent ?: return null
+            if (source.action != "net.anki.anki_app.HOME_WIDGET_LAUNCH") return null
+            val data = source.data ?: return null
+            if (data.scheme != "anki-widget" || !data.authority.isNullOrEmpty() ||
+                data.pathSegments.size != 2 || data.pathSegments.first().toIntOrNull() == null) return null
             val action = source.getStringExtra(ACTION_EXTRA) ?: return null
             if (action !in setOf(ACTION_ADD_NOTE, ACTION_DECK_PICKER, ACTION_CARD_ANALYSIS, ACTION_DECK_OPTIONS)) {
                 return null
@@ -48,9 +63,9 @@ internal data class HomeWidgetLaunch(
                     ?: return null
             } else null
             val profileId = source.getStringExtra(PROFILE_ID_EXTRA)
-            if (action in setOf(ACTION_CARD_ANALYSIS, ACTION_DECK_OPTIONS) && deckId == null) {
-                return HomeWidgetLaunch(ACTION_DECK_PICKER, profileId = profileId)
-            }
+            if (!validTarget(data.pathSegments.last(), action, deckId, profileId, source.hasExtra(PROFILE_ID_EXTRA))) return null
+            val widgetId = data.pathSegments.first().toIntOrNull() ?: return null
+            if (widgetId <= 0 || data.toString() != "anki-widget:///$widgetId/${data.pathSegments.last()}") return null
             return HomeWidgetLaunch(action, deckId, profileId)
         }
 
@@ -583,6 +598,8 @@ private fun Activity.showWidgetConfigurationUnavailable(
         setOnClickListener {
             gate.openAnki()
             val open = Intent(this@showWidgetConfigurationUnavailable, MainActivity::class.java)
+                .setAction("net.anki.anki_app.HOME_WIDGET_LAUNCH")
+                .setData(Uri.parse("anki-widget:///$widgetId/root"))
                 .putExtra(HomeWidgetLaunch.ACTION_EXTRA, HomeWidgetLaunch.ACTION_DECK_PICKER)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             startActivity(open)

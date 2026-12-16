@@ -16,6 +16,66 @@ import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/occlusion_editor.dart';
 
 void main() {
+  test("grouped masks follow image rotation, mirroring and crop", () {
+    final f = MaskFrame(100, 50, Matrix4.identity());
+    const masks = [
+      Mask(2, Rect.fromLTWH(.1, .2, .4, .4), null, MaskShape.polygon, [
+        Offset.zero,
+        Offset(1, 0),
+        Offset(0, 1),
+      ]),
+      Mask(2, Rect.fromLTWH(.5, .2, .2, .4), null, MaskShape.ellipse),
+    ];
+    final (rot, moved) = f.apply(MaskTransform.rotate, masks);
+    expect((rot.width, rot.height), (50, 100));
+    expect(moved.first.rect.left, closeTo(.4, 1e-10));
+    expect(moved.first.points.first, const Offset(1, 0));
+    final (flip, mirrored) = rot.apply(MaskTransform.mirror, moved);
+    final (cropped, trimmed) = flip.apply(MaskTransform.trim, mirrored);
+    expect(cropped.width, inInclusiveRange(20, 22));
+    expect(cropped.height, inInclusiveRange(60, 62));
+    expect(
+      Mask.parse(trimmed.map((m) => m.encode()).join()).map((m) => m.number),
+      [2, 2],
+    );
+  });
+  testWidgets("render writes rotated pixels and leaves the input unchanged", (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      canvas.drawRect(
+        const Rect.fromLTWH(0, 0, 1, 1),
+        Paint()..color = const Color(0xffff0000),
+      );
+      final picture = recorder.endRecording();
+      final src = await picture.toImage(2, 1);
+      final data = (await src.toByteData(format: ui.ImageByteFormat.png))!
+          .buffer
+          .asUint8List();
+      src.dispose();
+      picture.dispose();
+      final frame = MaskFrame(
+        2,
+        1,
+        Matrix4.identity(),
+      ).apply(MaskTransform.rotate, []).$1;
+      final output = await maskImage(await frame.render(data));
+      expect((output.width, output.height), (1, 2));
+      expect((await output.toByteData())!.buffer.asUint8List(), [
+        255,
+        0,
+        0,
+        255,
+        0,
+        0,
+        0,
+        0,
+      ]);
+      output.dispose();
+    });
+  });
   test("small decimal font sizes survive reload", () {
     const label = Mask(
       0,

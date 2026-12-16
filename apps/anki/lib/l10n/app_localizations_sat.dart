@@ -184,6 +184,21 @@ class AppLocalizationsSat extends AppLocalizations {
       'Tap at least three corners in order, then save.';
 
   @override
+  String get maskTransform => 'Transform image';
+
+  @override
+  String get maskClockwise => 'Rotate clockwise';
+
+  @override
+  String get maskHorizontal => 'Flip horizontally';
+
+  @override
+  String get maskVertical => 'Flip vertically';
+
+  @override
+  String get maskTrim => 'Crop to all masks';
+
+  @override
   String get maskEdit => 'Edit masks';
 
   @override

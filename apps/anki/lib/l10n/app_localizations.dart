@@ -591,6 +591,36 @@ abstract class AppLocalizations {
   /// **'Tap at least three corners in order, then save.'**
   String get maskPolygonHelp;
 
+  /// No description provided for @maskTransform.
+  ///
+  /// In en, this message translates to:
+  /// **'Transform image'**
+  String get maskTransform;
+
+  /// No description provided for @maskClockwise.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate clockwise'**
+  String get maskClockwise;
+
+  /// No description provided for @maskHorizontal.
+  ///
+  /// In en, this message translates to:
+  /// **'Flip horizontally'**
+  String get maskHorizontal;
+
+  /// No description provided for @maskVertical.
+  ///
+  /// In en, this message translates to:
+  /// **'Flip vertically'**
+  String get maskVertical;
+
+  /// No description provided for @maskTrim.
+  ///
+  /// In en, this message translates to:
+  /// **'Crop to all masks'**
+  String get maskTrim;
+
   /// No description provided for @maskEdit.
   ///
   /// In en, this message translates to:

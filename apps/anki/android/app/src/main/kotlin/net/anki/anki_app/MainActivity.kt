@@ -22,6 +22,7 @@ class MainActivity : FlutterActivity() {
     private var widgetChannel: MethodChannel? = null
     private var pendingHomeWidgetLaunch: HomeWidgetLaunch? = null
     private var statisticsPrintChannel: MethodChannel? = null
+    private var externalLaunchChannel: MethodChannel? = null
     private val statisticsPrintBridge by lazy { StatisticsPrintBridge(this) }
     private val reviewDeckLaunchState = ReviewDeckLaunchState()
     private val shortcutBridge by lazy {
@@ -57,6 +58,11 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Retain transient grants and text only in memory across configuration
+        // changes. After process death require an explicit resend.
+        val retained = lastNonConfigurationInstance as? LaunchQueue
+        if (retained != null) externalQueue = retained
+        if (savedInstanceState == null && retained == null) rememberExternalLaunch(intent)
         super.onCreate(savedInstanceState)
         reviewDeckLaunchState.rememberColdStart(reviewDeckIdFrom(intent))
         rememberReminderTap(intent)
@@ -97,6 +103,58 @@ class MainActivity : FlutterActivity() {
         ).also { channel ->
             channel.setMethodCallHandler(statisticsPrintBridge::handle)
         }
+        externalLaunchChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, EXTERNAL_LAUNCH_CHANNEL)
+            .also { channel -> channel.setMethodCallHandler { call, result ->
+                if (call.method == "clearExternalLaunches") {
+                    externalQueue.clear()
+                    result.success(null)
+                } else if (call.method == "ackExternalLaunch") {
+                    val head = externalQueue.peekFirst()
+                    if (head != null && head.id == call.arguments) externalQueue.pollFirst()
+                    result.success(null)
+                } else if (call.method != "takePendingExternalLaunch") {
+                    result.notImplemented()
+                } else {
+                    val head = externalQueue.peekFirst()
+                    val payload = head?.payload
+                    if (payload is PendingDocument) {
+                        var name = payload.name
+                        val cancel = android.os.CancellationSignal()
+                        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+                        var finished = false
+                        fun complete(bytes: ByteArray?) {
+                            if (finished) return
+                            finished = true
+                            if (externalLaunchChannel === channel) {
+                                result.success(mapOf("id" to head?.id, "payload" to
+                                    mapOf("name" to name, "bytes" to bytes)))
+                            }
+                        }
+                        val stream = java.util.concurrent.atomic.AtomicReference<java.io.InputStream?>()
+                        val reader = Thread {
+                            val bytes = runCatching {
+                                if (name == null) name = documentName(contentResolver.getType(payload.uri))
+                                if (name == null) null else readSharedDocument(payload.uri, cancel, stream)
+                            }.getOrNull()
+                            readSlots.release()
+                            handler.post { complete(bytes) }
+                        }
+                        handler.postDelayed({
+                            if (!finished) {
+                                complete(null)
+                                reader.interrupt()
+                                Thread {
+                                    runCatching { stream.getAndSet(null)?.close() }
+                                    cancel.cancel()
+                                }.start()
+                            }
+                        }, 15000L)
+                        if (readSlots.tryAcquire()) reader.start() else complete(null)
+                    } else {
+                        result.success(head?.let { mapOf("id" to it.id, "payload" to it.payload) })
+                    }
+                }
+            } }
     }
 
     override fun onDestroy() {
@@ -110,6 +168,8 @@ class MainActivity : FlutterActivity() {
         widgetChannel = null
         statisticsPrintChannel?.setMethodCallHandler(null)
         statisticsPrintChannel = null
+        externalLaunchChannel?.setMethodCallHandler(null)
+        externalLaunchChannel = null
         statisticsPrintBridge.dispose()
         super.onDestroy()
     }
@@ -182,6 +242,7 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        rememberExternalLaunch(intent)
         val homeWidgetLaunch = rememberHomeWidgetLaunch(intent)
         if (homeWidgetLaunch != null) {
             widgetChannel?.invokeMethod(
@@ -333,11 +394,85 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private data class PendingDocument(val uri: android.net.Uri, val name: String?)
+
+    private fun documentName(type: String?): String? = when (type) {
+        "text/csv" -> "shared.csv"
+        "text/tab-separated-values" -> "shared.tsv"
+        "application/apkg", "application/vnd.anki.apkg" -> "shared.apkg"
+        else -> null
+    }
+    private class Launch(val payload: Any, val id: String = java.util.UUID.randomUUID().toString())
+    private class LaunchQueue : java.util.ArrayDeque<Launch>()
+    private var externalQueue = LaunchQueue()
+
+    override fun onRetainNonConfigurationInstance(): Any = externalQueue
+
+    // Keep the transient URI inside Android. Larger files use the streaming picker.
+    private fun readSharedDocument(uri: android.net.Uri, cancel: android.os.CancellationSignal,
+        stream: java.util.concurrent.atomic.AtomicReference<java.io.InputStream?>): ByteArray? {
+        cancel.throwIfCanceled()
+        if (checkUriPermission(uri, android.os.Process.myPid(), android.os.Process.myUid(),
+                Intent.FLAG_GRANT_READ_URI_PERMISSION) != android.content.pm.PackageManager.PERMISSION_GRANTED) return null
+        val descriptor = contentResolver.openAssetFileDescriptor(uri, "r", cancel) ?: return null
+        val input = try {
+            descriptor.createInputStream()
+        } catch (error: Exception) {
+            descriptor.close()
+            throw error
+        }
+        stream.set(input)
+        return input.use {
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (true) {
+                cancel.throwIfCanceled()
+                val count = it.read(buffer)
+                if (count < 0) break
+                if (count == 0 || output.size() + count > 8 * 1024 * 1024) return null
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun rememberExternalLaunch(source: Intent?) {
+        if (source == null || source.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (source.action != Intent.ACTION_VIEW && source.action != Intent.ACTION_SEND) return
+        if (externalQueue.size >= 16) return
+        val payload = try {
+            val uri = if (source.action == Intent.ACTION_SEND) {
+                source.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM)
+            } else source.data
+            when {
+                source.action == Intent.ACTION_VIEW && uri?.scheme == "anki" ->
+                    uri.toString().takeIf { it.length <= MAX_EXTERNAL_LENGTH }?.let { mapOf("url" to it) }
+                uri?.scheme == "content" && !uri.authority.isNullOrBlank() &&
+                    source.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0 &&
+                    checkUriPermission(uri, android.os.Process.myPid(), android.os.Process.myUid(),
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED -> {
+                    val name = source.type?.let { documentName(it) ?: return }
+                    PendingDocument(uri, name)
+                }
+                uri == null && source.action == Intent.ACTION_SEND && source.type == "text/plain" ->
+                    source.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+                        ?.takeIf { it.length <= MAX_EXTERNAL_LENGTH }?.let { mapOf("text" to it) }
+                else -> null
+            }
+        } catch (_: RuntimeException) { null }
+        externalQueue.addLast(Launch(payload ?: return))
+        externalLaunchChannel?.invokeMethod("available", null)
+    }
+
     companion object {
         private const val CHANNEL = "net.anki/shortcuts"
         private const val REMINDER_CHANNEL = "net.anki/review_reminders_background"
         private const val WIDGET_CHANNEL = "net.anki/android_widgets"
         private const val STATISTICS_PRINT_CHANNEL = "net.anki/statistics_print"
+        private const val EXTERNAL_LAUNCH_CHANNEL = "net.anki/external_launch"
+        private val readSlots = java.util.concurrent.Semaphore(2)
+        private const val MAX_EXTERNAL_LENGTH = 8192
         private const val REVIEW_DECK_LAUNCH_METHOD = "reviewDeckLaunch"
         @Volatile
         var reviewReminderAlarmChannel: MethodChannel? = null

@@ -4,6 +4,7 @@
  */
 
 import 'dart:io';
+import 'package:flutter/services.dart';
 
 import 'package:anki_app/app.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
@@ -208,6 +209,76 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();
     expect(find.byType(DeckPickerScreen), findsOneWidget);
+  });
+
+  testWidgets('Android cold and warm searches drain once and respect profiles',
+      (tester) async {
+    final profiles = SharedProfileRuntime(store);
+    await profiles.create(
+      const ProfileId('work'),
+      (ProfileName.validate('Work') as ProfileNameValid).name,
+    );
+    await profiles.completeOnboarding();
+    const channel = MethodChannel('net.anki/external_launch');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final pending = ['dog'];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'clearExternalLaunches') {
+        pending.clear();
+        return null;
+      }
+      if (call.method == 'ackExternalLaunch') {
+        if (call.arguments != pending.first) throw StateError("Unexpected launch ID");
+        pending.removeAt(0);
+        return null;
+      }
+      if (pending.isEmpty) return null;
+      return {
+        'id': pending.first,
+        'payload': pending.first == 'share'
+            ? {'text': 'a\tb'}
+            : {'url': 'anki://x-callback-url/browser?search=${pending.first}'},
+      };
+    });
+    await tester.pumpWidget(AppRouter(services: _services(directory, store)));
+    await tester.pumpAndSettle();
+    final search = find.byKey(const ValueKey('browser-search'));
+    expect(tester.widget<TextField>(search).controller!.text, 'dog');
+    await tester.enterText(search, 'cat');
+    pending.add('dog');
+    await messenger.handlePlatformMessage(
+      channel.name,
+      channel.codec.encodeMethodCall(const MethodCall('available')),
+      (_) {},
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(search).controller!.text, 'dog');
+    await tester.enterText(search, 'cat');
+    // Saved searches replace controller text without calling TextField.onChanged.
+    tester.widget<TextField>(search).controller!.text = 'saved';
+    pending.add('share');
+    await messenger.handlePlatformMessage(
+      channel.name,
+      channel.codec.encodeMethodCall(const MethodCall('available')),
+      (_) {},
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Open shared content?'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(search).controller!.text, 'saved');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(CardBrowserScreen), findsNothing);
+    await tester.tap(find.text('Profiles'));
+    await tester.pumpAndSettle();
+    pending.add('old');
+    await tester.tap(find.byKey(const Key('select-work')));
+    await tester.pumpAndSettle();
+    expect(pending, isEmpty);
+    expect(find.byType(CardBrowserScreen), findsNothing);
   });
 
   testWidgets(

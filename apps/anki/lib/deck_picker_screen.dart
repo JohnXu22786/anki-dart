@@ -56,6 +56,7 @@ import 'deck_shortcut_host.dart';
 import 'deck_picker_export_dialog.dart';
 import 'text_export_delivery.dart';
 import 'import_file.dart';
+import 'android_external_launch.dart';
 import 'local_csv_import.dart' show parsePositiveLocalCsvId;
 import 'text_export_ready_dialog.dart';
 import 'shared_decks.dart';
@@ -716,6 +717,7 @@ final class DeckPickerScreen extends StatefulWidget {
   const DeckPickerScreen({
     required this.repository,
     this.exportDelivery = const PlatformTextExportDelivery(),
+    this.incomingShare,
     this.importFilePicker = const PlatformImportFilePicker(),
     this.shortcutHost,
     this.onClose,
@@ -736,6 +738,7 @@ final class DeckPickerScreen extends StatefulWidget {
   });
   final DeckPickerRepository repository;
   final TextExportDelivery exportDelivery;
+  final IncomingShare? incomingShare;
   final ImportFilePicker importFilePicker;
   final DeckShortcutHost? shortcutHost;
   final VoidCallback? onClose;
@@ -875,6 +878,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   void initState() {
     super.initState();
     _stopFileDrops = listenForFiles(_receive);
+    _scheduleShare();
     _selectedExactId = _currentStudyDeckId();
     _load = _requestDecks();
   }
@@ -882,6 +886,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   @override
   void didUpdateWidget(covariant DeckPickerScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.incomingShare != widget.incomingShare) _scheduleShare();
     if (oldWidget.profileId != widget.profileId &&
         _reviewerDeckId.value != null) {
       // The mounted ReviewerScreen owns disposal of its controller.
@@ -4263,7 +4268,18 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     }
   }
 
-  Future<void> _receive([DropDoneDetails? drop]) async {
+  void _scheduleShare() {
+    final incoming = widget.incomingShare;
+    final owner = widget.profileId;
+    if (incoming == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.profileId == owner && widget.incomingShare == incoming) {
+        unawaited(_receive(null, incoming).whenComplete(incoming.finish));
+      }
+    });
+  }
+
+  Future<void> _receive([DropDoneDetails? drop, IncomingShare? incoming]) async {
     if (_receiving ||
         _reviewerDeckId.value != null ||
         ModalRoute.isCurrentOf(context) == false) {
@@ -4277,6 +4293,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         widget.profileId == owner &&
         identical(widget.repository, repository) &&
         _reviewerDeckId.value == null;
+    if (incoming != null) incoming.started = true;
     _receiving = true;
     setState(() => _showAddActions = false);
     Uint8List? scope;
@@ -4289,7 +4306,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       final item = items.firstOrNull;
       // On Linux rawText may be an unresolved portal transfer key.
       // Only explicit Paste can supply table text.
-      var text = '';
+      var text = incoming?.text ?? '';
       if (item == null && drop != null) {
         throw const FormatException();
       }
@@ -4298,7 +4315,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         builder: (context) => AlertDialog(
           scrollable: true,
           title: Text(strings.incomingTitle),
-          content: item == null
+          content: incoming?.file != null
+              ? Text(incoming!.file!.name)
+              : item == null
               ? TextFormField(
                   initialValue: text,
                   autofocus: true,
@@ -4322,7 +4341,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       );
       if (!active() || confirmed != true) return;
       final ImportFile file;
-      if (item == null) {
+      if (incoming?.file != null) {
+        file = incoming!.file!;
+      } else if (item == null) {
         if (text.trim().isEmpty) throw const FormatException();
         file = ImportFile.fromBytes(
           name: 'shared.tsv',

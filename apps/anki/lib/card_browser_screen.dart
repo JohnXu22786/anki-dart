@@ -365,6 +365,7 @@ final class CardBrowserScreen extends StatefulWidget {
     required this.controller,
     this.launchDeckId,
     this.launchOption,
+    this.onSearchEdited,
     this.onClose,
     super.key,
   });
@@ -372,6 +373,7 @@ final class CardBrowserScreen extends StatefulWidget {
   final CardBrowserController controller;
   final Int64? launchDeckId;
   final BrowserLaunchOption? launchOption;
+  final ValueChanged<String>? onSearchEdited;
   final VoidCallback? onClose;
 
   @override
@@ -418,6 +420,9 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     super.initState();
     _resultsScrollController.addListener(_saveResultsScrollOffset);
     _searchFocusNode.addListener(_onSearchFocusChanged);
+    _searchController.addListener(() {
+      widget.onSearchEdited?.call(_searchController.text);
+    });
     _restoreBrowserFontScale();
     _load();
   }

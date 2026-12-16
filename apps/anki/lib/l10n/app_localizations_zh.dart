@@ -2872,7 +2872,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get browserSelectAll => 'Select all results';
+  String get browserSelectAll => '全选所有结果';
 
   @override
   String get browserLoading => 'Loading cards…';

@@ -3068,7 +3068,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get browserSelectAll => 'Select all results';
+  String get browserSelectAll => 'تحديد كل النتائج';
 
   @override
   String get browserLoading => 'Loading cards…';

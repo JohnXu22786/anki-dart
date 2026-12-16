@@ -4,7 +4,7 @@
  */
 
 import 'dart:async';
-import 'dart:ui' show PointerDeviceKind, Tristate;
+import 'dart:ui' show PointerDeviceKind, Tristate, SemanticsAction;
 
 import 'package:anki_app/card_browser_screen.dart';
 import 'package:anki_app/card_browser_preview.dart';
@@ -23,6 +23,56 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
+  for (final locale in const [Locale('zh'), Locale('ar')]) {
+    testWidgets('large text narrow controls and Escape in $locale', (
+      tester,
+    ) async {
+      const size = Size(320, 640);
+      await tester.binding.setSurfaceSize(size);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final controller = _Controller(_sample());
+      await tester.pumpWidget(
+        _app(
+          controller,
+          size,
+          locale: locale,
+          textScaler: const TextScaler.linear(2),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final label = locale.languageCode == 'ar' ? 'تحديد كل النتائج' : '全选所有结果';
+      final menu = find.byKey(const ValueKey('browser-select-all-menu'));
+      expect(
+        Directionality.of(tester.element(menu)),
+        locale.languageCode == 'ar' ? TextDirection.rtl : TextDirection.ltr,
+      );
+      await tester.ensureVisible(menu);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip(label), findsOneWidget);
+      expect(
+        tester
+            .getSemantics(
+              find.descendant(of: menu, matching: find.byType(IconButton)),
+            )
+            .getSemanticsData()
+            .hasAction(SemanticsAction.tap),
+        isTrue,
+      );
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      final item = find.byKey(const ValueKey('browser-select-all'));
+      expect(item, findsOneWidget);
+      expect(MediaQuery.textScalerOf(tester.element(item)).scale(10), 20);
+      expect(find.text(label), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(Focus.of(tester.element(find.text(label))).hasFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(item, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
   testWidgets('select all selects every row in the loaded result set', (
     tester,
   ) async {
@@ -2716,11 +2766,17 @@ void main() {
 Widget _app(
   _Controller controller,
   Size size, {
+  Locale? locale,
   ThemeData? theme,
   Int64? launchDeckId,
   TextScaler textScaler = TextScaler.noScaling,
   EdgeInsets viewInsets = EdgeInsets.zero,
 }) => MaterialApp(
+  locale: locale,
+  builder: (context, child) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+    child: child!,
+  ),
   theme: theme,
   localizationsDelegates: const [
     AppLocalizations.delegate,

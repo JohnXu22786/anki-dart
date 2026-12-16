@@ -55,3 +55,5 @@ large system text in browser and whiteboard controls, keyboard traversal and
 Escape behavior, and semantics for every icon-only action. Validate wake-lock,
 window fullscreen, and screen-reader behavior on each supported host, since
 widget tests cannot establish those native/browser capabilities.
+
+The V9 browser widget test combines Chinese and Arabic at 320 logical pixels and 2x text scaling. It checks a localized tooltip, directionality, the accessible tap action, and Tab then Escape while the menu is open.

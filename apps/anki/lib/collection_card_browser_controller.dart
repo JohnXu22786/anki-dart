@@ -698,7 +698,13 @@ final class CollectionCardBrowserController
         _mode = previous;
         _sortType = oldSort;
         _cachedRequest = null;
-        await _serializeBrowserChange(() => _persistMode(previous));
+        await _serializeBrowserChange(() async {
+          if (generation != _searchGeneration) return;
+          await _persistMode(previous);
+          if (collections.coreOwnsCollection && generation == _searchGeneration) {
+            await _syncCoreBrowserMode(previous, generation);
+          }
+        });
       }
       rethrow;
     }
@@ -1339,24 +1345,9 @@ final class CollectionCardBrowserController
     return snapshot;
   }
 
-  Future<CardBrowserSnapshot> _searchCoreRequest(
-    BrowserSearchRequest request,
-    int generation,
-  ) async {
-    final selector = _selectedBrowserDeckId;
-    final mode = _mode;
-    final sortType = _sortType;
-    final configuredColumns = BrowserColumnCollection.load(
-      preferenceValue: await _preferences.getString(_columnsKeyFor(mode)),
-      defaultColumnKeys: _defaultColumnsFor(mode),
-    );
-    final columns = configuredColumns.columns;
-    if (generation != _searchGeneration) {
-      throw StateError('Browser search was superseded');
-    }
-    await _core.setActiveBrowserColumns(
-      columns.map((column) => column.key).toList(growable: false),
-    );
+  Future<void> _syncCoreBrowserMode(BrowserColumnMode mode, int generation) async {
+    // Core resolves each browser row as a note or card using collection
+    // config. The UI mode may have been restored from local preferences.
     await collections.withCoreCollection((backend, _) async {
       if (generation != _searchGeneration) {
         throw StateError('Browser search was superseded');
@@ -1378,6 +1369,27 @@ final class CollectionCardBrowserController
         );
       }
     }, exclusive: true);
+  }
+
+  Future<CardBrowserSnapshot> _searchCoreRequest(
+    BrowserSearchRequest request,
+    int generation,
+  ) async {
+    final selector = _selectedBrowserDeckId;
+    final mode = _mode;
+    final sortType = _sortType;
+    final configuredColumns = BrowserColumnCollection.load(
+      preferenceValue: await _preferences.getString(_columnsKeyFor(mode)),
+      defaultColumnKeys: _defaultColumnsFor(mode),
+    );
+    final columns = configuredColumns.columns;
+    if (generation != _searchGeneration) {
+      throw StateError('Browser search was superseded');
+    }
+    await _core.setActiveBrowserColumns(
+      columns.map((column) => column.key).toList(growable: false),
+    );
+    await _syncCoreBrowserMode(mode, generation);
     final searchTerms = <String>[];
     if (request.query.isNotEmpty) searchTerms.add('(${request.query})');
     void addOrGroup(List<String> terms) {

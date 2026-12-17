@@ -6,9 +6,9 @@
 
 [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 7 / 24 个领域，共 119 个行为条目
+## 已对账 8 / 24 个领域，共 142 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 107 · PARTIAL 12 · MISSING 0 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 121 · PARTIAL 21 · MISSING 0 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -17,7 +17,7 @@ VERIFIED 0 · IMPLEMENTED 107 · PARTIAL 12 · MISSING 0 · BLOCKED 0 · EXCLUDE
 - [x] [A05 FSRS、优化、模拟及参数管理](areas/A05.md)（17 项）
 - [x] [A06 筛选牌组及重建、清空行为](areas/A06.md)（14 项）
 - [x] [A07 复习器完整操作及状态恢复](areas/A07.md)（24 项）
-- [ ] A08 手势、快捷键、按钮和控制器
+- [x] [A08 手势、快捷键、按钮和控制器](areas/A08.md)（23 项）
 - [ ] A09 白板、录音、音频及 TTS
 - [ ] A10 卡片浏览器及全部搜索语法
 - [ ] A11 排序、筛选、列配置和批量操作
@@ -158,3 +158,26 @@ VERIFIED 0 · IMPLEMENTED 107 · PARTIAL 12 · MISSING 0 · BLOCKED 0 · EXCLUDE
 | [A07-22](areas/A07.md) | 新增笔记 | IMPLEMENTED |
 | [A07-23](areas/A07.md) | 当前牌组选项 | IMPLEMENTED |
 | [A07-24](areas/A07.md) | 当前及上一张卡片信息 | IMPLEMENTED |
+| [A08-01](areas/A08.md) | 点击显示答案 | IMPLEMENTED |
+| [A08-02](areas/A08.md) | 回答 Again、Hard、Good、Easy | IMPLEMENTED |
+| [A08-03](areas/A08.md) | 撤销、重做复习动作 | IMPLEMENTED |
+| [A08-04](areas/A08.md) | 编辑、标记、埋藏卡片/笔记、暂停、删除 | IMPLEMENTED |
+| [A08-05](areas/A08.md) | 播放媒体、退出、翻页、卡片信息及标签 | IMPLEMENTED |
+| [A08-06](areas/A08.md) | 旗标颜色切换、取消旗标 | IMPLEMENTED |
+| [A08-07](areas/A08.md) | 手势绑定映射到复习命令 | PARTIAL |
+| [A08-08](areas/A08.md) | 用户快捷键绑定、默认值及冲突处理 | PARTIAL |
+| [A08-09](areas/A08.md) | 屏幕答案按钮及其间隔提示 | IMPLEMENTED |
+| [A08-10](areas/A08.md) | 九个用户动作槽位可被配置为工具栏动作并绑定快捷键 | PARTIAL |
+| [A08-11](areas/A08.md) | 四点/九点屏幕点击、双击和摇动等手势识别 | PARTIAL |
+| [A08-12](areas/A08.md) | 左右/上下滑动依据方向与灵敏度触发映射命令 | IMPLEMENTED |
+| [A08-13](areas/A08.md) | 设置复习手势启用、九点角触控和滑动灵敏度 | IMPLEMENTED |
+| [A08-14](areas/A08.md) | 可配置键盘快捷键、冲突替换及恢复默认 | PARTIAL |
+| [A08-15](areas/A08.md) | 鼠标滚轮/按键及方向键操作复习器 | PARTIAL |
+| [A08-16](areas/A08.md) | 手柄按键映射与可配置绑定 | PARTIAL |
+| [A08-17](areas/A08.md) | 预览器左右滑动、前后切换和键盘导航 | IMPLEMENTED |
+| [A08-18](areas/A08.md) | 录音与保存按键 | PARTIAL |
+| [A08-19](areas/A08.md) | 白板命令 | PARTIAL |
+| [A08-20](areas/A08.md) | 单条及全部提示 | IMPLEMENTED |
+| [A08-21](areas/A08.md) | 新增及改期 | IMPLEMENTED |
+| [A08-22](areas/A08.md) | 上一张卡信息 | IMPLEMENTED |
+| [A08-23](areas/A08.md) | 自动推进开关 | IMPLEMENTED |

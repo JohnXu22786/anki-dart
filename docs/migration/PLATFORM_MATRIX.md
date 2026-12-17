@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（107）
+## IMPLEMENTED（121）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -113,8 +113,22 @@
 - [A07-22](areas/A07.md) 新增笔记 — 共享页面，集合命令见 reviewer_session_controller.dart:1253–1339、2199
 - [A07-23](areas/A07.md) 当前牌组选项 — 共享页面，集合命令见 reviewer_session_controller.dart:1253–1339、2199
 - [A07-24](areas/A07.md) 当前及上一张卡片信息 — 共享页面，集合命令见 reviewer_session_controller.dart:1253–1339、2199
+- [A08-01](areas/A08.md) 点击显示答案 — Dart按键焦点受可编辑控件影响
+- [A08-02](areas/A08.md) 回答 Again、Hard、Good、Easy — Android按键映射及Flutter逻辑键码存在平台差别
+- [A08-03](areas/A08.md) 撤销、重做复习动作 — 撤销涉及后端调度状态
+- [A08-04](areas/A08.md) 编辑、标记、埋藏卡片/笔记、暂停、删除 — 确认对话框和系统返回按平台呈现
+- [A08-05](areas/A08.md) 播放媒体、退出、翻页、卡片信息及标签 — Android返回键/系统导航与桌面键盘不同
+- [A08-06](areas/A08.md) 旗标颜色切换、取消旗标 — 颜色集合和菜单展示需平台对照
+- [A08-09](areas/A08.md) 屏幕答案按钮及其间隔提示 — Flutter控件适配屏幕布局；按钮可见性偏好需比对
+- [A08-12](areas/A08.md) 左右/上下滑动依据方向与灵敏度触发映射命令 — Android用平台paging touch slop及fling速度；Flutter配置滑动灵敏度，阈值/滚动冲突需核实等价
+- [A08-13](areas/A08.md) 设置复习手势启用、九点角触控和滑动灵敏度 — Android preference及ViewConfiguration与Flutter SharedPreferences/控件不同
+- [A08-17](areas/A08.md) 预览器左右滑动、前后切换和键盘导航 — Android预览器由Activity承载；Flutter从浏览器预览路由进入
+- [A08-20](areas/A08.md) 单条及全部提示 — 共享控制器，设备事件需实测
+- [A08-21](areas/A08.md) 新增及改期 — 共享控制器，设备事件需实测
+- [A08-22](areas/A08.md) 上一张卡信息 — 共享控制器，设备事件需实测
+- [A08-23](areas/A08.md) 自动推进开关 — 共享控制器，设备事件需实测
 
-## PARTIAL（12）
+## PARTIAL（21）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -128,3 +142,12 @@
 - [A07-15](areas/A07.md) 处理卡面链接：仅将 `playsound:` 链接转为音频播放调用 — Android由卡片WebView的桥接命令处理；Flutter明确过滤链接协议后交音频服务
 - [A07-16](areas/A07.md) 恢复复习检查点 — deck_picker_screen.dart:1697–1710 只重建同配置有效卡 ID 的答案面，问题面返回 null
 - [A07-19](areas/A07.md) 改到期日 — 共享页面，集合命令见 reviewer_session_controller.dart:1253–1339、2199
+- [A08-07](areas/A08.md) 手势绑定映射到复习命令 — reviewer_controls.dart:26–40 仅提供 A–Z、1–7、F5、左右滑动与双击。reviewer_screen.dart:2079–2106 可另读序列化绑定，设置界面不能编辑全部输入
+- [A08-08](areas/A08.md) 用户快捷键绑定、默认值及冲突处理 — reviewer_controls.dart:26–40 仅提供 A–Z、1–7、F5、左右滑动与双击。reviewer_screen.dart:2079–2106 可另读序列化绑定，设置界面不能编辑全部输入
+- [A08-10](areas/A08.md) 九个用户动作槽位可被配置为工具栏动作并绑定快捷键 — reviewer_controls.dart:26–40 仅提供 A–Z、1–7、F5、左右滑动与双击。reviewer_screen.dart:2079–2106 可另读序列化绑定，设置界面不能编辑全部输入
+- [A08-11](areas/A08.md) 四点/九点屏幕点击、双击和摇动等手势识别 — reviewer_screen.dart:1502 同时出现多个指针会抑制本次操作，未看到摇动传感器接入，不能按枚举推定支持
+- [A08-14](areas/A08.md) 可配置键盘快捷键、冲突替换及恢复默认 — reviewer_controls.dart:26–40 仅提供 A–Z、1–7、F5、左右滑动与双击。reviewer_screen.dart:2079–2106 可另读序列化绑定，设置界面不能编辑全部输入
+- [A08-15](areas/A08.md) 鼠标滚轮/按键及方向键操作复习器 — reviewer_screen.dart:1492 记录滚动方向，未见滚轮独立命令分发
+- [A08-16](areas/A08.md) 手柄按键映射与可配置绑定 — reviewer_command_defaults.dart:65–90 答案面 Y/X/B/A 对应 Again/Hard/Good/Easy，设置页无完整手柄改绑
+- [A08-18](areas/A08.md) 录音与保存按键 — 共享控制器，设备事件需实测
+- [A08-19](areas/A08.md) 白板命令 — 共享控制器，设备事件需实测

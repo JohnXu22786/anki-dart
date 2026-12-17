@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（147）
+## IMPLEMENTED（166）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -153,8 +153,27 @@
 - [A10-17](areas/A10.md) 查询排序、列排序及选中牌组过滤联动 — UI列名、持久化偏好平台不同；Core/SQL排序实现不同
 - [A10-18](areas/A10.md) 保存搜索、历史选择和编辑后再次提交 — 平台偏好存储和对话框不同
 - [A10-20](areas/A10.md) 浏览器打开、结果操作、预览/编辑及返回路径 — Android Fragment导航/生命周期与Flutter Navigator不同
+- [A11-01](areas/A11.md) 输入搜索语句并执行浏览器查询，展示卡片/笔记结果 — Android Fragment/ViewModel；Dart以Flutter状态和异步请求代替。Core与SQLite分支需分别确认
+- [A11-02](areas/A11.md) 按标签、旗标、卡片状态、笔记类型等过滤结果 — 筛选选项由当前集合提供；Flutter表单多选投影与原生Chip/菜单交互不同
+- [A11-03](areas/A11.md) 选择牌组范围并与用户查询组合 — Android目的地由Intent传值；Flutter由screen/controller state保存当前范围
+- [A11-04](areas/A11.md) 查看/选择最近搜索并清空搜索输入 — Android控件/键盘与Flutter输入框交互不同；Dart历史存偏好配置
+- [A11-05](areas/A11.md) 将搜索命名保存、读取和删除 — 原生Dialog与Flutter对话框表现不同；配置后端分Core/本地实现
+- [A11-06](areas/A11.md) 更换排序字段/方向并重查结果 — Android菜单依列能力排序；Dart公开当前可排序列并将顺序编译为Core/SQL类型
+- [A11-07](areas/A11.md) 开关可见列 — Android专用选择Fragment；Flutter弹层/页面。列集合受Core提供能力约束
+- [A11-08](areas/A11.md) 调整列顺序 — Flutter 上下按钮代替拖放，无重置按钮
+- [A11-09](areas/A11.md) 按已选行执行批量动作；查询变化时裁剪无效选择 — Android长按/上下文选择；Flutter行选择和范围选择手势不同。均需查清“全选”是否只针对已载入结果
+- [A11-10](areas/A11.md) 批量暂停/恢复所选卡片 — Core路径与SQLite路径写入/undo实现不同；原生有动作菜单与反馈
+- [A11-11](areas/A11.md) 批量埋藏/解除埋藏所选卡片 — Core埋藏交给调度器；SQLite回退路径直接处理队列且具独立undo逻辑
+- [A11-13](areas/A11.md) 批量添加/移除 marked 标记 — 标记存为特殊note tag；删除标记应保留其它标签，Android有原生标签/菜单流程
+- [A11-14](areas/A11.md) 批量设置旗标/清除旗标 — 各旗标色彩/菜单UI不同；标记颜色不可当作note tag
+- [A11-15](areas/A11.md) 批量编辑标签 — 原生TagsDialog可提供已有tag选择；Dart呈现/差异合并策略需对照
+- [A11-16](areas/A11.md) 批量移动到另一牌组 — 共享菜单，Core 写入前重查目标牌组
+- [A11-17](areas/A11.md) 对选中卡片重新定位学习顺序 — 仅新卡可重定位，调度限制和确认语句两端不同
+- [A11-18](areas/A11.md) 经 _batch 的操作可取消，删除例外见 A11-12 — Android系统返回键和Dart弹层取消语义要分别验；Core undo栈与SQLite undo不同
+- [A11-19](areas/A11.md) 转换笔记类型 — SQLite 改期和评分受 checkBatchSelection:1882–1943 限制，Core 提交前重查快照
+- [A11-20](areas/A11.md) 重置进度 — SQLite 改期和评分受 checkBatchSelection:1882–1943 限制，Core 提交前重查快照
 
-## PARTIAL（36）
+## PARTIAL（41）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -192,3 +211,8 @@
 - [A10-23](areas/A10.md) 本地浏览器 指定字段 Front: — SQLite 缺少 fieldSearchContext 时，非全字段特例会抛 ArgumentError。Core 走 searchCards / searchNotes
 - [A10-24](areas/A10.md) 本地浏览器 deck:current — SQLite 缺少 currentDeckName 时回退 Default。Core 走 searchCards / searchNotes
 - [A10-25](areas/A10.md) 本地浏览器 普通文本重音及字段可见性 — SQLite 缺少 textSearchContext 时默认不忽略重音，字段可见性也需对照。Core 走 searchCards / searchNotes
+- [A11-12](areas/A11.md) 删除选中卡片所属笔记 — 绕过 _batch 确认，存在误删同笔记其他卡片的风险
+- [A11-21](areas/A11.md) 批量改期 — SQLite 改期和评分受 checkBatchSelection:1882–1943 限制，Core 提交前重查快照
+- [A11-22](areas/A11.md) 批量评分 — SQLite 改期和评分受 checkBatchSelection:1882–1943 限制，Core 提交前重查快照
+- [A11-23](areas/A11.md) 文本替换 — card_browser_screen.dart:1864 无选择时直接返回
+- [A11-24](areas/A11.md) 导出选择范围 — 本入口导出 JSON 笔记，不能代替选卡导出

@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（147）
+## IMPLEMENTED（166）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -153,8 +153,27 @@
 - [A10-17](areas/A10.md) 查询排序、列排序及选中牌组过滤联动 — `card_browser_screen_test.dart`、`collection_card_browser_controller_test.dart`可查局部交互；mock不证明排序执行
 - [A10-18](areas/A10.md) 保存搜索、历史选择和编辑后再次提交 — `card_browser_screen_test.dart`及controller tests检查替身交互；重启持久性/真实存储需核实
 - [A10-20](areas/A10.md) 浏览器打开、结果操作、预览/编辑及返回路径 — `card_browser_screen_test.dart`和preview/controller测试为局部替身；不覆盖Android系统返回或持久写入
+- [A11-01](areas/A11.md) 输入搜索语句并执行浏览器查询，展示卡片/笔记结果 — `test/browser_search_state_effects_test.dart`、`test/browser_search_string_test.dart`验证查询/状态逻辑，不覆盖设备上的集合连接
+- [A11-02](areas/A11.md) 按标签、旗标、卡片状态、笔记类型等过滤结果 — `test/browser_filter_update_test.dart`、`browser_filter_setters_test.dart`、`browser_flag_filter_query_test.dart`、`browser_tag_filter_search_plan_test.dart`；未证明真实Core结果
+- [A11-03](areas/A11.md) 选择牌组范围并与用户查询组合 — `test/browser_selected_deck_update_plan_test.dart`、`browser_has_selected_all_decks_test.dart`；不覆盖Core SQL结果
+- [A11-04](areas/A11.md) 查看/选择最近搜索并清空搜索输入 — `test/browser_search_history_test.dart`、`browser_search_history_selection_test.dart`；未验证重启后不同平台偏好实现
+- [A11-05](areas/A11.md) 将搜索命名保存、读取和删除 — `test/browser_saved_searches_test.dart`、`browser_saved_searches_config_test.dart`、`browser_save_search_prompt_test.dart`仅覆盖模型/提示逻辑
+- [A11-06](areas/A11.md) 更换排序字段/方向并重查结果 — `test/browser_sort_type_test.dart`、`browser_sort_type_update_test.dart`、`browser_sort_options_test.dart`为纯Dart排序测试
+- [A11-07](areas/A11.md) 开关可见列 — `test/browser_column_selection_save_test.dart`、`browser_column_selection_toggle_test.dart`、`browser_column_registry_test.dart`验证选项投影/保存逻辑
+- [A11-08](areas/A11.md) 调整列顺序 — `test/browser_column_selection_move_test.dart`、`browser_column_selection_discard_test.dart`
+- [A11-09](areas/A11.md) 按已选行执行批量动作；查询变化时裁剪无效选择 — `test/browser_row_selection_bulk_test.dart`、`browser_row_range_selection_test.dart`、`browser_selected_row_count_test.dart`验证选择状态，不证明分页/全部匹配语义
+- [A11-10](areas/A11.md) 批量暂停/恢复所选卡片 — `test/browser_bulk_suspend_test.dart`验证本地操作结果；不证明Core/持久化集成
+- [A11-11](areas/A11.md) 批量埋藏/解除埋藏所选卡片 — `test/browser_bulk_bury_test.dart`检查局部状态，不覆盖Core日界限
+- [A11-13](areas/A11.md) 批量添加/移除 marked 标记 — `test/browser_bulk_mark_test.dart`验证Dart标记操作；未覆盖真实Core配置与同步
+- [A11-14](areas/A11.md) 批量设置旗标/清除旗标 — `test/browser_selected_flag_plan_test.dart`及controller中的`performBulkFlagAction`；专测范围有限
+- [A11-15](areas/A11.md) 批量编辑标签 — core_backend_integration_test.dart:725–763、893–901 批处理及过期移动，未执行
+- [A11-16](areas/A11.md) 批量移动到另一牌组 — core_backend_integration_test.dart:725–763、893–901 批处理及过期移动，未执行
+- [A11-17](areas/A11.md) 对选中卡片重新定位学习顺序 — collection_card_browser_controller.dart:1908、2115、2367 重排可用性和服务调用，未运行
+- [A11-18](areas/A11.md) 经 _batch 的操作可取消，删除例外见 A11-12 — `collection_card_browser_controller.dart`记录删除/暂停/埋藏/标记等路径；单项controller测试未覆盖每种取消边界
+- [A11-19](areas/A11.md) 转换笔记类型 — prepareConversion 与 changeNotetype 静态路径，未验证真实映射
+- [A11-20](areas/A11.md) 重置进度 — core_backend_integration_test.dart:725–763、893–901 批处理及过期移动，未执行
 
-## PARTIAL（36）
+## PARTIAL（41）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -192,3 +211,8 @@
 - [A10-23](areas/A10.md) 本地浏览器 指定字段 Front: — 静态检查默认参数与分支，尚未运行集合对照
 - [A10-24](areas/A10.md) 本地浏览器 deck:current — 静态检查默认参数与分支，尚未运行集合对照
 - [A10-25](areas/A10.md) 本地浏览器 普通文本重音及字段可见性 — 静态检查默认参数与分支，尚未运行集合对照
+- [A11-12](areas/A11.md) 删除选中卡片所属笔记 — 直接菜单路径静态核查，未执行删除
+- [A11-21](areas/A11.md) 批量改期 — core_backend_integration_test.dart:725–763、893–901 批处理及过期移动，未执行
+- [A11-22](areas/A11.md) 批量评分 — core_backend_integration_test.dart:725–763、893–901 批处理及过期移动，未执行
+- [A11-23](areas/A11.md) 文本替换 — core_backend_integration_test.dart:725–763、893–901 批处理及过期移动，未执行
+- [A11-24](areas/A11.md) 导出选择范围 — 静态范围核对，未运行

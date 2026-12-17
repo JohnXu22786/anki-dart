@@ -6,9 +6,9 @@
 
 [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 13 / 24 个领域，共 251 个行为条目
+## 已对账 14 / 24 个领域，共 274 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 187 · PARTIAL 56 · MISSING 8 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 199 · PARTIAL 60 · MISSING 15 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -23,7 +23,7 @@ VERIFIED 0 · IMPLEMENTED 187 · PARTIAL 56 · MISSING 8 · BLOCKED 0 · EXCLUDE
 - [x] [A11 排序、筛选、列配置和批量操作](areas/A11.md)（24 项）
 - [x] [A12 笔记编辑、富文本及剪贴板](areas/A12.md)（18 项）
 - [x] [A13 笔记类型、字段、模板管理](areas/A13.md)（26 项）
-- [ ] A14 模板渲染、过滤器、CSS 和 JavaScript
+- [x] [A14 模板渲染、过滤器、CSS 和 JavaScript](areas/A14.md)（23 项）
 - [ ] A15 图片遮挡编辑及兼容性
 - [ ] A16 统计图表、报表与卡片信息
 - [ ] A17 APKG、COLPKG 导入导出
@@ -290,3 +290,26 @@ VERIFIED 0 · IMPLEMENTED 187 · PARTIAL 56 · MISSING 8 · BLOCKED 0 · EXCLUDE
 | [A13-24](areas/A13.md) | 重排字段 | MISSING |
 | [A13-25](areas/A13.md) | 修改排序字段 | MISSING |
 | [A13-26](areas/A13.md) | 字段语言提示 | MISSING |
+| [A14-01](areas/A14.md) | 学习正面由当前卡片模板生成并显示 | IMPLEMENTED |
+| [A14-02](areas/A14.md) | 显示答案面并切换正反面 | IMPLEMENTED |
+| [A14-03](areas/A14.md) | 浏览器问题列按当前笔记卡片模板生成 | IMPLEMENTED |
+| [A14-04](areas/A14.md) | 浏览器答案列及预览刷新 | IMPLEMENTED |
+| [A14-05](areas/A14.md) | 按 Core 模板语法处理字段替换、条件、cloze 与模板错误 | IMPLEMENTED |
+| [A14-06](areas/A14.md) | 应用字段过滤器：text、cloze、cloze-only、hint | PARTIAL |
+| [A14-07](areas/A14.md) | 输入答案过滤及比对 | PARTIAL |
+| [A14-08](areas/A14.md) | 日文 furigana、kana、kanji 字段标记处理 | IMPLEMENTED |
+| [A14-09](areas/A14.md) | TTS 过滤器为字段生成语音标记 | IMPLEMENTED |
+| [A14-10](areas/A14.md) | 卡片 CSS、主题类及视口尺寸应用于HTML | IMPLEMENTED |
+| [A14-11](areas/A14.md) | 内嵌图片、音频及视频媒体展示/播放 | IMPLEMENTED |
+| [A14-12](areas/A14.md) | 经用户许可运行预览脚本，并限制能调用的宿主命令 | IMPLEMENTED |
+| [A14-13](areas/A14.md) | 卡片脚本与 AnkiDroidJsAPI 方法可调用性 | PARTIAL |
+| [A14-14](areas/A14.md) | 音频链接偏好及答案面评分控件显示 | IMPLEMENTED |
+| [A14-15](areas/A14.md) | 安全处理脚本、data URL 和未知协议链接 | PARTIAL |
+| [A14-16](areas/A14.md) | 编辑器未提交卡片的模板即时预览 | IMPLEMENTED |
+| [A14-17](areas/A14.md) | 卡片脚本 API · 握手及计数 | MISSING |
+| [A14-18](areas/A14.md) | 卡片脚本 API · 评分前操作 | MISSING |
+| [A14-19](areas/A14.md) | 卡片脚本 API · 卡片和牌组数据 | MISSING |
+| [A14-20](areas/A14.md) | 卡片脚本 API · 语音合成 | MISSING |
+| [A14-21](areas/A14.md) | 卡片脚本 API · 查询与界面 | MISSING |
+| [A14-22](areas/A14.md) | 卡片脚本 API · 翻面与评分 | MISSING |
+| [A14-23](areas/A14.md) | 卡片脚本 API · 标签与语音识别 | MISSING |

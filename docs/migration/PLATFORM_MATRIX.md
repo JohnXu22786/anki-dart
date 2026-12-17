@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（187）
+## IMPLEMENTED（199）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -193,8 +193,20 @@
 - [A13-18](areas/A13.md) 为模板设置目标牌组覆盖 — 普通类型提供牌组下拉，填空类型隐藏该选项
 - [A13-19](areas/A13.md) 编辑浏览器正反面模板呈现 — 共享覆盖设置对话框
 - [A13-20](areas/A13.md) 模板新增、删除并行时调整临时序号偏移 — 共享界面按 sourceOrdinal 追踪旧模板，保存后重新编号
+- [A14-01](areas/A14.md) 学习正面由当前卡片模板生成并显示 — 共享复习器使用静态 HTML，脚本预览见 A14-12
+- [A14-02](areas/A14.md) 显示答案面并切换正反面 — Study翻面只切换已加载的两面；预览另有脚本桥
+- [A14-03](areas/A14.md) 浏览器问题列按当前笔记卡片模板生成 — Android Browser走 `browserRowForId`；Dart列由本地 `BrowserCardTemplateRenderer` 投影
+- [A14-04](areas/A14.md) 浏览器答案列及预览刷新 — Dart静态预览包装HTML，不等同完整学习WebView
+- [A14-05](areas/A14.md) 按 Core 模板语法处理字段替换、条件、cloze 与模板错误 — Rust内置过滤器由Core执行，Android定制过滤器由Kotlin `TemplateManager`处理
+- [A14-08](areas/A14.md) 日文 furigana、kana、kanji 字段标记处理 — 语言脚本字体回退由平台提供
+- [A14-09](areas/A14.md) TTS 过滤器为字段生成语音标记 — TTS声音及播放能力取决于平台引擎
+- [A14-10](areas/A14.md) 卡片 CSS、主题类及视口尺寸应用于HTML — Android WebView CSS/字体与Flutter HTML解析器支持面不同
+- [A14-11](areas/A14.md) 内嵌图片、音频及视频媒体展示/播放 — Android媒体播放原生；Flutter视频组件及浏览器策略各异
+- [A14-12](areas/A14.md) 经用户许可运行预览脚本，并限制能调用的宿主命令 — Web 用 previewer_script_web_view_web.dart，复习器静态 Html。命令限制不等于脚本本身不能执行
+- [A14-14](areas/A14.md) 音频链接偏好及答案面评分控件显示 — HTML按钮过滤与平台原生按钮不同
+- [A14-16](areas/A14.md) 编辑器未提交卡片的模板即时预览 — 预览不代表保存后媒体持久化完成
 
-## PARTIAL（56）
+## PARTIAL（60）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -252,8 +264,12 @@
 - [A13-10](areas/A13.md) 删除模板并确认损失 — 共享对话框列出模板名，未见同等孤儿卡数量预检
 - [A13-14](areas/A13.md) 模板内插入字段名，并按笔记类型字段生成可选项 — card_template_editor_screen.dart:983–984 插入控件受 canManageTemplates 限制
 - [A13-17](areas/A13.md) 批量删除选中的多个笔记类型 — Android支持多选、逐个删除并聚合异常；Dart无批量管理页
+- [A14-06](areas/A14.md) 应用字段过滤器：text、cloze、cloze-only、hint — browser_card_template_renderer.dart:550–553 本地拒绝 MathJax 填空及图片遮挡，Core 路径独立
+- [A14-07](areas/A14.md) 输入答案过滤及比对 — 消费 type:nosuggest 标记不证明本地过滤器能生成该标记
+- [A14-13](areas/A14.md) 卡片脚本与 AnkiDroidJsAPI 方法可调用性 — Android卡片脚本可请求丰富的native API；Dart预览只能显示答案/播放音频，以上方法在此沙箱不可用
+- [A14-15](areas/A14.md) 安全处理脚本、data URL 和未知协议链接 — WebKit/Android WebView导航策略不同；Dart Web也受浏览器沙箱约束
 
-## MISSING（8）
+## MISSING（15）
 
 - [A13-11](areas/A13.md) 重命名模板并保存卡片名称/序号关系 — 保存模型可携带名称，缺少编辑操作
 - [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — Android可复制及改名；Dart页面当前未提供对应生产port能力
@@ -263,3 +279,10 @@
 - [A13-24](areas/A13.md) 重排字段 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
 - [A13-25](areas/A13.md) 修改排序字段 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
 - [A13-26](areas/A13.md) 字段语言提示 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
+- [A14-17](areas/A14.md) 卡片脚本 API · 握手及计数 — 共享协议模型 ankidroid_js_api_contract.dart 没有接入复习页面。预览导航不等于方法调用
+- [A14-18](areas/A14.md) 卡片脚本 API · 评分前操作 — 共享协议模型 ankidroid_js_api_contract.dart 没有接入复习页面。预览导航不等于方法调用
+- [A14-19](areas/A14.md) 卡片脚本 API · 卡片和牌组数据 — 共享协议模型 ankidroid_js_api_contract.dart 没有接入复习页面。预览导航不等于方法调用
+- [A14-20](areas/A14.md) 卡片脚本 API · 语音合成 — 共享协议模型 ankidroid_js_api_contract.dart 没有接入复习页面。预览导航不等于方法调用
+- [A14-21](areas/A14.md) 卡片脚本 API · 查询与界面 — 共享协议模型 ankidroid_js_api_contract.dart 没有接入复习页面。预览导航不等于方法调用
+- [A14-22](areas/A14.md) 卡片脚本 API · 翻面与评分 — 共享协议模型 ankidroid_js_api_contract.dart 没有接入复习页面。预览导航不等于方法调用
+- [A14-23](areas/A14.md) 卡片脚本 API · 标签与语音识别 — 共享协议模型 ankidroid_js_api_contract.dart 没有接入复习页面。预览导航不等于方法调用

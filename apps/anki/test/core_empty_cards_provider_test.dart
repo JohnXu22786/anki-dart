@@ -19,31 +19,27 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
-    'Core empty-card load and preserve-note delete use pinned services',
+    'Core empty-card delete rejects a stale preview before removing cards',
     () async {
+      var reportLoads = 0;
       final backend = _FakeCoreBackend((serviceId, methodId, request) async {
         if (serviceId == 27 && methodId == 5) {
           expect(request, Empty().writeToBuffer());
+          final call = ++reportLoads;
           return card_rendering.EmptyCardsReport(
-            report: 'Found three empty cards.',
+            report: 'Found empty cards.',
             notes: [
               card_rendering.EmptyCardsReport_NoteWithEmptyCards(
                 noteId: Int64(10),
-                cardIds: [Int64(1), Int64(2), Int64(3)],
+                cardIds: call == 1
+                    ? [Int64(1), Int64(2), Int64(3)]
+                    : [Int64(2), Int64(3), Int64(4)],
                 willDeleteNote: true,
-              ),
-              card_rendering.EmptyCardsReport_NoteWithEmptyCards(
-                noteId: Int64(20),
-                cardIds: [Int64(4)],
-                willDeleteNote: false,
               ),
             ],
           ).writeToBuffer();
         }
-        expect((serviceId, methodId), (5, 2));
-        final parsed = cards.RemoveCardsRequest.fromBuffer(request);
-        expect(parsed.cardIds, [Int64(2), Int64(3), Int64(4)]);
-        return collection.OpChangesWithCount(count: 3).writeToBuffer();
+        fail('stale previews must not reach card removal');
       });
       final runtime = _runtime(backend);
       await runtime.openCore(const ProfileId('active'));
@@ -52,18 +48,37 @@ void main() {
 
       expect(repository.isEmptyCardsAvailable, isTrue);
       final report = await repository.loadEmptyCards();
-      expect(report.report, 'Found three empty cards.');
-      expect(report.notes, hasLength(2));
-      expect(await repository.deleteEmptyCards(report, preserveNotes: true), 3);
-      expect(backend.calls, [(27, 5), (5, 2)]);
+      expect(report.report, 'Found empty cards.');
+      expect(report.notes, hasLength(1));
+      await expectLater(
+        repository.deleteEmptyCards(report, preserveNotes: true),
+        throwsStateError,
+      );
+      expect(backend.calls, [(27, 5), (27, 5)]);
     },
   );
 
   test(
-    'Core empty-card deletion preserves all empty notes when requested',
+    'Core empty-card deletion retains a card when preserving the note',
     () async {
       late cards.RemoveCardsRequest received;
       final backend = _FakeCoreBackend((serviceId, methodId, request) async {
+        if (serviceId == 27 && methodId == 5) {
+          return card_rendering.EmptyCardsReport(
+            notes: [
+              card_rendering.EmptyCardsReport_NoteWithEmptyCards(
+                noteId: Int64(10),
+                cardIds: [Int64(1), Int64(2)],
+                willDeleteNote: true,
+              ),
+              card_rendering.EmptyCardsReport_NoteWithEmptyCards(
+                noteId: Int64(20),
+                cardIds: [Int64(3)],
+                willDeleteNote: false,
+              ),
+            ],
+          ).writeToBuffer();
+        }
         received = cards.RemoveCardsRequest.fromBuffer(request);
         return collection.OpChangesWithCount(count: 2).writeToBuffer();
       });
@@ -78,12 +93,62 @@ void main() {
             cardIds: [Int64(1), Int64(2)],
             willDeleteNote: true,
           ),
+          card_rendering.EmptyCardsReport_NoteWithEmptyCards(
+            noteId: Int64(20),
+            cardIds: [Int64(3)],
+            willDeleteNote: false,
+          ),
         ],
       );
 
-      await repository.deleteEmptyCards(report, preserveNotes: false);
+      expect(await repository.deleteEmptyCards(report, preserveNotes: true), 2);
 
+      expect(received.cardIds, [Int64(2), Int64(3)]);
+      expect(backend.calls, [(27, 5), (5, 2)]);
+    },
+  );
+
+  test(
+    'Core empty-card deletion removes all cards when not preserving',
+    () async {
+      late cards.RemoveCardsRequest received;
+      final backend = _FakeCoreBackend((serviceId, methodId, request) async {
+        if (serviceId == 27 && methodId == 5) {
+          return card_rendering.EmptyCardsReport(
+            report: 'Found empty cards.',
+            notes: [
+              card_rendering.EmptyCardsReport_NoteWithEmptyCards(
+                noteId: Int64(10),
+                cardIds: [Int64(1), Int64(2)],
+                willDeleteNote: true,
+              ),
+            ],
+          ).writeToBuffer();
+        }
+        received = cards.RemoveCardsRequest.fromBuffer(request);
+        return collection.OpChangesWithCount(count: 2).writeToBuffer();
+      });
+      final runtime = _runtime(backend);
+      await runtime.openCore(const ProfileId('active'));
+      addTearDown(runtime.close);
+      final repository = CollectionDeckPickerRepository(runtime);
+      final report = card_rendering.EmptyCardsReport(
+        report: 'Found empty cards.',
+        notes: [
+          card_rendering.EmptyCardsReport_NoteWithEmptyCards(
+            noteId: Int64(10),
+            cardIds: [Int64(1), Int64(2)],
+            willDeleteNote: true,
+          ),
+        ],
+      );
+
+      expect(
+        await repository.deleteEmptyCards(report, preserveNotes: false),
+        2,
+      );
       expect(received.cardIds, [Int64(1), Int64(2)]);
+      expect(backend.calls, [(27, 5), (5, 2)]);
     },
   );
 }

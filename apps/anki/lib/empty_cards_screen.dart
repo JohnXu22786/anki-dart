@@ -47,13 +47,38 @@ final class _EmptyCardsScreenState extends State<EmptyCardsScreen> {
     _report = widget.provider.loadEmptyCards();
   });
 
-  Future<void> _delete(EmptyCardsReport report) async {
+  Future<void> _delete(EmptyCardsReport report, int cardCount) async {
     final strings = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text(strings.emptyCardsDelete),
-        content: Text(strings.emptyCardsDeleteConfirmation),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${strings.emptyCardsDelete} ($cardCount)'),
+            const SizedBox(height: 12),
+            Semantics(
+              key: const Key('confirm-preserve-notes'),
+              checked: _preserveNotes,
+              label: strings.emptyCardsPreserveNotes,
+              excludeSemantics: true,
+              child: Row(
+                children: [
+                  Icon(
+                    _preserveNotes
+                        ? Icons.check_box
+                        : Icons.check_box_outline_blank,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(strings.emptyCardsPreserveNotes)),
+                ],
+              ),
+            ),
+          ],
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -79,7 +104,10 @@ final class _EmptyCardsScreenState extends State<EmptyCardsScreen> {
       Navigator.of(context).pop(count);
     } on Object {
       if (!mounted) return;
-      setState(() => _deleting = false);
+      setState(() {
+        _deleting = false;
+        _report = widget.provider.loadEmptyCards();
+      });
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(strings.emptyCardsDeleteFailed)));
@@ -122,8 +150,15 @@ final class _EmptyCardsScreenState extends State<EmptyCardsScreen> {
             );
           }
           final report = snapshot.requireData;
-          final emptyCards = report.notes
+          final foundCardIds = report.notes
               .expand((note) => note.cardIds)
+              .toList(growable: false);
+          final deleteCardIds = report.notes
+              .expand(
+                (note) => _preserveNotes && note.willDeleteNote
+                    ? note.cardIds.skip(1)
+                    : note.cardIds,
+              )
               .toList(growable: false);
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -135,23 +170,32 @@ final class _EmptyCardsScreenState extends State<EmptyCardsScreen> {
                       ? null
                       : (noteId) => widget.onSearch!('nid:$noteId'),
                 )
-              else if (emptyCards.isEmpty)
+              else if (foundCardIds.isEmpty)
                 Text(strings.emptyCardsNotFound),
               if (report.notes.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 for (final note in report.notes)
-                  ListTile(
-                    leading: const Icon(Icons.note_outlined),
-                    title: Text(
-                      strings.emptyCardsNoteSummary(
-                        note.noteId.toString(),
-                        note.cardIds.length,
-                      ),
-                    ),
-                    subtitle: Text(note.cardIds.join(', ')),
-                    onTap: widget.onSearch == null
-                        ? null
-                        : () => widget.onSearch!('nid:${note.noteId}'),
+                  Builder(
+                    builder: (_) {
+                      final deleteIds = _preserveNotes && note.willDeleteNote
+                          ? note.cardIds.skip(1).toList()
+                          : note.cardIds;
+                      return ListTile(
+                        leading: const Icon(Icons.note_outlined),
+                        title: Text(
+                          strings.emptyCardsNoteSummary(
+                            note.noteId.toString(),
+                            note.cardIds.length,
+                          ),
+                        ),
+                        subtitle: Text(
+                          '${strings.emptyCardsDelete} (${deleteIds.length}): ${deleteIds.join(', ')}',
+                        ),
+                        onTap: widget.onSearch == null
+                            ? null
+                            : () => widget.onSearch!('nid:${note.noteId}'),
+                      );
+                    },
                   ),
                 CheckboxListTile(
                   value: _preserveNotes,
@@ -169,13 +213,17 @@ final class _EmptyCardsScreenState extends State<EmptyCardsScreen> {
                 const SizedBox(height: 8),
                 Text(strings.emptyCardsDeleting),
               ],
-              if (emptyCards.isNotEmpty)
+              if (deleteCardIds.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: FilledButton.icon(
-                    onPressed: _deleting ? null : () => _delete(report),
+                    onPressed: _deleting
+                        ? null
+                        : () => _delete(report, deleteCardIds.length),
                     icon: const Icon(Icons.delete_outline),
-                    label: Text(strings.emptyCardsDelete),
+                    label: Text(
+                      '${strings.emptyCardsDelete} (${deleteCardIds.length})',
+                    ),
                   ),
                 ),
             ],

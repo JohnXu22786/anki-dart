@@ -28,6 +28,9 @@ import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_backend_models/anki_backend_models.dart'
     show
+        BrowserCardTemplateRenderer,
+        clozeNumbersInFields,
+        templateRendersWithFields,
         DeckConfig,
         FsrsLegacyEvaluationMetrics,
         FilteredDeckKind,
@@ -82,6 +85,31 @@ import 'sync_endpoint.dart';
 Int64 _customStudyDeckId(DeckPickerDeck deck) =>
     deck.exactId ??
     (throw StateError('exact deck ID required for Custom Study'));
+
+bool _sameEmptyCardsPreview(
+  card_rendering.EmptyCardsReport preview,
+  card_rendering.EmptyCardsReport current,
+) {
+  if (preview.report != current.report ||
+      preview.notes.length != current.notes.length) {
+    return false;
+  }
+  for (var index = 0; index < preview.notes.length; index++) {
+    final oldNote = preview.notes[index];
+    final newNote = current.notes[index];
+    if (oldNote.noteId != newNote.noteId ||
+        oldNote.willDeleteNote != newNote.willDeleteNote ||
+        oldNote.cardIds.length != newNote.cardIds.length) {
+      return false;
+    }
+    for (var cardIndex = 0; cardIndex < oldNote.cardIds.length; cardIndex++) {
+      if (oldNote.cardIds[cardIndex] != newNote.cardIds[cardIndex]) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
 
 Future<List<int>> _readLocalCsvFile(ImportFile file) async {
   if ((file.size ?? 0) > maxLocalCsvBytes) {
@@ -230,15 +258,60 @@ final class CollectionDeckPickerRepository
       CollectionStatisticsMediaProvider(collections).restoreMediaTrash();
 
   @override
-  bool get isEmptyCardsAvailable => collections.coreOwnsCollection;
+  bool get isEmptyCardsAvailable =>
+      collections.coreOwnsCollection || collections.storage != null;
+
+  Future<card_rendering.EmptyCardsReport> _localEmptyCards(
+    CollectionSqliteStorage storage,
+  ) async {
+    final result = card_rendering.EmptyCardsReport();
+    final types = {
+      for (final type in await storage.getNotetypesByIds(
+        await storage.getAllNotetypeIds(),
+      )) type.id.value: type,
+    };
+    final ids = (await storage.getAllNoteIds()).toList()..sort();
+    for (final id in ids) {
+      final note = await storage.getNote(id);
+      if (note == null) throw StateError('Collection changed');
+      final type = types[note.notetypeId];
+      if (type == null) throw StateError('Missing note type');
+      final siblings = (await storage.allCardsOfNote(id)).toList()
+        ..sort((a, b) => a.id.compareTo(b.id));
+      final fields = note.nonEmptyFields(type.fields);
+      if (note.tags.isNotEmpty) fields.add('Tags');
+      final clozes = type.isCloze ? clozeNumbersInFields(note.fields) : null;
+      final empty = <Int64>[];
+      for (final card in siblings) {
+        final ord = card.templateIdx;
+        // Rendering failures are not evidence that a card is empty.
+        final render = const BrowserCardTemplateRenderer().render(
+          note: note, card: card, notetype: type, useBrowserFormats: false,
+          rejectCustomFilters: true,
+        );
+        if (!render.isAvailable &&
+            !(type.isCloze && render.unavailableReason == 'missing-cloze')) {
+          throw StateError('Cannot validate empty cards');
+        }
+        if (clozes != null
+            ? !clozes.any((number) => (number - 1).clamp(0, 499) == ord)
+            : !templateRendersWithFields(type.templates[ord].config.qFormat, fields)) {
+          empty.add(card.id);
+        }
+      }
+      if (empty.isNotEmpty) {
+        result.notes.add(card_rendering.EmptyCardsReport_NoteWithEmptyCards(
+          noteId: id, cardIds: empty, willDeleteNote: empty.length == siblings.length,
+        ));
+      }
+    }
+    if (!identical(collections.storage, storage)) throw StateError('Collection changed');
+    return result;
+  }
 
   @override
   Future<card_rendering.EmptyCardsReport> loadEmptyCards() {
-    if (!isEmptyCardsAvailable) {
-      return Future.error(
-        UnsupportedError('Empty-card reports require Anki Core.'),
-      );
-    }
+    if (!collections.coreOwnsCollection) return _localEmptyCards(_storage);
     return collections.withCoreCollection((backend, _) {
       final services = CoreCollectionServices(
         (serviceId, methodId, request) =>
@@ -253,23 +326,54 @@ final class CollectionDeckPickerRepository
     card_rendering.EmptyCardsReport report, {
     required bool preserveNotes,
   }) async {
-    if (!isEmptyCardsAvailable) {
-      throw UnsupportedError('Empty-card deletion requires Anki Core.');
+    if (!collections.coreOwnsCollection) {
+      final storage = _storage;
+      var count = 0;
+      await storage.runUndoableCollectionOperation(
+        label: 'Delete Cards',
+        operation: CollectionUndoOperation.deleteCards,
+        apply: () async {
+          final current = await _localEmptyCards(storage);
+          if (!_sameEmptyCardsPreview(report, current)) {
+            throw StateError('Empty-card report changed; reload before deleting.');
+          }
+          for (final note in current.notes) {
+            final keep = preserveNotes && note.willDeleteNote;
+            for (final id in note.cardIds.skip(keep ? 1 : 0)) {
+              await storage.removeCard(id);
+              storage.addDeletionGrave(id, note: false);
+              count++;
+            }
+            if (!keep && note.willDeleteNote) {
+              await storage.removeNote(note.noteId);
+              storage.addDeletionGrave(note.noteId, note: true);
+            }
+          }
+        },
+      );
+      return count;
     }
-    final cardIds = [
-      for (final note in report.notes)
-        ...((preserveNotes && note.willDeleteNote)
-            ? note.cardIds.skip(1)
-            : note.cardIds),
-    ];
-    if (cardIds.isEmpty) return 0;
-    final changes = await collections.withCoreCollection((backend, _) {
+    final changes = await collections.withCoreCollection((backend, _) async {
       final services = CoreCollectionServices(
         (serviceId, methodId, request) =>
             backend.runServiceMethod(serviceId, methodId, request),
       );
+      // Keep validation and removal under one exclusive lease. Otherwise an
+      // intervening collection edit could invalidate either the preview or
+      // the preserve-last-card decision after it was checked.
+      final currentReport = await services.getEmptyCards();
+      if (!_sameEmptyCardsPreview(report, currentReport)) {
+        throw StateError('Empty-card report changed; reload before deleting.');
+      }
+      final cardIds = [
+        for (final note in currentReport.notes)
+          ...((preserveNotes && note.willDeleteNote)
+              ? note.cardIds.skip(1)
+              : note.cardIds),
+      ];
+      if (cardIds.isEmpty) return collection_proto.OpChangesWithCount();
       return services.removeCards(cards.RemoveCardsRequest(cardIds: cardIds));
-    });
+    }, exclusive: true);
     return changes.count;
   }
 
@@ -996,8 +1100,7 @@ final class CollectionDeckPickerRepository
     if (collections.coreOwnsCollection) {
       if (action == DeckPickerAction.rebuildFilteredDeck) {
         final result = await collections.withCoreCollection(
-          (backend, _) =>
-              _coreServices(backend).rebuildFilteredDeck(deckId),
+          (backend, _) => _coreServices(backend).rebuildFilteredDeck(deckId),
         );
         if (result.count > 0 ||
             result.changes.card ||
@@ -1009,8 +1112,7 @@ final class CollectionDeckPickerRepository
       }
       if (action == DeckPickerAction.emptyFilteredDeck) {
         final result = await collections.withCoreCollection(
-          (backend, _) =>
-              _coreServices(backend).emptyFilteredDeck(deckId),
+          (backend, _) => _coreServices(backend).emptyFilteredDeck(deckId),
         );
         if (result.card || result.note || result.deck || result.studyQueues) {
           await _refreshCoreUndoStatus(mutation: true);

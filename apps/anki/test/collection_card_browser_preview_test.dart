@@ -1575,6 +1575,88 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
       );
     },
   );
+  test('SQLite removes raw legacy tags with an empty component', () async {
+    database.execute('update notes set tags=? where id=?', [' Topic:: ', noteIds.last.toInt()]);
+    final note = (await storage.getNote(noteIds.last))!;
+    await storage.changeSelectedNoteTags(
+      [note], {cardIds.last: note.id}, 'topic::', remove: true,
+    );
+    expect((await storage.getNote(note.id))!.tags, isEmpty);
+  });
+
+  test('SQLite tagging does not regenerate a missing template', () async {
+    database.execute('update cards set ord=1 where id=?', [cardIds.last.toInt()]);
+    final note = (await storage.getNote(noteIds.last))!;
+    await storage.changeSelectedNoteTags(
+      [note], {cardIds.last: note.id}, 'Topic', remove: false,
+    );
+    final cards = await storage.allCardsOfNote(note.id);
+    expect(cards.single.id, cardIds.last);
+    expect(cards.single.templateIdx, 1);
+    expect((await storage.getNote(note.id))!.fields, note.fields);
+  });
+
+  test('SQLite tag write rolls back if the second note changes', () async {
+    final expected = [for (final id in noteIds) (await storage.getNote(id))!];
+    final selected = {
+      for (final id in cardIds) id: (await storage.getCard(id))!.noteId,
+    };
+    database.execute('update notes set tags=? where id=?', [' Later ', noteIds.last.toInt()]);
+    await expectLater(
+      storage.changeSelectedNoteTags(expected, selected, 'Rollback', remove: false),
+      throwsStateError,
+    );
+    expect((await storage.getNote(noteIds.first))!.tags, isNot(contains('Rollback')));
+    expect((await storage.getNote(noteIds.last))!.tags, contains('Later'));
+  });
+
+  test('SQLite batch tags preserve siblings and undo a hierarchy', () async {
+    final controller = CollectionCardBrowserController(
+      runtime,
+      preferences: preferences,
+    );
+    await controller.load();
+    final rows = [
+      for (final id in cardIds) BrowserRowId.bigInt(BigInt.parse(id.toString())),
+    ];
+    await controller.checkBatchSelection(rows, BrowserBatchKind.addTag);
+    final add = await controller.previewBatch(
+      rows, BrowserBatchKind.addTag, 'Topic::Child', '',
+    );
+    expect(add.notes, 2);
+    expect(add.cards, 3);
+    // Dropping a preview (cancel) must not write either note.
+    final stale = await controller.previewBatch(
+      rows, BrowserBatchKind.addTag, 'Cancelled', '',
+    );
+    expect((await storage.getNote(noteIds.first))!.tags, isNot(contains('Cancelled')));
+    await add.apply();
+    for (final id in noteIds) {
+      expect((await storage.getNote(id))!.tags, contains('Topic::Child'));
+    }
+    await expectLater(stale.apply(), throwsStateError);
+    final blank = await controller.previewBatch(
+      rows, BrowserBatchKind.addTag, 'Topic::', '',
+    );
+    await blank.apply();
+    final removeBlank = await controller.previewBatch(
+      rows, BrowserBatchKind.removeTag, 'topic::', '',
+    );
+    await removeBlank.apply();
+    expect((await storage.getNote(noteIds.first))!.tags, isNot(contains('Topic::blank')));
+    await expectLater(add.apply(), throwsStateError);
+    final remove = await controller.previewBatch(
+      rows, BrowserBatchKind.removeTag, 'topic', '',
+    );
+    expect(remove.notes, 2);
+    await remove.apply();
+    for (final id in noteIds) {
+      expect((await storage.getNote(id))!.tags, isNot(contains('Topic::Child')));
+    }
+    await controller.undoLastCollectionOperation();
+    expect((await storage.getNote(noteIds.first))!.tags, contains('Topic::Child'));
+  });
+
   test(
     'selected replacements are one history step and stale previews fail',
     () async {

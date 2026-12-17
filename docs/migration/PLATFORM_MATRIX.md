@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（255）
+## IMPLEMENTED（267）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -261,8 +261,20 @@
 - [A19-11](areas/A19.md) 检视回收站文件后确认永久清空 — 本地清理会重新检查；若文件变为被引用或出现不确定引用则拒绝清除；Core按协议清空
 - [A19-12](areas/A19.md) 将缺失媒体笔记标记动作反馈给用户 — Flutter覆盖操作失败提示；Android使用progress和结果对话框
 - [A19-13](areas/A19.md) 安全校验编辑器媒体文件名并插入图片引用 — Dart显式拒绝非法basename；native staging使用临时文件后交Core；Android编辑器使用原生编辑/附件流程
+- [A20-03](areas/A20.md) 检查期间显示阶段及进度，完成后汇报 — Core可报告阶段；本地SQLite检查进度粒度不同
+- [A20-04](areas/A20.md) 执行 SQLite 完整性、优化及卡片/笔记/历史扫描 — Flutter Core后端轮询进度；SQLite存储直接调用本地检查
+- [A20-06](areas/A20.md) 检查失败或完整性异常时提示用户重试/采取修复步骤 — 本地 quick_check 失败即中止行级修复
+- [A20-07](areas/A20.md) 查找空卡并按笔记分组呈现可删除结果 — Android使用DialogFragment；Flutter用独立路由页面
+- [A20-08](areas/A20.md) 空卡报告为空时给出无结果状态 — Android Dialog状态与Flutter页面状态呈现不同
+- [A20-09](areas/A20.md) 删除报告中的空卡，并可选择保留无有效卡的笔记 — Android确认及进度展示原生；Flutter使用 `EmptyCardsScreen`
+- [A20-12](areas/A20.md) 撤销/重做最近集合操作 — Core拥有集合时走Core history；SQLite集合走本地undo栈；Flutter以临时Snackbar动作提供入口
+- [A20-13](areas/A20.md) 浏览器笔记修改及集合操作的撤销/重做 — Flutter区分笔记更新专用undo与集合通用undo/redo能力
+- [A20-14](areas/A20.md) 复习回答和复习后操作使用集合历史回退并刷新队列 — Reviewer的历史回退还需重载当前队列；不同后端历史实现不同
+- [A20-15](areas/A20.md) 防止过期空卡报告删除新的/已变化卡片 — 两条路径在 _sameEmptyCardsPreview 不匹配时均拒绝删除
+- [A20-16](areas/A20.md) 本地空卡删除事务 — 本地操作使用撤销事务，Core 使用独立服务
+- [A20-17](areas/A20.md) 本地修复提交与失败回滚 — 提交后刷盘失败不能描述成仍可回滚
 
-## PARTIAL（92）
+## PARTIAL（97）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -356,8 +368,13 @@
 - [A19-15](areas/A19.md) 在编辑器中暂存新媒体并在操作结束清理临时文件 — 暂存文件生命周期和已上传集合媒体的回收不同
 - [A19-16](areas/A19.md) 创建/恢复媒体备份及导出含媒体集合包 — AnkiDroid自动备份委托Core；Dart另有包含媒体的便携备份/导出与浏览器存储约束，不能把no-media历史备份视作包含媒体
 - [A19-17](areas/A19.md) 检查时修复非法文件名及引用 — 本地扫描未见同等重命名和批量引用修正
+- [A20-01](areas/A20.md) 从牌组页维护菜单启动数据库检查并确认操作 — Android先显示确认框；Flutter菜单动作立即执行，没有同等确认步骤
+- [A20-02](areas/A20.md) 检查前按磁盘空间状态警告用户 — Android低空间时可选择继续或取消；Dart未见同等检查
+- [A20-05](areas/A20.md) 修复损坏项并呈现Core问题或SQLite修复计数 — Core 返回本地化问题列表，SQLite 返回各修复类别计数
+- [A20-10](areas/A20.md) 删除空卡后提供撤销入口并在完成页报告删除数 — Android删除结果Snackbar直接带undo动作；Flutter结果提示只有计数，未连接撤销操作
+- [A20-11](areas/A20.md) 展示当前撤销可用状态和历史动作 — Android显示持续菜单项；Flutter历史操作通过上下文SnackBar动作暴露，不是持久历史菜单
 
-## MISSING（15）
+## MISSING（16）
 
 - [A13-11](areas/A13.md) 重命名模板并保存卡片名称/序号关系 — 保存模型可携带名称，缺少编辑操作
 - [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — Android可复制及改名；Dart页面当前未提供对应生产port能力
@@ -374,3 +391,4 @@
 - [A14-21](areas/A14.md) 卡片脚本 API · 查询与界面 — 共享协议模型 ankidroid_js_api_contract.dart 没有接入复习页面。预览导航不等于方法调用
 - [A14-22](areas/A14.md) 卡片脚本 API · 翻面与评分 — 共享协议模型 ankidroid_js_api_contract.dart 没有接入复习页面。预览导航不等于方法调用
 - [A14-23](areas/A14.md) 卡片脚本 API · 标签与语音识别 — 共享协议模型 ankidroid_js_api_contract.dart 没有接入复习页面。预览导航不等于方法调用
+- [A20-18](areas/A20.md) 无法通过完整性检查时抢救损坏集合 — 未找到从错误界面触发等效抢救的共享入口。备份恢复见 A21

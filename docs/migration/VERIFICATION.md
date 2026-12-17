@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（72）
+## IMPLEMENTED（86）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -78,6 +78,20 @@
 - [A05-12](areas/A05.md) 勾选 FSRS 配置变更后的重排 — 静态追踪；未运行
 - [A05-13](areas/A05.md) 浏览器展示 FSRS 难度、稳定度、可提取性 — 静态追踪；未运行
 - [A05-17](areas/A05.md) Core 读取旧版参数兼容 — 静态检索 `fsrs_params_4/5/6` 迁移逻辑；未运行迁移测试
+- [A06-01](areas/A06.md) 从普通牌组创建筛选牌组并提交名称 — `apps/anki/test/deck_picker_screen_test.dart`；仅覆盖 screen 行为，非端到端持久化
+- [A06-02](areas/A06.md) 第一搜索条件、卡数上限和排序 — `test/filtered_deck_options_validation_test.dart`；输入校验测试不证明查询结果顺序
+- [A06-03](areas/A06.md) 可选第二搜索条件、上限与排序 — `test/filtered_deck_options_validation_test.dart`；静态覆盖不足以确认两条件优先级
+- [A06-04](areas/A06.md) 筛选卡片是否重排程及再次延迟选项 — `test/filtered_deck_options_validation_test.dart`；无真实复习后排程验证
+- [A06-05](areas/A06.md) 构建筛选牌组：按配置选择符合条件卡片 — `test/filtered_deck_build_outcome_test.dart`、`test/filtered_deck_backend_conversion_test.dart`；不是平台 UI 集成测试
+- [A06-06](areas/A06.md) 预览近期新增卡 — `apps/anki/test/custom_study_preview_new_cards_request_test.dart`、`test/custom_study_preview_new_cards_test.dart`；仅请求构造
+- [A06-07](areas/A06.md) 重建已有筛选牌组 — `test/deck_picker_filtered_deck_operation_plan_test.dart`、`test/filtered_deck_build_outcome_test.dart`；未覆盖真实集合副作用
+- [A06-08](areas/A06.md) 清空筛选牌组：卡片返回原牌组 — `test/deck_picker_filtered_deck_operation_plan_test.dart`；计划测试不等同存储集成证据
+- [A06-09](areas/A06.md) 零匹配时的构建及允许空筛选牌组选项 — `test/filtered_deck_build_outcome_test.dart`；结果模型测试不能证明真实集合 UI
+- [A06-10](areas/A06.md) 编辑现有筛选牌组配置 — `apps/anki/test/deck_picker_screen_test.dart`；未验证旧配置往返完整性
+- [A06-11](areas/A06.md) 删除筛选牌组 — `test/deck_picker_delete_deck_plan_test.dart`；计划单测不验证卡片归属副作用
+- [A06-12](areas/A06.md) 搜索范围排除其他筛选牌组并避免重复抽卡 — `test/filtered_deck_excluded_search_plan_test.dart`；计划层证据，不覆盖 Core 查询执行
+- [A06-13](areas/A06.md) 单独预览新卡、复习提前、遗忘卡 custom study 变体 — `test/custom_study_review_ahead_test.dart`、`test/custom_study_forgotten_cards_test.dart`；算法/请求测试，不是端到端对照
+- [A06-14](areas/A06.md) 构建失败、空输入和重复操作的反馈 — `apps/anki/test/deck_picker_screen_test.dart`；mock/UI 测试未证明失败后数据一致性
 
 ## PARTIAL（9）
 

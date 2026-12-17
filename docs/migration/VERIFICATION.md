@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（25）
+## IMPLEMENTED（41）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -31,10 +31,28 @@
 - [A02-13](areas/A02.md) 今日复习上限扩展 — `deck_picker_screen_test.dart` fake repository 校验请求 delta；未运行
 - [A02-14](areas/A02.md) 自定义学习标签筛选前查询标签和默认限制 — `deck_picker_screen_test.dart` fake provider 覆盖表单交互；无实际 SQLite/Core 同数据对照
 - [A02-15](areas/A02.md) 取消或无匹配卡时不误创建/开始空 session — `deck_picker_screen_test.dart` 校验对话框请求/取消；没有空结果集成证明
+- [A03-01](areas/A03.md) 从牌组列表按 deck id 打开普通牌组选项 — `apps/anki/test/deck_options_editor_test.dart` 是编辑状态测试，不覆盖导航/真实页面
+- [A03-02](areas/A03.md) 从复习器打开当前牌组选项 — `reviewer_screen_test.dart` 覆盖菜单回调存在性，不验证保存
+- [A03-03](areas/A03.md) 载入预设当前值、默认值、每日限制及牌组覆盖 — `apps/anki/test/deck_options_editor_test.dart` 覆盖编辑器状态，非真实集合往返
+- [A03-04](areas/A03.md) 编辑新卡每日上限、收集优先级、排序、学习步骤、毕业间隔与新卡/复习混排 — `test/deck_options_display_order_test.dart` 覆盖次序投影，未覆盖全部数值编辑/保存
+- [A03-05](areas/A03.md) 编辑复习每日上限、复习排序/混排、最大间隔、ease 与间隔乘数 — `apps/anki/test/deck_options_editor_test.dart` 不证明真实 Core 保存
+- [A03-06](areas/A03.md) 编辑遗忘步骤、最小遗忘间隔、leech 阈值及动作 — `test/deck_options_lapse_test.dart` 覆盖局部遗忘选项，不代表全部页面路径
+- [A03-07](areas/A03.md) 编辑埋 bury 规则、每日上限继承、计时器与回答行为 — `apps/anki/test/deck_options_editor_test.dart` 为局部状态证据，未测实际复习效果
+- [A03-08](areas/A03.md) 设置 FSRS 启用、期望保留率与参数 — deck_options_editor_test.dart:262 草稿和回调，未运行真实集合
+- [A03-09](areas/A03.md) 运行 FSRS 模拟、历史评估/健康检查并显示结果 — 未运行测试；静态可见请求、结果模型，不等价于实际计算验证
+- [A03-10](areas/A03.md) 恢复字段默认值、区分预设默认与当前牌组覆写 — deck_options_editor_test.dart:355 草稿和回调，未运行真实集合
+- [A03-13](areas/A03.md) 生成当前预设的 FSRS 训练筛选提示，排除暂停卡 — deck_options_editor_test.dart:1593 检查放弃搜索草稿，未证明可浏览命中结果
+- [A03-14](areas/A03.md) 对预设 FSRS 参数执行优化后保存配置并处理不可用/无效目标 — deck_options_editor_test.dart:898 草稿和回调，未运行真实集合
+- [A03-15](areas/A03.md) 筛选牌组构建选项：搜索条件、顺序、限制、延迟、重建/清空 — `FilteredDeckOptionsViewModelTest.kt` 覆盖 Android 状态路径；Dart `filtered_deck_options_validation_test.dart` 覆盖校验投影，非端到端
+- [A03-16](areas/A03.md) 筛选牌组查询验证、空查询及错误时禁止/恢复构建 — 上游 `AnkiDroid/src/test/java/com/ichi2/anki/filtered/FilteredDeckOptionsViewModelTest.kt`；Dart `test/filtered_deck_options_validation_test.dart`，均不代表跨端 UI 同步
+- [A03-17](areas/A03.md) 保存自定义调度脚本原文 — deck_options_editor_test.dart:519 编辑与恢复
+- [A03-18](areas/A03.md) 未保存修改退出确认 — deck_options_editor_test.dart:719 历史保留率草稿
 
-## PARTIAL（4）
+## PARTIAL（6）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-03](areas/A02.md) 选项页显示正常、空队列及祝贺状态 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-04](areas/A02.md) 祝贺页继续自定义学习或返回牌组 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
+- [A03-11](areas/A03.md) 创建预设、另存为新预设、重命名和删除预设 — 没有发现覆盖上述四种实际预设生命周期的测试
+- [A03-12](areas/A03.md) 将牌组切换到另一预设并查看当前预设关联牌组 — 无该切换操作的实际页面/数据库测试证据

@@ -6,13 +6,13 @@
 
 [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 2 / 24 个领域，共 29 个行为条目
+## 已对账 3 / 24 个领域，共 47 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 25 · PARTIAL 4 · MISSING 0 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 41 · PARTIAL 6 · MISSING 0 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
-- [ ] A03 牌组选项、预设及高级配置
+- [x] [A03 牌组选项、预设及高级配置](areas/A03.md)（18 项）
 - [ ] A04 新卡、学习、复习、重新学习调度
 - [ ] A05 FSRS、优化、模拟及参数管理
 - [ ] A06 筛选牌组及重建、清空行为
@@ -68,3 +68,21 @@ VERIFIED 0 · IMPLEMENTED 25 · PARTIAL 4 · MISSING 0 · BLOCKED 0 · EXCLUDED 
 | [A02-13](areas/A02.md) | 今日复习上限扩展 | IMPLEMENTED |
 | [A02-14](areas/A02.md) | 自定义学习标签筛选前查询标签和默认限制 | IMPLEMENTED |
 | [A02-15](areas/A02.md) | 取消或无匹配卡时不误创建/开始空 session | IMPLEMENTED |
+| [A03-01](areas/A03.md) | 从牌组列表按 deck id 打开普通牌组选项 | IMPLEMENTED |
+| [A03-02](areas/A03.md) | 从复习器打开当前牌组选项 | IMPLEMENTED |
+| [A03-03](areas/A03.md) | 载入预设当前值、默认值、每日限制及牌组覆盖 | IMPLEMENTED |
+| [A03-04](areas/A03.md) | 编辑新卡每日上限、收集优先级、排序、学习步骤、毕业间隔与新卡/复习混排 | IMPLEMENTED |
+| [A03-05](areas/A03.md) | 编辑复习每日上限、复习排序/混排、最大间隔、ease 与间隔乘数 | IMPLEMENTED |
+| [A03-06](areas/A03.md) | 编辑遗忘步骤、最小遗忘间隔、leech 阈值及动作 | IMPLEMENTED |
+| [A03-07](areas/A03.md) | 编辑埋 bury 规则、每日上限继承、计时器与回答行为 | IMPLEMENTED |
+| [A03-08](areas/A03.md) | 设置 FSRS 启用、期望保留率与参数 | IMPLEMENTED |
+| [A03-09](areas/A03.md) | 运行 FSRS 模拟、历史评估/健康检查并显示结果 | IMPLEMENTED |
+| [A03-10](areas/A03.md) | 恢复字段默认值、区分预设默认与当前牌组覆写 | IMPLEMENTED |
+| [A03-11](areas/A03.md) | 创建预设、另存为新预设、重命名和删除预设 | PARTIAL |
+| [A03-12](areas/A03.md) | 将牌组切换到另一预设并查看当前预设关联牌组 | PARTIAL |
+| [A03-13](areas/A03.md) | 生成当前预设的 FSRS 训练筛选提示，排除暂停卡 | IMPLEMENTED |
+| [A03-14](areas/A03.md) | 对预设 FSRS 参数执行优化后保存配置并处理不可用/无效目标 | IMPLEMENTED |
+| [A03-15](areas/A03.md) | 筛选牌组构建选项：搜索条件、顺序、限制、延迟、重建/清空 | IMPLEMENTED |
+| [A03-16](areas/A03.md) | 筛选牌组查询验证、空查询及错误时禁止/恢复构建 | IMPLEMENTED |
+| [A03-17](areas/A03.md) | 保存自定义调度脚本原文 | IMPLEMENTED |
+| [A03-18](areas/A03.md) | 未保存修改退出确认 | IMPLEMENTED |

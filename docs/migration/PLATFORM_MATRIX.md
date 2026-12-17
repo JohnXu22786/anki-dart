@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（244）
+## IMPLEMENTED（255）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -250,8 +250,19 @@
 - [A18-15](areas/A18.md) 生成分隔文本并正确转义分隔符、引号和换行 — CSV输出需遵循目标分隔符和 quoting；Core为独立实现
 - [A18-16](areas/A18.md) 选择保存或分享导出文件 — 平台文件保存/分享由插件适配；Web下载由web adapter提供
 - [A18-18](areas/A18.md) 文本导出中的媒体引用 — 文本产物不附带二进制媒体
+- [A19-01](areas/A19.md) 打开媒体检查并取得缺失、未使用数量及 Core 报告 — Android以Fragment/StateFlow呈现；Dart Flutter屏幕FutureBuilder承载协议响应
+- [A19-02](areas/A19.md) 重试检查及展示加载、失败/不可用状态 — Flutter提供可重试按钮；Android进度经ProgressManager显示
+- [A19-03](areas/A19.md) 标记含缺失媒体的笔记 — 本地分支 `tagLocal` 在undoable collection operation中核对原始字段、schema和笔记未变；Core分支使用后端标签API
+- [A19-04](areas/A19.md) 展示缺失文件和空结果 — Core返回缺失列表；本地模式以静态引用和媒体目录集合比较
+- [A19-05](areas/A19.md) 展示未使用文件并选择要移入回收站的文件 — media_check_screen.dart:357 本地传选中文件，Core 传 result.unused 全部未使用文件
+- [A19-08](areas/A19.md) 确认后将全部未使用文件放入可恢复回收站 — 本地分支通过 `withStableMediaReferences` 重检，快照版本/集合身份有效且文件仍unused才移动；Core分支调用协议
+- [A19-09](areas/A19.md) 本地移动前检查快照稳定性与安全条件 — Dart SQLite路径校验版本、collection身份和引用稳定性；Core路径由后端负责
+- [A19-10](areas/A19.md) 查看回收站、恢复其中媒体并处理同名冲突 — Flutter本地恢复界面提示冲突并跳过已有/待导入同名文件；Core具体冲突行为由Core实现
+- [A19-11](areas/A19.md) 检视回收站文件后确认永久清空 — 本地清理会重新检查；若文件变为被引用或出现不确定引用则拒绝清除；Core按协议清空
+- [A19-12](areas/A19.md) 将缺失媒体笔记标记动作反馈给用户 — Flutter覆盖操作失败提示；Android使用progress和结果对话框
+- [A19-13](areas/A19.md) 安全校验编辑器媒体文件名并插入图片引用 — Dart显式拒绝非法basename；native staging使用临时文件后交Core；Android编辑器使用原生编辑/附件流程
 
-## PARTIAL（86）
+## PARTIAL（92）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -339,6 +350,12 @@
 - [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 — 本地路径支持deck列及按行目的地；Core处理规则独立
 - [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 — 本地实现依所选全局类型字段映射，异构行支持范围有限
 - [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 — 本地拒绝非 UTF-8，Core 需独立测试
+- [A19-06](areas/A19.md) 从模板字段展开常见媒体引用 — Dart本地扫描会尝试静态替换模板字段，但条件模板依赖卡片上下文，未能解析时保持不确定
+- [A19-07](areas/A19.md) 从笔记、模板、CSS收集静态引用并阻止不确定结果的删除 — Flutter非Core路径静态扫描HTML/字段/CSS并报告不确定项；无法执行卡片脚本或动态HTML
+- [A19-14](areas/A19.md) 读取Core媒体文件并安全处理平台文件句柄 — collection_runtime_platform_web.dart:345–356 明确拒绝 Core 文件读取和暂存，不代表本地媒体不可用
+- [A19-15](areas/A19.md) 在编辑器中暂存新媒体并在操作结束清理临时文件 — 暂存文件生命周期和已上传集合媒体的回收不同
+- [A19-16](areas/A19.md) 创建/恢复媒体备份及导出含媒体集合包 — AnkiDroid自动备份委托Core；Dart另有包含媒体的便携备份/导出与浏览器存储约束，不能把no-media历史备份视作包含媒体
+- [A19-17](areas/A19.md) 检查时修复非法文件名及引用 — 本地扫描未见同等重命名和批量引用修正
 
 ## MISSING（15）
 

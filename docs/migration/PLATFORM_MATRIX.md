@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（121）
+## IMPLEMENTED（134）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -127,8 +127,21 @@
 - [A08-21](areas/A08.md) 新增及改期 — 共享控制器，设备事件需实测
 - [A08-22](areas/A08.md) 上一张卡信息 — 共享控制器，设备事件需实测
 - [A08-23](areas/A08.md) 自动推进开关 — 共享控制器，设备事件需实测
+- [A09-02](areas/A09.md) 白板触控笔画输入、绘制与撤销历史 — Android原生Canvas；Dart Flutter CustomPainter
+- [A09-03](areas/A09.md) 白板选择画笔颜色/粗细等工具状态 — Android提供原生调色板；Dart工具面板和工具映射需跨平台验收
+- [A09-04](areas/A09.md) 清除白板、切换橡皮擦及绘图中命令限制 — Android菜单项按笔画状态启用；Dart绘画态过滤复习命令
+- [A09-06](areas/A09.md) 每张卡清除白板笔画、答面/换卡生命周期 — 上游显式清空，Flutter 重建绘图状态
+- [A09-07](areas/A09.md) 显示卡片上的音频播放按钮及隐藏偏好 — Android preference与媒体视图；Dart设置页控制播放链接呈现
+- [A09-08](areas/A09.md) 播放问题/答面音频及重播当前可见侧 — Android音频焦点由SoundTagPlayer处理；Dart由播放器插件/宿主驱动
+- [A09-09](areas/A09.md) 播放卡片字段内 `[sound:]` 媒体及 HTML 播放链接 — Android自定义scheme与音频焦点；Dart WebView到播放器的桥接
+- [A09-10](areas/A09.md) 自动播放及答面重播问题音频策略 — 上游自动播放配置与Dart会话设置/生命周期来源不同
+- [A09-11](areas/A09.md) 录制当前卡片个人语音、停止并保存临时录音 — Android原生录音器及collection配置；Dart以record插件和临时文件实现
+- [A09-12](areas/A09.md) 请求麦克风权限、拒绝时保持安全状态 — Android运行时权限；iOS/桌面/Web权限由插件平台实现
+- [A09-13](areas/A09.md) 录音回放、重新录制/丢弃及卡片更换时清理 — AnkiDroid录音界面与持久化/用户选择；Dart录音限于当前卡临时状态，卡变更时清理
+- [A09-14](areas/A09.md) 按卡片 TTS 标记解析文本与语言并合并播放 — reviewer_tts_linux_io.dart:95–115 依赖 espeak-ng，缺失时报安装提示，其他平台须核验系统语音
+- [A09-16](areas/A09.md) 录音资源停止和释放 — Android明确AudioFocus；Flutter插件的电话/其他应用中断响应需逐平台核实
 
-## PARTIAL（21）
+## PARTIAL（24）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -151,3 +164,6 @@
 - [A08-16](areas/A08.md) 手柄按键映射与可配置绑定 — reviewer_command_defaults.dart:65–90 答案面 Y/X/B/A 对应 Again/Hard/Good/Easy，设置页无完整手柄改绑
 - [A08-18](areas/A08.md) 录音与保存按键 — 共享控制器，设备事件需实测
 - [A08-19](areas/A08.md) 白板命令 — 共享控制器，设备事件需实测
+- [A09-01](areas/A09.md) 切换白板并按父牌组保留可见状态 — Flutter 未见按父牌组持久化
+- [A09-05](areas/A09.md) 导出白板图片 — Dart 输出 PNG，上游输出 JPEG
+- [A09-15](areas/A09.md) 选择/筛选TTS语音、预览并播放 — 语音合成可用不代表有声音选择界面

@@ -39,6 +39,64 @@ void main() {
       [2, 2],
     );
   });
+  test('exact-fit annotation crop tolerates floating point rounding', () {
+    final frame = MaskFrame(100, 100, Matrix4.identity());
+    final masks = Mask.parse(
+      '{{c0::image-occlusion:text:left=.2:top=.3:text=a:scale=1:fs=.1}}',
+    );
+    final (_, cropped) = frame.apply(MaskTransform.trim, masks);
+    expect(
+      Mask.parse(cropped.single.encode()).single.rect.bottom,
+      closeTo(1, 1e-9),
+    );
+  });
+  test('text anchors stay editable and upright through frame transforms', () {
+    const text = Mask(
+      0,
+      Rect.fromLTWH(.2, .6, .09, .05),
+      null,
+      MaskShape.text,
+      [],
+      'abc',
+      1,
+    );
+    final frame = MaskFrame(100, 50, Matrix4.identity());
+    final (rotated, oneTurn) = frame.apply(MaskTransform.rotate, [text]);
+    expect(rotated.width, 50);
+    expect(oneTurn.single.label, 'abc');
+    expect(oneTurn.single.rect.top, closeTo(.2, 1e-10));
+    expect(oneTurn.single.rect.left, closeTo(.4, 1e-10));
+    expect(Mask.parse(oneTurn.single.encode()).single.label, 'abc');
+    var turn = (rotated, oneTurn);
+    for (var i = 0; i < 3; i++) {
+      turn = turn.$1.apply(MaskTransform.rotate, turn.$2);
+    }
+    final fourTurns = turn.$2;
+    expect(fourTurns.single.rect.left, closeTo(text.rect.left, 1e-10));
+    expect(fourTurns.single.rect.top, closeTo(text.rect.top, 1e-10));
+    final (_, flipped) = frame.apply(MaskTransform.mirror, [text]);
+    final (_, restored) = frame.apply(MaskTransform.mirror, flipped);
+    expect(restored.single.rect.left, closeTo(text.rect.left, 1e-10));
+    final (_, cropped) = frame.apply(MaskTransform.trim, [text]);
+    expect(cropped.single.label, 'abc');
+    expect(Mask.parse(cropped.single.encode()).single.label, 'abc');
+    final portrait = MaskFrame(100, 300, Matrix4.identity());
+    final (_, portraitCrop) = portrait.apply(MaskTransform.trim, [
+      const Mask(
+        0,
+        Rect.fromLTWH(.2, .2, .05, .08),
+        null,
+        MaskShape.text,
+        [],
+        'abc',
+      ),
+    ]);
+    expect(portraitCrop.single.rect.right, greaterThan(.25));
+    expect(
+      () => frame.apply(MaskTransform.trim, const []),
+      throwsFormatException,
+    );
+  });
   testWidgets("render writes rotated pixels and leaves the input unchanged", (
     tester,
   ) async {
@@ -142,6 +200,67 @@ void main() {
     ]) {
       expect(() => Mask.parse(bad), throwsFormatException);
     }
+  });
+  testWidgets('mixed masks rotate, undo, redo and reopen together', (t) async {
+    final recorder = ui.PictureRecorder();
+    ui.Canvas(recorder).drawColor(Colors.white, BlendMode.src);
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(200, 100);
+    picture.dispose();
+    MaskFrame? saved;
+    (String, int)? result;
+    await t.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              result = await showDialog<(String, int)>(
+                context: context,
+                builder: (_) => MaskEditor(
+                  initial: Mask.parse(
+                    '$raw{{c0::image-occlusion:text:left=.3:top=.5:text=abc:scale=1:fs=.05}}',
+                  ),
+                  image: image,
+                  floor: 2,
+                  onTransform: (value) => saved = value,
+                ),
+              );
+            },
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    Future<void> tap(Finder target) async {
+      await t.ensureVisible(target);
+      await t.tap(target);
+      await t.pumpAndSettle();
+    }
+
+    await tap(find.text('Open'));
+    final start = t.getCenter(find.text('abc'));
+    await tap(find.byIcon(Icons.crop_rotate));
+    await tap(
+      find.byWidgetPredicate(
+        (w) =>
+            w is PopupMenuItem<MaskTransform> &&
+            w.value == MaskTransform.rotate,
+      ),
+    );
+    final moved = t.getCenter(find.text('abc'));
+    expect(moved, isNot(start));
+    await tap(find.byIcon(Icons.undo));
+    expect(t.getCenter(find.text('abc')), start);
+    await tap(find.byIcon(Icons.redo));
+    expect(t.getCenter(find.text('abc')), moved);
+    await tap(find.widgetWithText(TextButton, 'OK'));
+    final reopened = Mask.parse(result!.$1);
+    expect((saved!.width, saved!.height), (100, 200));
+    expect(reopened.first.number, 2);
+    expect(reopened.last.label, 'abc');
+    expect(reopened.last.rect.left, closeTo(.5, 1e-9));
+    expect(reopened.last.rect.top, closeTo(.3, 1e-9));
   });
   testWidgets('portrait image keeps annotation font relative to height', (
     t,

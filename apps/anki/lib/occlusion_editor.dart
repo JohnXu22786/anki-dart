@@ -276,8 +276,26 @@ class MaskFrame {
   }
 
   (MaskFrame, List<Mask>) apply(MaskTransform op, List<Mask> masks) {
-    if (masks.any((m) => m.shape == MaskShape.text)) {
-      throw const FormatException();
+    // Reject malformed/out-of-frame anchors before deriving a transform. This
+    // keeps a failed crop atomic and avoids silently clipping mask geometry.
+    for (final m in masks) {
+      if (!m.rect.isFinite ||
+          m.rect.isEmpty ||
+          m.rect.left < 0 ||
+          m.rect.top < 0 ||
+          m.rect.right > 1 ||
+          m.rect.bottom > 1 ||
+          m.points.any(
+            (p) =>
+                !p.dx.isFinite ||
+                !p.dy.isFinite ||
+                p.dx < 0 ||
+                p.dx > 1 ||
+                p.dy < 0 ||
+                p.dy > 1,
+          )) {
+        throw const FormatException();
+      }
     }
     var w = width, h = height;
     var crop = const Rect.fromLTWH(0, 0, 1, 1);
@@ -286,8 +304,33 @@ class MaskFrame {
         w = height;
         h = width;
       case MaskTransform.trim:
+        if (masks.isEmpty) throw const FormatException();
         final r = masks
-            .map((m) => m.rect)
+            .map((m) {
+              if (m.shape != MaskShape.text) return m.rect;
+              // Use the same glyph metrics as the editor, at source-image
+              // resolution, so crop includes wide glyphs and scaled labels.
+              final painter = TextPainter(
+                text: TextSpan(
+                  text: m.label,
+                  style: TextStyle(
+                    inherit: false,
+                    height: 1,
+                    fontSize: m.rect.height * height,
+                  ),
+                ),
+                textDirection: TextDirection.ltr,
+                maxLines: 1,
+              )..layout();
+              final measuredWidth = painter.width / width;
+              painter.dispose();
+              return Rect.fromLTWH(
+                m.rect.left,
+                m.rect.top,
+                measuredWidth,
+                m.rect.height,
+              );
+            })
             .reduce((a, b) => a.expandToInclude(b));
         final x = (r.left * width).floor().clamp(0, width - 1);
         final y = (r.top * height).floor().clamp(0, height - 1);
@@ -331,9 +374,17 @@ class MaskFrame {
     final result = <Mask>[];
     for (final mask in masks) {
       final r = mask.rect;
-      final box = Rect.fromPoints(
-        bounded(project(r.topLeft)),
-        bounded(project(r.bottomRight)),
+      final corners = [
+        r.topLeft,
+        r.topRight,
+        r.bottomLeft,
+        r.bottomRight,
+      ].map(project).map(bounded).toList();
+      final box = Rect.fromLTRB(
+        corners.map((p) => p.dx).reduce((a, b) => a < b ? a : b),
+        corners.map((p) => p.dy).reduce((a, b) => a < b ? a : b),
+        corners.map((p) => p.dx).reduce((a, b) => a > b ? a : b),
+        corners.map((p) => p.dy).reduce((a, b) => a > b ? a : b),
       );
       if (box.isEmpty) throw const FormatException();
       final vertices = <Offset>[];
@@ -341,7 +392,39 @@ class MaskFrame {
         final q = project(r.topLeft + p.scale(r.width, r.height)) - box.topLeft;
         vertices.add(bounded(q.scale(1 / box.width, 1 / box.height)));
       }
-      result.add(mask.change(bounds: box, vertices: vertices));
+      if (mask.shape == MaskShape.text) {
+        // The glyphs stay upright; only their anchor moves. A transformed
+        // bounding box would incorrectly turn the text's width into height.
+        final anchor = bounded(project(r.topLeft));
+        final textHeight = r.height * height / h;
+        final painter = TextPainter(
+          text: TextSpan(
+            text: mask.label,
+            style: TextStyle(
+              inherit: false,
+              height: 1,
+              fontSize: textHeight * h,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+          maxLines: 1,
+        )..layout();
+        final textWidth = painter.width / w;
+        painter.dispose();
+        if (anchor.dx + textWidth > 1 + 1e-9 ||
+            anchor.dy + textHeight > 1 + 1e-9) {
+          throw const FormatException();
+        }
+        final textBounds = Rect.fromLTWH(
+          anchor.dx,
+          anchor.dy,
+          0,
+          textHeight.clamp(0.0, 1 - anchor.dy),
+        );
+        result.add(mask.change(bounds: textBounds));
+      } else {
+        result.add(mask.change(bounds: box, vertices: vertices));
+      }
     }
     Mask.parse(result.map((m) => m.encode()).join());
     return (MaskFrame(w, h, next), result);
@@ -1019,11 +1102,8 @@ class _MaskEditorState extends State<MaskEditor> {
                             PopupMenuItem(
                               value: op,
                               enabled:
-                                  !masks.any(
-                                    (m) => m.shape == MaskShape.text,
-                                  ) &&
                                   (op != MaskTransform.trim ||
-                                      masks.isNotEmpty),
+                                  masks.isNotEmpty),
                               child: Text(switch (op) {
                                 MaskTransform.rotate => s.maskClockwise,
                                 MaskTransform.mirror => s.maskHorizontal,

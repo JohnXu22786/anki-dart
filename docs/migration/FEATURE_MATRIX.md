@@ -6,9 +6,9 @@
 
 [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 21 / 24 个领域，共 398 个行为条目
+## 已对账 22 / 24 个领域，共 414 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 282 · PARTIAL 100 · MISSING 16 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 289 · PARTIAL 109 · MISSING 16 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -31,7 +31,7 @@ VERIFIED 0 · IMPLEMENTED 282 · PARTIAL 100 · MISSING 16 · BLOCKED 0 · EXCLU
 - [x] [A19 媒体管理、检查与回收站](areas/A19.md)（17 项）
 - [x] [A20 数据库维护、检查、修复及撤销](areas/A20.md)（18 项）
 - [x] [A21 备份、恢复、配置文件及数据迁移](areas/A21.md)（18 项）
-- [ ] A22 全部设置、偏好及隐藏选项
+- [x] [A22 全部设置、偏好及隐藏选项](areas/A22.md)（16 项）
 - [ ] A23 本地提醒、生命周期及系统 API
 - [ ] A24 异常处理、性能、数据一致性和无障碍
 
@@ -437,3 +437,19 @@ VERIFIED 0 · IMPLEMENTED 282 · PARTIAL 100 · MISSING 16 · BLOCKED 0 · EXCLU
 | [A21-16](areas/A21.md) | 处理迁移/恢复中途失败，避免半写状态冒充成功 | PARTIAL |
 | [A21-17](areas/A21.md) | 旧版 Dart 集合交由 Core 前保留副本 | IMPLEMENTED |
 | [A21-18](areas/A21.md) | 旧集合结构升级 | IMPLEMENTED |
+| [A22-01](areas/A22.md) | 打开设置、按分组浏览并搜索偏好 | PARTIAL |
+| [A22-02](areas/A22.md) | 修改主题（跟随系统/亮/暗）和应用语言 | IMPLEMENTED |
+| [A22-03](areas/A22.md) | 控制复习器答题按钮显示、Hard/Easy 隐藏、答案按钮位置及顶栏 | IMPLEMENTED |
+| [A22-04](areas/A22.md) | 配置点按/角落手势、滑动灵敏度及双击超时 | IMPLEMENTED |
+| [A22-05](areas/A22.md) | 显示或隐藏复习器音频播放按钮 | IMPLEMENTED |
+| [A22-06](areas/A22.md) | 设置复习页垂直居中和屏幕常亮 | IMPLEMENTED |
+| [A22-07](areas/A22.md) | 调整卡片、图片与答题按钮缩放 | PARTIAL |
+| [A22-08](areas/A22.md) | 导入显示偏好并预览兼容键 | PARTIAL |
+| [A22-09](areas/A22.md) | 配置卡片浏览器字体大小及媒体文件名显示 | IMPLEMENTED |
+| [A22-10](areas/A22.md) | 设置学习日切换、提前学习/折叠时间及复习时间限制 | PARTIAL |
+| [A22-11](areas/A22.md) | 管理自动备份频率/保留份数及本地备份清理 | PARTIAL |
+| [A22-12](areas/A22.md) | 固定工具栏操作及配置用户槽位 | IMPLEMENTED |
+| [A22-13](areas/A22.md) | 复习器键盘快捷键与自定义工具栏按钮 | PARTIAL |
+| [A22-14](areas/A22.md) | 开发者调试与实验项 | PARTIAL |
+| [A22-15](areas/A22.md) | 通知、复习提醒、同步端点/凭据及备份目录等系统级偏好 | PARTIAL |
+| [A22-16](areas/A22.md) | 旧键读取及替代设置迁移 | PARTIAL |

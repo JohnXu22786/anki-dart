@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（282）
+## IMPLEMENTED（289）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -288,8 +288,15 @@
 - [A21-14](areas/A21.md) 持久化配置文件元数据并读取旧版记录 — `shared_profile_runtime_test.dart`、`native_profile_record_test.dart`；不证明用户旧安装上的升级迁移
 - [A21-17](areas/A21.md) 旧版 Dart 集合交由 Core 前保留副本 — collection_runtime_test.dart:692–727 旧库备份场景，未运行
 - [A21-18](areas/A21.md) 旧集合结构升级 — legacy_collection_migrations_test.dart:280 迁移场景，未运行
+- [A22-02](areas/A22.md) 修改主题（跟随系统/亮/暗）和应用语言 — `shared_preferences_screen_test.dart`；未验证进程重启、平台系统语言或完整应用重建
+- [A22-03](areas/A22.md) 控制复习器答题按钮显示、Hard/Easy 隐藏、答案按钮位置及顶栏 — `apps/anki/test/reviewer_input_preferences_test.dart`；不验证完整审卡画面或安卓控件行为
+- [A22-04](areas/A22.md) 配置点按/角落手势、滑动灵敏度及双击超时 — `reviewer_input_preferences_test.dart`；未涵盖真实触屏命中区域和辅助功能服务
+- [A22-05](areas/A22.md) 显示或隐藏复习器音频播放按钮 — audio_button_preferences_test.dart，未运行
+- [A22-06](areas/A22.md) 设置复习页垂直居中和屏幕常亮 — `apps/anki/test/reviewer_input_preferences_test.dart`；未验证设备锁屏；纯配置测试不证明设备实际锁屏策略
+- [A22-09](areas/A22.md) 配置卡片浏览器字体大小及媒体文件名显示 — `apps/anki/test/collection_card_browser_preferences_test.dart`；预览测试不覆盖完整浏览器/真实媒体列表
+- [A22-12](areas/A22.md) 固定工具栏操作及配置用户槽位 — 复核保存和复习器读取分支，未运行
 
-## PARTIAL（100）
+## PARTIAL（109）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -391,6 +398,15 @@
 - [A21-06](areas/A21.md) 导出便携式 `.ankibackup`，包含媒体 — `portable_backup_test.dart`覆盖格式逻辑；不验证浏览器下载交付或原生分享
 - [A21-15](areas/A21.md) 恢复失败回退与普通启动的边界 — `web_backup_lifecycle_test.dart`；没有浏览器级损坏数据库或升级迁移实测
 - [A21-16](areas/A21.md) 处理迁移/恢复中途失败，避免半写状态冒充成功 — `web_backup_lifecycle_test.dart`、`shared_profile_runtime_test.dart`只覆盖抽象状态/顺序
+- [A22-01](areas/A22.md) 打开设置、按分组浏览并搜索偏好 — shared_preferences_screen_test.dart:257、276 当前备份分支及本地化搜索
+- [A22-07](areas/A22.md) 调整卡片、图片与答题按钮缩放 — shared_preferences_screen_test.dart:41、114 范围及持久化，未运行
+- [A22-08](areas/A22.md) 导入显示偏好并预览兼容键 — shared_preferences_screen_test.dart:416 XML 决策预览
+- [A22-10](areas/A22.md) 设置学习日切换、提前学习/折叠时间及复习时间限制 — backup_policy_test.dart:97–110 StudyPreferences 写入回读、core_backend_integration_test.dart:1267–1279 Core 学习偏好，未运行
+- [A22-11](areas/A22.md) 管理自动备份频率/保留份数及本地备份清理 — backup_policy_test.dart 保留策略、core_backend_integration_test.dart:1267–1279 Core 备份间隔，未运行，调度仍待实测
+- [A22-13](areas/A22.md) 复习器键盘快捷键与自定义工具栏按钮 — `reviewer_controls.dart` 存在快捷键设置入口；未验证所有按键及与AnkiDroid按钮配置的等价性
+- [A22-14](areas/A22.md) 开发者调试与实验项 — `shared_preferences_screen_test.dart` 仅覆盖现有屏幕；没有开发者选项覆盖证据
+- [A22-15](areas/A22.md) 通知、复习提醒、同步端点/凭据及备份目录等系统级偏好 — 相关服务测试各自验证局部映射；无证据表明每个 XML key 均由设置屏连接
+- [A22-16](areas/A22.md) 旧键读取及替代设置迁移 — shared_preferences_screen_test.dart:319 兼容键，静态反查 246 个 XML 节点
 
 ## MISSING（16）
 

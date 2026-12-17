@@ -267,6 +267,7 @@ final class CollectionRuntime {
     final request = utf8.encode(
       jsonEncode({
         'kind': 'query',
+        'first_row_only': false,
         'sql': '''SELECT cards.ord, notes.flds, fields.ord, fields.name
             FROM cards
             JOIN notes ON notes.id = cards.nid

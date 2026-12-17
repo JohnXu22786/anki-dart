@@ -6,6 +6,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'typed_answer_comparison.dart';
+
 import 'reviewer_card_audio.dart';
 import 'collection_card_browser_controller.dart';
 import 'card_browser_screen.dart' show BrowserSchedulingLimit;
@@ -54,6 +56,7 @@ import 'package:anki_dart/anki_dart.dart'
         ReviewerAutoAdvanceFeedback,
         ReviewerAutoAdvanceSide,
         reviewerFlagToggleTarget,
+        typeAnswerContentForCloze,
         typeAnswerDeclarationForQuestion,
         RequestAutoAdvanceScheduleEffect,
         SetAutoAdvanceEnabledEffect,
@@ -1366,24 +1369,58 @@ final class CollectionReviewerSessionController
     if (state == null) {
       throw StateError('The active review collection is unavailable.');
     }
-    if (!collections.coreOwnsCollection) {
-      throw UnsupportedError(
-        'Typed answer comparison is unavailable until this target uses Anki Core.',
-      );
-    }
     final declaration = typeAnswerDeclarationForQuestion(question, 0);
     if (declaration == null) {
       throw StateError('The current card has no type-answer field.');
     }
-    return collections.compareCoreTypeAnswerField(
-      cardId: state.card.id,
-      fieldName: declaration.modifiers.fieldName,
-      provided: provided,
+    if (collections.coreOwnsCollection) {
+      return collections.compareCoreTypeAnswerField(
+        cardId: state.card.id,
+        fieldName: declaration.modifiers.fieldName,
+        provided: provided,
+        combining: declaration.modifiers.combining,
+        cloze: declaration.modifiers.cloze,
+      );
+    }
+
+    final storage = collections.storage;
+    if (storage == null) {
+      throw StateError('The active review collection is unavailable.');
+    }
+    final card = await storage.getCard(Int64(state.card.id));
+    if (card == null) throw StateError('The current card is unavailable.');
+    final note = await storage.getNote(card.noteId);
+    if (note == null) throw StateError('The current note is unavailable.');
+    final notetypes = await storage.getNotetypesByIds([
+      models.NotetypeId(note.notetypeId),
+    ]);
+    if (notetypes.isEmpty) {
+      throw StateError('The current note type is unavailable.');
+    }
+    final notetype = notetypes.single;
+    final field = notetype.fields
+        .where((field) => field.name == declaration.modifiers.fieldName)
+        .firstOrNull;
+    final fieldOrdinal = field?.ord;
+    if (field == null ||
+        fieldOrdinal == null ||
+        fieldOrdinal < 0 ||
+        fieldOrdinal >= note.fields.length) {
+      throw StateError('The type-answer field is unavailable.');
+    }
+    final rawExpected = note.fields[fieldOrdinal];
+    final clozeIndex = declaration.modifiers.cloze ? card.templateIdx + 1 : 0;
+    final expected = clozeIndex == 0
+        ? rawExpected
+        : typeAnswerContentForCloze(rawExpected, clozeIndex) ?? '';
+    return compareSqliteTypedAnswer(
+      expected,
+      provided,
       combining: declaration.modifiers.combining,
-      cloze: declaration.modifiers.cloze,
     );
   }
 }
+
 
 final class _ReviewerAudioNotifier extends ChangeNotifier {
   void emit() => notifyListeners();

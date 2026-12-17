@@ -1085,6 +1085,31 @@ void main() {
     expect(controller.current?.schedulingSnapshot, cardId);
     final questionCard = controller.current?.card;
     expect(questionCard?.questionHtml, contains('[[type:Back]]'));
+    await expectLater(
+      controller.compareTypedAnswer(question: '[[type:Missing]]', provided: ''),
+      throwsStateError,
+    );
+    expect(
+      await controller.compareTypedAnswer(
+        question: questionCard!.questionHtml,
+        provided: 'Answer',
+      ),
+      contains('class=typeGood>Answer</span>'),
+    );
+    database.execute('UPDATE cards SET ord=1 WHERE id=?', [cardId.toInt()]);
+    database.execute('UPDATE notes SET flds=? WHERE id=?', [
+      'Question\x1f{{c1::first}} {{c2::second}}', note.id.toInt(),
+    ]);
+    expect(
+      await controller.compareTypedAnswer(
+        question: '[[type:cloze:Back]]', provided: 'second',
+      ),
+      contains('class=typeGood>second</span>'),
+    );
+    database.execute('UPDATE cards SET ord=0 WHERE id=?', [cardId.toInt()]);
+    database.execute('UPDATE notes SET flds=? WHERE id=?', [
+      'Question\x1fAnswer', note.id.toInt(),
+    ]);
     var refreshed = 0;
     await controller.editCurrent(
       (_) async => true,

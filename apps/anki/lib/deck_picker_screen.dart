@@ -24,6 +24,7 @@ import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
         SimulateFsrsWorkloadResponse;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
     show
+        ApkgImportCancelled,
         CollectionApkgImportRejectedException,
         CsvDestinationError,
         ImportDeckOverrideConflict,
@@ -4481,7 +4482,30 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                   : throw UnsupportedError(
                       'CSV import is unavailable on this collection host.',
                     )
-            : await importer.importFile(file, onProgress: onProgress);
+            : await importer.importFile(
+                file.name.toLowerCase().endsWith('.apkg') &&
+                        repository is DeckPickerCollectionPackageImportProvider &&
+                        !(repository as DeckPickerCollectionPackageImportProvider)
+                            .canImportCollectionPackages
+                    ? ImportFile.fromByteStream(
+                        name: file.name,
+                        size: file.size,
+                        byteStream: file.openRead(),
+                        confirmScheduling: (cards, reviews, duplicates) async {
+                          if (!mounted) return false;
+                          return await showDialog<bool>(
+                            context: context,
+                            builder: (_) => ApkgScheduleDialog(
+                              cards: cards,
+                              reviews: reviews,
+                              duplicates: duplicates,
+                            ),
+                          ) ?? false;
+                        },
+                      )
+                    : file,
+                onProgress: onProgress,
+              );
         if (!mounted) return;
         Navigator.of(context).pop();
         await progress;
@@ -4524,6 +4548,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(strings.csvDestinationError(error.row))),
         );
+      } on ApkgImportCancelled {
+        if (!mounted) return;
+        Navigator.of(context).pop();
+        await progress;
       } on CollectionApkgImportRejectedException catch (error) {
         if (!mounted) return;
         Navigator.of(context).pop();
@@ -4531,6 +4559,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         if (!mounted) return;
         final reason = error.message.toLowerCase();
         final message = switch (reason) {
+          _ when reason.startsWith('apkg conflict:') => error.message,
           _ when reason.contains("too many package entries") =>
             strings.packageEntries,
           _ when reason.contains('scheduling') || reason.contains('history') =>
@@ -6235,6 +6264,68 @@ final class _CustomStudyTagsDialogState extends State<_CustomStudyTagsDialog> {
             );
           },
           child: Text(s.create),
+        ),
+      ],
+    );
+  }
+}
+
+
+class ApkgScheduleDialog extends StatefulWidget {
+  const ApkgScheduleDialog({
+    super.key,
+    required this.cards,
+    required this.reviews,
+    required this.duplicates,
+  });
+
+  final int cards;
+  final int reviews;
+  final int duplicates;
+
+  @override
+  State<ApkgScheduleDialog> createState() => _ApkgScheduleDialogState();
+}
+
+class _ApkgScheduleDialogState extends State<ApkgScheduleDialog> {
+  bool _confirmed = false;
+  bool _closing = false;
+
+  void _finish(bool approved) {
+    if (_closing || ModalRoute.of(context)?.isCurrent != true) return;
+    _closing = true;
+    Navigator.pop(context, approved);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
+    return AlertDialog(
+      scrollable: true,
+      title: const Text('Import study progress?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('${widget.cards} cards · ${widget.reviews - widget.duplicates} new reviews'
+              '\n${widget.duplicates} duplicate reviews will be skipped.'),
+          const Text('Existing notes are kept. Conflicting progress stops the import.'),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _confirmed,
+            title: const Text('Include scheduling and review history'),
+            onChanged: (value) => setState(() => _confirmed = value == true),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => _finish(false),
+          child: Text(strings.deckPickerCancel),
+        ),
+        FilledButton(
+          onPressed: _confirmed ? () => _finish(true) : null,
+          child: Text(strings.importDeck),
         ),
       ],
     );

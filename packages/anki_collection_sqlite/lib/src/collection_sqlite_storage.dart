@@ -3173,6 +3173,29 @@ INSERT OR REPLACE INTO cards (
         protoImport.CsvMetadata_DupeResolution.UPDATE,
     protoImport.CsvMetadata_MatchScope matchScope =
         protoImport.CsvMetadata_MatchScope.NOTETYPE,
+  }) => _importNotesAtomically(
+    notes,
+    deckId: deckId,
+    rowDeckIds: rowDeckIds,
+    mappedFieldIndexes: mappedFieldIndexes,
+    updateTags: updateTags,
+    guidValuesToMatch: guidValuesToMatch,
+    dupeResolution: dupeResolution,
+    matchScope: matchScope,
+  );
+
+  Future<CollectionCsvImportResult> _importNotesAtomically(
+    List<Note> notes, {
+    required Int64 deckId,
+    List<Int64>? rowDeckIds,
+    Set<int>? mappedFieldIndexes,
+    bool updateTags = true,
+    Set<String>? guidValuesToMatch,
+    protoImport.CsvMetadata_DupeResolution dupeResolution =
+        protoImport.CsvMetadata_DupeResolution.UPDATE,
+    protoImport.CsvMetadata_MatchScope matchScope =
+        protoImport.CsvMetadata_MatchScope.NOTETYPE,
+    void Function()? beforeCommit,
   }) async {
     if (notes.length > 100000) {
       throw ArgumentError.value(notes.length, 'notes', 'exceeds import limit');
@@ -3343,6 +3366,7 @@ INSERT OR REPLACE INTO cards (
                   );
             }
           }
+          beforeCommit?.call();
           _database.execute('COMMIT');
         } catch (error, stackTrace) {
           var rolledBack = _database.autocommit;

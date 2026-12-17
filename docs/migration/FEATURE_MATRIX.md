@@ -6,9 +6,9 @@
 
 [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 8 / 24 个领域，共 142 个行为条目
+## 已对账 9 / 24 个领域，共 158 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 121 · PARTIAL 21 · MISSING 0 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 134 · PARTIAL 24 · MISSING 0 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -18,7 +18,7 @@ VERIFIED 0 · IMPLEMENTED 121 · PARTIAL 21 · MISSING 0 · BLOCKED 0 · EXCLUDE
 - [x] [A06 筛选牌组及重建、清空行为](areas/A06.md)（14 项）
 - [x] [A07 复习器完整操作及状态恢复](areas/A07.md)（24 项）
 - [x] [A08 手势、快捷键、按钮和控制器](areas/A08.md)（23 项）
-- [ ] A09 白板、录音、音频及 TTS
+- [x] [A09 白板、录音、音频及 TTS](areas/A09.md)（16 项）
 - [ ] A10 卡片浏览器及全部搜索语法
 - [ ] A11 排序、筛选、列配置和批量操作
 - [ ] A12 笔记编辑、富文本及剪贴板
@@ -181,3 +181,19 @@ VERIFIED 0 · IMPLEMENTED 121 · PARTIAL 21 · MISSING 0 · BLOCKED 0 · EXCLUDE
 | [A08-21](areas/A08.md) | 新增及改期 | IMPLEMENTED |
 | [A08-22](areas/A08.md) | 上一张卡信息 | IMPLEMENTED |
 | [A08-23](areas/A08.md) | 自动推进开关 | IMPLEMENTED |
+| [A09-01](areas/A09.md) | 切换白板并按父牌组保留可见状态 | PARTIAL |
+| [A09-02](areas/A09.md) | 白板触控笔画输入、绘制与撤销历史 | IMPLEMENTED |
+| [A09-03](areas/A09.md) | 白板选择画笔颜色/粗细等工具状态 | IMPLEMENTED |
+| [A09-04](areas/A09.md) | 清除白板、切换橡皮擦及绘图中命令限制 | IMPLEMENTED |
+| [A09-05](areas/A09.md) | 导出白板图片 | PARTIAL |
+| [A09-06](areas/A09.md) | 每张卡清除白板笔画、答面/换卡生命周期 | IMPLEMENTED |
+| [A09-07](areas/A09.md) | 显示卡片上的音频播放按钮及隐藏偏好 | IMPLEMENTED |
+| [A09-08](areas/A09.md) | 播放问题/答面音频及重播当前可见侧 | IMPLEMENTED |
+| [A09-09](areas/A09.md) | 播放卡片字段内 `[sound:]` 媒体及 HTML 播放链接 | IMPLEMENTED |
+| [A09-10](areas/A09.md) | 自动播放及答面重播问题音频策略 | IMPLEMENTED |
+| [A09-11](areas/A09.md) | 录制当前卡片个人语音、停止并保存临时录音 | IMPLEMENTED |
+| [A09-12](areas/A09.md) | 请求麦克风权限、拒绝时保持安全状态 | IMPLEMENTED |
+| [A09-13](areas/A09.md) | 录音回放、重新录制/丢弃及卡片更换时清理 | IMPLEMENTED |
+| [A09-14](areas/A09.md) | 按卡片 TTS 标记解析文本与语言并合并播放 | IMPLEMENTED |
+| [A09-15](areas/A09.md) | 选择/筛选TTS语音、预览并播放 | PARTIAL |
+| [A09-16](areas/A09.md) | 录音资源停止和释放 | IMPLEMENTED |

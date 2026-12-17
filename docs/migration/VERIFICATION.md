@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（121）
+## IMPLEMENTED（134）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -127,8 +127,21 @@
 - [A08-21](areas/A08.md) 新增及改期 — reviewer_screen_test.dart 替身不证明硬件分发
 - [A08-22](areas/A08.md) 上一张卡信息 — reviewer_screen_test.dart 替身不证明硬件分发
 - [A08-23](areas/A08.md) 自动推进开关 — reviewer_screen_test.dart 替身不证明硬件分发
+- [A09-02](areas/A09.md) 白板触控笔画输入、绘制与撤销历史 — `test/whiteboard_drawing_history_test.dart`；未覆盖屏幕坐标、触控笔压力与多点设备
+- [A09-03](areas/A09.md) 白板选择画笔颜色/粗细等工具状态 — `test/whiteboard_pen_color_test.dart`、`test/whiteboard_tool_state_test.dart`只验证状态映射
+- [A09-04](areas/A09.md) 清除白板、切换橡皮擦及绘图中命令限制 — `test/reviewer_whiteboard_toggle_test.dart`；未见屏幕交互覆盖全命令矩阵
+- [A09-06](areas/A09.md) 每张卡清除白板笔画、答面/换卡生命周期 — 白板状态单测未验证卡片切换生命周期
+- [A09-07](areas/A09.md) 显示卡片上的音频播放按钮及隐藏偏好 — reviewer_card_audio_test.dart 中断、替换、释放与隐藏文本，reviewer_tts_test.dart 合成。模拟测试未实机验证
+- [A09-08](areas/A09.md) 播放问题/答面音频及重播当前可见侧 — reviewer_card_audio_test.dart 中断、替换、释放与隐藏文本，reviewer_tts_test.dart 合成。模拟测试未实机验证
+- [A09-09](areas/A09.md) 播放卡片字段内 `[sound:]` 媒体及 HTML 播放链接 — reviewer_card_audio_test.dart 中断、替换、释放与隐藏文本，reviewer_tts_test.dart 合成。模拟测试未实机验证
+- [A09-10](areas/A09.md) 自动播放及答面重播问题音频策略 — reviewer_card_audio_test.dart 中断、替换、释放与隐藏文本，reviewer_tts_test.dart 合成。模拟测试未实机验证
+- [A09-11](areas/A09.md) 录制当前卡片个人语音、停止并保存临时录音 — reviewer_voice_recording_test.dart 权限拒绝、重置、临时回放。模拟测试未实机验证
+- [A09-12](areas/A09.md) 请求麦克风权限、拒绝时保持安全状态 — reviewer_voice_recording_test.dart 权限拒绝、重置、临时回放。模拟测试未实机验证
+- [A09-13](areas/A09.md) 录音回放、重新录制/丢弃及卡片更换时清理 — reviewer_voice_recording_test.dart 权限拒绝、重置、临时回放。模拟测试未实机验证
+- [A09-14](areas/A09.md) 按卡片 TTS 标记解析文本与语言并合并播放 — reviewer_card_audio_test.dart 中断、替换、释放与隐藏文本，reviewer_tts_test.dart 合成。模拟测试未实机验证
+- [A09-16](areas/A09.md) 录音资源停止和释放 — reviewer_voice_recording_test.dart 权限拒绝、重置、临时回放。模拟测试未实机验证
 
-## PARTIAL（21）
+## PARTIAL（24）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -151,3 +164,6 @@
 - [A08-16](areas/A08.md) 手柄按键映射与可配置绑定 — `test/reviewer_key_dispatch_test.dart`不能验证真实控制器事件
 - [A08-18](areas/A08.md) 录音与保存按键 — reviewer_screen_test.dart 替身不证明硬件分发
 - [A08-19](areas/A08.md) 白板命令 — reviewer_screen_test.dart 替身不证明硬件分发
+- [A09-01](areas/A09.md) 切换白板并按父牌组保留可见状态 — `test/reviewer_whiteboard_toggle_test.dart`、`apps/anki/test/reviewer_screen_test.dart`；未验证真实宿主注入
+- [A09-05](areas/A09.md) 导出白板图片 — 无白板文件交付专用测试；历史测试不验证PNG编码和平台文件对话框
+- [A09-15](areas/A09.md) 选择/筛选TTS语音、预览并播放 — `test/tts_voice_filter_projection_test.dart`、`test/tts_voice_playback_effects_test.dart`验证投影/效果，不证实平台语音可用

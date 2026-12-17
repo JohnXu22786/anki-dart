@@ -135,7 +135,10 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
       ),
     );
     if (confirmed == true && mounted && epoch == _epoch) {
-      await _perform(purge ?? provider.emptyMediaTrash);
+      await _perform(
+        purge ?? provider.emptyMediaTrash,
+        refreshTrashOnFailure: purge != null,
+      );
     }
   }
 
@@ -177,7 +180,10 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
     }
   }
 
-  Future<void> _perform(Future<void> Function() action) async {
+  Future<void> _perform(
+    Future<void> Function() action, {
+    bool refreshTrashOnFailure = false,
+  }) async {
     if (_busy) return;
     final epoch = _epoch;
     setState(() => _busy = true);
@@ -186,11 +192,41 @@ final class _MediaCheckScreenState extends State<MediaCheckScreen> {
       if (mounted && epoch == _epoch) _reload();
     } catch (_) {
       if (mounted && epoch == _epoch) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.mediaCheckActionFailed),
-          ),
-        );
+        var remaining = const <String>[];
+        if (refreshTrashOnFailure) {
+          try {
+            final refreshed = await widget.provider.checkMedia();
+            if (mounted && epoch == _epoch) {
+              setState(() {
+                _selected.clear();
+                _result = Future.value(refreshed);
+              });
+              remaining = refreshed.trashNames;
+            }
+          } catch (_) {
+            // Keep the original failure visible if refreshing also fails.
+          }
+        }
+        if (!mounted || epoch != _epoch) return;
+        final message = AppLocalizations.of(context)!.mediaCheckActionFailed;
+        if (refreshTrashOnFailure) {
+          await showDialog<void>(
+            context: context,
+            builder: (context) => AlertDialog(
+              scrollable: true,
+              content: Text([message, ...remaining].join('\n')),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(AppLocalizations.of(context)!.ok),
+                ),
+              ],
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(message)));
+        }
       }
     } finally {
       if (mounted && epoch == _epoch) setState(() => _busy = false);

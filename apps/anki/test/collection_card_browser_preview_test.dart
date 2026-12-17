@@ -180,6 +180,28 @@ void main() {
     expect(edited, isTrue);
   });
 
+  test('field video references protect files and identify missing notes', () async {
+    final config = notetypes_proto.Notetype_Template_Config.fromBuffer(
+      basicNotetype.templates.first.config.writeToBuffer(),
+    )..qFormat = '[video:{{Front}}]<img src="logo.png">';
+    database.execute('UPDATE templates SET config=? WHERE ntid=?', [
+      Uint8List.fromList(config.writeToBuffer()), basicNotetype.id.value.toInt(),
+    ]);
+    for (var i = 0; i < noteIds.length; i++) {
+      database.execute('UPDATE notes SET flds=? WHERE id=?', [
+        'clip$i.mp4\x1fAnswer', noteIds[i].toInt(),
+      ]);
+    }
+    media.files['clip0.mp4'] = [1];
+    final report = await CollectionStatisticsMediaProvider(runtime).checkMedia();
+    expect(report.unused, isNot(contains('clip0.mp4')));
+    expect(report.missing, contains('clip1.mp4'));
+    expect(report.missing, contains('logo.png'));
+    expect(await report.tagLocal!('missing-video'), 1);
+    expect((await storage.getNote(noteIds.first))!.tags, isEmpty);
+    expect((await storage.getNote(noteIds.last))!.tags, contains('missing-video'));
+  });
+
   test(
     'tag missing files once, reject stale reports and support undo',
     () async {

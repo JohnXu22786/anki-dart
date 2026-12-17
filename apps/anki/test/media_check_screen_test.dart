@@ -85,6 +85,52 @@ void main() {
     }
     expect(count, 1);
   });
+
+  testWidgets('failed purge reloads and shows remaining trash names', (
+    tester,
+  ) async {
+    var checks = 0;
+    final provider = _Provider(
+      () async {
+        checks++;
+        return MediaCheckResponse(
+          missing: [],
+          unused: [],
+          missingMediaNotes: [],
+          haveTrash: true,
+          report: '',
+          trashNames: checks == 1
+              ? ['first.png', 'second.png']
+              : ['second.png'],
+          purge: () async {
+            throw StateError('purge failed');
+          },
+        );
+      },
+      local: true,
+      writable: true,
+    );
+    await tester.pumpWidget(_app(provider));
+    await tester.pumpAndSettle();
+    Future<void> tap(String name) async {
+      await tester.tap(find.text(name).last);
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Empty media trash');
+    await tap('Empty media trash');
+    await tester.tap(find.text('Empty media trash').last);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(checks, 2);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Empty media trash').last);
+    await tester.pumpAndSettle();
+    expect(find.text('second.png'), findsOneWidget);
+    expect(find.text('first.png'), findsNothing);
+  });
   for (final width in [320.0, 1100.0]) {
     testWidgets('read only media report at $width', (tester) async {
       await tester.binding.setSurfaceSize(Size(width, 800));

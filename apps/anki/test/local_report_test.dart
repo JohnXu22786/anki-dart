@@ -16,6 +16,68 @@ import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 void main() {
+  test('true retention matches Core periods and interval eligibility', () {
+    final cutoff = DateTime.utc(2026, 3, 10).millisecondsSinceEpoch ~/ 1000;
+    RevlogEntry entry(
+      int ago,
+      int interval,
+      int button, {
+      RevlogReviewKind kind = RevlogReviewKind.review,
+    }) => RevlogEntry(
+          id: RevlogId(Int64((cutoff - ago) * 1000)),
+          buttonChosen: button,
+          lastInterval: interval,
+          reviewKind: kind,
+        );
+    final report = localStatisticsReport(
+      [
+        entry(1, 3, 1), // Young failure today.
+        entry(Duration.secondsPerDay + 1, 21, 2), // yesterday
+        entry(8 * Duration.secondsPerDay, 3, 3), // outside week, in month
+        entry(2 * Duration.secondsPerDay, 0, 2, kind: RevlogReviewKind.learning),
+      ],
+      now: DateTime.utc(2026, 3, 9, 12),
+      nextDayAt: cutoff,
+      days: 365,
+    );
+    expect(report.trueRetention.today.youngFailed, 1);
+    expect(report.trueRetention.today.maturePassed, 0);
+    expect(report.trueRetention.yesterday.maturePassed, 1);
+    expect(report.trueRetention.week.maturePassed, 1);
+    expect(report.trueRetention.month.youngPassed, 1);
+    expect(report.trueRetention.allTime.youngFailed, 1);
+    expect(report.trueRetention.allTime.youngPassed, 1);
+  });
+
+  test('retention respects report scope and excludes cramming', () {
+    final now = DateTime.utc(2026, 1, 1);
+    final cutoff = now.millisecondsSinceEpoch ~/ 1000;
+    final entries = [
+      for (final (age, factor) in [(90, 2500), (2, 0), (1, 2500)])
+        RevlogEntry(
+          id: RevlogId(Int64((cutoff - age * 86400) * 1000)),
+          buttonChosen: 3,
+          reviewKind: RevlogReviewKind.filtered,
+          easeFactor: factor,
+          lastInterval: 21,
+        ),
+    ];
+    final empty = localStatisticsReport([], now: now, days: 0).trueRetention;
+    expect(empty.hasToday() && empty.hasYesterday() && empty.hasWeek() &&
+        empty.hasMonth() && empty.hasYear() && empty.hasAllTime(), isTrue);
+    for (final period in [empty.today, empty.yesterday, empty.week,
+        empty.month, empty.year, empty.allTime]) {
+      expect(period.youngPassed + period.youngFailed +
+          period.maturePassed + period.matureFailed, 0);
+    }
+    for (final (days, count) in [(7, 1), (0, 2)]) {
+      final result = localStatisticsReport(entries,
+          now: now, days: days, nextDayAt: cutoff);
+      expect(result.trueRetention.allTime.maturePassed, count);
+      expect(result.trueRetention.year.maturePassed, count);
+    }
+  });
+
   test('fixed scheduler offset preserves 04:00 across both DST changes', () {
     // New York before each transition. The offset at cutoff differs by 1h.
     for (final (cutoff, offset) in [
@@ -38,6 +100,8 @@ void main() {
         days: 31,
       );
       expect(start.add(Duration(hours: offset)).hour, 4);
+      expect(report.trueRetention.today.maturePassed, 2);
+      expect(report.trueRetention.yesterday.maturePassed, 1);
       expect(report.today.matureCorrect, 2);
       expect(report.reviews.count[-1]!.mature, 2);
       expect(report.reviews.count[0]!.mature, 1);
@@ -299,6 +363,7 @@ void main() {
       },
     );
     expect(report.today.answerCount, 1);
+    expect(report.trueRetention.allTime.youngPassed, 1);
     expect(report.cardCounts.excludingInactive.suspended, 1);
     expect(report.cardCounts.excludingInactive.newCards, 0);
     expect(report.cardCounts.includingInactive.newCards, 1);

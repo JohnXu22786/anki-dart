@@ -958,7 +958,7 @@ void main() {
       );
       try {
         await openMirror();
-        for (final (search, period) in [('', 31), ('Persist', 31), ('', 500)]) {
+        for (final (search, period) in [('', 31), ('Persist', 31), ('', 500), ('', 0)]) {
           final core = await CollectionStatisticsMediaProvider(runtime)
               .loadStatisticsReport(search: search, days: period);
           final local = await CollectionStatisticsMediaProvider(mirror)
@@ -966,6 +966,7 @@ void main() {
           expect(local.cardCounts, core.cardCounts, reason: search);
           expect(local.today, core.today, reason: search);
           expect(local.reviews, core.reviews, reason: search);
+          expect(local.trueRetention, core.trueRetention, reason: search);
         }
         final browser = CollectionCardBrowserController(mirror);
         Future<void> compare(Int64 cid) async {

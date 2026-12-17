@@ -24,6 +24,7 @@ import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_backend_models/anki_backend_models.dart' as models;
 import 'package:anki_backend_protocol/anki/notetypes.pb.dart'
     as notetypes_proto;
+import 'package:anki_backend_protocol/anki/decks.pb.dart' as decks_proto;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_dart/anki_dart.dart';
 import 'package:fixnum/fixnum.dart';
@@ -1532,7 +1533,13 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
     expect((await storage.getCard(cardIds.first))!.deckId, Int64.ONE);
     await controller.redoLastCollectionOperation();
     expect((await storage.getCard(cardIds.first))!.deckId, target.id);
+    database.execute('update cards set data=? where id=?', [
+      '{"s":2.5,"d":4.5}',
+      cardIds.first.toInt(),
+    ]);
     await (await plan(BrowserBatchKind.reorder, '7')).apply();
+    expect((await storage.getCard(cardIds.first))!.memoryState, isNotNull);
+    database.execute('update cards set data=? where id=?', ['', cardIds.first.toInt()]);
     Future<List<int>> positions() async => [
       for (final id in cardIds) (await storage.getCard(id))!.due,
     ];
@@ -1562,6 +1569,26 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
       'update cards set did=?, odid=1, due=99, odue=7, data=? where id=?',
       [filteredDeck.id.toInt(), '{"s":2.5,"d":4.5}', id.toInt()],
     );
+    await storage.updateCard(models.Card.fromProto(
+      (await storage.getCard(id))!.toProto()
+        ..desiredRetention = 0.9
+        ..decay = 0.5,
+    ));
+    database.execute('insert into revlog values(123, ?, -1, 3, 5, 2, 2500, 3000, 1)', [id.toInt()]);
+    final before = (await storage.getCard(id))!.toProto();
+    expect(before.hasMemoryState(), isTrue);
+    expect(before.hasDesiredRetention(), isTrue);
+    expect(before.hasDecay(), isTrue);
+    await (await controller.previewBatch(
+      row, BrowserBatchKind.reorder, '11', '',
+    )).apply();
+    final reordered = (await storage.getCard(id))!;
+    expect(reordered.originalDue, 11);
+    expect(reordered.due, 99);
+    expect(reordered.deckId, filteredDeck.id);
+    expect(reordered.memoryState, isNotNull);
+    await controller.undoLastCollectionOperation();
+    expect((await storage.getCard(id))!.toProto(), before);
     final move = await controller.previewBatch(
       row, BrowserBatchKind.move, Int64.ONE.toString(), '',
     );
@@ -1571,7 +1598,9 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
     expect(card.originalDeckId, Int64.ZERO);
     expect(card.due, 7);
     expect(card.queue, models.CardQueue.newCard);
-    expect(card.memoryState, isNotNull);
+    expect(card.memoryState, isNull);
+    expect(card.desiredRetention, isNull);
+    expect(card.decay, isNull);
     final reviewId = cardIds.last;
     database.execute(
       'update cards set did=?, odid=1, due=98, odue=12, type=2, queue=4, ivl=20, reps=5, data=? where id=?',
@@ -1586,14 +1615,15 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
     expect(movedReview.originalDeckId, Int64.ZERO);
     expect(movedReview.due, 12);
     expect(movedReview.interval, 20);
-    expect(movedReview.memoryState, isNotNull);
-    expect(database.select('select * from revlog'), isEmpty);
+    expect(movedReview.memoryState, isNull);
+    expect(database.select('select id from revlog').single['id'], 123);
     await controller.undoLastCollectionOperation();
     await controller.undoLastCollectionOperation();
     card = (await storage.getCard(id))!;
     expect(card.deckId, filteredDeck.id);
     expect(card.originalDeckId, Int64.ONE);
     expect(card.due, 99);
+    expect(card.toProto(), before);
 
     final reset = await controller.previewBatch(
       row, BrowserBatchKind.reset, 'reset', '',
@@ -1603,6 +1633,11 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
     expect(resetCard.memoryState, isNull);
     expect(resetCard.originalDeckId, Int64.ZERO);
     expect(resetCard.due, 7);
+    expect(resetCard.desiredRetention, before.desiredRetention);
+    expect(resetCard.decay, before.decay);
+    await controller.undoLastCollectionOperation();
+    expect((await storage.getCard(id))!.toProto(), before);
+    expect(database.select('select id from revlog').single['id'], 123);
 
     database.execute(
       'update cards set did=?, odid=1, due=429496729, odue=0, queue=4 where id=?',
@@ -1620,6 +1655,65 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
     final resetZeroCard = (await storage.getCard(id))!;
     expect(resetZeroCard.due, 0);
     expect(resetZeroCard.originalDeckId, Int64.ZERO);
+
+    for (final state in [
+      (type: 1, due: 1700000000, originalDue: 1700000000, initialQueue: 4, queue: models.CardQueue.learn),
+      (type: 3, due: 99, originalDue: 5, initialQueue: 4, queue: models.CardQueue.dayLearn),
+      (type: 1, due: 1700000000, originalDue: 1700000000, initialQueue: 2, queue: models.CardQueue.learn),
+      (type: 1, due: 1700000000, originalDue: 1700000000, initialQueue: 1, queue: models.CardQueue.learn),
+      (type: 3, due: 99, originalDue: 5, initialQueue: 3, queue: models.CardQueue.dayLearn),
+    ]) {
+      final sourceCard = (await storage.getCard(id))!;
+      await storage.updateCard(
+        models.Card.fromProto(
+          sourceCard.toProto()
+            ..deckId = filteredDeck.id
+            ..originalDeckId = Int64.ONE
+            ..originalDue = state.originalDue
+            ..due = state.due
+            ..ctype = state.type
+            ..queue = state.initialQueue,
+        ),
+      );
+      await (await controller.previewBatch(
+        row, BrowserBatchKind.move, Int64.ONE.toString(), '',
+      )).apply();
+      final movedLearning = (await storage.getCard(id))!;
+      expect(movedLearning.due, state.originalDue);
+      expect(movedLearning.queue, state.queue);
+      expect(movedLearning.originalDeckId, Int64.ZERO);
+    }
+
+    final sourceConfig = storage.deckConfigs.getDeckConfig(Int64.ONE)!;
+    final targetConfigProto = sourceConfig.toProto()
+      ..id = Int64.ZERO
+      ..name = 'Different learning steps';
+    targetConfigProto.config.learnSteps
+      ..clear()
+      ..addAll([1, 3, 8]);
+    final targetConfig = storage.deckConfigs.addDeckConfig(
+      models.DeckConfig.fromProto(targetConfigProto),
+    );
+    final targetProto = models.Deck.newNormal().toProto()
+      ..name = 'Different learning step target'
+      ..normal = decks_proto.Deck_Normal(configId: targetConfig.id);
+    final targetDeck = storage.decks.addDeck(models.Deck.fromProto(targetProto));
+    final current = (await storage.getCard(id))!;
+    await storage.updateCard(
+      models.Card.fromProto(
+        current.toProto()
+          ..deckId = Int64.ONE
+          ..clearOriginalDeckId()
+          ..originalDue = 0
+          ..ctype = models.CardType.learn.value
+          ..queue = models.CardQueue.learn.value
+          ..remainingSteps = 1,
+      ),
+    );
+    await (await controller.previewBatch(
+      row, BrowserBatchKind.move, targetDeck.id.toString(), '',
+    )).apply();
+    expect((await storage.getCard(id))!.remainingSteps, 2);
   });
 
   test('mixed reset handles a newly filtered card without partial logs', () async {

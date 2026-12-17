@@ -102,6 +102,7 @@ enum _BrowserBulkMenuAction {
 }
 
 final class BrowserSchedulingLimit extends UnsupportedError {
+  BrowserSchedulingLimit.newOnly() : super('Only new cards can be repositioned.');
   BrowserSchedulingLimit.filtered() : super('Filtered deck');
   BrowserSchedulingLimit.fsrs() : super('FSRS');
   BrowserSchedulingLimit.siblings() : super('Sibling burial');
@@ -110,6 +111,7 @@ final class BrowserSchedulingLimit extends UnsupportedError {
   BrowserSchedulingLimit.suspended() : super('Suspended');
 
   String describe(AppLocalizations strings) {
+    if (message == 'Only new cards can be repositioned.') return message!;
     final reason = switch (message) {
       'FSRS' => 'FSRS',
       'Sibling burial' => strings.deckOptionsBurySiblingsTitle,

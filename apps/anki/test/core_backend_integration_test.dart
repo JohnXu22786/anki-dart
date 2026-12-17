@@ -54,6 +54,7 @@ import 'package:anki_dart/deck_picker.dart'
         DeckPickerExportOptions;
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:anki_app/typed_answer_comparison.dart';
 import 'browser_search_race.dart';
 
 void main() {
@@ -1790,6 +1791,39 @@ void main() {
     );
     try {
       await runtime.openCore(ProfileId.defaultId);
+      for (final (expected, provided, combining) in [
+        ('<b>café</b>', 'cafe', false),
+        ('café', 'cafe', true),
+        ('abc', 'ac', true),
+        ('ab', 'aab', true),
+        ('a&nbsp;b', 'a b', true),
+        ('abc', '<b>', true),
+        ('a<br>b[sound:clip.mp3]', '', true),
+      ]) {
+        expect(
+          compareSqliteTypedAnswer(expected, provided, combining: combining),
+          await runtime.compareAnswer(
+            expected: expected, provided: provided, combining: combining,
+          ),
+        );
+      }
+      final services = CoreCollectionServices(
+        (service, method, request) =>
+            runtime.coreBackend!.runServiceMethod(service, method, request),
+      );
+      final clozeId = (await services.getNotetypeNames()).entries
+          .firstWhere((entry) => entry.name == 'Cloze').id;
+      final note = await services.newNote(clozeId);
+      note.fields[0] = '{{c1::first}} {{c2::second}}';
+      final inserted = await services.addNote(
+        notes.AddNoteRequest(note: note, deckId: (await services.defaultsForAdding()).deckId),
+      );
+      final ids = (await services.cardsOfNote(inserted.noteId)).cids;
+      final byOrd = {for (final id in ids) (await services.getCard(id)).templateIdx: id};
+      expect(await runtime.compareCoreTypeAnswerField(
+        cardId: byOrd[1]!.toInt(), fieldName: 'Text', provided: 'second',
+        combining: true, cloze: true,
+      ), contains('class=typeGood>second</span>'));
       final accentWithoutCombining = await runtime.compareAnswer(
         expected: '<b>café</b>',
         provided: 'cafe',

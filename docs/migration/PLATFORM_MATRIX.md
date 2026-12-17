@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（210）
+## IMPLEMENTED（219）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -216,8 +216,17 @@
 - [A15-11](areas/A15.md) 确认后将遮挡标记及变换后媒体暂存到笔记字段并保存 — 上游编辑器自己提交note；Dart编辑器Dialog返回字段草稿；图像媒体先经媒体端口上传，笔记保存再写字段和遮挡
 - [A15-12](areas/A15.md) 新建遮挡笔记需有图像和遮挡；编辑已有图像时保持来源字段关系 — 上游新增页支持选择牌组；Dart将图像遮挡保存接入通用笔记编辑器及当前牌组
 - [A15-15](areas/A15.md) 保存成功后刷新笔记内容；失败时保留可重试草稿并展示错误 — 上游监听WebView POST完成；Dart走通用编辑页保存状态机
+- [A16-01](areas/A16.md) 打开集合统计页并加载报表 — Android页内WebView报告；Dart Flutter图表页
+- [A16-02](areas/A16.md) 今日回答数和正确率 — 本地SQLite可计算摘要；Core路径使用协议响应
+- [A16-03](areas/A16.md) 查看牌数图并按活跃/暂停/搁置卡片分组 — Android图由Core报表；Dart有SQLite牌数投影及Core图数据
+- [A16-10](areas/A16.md) 按牌组搜索并切换时间跨度过滤统计 — 两端均支持Core搜索；SQLite经`statisticsCards(search)`过滤
+- [A16-13](areas/A16.md) 从学习或浏览入口打开当前卡片信息 — Android通过Intent/Fragment；Dart用Destination和Flutter页面路由
+- [A16-15](areas/A16.md) 查看单卡复习日志及每次回答详情 — Core路径请求ReviewLogs；SQLite路径直接读revlog；时间/评分本地化呈现不同
+- [A16-16](areas/A16.md) 仅卡片模式单选可查看卡片信息 — 共享界面多选或笔记模式不进入此页面
+- [A16-21](areas/A16.md) 查看上一张卡片信息 — 没有上一张卡时不可用
+- [A16-22](areas/A16.md) 统计图跳转搜索结果 — 依赖页面提供导航回调和可点击数据
 
-## PARTIAL（64）
+## PARTIAL（77）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -283,6 +292,19 @@
 - [A15-08](areas/A15.md) 读取标准遮挡标记的受支持子集 — occlusion_editor.dart:90–175 只接受 rect、ellipse、polygon、text，编号上限 500，c0 只允许文本，未知属性会拒绝，不能推断全部旧格式兼容
 - [A15-13](areas/A15.md) 从相册/文件等入口提供图像并保留图片遮挡新增所需媒体 — collection_card_browser_controller.dart:2937–2962 未使用 retainForImageOcclusion，discardImage 为空。变换暂存清理另走 discardUnusedMask
 - [A15-14](areas/A15.md) SVG、动画或不支持图像格式导入时保持可预期兼容 — Flutter预览 `maskImage` 只解码并显示首帧；只有 `MaskFrame.render` 拒绝 `frameCount != 1`，且变换输出PNG。图像编解码支持集取决于平台引擎，不能据此认定SVG可读
+- [A16-04](areas/A16.md) 查看新增卡片图 — 依赖Core的新增图，SQLite本地报表无此图数据
+- [A16-05](areas/A16.md) 查看未来到期图 — Core提供未来到期预测；本地SQL路径仅覆盖受限摘要
+- [A16-06](areas/A16.md) 查看间隔分布图 — 间隔图由Core统计协议提供
+- [A16-07](areas/A16.md) 查看稳定性、难度及可检索性图 — FSRS相关统计依赖Core的排程计算
+- [A16-08](areas/A16.md) 每日复习次数及耗时 — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
+- [A16-09](areas/A16.md) 按小时和回答按钮统计 — 本地SQLite统计图仅为部分覆盖；正式按钮与小时字段需要Core
+- [A16-11](areas/A16.md) 调整并保存统计图偏好 — 本地后端没有注入偏好回调
+- [A16-12](areas/A16.md) 打印/导出统计报表为PDF — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
+- [A16-14](areas/A16.md) 展示卡片/笔记字段、模板及调度信息 — Dart本地可读存储字段；Core路径卡片信息结构与Android显示字段需逐项对照
+- [A16-17](areas/A16.md) 统计筛选、范围和本地/Core支持能力之间保持数据语义一致 — Core图完整；SQLite确有图表缺口，不能把未覆盖解释为等价
+- [A16-18](areas/A16.md) 记忆保持率 — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
+- [A16-19](areas/A16.md) 易度分布 — 需要 Core，本地未生成
+- [A16-20](areas/A16.md) 复习日历 — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
 
 ## MISSING（15）
 

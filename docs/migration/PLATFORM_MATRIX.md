@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（267）
+## IMPLEMENTED（282）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -273,8 +273,23 @@
 - [A20-15](areas/A20.md) 防止过期空卡报告删除新的/已变化卡片 — 两条路径在 _sameEmptyCardsPreview 不匹配时均拒绝删除
 - [A20-16](areas/A20.md) 本地空卡删除事务 — 本地操作使用撤销事务，Core 使用独立服务
 - [A20-17](areas/A20.md) 本地修复提交与失败回滚 — 提交后刷盘失败不能描述成仍可回滚
+- [A21-01](areas/A21.md) 查看备份历史并读取快照列表 — Android使用文件系统/Core备份；Web历史保存在当前浏览器配置文件IndexedDB
+- [A21-02](areas/A21.md) 用户手动创建即时备份 — Web快照按profile保存至IndexedDB；原生由Core备份目录管理
+- [A21-03](areas/A21.md) 打开集合时自动备份并受最小间隔控制 — Web在浏览器集合打开生命周期生成本地快照；Android受存储权限/空间影响
+- [A21-04](areas/A21.md) 自动备份保留预览与清理候选筛选 — Web 实际清理已确认的候选，Core 使用独立保留策略
+- [A21-05](areas/A21.md) 恢复选中历史备份并确认覆盖当前集合 — Web恢复需当前浏览器profile可写；移动端由Core/文件存储负责替换
+- [A21-07](areas/A21.md) 导入便携备份或完整集合包并恢复 — Web 导入 COLPKG 检查 64 MiB 及配额，确认后替换。牌组页能力另见 A17
+- [A21-08](areas/A21.md) 下载保留调度与历史的 `.colpkg` — Web浏览器下载集合包；原生文件目标和可用格式依平台导出入口
+- [A21-09](areas/A21.md) 桥接外部备份并处理版本确认 — 仅启用 bridgeEnabled 时可用，外部服务不在本次验证范围
+- [A21-10](areas/A21.md) Web恢复前备份当前代并在打开失败时回滚 — Web基于IndexedDB generation；原生恢复交由Core事务和文件策略
+- [A21-11](areas/A21.md) 配置文件首次初始化、默认配置及完成引导标记 — Android引导含原生权限/集合创建；Flutter及Web的引导与持久化宿主不同
+- [A21-12](areas/A21.md) 创建和重命名配置文件并持久化活动项 — Android配置文件由本地目录隔离；Web配置状态存在浏览器存储
+- [A21-13](areas/A21.md) 切换活动配置前执行安全检查并持久化选择 — Web另有跨标签页锁；Android使用profile上下文/文件切换
+- [A21-14](areas/A21.md) 持久化配置文件元数据并读取旧版记录 — 原生和Web分别适配旧记录来源；Web写入使用浏览器锁
+- [A21-17](areas/A21.md) 旧版 Dart 集合交由 Core 前保留副本 — 原生文件路径检查旧备份及 WAL，Web 使用代际恢复
+- [A21-18](areas/A21.md) 旧集合结构升级 — SQLite 迁移与 Core 独立，须对照数据
 
-## PARTIAL（97）
+## PARTIAL（100）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -373,6 +388,9 @@
 - [A20-05](areas/A20.md) 修复损坏项并呈现Core问题或SQLite修复计数 — Core 返回本地化问题列表，SQLite 返回各修复类别计数
 - [A20-10](areas/A20.md) 删除空卡后提供撤销入口并在完成页报告删除数 — Android删除结果Snackbar直接带undo动作；Flutter结果提示只有计数，未连接撤销操作
 - [A20-11](areas/A20.md) 展示当前撤销可用状态和历史动作 — Android显示持续菜单项；Flutter历史操作通过上下文SnackBar动作暴露，不是持久历史菜单
+- [A21-06](areas/A21.md) 导出便携式 `.ankibackup`，包含媒体 — backup_history_screen.dart:420 需要 PortableBackupActions，只有 Web 实现。原生 Core 集合导出见 A17
+- [A21-15](areas/A21.md) 恢复失败回退与普通启动的边界 — verifiedCandidates 负责保留清理，不是启动恢复
+- [A21-16](areas/A21.md) 处理迁移/恢复中途失败，避免半写状态冒充成功 — Web有generation回滚与事务完成检测；Native实现依赖Core/平台持久化，静态路径尚不足以证明跨故障原子性
 
 ## MISSING（16）
 

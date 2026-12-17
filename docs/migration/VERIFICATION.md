@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（255）
+## IMPLEMENTED（267）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -261,8 +261,20 @@
 - [A19-11](areas/A19.md) 检视回收站文件后确认永久清空 — media_check_screen_test.dart:52、89 本地二次确认及失败刷新
 - [A19-12](areas/A19.md) 将缺失媒体笔记标记动作反馈给用户 — 页面/repo测试存在未执行；不能证明所有错误路径均覆盖
 - [A19-13](areas/A19.md) 安全校验编辑器媒体文件名并插入图片引用 — `apps/anki/test/note_editor_media_markup_test.dart`存在，未执行；本地与Android具体上传比较有限
+- [A20-03](areas/A20.md) 检查期间显示阶段及进度，完成后汇报 — core_database_check_repository_test.dart:147、212 检查与进度
+- [A20-04](areas/A20.md) 执行 SQLite 完整性、优化及卡片/笔记/历史扫描 — `database_check_projection_test.dart`只验证结构映射，未运行损坏数据库
+- [A20-06](areas/A20.md) 检查失败或完整性异常时提示用户重试/采取修复步骤 — database_check_test.dart 维护单测，未实测文件损坏
+- [A20-07](areas/A20.md) 查找空卡并按笔记分组呈现可删除结果 — empty_cards_screen_test.dart:19–231 页面交互，未运行
+- [A20-08](areas/A20.md) 空卡报告为空时给出无结果状态 — empty_cards_screen_test.dart:19–231 页面交互，未运行
+- [A20-09](areas/A20.md) 删除报告中的空卡，并可选择保留无有效卡的笔记 — empty_cards_screen_test.dart:19–231 页面交互，未运行
+- [A20-12](areas/A20.md) 撤销/重做最近集合操作 — `apps/anki/test/deck_picker_screen_test.dart`覆盖历史动作；`packages/anki_collection_sqlite/test/database_check_test.dart`覆盖提交/历史边界
+- [A20-13](areas/A20.md) 浏览器笔记修改及集合操作的撤销/重做 — 浏览器控制器提供操作路径；deck picker screen history测试不覆盖浏览器真实交互
+- [A20-14](areas/A20.md) 复习回答和复习后操作使用集合历史回退并刷新队列 — reviewer_screen_test.dart:951–961 复习操作，未运行
+- [A20-15](areas/A20.md) 防止过期空卡报告删除新的/已变化卡片 — core_empty_cards_provider_test.dart:21，未运行
+- [A20-16](areas/A20.md) 本地空卡删除事务 — empty_cards_screen_test.dart:19–231 页面交互，未运行
+- [A20-17](areas/A20.md) 本地修复提交与失败回滚 — database_check_test.dart:242 修复异常回滚，未验证提交后故障
 
-## PARTIAL（92）
+## PARTIAL（97）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -356,8 +368,13 @@
 - [A19-15](areas/A19.md) 在编辑器中暂存新媒体并在操作结束清理临时文件 — `note_editor_media_markup_test.dart`存在未执行；暂存路径测试需定位
 - [A19-16](areas/A19.md) 创建/恢复媒体备份及导出含媒体集合包 — 本任务未运行备份测试；源码和本地化说明限定便携备份及导入包大小，但未验证真实文件内容/恢复
 - [A19-17](areas/A19.md) 检查时修复非法文件名及引用 — 仅核查服务分流，未改文件
+- [A20-01](areas/A20.md) 从牌组页维护菜单启动数据库检查并确认操作 — `apps/anki/test/deck_picker_screen_test.dart`覆盖相关菜单/检查UI；不覆盖平台交互集成
+- [A20-02](areas/A20.md) 检查前按磁盘空间状态警告用户 — `deck_picker_screen_test.dart`检查进度及失败UI，不验证低空间行为
+- [A20-05](areas/A20.md) 修复损坏项并呈现Core问题或SQLite修复计数 — database_check_test.dart:259、273、313、329、344 覆盖重复序号、无模板卡、缺失类型、UTF-8 和标签
+- [A20-10](areas/A20.md) 删除空卡后提供撤销入口并在完成页报告删除数 — `apps/anki/test/deck_picker_screen_test.dart`覆盖历史动作UI；空卡测试未证明删除后可撤销
+- [A20-11](areas/A20.md) 展示当前撤销可用状态和历史动作 — `apps/anki/test/deck_picker_screen_test.dart`覆盖历史动作；`collection_undo_status_test.dart`覆盖状态
 
-## MISSING（15）
+## MISSING（16）
 
 - [A13-11](areas/A13.md) 重命名模板并保存卡片名称/序号关系 — `test/card_template_editor_screen_test.dart`覆盖编辑控制但无模板重命名；Android `CardTemplateEditor.kt`实现原生改名
 - [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — 未找到Dart类型复制/重命名控制器测试；Android源实现可查
@@ -374,3 +391,4 @@
 - [A14-21](areas/A14.md) 卡片脚本 API · 查询与界面 — 静态核对方法名及页面桥接，未执行卡片脚本
 - [A14-22](areas/A14.md) 卡片脚本 API · 翻面与评分 — 静态核对方法名及页面桥接，未执行卡片脚本
 - [A14-23](areas/A14.md) 卡片脚本 API · 标签与语音识别 — 静态核对方法名及页面桥接，未执行卡片脚本
+- [A20-18](areas/A20.md) 无法通过完整性检查时抢救损坏集合 — 检索 apps/anki/lib 与 SQLite 维护实现，未对真实数据执行操作

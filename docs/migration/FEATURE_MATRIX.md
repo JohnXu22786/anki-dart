@@ -6,9 +6,9 @@
 
 [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 19 / 24 个领域，共 362 个行为条目
+## 已对账 20 / 24 个领域，共 380 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 255 · PARTIAL 92 · MISSING 15 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 267 · PARTIAL 97 · MISSING 16 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -29,7 +29,7 @@ VERIFIED 0 · IMPLEMENTED 255 · PARTIAL 92 · MISSING 15 · BLOCKED 0 · EXCLUD
 - [x] [A17 APKG、COLPKG 导入导出](areas/A17.md)（16 项）
 - [x] [A18 CSV、TSV、TXT 导入导出](areas/A18.md)（18 项）
 - [x] [A19 媒体管理、检查与回收站](areas/A19.md)（17 项）
-- [ ] A20 数据库维护、检查、修复及撤销
+- [x] [A20 数据库维护、检查、修复及撤销](areas/A20.md)（18 项）
 - [ ] A21 备份、恢复、配置文件及数据迁移
 - [ ] A22 全部设置、偏好及隐藏选项
 - [ ] A23 本地提醒、生命周期及系统 API
@@ -401,3 +401,21 @@ VERIFIED 0 · IMPLEMENTED 255 · PARTIAL 92 · MISSING 15 · BLOCKED 0 · EXCLUD
 | [A19-15](areas/A19.md) | 在编辑器中暂存新媒体并在操作结束清理临时文件 | PARTIAL |
 | [A19-16](areas/A19.md) | 创建/恢复媒体备份及导出含媒体集合包 | PARTIAL |
 | [A19-17](areas/A19.md) | 检查时修复非法文件名及引用 | PARTIAL |
+| [A20-01](areas/A20.md) | 从牌组页维护菜单启动数据库检查并确认操作 | PARTIAL |
+| [A20-02](areas/A20.md) | 检查前按磁盘空间状态警告用户 | PARTIAL |
+| [A20-03](areas/A20.md) | 检查期间显示阶段及进度，完成后汇报 | IMPLEMENTED |
+| [A20-04](areas/A20.md) | 执行 SQLite 完整性、优化及卡片/笔记/历史扫描 | IMPLEMENTED |
+| [A20-05](areas/A20.md) | 修复损坏项并呈现Core问题或SQLite修复计数 | PARTIAL |
+| [A20-06](areas/A20.md) | 检查失败或完整性异常时提示用户重试/采取修复步骤 | IMPLEMENTED |
+| [A20-07](areas/A20.md) | 查找空卡并按笔记分组呈现可删除结果 | IMPLEMENTED |
+| [A20-08](areas/A20.md) | 空卡报告为空时给出无结果状态 | IMPLEMENTED |
+| [A20-09](areas/A20.md) | 删除报告中的空卡，并可选择保留无有效卡的笔记 | IMPLEMENTED |
+| [A20-10](areas/A20.md) | 删除空卡后提供撤销入口并在完成页报告删除数 | PARTIAL |
+| [A20-11](areas/A20.md) | 展示当前撤销可用状态和历史动作 | PARTIAL |
+| [A20-12](areas/A20.md) | 撤销/重做最近集合操作 | IMPLEMENTED |
+| [A20-13](areas/A20.md) | 浏览器笔记修改及集合操作的撤销/重做 | IMPLEMENTED |
+| [A20-14](areas/A20.md) | 复习回答和复习后操作使用集合历史回退并刷新队列 | IMPLEMENTED |
+| [A20-15](areas/A20.md) | 防止过期空卡报告删除新的/已变化卡片 | IMPLEMENTED |
+| [A20-16](areas/A20.md) | 本地空卡删除事务 | IMPLEMENTED |
+| [A20-17](areas/A20.md) | 本地修复提交与失败回滚 | IMPLEMENTED |
+| [A20-18](areas/A20.md) | 无法通过完整性检查时抢救损坏集合 | MISSING |

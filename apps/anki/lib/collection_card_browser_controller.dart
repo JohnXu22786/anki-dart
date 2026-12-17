@@ -1842,6 +1842,7 @@ final class CollectionCardBrowserController
             BrowserBatchKind.addTag,
             BrowserBatchKind.removeTag,
             BrowserBatchKind.exportNotes,
+            BrowserBatchKind.convert,
           }.contains(kind) &&
           collections.storage != null);
   @override
@@ -1853,6 +1854,7 @@ final class CollectionCardBrowserController
         kind == BrowserBatchKind.addTag ||
         kind == BrowserBatchKind.removeTag ||
         kind == BrowserBatchKind.replace ||
+        kind == BrowserBatchKind.convert ||
         collections.coreOwnsCollection) {
       return;
     }
@@ -2007,12 +2009,14 @@ final class CollectionCardBrowserController
     if (kind == BrowserBatchKind.convert) {
       final types = notes.values.map((n) => n.notetypeId).toSet();
       if (types.length != 1 || types.single.toString() == input) {
-        throw StateError('Choose one source type and a different destination');
+        throw IncompatibleNoteTypes();
       }
-      original = await _core.getChangeNotetypeInfo(
-        oldNotetypeId: types.single,
-        newNotetypeId: Int64.parseInt(input),
-      );
+      original = core
+          ? await _core.getChangeNotetypeInfo(
+              oldNotetypeId: types.single,
+              newNotetypeId: Int64.parseInt(input),
+            )
+          : await _localMapping(_storage, local.first, Int64.parseInt(input));
       check();
       final mapping = await choose!(
         notetypes_proto.ChangeNotetypeInfo.fromBuffer(original.writeToBuffer()),
@@ -2117,7 +2121,7 @@ final class CollectionCardBrowserController
       return result;
     }
 
-    final related = isTag || replace
+    final related = isTag || replace || (!core && kind == BrowserBatchKind.convert)
         ? await siblings(core ? _core : null)
         : null;
     final affected =
@@ -2224,6 +2228,18 @@ final class CollectionCardBrowserController
               kind == BrowserBatchKind.removeTag ? tag : normalizedTag,
               remove: kind == BrowserBatchKind.removeTag,
             );
+            return;
+          }
+          if (kind == BrowserBatchKind.convert) {
+            await _storage.convertEditorNotes(
+              expected: local,
+              expectedCards: cards.map(models.Card.fromProto).toList(),
+              schema: conversion!.currentSchema,
+              targetId: conversion.newNotetypeId,
+              fieldMap: conversion.newFields,
+              templateMap: conversion.newTemplates,
+            );
+            _lastBulkActionChanged = true;
             return;
           }
           _lastBulkActionChanged = await _storage.replaceSelectedText(
@@ -2731,51 +2747,59 @@ final class CollectionCardBrowserController
         _conversionSnapshots.remove(_conversionSnapshots.keys.first);
       }
       _conversionSnapshots[(noteId, target)] = note;
-      final schema = storage.editorSchema;
-      final old = (await storage.getNotetypesByIds([
-        models.NotetypeId(note.notetypeId),
-      ])).single;
-      final next = (await storage.getNotetypesByIds([
-        models.NotetypeId(target),
-      ])).single;
-      final cloze = old.isCloze || next.isCloze;
-      List<int> match(List<String> from, List<String> to) {
-        final indices = to.map(from.indexOf).toList();
-        final spare = [
-          for (var i = 0; i < from.length; i++)
-            if (!indices.contains(i)) i,
-        ];
-        return [
-          for (final i in indices)
-            i < 0 && spare.isNotEmpty ? spare.removeAt(0) : i,
-        ];
-      }
-
-      final a = old.fields.map((e) => e.name).toList(),
-          b = next.fields.map((e) => e.name).toList();
-      final x = old.templates.map((e) => e.name).toList(),
-          y = next.templates.map((e) => e.name).toList();
-      return notetypes_proto.ChangeNotetypeInfo(
-        oldFieldNames: a,
-        newFieldNames: b,
-        oldTemplateNames: x,
-        newTemplateNames: y,
-        oldNotetypeName: old.name,
-        input: notetypes_proto.ChangeNotetypeRequest(
-          oldNotetypeName: old.name,
-          oldNotetypeId: note.notetypeId,
-          newNotetypeId: target,
-          currentSchema: schema,
-          isCloze: cloze,
-          newFields: match(a, b),
-          newTemplates: cloze ? [] : match(x, y),
-        ),
-      );
+      return _localMapping(storage, note, target);
     }
     final note = await _core.getNote(noteId);
     return _core.getChangeNotetypeInfo(
       oldNotetypeId: note.notetypeId,
       newNotetypeId: target,
+    );
+  }
+
+  Future<notetypes_proto.ChangeNotetypeInfo> _localMapping(
+    CollectionSqliteStorage storage,
+    models.Note note,
+    Int64 target,
+  ) async {
+    final schema = storage.editorSchema;
+    final old = (await storage.getNotetypesByIds([
+      models.NotetypeId(note.notetypeId),
+    ])).single;
+    final next = (await storage.getNotetypesByIds([
+      models.NotetypeId(target),
+    ])).single;
+    final cloze = old.isCloze || next.isCloze;
+    List<int> match(List<String> from, List<String> to) {
+      final indices = to.map(from.indexOf).toList();
+      final spare = [
+        for (var i = 0; i < from.length; i++)
+          if (!indices.contains(i)) i,
+      ];
+      return [
+        for (final i in indices)
+          i < 0 && spare.isNotEmpty ? spare.removeAt(0) : i,
+      ];
+    }
+
+    final a = old.fields.map((e) => e.name).toList(),
+        b = next.fields.map((e) => e.name).toList();
+    final x = old.templates.map((e) => e.name).toList(),
+        y = next.templates.map((e) => e.name).toList();
+    return notetypes_proto.ChangeNotetypeInfo(
+      oldFieldNames: a,
+      newFieldNames: b,
+      oldTemplateNames: x,
+      newTemplateNames: y,
+      oldNotetypeName: old.name,
+      input: notetypes_proto.ChangeNotetypeRequest(
+        oldNotetypeName: old.name,
+        oldNotetypeId: note.notetypeId,
+        newNotetypeId: target,
+        currentSchema: schema,
+        isCloze: cloze,
+        newFields: match(a, b),
+        newTemplates: cloze ? [] : match(x, y),
+      ),
     );
   }
 

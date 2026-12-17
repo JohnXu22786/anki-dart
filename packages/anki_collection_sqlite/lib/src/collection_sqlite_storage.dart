@@ -57,6 +57,11 @@ part 'apkg_import_operation.dart';
 part 'database_check.dart';
 part 'csv_import.dart';
 
+final class UnsafeClozeConversion extends StateError {
+  UnsafeClozeConversion()
+    : super('The selected note type cannot preserve all cloze card histories.');
+}
+
 final class ImportDeckOverrideConflict extends FormatException {
   const ImportDeckOverrideConflict(this.row, this.deck)
     : super('Conflicting template deck override');
@@ -2704,44 +2709,113 @@ INSERT OR REPLACE INTO cards (
     await runUndoableCollectionOperation(
       label: 'Change note type',
       operation: CollectionUndoOperation.custom,
+      apply: () => _applyEditorNoteConversion(
+        expected: expected,
+        schema: schema,
+        targetId: targetId,
+        fields: snapshot,
+        tags: savedTags,
+        fieldMap: sources,
+        templateMap: templates,
+      ),
+    );
+  }
+
+  Future<void> convertEditorNotes({
+    required List<Card> expectedCards,
+    required List<Note> expected,
+    required Int64 schema,
+    required Int64 targetId,
+    required List<int> fieldMap,
+    required List<int> templateMap,
+  }) async {
+    final snapshots = expected
+        .map((note) => Note.fromProto(note.toProto()))
+        .toList();
+    final sources = List<int>.of(fieldMap);
+    final templates = List<int>.of(templateMap);
+    await runUndoableCollectionOperation(
+      label: 'Change note type',
+      operation: CollectionUndoOperation.custom,
       apply: () async {
-        final current = await getNote(expected.id);
-        if (current == null ||
-            schema != editorSchema ||
-            current.notetypeId != expected.notetypeId ||
-            _semanticNoteDiffers(current, expected) ||
-            current.fields.length != snapshot.length ||
-            targetId == current.notetypeId)
+        if (schema != editorSchema) {
           throw StateError('Stale note type mapping');
-        final old = (await getNotetypesByIds([
-          NotetypeId(current.notetypeId),
-        ])).single;
-        final type = (await getNotetypesByIds([NotetypeId(targetId)])).single;
-        final cloze = old.isCloze || type.isCloze;
-        _checkEditorMap(sources, old.fields.length, type.fields.length);
-        _checkEditorMap(
-          templates,
-          old.templates.length,
-          cloze ? 0 : type.templates.length,
+        }
+        final live = await cardsOfNotes(snapshots.map((n) => n.id).toList());
+        final byId = {
+          for (final group in live.values)
+            for (final card in group) card.id: card,
+        };
+        if (expectedCards.length != byId.length ||
+            expectedCards.any((c) => byId[c.id]?.toProto() != c.toProto())) {
+          throw StateError('Previewed cards changed');
+        }
+        for (final note in snapshots) {
+          await _applyEditorNoteConversion(
+            expected: note,
+            schema: schema,
+            targetId: targetId,
+            fields: note.fields,
+            tags: note.tags,
+            fieldMap: sources,
+            templateMap: templates,
+            advanceSchema: false,
+          );
+        }
+        _advanceEditorSchema(
+          _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch,
         );
-        if (sources.isEmpty || sources.first < 0)
-          throw StateError('Missing first field');
-        final now = _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;
-        final note = Note(
-          id: current.id,
-          guid: current.guid,
-          notetypeId: targetId,
-          fields: [for (final i in sources) i < 0 ? '' : snapshot[i]],
-          tags: savedTags,
-        );
-        _canonifyEditedTags(note);
-        note.prepareForUpdate(type, normalizeText: _normalizeNoteText);
-        note.markModified(-1, mtimeSecs: now ~/ 1000);
-        _noteStorage.updateNote(note);
-        await _mapEditorCards(note, type, cloze ? null : templates, now);
-        _advanceEditorSchema(now);
       },
     );
+  }
+
+  Future<void> _applyEditorNoteConversion({
+    required Note expected,
+    required Int64 schema,
+    required Int64 targetId,
+    required List<String> fields,
+    required List<String> tags,
+    required List<int> fieldMap,
+    required List<int> templateMap,
+    bool advanceSchema = true,
+  }) async {
+    final snapshot = List.of(fields), savedTags = List.of(tags);
+    final sources = List.of(fieldMap), templates = List.of(templateMap);
+    final current = await getNote(expected.id);
+    if (current == null ||
+        schema != editorSchema ||
+        current.notetypeId != expected.notetypeId ||
+        _semanticNoteDiffers(current, expected) ||
+        current.fields.length != snapshot.length ||
+        targetId == current.notetypeId)
+      throw StateError('Stale note type mapping');
+    final old = (await getNotetypesByIds([
+      NotetypeId(current.notetypeId),
+    ])).single;
+    final type = (await getNotetypesByIds([NotetypeId(targetId)])).single;
+    final cloze = old.isCloze || type.isCloze;
+    _checkEditorMap(sources, old.fields.length, type.fields.length);
+    _checkEditorMap(
+      templates,
+      old.templates.length,
+      cloze ? 0 : type.templates.length,
+    );
+    if (sources.isEmpty || sources.first < 0)
+      throw StateError('Missing first field');
+    final now = _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;
+    final note = Note(
+      id: current.id,
+      guid: current.guid,
+      notetypeId: targetId,
+      fields: [for (final i in sources) i < 0 ? '' : snapshot[i]],
+      tags: savedTags,
+    );
+    _canonifyEditedTags(note);
+    note.prepareForUpdate(type, normalizeText: _normalizeNoteText);
+    note.markModified(-1, mtimeSecs: now ~/ 1000);
+    _noteStorage.updateNote(note);
+    await _mapEditorCards(note, type, cloze ? null : templates, now);
+    if (advanceSchema) _advanceEditorSchema(now);
   }
 
   void _advanceEditorSchema(int now) {
@@ -2847,7 +2921,7 @@ INSERT OR REPLACE INTO cards (
       final available = targets.difference(source);
       if (missing.isNotEmpty &&
           (missing.length != 1 || available.length != 1)) {
-        throw StateError('Cannot map reviewed cards to cloze deletions safely');
+        throw UnsafeClozeConversion();
       }
       mapping = List.filled(targets.reduce((a, b) => a > b ? a : b) + 1, -1);
       for (final i in source.intersection(targets)) {

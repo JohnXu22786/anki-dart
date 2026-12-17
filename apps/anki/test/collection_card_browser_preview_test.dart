@@ -203,6 +203,83 @@ void main() {
     },
   );
 
+  test('batch conversion explains incompatible cloze histories', () async {
+    final type = (await storage.getNotetypesByIds(
+      await storage.getAllNotetypeIds(),
+    )).firstWhere((t) => t.isCloze && !t.isImageOcclusion);
+    final editor = CollectionCardBrowserController(runtime);
+    final id = noteIds.last;
+    final mapping = (await editor.prepareConversion(id, type.id.value)).input;
+    await editor.changeExistingNoteType(
+      mapping: mapping, noteId: id, newNotetypeId: type.id.value,
+      fields: ['{{c1::a}} {{c2::b}}', 'extra'], tags: [],
+    );
+    await editor.load();
+    await editor.updateMode(BrowserColumnMode.notes);
+    final plan = await editor.previewConversion(
+      [BrowserRowId.bigInt(BigInt.parse(id.toString()))],
+      basicNotetype.id.value.toString(), (info) async => info.input,
+    );
+    await expectLater(plan.apply(), throwsA(isA<UnsafeClozeConversion>()));
+    expect(await storage.allCardsOfNote(id), hasLength(2));
+  });
+
+  test('SQLite batch conversion previews, rolls back and undoes together', () async {
+    database.execute('delete from cards where id=?', [cardIds[1].toInt()]);
+    final editor = CollectionCardBrowserController(runtime, preferences: preferences);
+    await editor.load();
+    await editor.updateMode(BrowserColumnMode.notes);
+    final target = (await storage.getNotetypesByIds(
+      await storage.getAllNotetypeIds(),
+    )).firstWhere((e) => e.templates.length == 2);
+    final rows = [for (final id in noteIds) BrowserRowId.bigInt(BigInt.parse(id.toString()))];
+    final input = target.id.value.toString();
+    database.execute('INSERT INTO revlog VALUES(1,?,-1,3,1,0,2500,100,1)', [cardIds.last.toInt()]);
+    List<List<Object?>> snapshot(String table) => [
+      for (final row in database.select('select * from $table order by id')) row.values.toList(),
+    ];
+    final original = snapshot('cards'), history = snapshot('revlog');
+    await expectLater(editor.previewConversion(
+      [...rows, BrowserRowId.bigInt(BigInt.from(123))], input, (info) async => info.input,
+    ), throwsStateError);
+    final changedCards = await editor.previewConversion(rows, input, (info) async => info.input);
+    database.execute('update cards set ord=1 where id=?',[cardIds.last.toInt()]);
+    await expectLater(changedCards.apply(), throwsStateError);
+    database.execute('update cards set ord=0 where id=?',[cardIds.last.toInt()]);
+    await expectLater(
+      editor.previewConversion(rows, basicNotetype.id.value.toString(), (info) async => info.input),
+      throwsA(isA<IncompatibleNoteTypes>()),
+    );
+    final single = (await editor.prepareConversion(noteIds.first, target.id.value)).input;
+    database.execute('update notes set tags=? where id=?', [' Newer ',noteIds.first.toInt()]);
+    final cancel = await editor.previewConversion(rows, input, (_) async => null);
+    expect(cancel.notes, 0);
+    await expectLater(editor.changeExistingNoteType(
+      mapping: single, noteId: noteIds.first, newNotetypeId: target.id.value,
+      fields: ['stale', 'fields'], tags: [],
+    ), throwsStateError);
+    final stale = await editor.previewConversion(rows, input, (info) async => info.input);
+    expect(stale.notes, 2);
+    database.execute('update notes set tags=? where id=?', [' Changed ',noteIds.last.toInt()]);
+    await expectLater(stale.apply(), throwsStateError);
+    expect((await storage.getNote(noteIds.first))!.notetypeId,basicNotetype.id.value);
+    expect(snapshot('cards'), original);
+    expect(snapshot('revlog'), history);
+    final plan = await editor.previewConversion(rows, input, (info) async => info.input);
+    await plan.apply();
+    for (final id in noteIds) {
+      expect((await storage.getNote(id))!.notetypeId, target.id.value);
+      expect(await storage.allCardsOfNote(id),hasLength(2));
+    }
+    await editor.undoLastCollectionOperation();
+    expect(snapshot('cards'), original);
+    expect(snapshot('revlog'), history);
+    for (final id in noteIds) {
+      expect((await storage.getNote(id))!.notetypeId, basicNotetype.id.value);
+      expect(await storage.allCardsOfNote(id),hasLength(1));
+    }
+  });
+
   test(
     'SQLite conversion preserves mapped history and rejects stale mappings',
     () async {

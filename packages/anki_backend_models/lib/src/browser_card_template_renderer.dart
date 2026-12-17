@@ -57,6 +57,7 @@ final class BrowserCardTemplateRenderer {
       includeFrontSide: true,
       frontSideContent: frontSideContent,
       prettifyAv: false,
+      rejectCustomFilters: true,
     );
     if (!sides.isAvailable) return sides;
     String wrap(String html) =>
@@ -356,6 +357,7 @@ String _renderNodes(
         // Check before the FrontSide, empty-field and type shortcuts.
         if (rejectCustomFilters) {
           const known = {
+            '',
             'text',
             'kanji',
             'kana',
@@ -373,8 +375,8 @@ String _renderNodes(
               throw const _TemplateFailure('unsupported-custom-filter');
             }
           }
-          if (node.filters.isNotEmpty &&
-              (node.value == 'FrontSide' || node.value.isEmpty)) {
+          if (node.filters.any((filter) => filter.isNotEmpty) &&
+              node.value == 'FrontSide') {
             throw const _TemplateFailure('unsupported-filter-target');
           }
         }
@@ -420,11 +422,14 @@ bool isClozeConditional(String key) {
 
 // AnkiDroid can apply nosuggest outside type or inside the marker.
 String? _typedMarker(List<String> filters, String field) {
-  if (filters.isEmpty) return null;
-  final outer = filters.first == 'nosuggest';
+  final normalized = filters.where((filter) => filter.isNotEmpty).toList();
+  if (normalized.isEmpty) return null;
+  final outer = normalized.first == 'nosuggest';
   final typeIndex = outer ? 1 : 0;
-  if (filters.length <= typeIndex || filters[typeIndex] != 'type') return null;
-  final modifiers = filters.skip(typeIndex + 1);
+  if (normalized.length <= typeIndex || normalized[typeIndex] != 'type') {
+    return null;
+  }
+  final modifiers = normalized.skip(typeIndex + 1);
   if (!modifiers.every(const {'nc', 'cloze', 'nosuggest'}.contains)) {
     return null;
   }
@@ -448,7 +453,8 @@ String _applyFilters(
   final typed = _typedMarker(filters, field);
   if (typed != null) return typed;
   var value = input;
-  var names = filters.reversed.toList();
+  var names =
+      filters.where((filter) => filter.isNotEmpty).toList().reversed.toList();
   if (names.length == 2 && names[0] == 'cloze' && names[1] == 'type') {
     names = ['type-cloze'];
   } else if (names.length == 2 && names[0] == 'nc' && names[1] == 'type') {

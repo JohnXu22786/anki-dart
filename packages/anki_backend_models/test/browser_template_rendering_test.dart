@@ -55,6 +55,101 @@ void main() {
     expect(sides.answerHtml, '[sound:voice.mp3]');
   });
 
+  test('study rendering preserves supported filters with an empty target', () {
+    final sides = const BrowserCardTemplateRenderer().renderStudy(
+      note: Note(fields: ['front', 'back']),
+      card: Card(templateIdx: 0),
+      notetype: _notetype(question: '{{text:}}', answer: ''),
+      deckName: 'Default',
+      frontSideContent: (html) => html,
+    );
+
+    expect(sides.isAvailable, isTrue);
+    expect(sides.questionHtml, contains('<div class="card card1"></div>'));
+  });
+
+  test('study rendering accepts empty filter names as no-op filters', () {
+    const renderer = BrowserCardTemplateRenderer();
+    for (final question in ['{{:Front}}', '{{text::Front}}']) {
+      final sides = renderer.renderStudy(
+        note: Note(fields: ['front', 'back']),
+        card: Card(templateIdx: 0),
+        notetype: _notetype(question: question, answer: ''),
+        deckName: 'Default',
+        frontSideContent: (html) => html,
+      );
+      expect(sides.isAvailable, isTrue, reason: question);
+      expect(sides.questionHtml, contains('front'), reason: question);
+    }
+
+    final frontSide = renderer.renderStudy(
+      note: Note(fields: ['front', 'back']),
+      card: Card(templateIdx: 0),
+      notetype: _notetype(question: '{{Front}}', answer: '{{:FrontSide}}'),
+      deckName: 'Default',
+      frontSideContent: (html) => html,
+    );
+    expect(frontSide.isAvailable, isTrue);
+    expect(frontSide.answerHtml, contains('front'));
+
+    final typed = renderer.renderStudy(
+      note: Note(fields: ['front', 'answer']),
+      card: Card(templateIdx: 0),
+      notetype: _notetype(question: '{{type::nc:Front}}', answer: ''),
+      deckName: 'Default',
+      frontSideContent: (html) => html,
+    );
+    expect(typed.isAvailable, isTrue);
+    expect(typed.questionHtml, contains('[[type:nc:Front]]'));
+  });
+
+  test('study rendering rejects custom filters but keeps supported filters',
+      () {
+    const renderer = BrowserCardTemplateRenderer();
+    final note = Note(fields: ['{{c1::word}}', '[sound:voice.mp3]']);
+    final card = Card(templateIdx: 0);
+    final custom = _notetype(
+      question: '{{custom:Front}}',
+      answer: '{{FrontSide}}',
+    );
+
+    // Browser row rendering intentionally retains its partial compatibility
+    // behavior, while study and preview must not display a raw custom-filter
+    // value as if it were correctly rendered.
+    expect(
+      renderer.render(note: note, card: card, notetype: custom).questionHtml,
+      '{{c1::word}}',
+    );
+    expect(
+      renderer
+          .renderStudy(
+            note: note,
+            card: card,
+            notetype: custom,
+            deckName: 'Default',
+            frontSideContent: (html) => html,
+          )
+          .unavailableReason,
+      'unsupported-custom-filter',
+    );
+
+    final supported = renderer.renderStudy(
+      note: note,
+      card: card,
+      notetype: _notetype(
+        question: '{{cloze:Front}}',
+        answer: '{{FrontSide}}<hr>{{type:nc:Back}} [sound:voice.mp3]',
+        cloze: true,
+      ),
+      deckName: 'Default',
+      frontSideContent: (html) => html,
+    );
+    expect(supported.isAvailable, isTrue);
+    expect(supported.questionHtml, contains('data-cloze="word"'));
+    expect(supported.answerHtml, contains('[[type:nc:Back]]'));
+    expect(supported.answerHtml, contains('[sound:voice.mp3]'));
+  });
+
   test('templateRendersWithFields evaluates negated conditionals like Core',
       () {
     expect(

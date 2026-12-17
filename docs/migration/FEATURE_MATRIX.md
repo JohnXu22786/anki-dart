@@ -6,16 +6,16 @@
 
 [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 5 / 24 个领域，共 81 个行为条目
+## 已对账 6 / 24 个领域，共 95 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 72 · PARTIAL 9 · MISSING 0 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 86 · PARTIAL 9 · MISSING 0 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
 - [x] [A03 牌组选项、预设及高级配置](areas/A03.md)（18 项）
 - [x] [A04 新卡、学习、复习、重新学习调度](areas/A04.md)（17 项）
 - [x] [A05 FSRS、优化、模拟及参数管理](areas/A05.md)（17 项）
-- [ ] A06 筛选牌组及重建、清空行为
+- [x] [A06 筛选牌组及重建、清空行为](areas/A06.md)（14 项）
 - [ ] A07 复习器完整操作及状态恢复
 - [ ] A08 手势、快捷键、按钮和控制器
 - [ ] A09 白板、录音、音频及 TTS
@@ -120,3 +120,17 @@ VERIFIED 0 · IMPLEMENTED 72 · PARTIAL 9 · MISSING 0 · BLOCKED 0 · EXCLUDED 
 | [A05-15](areas/A05.md) | 浏览器批量手动评分限制 | PARTIAL |
 | [A05-16](areas/A05.md) | 统计中查看 FSRS 记忆相关数据 | PARTIAL |
 | [A05-17](areas/A05.md) | Core 读取旧版参数兼容 | IMPLEMENTED |
+| [A06-01](areas/A06.md) | 从普通牌组创建筛选牌组并提交名称 | IMPLEMENTED |
+| [A06-02](areas/A06.md) | 第一搜索条件、卡数上限和排序 | IMPLEMENTED |
+| [A06-03](areas/A06.md) | 可选第二搜索条件、上限与排序 | IMPLEMENTED |
+| [A06-04](areas/A06.md) | 筛选卡片是否重排程及再次延迟选项 | IMPLEMENTED |
+| [A06-05](areas/A06.md) | 构建筛选牌组：按配置选择符合条件卡片 | IMPLEMENTED |
+| [A06-06](areas/A06.md) | 预览近期新增卡 | IMPLEMENTED |
+| [A06-07](areas/A06.md) | 重建已有筛选牌组 | IMPLEMENTED |
+| [A06-08](areas/A06.md) | 清空筛选牌组：卡片返回原牌组 | IMPLEMENTED |
+| [A06-09](areas/A06.md) | 零匹配时的构建及允许空筛选牌组选项 | IMPLEMENTED |
+| [A06-10](areas/A06.md) | 编辑现有筛选牌组配置 | IMPLEMENTED |
+| [A06-11](areas/A06.md) | 删除筛选牌组 | IMPLEMENTED |
+| [A06-12](areas/A06.md) | 搜索范围排除其他筛选牌组并避免重复抽卡 | IMPLEMENTED |
+| [A06-13](areas/A06.md) | 单独预览新卡、复习提前、遗忘卡 custom study 变体 | IMPLEMENTED |
+| [A06-14](areas/A06.md) | 构建失败、空输入和重复操作的反馈 | IMPLEMENTED |

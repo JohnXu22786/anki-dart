@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（72）
+## IMPLEMENTED（86）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -78,6 +78,20 @@
 - [A05-12](areas/A05.md) 勾选 FSRS 配置变更后的重排 — 两端均将是否重排作为明确选项
 - [A05-13](areas/A05.md) 浏览器展示 FSRS 难度、稳定度、可提取性 — 均提供浏览器列；排序/空值显示需比对
 - [A05-17](areas/A05.md) Core 读取旧版参数兼容 — 仅说明 Core 读取回填，不能推出本地存储永久迁移
+- [A06-01](areas/A06.md) 从普通牌组创建筛选牌组并提交名称 — Android 表单 Fragment；Dart 在牌组上下文菜单中打开编辑器
+- [A06-02](areas/A06.md) 第一搜索条件、卡数上限和排序 — 排序选项由后端标签提供；Flutter 表单本地显示
+- [A06-03](areas/A06.md) 可选第二搜索条件、上限与排序 — 两端均支持额外搜索项；需确认禁用后旧值如何处理
+- [A06-04](areas/A06.md) 筛选卡片是否重排程及再次延迟选项 — Dart 显式提供重排程与各答案延迟项；Android 表单同属筛选牌组配置
+- [A06-05](areas/A06.md) 构建筛选牌组：按配置选择符合条件卡片 — Android ViewModel 直接调 collection；Dart 同时有 Core 与 SQLite 传输路径
+- [A06-06](areas/A06.md) 预览近期新增卡 — Android dialog 的选项布局与 Dart 自定义学习表单不同
+- [A06-07](areas/A06.md) 重建已有筛选牌组 — Dart 依 Core 服务或 SQLite 分支执行；Android 由筛选配置页动作触发
+- [A06-08](areas/A06.md) 清空筛选牌组：卡片返回原牌组 — Core 由 service 执行，SQLite 走 storage；均按 deck ID 清空
+- [A06-09](areas/A06.md) 零匹配时的构建及允许空筛选牌组选项 — Android 与 Dart 均公开 allow-empty 配置；仍需验证零匹配时 UI 反馈一致
+- [A06-10](areas/A06.md) 编辑现有筛选牌组配置 — Android 从筛选牌组选项页进入；Dart 从上下文菜单进入
+- [A06-11](areas/A06.md) 删除筛选牌组 — 删除确认及牌组删除的后端副作用由各端现有牌组流程负责
+- [A06-12](areas/A06.md) 搜索范围排除其他筛选牌组并避免重复抽卡 — Android ViewModel 显式生成排除筛选牌组条件；Dart 查询组合委托 backend
+- [A06-13](areas/A06.md) 单独预览新卡、复习提前、遗忘卡 custom study 变体 — 两端有 custom study 变体；特定表单字段/默认值并非完全同构
+- [A06-14](areas/A06.md) 构建失败、空输入和重复操作的反馈 — 共享页面，后端错误和重复操作仍须行为测试
 
 ## PARTIAL（9）
 

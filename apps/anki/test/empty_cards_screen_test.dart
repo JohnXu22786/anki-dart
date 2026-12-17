@@ -11,7 +11,7 @@ import 'package:anki_backend_protocol/anki/card_rendering.pb.dart'
     as card_rendering;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'dart:ui' show CheckedState;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -136,8 +136,7 @@ void main() {
       preserveSemantics.label,
       'Keep one card for notes with no valid cards',
     );
-    expect(preserveSemantics.hasFlag(SemanticsFlag.hasCheckedState), isTrue);
-    expect(preserveSemantics.hasFlag(SemanticsFlag.isChecked), isTrue);
+    expect(preserveSemantics.flagsCollection.isChecked, CheckedState.isTrue);
     expect(provider.deleteCalls, 0);
     await tester.tap(confirmAction);
     await tester.pumpAndSettle();
@@ -174,8 +173,7 @@ void main() {
       preserveSemantics.label,
       'Keep one card for notes with no valid cards',
     );
-    expect(preserveSemantics.hasFlag(SemanticsFlag.hasCheckedState), isTrue);
-    expect(preserveSemantics.hasFlag(SemanticsFlag.isChecked), isFalse);
+    expect(preserveSemantics.flagsCollection.isChecked, CheckedState.isFalse);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 

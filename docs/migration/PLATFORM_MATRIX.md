@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（166）
+## IMPLEMENTED（177）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -172,8 +172,19 @@
 - [A11-18](areas/A11.md) 经 _batch 的操作可取消，删除例外见 A11-12 — Android系统返回键和Dart弹层取消语义要分别验；Core undo栈与SQLite undo不同
 - [A11-19](areas/A11.md) 转换笔记类型 — SQLite 改期和评分受 checkBatchSelection:1882–1943 限制，Core 提交前重查快照
 - [A11-20](areas/A11.md) 重置进度 — SQLite 改期和评分受 checkBatchSelection:1882–1943 限制，Core 提交前重查快照
+- [A12-01](areas/A12.md) 从牌组/浏览器/复习上下文打开新笔记编辑器并加载默认草稿 — Android intent/Fragment 生命周期；Dart 使用 Flutter screen 和调用方提供的 port
+- [A12-02](areas/A12.md) 编辑已有笔记并加载字段、标签 — Android由Activity结果和Fragment管理；Dart通过 `NoteEditorPort` 注入数据
+- [A12-03](areas/A12.md) 新建笔记时选择笔记类型并按类型重建字段草稿 — 两端类型选择UI不同；Dart screen 管理草稿和字段映射
+- [A12-04](areas/A12.md) 从已有笔记复制内容作为新笔记草稿 — Android由调用方启动新编辑器；Dart在编辑器内导航并构造草稿
+- [A12-05](areas/A12.md) 编辑字段文本并保存已有笔记 — Android保存由协程进度流程执行；Dart异步保存并显示错误/刷新状态
+- [A12-06](areas/A12.md) 新建笔记时检查必填/可生成卡片字段并处理空字段 — AnkiDroid可提示“所有字段均有内容但未生成卡片”；Dart错误提示本地化
+- [A12-07](areas/A12.md) 选择牌组后新建笔记并保存到目标牌组 — Android选择牌组界面及导航原生；Dart弹窗和Flutter路由
+- [A12-08](areas/A12.md) 新增或移除笔记标签并保存所选标签 — Android标签选择弹窗由原生组件提供；Dart有层级标签筛选/创建界面
+- [A12-10](areas/A12.md) 粘贴HTML或富文本时保留允许的格式并清理危险/不支持标签 — 不支持 HTML MIME 的设备可粘贴源码，跨标签选择受限
+- [A12-12](areas/A12.md) 选择图片插入字段并在保存时物化媒体文件/引用 — Android内容URI和文件访问不同于Flutter平台文件选择器；Web/桌面能力依赖适配实现
+- [A12-13](areas/A12.md) 对所选文本应用粗体、斜体、下划线等格式 — 原生Toolbar与Flutter编辑器工具栏/选择手柄交互不同
 
-## PARTIAL（41）
+## PARTIAL（48）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -216,3 +227,10 @@
 - [A11-22](areas/A11.md) 批量评分 — SQLite 改期和评分受 checkBatchSelection:1882–1943 限制，Core 提交前重查快照
 - [A11-23](areas/A11.md) 文本替换 — card_browser_screen.dart:1864 无选择时直接返回
 - [A11-24](areas/A11.md) 导出选择范围 — 本入口导出 JSON 笔记，不能代替选卡导出
+- [A12-09](areas/A12.md) 添加笔记时保留设为 sticky 的字段，并允许切换字段 sticky 状态 — AnkiDroid同时保存sticky字段内容和旋转状态；Dart草稿持有sticky索引，需区分跨笔记生命周期持久策略
+- [A12-11](areas/A12.md) 从剪贴板粘贴图像或HTML中图像并写入媒体字段 — Android URI权限与剪贴板图片编码由系统API处理；Dart图像选择器/剪贴板适配随平台变化
+- [A12-14](areas/A12.md) 在字段选中文本后插入 cloze 标记并检查生成卡片 — 共享编辑器可手写标记并经 validateNewNote 检查
+- [A12-15](areas/A12.md) 为编辑操作提供撤销并在保存或切换字段后维持正确状态 — Android系统输入法撤销/编辑器状态与Dart自建每字段撤销快照不同
+- [A12-16](areas/A12.md) 插入、修改和移除图片遮挡笔记的遮挡、图像及辅助字段 — AnkiDroid包含专门遮挡编辑/Activity集成；Dart通用笔记编辑screen对IO字段按Core映射处理
+- [A12-17](areas/A12.md) 离开编辑器前识别未保存修改并在适当时机丢弃临时媒体 — 普通字段未保存变更未见同样的退出确认
+- [A12-18](areas/A12.md) 新笔记重复检测与提示 — 重复投影为成功，未定位与上游相同的字段高亮

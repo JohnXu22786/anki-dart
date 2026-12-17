@@ -4,12 +4,17 @@
  */
 
 import 'package:flutter/material.dart';
+import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
+    show ApkgImportCancelled;
 
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_all/webview_all.dart';
 
 import 'deck_picker_screen.dart'
-    show DeckPickerImportProvider, DeckPickerPackageImportProvider;
+    show
+        ApkgScheduleDialog,
+        DeckPickerImportProvider,
+        DeckPickerPackageImportProvider;
 import 'import_file.dart';
 import 'l10n/app_localizations.dart';
 import 'shared_decks_file_store.dart';
@@ -40,6 +45,8 @@ Future<void> finishSharedDeckPackageValidation({
   onValid(length);
 }
 
+// AnkiWeb terms prohibit third-party clients. Keep this route browser-only;
+// downloads are handed off only through a user-selected local APKG file.
 const _sharedDecksUrl = 'https://ankiweb.net/shared/decks/';
 const _allowedAnkiWebHosts = <String>{
   'ankiweb.net',
@@ -147,6 +154,8 @@ Future<bool> handOffSharedDeckDownload(
 Future<String?> importHandedOffSharedDeck({
   required ImportFilePicker filePicker,
   required DeckPickerImportProvider importer,
+  Future<bool> Function(int cards, int reviews, int duplicates)?
+  confirmScheduling,
   void Function(ImportProgress progress)? onProgress,
 }) async {
   if (!importer.canImportFiles ||
@@ -162,10 +171,24 @@ Future<String?> importHandedOffSharedDeck({
       !file.name.toLowerCase().endsWith('.apkg')) {
     throw UnsupportedError('Choose an AnkiWeb .apkg file.');
   }
-  return importer.importFile(file, onProgress: onProgress);
+  final package = confirmScheduling == null
+      ? file
+      : ImportFile.fromByteStream(
+          name: file.name,
+          size: file.size,
+          byteStream: file.openRead(),
+          confirmScheduling: confirmScheduling,
+        );
+  try {
+    return await importer.importFile(package, onProgress: onProgress);
+  } on ApkgImportCancelled {
+    return null;
+  }
 }
 
-/// Users browse in their own browser and explicitly select a saved APKG.
+/// AnkiWeb permits browser access but excludes third-party clients
+/// (https://ankiweb.net/account/terms). Keep search and downloads external.
+/// Only a file explicitly selected by the user reaches the local importer.
 final class SharedDecksScreen extends StatefulWidget {
   const SharedDecksScreen({
     required this.importer,
@@ -203,6 +226,18 @@ final class _SharedDecksScreenState extends State<SharedDecksScreen> {
         final summary = await importHandedOffSharedDeck(
           filePicker: widget.importFilePicker,
           importer: widget.importer,
+          confirmScheduling: (cards, reviews, duplicates) async {
+            if (!mounted) return false;
+            return await showDialog<bool>(
+                  context: context,
+                  builder: (_) => ApkgScheduleDialog(
+                    cards: cards,
+                    reviews: reviews,
+                    duplicates: duplicates,
+                  ),
+                ) ??
+                false;
+          },
         );
         if (summary != null) {
           widget.onImported();

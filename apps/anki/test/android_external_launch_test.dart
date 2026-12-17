@@ -57,8 +57,9 @@ void main() {
         if (call.arguments == 'head') pending = null;
         return null;
       }
-      if (call.method != 'takePendingExternalLaunch')
+      if (call.method != 'takePendingExternalLaunch') {
         throw MissingPluginException();
+      }
       return pending == null ? null : {'id': 'head', 'payload': pending};
     });
     addTearDown(() {

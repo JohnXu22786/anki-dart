@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import 'dart:async';
 import 'package:web/web.dart' as web;
-import '../lib/profile_write_web.dart';
+import 'package:anki_app/profile_write_web.dart';
 
 Future<void> main() async {
   final store = web.window.localStorage;

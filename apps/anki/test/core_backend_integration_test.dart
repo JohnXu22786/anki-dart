@@ -931,7 +931,7 @@ void main() {
           );
         }
       } finally {
-        fixture.dispose();
+        fixture.close();
       }
       final copy = await File(
         '${root.path}/${ProfileId.defaultId.value}/collection.anki2',

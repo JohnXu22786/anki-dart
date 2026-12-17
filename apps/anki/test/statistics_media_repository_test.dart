@@ -29,6 +29,28 @@ import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('field-based media resolve without relaxing dynamic protection', () {
+    const raw = '<img src="prefix-{{Front}}.png">[sound:{{Back}}]';
+    expect(expandMediaFields(
+      '{{#Front}}[sound:{{Front}}.mp3]{{/Front}}', {'Front': ''},
+    ), isEmpty);
+    final mixed = expandMediaFields(
+      '[sound:{{Front}}.mp3]{{#Back}}{{^Front}}[video:{{Back}}]{{/Front}}{{/Back}}',
+      {'Front': 'cat', 'Back': 'dog'},
+    );
+    expect(mixed, contains('[sound:cat.mp3]'));
+    expect(mixed, isNot(contains('[video:dog]')));
+    final extra = expandMediaFields(raw, {'Front': 'cat', 'Back': 'voice.mp3'});
+    final report = localMediaCheckResponse(
+      [extra], ['prefix-cat.png', 'extra.png'],
+      templates: [('Card', raw)], moveSelected: (_) async {},
+    );
+    expect(report.missing, contains('voice.mp3'));
+    expect(report.unused, isNot(contains('prefix-cat.png')));
+    expect(report.uncertain, isNotEmpty);
+    expect(expandMediaFields(raw, {'Front': '<script>'}), contains('{{Front}}'));
+  });
+
   test('Core report availability follows collection ownership', () async {
     final sqliteRuntime = CollectionRuntime(
       locationForProfile: (_) async => '/tmp/sqlite-collection.anki2',

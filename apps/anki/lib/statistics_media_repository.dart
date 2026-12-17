@@ -96,6 +96,61 @@ final class MediaCheckResponse {
   final String report;
 }
 
+// Resolve ordinary field substitutions without running a card or its scripts.
+// Preserve the raw scan too: these extra references must never authorize a move.
+final _fieldMedia = RegExp(
+  r'''(?:\[(?:sound|video):|\b(?:src|href|poster)\s*=\s*["']?)[^"'\]\r\n<>]*\{\{''',
+  caseSensitive: false,
+);
+
+String expandMediaFields(String template, Map<String, String> fields) {
+  // Conditional sections require a card context. Do not turn inactive
+  // branches into missing-file tags. The raw scan still protects their files.
+  if (!_fieldMedia.hasMatch(template)) return '';
+  final stack = <String>[];
+  final unconditional = StringBuffer();
+  var cursor = 0;
+  final sections = RegExp(r'\{\{\s*([#^/])([^{}]+)\}\}');
+  for (final match in sections.allMatches(template)) {
+    final field = match[2]!.trim();
+    if (stack.isEmpty) unconditional.write(template.substring(cursor, match.start));
+    if (match[1] == '/') {
+      if (stack.isEmpty || stack.removeLast() != field) return '';
+      if (stack.isEmpty) unconditional.write('{{unresolved:section}}');
+    } else {
+      stack.add(field);
+    }
+    cursor = match.end;
+  }
+  if (stack.isNotEmpty) return '';
+  unconditional.write(template.substring(cursor));
+  template = unconditional.toString();
+  if (!_fieldMedia.hasMatch(template)) return '';
+  String expand(String raw) => raw.replaceAllMapped(RegExp(r'\{\{([^{}:]+)\}\}'), (match) {
+    final value = fields[match[1]!.trim()];
+    if (value == null || value.contains(RegExp(r'''[<>"'{}\[\]\r\n]'''))) {
+      return match[0]!;
+    }
+    return value;
+  });
+  final out = StringBuffer();
+  for (final marker in RegExp(r'\[(?:sound|video):[^\]]+\]').allMatches(template)) {
+    if (marker[0]!.contains('{{')) out.writeln(expand(marker[0]!));
+  }
+  if (template.contains('<')) {
+    final dom = parseFragment(template);
+    for (final node in dom.querySelectorAll('[src],[href],[poster]')) {
+      for (final name in ['src', 'href', 'poster']) {
+        final raw = node.attributes[name];
+        if (raw == null || !raw.contains('{{')) continue;
+        final value = expand(raw).replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+        out.writeln('<img src="$value">');
+      }
+    }
+  }
+  return out.toString();
+}
+
 /// Builds the read-only local report from raw note fields and the collection's
 /// media directory. Dynamic expressions cannot be resolved without rendering.
 MediaCheckResponse localMediaCheckResponse(
@@ -545,10 +600,43 @@ final class CollectionStatisticsMediaProvider
       final media = await storage.listMedia();
       final mediaSet = media.toSet();
       final fields = storage.mediaFieldsByNote();
+      final dynamicTypes = {
+        for (final type in types)
+          if (type.templates.any((t) => [
+            t.config.qFormat, t.config.aFormat,
+            t.config.qFormatBrowser, t.config.aFormatBrowser,
+          ].any(_fieldMedia.hasMatch))) type.id.value: type,
+      };
+      final expanded = <Int64, Set<String>>{};
+      final originalSchema = storage.editorSchema;
+      if (dynamicTypes.isNotEmpty) {
+        for (final id in fields.keys) {
+          final note = await storage.getNote(id);
+          if (note == null) throw StateError('Media sources changed');
+          final type = dynamicTypes[note.notetypeId];
+          if (type == null) continue;
+          final values = {
+            for (var i=0; i<type.fields.length && i<note.fields.length; i++)
+              type.fields[i].name: note.fields[i],
+          };
+          for (final t in type.templates) {
+            for (final format in [
+              t.config.qFormat, t.config.aFormat,
+              t.config.qFormatBrowser, t.config.aFormatBrowser,
+            ]) {
+              final extra = expandMediaFields(format, values);
+              if (extra.isNotEmpty) {
+                (expanded[id] ??= <String>{}).add(extra);
+              }
+            }
+          }
+        }
+      }
       final missingIds = {
         for (final entry in fields.entries)
           if (localMediaCheckResponse([
             entry.value,
+            ...?expanded[entry.key],
           ], const []).missing.any((name) => !mediaSet.contains(name)))
             entry.key,
       };
@@ -567,7 +655,7 @@ final class CollectionStatisticsMediaProvider
       }
 
       return localMediaCheckResponse(
-        fields.values,
+        fields.values.followedBy(expanded.values.expand((values) => values)),
         media,
         trashNames: names,
         restoreLocal: trash == null
@@ -601,6 +689,9 @@ final class CollectionStatisticsMediaProvider
                   operation: CollectionUndoOperation.custom,
                   label: 'Tag missing media',
                   apply: () async {
+                    if (storage.editorSchema != originalSchema) {
+                      throw StateError('Templates changed');
+                    }
                     final current = storage.mediaFieldsByNote();
                     final seconds =
                         DateTime.now().millisecondsSinceEpoch ~/ 1000;

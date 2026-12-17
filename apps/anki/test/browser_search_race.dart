@@ -3,6 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:anki_app/core_collection_services.dart';
 
 import 'package:anki_app/collection_card_browser_controller.dart';
 import 'package:anki_app/collection_runtime.dart';
@@ -63,6 +66,17 @@ Future<void> checkOverlappingSearch(
       InMemorySharedPreferencesAsync.empty();
   final prefs = _DelayedColumnRead();
   try {
+    Future<void> expectCoreMode(bool notes) async {
+      if (!runtime.coreOwnsCollection) return;
+      final services = CoreCollectionServices(
+        (serviceId, methodId, request) =>
+            runtime.coreBackend!.runServiceMethod(serviceId, methodId, request),
+      );
+      final config = jsonDecode(utf8.decode((await services.getAllConfig()).json));
+      // IDs can coincide in a fresh collection and mask a mode mismatch.
+      expect(config['browserTableShowNotesMode'] == true, notes);
+    }
+
     final controller = CollectionCardBrowserController(
       runtime,
       preferences: prefs,
@@ -106,6 +120,7 @@ Future<void> checkOverlappingSearch(
     await changing;
     final result = await pending;
     expect(result.mode, BrowserColumnMode.notes);
+    await expectCoreMode(true);
     expect(result.rows, hasLength(1));
     final back = expectLater(
       controller.updateMode(BrowserColumnMode.cards),
@@ -116,6 +131,7 @@ Future<void> checkOverlappingSearch(
     );
     await back;
     expect(reordered.mode, BrowserColumnMode.cards);
+    await expectCoreMode(false);
     expect(reordered.sortType, isA<BrowserSortNoOrdering>());
     await controller.restoreSearchHistoryEntry(
       const BrowserSearchHistoryEntry(query: "nid:999"),

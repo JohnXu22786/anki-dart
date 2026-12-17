@@ -200,6 +200,7 @@ void main() {
       expect(query['sql'], contains('AND cards.did = 10'));
       expect(query['sql'], isNot(contains('cards.did IN')));
       expect(query['args'], hasLength(1));
+      expect(query['first_row_only'], isFalse);
       expect(_didShow, isFalse);
     },
   );

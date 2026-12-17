@@ -5,6 +5,7 @@
 
 import 'dart:io';
 import 'dart:convert';
+import 'package:anki_backend_protocol/anki/config.pb.dart' as config_pb;
 import 'dart:typed_data';
 
 import 'package:anki_app/collection_card_browser_controller.dart';
@@ -145,6 +146,30 @@ void main() {
     expect(searchRequest.search, contains('is:suspended'));
   });
 
+  test('failed note row restores the Core mode and browser preferences', () async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final backend = _NoteEditorCoreBackend();
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => 'collection.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async => backend,
+      openCoreCollectionForProfile: (_, _, _) async {},
+    );
+    await runtime.openCore(ProfileId.defaultId);
+    addTearDown(runtime.close);
+    final prefs = SharedPreferencesAsync();
+    final controller = CollectionCardBrowserController(runtime, preferences: prefs);
+    await controller.load();
+    backend.failRow = true;
+    await expectLater(controller.updateMode(BrowserColumnMode.notes),
+        throwsA(isA<StateError>().having((e) => e.message, 'message', 'Injected row failure')));
+    expect(backend.configValues['browserTableShowNotesMode'], isFalse);
+    expect(await prefs.getBool('browserTableShowNotesMode'), isFalse);
+    backend.failRow = false;
+    expect((await controller.refresh()).mode, BrowserColumnMode.cards);
+  });
+
   test('Core Card Browser preview and bulk edits use Core RPCs', () async {
     final backend = _NoteEditorCoreBackend();
     final runtime = CollectionRuntime(
@@ -282,6 +307,7 @@ void main() {
       final controller = CollectionCardBrowserController(runtime);
       await controller.load();
       final snapshot = await controller.updateMode(BrowserColumnMode.notes);
+      expect(backend.configValues['browserTableShowNotesMode'], isTrue);
       final selection = [snapshot.rows.single.id];
       await controller.updateSelection(selection);
 
@@ -1395,6 +1421,8 @@ void main() {
 }
 
 final class _NoteEditorCoreBackend implements CoreBackendTransport {
+  final configValues = <String, Object?>{};
+  bool failRow = false;
   _NoteEditorCoreBackend({
     this.imageOcclusion = false,
     this.imageOcclusionExtraField = false,
@@ -1432,6 +1460,15 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
     bool allowConcurrent = false,
   }) async {
     calls.add((serviceId, methodId, Uint8List.fromList(protobufRequest)));
+    if (serviceId == 29 && methodId == 7 && failRow) {
+      throw StateError('Injected row failure');
+    }
+    if (serviceId == 9 && methodId == 2) {
+      final request = config_pb.SetConfigJsonRequest.fromBuffer(protobufRequest);
+      expect(request.key, 'browserTableShowNotesMode');
+      configValues[request.key] = jsonDecode(utf8.decode(request.valueJson));
+      return generic.Empty().writeToBuffer();
+    }
     if (serviceId == 29 && methodId == 2) {
       final query = search.SearchRequest.fromBuffer(protobufRequest).search;
       if (query.startsWith('tag:anki_editor_') &&
@@ -1706,7 +1743,7 @@ final class _NoteEditorCoreBackend implements CoreBackendTransport {
         ],
       ).writeToBuffer(),
       (45, 1) => generic.StringList().writeToBuffer(),
-      (9, 4) => generic.Json(json: utf8.encode('{}')).writeToBuffer(),
+      (9, 4) => generic.Json(json: utf8.encode(jsonEncode(configValues))).writeToBuffer(),
       _ => throw StateError('Unexpected Core call $serviceId/$methodId'),
     };
   }

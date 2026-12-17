@@ -698,7 +698,13 @@ final class CollectionCardBrowserController
         _mode = previous;
         _sortType = oldSort;
         _cachedRequest = null;
-        await _serializeBrowserChange(() => _persistMode(previous));
+        await _serializeBrowserChange(() async {
+          if (generation != _searchGeneration) return;
+          await _persistMode(previous);
+          if (collections.coreOwnsCollection && generation == _searchGeneration) {
+            await _syncCoreBrowserMode(previous, generation);
+          }
+        });
       }
       rethrow;
     }
@@ -1339,6 +1345,32 @@ final class CollectionCardBrowserController
     return snapshot;
   }
 
+  Future<void> _syncCoreBrowserMode(BrowserColumnMode mode, int generation) async {
+    // Core resolves each browser row as a note or card using collection
+    // config. The UI mode may have been restored from local preferences.
+    await collections.withCoreCollection((backend, _) async {
+      if (generation != _searchGeneration) {
+        throw StateError('Browser search was superseded');
+      }
+      final services = _coreServicesFor(backend);
+      final config = await services.getAllConfig();
+      final decoded = config.json.isEmpty
+          ? null
+          : jsonDecode(utf8.decode(config.json));
+      final showNotes = decoded is Map && decoded[_modeConfigKey] == true;
+      final requestedShowNotes = mode == BrowserColumnMode.notes;
+      if (showNotes != requestedShowNotes) {
+        if (generation != _searchGeneration) {
+          throw StateError('Browser search was superseded');
+        }
+        await services.setConfigJsonNoUndo(
+          _modeConfigKey,
+          utf8.encode(jsonEncode(requestedShowNotes)),
+        );
+      }
+    }, exclusive: true);
+  }
+
   Future<CardBrowserSnapshot> _searchCoreRequest(
     BrowserSearchRequest request,
     int generation,
@@ -1357,6 +1389,7 @@ final class CollectionCardBrowserController
     await _core.setActiveBrowserColumns(
       columns.map((column) => column.key).toList(growable: false),
     );
+    await _syncCoreBrowserMode(mode, generation);
     final searchTerms = <String>[];
     if (request.query.isNotEmpty) searchTerms.add('(${request.query})');
     void addOrGroup(List<String> terms) {

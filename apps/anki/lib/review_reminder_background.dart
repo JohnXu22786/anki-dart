@@ -377,6 +377,7 @@ final class ReviewReminderCoreEvaluator {
             'kind': 'query',
             'sql': sql,
             'args': [cutoffMs],
+            'first_row_only': false,
           }),
         ),
       ),

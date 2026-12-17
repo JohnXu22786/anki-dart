@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（86）
+## IMPLEMENTED（107）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -92,8 +92,29 @@
 - [A06-12](areas/A06.md) 搜索范围排除其他筛选牌组并避免重复抽卡 — `test/filtered_deck_excluded_search_plan_test.dart`；计划层证据，不覆盖 Core 查询执行
 - [A06-13](areas/A06.md) 单独预览新卡、复习提前、遗忘卡 custom study 变体 — `test/custom_study_review_ahead_test.dart`、`test/custom_study_forgotten_cards_test.dart`；算法/请求测试，不是端到端对照
 - [A06-14](areas/A06.md) 构建失败、空输入和重复操作的反馈 — `apps/anki/test/deck_picker_screen_test.dart`；mock/UI 测试未证明失败后数据一致性
+- [A07-01](areas/A07.md) 复习页展示当前卡片正反面并显式翻到答案 — `test/reviewer_show_answer_effects_test.dart`检查翻面效果；不验证模板WebView端到端呈现
+- [A07-02](areas/A07.md) 评分并提交当前复习卡，推进队列 — `test/reviewer_answer_card_effect_plan_test.dart`、`test/reviewer_answer_action_test.dart`覆盖计划/动作映射；未覆盖真实集合提交
+- [A07-03](areas/A07.md) 从工具栏和卡片菜单触发复习操作 — `test/reviewer_view_action_routing_test.dart`；只覆盖动作路由，不覆盖所有平台菜单布局
+- [A07-04](areas/A07.md) 埋藏当前卡，稍后或次日重新进入队列 — `test/reviewer_bury_card_plan_test.dart`、`test/reviewer_answer_action_test.dart`覆盖计划/映射，不验证隔日Core队列
+- [A07-05](areas/A07.md) 埋藏当前笔记的所有相关卡片 — `test/reviewer_bury_note_plan_test.dart`验证操作计划；不证明同笔记跨队列实际效果
+- [A07-06](areas/A07.md) 暂停当前卡或当前笔记并从复习队列移除 — `test/reviewer_suspend_card_plan_test.dart`、`test/reviewer_suspend_note_plan_test.dart`；不覆盖真实卡片重载
+- [A07-07](areas/A07.md) 给卡片设置、切换或清除颜色旗标 — `test/reviewer_flag_operation_test.dart`、`test/reviewer_flag_command_operation_test.dart`、`test/reviewer_set_flag_plan_test.dart`覆盖目标选择/命令计划
+- [A07-08](areas/A07.md) 标记/取消标记当前笔记 — `test/reviewer_mark_toggle_operation_test.dart`、`test/reviewer_mark_toggle_plan_test.dart`；没有原生UI截图或集合端到端证据
+- [A07-09](areas/A07.md) 撤销最近一次复习/卡片操作并恢复正确队列位置 — `test/reviewer_undo_redo_feedback_test.dart`、`test/reviewer_current_card_update_effects_test.dart`验证效果/卡片定位；未跑真实集合回滚
+- [A07-10](areas/A07.md) 打开/关闭答案计时显示并暂停、恢复计时 — `test/reviewer_show_answer_effects_test.dart`覆盖答案显示时计时器效果；不验证真机后台时长
+- [A07-11](areas/A07.md) 输入题目要求的文字答案并展示比对 — `test/reviewer_type_answer_filter_effects_test.dart`及typed answer比较相关测试；不能证明所有模板兼容
+- [A07-12](areas/A07.md) 自动显示答案、自动评分或自动转到下一张卡 — `test/reviewer_auto_advance_action_test.dart`、`test/reviewer_auto_advance_toggle_test.dart`、`test/reviewer_stop_auto_advance_directive_test.dart`；仅验证逻辑，不验证真实定时体验
+- [A07-13](areas/A07.md) 离开卡片编辑器返回时恢复当前题面、队列和计时 — `test/reviewer_edit_note_destination_test.dart`、`test/reviewer_edit_tags_directive_test.dart`验证目的地/指令，不覆盖进程被系统杀死后的恢复
+- [A07-14](areas/A07.md) 结束复习、重新载入下一卡或从错误状态重试 — `test/reviewer_page_finished_effects_test.dart`、`test/reviewer_action_guard_test.dart`验证显示效果/动作限制，不验证队列耗尽或retry
+- [A07-17](areas/A07.md) 重做上一步 — reviewer_screen_test.dart 页面测试不证明真实存储
+- [A07-18](areas/A07.md) 重置进度 — reviewer_screen_test.dart 页面测试不证明真实存储
+- [A07-20](areas/A07.md) 删除 — reviewer_screen_test.dart 页面测试不证明真实存储
+- [A07-21](areas/A07.md) 编辑标签 — reviewer_screen_test.dart 页面测试不证明真实存储
+- [A07-22](areas/A07.md) 新增笔记 — reviewer_screen_test.dart 页面测试不证明真实存储
+- [A07-23](areas/A07.md) 当前牌组选项 — reviewer_screen_test.dart 页面测试不证明真实存储
+- [A07-24](areas/A07.md) 当前及上一张卡片信息 — reviewer_screen_test.dart 1583、1623 上一张卡片
 
-## PARTIAL（9）
+## PARTIAL（12）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -104,3 +125,6 @@
 - [A05-14](areas/A05.md) 手动改到期日时限制 FSRS 排程 — 静态追踪；未运行
 - [A05-15](areas/A05.md) 浏览器批量手动评分限制 — 静态追踪；未运行
 - [A05-16](areas/A05.md) 统计中查看 FSRS 记忆相关数据 — 静态检索；未运行
+- [A07-15](areas/A07.md) 处理卡面链接：仅将 `playsound:` 链接转为音频播放调用 — 代码可见分支，仅证明音频链接分流；未验证其它URL导航/安全行为
+- [A07-16](areas/A07.md) 恢复复习检查点 — deck_picker_reviewer_route_test.dart 路由层，未验证杀进程
+- [A07-19](areas/A07.md) 改到期日 — reviewer_screen_test.dart 页面测试不证明真实存储

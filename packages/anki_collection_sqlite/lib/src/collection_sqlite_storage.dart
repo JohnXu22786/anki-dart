@@ -2723,11 +2723,14 @@ INSERT OR REPLACE INTO cards (
       label: 'Change card templates',
       operation: CollectionUndoOperation.custom,
       apply: () async {
-        for(final (index,template) in edited.templates.indexed){
-          final target=template.config.targetDeckId;
-          final old=mapping[index];
-          if(old>=0 && expected.templates[old].config.targetDeckId==target) continue;
-          if(target!=Int64.ZERO && _deckStorage.getDeck(target)?.configId==null) throw StateError("Invalid template deck");
+        for (final (index, template) in edited.templates.indexed) {
+          final target = template.config.targetDeckId;
+          final old = mapping[index];
+          if (old >= 0 && expected.templates[old].config.targetDeckId == target)
+            continue;
+          if (target != Int64.ZERO &&
+              _deckStorage.getDeck(target)?.configId == null)
+            throw StateError("Invalid template deck");
         }
         final current = (await getNotetypesByIds([expected.id])).single;
         if (!_sameBytes(
@@ -5612,8 +5615,10 @@ GROUP BY deck_id
       readCollectionConfig('fsrs') != true &&
       (supportsManualDue(card) ||
           (_plainSchedule(card) &&
-              (card.ctype == CardType.learn || card.ctype == CardType.relearn) &&
-              (card.queue == CardQueue.learn || card.queue == CardQueue.dayLearn)));
+              (card.ctype == CardType.learn ||
+                  card.ctype == CardType.relearn) &&
+              (card.queue == CardQueue.learn ||
+                  card.queue == CardQueue.dayLearn)));
 
   // Core reviews.rs grades in order. A newly buried sibling is still
   // graded but answering/mod.rs counts only the original New queue.
@@ -5694,7 +5699,8 @@ GROUP BY deck_id
     bool reset = false,
     required Future<void> Function() validateSelection,
   }) async {
-    if ([destination != null, start != null, reset].where((v) => v).length != 1 ||
+    if ([destination != null, start != null, reset].where((v) => v).length !=
+            1 ||
         expected.isEmpty ||
         expected.map((c) => c.id).toSet().length != expected.length ||
         (start != null && (start < 0 || start > 36500))) {
@@ -5702,7 +5708,11 @@ GROUP BY deck_id
     }
     return runUndoableCollectionOperation(
       operation: CollectionUndoOperation.custom,
-      label: reset ? 'Reset cards' : start != null ? 'Reorder cards' : 'Move cards',
+      label: reset
+          ? 'Reset cards'
+          : start != null
+          ? 'Reorder cards'
+          : 'Move cards',
       apply: () async {
         await validateSelection();
         if (destination != null &&
@@ -5713,7 +5723,8 @@ GROUP BY deck_id
         final positions = <Int64, int>{};
         for (final snapshot in expected) {
           final card = await getCard(snapshot.id);
-          if (card == null || !_sameCardSnapshot(card, snapshot) ||
+          if (card == null ||
+              !_sameCardSnapshot(card, snapshot) ||
               !supportsManualDue(card) ||
               _deckStorage.getDeck(card.deckId)?.configId == null ||
               (start != null && card.ctype != CardType.newCard)) {
@@ -5724,13 +5735,18 @@ GROUP BY deck_id
             if (card.deckId == destination) continue;
             proto.deckId = destination;
           } else if (start != null) {
-            final due = positions.putIfAbsent(card.noteId, () => start + positions.length);
+            final due = positions.putIfAbsent(
+              card.noteId,
+              () => start + positions.length,
+            );
             if (due == card.due) continue;
             proto.due = due;
           } else {
-            final position = card.originalPosition ??
-                (card.ctype == CardType.newCard ? card.due :
-                    _nextGeneratedCardPosition(modifiedAtMillis: now));
+            final position =
+                card.originalPosition ??
+                (card.ctype == CardType.newCard
+                    ? card.due
+                    : _nextGeneratedCardPosition(modifiedAtMillis: now));
             if (position < 0 || position >= 0x7fffffff) {
               throw StateError('Invalid new position');
             }
@@ -5748,18 +5764,21 @@ GROUP BY deck_id
               ..clearDesiredRetention()
               ..clearDecay();
             if (_revlogStorage.addRevlogEntry(
-              RevlogEntry(
-                id: RevlogId(Int64(now)),
-                cardId: card.id,
-                usn: -1,
-                buttonChosen: 0,
-                interval: 0,
-                lastInterval: card.interval,
-                easeFactor: 0,
-                takenMillis: 0,
-                reviewKind: RevlogReviewKind.manual,
-              ), uniquify: true,
-            ) == null) throw StateError('Reset log failed');
+                  RevlogEntry(
+                    id: RevlogId(Int64(now)),
+                    cardId: card.id,
+                    usn: -1,
+                    buttonChosen: 0,
+                    interval: 0,
+                    lastInterval: card.interval,
+                    easeFactor: 0,
+                    takenMillis: 0,
+                    reviewKind: RevlogReviewKind.manual,
+                  ),
+                  uniquify: true,
+                ) ==
+                null)
+              throw StateError('Reset log failed');
           }
           proto
             ..mtimeSecs = Int64(now ~/ 1000)
@@ -7263,8 +7282,10 @@ GROUP BY deck_id
       _withExternalCollectionMutation(action);
 
   // Cast before crossing the browser number boundary.
-  Map<Int64,String> mediaFieldsByNote() => {
-    for (final row in _database.select('SELECT cast(id as text), flds FROM notes'))
+  Map<Int64, String> mediaFieldsByNote() => {
+    for (final row in _database.select(
+      'SELECT cast(id as text), flds FROM notes',
+    ))
       Int64.parseInt(row.columnAt(0) as String): row.columnAt(1) as String,
   };
 
@@ -13042,10 +13063,23 @@ WHERE queue IN (-2, -3)
       for (var index = 0; index < candidate.templates.length; index++) {
         final before = candidate.templates[index];
         final after = edited.templates[index];
-        final id=after.config.targetDeckId;
-        if(id!=before.config.targetDeckId && id!=Int64.ZERO && _deckStorage.getDeck(id)?.configId==null)throw StateError('Invalid template deck');
-        final beforeConfig=before.config.deepCopy()..clearQFormat()..clearAFormat()..clearQFormatBrowser()..clearAFormatBrowser()..clearTargetDeckId();
-        final afterConfig=after.config.deepCopy()..clearQFormat()..clearAFormat()..clearQFormatBrowser()..clearAFormatBrowser()..clearTargetDeckId();
+        final id = after.config.targetDeckId;
+        if (id != before.config.targetDeckId &&
+            id != Int64.ZERO &&
+            _deckStorage.getDeck(id)?.configId == null)
+          throw StateError('Invalid template deck');
+        final beforeConfig = before.config.deepCopy()
+          ..clearQFormat()
+          ..clearAFormat()
+          ..clearQFormatBrowser()
+          ..clearAFormatBrowser()
+          ..clearTargetDeckId();
+        final afterConfig = after.config.deepCopy()
+          ..clearQFormat()
+          ..clearAFormat()
+          ..clearQFormatBrowser()
+          ..clearAFormatBrowser()
+          ..clearTargetDeckId();
         if (before.ord != after.ord ||
             before.name != after.name ||
             !_sameBytes(
@@ -13074,8 +13108,14 @@ WHERE queue IN (-2, -3)
     }
     validateAgainstCurrent(current);
     final css = edited.config.css;
-    final templateFormats=[for(final t in edited.templates)t.config.deepCopy()];
-    final changed=current.config.css!=css || current.templates.indexed.any((e)=>e.$2.config!=templateFormats[e.$1]);
+    final templateFormats = [
+      for (final t in edited.templates) t.config.deepCopy(),
+    ];
+    final changed =
+        current.config.css != css ||
+        current.templates.indexed.any(
+          (e) => e.$2.config != templateFormats[e.$1],
+        );
     if (!changed) return false;
     final nowMillis =
         _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;

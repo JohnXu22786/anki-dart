@@ -94,9 +94,9 @@ final class IndexedDbCollectionMediaStorage
     final completed = _transactionCompleted(transaction);
     try {
       final store = transaction.objectStore(_storeName);
-      final keys = (await _requestResult<JSArray>(store.getAllKeys())).toDart
-          .map((key) => (key as JSString).toDart)
-          .toSet();
+      final keys = (await _requestResult<JSArray>(
+        store.getAllKeys(),
+      )).toDart.map((key) => (key as JSString).toDart).toSet();
       if (safeFiles.keys.any(keys.contains)) {
         transaction.abort();
         try {
@@ -222,9 +222,12 @@ final class IndexedDbCollectionMediaStorage
       tx.objectStore(_storeName).getAllKeys(),
       _transactionCompleted(tx),
     );
-    return keys.toDart.map((k) => (k as JSString).toDart)
-      .where((name) => name.startsWith(_trashPrefix))
-      .map((name) => name.substring(_trashPrefix.length)).toList()..sort();
+    return keys.toDart
+        .map((k) => (k as JSString).toDart)
+        .where((name) => name.startsWith(_trashPrefix))
+        .map((name) => name.substring(_trashPrefix.length))
+        .toList()
+      ..sort();
   }
 
   @override
@@ -264,9 +267,9 @@ final class IndexedDbCollectionMediaStorage
       if (version != (value == null ? '' : (value as JSString).toDart)) {
         throw StateError('Media changed since preview.');
       }
-      final keys = (await _requestResult<JSArray>(store.getAllKeys())).toDart
-          .map((key) => (key as JSString).toDart)
-          .toSet();
+      final keys = (await _requestResult<JSArray>(
+        store.getAllKeys(),
+      )).toDart.map((key) => (key as JSString).toDart).toSet();
       final trash = {
         for (final key in keys)
           if (key.startsWith(_trashPrefix)) key.substring(_trashPrefix.length),
@@ -311,9 +314,9 @@ final class IndexedDbCollectionMediaStorage
           version != (v == null ? '' : (v as JSString).toDart))
         throw StateError('Media changed since preview.');
       store.put(_newVersion().toJS, _versionKey.toJS);
-      final keys = (await _requestResult<JSArray>(store.getAllKeys())).toDart
-          .map((key) => (key as JSString).toDart)
-          .toSet();
+      final keys = (await _requestResult<JSArray>(
+        store.getAllKeys(),
+      )).toDart.map((key) => (key as JSString).toDart).toSet();
       final names =
           selected?.toSet() ??
           {

@@ -11,6 +11,7 @@ import 'package:anki_backend_protocol/anki/card_rendering.pb.dart'
     as card_rendering;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -62,6 +63,10 @@ void main() {
   testWidgets('preserves notes on confirmation and returns delete count', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(400, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final provider = _FakeEmptyCardsProvider(
       report: card_rendering.EmptyCardsReport(
         report: 'Found two empty cards.',
@@ -76,33 +81,65 @@ void main() {
     );
     int? result;
     await tester.pumpWidget(
-      _app(provider, onResult: (value) => result = value),
+      _app(provider, onResult: (value) => result = value, textScaleFactor: 2),
     );
     await tester.tap(find.text('Open Empty Cards'));
     await tester.pumpAndSettle();
 
     expect(find.text('Found two empty cards.'), findsOneWidget);
     expect(find.text('Note 42: 2 empty cards'), findsOneWidget);
+    await tester.ensureVisible(find.byType(CheckboxListTile));
     await tester.tap(find.byType(CheckboxListTile));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete empty cards'));
+    expect(find.text('Note 42: 2 empty cards'), findsOneWidget);
+    expect(find.text('Delete empty cards (1): 2'), findsOneWidget);
+    expect(find.text('Delete empty cards (1)'), findsOneWidget);
+    await tester.tap(find.text('Delete empty cards (1)'));
     await tester.pumpAndSettle();
 
     expect(
-      find.text(
-        'This cannot be undone. Notes with no valid cards may also be deleted unless you choose to keep one card.',
+      tester.widget<AlertDialog>(find.byType(AlertDialog)).scrollable,
+      isTrue,
+    );
+    expect(find.text('Delete empty cards (1)'), findsNWidgets(2));
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Keep one card for notes with no valid cards'),
       ),
       findsOneWidget,
     );
-    expect(provider.deleteCalls, 0);
-    await tester.tap(
-      find
-          .descendant(
-            of: find.byType(AlertDialog),
-            matching: find.text('Delete empty cards'),
-          )
-          .last,
+    await tester.ensureVisible(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Keep one card for notes with no valid cards'),
+      ),
     );
+    final confirmAction = find
+        .descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Delete empty cards'),
+        )
+        .last;
+    await tester.ensureVisible(confirmAction);
+    expect(
+      tester
+          .getRect(confirmAction)
+          .overlaps(tester.getRect(find.byType(AlertDialog))),
+      isTrue,
+    );
+    expect(find.byIcon(Icons.check_box), findsOneWidget);
+    final preserveSemantics = tester
+        .getSemantics(find.byKey(const Key('confirm-preserve-notes')))
+        .getSemanticsData();
+    expect(
+      preserveSemantics.label,
+      'Keep one card for notes with no valid cards',
+    );
+    expect(preserveSemantics.hasFlag(SemanticsFlag.hasCheckedState), isTrue);
+    expect(preserveSemantics.hasFlag(SemanticsFlag.isChecked), isTrue);
+    expect(provider.deleteCalls, 0);
+    await tester.tap(confirmAction);
     await tester.pumpAndSettle();
 
     expect(provider.deleteCalls, 1);
@@ -127,13 +164,49 @@ void main() {
     await tester.tap(find.text('Open Empty Cards'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Delete empty cards'));
+    await tester.tap(find.text('Delete empty cards (1)'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
+    final preserveSemantics = tester
+        .getSemantics(find.byKey(const Key('confirm-preserve-notes')))
+        .getSemanticsData();
+    expect(
+      preserveSemantics.label,
+      'Keep one card for notes with no valid cards',
+    );
+    expect(preserveSemantics.hasFlag(SemanticsFlag.hasCheckedState), isTrue);
+    expect(preserveSemantics.hasFlag(SemanticsFlag.isChecked), isFalse);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
     expect(provider.deleteCalls, 0);
+  });
+
+  testWidgets('preserving the last empty card does not show an empty report', (
+    tester,
+  ) async {
+    final provider = _FakeEmptyCardsProvider(
+      report: card_rendering.EmptyCardsReport(
+        notes: [
+          card_rendering.EmptyCardsReport_NoteWithEmptyCards(
+            noteId: Int64(42),
+            cardIds: [Int64(1)],
+            willDeleteNote: true,
+          ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(_app(provider));
+    await tester.tap(find.text('Open Empty Cards'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No empty cards were found.'), findsNothing);
+    expect(find.text('Note 42: 1 empty cards'), findsOneWidget);
+    expect(find.text('Delete empty cards (0): '), findsOneWidget);
+    expect(find.byIcon(Icons.delete_outline), findsNothing);
   });
 
   testWidgets('reports load failure and retries the Core report', (
@@ -160,7 +233,13 @@ Widget _app(
   _FakeEmptyCardsProvider provider, {
   ValueChanged<int>? onResult,
   ValueChanged<String>? onSearch,
+  double textScaleFactor = 1,
 }) => MaterialApp(
+  builder: (context, child) => MediaQuery(
+    data: MediaQuery.of(context)
+        .copyWith(textScaler: TextScaler.linear(textScaleFactor)),
+    child: child!,
+  ),
   localizationsDelegates: const [
     AppLocalizations.delegate,
     GlobalMaterialLocalizations.delegate,

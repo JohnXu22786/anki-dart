@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（107）
+## IMPLEMENTED（121）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -113,8 +113,22 @@
 - [A07-22](areas/A07.md) 新增笔记 — reviewer_screen_test.dart 页面测试不证明真实存储
 - [A07-23](areas/A07.md) 当前牌组选项 — reviewer_screen_test.dart 页面测试不证明真实存储
 - [A07-24](areas/A07.md) 当前及上一张卡片信息 — reviewer_screen_test.dart 1583、1623 上一张卡片
+- [A08-01](areas/A08.md) 点击显示答案 — `test/reviewer_key_dispatch_test.dart`、`test/gesture_command_router_test.dart`覆盖路由，不是原生输入集成
+- [A08-02](areas/A08.md) 回答 Again、Hard、Good、Easy — `test/reviewer_answer_action_test.dart`、`test/reviewer_answer_buttons_next_time_update_test.dart`
+- [A08-03](areas/A08.md) 撤销、重做复习动作 — `test/reviewer_undo_redo_feedback_test.dart`仅局部行为
+- [A08-04](areas/A08.md) 编辑、标记、埋藏卡片/笔记、暂停、删除 — `test/reviewer_bury_card_plan_test.dart`、`test/reviewer_suspend_note_plan_test.dart`、`test/reviewer_delete_note_plan_test.dart`
+- [A08-05](areas/A08.md) 播放媒体、退出、翻页、卡片信息及标签 — `test/reviewer_page_navigation_directive_test.dart`、`test/reviewer_browse_destination_test.dart`
+- [A08-06](areas/A08.md) 旗标颜色切换、取消旗标 — `test/reviewer_toggle_flag_plan_test.dart`、`test/reviewer_flag_toggle_target_test.dart`
+- [A08-09](areas/A08.md) 屏幕答案按钮及其间隔提示 — `test/reviewer_answer_buttons_next_time_update_test.dart`
+- [A08-12](areas/A08.md) 左右/上下滑动依据方向与灵敏度触发映射命令 — `test/gesture_parser_test.dart`、`test/gesture_command_router_test.dart`是解析/路由测试
+- [A08-13](areas/A08.md) 设置复习手势启用、九点角触控和滑动灵敏度 — `apps/anki/test/reviewer_input_preferences_test.dart`覆盖偏好加载、默认值和清理；不覆盖UI持久化及真实手势事件
+- [A08-17](areas/A08.md) 预览器左右滑动、前后切换和键盘导航 — `test/previewer_navigation_test.dart`验证预览导航逻辑，非设备手势集成
+- [A08-20](areas/A08.md) 单条及全部提示 — reviewer_screen_test.dart 替身不证明硬件分发
+- [A08-21](areas/A08.md) 新增及改期 — reviewer_screen_test.dart 替身不证明硬件分发
+- [A08-22](areas/A08.md) 上一张卡信息 — reviewer_screen_test.dart 替身不证明硬件分发
+- [A08-23](areas/A08.md) 自动推进开关 — reviewer_screen_test.dart 替身不证明硬件分发
 
-## PARTIAL（12）
+## PARTIAL（21）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -128,3 +142,12 @@
 - [A07-15](areas/A07.md) 处理卡面链接：仅将 `playsound:` 链接转为音频播放调用 — 代码可见分支，仅证明音频链接分流；未验证其它URL导航/安全行为
 - [A07-16](areas/A07.md) 恢复复习检查点 — deck_picker_reviewer_route_test.dart 路由层，未验证杀进程
 - [A07-19](areas/A07.md) 改到期日 — reviewer_screen_test.dart 页面测试不证明真实存储
+- [A08-07](areas/A08.md) 手势绑定映射到复习命令 — `test/gesture_parser_test.dart`、`test/gesture_command_router_test.dart`
+- [A08-08](areas/A08.md) 用户快捷键绑定、默认值及冲突处理 — `test/reviewer_binding_map_test.dart`、`test/reviewer_command_defaults_test.dart`、`test/reviewer_key_dispatch_test.dart`
+- [A08-10](areas/A08.md) 九个用户动作槽位可被配置为工具栏动作并绑定快捷键 — `test/reviewer_command_defaults_test.dart`、`test/reviewer_view_action_routing_test.dart`、`apps/anki/test/reviewer_screen_test.dart`覆盖映射/替身，不证明实体按键
+- [A08-11](areas/A08.md) 四点/九点屏幕点击、双击和摇动等手势识别 — `test/gesture_parser_test.dart`解析层覆盖；未证明各设备多指/shake事件被采集
+- [A08-14](areas/A08.md) 可配置键盘快捷键、冲突替换及恢复默认 — `test/reviewer_binding_map_test.dart`、`test/reviewer_key_dispatch_test.dart`、`test/reviewer_command_defaults_test.dart`覆盖模型/投影
+- [A08-15](areas/A08.md) 鼠标滚轮/按键及方向键操作复习器 — `test/reviewer_key_dispatch_test.dart`只验证事件投影；无硬件集成证据
+- [A08-16](areas/A08.md) 手柄按键映射与可配置绑定 — `test/reviewer_key_dispatch_test.dart`不能验证真实控制器事件
+- [A08-18](areas/A08.md) 录音与保存按键 — reviewer_screen_test.dart 替身不证明硬件分发
+- [A08-19](areas/A08.md) 白板命令 — reviewer_screen_test.dart 替身不证明硬件分发

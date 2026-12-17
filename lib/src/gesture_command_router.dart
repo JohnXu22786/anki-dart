@@ -89,10 +89,8 @@ enum ViewerCommand {
 }
 
 /// Executes a command selected for a parsed reviewer gesture.
-typedef GestureCommandExecutor = bool Function(
-  ViewerCommand command,
-  Gesture? fromGesture,
-);
+typedef GestureCommandExecutor =
+    bool Function(ViewerCommand command, Gesture? fromGesture);
 
 /// Routes already-parsed gestures using bindings resolved by the host.
 ///

@@ -59,7 +59,8 @@ final class BrowserCardTemplateRenderer {
       prettifyAv: false,
     );
     if (!sides.isAvailable) return sides;
-    String wrap(String html) => studyHtml(html, notetype.config.css, card.templateIdx);
+    String wrap(String html) =>
+        studyHtml(html, notetype.config.css, card.templateIdx);
     return BrowserCardSides.available(
       wrap(sides.questionHtml!),
       wrap(sides.answerHtml!),
@@ -572,7 +573,9 @@ String _renderClozes(String input, int ordinal, bool question, bool withHtml) {
   if (stack.length != 1) throw const _TemplateFailure('unclosed-cloze');
   if (!found) return '';
   stack.single.append(input.substring(offset));
-  return withHtml ? stack.single.html.toString() : stack.single.answers.join(', ');
+  return withHtml
+      ? stack.single.html.toString()
+      : stack.single.answers.join(', ');
 }
 
 final class _ClozeFrame {
@@ -602,7 +605,9 @@ String _escapeAttribute(String value) {
     if (result.length > 8 * 1024 * 1024) {
       throw const _TemplateFailure('cloze-attribute-too-large');
     }
-    if (c >= 256 || (c >= 48 && c <= 57) || (c >= 65 && c <= 90) ||
+    if (c >= 256 ||
+        (c >= 48 && c <= 57) ||
+        (c >= 65 && c <= 90) ||
         (c >= 97 && c <= 122)) {
       result.writeCharCode(c);
     } else {

@@ -243,12 +243,25 @@ jobs:
       - name: Build Linux desktop
         working-directory: apps/anki
         run: flutter build linux --debug
-      - name: Verify and execute bundled Core bridge
+      - name: Verify bundled Core bridge library
         working-directory: apps/anki
         run: |
-          test -f build/linux/x64/debug/bundle/lib/libanki_core_bridge.so
-          ANKI_CORE_BRIDGE_LIBRARY="$PWD/build/linux/x64/debug/bundle/lib/libanki_core_bridge.so" flutter test test/core_backend_integration_test.dart
-          ANKI_CORE_BRIDGE_LIBRARY="$PWD/build/linux/x64/debug/bundle/lib/libanki_core_bridge.so" xvfb-run -a flutter test integration_test/platform_acceptance_journey_test.dart --device-id linux
+          python3 - <<'PYTHON'
+          import ctypes
+          from pathlib import Path
+          bridge = Path("build/linux/x64/debug/bundle/lib/libanki_core_bridge.so")
+          ctypes.CDLL(str(bridge.resolve(strict=True)))
+          PYTHON
+      - name: Run Core backend integration tests
+        working-directory: apps/anki
+        env:
+          ANKI_CORE_BRIDGE_LIBRARY: ${{ github.workspace }}/apps/anki/build/linux/x64/debug/bundle/lib/libanki_core_bridge.so
+        run: flutter test -r expanded test/core_backend_integration_test.dart
+      - name: Run Linux desktop acceptance journey
+        working-directory: apps/anki
+        env:
+          ANKI_CORE_BRIDGE_LIBRARY: ${{ github.workspace }}/apps/anki/build/linux/x64/debug/bundle/lib/libanki_core_bridge.so
+        run: xvfb-run -a flutter test integration_test/platform_acceptance_journey_test.dart --device-id linux
 
   flutter-windows:
     name: Flutter Windows desktop build

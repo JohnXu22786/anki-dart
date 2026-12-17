@@ -313,11 +313,15 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
     } finally {
       _choosingAction = false;
     }
-    if (selected == null || !mounted ||
+    if (selected == null ||
+        !mounted ||
         !identical(widget.controller, controller) ||
         !identical(bindings, _inputBindings) ||
         !identical(card, controller.current?.card) ||
-        controller.phase != phase || !_available(command)) return;
+        controller.phase != phase ||
+        !_available(command)) {
+      return;
+    }
     // Menu color choices set the flag. Direct shortcuts still toggle it.
     if (reviewerFlagCommandOperation(selected) case ReviewerToggleFlagCommand(:final flag)) {
       await controller.setFlag(flag);

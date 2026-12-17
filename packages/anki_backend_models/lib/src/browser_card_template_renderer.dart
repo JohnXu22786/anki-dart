@@ -59,7 +59,8 @@ final class BrowserCardTemplateRenderer {
       prettifyAv: false,
     );
     if (!sides.isAvailable) return sides;
-    String wrap(String html) => studyHtml(html, notetype.config.css, card.templateIdx);
+    String wrap(String html) =>
+        studyHtml(html, notetype.config.css, card.templateIdx);
     return BrowserCardSides.available(
       wrap(sides.questionHtml!),
       wrap(sides.answerHtml!),
@@ -364,9 +365,11 @@ String _renderNodes(
             'cloze-only',
             'type'
           };
+          final typed = _typedMarker(node.filters, node.value) != null;
           for (final filter in node.filters) {
-            final nc = filter == 'nc' && node.filters.join(':') == 'type:nc';
-            if (!nc && !known.contains(filter) && !filter.startsWith('tts ')) {
+            if (!typed &&
+                !known.contains(filter) &&
+                !filter.startsWith('tts ')) {
               throw const _TemplateFailure('unsupported-custom-filter');
             }
           }
@@ -415,6 +418,25 @@ bool isClozeConditional(String key) {
   return ordinal != null && ordinal >= 0 && ordinal <= 0xffffffff;
 }
 
+// AnkiDroid can apply nosuggest outside type or inside the marker.
+String? _typedMarker(List<String> filters, String field) {
+  if (filters.isEmpty) return null;
+  final outer = filters.first == 'nosuggest';
+  final typeIndex = outer ? 1 : 0;
+  if (filters.length <= typeIndex || filters[typeIndex] != 'type') return null;
+  final modifiers = filters.skip(typeIndex + 1);
+  if (!modifiers.every(const {'nc', 'cloze', 'nosuggest'}.contains)) {
+    return null;
+  }
+  final parts = [
+    'type',
+    if (outer && !modifiers.contains('nosuggest')) 'nosuggest',
+    ...modifiers,
+    field
+  ];
+  return '[[${parts.join(':')}]]';
+}
+
 String _applyFilters(
   String input,
   List<String> filters,
@@ -423,6 +445,8 @@ String _applyFilters(
   String? frontSide,
   bool rejectCustomFilters,
 ) {
+  final typed = _typedMarker(filters, field);
+  if (typed != null) return typed;
   var value = input;
   var names = filters.reversed.toList();
   if (names.length == 2 && names[0] == 'cloze' && names[1] == 'type') {
@@ -572,7 +596,9 @@ String _renderClozes(String input, int ordinal, bool question, bool withHtml) {
   if (stack.length != 1) throw const _TemplateFailure('unclosed-cloze');
   if (!found) return '';
   stack.single.append(input.substring(offset));
-  return withHtml ? stack.single.html.toString() : stack.single.answers.join(', ');
+  return withHtml
+      ? stack.single.html.toString()
+      : stack.single.answers.join(', ');
 }
 
 final class _ClozeFrame {
@@ -602,7 +628,9 @@ String _escapeAttribute(String value) {
     if (result.length > 8 * 1024 * 1024) {
       throw const _TemplateFailure('cloze-attribute-too-large');
     }
-    if (c >= 256 || (c >= 48 && c <= 57) || (c >= 65 && c <= 90) ||
+    if (c >= 256 ||
+        (c >= 48 && c <= 57) ||
+        (c >= 65 && c <= 90) ||
         (c >= 97 && c <= 122)) {
       result.writeCharCode(c);
     } else {

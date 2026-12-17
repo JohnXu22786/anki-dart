@@ -1809,12 +1809,12 @@ void main() {
         _state(
           41,
           queue: ReviewQueueKind.newCards,
-          questionHtml: '<p>Type [[type:nosuggest:nc:Back]]</p>',
+          questionHtml: '<p>Type [[type:Back]]</p>',
         ),
         _state(
           41,
           queue: ReviewQueueKind.newCards,
-          questionHtml: '<p>Type [[type:Front]]</p>',
+          questionHtml: '<p>Type [[type:nosuggest:nc:Front]]</p>',
         ),
         _state(
           41,
@@ -1828,15 +1828,6 @@ void main() {
 
       final typeAnswer = find.byType(TextFormField);
       expect(typeAnswer, findsOneWidget);
-      final editableText = find.descendant(
-        of: typeAnswer,
-        matching: find.byType(EditableText),
-      );
-      expect(tester.widget<EditableText>(editableText).autocorrect, isFalse);
-      expect(
-        tester.widget<EditableText>(editableText).enableSuggestions,
-        isFalse,
-      );
       expect(tester.getSize(typeAnswer).width, lessThanOrEqualTo(272));
       await tester.tap(typeAnswer);
       await tester.pumpAndSettle();
@@ -1863,6 +1854,18 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('review-rating-good')));
       await tester.pumpAndSettle();
       expect(controller.phase, ReviewSessionPhase.question);
+      final editableText = find.descendant(
+        of: typeAnswer,
+        matching: find.byType(EditableText),
+      );
+      expect(tester.widget<EditableText>(editableText).autocorrect, isFalse);
+      expect(
+        tester.widget<EditableText>(editableText).enableSuggestions,
+        isFalse,
+      );
+      await tester.tap(typeAnswer);
+      await tester.pumpAndSettle();
+      expect(tester.widget<EditableText>(editableText).focusNode.hasFocus, isTrue);
       await tester.enterText(typeAnswer, 'responsive input');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
@@ -2635,7 +2638,6 @@ void main() {
       await tester.tap(find.text(text));
       await tester.pumpAndSettle();
     }
-
     await choose(LogicalKeyboardKey.keyQ, 'Red flag');
     expect(scheduler.setFlags, [(Int64(43), PreviewerFlag.red)]);
     await choose(LogicalKeyboardKey.keyB, 'Cancel');
@@ -2644,7 +2646,8 @@ void main() {
     expect(scheduler.buriedCards, [Int64(43)]);
     await choose(LogicalKeyboardKey.keyC, 'Suspend note');
     expect(scheduler.suspendedNotes, [Int64(44)]);
-    });
+  });
+
   testWidgets('configured Reviewer gesture binding dispatches from card HTML', (
     tester,
   ) async {

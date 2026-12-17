@@ -6,9 +6,9 @@
 
 [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 11 / 24 个领域，共 207 个行为条目
+## 已对账 12 / 24 个领域，共 225 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 166 · PARTIAL 41 · MISSING 0 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 177 · PARTIAL 48 · MISSING 0 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -21,7 +21,7 @@ VERIFIED 0 · IMPLEMENTED 166 · PARTIAL 41 · MISSING 0 · BLOCKED 0 · EXCLUDE
 - [x] [A09 白板、录音、音频及 TTS](areas/A09.md)（16 项）
 - [x] [A10 卡片浏览器及全部搜索语法](areas/A10.md)（25 项）
 - [x] [A11 排序、筛选、列配置和批量操作](areas/A11.md)（24 项）
-- [ ] A12 笔记编辑、富文本及剪贴板
+- [x] [A12 笔记编辑、富文本及剪贴板](areas/A12.md)（18 项）
 - [ ] A13 笔记类型、字段、模板管理
 - [ ] A14 模板渲染、过滤器、CSS 和 JavaScript
 - [ ] A15 图片遮挡编辑及兼容性
@@ -246,3 +246,21 @@ VERIFIED 0 · IMPLEMENTED 166 · PARTIAL 41 · MISSING 0 · BLOCKED 0 · EXCLUDE
 | [A11-22](areas/A11.md) | 批量评分 | PARTIAL |
 | [A11-23](areas/A11.md) | 文本替换 | PARTIAL |
 | [A11-24](areas/A11.md) | 导出选择范围 | PARTIAL |
+| [A12-01](areas/A12.md) | 从牌组/浏览器/复习上下文打开新笔记编辑器并加载默认草稿 | IMPLEMENTED |
+| [A12-02](areas/A12.md) | 编辑已有笔记并加载字段、标签 | IMPLEMENTED |
+| [A12-03](areas/A12.md) | 新建笔记时选择笔记类型并按类型重建字段草稿 | IMPLEMENTED |
+| [A12-04](areas/A12.md) | 从已有笔记复制内容作为新笔记草稿 | IMPLEMENTED |
+| [A12-05](areas/A12.md) | 编辑字段文本并保存已有笔记 | IMPLEMENTED |
+| [A12-06](areas/A12.md) | 新建笔记时检查必填/可生成卡片字段并处理空字段 | IMPLEMENTED |
+| [A12-07](areas/A12.md) | 选择牌组后新建笔记并保存到目标牌组 | IMPLEMENTED |
+| [A12-08](areas/A12.md) | 新增或移除笔记标签并保存所选标签 | IMPLEMENTED |
+| [A12-09](areas/A12.md) | 添加笔记时保留设为 sticky 的字段，并允许切换字段 sticky 状态 | PARTIAL |
+| [A12-10](areas/A12.md) | 粘贴HTML或富文本时保留允许的格式并清理危险/不支持标签 | IMPLEMENTED |
+| [A12-11](areas/A12.md) | 从剪贴板粘贴图像或HTML中图像并写入媒体字段 | PARTIAL |
+| [A12-12](areas/A12.md) | 选择图片插入字段并在保存时物化媒体文件/引用 | IMPLEMENTED |
+| [A12-13](areas/A12.md) | 对所选文本应用粗体、斜体、下划线等格式 | IMPLEMENTED |
+| [A12-14](areas/A12.md) | 在字段选中文本后插入 cloze 标记并检查生成卡片 | PARTIAL |
+| [A12-15](areas/A12.md) | 为编辑操作提供撤销并在保存或切换字段后维持正确状态 | PARTIAL |
+| [A12-16](areas/A12.md) | 插入、修改和移除图片遮挡笔记的遮挡、图像及辅助字段 | PARTIAL |
+| [A12-17](areas/A12.md) | 离开编辑器前识别未保存修改并在适当时机丢弃临时媒体 | PARTIAL |
+| [A12-18](areas/A12.md) | 新笔记重复检测与提示 | PARTIAL |

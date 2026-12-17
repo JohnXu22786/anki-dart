@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（166）
+## IMPLEMENTED（177）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -172,8 +172,19 @@
 - [A11-18](areas/A11.md) 经 _batch 的操作可取消，删除例外见 A11-12 — `collection_card_browser_controller.dart`记录删除/暂停/埋藏/标记等路径；单项controller测试未覆盖每种取消边界
 - [A11-19](areas/A11.md) 转换笔记类型 — prepareConversion 与 changeNotetype 静态路径，未验证真实映射
 - [A11-20](areas/A11.md) 重置进度 — core_backend_integration_test.dart:725–763、893–901 批处理及过期移动，未执行
+- [A12-01](areas/A12.md) 从牌组/浏览器/复习上下文打开新笔记编辑器并加载默认草稿 — `note_editor_add_note_to_intent_test.dart`、`note_editor_add_note_from_card_browser_to_intent_test.dart`验证路由参数；未证明真实集合加载
+- [A12-02](areas/A12.md) 编辑已有笔记并加载字段、标签 — `note_editor_screen_test.dart`、`collection_note_editor_test.dart`覆盖屏幕与控制器逻辑；替身测试不等于原生集成
+- [A12-03](areas/A12.md) 新建笔记时选择笔记类型并按类型重建字段草稿 — `note_editor_screen_test.dart`、`core_collection_note_editor_test.dart`；未覆盖所有笔记类型/字段配置
+- [A12-04](areas/A12.md) 从已有笔记复制内容作为新笔记草稿 — `note_editor_copy_note_to_intent_test.dart`覆盖Android intent；Dart screen测试需核实字段复制
+- [A12-05](areas/A12.md) 编辑字段文本并保存已有笔记 — `core_collection_note_editor_test.dart`、`collection_note_editor_test.dart`；覆盖范围需对照Core/SQLite路径
+- [A12-06](areas/A12.md) 新建笔记时检查必填/可生成卡片字段并处理空字段 — `note_editor_screen_test.dart`、`core_collection_note_editor_test.dart`及 `note_editor_source_localization_test.dart`；非端到端
+- [A12-07](areas/A12.md) 选择牌组后新建笔记并保存到目标牌组 — `note_editor_screen_test.dart`；缺真实保存目标牌组验证
+- [A12-08](areas/A12.md) 新增或移除笔记标签并保存所选标签 — `note_editor_screen_test.dart`、`collection_note_editor_test.dart`；未验证同步后的标签行为
+- [A12-10](areas/A12.md) 粘贴HTML或富文本时保留允许的格式并清理危险/不支持标签 — `note_editor_screen_test.dart`中剪贴板与格式化相关用例；静态/伪剪贴板测试不覆盖各桌面剪贴板提供方
+- [A12-12](areas/A12.md) 选择图片插入字段并在保存时物化媒体文件/引用 — `note_editor_media_markup_test.dart`、`core_collection_note_editor_test.dart`；未覆盖所有平台真实文件选择
+- [A12-13](areas/A12.md) 对所选文本应用粗体、斜体、下划线等格式 — `note_editor_screen_test.dart`格式化相关用例；未验证输入法、跨标签边界的真实设备选择
 
-## PARTIAL（41）
+## PARTIAL（48）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -216,3 +227,10 @@
 - [A11-22](areas/A11.md) 批量评分 — core_backend_integration_test.dart:725–763、893–901 批处理及过期移动，未执行
 - [A11-23](areas/A11.md) 文本替换 — core_backend_integration_test.dart:725–763、893–901 批处理及过期移动，未执行
 - [A11-24](areas/A11.md) 导出选择范围 — 静态范围核对，未运行
+- [A12-09](areas/A12.md) 添加笔记时保留设为 sticky 的字段，并允许切换字段 sticky 状态 — note_editor_screen_test.dart sticky fields carry only within the same collection
+- [A12-11](areas/A12.md) 从剪贴板粘贴图像或HTML中图像并写入媒体字段 — `note_editor_media_markup_test.dart`、`note_editor_screen_test.dart`；markup测试不覆盖真实剪贴板图像URI及系统权限
+- [A12-14](areas/A12.md) 在字段选中文本后插入 cloze 标记并检查生成卡片 — `note_editor_screen_test.dart`、`core_collection_note_editor_test.dart`；测试局部字段/保存逻辑，不证明缺少入口的运行覆盖
+- [A12-15](areas/A12.md) 为编辑操作提供撤销并在保存或切换字段后维持正确状态 — `note_editor_screen_test.dart` undo行为；没有证明Android与Dart撤销栈/生命周期等价
+- [A12-16](areas/A12.md) 插入、修改和移除图片遮挡笔记的遮挡、图像及辅助字段 — `core_collection_note_editor_test.dart`；单元验证未说明绘制遮挡编辑器完整链路
+- [A12-17](areas/A12.md) 离开编辑器前识别未保存修改并在适当时机丢弃临时媒体 — `note_editor_screen_test.dart`和媒体测试；未测真实导航守卫/进程恢复
+- [A12-18](areas/A12.md) 新笔记重复检测与提示 — note_editor_screen_test.dart new note validates and treats duplicate as nonfatal

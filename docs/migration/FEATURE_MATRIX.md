@@ -6,9 +6,9 @@
 
 [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 20 / 24 个领域，共 380 个行为条目
+## 已对账 21 / 24 个领域，共 398 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 267 · PARTIAL 97 · MISSING 16 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 282 · PARTIAL 100 · MISSING 16 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -30,7 +30,7 @@ VERIFIED 0 · IMPLEMENTED 267 · PARTIAL 97 · MISSING 16 · BLOCKED 0 · EXCLUD
 - [x] [A18 CSV、TSV、TXT 导入导出](areas/A18.md)（18 项）
 - [x] [A19 媒体管理、检查与回收站](areas/A19.md)（17 项）
 - [x] [A20 数据库维护、检查、修复及撤销](areas/A20.md)（18 项）
-- [ ] A21 备份、恢复、配置文件及数据迁移
+- [x] [A21 备份、恢复、配置文件及数据迁移](areas/A21.md)（18 项）
 - [ ] A22 全部设置、偏好及隐藏选项
 - [ ] A23 本地提醒、生命周期及系统 API
 - [ ] A24 异常处理、性能、数据一致性和无障碍
@@ -419,3 +419,21 @@ VERIFIED 0 · IMPLEMENTED 267 · PARTIAL 97 · MISSING 16 · BLOCKED 0 · EXCLUD
 | [A20-16](areas/A20.md) | 本地空卡删除事务 | IMPLEMENTED |
 | [A20-17](areas/A20.md) | 本地修复提交与失败回滚 | IMPLEMENTED |
 | [A20-18](areas/A20.md) | 无法通过完整性检查时抢救损坏集合 | MISSING |
+| [A21-01](areas/A21.md) | 查看备份历史并读取快照列表 | IMPLEMENTED |
+| [A21-02](areas/A21.md) | 用户手动创建即时备份 | IMPLEMENTED |
+| [A21-03](areas/A21.md) | 打开集合时自动备份并受最小间隔控制 | IMPLEMENTED |
+| [A21-04](areas/A21.md) | 自动备份保留预览与清理候选筛选 | IMPLEMENTED |
+| [A21-05](areas/A21.md) | 恢复选中历史备份并确认覆盖当前集合 | IMPLEMENTED |
+| [A21-06](areas/A21.md) | 导出便携式 `.ankibackup`，包含媒体 | PARTIAL |
+| [A21-07](areas/A21.md) | 导入便携备份或完整集合包并恢复 | IMPLEMENTED |
+| [A21-08](areas/A21.md) | 下载保留调度与历史的 `.colpkg` | IMPLEMENTED |
+| [A21-09](areas/A21.md) | 桥接外部备份并处理版本确认 | IMPLEMENTED |
+| [A21-10](areas/A21.md) | Web恢复前备份当前代并在打开失败时回滚 | IMPLEMENTED |
+| [A21-11](areas/A21.md) | 配置文件首次初始化、默认配置及完成引导标记 | IMPLEMENTED |
+| [A21-12](areas/A21.md) | 创建和重命名配置文件并持久化活动项 | IMPLEMENTED |
+| [A21-13](areas/A21.md) | 切换活动配置前执行安全检查并持久化选择 | IMPLEMENTED |
+| [A21-14](areas/A21.md) | 持久化配置文件元数据并读取旧版记录 | IMPLEMENTED |
+| [A21-15](areas/A21.md) | 恢复失败回退与普通启动的边界 | PARTIAL |
+| [A21-16](areas/A21.md) | 处理迁移/恢复中途失败，避免半写状态冒充成功 | PARTIAL |
+| [A21-17](areas/A21.md) | 旧版 Dart 集合交由 Core 前保留副本 | IMPLEMENTED |
+| [A21-18](areas/A21.md) | 旧集合结构升级 | IMPLEMENTED |

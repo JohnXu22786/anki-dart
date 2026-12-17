@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（267）
+## IMPLEMENTED（282）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -273,8 +273,23 @@
 - [A20-15](areas/A20.md) 防止过期空卡报告删除新的/已变化卡片 — core_empty_cards_provider_test.dart:21，未运行
 - [A20-16](areas/A20.md) 本地空卡删除事务 — empty_cards_screen_test.dart:19–231 页面交互，未运行
 - [A20-17](areas/A20.md) 本地修复提交与失败回滚 — database_check_test.dart:242 修复异常回滚，未验证提交后故障
+- [A21-01](areas/A21.md) 查看备份历史并读取快照列表 — `backup_history_native_test.dart`；未覆盖真实设备目录与历史读写集成
+- [A21-02](areas/A21.md) 用户手动创建即时备份 — `backup_history_native_test.dart`；没有覆盖完整Core文件写入
+- [A21-03](areas/A21.md) 打开集合时自动备份并受最小间隔控制 — `backup_policy_test.dart` 验证策略；不能证明启动链路和文件写入
+- [A21-04](areas/A21.md) 自动备份保留预览与清理候选筛选 — `backup_policy_test.dart`；不覆盖实际清理落盘
+- [A21-05](areas/A21.md) 恢复选中历史备份并确认覆盖当前集合 — `backup_history_native_test.dart`；确认及实际替换的跨平台端到端未验证
+- [A21-07](areas/A21.md) 导入便携备份或完整集合包并恢复 — `portable_backup_test.dart`；静态代码确认Web导入限制，未验证大文件、配额及完整恢复
+- [A21-08](areas/A21.md) 下载保留调度与历史的 `.colpkg` — `portable_backup_test.dart`只覆盖便携包装格式，不证明Core集合包导出
+- [A21-09](areas/A21.md) 桥接外部备份并处理版本确认 — 未找到该交互的专用测试；不据此判定缺失
+- [A21-10](areas/A21.md) Web恢复前备份当前代并在打开失败时回滚 — `web_backup_lifecycle_test.dart`覆盖生命周期回滚规则；未覆盖浏览器崩溃/真实IndexedDB
+- [A21-11](areas/A21.md) 配置文件首次初始化、默认配置及完成引导标记 — `profile_manager_test.dart`、`shared_profile_runtime_test.dart`；不覆盖所有平台的首次启动UI
+- [A21-12](areas/A21.md) 创建和重命名配置文件并持久化活动项 — `profile_manager_test.dart`覆盖ID冲突/命名逻辑；未验证每个平台数据目录隔离
+- [A21-13](areas/A21.md) 切换活动配置前执行安全检查并持久化选择 — `profile_manager_test.dart`覆盖守卫顺序及阻止切换；真实并发生命周期未验证
+- [A21-14](areas/A21.md) 持久化配置文件元数据并读取旧版记录 — `shared_profile_runtime_test.dart`、`native_profile_record_test.dart`；不证明用户旧安装上的升级迁移
+- [A21-17](areas/A21.md) 旧版 Dart 集合交由 Core 前保留副本 — collection_runtime_test.dart:692–727 旧库备份场景，未运行
+- [A21-18](areas/A21.md) 旧集合结构升级 — legacy_collection_migrations_test.dart:280 迁移场景，未运行
 
-## PARTIAL（97）
+## PARTIAL（100）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -373,6 +388,9 @@
 - [A20-05](areas/A20.md) 修复损坏项并呈现Core问题或SQLite修复计数 — database_check_test.dart:259、273、313、329、344 覆盖重复序号、无模板卡、缺失类型、UTF-8 和标签
 - [A20-10](areas/A20.md) 删除空卡后提供撤销入口并在完成页报告删除数 — `apps/anki/test/deck_picker_screen_test.dart`覆盖历史动作UI；空卡测试未证明删除后可撤销
 - [A20-11](areas/A20.md) 展示当前撤销可用状态和历史动作 — `apps/anki/test/deck_picker_screen_test.dart`覆盖历史动作；`collection_undo_status_test.dart`覆盖状态
+- [A21-06](areas/A21.md) 导出便携式 `.ankibackup`，包含媒体 — `portable_backup_test.dart`覆盖格式逻辑；不验证浏览器下载交付或原生分享
+- [A21-15](areas/A21.md) 恢复失败回退与普通启动的边界 — `web_backup_lifecycle_test.dart`；没有浏览器级损坏数据库或升级迁移实测
+- [A21-16](areas/A21.md) 处理迁移/恢复中途失败，避免半写状态冒充成功 — `web_backup_lifecycle_test.dart`、`shared_profile_runtime_test.dart`只覆盖抽象状态/顺序
 
 ## MISSING（16）
 

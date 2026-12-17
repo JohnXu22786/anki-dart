@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（25）
+## IMPLEMENTED（41）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -31,10 +31,28 @@
 - [A02-13](areas/A02.md) 今日复习上限扩展 — Core `reviewLimitDelta`，SQLite `_storage.extendCustomStudyLimits(reviewDelta)`
 - [A02-14](areas/A02.md) 自定义学习标签筛选前查询标签和默认限制 — Dart Core 从 service defaults 取 tags、counts；SQLite 从 tags/deck storage 投影
 - [A02-15](areas/A02.md) 取消或无匹配卡时不误创建/开始空 session — 原生空态来自 scheduler；SQLite 建 filtered deck 时 `allowEmpty: false`
+- [A03-01](areas/A03.md) 从牌组列表按 deck id 打开普通牌组选项 — Android 由原生页面承载选项；Dart picker 与编辑器在 Flutter 内
+- [A03-02](areas/A03.md) 从复习器打开当前牌组选项 — 共享 Flutter 回调，按牌组类型分流
+- [A03-03](areas/A03.md) 载入预设当前值、默认值、每日限制及牌组覆盖 — Dart 将 Core/SQLite 数据组装为编辑器值；Android 原生页面使用自身桥接
+- [A03-04](areas/A03.md) 编辑新卡每日上限、收集优先级、排序、学习步骤、毕业间隔与新卡/复习混排 — Flutter 有字段模型/展示顺序；Android 2.25.3 页面不采用同一 Flutter 控件
+- [A03-05](areas/A03.md) 编辑复习每日上限、复习排序/混排、最大间隔、ease 与间隔乘数 — Flutter 字段投影与 Android WebView 页面实现不同
+- [A03-06](areas/A03.md) 编辑遗忘步骤、最小遗忘间隔、leech 阈值及动作 — Flutter 按配置字段展示遗忘区；Android 页面走原生资源/桥接
+- [A03-07](areas/A03.md) 编辑埋 bury 规则、每日上限继承、计时器与回答行为 — Flutter 模型覆盖多项行为字段；Android 控件和默认值随版本/平台变化
+- [A03-08](areas/A03.md) 设置 FSRS 启用、期望保留率与参数 — Flutter 实现 FSRS 训练、参数搜索/写入流程；旧版 Android 页面为单独实现
+- [A03-09](areas/A03.md) 运行 FSRS 模拟、历史评估/健康检查并显示结果 — Flutter 将对话框/评估交互纳入应用层；Core/SQLite 执行计算
+- [A03-10](areas/A03.md) 恢复字段默认值、区分预设默认与当前牌组覆写 — Dart 值对象同时携带 default/current；默认值重置和覆盖继承需由宿主保存逻辑调用
+- [A03-13](areas/A03.md) 生成当前预设的 FSRS 训练筛选提示，排除暂停卡 — Dart 对预设名的反斜杠和引号转义；Android 版本的搜索 UI/查询不同
+- [A03-14](areas/A03.md) 对预设 FSRS 参数执行优化后保存配置并处理不可用/无效目标 — Flutter 检查普通牌组、config 存在及可执行状态，再委托 SQLite storage
+- [A03-15](areas/A03.md) 筛选牌组构建选项：搜索条件、顺序、限制、延迟、重建/清空 — Android 使用 Fragment/ViewModel；Flutter repository 组装筛选配置并调用 storage/Core
+- [A03-16](areas/A03.md) 筛选牌组查询验证、空查询及错误时禁止/恢复构建 — Android 状态机/错误呈现与 Dart 模型不同
+- [A03-17](areas/A03.md) 保存自定义调度脚本原文 — 共用编辑器，保存和执行分别验证
+- [A03-18](areas/A03.md) 未保存修改退出确认 — 系统返回与页面退出都需确认
 
-## PARTIAL（4）
+## PARTIAL（6）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
 - [A02-03](areas/A02.md) 选项页显示正常、空队列及祝贺状态 — 原生分别渲染 Empty/Congrats；Dart状态和空队列反馈由牌组屏/学习入口组合
 - [A02-04](areas/A02.md) 祝贺页继续自定义学习或返回牌组 — 原生祝贺按钮可直接启动自定义学习；Dart从牌组菜单进入，祝贺页布局未一一对应
+- [A03-11](areas/A03.md) 创建预设、另存为新预设、重命名和删除预设 — 仅定位到当前预设编辑，未见创建、复制、改名、删除入口
+- [A03-12](areas/A03.md) 将牌组切换到另一预设并查看当前预设关联牌组 — 当前预设可读，未定位切换和列出关联牌组的控件。训练查询不能代替切换

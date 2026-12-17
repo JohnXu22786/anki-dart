@@ -6,9 +6,9 @@
 
 [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 17 / 24 个领域，共 327 个行为条目
+## 已对账 18 / 24 个领域，共 345 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 229 · PARTIAL 83 · MISSING 15 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 244 · PARTIAL 86 · MISSING 15 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -27,7 +27,7 @@ VERIFIED 0 · IMPLEMENTED 229 · PARTIAL 83 · MISSING 15 · BLOCKED 0 · EXCLUD
 - [x] [A15 图片遮挡编辑及兼容性](areas/A15.md)（15 项）
 - [x] [A16 统计图表、报表与卡片信息](areas/A16.md)（22 项）
 - [x] [A17 APKG、COLPKG 导入导出](areas/A17.md)（16 项）
-- [ ] A18 CSV、TSV、TXT 导入导出
+- [x] [A18 CSV、TSV、TXT 导入导出](areas/A18.md)（18 项）
 - [ ] A19 媒体管理、检查与回收站
 - [ ] A20 数据库维护、检查、修复及撤销
 - [ ] A21 备份、恢复、配置文件及数据迁移
@@ -366,3 +366,21 @@ VERIFIED 0 · IMPLEMENTED 229 · PARTIAL 83 · MISSING 15 · BLOCKED 0 · EXCLUD
 | [A17-14](areas/A17.md) | 文件导出交付和取消 | PARTIAL |
 | [A17-15](areas/A17.md) | 导入导出异常后恢复集合服务并刷新页面状态 | IMPLEMENTED |
 | [A17-16](areas/A17.md) | Web 从备份历史下载或恢复 COLPKG | IMPLEMENTED |
+| [A18-01](areas/A18.md) | 从牌组页选择 CSV、TSV、TXT 并进入导入 | IMPLEMENTED |
+| [A18-02](areas/A18.md) | 推断分隔符、解析记录及引号转义 | IMPLEMENTED |
+| [A18-03](areas/A18.md) | 指令或用户选项指定 delimiter | IMPLEMENTED |
+| [A18-04](areas/A18.md) | 限制本地文件大小、行数和列数并提示解析错误 | IMPLEMENTED |
+| [A18-05](areas/A18.md) | 预览列并把列映射到所选笔记类型字段 | IMPLEMENTED |
+| [A18-06](areas/A18.md) | 通过文件指令映射 deck、notetype、tags、guid 等特殊列 | IMPLEMENTED |
+| [A18-07](areas/A18.md) | 为行指定牌组并检查不可用/冲突目标 | PARTIAL |
+| [A18-08](areas/A18.md) | 指定导入目标牌组与默认笔记类型 | IMPLEMENTED |
+| [A18-09](areas/A18.md) | 按行notetype列解析异构类型笔记 | PARTIAL |
+| [A18-10](areas/A18.md) | 对重复笔记按更新、保留或复制策略处理 | IMPLEMENTED |
+| [A18-11](areas/A18.md) | 保留HTML或将字段按纯文本导入 | IMPLEMENTED |
+| [A18-12](areas/A18.md) | 取消预览或提交导入，显示进度、完成和失败结果 | IMPLEMENTED |
+| [A18-13](areas/A18.md) | 导出笔记为分隔文本 | IMPLEMENTED |
+| [A18-14](areas/A18.md) | 导出卡片文本 | IMPLEMENTED |
+| [A18-15](areas/A18.md) | 生成分隔文本并正确转义分隔符、引号和换行 | IMPLEMENTED |
+| [A18-16](areas/A18.md) | 选择保存或分享导出文件 | IMPLEMENTED |
+| [A18-17](areas/A18.md) | 导入及导出文本编码、BOM与非UTF-8内容 | PARTIAL |
+| [A18-18](areas/A18.md) | 文本导出中的媒体引用 | IMPLEMENTED |

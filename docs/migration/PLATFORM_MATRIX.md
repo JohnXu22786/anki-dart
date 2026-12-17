@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（229）
+## IMPLEMENTED（244）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -235,8 +235,23 @@
 - [A17-12](areas/A17.md) APKG导出按牌组范围限制内容 — Core 走 exportApkg，SQLite 从 app_services.dart:193 调 generateDeckPickerApkgExport，依赖驱动快照能力
 - [A17-15](areas/A17.md) 导入导出异常后恢复集合服务并刷新页面状态 — Core集合服务的关闭/重开只用于原生Core路径；Web SQLite导入为独立实现
 - [A17-16](areas/A17.md) Web 从备份历史下载或恢复 COLPKG — Web 本地整库下载为 Blob。导入按大小和流累计检查 64 MiB，并检查浏览器配额，确认文件名后才替换
+- [A18-01](areas/A18.md) 从牌组页选择 CSV、TSV、TXT 并进入导入 — Android 由系统选取文件；Flutter picker 依平台适配
+- [A18-02](areas/A18.md) 推断分隔符、解析记录及引号转义 — 本地 SQLite 使用 Dart CSV decoder；Core-owned collection 使用 Core metadata/import
+- [A18-03](areas/A18.md) 指令或用户选项指定 delimiter — Core可重新取metadata预览；本地路径显式重解析所选分隔符
+- [A18-04](areas/A18.md) 限制本地文件大小、行数和列数并提示解析错误 — 本地 64 MiB、100000 行、100 列。Core 走独立暂存文件路径
+- [A18-05](areas/A18.md) 预览列并把列映射到所选笔记类型字段 — Flutter配置可选字段与预览；本地校验映射长度需匹配目标类型字段
+- [A18-06](areas/A18.md) 通过文件指令映射 deck、notetype、tags、guid 等特殊列 — 本地 local_csv_import.dart:83–119 只识别 separator、html 和四种特殊列声明，遇非指令停止读取头部
+- [A18-08](areas/A18.md) 指定导入目标牌组与默认笔记类型 — 本地默认当前牌组及当前/首选类型；Core使用metadata配置
+- [A18-10](areas/A18.md) 对重复笔记按更新、保留或复制策略处理 — Flutter显示 UPDATE/PRESERVE/DUPLICATE；按deck列时本地限定类型和牌组匹配
+- [A18-11](areas/A18.md) 保留HTML或将字段按纯文本导入 — 由CSV指令/metadata标记控制；渲染结果依字段消费者
+- [A18-12](areas/A18.md) 取消预览或提交导入，显示进度、完成和失败结果 — Flutter本地/Core分别返回摘要；界面捕获CSV目的地异常并显示行号
+- [A18-13](areas/A18.md) 导出笔记为分隔文本 — app_services.dart:175–200 Core 产物命名 notes.csv，本地 collection_text_export.dart:96 使用 notes.txt。扩展名不保证逗号分隔
+- [A18-14](areas/A18.md) 导出卡片文本 — Android Core及Dart请求的卡片导出实现需按目标确认可达格式
+- [A18-15](areas/A18.md) 生成分隔文本并正确转义分隔符、引号和换行 — CSV输出需遵循目标分隔符和 quoting；Core为独立实现
+- [A18-16](areas/A18.md) 选择保存或分享导出文件 — 平台文件保存/分享由插件适配；Web下载由web adapter提供
+- [A18-18](areas/A18.md) 文本导出中的媒体引用 — 文本产物不附带二进制媒体
 
-## PARTIAL（83）
+## PARTIAL（86）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -321,6 +336,9 @@
 - [A17-09](areas/A17.md) COLPKG内调度、复习历史、配置与媒体恢复 — 牌组页仅 Core 支持整库操作。Web SQLite 从备份历史下载与恢复，见 A17-16
 - [A17-13](areas/A17.md) 导出COLPKG并配置是否含媒体及旧格式 — 牌组页仅 Core 支持整库操作。Web SQLite 从备份历史下载与恢复，见 A17-16
 - [A17-14](areas/A17.md) 文件导出交付和取消 — Android文件访问框架、桌面保存对话框与Web下载行为不同；宿主文件访问失败可能发生在Core导出之后
+- [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 — 本地路径支持deck列及按行目的地；Core处理规则独立
+- [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 — 本地实现依所选全局类型字段映射，异构行支持范围有限
+- [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 — 本地拒绝非 UTF-8，Core 需独立测试
 
 ## MISSING（15）
 

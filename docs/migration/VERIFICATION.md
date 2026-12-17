@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（229）
+## IMPLEMENTED（244）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -235,8 +235,23 @@
 - [A17-12](areas/A17.md) APKG导出按牌组范围限制内容 — `test/deck_picker_export_deck_request_test.dart`、`apps/anki/test/core_collection_flows_test.dart`验证请求；未核实嵌套子牌组内容语义
 - [A17-15](areas/A17.md) 导入导出异常后恢复集合服务并刷新页面状态 — `apps/anki/test/core_collection_flows_test.dart`；故障注入替身不能证明实际Core进程故障恢复
 - [A17-16](areas/A17.md) Web 从备份历史下载或恢复 COLPKG — 静态检查取消与配额分支，未运行浏览器往返
+- [A18-01](areas/A18.md) 从牌组页选择 CSV、TSV、TXT 并进入导入 — `apps/anki/test/import_file_test.dart`；mock/picker 单测不验证系统选择器
+- [A18-02](areas/A18.md) 推断分隔符、解析记录及引号转义 — local_csv_import_test.dart:81、94、107、177 引号、换行和分隔符指令
+- [A18-03](areas/A18.md) 指令或用户选项指定 delimiter — `local_csv_import_test.dart`；未覆盖每个 UI 选项
+- [A18-04](areas/A18.md) 限制本地文件大小、行数和列数并提示解析错误 — `local_csv_import_test.dart` 边界/解析用例；不验证屏幕提示
+- [A18-05](areas/A18.md) 预览列并把列映射到所选笔记类型字段 — `local_csv_import_test.dart`、`deck_picker_screen_test.dart`；替身不证明实际写入
+- [A18-06](areas/A18.md) 通过文件指令映射 deck、notetype、tags、guid 等特殊列 — `local_csv_import_test.dart`；不证明字段指令完整一致
+- [A18-08](areas/A18.md) 指定导入目标牌组与默认笔记类型 — `local_csv_import_test.dart`；未验证目标落库
+- [A18-10](areas/A18.md) 对重复笔记按更新、保留或复制策略处理 — `local_csv_import_test.dart`；不验证既有集合最终字段
+- [A18-11](areas/A18.md) 保留HTML或将字段按纯文本导入 — `local_csv_import_test.dart`；未验证HTML清洗及页面渲染
+- [A18-12](areas/A18.md) 取消预览或提交导入，显示进度、完成和失败结果 — `deck_picker_screen_test.dart`及CSV测试；mock不证明回滚、持久化或真实UI
+- [A18-13](areas/A18.md) 导出笔记为分隔文本 — `apps/anki/test/collection_text_export_test.dart`、SQLite `text_export_test.dart`；未比对Core字节输出
+- [A18-14](areas/A18.md) 导出卡片文本 — `collection_text_export_test.dart`；静态/单元证据不证明UI可达
+- [A18-15](areas/A18.md) 生成分隔文本并正确转义分隔符、引号和换行 — `packages/anki_collection_sqlite/test/text_export_test.dart`；未覆盖跨实现逐字节一致
+- [A18-16](areas/A18.md) 选择保存或分享导出文件 — `apps/anki/test/text_export_delivery_test.dart`、`text_export_web_adapter_test.dart`；adapter mock非系统对话框验证
+- [A18-18](areas/A18.md) 文本导出中的媒体引用 — collection_text_export_test.dart 仅供生成路径参考
 
-## PARTIAL（83）
+## PARTIAL（86）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -321,6 +336,9 @@
 - [A17-09](areas/A17.md) COLPKG内调度、复习历史、配置与媒体恢复 — core_backend_integration_test.dart:61 提供错误恢复参考，未证明全部配置往返
 - [A17-13](areas/A17.md) 导出COLPKG并配置是否含媒体及旧格式 — core_backend_integration_test.dart:61 提供错误恢复参考，未证明全部配置往返
 - [A17-14](areas/A17.md) 文件导出交付和取消 — text_export_delivery_test.dart、text_export_web_adapter_test.dart 未实机验证
+- [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 — `packages/anki_collection_sqlite/test/local_csv_import_test.dart`；不等于多牌组落库集成
+- [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 — `local_csv_import_test.dart`仅纯逻辑覆盖
+- [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 — `local_csv_import_test.dart`；未覆盖UTF-8 BOM及非UTF-8矩阵
 
 ## MISSING（15）
 

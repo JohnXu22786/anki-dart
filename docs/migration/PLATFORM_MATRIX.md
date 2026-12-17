@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（86）
+## IMPLEMENTED（107）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -92,8 +92,29 @@
 - [A06-12](areas/A06.md) 搜索范围排除其他筛选牌组并避免重复抽卡 — Android ViewModel 显式生成排除筛选牌组条件；Dart 查询组合委托 backend
 - [A06-13](areas/A06.md) 单独预览新卡、复习提前、遗忘卡 custom study 变体 — 两端有 custom study 变体；特定表单字段/默认值并非完全同构
 - [A06-14](areas/A06.md) 构建失败、空输入和重复操作的反馈 — 共享页面，后端错误和重复操作仍须行为测试
+- [A07-01](areas/A07.md) 复习页展示当前卡片正反面并显式翻到答案 — Android由Activity及WebView生命周期承载卡面；Flutter页面用controller驱动模板和队列
+- [A07-02](areas/A07.md) 评分并提交当前复习卡，推进队列 — Android直接由Activity调度；Dart同时有Core collection与SQLite scheduler适配
+- [A07-03](areas/A07.md) 从工具栏和卡片菜单触发复习操作 — Android原生菜单/动作栏；Flutter使用Popup/按钮及路由操作
+- [A07-04](areas/A07.md) 埋藏当前卡，稍后或次日重新进入队列 — 埋藏时机及队列由调度器决定；平台菜单入口不同
+- [A07-05](areas/A07.md) 埋藏当前笔记的所有相关卡片 — Android原生可用性按当前队列隐藏/禁用；Dart依据scheduler能力及卡片状态执行
+- [A07-06](areas/A07.md) 暂停当前卡或当前笔记并从复习队列移除 — 暂停写入Collection调度状态；Android弹出动作菜单，Flutter经统一动作路由
+- [A07-07](areas/A07.md) 给卡片设置、切换或清除颜色旗标 — Android旗标菜单由当前卡更新图标；Flutter区分菜单设定颜色与快捷键切换颜色
+- [A07-08](areas/A07.md) 标记/取消标记当前笔记 — Android星标受工具栏布局和全屏状态影响；Flutter为独立复习操作
+- [A07-09](areas/A07.md) 撤销最近一次复习/卡片操作并恢复正确队列位置 — Android还会优先撤销可见白板笔划；Flutter复习撤销按钮针对集合历史
+- [A07-10](areas/A07.md) 打开/关闭答案计时显示并暂停、恢复计时 — Android使用Activity生命周期；Flutter监听AppLifecycleState并以Ticker刷新可见文本
+- [A07-11](areas/A07.md) 输入题目要求的文字答案并展示比对 — Android同时支持原生 `answerField` 及HTML输入；Dart在Flutter卡面提供独立输入/比对显示
+- [A07-12](areas/A07.md) 自动显示答案、自动评分或自动转到下一张卡 — Android通过偏好与Handler/Activity调度；Flutter以可取消异步任务及生命周期generation控制
+- [A07-13](areas/A07.md) 离开卡片编辑器返回时恢复当前题面、队列和计时 — Android Activity导航/恢复状态；Flutter保持controller并在编辑返回时核对profile和当前卡
+- [A07-14](areas/A07.md) 结束复习、重新载入下一卡或从错误状态重试 — Android由Activity结束/重新启动承接队列；Fluttercontroller显式销毁timer和异步工作
+- [A07-17](areas/A07.md) 重做上一步 — 共享页面，集合命令见 reviewer_session_controller.dart:1253–1339、2199
+- [A07-18](areas/A07.md) 重置进度 — 共享页面，集合命令见 reviewer_session_controller.dart:1253–1339、2199
+- [A07-20](areas/A07.md) 删除 — 共享页面，集合命令见 reviewer_session_controller.dart:1253–1339、2199
+- [A07-21](areas/A07.md) 编辑标签 — 共享页面，集合命令见 reviewer_session_controller.dart:1253–1339、2199
+- [A07-22](areas/A07.md) 新增笔记 — 共享页面，集合命令见 reviewer_session_controller.dart:1253–1339、2199
+- [A07-23](areas/A07.md) 当前牌组选项 — 共享页面，集合命令见 reviewer_session_controller.dart:1253–1339、2199
+- [A07-24](areas/A07.md) 当前及上一张卡片信息 — 共享页面，集合命令见 reviewer_session_controller.dart:1253–1339、2199
 
-## PARTIAL（9）
+## PARTIAL（12）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -104,3 +125,6 @@
 - [A05-14](areas/A05.md) 手动改到期日时限制 FSRS 排程 — SQLite 不支持的带记忆状态卡会触发 BrowserSchedulingLimit.fsrs，不能泛化为 Core 一律拒绝
 - [A05-15](areas/A05.md) 浏览器批量手动评分限制 — SQLite 不支持时报告 FSRS 限制。RESCHEDULE_NOTE 是改期命令，不能证明改评分
 - [A05-16](areas/A05.md) 统计中查看 FSRS 记忆相关数据 — 稳定度、难度及可提取性等图表要求 Core，本地统计覆盖有限
+- [A07-15](areas/A07.md) 处理卡面链接：仅将 `playsound:` 链接转为音频播放调用 — Android由卡片WebView的桥接命令处理；Flutter明确过滤链接协议后交音频服务
+- [A07-16](areas/A07.md) 恢复复习检查点 — deck_picker_screen.dart:1697–1710 只重建同配置有效卡 ID 的答案面，问题面返回 null
+- [A07-19](areas/A07.md) 改到期日 — 共享页面，集合命令见 reviewer_session_controller.dart:1253–1339、2199

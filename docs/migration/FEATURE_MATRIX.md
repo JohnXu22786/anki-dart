@@ -6,9 +6,9 @@
 
 [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 6 / 24 个领域，共 95 个行为条目
+## 已对账 7 / 24 个领域，共 119 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 86 · PARTIAL 9 · MISSING 0 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 107 · PARTIAL 12 · MISSING 0 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -16,7 +16,7 @@ VERIFIED 0 · IMPLEMENTED 86 · PARTIAL 9 · MISSING 0 · BLOCKED 0 · EXCLUDED 
 - [x] [A04 新卡、学习、复习、重新学习调度](areas/A04.md)（17 项）
 - [x] [A05 FSRS、优化、模拟及参数管理](areas/A05.md)（17 项）
 - [x] [A06 筛选牌组及重建、清空行为](areas/A06.md)（14 项）
-- [ ] A07 复习器完整操作及状态恢复
+- [x] [A07 复习器完整操作及状态恢复](areas/A07.md)（24 项）
 - [ ] A08 手势、快捷键、按钮和控制器
 - [ ] A09 白板、录音、音频及 TTS
 - [ ] A10 卡片浏览器及全部搜索语法
@@ -134,3 +134,27 @@ VERIFIED 0 · IMPLEMENTED 86 · PARTIAL 9 · MISSING 0 · BLOCKED 0 · EXCLUDED 
 | [A06-12](areas/A06.md) | 搜索范围排除其他筛选牌组并避免重复抽卡 | IMPLEMENTED |
 | [A06-13](areas/A06.md) | 单独预览新卡、复习提前、遗忘卡 custom study 变体 | IMPLEMENTED |
 | [A06-14](areas/A06.md) | 构建失败、空输入和重复操作的反馈 | IMPLEMENTED |
+| [A07-01](areas/A07.md) | 复习页展示当前卡片正反面并显式翻到答案 | IMPLEMENTED |
+| [A07-02](areas/A07.md) | 评分并提交当前复习卡，推进队列 | IMPLEMENTED |
+| [A07-03](areas/A07.md) | 从工具栏和卡片菜单触发复习操作 | IMPLEMENTED |
+| [A07-04](areas/A07.md) | 埋藏当前卡，稍后或次日重新进入队列 | IMPLEMENTED |
+| [A07-05](areas/A07.md) | 埋藏当前笔记的所有相关卡片 | IMPLEMENTED |
+| [A07-06](areas/A07.md) | 暂停当前卡或当前笔记并从复习队列移除 | IMPLEMENTED |
+| [A07-07](areas/A07.md) | 给卡片设置、切换或清除颜色旗标 | IMPLEMENTED |
+| [A07-08](areas/A07.md) | 标记/取消标记当前笔记 | IMPLEMENTED |
+| [A07-09](areas/A07.md) | 撤销最近一次复习/卡片操作并恢复正确队列位置 | IMPLEMENTED |
+| [A07-10](areas/A07.md) | 打开/关闭答案计时显示并暂停、恢复计时 | IMPLEMENTED |
+| [A07-11](areas/A07.md) | 输入题目要求的文字答案并展示比对 | IMPLEMENTED |
+| [A07-12](areas/A07.md) | 自动显示答案、自动评分或自动转到下一张卡 | IMPLEMENTED |
+| [A07-13](areas/A07.md) | 离开卡片编辑器返回时恢复当前题面、队列和计时 | IMPLEMENTED |
+| [A07-14](areas/A07.md) | 结束复习、重新载入下一卡或从错误状态重试 | IMPLEMENTED |
+| [A07-15](areas/A07.md) | 处理卡面链接：仅将 `playsound:` 链接转为音频播放调用 | PARTIAL |
+| [A07-16](areas/A07.md) | 恢复复习检查点 | PARTIAL |
+| [A07-17](areas/A07.md) | 重做上一步 | IMPLEMENTED |
+| [A07-18](areas/A07.md) | 重置进度 | IMPLEMENTED |
+| [A07-19](areas/A07.md) | 改到期日 | PARTIAL |
+| [A07-20](areas/A07.md) | 删除 | IMPLEMENTED |
+| [A07-21](areas/A07.md) | 编辑标签 | IMPLEMENTED |
+| [A07-22](areas/A07.md) | 新增笔记 | IMPLEMENTED |
+| [A07-23](areas/A07.md) | 当前牌组选项 | IMPLEMENTED |
+| [A07-24](areas/A07.md) | 当前及上一张卡片信息 | IMPLEMENTED |

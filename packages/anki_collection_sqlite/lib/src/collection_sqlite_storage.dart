@@ -2704,44 +2704,101 @@ INSERT OR REPLACE INTO cards (
     await runUndoableCollectionOperation(
       label: 'Change note type',
       operation: CollectionUndoOperation.custom,
+      apply: () => _applyEditorNoteConversion(
+        expected: expected,
+        schema: schema,
+        targetId: targetId,
+        fields: snapshot,
+        tags: savedTags,
+        fieldMap: sources,
+        templateMap: templates,
+      ),
+    );
+  }
+
+  Future<void> convertEditorNotes({
+    required List<Note> expected,
+    required Int64 schema,
+    required Int64 targetId,
+    required List<int> fieldMap,
+    required List<int> templateMap,
+  }) async {
+    final snapshots = expected
+        .map((note) => Note.fromProto(note.toProto()))
+        .toList();
+    final sources = List<int>.of(fieldMap);
+    final templates = List<int>.of(templateMap);
+    await runUndoableCollectionOperation(
+      label: 'Change note type',
+      operation: CollectionUndoOperation.custom,
       apply: () async {
-        final current = await getNote(expected.id);
-        if (current == null ||
-            schema != editorSchema ||
-            current.notetypeId != expected.notetypeId ||
-            _semanticNoteDiffers(current, expected) ||
-            current.fields.length != snapshot.length ||
-            targetId == current.notetypeId)
+        if (schema != editorSchema) {
           throw StateError('Stale note type mapping');
-        final old = (await getNotetypesByIds([
-          NotetypeId(current.notetypeId),
-        ])).single;
-        final type = (await getNotetypesByIds([NotetypeId(targetId)])).single;
-        final cloze = old.isCloze || type.isCloze;
-        _checkEditorMap(sources, old.fields.length, type.fields.length);
-        _checkEditorMap(
-          templates,
-          old.templates.length,
-          cloze ? 0 : type.templates.length,
-        );
-        if (sources.isEmpty || sources.first < 0)
-          throw StateError('Missing first field');
-        final now = _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;
-        final note = Note(
-          id: current.id,
-          guid: current.guid,
-          notetypeId: targetId,
-          fields: [for (final i in sources) i < 0 ? '' : snapshot[i]],
-          tags: savedTags,
-        );
-        _canonifyEditedTags(note);
-        note.prepareForUpdate(type, normalizeText: _normalizeNoteText);
-        note.markModified(-1, mtimeSecs: now ~/ 1000);
-        _noteStorage.updateNote(note);
-        await _mapEditorCards(note, type, cloze ? null : templates, now);
-        _advanceEditorSchema(now);
+        }
+        for (final note in snapshots) {
+          await _applyEditorNoteConversion(
+            expected: note,
+            schema: schema,
+            targetId: targetId,
+            fields: note.fields,
+            tags: note.tags,
+            fieldMap: sources,
+            templateMap: templates,
+            advanceSchema: false,
+          );
+        }
+        _advanceEditorSchema(_nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch);
       },
     );
+  }
+
+  Future<void> _applyEditorNoteConversion({
+    required Note expected,
+    required Int64 schema,
+    required Int64 targetId,
+    required List<String> fields,
+    required List<String> tags,
+    required List<int> fieldMap,
+    required List<int> templateMap,
+    bool advanceSchema = true,
+  }) async {
+    final snapshot = List.of(fields), savedTags = List.of(tags);
+    final sources = List.of(fieldMap), templates = List.of(templateMap);
+    final current = await getNote(expected.id);
+    if (current == null ||
+        schema != editorSchema ||
+        current.notetypeId != expected.notetypeId ||
+        _semanticNoteDiffers(current, expected) ||
+        current.fields.length != snapshot.length ||
+        targetId == current.notetypeId)
+      throw StateError('Stale note type mapping');
+    final old = (await getNotetypesByIds([
+      NotetypeId(current.notetypeId),
+    ])).single;
+    final type = (await getNotetypesByIds([NotetypeId(targetId)])).single;
+    final cloze = old.isCloze || type.isCloze;
+    _checkEditorMap(sources, old.fields.length, type.fields.length);
+    _checkEditorMap(
+      templates,
+      old.templates.length,
+      cloze ? 0 : type.templates.length,
+    );
+    if (sources.isEmpty || sources.first < 0)
+      throw StateError('Missing first field');
+    final now = _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;
+    final note = Note(
+      id: current.id,
+      guid: current.guid,
+      notetypeId: targetId,
+      fields: [for (final i in sources) i < 0 ? '' : snapshot[i]],
+      tags: savedTags,
+    );
+    _canonifyEditedTags(note);
+    note.prepareForUpdate(type, normalizeText: _normalizeNoteText);
+    note.markModified(-1, mtimeSecs: now ~/ 1000);
+    _noteStorage.updateNote(note);
+    await _mapEditorCards(note, type, cloze ? null : templates, now);
+    if (advanceSchema) _advanceEditorSchema(now);
   }
 
   void _advanceEditorSchema(int now) {

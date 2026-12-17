@@ -6,9 +6,9 @@
 
 [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 22 / 24 个领域，共 414 个行为条目
+## 已对账 23 / 24 个领域，共 432 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 289 · PARTIAL 109 · MISSING 16 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 302 · PARTIAL 113 · MISSING 17 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -32,7 +32,7 @@ VERIFIED 0 · IMPLEMENTED 289 · PARTIAL 109 · MISSING 16 · BLOCKED 0 · EXCLU
 - [x] [A20 数据库维护、检查、修复及撤销](areas/A20.md)（18 项）
 - [x] [A21 备份、恢复、配置文件及数据迁移](areas/A21.md)（18 项）
 - [x] [A22 全部设置、偏好及隐藏选项](areas/A22.md)（16 项）
-- [ ] A23 本地提醒、生命周期及系统 API
+- [x] [A23 本地提醒、生命周期及系统 API](areas/A23.md)（18 项）
 - [ ] A24 异常处理、性能、数据一致性和无障碍
 
 ## 行为索引
@@ -453,3 +453,21 @@ VERIFIED 0 · IMPLEMENTED 289 · PARTIAL 109 · MISSING 16 · BLOCKED 0 · EXCLU
 | [A22-14](areas/A22.md) | 开发者调试与实验项 | PARTIAL |
 | [A22-15](areas/A22.md) | 通知、复习提醒、同步端点/凭据及备份目录等系统级偏好 | PARTIAL |
 | [A22-16](areas/A22.md) | 旧键读取及替代设置迁移 | PARTIAL |
+| [A23-01](areas/A23.md) | 从牌组菜单进入提醒管理，并区分全局与指定牌组范围 | IMPLEMENTED |
+| [A23-02](areas/A23.md) | 创建、编辑、删除、启停提醒并持久化 | IMPLEMENTED |
+| [A23-03](areas/A23.md) | 提醒时间按本地时区每日触发，跨夏令时保持墙钟时间 | PARTIAL |
+| [A23-04](areas/A23.md) | Android定时响铃时读取最新牌组到期数并按提醒条件决定是否通知 | IMPLEMENTED |
+| [A23-05](areas/A23.md) | 按全局或指定牌组范围计算待复习数，牌组已删除时不错误通知 | IMPLEMENTED |
+| [A23-06](areas/A23.md) | 阈值、当天已复习抑制条件控制提醒资格 | IMPLEMENTED |
+| [A23-07](areas/A23.md) | 通知权限请求及拒绝/不支持时保留配置并展示原因 | IMPLEMENTED |
+| [A23-08](areas/A23.md) | Android取消旧闹钟后再授权和重排，避免旧时刻误触发 | IMPLEMENTED |
+| [A23-09](areas/A23.md) | 重启、系统时区变更或应用恢复时重建/协调已存闹钟 | PARTIAL |
+| [A23-10](areas/A23.md) | 前台恢复时检查需在前台执行的提醒，并避免同一天重复评估 | IMPLEMENTED |
+| [A23-11](areas/A23.md) | 修改时区后刷新IANA本地时区并协调日程 | IMPLEMENTED |
+| [A23-12](areas/A23.md) | 通知点击后切换配置并打开牌组列表 | IMPLEMENTED |
+| [A23-13](areas/A23.md) | 每日触发只处理当前计划代次及具体发生时刻，防止旧回调重复通知 | IMPLEMENTED |
+| [A23-14](areas/A23.md) | 仅当profile/集合有效时评估，后台集合忙或失败则不发送错误提醒 | IMPLEMENTED |
+| [A23-15](areas/A23.md) | 牌组范围提醒可在牌组操作中发起，保存后保持范围一致 | IMPLEMENTED |
+| [A23-16](areas/A23.md) | 桌面、Web等缺少原生定时能力时明确告知提醒仅前台可用或不支持 | PARTIAL |
+| [A23-17](areas/A23.md) | Apple 无条件与条件提醒 | PARTIAL |
+| [A23-18](areas/A23.md) | 通知操作中稍后 5 分钟或 1 小时再提醒 | MISSING |

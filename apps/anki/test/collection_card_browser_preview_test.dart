@@ -1550,7 +1550,79 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
     expect(await positions(), [7, 7, 8]);
   });
 
-  test('mixed reset rejects a newly filtered card without partial logs', () async {
+  test('local move restores filtered scheduling and reset clears FSRS state', () async {
+    final controller = CollectionCardBrowserController(runtime, preferences: preferences);
+    await controller.load();
+    final id = cardIds.first;
+    final row = [BrowserRowId.bigInt(BigInt.parse(id.toString()))];
+    final filteredDeck = storage.decks.addDeck(
+      models.Deck(name: 'Filtered move source', kind: models.Deck.newNormal().kind),
+    );
+    database.execute(
+      'update cards set did=?, odid=1, due=99, odue=7, data=? where id=?',
+      [filteredDeck.id.toInt(), '{"s":2.5,"d":4.5}', id.toInt()],
+    );
+    final move = await controller.previewBatch(
+      row, BrowserBatchKind.move, Int64.ONE.toString(), '',
+    );
+    await move.apply();
+    var card = (await storage.getCard(id))!;
+    expect(card.deckId, Int64.ONE);
+    expect(card.originalDeckId, Int64.ZERO);
+    expect(card.due, 7);
+    expect(card.queue, models.CardQueue.newCard);
+    expect(card.memoryState, isNotNull);
+    final reviewId = cardIds.last;
+    database.execute(
+      'update cards set did=?, odid=1, due=98, odue=12, type=2, queue=4, ivl=20, reps=5, data=? where id=?',
+      [filteredDeck.id.toInt(), '{"s":2.5,"d":4.5}', reviewId.toInt()],
+    );
+    final reviewRow = [BrowserRowId.bigInt(BigInt.parse(reviewId.toString()))];
+    await (await controller.previewBatch(
+      reviewRow, BrowserBatchKind.move, Int64.ONE.toString(), '',
+    )).apply();
+    final movedReview = (await storage.getCard(reviewId))!;
+    expect(movedReview.deckId, Int64.ONE);
+    expect(movedReview.originalDeckId, Int64.ZERO);
+    expect(movedReview.due, 12);
+    expect(movedReview.interval, 20);
+    expect(movedReview.memoryState, isNotNull);
+    expect(database.select('select * from revlog'), isEmpty);
+    await controller.undoLastCollectionOperation();
+    await controller.undoLastCollectionOperation();
+    card = (await storage.getCard(id))!;
+    expect(card.deckId, filteredDeck.id);
+    expect(card.originalDeckId, Int64.ONE);
+    expect(card.due, 99);
+
+    final reset = await controller.previewBatch(
+      row, BrowserBatchKind.reset, 'reset', '',
+    );
+    await reset.apply();
+    final resetCard = (await storage.getCard(id))!;
+    expect(resetCard.memoryState, isNull);
+    expect(resetCard.originalDeckId, Int64.ZERO);
+    expect(resetCard.due, 7);
+
+    database.execute(
+      'update cards set did=?, odid=1, due=429496729, odue=0, queue=4 where id=?',
+      [filteredDeck.id.toInt(), id.toInt()],
+    );
+    await storage.updateCard(
+      models.Card.fromProto(
+        (await storage.getCard(id))!.toProto()..originalPosition = 42,
+      ),
+    );
+    final resetZero = await controller.previewBatch(
+      row, BrowserBatchKind.reset, 'reset', '',
+    );
+    await resetZero.apply();
+    final resetZeroCard = (await storage.getCard(id))!;
+    expect(resetZeroCard.due, 0);
+    expect(resetZeroCard.originalDeckId, Int64.ZERO);
+  });
+
+  test('mixed reset handles a newly filtered card without partial logs', () async {
     final controller = CollectionCardBrowserController(runtime, preferences: preferences);
     await controller.load();
     final rows = [
@@ -1561,15 +1633,17 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
     final plan = await controller.previewBatch(rows, BrowserBatchKind.reset, 'reset', '');
     database.execute('update cards set odid=1 where id=?', [cardIds.last.toInt()]);
     await expectLater(plan.apply(), throwsStateError);
-    await expectLater(
-      controller.previewBatch(rows, BrowserBatchKind.reset, 'reset', ''),
-      throwsUnsupportedError,
-    );
-    expect((await storage.getCard(cardIds.first))!.toProto(), before);
-    expect(database.select('select * from revlog'), hasLength(rows.length));
-    database.execute('update cards set odid=0 where id=?', [cardIds.last.toInt()]);
+    final resetFiltered = await controller.previewBatch(rows, BrowserBatchKind.reset, 'reset', '');
+    await resetFiltered.apply();
+    final resetFirst = (await storage.getCard(cardIds.first))!;
+    expect(resetFirst.toProto(), isNot(before));
+    expect(resetFirst.ctype, models.CardType.newCard);
+    final restored = (await storage.getCard(cardIds.last))!;
+    expect(restored.originalDeckId, Int64.ZERO);
+    expect(restored.due, 0);
+    expect(database.select('select * from revlog'), hasLength(rows.length * 2));
     await controller.undoLastCollectionOperation();
-    expect(database.select('select * from revlog'), isEmpty);
+    expect(database.select('select * from revlog'), hasLength(rows.length));
   });
 
   test('local reorder rejects stale last card and rolls back earlier rows', () async {

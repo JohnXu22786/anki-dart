@@ -5742,6 +5742,36 @@ GROUP BY deck_id
       ((card.ctype == CardType.newCard && card.queue == CardQueue.newCard) ||
           (card.ctype == CardType.review && card.queue == CardQueue.review));
 
+  bool supportsBatchMove(Card card) =>
+      _deckStorage.getDeck(card.originalDeckId != Int64.ZERO
+              ? card.originalDeckId
+              : card.deckId)
+          ?.configId !=
+      null &&
+      (card.originalDeckId == Int64.ZERO ||
+          ((card.ctype == CardType.newCard || card.ctype == CardType.review) &&
+              (card.queue == CardQueue.newCard ||
+                  card.queue == CardQueue.review ||
+                  card.queue == CardQueue.previewRepeat)));
+
+  bool supportsBatchReset(Card card) =>
+      _deckStorage.getDeck(card.originalDeckId != Int64.ZERO
+              ? card.originalDeckId
+              : card.deckId)
+          ?.configId !=
+      null &&
+      (card.originalDeckId == Int64.ZERO ||
+          ((card.ctype == CardType.newCard || card.ctype == CardType.review) &&
+              (card.queue == CardQueue.newCard ||
+                  card.queue == CardQueue.review ||
+                  card.queue == CardQueue.previewRepeat)));
+
+  bool supportsBatchReorder(Card card) =>
+      _plainSchedule(card) &&
+      card.ctype == CardType.newCard &&
+      card.queue == CardQueue.newCard &&
+      _deckStorage.getDeck(card.deckId)?.configId != null;
+
   // Grading needs the FSRS scheduler even for a first answer.
   bool supportsManualGrade(Card card) =>
       readCollectionConfig('fsrs') != true &&
@@ -5857,15 +5887,32 @@ GROUP BY deck_id
           final card = await getCard(snapshot.id);
           if (card == null ||
               !_sameCardSnapshot(card, snapshot) ||
-              !supportsManualDue(card) ||
-              _deckStorage.getDeck(card.deckId)?.configId == null ||
-              (start != null && card.ctype != CardType.newCard)) {
+              !(destination != null
+                  ? supportsBatchMove(card)
+                  : start != null
+                  ? supportsBatchReorder(card)
+                  : supportsBatchReset(card))) {
             throw StateError('Card changed or requires Core');
           }
           final proto = card.toProto();
           if (destination != null) {
-            if (card.deckId == destination) continue;
-            proto.deckId = destination;
+            if (card.originalDeckId == Int64.ZERO &&
+                card.deckId == destination) {
+              continue;
+            }
+            proto
+              ..deckId = destination
+              ..clearOriginalDeckId()
+              ..originalDue = 0;
+            if (card.originalDeckId != Int64.ZERO && card.originalDue != 0) {
+              proto.due = card.originalDue;
+            }
+            if (card.originalDeckId != Int64.ZERO &&
+                (card.queue == CardQueue.newCard ||
+                    card.queue == CardQueue.review ||
+                    card.queue == CardQueue.previewRepeat)) {
+              proto.queue = card.ctype.value;
+            }
           } else if (start != null) {
             final due = positions.putIfAbsent(
               card.noteId,
@@ -5874,15 +5921,21 @@ GROUP BY deck_id
             if (due == card.due) continue;
             proto.due = due;
           } else {
-            final position =
-                card.originalPosition ??
-                (card.ctype == CardType.newCard
-                    ? card.due
-                    : _nextGeneratedCardPosition(modifiedAtMillis: now));
+            final position = card.ctype == CardType.newCard
+                ? (card.originalDeckId != Int64.ZERO
+                      ? card.originalDue
+                      : card.due)
+                : card.originalPosition ??
+                      _nextGeneratedCardPosition(modifiedAtMillis: now);
             if (position < 0 || position >= 0x7fffffff) {
               throw StateError('Invalid new position');
             }
             proto
+              ..deckId = card.originalDeckId != Int64.ZERO
+                  ? card.originalDeckId
+                  : card.deckId
+              ..clearOriginalDeckId()
+              ..originalDue = 0
               ..ctype = CardType.newCard.value
               ..queue = CardQueue.newCard.value
               ..due = position
@@ -5894,7 +5947,8 @@ GROUP BY deck_id
               ..clearOriginalPosition()
               ..clearLastReviewTimeSecs()
               ..clearDesiredRetention()
-              ..clearDecay();
+              ..clearDecay()
+              ..clearMemoryState();
             if (_revlogStorage.addRevlogEntry(
                   RevlogEntry(
                     id: RevlogId(Int64(now)),

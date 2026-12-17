@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（177）
+## IMPLEMENTED（187）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -183,8 +183,18 @@
 - [A12-10](areas/A12.md) 粘贴HTML或富文本时保留允许的格式并清理危险/不支持标签 — `note_editor_screen_test.dart`中剪贴板与格式化相关用例；静态/伪剪贴板测试不覆盖各桌面剪贴板提供方
 - [A12-12](areas/A12.md) 选择图片插入字段并在保存时物化媒体文件/引用 — `note_editor_media_markup_test.dart`、`core_collection_note_editor_test.dart`；未覆盖所有平台真实文件选择
 - [A12-13](areas/A12.md) 对所选文本应用粗体、斜体、下划线等格式 — `note_editor_screen_test.dart`格式化相关用例；未验证输入法、跨标签边界的真实设备选择
+- [A13-05](areas/A13.md) 通过笔记编辑器把现有笔记转换到另一类型 — `test/browser_change_note_type_plan_test.dart`、`test/change_note_type_conversion_test.dart`验证计划/映射，不是持久化端到端
+- [A13-06](areas/A13.md) 按字段名初始化转换映射并允许用户调整目标字段映射 — `test/change_note_type_default_field_map_test.dart`、`test/change_note_type_field_mapping_update_test.dart`只证明纯映射
+- [A13-08](areas/A13.md) 编辑卡片正面、背面、样式及预览 — `test/card_template_editor_state_test.dart`、`test/card_template_editor_edit_tab_test.dart`覆盖编辑状态/切页；不验证生产持久化
+- [A13-09](areas/A13.md) 新增卡片模板并保持模板来源序号 — card_template_editor_screen_test.dart:384、459 控件交互
+- [A13-12](areas/A13.md) 调整模板顺序并将旧模板序号映射到新序号 — card_template_editor_screen_test.dart 和 card_template_editor_core_mapping_test.dart，未验证真实集合
+- [A13-13](areas/A13.md) 填空类型约束字段、模板结构及卡片生成 — card_template_editor_screen_test.dart 和 card_template_editor_core_mapping_test.dart，未验证真实集合
+- [A13-15](areas/A13.md) 模板保存时检测并发变更 — 本文仅静态追踪及既有单测名称核对；未运行测试
+- [A13-18](areas/A13.md) 为模板设置目标牌组覆盖 — `test/card_template_editor_deck_selection_test.dart`覆盖状态逻辑，不证明保存写库
+- [A13-19](areas/A13.md) 编辑浏览器正反面模板呈现 — `test/card_template_browser_appearance_state_transfer_test.dart`验证状态传递，不能证明页面保存入口
+- [A13-20](areas/A13.md) 模板新增、删除并行时调整临时序号偏移 — `test/card_template_editor_screen_test.dart`及`test/card_template_pager_stable_ids_test.dart`覆盖UI/ID，不足以验证复杂组合迁移
 
-## PARTIAL（48）
+## PARTIAL（56）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -234,3 +244,22 @@
 - [A12-16](areas/A12.md) 插入、修改和移除图片遮挡笔记的遮挡、图像及辅助字段 — `core_collection_note_editor_test.dart`；单元验证未说明绘制遮挡编辑器完整链路
 - [A12-17](areas/A12.md) 离开编辑器前识别未保存修改并在适当时机丢弃临时媒体 — `note_editor_screen_test.dart`和媒体测试；未测真实导航守卫/进程恢复
 - [A12-18](areas/A12.md) 新笔记重复检测与提示 — note_editor_screen_test.dart new note validates and treats duplicate as nonfatal
+- [A13-01](areas/A13.md) 从编辑器管理笔记类型并刷新 — `test/add_notetype_ui_model_test.dart`只验证UI模型，不能证明可达管理页
+- [A13-02](areas/A13.md) 新增内置基础、填空及图像遮挡类型 — `test/add_notetype_ui_model_test.dart`；未覆盖真实Core新建及重开集合
+- [A13-03](areas/A13.md) 删除笔记类型 — 未找到屏幕/控制器删除集成测试
+- [A13-04](areas/A13.md) 将修改过的内置类型恢复为原始定义 — `test/card_template_fragment_restore_notetype_to_stock_test.dart`仅测源序回调；不覆盖Core保存
+- [A13-07](areas/A13.md) 转换时映射或丢弃卡片模板并处理有损转换资格 — `test/change_note_type_template_mapping_update_test.dart`、`test/change_note_type_discarded_templates_test.dart`为逻辑测试
+- [A13-10](areas/A13.md) 删除模板并确认损失 — card_template_editor_screen_test.dart 和 card_template_editor_core_mapping_test.dart，未验证真实集合
+- [A13-14](areas/A13.md) 模板内插入字段名，并按笔记类型字段生成可选项 — card_template_editor_screen_test.dart:384、459 控件交互
+- [A13-17](areas/A13.md) 批量删除选中的多个笔记类型 — 未发现批量删除Dart入口或测试
+
+## MISSING（8）
+
+- [A13-11](areas/A13.md) 重命名模板并保存卡片名称/序号关系 — `test/card_template_editor_screen_test.dart`覆盖编辑控制但无模板重命名；Android `CardTemplateEditor.kt`实现原生改名
+- [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — 未找到Dart类型复制/重命名控制器测试；Android源实现可查
+- [A13-21](areas/A13.md) 新增字段 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件
+- [A13-22](areas/A13.md) 删除字段 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件
+- [A13-23](areas/A13.md) 改字段名 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件
+- [A13-24](areas/A13.md) 重排字段 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件
+- [A13-25](areas/A13.md) 修改排序字段 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件
+- [A13-26](areas/A13.md) 字段语言提示 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件

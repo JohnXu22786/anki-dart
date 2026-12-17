@@ -13,7 +13,7 @@
 - [A03-11](areas/A03.md) 创建预设、另存为新预设、重命名和删除预设 — 补齐生命周期菜单并验证取消与删除时关联牌组处理
 - [A03-12](areas/A03.md) 将牌组切换到另一预设并查看当前预设关联牌组 — 核验关联牌组列表是否准确、切换后 deck config id 保存且筛选牌组不误入
 
-## IMPLEMENTED（41）
+## IMPLEMENTED（58）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — 在目标平台验证空集合、重新载入及计数刷新时机
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — 验证长层级、收起父级后的子项可见性及屏幕阅读器顺序
@@ -56,3 +56,20 @@
 - [A03-16](areas/A03.md) 筛选牌组查询验证、空查询及错误时禁止/恢复构建 — 列出两边边界值差异，确认空/非法查询不会意外改动原牌组
 - [A03-17](areas/A03.md) 保存自定义调度脚本原文 — 比较两后端重开后脚本原文，另查执行支持
 - [A03-18](areas/A03.md) 未保存修改退出确认 — 验证取消退出保留输入，确认放弃后重开值不变
+- [A04-01](areas/A04.md) 进入复习器、展示当前卡与队列计数 — 用真实 collection fixture 证明首次取卡、计数刷新及空队列；记录固定牌组和队列断言
+- [A04-02](areas/A04.md) 答案显示、评分选择与提交 — 集成断言答题后卡片状态、revlog、下一卡与评分按钮间隔一致
+- [A04-03](areas/A04.md) 新卡进入学习步进、Again/Hard/Good/Easy 选择 — 对每个 rating 固定 preset/时钟，验证 new→learning、step 与 due，再以 Dart 到 Core fixture 证明传值
+- [A04-04](areas/A04.md) 学习卡日内步进及到期卡优先 — 真 collection 测试分别构造三种队列，确认 learn-ahead 不越过 main 且 due-now 优先
+- [A04-05](areas/A04.md) 学习步进毕业并转为复习卡 — 用 fixed clock 覆盖毕业及跨学习日，检查 card type、interval、due 与复习队列入列
+- [A04-06](areas/A04.md) 复习失败进入重新学习（lapse）、再毕业 — 构造 review 卡按 Again，核验 lapse/revlog、relearning step、到期及再次毕业完整链路
+- [A04-07](areas/A04.md) 日内（分钟）学习与跨日（天）学习间隔边界 — 固定时区和 cutoff 前后时钟，覆盖学习卡归属日、due 与今日计数变化
+- [A04-08](areas/A04.md) 学习日截止时间及今日剩余/完成计数 — 在真实复习器 fixture 检验 cutoff 跨越前后 deck counts 和 queue counts
+- [A04-09](areas/A04.md) 学习/新卡每日上限及牌组限制 — 为新卡/学习/复习及父子牌组分别设置上限，验证队列数量和优先顺序
+- [A04-10](areas/A04.md) 新卡、学习、复习主队列顺序及 learn-ahead — 集成测试传入含重复/已答卡队列并断言真实显示次序
+- [A04-11](areas/A04.md) 兄弟卡埋藏（bury siblings）及手动埋藏 — 用同 note 两张卡操作 card/note bury，检查 sibling 与次日 unbury 状态
+- [A04-12](areas/A04.md) leech 阈值触发、标记或暂停 — 配置 threshold/action，lapse 到阈值后检查 tag、suspended 状态和 UI 提示一致
+- [A04-13](areas/A04.md) 撤销评分、还原卡片状态和队列位置 — 从真实 screen 答题后撤销，核对 card/revlog/due/队列和重做栈
+- [A04-14](areas/A04.md) 撤销埋藏/暂停等最近复习操作 — 分别执行 bury、suspend、answer 后撤销，断言真实卡片 flags 和 queue eligibility
+- [A04-15](areas/A04.md) FSRS 参数、复习评分及下一次间隔 — 固定参数与卡片历史，核验 Dart rating 到 Core answer 输入以及 Core 返回 interval；不要在 UI 重实现算法
+- [A04-16](areas/A04.md) SQLite/collection 持久化与 queue rebuild — 用关闭/重开 collection fixture 检查答题、lapse、bury 后卡状态和重新构建队列一致
+- [A04-17](areas/A04.md) 生产控制器与测试替身的边界 — 反向追查所有 screen action 到 service RPC；增加真实 collection fixture；对无 RPC 的 mocks 明确只作单元测试，不作 parity 证明

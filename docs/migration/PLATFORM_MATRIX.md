@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（41）
+## IMPLEMENTED（58）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -47,6 +47,23 @@
 - [A03-16](areas/A03.md) 筛选牌组查询验证、空查询及错误时禁止/恢复构建 — Android 状态机/错误呈现与 Dart 模型不同
 - [A03-17](areas/A03.md) 保存自定义调度脚本原文 — 共用编辑器，保存和执行分别验证
 - [A03-18](areas/A03.md) 未保存修改退出确认 — 系统返回与页面退出都需确认
+- [A04-01](areas/A04.md) 进入复习器、展示当前卡与队列计数 — 共享 Flutter 复习器。Core RPC 和 SQLite 本地存储分别处理调度，需对照结果
+- [A04-02](areas/A04.md) 答案显示、评分选择与提交 — 共享 Flutter 复习器。Core RPC 和 SQLite 本地存储分别处理调度，需对照结果
+- [A04-03](areas/A04.md) 新卡进入学习步进、Again/Hard/Good/Easy 选择 — 共享 Flutter 复习器。Core RPC 和 SQLite 本地存储分别处理调度，需对照结果
+- [A04-04](areas/A04.md) 学习卡日内步进及到期卡优先 — 共享 Flutter 复习器。Core RPC 和 SQLite 本地存储分别处理调度，需对照结果
+- [A04-05](areas/A04.md) 学习步进毕业并转为复习卡 — 共享 Flutter 复习器。Core RPC 和 SQLite 本地存储分别处理调度，需对照结果
+- [A04-06](areas/A04.md) 复习失败进入重新学习（lapse）、再毕业 — 共享 Flutter 复习器。Core RPC 和 SQLite 本地存储分别处理调度，需对照结果
+- [A04-07](areas/A04.md) 日内（分钟）学习与跨日（天）学习间隔边界 — 共享 Flutter 复习器。Core RPC 和 SQLite 本地存储分别处理调度，需对照结果
+- [A04-08](areas/A04.md) 学习日截止时间及今日剩余/完成计数 — 共享 Flutter 复习器。Core RPC 和 SQLite 本地存储分别处理调度，需对照结果
+- [A04-09](areas/A04.md) 学习/新卡每日上限及牌组限制 — 共享 Flutter 复习器。Core RPC 和 SQLite 本地存储分别处理调度，需对照结果
+- [A04-10](areas/A04.md) 新卡、学习、复习主队列顺序及 learn-ahead — 共享 Flutter 复习器。Core RPC 和 SQLite 本地存储分别处理调度，需对照结果
+- [A04-11](areas/A04.md) 兄弟卡埋藏（bury siblings）及手动埋藏 — 共享 Flutter 复习器。Core RPC 和 SQLite 本地存储分别处理调度，需对照结果
+- [A04-12](areas/A04.md) leech 阈值触发、标记或暂停 — 共享 Flutter 复习器。Core RPC 和 SQLite 本地存储分别处理调度，需对照结果
+- [A04-13](areas/A04.md) 撤销评分、还原卡片状态和队列位置 — 共享 Flutter 复习器。Core RPC 和 SQLite 本地存储分别处理调度，需对照结果
+- [A04-14](areas/A04.md) 撤销埋藏/暂停等最近复习操作 — 共享 Flutter 复习器。Core RPC 和 SQLite 本地存储分别处理调度，需对照结果
+- [A04-15](areas/A04.md) FSRS 参数、复习评分及下一次间隔 — 共享 Flutter 复习器。Core RPC 和 SQLite 本地存储分别处理调度，需对照结果
+- [A04-16](areas/A04.md) SQLite/collection 持久化与 queue rebuild — 共享 Flutter 复习器。Core RPC 和 SQLite 本地存储分别处理调度，需对照结果
+- [A04-17](areas/A04.md) 生产控制器与测试替身的边界 — 共享 Flutter 复习器。Core RPC 和 SQLite 本地存储分别处理调度，需对照结果
 
 ## PARTIAL（6）
 

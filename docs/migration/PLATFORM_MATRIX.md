@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（282）
+## IMPLEMENTED（289）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -288,8 +288,15 @@
 - [A21-14](areas/A21.md) 持久化配置文件元数据并读取旧版记录 — 原生和Web分别适配旧记录来源；Web写入使用浏览器锁
 - [A21-17](areas/A21.md) 旧版 Dart 集合交由 Core 前保留副本 — 原生文件路径检查旧备份及 WAL，Web 使用代际恢复
 - [A21-18](areas/A21.md) 旧集合结构升级 — SQLite 迁移与 Core 独立，须对照数据
+- [A22-02](areas/A22.md) 修改主题（跟随系统/亮/暗）和应用语言 — Android 主题/语言还受系统配置、Activity 重建策略影响；Flutter 使用主题模式和本地化 delegate
+- [A22-03](areas/A22.md) 控制复习器答题按钮显示、Hard/Easy 隐藏、答案按钮位置及顶栏 — Flutter UI 布局与 AnkiDroid reviewer 布局不同；设置语义兼容但不可推断像素一致
+- [A22-04](areas/A22.md) 配置点按/角落手势、滑动灵敏度及双击超时 — 可用触控区域与系统触摸事件依设备不同；Flutter 使用共享解析配置
+- [A22-05](areas/A22.md) 显示或隐藏复习器音频播放按钮 — 无集合时回退设备偏好，集合读取失败返回 null
+- [A22-06](areas/A22.md) 设置复习页垂直居中和屏幕常亮 — Android 有原生屏幕常亮能力；非移动平台的 wakelock 实现可能为空或受系统策略限制
+- [A22-09](areas/A22.md) 配置卡片浏览器字体大小及媒体文件名显示 — Flutter浏览器布局、字体映射与AnkiDroid原生卡片列表不同
+- [A22-12](areas/A22.md) 固定工具栏操作及配置用户槽位 — 工具栏和用户槽位读取 pin、slot 设置，改绑限制见 A08
 
-## PARTIAL（100）
+## PARTIAL（109）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -391,6 +398,15 @@
 - [A21-06](areas/A21.md) 导出便携式 `.ankibackup`，包含媒体 — backup_history_screen.dart:420 需要 PortableBackupActions，只有 Web 实现。原生 Core 集合导出见 A17
 - [A21-15](areas/A21.md) 恢复失败回退与普通启动的边界 — verifiedCandidates 负责保留清理，不是启动恢复
 - [A21-16](areas/A21.md) 处理迁移/恢复中途失败，避免半写状态冒充成功 — Web有generation回滚与事务完成检测；Native实现依赖Core/平台持久化，静态路径尚不足以证明跨故障原子性
+- [A22-01](areas/A22.md) 打开设置、按分组浏览并搜索偏好 — Flutter 只呈现已实现的分组；原生 PreferenceFragment 的其余分组不能据此视为已迁移
+- [A22-07](areas/A22.md) 调整卡片、图片与答题按钮缩放 — preferences_accessibility.xml:8–29 卡片、图片、按钮分别为 10–300、50–300、10–200，reviewer_display_preferences.dart:18–21 仅支持 50–200、50–200、80–160
+- [A22-08](areas/A22.md) 导入显示偏好并预览兼容键 — preferences_accessibility.xml:8–29 卡片、图片、按钮分别为 10–300、50–300、10–200，reviewer_display_preferences.dart:18–21 仅支持 50–200、50–200、80–160
+- [A22-10](areas/A22.md) 设置学习日切换、提前学习/折叠时间及复习时间限制 — 本地日界线受 schedVer 限制，写入后回读
+- [A22-11](areas/A22.md) 管理自动备份频率/保留份数及本地备份清理 — 两条存储路径字段并不完全相同；Core值通过 collection preferences，SQLite使用本地 config
+- [A22-13](areas/A22.md) 复习器键盘快捷键与自定义工具栏按钮 — UI 仅提供 A–Z、1–7、F5、左右滑与双击等，音量键未见同等设置
+- [A22-14](areas/A22.md) 开发者调试与实验项 — 部分功能以常规入口提供，调试命令未见对应开关
+- [A22-15](areas/A22.md) 通知、复习提醒、同步端点/凭据及备份目录等系统级偏好 — 通知权限、后台任务、文件选择器和系统账户均为平台能力，行为不可直接按原生控件类比
+- [A22-16](areas/A22.md) 旧键读取及替代设置迁移 — 动态键和明文键不能互相替代，详见下方逐项记录
 
 ## MISSING（16）
 

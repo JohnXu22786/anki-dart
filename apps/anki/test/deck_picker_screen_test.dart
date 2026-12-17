@@ -51,6 +51,50 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
+  for (final width in [350.0, 980.0]) {
+    testWidgets('scheduled APKG needs explicit consent at width $width', (tester) async {
+      await tester.binding.setSurfaceSize(Size(width, 600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      bool? approved;
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () async {
+              approved = await showDialog<bool>(
+                context: context,
+                builder: (_) => const ApkgScheduleDialog(
+                  cards: 10, reviews: 30, duplicates: 4,
+                ),
+              );
+            },
+            child: const Text('Open package'),
+          ),
+        )),
+      ));
+      for (final accept in [false, true]) {
+        await tester.tap(find.text('Open package'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('26 new reviews'), findsOneWidget);
+        expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+        if (accept) {
+          await tester.ensureVisible(find.byType(Checkbox));
+          await tester.tap(find.byType(Checkbox));
+          await tester.pumpAndSettle();
+          final submit = tester.widget<FilledButton>(find.byType(FilledButton)).onPressed!;
+          submit();
+          submit();
+        } else {
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        }
+        await tester.pumpAndSettle();
+        expect(approved, accept ? isTrue : isNull);
+        expect(tester.takeException(), isNull);
+      }
+    });
+  }
+
   testWidgets('unresolved portal keys are never offered as table text', (
     tester,
   ) async {

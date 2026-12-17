@@ -106,6 +106,7 @@ final class AppServices {
                                  final result = await storage.importApkg(
                                    bytes,
                                    deckId: storage.currentDeckId,
+                                   confirmScheduling: file.confirmScheduling,
                                  );
                                  return 'Imported ${result.added} new notes, updated ${result.updated}, preserved ${result.preserved}, and imported ${result.media} media files.';
                                }

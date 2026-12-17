@@ -31,7 +31,7 @@ final class ImportProgress {
 /// One selected import file with a single-use byte stream. It deliberately
 /// contains no platform path or URI.
 final class ImportFile {
-  ImportFile.fromBytes({required this.name, required List<int> bytes})
+  ImportFile.fromBytes({required this.name, required List<int> bytes, this.confirmScheduling})
     : _snapshot = _copyValidatedBytes(name, bytes),
       _byteStream = null,
       size = bytes.length,
@@ -41,6 +41,7 @@ final class ImportFile {
     required this.name,
     required Stream<Uint8List> byteStream,
     required this.size,
+    this.confirmScheduling,
   }) : _snapshot = null,
        _byteStream = _requireNonEmpty(byteStream),
        kind = _kindForName(name) {
@@ -49,6 +50,10 @@ final class ImportFile {
     }
     if (size == 0) throw ArgumentError.value(size, 'size', 'is empty');
   }
+
+  /// Only consulted by the SQLite importer for packages with study data.
+  final Future<bool> Function(int cards, int reviews, int duplicates)?
+      confirmScheduling;
 
   final String name;
   final int? size;

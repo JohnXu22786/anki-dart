@@ -429,6 +429,34 @@ Future<void> main() async {
     await importCollection.executeBatch(
       'DELETE FROM cards; DELETE FROM notes;',
     );
+    phase = 'scheduled APKG and review ID mapping';
+    await exportCollection.executeBatch("""
+      UPDATE cards SET type=2,queue=2,ivl=7,reps=1,due=8
+      WHERE nid IN (SELECT id FROM notes WHERE guid='web-apkg');
+      INSERT INTO revlog SELECT 12345,id,-1,3,7,3,2500,2000,1 FROM cards WHERE nid IN (SELECT id FROM notes WHERE guid='web-apkg');
+    """);
+    final scheduled = await exportCollection.exportApkg(
+      options: const ApkgExportOptions(withScheduling: true, withMedia: false),
+    );
+    for (var pass = 0; pass < 2; pass++) {
+      await importCollection.importApkg(
+        scheduled,
+        deckId: Int64.ONE,
+        confirmScheduling: (cards, logs, duplicates) async =>
+            logs == 1 && duplicates == pass,
+      );
+      if (await importCollection.queryInt(
+            'SELECT COUNT(*) FROM revlog JOIN cards ON cid=cards.id WHERE cards.ivl=7',
+          ) !=
+          1)
+        throw StateError('Web review mapping failed');
+    }
+    await importCollection.executeBatch(
+      'DELETE FROM revlog; DELETE FROM cards; DELETE FROM notes;',
+    );
+    await exportCollection.executeBatch(
+      "DELETE FROM revlog WHERE id=12345; UPDATE cards SET type=0,queue=0,ivl=0,reps=0,due=1 WHERE nid IN (SELECT id FROM notes WHERE guid='web-apkg');",
+    );
     const secondDeck =
         "INSERT INTO decks (id,name,mtime_secs,usn,common,kind) SELECT 1234,'Second',mtime_secs,usn,common,kind FROM decks WHERE id=1";
     await exportCollection.executeBatch(secondDeck);

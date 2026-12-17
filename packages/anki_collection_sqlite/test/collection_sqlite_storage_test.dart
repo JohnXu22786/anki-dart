@@ -33,6 +33,216 @@ void main() {
   });
 
   test(
+    'scheduled APKG requires consent, maps IDs and atomically deduplicates history',
+    () async {
+      final sourcePath = '${directory.path}/source.anki2';
+      final initial = await _openLatestCollection(path);
+      var next = BigInt.one;
+      await initial.addInitialStockNoteTypes(
+        names: _InitialText().stockNotetypeNames,
+        randomU64: () => next += BigInt.one,
+        now: DateTime.now(),
+      );
+      final mid = await initial.queryInt(
+        "select id from notetypes where name='Basic'",
+      );
+      final deck = await initial.getOrCreateNormalDeckUndoable('Target');
+      await initial.executeBatch(
+        "INSERT INTO deck_config(id,name,mtime_secs,usn,config) VALUES(1,'Default',0,-1,X'')",
+      );
+      await initial.close();
+      await File(path).copy(sourcePath);
+      final source = await _openLatestCollection(sourcePath);
+      await source.importNotesAtomically([
+        Note(
+          notetypeId: Int64(mid),
+          guid: 'history',
+          fields: ['question', 'answer'],
+        ),
+      ], deckId: deck.id);
+      await source.executeBatch('''
+    INSERT OR REPLACE INTO config(key,usn,mtime_secs,val) VALUES('schedVer',-1,0,X'32'),('rollover',-1,0,X'36');
+    ALTER TABLE revlog RENAME COLUMN lastIvl TO lastivl;
+    ALTER TABLE revlog RENAME TO revlog_temp;
+    ALTER TABLE revlog_temp RENAME TO REVLOG;
+    UPDATE cards SET id=42,type=2,queue=2,due=12,ivl=7,reps=2;
+    INSERT INTO revlog VALUES(1000,42,-1,3,7,4,2500,987,1);
+    ''');
+      final sourceDay = source.timingTodayForNow().daysElapsed;
+      await source.close();
+      final storage = await _openLatestCollection(
+        path,
+        driver: CollectionSqliteDriver(
+          openDatabase: (location) => sqlite3.open(location),
+          readOnlySnapshot: <T>(bytes, read) async {
+            final copy = await File(
+              '${directory.path}/copy.sqlite',
+            ).writeAsBytes(bytes);
+            final db = sqlite3.open(copy.path, mode: OpenMode.readOnly);
+            try {
+              return await read(db);
+            } finally {
+              db.close();
+            }
+          },
+        ),
+      );
+      addTearDown(storage.close);
+      Future<Uint8List> package() async => ApkgPackageBuilder.build(
+        collectionDatabase: await File(sourcePath).readAsBytes(),
+        compatibilityDatabase: Uint8List.fromList([0]),
+        legacy: false,
+      );
+      final bytes = await package();
+      Future<CollectionApkgImportResult> run({
+        bool consent = true,
+        int duplicates = 0,
+      }) => storage.importApkg(
+        bytes,
+        deckId: deck.id,
+        confirmScheduling: (cards, reviews, existing) async {
+          expect((cards, reviews, existing), (1, 1, duplicates));
+          return consent;
+        },
+      );
+      final rejected = throwsA(isA<CollectionApkgImportRejectedException>());
+      await expectLater(storage.importApkg(bytes, deckId: deck.id), rejected);
+      await expectLater(
+        run(consent: false),
+        throwsA(isA<ApkgImportCancelled>()),
+      );
+      expect(await storage.queryInt('SELECT count(*) FROM notes'), 0);
+      await storage.executeBatch(
+        "CREATE TRIGGER fail_log BEFORE INSERT ON revlog BEGIN SELECT RAISE(ABORT,'quota'); END;",
+      );
+      await expectLater(run(), throwsA(isA<SqliteException>()));
+      expect(await storage.queryInt('SELECT count(*) FROM notes'), 0);
+      await storage.executeBatch('DROP TRIGGER fail_log');
+      expect((await run()).added, 1);
+      expect(
+        await storage.queryInt('SELECT due FROM cards'),
+        12 + storage.timingTodayForNow().daysElapsed - sourceDay,
+      );
+      expect(
+        await storage.queryInt(
+          'SELECT count(*) FROM cards c JOIN revlog r ON r.cid=c.id WHERE c.id!=42 AND c.ivl=7 AND r.time=987',
+        ),
+        1,
+      );
+      expect((await run(duplicates: 1)).preserved, 1);
+      expect(await storage.queryInt('SELECT count(*) FROM revlog'), 1);
+      await storage.executeBatch(
+        'UPDATE cards SET type=0,queue=0,reps=0,ivl=0,factor=2211',
+      );
+      await expectLater(run(), rejected);
+      expect(await storage.queryInt('SELECT factor FROM cards'), 2211);
+      await storage.executeBatch('UPDATE cards SET ivl=20');
+      await expectLater(run(), rejected);
+      expect(await storage.queryInt('SELECT ivl FROM cards'), 20);
+      await storage.executeBatch(
+        'DELETE FROM revlog; DELETE FROM cards; DELETE FROM notes;',
+      );
+      final suspended = sqlite3.open(sourcePath);
+      suspended.createCollation(
+        name: 'unicase',
+        function: (a, b) => (a ?? '').compareTo(b ?? ''),
+      );
+      suspended.execute(
+        'ALTER TABLE cards RENAME COLUMN type TO TYPE; ALTER TABLE cards RENAME COLUMN queue TO QUEUE; ALTER TABLE cards RENAME COLUMN did TO DID;',
+      );
+      suspended.execute(
+        'DELETE FROM revlog; UPDATE cards SET queue=-1,type=0,reps=0,ivl=0;',
+      );
+      suspended.close();
+      await expectLater(
+        storage.importApkg(await package(), deckId: deck.id),
+        rejected,
+      );
+      for (var attempt = 0; attempt < 2; attempt++) {
+        await storage.importApkg(
+          await package(),
+          deckId: deck.id,
+          confirmScheduling: (_, _, _) async => true,
+        );
+        expect(await storage.queryInt('SELECT queue FROM cards'), -1);
+      }
+      final invalidQueue = sqlite3.open(sourcePath);
+      invalidQueue.execute('UPDATE cards SET type=1,queue=1,due=5');
+      invalidQueue.close();
+      await expectLater(
+        storage.importApkg(
+          await package(),
+          deckId: deck.id,
+          confirmScheduling: (_, _, _) async =>
+              fail('invalid queue reached consent'),
+        ),
+        rejected,
+      );
+      await storage.executeBatch('DELETE FROM cards; DELETE FROM notes;');
+      final fresh = sqlite3.open(sourcePath);
+      fresh.execute('UPDATE cards SET type=0,queue=0,due=500,data=?', [
+        '{"s":2,"d":4,"cd":"sample"}',
+      ]);
+      fresh.execute('INSERT INTO revlog VALUES(1000,42,-1,3,7,4,2500,987,1)');
+      fresh.close();
+      final freshBytes = await package();
+      await storage.importApkg(
+        freshBytes,
+        deckId: deck.id,
+        confirmScheduling: (_, _, _) async => true,
+      );
+      expect(
+        await storage.queryInt(
+          "SELECT count(*) FROM cards WHERE due=500 AND data LIKE '%sample%'",
+        ),
+        1,
+      );
+      await storage.executeBatch(
+        """UPDATE cards SET data='{"cd":"sample", "d":4.0,"s":2}'""",
+      );
+      await storage.importApkg(
+        freshBytes,
+        deckId: deck.id,
+        confirmScheduling: (_, _, _) async => true,
+      );
+      await storage.executeBatch('UPDATE cards SET due=501');
+      await expectLater(
+        storage.importApkg(
+          freshBytes,
+          deckId: deck.id,
+          confirmScheduling: (_, _, _) async => true,
+        ),
+        rejected,
+      );
+      final malformed = sqlite3.open(sourcePath);
+      malformed.execute("UPDATE cards SET type=0,queue=-1,data=?", [
+        '{"s":3,"d":5,"cd":42}',
+      ]);
+      malformed.close();
+      await expectLater(
+        storage.importApkg(
+          await package(),
+          deckId: deck.id,
+          confirmScheduling: (_, _, _) async =>
+              fail('invalid data reached consent'),
+        ),
+        rejected,
+      );
+      final broken = sqlite3.open(sourcePath);
+      broken.execute("UPDATE cards SET data='{}'");
+      broken.execute('UPDATE revlog SET cid=999');
+      broken.close();
+      await expectLater(
+        storage.importApkg(
+          await package(),
+          deckId: deck.id,
+          confirmScheduling: (_, _, _) async => true,
+        ),
+        rejected,
+      );
+    },
+  );
+  test(
     'per-row routing rejects a conflicting template override before writing',
     () async {
       final initial = await _openLatestCollection(path);

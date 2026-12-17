@@ -104,7 +104,10 @@ final class _EmptyCardsScreenState extends State<EmptyCardsScreen> {
       Navigator.of(context).pop(count);
     } on Object {
       if (!mounted) return;
-      setState(() => _deleting = false);
+      setState(() {
+        _deleting = false;
+        _report = widget.provider.loadEmptyCards();
+      });
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(strings.emptyCardsDeleteFailed)));

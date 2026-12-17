@@ -121,10 +121,6 @@ final class BrowserCardTemplateRenderer {
         null,
         rejectCustomFilters,
       );
-      if (notetype.isCloze &&
-          !_containsClozeOrdinal(fields.values, card.templateIdx + 1)) {
-        return const BrowserCardSides.unavailable('missing-cloze');
-      }
       final answer = _renderSide(
         useBrowserFormats
             ? _browserFormat(
@@ -136,6 +132,10 @@ final class BrowserCardTemplateRenderer {
         includeFrontSide ? (frontSideContent?.call(question) ?? question) : '',
         rejectCustomFilters,
       );
+      if (notetype.isCloze &&
+          !_containsClozeOrdinal(fields.values, card.templateIdx + 1)) {
+        return const BrowserCardSides.unavailable('missing-cloze');
+      }
       return BrowserCardSides.available(
         prettifyAv ? _prettifyAv(question) : question,
         prettifyAv ? _prettifyAv(answer) : answer,

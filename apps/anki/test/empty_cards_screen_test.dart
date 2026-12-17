@@ -209,6 +209,27 @@ void main() {
     expect(find.byIcon(Icons.delete_outline), findsNothing);
   });
 
+  testWidgets('a stale deletion reloads without repeating the write', (tester) async {
+    final provider = _FakeEmptyCardsProvider()..rejectDelete = true;
+    provider.loadResult = Future.value(card_rendering.EmptyCardsReport(
+      notes: [
+        card_rendering.EmptyCardsReport_NoteWithEmptyCards(
+          noteId: Int64(42), cardIds: [Int64(1)],
+        ),
+      ],
+    ));
+    await tester.pumpWidget(_app(provider));
+    await tester.tap(find.text('Open Empty Cards'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete empty cards').last);
+    await tester.pumpAndSettle();
+    expect(provider.deleteCalls, 1);
+    expect(provider.loadCalls, 2);
+    expect(find.text('No empty cards were found.'), findsOneWidget);
+  });
+
   testWidgets('reports load failure and retries the Core report', (
     tester,
   ) async {
@@ -276,6 +297,7 @@ final class _FakeEmptyCardsProvider implements EmptyCardsProvider {
   final card_rendering.EmptyCardsReport report;
   Future<card_rendering.EmptyCardsReport>? loadResult;
   int loadCalls = 0;
+  bool rejectDelete = false;
   int deleteCalls = 0;
   bool? preserveNotes;
 
@@ -296,6 +318,7 @@ final class _FakeEmptyCardsProvider implements EmptyCardsProvider {
     required bool preserveNotes,
   }) async {
     deleteCalls++;
+    if (rejectDelete) throw StateError('Stale report');
     this.preserveNotes = preserveNotes;
     return 1;
   }

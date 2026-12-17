@@ -4,6 +4,7 @@
  */
 
 import 'dart:async';
+import 'package:anki_app/deck_picker_repository.dart' show CollectionDeckPickerRepository;
 
 import 'package:anki_app/statistics_media_repository.dart';
 
@@ -97,6 +98,56 @@ void main() {
         );
       }
     }
+  });
+
+  test('empty cards distinguish missing cloze and rendering failure', () async {
+    final repository = CollectionDeckPickerRepository(runtime);
+    final type = (await storage.getNotetypesByIds(
+      await storage.getAllNotetypeIds(),
+    )).firstWhere((t) => t.isCloze && !t.isImageOcclusion);
+    final editor = CollectionCardBrowserController(runtime);
+    final id = noteIds.last;
+    final request = (await editor.prepareConversion(id, type.id.value)).input;
+    await editor.changeExistingNoteType(
+      mapping: request,
+      noteId: id,
+      newNotetypeId: type.id.value,
+      fields: ['{{c2::hidden}}', 'extra'],
+      tags: [],
+    );
+    expect((await repository.loadEmptyCards()).notes, isEmpty);
+    database.execute('UPDATE notes SET flds=? WHERE id=?', [
+      '{{c1::hidden}}\x1fextra', id.toInt(),
+    ]);
+    final report = await repository.loadEmptyCards();
+    expect(report.notes.single.cardIds.single, cardIds.last);
+    final config = notetypes_proto.Notetype_Template_Config.fromBuffer(
+      basicNotetype.templates.first.config.writeToBuffer(),
+    )..qFormat = '{{unknown:Front}}';
+    database.execute('UPDATE templates SET config=? WHERE ntid=?', [
+      Uint8List.fromList(config.writeToBuffer()), basicNotetype.id.value.toInt(),
+    ]);
+    await expectLater(repository.deleteEmptyCards(report, preserveNotes: false), throwsStateError);
+    expect(await storage.getCard(cardIds.last), isNotNull);
+  });
+
+  test('SQLite empty cards revalidate, preserve, delete and undo', () async {
+    final repository = CollectionDeckPickerRepository(runtime);
+    expect(repository.isEmptyCardsAvailable, isTrue);
+    expect((await repository.loadEmptyCards()).notes, isEmpty);
+    database.execute('UPDATE notes SET flds=? WHERE id=?', ['\x1fAnswer', noteIds.first.toInt()]);
+    final report = await repository.loadEmptyCards();
+    expect(report.notes.single.cardIds, hasLength(2));
+    expect(await repository.deleteEmptyCards(report, preserveNotes: true), 1);
+    expect(await storage.allCardsOfNote(noteIds.first), hasLength(1));
+    await expectLater(repository.deleteEmptyCards(report, preserveNotes: false), throwsStateError);
+    final next = await repository.loadEmptyCards();
+    expect(await repository.deleteEmptyCards(next, preserveNotes: false), 1);
+    expect(await storage.getNote(noteIds.first), isNull);
+    await repository.undoLastCollectionOperation();
+    expect(await storage.allCardsOfNote(noteIds.first), hasLength(1));
+    await repository.undoLastCollectionOperation();
+    expect(await storage.allCardsOfNote(noteIds.first), hasLength(2));
   });
 
   test('late search cannot replace the current browser snapshot', () async {

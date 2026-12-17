@@ -28,6 +28,9 @@ import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_backend_models/anki_backend_models.dart'
     show
+        BrowserCardTemplateRenderer,
+        clozeNumbersInFields,
+        templateRendersWithFields,
         DeckConfig,
         FsrsLegacyEvaluationMetrics,
         FilteredDeckKind,
@@ -255,15 +258,60 @@ final class CollectionDeckPickerRepository
       CollectionStatisticsMediaProvider(collections).restoreMediaTrash();
 
   @override
-  bool get isEmptyCardsAvailable => collections.coreOwnsCollection;
+  bool get isEmptyCardsAvailable =>
+      collections.coreOwnsCollection || collections.storage != null;
+
+  Future<card_rendering.EmptyCardsReport> _localEmptyCards(
+    CollectionSqliteStorage storage,
+  ) async {
+    final result = card_rendering.EmptyCardsReport();
+    final types = {
+      for (final type in await storage.getNotetypesByIds(
+        await storage.getAllNotetypeIds(),
+      )) type.id.value: type,
+    };
+    final ids = (await storage.getAllNoteIds()).toList()..sort();
+    for (final id in ids) {
+      final note = await storage.getNote(id);
+      if (note == null) throw StateError('Collection changed');
+      final type = types[note.notetypeId];
+      if (type == null) throw StateError('Missing note type');
+      final siblings = (await storage.allCardsOfNote(id)).toList()
+        ..sort((a, b) => a.id.compareTo(b.id));
+      final fields = note.nonEmptyFields(type.fields);
+      if (note.tags.isNotEmpty) fields.add('Tags');
+      final clozes = type.isCloze ? clozeNumbersInFields(note.fields) : null;
+      final empty = <Int64>[];
+      for (final card in siblings) {
+        final ord = card.templateIdx;
+        // Rendering failures are not evidence that a card is empty.
+        final render = const BrowserCardTemplateRenderer().render(
+          note: note, card: card, notetype: type, useBrowserFormats: false,
+          rejectCustomFilters: true,
+        );
+        if (!render.isAvailable &&
+            !(type.isCloze && render.unavailableReason == 'missing-cloze')) {
+          throw StateError('Cannot validate empty cards');
+        }
+        if (clozes != null
+            ? !clozes.any((number) => (number - 1).clamp(0, 499) == ord)
+            : !templateRendersWithFields(type.templates[ord].config.qFormat, fields)) {
+          empty.add(card.id);
+        }
+      }
+      if (empty.isNotEmpty) {
+        result.notes.add(card_rendering.EmptyCardsReport_NoteWithEmptyCards(
+          noteId: id, cardIds: empty, willDeleteNote: empty.length == siblings.length,
+        ));
+      }
+    }
+    if (!identical(collections.storage, storage)) throw StateError('Collection changed');
+    return result;
+  }
 
   @override
   Future<card_rendering.EmptyCardsReport> loadEmptyCards() {
-    if (!isEmptyCardsAvailable) {
-      return Future.error(
-        UnsupportedError('Empty-card reports require Anki Core.'),
-      );
-    }
+    if (!collections.coreOwnsCollection) return _localEmptyCards(_storage);
     return collections.withCoreCollection((backend, _) {
       final services = CoreCollectionServices(
         (serviceId, methodId, request) =>
@@ -278,8 +326,32 @@ final class CollectionDeckPickerRepository
     card_rendering.EmptyCardsReport report, {
     required bool preserveNotes,
   }) async {
-    if (!isEmptyCardsAvailable) {
-      throw UnsupportedError('Empty-card deletion requires Anki Core.');
+    if (!collections.coreOwnsCollection) {
+      final storage = _storage;
+      var count = 0;
+      await storage.runUndoableCollectionOperation(
+        label: 'Delete Cards',
+        operation: CollectionUndoOperation.deleteCards,
+        apply: () async {
+          final current = await _localEmptyCards(storage);
+          if (!_sameEmptyCardsPreview(report, current)) {
+            throw StateError('Empty-card report changed; reload before deleting.');
+          }
+          for (final note in current.notes) {
+            final keep = preserveNotes && note.willDeleteNote;
+            for (final id in note.cardIds.skip(keep ? 1 : 0)) {
+              await storage.removeCard(id);
+              storage.addDeletionGrave(id, note: false);
+              count++;
+            }
+            if (!keep && note.willDeleteNote) {
+              await storage.removeNote(note.noteId);
+              storage.addDeletionGrave(note.noteId, note: true);
+            }
+          }
+        },
+      );
+      return count;
     }
     final changes = await collections.withCoreCollection((backend, _) async {
       final services = CoreCollectionServices(

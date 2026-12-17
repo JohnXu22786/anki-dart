@@ -6,12 +6,12 @@
 
 [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 1 / 24 个领域，共 14 个行为条目
+## 已对账 2 / 24 个领域，共 29 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 14 · PARTIAL 0 · MISSING 0 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 25 · PARTIAL 4 · MISSING 0 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
-- [ ] A02 牌组概览、学习入口及自定义学习
+- [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
 - [ ] A03 牌组选项、预设及高级配置
 - [ ] A04 新卡、学习、复习、重新学习调度
 - [ ] A05 FSRS、优化、模拟及参数管理
@@ -53,3 +53,18 @@ VERIFIED 0 · IMPLEMENTED 14 · PARTIAL 0 · MISSING 0 · BLOCKED 0 · EXCLUDED 
 | [A01-12](areas/A01.md) | 过滤牌组管理：重建、清空、编辑条件/选项 | IMPLEMENTED |
 | [A01-13](areas/A01.md) | 自定义学习入口、标签/限制/提前复习/遗忘卡/预览新卡等动作 | IMPLEMENTED |
 | [A01-14](areas/A01.md) | 浏览或导出指定牌组 | IMPLEMENTED |
+| [A02-01](areas/A02.md) | 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 | PARTIAL |
+| [A02-02](areas/A02.md) | 从牌组数量/学习按钮打开选项，并开始学习 | PARTIAL |
+| [A02-03](areas/A02.md) | 选项页显示正常、空队列及祝贺状态 | PARTIAL |
+| [A02-04](areas/A02.md) | 祝贺页继续自定义学习或返回牌组 | PARTIAL |
+| [A02-05](areas/A02.md) | 从牌组解除埋藏 | IMPLEMENTED |
+| [A02-06](areas/A02.md) | 通过自定义学习菜单选择按卡片状态或标签 | IMPLEMENTED |
+| [A02-07](areas/A02.md) | 标签/卡片状态自定义：选择新卡、到期卡、复习卡、全部卡并设数量 | IMPLEMENTED |
+| [A02-08](areas/A02.md) | 标签模式包含/排除标签、选择卡片状态，校验数量及标签上限 | IMPLEMENTED |
+| [A02-09](areas/A02.md) | 提前学习未来若干天的复习卡（review ahead） | IMPLEMENTED |
+| [A02-10](areas/A02.md) | 学习最近遗忘的卡片，可设回溯天数 | IMPLEMENTED |
+| [A02-11](areas/A02.md) | 预览过去 N 天加入的新卡 | IMPLEMENTED |
+| [A02-12](areas/A02.md) | 调整今日新卡额度 | IMPLEMENTED |
+| [A02-13](areas/A02.md) | 今日复习上限扩展 | IMPLEMENTED |
+| [A02-14](areas/A02.md) | 自定义学习标签筛选前查询标签和默认限制 | IMPLEMENTED |
+| [A02-15](areas/A02.md) | 取消或无匹配卡时不误创建/开始空 session | IMPLEMENTED |

@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（199）
+## IMPLEMENTED（210）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -205,8 +205,19 @@
 - [A14-12](areas/A14.md) 经用户许可运行预览脚本，并限制能调用的宿主命令 — Web 用 previewer_script_web_view_web.dart，复习器静态 Html。命令限制不等于脚本本身不能执行
 - [A14-14](areas/A14.md) 音频链接偏好及答案面评分控件显示 — HTML按钮过滤与平台原生按钮不同
 - [A14-16](areas/A14.md) 编辑器未提交卡片的模板即时预览 — 预览不代表保存后媒体持久化完成
+- [A15-02](areas/A15.md) 矩形遮挡的创建、拖动、缩放、删除和边界约束 — Flutter自行绘制遮挡和手柄；AnkiDroid页面交由后端WebView
+- [A15-03](areas/A15.md) 椭圆遮挡的绘制、移动和调整大小 — Dart的椭圆路径由Canvas绘制；Android由后端编辑器绘制
+- [A15-04](areas/A15.md) 多边形遮挡逐点创建、撤销点、校验并完成 — Dart多边形使用Flutter全屏点选Dialog及Canvas；上游是WebView编辑页
+- [A15-05](areas/A15.md) 添加和编辑文字标签遮挡，限制标签字符并自动适配边界 — Dart使用Flutter `TextPainter`测量并禁止自动缩放；平台字体度量可能不同
+- [A15-06](areas/A15.md) 对同编号遮挡分组，并拆分单个遮挡编号 — Dart以编号代表同组遮挡；需与上游分组/拆分语义一致
+- [A15-07](areas/A15.md) 旋转、镜像、反转及按遮挡范围裁剪原图并同步遮挡锚点 — Dart在Flutter图像解码/Canvas上栅格化并输出PNG；上游页面使用后端实现
+- [A15-09](areas/A15.md) 拒绝畸形、不有限、越界、未知形状或不安全文本字段 — Dart显式限制帧数、像素数及PNG大小；Android上游校验规则并未在本地代码证明相同
+- [A15-10](areas/A15.md) 编辑期间撤销/重做、取消不保存并恢复上一次状态 — Android返回键使用原生丢弃确认；Dart编辑Dialog取消直接不产出结果并由宿主保留原字段
+- [A15-11](areas/A15.md) 确认后将遮挡标记及变换后媒体暂存到笔记字段并保存 — 上游编辑器自己提交note；Dart编辑器Dialog返回字段草稿；图像媒体先经媒体端口上传，笔记保存再写字段和遮挡
+- [A15-12](areas/A15.md) 新建遮挡笔记需有图像和遮挡；编辑已有图像时保持来源字段关系 — 上游新增页支持选择牌组；Dart将图像遮挡保存接入通用笔记编辑器及当前牌组
+- [A15-15](areas/A15.md) 保存成功后刷新笔记内容；失败时保留可重试草稿并展示错误 — 上游监听WebView POST完成；Dart走通用编辑页保存状态机
 
-## PARTIAL（60）
+## PARTIAL（64）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -268,6 +279,10 @@
 - [A14-07](areas/A14.md) 输入答案过滤及比对 — 消费 type:nosuggest 标记不证明本地过滤器能生成该标记
 - [A14-13](areas/A14.md) 卡片脚本与 AnkiDroidJsAPI 方法可调用性 — Android卡片脚本可请求丰富的native API；Dart预览只能显示答案/播放音频，以上方法在此沙箱不可用
 - [A14-15](areas/A14.md) 安全处理脚本、data URL 和未知协议链接 — WebKit/Android WebView导航策略不同；Dart Web也受浏览器沙箱约束
+- [A15-01](areas/A15.md) 从笔记编辑器打开图像遮挡编辑器，加载图像和遮挡字段 — collection_card_browser_controller.dart:2622–2649 两后端重开都要求规范标记
+- [A15-08](areas/A15.md) 读取标准遮挡标记的受支持子集 — occlusion_editor.dart:90–175 只接受 rect、ellipse、polygon、text，编号上限 500，c0 只允许文本，未知属性会拒绝，不能推断全部旧格式兼容
+- [A15-13](areas/A15.md) 从相册/文件等入口提供图像并保留图片遮挡新增所需媒体 — collection_card_browser_controller.dart:2937–2962 未使用 retainForImageOcclusion，discardImage 为空。变换暂存清理另走 discardUnusedMask
+- [A15-14](areas/A15.md) SVG、动画或不支持图像格式导入时保持可预期兼容 — Flutter预览 `maskImage` 只解码并显示首帧；只有 `MaskFrame.render` 拒绝 `frameCount != 1`，且变换输出PNG。图像编解码支持集取决于平台引擎，不能据此认定SVG可读
 
 ## MISSING（15）
 

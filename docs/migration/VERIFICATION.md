@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（199）
+## IMPLEMENTED（210）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -205,8 +205,19 @@
 - [A14-12](areas/A14.md) 经用户许可运行预览脚本，并限制能调用的宿主命令 — 预览脚本测试覆盖URL分类，非任意脚本兼容性测试
 - [A14-14](areas/A14.md) 音频链接偏好及答案面评分控件显示 — widget测试只覆盖偏好投影；未验证所有模板标记形式
 - [A14-16](areas/A14.md) 编辑器未提交卡片的模板即时预览 — `apps/anki/test/core_collection_services_test.dart:48–69`只测服务请求传输，未验证controller选择/字段；未做真实WebView渲染验证
+- [A15-02](areas/A15.md) 矩形遮挡的创建、拖动、缩放、删除和边界约束 — `test/occlusion_editor_test.dart`；静态单测不能确认触屏设备手势
+- [A15-03](areas/A15.md) 椭圆遮挡的绘制、移动和调整大小 — `test/occlusion_editor_test.dart`含遮挡编辑器覆盖；具体椭圆的视觉兼容性未由静态测试证明
+- [A15-04](areas/A15.md) 多边形遮挡逐点创建、撤销点、校验并完成 — `test/occlusion_editor_test.dart`；未覆盖真实屏幕坐标和无障碍操作
+- [A15-05](areas/A15.md) 添加和编辑文字标签遮挡，限制标签字符并自动适配边界 — `test/occlusion_editor_test.dart`；未验证不同字体、长标签及本地化字体
+- [A15-06](areas/A15.md) 对同编号遮挡分组，并拆分单个遮挡编号 — `test/occlusion_editor_test.dart`；分组交互到后端卡片生成未由该单测覆盖
+- [A15-07](areas/A15.md) 旋转、镜像、反转及按遮挡范围裁剪原图并同步遮挡锚点 — `test/occlusion_editor_test.dart`；未对上游像素输出做差分，也未覆盖所有格式
+- [A15-09](areas/A15.md) 拒绝畸形、不有限、越界、未知形状或不安全文本字段 — `test/occlusion_editor_test.dart`；没有覆盖所有恶意HTML及资源耗尽输入
+- [A15-10](areas/A15.md) 编辑期间撤销/重做、取消不保存并恢复上一次状态 — `test/occlusion_editor_test.dart`；未验证系统返回键/宿主关闭的全链路行为
+- [A15-11](areas/A15.md) 确认后将遮挡标记及变换后媒体暂存到笔记字段并保存 — core_backend_integration_test.dart:205 添加图片并核对目标牌组，未运行
+- [A15-12](areas/A15.md) 新建遮挡笔记需有图像和遮挡；编辑已有图像时保持来源字段关系 — `test/image_occlusion_view_model_state_test.dart`、`test/collection_image_occlusion_raw_test.dart`；未验证实际Core RPC和牌组恢复
+- [A15-15](areas/A15.md) 保存成功后刷新笔记内容；失败时保留可重试草稿并展示错误 — note_editor_screen_test.dart Image Occlusion recovery can leave without overwriting，未运行
 
-## PARTIAL（60）
+## PARTIAL（64）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -268,6 +279,10 @@
 - [A14-07](areas/A14.md) 输入答案过滤及比对 — type_answer_modifiers_test.dart:63–87 标记解析
 - [A14-13](areas/A14.md) 卡片脚本与 AnkiDroidJsAPI 方法可调用性 — `ankidroid_js_api_contract.dart`仅为契约投影；`previewer_javascript.dart` enum和拦截器证明支持面，不等于完整Reviewer API迁移
 - [A14-15](areas/A14.md) 安全处理脚本、data URL 和未知协议链接 — 静态搜索只能证明特定拦截分支，不能证明完整安全边界
+- [A15-01](areas/A15.md) 从笔记编辑器打开图像遮挡编辑器，加载图像和遮挡字段 — `test/occlusion_editor_test.dart`、`test/image_occlusion_view_model_state_test.dart`覆盖编辑器/状态单元；未证明端到端媒体读取
+- [A15-08](areas/A15.md) 读取标准遮挡标记的受支持子集 — occlusion_editor_test.dart:182 group identity, flags and unsupported content
+- [A15-13](areas/A15.md) 从相册/文件等入口提供图像并保留图片遮挡新增所需媒体 — `test/note_editor_image_occlusion_to_intent_test.dart`验证Intent字段，不代表图片选择器/URI权限可用
+- [A15-14](areas/A15.md) SVG、动画或不支持图像格式导入时保持可预期兼容 — `test/occlusion_editor_test.dart`未覆盖跨平台codec和SVG
 
 ## MISSING（15）
 

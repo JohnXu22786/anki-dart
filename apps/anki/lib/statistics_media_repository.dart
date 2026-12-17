@@ -22,7 +22,9 @@ import 'package:anki_backend_protocol/anki/stats.pb.dart'
         GraphsResponse_CardCounts_Counts,
         GraphsResponse_CardCounts,
         GraphsResponse_ReviewCountsAndTimes,
-        GraphsResponse_ReviewCountsAndTimes_Reviews;
+        GraphsResponse_ReviewCountsAndTimes_Reviews,
+        GraphsResponse_TrueRetentionStats,
+        GraphsResponse_TrueRetentionStats_TrueRetention;
 import 'package:anki_backend_protocol/anki/tags.pb.dart'
     show NoteIdsAndTagsRequest;
 import 'package:fixnum/fixnum.dart';
@@ -492,8 +494,9 @@ void _addMediaReference(Set<String> references, String raw) {
 bool _isRemoteMedia(String name) =>
     RegExp(r'^(?:[a-z][a-z0-9+.-]*:|//)', caseSensitive: false).hasMatch(name);
 
-/// Calls the pinned stats and media protobuf services on the active Core
-/// collection. SQLite-only and unconfigured targets fail explicitly.
+/// SQLite computes today's summary, card counts, review counts and times,
+/// and true retention. Added cards, future due, intervals, stability, ease,
+/// difficulty, hours, answer buttons and retrievability require Core.
 final class CollectionStatisticsMediaProvider
     implements StatisticsMediaProvider {
   const CollectionStatisticsMediaProvider(this._collections);
@@ -869,12 +872,45 @@ GraphsResponse localStatisticsReport(
           .millisecondsSinceEpoch ~/ 1000;
   final counts = <int, GraphsResponse_ReviewCountsAndTimes_Reviews>{};
   final times = <int, GraphsResponse_ReviewCountsAndTimes_Reviews>{};
+  final retentionPeriods = <String, GraphsResponse_TrueRetentionStats_TrueRetention>{
+    for (final name in ['today', 'yesterday', 'week', 'month', 'year', 'allTime'])
+      name: GraphsResponse_TrueRetentionStats_TrueRetention(),
+  };
+  final retentionRanges = <(String, int, int)>[
+    ('today', cutoff - Duration.secondsPerDay, cutoff),
+    ('yesterday', cutoff - 2 * Duration.secondsPerDay, cutoff - Duration.secondsPerDay),
+    ('week', cutoff - 7 * Duration.secondsPerDay, cutoff),
+    ('month', cutoff - 30 * Duration.secondsPerDay, cutoff),
+    ('year', cutoff - 365 * Duration.secondsPerDay, cutoff),
+    ('allTime', 0, cutoff),
+  ];
   for (final entry in entries) {
     if (filter && !cards.containsKey(entry.cardId)) continue;
     final seconds = entry.id.value.toInt() ~/ 1000 - cutoff;
     if (seconds >= 0 ||
         (days > 0 && seconds < -(days + 1) * Duration.secondsPerDay)) {
       continue;
+    }
+    final reviewSeconds = seconds + cutoff;
+    final intervalEligible = entry.reviewKind == RevlogReviewKind.review ||
+        entry.lastInterval <= -Duration.secondsPerDay || entry.lastInterval >= 1;
+    if (entry.hasRatingAndAffectsScheduling && intervalEligible) {
+      for (final (name, start, end) in retentionRanges) {
+        if (reviewSeconds < start || reviewSeconds >= end) continue;
+        final period = retentionPeriods[name]!;
+        final young = entry.lastInterval < 21;
+        if (entry.buttonChosen == 1) {
+          if (young) {
+            period.youngFailed++;
+          } else {
+            period.matureFailed++;
+          }
+        } else if (young) {
+          period.youngPassed++;
+        } else {
+          period.maturePassed++;
+        }
+      }
     }
     final offset = seconds ~/ Duration.secondsPerDay;
     final today = seconds >= -Duration.secondsPerDay;
@@ -934,5 +970,13 @@ GraphsResponse localStatisticsReport(
     ),
     today: summary,
     reviews: GraphsResponse_ReviewCountsAndTimes(count: counts, time: times),
+    trueRetention: GraphsResponse_TrueRetentionStats(
+      today: retentionPeriods['today'],
+      yesterday: retentionPeriods['yesterday'],
+      week: retentionPeriods['week'],
+      month: retentionPeriods['month'],
+      year: retentionPeriods['year'],
+      allTime: retentionPeriods['allTime'],
+    ),
   );
 }

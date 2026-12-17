@@ -375,13 +375,10 @@ String _renderNodes(
               throw const _TemplateFailure('unsupported-custom-filter');
             }
           }
-          if (node.filters.any((filter) => filter.isNotEmpty) &&
-              node.value == 'FrontSide') {
-            throw const _TemplateFailure('unsupported-filter-target');
-          }
         }
         if (node.value == 'FrontSide') {
-          output.write(frontSide ?? '');
+          output.write(_applyFilters(frontSide ?? '', node.filters, node.value,
+              ordinal, frontSide, rejectCustomFilters));
           continue;
         }
         // Core's partial browser renderer accepts a filtered empty field name

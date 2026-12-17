@@ -55,6 +55,41 @@ void main() {
     expect(sides.answerHtml, '[sound:voice.mp3]');
   });
 
+  test('study and card eligibility agree on nested media conditions', () {
+    const q = '{{#Front}}{{^Back}}{{Front}}{{/Back}}{{/Front}}';
+    final type = _notetype(question: q, answer: '');
+    for (final (front, back, visible) in [
+      ('', '', false),
+      ('[sound:clip.mp3]', '', true),
+      ('[sound:clip.mp3]', 'filled', false),
+    ]) {
+      final note = Note(fields: [front, back]);
+      final sides = const BrowserCardTemplateRenderer().renderStudy(
+        note: note,
+        card: Card(templateIdx: 0),
+        notetype: type,
+        deckName: 'Default',
+        frontSideContent: (html) => html,
+      );
+      expect(sides.isAvailable, isTrue);
+      expect(sides.questionHtml!.contains('[sound:clip.mp3]'), visible);
+      expect(templateRendersWithFields(q, note.nonEmptyFields(type.fields)),
+          visible);
+    }
+  });
+
+  test('text filter strips markup from FrontSide in study mode', () {
+    final sides = const BrowserCardTemplateRenderer().renderStudy(
+      note: Note(fields: ['<b>word</b>', 'back']),
+      card: Card(templateIdx: 0),
+      notetype: _notetype(question: '{{Front}}', answer: '{{text:FrontSide}}'),
+      deckName: 'Default',
+      frontSideContent: (html) => html,
+    );
+    expect(sides.answerHtml, contains('word'));
+    expect(sides.answerHtml, isNot(contains('<b>')));
+  });
+
   test('study rendering preserves supported filters with an empty target', () {
     final sides = const BrowserCardTemplateRenderer().renderStudy(
       note: Note(fields: ['front', 'back']),

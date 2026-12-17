@@ -1812,7 +1812,7 @@ final class _CollectionReviewScheduler
       deckName: storage.decks.getDeck(homeDeckId)?.name ?? '(Deck)',
     );
     if (!sides.isAvailable) {
-      throw StateError('The card template could not be rendered.');
+      throw StateError('The card template could not be rendered (${sides.unavailableReason}).');
     }
     final questionAudio = await prepareReviewerCardAudio(
       sides.questionHtml!,

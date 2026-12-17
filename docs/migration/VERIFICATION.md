@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（41）
+## IMPLEMENTED（58）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -47,6 +47,23 @@
 - [A03-16](areas/A03.md) 筛选牌组查询验证、空查询及错误时禁止/恢复构建 — 上游 `AnkiDroid/src/test/java/com/ichi2/anki/filtered/FilteredDeckOptionsViewModelTest.kt`；Dart `test/filtered_deck_options_validation_test.dart`，均不代表跨端 UI 同步
 - [A03-17](areas/A03.md) 保存自定义调度脚本原文 — deck_options_editor_test.dart:519 编辑与恢复
 - [A03-18](areas/A03.md) 未保存修改退出确认 — deck_options_editor_test.dart:719 历史保留率草稿
+- [A04-01](areas/A04.md) 进入复习器、展示当前卡与队列计数 — `apps/anki/test/reviewer_screen_test.dart` 覆盖会话控制器；未作为真实 Core collection 集成测试
+- [A04-02](areas/A04.md) 答案显示、评分选择与提交 — `reviewer_screen_test.dart`、Core `scheduler/answering/mod.rs` 内测试；Dart action 单测不验证持久化
+- [A04-03](areas/A04.md) 新卡进入学习步进、Again/Hard/Good/Easy 选择 — card_answer_apply_test.dart:155、191、336 和 learning_card_scheduling_states_test.dart:53、101、162，未运行
+- [A04-04](areas/A04.md) 学习卡日内步进及到期卡优先 — 尚未找到该 helper 的专属测试文件；无跨 Core 顺序测试
+- [A04-05](areas/A04.md) 学习步进毕业并转为复习卡 — card_answer_apply_test.dart:155、191、336 和 learning_card_scheduling_states_test.dart:53、101、162，未运行
+- [A04-06](areas/A04.md) 复习失败进入重新学习（lapse）、再毕业 — card_answer_apply_test.dart:155、191、336 和 learning_card_scheduling_states_test.dart:53、101、162，未运行
+- [A04-07](areas/A04.md) 日内（分钟）学习与跨日（天）学习间隔边界 — card_scheduling_states_dispatch_test.dart、answer_timing_snapshot_test.dart 为本地调度参考，未核验两后端等价
+- [A04-08](areas/A04.md) 学习日截止时间及今日剩余/完成计数 — `android_home_widgets.dart` `SchedTimingTodayResponse.fromBuffer` 是 widgets 解析证据，不覆盖 reviewer 计数
+- [A04-09](areas/A04.md) 学习/新卡每日上限及牌组限制 — card_scheduling_states_dispatch_test.dart、answer_timing_snapshot_test.dart 为本地调度参考，未核验两后端等价
+- [A04-10](areas/A04.md) 新卡、学习、复习主队列顺序及 learn-ahead — `reviewer_screen_test.dart`；未确认队列 helper fixture；未覆盖真实 RPC 排序
+- [A04-11](areas/A04.md) 兄弟卡埋藏（bury siblings）及手动埋藏 — card_scheduling_states_dispatch_test.dart、answer_timing_snapshot_test.dart 为本地调度参考，未核验两后端等价
+- [A04-12](areas/A04.md) leech 阈值触发、标记或暂停 — card_scheduling_states_dispatch_test.dart、answer_timing_snapshot_test.dart 为本地调度参考，未核验两后端等价
+- [A04-13](areas/A04.md) 撤销评分、还原卡片状态和队列位置 — Core `scheduler/queue/undo.rs` `undo` tests 覆盖队列变更恢复；`reviewer_screen_test.dart` 不证明数据库恢复
+- [A04-14](areas/A04.md) 撤销埋藏/暂停等最近复习操作 — 未确认 Dart collection action 与 Core undo 的端到端测试
+- [A04-15](areas/A04.md) FSRS 参数、复习评分及下一次间隔 — Core scheduler answering/FSRS tests 验算法；无 Dart 侧复刻测试属预期
+- [A04-16](areas/A04.md) SQLite/collection 持久化与 queue rebuild — card_scheduling_states_dispatch_test.dart、answer_timing_snapshot_test.dart 为本地调度参考，未核验两后端等价
+- [A04-17](areas/A04.md) 生产控制器与测试替身的边界 — 已有 `reviewer_screen_test.dart` screen tests；mocks/fixtures 不等同 backend_models/SQLite 集成覆盖。本轮未运行测试
 
 ## PARTIAL（6）
 

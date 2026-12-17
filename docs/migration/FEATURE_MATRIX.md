@@ -6,14 +6,14 @@
 
 [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 3 / 24 个领域，共 47 个行为条目
+## 已对账 4 / 24 个领域，共 64 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 41 · PARTIAL 6 · MISSING 0 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 58 · PARTIAL 6 · MISSING 0 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
 - [x] [A03 牌组选项、预设及高级配置](areas/A03.md)（18 项）
-- [ ] A04 新卡、学习、复习、重新学习调度
+- [x] [A04 新卡、学习、复习、重新学习调度](areas/A04.md)（17 项）
 - [ ] A05 FSRS、优化、模拟及参数管理
 - [ ] A06 筛选牌组及重建、清空行为
 - [ ] A07 复习器完整操作及状态恢复
@@ -86,3 +86,20 @@ VERIFIED 0 · IMPLEMENTED 41 · PARTIAL 6 · MISSING 0 · BLOCKED 0 · EXCLUDED 
 | [A03-16](areas/A03.md) | 筛选牌组查询验证、空查询及错误时禁止/恢复构建 | IMPLEMENTED |
 | [A03-17](areas/A03.md) | 保存自定义调度脚本原文 | IMPLEMENTED |
 | [A03-18](areas/A03.md) | 未保存修改退出确认 | IMPLEMENTED |
+| [A04-01](areas/A04.md) | 进入复习器、展示当前卡与队列计数 | IMPLEMENTED |
+| [A04-02](areas/A04.md) | 答案显示、评分选择与提交 | IMPLEMENTED |
+| [A04-03](areas/A04.md) | 新卡进入学习步进、Again/Hard/Good/Easy 选择 | IMPLEMENTED |
+| [A04-04](areas/A04.md) | 学习卡日内步进及到期卡优先 | IMPLEMENTED |
+| [A04-05](areas/A04.md) | 学习步进毕业并转为复习卡 | IMPLEMENTED |
+| [A04-06](areas/A04.md) | 复习失败进入重新学习（lapse）、再毕业 | IMPLEMENTED |
+| [A04-07](areas/A04.md) | 日内（分钟）学习与跨日（天）学习间隔边界 | IMPLEMENTED |
+| [A04-08](areas/A04.md) | 学习日截止时间及今日剩余/完成计数 | IMPLEMENTED |
+| [A04-09](areas/A04.md) | 学习/新卡每日上限及牌组限制 | IMPLEMENTED |
+| [A04-10](areas/A04.md) | 新卡、学习、复习主队列顺序及 learn-ahead | IMPLEMENTED |
+| [A04-11](areas/A04.md) | 兄弟卡埋藏（bury siblings）及手动埋藏 | IMPLEMENTED |
+| [A04-12](areas/A04.md) | leech 阈值触发、标记或暂停 | IMPLEMENTED |
+| [A04-13](areas/A04.md) | 撤销评分、还原卡片状态和队列位置 | IMPLEMENTED |
+| [A04-14](areas/A04.md) | 撤销埋藏/暂停等最近复习操作 | IMPLEMENTED |
+| [A04-15](areas/A04.md) | FSRS 参数、复习评分及下一次间隔 | IMPLEMENTED |
+| [A04-16](areas/A04.md) | SQLite/collection 持久化与 queue rebuild | IMPLEMENTED |
+| [A04-17](areas/A04.md) | 生产控制器与测试替身的边界 | IMPLEMENTED |

@@ -6,9 +6,9 @@
 
 [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 14 / 24 个领域，共 274 个行为条目
+## 已对账 15 / 24 个领域，共 289 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 199 · PARTIAL 60 · MISSING 15 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 210 · PARTIAL 64 · MISSING 15 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -24,7 +24,7 @@ VERIFIED 0 · IMPLEMENTED 199 · PARTIAL 60 · MISSING 15 · BLOCKED 0 · EXCLUD
 - [x] [A12 笔记编辑、富文本及剪贴板](areas/A12.md)（18 项）
 - [x] [A13 笔记类型、字段、模板管理](areas/A13.md)（26 项）
 - [x] [A14 模板渲染、过滤器、CSS 和 JavaScript](areas/A14.md)（23 项）
-- [ ] A15 图片遮挡编辑及兼容性
+- [x] [A15 图片遮挡编辑及兼容性](areas/A15.md)（15 项）
 - [ ] A16 统计图表、报表与卡片信息
 - [ ] A17 APKG、COLPKG 导入导出
 - [ ] A18 CSV、TSV、TXT 导入导出
@@ -313,3 +313,18 @@ VERIFIED 0 · IMPLEMENTED 199 · PARTIAL 60 · MISSING 15 · BLOCKED 0 · EXCLUD
 | [A14-21](areas/A14.md) | 卡片脚本 API · 查询与界面 | MISSING |
 | [A14-22](areas/A14.md) | 卡片脚本 API · 翻面与评分 | MISSING |
 | [A14-23](areas/A14.md) | 卡片脚本 API · 标签与语音识别 | MISSING |
+| [A15-01](areas/A15.md) | 从笔记编辑器打开图像遮挡编辑器，加载图像和遮挡字段 | PARTIAL |
+| [A15-02](areas/A15.md) | 矩形遮挡的创建、拖动、缩放、删除和边界约束 | IMPLEMENTED |
+| [A15-03](areas/A15.md) | 椭圆遮挡的绘制、移动和调整大小 | IMPLEMENTED |
+| [A15-04](areas/A15.md) | 多边形遮挡逐点创建、撤销点、校验并完成 | IMPLEMENTED |
+| [A15-05](areas/A15.md) | 添加和编辑文字标签遮挡，限制标签字符并自动适配边界 | IMPLEMENTED |
+| [A15-06](areas/A15.md) | 对同编号遮挡分组，并拆分单个遮挡编号 | IMPLEMENTED |
+| [A15-07](areas/A15.md) | 旋转、镜像、反转及按遮挡范围裁剪原图并同步遮挡锚点 | IMPLEMENTED |
+| [A15-08](areas/A15.md) | 读取标准遮挡标记的受支持子集 | PARTIAL |
+| [A15-09](areas/A15.md) | 拒绝畸形、不有限、越界、未知形状或不安全文本字段 | IMPLEMENTED |
+| [A15-10](areas/A15.md) | 编辑期间撤销/重做、取消不保存并恢复上一次状态 | IMPLEMENTED |
+| [A15-11](areas/A15.md) | 确认后将遮挡标记及变换后媒体暂存到笔记字段并保存 | IMPLEMENTED |
+| [A15-12](areas/A15.md) | 新建遮挡笔记需有图像和遮挡；编辑已有图像时保持来源字段关系 | IMPLEMENTED |
+| [A15-13](areas/A15.md) | 从相册/文件等入口提供图像并保留图片遮挡新增所需媒体 | PARTIAL |
+| [A15-14](areas/A15.md) | SVG、动画或不支持图像格式导入时保持可预期兼容 | PARTIAL |
+| [A15-15](areas/A15.md) | 保存成功后刷新笔记内容；失败时保留可重试草稿并展示错误 | IMPLEMENTED |

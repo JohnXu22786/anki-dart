@@ -1357,6 +1357,27 @@ final class CollectionCardBrowserController
     await _core.setActiveBrowserColumns(
       columns.map((column) => column.key).toList(growable: false),
     );
+    await collections.withCoreCollection((backend, _) async {
+      if (generation != _searchGeneration) {
+        throw StateError('Browser search was superseded');
+      }
+      final services = _coreServicesFor(backend);
+      final config = await services.getAllConfig();
+      final decoded = config.json.isEmpty
+          ? null
+          : jsonDecode(utf8.decode(config.json));
+      final showNotes = decoded is Map && decoded[_modeConfigKey] == true;
+      final requestedShowNotes = mode == BrowserColumnMode.notes;
+      if (showNotes != requestedShowNotes) {
+        if (generation != _searchGeneration) {
+          throw StateError('Browser search was superseded');
+        }
+        await services.setConfigJsonNoUndo(
+          _modeConfigKey,
+          utf8.encode(jsonEncode(requestedShowNotes)),
+        );
+      }
+    }, exclusive: true);
     final searchTerms = <String>[];
     if (request.query.isNotEmpty) searchTerms.add('(${request.query})');
     void addOrGroup(List<String> terms) {

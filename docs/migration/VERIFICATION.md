@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（58）
+## IMPLEMENTED（72）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -64,8 +64,22 @@
 - [A04-15](areas/A04.md) FSRS 参数、复习评分及下一次间隔 — Core scheduler answering/FSRS tests 验算法；无 Dart 侧复刻测试属预期
 - [A04-16](areas/A04.md) SQLite/collection 持久化与 queue rebuild — card_scheduling_states_dispatch_test.dart、answer_timing_snapshot_test.dart 为本地调度参考，未核验两后端等价
 - [A04-17](areas/A04.md) 生产控制器与测试替身的边界 — 已有 `reviewer_screen_test.dart` screen tests；mocks/fixtures 不等同 backend_models/SQLite 集成覆盖。本轮未运行测试
+- [A05-01](areas/A05.md) 牌组选项开关 FSRS 并保存配置 — 静态追踪；未运行
+- [A05-02](areas/A05.md) 设置全局及牌组期望保留率 — 静态追踪；未运行
+- [A05-03](areas/A05.md) 编辑参数向量并校验参数合法性 — 静态追踪；未运行
+- [A05-04](areas/A05.md) 重新读取当前预设已保存的 FSRS 参数 — 静态追踪；未运行
+- [A05-05](areas/A05.md) 选择忽略日期及训练数据范围 — 静态追踪；未运行
+- [A05-06](areas/A05.md) 用复习记录优化 FSRS 参数 — `fsrs_legacy_evaluate_ui_test.dart` 非此路径；优化专项未运行
+- [A05-07](areas/A05.md) 评估旧版 FSRS 参数 — `fsrs_legacy_evaluate_ui_test.dart` 存在，未执行；名字覆盖范围需核实
+- [A05-08](areas/A05.md) 模拟单次 FSRS 复习计划 — `fsrs_simulator_dialog_test.dart` 存在，未执行
+- [A05-09](areas/A05.md) 按不同参数比较未来复习工作量 — 同 A05-08；未运行
+- [A05-10](areas/A05.md) 计算最佳期望保留率 — 静态追踪；未运行
+- [A05-11](areas/A05.md) 模拟器回填牌组选项草稿 — `fsrs_simulator_dialog_test.dart` 存在，未执行
+- [A05-12](areas/A05.md) 勾选 FSRS 配置变更后的重排 — 静态追踪；未运行
+- [A05-13](areas/A05.md) 浏览器展示 FSRS 难度、稳定度、可提取性 — 静态追踪；未运行
+- [A05-17](areas/A05.md) Core 读取旧版参数兼容 — 静态检索 `fsrs_params_4/5/6` 迁移逻辑；未运行迁移测试
 
-## PARTIAL（6）
+## PARTIAL（9）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -73,3 +87,6 @@
 - [A02-04](areas/A02.md) 祝贺页继续自定义学习或返回牌组 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A03-11](areas/A03.md) 创建预设、另存为新预设、重命名和删除预设 — 没有发现覆盖上述四种实际预设生命周期的测试
 - [A03-12](areas/A03.md) 将牌组切换到另一预设并查看当前预设关联牌组 — 无该切换操作的实际页面/数据库测试证据
+- [A05-14](areas/A05.md) 手动改到期日时限制 FSRS 排程 — 静态追踪；未运行
+- [A05-15](areas/A05.md) 浏览器批量手动评分限制 — 静态追踪；未运行
+- [A05-16](areas/A05.md) 统计中查看 FSRS 记忆相关数据 — 静态检索；未运行

@@ -8,6 +8,7 @@ import 'dart:collection';
 
 import 'package:anki_backend_protocol/anki/notetypes.pb.dart' as nt;
 
+import 'package:anki_collection_sqlite/anki_collection_sqlite.dart' show UnsafeClozeConversion;
 import 'package:anki_dart/anki_dart.dart';
 import 'package:anki_search_parser/anki_search_parser.dart' as search;
 import 'package:fixnum/fixnum.dart';
@@ -140,6 +141,11 @@ typedef BrowserBatchPlan = ({
   String sample,
   Future<void> Function() apply,
 });
+
+final class IncompatibleNoteTypes extends StateError {
+  IncompatibleNoteTypes()
+    : super('Select notes of one type and choose a different destination type.');
+}
 
 typedef ChooseMapping = Future<nt.ChangeNotetypeRequest?> Function(
   nt.ChangeNotetypeInfo,
@@ -2319,7 +2325,13 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(AppLocalizations.of(context)!.browserActionFailed),
+        content: Text(
+          switch (error) {
+            IncompatibleNoteTypes() => error.message,
+            UnsafeClozeConversion() => error.message,
+            _ => AppLocalizations.of(context)!.browserActionFailed,
+          },
+        ),
       ),
     );
   }

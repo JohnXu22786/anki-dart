@@ -1124,9 +1124,8 @@ final class CollectionCardBrowserController
     // Order sort writes with submitted searches before reading their rows.
     await _serializeBrowserChange(() async {
       final mode = _mode;
-      if (sortType case BrowserSortCollectionOrdering(
-        :final key,
-      ) when !browserSortKeyAvailable(key, _mode)) {
+      if (sortType case BrowserSortCollectionOrdering(:final key)
+          when !browserSortKeyAvailable(key, _mode)) {
         throw UnsupportedError(
           'Card Browser sorting by "$key" is unavailable.',
         );
@@ -1718,9 +1717,8 @@ final class CollectionCardBrowserController
           browser: false,
         ),
       );
-      final ordinal = (await _core.getCard(
-        Int64.parseInt(cardId.toString()),
-      )).templateIdx;
+      final ordinal = (await _core.getCard(Int64.parseInt(cardId.toString())))
+          .templateIdx;
       final sides = coreStudySides(
         rendered.questionNodes,
         rendered.answerNodes,
@@ -2000,9 +1998,7 @@ final class CollectionCardBrowserController
         )) {
       throw StateError('Expected new cards');
     }
-    final deck = dest == null
-        ? null
-        : core
+    final deck = dest == null ? null : core
         ? await _core.getDeck(dest)
         : _storage.decks.getDeck(dest)?.toProto();
     if (move && deck == null) throw StateError('Missing destination');
@@ -2013,14 +2009,14 @@ final class CollectionCardBrowserController
     if (kind == BrowserBatchKind.convert) {
       final types = notes.values.map((n) => n.notetypeId).toSet();
       if (types.length != 1 || types.single.toString() == input) {
-        throw StateError('Choose one source type and a different destination');
+        throw IncompatibleNoteTypes();
       }
       original = core
           ? await _core.getChangeNotetypeInfo(
               oldNotetypeId: types.single,
               newNotetypeId: Int64.parseInt(input),
             )
-          : await prepareConversion(notes.keys.first, Int64.parseInt(input));
+          : await _localMapping(_storage, local.first, Int64.parseInt(input));
       check();
       final mapping = await choose!(
         notetypes_proto.ChangeNotetypeInfo.fromBuffer(original.writeToBuffer()),
@@ -2056,13 +2052,9 @@ final class CollectionCardBrowserController
         ..addAll(notes.keys);
     }
     final localSchedule =
-        !core &&
-        (kind == BrowserBatchKind.grade || kind == BrowserBatchKind.due);
-    final localChange =
-        !core &&
-        (move ||
-            kind == BrowserBatchKind.reset ||
-            kind == BrowserBatchKind.reorder);
+        !core && (kind == BrowserBatchKind.grade || kind == BrowserBatchKind.due);
+    final localChange = !core && (move || kind == BrowserBatchKind.reset ||
+        kind == BrowserBatchKind.reorder);
     final snapshots = localSchedule || localChange
         ? cards.map(models.Card.fromProto).toList()
         : <models.Card>[];
@@ -2129,7 +2121,7 @@ final class CollectionCardBrowserController
       return result;
     }
 
-    final related = isTag || replace
+    final related = isTag || replace || (!core && kind == BrowserBatchKind.convert)
         ? await siblings(core ? _core : null)
         : null;
     final affected =
@@ -2202,8 +2194,7 @@ final class CollectionCardBrowserController
             reset: kind == BrowserBatchKind.reset,
             validateSelection: () async {
               if (!listEquals(ids, await resolve()) ||
-                  (dest != null &&
-                      storage.decks.getDeck(dest)?.toProto() != deck)) {
+                  (dest != null && storage.decks.getDeck(dest)?.toProto() != deck)) {
                 throw StateError('Selection or destination changed');
               }
             },
@@ -2240,24 +2231,15 @@ final class CollectionCardBrowserController
             return;
           }
           if (kind == BrowserBatchKind.convert) {
-            final storage = _storage;
-            if (!listEquals(ids, await resolve()) ||
-                !notes.values.every(
-                  (note) => local.any(
-                    (saved) => saved.id == note.id && saved.toProto() == note,
-                  ),
-                )) {
-              throw StateError('Selection or note changed');
-            }
-            await storage.convertEditorNotes(
-              expected: local
-                  .where((note) => notes.containsKey(note.id))
-                  .toList(),
+            await _storage.convertEditorNotes(
+              expected: local,
+              expectedCards: cards.map(models.Card.fromProto).toList(),
               schema: conversion!.currentSchema,
               targetId: conversion.newNotetypeId,
               fieldMap: conversion.newFields,
               templateMap: conversion.newTemplates,
             );
+            _lastBulkActionChanged = true;
             return;
           }
           _lastBulkActionChanged = await _storage.replaceSelectedText(
@@ -2570,9 +2552,8 @@ final class CollectionCardBrowserController
   ) async {
     if (!collections.coreOwnsCollection) {
       final storage = _storage;
-      final type = (await storage.getNotetypesByIds([
-        models.NotetypeId(mid),
-      ])).single;
+      final type = (await storage.getNotetypesByIds([models.NotetypeId(mid)]))
+          .single;
       final occlusions = _ioField(
         type,
         notetypes_proto.ImageOcclusionField.IMAGE_OCCLUSION_FIELD_OCCLUSIONS,
@@ -2677,9 +2658,9 @@ final class CollectionCardBrowserController
     }
 
     final noteCardIds = _mode == BrowserColumnMode.notes
-        ? (await storage.allCardIdsOfNoteInTemplateOrder(
-            noteId,
-          )).map((id) => BigInt.parse(id.toString())).toList(growable: false)
+        ? (await storage.allCardIdsOfNoteInTemplateOrder(noteId))
+              .map((id) => BigInt.parse(id.toString()))
+              .toList(growable: false)
         : const <BigInt>[];
     final cardIds = browserEditorCardIdsBigInt(
       resolvedRowCardId: _mode == BrowserColumnMode.cards
@@ -2766,51 +2747,59 @@ final class CollectionCardBrowserController
         _conversionSnapshots.remove(_conversionSnapshots.keys.first);
       }
       _conversionSnapshots[(noteId, target)] = note;
-      final schema = storage.editorSchema;
-      final old = (await storage.getNotetypesByIds([
-        models.NotetypeId(note.notetypeId),
-      ])).single;
-      final next = (await storage.getNotetypesByIds([
-        models.NotetypeId(target),
-      ])).single;
-      final cloze = old.isCloze || next.isCloze;
-      List<int> match(List<String> from, List<String> to) {
-        final indices = to.map(from.indexOf).toList();
-        final spare = [
-          for (var i = 0; i < from.length; i++)
-            if (!indices.contains(i)) i,
-        ];
-        return [
-          for (final i in indices)
-            i < 0 && spare.isNotEmpty ? spare.removeAt(0) : i,
-        ];
-      }
-
-      final a = old.fields.map((e) => e.name).toList(),
-          b = next.fields.map((e) => e.name).toList();
-      final x = old.templates.map((e) => e.name).toList(),
-          y = next.templates.map((e) => e.name).toList();
-      return notetypes_proto.ChangeNotetypeInfo(
-        oldFieldNames: a,
-        newFieldNames: b,
-        oldTemplateNames: x,
-        newTemplateNames: y,
-        oldNotetypeName: old.name,
-        input: notetypes_proto.ChangeNotetypeRequest(
-          oldNotetypeName: old.name,
-          oldNotetypeId: note.notetypeId,
-          newNotetypeId: target,
-          currentSchema: schema,
-          isCloze: cloze,
-          newFields: match(a, b),
-          newTemplates: cloze ? [] : match(x, y),
-        ),
-      );
+      return _localMapping(storage, note, target);
     }
     final note = await _core.getNote(noteId);
     return _core.getChangeNotetypeInfo(
       oldNotetypeId: note.notetypeId,
       newNotetypeId: target,
+    );
+  }
+
+  Future<notetypes_proto.ChangeNotetypeInfo> _localMapping(
+    CollectionSqliteStorage storage,
+    models.Note note,
+    Int64 target,
+  ) async {
+    final schema = storage.editorSchema;
+    final old = (await storage.getNotetypesByIds([
+      models.NotetypeId(note.notetypeId),
+    ])).single;
+    final next = (await storage.getNotetypesByIds([
+      models.NotetypeId(target),
+    ])).single;
+    final cloze = old.isCloze || next.isCloze;
+    List<int> match(List<String> from, List<String> to) {
+      final indices = to.map(from.indexOf).toList();
+      final spare = [
+        for (var i = 0; i < from.length; i++)
+          if (!indices.contains(i)) i,
+      ];
+      return [
+        for (final i in indices)
+          i < 0 && spare.isNotEmpty ? spare.removeAt(0) : i,
+      ];
+    }
+
+    final a = old.fields.map((e) => e.name).toList(),
+        b = next.fields.map((e) => e.name).toList();
+    final x = old.templates.map((e) => e.name).toList(),
+        y = next.templates.map((e) => e.name).toList();
+    return notetypes_proto.ChangeNotetypeInfo(
+      oldFieldNames: a,
+      newFieldNames: b,
+      oldTemplateNames: x,
+      newTemplateNames: y,
+      oldNotetypeName: old.name,
+      input: notetypes_proto.ChangeNotetypeRequest(
+        oldNotetypeName: old.name,
+        oldNotetypeId: note.notetypeId,
+        newNotetypeId: target,
+        currentSchema: schema,
+        isCloze: cloze,
+        newFields: match(a, b),
+        newTemplates: cloze ? [] : match(x, y),
+      ),
     );
   }
 
@@ -2999,35 +2988,21 @@ final class CollectionCardBrowserController
   void checkMaskOwner(Object? owner) => _checkDraftOwner(owner);
 
   @override
-  Future<void> discardUnusedMask(
-    Object? owner,
-    String name,
-    PickedNoteImage image,
-  ) async {
+  Future<void> discardUnusedMask(Object? owner, String name, PickedNoteImage image) async {
     // Core may reuse an existing file and has no guarded trash operation.
     try {
-      if (owner == null ||
-          collections.coreOwnsCollection ||
-          !identical(owner, _draftOwner)) {
-        return;
-      }
+      if (owner == null || collections.coreOwnsCollection ||
+          !identical(owner, _draftOwner)) { return; }
       final storage = _storage;
-      final report = await CollectionStatisticsMediaProvider(
-        collections,
-      ).checkMedia();
-      if (!identical(owner, _draftOwner) ||
-          report.uncertain.isNotEmpty ||
-          report.moveSelected == null ||
-          !report.unused.contains(name)) {
-        return;
-      }
+      final report = await CollectionStatisticsMediaProvider(collections).checkMedia();
+      if (!identical(owner, _draftOwner) || report.uncertain.isNotEmpty ||
+          report.moveSelected == null || !report.unused.contains(name)) { return; }
       final stream = await storage.readMedia(name);
       if (stream == null) return;
       var offset = 0;
       await for (final chunk in stream) {
         for (final byte in chunk) {
-          if (offset >= image.bytes.length || image.bytes[offset++] != byte)
-            return;
+          if (offset >= image.bytes.length || image.bytes[offset++] != byte) return;
         }
       }
       // The report rechecks references and media version under the write lock.
@@ -4081,9 +4056,8 @@ final class CollectionCardBrowserController
                   } catch (error, stackTrace) {
                     var afterFailure = <Int64>[];
                     try {
-                      afterFailure = (await services.searchNotes(
-                        searchQuery,
-                      )).ids;
+                      afterFailure = (await services.searchNotes(searchQuery))
+                          .ids;
                       if (afterFailure.isEmpty) {
                         draft.pendingImageOcclusionCreation = null;
                       }
@@ -4572,9 +4546,9 @@ final class CollectionCardBrowserController
           ? [id]
           : core
           ? (await services.cardsOfNote(card.noteId)).cids.toList()
-          : (await _storage.allCardsOfNote(
-              card.noteId,
-            )).map((c) => c.id).toList();
+          : (await _storage.allCardsOfNote(card.noteId))
+                .map((c) => c.id)
+                .toList();
       check();
       if (!ids.contains(id)) throw StateError('Review card changed');
       return (card, note, ids..sort());

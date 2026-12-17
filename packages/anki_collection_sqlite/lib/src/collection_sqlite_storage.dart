@@ -57,6 +57,11 @@ part 'apkg_import_operation.dart';
 part 'database_check.dart';
 part 'csv_import.dart';
 
+final class UnsafeClozeConversion extends StateError {
+  UnsafeClozeConversion()
+    : super('The selected note type cannot preserve all cloze card histories.');
+}
+
 final class ImportDeckOverrideConflict extends FormatException {
   const ImportDeckOverrideConflict(this.row, this.deck)
     : super('Conflicting template deck override');
@@ -2717,6 +2722,7 @@ INSERT OR REPLACE INTO cards (
   }
 
   Future<void> convertEditorNotes({
+    required List<Card> expectedCards,
     required List<Note> expected,
     required Int64 schema,
     required Int64 targetId,
@@ -2735,6 +2741,15 @@ INSERT OR REPLACE INTO cards (
         if (schema != editorSchema) {
           throw StateError('Stale note type mapping');
         }
+        final live = await cardsOfNotes(snapshots.map((n) => n.id).toList());
+        final byId = {
+          for (final group in live.values)
+            for (final card in group) card.id: card,
+        };
+        if (expectedCards.length != byId.length ||
+            expectedCards.any((c) => byId[c.id]?.toProto() != c.toProto())) {
+          throw StateError('Previewed cards changed');
+        }
         for (final note in snapshots) {
           await _applyEditorNoteConversion(
             expected: note,
@@ -2747,7 +2762,9 @@ INSERT OR REPLACE INTO cards (
             advanceSchema: false,
           );
         }
-        _advanceEditorSchema(_nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch);
+        _advanceEditorSchema(
+          _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch,
+        );
       },
     );
   }
@@ -2904,7 +2921,7 @@ INSERT OR REPLACE INTO cards (
       final available = targets.difference(source);
       if (missing.isNotEmpty &&
           (missing.length != 1 || available.length != 1)) {
-        throw StateError('Cannot map reviewed cards to cloze deletions safely');
+        throw UnsafeClozeConversion();
       }
       mapping = List.filled(targets.reduce((a, b) => a > b ? a : b) + 1, -1);
       for (final i in source.intersection(targets)) {

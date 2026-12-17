@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（289）
+## IMPLEMENTED（302）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -295,8 +295,21 @@
 - [A22-06](areas/A22.md) 设置复习页垂直居中和屏幕常亮 — `apps/anki/test/reviewer_input_preferences_test.dart`；未验证设备锁屏；纯配置测试不证明设备实际锁屏策略
 - [A22-09](areas/A22.md) 配置卡片浏览器字体大小及媒体文件名显示 — `apps/anki/test/collection_card_browser_preferences_test.dart`；预览测试不覆盖完整浏览器/真实媒体列表
 - [A22-12](areas/A22.md) 固定工具栏操作及配置用户槽位 — 复核保存和复习器读取分支，未运行
+- [A23-01](areas/A23.md) 从牌组菜单进入提醒管理，并区分全局与指定牌组范围 — review_reminder_service_test.dart persists global and deck reminders separately per profile，菜单路径待测
+- [A23-02](areas/A23.md) 创建、编辑、删除、启停提醒并持久化 — review_reminder_service_test.dart disable and delete cancel pending operating-system notifications
+- [A23-04](areas/A23.md) Android定时响铃时读取最新牌组到期数并按提醒条件决定是否通知 — review_reminder_background_test.dart threshold below/equal/above and review suppression match source，未验证系统回调
+- [A23-05](areas/A23.md) 按全局或指定牌组范围计算待复习数，牌组已删除时不错误通知 — review_reminder_background_test.dart global due total sums only top-level aggregates once / selected deck uses its aggregate Core node / missing selected deck is a non-delivery error
+- [A23-06](areas/A23.md) 阈值、当天已复习抑制条件控制提醒资格 — review_reminder_background_test.dart deck review suppression uses the source exact deck ID filter
+- [A23-07](areas/A23.md) 通知权限请求及拒绝/不支持时保留配置并展示原因 — review_reminder_service_test.dart permission denial saves configuration and a later retry schedules it
+- [A23-08](areas/A23.md) Android取消旧闹钟后再授权和重排，避免旧时刻误触发 — review_reminder_service_test.dart updates same reminder without duplicate entries and cancels before reschedule
+- [A23-10](areas/A23.md) 前台恢复时检查需在前台执行的提醒，并避免同一天重复评估 — review_reminder_background_test.dart foreground reminders catch up only after local wall time
+- [A23-11](areas/A23.md) 修改时区后刷新IANA本地时区并协调日程 — review_reminder_service_test.dart resume refreshes a changed time zone only once
+- [A23-12](areas/A23.md) 通知点击后切换配置并打开牌组列表 — review_reminder_tap_routing_test.dart foreground tap switches profiles and duplicate delivery is consumed once
+- [A23-13](areas/A23.md) 每日触发只处理当前计划代次及具体发生时刻，防止旧回调重复通知 — review_reminder_background_test.dart profile/reminder generation rejects stale and duplicate callbacks
+- [A23-14](areas/A23.md) 仅当profile/集合有效时评估，后台集合忙或失败则不发送错误提醒 — review_reminder_background_test.dart Core contention retries and a delivered generation deduplicates
+- [A23-15](areas/A23.md) 牌组范围提醒可在牌组操作中发起，保存后保持范围一致 — review_reminder_service_test.dart persists global and deck reminders separately per profile，未覆盖菜单直达
 
-## PARTIAL（109）
+## PARTIAL（113）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -407,8 +420,12 @@
 - [A22-14](areas/A22.md) 开发者调试与实验项 — `shared_preferences_screen_test.dart` 仅覆盖现有屏幕；没有开发者选项覆盖证据
 - [A22-15](areas/A22.md) 通知、复习提醒、同步端点/凭据及备份目录等系统级偏好 — 相关服务测试各自验证局部映射；无证据表明每个 XML key 均由设置屏连接
 - [A22-16](areas/A22.md) 旧键读取及替代设置迁移 — shared_preferences_screen_test.dart:319 兼容键，静态反查 246 个 XML 节点
+- [A23-03](areas/A23.md) 提醒时间按本地时区每日触发，跨夏令时保持墙钟时间 — review_reminder_service_test.dart 61、384、395 resume refreshes a changed time zone only once / next local alarm keeps its wall-clock time over daylight saving
+- [A23-09](areas/A23.md) 重启、系统时区变更或应用恢复时重建/协调已存闹钟 — review_reminder_service_test.dart startup detects revoked delivery without replacing a live alarm on retry，重启接收器待测
+- [A23-16](areas/A23.md) 桌面、Web等缺少原生定时能力时明确告知提醒仅前台可用或不支持 — review_reminder_service_test.dart notification adapter localizes platform availability and errors
+- [A23-17](areas/A23.md) Apple 无条件与条件提醒 — review_reminder_service_test.dart Darwin checks conditional rules in foreground and schedules simple rules
 
-## MISSING（16）
+## MISSING（17）
 
 - [A13-11](areas/A13.md) 重命名模板并保存卡片名称/序号关系 — `test/card_template_editor_screen_test.dart`覆盖编辑控制但无模板重命名；Android `CardTemplateEditor.kt`实现原生改名
 - [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — 未找到Dart类型复制/重命名控制器测试；Android源实现可查
@@ -426,3 +443,4 @@
 - [A14-22](areas/A14.md) 卡片脚本 API · 翻面与评分 — 静态核对方法名及页面桥接，未执行卡片脚本
 - [A14-23](areas/A14.md) 卡片脚本 API · 标签与语音识别 — 静态核对方法名及页面桥接，未执行卡片脚本
 - [A20-18](areas/A20.md) 无法通过完整性检查时抢救损坏集合 — 检索 apps/anki/lib 与 SQLite 维护实现，未对真实数据执行操作
+- [A23-18](areas/A23.md) 通知操作中稍后 5 分钟或 1 小时再提醒 — 检索 apps/anki/lib 和 android/app/src/main 未见 snooze，点击路由测试未覆盖延迟投递

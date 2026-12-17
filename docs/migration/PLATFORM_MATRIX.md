@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（289）
+## IMPLEMENTED（302）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -295,8 +295,21 @@
 - [A22-06](areas/A22.md) 设置复习页垂直居中和屏幕常亮 — Android 有原生屏幕常亮能力；非移动平台的 wakelock 实现可能为空或受系统策略限制
 - [A22-09](areas/A22.md) 配置卡片浏览器字体大小及媒体文件名显示 — Flutter浏览器布局、字体映射与AnkiDroid原生卡片列表不同
 - [A22-12](areas/A22.md) 固定工具栏操作及配置用户槽位 — 工具栏和用户槽位读取 pin、slot 设置，改绑限制见 A08
+- [A23-01](areas/A23.md) 从牌组菜单进入提醒管理，并区分全局与指定牌组范围 — Android菜单与Flutter路由呈现不同；Dart同时支持配置全局和牌组提醒
+- [A23-02](areas/A23.md) 创建、编辑、删除、启停提醒并持久化 — 上游 ReviewRemindersDatabase 以 SharedPreferences 存 JSON，Dart 按 profile 使用 key-value 分组
+- [A23-04](areas/A23.md) Android定时响铃时读取最新牌组到期数并按提醒条件决定是否通知 — Android后台闹钟可检查Core状态；Darwin提醒无条件送达，不能在后台按集合状态过滤
+- [A23-05](areas/A23.md) 按全局或指定牌组范围计算待复习数，牌组已删除时不错误通知 — 全局仅累加顶层聚合节点，指定牌组使用其聚合值，iOS 后台不执行此查询
+- [A23-06](areas/A23.md) 阈值、当天已复习抑制条件控制提醒资格 — Android后台读取复习历史；其他平台前台轮询
+- [A23-07](areas/A23.md) 通知权限请求及拒绝/不支持时保留配置并展示原因 — Android还需系统通知与精确闹钟许可；Darwin/Web权限能力不同，其他target可不支持
+- [A23-08](areas/A23.md) Android取消旧闹钟后再授权和重排，避免旧时刻误触发 — 此取消重排顺序针对Android闹钟；其他平台由通知插件取消/调度
+- [A23-10](areas/A23.md) 前台恢复时检查需在前台执行的提醒，并避免同一天重复评估 — Android使用后台闹钟而跳过前台轮询；Web及其他集合依赖target在运行时回访
+- [A23-11](areas/A23.md) 修改时区后刷新IANA本地时区并协调日程 — 当前刷新支持Android、iOS、macOS；Web及其他平台返回空值
+- [A23-12](areas/A23.md) 通知点击后切换配置并打开牌组列表 — 并非直接进入对应卡片或提醒编辑页。重复投递窗口 5 秒
+- [A23-13](areas/A23.md) 每日触发只处理当前计划代次及具体发生时刻，防止旧回调重复通知 — Dart 使用计划代次和发生时间，startup_shell.dart:796–810 加载配置后协调计划并调用 _checkReminders 补查
+- [A23-14](areas/A23.md) 仅当profile/集合有效时评估，后台集合忙或失败则不发送错误提醒 — Android后台需可打开对应profile集合；平台前台路径使用当前打开的集合
+- [A23-15](areas/A23.md) 牌组范围提醒可在牌组操作中发起，保存后保持范围一致 — Flutter路由/restoration传递牌组ID；Android destination参数由原生导航持有
 
-## PARTIAL（109）
+## PARTIAL（113）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -407,8 +420,12 @@
 - [A22-14](areas/A22.md) 开发者调试与实验项 — 部分功能以常规入口提供，调试命令未见对应开关
 - [A22-15](areas/A22.md) 通知、复习提醒、同步端点/凭据及备份目录等系统级偏好 — 通知权限、后台任务、文件选择器和系统账户均为平台能力，行为不可直接按原生控件类比
 - [A22-16](areas/A22.md) 旧键读取及替代设置迁移 — 动态键和明文键不能互相替代，详见下方逐项记录
+- [A23-03](areas/A23.md) 提醒时间按本地时区每日触发，跨夏令时保持墙钟时间 — review_reminder_notifications.dart:475–477 iOS 按时间每日匹配，macOS 按星期与时间匹配，Web 无后台闹钟
+- [A23-09](areas/A23.md) 重启、系统时区变更或应用恢复时重建/协调已存闹钟 — 重启及安装更新接收器与时区切换不同，后者另见 A23-11
+- [A23-16](areas/A23.md) 桌面、Web等缺少原生定时能力时明确告知提醒仅前台可用或不支持 — Web、Linux、Windows 依赖前台评估。Android 使用 AlarmManager，Apple 按规则分流
+- [A23-17](areas/A23.md) Apple 无条件与条件提醒 — iOS、macOS 指定牌组、阈值大于零或仅未复习时提醒均需前台检查
 
-## MISSING（16）
+## MISSING（17）
 
 - [A13-11](areas/A13.md) 重命名模板并保存卡片名称/序号关系 — 保存模型可携带名称，缺少编辑操作
 - [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — Android可复制及改名；Dart页面当前未提供对应生产port能力
@@ -426,3 +443,4 @@
 - [A14-22](areas/A14.md) 卡片脚本 API · 翻面与评分 — 共享协议模型 ankidroid_js_api_contract.dart 没有接入复习页面。预览导航不等于方法调用
 - [A14-23](areas/A14.md) 卡片脚本 API · 标签与语音识别 — 共享协议模型 ankidroid_js_api_contract.dart 没有接入复习页面。预览导航不等于方法调用
 - [A20-18](areas/A20.md) 无法通过完整性检查时抢救损坏集合 — 未找到从错误界面触发等效抢救的共享入口。备份恢复见 A21
+- [A23-18](areas/A23.md) 通知操作中稍后 5 分钟或 1 小时再提醒 — 共享层与 Android 接收器未见对应处理，其他平台需评估通知动作支持

@@ -6,9 +6,9 @@
 
 [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 10 / 24 个领域，共 183 个行为条目
+## 已对账 11 / 24 个领域，共 207 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 147 · PARTIAL 36 · MISSING 0 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 166 · PARTIAL 41 · MISSING 0 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -20,7 +20,7 @@ VERIFIED 0 · IMPLEMENTED 147 · PARTIAL 36 · MISSING 0 · BLOCKED 0 · EXCLUDE
 - [x] [A08 手势、快捷键、按钮和控制器](areas/A08.md)（23 项）
 - [x] [A09 白板、录音、音频及 TTS](areas/A09.md)（16 项）
 - [x] [A10 卡片浏览器及全部搜索语法](areas/A10.md)（25 项）
-- [ ] A11 排序、筛选、列配置和批量操作
+- [x] [A11 排序、筛选、列配置和批量操作](areas/A11.md)（24 项）
 - [ ] A12 笔记编辑、富文本及剪贴板
 - [ ] A13 笔记类型、字段、模板管理
 - [ ] A14 模板渲染、过滤器、CSS 和 JavaScript
@@ -222,3 +222,27 @@ VERIFIED 0 · IMPLEMENTED 147 · PARTIAL 36 · MISSING 0 · BLOCKED 0 · EXCLUDE
 | [A10-23](areas/A10.md) | 本地浏览器 指定字段 Front: | PARTIAL |
 | [A10-24](areas/A10.md) | 本地浏览器 deck:current | PARTIAL |
 | [A10-25](areas/A10.md) | 本地浏览器 普通文本重音及字段可见性 | PARTIAL |
+| [A11-01](areas/A11.md) | 输入搜索语句并执行浏览器查询，展示卡片/笔记结果 | IMPLEMENTED |
+| [A11-02](areas/A11.md) | 按标签、旗标、卡片状态、笔记类型等过滤结果 | IMPLEMENTED |
+| [A11-03](areas/A11.md) | 选择牌组范围并与用户查询组合 | IMPLEMENTED |
+| [A11-04](areas/A11.md) | 查看/选择最近搜索并清空搜索输入 | IMPLEMENTED |
+| [A11-05](areas/A11.md) | 将搜索命名保存、读取和删除 | IMPLEMENTED |
+| [A11-06](areas/A11.md) | 更换排序字段/方向并重查结果 | IMPLEMENTED |
+| [A11-07](areas/A11.md) | 开关可见列 | IMPLEMENTED |
+| [A11-08](areas/A11.md) | 调整列顺序 | IMPLEMENTED |
+| [A11-09](areas/A11.md) | 按已选行执行批量动作；查询变化时裁剪无效选择 | IMPLEMENTED |
+| [A11-10](areas/A11.md) | 批量暂停/恢复所选卡片 | IMPLEMENTED |
+| [A11-11](areas/A11.md) | 批量埋藏/解除埋藏所选卡片 | IMPLEMENTED |
+| [A11-12](areas/A11.md) | 删除选中卡片所属笔记 | PARTIAL |
+| [A11-13](areas/A11.md) | 批量添加/移除 marked 标记 | IMPLEMENTED |
+| [A11-14](areas/A11.md) | 批量设置旗标/清除旗标 | IMPLEMENTED |
+| [A11-15](areas/A11.md) | 批量编辑标签 | IMPLEMENTED |
+| [A11-16](areas/A11.md) | 批量移动到另一牌组 | IMPLEMENTED |
+| [A11-17](areas/A11.md) | 对选中卡片重新定位学习顺序 | IMPLEMENTED |
+| [A11-18](areas/A11.md) | 经 _batch 的操作可取消，删除例外见 A11-12 | IMPLEMENTED |
+| [A11-19](areas/A11.md) | 转换笔记类型 | IMPLEMENTED |
+| [A11-20](areas/A11.md) | 重置进度 | IMPLEMENTED |
+| [A11-21](areas/A11.md) | 批量改期 | PARTIAL |
+| [A11-22](areas/A11.md) | 批量评分 | PARTIAL |
+| [A11-23](areas/A11.md) | 文本替换 | PARTIAL |
+| [A11-24](areas/A11.md) | 导出选择范围 | PARTIAL |

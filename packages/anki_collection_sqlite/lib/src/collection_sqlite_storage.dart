@@ -5742,6 +5742,27 @@ GROUP BY deck_id
       ((card.ctype == CardType.newCard && card.queue == CardQueue.newCard) ||
           (card.ctype == CardType.review && card.queue == CardQueue.review));
 
+  bool _supportsFilteredBatchChange(Card card) =>
+      _deckStorage
+          .getDeck(
+            card.originalDeckId != Int64.ZERO
+                ? card.originalDeckId
+                : card.deckId,
+          )
+          ?.configId !=
+      null;
+
+  bool supportsBatchMove(Card card) => _supportsFilteredBatchChange(card);
+
+  bool supportsBatchReset(Card card) => _supportsFilteredBatchChange(card);
+
+  bool supportsBatchReorder(Card card) =>
+      card.ctype == CardType.newCard &&
+      card.queue.value >= 0 &&
+      (card.originalDeckId != Int64.ZERO ||
+          (card.originalDue == 0 && card.queue == CardQueue.newCard)) &&
+      _supportsFilteredBatchChange(card);
+
   // Grading needs the FSRS scheduler even for a first answer.
   bool supportsManualGrade(Card card) =>
       readCollectionConfig('fsrs') != true &&
@@ -5857,32 +5878,96 @@ GROUP BY deck_id
           final card = await getCard(snapshot.id);
           if (card == null ||
               !_sameCardSnapshot(card, snapshot) ||
-              !supportsManualDue(card) ||
-              _deckStorage.getDeck(card.deckId)?.configId == null ||
-              (start != null && card.ctype != CardType.newCard)) {
+              !(destination != null
+                  ? supportsBatchMove(card)
+                  : start != null
+                  ? supportsBatchReorder(card)
+                  : supportsBatchReset(card))) {
             throw StateError('Card changed or requires Core');
           }
-          final proto = card.toProto();
+          final restored = start == null && card.originalDeckId != Int64.ZERO
+              ? _copyCardAfterEmptyFilteredDeck(
+                  card,
+                  mtimeSecs: Int64(now ~/ 1000),
+                )
+              : card;
+          final proto = restored.toProto();
+          if (destination != null &&
+              (card.ctype == CardType.learn ||
+                  card.ctype == CardType.relearn)) {
+            final targetConfigId = _deckStorage.getDeck(destination)?.configId;
+            final targetConfig = targetConfigId == null
+                ? null
+                : _deckConfigStorage.getDeckConfig(targetConfigId)?.inner;
+            if (targetConfigId != null) {
+              // Core falls back to the default preset, then built-in defaults.
+              final fallback =
+                  _deckConfigStorage.getDeckConfig(Int64.ONE) ??
+                  DeckConfig.defaults();
+              final target = targetConfig ?? fallback.inner;
+              final sourceId = _deckStorage.getDeck(restored.deckId)!.configId!;
+              final sourceConfig =
+                  (_deckConfigStorage.getDeckConfig(sourceId) ?? fallback)
+                      .inner;
+              final sourceSteps = card.ctype == CardType.learn
+                  ? sourceConfig.learnSteps
+                  : sourceConfig.relearnSteps;
+              final targetSteps = card.ctype == CardType.learn
+                  ? target.learnSteps
+                  : target.relearnSteps;
+              if (sourceSteps.isNotEmpty) {
+                final lastIndex = sourceSteps.length - card.remainingSteps - 1;
+                final position = lastIndex < 0
+                    ? -1
+                    : targetSteps.reversed.toList().indexWhere(
+                        (step) => step <= sourceSteps[lastIndex],
+                      );
+                final newRemaining = max(
+                  1,
+                  position < 0 ? targetSteps.length : position,
+                );
+                if (newRemaining != card.remainingSteps) {
+                  proto.remainingSteps = newRemaining;
+                }
+              }
+            }
+          }
           if (destination != null) {
-            if (card.deckId == destination) continue;
+            if (card.originalDeckId == Int64.ZERO &&
+                card.deckId == destination) {
+              continue;
+            }
             proto.deckId = destination;
+            proto
+              ..clearMemoryState()
+              ..clearDesiredRetention()
+              ..clearDecay();
           } else if (start != null) {
             final due = positions.putIfAbsent(
               card.noteId,
               () => start + positions.length,
             );
-            if (due == card.due) continue;
-            proto.due = due;
+            if (card.originalDeckId != Int64.ZERO) {
+              if (due == card.originalDue) continue;
+              proto.originalDue = due;
+            } else {
+              if (due == card.due) continue;
+              proto.due = due;
+            }
           } else {
-            final position =
-                card.originalPosition ??
-                (card.ctype == CardType.newCard
-                    ? card.due
-                    : _nextGeneratedCardPosition(modifiedAtMillis: now));
+            final position = card.ctype == CardType.newCard
+                ? (card.originalDeckId != Int64.ZERO
+                      ? card.originalDue
+                      : card.due)
+                : card.originalPosition ??
+                      _nextGeneratedCardPosition(modifiedAtMillis: now);
             if (position < 0 || position >= 0x7fffffff) {
               throw StateError('Invalid new position');
             }
             proto
+              ..deckId = restored.deckId
+              ..clearOriginalDeckId()
+              ..originalDue = 0
               ..ctype = CardType.newCard.value
               ..queue = CardQueue.newCard.value
               ..due = position
@@ -5890,11 +5975,8 @@ GROUP BY deck_id
               ..easeFactor = 0
               ..reps = 0
               ..lapses = 0
-              ..remainingSteps = 0
               ..clearOriginalPosition()
-              ..clearLastReviewTimeSecs()
-              ..clearDesiredRetention()
-              ..clearDecay();
+              ..clearMemoryState();
             if (_revlogStorage.addRevlogEntry(
                   RevlogEntry(
                     id: RevlogId(Int64(now)),

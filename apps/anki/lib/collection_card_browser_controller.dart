@@ -1868,13 +1868,18 @@ final class CollectionCardBrowserController
         throw StateError('Selection changed');
       }
       cards.add(card);
-      if (!(kind == BrowserBatchKind.grade
-          ? storage.supportsManualGrade(card)
-          : storage.supportsManualDue(card))) {
+      final supported = switch (kind) {
+        BrowserBatchKind.grade => storage.supportsManualGrade(card),
+        BrowserBatchKind.move => storage.supportsBatchMove(card),
+        BrowserBatchKind.reset => storage.supportsBatchReset(card),
+        BrowserBatchKind.reorder => storage.supportsBatchReorder(card),
+        _ => storage.supportsManualDue(card),
+      };
+      if (!supported) {
         if (card.originalDeckId != Int64.ZERO || card.originalDue != 0) {
           throw BrowserSchedulingLimit.filtered();
         }
-        if (card.memoryState != null ||
+        if ((kind != BrowserBatchKind.reorder && card.memoryState != null) ||
             (kind == BrowserBatchKind.grade &&
                 storage.readCollectionConfig('fsrs') == true)) {
           throw BrowserSchedulingLimit.fsrs();
@@ -1889,6 +1894,9 @@ final class CollectionCardBrowserController
         if (card.queue == models.CardQueue.learn ||
             card.queue == models.CardQueue.dayLearn) {
           throw BrowserSchedulingLimit.learning();
+        }
+        if (kind == BrowserBatchKind.reorder) {
+          throw BrowserSchedulingLimit.newOnly();
         }
         throw UnsupportedError('Requires Core');
       }
@@ -1994,7 +2002,7 @@ final class CollectionCardBrowserController
     }
     if (kind == BrowserBatchKind.reorder &&
         cards.any(
-          (c) => c.ctype != 0 || c.queue != 0 || c.originalDeckId != Int64.ZERO,
+          (c) => c.ctype != 0 || c.queue < 0 || (c.queue != 0 && c.originalDeckId == Int64.ZERO),
         )) {
       throw StateError('Expected new cards');
     }
@@ -2060,9 +2068,21 @@ final class CollectionCardBrowserController
         : <models.Card>[];
     final today = localSchedule ? _storage.timingTodayForNow().daysElapsed : 0;
     if ((localSchedule || localChange) &&
-        (!(kind == BrowserBatchKind.grade
-                ? snapshots.every(_storage.supportsManualGrade)
-                : snapshots.every(_storage.supportsManualDue)) ||
+        (!(switch (kind) {
+              BrowserBatchKind.grade => snapshots.every(
+                _storage.supportsManualGrade,
+              ),
+              BrowserBatchKind.move => snapshots.every(
+                _storage.supportsBatchMove,
+              ),
+              BrowserBatchKind.reset => snapshots.every(
+                _storage.supportsBatchReset,
+              ),
+              BrowserBatchKind.reorder => snapshots.every(
+                _storage.supportsBatchReorder,
+              ),
+              _ => snapshots.every(_storage.supportsManualDue),
+            }) ||
             (kind == BrowserBatchKind.grade &&
                 !_storage.supportsSelectedGrade(snapshots)))) {
       throw UnsupportedError(
@@ -2081,7 +2101,7 @@ final class CollectionCardBrowserController
     final moving = cards
         .where(
           (c) => reposition
-              ? c.due !=
+              ? (c.originalDeckId == Int64.ZERO ? c.due : c.originalDue) !=
                     positions.putIfAbsent(
                       c.noteId,
                       () => number! + positions.length,

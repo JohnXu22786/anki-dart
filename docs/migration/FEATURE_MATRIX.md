@@ -6,9 +6,9 @@
 
 [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 9 / 24 个领域，共 158 个行为条目
+## 已对账 10 / 24 个领域，共 183 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 134 · PARTIAL 24 · MISSING 0 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 147 · PARTIAL 36 · MISSING 0 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -19,7 +19,7 @@ VERIFIED 0 · IMPLEMENTED 134 · PARTIAL 24 · MISSING 0 · BLOCKED 0 · EXCLUDE
 - [x] [A07 复习器完整操作及状态恢复](areas/A07.md)（24 项）
 - [x] [A08 手势、快捷键、按钮和控制器](areas/A08.md)（23 项）
 - [x] [A09 白板、录音、音频及 TTS](areas/A09.md)（16 项）
-- [ ] A10 卡片浏览器及全部搜索语法
+- [x] [A10 卡片浏览器及全部搜索语法](areas/A10.md)（25 项）
 - [ ] A11 排序、筛选、列配置和批量操作
 - [ ] A12 笔记编辑、富文本及剪贴板
 - [ ] A13 笔记类型、字段、模板管理
@@ -197,3 +197,28 @@ VERIFIED 0 · IMPLEMENTED 134 · PARTIAL 24 · MISSING 0 · BLOCKED 0 · EXCLUDE
 | [A09-14](areas/A09.md) | 按卡片 TTS 标记解析文本与语言并合并播放 | IMPLEMENTED |
 | [A09-15](areas/A09.md) | 选择/筛选TTS语音、预览并播放 | PARTIAL |
 | [A09-16](areas/A09.md) | 录音资源停止和释放 | IMPLEMENTED |
+| [A10-01](areas/A10.md) | 从复习器进入浏览器、提交查询并呈现匹配卡片 | IMPLEMENTED |
+| [A10-02](areas/A10.md) | 空查询代表全库；未限定文本搜索字段内容 | PARTIAL |
+| [A10-03](areas/A10.md) | 空格隐式 AND、显式 `and`/`or`、括号分组、前置 `-` 否定 | IMPLEMENTED |
+| [A10-04](areas/A10.md) | 引号短语、部分引号限定值与转义 | IMPLEMENTED |
+| [A10-05](areas/A10.md) | 冒号语法分派、大小写关键字及未知键作为字段名搜索 | PARTIAL |
+| [A10-06](areas/A10.md) | `deck:` 牌组名、`did:` 指定牌组ID（含过滤牌组卡片）、`mid:` 笔记类型ID | PARTIAL |
+| [A10-07](areas/A10.md) | `note:` 笔记类型名称、`card:` 卡片模板序号/名称 | IMPLEMENTED |
+| [A10-08](areas/A10.md) | `tag:` 普通标签，`tag:re:`正则，`tag:nc:`去组合符标签 | IMPLEMENTED |
+| [A10-09](areas/A10.md) | `re:` 未限定正则；`nc:` 不区分组合符；`sc:` 忽略填空删除标记；`w:` 单词边界 | PARTIAL |
+| [A10-10](areas/A10.md) | `*` 通配符及转义通配字符；名称匹配规则 | IMPLEMENTED |
+| [A10-11](areas/A10.md) | `added:`/`edited:`/`introduced:` 天数，`rated:`/`resched:` 评分与手动重排 | IMPLEMENTED |
+| [A10-12](areas/A10.md) | `is:` 状态限定：new/review/learn/due/buried/buried-manually/buried-sibling/suspended | IMPLEMENTED |
+| [A10-13](areas/A10.md) | `flag:0..7` 与非法旗标输入 | IMPLEMENTED |
+| [A10-14](areas/A10.md) | `prop:` 属性比较：ivl/due/reps/lapses/ease/pos/rated/resched/s/d/r、`cdn:`/`cds:` | IMPLEMENTED |
+| [A10-15](areas/A10.md) | `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在 | PARTIAL |
+| [A10-16](areas/A10.md) | `preset:` 牌组选项预设名搜索；转义和未知语法错误 | PARTIAL |
+| [A10-17](areas/A10.md) | 查询排序、列排序及选中牌组过滤联动 | IMPLEMENTED |
+| [A10-18](areas/A10.md) | 保存搜索、历史选择和编辑后再次提交 | IMPLEMENTED |
+| [A10-19](areas/A10.md) | 高级字段搜索插入器生成字段查询 | PARTIAL |
+| [A10-20](areas/A10.md) | 浏览器打开、结果操作、预览/编辑及返回路径 | IMPLEMENTED |
+| [A10-21](areas/A10.md) | 本地浏览器 preset: | PARTIAL |
+| [A10-22](areas/A10.md) | 本地浏览器 dupe: | PARTIAL |
+| [A10-23](areas/A10.md) | 本地浏览器 指定字段 Front: | PARTIAL |
+| [A10-24](areas/A10.md) | 本地浏览器 deck:current | PARTIAL |
+| [A10-25](areas/A10.md) | 本地浏览器 普通文本重音及字段可见性 | PARTIAL |

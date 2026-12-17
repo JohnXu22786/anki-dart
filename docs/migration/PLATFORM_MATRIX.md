@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（134）
+## IMPLEMENTED（147）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -140,8 +140,21 @@
 - [A09-13](areas/A09.md) 录音回放、重新录制/丢弃及卡片更换时清理 — AnkiDroid录音界面与持久化/用户选择；Dart录音限于当前卡临时状态，卡变更时清理
 - [A09-14](areas/A09.md) 按卡片 TTS 标记解析文本与语言并合并播放 — reviewer_tts_linux_io.dart:95–115 依赖 espeak-ng，缺失时报安装提示，其他平台须核验系统语音
 - [A09-16](areas/A09.md) 录音资源停止和释放 — Android明确AudioFocus；Flutter插件的电话/其他应用中断响应需逐平台核实
+- [A10-01](areas/A10.md) 从复习器进入浏览器、提交查询并呈现匹配卡片 — Android Fragment/原生搜索控件；Dart Flutter route/文本框；Dart支持Core与SQLite两条后端路径
+- [A10-03](areas/A10.md) 空格隐式 AND、显式 `and`/`or`、括号分组、前置 `-` 否定 — 搜索框键盘输入体验不同；语法解析应相同
+- [A10-04](areas/A10.md) 引号短语、部分引号限定值与转义 — Dart实现Unicode rune扫描，Core Rust解析；需保持转义兼容
+- [A10-07](areas/A10.md) `note:` 笔记类型名称、`card:` 卡片模板序号/名称 — Core名称解析和SQLite host解析边界需一致；序号1映射首模板
+- [A10-08](areas/A10.md) `tag:` 普通标签，`tag:re:`正则，`tag:nc:`去组合符标签 — Unicode组合符与regex引擎依赖后端
+- [A10-10](areas/A10.md) `*` 通配符及转义通配字符；名称匹配规则 — Core Rust SQL与Dart SQL的regex方言可能有差异
+- [A10-11](areas/A10.md) `added:`/`edited:`/`introduced:` 天数，`rated:`/`resched:` 评分与手动重排 — Core按集合日界线计算；SQLite cutoff由调用侧提供
+- [A10-12](areas/A10.md) `is:` 状态限定：new/review/learn/due/buried/buried-manually/buried-sibling/suspended — 调度状态具体实现依Core/SQLite数据源
+- [A10-13](areas/A10.md) `flag:0..7` 与非法旗标输入 — 视觉旗标色与查询语义由独立UI映射
+- [A10-14](areas/A10.md) `prop:` 属性比较：ivl/due/reps/lapses/ease/pos/rated/resched/s/d/r、`cdn:`/`cds:` — 数值比较与自定义数据由后端/调度模式决定
+- [A10-17](areas/A10.md) 查询排序、列排序及选中牌组过滤联动 — UI列名、持久化偏好平台不同；Core/SQL排序实现不同
+- [A10-18](areas/A10.md) 保存搜索、历史选择和编辑后再次提交 — 平台偏好存储和对话框不同
+- [A10-20](areas/A10.md) 浏览器打开、结果操作、预览/编辑及返回路径 — Android Fragment导航/生命周期与Flutter Navigator不同
 
-## PARTIAL（24）
+## PARTIAL（36）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -167,3 +180,15 @@
 - [A09-01](areas/A09.md) 切换白板并按父牌组保留可见状态 — Flutter 未见按父牌组持久化
 - [A09-05](areas/A09.md) 导出白板图片 — Dart 输出 PNG，上游输出 JPEG
 - [A09-15](areas/A09.md) 选择/筛选TTS语音、预览并播放 — 语音合成可用不代表有声音选择界面
+- [A10-02](areas/A10.md) 空查询代表全库；未限定文本搜索字段内容 — 本地查询未传入文本上下文，字段和重音差异见 A10-25
+- [A10-05](areas/A10.md) 冒号语法分派、大小写关键字及未知键作为字段名搜索 — 未知键转单字段后受本地上下文限制，见 A10-23
+- [A10-06](areas/A10.md) `deck:` 牌组名、`did:` 指定牌组ID（含过滤牌组卡片）、`mid:` 笔记类型ID — 当前牌组特殊值缺少本地上下文，见 A10-24
+- [A10-09](areas/A10.md) `re:` 未限定正则；`nc:` 不区分组合符；`sc:` 忽略填空删除标记；`w:` 单词边界 — SQLite 未提供 regexFieldsByNotetype，通用 n.flds 匹配可能包含应隐藏字段
+- [A10-15](areas/A10.md) `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在 — 重复搜索需要宿主按笔记类型/字段解析；SQLite不可独立替代Core host逻辑
+- [A10-16](areas/A10.md) `preset:` 牌组选项预设名搜索；转义和未知语法错误 — 本地查询未提供预设对应牌组 ID，见 A10-21
+- [A10-19](areas/A10.md) 高级字段搜索插入器生成字段查询 — 字段构造器已接入，SQLite 编译命名字段受限，见 A10-23
+- [A10-21](areas/A10.md) 本地浏览器 preset: — SQLite 未传 deckIdsByPreset，默认空映射会编译为 false。Core 走 searchCards / searchNotes
+- [A10-22](areas/A10.md) 本地浏览器 dupe: — SQLite 缺少 duplicatesContext 时抛 ArgumentError。Core 走 searchCards / searchNotes
+- [A10-23](areas/A10.md) 本地浏览器 指定字段 Front: — SQLite 缺少 fieldSearchContext 时，非全字段特例会抛 ArgumentError。Core 走 searchCards / searchNotes
+- [A10-24](areas/A10.md) 本地浏览器 deck:current — SQLite 缺少 currentDeckName 时回退 Default。Core 走 searchCards / searchNotes
+- [A10-25](areas/A10.md) 本地浏览器 普通文本重音及字段可见性 — SQLite 缺少 textSearchContext 时默认不忽略重音，字段可见性也需对照。Core 走 searchCards / searchNotes

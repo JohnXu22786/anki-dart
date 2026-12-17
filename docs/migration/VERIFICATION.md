@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（134）
+## IMPLEMENTED（147）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -140,8 +140,21 @@
 - [A09-13](areas/A09.md) 录音回放、重新录制/丢弃及卡片更换时清理 — reviewer_voice_recording_test.dart 权限拒绝、重置、临时回放。模拟测试未实机验证
 - [A09-14](areas/A09.md) 按卡片 TTS 标记解析文本与语言并合并播放 — reviewer_card_audio_test.dart 中断、替换、释放与隐藏文本，reviewer_tts_test.dart 合成。模拟测试未实机验证
 - [A09-16](areas/A09.md) 录音资源停止和释放 — reviewer_voice_recording_test.dart 权限拒绝、重置、临时回放。模拟测试未实机验证
+- [A10-01](areas/A10.md) 从复习器进入浏览器、提交查询并呈现匹配卡片 — `apps/anki/test/card_browser_screen_test.dart`、`collection_card_browser_controller_test.dart` 为UI/控制器测试；替身不证明设备/Core真实集成
+- [A10-03](areas/A10.md) 空格隐式 AND、显式 `and`/`or`、括号分组、前置 `-` 否定 — parser `parser_test.dart` 覆盖布尔/分组样例；SQL测试覆盖组合节点；未覆盖UI错误提示全路径
+- [A10-04](areas/A10.md) 引号短语、部分引号限定值与转义 — `parser_test.dart` 有解析单测；需核对完整用例清单，不能据包测试推断所有边界相同
+- [A10-07](areas/A10.md) `note:` 笔记类型名称、`card:` 卡片模板序号/名称 — parser `parser_test.dart` 有template及notetype样例；compiler测试包括host-resolved搜索
+- [A10-08](areas/A10.md) `tag:` 普通标签，`tag:re:`正则，`tag:nc:`去组合符标签 — `sql_compiler_test.dart` 覆盖多模式及Unicode；parser测试覆盖tag语法；执行匹配未全覆盖
+- [A10-10](areas/A10.md) `*` 通配符及转义通配字符；名称匹配规则 — `sql_compiler_test.dart` 有deck glob/转义例；未证明所有字段同一规则
+- [A10-11](areas/A10.md) `added:`/`edited:`/`introduced:` 天数，`rated:`/`resched:` 评分与手动重排 — parser和compiler单测覆盖部分值；未覆盖时区/日界线实际结果
+- [A10-12](areas/A10.md) `is:` 状态限定：new/review/learn/due/buried/buried-manually/buried-sibling/suspended — `parser_test.dart`、`sql_compiler_test.dart` 局部覆盖；无完整真实卡片状态矩阵证据
+- [A10-13](areas/A10.md) `flag:0..7` 与非法旗标输入 — parser/sql compiler有flag测试；不证明列表颜色呈现
+- [A10-14](areas/A10.md) `prop:` 属性比较：ivl/due/reps/lapses/ease/pos/rated/resched/s/d/r、`cdn:`/`cds:` — parser `parser_test.dart` 与SQL compiler测试覆盖多种运算/属性；非全属性执行测试
+- [A10-17](areas/A10.md) 查询排序、列排序及选中牌组过滤联动 — `card_browser_screen_test.dart`、`collection_card_browser_controller_test.dart`可查局部交互；mock不证明排序执行
+- [A10-18](areas/A10.md) 保存搜索、历史选择和编辑后再次提交 — `card_browser_screen_test.dart`及controller tests检查替身交互；重启持久性/真实存储需核实
+- [A10-20](areas/A10.md) 浏览器打开、结果操作、预览/编辑及返回路径 — `card_browser_screen_test.dart`和preview/controller测试为局部替身；不覆盖Android系统返回或持久写入
 
-## PARTIAL（24）
+## PARTIAL（36）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -167,3 +180,15 @@
 - [A09-01](areas/A09.md) 切换白板并按父牌组保留可见状态 — `test/reviewer_whiteboard_toggle_test.dart`、`apps/anki/test/reviewer_screen_test.dart`；未验证真实宿主注入
 - [A09-05](areas/A09.md) 导出白板图片 — 无白板文件交付专用测试；历史测试不验证PNG编码和平台文件对话框
 - [A09-15](areas/A09.md) 选择/筛选TTS语音、预览并播放 — `test/tts_voice_filter_projection_test.dart`、`test/tts_voice_playback_effects_test.dart`验证投影/效果，不证实平台语音可用
+- [A10-02](areas/A10.md) 空查询代表全库；未限定文本搜索字段内容 — `anki_search_parser/test/parser_test.dart`；`anki_search_sql/test/sql_compiler_test.dart`；仅测AST/SQL生成
+- [A10-05](areas/A10.md) 冒号语法分派、大小写关键字及未知键作为字段名搜索 — `parser_test.dart`、`sql_compiler_test.dart`；未验证collection真实字段/隐藏字段映射
+- [A10-06](areas/A10.md) `deck:` 牌组名、`did:` 指定牌组ID（含过滤牌组卡片）、`mid:` 笔记类型ID — SQL `sql_compiler_test.dart` 有deck IDs及host expansion例；parser测试有限定符例；UI mock不证实真实牌组列表
+- [A10-09](areas/A10.md) `re:` 未限定正则；`nc:` 不区分组合符；`sc:` 忽略填空删除标记；`w:` 单词边界 — parser/compiler测试含部分regex及word boundary编译；尚不能证明真实集合执行一致
+- [A10-15](areas/A10.md) `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在 — `sql_compiler_test.dart`覆盖ID列表及重复搜索解析计划；真实collection查询未证实
+- [A10-16](areas/A10.md) `preset:` 牌组选项预设名搜索；转义和未知语法错误 — parser/compiler有host-resolve用例；尚无全量错误UI链测试
+- [A10-19](areas/A10.md) 高级字段搜索插入器生成字段查询 — screen测试覆盖交互mock；未证实每种生成语法均为有效Core语法
+- [A10-21](areas/A10.md) 本地浏览器 preset: — 静态检查默认参数与分支，尚未运行集合对照
+- [A10-22](areas/A10.md) 本地浏览器 dupe: — 静态检查默认参数与分支，尚未运行集合对照
+- [A10-23](areas/A10.md) 本地浏览器 指定字段 Front: — 静态检查默认参数与分支，尚未运行集合对照
+- [A10-24](areas/A10.md) 本地浏览器 deck:current — 静态检查默认参数与分支，尚未运行集合对照
+- [A10-25](areas/A10.md) 本地浏览器 普通文本重音及字段可见性 — 静态检查默认参数与分支，尚未运行集合对照

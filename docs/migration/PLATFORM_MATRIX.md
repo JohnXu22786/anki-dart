@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（177）
+## IMPLEMENTED（187）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -183,8 +183,18 @@
 - [A12-10](areas/A12.md) 粘贴HTML或富文本时保留允许的格式并清理危险/不支持标签 — 不支持 HTML MIME 的设备可粘贴源码，跨标签选择受限
 - [A12-12](areas/A12.md) 选择图片插入字段并在保存时物化媒体文件/引用 — Android内容URI和文件访问不同于Flutter平台文件选择器；Web/桌面能力依赖适配实现
 - [A12-13](areas/A12.md) 对所选文本应用粗体、斜体、下划线等格式 — 原生Toolbar与Flutter编辑器工具栏/选择手柄交互不同
+- [A13-05](areas/A13.md) 通过笔记编辑器把现有笔记转换到另一类型 — Core调用后端转换；SQLite以schema快照校验后本地转换
+- [A13-06](areas/A13.md) 按字段名初始化转换映射并允许用户调整目标字段映射 — Dart SQLite按重名及剩余序号生成本地默认映射；Core返回后端建议
+- [A13-08](areas/A13.md) 编辑卡片正面、背面、样式及预览 — Flutter有独立编辑页；控制器提供Core和SQLite两条存取路径
+- [A13-09](areas/A13.md) 新增卡片模板并保持模板来源序号 — card_template_editor_screen.dart:897–899 受 canManageTemplates 限制
+- [A13-12](areas/A13.md) 调整模板顺序并将旧模板序号映射到新序号 — SQLite显式传模板映射；Core用模板原ordinal辅助迁移卡片
+- [A13-13](areas/A13.md) 填空类型约束字段、模板结构及卡片生成 — Cloze模板结构由Core规则决定；Dart编辑器记录类型但限制管理模板
+- [A13-15](areas/A13.md) 模板保存时检测并发变更 — Core 重读 getNotetype，本地用 _sameSqliteNotetypeSnapshot
+- [A13-18](areas/A13.md) 为模板设置目标牌组覆盖 — 普通类型提供牌组下拉，填空类型隐藏该选项
+- [A13-19](areas/A13.md) 编辑浏览器正反面模板呈现 — 共享覆盖设置对话框
+- [A13-20](areas/A13.md) 模板新增、删除并行时调整临时序号偏移 — 共享界面按 sourceOrdinal 追踪旧模板，保存后重新编号
 
-## PARTIAL（48）
+## PARTIAL（56）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -234,3 +244,22 @@
 - [A12-16](areas/A12.md) 插入、修改和移除图片遮挡笔记的遮挡、图像及辅助字段 — AnkiDroid包含专门遮挡编辑/Activity集成；Dart通用笔记编辑screen对IO字段按Core映射处理
 - [A12-17](areas/A12.md) 离开编辑器前识别未保存修改并在适当时机丢弃临时媒体 — 普通字段未保存变更未见同样的退出确认
 - [A12-18](areas/A12.md) 新笔记重复检测与提示 — 重复投影为成功，未定位与上游相同的字段高亮
+- [A13-01](areas/A13.md) 从编辑器管理笔记类型并刷新 — Flutter 直接分派五项菜单操作，没有独立管理页的搜索和多选
+- [A13-02](areas/A13.md) 新增内置基础、填空及图像遮挡类型 — Core 可写，非 Core 分支抛 UnsupportedError
+- [A13-03](areas/A13.md) 删除笔记类型 — note_editor_screen.dart:1779 直接删除，无确认。非 Core 分支不可用
+- [A13-04](areas/A13.md) 将修改过的内置类型恢复为原始定义 — Core 可写，非 Core 分支抛 UnsupportedError
+- [A13-07](areas/A13.md) 转换时映射或丢弃卡片模板并处理有损转换资格 — Cloze转换由Core语义约束；Dart SQLite路径用显式映射
+- [A13-10](areas/A13.md) 删除模板并确认损失 — 共享对话框列出模板名，未见同等孤儿卡数量预检
+- [A13-14](areas/A13.md) 模板内插入字段名，并按笔记类型字段生成可选项 — card_template_editor_screen.dart:983–984 插入控件受 canManageTemplates 限制
+- [A13-17](areas/A13.md) 批量删除选中的多个笔记类型 — Android支持多选、逐个删除并聚合异常；Dart无批量管理页
+
+## MISSING（8）
+
+- [A13-11](areas/A13.md) 重命名模板并保存卡片名称/序号关系 — 保存模型可携带名称，缺少编辑操作
+- [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — Android可复制及改名；Dart页面当前未提供对应生产port能力
+- [A13-21](areas/A13.md) 新增字段 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
+- [A13-22](areas/A13.md) 删除字段 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
+- [A13-23](areas/A13.md) 改字段名 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
+- [A13-24](areas/A13.md) 重排字段 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
+- [A13-25](areas/A13.md) 修改排序字段 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
+- [A13-26](areas/A13.md) 字段语言提示 — 共享 Flutter 编辑流程缺入口，底层协议能力另计

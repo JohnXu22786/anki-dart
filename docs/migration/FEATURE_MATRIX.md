@@ -6,9 +6,9 @@
 
 [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 12 / 24 个领域，共 225 个行为条目
+## 已对账 13 / 24 个领域，共 251 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 177 · PARTIAL 48 · MISSING 0 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 187 · PARTIAL 56 · MISSING 8 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -22,7 +22,7 @@ VERIFIED 0 · IMPLEMENTED 177 · PARTIAL 48 · MISSING 0 · BLOCKED 0 · EXCLUDE
 - [x] [A10 卡片浏览器及全部搜索语法](areas/A10.md)（25 项）
 - [x] [A11 排序、筛选、列配置和批量操作](areas/A11.md)（24 项）
 - [x] [A12 笔记编辑、富文本及剪贴板](areas/A12.md)（18 项）
-- [ ] A13 笔记类型、字段、模板管理
+- [x] [A13 笔记类型、字段、模板管理](areas/A13.md)（26 项）
 - [ ] A14 模板渲染、过滤器、CSS 和 JavaScript
 - [ ] A15 图片遮挡编辑及兼容性
 - [ ] A16 统计图表、报表与卡片信息
@@ -264,3 +264,29 @@ VERIFIED 0 · IMPLEMENTED 177 · PARTIAL 48 · MISSING 0 · BLOCKED 0 · EXCLUDE
 | [A12-16](areas/A12.md) | 插入、修改和移除图片遮挡笔记的遮挡、图像及辅助字段 | PARTIAL |
 | [A12-17](areas/A12.md) | 离开编辑器前识别未保存修改并在适当时机丢弃临时媒体 | PARTIAL |
 | [A12-18](areas/A12.md) | 新笔记重复检测与提示 | PARTIAL |
+| [A13-01](areas/A13.md) | 从编辑器管理笔记类型并刷新 | PARTIAL |
+| [A13-02](areas/A13.md) | 新增内置基础、填空及图像遮挡类型 | PARTIAL |
+| [A13-03](areas/A13.md) | 删除笔记类型 | PARTIAL |
+| [A13-04](areas/A13.md) | 将修改过的内置类型恢复为原始定义 | PARTIAL |
+| [A13-05](areas/A13.md) | 通过笔记编辑器把现有笔记转换到另一类型 | IMPLEMENTED |
+| [A13-06](areas/A13.md) | 按字段名初始化转换映射并允许用户调整目标字段映射 | IMPLEMENTED |
+| [A13-07](areas/A13.md) | 转换时映射或丢弃卡片模板并处理有损转换资格 | PARTIAL |
+| [A13-08](areas/A13.md) | 编辑卡片正面、背面、样式及预览 | IMPLEMENTED |
+| [A13-09](areas/A13.md) | 新增卡片模板并保持模板来源序号 | IMPLEMENTED |
+| [A13-10](areas/A13.md) | 删除模板并确认损失 | PARTIAL |
+| [A13-11](areas/A13.md) | 重命名模板并保存卡片名称/序号关系 | MISSING |
+| [A13-12](areas/A13.md) | 调整模板顺序并将旧模板序号映射到新序号 | IMPLEMENTED |
+| [A13-13](areas/A13.md) | 填空类型约束字段、模板结构及卡片生成 | IMPLEMENTED |
+| [A13-14](areas/A13.md) | 模板内插入字段名，并按笔记类型字段生成可选项 | PARTIAL |
+| [A13-15](areas/A13.md) | 模板保存时检测并发变更 | IMPLEMENTED |
+| [A13-16](areas/A13.md) | 复制或重命名笔记类型并处理冲突 | MISSING |
+| [A13-17](areas/A13.md) | 批量删除选中的多个笔记类型 | PARTIAL |
+| [A13-18](areas/A13.md) | 为模板设置目标牌组覆盖 | IMPLEMENTED |
+| [A13-19](areas/A13.md) | 编辑浏览器正反面模板呈现 | IMPLEMENTED |
+| [A13-20](areas/A13.md) | 模板新增、删除并行时调整临时序号偏移 | IMPLEMENTED |
+| [A13-21](areas/A13.md) | 新增字段 | MISSING |
+| [A13-22](areas/A13.md) | 删除字段 | MISSING |
+| [A13-23](areas/A13.md) | 改字段名 | MISSING |
+| [A13-24](areas/A13.md) | 重排字段 | MISSING |
+| [A13-25](areas/A13.md) | 修改排序字段 | MISSING |
+| [A13-26](areas/A13.md) | 字段语言提示 | MISSING |

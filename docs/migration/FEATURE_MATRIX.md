@@ -6,9 +6,9 @@
 
 [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 23 / 24 个领域，共 432 个行为条目
+## 已对账 24 / 24 个领域，共 449 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 302 · PARTIAL 113 · MISSING 17 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 309 · PARTIAL 123 · MISSING 17 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -33,7 +33,7 @@ VERIFIED 0 · IMPLEMENTED 302 · PARTIAL 113 · MISSING 17 · BLOCKED 0 · EXCLU
 - [x] [A21 备份、恢复、配置文件及数据迁移](areas/A21.md)（18 项）
 - [x] [A22 全部设置、偏好及隐藏选项](areas/A22.md)（16 项）
 - [x] [A23 本地提醒、生命周期及系统 API](areas/A23.md)（18 项）
-- [ ] A24 异常处理、性能、数据一致性和无障碍
+- [x] [A24 异常处理、性能、数据一致性和无障碍](areas/A24.md)（17 项）
 
 ## 行为索引
 
@@ -471,3 +471,20 @@ VERIFIED 0 · IMPLEMENTED 302 · PARTIAL 113 · MISSING 17 · BLOCKED 0 · EXCLU
 | [A23-16](areas/A23.md) | 桌面、Web等缺少原生定时能力时明确告知提醒仅前台可用或不支持 | PARTIAL |
 | [A23-17](areas/A23.md) | Apple 无条件与条件提醒 | PARTIAL |
 | [A23-18](areas/A23.md) | 通知操作中稍后 5 分钟或 1 小时再提醒 | MISSING |
+| [A24-01](areas/A24.md) | 复习会话加载/自动推进失败时保存错误并允许恢复 | IMPLEMENTED |
+| [A24-02](areas/A24.md) | 答题提交前失败可重试，提交后失败不重复评分 | IMPLEMENTED |
+| [A24-03](areas/A24.md) | 快速重复答题不产生重复提交或队列/统计偏差 | PARTIAL |
+| [A24-04](areas/A24.md) | 离开复习会话时释放焦点、滚动、音频和视频资源 | IMPLEMENTED |
+| [A24-05](areas/A24.md) | 复习计时器提供本地化屏幕阅读器语义且不抢焦点 | IMPLEMENTED |
+| [A24-06](areas/A24.md) | 复习键盘焦点可达且快捷键不会重复触发 | IMPLEMENTED |
+| [A24-07](areas/A24.md) | 卡片浏览退出时清理搜索、焦点及滚动控制器 | IMPLEMENTED |
+| [A24-08](areas/A24.md) | 卡片浏览失败展示可理解反馈并允许恢复 | PARTIAL |
+| [A24-09](areas/A24.md) | 大型卡片集合的列表加载和滚动开销可控 | PARTIAL |
+| [A24-10](areas/A24.md) | 浏览器编辑/删除及批量动作保持卡片与笔记一致 | PARTIAL |
+| [A24-11](areas/A24.md) | 牌组列表刷新与增删改计数一致 | IMPLEMENTED |
+| [A24-12](areas/A24.md) | 删除牌组后的撤销/重做维持存储与可见树一致 | PARTIAL |
+| [A24-13](areas/A24.md) | 屏幕异步响应过期或页面销毁后不覆盖新状态 | PARTIAL |
+| [A24-14](areas/A24.md) | 大字体/窄屏下复习、浏览和牌组管理仍可操作 | PARTIAL |
+| [A24-15](areas/A24.md) | 牌组、浏览和模板编辑控件具备可访问语义和操作名称 | PARTIAL |
+| [A24-16](areas/A24.md) | 异步搜索与选择变化不展示过期卡片结果 | PARTIAL |
+| [A24-17](areas/A24.md) | 错误上报保留诊断信息且不泄露卡片私密内容 | PARTIAL |

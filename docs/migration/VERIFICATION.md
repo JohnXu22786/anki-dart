@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（302）
+## IMPLEMENTED（309）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -308,8 +308,15 @@
 - [A23-13](areas/A23.md) 每日触发只处理当前计划代次及具体发生时刻，防止旧回调重复通知 — review_reminder_background_test.dart profile/reminder generation rejects stale and duplicate callbacks
 - [A23-14](areas/A23.md) 仅当profile/集合有效时评估，后台集合忙或失败则不发送错误提醒 — review_reminder_background_test.dart Core contention retries and a delivered generation deduplicates
 - [A23-15](areas/A23.md) 牌组范围提醒可在牌组操作中发起，保存后保持范围一致 — review_reminder_service_test.dart persists global and deck reminders separately per profile，未覆盖菜单直达
+- [A24-01](areas/A24.md) 复习会话加载/自动推进失败时保存错误并允许恢复 — reviewer_screen_test.dart:2960、2989 自动推进设置及播放异常的重试提示
+- [A24-02](areas/A24.md) 答题提交前失败可重试，提交后失败不重复评分 — reviewer_screen_test.dart:975、995、3306 状态写入失败、重试标记及保留答案，未运行
+- [A24-04](areas/A24.md) 离开复习会话时释放焦点、滚动、音频和视频资源 — 静态可见成对释放；未做反复导航/平台资源测量
+- [A24-05](areas/A24.md) 复习计时器提供本地化屏幕阅读器语义且不抢焦点 — reviewer_screen_test.dart:3056 计时器生命周期，未覆盖读屏朗读频率
+- [A24-06](areas/A24.md) 复习键盘焦点可达且快捷键不会重复触发 — 有焦点事件入口；没有全流程键盘验收证据
+- [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — 源码存在释放调用，未测反复打开关闭
+- [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — 局部加载/投影测试可验证变换，不能证明Core提交与页面刷新端到端一致
 
-## PARTIAL（113）
+## PARTIAL（123）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -424,6 +431,16 @@
 - [A23-09](areas/A23.md) 重启、系统时区变更或应用恢复时重建/协调已存闹钟 — review_reminder_service_test.dart startup detects revoked delivery without replacing a live alarm on retry，重启接收器待测
 - [A23-16](areas/A23.md) 桌面、Web等缺少原生定时能力时明确告知提醒仅前台可用或不支持 — review_reminder_service_test.dart notification adapter localizes platform availability and errors
 - [A23-17](areas/A23.md) Apple 无条件与条件提醒 — review_reminder_service_test.dart Darwin checks conditional rules in foreground and schedules simple rules
+- [A24-03](areas/A24.md) 快速重复答题不产生重复提交或队列/统计偏差 — 有答题入口与服务调用；没有并发/重复提交验收证据
+- [A24-08](areas/A24.md) 卡片浏览失败展示可理解反馈并允许恢复 — card_browser_screen_test.dart:1544、1608、2076 保存搜索、查询及批量撤销失败路径
+- [A24-09](areas/A24.md) 大型卡片集合的列表加载和滚动开销可控 — 已确认Core逐ID取行及本地快照；未找到可复现性能基准/大集合结果
+- [A24-10](areas/A24.md) 浏览器编辑/删除及批量动作保持卡片与笔记一致 — controller含Core/local路径和操作前后快照代码；屏幕替身测试不证明存储原子性
+- [A24-12](areas/A24.md) 删除牌组后的撤销/重做维持存储与可见树一致 — `test/deck_picker_delete_deck_plan_test.dart`、`test/deck_picker_delete_selected_deck_callbacks_test.dart`覆盖计划/回调，不覆盖真实Core持久化
+- [A24-13](areas/A24.md) 屏幕异步响应过期或页面销毁后不覆盖新状态 — deck_picker_screen_test.dart:3529 选择结果乱序、reviewer_screen_test.dart:2879 过期计时器，仍需覆盖页面销毁时返回
+- [A24-14](areas/A24.md) 大字体/窄屏下复习、浏览和牌组管理仍可操作 — reviewer_screen_test.dart:1728、card_browser_screen_test.dart:27、266、card_browser_preview_screen_test.dart:64、deck_picker_screen_test.dart:3289、3630、card_template_editor_screen_test.dart:263 覆盖部分大字和窄屏布局，未运行
+- [A24-15](areas/A24.md) 牌组、浏览和模板编辑控件具备可访问语义和操作名称 — card_browser_screen_test.dart:1257 行选择语义、deck_picker_screen_test.dart:3233 RTL 旋转后键盘操作、card_template_editor_screen_test.dart:300 键盘返回，需平台读屏实测
+- [A24-16](areas/A24.md) 异步搜索与选择变化不展示过期卡片结果 — card_browser_screen_test.dart:172 刷新期间长按旧行，未证明多次查询逆序返回时显示正确
+- [A24-17](areas/A24.md) 错误上报保留诊断信息且不泄露卡片私密内容 — 可定位错误保存及捕获路径；未核验日志过滤和遥测隐私策略
 
 ## MISSING（17）
 

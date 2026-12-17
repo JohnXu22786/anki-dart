@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（302）
+## IMPLEMENTED（309）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -308,8 +308,15 @@
 - [A23-13](areas/A23.md) 每日触发只处理当前计划代次及具体发生时刻，防止旧回调重复通知 — Dart 使用计划代次和发生时间，startup_shell.dart:796–810 加载配置后协调计划并调用 _checkReminders 补查
 - [A23-14](areas/A23.md) 仅当profile/集合有效时评估，后台集合忙或失败则不发送错误提醒 — Android后台需可打开对应profile集合；平台前台路径使用当前打开的集合
 - [A23-15](areas/A23.md) 牌组范围提醒可在牌组操作中发起，保存后保持范围一致 — Flutter路由/restoration传递牌组ID；Android destination参数由原生导航持有
+- [A24-01](areas/A24.md) 复习会话加载/自动推进失败时保存错误并允许恢复 — Android Activity 与 Flutter controller 生命周期不同
+- [A24-02](areas/A24.md) 答题提交前失败可重试，提交后失败不重复评分 — 两端调度存储实现不同，Dart可走Core或SQLite路径
+- [A24-04](areas/A24.md) 离开复习会话时释放焦点、滚动、音频和视频资源 — Flutter显式销毁控件；Android由Activity/播放器生命周期管理
+- [A24-05](areas/A24.md) 复习计时器提供本地化屏幕阅读器语义且不抢焦点 — Flutter语义树朗读与Android原生控件行为不同
+- [A24-06](areas/A24.md) 复习键盘焦点可达且快捷键不会重复触发 — 硬件返回/快捷键映射受平台键盘路由影响
+- [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — Android搜索组件由宿主持有；Flutter控件显式dispose
+- [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — Flutter刷新状态与Activity/ViewModel观察周期不同
 
-## PARTIAL（113）
+## PARTIAL（123）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -424,6 +431,16 @@
 - [A23-09](areas/A23.md) 重启、系统时区变更或应用恢复时重建/协调已存闹钟 — 重启及安装更新接收器与时区切换不同，后者另见 A23-11
 - [A23-16](areas/A23.md) 桌面、Web等缺少原生定时能力时明确告知提醒仅前台可用或不支持 — Web、Linux、Windows 依赖前台评估。Android 使用 AlarmManager，Apple 按规则分流
 - [A23-17](areas/A23.md) Apple 无条件与条件提醒 — iOS、macOS 指定牌组、阈值大于零或仅未复习时提醒均需前台检查
+- [A24-03](areas/A24.md) 快速重复答题不产生重复提交或队列/统计偏差 — 输入事件与提交中按钮禁用时序不同
+- [A24-08](areas/A24.md) 卡片浏览失败展示可理解反馈并允许恢复 — Snackbar/dialog呈现方式及数据库错误包装不同
+- [A24-09](areas/A24.md) 大型卡片集合的列表加载和滚动开销可控 — RecyclerView回收与Flutter lazy list/本地快照成本不同
+- [A24-10](areas/A24.md) 浏览器编辑/删除及批量动作保持卡片与笔记一致 — 操作确认及数据库事务细节取决于后端
+- [A24-12](areas/A24.md) 删除牌组后的撤销/重做维持存储与可见树一致 — 删除确认交互不同；实际存储仍由所选后端负责
+- [A24-13](areas/A24.md) 屏幕异步响应过期或页面销毁后不覆盖新状态 — Flutter mounted/disposed保护与Activity生命周期检查不同
+- [A24-14](areas/A24.md) 大字体/窄屏下复习、浏览和牌组管理仍可操作 — 系统字体缩放、窗口断点和原生布局适配方式不同
+- [A24-15](areas/A24.md) 牌组、浏览和模板编辑控件具备可访问语义和操作名称 — Flutter需显式合并自定义控件语义；Android原生控件可继承默认语义
+- [A24-16](areas/A24.md) 异步搜索与选择变化不展示过期卡片结果 — 搜索调度与列表更新机制不同
+- [A24-17](areas/A24.md) 错误上报保留诊断信息且不泄露卡片私密内容 — Android日志与Dart错误通道、用户反馈方式不同
 
 ## MISSING（17）
 

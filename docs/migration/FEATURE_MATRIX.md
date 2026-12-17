@@ -6,9 +6,9 @@
 
 [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 16 / 24 个领域，共 311 个行为条目
+## 已对账 17 / 24 个领域，共 327 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 219 · PARTIAL 77 · MISSING 15 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 229 · PARTIAL 83 · MISSING 15 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -26,7 +26,7 @@ VERIFIED 0 · IMPLEMENTED 219 · PARTIAL 77 · MISSING 15 · BLOCKED 0 · EXCLUD
 - [x] [A14 模板渲染、过滤器、CSS 和 JavaScript](areas/A14.md)（23 项）
 - [x] [A15 图片遮挡编辑及兼容性](areas/A15.md)（15 项）
 - [x] [A16 统计图表、报表与卡片信息](areas/A16.md)（22 项）
-- [ ] A17 APKG、COLPKG 导入导出
+- [x] [A17 APKG、COLPKG 导入导出](areas/A17.md)（16 项）
 - [ ] A18 CSV、TSV、TXT 导入导出
 - [ ] A19 媒体管理、检查与回收站
 - [ ] A20 数据库维护、检查、修复及撤销
@@ -350,3 +350,19 @@ VERIFIED 0 · IMPLEMENTED 219 · PARTIAL 77 · MISSING 15 · BLOCKED 0 · EXCLUD
 | [A16-20](areas/A16.md) | 复习日历 | PARTIAL |
 | [A16-21](areas/A16.md) | 查看上一张卡片信息 | IMPLEMENTED |
 | [A16-22](areas/A16.md) | 统计图跳转搜索结果 | IMPLEMENTED |
+| [A17-01](areas/A17.md) | 从文件选择器选择 APKG 并开始导入 | IMPLEMENTED |
+| [A17-02](areas/A17.md) | 识别扩展名并拒绝不支持文件 | IMPLEMENTED |
+| [A17-03](areas/A17.md) | APKG调度/复习历史导入前征求用户同意 | PARTIAL |
+| [A17-04](areas/A17.md) | Core APKG 导入并汇总新增、更新数量 | IMPLEMENTED |
+| [A17-05](areas/A17.md) | APKG牌组冲突、类型不兼容、文件/条目和数量上限失败 | PARTIAL |
+| [A17-06](areas/A17.md) | APKG输入体积限制与安全检查 | IMPLEMENTED |
+| [A17-07](areas/A17.md) | 恢复COLPKG前明确说明替换整个集合并要求同意 | IMPLEMENTED |
+| [A17-08](areas/A17.md) | 导入COLPKG关闭集合、导入包与媒体并重新打开 | PARTIAL |
+| [A17-09](areas/A17.md) | COLPKG内调度、复习历史、配置与媒体恢复 | PARTIAL |
+| [A17-10](areas/A17.md) | 选择导出格式、范围和格式相关选项 | IMPLEMENTED |
+| [A17-11](areas/A17.md) | APKG导出牌组并选择调度、牌组配置、媒体及旧格式 | IMPLEMENTED |
+| [A17-12](areas/A17.md) | APKG导出按牌组范围限制内容 | IMPLEMENTED |
+| [A17-13](areas/A17.md) | 导出COLPKG并配置是否含媒体及旧格式 | PARTIAL |
+| [A17-14](areas/A17.md) | 文件导出交付和取消 | PARTIAL |
+| [A17-15](areas/A17.md) | 导入导出异常后恢复集合服务并刷新页面状态 | IMPLEMENTED |
+| [A17-16](areas/A17.md) | Web 从备份历史下载或恢复 COLPKG | IMPLEMENTED |

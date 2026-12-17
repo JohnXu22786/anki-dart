@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（219）
+## IMPLEMENTED（229）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -225,8 +225,18 @@
 - [A16-16](areas/A16.md) 仅卡片模式单选可查看卡片信息 — 共享界面多选或笔记模式不进入此页面
 - [A16-21](areas/A16.md) 查看上一张卡片信息 — 没有上一张卡时不可用
 - [A16-22](areas/A16.md) 统计图跳转搜索结果 — 依赖页面提供导航回调和可点击数据
+- [A17-01](areas/A17.md) 从文件选择器选择 APKG 并开始导入 — Android接收系统文件/Intent；Web用浏览器选文件；共同导入流程依赖宿主适配器
+- [A17-02](areas/A17.md) 识别扩展名并拒绝不支持文件 — Android Intent过滤器与Dart文件选择器扩展名策略不同
+- [A17-04](areas/A17.md) Core APKG 导入并汇总新增、更新数量 — Core服务直连活动集合；非Core宿主需 `app_services.dart` 注册 importer
+- [A17-06](areas/A17.md) APKG输入体积限制与安全检查 — 64 MiB 限制只适用于本地 SQLite 导入；Core 暂存文件另核验
+- [A17-07](areas/A17.md) 恢复COLPKG前明确说明替换整个集合并要求同意 — 牌组页仅 Core 支持整库操作。Web SQLite 从备份历史下载与恢复，见 A17-16
+- [A17-10](areas/A17.md) 选择导出格式、范围和格式相关选项 — Android使用原生导出对话框/系统文件目标；Flutter用共享对话框，宿主各自交付文件
+- [A17-11](areas/A17.md) APKG导出牌组并选择调度、牌组配置、媒体及旧格式 — Core 走 exportApkg，SQLite 从 app_services.dart:193 调 generateDeckPickerApkgExport，依赖驱动快照能力
+- [A17-12](areas/A17.md) APKG导出按牌组范围限制内容 — Core 走 exportApkg，SQLite 从 app_services.dart:193 调 generateDeckPickerApkgExport，依赖驱动快照能力
+- [A17-15](areas/A17.md) 导入导出异常后恢复集合服务并刷新页面状态 — Core集合服务的关闭/重开只用于原生Core路径；Web SQLite导入为独立实现
+- [A17-16](areas/A17.md) Web 从备份历史下载或恢复 COLPKG — Web 本地整库下载为 Blob。导入按大小和流累计检查 64 MiB，并检查浏览器配额，确认文件名后才替换
 
-## PARTIAL（77）
+## PARTIAL（83）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -305,6 +315,12 @@
 - [A16-18](areas/A16.md) 记忆保持率 — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
 - [A16-19](areas/A16.md) 易度分布 — 需要 Core，本地未生成
 - [A16-20](areas/A16.md) 复习日历 — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
+- [A17-03](areas/A17.md) APKG调度/复习历史导入前征求用户同意 — 仅本地分支使用该确认。Core 直接读取导入预设，未见同样回调
+- [A17-05](areas/A17.md) APKG牌组冲突、类型不兼容、文件/条目和数量上限失败 — 本地快照只接受 schema 18，旧容器识别不等于旧库可导入
+- [A17-08](areas/A17.md) 导入COLPKG关闭集合、导入包与媒体并重新打开 — 牌组页仅 Core 支持整库操作。Web SQLite 从备份历史下载与恢复，见 A17-16
+- [A17-09](areas/A17.md) COLPKG内调度、复习历史、配置与媒体恢复 — 牌组页仅 Core 支持整库操作。Web SQLite 从备份历史下载与恢复，见 A17-16
+- [A17-13](areas/A17.md) 导出COLPKG并配置是否含媒体及旧格式 — 牌组页仅 Core 支持整库操作。Web SQLite 从备份历史下载与恢复，见 A17-16
+- [A17-14](areas/A17.md) 文件导出交付和取消 — Android文件访问框架、桌面保存对话框与Web下载行为不同；宿主文件访问失败可能发生在Core导出之后
 
 ## MISSING（15）
 

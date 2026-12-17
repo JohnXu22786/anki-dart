@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（219）
+## IMPLEMENTED（229）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -225,8 +225,18 @@
 - [A16-16](areas/A16.md) 仅卡片模式单选可查看卡片信息 — `browser_card_info_destination_test.dart`；未覆盖多选和导航集成
 - [A16-21](areas/A16.md) 查看上一张卡片信息 — reviewer_previous_card_info_directive_test.dart 指令测试
 - [A16-22](areas/A16.md) 统计图跳转搜索结果 — statistics_screen_test.dart card count summaries open a matching Card Browser search
+- [A17-01](areas/A17.md) 从文件选择器选择 APKG 并开始导入 — `apps/anki/test/deck_picker_screen_test.dart`、`apps/anki/test/core_collection_flows_test.dart`覆盖局部；未验证系统文件授权与真实Core
+- [A17-02](areas/A17.md) 识别扩展名并拒绝不支持文件 — `apps/anki/test/import_file_test.dart`；纯文件名分类测试不覆盖各平台选择器
+- [A17-04](areas/A17.md) Core APKG 导入并汇总新增、更新数量 — core_backend_integration_test.dart:61 包媒体往返和无效替换恢复
+- [A17-06](areas/A17.md) APKG输入体积限制与安全检查 — deck_picker_screen_test.dart:887、911 大小及能力拒绝
+- [A17-07](areas/A17.md) 恢复COLPKG前明确说明替换整个集合并要求同意 — `apps/anki/test/deck_picker_screen_test.dart`；页面替身不足以证明确认后数据替换
+- [A17-10](areas/A17.md) 选择导出格式、范围和格式相关选项 — `apps/anki/test/deck_picker_export_dialog_test.dart`、`test/deck_picker_export_deck_request_test.dart`覆盖控件/请求投影；无视觉或系统文件验证
+- [A17-11](areas/A17.md) APKG导出牌组并选择调度、牌组配置、媒体及旧格式 — apkg_export_selection_test.dart、deck_picker_export_dialog_test.dart，未运行
+- [A17-12](areas/A17.md) APKG导出按牌组范围限制内容 — `test/deck_picker_export_deck_request_test.dart`、`apps/anki/test/core_collection_flows_test.dart`验证请求；未核实嵌套子牌组内容语义
+- [A17-15](areas/A17.md) 导入导出异常后恢复集合服务并刷新页面状态 — `apps/anki/test/core_collection_flows_test.dart`；故障注入替身不能证明实际Core进程故障恢复
+- [A17-16](areas/A17.md) Web 从备份历史下载或恢复 COLPKG — 静态检查取消与配额分支，未运行浏览器往返
 
-## PARTIAL（77）
+## PARTIAL（83）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -305,6 +315,12 @@
 - [A16-18](areas/A16.md) 记忆保持率 — statistics_screen_test.dart 页面测试，未运行全端
 - [A16-19](areas/A16.md) 易度分布 — statistics_screen_test.dart 页面测试，未运行全端
 - [A16-20](areas/A16.md) 复习日历 — statistics_screen_test.dart 页面测试，未运行全端
+- [A17-03](areas/A17.md) APKG调度/复习历史导入前征求用户同意 — deck_picker_screen_test.dart:55 scheduled APKG needs explicit consent，界面测试
+- [A17-05](areas/A17.md) APKG牌组冲突、类型不兼容、文件/条目和数量上限失败 — apkg_import_operation_test.dart:25–50 无效类型和模板拒绝
+- [A17-08](areas/A17.md) 导入COLPKG关闭集合、导入包与媒体并重新打开 — core_backend_integration_test.dart:61 提供错误恢复参考，未证明全部配置往返
+- [A17-09](areas/A17.md) COLPKG内调度、复习历史、配置与媒体恢复 — core_backend_integration_test.dart:61 提供错误恢复参考，未证明全部配置往返
+- [A17-13](areas/A17.md) 导出COLPKG并配置是否含媒体及旧格式 — core_backend_integration_test.dart:61 提供错误恢复参考，未证明全部配置往返
+- [A17-14](areas/A17.md) 文件导出交付和取消 — text_export_delivery_test.dart、text_export_web_adapter_test.dart 未实机验证
 
 ## MISSING（15）
 

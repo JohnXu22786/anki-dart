@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（58）
+## IMPLEMENTED（72）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -64,8 +64,22 @@
 - [A04-15](areas/A04.md) FSRS 参数、复习评分及下一次间隔 — 共享 Flutter 复习器。Core RPC 和 SQLite 本地存储分别处理调度，需对照结果
 - [A04-16](areas/A04.md) SQLite/collection 持久化与 queue rebuild — 共享 Flutter 复习器。Core RPC 和 SQLite 本地存储分别处理调度，需对照结果
 - [A04-17](areas/A04.md) 生产控制器与测试替身的边界 — 共享 Flutter 复习器。Core RPC 和 SQLite 本地存储分别处理调度，需对照结果
+- [A05-01](areas/A05.md) 牌组选项开关 FSRS 并保存配置 — Android 为 WebView 页面，Dart 使用 Flutter 表单；均由 Core 保存
+- [A05-02](areas/A05.md) 设置全局及牌组期望保留率 — Dart 表单分全局/牌组 retention 标签；Android 页面布局不同
+- [A05-03](areas/A05.md) 编辑参数向量并校验参数合法性 — Dart 保留文本编辑及参数搜索字段；底层校验一致
+- [A05-04](areas/A05.md) 重新读取当前预设已保存的 FSRS 参数 — Dart 暴露当前预设参数计算；未确认 Android 各预设动作等价
+- [A05-05](areas/A05.md) 选择忽略日期及训练数据范围 — UI 搜索/日期控件的交互需逐项核对
+- [A05-06](areas/A05.md) 用复习记录优化 FSRS 参数 — Dart 显示训练进度并提供取消回调；Android 展示方式不同
+- [A05-07](areas/A05.md) 评估旧版 FSRS 参数 — Dart 显示 collection evaluation 结果
+- [A05-08](areas/A05.md) 模拟单次 FSRS 复习计划 — Dart 用独立对话框；Android 入口嵌于牌组选项页面
+- [A05-09](areas/A05.md) 按不同参数比较未来复习工作量 — Dart 设置模拟日数及参数；上限/展示文案需比对
+- [A05-10](areas/A05.md) 计算最佳期望保留率 — Core 在调用前后检查取消，本地传入进度与取消回调。筛选牌组不可用
+- [A05-11](areas/A05.md) 模拟器回填牌组选项草稿 — 共享回调，回填本身不写集合
+- [A05-12](areas/A05.md) 勾选 FSRS 配置变更后的重排 — 两端均将是否重排作为明确选项
+- [A05-13](areas/A05.md) 浏览器展示 FSRS 难度、稳定度、可提取性 — 均提供浏览器列；排序/空值显示需比对
+- [A05-17](areas/A05.md) Core 读取旧版参数兼容 — 仅说明 Core 读取回填，不能推出本地存储永久迁移
 
-## PARTIAL（6）
+## PARTIAL（9）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -73,3 +87,6 @@
 - [A02-04](areas/A02.md) 祝贺页继续自定义学习或返回牌组 — 原生祝贺按钮可直接启动自定义学习；Dart从牌组菜单进入，祝贺页布局未一一对应
 - [A03-11](areas/A03.md) 创建预设、另存为新预设、重命名和删除预设 — 仅定位到当前预设编辑，未见创建、复制、改名、删除入口
 - [A03-12](areas/A03.md) 将牌组切换到另一预设并查看当前预设关联牌组 — 当前预设可读，未定位切换和列出关联牌组的控件。训练查询不能代替切换
+- [A05-14](areas/A05.md) 手动改到期日时限制 FSRS 排程 — SQLite 不支持的带记忆状态卡会触发 BrowserSchedulingLimit.fsrs，不能泛化为 Core 一律拒绝
+- [A05-15](areas/A05.md) 浏览器批量手动评分限制 — SQLite 不支持时报告 FSRS 限制。RESCHEDULE_NOTE 是改期命令，不能证明改评分
+- [A05-16](areas/A05.md) 统计中查看 FSRS 记忆相关数据 — 稳定度、难度及可提取性等图表要求 Core，本地统计覆盖有限

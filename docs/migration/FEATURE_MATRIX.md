@@ -6,15 +6,15 @@
 
 [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 4 / 24 个领域，共 64 个行为条目
+## 已对账 5 / 24 个领域，共 81 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 58 · PARTIAL 6 · MISSING 0 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 72 · PARTIAL 9 · MISSING 0 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
 - [x] [A03 牌组选项、预设及高级配置](areas/A03.md)（18 项）
 - [x] [A04 新卡、学习、复习、重新学习调度](areas/A04.md)（17 项）
-- [ ] A05 FSRS、优化、模拟及参数管理
+- [x] [A05 FSRS、优化、模拟及参数管理](areas/A05.md)（17 项）
 - [ ] A06 筛选牌组及重建、清空行为
 - [ ] A07 复习器完整操作及状态恢复
 - [ ] A08 手势、快捷键、按钮和控制器
@@ -103,3 +103,20 @@ VERIFIED 0 · IMPLEMENTED 58 · PARTIAL 6 · MISSING 0 · BLOCKED 0 · EXCLUDED 
 | [A04-15](areas/A04.md) | FSRS 参数、复习评分及下一次间隔 | IMPLEMENTED |
 | [A04-16](areas/A04.md) | SQLite/collection 持久化与 queue rebuild | IMPLEMENTED |
 | [A04-17](areas/A04.md) | 生产控制器与测试替身的边界 | IMPLEMENTED |
+| [A05-01](areas/A05.md) | 牌组选项开关 FSRS 并保存配置 | IMPLEMENTED |
+| [A05-02](areas/A05.md) | 设置全局及牌组期望保留率 | IMPLEMENTED |
+| [A05-03](areas/A05.md) | 编辑参数向量并校验参数合法性 | IMPLEMENTED |
+| [A05-04](areas/A05.md) | 重新读取当前预设已保存的 FSRS 参数 | IMPLEMENTED |
+| [A05-05](areas/A05.md) | 选择忽略日期及训练数据范围 | IMPLEMENTED |
+| [A05-06](areas/A05.md) | 用复习记录优化 FSRS 参数 | IMPLEMENTED |
+| [A05-07](areas/A05.md) | 评估旧版 FSRS 参数 | IMPLEMENTED |
+| [A05-08](areas/A05.md) | 模拟单次 FSRS 复习计划 | IMPLEMENTED |
+| [A05-09](areas/A05.md) | 按不同参数比较未来复习工作量 | IMPLEMENTED |
+| [A05-10](areas/A05.md) | 计算最佳期望保留率 | IMPLEMENTED |
+| [A05-11](areas/A05.md) | 模拟器回填牌组选项草稿 | IMPLEMENTED |
+| [A05-12](areas/A05.md) | 勾选 FSRS 配置变更后的重排 | IMPLEMENTED |
+| [A05-13](areas/A05.md) | 浏览器展示 FSRS 难度、稳定度、可提取性 | IMPLEMENTED |
+| [A05-14](areas/A05.md) | 手动改到期日时限制 FSRS 排程 | PARTIAL |
+| [A05-15](areas/A05.md) | 浏览器批量手动评分限制 | PARTIAL |
+| [A05-16](areas/A05.md) | 统计中查看 FSRS 记忆相关数据 | PARTIAL |
+| [A05-17](areas/A05.md) | Core 读取旧版参数兼容 | IMPLEMENTED |

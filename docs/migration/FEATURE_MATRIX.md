@@ -6,9 +6,9 @@
 
 [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 18 / 24 个领域，共 345 个行为条目
+## 已对账 19 / 24 个领域，共 362 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 244 · PARTIAL 86 · MISSING 15 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 255 · PARTIAL 92 · MISSING 15 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -28,7 +28,7 @@ VERIFIED 0 · IMPLEMENTED 244 · PARTIAL 86 · MISSING 15 · BLOCKED 0 · EXCLUD
 - [x] [A16 统计图表、报表与卡片信息](areas/A16.md)（22 项）
 - [x] [A17 APKG、COLPKG 导入导出](areas/A17.md)（16 项）
 - [x] [A18 CSV、TSV、TXT 导入导出](areas/A18.md)（18 项）
-- [ ] A19 媒体管理、检查与回收站
+- [x] [A19 媒体管理、检查与回收站](areas/A19.md)（17 项）
 - [ ] A20 数据库维护、检查、修复及撤销
 - [ ] A21 备份、恢复、配置文件及数据迁移
 - [ ] A22 全部设置、偏好及隐藏选项
@@ -384,3 +384,20 @@ VERIFIED 0 · IMPLEMENTED 244 · PARTIAL 86 · MISSING 15 · BLOCKED 0 · EXCLUD
 | [A18-16](areas/A18.md) | 选择保存或分享导出文件 | IMPLEMENTED |
 | [A18-17](areas/A18.md) | 导入及导出文本编码、BOM与非UTF-8内容 | PARTIAL |
 | [A18-18](areas/A18.md) | 文本导出中的媒体引用 | IMPLEMENTED |
+| [A19-01](areas/A19.md) | 打开媒体检查并取得缺失、未使用数量及 Core 报告 | IMPLEMENTED |
+| [A19-02](areas/A19.md) | 重试检查及展示加载、失败/不可用状态 | IMPLEMENTED |
+| [A19-03](areas/A19.md) | 标记含缺失媒体的笔记 | IMPLEMENTED |
+| [A19-04](areas/A19.md) | 展示缺失文件和空结果 | IMPLEMENTED |
+| [A19-05](areas/A19.md) | 展示未使用文件并选择要移入回收站的文件 | IMPLEMENTED |
+| [A19-06](areas/A19.md) | 从模板字段展开常见媒体引用 | PARTIAL |
+| [A19-07](areas/A19.md) | 从笔记、模板、CSS收集静态引用并阻止不确定结果的删除 | PARTIAL |
+| [A19-08](areas/A19.md) | 确认后将全部未使用文件放入可恢复回收站 | IMPLEMENTED |
+| [A19-09](areas/A19.md) | 本地移动前检查快照稳定性与安全条件 | IMPLEMENTED |
+| [A19-10](areas/A19.md) | 查看回收站、恢复其中媒体并处理同名冲突 | IMPLEMENTED |
+| [A19-11](areas/A19.md) | 检视回收站文件后确认永久清空 | IMPLEMENTED |
+| [A19-12](areas/A19.md) | 将缺失媒体笔记标记动作反馈给用户 | IMPLEMENTED |
+| [A19-13](areas/A19.md) | 安全校验编辑器媒体文件名并插入图片引用 | IMPLEMENTED |
+| [A19-14](areas/A19.md) | 读取Core媒体文件并安全处理平台文件句柄 | PARTIAL |
+| [A19-15](areas/A19.md) | 在编辑器中暂存新媒体并在操作结束清理临时文件 | PARTIAL |
+| [A19-16](areas/A19.md) | 创建/恢复媒体备份及导出含媒体集合包 | PARTIAL |
+| [A19-17](areas/A19.md) | 检查时修复非法文件名及引用 | PARTIAL |

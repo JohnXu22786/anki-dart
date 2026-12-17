@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（244）
+## IMPLEMENTED（255）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -250,8 +250,19 @@
 - [A18-15](areas/A18.md) 生成分隔文本并正确转义分隔符、引号和换行 — `packages/anki_collection_sqlite/test/text_export_test.dart`；未覆盖跨实现逐字节一致
 - [A18-16](areas/A18.md) 选择保存或分享导出文件 — `apps/anki/test/text_export_delivery_test.dart`、`text_export_web_adapter_test.dart`；adapter mock非系统对话框验证
 - [A18-18](areas/A18.md) 文本导出中的媒体引用 — collection_text_export_test.dart 仅供生成路径参考
+- [A19-01](areas/A19.md) 打开媒体检查并取得缺失、未使用数量及 Core 报告 — media_check_screen_test.dart:169、320 加载和不可用提示
+- [A19-02](areas/A19.md) 重试检查及展示加载、失败/不可用状态 — media_check_screen_test.dart:219 失败后重试
+- [A19-03](areas/A19.md) 标记含缺失媒体的笔记 — media_check_screen_test.dart:243、270、289 缺失标签与本地化
+- [A19-04](areas/A19.md) 展示缺失文件和空结果 — 上述仓库测试文件存在但未执行；未验证真实媒体目录
+- [A19-05](areas/A19.md) 展示未使用文件并选择要移入回收站的文件 — `media_check_screen_test.dart`、`statistics_media_repository_test.dart`存在未执行
+- [A19-08](areas/A19.md) 确认后将全部未使用文件放入可恢复回收站 — `media_check_screen_test.dart`、repo测试存在未执行；无真实Core操作证据
+- [A19-09](areas/A19.md) 本地移动前检查快照稳定性与安全条件 — statistics_media_repository.dart 的 withStableMediaReferences 静态复查，未执行并发移动
+- [A19-10](areas/A19.md) 查看回收站、恢复其中媒体并处理同名冲突 — `media_check_screen_test.dart`、repo测试存在未执行；未核对Core与本地冲突语义一致性
+- [A19-11](areas/A19.md) 检视回收站文件后确认永久清空 — media_check_screen_test.dart:52、89 本地二次确认及失败刷新
+- [A19-12](areas/A19.md) 将缺失媒体笔记标记动作反馈给用户 — 页面/repo测试存在未执行；不能证明所有错误路径均覆盖
+- [A19-13](areas/A19.md) 安全校验编辑器媒体文件名并插入图片引用 — `apps/anki/test/note_editor_media_markup_test.dart`存在，未执行；本地与Android具体上传比较有限
 
-## PARTIAL（86）
+## PARTIAL（92）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -339,6 +350,12 @@
 - [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 — `packages/anki_collection_sqlite/test/local_csv_import_test.dart`；不等于多牌组落库集成
 - [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 — `local_csv_import_test.dart`仅纯逻辑覆盖
 - [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 — `local_csv_import_test.dart`；未覆盖UTF-8 BOM及非UTF-8矩阵
+- [A19-06](areas/A19.md) 从模板字段展开常见媒体引用 — statistics_media_repository_test.dart:32 静态字段与动态保护
+- [A19-07](areas/A19.md) 从笔记、模板、CSS收集静态引用并阻止不确定结果的删除 — `statistics_media_repository_test.dart`存在未执行；未实测脚本生成引用
+- [A19-14](areas/A19.md) 读取Core媒体文件并安全处理平台文件句柄 — collection_runtime_platform_native_test.dart:15–114 读取、符号链接及 FIFO 拒绝
+- [A19-15](areas/A19.md) 在编辑器中暂存新媒体并在操作结束清理临时文件 — `note_editor_media_markup_test.dart`存在未执行；暂存路径测试需定位
+- [A19-16](areas/A19.md) 创建/恢复媒体备份及导出含媒体集合包 — 本任务未运行备份测试；源码和本地化说明限定便携备份及导入包大小，但未验证真实文件内容/恢复
+- [A19-17](areas/A19.md) 检查时修复非法文件名及引用 — 仅核查服务分流，未改文件
 
 ## MISSING（15）
 

@@ -5289,7 +5289,7 @@ final class CollectionCardBrowserPreviewLoader
         deckName: decksById[deckId.toString()]?.name ?? '(Deck)',
       );
       if (!sides.isAvailable) {
-        throw StateError('The card template could not be rendered.');
+        throw StateError('The card template could not be rendered (${sides.unavailableReason}).');
       }
       previewCards.add(
         CardBrowserPreviewCard(

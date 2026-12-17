@@ -2215,6 +2215,73 @@ INSERT OR REPLACE INTO cards (
     );
   }
 
+  static String normalizeTagPath(String tag) => tag
+      .split('::')
+      .map((component) {
+        final cleaned = unorm
+            .nfc(component)
+            .replaceAll(RegExp(r'[\x00-\x1f\x7f \u3000]'), '')
+            .trim();
+        return cleaned.isEmpty ? 'blank' : cleaned;
+      })
+      .join('::');
+
+  /// Applies a tag change to selected notes as one undoable operation.
+  Future<bool> changeSelectedNoteTags(
+    List<Note> expected,
+    Map<Int64, Int64> cardNotes,
+    String tag, {
+    required bool remove,
+  }) {
+    if (tag.isEmpty || expected.isEmpty) {
+      throw ArgumentError('Empty tag plan');
+    }
+    var changed = false;
+    return _serializeNoteUpdate(
+      () => runUndoableCollectionOperation(
+        label: remove ? 'Remove tags' : 'Add tags',
+        operation: CollectionUndoOperation.custom,
+        apply: () async {
+          final now =
+              _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;
+          final selected = await getCardsByIds(cardNotes.keys.toList());
+          if (selected.length != cardNotes.length ||
+              selected.any((c) => cardNotes[c.id] != c.noteId)) {
+            throw StateError('Selected cards changed');
+          }
+          final foldedTag = unicodeCaseFold(normalizeTagPath(tag));
+          for (final snapshot in expected) {
+            final note = await getNote(snapshot.id);
+            if (note == null || note.toProto() != snapshot.toProto()) {
+              throw StateError('Selection changed');
+            }
+            final oldTags = List<String>.of(note.tags);
+            if (remove) {
+              note.tags.removeWhere((existing) {
+                final folded = unicodeCaseFold(normalizeTagPath(existing));
+                return folded == foldedTag || folded.startsWith('$foldedTag::');
+              });
+            } else if (!note.tags.any(
+              (existing) =>
+                  unicodeCaseFold(normalizeTagPath(existing)) == foldedTag,
+            )) {
+              note.tags.add(tag);
+            }
+            if (note.tags.toSet().length != oldTags.toSet().length ||
+                !note.tags.toSet().containsAll(oldTags)) {
+              // Tags alone must never regenerate absent sibling cards.
+              _canonifyEditedTags(note);
+              note.markModified(-1, mtimeSecs: now ~/ 1000);
+              _noteStorage.updateNote(note);
+              _database.execute('UPDATE col SET mod = ?', [now]);
+              changed = true;
+            }
+          }
+        },
+      ),
+    ).then((_) => changed);
+  }
+
   Future<ExistingNoteUpdateResult> _updateExistingNote(
     Note edited, {
     required int operationTimeMillis,
@@ -2340,16 +2407,7 @@ INSERT OR REPLACE INTO cards (
     for (final raw in note.tags) {
       for (final tag in raw.split(RegExp(r'[ \u3000]+'))) {
         if (tag.isEmpty) continue;
-        final normalized = tag
-            .split('::')
-            .map((component) {
-              final cleaned = unorm
-                  .nfc(component)
-                  .replaceAll(RegExp(r'[\x00-\x1f\x7f \u3000]'), '')
-                  .trim();
-              return cleaned.isEmpty ? 'blank' : cleaned;
-            })
-            .join('::');
+        final normalized = normalizeTagPath(tag);
         var preferred = _tagStorage.preferredTagCase(normalized);
         if (preferred == null) {
           final components = normalized.split('::');

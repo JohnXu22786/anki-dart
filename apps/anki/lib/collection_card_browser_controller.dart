@@ -1839,6 +1839,8 @@ final class CollectionCardBrowserController
             BrowserBatchKind.due,
             BrowserBatchKind.grade,
             BrowserBatchKind.replace,
+            BrowserBatchKind.addTag,
+            BrowserBatchKind.removeTag,
             BrowserBatchKind.exportNotes,
           }.contains(kind) &&
           collections.storage != null);
@@ -1848,6 +1850,8 @@ final class CollectionCardBrowserController
     BrowserBatchKind kind,
   ) async {
     if (kind == BrowserBatchKind.exportNotes ||
+        kind == BrowserBatchKind.addTag ||
+        kind == BrowserBatchKind.removeTag ||
         kind == BrowserBatchKind.replace ||
         collections.coreOwnsCollection) {
       return;
@@ -2212,6 +2216,15 @@ final class CollectionCardBrowserController
         if (!core) {
           if (!setEquals(related, await siblings(null))) {
             throw StateError('Note cards changed');
+          }
+          if (isTag) {
+            _lastBulkActionChanged = await _storage.changeSelectedNoteTags(
+              local.where((n) => matched.contains(n.id)).toList(),
+              {for (final c in cards) c.id: c.noteId},
+              kind == BrowserBatchKind.removeTag ? tag : normalizedTag,
+              remove: kind == BrowserBatchKind.removeTag,
+            );
+            return;
           }
           _lastBulkActionChanged = await _storage.replaceSelectedText(
             local.where((n) => matched.contains(n.id)).toList(),
@@ -4971,16 +4984,7 @@ Set<String> _coreTagKeys(List<String> tags) {
   for (final raw in tags) {
     for (final tag in raw.split(RegExp(r'[ \u3000]+'))) {
       if (tag.isEmpty) continue;
-      final normalized = tag
-          .split('::')
-          .map(
-            (component) => models
-                .normalizeNoteField(component, normalizeText: true)
-                .replaceAll(RegExp(r'[\x00-\x1f\x7f \u3000]'), '')
-                .trim(),
-          )
-          .map((component) => component.isEmpty ? 'blank' : component)
-          .join('::');
+      final normalized = CollectionSqliteStorage.normalizeTagPath(tag);
       keys.add(models.unicodeCaseFold(normalized));
     }
   }

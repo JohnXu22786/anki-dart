@@ -1814,7 +1814,7 @@ void main() {
         _state(
           41,
           queue: ReviewQueueKind.newCards,
-          questionHtml: '<p>Type [[type:Front]]</p>',
+          questionHtml: '<p>Type [[type:nosuggest:nc:Front]]</p>',
         ),
         _state(
           41,
@@ -1854,6 +1854,18 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('review-rating-good')));
       await tester.pumpAndSettle();
       expect(controller.phase, ReviewSessionPhase.question);
+      final editableText = find.descendant(
+        of: typeAnswer,
+        matching: find.byType(EditableText),
+      );
+      expect(tester.widget<EditableText>(editableText).autocorrect, isFalse);
+      expect(
+        tester.widget<EditableText>(editableText).enableSuggestions,
+        isFalse,
+      );
+      await tester.tap(typeAnswer);
+      await tester.pumpAndSettle();
+      expect(tester.widget<EditableText>(editableText).focusNode.hasFocus, isTrue);
       await tester.enterText(typeAnswer, 'responsive input');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
@@ -1868,6 +1880,14 @@ void main() {
       final nextEditableText = find.descendant(
         of: nextTypeAnswer,
         matching: find.byType(EditableText),
+      );
+      expect(
+        tester.widget<EditableText>(nextEditableText).autocorrect,
+        isTrue,
+      );
+      expect(
+        tester.widget<EditableText>(nextEditableText).enableSuggestions,
+        isTrue,
       );
       expect(tester.widget<EditableText>(nextEditableText).controller.text, '');
     },

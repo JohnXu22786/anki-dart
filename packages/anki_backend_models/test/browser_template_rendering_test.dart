@@ -176,6 +176,16 @@ void main() {
     );
     expect(combinedTypingFilter.questionHtml, '[[type:cloze:Front]]');
 
+    for (final filters in ['nosuggest:type:nc', 'type:nosuggest:nc']) {
+      final typed = BrowserCardTemplateRenderer().render(
+        note: Note(fields: ['answer', '']),
+        card: Card(templateIdx: 0),
+        notetype: _notetype(question: '{{${filters}:Front}}', answer: ''),
+        rejectCustomFilters: true,
+      );
+      expect(typed.questionHtml, '[[type:nosuggest:nc:Front]]');
+    }
+
     final filteredEmptyField = BrowserCardTemplateRenderer().render(
       note: Note(fields: ['front', 'back']),
       card: Card(templateIdx: 0),

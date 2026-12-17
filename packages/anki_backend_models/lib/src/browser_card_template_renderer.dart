@@ -365,9 +365,11 @@ String _renderNodes(
             'cloze-only',
             'type'
           };
+          final typed = _typedMarker(node.filters, node.value) != null;
           for (final filter in node.filters) {
-            final nc = filter == 'nc' && node.filters.join(':') == 'type:nc';
-            if (!nc && !known.contains(filter) && !filter.startsWith('tts ')) {
+            if (!typed &&
+                !known.contains(filter) &&
+                !filter.startsWith('tts ')) {
               throw const _TemplateFailure('unsupported-custom-filter');
             }
           }
@@ -416,6 +418,25 @@ bool isClozeConditional(String key) {
   return ordinal != null && ordinal >= 0 && ordinal <= 0xffffffff;
 }
 
+// AnkiDroid can apply nosuggest outside type or inside the marker.
+String? _typedMarker(List<String> filters, String field) {
+  if (filters.isEmpty) return null;
+  final outer = filters.first == 'nosuggest';
+  final typeIndex = outer ? 1 : 0;
+  if (filters.length <= typeIndex || filters[typeIndex] != 'type') return null;
+  final modifiers = filters.skip(typeIndex + 1);
+  if (!modifiers.every(const {'nc', 'cloze', 'nosuggest'}.contains)) {
+    return null;
+  }
+  final parts = [
+    'type',
+    if (outer && !modifiers.contains('nosuggest')) 'nosuggest',
+    ...modifiers,
+    field
+  ];
+  return '[[${parts.join(':')}]]';
+}
+
 String _applyFilters(
   String input,
   List<String> filters,
@@ -424,6 +445,8 @@ String _applyFilters(
   String? frontSide,
   bool rejectCustomFilters,
 ) {
+  final typed = _typedMarker(filters, field);
+  if (typed != null) return typed;
   var value = input;
   var names = filters.reversed.toList();
   if (names.length == 2 && names[0] == 'cloze' && names[1] == 'type') {

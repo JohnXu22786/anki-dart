@@ -1473,6 +1473,10 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
       _typedAnswerComparisonRequest++;
     }
     final showingQuestion = controller.phase == ReviewSessionPhase.question;
+    final typeAnswerNoSuggest =
+        showingQuestion &&
+        (typeAnswerDeclarationForQuestion(content, 0)?.modifiers.noSuggest ??
+            false);
     final renderedContent = showingQuestion
         ? filterReviewerTypeAnswerQuestion(content, font: '', fontSize: 0)
         : _typedAnswerComparisonHtml == null
@@ -1648,6 +1652,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                     ReviewerMathJaxHtmlExtension(),
                     _ReviewerTypeAnswerHtmlExtension(
                       inputEpoch: _typedAnswerEpoch,
+                      noSuggest: typeAnswerNoSuggest,
                       onChanged: (value) {
                         _typedAnswer = value;
                         _typedAnswerRevision++;
@@ -1924,6 +1929,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
 final class _ReviewerTypeAnswerHtmlExtension extends HtmlExtension {
   const _ReviewerTypeAnswerHtmlExtension({
     required this.inputEpoch,
+    required this.noSuggest,
     required this.initialValue,
     required this.onChanged,
     required this.onPointerDown,
@@ -1931,6 +1937,7 @@ final class _ReviewerTypeAnswerHtmlExtension extends HtmlExtension {
   });
 
   final int inputEpoch;
+  final bool noSuggest;
   final String initialValue;
   final ValueChanged<String> onChanged;
   final VoidCallback onPointerDown;
@@ -1961,6 +1968,8 @@ final class _ReviewerTypeAnswerHtmlExtension extends HtmlExtension {
                   key: ValueKey('review-type-answer-$inputEpoch'),
                   initialValue: initialValue,
                   autofocus: false,
+                  autocorrect: !noSuggest,
+                  enableSuggestions: !noSuggest,
                   textInputAction: TextInputAction.done,
                   onChanged: onChanged,
                   onFieldSubmitted: (_) => onSubmitted(),

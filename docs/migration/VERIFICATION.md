@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（187）
+## IMPLEMENTED（199）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -193,8 +193,20 @@
 - [A13-18](areas/A13.md) 为模板设置目标牌组覆盖 — `test/card_template_editor_deck_selection_test.dart`覆盖状态逻辑，不证明保存写库
 - [A13-19](areas/A13.md) 编辑浏览器正反面模板呈现 — `test/card_template_browser_appearance_state_transfer_test.dart`验证状态传递，不能证明页面保存入口
 - [A13-20](areas/A13.md) 模板新增、删除并行时调整临时序号偏移 — `test/card_template_editor_screen_test.dart`及`test/card_template_pager_stable_ids_test.dart`覆盖UI/ID，不足以验证复杂组合迁移
+- [A14-01](areas/A14.md) 学习正面由当前卡片模板生成并显示 — `apps/anki/test/reviewer_screen_test.dart` 有 `showAnswerButtons hides rating controls but keeps reveal`；未证明真实WebView模板渲染
+- [A14-02](areas/A14.md) 显示答案面并切换正反面 — `apps/anki/test/core_backend_integration_test.dart` 包含 `session.showAnswer()` 集成用例；不验证真实屏幕渲染
+- [A14-03](areas/A14.md) 浏览器问题列按当前笔记卡片模板生成 — controller相关测试覆盖列投影，不能证明WebView脚本
+- [A14-04](areas/A14.md) 浏览器答案列及预览刷新 — 局部browser/controller测试；无真实浏览器端到端证据
+- [A14-05](areas/A14.md) 按 Core 模板语法处理字段替换、条件、cloze 与模板错误 — Dart模型测试不能覆盖Core语义；未运行集成测试
+- [A14-08](areas/A14.md) 日文 furigana、kana、kanji 字段标记处理 — `test/field_filter_chain_test.dart` 映射逻辑，不覆盖字体，不含字体/平台渲染
+- [A14-09](areas/A14.md) TTS 过滤器为字段生成语音标记 — 单测不等于设备TTS合成可用
+- [A14-10](areas/A14.md) 卡片 CSS、主题类及视口尺寸应用于HTML — `apps/anki/test/reviewer_card_audio_test.dart` 覆盖 `staticCardHtml` 包装，不验证CSS像素布局
+- [A14-11](areas/A14.md) 内嵌图片、音频及视频媒体展示/播放 — 媒体解析测试不覆盖设备解码、自动播放限制
+- [A14-12](areas/A14.md) 经用户许可运行预览脚本，并限制能调用的宿主命令 — 预览脚本测试覆盖URL分类，非任意脚本兼容性测试
+- [A14-14](areas/A14.md) 音频链接偏好及答案面评分控件显示 — widget测试只覆盖偏好投影；未验证所有模板标记形式
+- [A14-16](areas/A14.md) 编辑器未提交卡片的模板即时预览 — `apps/anki/test/core_collection_services_test.dart:48–69`只测服务请求传输，未验证controller选择/字段；未做真实WebView渲染验证
 
-## PARTIAL（56）
+## PARTIAL（60）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -252,8 +264,12 @@
 - [A13-10](areas/A13.md) 删除模板并确认损失 — card_template_editor_screen_test.dart 和 card_template_editor_core_mapping_test.dart，未验证真实集合
 - [A13-14](areas/A13.md) 模板内插入字段名，并按笔记类型字段生成可选项 — card_template_editor_screen_test.dart:384、459 控件交互
 - [A13-17](areas/A13.md) 批量删除选中的多个笔记类型 — 未发现批量删除Dart入口或测试
+- [A14-06](areas/A14.md) 应用字段过滤器：text、cloze、cloze-only、hint — field_filter相关测试仅验证适配器；非Core模板全量测试
+- [A14-07](areas/A14.md) 输入答案过滤及比对 — type_answer_modifiers_test.dart:63–87 标记解析
+- [A14-13](areas/A14.md) 卡片脚本与 AnkiDroidJsAPI 方法可调用性 — `ankidroid_js_api_contract.dart`仅为契约投影；`previewer_javascript.dart` enum和拦截器证明支持面，不等于完整Reviewer API迁移
+- [A14-15](areas/A14.md) 安全处理脚本、data URL 和未知协议链接 — 静态搜索只能证明特定拦截分支，不能证明完整安全边界
 
-## MISSING（8）
+## MISSING（15）
 
 - [A13-11](areas/A13.md) 重命名模板并保存卡片名称/序号关系 — `test/card_template_editor_screen_test.dart`覆盖编辑控制但无模板重命名；Android `CardTemplateEditor.kt`实现原生改名
 - [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — 未找到Dart类型复制/重命名控制器测试；Android源实现可查
@@ -263,3 +279,10 @@
 - [A13-24](areas/A13.md) 重排字段 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件
 - [A13-25](areas/A13.md) 修改排序字段 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件
 - [A13-26](areas/A13.md) 字段语言提示 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件
+- [A14-17](areas/A14.md) 卡片脚本 API · 握手及计数 — 静态核对方法名及页面桥接，未执行卡片脚本
+- [A14-18](areas/A14.md) 卡片脚本 API · 评分前操作 — 静态核对方法名及页面桥接，未执行卡片脚本
+- [A14-19](areas/A14.md) 卡片脚本 API · 卡片和牌组数据 — 静态核对方法名及页面桥接，未执行卡片脚本
+- [A14-20](areas/A14.md) 卡片脚本 API · 语音合成 — 静态核对方法名及页面桥接，未执行卡片脚本
+- [A14-21](areas/A14.md) 卡片脚本 API · 查询与界面 — 静态核对方法名及页面桥接，未执行卡片脚本
+- [A14-22](areas/A14.md) 卡片脚本 API · 翻面与评分 — 静态核对方法名及页面桥接，未执行卡片脚本
+- [A14-23](areas/A14.md) 卡片脚本 API · 标签与语音识别 — 静态核对方法名及页面桥接，未执行卡片脚本

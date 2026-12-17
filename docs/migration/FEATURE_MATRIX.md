@@ -6,9 +6,9 @@
 
 [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 15 / 24 个领域，共 289 个行为条目
+## 已对账 16 / 24 个领域，共 311 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 210 · PARTIAL 64 · MISSING 15 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 219 · PARTIAL 77 · MISSING 15 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -25,7 +25,7 @@ VERIFIED 0 · IMPLEMENTED 210 · PARTIAL 64 · MISSING 15 · BLOCKED 0 · EXCLUD
 - [x] [A13 笔记类型、字段、模板管理](areas/A13.md)（26 项）
 - [x] [A14 模板渲染、过滤器、CSS 和 JavaScript](areas/A14.md)（23 项）
 - [x] [A15 图片遮挡编辑及兼容性](areas/A15.md)（15 项）
-- [ ] A16 统计图表、报表与卡片信息
+- [x] [A16 统计图表、报表与卡片信息](areas/A16.md)（22 项）
 - [ ] A17 APKG、COLPKG 导入导出
 - [ ] A18 CSV、TSV、TXT 导入导出
 - [ ] A19 媒体管理、检查与回收站
@@ -328,3 +328,25 @@ VERIFIED 0 · IMPLEMENTED 210 · PARTIAL 64 · MISSING 15 · BLOCKED 0 · EXCLUD
 | [A15-13](areas/A15.md) | 从相册/文件等入口提供图像并保留图片遮挡新增所需媒体 | PARTIAL |
 | [A15-14](areas/A15.md) | SVG、动画或不支持图像格式导入时保持可预期兼容 | PARTIAL |
 | [A15-15](areas/A15.md) | 保存成功后刷新笔记内容；失败时保留可重试草稿并展示错误 | IMPLEMENTED |
+| [A16-01](areas/A16.md) | 打开集合统计页并加载报表 | IMPLEMENTED |
+| [A16-02](areas/A16.md) | 今日回答数和正确率 | IMPLEMENTED |
+| [A16-03](areas/A16.md) | 查看牌数图并按活跃/暂停/搁置卡片分组 | IMPLEMENTED |
+| [A16-04](areas/A16.md) | 查看新增卡片图 | PARTIAL |
+| [A16-05](areas/A16.md) | 查看未来到期图 | PARTIAL |
+| [A16-06](areas/A16.md) | 查看间隔分布图 | PARTIAL |
+| [A16-07](areas/A16.md) | 查看稳定性、难度及可检索性图 | PARTIAL |
+| [A16-08](areas/A16.md) | 每日复习次数及耗时 | PARTIAL |
+| [A16-09](areas/A16.md) | 按小时和回答按钮统计 | PARTIAL |
+| [A16-10](areas/A16.md) | 按牌组搜索并切换时间跨度过滤统计 | IMPLEMENTED |
+| [A16-11](areas/A16.md) | 调整并保存统计图偏好 | PARTIAL |
+| [A16-12](areas/A16.md) | 打印/导出统计报表为PDF | PARTIAL |
+| [A16-13](areas/A16.md) | 从学习或浏览入口打开当前卡片信息 | IMPLEMENTED |
+| [A16-14](areas/A16.md) | 展示卡片/笔记字段、模板及调度信息 | PARTIAL |
+| [A16-15](areas/A16.md) | 查看单卡复习日志及每次回答详情 | IMPLEMENTED |
+| [A16-16](areas/A16.md) | 仅卡片模式单选可查看卡片信息 | IMPLEMENTED |
+| [A16-17](areas/A16.md) | 统计筛选、范围和本地/Core支持能力之间保持数据语义一致 | PARTIAL |
+| [A16-18](areas/A16.md) | 记忆保持率 | PARTIAL |
+| [A16-19](areas/A16.md) | 易度分布 | PARTIAL |
+| [A16-20](areas/A16.md) | 复习日历 | PARTIAL |
+| [A16-21](areas/A16.md) | 查看上一张卡片信息 | IMPLEMENTED |
+| [A16-22](areas/A16.md) | 统计图跳转搜索结果 | IMPLEMENTED |

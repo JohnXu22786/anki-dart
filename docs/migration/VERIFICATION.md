@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（210）
+## IMPLEMENTED（219）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -216,8 +216,17 @@
 - [A15-11](areas/A15.md) 确认后将遮挡标记及变换后媒体暂存到笔记字段并保存 — core_backend_integration_test.dart:205 添加图片并核对目标牌组，未运行
 - [A15-12](areas/A15.md) 新建遮挡笔记需有图像和遮挡；编辑已有图像时保持来源字段关系 — `test/image_occlusion_view_model_state_test.dart`、`test/collection_image_occlusion_raw_test.dart`；未验证实际Core RPC和牌组恢复
 - [A15-15](areas/A15.md) 保存成功后刷新笔记内容；失败时保留可重试草稿并展示错误 — note_editor_screen_test.dart Image Occlusion recovery can leave without overwriting，未运行
+- [A16-01](areas/A16.md) 打开集合统计页并加载报表 — `apps/anki/test/statistics_screen_test.dart`；未覆盖真实 Core/service UI 集成
+- [A16-02](areas/A16.md) 今日回答数和正确率 — `statistics_media_repository_test.dart`；替身数据不能证实Core运行结果
+- [A16-03](areas/A16.md) 查看牌数图并按活跃/暂停/搁置卡片分组 — `statistics_graph_search_test.dart`；需验证卡片分组真实语义和渲染
+- [A16-10](areas/A16.md) 按牌组搜索并切换时间跨度过滤统计 — `statistics_graph_search_test.dart`、`statistics_media_repository_test.dart`；未覆盖搜索语法的完整Core兼容性
+- [A16-13](areas/A16.md) 从学习或浏览入口打开当前卡片信息 — `reviewer_current_card_info_destination_test.dart`、`browser_card_info_destination_test.dart`、`card_info_screen_test.dart`；导航宿主未由单元测试证明
+- [A16-15](areas/A16.md) 查看单卡复习日志及每次回答详情 — `collection_card_info_controller_test.dart`、`packages/anki_backend_storage/test/revlog_storage_test.dart`；未覆盖Core协议实库
+- [A16-16](areas/A16.md) 仅卡片模式单选可查看卡片信息 — `browser_card_info_destination_test.dart`；未覆盖多选和导航集成
+- [A16-21](areas/A16.md) 查看上一张卡片信息 — reviewer_previous_card_info_directive_test.dart 指令测试
+- [A16-22](areas/A16.md) 统计图跳转搜索结果 — statistics_screen_test.dart card count summaries open a matching Card Browser search
 
-## PARTIAL（64）
+## PARTIAL（77）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -283,6 +292,19 @@
 - [A15-08](areas/A15.md) 读取标准遮挡标记的受支持子集 — occlusion_editor_test.dart:182 group identity, flags and unsupported content
 - [A15-13](areas/A15.md) 从相册/文件等入口提供图像并保留图片遮挡新增所需媒体 — `test/note_editor_image_occlusion_to_intent_test.dart`验证Intent字段，不代表图片选择器/URI权限可用
 - [A15-14](areas/A15.md) SVG、动画或不支持图像格式导入时保持可预期兼容 — `test/occlusion_editor_test.dart`未覆盖跨平台codec和SVG
+- [A16-04](areas/A16.md) 查看新增卡片图 — `statistics_screen_test.dart`图表投影；本地限制由代码路径可确认
+- [A16-05](areas/A16.md) 查看未来到期图 — `statistics_screen_test.dart`；不涵盖调度器/Core预测
+- [A16-06](areas/A16.md) 查看间隔分布图 — `statistics_screen_test.dart`只测视图/映射
+- [A16-07](areas/A16.md) 查看稳定性、难度及可检索性图 — `statistics_screen_test.dart`只覆盖响应展示
+- [A16-08](areas/A16.md) 每日复习次数及耗时 — `statistics_media_repository_test.dart`、`statistics_graph_search_test.dart`；未验证时区/日界与真库一致
+- [A16-09](areas/A16.md) 按小时和回答按钮统计 — `statistics_screen_test.dart`只覆盖有响应的展示
+- [A16-11](areas/A16.md) 调整并保存统计图偏好 — `statistics_screen_test.dart`、`statistics_media_repository_test.dart`；未验证跨重启持久化
+- [A16-12](areas/A16.md) 打印/导出统计报表为PDF — `statistics_pdf_report_test.dart`、`statistics_print_report_test.dart`、`statistics_print_host_test.dart`；未验证真实系统打印/文件交付
+- [A16-14](areas/A16.md) 展示卡片/笔记字段、模板及调度信息 — `collection_card_info_controller_test.dart`、`card_info_screen_test.dart`；不证明全部Core字段一致
+- [A16-17](areas/A16.md) 统计筛选、范围和本地/Core支持能力之间保持数据语义一致 — `statistics_media_repository_test.dart`测试两类报告局部行为；未证明图集完全对齐
+- [A16-18](areas/A16.md) 记忆保持率 — statistics_screen_test.dart 页面测试，未运行全端
+- [A16-19](areas/A16.md) 易度分布 — statistics_screen_test.dart 页面测试，未运行全端
+- [A16-20](areas/A16.md) 复习日历 — statistics_screen_test.dart 页面测试，未运行全端
 
 ## MISSING（15）
 

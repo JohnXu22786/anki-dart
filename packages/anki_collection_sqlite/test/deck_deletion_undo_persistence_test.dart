@@ -116,18 +116,16 @@ void main() {
       expect(storage.currentDeckId, Int64.ONE);
       for (final deckId in [parent.id, child.id]) {
         expect(
-          database.select(
-            'SELECT KEY FROM config WHERE KEY = ?',
-            ['_deck_${deckId}_test'],
-          ),
+          database.select('SELECT KEY FROM config WHERE KEY = ?', [
+            '_deck_${deckId}_test',
+          ]),
           isEmpty,
         );
       }
       expect(
-        database.select(
-          'SELECT KEY FROM config WHERE KEY = ?',
-          ['_deck_${sibling.id}_test'],
-        ),
+        database.select('SELECT KEY FROM config WHERE KEY = ?', [
+          '_deck_${sibling.id}_test',
+        ]),
         hasLength(1),
       );
       expect(storage.hasDeckDeletionGrave(parent.id), isTrue);
@@ -180,11 +178,7 @@ Future<CollectionSqliteStorage> _open(
 Future<Deck> _addDeck(CollectionSqliteStorage storage, String name) async {
   final initial = Deck.newNormal();
   return storage.decks.addDeck(
-    Deck(
-      kind: initial.kind,
-      common: initial.common,
-      name: name,
-    ),
+    Deck(kind: initial.kind, common: initial.common, name: name),
   );
 }
 
@@ -241,9 +235,7 @@ Future<List<List<Object?>>> _snapshot(Database database) async {
 }
 
 List<Object?> _configRow(List<List<Object?>> snapshot, String key) =>
-    snapshot.singleWhere(
-      (row) => row.length == 4 && row.first == key,
-    );
+    snapshot.singleWhere((row) => row.length == 4 && row.first == key);
 
 List<List<Object?>> _withoutCurDeckMtime(List<List<Object?>> snapshot) =>
     snapshot

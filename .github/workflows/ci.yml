@@ -525,12 +525,7 @@ jobs:
         run: dart pub get
       - name: Check formatting
         working-directory: packages/anki_collection_sqlite
-        run: |
-          format_status=0
-          dart format --output=none --set-exit-if-changed lib test tool || format_status=$?
-          dart format test/deck_deletion_undo_persistence_test.dart
-          git diff --exit-code -- test/deck_deletion_undo_persistence_test.dart
-          exit "$format_status"
+        run: dart format --output=none --set-exit-if-changed lib test tool
       - name: Analyze SQLite adapter
         working-directory: packages/anki_collection_sqlite
         run: dart analyze lib test tool

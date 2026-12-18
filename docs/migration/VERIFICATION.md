@@ -397,7 +397,7 @@
 - [A16-18](areas/A16.md) 记忆保持率 — statistics_screen_test.dart 页面测试，未运行全端
 - [A16-19](areas/A16.md) 易度分布 — statistics_screen_test.dart 页面测试，未运行全端
 - [A16-20](areas/A16.md) 复习日历 — statistics_screen_test.dart 页面测试，未运行全端
-- [A17-03](areas/A17.md) APKG调度/复习历史导入前征求用户同意 — deck_picker_screen_test.dart:55 scheduled APKG needs explicit consent，界面测试
+- [A17-03](areas/A17.md) APKG调度/复习历史导入前征求用户同意 — 提交 `a6f18c0`：[Flutter](https://github.com/JohnXu22786/anki-dart/actions/runs/50289427594/job/155115532624) 验证取消/不带/带调度、切库拒绝以及 SQLite 流式导入切库后两库四表未改。打包的 Core 在 [Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/50289427594/job/155115533259) 和 [Windows](https://github.com/JohnXu22786/anki-dart/actions/runs/50289427594/job/155115533103) 将同一 APKG 分别导入两个临时配置，重开后核对内容、reps/queue；关闭后读取 revlog，选择带调度才保留历史。
 - [A17-05](areas/A17.md) APKG牌组冲突、类型不兼容、文件/条目和数量上限失败 — apkg_import_operation_test.dart:25–50 无效类型和模板拒绝
 - [A17-08](areas/A17.md) 导入COLPKG关闭集合、导入包与媒体并重新打开 — core_backend_integration_test.dart:61 提供错误恢复参考，未证明全部配置往返
 - [A17-09](areas/A17.md) COLPKG内调度、复习历史、配置与媒体恢复 — core_backend_integration_test.dart:61 提供错误恢复参考，未证明全部配置往返

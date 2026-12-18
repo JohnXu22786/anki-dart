@@ -397,7 +397,7 @@
 - [A16-18](areas/A16.md) 记忆保持率 — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
 - [A16-19](areas/A16.md) 易度分布 — 需要 Core，本地未生成
 - [A16-20](areas/A16.md) 复习日历 — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
-- [A17-03](areas/A17.md) APKG调度/复习历史导入前征求用户同意 — 仅本地分支使用该确认。Core 直接读取导入预设，未见同样回调
+- [A17-03](areas/A17.md) APKG调度/复习历史导入前征求用户同意 — Core 选择不带或带调度，取消不发起导入；本地 SQLite 遇到含调度的包另行确认。已测试切库拒绝。
 - [A17-05](areas/A17.md) APKG牌组冲突、类型不兼容、文件/条目和数量上限失败 — 本地快照只接受 schema 18，旧容器识别不等于旧库可导入
 - [A17-08](areas/A17.md) 导入COLPKG关闭集合、导入包与媒体并重新打开 — 牌组页仅 Core 支持整库操作。Web SQLite 从备份历史下载与恢复，见 A17-16
 - [A17-09](areas/A17.md) COLPKG内调度、复习历史、配置与媒体恢复 — 牌组页仅 Core 支持整库操作。Web SQLite 从备份历史下载与恢复，见 A17-16

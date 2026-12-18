@@ -463,5 +463,5 @@
 - [A14-21](areas/A14.md) 卡片脚本 API · 查询与界面 — 静态核对方法名及页面桥接，未执行卡片脚本
 - [A14-22](areas/A14.md) 卡片脚本 API · 翻面与评分 — 静态核对方法名及页面桥接，未执行卡片脚本
 - [A14-23](areas/A14.md) 卡片脚本 API · 标签与语音识别 — 静态核对方法名及页面桥接，未执行卡片脚本
-- [A20-18](areas/A20.md) 无法通过完整性检查时抢救损坏集合 — 检索 apps/anki/lib 与 SQLite 维护实现，未对真实数据执行操作
+- [A20-18](areas/A20.md) 无法通过完整性检查时抢救损坏集合 — [SQLite CI](https://github.com/JohnXu22786/anki-dart/actions/runs/50235757460) `collection_recovery_test.dart`：8 个隔离副本文件级用例通过；无应用入口、用户数据或平台端到端验证
 - [A23-18](areas/A23.md) 通知操作中稍后 5 分钟或 1 小时再提醒 — 检索 apps/anki/lib 和 android/app/src/main 未见 snooze，点击路由测试未覆盖延迟投递

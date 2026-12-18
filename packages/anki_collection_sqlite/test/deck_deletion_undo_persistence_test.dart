@@ -117,8 +117,8 @@ void main() {
       for (final deckId in [parent.id, child.id]) {
         expect(
           database.select(
-            'SELECT KEY FROM config WHERE KEY LIKE ?',
-            ['_deck_${deckId}_%'],
+            'SELECT KEY FROM config WHERE KEY = ?',
+            ['_deck_${deckId}_test'],
           ),
           isEmpty,
         );

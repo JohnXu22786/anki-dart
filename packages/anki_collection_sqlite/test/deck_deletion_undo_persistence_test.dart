@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 John Tsui
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -36,10 +37,7 @@ void main() {
       'INSERT INTO config (KEY, usn, mtime_secs, val) VALUES (?, ?, ?, ?)',
       ['curDeck', 17, 23, Uint8List.fromList([0x43, 0x55, 0x52])],
     );
-    database.execute(
-      'INSERT INTO config (KEY, usn, mtime_secs, val) VALUES (?, ?, ?, ?)',
-      ['_deck_2_test', 18, 24, Uint8List.fromList([0x41, 0x55, 0x58])],
-    );
+
     database.execute(
       '''
       INSERT INTO decks (id, name, mtime_secs, usn, common, kind)
@@ -65,6 +63,25 @@ void main() {
       final parent = await _addDeck(storage, 'Project');
       final child = await _addDeck(storage, 'Project::Child');
       final sibling = await _addDeck(storage, 'Keep');
+      database.execute(
+        'UPDATE config SET usn = ?, mtime_secs = ?, val = ? WHERE KEY = ?',
+        [19, 25, Uint8List.fromList(utf8.encode(parent.id.toString())), 'curDeck'],
+      );
+      for (final entry in [
+        (parent.id, 'parent'),
+        (child.id, 'child'),
+        (sibling.id, 'sibling'),
+      ]) {
+        database.execute(
+          'INSERT INTO config (KEY, usn, mtime_secs, val) VALUES (?, ?, ?, ?)',
+          [
+            '_deck_${entry.$1}_test',
+            20 + entry.$1.toInt(),
+            30 + entry.$1.toInt(),
+            Uint8List.fromList(utf8.encode(entry.$2)),
+          ],
+        );
+      }
       _addNote(database, 10);
       _addNote(database, 11);
       _addNote(database, 12);
@@ -177,6 +194,7 @@ Future<List<List<Object?>>> _snapshot(Database database) async {
     'revlog': 'SELECT * FROM revlog ORDER BY id',
     'graves': 'SELECT * FROM graves ORDER BY oid, type, usn',
     'config': 'SELECT KEY, usn, mtime_secs, val FROM config ORDER BY KEY',
+    'col': 'SELECT mod FROM col',
   };
   final result = <List<Object?>>[];
   for (final entry in queries.entries) {

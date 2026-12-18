@@ -262,8 +262,38 @@ void main() {
     expectRemoved();
 
     await tester.tap(undoAction);
-    await settle();
-    expect(row(parentId), findsOneWidget);
+    final redoAction = find.widgetWithText(
+      SnackBarAction,
+      strings.collectionOperationRedo(strings.collectionUndoLabelDeleteDeck),
+    );
+    // Undo uses the same asynchronous collection bridge as deletion. Pump
+    // frames and real event turns until persisted data and the Redo action
+    // are both observable; fake-async animation settling cannot complete
+    // native SQLite work.
+    for (var frame = 0; frame < 160; frame++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      final persistedParent = database.select(
+        'SELECT id FROM decks WHERE id = ?',
+        [parentId],
+      ).isNotEmpty;
+      if (persistedParent &&
+          row(parentId).evaluate().isNotEmpty &&
+          redoAction.hitTestable().evaluate().isNotEmpty) {
+        break;
+      }
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    }
+    final persistedParent = database.select(
+      'SELECT id FROM decks WHERE id = ?',
+      [parentId],
+    ).isNotEmpty;
+    expect(row(parentId), findsOneWidget,
+        reason: 'Undo did not restore the parent; persisted=' +
+            persistedParent.toString() +
+            ', generation=' +
+            repository.collectionUndoGeneration.toString());
+    expect(redoAction.hitTestable(), findsOneWidget);
+    expect(row(childId), findsOneWidget);
     expect(row(childId), findsOneWidget);
     expectChildReviewCount();
     expect(rows('cards'), before['cards']);

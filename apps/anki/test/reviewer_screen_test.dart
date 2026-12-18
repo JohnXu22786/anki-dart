@@ -3333,16 +3333,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.current?.schedulingSnapshot, first.cardId);
     expect(controller.current?.counts.newCount, 2);
-    await tester.tap(find.byTooltip('Auto advance'));
+    await tester.tap(find.byTooltip('Auto advance').hitTestable());
     await tester.pumpAndSettle();
     expect(controller.isAutoAdvanceEnabled, isTrue);
-    await tester.tap(find.text('Show answer'));
+    expect(find.text('Auto advance activated'), findsOneWidget);
+
+    // The activation SnackBar overlaps the full-width Show answer button.
+    // Let it exit before revealing the answer and starting its rating timer.
+    final activation = tester.widget<SnackBar>(find.byType(SnackBar));
+    await tester.pump(activation.duration);
     await tester.pumpAndSettle();
+    expect(find.text('Auto advance activated'), findsNothing);
+    expect(controller.phase, ReviewSessionPhase.question);
+    final reveal = find.widgetWithText(FilledButton, 'Show answer');
+    expect(reveal.hitTestable(), findsOneWidget);
+    await tester.tap(reveal.hitTestable());
+    await tester.pumpAndSettle();
+    expect(controller.phase, ReviewSessionPhase.answer);
 
     final flushGate = Completer<void>();
     answerFlush = flushGate;
     final easy = find.byKey(const ValueKey('review-rating-easy'));
-    await tester.tap(easy);
+    expect(easy.hitTestable(), findsOneWidget);
+    expect(tester.widget<FilledButton>(easy).onPressed, isNotNull);
+    await tester.tap(easy.hitTestable());
     await tester.pump();
     expect(controller.isBusy, isTrue);
     expect(pausedCommittedFlushes, 1);

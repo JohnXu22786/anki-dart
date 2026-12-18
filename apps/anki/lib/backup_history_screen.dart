@@ -119,7 +119,9 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
         }
         await widget.onRestoreCompleted?.call();
         if (!mounted || !identical(widget.flows, actionsAtStart)) return;
-        setState(() => _history = widget.flows.listBackupHistory());
+        setState(() {
+          _history = widget.flows.listBackupHistory();
+        });
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(s.backupRestoreSuccess)));
       } else {

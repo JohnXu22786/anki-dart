@@ -8,7 +8,7 @@
 
 ## 已对账 24 / 24 个领域，共 453 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 309 · PARTIAL 127 · MISSING 17 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 311 · PARTIAL 125 · MISSING 17 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -18,7 +18,7 @@ VERIFIED 0 · IMPLEMENTED 309 · PARTIAL 127 · MISSING 17 · BLOCKED 0 · EXCLU
 - [x] [A06 筛选牌组及重建、清空行为](areas/A06.md)（14 项）
 - [x] [A07 复习器完整操作及状态恢复](areas/A07.md)（24 项）
 - [x] [A08 手势、快捷键、按钮和控制器](areas/A08.md)（23 项）
-- [x] [A09 白板、录音、音频及 TTS](areas/A09.md)（20 项）
+- [x] [A09 白板、录音、音频及 TTS](areas/A09.md)（16 项）
 - [x] [A10 卡片浏览器及全部搜索语法](areas/A10.md)（25 项）
 - [x] [A11 排序、筛选、列配置和批量操作](areas/A11.md)（24 项）
 - [x] [A12 笔记编辑、富文本及剪贴板](areas/A12.md)（18 项）

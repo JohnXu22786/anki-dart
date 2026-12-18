@@ -929,7 +929,7 @@ void main() {
           size: 1,
           byteStream: (() async* {
             fileWasRead = true;
-            yield [1];
+            yield Uint8List.fromList([1]);
           })(),
         ),
       ]);

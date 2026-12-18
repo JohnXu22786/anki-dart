@@ -4,7 +4,7 @@
 
 勾选表示已完成该领域的源码对账。功能状态单独记录。IMPLEMENTED 表示调用链已接通，仍需行为验证。PARTIAL 为已有功能受限，MISSING 为已定位缺失，BLOCKED 为有明确依赖。仅 VERIFIED 和经确认的 EXCLUDED 关闭。每个 ID 的源码位置、用户入口、调用链和验收条件见对应分表。路径可在上游 AnkiDroid/src、应用 apps/anki、根包 lib 和 packages 下按文件名与符号定位。
 
-[待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
+[B 阶段执行清单](PHASE_B.md) · [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
 ## 已对账 24 / 24 个领域，共 449 个行为条目
 

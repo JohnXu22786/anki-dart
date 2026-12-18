@@ -113,8 +113,6 @@ void main() {
     await createThroughPicker('Parent::Child');
     await createThroughPicker('Unrelated');
 
-    late Map<String, List<List<Object?>>> before;
-    late int startUndoGeneration;
     await tester.runAsync(() async {
       final all = await repository.loadDecks();
       parentId = all.singleWhere((deck) => deck.name == 'Parent').id;
@@ -157,8 +155,6 @@ void main() {
           ]);
         }
       }
-      before = state();
-      startUndoGeneration = repository.collectionUndoGeneration;
     });
 
     // Remount to re-read scheduling counts after fixture creation.
@@ -167,6 +163,16 @@ void main() {
     await settle();
 
     Finder row(int id) => find.byKey(ValueKey('deck-row-$id'));
+    // The persisted parent can be collapsed after creating a nested deck.
+    // Expand it through the real picker before recording the deletion baseline.
+    final expandParent = find.byTooltip(strings.expandDeck('Parent'));
+    if (expandParent.evaluate().isNotEmpty) {
+      await tester.tap(expandParent);
+      await settle();
+    }
+    final before = state();
+    final startUndoGeneration = repository.collectionUndoGeneration;
+
     Future<void> openDeletionConfirmation({bool secondary = false}) async {
       if (secondary) {
         await tester.tap(
@@ -301,7 +307,9 @@ void main() {
       Map<String, List<List<Object?>>> snapshot(Database db) => {
         for (final table in ['decks', 'cards', 'notes', 'revlog', 'graves'])
           table: [
-            for (final row in db.select('SELECT * FROM $table ORDER BY 1, 2, 3'))
+            for (final row in db.select(
+              "SELECT * FROM $table ORDER BY ${table == 'graves' ? 'oid, type, usn' : 'id'}",
+            ))
               row.values.toList(),
           ],
       };

@@ -489,7 +489,99 @@ void main() {
       'Second',
       'First',
     ]);
-    expect(port.document.templates.first.sourceOrdinal, 1);
+    expect(port.lastSavedDraft!.templates.map((item) => item.sourceOrdinal), [
+      1,
+      0,
+    ]);
+    expect(port.document.templates.map((item) => item.sourceOrdinal), [0, 1]);
+    expect(port.loadCalls, 2);
+    expect(
+      find.byKey(const Key('card-template-saved-message')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('adds then removes a non-final template using persisted slots', (
+    tester,
+  ) async {
+    final port = _FakeCardTemplateEditorPort();
+    await tester.pumpWidget(_app(port));
+    await tester.pumpAndSettle();
+
+    final save = find.byKey(const Key('card-template-save'));
+    final saved = find.byKey(const Key('card-template-saved-message'));
+    await tester.tap(find.byKey(const Key('card-template-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(port.lastSavedDraft!.templates.map((item) => item.sourceOrdinal), [
+      0,
+      1,
+      null,
+    ]);
+    expect(port.document.templates.map((item) => item.sourceOrdinal), [
+      0,
+      1,
+      2,
+    ]);
+    final addedName = port.document.templates.last.name;
+    expect(saved, findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('card-template-select-template')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('First').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('card-template-remove')));
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(port.lastSavedDraft!.templates.map((item) => item.sourceOrdinal), [
+      1,
+      2,
+    ]);
+    expect(port.document.templates.map((item) => item.sourceOrdinal), [0, 1]);
+    expect(port.document.templates.map((item) => item.name), [
+      'Second',
+      addedName,
+    ]);
+    expect(port.saveCalls, 2);
+    expect(port.loadCalls, 3);
+    expect(saved, findsOneWidget);
+  });
+
+  testWidgets('a mismatched readback cannot replay a completed write', (
+    tester,
+  ) async {
+    final port = _FakeCardTemplateEditorPort()..omitLastTemplateOnSave = true;
+    await tester.pumpWidget(_app(port));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('card-template-add')));
+    await tester.pumpAndSettle();
+
+    final save = find.byKey(const Key('card-template-save'));
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(port.saveCalls, 1);
+    expect(port.loadCalls, 2);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const Key('card-template-save-error')))
+          .data,
+      contains('its result could not be confirmed'),
+    );
+    expect(find.byKey(const Key('card-template-saved-message')), findsNothing);
+    expect(tester.widget<TextButton>(save).onPressed, isNull);
+
+    await tester.tap(find.byKey(const Key('card-template-editor-reload')));
+    await tester.pumpAndSettle();
+    expect(port.saveCalls, 1);
+    expect(port.loadCalls, 3);
+    expect(find.byKey(const Key('card-template-save-error')), findsNothing);
+    expect(find.text('First'), findsOneWidget);
   });
 
   testWidgets(
@@ -862,6 +954,8 @@ final class _FakeCardTemplateEditorPort implements CardTemplateEditorPort {
        );
   late CardTemplateEditorDocument document;
   bool failSave = false;
+  bool omitLastTemplateOnSave = false;
+  CardTemplateEditorDocument? lastSavedDraft;
   bool savingAvailable = true;
   int saveCalls = 0;
   int loadCalls = 0;
@@ -890,7 +984,16 @@ final class _FakeCardTemplateEditorPort implements CardTemplateEditorPort {
     if (failSave) {
       throw UnsupportedError('Notetype persistence is unavailable.');
     }
-    document = edited;
+    lastSavedDraft = edited;
+    final persisted = omitLastTemplateOnSave
+        ? edited.templates.take(edited.templates.length - 1)
+        : edited.templates;
+    document = edited.copyWith(
+      templates: [
+        for (final (index, template) in persisted.indexed)
+          template.copyWith(sourceOrdinal: index),
+      ],
+    );
   }
 
   @override

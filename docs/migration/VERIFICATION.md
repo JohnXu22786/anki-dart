@@ -273,7 +273,7 @@
 - [A20-15](areas/A20.md) 防止过期空卡报告删除新的/已变化卡片 — core_empty_cards_provider_test.dart:21，未运行
 - [A20-16](areas/A20.md) 本地空卡删除事务 — empty_cards_screen_test.dart:19–231 页面交互，未运行
 - [A20-17](areas/A20.md) 本地修复提交与失败回滚 — database_check_test.dart:242 修复异常回滚，未验证提交后故障
-- [A21-01](areas/A21.md) 查看备份历史并读取快照列表 — `backup_history_native_test.dart`；未覆盖真实设备目录与历史读写集成
+- [A21-01](areas/A21.md) 查看备份历史并读取快照列表 — #580：设置入口真实临时目录列表、返回后重开、profile flow隔离、列表错误后重试成功；CI `50294197950` / Flutter作业 `155131649062`。不等同真实runtime切库、设备重启、Web或备份恢复验证
 - [A21-02](areas/A21.md) 用户手动创建即时备份 — `backup_history_native_test.dart`；没有覆盖完整Core文件写入
 - [A21-03](areas/A21.md) 打开集合时自动备份并受最小间隔控制 — `backup_policy_test.dart` 验证策略；不能证明启动链路和文件写入
 - [A21-04](areas/A21.md) 自动备份保留预览与清理候选筛选 — `backup_policy_test.dart`；不覆盖实际清理落盘

@@ -3227,10 +3227,12 @@ void main() {
     expect(scheduler.answers, [(Int64(21), ReviewRating.good)]);
   });
 
-  testWidgets('competing ratings and queue retry record one SQLite answer', (
-    tester,
-  ) async {
+  Future<void> verifySingleSqliteRating(
+    WidgetTester tester, {
+    required bool failNextLoad,
+  }) async {
     _setAsyncPreferences({});
+    const answerDelay = Duration(seconds: 8);
     final directory = io.Directory.systemTemp.createTempSync(
       'anki-reviewer-single-rating-',
     );
@@ -3272,7 +3274,7 @@ void main() {
       final config = storage.deckConfigs.getDeckConfig(deck.configId!)!;
       config.inner
         ..secondsToShowQuestion = 0
-        ..secondsToShowAnswer = 8
+        ..secondsToShowAnswer = answerDelay.inSeconds.toDouble()
         ..questionAction = config_proto
             .DeckConfig_Config_QuestionAction
             .QUESTION_ACTION_SHOW_ANSWER
@@ -3320,30 +3322,43 @@ void main() {
     final untouched = cardRow(nextId);
     final originalNextNoteType = nextNoteType();
     expect(history(), isEmpty);
-    database.execute('''
-      CREATE TEMP TRIGGER fail_next_card_render
-      AFTER INSERT ON revlog WHEN NEW.cid = $firstId
-      BEGIN
-        UPDATE notes SET mid = -99 WHERE id = $nextNoteId;
-      END
-    ''');
+    if (failNextLoad) {
+      database.execute('''
+        CREATE TEMP TRIGGER fail_next_card_render
+        AFTER INSERT ON revlog WHEN NEW.cid = $firstId
+        BEGIN
+          UPDATE notes SET mid = -99 WHERE id = $nextNoteId;
+        END
+      ''');
+    }
 
     final controller = CollectionReviewerSessionController(runtime, Int64.ONE);
     await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
     await tester.pumpAndSettle();
     expect(controller.current?.schedulingSnapshot, first.cardId);
     expect(controller.current?.counts.newCount, 2);
-    await tester.tap(find.byTooltip('Auto advance').hitTestable());
-    await tester.pumpAndSettle();
-    expect(controller.isAutoAdvanceEnabled, isTrue);
-    expect(find.text('Auto advance activated'), findsOneWidget);
+    if (!failNextLoad) {
+      final storage = runtime.storage!;
+      final card = (await storage.getCard(first.cardId))!;
+      final settings = reviewerAutoAdvanceSettingsForCard(
+        card,
+        deckForId: storage.decks.getDeck,
+        configForId: storage.deckConfigs.getDeckConfig,
+      );
+      expect(settings.answerAction, AnswerAction.answerHard);
+      expect(settings.durationToShowAnswerFor, answerDelay);
+      await tester.tap(find.byTooltip('Auto advance').hitTestable());
+      await tester.pumpAndSettle();
+      expect(controller.isAutoAdvanceEnabled, isTrue);
+      expect(find.text('Auto advance activated'), findsOneWidget);
 
-    // The activation SnackBar overlaps the full-width Show answer button.
-    // Let it exit before revealing the answer and starting its rating timer.
-    final activation = tester.widget<SnackBar>(find.byType(SnackBar));
-    await tester.pump(activation.duration);
-    await tester.pumpAndSettle();
-    expect(find.text('Auto advance activated'), findsNothing);
+      // The activation SnackBar overlaps the full-width Show answer button.
+      // Let it exit before revealing the answer and starting its rating timer.
+      final activation = tester.widget<SnackBar>(find.byType(SnackBar));
+      await tester.pump(activation.duration);
+      await tester.pumpAndSettle();
+      expect(find.text('Auto advance activated'), findsNothing);
+    }
     expect(controller.phase, ReviewSessionPhase.question);
     final reveal = find.widgetWithText(FilledButton, 'Show answer');
     expect(reveal.hitTestable(), findsOneWidget);
@@ -3362,28 +3377,50 @@ void main() {
     expect(pausedCommittedFlushes, 1);
     expect(history().single['cid'], firstId);
     expect(tester.widget<FilledButton>(easy).onPressed, isNull);
-    await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
-    await tester.pump(const Duration(seconds: 9));
-    expect(controller.isBusy, isTrue);
-    expect(history(), hasLength(1));
+    final committedHistory = history();
+    if (!failNextLoad) {
+      // The default Good shortcut and old Hard deadline must not rate either
+      // card while or after the first card's committed Easy flush is held.
+      final keyboardFocus = tester.widgetList<Focus>(
+        find.ancestor(of: easy, matching: find.byType(Focus)),
+      );
+      expect(
+        keyboardFocus.any(
+          (focus) =>
+              focus.onKeyEvent != null && focus.focusNode?.hasFocus == true,
+        ),
+        isTrue,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+      await tester.pump(answerDelay);
+      expect(controller.isBusy, isTrue);
+      expect(history(), committedHistory);
+      expect(cardRow(nextId), untouched);
+    }
     answerFlush = null;
     flushGate.complete();
     await tester.pumpAndSettle();
-    expect(controller.phase, ReviewSessionPhase.loading);
     expect(controller.ratingPending, isFalse);
-    expect(controller.error, isA<StateError>());
-    final committedHistory = history();
     expect(committedHistory.single['ease'], 4);
     expect(cardRow(firstId)['reps'], (original['reps'] as int) + 1);
-    expect(nextNoteType(), -99);
-
-    database.execute('DROP TRIGGER fail_next_card_render');
-    database.execute('UPDATE notes SET mid = ? WHERE id = ?', [
-      originalNextNoteType,
-      nextNoteId,
-    ]);
-    await tester.tap(find.text('Try again'));
-    await tester.pumpAndSettle();
+    if (failNextLoad) {
+      expect(controller.phase, ReviewSessionPhase.loading);
+      expect(controller.error, isA<StateError>());
+      expect(nextNoteType(), -99);
+      database.execute('DROP TRIGGER fail_next_card_render');
+      database.execute('UPDATE notes SET mid = ? WHERE id = ?', [
+        originalNextNoteType,
+        nextNoteId,
+      ]);
+      final retry = find.text('Try again').hitTestable();
+      expect(retry, findsOneWidget);
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+    } else {
+      expect(nextNoteType(), originalNextNoteType);
+      await tester.pump(answerDelay);
+      await tester.pumpAndSettle();
+    }
     expect(controller.error, isNull);
     expect(controller.current?.schedulingSnapshot, next.cardId);
     expect(controller.current?.counts.newCount, 1);
@@ -3405,9 +3442,20 @@ void main() {
     expect(cardRow(nextId), untouched);
     final reopened = CollectionReviewerSessionController(runtime, Int64.ONE);
     addTearDown(reopened.dispose);
+    expect(nextNoteType(), originalNextNoteType);
     await reopened.start();
     expect(reopened.current?.schedulingSnapshot, next.cardId);
     expect(reopened.current?.counts.newCount, 1);
+  }
+
+  testWidgets('competing inputs record only the first SQLite rating', (tester) {
+    return verifySingleSqliteRating(tester, failNextLoad: false);
+  });
+
+  testWidgets('queue retry does not resubmit a committed SQLite rating', (
+    tester,
+  ) {
+    return verifySingleSqliteRating(tester, failNextLoad: true);
   });
 
   testWidgets('covers the selected next card until Continue is pressed', (

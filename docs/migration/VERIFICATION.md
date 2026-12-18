@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（309）
+## IMPLEMENTED（311）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -316,7 +316,7 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — 源码存在释放调用，未测反复打开关闭
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — 局部加载/投影测试可验证变换，不能证明Core提交与页面刷新端到端一致
 
-## PARTIAL（127）
+## PARTIAL（125）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -427,10 +427,10 @@
 - [A22-14](areas/A22.md) 开发者调试与实验项 — `shared_preferences_screen_test.dart` 仅覆盖现有屏幕；没有开发者选项覆盖证据
 - [A22-15](areas/A22.md) 通知、复习提醒、同步端点/凭据及备份目录等系统级偏好 — 相关服务测试各自验证局部映射；无证据表明每个 XML key 均由设置屏连接
 - [A22-16](areas/A22.md) 旧键读取及替代设置迁移 — shared_preferences_screen_test.dart:319 兼容键，静态反查 246 个 XML 节点
-- [A22-17](areas/A22.md) 实际用户手动同步入口/结果尚未通过隔离服务验证；deck_picker_screen_test.dart:934 是替身测试 — undefined
-- [A22-18](areas/A22.md) deck_picker_screen_test.dart:1145 未覆盖真实 FULL_SYNC 双向冲突；必须由确认测试证明未确认不覆盖 — undefined
-- [A22-19](areas/A22.md) deck_picker_screen_test.dart:1069,1236,1289,1386,1427 覆盖局部进度/取消 UI，不证明真实媒体传输及后台恢复 — undefined
-- [A22-20](areas/A22.md) Core backup flow 单测不证明 full sync 前的实际文件备份顺序和下载失败时本地回滚 — undefined
+- [A22-17](areas/A22.md) 实际用户手动同步入口/结果尚未通过隔离服务验证；deck_picker_screen_test.dart:934 是替身测试 — 真实隔离同步端点/独立测试 profile 未执行；Web SQLite runtime 不支持 Core sync，未检查真实持久化
+- [A22-18](areas/A22.md) deck_picker_screen_test.dart:1145 未覆盖真实 FULL_SYNC 双向冲突；必须由确认测试证明未确认不覆盖 — 未运行隔离全量冲突测试；现有测试为替身，无法据此证明覆盖安全
+- [A22-19](areas/A22.md) deck_picker_screen_test.dart:1069,1236,1289,1386,1427 覆盖局部进度/取消 UI，不证明真实媒体传输及后台恢复 — 未传输真实媒体或验证 Android 后台 Worker/通知重开；Web 无 Core transport
+- [A22-20](areas/A22.md) Core backup flow 单测不证明 full sync 前的实际文件备份顺序和下载失败时本地回滚 — 未验证备份文件能恢复或覆盖失败回滚；Core 备份不包含媒体
 - [A23-03](areas/A23.md) 提醒时间按本地时区每日触发，跨夏令时保持墙钟时间 — review_reminder_service_test.dart 61、384、395 resume refreshes a changed time zone only once / next local alarm keeps its wall-clock time over daylight saving
 - [A23-09](areas/A23.md) 重启、系统时区变更或应用恢复时重建/协调已存闹钟 — review_reminder_service_test.dart startup detects revoked delivery without replacing a live alarm on retry，重启接收器待测
 - [A23-16](areas/A23.md) 桌面、Web等缺少原生定时能力时明确告知提醒仅前台可用或不支持 — review_reminder_service_test.dart notification adapter localizes platform availability and errors

@@ -439,7 +439,7 @@
 - [A24-08](areas/A24.md) 卡片浏览失败展示可理解反馈并允许恢复 — card_browser_screen_test.dart:1544、1608、2076 保存搜索、查询及批量撤销失败路径
 - [A24-09](areas/A24.md) 大型卡片集合的列表加载和滚动开销可控 — 已确认Core逐ID取行及本地快照；未找到可复现性能基准/大集合结果
 - [A24-10](areas/A24.md) 浏览器编辑/删除及批量动作保持卡片与笔记一致 — controller含Core/local路径和操作前后快照代码；屏幕替身测试不证明存储原子性
-- [A24-12](areas/A24.md) 删除牌组后的撤销/重做维持存储与可见树一致 — `test/deck_picker_delete_deck_plan_test.dart`、`test/deck_picker_delete_selected_deck_callbacks_test.dart`覆盖计划/回调，不覆盖真实Core持久化
+- [A24-12](areas/A24.md) 删除牌组后的撤销/重做维持存储与可见树一致 — [Flutter 菜单用例](https://github.com/JohnXu22786/anki-dart/actions/runs/50381732773/job/155436044383) 和 [SQLite 适配器用例](https://github.com/JohnXu22786/anki-dart/actions/runs/50381732773/job/155436045058) 在 `72ccb0ca` 的合并预览中通过：真实临时 SQLite 中取消不写入、确认删除、撤销恢复卡片/笔记（含旧 flags/data）和复习记录，重做后关闭并重开文件核对结果；切换同构配置或新增子牌组会拒绝旧操作。
 - [A24-13](areas/A24.md) 屏幕异步响应过期或页面销毁后不覆盖新状态 — deck_picker_screen_test.dart:3529 选择结果乱序、reviewer_screen_test.dart:2879 过期计时器，仍需覆盖页面销毁时返回
 - [A24-14](areas/A24.md) 大字体/窄屏下复习、浏览和牌组管理仍可操作 — reviewer_screen_test.dart:1728、card_browser_screen_test.dart:27、266、card_browser_preview_screen_test.dart:64、deck_picker_screen_test.dart:3289、3630、card_template_editor_screen_test.dart:263 覆盖部分大字和窄屏布局，未运行
 - [A24-15](areas/A24.md) 牌组、浏览和模板编辑控件具备可访问语义和操作名称 — card_browser_screen_test.dart:1257 行选择语义、deck_picker_screen_test.dart:3233 RTL 旋转后键盘操作、card_template_editor_screen_test.dart:300 键盘返回，需平台读屏实测

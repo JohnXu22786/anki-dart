@@ -34,8 +34,10 @@ Future<File> rebuildDetachedCollectionIndexes(
       throw const FormatException('Detached collection snapshot is missing.');
     }
     for (final suffix in ['-journal', '-wal', '-shm']) {
-      if (await FileSystemEntity.type(source.path + suffix,
-              followLinks: false) !=
+      if (await FileSystemEntity.type(
+            source.path + suffix,
+            followLinks: false,
+          ) !=
           FileSystemEntityType.notFound) {
         throw const FormatException('Snapshot has SQLite sidecar files.');
       }
@@ -52,7 +54,9 @@ Future<File> rebuildDetachedCollectionIndexes(
   checkCancelled();
   final entries = await workspace.list(followLinks: false).toList();
   if (entries.length != 1 || entries.single.path != source.path) {
-    throw const FormatException('Recovery workspace is not a detached snapshot.');
+    throw const FormatException(
+      'Recovery workspace is not a detached snapshot.',
+    );
   }
   final before = await fingerprint();
   final output = await workspace.createTemp('recovery-');
@@ -60,7 +64,9 @@ Future<File> rebuildDetachedCollectionIndexes(
   try {
     // createTemp owns a fresh directory; create the staged file with
     // exclusive mode so this operation never overwrites a caller file.
-    final staged = File(output.path + Platform.pathSeparator + 'snapshot.anki2');
+    final staged = File(
+      output.path + Platform.pathSeparator + 'snapshot.anki2',
+    );
     await staged.create(exclusive: true);
     await source.openRead().pipe(staged.openWrite());
     if (await sha256.bind(staged.openRead()).single != before ||
@@ -80,7 +86,9 @@ Future<File> rebuildDetachedCollectionIndexes(
     try {
       final checks = _integrity(recovered);
       if (checks.length != 1 || checks.single != 'ok') {
-        throw const FormatException('Recovered snapshot could not be reopened.');
+        throw const FormatException(
+          'Recovered snapshot could not be reopened.',
+        );
       }
     } finally {
       recovered.close();
@@ -116,7 +124,9 @@ void _rebuildKnownIndexes(File staged) {
       throw const FormatException('Snapshot is not a supported Anki schema.');
     }
     if (target.select('SELECT ver FROM col WHERE id = 1').single['ver'] != 11) {
-      throw const FormatException('Snapshot is not an Anki schema-11 collection.');
+      throw const FormatException(
+        'Snapshot is not an Anki schema-11 collection.',
+      );
     }
     final issues = _integrity(target);
     final indexes = expected
@@ -124,12 +134,15 @@ void _rebuildKnownIndexes(File staged) {
         .map((row) => row[1] as String)
         .toSet();
     final damaged = <String>{};
-    final missingIndexRow = RegExp(r'^row [0-9]+ missing from index ([a-z_]+)$');
+    final missingIndexRow = RegExp(
+      r'^row [0-9]+ missing from index ([a-z_]+)$',
+    );
     final wrongIndexCount = RegExp(r'^wrong # of entries in index ([a-z_]+)$');
     for (final issue in issues) {
-      final name = (missingIndexRow.firstMatch(issue) ??
-              wrongIndexCount.firstMatch(issue))
-          ?.group(1);
+      final name =
+          (missingIndexRow.firstMatch(issue) ??
+                  wrongIndexCount.firstMatch(issue))
+              ?.group(1);
       if (name == null || !indexes.contains(name)) {
         throw const FormatException('Cannot safely recover this corruption.');
       }
@@ -151,7 +164,9 @@ void _rebuildKnownIndexes(File staged) {
       rethrow;
     }
   } on SqliteException {
-    throw const FormatException('Cannot read or rebuild the detached collection.');
+    throw const FormatException(
+      'Cannot read or rebuild the detached collection.',
+    );
   } finally {
     target?.close();
     clean.close();
@@ -173,5 +188,7 @@ bool _sameSchema(List<List<Object?>> a, List<List<Object?>> b) {
   return true;
 }
 
-List<String> _integrity(Database db) =>
-    db.select('PRAGMA integrity_check').map((row) => row.values.single as String).toList();
+List<String> _integrity(Database db) => db
+    .select('PRAGMA integrity_check')
+    .map((row) => row.values.single as String)
+    .toList();

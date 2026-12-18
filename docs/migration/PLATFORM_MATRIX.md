@@ -275,7 +275,7 @@
 - [A20-15](areas/A20.md) 防止过期空卡报告删除新的/已变化卡片 — 两条路径在 _sameEmptyCardsPreview 不匹配时均拒绝删除
 - [A20-16](areas/A20.md) 本地空卡删除事务 — 本地操作使用撤销事务，Core 使用独立服务
 - [A20-17](areas/A20.md) 本地修复提交与失败回滚 — 提交后刷盘失败不能描述成仍可回滚
-- [A21-01](areas/A21.md) 查看备份历史并读取快照列表 — Android使用文件系统/Core备份；Web历史保存在当前浏览器配置文件IndexedDB
+- [A21-01](areas/A21.md) 查看备份历史并读取快照列表 — Android/Core使用备份目录、Web历史存当前浏览器IndexedDB；#580仅实测临时native目录与页面列表/重试，未验真实设备、runtime切库、重启或Web
 - [A21-02](areas/A21.md) 用户手动创建即时备份 — Web快照按profile保存至IndexedDB；原生由Core备份目录管理
 - [A21-03](areas/A21.md) 打开集合时自动备份并受最小间隔控制 — Web在浏览器集合打开生命周期生成本地快照；Android受存储权限/空间影响
 - [A21-04](areas/A21.md) 自动备份保留预览与清理候选筛选 — Web 实际清理已确认的候选，Core 使用独立保留策略

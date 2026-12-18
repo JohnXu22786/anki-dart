@@ -281,6 +281,14 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(repository.databaseCheckCalls, 0);
+
+    await tester.tap(find.byTooltip('Check Database').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check Database').last);
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(1, 1));
+    await tester.pumpAndSettle();
+    expect(repository.databaseCheckCalls, 0);
     expect(tester.takeException(), isNull);
   });
 

@@ -163,6 +163,7 @@ abstract interface class CardTemplateEditorPort {
   bool get canSave;
   String? get saveUnavailableMessage;
 
+  /// Returns persisted templates with their current ordinals in collection order.
   Future<CardTemplateEditorDocument> loadNotetypeTemplates(Int64 notetypeId);
 
   /// Completes only after collection persistence and undo tracking complete.
@@ -205,6 +206,7 @@ final class _CardTemplateEditorScreenState
   int _templateIndex = 0;
   bool _loading = true;
   bool _saving = false;
+  bool _saveReadbackFailed = false;
   String? _error;
   String? _savedMessage;
   late CardTemplateEditorPort _activePort;
@@ -254,6 +256,7 @@ final class _CardTemplateEditorScreenState
     final generation = ++_loadGeneration;
     setState(() {
       _loading = true;
+      _saveReadbackFailed = false;
       _error = null;
       _savedMessage = null;
       _original = null;
@@ -283,7 +286,7 @@ final class _CardTemplateEditorScreenState
     }
   }
 
-  void _syncText() {
+  void _syncText({bool preserveUnchanged = false}) {
     final document = _edited;
     if (document == null) return;
     final value = switch (_view) {
@@ -297,6 +300,7 @@ final class _CardTemplateEditorScreenState
             : document.templates[_templateIndex].answer,
       CardTemplateEditorEditTab.STYLING => document.styling,
     };
+    if (preserveUnchanged && _text.text == value) return;
     _text.value = TextEditingValue(
       text: value,
       selection: TextSelection.collapsed(offset: value.length),
@@ -556,12 +560,13 @@ final class _CardTemplateEditorScreenState
   }
 
   Future<void> _save() async {
-    if (_saving || !_dirty || _locateIssue()) return;
+    if (_saving || _saveReadbackFailed || !_dirty || _locateIssue()) return;
     setState(() {
       _saving = true;
       _error = null;
       _savedMessage = null;
     });
+    var writeCompleted = false;
     try {
       final edited = _edited!;
       final retained = edited.templates.map((t) => t.sourceOrdinal).toSet();
@@ -599,37 +604,33 @@ final class _CardTemplateEditorScreenState
         }
       }
       await _activePort.saveNotetypeTemplates(edited);
+      writeCompleted = true;
       if (!mounted) return;
-      final refreshed =
-          edited.templates.length != _original!.templates.length ||
-              edited.templates.indexed.any(
-                (entry) => entry.$2.name != _original!.templates[entry.$1].name,
-              )
-          ? await _activePort.loadNotetypeTemplates(edited.notetypeId)
-          : edited;
+      final refreshed = await _activePort.loadNotetypeTemplates(
+        edited.notetypeId,
+      );
       if (!mounted) return;
-      // Use the persisted read-back as the source of truth. Some backends
-      // normalize template names or fail to apply a rename without throwing.
-      for (var index = 0; index < edited.templates.length; index++) {
+      if (refreshed.notetypeId != edited.notetypeId ||
+          refreshed.templates.length != edited.templates.length) {
+        throw StateError(
+          'The saved card template list did not match the draft.',
+        );
+      }
+      // The write uses original ordinals to identify existing cards. The
+      // readback uses destination ordinals after additions, moves or deletions.
+      for (final (index, actual) in refreshed.templates.indexed) {
         final expected = edited.templates[index];
-        final actual = refreshed.templates[index];
         if (actual.name.trim() != expected.name.trim() ||
-            actual.sourceOrdinal != expected.sourceOrdinal) {
+            actual.sourceOrdinal != index) {
           throw StateError(
-            'The saved card template did not match the requested name or ordinal.',
+            'The saved card template did not match the requested name or position.',
           );
         }
       }
-      final saved = refreshed.copyWith(
-        canRestoreStock: refreshed.canRestoreStock,
-        templates: [
-          for (var index = 0; index < refreshed.templates.length; index++)
-            refreshed.templates[index].copyWith(sourceOrdinal: index),
-        ],
-      );
       setState(() {
-        _original = saved;
-        _edited = saved;
+        _original = refreshed;
+        _edited = refreshed;
+        _syncText(preserveUnchanged: true);
         _saving = false;
         _savedMessage = AppLocalizations.of(context)!.cardTemplateSaved;
       });
@@ -643,7 +644,13 @@ final class _CardTemplateEditorScreenState
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = error.toString();
+        _saveReadbackFailed = writeCompleted;
+        // A completed write may have changed card ordinals. Require a fresh
+        // collection load instead of letting Save replay the old draft mapping.
+        _error = writeCompleted
+            ? 'The save completed, but its result could not be confirmed. '
+                  'Reload the card templates before making more changes.\n$error'
+            : error.toString();
       });
     }
   }
@@ -835,7 +842,7 @@ final class _CardTemplateEditorScreenState
 
   Future<void> _requestClose() async {
     if (_saving) return;
-    if (_dirty) {
+    if (_dirty && !_saveReadbackFailed) {
       final discard = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -869,7 +876,7 @@ final class _CardTemplateEditorScreenState
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
     return PopScope(
-      canPop: !_dirty && !_saving,
+      canPop: (!_dirty || _saveReadbackFailed) && !_saving,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _requestClose();
       },
@@ -885,7 +892,11 @@ final class _CardTemplateEditorScreenState
           actions: [
             TextButton(
               key: const Key('card-template-save'),
-              onPressed: _dirty && !_saving && _activePort.canSave
+              onPressed:
+                  _dirty &&
+                      !_saving &&
+                      !_saveReadbackFailed &&
+                      _activePort.canSave
                   ? _save
                   : null,
               child: _saving
@@ -899,13 +910,17 @@ final class _CardTemplateEditorScreenState
         ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
-            : _error != null && _edited == null
+            : _error != null && (_edited == null || _saveReadbackFailed)
             ? Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(_error!),
-                    TextButton(onPressed: _load, child: Text(strings.tryAgain)),
+                    Text(_error!, key: const Key('card-template-save-error')),
+                    TextButton(
+                      key: const Key('card-template-editor-reload'),
+                      onPressed: _load,
+                      child: Text(strings.tryAgain),
+                    ),
                   ],
                 ),
               )

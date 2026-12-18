@@ -170,25 +170,40 @@ void main() {
           DeckPickerExportDeckRequest(
             format: DeckPickerExportFormat.apkg,
             deckId: deck.exactId ?? Int64(deck.id),
-            options: const DeckPickerExportOptions(includeMedia: true),
+            options: const DeckPickerExportOptions(
+              includeMedia: true,
+              includeScheduling: true,
+            ),
           ),
         );
         expect(bytes, isNotEmpty);
-        // This collection is disposable. Prove import actually restores a
-        // missing note instead of merely matching an existing duplicate.
-        await reopenedServices.removeNotes(
-          notes.RemoveNotesRequest(cardIds: [cardId]),
-        );
+        // This collection is disposable. Verify both import choices against
+        // the same package exported from an actually graded card.
         const query = '"Platform acceptance answer"';
-        expect((await reopenedServices.searchCards(query)).ids, isEmpty);
-        await flows.importFile(
-          ImportFile.fromBytes(name: 'journey.apkg', bytes: bytes),
-        );
-        final restored = (await reopenedServices.searchNotes(query)).ids.single;
-        expect((await reopenedServices.getNote(restored)).fields, [
-          'Platform acceptance question',
-          'Platform acceptance answer',
-        ]);
+        for (final withScheduling in [false, true]) {
+          final existing = (await reopenedServices.searchCards(query)).ids;
+          await reopenedServices.removeNotes(
+            notes.RemoveNotesRequest(cardIds: existing),
+          );
+          expect((await reopenedServices.searchCards(query)).ids, isEmpty);
+          await flows.importFile(
+            ImportFile.fromBytes(
+              name: 'journey.apkg',
+              bytes: bytes,
+              withCoreApkgScheduling: withScheduling,
+            ),
+          );
+          final restored = (await reopenedServices.searchNotes(query)).ids.single;
+          expect((await reopenedServices.getNote(restored)).fields, [
+            'Platform acceptance question',
+            'Platform acceptance answer',
+          ]);
+          final restoredCardId =
+              (await reopenedServices.searchCards(query)).ids.single;
+          final importedCard = await reopenedServices.getCard(restoredCardId);
+          expect(importedCard.reps, withScheduling ? reopenedCard.reps : 0);
+          expect(importedCard.queue, withScheduling ? reopenedCard.queue : 0);
+        }
       });
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());

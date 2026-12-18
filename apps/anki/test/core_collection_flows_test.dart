@@ -600,9 +600,29 @@ void main() {
       stagedPath = request.packagePath;
       expect(stagedPath, isNot(contains('content://')));
       expect(await File(stagedPath).exists(), isFalse);
-      expect(request.options.hasWithScheduling(), isTrue);
+      expect(request.options.withScheduling, isFalse);
     },
   );
+
+  test('explicit APKG scheduling choice is forwarded to Core', () async {
+    final transport = _Transport();
+    final runtime = _runtime(transport);
+    await runtime.openCore(const ProfileId('active'));
+    addTearDown(runtime.close);
+
+    await CoreCollectionFlows(runtime).importFile(
+      ImportFile.fromBytes(
+        name: 'reviewed.apkg',
+        bytes: [1, 2, 3],
+        withCoreApkgScheduling: true,
+      ),
+    );
+
+    final request = io.ImportAnkiPackageRequest.fromBuffer(
+      transport.calls.last.$3,
+    );
+    expect(request.options.withScheduling, isTrue);
+  });
 
   test('cleans temporary import data when Core returns an error', () async {
     final transport = _Transport()..importError = StateError('import failed');

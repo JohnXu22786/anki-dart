@@ -247,7 +247,10 @@ void main() {
       SnackBarAction,
       strings.collectionOperationUndo(strings.collectionUndoLabelDeleteDeck),
     ));
-    await settle();
+    // Dismissing an action snackbar can leave transient route animation work;
+    // pump the completion frame directly, then assert persisted and visible state.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(row(parentId), findsOneWidget);
     expect(row(childId), findsOneWidget);
     expectChildReviewCount();

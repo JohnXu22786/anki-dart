@@ -40,7 +40,7 @@ void main() {
     database.execute('INSERT INTO col VALUES (123)');
     database.execute(
       'INSERT INTO config (KEY, usn, mtime_secs, val) VALUES (?, ?, ?, ?)',
-      ['curDeck', 17, 23, Uint8List.fromList([0x43, 0x55, 0x52])],
+      ['curDeck', 17, 23, Uint8List.fromList(utf8.encode('1'))],
     );
 
     database.execute(
@@ -77,7 +77,7 @@ void main() {
           'curDeck',
         ],
       );
-      for (final entry in [
+      for (final (deckId, label) in [
         (parent.id, 'parent'),
         (child.id, 'child'),
         (sibling.id, 'sibling'),
@@ -85,10 +85,10 @@ void main() {
         database.execute(
           'INSERT INTO config (KEY, usn, mtime_secs, val) VALUES (?, ?, ?, ?)',
           [
-            '_deck_${entry.$1}_test',
-            20 + entry.$1.toInt(),
-            30 + entry.$1.toInt(),
-            Uint8List.fromList(utf8.encode(entry.$2)),
+            '_deck_${deckId}_test',
+            20 + deckId.toInt(),
+            30 + deckId.toInt(),
+            Uint8List.fromList(utf8.encode(label)),
           ],
         );
       }

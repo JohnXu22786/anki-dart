@@ -287,7 +287,9 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
 
   void _reloadHistory() {
     if (!mounted || _creating || _restoring) return;
-    setState(() => _history = widget.flows.listBackupHistory());
+    setState(() {
+      _history = widget.flows.listBackupHistory();
+    });
   }
 
   Future<void> _confirmRestore(CoreBackupHistoryEntry backup) async {

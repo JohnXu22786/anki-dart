@@ -114,4 +114,67 @@ void main() {
     );
     expect((await workspace.list().toList()).single.path, source.path);
   });
+
+  test('cancels after staging and leaves the original untouched', () async {
+    createFixture();
+    final original = await source.readAsBytes();
+    var checkpoints = 0;
+    await expectLater(
+      rebuildDetachedCollectionIndexes(
+        workspace,
+        isCancelled: () => ++checkpoints == 2,
+      ),
+      throwsA(isA<FormatException>().having(
+        (error) => error.message, 'message', contains('cancelled'),
+      )),
+    );
+    expect(await source.readAsBytes(), original);
+    expect((await workspace.list().toList()).single.path, source.path);
+  });
+
+  test('rejects same-size source changes after staging', () async {
+    createFixture();
+    final externalBytes = await source.readAsBytes();
+    externalBytes[externalBytes.length - 1] ^= 1;
+    var checkpoints = 0;
+    await expectLater(
+      rebuildDetachedCollectionIndexes(
+        workspace,
+        isCancelled: () {
+          if (++checkpoints == 2) {
+            source.writeAsBytesSync(externalBytes, flush: true);
+          }
+          return false;
+        },
+      ),
+      throwsA(isA<FormatException>().having(
+        (error) => error.message, 'message', contains('changed'),
+      )),
+    );
+    expect(await source.readAsBytes(), externalBytes);
+    expect((await workspace.list().toList()).single.path, source.path);
+  });
+
+  test('rejects a sidecar that appears after staging', () async {
+    createFixture();
+    final original = await source.readAsBytes();
+    final sidecar = File(source.path + '-journal');
+    var checkpoints = 0;
+    await expectLater(
+      rebuildDetachedCollectionIndexes(
+        workspace,
+        isCancelled: () {
+          if (++checkpoints == 2) sidecar.writeAsStringSync('external journal');
+          return false;
+        },
+      ),
+      throwsA(isA<FormatException>().having(
+        (error) => error.message, 'message', contains('sidecar'),
+      )),
+    );
+    expect(await source.readAsBytes(), original);
+    expect(await sidecar.readAsString(), 'external journal');
+    expect((await workspace.list().toList()).map((entry) => entry.path),
+        unorderedEquals([source.path, sidecar.path]));
+  });
 }

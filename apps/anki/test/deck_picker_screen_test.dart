@@ -910,11 +910,13 @@ void main() {
       },
     );
   }
-  for (final (extension, button) in [
-    ('apkg', 'Import'),
-    ('colpkg', 'Replace'),
+  for (final (extension, button, runtimeOnly) in [
+    ('apkg', 'Import', false),
+    ('colpkg', 'Replace', false),
+    ('apkg', 'Import', true),
+    ('colpkg', 'Replace', true),
   ]) {
-    testWidgets('$extension confirmation cannot target a different profile', (
+    testWidgets('$extension rejects a switched profile (runtime only: $runtimeOnly)', (
       tester,
     ) async {
       final repository =
@@ -957,8 +959,12 @@ void main() {
         matching: find.widgetWithText(FilledButton, button),
       );
       expect(confirm, findsOneWidget);
-      setProfile(() => profileId = 'next');
-      await tester.pumpAndSettle();
+      if (runtimeOnly) {
+        repository.importRuntimeTarget = Object();
+      } else {
+        setProfile(() => profileId = 'next');
+        await tester.pumpAndSettle();
+      }
       await tester.tap(confirm);
       await tester.pumpAndSettle();
       expect(repository.importedFiles, isEmpty);
@@ -4634,6 +4640,7 @@ class _DeckRepository
     implements
         DeckPickerRepository,
         DeckPickerImportProvider,
+        DeckPickerImportTargetProvider,
         DeckPickerPackageImportProvider,
         DeckPickerCollectionPackageImportProvider,
         DeckPickerCsvImportProvider,
@@ -4657,6 +4664,13 @@ class _DeckRepository
         DeckPickerFsrsOptimizationProvider,
         DeckPickerCollectionUndoProvider {
   _DeckRepository(this.decks);
+  Object importRuntimeTarget = Object();
+  @override
+  bool Function() captureImportTarget() {
+    final target = importRuntimeTarget;
+    return () => identical(importRuntimeTarget, target);
+  }
+
   @override
   bool canImportFiles = false;
   @override

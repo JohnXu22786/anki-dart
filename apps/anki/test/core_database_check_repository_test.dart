@@ -209,6 +209,31 @@ void main() {
     },
   );
 
+  test('captured repair rejects a switched runtime on the same repository', () async {
+    final backend = _FakeCoreBackend((serviceId, methodId, _, concurrent) async {
+      expect(serviceId, 3);
+      if (methodId == 4) return collection.Progress().writeToBuffer();
+      expect(methodId, 6);
+      return collection.CheckDatabaseResponse().writeToBuffer();
+    });
+    final runtime = _runtime(backend);
+    await runtime.openCore(const ProfileId('before-prompt'));
+    addTearDown(runtime.close);
+    final repository = CollectionDeckPickerRepository(runtime);
+    final prior = repository.captureDatabaseCheckTarget()!;
+
+    await runtime.close();
+    await runtime.openCore(const ProfileId('after-prompt'));
+    // Even if the UI hasn't rebuilt and shares the same repository/transport,
+    // the check acquires a lease and compares the actual runtime target.
+    await expectLater(prior(onProgress: (_) {}), throwsStateError);
+    expect(backend.calls, isEmpty);
+
+    final current = repository.captureDatabaseCheckTarget()!;
+    expect((await current(onProgress: (_) {})).isComplete, isTrue);
+    expect(backend.calls.where((call) => call.$2 == 6), hasLength(1));
+  });
+
   test(
     'Core database check holds its active collection lease through completion',
     () async {

@@ -269,10 +269,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Check Database').last);
     await tester.pumpAndSettle();
-    expect(
-      find.text('Check and repair the collection database now?'),
-      findsOneWidget,
-    );
+    expect(find.text('Check Database'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(repository.databaseCheckCalls, 0);

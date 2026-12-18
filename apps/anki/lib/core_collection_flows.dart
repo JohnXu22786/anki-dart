@@ -221,9 +221,15 @@ final class CoreCollectionFlows implements BackupHistoryActions {
     void Function(ImportProgress progress)? onProgress,
   }) async {
     _requireAvailable();
+    final importBackend = collections.coreBackend;
+    final importProfile = collections.openProfileId;
     if (file.name.toLowerCase().endsWith('.colpkg')) {
       onProgress?.call(ImportProgress(completed: 0));
       await collections.withCoreCollection((backend, collectionPath) async {
+        if (!identical(backend, importBackend) ||
+            collections.openProfileId != importProfile) {
+          throw StateError('The active collection changed. Import was cancelled.');
+        }
         await files.withStagedImportFile(file, (packagePath) async {
           await _importCollectionPackageWithBackend(
             backend,
@@ -245,8 +251,6 @@ final class CoreCollectionFlows implements BackupHistoryActions {
       };
       throw UnsupportedError(message);
     }
-    final importBackend = collections.coreBackend;
-    final importProfile = collections.openProfileId;
     onProgress?.call(ImportProgress(completed: 0, total: 1));
     final response = await files.withStagedImportFile(file, (path) {
       return collections.withCoreCollection((backend, _) async {

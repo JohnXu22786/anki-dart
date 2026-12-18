@@ -81,7 +81,14 @@ void main() {
       await tester.tap(confirm);
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);
-      expect(tester.widget<TextFormField>(input).decoration!.errorText, isNotNull);
+      final decorator = find.descendant(
+        of: input,
+        matching: find.byType(InputDecorator),
+      );
+      expect(
+        tester.widget<InputDecorator>(decorator).decoration.errorText,
+        isNotNull,
+      );
     }
     expect(port.saveCalls, 0);
     expect(port.document.templates.first.name, 'First');

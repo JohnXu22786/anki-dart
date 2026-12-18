@@ -911,7 +911,7 @@ void main() {
     );
   }
   for (final (extension, button) in [
-    ('apkg', 'Import deck'),
+    ('apkg', 'Import'),
     ('colpkg', 'Replace'),
   ]) {
     testWidgets('$extension confirmation cannot target a different profile', (

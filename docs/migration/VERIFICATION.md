@@ -435,7 +435,7 @@
 - [A23-09](areas/A23.md) 重启、系统时区变更或应用恢复时重建/协调已存闹钟 — review_reminder_service_test.dart startup detects revoked delivery without replacing a live alarm on retry，重启接收器待测
 - [A23-16](areas/A23.md) 桌面、Web等缺少原生定时能力时明确告知提醒仅前台可用或不支持 — review_reminder_service_test.dart notification adapter localizes platform availability and errors
 - [A23-17](areas/A23.md) Apple 无条件与条件提醒 — review_reminder_service_test.dart Darwin checks conditional rules in foreground and schedules simple rules
-- [A24-03](areas/A24.md) 快速重复答题不产生重复提交或队列/统计偏差 — 有答题入口与服务调用；没有并发/重复提交验收证据
+- [A24-03](areas/A24.md) 快速重复答题不产生重复提交或队列/统计偏差 — [`e5e7ac1` 两条实际 SQLite 用例](https://github.com/JohnXu22786/anki-dart/actions/runs/50397190339/job/155490124694)：点 Easy 后在写回等待期间发送 Good 快捷键并推进时钟越过 Hard 期限；另在提交后让下一张卡渲染失败，修复夹具后点重试。两例关闭并重开数据库后均只有一条评分记录，首卡 reps 仅加一，次卡未变且队列剩一张新卡。
 - [A24-08](areas/A24.md) 卡片浏览失败展示可理解反馈并允许恢复 — card_browser_screen_test.dart:1544、1608、2076 保存搜索、查询及批量撤销失败路径
 - [A24-09](areas/A24.md) 大型卡片集合的列表加载和滚动开销可控 — 已确认Core逐ID取行及本地快照；未找到可复现性能基准/大集合结果
 - [A24-10](areas/A24.md) 浏览器编辑/删除及批量动作保持卡片与笔记一致 — controller含Core/local路径和操作前后快照代码；屏幕替身测试不证明存储原子性

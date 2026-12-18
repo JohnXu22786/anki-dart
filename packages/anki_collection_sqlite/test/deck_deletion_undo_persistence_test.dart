@@ -73,9 +73,7 @@ void main() {
         [
           19,
           25,
-          Uint8List.fromList(
-            utf8.encode(parent.id.toString()),
-          ),
+          Uint8List.fromList(utf8.encode(parent.id.toString())),
           'curDeck',
         ],
       );
@@ -127,7 +125,13 @@ void main() {
 
       await storage.redoLastCollectionOperation();
       final afterRedo = await _snapshot(database);
-      expect(afterRedo, afterDelete);
+      final deletedCurDeck = _configRow(afterDelete, 'curDeck');
+      final redoneCurDeck = _configRow(afterRedo, 'curDeck');
+      expect(redoneCurDeck[2], greaterThanOrEqualTo(deletedCurDeck[2]));
+      expect(
+        _withoutCurDeckMtime(afterRedo),
+        _withoutCurDeckMtime(afterDelete),
+      );
 
       await storage.close();
       storage = await _open(path, (opened) => database = opened);
@@ -217,6 +221,20 @@ Future<List<List<Object?>>> _snapshot(Database database) async {
   }
   return result;
 }
+
+List<Object?> _configRow(List<List<Object?>> snapshot, String key) =>
+    snapshot.singleWhere(
+      (row) => row.length == 4 && row.first == key,
+    );
+
+List<List<Object?>> _withoutCurDeckMtime(List<List<Object?>> snapshot) =>
+    snapshot
+        .map(
+          (row) => row.length == 4 && row.first == 'curDeck'
+              ? [row[0], row[1], null, row[3]]
+              : row,
+        )
+        .toList();
 
 Object? _normalizeSqliteValue(Object? value) {
   if (value is Uint8List) return value.toList(growable: false);

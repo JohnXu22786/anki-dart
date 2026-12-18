@@ -910,6 +910,63 @@ void main() {
       },
     );
   }
+  for (final (extension, button) in [
+    ('apkg', 'Import deck'),
+    ('colpkg', 'Replace'),
+  ]) {
+    testWidgets('$extension confirmation cannot target a different profile', (
+      tester,
+    ) async {
+      final repository =
+          _DeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
+            ..canImportFiles = true
+            ..canImportPackages = true
+            ..canImportCollectionPackages = true;
+      var fileWasRead = false;
+      final picker = _FakeImportFilePicker([
+        ImportFile.fromByteStream(
+          name: 'collection.$extension',
+          size: 1,
+          byteStream: (() async* {
+            fileWasRead = true;
+            yield [1];
+          })(),
+        ),
+      ]);
+      late StateSetter setProfile;
+      var profileId = 'original';
+      await tester.pumpWidget(MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            setProfile = setState;
+            return DeckPickerScreen(
+              repository: repository,
+              profileId: profileId,
+              importFilePicker: picker,
+            );
+          },
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await _openImportAction(tester);
+      final confirm = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, button),
+      );
+      expect(confirm, findsOneWidget);
+      setProfile(() => profileId = 'next');
+      await tester.pumpAndSettle();
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(repository.importedFiles, isEmpty);
+      expect(fileWasRead, isFalse);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('SQLite-only host rejects collection packages before confirm', (
     tester,
   ) async {

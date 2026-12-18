@@ -3227,6 +3227,175 @@ void main() {
     expect(scheduler.answers, [(Int64(21), ReviewRating.good)]);
   });
 
+  testWidgets('competing ratings and queue retry record one SQLite answer', (
+    tester,
+  ) async {
+    _setAsyncPreferences({});
+    final directory = io.Directory.systemTemp.createTempSync(
+      'anki-reviewer-single-rating-',
+    );
+    late sqlite.Database database;
+    Completer<void>? answerFlush;
+    var pausedCommittedFlushes = 0;
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => '${directory.path}/collection.anki2',
+      createDriver: () async => CollectionSqliteDriver(
+        openDatabase: (location) => database = sqlite.sqlite3.open(location),
+        flush: () async {
+          final pending = answerFlush;
+          if (pending != null &&
+              database.select('SELECT id FROM revlog').isNotEmpty) {
+            pausedCommittedFlushes++;
+            await pending.future;
+          }
+        },
+      ),
+    );
+    addTearDown(() async {
+      final gate = answerFlush;
+      if (gate != null && !gate.isCompleted) gate.complete();
+      answerFlush = null;
+      await runtime.close();
+      directory.deleteSync(recursive: true);
+    });
+    final container = await tester.runAsync(() async {
+      await runtime.openOrCreate(
+        ProfileId.defaultId,
+        callbacks: (storage) =>
+            appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+      );
+      final storage = runtime.storage!;
+      final basic = (await storage.getNotetypesByIds(
+        await storage.getAllNotetypeIds(),
+      )).firstWhere((type) => type.name == 'Basic');
+      final deck = storage.decks.getDeck(Int64.ONE)!;
+      final config = storage.deckConfigs.getDeckConfig(deck.configId!)!;
+      config.inner
+        ..secondsToShowQuestion = 0
+        ..secondsToShowAnswer = 8
+        ..questionAction = config_proto
+            .DeckConfig_Config_QuestionAction
+            .QUESTION_ACTION_SHOW_ANSWER
+        ..answerAction = config_proto
+            .DeckConfig_Config_AnswerAction
+            .ANSWER_ACTION_ANSWER_HARD
+        ..waitForAudio = false;
+      storage.deckConfigs.updateDeckConfig(config);
+
+      Future<({Int64 cardId, Int64 noteId})> addCard(int due) async {
+        final note =
+            backend.Note.newNote(basic, randomU64: () => BigInt.from(due))
+              ..setField(0, 'Question $due')
+              ..setField(1, 'Answer $due');
+        note.prepareForUpdate(basic, normalizeText: false);
+        await storage.addNote(note);
+        final id = await storage.addCard(
+          backend.Card.newCard(
+            noteId: note.id,
+            templateIdx: 0,
+            deckId: Int64.ONE,
+            due: due,
+          ),
+        );
+        return (cardId: id, noteId: note.id);
+      }
+
+      return (await addCard(1), await addCard(2));
+    });
+    final (first, next) = container!;
+    final firstId = first.cardId.toInt();
+    final nextId = next.cardId.toInt();
+    final nextNoteId = next.noteId.toInt();
+    Map<String, Object?> cardRow(int id) => Map.of(
+      database.select('SELECT * FROM cards WHERE id = ?', [id]).single,
+    );
+    Object? nextNoteType() =>
+        database.select('SELECT mid FROM notes WHERE id = ?', [nextNoteId])
+            .single['mid'];
+    List<Map<String, Object?>> history() => database
+        .select('SELECT * FROM revlog ORDER BY id')
+        .map((row) => Map<String, Object?>.of(row))
+        .toList();
+    final original = cardRow(firstId);
+    final untouched = cardRow(nextId);
+    final originalNextNoteType = nextNoteType();
+    expect(history(), isEmpty);
+    database.execute('''
+      CREATE TEMP TRIGGER fail_next_card_render
+      AFTER INSERT ON revlog WHEN NEW.cid = $firstId
+      BEGIN
+        UPDATE notes SET mid = -99 WHERE id = $nextNoteId;
+      END
+    ''');
+
+    final controller = CollectionReviewerSessionController(runtime, Int64.ONE);
+    await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    expect(controller.current?.schedulingSnapshot, first.cardId);
+    expect(controller.current?.counts.newCount, 2);
+    await tester.tap(find.byTooltip('Auto advance'));
+    await tester.pumpAndSettle();
+    expect(controller.isAutoAdvanceEnabled, isTrue);
+    await tester.tap(find.text('Show answer'));
+    await tester.pumpAndSettle();
+
+    final flushGate = Completer<void>();
+    answerFlush = flushGate;
+    final easy = find.byKey(const ValueKey('review-rating-easy'));
+    await tester.tap(easy);
+    await tester.pump();
+    expect(controller.isBusy, isTrue);
+    expect(pausedCommittedFlushes, 1);
+    expect(history().single['cid'], firstId);
+    expect(tester.widget<FilledButton>(easy).onPressed, isNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+    await tester.pump(const Duration(seconds: 9));
+    expect(controller.isBusy, isTrue);
+    expect(history(), hasLength(1));
+    answerFlush = null;
+    flushGate.complete();
+    await tester.pumpAndSettle();
+    expect(controller.phase, ReviewSessionPhase.loading);
+    expect(controller.ratingPending, isFalse);
+    expect(controller.error, isA<StateError>());
+    final committedHistory = history();
+    expect(committedHistory.single['ease'], 4);
+    expect(cardRow(firstId)['reps'], (original['reps'] as int) + 1);
+    expect(nextNoteType(), -99);
+
+    database.execute('DROP TRIGGER fail_next_card_render');
+    database.execute('UPDATE notes SET mid = ? WHERE id = ?', [
+      originalNextNoteType,
+      nextNoteId,
+    ]);
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(controller.error, isNull);
+    expect(controller.current?.schedulingSnapshot, next.cardId);
+    expect(controller.current?.counts.newCount, 1);
+    expect(history(), committedHistory);
+    final reviewedRow = cardRow(firstId);
+    expect(cardRow(nextId), untouched);
+    await tester.pumpWidget(const SizedBox.shrink());
+
+    await tester.runAsync(() async {
+      await runtime.close();
+      await runtime.openOrCreate(
+        ProfileId.defaultId,
+        callbacks: (storage) =>
+            appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+      );
+    });
+    expect(history(), committedHistory);
+    expect(cardRow(firstId), reviewedRow);
+    expect(cardRow(nextId), untouched);
+    final reopened = CollectionReviewerSessionController(runtime, Int64.ONE);
+    addTearDown(reopened.dispose);
+    await reopened.start();
+    expect(reopened.current?.schedulingSnapshot, next.cardId);
+    expect(reopened.current?.counts.newCount, 1);
+  });
+
   testWidgets('covers the selected next card until Continue is pressed', (
     tester,
   ) async {

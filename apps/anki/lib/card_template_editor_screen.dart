@@ -400,10 +400,11 @@ final class _CardTemplateEditorScreenState
 
     void submit() {
       final candidate = draft.trim();
-      final sameName = candidate.toLowerCase() == template.name.toLowerCase();
-      final duplicate = document.templates.any(
-        (other) => !identical(other, template) &&
-            other.name.toLowerCase() == candidate.toLowerCase(),
+      final sameName = candidate.toLowerCase() == template.name.trim().toLowerCase();
+      final duplicate = document.templates.indexed.any(
+        (entry) =>
+            entry.$1 != selectedIndex &&
+            entry.$2.name.trim().toLowerCase() == candidate.toLowerCase(),
       );
       final error = candidate.isEmpty
           ? strings.cardTemplateNameEmpty
@@ -607,11 +608,23 @@ final class _CardTemplateEditorScreenState
           ? await _activePort.loadNotetypeTemplates(edited.notetypeId)
           : edited;
       if (!mounted) return;
-      final saved = edited.copyWith(
+      // Use the persisted read-back as the source of truth. Some backends
+      // normalize template names or fail to apply a rename without throwing.
+      for (var index = 0; index < edited.templates.length; index++) {
+        final expected = edited.templates[index];
+        final actual = refreshed.templates[index];
+        if (actual.name.trim() != expected.name.trim() ||
+            actual.sourceOrdinal != expected.sourceOrdinal) {
+          throw StateError(
+            'The saved card template did not match the requested name or ordinal.',
+          );
+        }
+      }
+      final saved = refreshed.copyWith(
         canRestoreStock: refreshed.canRestoreStock,
         templates: [
-          for (var index = 0; index < edited.templates.length; index++)
-            edited.templates[index].copyWith(sourceOrdinal: index),
+          for (var index = 0; index < refreshed.templates.length; index++)
+            refreshed.templates[index].copyWith(sourceOrdinal: index),
         ],
       );
       setState(() {
@@ -960,6 +973,7 @@ final class _CardTemplateEditorScreenState
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       DropdownButtonFormField<int>(
+                        isExpanded: true,
                         key: const Key('card-template-select-template'),
                         initialValue: _templateIndex,
                         decoration: InputDecoration(
@@ -969,7 +983,11 @@ final class _CardTemplateEditorScreenState
                           for (var i = 0; i < document.templates.length; i++)
                             DropdownMenuItem(
                               value: i,
-                              child: Text(document.templates[i].name),
+                              child: Text(
+                                document.templates[i].name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                         ],
                         onChanged: _saving

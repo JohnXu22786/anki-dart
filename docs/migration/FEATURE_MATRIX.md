@@ -456,7 +456,7 @@ VERIFIED 0 · IMPLEMENTED 311 · PARTIAL 125 · MISSING 17 · BLOCKED 0 · EXCLU
 | [A22-17](areas/A22.md) | 从牌组页手动启动普通同步并显示完成或失败结果 | IMPLEMENTED |
 | [A22-18](areas/A22.md) | 全量同步冲突时选择保留本地或远端并二次确认覆盖 | PARTIAL |
 | [A22-19](areas/A22.md) | 显示媒体同步进度并允许取消或恢复查看 | PARTIAL |
-| [A22-20](areas/A22.md) | 全量覆盖下载或上传前安全备份当前集合并等待完成 | IMPLEMENTED |
+| [A22-20](areas/A22.md) | 全量下载覆盖本地之前创建并等待安全备份 | IMPLEMENTED |
 | [A23-01](areas/A23.md) | 从牌组菜单进入提醒管理，并区分全局与指定牌组范围 | IMPLEMENTED |
 | [A23-02](areas/A23.md) | 创建、编辑、删除、启停提醒并持久化 | IMPLEMENTED |
 | [A23-03](areas/A23.md) | 提醒时间按本地时区每日触发，跨夏令时保持墙钟时间 | PARTIAL |

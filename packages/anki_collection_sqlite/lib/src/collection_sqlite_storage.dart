@@ -6634,7 +6634,13 @@ GROUP BY deck_id
   Future<DeckRemovalResult> removeDeckAndChildren(
     Int64 deckId, {
     String defaultDeckName = 'Default',
+    Set<Int64>? expectedDeckIds,
+    String? expectedDeckName,
+    bool? expectedFiltered,
   }) async {
+    final expectedIds = expectedDeckIds == null
+        ? null
+        : Set<Int64>.of(expectedDeckIds);
     late Deck target;
     late List<Deck> decks;
     late int now;
@@ -6667,6 +6673,18 @@ GROUP BY deck_id
           }
           target = currentTarget;
           decks = _deckStorage.deckWithChildren(deckId);
+          // Consent applies to this exact subtree, not whatever descendants
+          // happen to exist when deletion eventually gets the transaction.
+          final actualIds = decks.map((deck) => deck.id).toSet();
+          if ((expectedIds != null &&
+                  (actualIds.length != expectedIds.length ||
+                      !actualIds.containsAll(expectedIds))) ||
+              (expectedDeckName != null &&
+                  target.name.replaceAll('\x1f', '::') != expectedDeckName) ||
+              (expectedFiltered != null &&
+                  (target.kind is FilteredDeckKind) != expectedFiltered)) {
+            throw StateError('The deck changed before deletion.');
+          }
           now = DateTime.now().toUtc().millisecondsSinceEpoch;
           afterMtime = Int64(now);
           beforeMtime = collectionModifiedAt;

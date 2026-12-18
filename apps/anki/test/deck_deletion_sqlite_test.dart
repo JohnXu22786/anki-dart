@@ -15,6 +15,7 @@ import 'package:anki_backend_models/anki_backend_models.dart' as models;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_dart/profile_onboarding.dart';
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/gestures.dart' show kSecondaryMouseButton, PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -37,6 +38,7 @@ void main() {
     late Database database;
     late File media;
     late int parentId, childId, unrelatedId, unrelatedCardId, unrelatedNoteId;
+    final expectedNewGraves = <List<int>>[];
     final mediaBytes = [3, 8, 4, 12];
 
     Future<void> open() async {
@@ -69,7 +71,9 @@ void main() {
     );
 
     List<List<Object?>> rows(String table) => [
-      for (final row in database.select('SELECT * FROM $table ORDER BY 1'))
+      for (final row in database.select(
+        "SELECT * FROM $table ORDER BY ${table == 'graves' ? 'oid, type, usn' : '1'}",
+      ))
         row.values.toList(),
     ];
     Map<String, List<List<Object?>>> state() => {
@@ -142,6 +146,12 @@ void main() {
         if (did == unrelatedId) {
           unrelatedCardId = id.toInt();
           unrelatedNoteId = note.id.toInt();
+        } else {
+          expectedNewGraves.addAll([
+            [id.toInt(), 0],
+            [note.id.toInt(), 1],
+            [did, 2],
+          ]);
         }
       }
       before = state();
@@ -154,8 +164,16 @@ void main() {
     await settle();
 
     Finder row(int id) => find.byKey(ValueKey('deck-row-$id'));
-    Future<void> openDeletionConfirmation() async {
-      await tester.tap(find.byTooltip(strings.deckActions('Parent')));
+    Future<void> openDeletionConfirmation({bool secondary = false}) async {
+      if (secondary) {
+        await tester.tap(
+          find.text('Parent'),
+          buttons: kSecondaryMouseButton,
+          kind: PointerDeviceKind.mouse,
+        );
+      } else {
+        await tester.tap(find.byTooltip(strings.deckActions('Parent')));
+      }
       await settle();
       final delete = find.text(strings.deleteDeck);
       if (delete.hitTestable().evaluate().isEmpty) {
@@ -184,6 +202,11 @@ void main() {
         database.select('SELECT cid FROM revlog ORDER BY id').map((r) => r['cid']),
         [unrelatedCardId],
       );
+      expect(
+        database.select('SELECT oid, type FROM graves ORDER BY oid, type')
+            .map((row) => row.values.toList()),
+        unorderedEquals(expectedNewGraves),
+      );
     }
 
     expect(row(parentId), findsOneWidget);
@@ -197,7 +220,7 @@ void main() {
       findsOneWidget,
     );
 
-    await openDeletionConfirmation();
+    await openDeletionConfirmation(secondary: true);
     expect(state(), before);
     await tester.tap(find.text(strings.cancel));
     await settle();
@@ -245,4 +268,79 @@ void main() {
     expectRemoved();
     expect(tester.takeException(), isNull);
   });
+
+  test('prepared SQLite deletion rejects a new child and an active profile change', () async {
+    final directory = await Directory.systemTemp.createTemp('anki-deck-consent-');
+    late Database database;
+    final runtime = CollectionRuntime(
+      locationForProfile: (profile) async => '${directory.path}/${profile.value}.anki2',
+      createDriver: () async => CollectionSqliteDriver(
+        openDatabase: (path) => database = sqlite3.open(path),
+      ),
+    );
+    addTearDown(() async {
+      await runtime.close();
+      await directory.delete(recursive: true);
+    });
+    final strings = AppLocalizationsEn();
+    Future<void> open(ProfileId profile) async {
+      await runtime.openOrCreate(
+        profile,
+        callbacks: (storage) => appCollectionOpenCallbacks(storage, strings),
+      );
+    }
+    final repository = CollectionDeckPickerRepository(runtime);
+
+    Future<ConfirmedDeckDeletion> prepare() async {
+      final deck = (await repository.loadDecks())
+          .singleWhere((deck) => deck.name == 'Parent');
+      Iterable<Int64> ids(DeckPickerDeck node) sync* {
+        yield node.exactId ?? Int64(node.id);
+        for (final child in node.children) {
+          yield* ids(child);
+        }
+      }
+      return repository.prepareDeckDeletion(deck, ids(deck).toSet());
+    }
+
+    List<List<Object?>> snapshot() => [
+      for (final table in ['decks', 'cards', 'notes', 'revlog', 'graves'])
+        for (final row in database.select('SELECT * FROM $table ORDER BY 1'))
+          row.values.toList(),
+    ];
+
+    String stateErrorMessage(StateError error) => error.message;
+    await open(ProfileId.defaultId);
+    await repository.createDeck('Parent::Child');
+    final staleScope = await prepare();
+    await repository.createDeck('Parent::Unseen');
+    final generation = repository.collectionUndoGeneration;
+    final firstState = snapshot();
+    await expectLater(
+      staleScope(strings.collectionDefaultDeck),
+      throwsA(isA<StateError>().having(
+        stateErrorMessage, 'message', 'The deck changed before deletion.',
+      )),
+    );
+    expect(snapshot(), firstState);
+    expect(repository.collectionUndoGeneration, generation);
+
+    final staleOwner = await prepare();
+    final next = ProfileId('other');
+    await runtime.switchProfile(next, () async {});
+    await open(next);
+    await repository.createDeck('Parent::Child');
+    final secondState = snapshot();
+    await expectLater(
+      staleOwner(strings.collectionDefaultDeck),
+      throwsA(isA<StateError>().having(
+        stateErrorMessage, 'message', 'The active collection changed.',
+      )),
+    );
+    expect(snapshot(), secondState);
+    await runtime.switchProfile(ProfileId.defaultId, () async {});
+    await open(ProfileId.defaultId);
+    expect(snapshot(), firstState);
+  });
+
 }

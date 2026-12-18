@@ -321,6 +321,18 @@ abstract interface class DeckPickerDeleteProvider {
   });
 }
 
+typedef ConfirmedDeckDeletion =
+    Future<DeckPickerDeletionResult> Function(String defaultDeckName);
+
+/// Captures the actual collection and validates the displayed deletion scope.
+/// The resulting operation must recheck the scope at the write boundary.
+abstract interface class DeckPickerConfirmedDeleteProvider {
+  Future<ConfirmedDeckDeletion> prepareDeckDeletion(
+    DeckPickerDeck deck,
+    Set<Int64> expectedDeckIds,
+  );
+}
+
 /// Collection-backed Deck Picker unbury route preserving the exact deck ID.
 abstract interface class DeckPickerUnburyProvider {
   Future<DeckPickerUnburyResult> unburyDeck(DeckPickerDeck deck);
@@ -2656,9 +2668,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
 
   Future<void> _showDeckActions(
     DeckPickerDeck deck,
-    AppLocalizations s, {
-    bool confirmDeletion = true,
-  }) async {
+    AppLocalizations s,
+  ) async {
     final generation = ++_deckActionGeneration;
     final sourceRepository = widget.repository;
     final sourceProfileId = widget.profileId;
@@ -3905,6 +3916,29 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     };
 
     final affectedChildren = descendants(deck);
+    ConfirmedDeckDeletion? delete;
+    if (repository is DeckPickerConfirmedDeleteProvider) {
+      try {
+        delete = await (repository as DeckPickerConfirmedDeleteProvider)
+            .prepareDeckDeletion(deck, {targetId, ...affectedChildren});
+      } on Object {
+        if (mounted &&
+            generation == _deckActionGeneration &&
+            widget.profileId == profileId &&
+            identical(widget.repository, repository)) {
+          _reload();
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(strings.deckActionFailed)));
+        }
+        return;
+      }
+      if (!mounted ||
+          generation != _deckActionGeneration ||
+          widget.profileId != profileId ||
+          !identical(widget.repository, repository)) {
+        return;
+      }
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -3950,10 +3984,14 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         !setEquals(descendants(current), affectedChildren)) {
       return;
     }
-    await _deleteDeck(current, strings);
+    await _deleteDeck(current, strings, confirmedDeletion: delete);
   }
 
-  Future<void> _deleteDeck(DeckPickerDeck deck, AppLocalizations s) async {
+  Future<void> _deleteDeck(
+    DeckPickerDeck deck,
+    AppLocalizations s, {
+    ConfirmedDeckDeletion? confirmedDeletion,
+  }) async {
     final provider = widget.repository as DeckPickerDeleteProvider;
     final navigator = Navigator.of(context, rootNavigator: true);
     final progress = showDialog<void>(
@@ -3973,10 +4011,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       ),
     );
     try {
-      final result = await provider.deleteDeck(
-        deck,
-        defaultDeckName: s.collectionDefaultDeck,
-      );
+      final result = await (confirmedDeletion == null
+          ? provider.deleteDeck(deck, defaultDeckName: s.collectionDefaultDeck)
+          : confirmedDeletion(s.collectionDefaultDeck));
       if (navigator.canPop()) navigator.pop();
       await progress;
       if (!mounted) return;
@@ -4291,7 +4328,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     if (!d.filtered && includeCreateShortcut) DeckPickerAction.createShortcut,
     if (widget.repository.scheduleRemindersEnabled)
       DeckPickerAction.scheduleReminders,
-    DeckPickerAction.deleteDeck,
+    if (widget.repository is DeckPickerDeleteProvider)
+      DeckPickerAction.deleteDeck,
   ];
 
   bool get _canImportSharedDecks =>

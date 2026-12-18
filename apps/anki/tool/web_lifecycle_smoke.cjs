@@ -734,6 +734,7 @@ async function verifyPortablePublishAbort(page, backup, download, dir) {
   await button('Delimiter Comma').waitFor();
   await button('Import').click();
   // Confirm the importer has returned to the real deck screen.
+  await button('Delimiter Comma').waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: /Preferences/ }).waitFor();
   await page.getByRole('button', { name: /Preferences/ }).click();
   await page.getByRole('button', { name: /Browser-local collection snapshots/ }).press('Enter');

@@ -1094,29 +1094,40 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         _confirmingDatabaseCheck) {
       return;
     }
+    // Bind the confirmation to the collection selected when the user
+    // requested the check. A profile switch while the dialog is open must not
+    // redirect the repair to a different collection.
+    final repository = widget.repository;
+    final provider = repository as DeckPickerDatabaseCheckProvider;
     _confirmingDatabaseCheck = true;
     final strings = AppLocalizations.of(context)!;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(strings.checkDatabase),
-        content: Text(strings.databaseCheckConfirmation),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(strings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(strings.ok),
-          ),
-        ],
-      ),
-    );
-    _confirmingDatabaseCheck = false;
-    if (!mounted || confirmed != true) return;
-
-    final provider = widget.repository as DeckPickerDatabaseCheckProvider;
+    late final bool? confirmed;
+    try {
+      confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(strings.checkDatabase),
+          content: Text(strings.databaseCheckConfirmation),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(strings.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(strings.ok),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      _confirmingDatabaseCheck = false;
+    }
+    if (!mounted ||
+        confirmed != true ||
+        !identical(widget.repository, repository)) {
+      return;
+    }
     final progressNotifier = ValueNotifier<DatabaseCheckProgress?>(null);
     setState(() {
       _checkingDatabase = true;

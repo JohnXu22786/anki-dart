@@ -266,34 +266,32 @@ void main() {
       SnackBarAction,
       strings.collectionOperationRedo(strings.collectionUndoLabelDeleteDeck),
     );
-    // Undo uses the same asynchronous collection bridge as deletion. Pump
-    // frames and real event turns until persisted data and the Redo action
-    // are both observable; fake-async animation settling cannot complete
-    // native SQLite work.
-    for (var frame = 0; frame < 160; frame++) {
-      await tester.pump(const Duration(milliseconds: 50));
-      final persistedParent = database.select(
-        'SELECT id FROM decks WHERE id = ?',
-        [parentId],
-      ).isNotEmpty;
-      if (persistedParent &&
-          row(parentId).evaluate().isNotEmpty &&
-          redoAction.hitTestable().evaluate().isNotEmpty) {
-        break;
-      }
-      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-    }
-    final persistedParent = database.select(
+    bool parentStored() => database.select(
       'SELECT id FROM decks WHERE id = ?',
       [parentId],
     ).isNotEmpty;
-    expect(row(parentId), findsOneWidget,
-        reason: 'Undo did not restore the parent; persisted=' +
-            persistedParent.toString() +
-            ', generation=' +
-            repository.collectionUndoGeneration.toString());
-    expect(redoAction.hitTestable(), findsOneWidget);
-    expect(row(childId), findsOneWidget);
+
+    Future<void> waitForReplay(Finder nextAction, {required bool restored}) async {
+      bool reached() =>
+          parentStored() == restored &&
+          row(parentId).evaluate().isNotEmpty == restored &&
+          nextAction.hitTestable().evaluate().isNotEmpty;
+      for (var frame = 0; frame < 160 && !reached(); frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      }
+      expect(reached(), isTrue,
+          reason: 'restored=$restored stored=${parentStored()} '
+              'visible=${row(parentId).evaluate().isNotEmpty} '
+              'nextAction=${nextAction.hitTestable().evaluate().length} '
+              'generation=${repository.collectionUndoGeneration} '
+              'undo=${repository.canUndoCollectionOperation} '
+              'redo=${repository.canRedoCollectionOperation} '
+              'failed=${find.text(strings.deckActionFailed).evaluate().length}');
+    }
+
+    await waitForReplay(redoAction, restored: true);
+    expect(row(parentId), findsOneWidget);
     expect(row(childId), findsOneWidget);
     expectChildReviewCount();
     expect(rows('cards'), before['cards']);
@@ -301,11 +299,8 @@ void main() {
     expect(rows('revlog'), before['revlog']);
     expect(rows('graves'), before['graves']);
 
-    await tester.tap(find.widgetWithText(
-      SnackBarAction,
-      strings.collectionOperationRedo(strings.collectionUndoLabelDeleteDeck),
-    ));
-    await settle();
+    await tester.tap(redoAction.hitTestable());
+    await waitForReplay(undoAction, restored: false);
     expectRemoved();
     final redone = state();
 

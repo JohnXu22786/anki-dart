@@ -102,9 +102,12 @@ void main() {
     );
 
     await open(next);
+    await runtime.close();
     final nextBefore = snapshot(next);
     await open(old);
+    await runtime.close();
     final oldBefore = snapshot(old);
+    await open(old);
     final app = AppServices(
       startup: _UnusedStartup(),
       profiles: _UnusedProfiles(),

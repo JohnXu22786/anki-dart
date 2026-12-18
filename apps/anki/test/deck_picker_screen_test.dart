@@ -244,6 +244,8 @@ void main() {
     await tester.tap(find.byTooltip('Check Database').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Check Database').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
     await tester.pump();
 
     expect(repository.databaseCheckCalls, 1);
@@ -252,6 +254,37 @@ void main() {
     expect(find.text('Database check failed: Try again'), findsOneWidget);
     expect(find.textContaining('secret-note'), findsNothing);
     expect(find.textContaining('credential'), findsNothing);
+  });
+
+  testWidgets('database check confirmation can be cancelled or dismissed', (
+    tester,
+  ) async {
+    final repository = _DatabaseCheckDeckRepository([
+      DeckPickerDeck(id: 1, name: 'Default'),
+    ]);
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Check Database').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check Database').last);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Check and repair the collection database now?'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(repository.databaseCheckCalls, 0);
+
+    await tester.tap(find.byTooltip('Check Database').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check Database').last);
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(repository.databaseCheckCalls, 0);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('database check shows progress and a repair summary', (
@@ -266,6 +299,8 @@ void main() {
     await tester.tap(find.byTooltip('Check Database').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Check Database').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
     await tester.pump();
 
     expect(repository.databaseCheckCalls, 1);

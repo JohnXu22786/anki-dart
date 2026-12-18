@@ -3934,17 +3934,18 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         delete = await (repository as DeckPickerConfirmedDeleteProvider)
             .prepareDeckDeletion(deck, {targetId, ...affectedChildren});
       } on Object {
-        if (stillOnCollection() && generation == _deckActionGeneration) {
+        if (mounted && stillOnCollection() && generation == _deckActionGeneration) {
           _reload();
           ScaffoldMessenger.of(context)
               .showSnackBar(SnackBar(content: Text(strings.deckActionFailed)));
         }
         return;
       }
-      if (!stillOnCollection() || generation != _deckActionGeneration) {
+      if (!mounted || !stillOnCollection() || generation != _deckActionGeneration) {
         return;
       }
     }
+    if (!mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -4026,7 +4027,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           : confirmedDeletion(s.collectionDefaultDeck));
       if (navigator.canPop()) navigator.pop();
       await progress;
-      if (!stillOnCollection()) return;
+      if (!mounted || !stillOnCollection()) return;
       _reload();
       final message = result.persistenceWarning
           ? '${s.deckDeletionResult(result.cardsDeleted, result.deckName)}\n${s.deckDeletionFlushWarning}'
@@ -4063,7 +4064,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     } on Object {
       if (navigator.canPop()) navigator.pop();
       await progress;
-      if (!stillOnCollection()) return;
+      if (!mounted || !stillOnCollection()) return;
       _reload();
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(s.deckActionFailed)));
@@ -4082,7 +4083,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     }
     try {
       await provider.undoLastCollectionOperation();
-      if (!stillOnCollection()) return;
+      if (!mounted || !stillOnCollection()) return;
       _reload();
       final redoGeneration = provider.collectionUndoGeneration;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -4102,7 +4103,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         ),
       );
     } on Object {
-      if (!stillOnCollection()) return;
+      if (!mounted || !stillOnCollection()) return;
       _reload();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context)!.deckActionFailed)),
@@ -4122,7 +4123,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     }
     try {
       await provider.redoLastCollectionOperation();
-      if (!stillOnCollection()) return;
+      if (!mounted || !stillOnCollection()) return;
       _reload();
       final strings = AppLocalizations.of(context)!;
       final label = _localizedDeckPickerUndoLabel(
@@ -4144,7 +4145,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         ),
       );
     } on Object {
-      if (!stillOnCollection()) return;
+      if (!mounted || !stillOnCollection()) return;
       _reload();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context)!.deckActionFailed)),

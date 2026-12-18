@@ -4429,6 +4429,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
 
     try {
       var file = incoming ?? await widget.importFilePicker.pickImportFile();
+      if (!mounted) return;
       if (!isOriginalTarget() || file == null) return;
       if (file.name.toLowerCase().endsWith('.colpkg') &&
           (repository is! DeckPickerCollectionPackageImportProvider ||
@@ -4466,6 +4467,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
             ],
           ),
         );
+        if (!mounted) return;
         if (!isOriginalTarget() || confirmed != true) return;
       }
       if (file.name.toLowerCase().endsWith('.apkg') &&
@@ -4499,6 +4501,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
             ),
           ),
         );
+        if (!mounted) return;
         if (!isOriginalTarget() || selection == null) return;
         file = ImportFile.fromByteStream(
           name: file.name,
@@ -4507,6 +4510,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           withCoreApkgScheduling: selection,
         );
       }
+      if (!mounted) return;
       if (!isOriginalTarget()) return;
       final progressValue = ValueNotifier<ImportProgress?>(null);
       final progress = showDialog<void>(

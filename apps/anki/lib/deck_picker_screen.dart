@@ -51,6 +51,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:protobuf/protobuf.dart';
+import 'package:sqlite3/common.dart' show SqliteException;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'l10n/app_localizations.dart';
@@ -4131,8 +4132,31 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           ),
         ),
       );
-    } on Object catch (error) {
-      _debugTraceDeckDeletionUndo(() => 'replay exception=${error.runtimeType}');
+    } on Object catch (error, stack) {
+      _debugTraceDeckDeletionUndo(() {
+        if (error is! SqliteException) return 'replay exception=${error.runtimeType}';
+        // Match only compile-time SQL. Never print exception messages, bound
+        // parameters, unknown SQL, or filesystem locations from the driver.
+        final statement = error.causingStatement?.trim().replaceAll(RegExp(r'\s+'), ' ');
+        const templates = <String>[
+          'begin exclusive', 'commit', 'rollback',
+          'DELETE FROM config WHERE key = ?',
+          'INSERT OR REPLACE INTO config (key, usn, mtime_secs, val) VALUES (?, ?, ?, ?)',
+          'INSERT OR REPLACE INTO decks (id, name, mtime_secs, usn, common, kind) VALUES (?, ?, ?, ?, ?, ?)',
+          'DELETE FROM graves WHERE oid = ? AND type = 2',
+          'DELETE FROM graves WHERE oid = ? AND type = ?',
+          "INSERT OR REPLACE INTO notes ( id, guid, mid, mod, usn, tags, flds, sfld, csum, flags, data ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '')",
+          'INSERT OR REPLACE INTO cards ( id, nid, did, ord, mod, usn, type, queue, due, ivl, factor, reps, lapses, left, odue, odid, flags, data ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT OR IGNORE INTO revlog ( id, cid, usn, ease, ivl, lastIvl, factor, time, type ) VALUES ( CASE WHEN ?1 AND ?2 IN (SELECT id FROM revlog) THEN (SELECT max(id) + 1 FROM revlog) ELSE ?2 END, ?, ?, ?, ?, ?, ?, ?, ? )',
+          'UPDATE col SET mod = ?',
+        ];
+        final template = templates.firstWhere(
+          (candidate) => candidate == statement,
+          orElse: () => '<unlisted>',
+        );
+        return 'deck-delete/undo sqlite primary=${error.resultCode} '
+            'extended=${error.extendedResultCode} template=$template\n$stack';
+      });
       if (!mounted || !stillOnCollection()) return;
       _reload();
       ScaffoldMessenger.of(context).showSnackBar(

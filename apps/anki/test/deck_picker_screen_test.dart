@@ -270,6 +270,9 @@ void main() {
     await tester.tap(find.text('Check Database').last);
     await tester.pumpAndSettle();
     expect(find.text('Check Database'), findsOneWidget);
+    final strings = await AppLocalizations.delegate.load(const Locale('en'));
+    expect(find.text(strings.databaseCheckConfirmation), findsOneWidget);
+    expect(repository.databaseCheckCalls, 0);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(repository.databaseCheckCalls, 0);

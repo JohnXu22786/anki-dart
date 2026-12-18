@@ -1106,7 +1106,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
+          scrollable: true,
           title: Text(strings.checkDatabase),
+          content: Text(strings.databaseCheckConfirmation),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),

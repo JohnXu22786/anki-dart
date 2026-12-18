@@ -73,7 +73,9 @@ void main() {
         [
           19,
           25,
-          Uint8List.fromList(utf8.encode(parent.id.toString())),
+          Uint8List.fromList(
+            utf8.encode(parent.id.toString()),
+          ),
           'curDeck',
         ],
       );

@@ -198,6 +198,14 @@ abstract interface class DeckPickerNewNotePortProvider {
 }
 
 /// Runs the shared collection database check and forwards its live progress.
+typedef CapturedDatabaseCheck = Future<DatabaseCheckResult> Function({
+  required void Function(DatabaseCheckProgress progress) onProgress,
+});
+
+abstract interface class DeckPickerDatabaseCheckTargetProvider {
+  CapturedDatabaseCheck? captureDatabaseCheckTarget();
+}
+
 abstract interface class DeckPickerDatabaseCheckProvider {
   Future<DatabaseCheckResult> checkDatabase({
     required void Function(DatabaseCheckProgress progress) onProgress,
@@ -1100,8 +1108,18 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     final repository = widget.repository;
     final profileId = widget.profileId;
     final provider = repository as DeckPickerDatabaseCheckProvider;
-    _confirmingDatabaseCheck = true;
+    final check = provider is DeckPickerDatabaseCheckTargetProvider
+        ? (provider as DeckPickerDatabaseCheckTargetProvider)
+              .captureDatabaseCheckTarget()
+        : provider.checkDatabase;
     final strings = AppLocalizations.of(context)!;
+    if (check == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(strings.databaseCheckFailed(strings.tryAgain))),
+      );
+      return;
+    }
+    _confirmingDatabaseCheck = true;
     late final bool? confirmed;
     try {
       confirmed = await showDialog<bool>(
@@ -1174,7 +1192,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     try {
       late final DatabaseCheckResult result;
       try {
-        result = await provider.checkDatabase(
+        result = await check(
           onProgress: (progress) {
             progressNotifier.value = progress;
           },

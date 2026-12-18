@@ -221,15 +221,15 @@ void main() {
     expect(row(parentId), findsOneWidget);
     expect(row(childId), findsOneWidget);
     expect(row(unrelatedId), findsOneWidget);
-    final currentReviewLabel = find.bySemanticsLabel(
-      'Parent::Child, ${strings.deckCounts(0, 0, 1)}',
-    );
     final semantics = tester.ensureSemantics();
     addTearDown(semantics.dispose);
-    expect(
-      currentReviewLabel,
-      findsOneWidget,
-    );
+
+    void expectChildReviewCount() {
+      final childRow = tester.widget<Semantics>(row(childId));
+      expect(childRow.properties.label, 'Child, ${strings.deckCounts(0, 0, 1)}');
+    }
+
+    expectChildReviewCount();
 
     await openDeletionConfirmation(secondary: true);
     expect(state(), before);
@@ -250,10 +250,7 @@ void main() {
     await settle();
     expect(row(parentId), findsOneWidget);
     expect(row(childId), findsOneWidget);
-    expect(
-      currentReviewLabel,
-      findsOneWidget,
-    );
+    expectChildReviewCount();
     expect(rows('cards'), before['cards']);
     expect(rows('notes'), before['notes']);
     expect(rows('revlog'), before['revlog']);

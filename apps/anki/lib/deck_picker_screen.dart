@@ -1098,6 +1098,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     // requested the check. A profile switch while the dialog is open must not
     // redirect the repair to a different collection.
     final repository = widget.repository;
+    final profileId = widget.profileId;
     final provider = repository as DeckPickerDatabaseCheckProvider;
     _confirmingDatabaseCheck = true;
     final strings = AppLocalizations.of(context)!;
@@ -1126,6 +1127,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     }
     if (!mounted ||
         confirmed != true ||
+        widget.profileId != profileId ||
         !identical(widget.repository, repository)) {
       return;
     }

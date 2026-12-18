@@ -172,6 +172,7 @@ final class CollectionDeckPickerRepository
         DeckPickerExactStudyProvider,
         DeckPickerExportDeckProvider,
         DeckPickerImportProvider,
+        DeckPickerImportTargetProvider,
         DeckPickerPackageImportProvider,
         DeckPickerCollectionPackageImportProvider,
         DeckPickerCsvImportProvider,
@@ -435,6 +436,18 @@ final class CollectionDeckPickerRepository
     _coreUndoGeneration++;
     _coreUndoStatus = collection_proto.UndoStatus();
     await _refreshCoreUndoStatus();
+  }
+
+  @override
+  bool Function() captureImportTarget() {
+    final profileId = collections.openProfileId;
+    final backend = collections.coreBackend;
+    final storage = collections.storage;
+    return () =>
+        profileId != null &&
+        profileId == collections.openProfileId &&
+        identical(backend, collections.coreBackend) &&
+        identical(storage, collections.storage);
   }
 
   @override

@@ -647,10 +647,10 @@ void main() {
       name: 'switch.apkg',
       size: 2,
       byteStream: (() async* {
-        yield [1];
+        yield Uint8List.fromList([1]);
         streamStarted.complete();
         await release.future;
-        yield [2];
+        yield Uint8List.fromList([2]);
       })(),
     );
     final pending = IOOverrides.runZoned(

@@ -112,6 +112,7 @@ void main() {
     await candidate.writeAsBytes([9, 8, 7]);
     await previousTrash.writeAsBytes([6, 5, 4]);
     final provider = CollectionStatisticsMediaProvider(runtime);
+    final mediaVersionBefore = await media.mediaVersion();
     final before = await provider.checkMedia();
     expect(before.uncertain, isEmpty);
     expect(before.unused, contains('candidate.png'));
@@ -127,14 +128,33 @@ void main() {
     await storage.updateNote(note);
     final after = await provider.checkMedia();
     expect(after.uncertain.any((item) => item.endsWith(' · script')), isTrue);
+    expect(after.unused, contains('candidate.png'));
+    expect(after.missing, isNot(contains('previous.png')));
+    expect(await media.mediaVersion(), mediaVersionBefore);
 
     for (var attempt = 0; attempt < 2; attempt++) {
       await expectLater(
         before.moveSelected!(['candidate.png']),
-        throwsStateError,
+        throwsA(
+          isA<StateError>().having(
+            (error) => error.message,
+            'message',
+            'Media references changed. Check media again.',
+          ),
+        ),
       );
-      await expectLater(before.purge!(), throwsStateError);
+      await expectLater(
+        before.purge!(),
+        throwsA(
+          isA<StateError>().having(
+            (error) => error.message,
+            'message',
+            'Restore referenced media before cleanup',
+          ),
+        ),
+      );
     }
+    expect(await media.mediaVersion(), mediaVersionBefore);
     expect(media.moveCalls, 0);
     expect(media.purgeCalls, 0);
     expect(await candidate.readAsBytes(), [9, 8, 7]);

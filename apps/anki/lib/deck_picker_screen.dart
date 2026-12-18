@@ -4458,7 +4458,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
             ],
           ),
         );
-        if (!mounted || confirmed != true) return;
+        if (!isOriginalTarget() || confirmed != true) return;
       }
       if (file.name.toLowerCase().endsWith('.apkg') &&
           repository is DeckPickerCollectionPackageImportProvider &&

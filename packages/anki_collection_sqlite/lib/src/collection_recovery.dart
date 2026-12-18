@@ -13,6 +13,8 @@ import 'package:sqlite3/sqlite3.dart';
 /// collection.anki2 snapshot; the caller owns its lifetime and must not open
 /// or hand it to another process while this operation runs. This API is
 /// intentionally not an active-collection adapter and does not recover media.
+/// It detects ordinary source changes; it does not lock paths against racing
+/// processes. Unsupported catalog variations and healthy inputs are rejected.
 Future<File> rebuildDetachedCollectionIndexes(
   Directory workspace, {
   bool Function()? isCancelled,
@@ -59,13 +61,8 @@ Future<File> rebuildDetachedCollectionIndexes(
     // createTemp owns a fresh directory; create the staged file with
     // exclusive mode so this operation never overwrites a caller file.
     final staged = File(output.path + Platform.pathSeparator + 'snapshot.anki2');
-    final sink = staged.openWrite(mode: FileMode.writeOnly);
-    try {
-      await source.openRead().pipe(sink);
-    } catch (_) {
-      await sink.close();
-      rethrow;
-    }
+    await staged.create(exclusive: true);
+    await source.openRead().pipe(staged.openWrite());
     if (await sha256.bind(staged.openRead()).single != before ||
         await fingerprint() != before) {
       throw const FormatException('Snapshot changed while copying.');
@@ -78,6 +75,16 @@ Future<File> rebuildDetachedCollectionIndexes(
     }
     checkCancelled();
     _rebuildKnownIndexes(staged);
+    checkCancelled();
+    final recovered = sqlite3.open(staged.path, mode: OpenMode.readOnly);
+    try {
+      final checks = _integrity(recovered);
+      if (checks.length != 1 || checks.single != 'ok') {
+        throw const FormatException('Recovered snapshot could not be reopened.');
+      }
+    } finally {
+      recovered.close();
+    }
     checkCancelled();
     if (await fingerprint() != before) {
       throw const FormatException('Snapshot changed during recovery.');

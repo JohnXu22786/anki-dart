@@ -240,17 +240,29 @@ void main() {
 
     await openDeletionConfirmation();
     await tester.tap(find.byKey(const ValueKey('confirm-delete-deck')));
-    await settle();
-    expectRemoved();
-
-    await tester.tap(find.widgetWithText(
+    final undoAction = find.widgetWithText(
       SnackBarAction,
       strings.collectionOperationUndo(strings.collectionUndoLabelDeleteDeck),
-    ));
-    // Dismissing an action snackbar can leave transient route animation work;
-    // pump the completion frame directly, then assert persisted and visible state.
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    );
+    // The collection was opened in runAsync; the modal spinner keeps drawing
+    // while deletion is pending. Advance widget frames AND real event turns
+    // until the committed deletion's own Undo action becomes actionable.
+    for (var frame = 0; frame < 160; frame++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      if (undoAction.hitTestable().evaluate().isNotEmpty &&
+          row(parentId).evaluate().isEmpty) {
+        break;
+      }
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    }
+    expect(undoAction.hitTestable(), findsOneWidget,
+        reason: 'Confirmed deletion did not expose Undo; '
+            'progress=${find.text(strings.deletingDeck).evaluate().length}, '
+            'remaining card rows=${rows("cards").length}');
+    expectRemoved();
+
+    await tester.tap(undoAction);
+    await settle();
     expect(row(parentId), findsOneWidget);
     expect(row(childId), findsOneWidget);
     expectChildReviewCount();

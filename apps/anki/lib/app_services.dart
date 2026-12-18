@@ -83,9 +83,10 @@ final class AppServices {
                                    'Collection package import is not supported by the local SQLite importer.',
                                  );
                                }
+                               final storage = collections.storage;
+                               final profile = collections.openProfileId;
                                if (file.kind == ImportFileKind.ankiPackage &&
-                                   collections.storage?.supportsApkgImport ==
-                                       true) {
+                                   storage?.supportsApkgImport == true) {
                                  if (file.size != null &&
                                      file.size! > maxLocalApkgBytes) {
                                    throw const CollectionApkgImportRejectedException(
@@ -102,8 +103,13 @@ final class AppServices {
                                    }
                                    bytes.addAll(chunk);
                                  }
-                                 final storage = collections.storage!;
-                                 final result = await storage.importApkg(
+                                 if (!identical(collections.storage, storage) ||
+                                     collections.openProfileId != profile) {
+                                   throw StateError(
+                                     'The active collection changed. Import was cancelled.',
+                                   );
+                                 }
+                                 final result = await storage!.importApkg(
                                    bytes,
                                    deckId: storage.currentDeckId,
                                    confirmScheduling: file.confirmScheduling,

@@ -284,6 +284,46 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('database confirmation is bound to the selected collection', (
+    tester,
+  ) async {
+    final firstRepository = _DatabaseCheckDeckRepository([
+      DeckPickerDeck(id: 1, name: 'First'),
+    ]);
+    final secondRepository = _DatabaseCheckDeckRepository([
+      DeckPickerDeck(id: 2, name: 'Second'),
+    ]);
+    var selectedRepository = firstRepository;
+    late StateSetter updateRepository;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            updateRepository = setState;
+            return DeckPickerScreen(repository: selectedRepository);
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Check Database').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check Database').last);
+    await tester.pumpAndSettle();
+
+    updateRepository(() => selectedRepository = secondRepository);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(firstRepository.databaseCheckCalls, 0);
+    expect(secondRepository.databaseCheckCalls, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('database check shows progress and a repair summary', (
     tester,
   ) async {

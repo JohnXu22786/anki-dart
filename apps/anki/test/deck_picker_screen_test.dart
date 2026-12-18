@@ -335,6 +335,45 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('database confirmation rejects a profile change on the same repository', (
+    tester,
+  ) async {
+    final firstRepository = _DatabaseCheckDeckRepository([
+      DeckPickerDeck(id: 1, name: 'First'),
+    ]);
+    var profileId = 'first';
+    late StateSetter updateRepository;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            updateRepository = setState;
+            return DeckPickerScreen(
+              repository: firstRepository,
+              profileId: profileId,
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Check Database').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check Database').last);
+    await tester.pumpAndSettle();
+
+    updateRepository(() => profileId = 'second');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(firstRepository.databaseCheckCalls, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('database check shows progress and a repair summary', (
     tester,
   ) async {

@@ -204,6 +204,7 @@ final class CollectionDeckPickerRepository
         DeckPickerExtendLimitsProvider,
         DeckPickerCollectionUndoProvider,
         DeckPickerDatabaseCheckProvider,
+        DeckPickerDatabaseCheckTargetProvider,
         StatisticsMediaProvider,
         EmptyCardsProvider {
   @override
@@ -724,9 +725,39 @@ final class CollectionDeckPickerRepository
       ? _checkCoreDatabase(onProgress)
       : _storage.checkDatabase(onProgress: onProgress);
 
+  @override
+  CapturedDatabaseCheck? captureDatabaseCheckTarget() {
+    final profileId = collections.openProfileId;
+    if (profileId == null) return null;
+    if (collections.coreOwnsCollection) {
+      final owner = collections.coreBackend;
+      if (owner == null) return null;
+      return ({required onProgress}) => _checkCoreDatabase(
+        onProgress,
+        validateTarget: (current) {
+          if (!identical(current, owner) ||
+              collections.openProfileId != profileId) {
+            throw StateError('The active collection changed.');
+          }
+        },
+      );
+    }
+    final storage = collections.storage;
+    if (storage == null) return null;
+    return ({required onProgress}) {
+      if (!identical(collections.storage, storage) ||
+          collections.openProfileId != profileId) {
+        throw StateError('The active collection changed.');
+      }
+      return storage.checkDatabase(onProgress: onProgress);
+    };
+  }
+
   Future<DatabaseCheckResult> _checkCoreDatabase(
-    void Function(DatabaseCheckProgress progress) onProgress,
-  ) => collections.withCoreCollection((backend, _) async {
+    void Function(DatabaseCheckProgress progress) onProgress, {
+    void Function(Object backend)? validateTarget,
+  }) => collections.withCoreCollection((backend, _) async {
+    validateTarget?.call(backend);
     const serviceId = CoreCollectionServices.backendCollectionServiceId;
     var checkComplete = false;
     final check = backend

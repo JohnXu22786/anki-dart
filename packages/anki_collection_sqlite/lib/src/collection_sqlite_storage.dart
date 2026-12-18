@@ -6650,7 +6650,24 @@ GROUP BY deck_id
     final cardsToDelete = <Card>[];
     final cardsToReturn = <Card>[];
     final revlogs = <RevlogEntry>[];
-    final notes = <Note>[];
+    // Snapshot the exact stored values rather than normalizing them through
+    // Note, which omits legacy flags/data and can re-encode cached fields.
+    const noteColumns = [
+      'id',
+      'guid',
+      'mid',
+      'mod',
+      'usn',
+      'tags',
+      'flds',
+      'sfld',
+      'csum',
+      'flags',
+      'data',
+    ];
+    final noteColumnSql = noteColumns.join(', ');
+    final noteValuesSql = List.filled(noteColumns.length, '?').join(', ');
+    final deletedNoteRows = <NoteId, List<Object?>>{};
     final cardGraves = <Int64, bool>{};
     final noteGraves = <Int64, bool>{};
     final auxConfigRows = <Map<String, Object?>>[];
@@ -6730,14 +6747,29 @@ GROUP BY deck_id
               .map((card) => card.noteId)
               .toSet();
           final cardsByNote = await cardsOfNotes(deletedNoteIds);
-          final notesById = await getNotesByIds(deletedNoteIds);
-          for (final note in notesById) {
-            final surviving = (cardsByNote[note.id] ?? const <Card>[]).any(
-              (card) => !cardsToDelete.any((deleted) => deleted.id == card.id),
+          final deletedCardIds = cardsToDelete.map((card) => card.id).toSet();
+          final orphanedNoteIds = [
+            for (final id in deletedNoteIds)
+              if ((cardsByNote[id] ?? const <Card>[]).every(
+                (card) => deletedCardIds.contains(card.id),
+              ))
+                id,
+          ];
+          for (var start = 0; start < orphanedNoteIds.length; start += 500) {
+            final chunk = orphanedNoteIds.skip(start).take(500).toList();
+            final placeholders = List.filled(chunk.length, '?').join(', ');
+            final rows = _database.select(
+              'SELECT $noteColumnSql FROM notes WHERE id IN ($placeholders)',
+              chunk.map(_toSqlInt64).toList(growable: false),
             );
-            if (!surviving) {
-              notes.add(copyNote(note));
-              noteGraves[note.id] = hasDeletionGrave(note.id, note: true);
+            for (final row in rows) {
+              final id = _readInt64(row.columnAt(0));
+              deletedNoteRows[id] = List<Object?>.generate(
+                noteColumns.length,
+                row.columnAt,
+                growable: false,
+              );
+              noteGraves[id] = hasDeletionGrave(id, note: true);
             }
           }
           prepared = true;
@@ -6754,9 +6786,9 @@ GROUP BY deck_id
             await removeCard(card.id);
             addDeletionGrave(card.id, note: false);
           }
-          for (final note in notes) {
-            await removeNote(note.id);
-            addDeletionGrave(note.id, note: true);
+          for (final noteId in deletedNoteRows.keys) {
+            await removeNote(noteId);
+            addDeletionGrave(noteId, note: true);
           }
           for (final deck in decks) {
             final prefix = '_deck_${deck.id}_';
@@ -6821,10 +6853,13 @@ GROUP BY deck_id
           for (final card in cardsToReturn) {
             await addOrUpdateCard(card);
           }
-          for (final note in notes) {
-            await addOrUpdateNote(note);
-            if (noteGraves[note.id] != true) {
-              removeDeletionGrave(note.id, note: true);
+          for (final entry in deletedNoteRows.entries) {
+            _database.execute(
+              'INSERT INTO notes ($noteColumnSql) VALUES ($noteValuesSql)',
+              entry.value,
+            );
+            if (noteGraves[entry.key] != true) {
+              removeDeletionGrave(entry.key, note: true);
             }
           }
           for (final card in cardsToDelete) {
@@ -6849,9 +6884,9 @@ GROUP BY deck_id
             await removeCard(card.id);
             addDeletionGrave(card.id, note: false);
           }
-          for (final note in notes) {
-            await removeNote(note.id);
-            addDeletionGrave(note.id, note: true);
+          for (final noteId in deletedNoteRows.keys) {
+            await removeNote(noteId);
+            addDeletionGrave(noteId, note: true);
           }
           for (final deck in decks) {
             final prefix = '_deck_${deck.id}_';
@@ -6893,11 +6928,11 @@ GROUP BY deck_id
                 objectId: card.id,
                 graveType: 0,
               ),
-          for (final note in notes)
-            if (noteGraves[note.id] != true)
+          for (final noteId in deletedNoteRows.keys)
+            if (noteGraves[noteId] != true)
               CollectionUndoChange.graveAdded(
                 kind: CollectionUndoChangeKind.note,
-                objectId: note.id,
+                objectId: noteId,
                 graveType: 1,
               ),
         ],
@@ -6916,9 +6951,9 @@ GROUP BY deck_id
               _toSqlInt64(card.id),
             ]).isEmpty,
           ) &&
-          notes.every(
-            (note) => _database.select('SELECT 1 FROM notes WHERE id = ?', [
-              _toSqlInt64(note.id),
+          deletedNoteRows.keys.every(
+            (noteId) => _database.select('SELECT 1 FROM notes WHERE id = ?', [
+              _toSqlInt64(noteId),
             ]).isEmpty,
           ) &&
           _readInt64(_database.select('SELECT mod FROM col').single['mod']) ==

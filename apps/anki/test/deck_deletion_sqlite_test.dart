@@ -144,6 +144,18 @@ void main() {
         note.setField(1, 'Answer $i');
         note.prepareForUpdate(type, normalizeText: false);
         await storage.addNote(note);
+        final noteSqlId = BigInt.parse(note.id.toString());
+        final legacyFlags = 11 + i;
+        final legacyData = 'opaque legacy note data $i';
+        database.execute(
+          'UPDATE notes SET flags = ?, data = ? WHERE id = ?',
+          [legacyFlags, legacyData, noteSqlId],
+        );
+        final storedMetadata = database.select(
+          'SELECT flags, data FROM notes WHERE id = ?',
+          [noteSqlId],
+        ).single;
+        expect(storedMetadata.values.toList(), [legacyFlags, legacyData]);
         final id = await storage.addCard(models.Card.newCard(
           noteId: note.id, templateIdx: 0, deckId: Int64(did), due: 0,
         ));
@@ -218,6 +230,10 @@ void main() {
         database.select('SELECT id FROM notes ORDER BY id').map((r) => r['id']),
         [unrelatedNoteId],
       );
+      expect(rows('notes'), [
+        for (final note in before['notes']!)
+          if (note.first == unrelatedNoteId) note,
+      ]);
       expect(
         database.select('SELECT cid FROM revlog ORDER BY id').map((r) => r['cid']),
         [unrelatedCardId],

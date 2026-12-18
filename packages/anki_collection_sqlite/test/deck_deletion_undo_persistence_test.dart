@@ -187,10 +187,10 @@ Future<Deck> _addDeck(CollectionSqliteStorage storage, String name) async {
 void _addNote(Database database, int id) {
   database.execute(
     '''
-    INSERT INTO notes (id, guid, mid, mod, usn, tags, flds, sfld, csum)
-    VALUES (?, ?, 1, 1, 0, '', 'front', 'front', 1)
+    INSERT INTO notes (id, guid, mid, mod, usn, tags, flds, sfld, csum, flags, data)
+    VALUES (?, ?, 1, 1, 0, '', 'front', 'front', 1, ?, ?)
     ''',
-    [id, 'note-$id'],
+    [id, 'note-$id', id + 1, 'opaque legacy note data $id'],
   );
 }
 

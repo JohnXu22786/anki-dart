@@ -18,7 +18,6 @@ import 'package:anki_app/study_preferences.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_dart/profile_onboarding.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show EnginePhase;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as path;
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';

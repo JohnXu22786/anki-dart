@@ -6792,14 +6792,24 @@ GROUP BY deck_id
             _database.execute(
               'INSERT OR REPLACE INTO config (key, usn, mtime_secs, val) '
               'VALUES (?, ?, ?, ?)',
-              [row['entry_key'], row['entry_usn'], row['entry_mtime_secs'], row['entry_val']],
+              [
+                row['entry_key'],
+                row['entry_usn'],
+                row['entry_mtime_secs'],
+                row['entry_val'],
+              ],
             );
           }
           for (final row in auxConfigRows) {
             _database.execute(
               'INSERT OR REPLACE INTO config (key, usn, mtime_secs, val) '
               'VALUES (?, ?, ?, ?)',
-              [row['entry_key'], row['entry_usn'], row['entry_mtime_secs'], row['entry_val']],
+              [
+                row['entry_key'],
+                row['entry_usn'],
+                row['entry_mtime_secs'],
+                row['entry_val'],
+              ],
             );
           }
           for (final deck in decksToRemove) {

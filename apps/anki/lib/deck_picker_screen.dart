@@ -10,7 +10,8 @@ import 'browser_drop_stub.dart'
     if (dart.library.js_interop) 'browser_drop_web.dart';
 
 import 'package:desktop_drop/desktop_drop.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, setEquals;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, setEquals, visibleForTesting;
 
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
     show DeckConfig_Config_LeechAction;
@@ -749,6 +750,7 @@ final class DeckPickerScreen extends StatefulWidget {
     this.deckOptionsLaunchGeneration = 0,
     this.reviewLaunchGeneration = 0,
     this.cardInfoLoader,
+    this.debugOnDeckDeletionUndo,
     super.key,
   });
   final DeckPickerRepository repository;
@@ -770,6 +772,11 @@ final class DeckPickerScreen extends StatefulWidget {
   final int deckOptionsLaunchGeneration;
   final int reviewLaunchGeneration;
   final CardInfoLoader? cardInfoLoader;
+
+  /// Debug-only observations of the delete snackbar's Undo action.
+  @visibleForTesting
+  final ValueChanged<String>? debugOnDeckDeletionUndo;
+
   @override
   State<DeckPickerScreen> createState() => _DeckPickerScreenState();
 }
@@ -4041,6 +4048,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           undo.canUndoCollectionOperation &&
           undo.collectionUndoGeneration == result.collectionUndoGeneration) {
         final generation = result.collectionUndoGeneration;
+        _debugTraceDeckDeletionUndo(() => 'snackbar captured=$generation');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(message),
@@ -4071,19 +4079,39 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     }
   }
 
+  void _debugTraceDeckDeletionUndo(String Function() message) {
+    assert(() {
+      widget.debugOnDeckDeletionUndo?.call(message());
+      return true;
+    }());
+  }
+
   Future<void> _undoDeckDeletion(
     DeckPickerCollectionUndoProvider provider,
     int generation,
     bool Function() stillOnCollection,
   ) async {
-    if (!stillOnCollection() ||
-        !provider.canUndoCollectionOperation ||
-        provider.collectionUndoGeneration != generation) {
+    _debugTraceDeckDeletionUndo(() => 'callback captured=$generation');
+    final onCollection = stillOnCollection();
+    final canUndo = onCollection ? provider.canUndoCollectionOperation : null;
+    final currentGeneration =
+        canUndo == true ? provider.collectionUndoGeneration : null;
+    _debugTraceDeckDeletionUndo(
+      () => 'guard stillOnCollection=$onCollection canUndo=$canUndo '
+          'captured=$generation current=$currentGeneration',
+    );
+    if (!onCollection || canUndo != true || currentGeneration != generation) {
+      _debugTraceDeckDeletionUndo(() => 'guard returned');
       return;
     }
     try {
+      _debugTraceDeckDeletionUndo(() => 'provider invoked');
       await provider.undoLastCollectionOperation();
-      if (!mounted || !stillOnCollection()) return;
+      _debugTraceDeckDeletionUndo(() => 'provider returned mounted=$mounted');
+      if (!mounted || !stillOnCollection()) {
+        _debugTraceDeckDeletionUndo(() => 'post-provider guard returned');
+        return;
+      }
       _reload();
       final redoGeneration = provider.collectionUndoGeneration;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -4102,7 +4130,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           ),
         ),
       );
-    } on Object {
+    } on Object catch (error) {
+      _debugTraceDeckDeletionUndo(() => 'replay exception=${error.runtimeType}');
       if (!mounted || !stillOnCollection()) return;
       _reload();
       ScaffoldMessenger.of(context).showSnackBar(

@@ -23,6 +23,20 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {
+  late Directory directory;
+  CollectionRuntime? runtimeForCleanup;
+
+  setUp(() {
+    directory = Directory.systemTemp.createTempSync('anki-deck-delete-');
+    runtimeForCleanup = null;
+  });
+
+  tearDown(() async {
+    // Close SQLite before removing this test's isolated collection directory.
+    await runtimeForCleanup?.close();
+    directory.deleteSync(recursive: true);
+  });
+
   testWidgets('delete deck, undo and redo agree with a reopened SQLite file', (
     tester,
   ) async {
@@ -32,13 +46,13 @@ void main() {
     addTearDown(() => SharedPreferencesAsyncPlatform.instance = previousPreferences);
     final strings = AppLocalizationsEn();
 
-    late Directory directory;
     late CollectionRuntime runtime;
     late CollectionDeckPickerRepository repository;
     late Database database;
     late File media;
     late int parentId, childId, unrelatedId, unrelatedCardId, unrelatedNoteId;
     final expectedNewGraves = <List<int>>[];
+    final undoTrace = <String>[];
     final mediaBytes = [3, 8, 4, 12];
 
     Future<void> open() async {
@@ -48,6 +62,7 @@ void main() {
           openDatabase: (path) => database = sqlite3.open(path),
         ),
       );
+      runtimeForCleanup = runtime;
       await runtime.openOrCreate(
         ProfileId.defaultId,
         callbacks: (storage) => appCollectionOpenCallbacks(storage, strings),
@@ -70,6 +85,7 @@ void main() {
       home: DeckPickerScreen(
         repository: repository,
         profileId: ProfileId.defaultId.toString(),
+        debugOnDeckDeletionUndo: undoTrace.add,
       ),
     );
 
@@ -85,12 +101,7 @@ void main() {
     };
 
     await tester.runAsync(() async {
-      directory = await Directory.systemTemp.createTemp('anki-deck-delete-');
       await open();
-      addTearDown(() async {
-        await runtime.close();
-        await directory.delete(recursive: true);
-      });
       media = File('${directory.path}/collection.media/fixture.png');
       await media.parent.create();
       await media.writeAsBytes(mediaBytes);
@@ -258,7 +269,8 @@ void main() {
     expect(undoAction.hitTestable(), findsOneWidget,
         reason: 'Confirmed deletion did not expose Undo; '
             'progress=${find.text(strings.deletingDeck).evaluate().length}, '
-            'remaining card rows=${rows("cards").length}');
+            'remaining card rows=${rows("cards").length} '
+            'undoTrace=${undoTrace.join(" | ")}');
     expectRemoved();
 
     await tester.tap(undoAction);
@@ -287,7 +299,8 @@ void main() {
               'generation=${repository.collectionUndoGeneration} '
               'undo=${repository.canUndoCollectionOperation} '
               'redo=${repository.canRedoCollectionOperation} '
-              'failed=${find.text(strings.deckActionFailed).evaluate().length}');
+              'failed=${find.text(strings.deckActionFailed).evaluate().length} '
+              'undoTrace=${undoTrace.join(" | ")}');
     }
 
     await waitForReplay(redoAction, restored: true);
@@ -330,7 +343,6 @@ void main() {
       final strings = AppLocalizationsEn();
       final source = ProfileId.defaultId;
       final clone = ProfileId('menu-clone');
-      late Directory directory;
       late Database database;
       late CollectionRuntime runtime;
       late CollectionDeckPickerRepository repository;
@@ -367,17 +379,13 @@ void main() {
       late Map<String, List<List<Object?>>> cloneBefore;
       late List<(Int64, String, bool)> expectedScope;
       await tester.runAsync(() async {
-        directory = await Directory.systemTemp.createTemp('anki-menu-clone-');
         runtime = CollectionRuntime(
           locationForProfile: (id) async => location(id),
           createDriver: () async => CollectionSqliteDriver(
             openDatabase: (path) => database = sqlite3.open(path),
           ),
         );
-        addTearDown(() async {
-          await runtime.close();
-          await directory.delete(recursive: true);
-        });
+        runtimeForCleanup = runtime;
         repository = CollectionDeckPickerRepository(runtime);
         await open(source);
         await repository.createDeck('Parent::Child');
@@ -458,7 +466,6 @@ void main() {
   );
 
   test('prepared SQLite deletion rejects a new child and an active profile change', () async {
-    final directory = await Directory.systemTemp.createTemp('anki-deck-consent-');
     late Database database;
     final runtime = CollectionRuntime(
       locationForProfile: (profile) async => '${directory.path}/${profile.value}.anki2',
@@ -466,10 +473,7 @@ void main() {
         openDatabase: (path) => database = sqlite3.open(path),
       ),
     );
-    addTearDown(() async {
-      await runtime.close();
-      await directory.delete(recursive: true);
-    });
+    runtimeForCleanup = runtime;
     final strings = AppLocalizationsEn();
     Future<void> open(ProfileId profile) async {
       await runtime.openOrCreate(

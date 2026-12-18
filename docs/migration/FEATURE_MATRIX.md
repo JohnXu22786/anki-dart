@@ -6,9 +6,9 @@
 
 [B 阶段执行清单](PHASE_B.md) · [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 24 / 24 个领域，共 449 个行为条目
+## 已对账 24 / 24 个领域，共 453 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 309 · PARTIAL 123 · MISSING 17 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 309 · PARTIAL 127 · MISSING 17 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -18,7 +18,7 @@ VERIFIED 0 · IMPLEMENTED 309 · PARTIAL 123 · MISSING 17 · BLOCKED 0 · EXCLU
 - [x] [A06 筛选牌组及重建、清空行为](areas/A06.md)（14 项）
 - [x] [A07 复习器完整操作及状态恢复](areas/A07.md)（24 项）
 - [x] [A08 手势、快捷键、按钮和控制器](areas/A08.md)（23 项）
-- [x] [A09 白板、录音、音频及 TTS](areas/A09.md)（16 项）
+- [x] [A09 白板、录音、音频及 TTS](areas/A09.md)（20 项）
 - [x] [A10 卡片浏览器及全部搜索语法](areas/A10.md)（25 项）
 - [x] [A11 排序、筛选、列配置和批量操作](areas/A11.md)（24 项）
 - [x] [A12 笔记编辑、富文本及剪贴板](areas/A12.md)（18 项）
@@ -31,7 +31,7 @@ VERIFIED 0 · IMPLEMENTED 309 · PARTIAL 123 · MISSING 17 · BLOCKED 0 · EXCLU
 - [x] [A19 媒体管理、检查与回收站](areas/A19.md)（17 项）
 - [x] [A20 数据库维护、检查、修复及撤销](areas/A20.md)（18 项）
 - [x] [A21 备份、恢复、配置文件及数据迁移](areas/A21.md)（18 项）
-- [x] [A22 全部设置、偏好及隐藏选项](areas/A22.md)（16 项）
+- [x] [A22 全部设置、偏好及隐藏选项](areas/A22.md)（20 项）
 - [x] [A23 本地提醒、生命周期及系统 API](areas/A23.md)（18 项）
 - [x] [A24 异常处理、性能、数据一致性和无障碍](areas/A24.md)（17 项）
 
@@ -453,6 +453,10 @@ VERIFIED 0 · IMPLEMENTED 309 · PARTIAL 123 · MISSING 17 · BLOCKED 0 · EXCLU
 | [A22-14](areas/A22.md) | 开发者调试与实验项 | PARTIAL |
 | [A22-15](areas/A22.md) | 通知、复习提醒、同步端点/凭据及备份目录等系统级偏好 | PARTIAL |
 | [A22-16](areas/A22.md) | 旧键读取及替代设置迁移 | PARTIAL |
+| [A22-17](areas/A22.md) | 从牌组页手动启动普通同步并显示完成或失败结果 | PARTIAL |
+| [A22-18](areas/A22.md) | 全量同步冲突时选择保留本地或远端并二次确认覆盖 | PARTIAL |
+| [A22-19](areas/A22.md) | 显示媒体同步进度并允许取消或恢复查看 | PARTIAL |
+| [A22-20](areas/A22.md) | 全量覆盖下载或上传前安全备份当前集合并等待完成 | PARTIAL |
 | [A23-01](areas/A23.md) | 从牌组菜单进入提醒管理，并区分全局与指定牌组范围 | IMPLEMENTED |
 | [A23-02](areas/A23.md) | 创建、编辑、删除、启停提醒并持久化 | IMPLEMENTED |
 | [A23-03](areas/A23.md) | 提醒时间按本地时区每日触发，跨夏令时保持墙钟时间 | PARTIAL |

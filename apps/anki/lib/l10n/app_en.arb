@@ -576,7 +576,6 @@
     }
   },
   "checkDatabase": "Check Database",
-  "databaseCheckConfirmation": "Check and repair the collection database now?",
   "databaseCheckProgressTitle": "Checking database",
   "databaseCheckStageIntegrity": "Checking database integrity",
   "databaseCheckStageOptimize": "Optimizing database",

@@ -56,12 +56,25 @@ Future<File> rebuildDetachedCollectionIndexes(
   final output = await workspace.createTemp('recovery-');
   var publish = false;
   try {
-    final staged = await source.copy(
-      output.path + Platform.pathSeparator + 'recovered.anki2',
-    );
+    // createTemp owns a fresh directory; create the staged file with
+    // exclusive mode so this operation never overwrites a caller file.
+    final staged = File(output.path + Platform.pathSeparator + 'snapshot.anki2');
+    final sink = staged.openWrite(mode: FileMode.writeOnly);
+    try {
+      await source.openRead().pipe(sink);
+    } catch (_) {
+      await sink.close();
+      rethrow;
+    }
     if (await sha256.bind(staged.openRead()).single != before ||
         await fingerprint() != before) {
       throw const FormatException('Snapshot changed while copying.');
+    }
+    checkCancelled();
+    // Recheck sidecars after staging too. This API cannot lock or pin the
+    // caller's source; callers must provide a closed, quiescent private copy.
+    if (await fingerprint() != before) {
+      throw const FormatException('Snapshot changed before recovery.');
     }
     checkCancelled();
     _rebuildKnownIndexes(staged);
@@ -72,7 +85,15 @@ Future<File> rebuildDetachedCollectionIndexes(
     publish = true;
     return staged;
   } finally {
-    if (!publish) await output.delete(recursive: true);
+    if (!publish) {
+      // Cleanup is best-effort and limited to the temporary directory this
+      // call created; don't mask the recovery error or touch the source.
+      try {
+        await output.delete(recursive: true);
+      } on FileSystemException {
+        // A failed cleanup leaves only a private temporary artifact.
+      }
+    }
   }
 }
 

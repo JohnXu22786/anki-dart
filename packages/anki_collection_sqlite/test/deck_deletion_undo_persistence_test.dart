@@ -143,7 +143,9 @@ void main() {
       final afterRedo = await _snapshot(database);
       final deletedCurDeck = _configRow(afterDelete, 'curDeck');
       final redoneCurDeck = _configRow(afterRedo, 'curDeck');
-      expect(redoneCurDeck[2], greaterThanOrEqualTo(deletedCurDeck[2]));
+      final deletedMtime = deletedCurDeck[2] as int;
+      final redoneMtime = redoneCurDeck[2] as int;
+      expect(redoneMtime, greaterThanOrEqualTo(deletedMtime));
       expect(
         _withoutCurDeckMtime(afterRedo),
         _withoutCurDeckMtime(afterDelete),
@@ -207,7 +209,7 @@ Future<void> _addRatedCard(
       queue: CardQueue.review,
       due: 100 + id,
       interval: 20,
-      easeFactor: 2500,
+      easeFactorRaw: 2500,
       reps: 4,
       lapses: 1,
     ),

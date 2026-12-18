@@ -23,7 +23,7 @@ void main() {
     storage = await _open(path, (opened) => database = opened);
     await storage.executeBatch('''
       CREATE TABLE col (mod INTEGER NOT NULL);
-      CREATE TABLE config (key TEXT PRIMARY KEY, usn INTEGER, mtime_secs INTEGER, val BLOB);
+      CREATE TABLE config (KEY TEXT NOT NULL PRIMARY KEY, usn INTEGER NOT NULL, mtime_secs INTEGER NOT NULL, val BLOB NOT NULL) WITHOUT ROWID;
       CREATE TABLE decks (id INTEGER PRIMARY KEY, name TEXT, mtime_secs INTEGER, usn INTEGER, common BLOB, kind BLOB);
       CREATE TABLE deck_config (id INTEGER PRIMARY KEY, name TEXT, mtime_secs INTEGER, usn INTEGER, config BLOB);
       CREATE TABLE cards (id INTEGER PRIMARY KEY, nid INTEGER, did INTEGER, ord INTEGER, mod INTEGER, usn INTEGER, type INTEGER, queue INTEGER, due INTEGER, ivl REAL, factor INTEGER, reps INTEGER, lapses INTEGER, left INTEGER, odue INTEGER, odid INTEGER, flags INTEGER, data TEXT);
@@ -32,6 +32,14 @@ void main() {
       CREATE TABLE graves (usn INTEGER, oid INTEGER, type INTEGER, UNIQUE(oid, type));
     ''');
     database.execute('INSERT INTO col VALUES (123)');
+    database.execute(
+      'INSERT INTO config (KEY, usn, mtime_secs, val) VALUES (?, ?, ?, ?)',
+      ['curDeck', 17, 23, Uint8List.fromList([0x43, 0x55, 0x52])],
+    );
+    database.execute(
+      'INSERT INTO config (KEY, usn, mtime_secs, val) VALUES (?, ?, ?, ?)',
+      ['_deck_2_test', 18, 24, Uint8List.fromList([0x41, 0x55, 0x58])],
+    );
     database.execute(
       '''
       INSERT INTO decks (id, name, mtime_secs, usn, common, kind)
@@ -168,6 +176,7 @@ Future<List<List<Object?>>> _snapshot(Database database) async {
     'notes': 'SELECT * FROM notes ORDER BY id',
     'revlog': 'SELECT * FROM revlog ORDER BY id',
     'graves': 'SELECT * FROM graves ORDER BY oid, type, usn',
+    'config': 'SELECT KEY, usn, mtime_secs, val FROM config ORDER BY KEY',
   };
   final result = <List<Object?>>[];
   for (final entry in queries.entries) {

@@ -24,7 +24,12 @@ void main() {
     storage = await _open(path, (opened) => database = opened);
     await storage.executeBatch('''
       CREATE TABLE col (mod INTEGER NOT NULL);
-      CREATE TABLE config (KEY TEXT NOT NULL PRIMARY KEY, usn INTEGER NOT NULL, mtime_secs INTEGER NOT NULL, val BLOB NOT NULL) WITHOUT ROWID;
+      CREATE TABLE config (
+        KEY TEXT NOT NULL PRIMARY KEY,
+        usn INTEGER NOT NULL,
+        mtime_secs INTEGER NOT NULL,
+        val BLOB NOT NULL
+      ) WITHOUT ROWID;
       CREATE TABLE decks (id INTEGER PRIMARY KEY, name TEXT, mtime_secs INTEGER, usn INTEGER, common BLOB, kind BLOB);
       CREATE TABLE deck_config (id INTEGER PRIMARY KEY, name TEXT, mtime_secs INTEGER, usn INTEGER, config BLOB);
       CREATE TABLE cards (id INTEGER PRIMARY KEY, nid INTEGER, did INTEGER, ord INTEGER, mod INTEGER, usn INTEGER, type INTEGER, queue INTEGER, due INTEGER, ivl REAL, factor INTEGER, reps INTEGER, lapses INTEGER, left INTEGER, odue INTEGER, odid INTEGER, flags INTEGER, data TEXT);
@@ -65,7 +70,12 @@ void main() {
       final sibling = await _addDeck(storage, 'Keep');
       database.execute(
         'UPDATE config SET usn = ?, mtime_secs = ?, val = ? WHERE KEY = ?',
-        [19, 25, Uint8List.fromList(utf8.encode(parent.id.toString())), 'curDeck'],
+        [
+          19,
+          25,
+          Uint8List.fromList(utf8.encode(parent.id.toString())),
+          'curDeck',
+        ],
       );
       for (final entry in [
         (parent.id, 'parent'),

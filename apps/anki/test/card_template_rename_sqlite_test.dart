@@ -154,4 +154,241 @@ void main() {
     expect(find.text(newName), findsWidgets);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'add, reorder, and non-final removal keep SQLite cards mapped after reopen',
+    (tester) async {
+      final previousPreferences = SharedPreferencesAsyncPlatform.instance;
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      addTearDown(
+        () => SharedPreferencesAsyncPlatform.instance = previousPreferences,
+      );
+      await tester.binding.setSurfaceSize(const Size(600, 820));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      late Directory directory;
+      late Database database;
+      late CollectionRuntime runtime;
+      late Int64 notetypeId;
+      late List<String> originalNames;
+      final originalCardIds = <int>[];
+      const addedName = 'Third review template';
+
+      Future<void> openCollection() async {
+        runtime = CollectionRuntime(
+          locationForProfile: (_) async => '${directory.path}/collection.anki2',
+          createDriver: () async => CollectionSqliteDriver(
+            openDatabase: (path) => database = sqlite3.open(path),
+          ),
+        );
+        await runtime.openOrCreate(
+          ProfileId.defaultId,
+          callbacks: (storage) =>
+              appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+        );
+      }
+
+      Map<int, int> cardOrdinals() => {
+        for (final row in database.select('SELECT id, ord FROM cards'))
+          row['id'] as int: row['ord'] as int,
+      };
+
+      List<Object?> scheduling(int id) => database
+          .select(
+            'SELECT nid, did, type, queue, due, ivl, factor, reps, lapses '
+            'FROM cards WHERE id=?',
+            [id],
+          )
+          .single
+          .values
+          .toList();
+
+      List<List<Object?>> history(int cardId) => [
+        for (final row in database.select(
+          'SELECT * FROM revlog WHERE cid=? ORDER BY id',
+          [cardId],
+        ))
+          row.values.toList(),
+      ];
+
+      await tester.runAsync(() async {
+        directory = await Directory.systemTemp.createTemp(
+          'anki-template-restructure-',
+        );
+        addTearDown(() async {
+          await runtime.close();
+          await directory.delete(recursive: true);
+        });
+        await openCollection();
+        final storage = runtime.storage!;
+        final types = await storage.getNotetypesByIds(
+          await storage.getAllNotetypeIds(),
+        );
+        final type = types.firstWhere(
+          (entry) => entry.name == 'Basic (and reversed card)',
+        );
+        notetypeId = type.id.value;
+        originalNames = type.templates.map((template) => template.name).toList();
+        expect(originalNames, hasLength(2));
+        final note = models.Note.newNote(type, randomU64: () => BigInt.one);
+        note.setField(0, 'Question for both normal templates');
+        note.setField(1, 'Answer for both normal templates');
+        note.prepareForUpdate(type, normalizeText: false);
+        await storage.addNote(note);
+        for (var ordinal = 0; ordinal < 2; ordinal++) {
+          final cardId = await storage.addCard(
+            models.Card.newCard(
+              noteId: note.id,
+              templateIdx: ordinal,
+              deckId: Int64.ONE,
+              due: 70 + ordinal,
+            ),
+          );
+          originalCardIds.add(cardId.toInt());
+          database.execute(
+            'UPDATE cards SET type=2,queue=2,ivl=?,factor=?,reps=? WHERE id=?',
+            [9 + ordinal, 2400 + ordinal * 100, 3 + ordinal, cardId.toInt()],
+          );
+          database.execute(
+            'INSERT INTO revlog VALUES (?,?,-1,3,?,4,2500,100,1)',
+            [2000 + ordinal, cardId.toInt(), 9 + ordinal],
+          );
+        }
+      });
+
+      final first = originalCardIds[0];
+      final second = originalCardIds[1];
+      final firstSchedule = scheduling(first);
+      final secondSchedule = scheduling(second);
+      final firstHistory = history(first);
+      final secondHistory = history(second);
+      expect(cardOrdinals(), {first: 0, second: 1});
+      expect(firstHistory, hasLength(1));
+      expect(secondHistory, hasLength(1));
+
+      Future<void> settle() => tester.pumpAndSettle(
+        const Duration(milliseconds: 50),
+        EnginePhase.sendSemanticsUpdate,
+        const Duration(seconds: 8),
+      );
+
+      Future<void> mountEditor() async {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('en'),
+            home: CardTemplateEditorScreen(
+              port: CollectionCardBrowserController(runtime),
+              notetypeId: notetypeId,
+            ),
+          ),
+        );
+        await settle();
+      }
+
+      Future<void> tapKey(String key) async {
+        final finder = find.byKey(Key(key));
+        await tester.ensureVisible(finder);
+        await tester.tap(finder);
+        await settle();
+      }
+
+      Future<void> chooseTemplate(String name) async {
+        await tapKey('card-template-select-template');
+        final option = find.text(name).last;
+        await tester.ensureVisible(option);
+        await tester.tap(option);
+        await settle();
+      }
+
+      void expectSaved() {
+        expect(find.byKey(const Key('card-template-save-error')), findsNothing);
+        expect(
+          find.byKey(const Key('card-template-saved-message')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      }
+
+      Future<void> reopen(List<String> names) async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(() async {
+          await runtime.close();
+          await openCollection();
+          final document = await CollectionCardBrowserController(runtime)
+              .loadNotetypeTemplates(notetypeId);
+          expect(document.templates.map((template) => template.name), names);
+          expect(
+            document.templates.map((template) => template.sourceOrdinal),
+            List<int>.generate(names.length, (index) => index),
+          );
+        });
+      }
+
+      await mountEditor();
+      await tapKey('card-template-add');
+      await tapKey('card-template-rename');
+      await tester.enterText(
+        find.byKey(const Key('card-template-rename-name')),
+        addedName,
+      );
+      await tapKey('card-template-rename-confirm');
+      await tapKey('card-template-save');
+      expectSaved();
+      await reopen([...originalNames, addedName]);
+      final initialWithAdded = cardOrdinals();
+      final addedId = initialWithAdded.entries
+          .singleWhere((entry) => entry.value == 2)
+          .key;
+      expect(addedId, isNot(anyOf(first, second)));
+      expect(initialWithAdded, {first: 0, second: 1, addedId: 2});
+      expect(scheduling(first), firstSchedule);
+      expect(scheduling(second), secondSchedule);
+      expect(history(first), firstHistory);
+      expect(history(second), secondHistory);
+      final addedSchedule = scheduling(addedId);
+      expect(history(addedId), isEmpty);
+
+      await mountEditor();
+      await chooseTemplate(addedName);
+      await tapKey('card-template-move-up');
+      await tapKey('card-template-move-up');
+      await tapKey('card-template-save');
+      expectSaved();
+      await reopen([addedName, ...originalNames]);
+      expect(cardOrdinals(), {addedId: 0, first: 1, second: 2});
+      expect(scheduling(addedId), addedSchedule);
+      expect(scheduling(first), firstSchedule);
+      expect(scheduling(second), secondSchedule);
+      expect(history(first), firstHistory);
+      expect(history(second), secondHistory);
+
+      await mountEditor();
+      await chooseTemplate(originalNames.first);
+      await tapKey('card-template-remove');
+      await tapKey('card-template-save');
+      final dialog = find.byType(AlertDialog);
+      expect(dialog, findsOneWidget);
+      expect(cardOrdinals(), {addedId: 0, first: 1, second: 2});
+      await tester.tap(
+        find.descendant(
+          of: dialog,
+          matching: find.widgetWithText(FilledButton, AppLocalizationsEn().save),
+        ),
+      );
+      await settle();
+      expectSaved();
+      await reopen([addedName, originalNames.last]);
+      expect(cardOrdinals(), {addedId: 0, second: 1});
+      expect(scheduling(addedId), addedSchedule);
+      expect(scheduling(second), secondSchedule);
+      expect(history(addedId), isEmpty);
+      expect(history(second), secondHistory);
+      // The deleted card is absent; only surviving cards' revlog is
+      // asserted, independently of whether deleted-card history is retained.
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

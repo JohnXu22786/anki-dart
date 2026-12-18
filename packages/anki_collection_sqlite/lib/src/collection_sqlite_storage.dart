@@ -6690,7 +6690,9 @@ GROUP BY deck_id
           beforeMtime = collectionModifiedAt;
           currentDeckWasDeleted = decks.any((deck) => deck.id == currentDeckId);
           currentDeckConfig = _database.select(
-            'SELECT key, usn, mtime_secs, val FROM config WHERE key = ?',
+            'SELECT key AS entry_key, usn AS entry_usn, '
+            'mtime_secs AS entry_mtime_secs, val AS entry_val '
+            'FROM config WHERE key = ?',
             ['curDeck'],
           );
           for (final deck in decks) {
@@ -6717,8 +6719,9 @@ GROUP BY deck_id
             final prefix = '_deck_${deck.id}_';
             auxConfigRows.addAll(
               _database.select(
-                'SELECT key, usn, mtime_secs, val FROM config '
-                'WHERE substr(key, 1, length(?)) = ?',
+                'SELECT key AS entry_key, usn AS entry_usn, '
+                'mtime_secs AS entry_mtime_secs, val AS entry_val '
+                'FROM config WHERE substr(key, 1, length(?)) = ?',
                 [prefix, prefix],
               ),
             );
@@ -6789,14 +6792,14 @@ GROUP BY deck_id
             _database.execute(
               'INSERT OR REPLACE INTO config (key, usn, mtime_secs, val) '
               'VALUES (?, ?, ?, ?)',
-              [row['key'], row['usn'], row['mtime_secs'], row['val']],
+              [row['entry_key'], row['entry_usn'], row['entry_mtime_secs'], row['entry_val']],
             );
           }
           for (final row in auxConfigRows) {
             _database.execute(
               'INSERT OR REPLACE INTO config (key, usn, mtime_secs, val) '
               'VALUES (?, ?, ?, ?)',
-              [row['key'], row['usn'], row['mtime_secs'], row['val']],
+              [row['entry_key'], row['entry_usn'], row['entry_mtime_secs'], row['entry_val']],
             );
           }
           for (final deck in decksToRemove) {

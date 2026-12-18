@@ -407,7 +407,7 @@
 - [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 — `local_csv_import_test.dart`仅纯逻辑覆盖
 - [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 — `local_csv_import_test.dart`；未覆盖UTF-8 BOM及非UTF-8矩阵
 - [A19-06](areas/A19.md) 从模板字段展开常见媒体引用 — statistics_media_repository_test.dart:32 静态字段与动态保护
-- [A19-07](areas/A19.md) 从笔记、模板、CSS收集静态引用并阻止不确定结果的删除 — `statistics_media_repository_test.dart`存在未执行；未实测脚本生成引用
+- [A19-07](areas/A19.md) 从笔记、模板、CSS收集静态引用并阻止不确定结果的删除 — 提交 `9329b19` 的[运行日志](https://github.com/JohnXu22786/anki-dart/actions/runs/50195906122/job/154804751897)：真实 SQLite 笔记在预览后加入动态脚本，媒体版本不变；移动和清空均被拒绝，两次尝试后临时文件字节未改，取消引用后可移入垃圾箱并恢复。仅覆盖本地扫描及生产前置检查，垃圾箱为临时目录测试适配器；未覆盖实际 UI、Native Core 或 Web IndexedDB。
 - [A19-14](areas/A19.md) 读取Core媒体文件并安全处理平台文件句柄 — collection_runtime_platform_native_test.dart:15–114 读取、符号链接及 FIFO 拒绝
 - [A19-15](areas/A19.md) 在编辑器中暂存新媒体并在操作结束清理临时文件 — `note_editor_media_markup_test.dart`存在未执行；暂存路径测试需定位
 - [A19-16](areas/A19.md) 创建/恢复媒体备份及导出含媒体集合包 — 本任务未运行备份测试；源码和本地化说明限定便携备份及导入包大小，但未验证真实文件内容/恢复

@@ -386,6 +386,98 @@ final class _CardTemplateEditorScreenState
     });
   }
 
+  Future<void> _renameTemplate(AppLocalizations strings) async {
+    final document = _edited!;
+    if (_saving || !document.canManageTemplates || document.templates.isEmpty) {
+      return;
+    }
+    final selectedIndex = _templateIndex;
+    final template = document.templates[selectedIndex];
+    var draft = template.name;
+    String? validationError;
+    StateSetter? updateDialog;
+    BuildContext? dialogContext;
+
+    void submit() {
+      final candidate = draft.trim();
+      final sameName = candidate.toLowerCase() == template.name.toLowerCase();
+      final duplicate = document.templates.any(
+        (other) => !identical(other, template) &&
+            other.name.toLowerCase() == candidate.toLowerCase(),
+      );
+      final error = candidate.isEmpty
+          ? strings.cardTemplateNameEmpty
+          : sameName
+          ? strings.cardTemplateNameSame
+          : duplicate
+          ? strings.cardTemplateNameExists
+          : null;
+      if (error != null) {
+        updateDialog?.call(() => validationError = error);
+        return;
+      }
+      Navigator.pop(dialogContext!, candidate);
+    }
+
+    final accepted = await showDialog<String>(
+      context: context,
+      builder: (builderContext) {
+        dialogContext = builderContext;
+        return StatefulBuilder(
+          builder: (context, setState) {
+            updateDialog = setState;
+            return AlertDialog(
+              title: Text(strings.rename),
+              content: TextFormField(
+                key: const Key('card-template-rename-name'),
+                initialValue: template.name,
+                autofocus: true,
+                textInputAction: TextInputAction.done,
+                decoration: InputDecoration(
+                  labelText: strings.cardTemplate,
+                  errorText: validationError,
+                ),
+                onChanged: (value) {
+                  draft = value;
+                  if (validationError != null) {
+                    setState(() => validationError = null);
+                  }
+                },
+                onFieldSubmitted: (_) => submit(),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(builderContext),
+                  child: Text(
+                    MaterialLocalizations.of(context).cancelButtonLabel,
+                  ),
+                ),
+                FilledButton(
+                  key: const Key('card-template-rename-confirm'),
+                  onPressed: submit,
+                  child: Text(strings.rename),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    if (!mounted || accepted == null ||
+        !identical(_edited, document) ||
+        selectedIndex >= _edited!.templates.length ||
+        !identical(_edited!.templates[selectedIndex], template)) {
+      return;
+    }
+    final templates = List<CardTemplateEditorTemplate>.of(document.templates);
+    templates[selectedIndex] = template.copyWith(name: accepted);
+    setState(() {
+      _edited = document.copyWith(templates: templates);
+      _error = null;
+      _savedMessage = null;
+    });
+  }
+
   void _removeTemplate() {
     final document = _edited!;
     if (!document.canManageTemplates || document.templates.length < 2) return;
@@ -898,6 +990,14 @@ final class _CardTemplateEditorScreenState
                                   ? null
                                   : () => _addTemplate(strings),
                               icon: const Icon(Icons.add),
+                            ),
+                            IconButton(
+                              key: const Key('card-template-rename'),
+                              tooltip: strings.rename,
+                              onPressed: _saving || !document.canManageTemplates
+                                  ? null
+                                  : () => _renameTemplate(strings),
+                              icon: const Icon(Icons.drive_file_rename_outline),
                             ),
                             IconButton(
                               key: const Key('card-template-remove'),

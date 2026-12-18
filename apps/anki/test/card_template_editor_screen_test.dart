@@ -41,6 +41,71 @@ void main() {
     );
     expect(port.saveCalls, 0);
   });
+  testWidgets('renames selected template in draft and persists with ordinal', (
+    tester,
+  ) async {
+    final port = _FakeCardTemplateEditorPort();
+    await tester.pumpWidget(_app(port));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('card-template-rename')));
+    await tester.pumpAndSettle();
+    final input = find.byKey(const Key('card-template-rename-name'));
+    expect(tester.widget<TextFormField>(input).initialValue, 'First');
+    await tester.enterText(input, 'Renamed');
+    await tester.tap(find.byKey(const Key('card-template-rename-confirm')));
+    await tester.pumpAndSettle();
+    expect(find.text('Renamed'), findsOneWidget);
+    expect(port.saveCalls, 0);
+    await tester.tap(find.byKey(const Key('card-template-save')));
+    await tester.pumpAndSettle();
+    expect(port.saveCalls, 1);
+    expect(port.document.templates.first.name, 'Renamed');
+    expect(port.document.templates.first.sourceOrdinal, 0);
+    expect(port.document.templates.first.question, '{{Front}}');
+    expect(port.document.templates.first.answer, '{{FrontSide}}<hr>{{Back}}');
+    expect(port.document.templates.last.name, 'Second');
+  });
+
+  testWidgets('rename rejects empty, same, and case-insensitive duplicate names', (
+    tester,
+  ) async {
+    final port = _FakeCardTemplateEditorPort();
+    await tester.pumpWidget(_app(port));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('card-template-rename')));
+    await tester.pumpAndSettle();
+    final input = find.byKey(const Key('card-template-rename-name'));
+    final confirm = find.byKey(const Key('card-template-rename-confirm'));
+    for (final name in ['', ' fIrSt ', ' SECOND ']) {
+      await tester.enterText(input, name);
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(tester.widget<TextFormField>(input).decoration!.errorText, isNotNull);
+    }
+    expect(port.saveCalls, 0);
+    expect(port.document.templates.first.name, 'First');
+  });
+
+  testWidgets('canceling template rename leaves the document unchanged', (
+    tester,
+  ) async {
+    final port = _FakeCardTemplateEditorPort();
+    await tester.pumpWidget(_app(port));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('card-template-rename')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('card-template-rename-name')),
+      'Unsaved name',
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(port.saveCalls, 0);
+    expect(port.document.templates.first.name, 'First');
+    expect(find.text('First'), findsOneWidget);
+  });
+
   test('template diagnostics ignore comments and resolve filtered fields', () {
     expect(templateIssue('{{cnull}}', ['Text'], null), isNotNull);
     expect(templateIssue('{{cloze:Text}}{{c2}}', ['Text'], null), isNull);

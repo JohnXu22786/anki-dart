@@ -313,6 +313,18 @@
     "description": "AnkiDroid 2.25.3 resource dialog_cancel from 03-dialogs.xml."
   },
   "rename": "Rename",
+  "cardTemplateNameEmpty": "Enter a name.",
+  "@cardTemplateNameEmpty": {
+    "description": "Validation shown when renaming a card template to an empty name."
+  },
+  "cardTemplateNameExists": "A card template with this name already exists.",
+  "@cardTemplateNameExists": {
+    "description": "Validation shown when a renamed card template conflicts with another template."
+  },
+  "cardTemplateNameSame": "Enter a different name.",
+  "@cardTemplateNameSame": {
+    "description": "Validation shown when a card template is renamed to its current name."
+  },
   "editProfile": "Edit profile {name}",
   "@editProfile": {
     "placeholders": {

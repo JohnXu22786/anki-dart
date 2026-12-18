@@ -2800,6 +2800,18 @@ final class CollectionDeckPickerRepository
   }
 
   @override
+  bool Function() captureDeckDeletionTarget(String? visibleProfileId) {
+    final profile = collections.openProfileId;
+    final owner = collections.coreBackend ?? collections.storage;
+    return () =>
+        profile != null &&
+        (visibleProfileId == null || profile.toString() == visibleProfileId) &&
+        owner != null &&
+        collections.openProfileId == profile &&
+        identical(collections.coreBackend ?? collections.storage, owner);
+  }
+
+  @override
   Future<ConfirmedDeckDeletion> prepareDeckDeletion(
     DeckPickerDeck deck,
     Set<Int64> expectedDeckIds,

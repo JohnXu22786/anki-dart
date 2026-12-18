@@ -419,7 +419,7 @@
 - [A20-11](areas/A20.md) 展示当前撤销可用状态和历史动作 — Android显示持续菜单项；Flutter历史操作通过上下文SnackBar动作暴露，不是持久历史菜单
 - [A21-06](areas/A21.md) 导出便携式 `.ankibackup`，包含媒体 — backup_history_screen.dart:420 需要 PortableBackupActions，只有 Web 实现。原生 Core 集合导出见 A17
 - [A21-15](areas/A21.md) 恢复失败回退与普通启动的边界 — verifiedCandidates 负责保留清理，不是启动恢复
-- [A21-16](areas/A21.md) 处理迁移/恢复中途失败，避免半写状态冒充成功 — Web有generation回滚与事务完成检测；Native实现依赖Core/平台持久化，静态路径尚不足以证明跨故障原子性
+- [A21-16](areas/A21.md) 处理迁移/恢复中途失败，避免半写状态冒充成功 — Web 已验证 IndexedDB 发布中止后的页面刷新；原生后端跨故障原子性尚未验证
 - [A22-01](areas/A22.md) 打开设置、按分组浏览并搜索偏好 — Flutter 只呈现已实现的分组；原生 PreferenceFragment 的其余分组不能据此视为已迁移
 - [A22-07](areas/A22.md) 调整卡片、图片与答题按钮缩放 — preferences_accessibility.xml:8–29 卡片、图片、按钮分别为 10–300、50–300、10–200，reviewer_display_preferences.dart:18–21 仅支持 50–200、50–200、80–160
 - [A22-08](areas/A22.md) 导入显示偏好并预览兼容键 — preferences_accessibility.xml:8–29 卡片、图片、按钮分别为 10–300、50–300、10–200，reviewer_display_preferences.dart:18–21 仅支持 50–200、50–200、80–160

@@ -419,7 +419,7 @@
 - [A20-11](areas/A20.md) 展示当前撤销可用状态和历史动作 — `apps/anki/test/deck_picker_screen_test.dart`覆盖历史动作；`collection_undo_status_test.dart`覆盖状态
 - [A21-06](areas/A21.md) 导出便携式 `.ankibackup`，包含媒体 — `portable_backup_test.dart`覆盖格式逻辑；不验证浏览器下载交付或原生分享
 - [A21-15](areas/A21.md) 恢复失败回退与普通启动的边界 — `web_backup_lifecycle_test.dart`；没有浏览器级损坏数据库或升级迁移实测
-- [A21-16](areas/A21.md) 处理迁移/恢复中途失败，避免半写状态冒充成功 — `web_backup_lifecycle_test.dart`、`shared_profile_runtime_test.dart`只覆盖抽象状态/顺序
+- [A21-16](areas/A21.md) 处理迁移/恢复中途失败，避免半写状态冒充成功 — [Web CI（3ad75e6）](https://github.com/JohnXu22786/anki-dart/actions/runs/50194158992/job/154798768889)：Chromium、Firefox、WebKit 通过真实文件恢复入口触发 IndexedDB 发布事务中止。失败提示后和页面刷新后，活动集合/媒体指针、全部卡片行、非空复习记录及媒体字节摘要均与失败前一致。
 - [A22-01](areas/A22.md) 打开设置、按分组浏览并搜索偏好 — shared_preferences_screen_test.dart:257、276 当前备份分支及本地化搜索
 - [A22-07](areas/A22.md) 调整卡片、图片与答题按钮缩放 — shared_preferences_screen_test.dart:41、114 范围及持久化，未运行
 - [A22-08](areas/A22.md) 导入显示偏好并预览兼容键 — shared_preferences_screen_test.dart:416 XML 决策预览

@@ -233,101 +233,104 @@ void main() {
     expect(row(childId), findsOneWidget);
     expect(row(unrelatedId), findsOneWidget);
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
+    try {
 
-    void expectChildReviewCount() {
-      final childRow = tester.widget<Semantics>(row(childId));
-      expect(childRow.properties.label, 'Child, ${strings.deckCounts(0, 0, 1)}');
-    }
-
-    expectChildReviewCount();
-
-    await openDeletionConfirmation(secondary: true);
-    expect(state(), before);
-    await tester.tap(find.text(strings.cancel));
-    await settle();
-    expect(state(), before);
-    expect(repository.collectionUndoGeneration, startUndoGeneration);
-
-    await openDeletionConfirmation();
-    await tester.tap(find.byKey(const ValueKey('confirm-delete-deck')));
-    final undoAction = find.widgetWithText(
-      SnackBarAction,
-      strings.collectionOperationUndo(strings.collectionUndoLabelDeleteDeck),
-    );
-    // The collection was opened in runAsync; the modal spinner keeps drawing
-    // while deletion is pending. Advance widget frames AND real event turns
-    // until the committed deletion's own Undo action becomes actionable.
-    for (var frame = 0; frame < 160; frame++) {
-      await tester.pump(const Duration(milliseconds: 50));
-      if (undoAction.hitTestable().evaluate().isNotEmpty &&
-          row(parentId).evaluate().isEmpty) {
-        break;
+      void expectChildReviewCount() {
+        final childRow = tester.widget<Semantics>(row(childId));
+        expect(childRow.properties.label, 'Child, ${strings.deckCounts(0, 0, 1)}');
       }
-      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-    }
-    expect(undoAction.hitTestable(), findsOneWidget,
-        reason: 'Confirmed deletion did not expose Undo; '
-            'progress=${find.text(strings.deletingDeck).evaluate().length}, '
-            'remaining card rows=${rows("cards").length} '
-            'undoTrace=${undoTrace.join(" | ")}');
-    expectRemoved();
 
-    await tester.tap(undoAction);
-    final redoAction = find.widgetWithText(
-      SnackBarAction,
-      strings.collectionOperationRedo(strings.collectionUndoLabelDeleteDeck),
-    );
-    bool parentStored() => database.select(
-      'SELECT id FROM decks WHERE id = ?',
-      [parentId],
-    ).isNotEmpty;
+      expectChildReviewCount();
 
-    Future<void> waitForReplay(Finder nextAction, {required bool restored}) async {
-      bool reached() =>
-          parentStored() == restored &&
-          row(parentId).evaluate().isNotEmpty == restored &&
-          nextAction.hitTestable().evaluate().isNotEmpty;
-      for (var frame = 0; frame < 160 && !reached(); frame++) {
+      await openDeletionConfirmation(secondary: true);
+      expect(state(), before);
+      await tester.tap(find.text(strings.cancel));
+      await settle();
+      expect(state(), before);
+      expect(repository.collectionUndoGeneration, startUndoGeneration);
+
+      await openDeletionConfirmation();
+      await tester.tap(find.byKey(const ValueKey('confirm-delete-deck')));
+      final undoAction = find.widgetWithText(
+        SnackBarAction,
+        strings.collectionOperationUndo(strings.collectionUndoLabelDeleteDeck),
+      );
+      // The collection was opened in runAsync; the modal spinner keeps drawing
+      // while deletion is pending. Advance widget frames AND real event turns
+      // until the committed deletion's own Undo action becomes actionable.
+      for (var frame = 0; frame < 160; frame++) {
         await tester.pump(const Duration(milliseconds: 50));
+        if (undoAction.hitTestable().evaluate().isNotEmpty &&
+            row(parentId).evaluate().isEmpty) {
+          break;
+        }
         await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       }
-      expect(reached(), isTrue,
-          reason: 'restored=$restored stored=${parentStored()} '
-              'visible=${row(parentId).evaluate().isNotEmpty} '
-              'nextAction=${nextAction.hitTestable().evaluate().length} '
-              'generation=${repository.collectionUndoGeneration} '
-              'undo=${repository.canUndoCollectionOperation} '
-              'redo=${repository.canRedoCollectionOperation} '
-              'failed=${find.text(strings.deckActionFailed).evaluate().length} '
+      expect(undoAction.hitTestable(), findsOneWidget,
+          reason: 'Confirmed deletion did not expose Undo; '
+              'progress=${find.text(strings.deletingDeck).evaluate().length}, '
+              'remaining card rows=${rows("cards").length} '
               'undoTrace=${undoTrace.join(" | ")}');
+      expectRemoved();
+
+      await tester.tap(undoAction);
+      final redoAction = find.widgetWithText(
+        SnackBarAction,
+        strings.collectionOperationRedo(strings.collectionUndoLabelDeleteDeck),
+      );
+      bool parentStored() => database.select(
+        'SELECT id FROM decks WHERE id = ?',
+        [parentId],
+      ).isNotEmpty;
+
+      Future<void> waitForReplay(Finder nextAction, {required bool restored}) async {
+        bool reached() =>
+            parentStored() == restored &&
+            row(parentId).evaluate().isNotEmpty == restored &&
+            nextAction.hitTestable().evaluate().isNotEmpty;
+        for (var frame = 0; frame < 160 && !reached(); frame++) {
+          await tester.pump(const Duration(milliseconds: 50));
+          await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        }
+        expect(reached(), isTrue,
+            reason: 'restored=$restored stored=${parentStored()} '
+                'visible=${row(parentId).evaluate().isNotEmpty} '
+                'nextAction=${nextAction.hitTestable().evaluate().length} '
+                'generation=${repository.collectionUndoGeneration} '
+                'undo=${repository.canUndoCollectionOperation} '
+                'redo=${repository.canRedoCollectionOperation} '
+                'failed=${find.text(strings.deckActionFailed).evaluate().length} '
+                'undoTrace=${undoTrace.join(" | ")}');
+      }
+
+      await waitForReplay(redoAction, restored: true);
+      expect(row(parentId), findsOneWidget);
+      expect(row(childId), findsOneWidget);
+      expectChildReviewCount();
+      expect(rows('cards'), before['cards']);
+      expect(rows('notes'), before['notes']);
+      expect(rows('revlog'), before['revlog']);
+      expect(rows('graves'), before['graves']);
+
+      await tester.tap(redoAction.hitTestable());
+      await waitForReplay(undoAction, restored: false);
+      expectRemoved();
+      final redone = state();
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(() async {
+        await runtime.close();
+        await open();
+        expect(state(), redone);
+        expect(await media.readAsBytes(), mediaBytes);
+      });
+      await tester.pumpWidget(picker());
+      await settle();
+      expectRemoved();
+      expect(tester.takeException(), isNull);
+    } finally {
+      semantics.dispose();
     }
-
-    await waitForReplay(redoAction, restored: true);
-    expect(row(parentId), findsOneWidget);
-    expect(row(childId), findsOneWidget);
-    expectChildReviewCount();
-    expect(rows('cards'), before['cards']);
-    expect(rows('notes'), before['notes']);
-    expect(rows('revlog'), before['revlog']);
-    expect(rows('graves'), before['graves']);
-
-    await tester.tap(redoAction.hitTestable());
-    await waitForReplay(undoAction, restored: false);
-    expectRemoved();
-    final redone = state();
-
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.runAsync(() async {
-      await runtime.close();
-      await open();
-      expect(state(), redone);
-      expect(await media.readAsBytes(), mediaBytes);
-    });
-    await tester.pumpWidget(picker());
-    await settle();
-    expectRemoved();
-    expect(tester.takeException(), isNull);
   });
 
   testWidgets(

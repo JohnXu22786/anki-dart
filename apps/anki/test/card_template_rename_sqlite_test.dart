@@ -368,7 +368,13 @@ void main() {
       await mountEditor();
       await chooseTemplate(originalNames.first);
       await tapKey('card-template-remove');
-      await tapKey('card-template-save');
+      final save = find.byKey(const Key('card-template-save'));
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      // The save action shows a confirmation dialog while its progress
+      // indicator is active, so pump only the route transition here.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
       final dialog = find.byType(AlertDialog);
       expect(dialog, findsOneWidget);
       expect(cardOrdinals(), {addedId: 0, first: 1, second: 2});

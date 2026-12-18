@@ -453,10 +453,10 @@ VERIFIED 0 · IMPLEMENTED 311 · PARTIAL 125 · MISSING 17 · BLOCKED 0 · EXCLU
 | [A22-14](areas/A22.md) | 开发者调试与实验项 | PARTIAL |
 | [A22-15](areas/A22.md) | 通知、复习提醒、同步端点/凭据及备份目录等系统级偏好 | PARTIAL |
 | [A22-16](areas/A22.md) | 旧键读取及替代设置迁移 | PARTIAL |
-| [A22-17](areas/A22.md) | 从牌组页手动启动普通同步并显示完成或失败结果 | PARTIAL |
+| [A22-17](areas/A22.md) | 从牌组页手动启动普通同步并显示完成或失败结果 | IMPLEMENTED |
 | [A22-18](areas/A22.md) | 全量同步冲突时选择保留本地或远端并二次确认覆盖 | PARTIAL |
 | [A22-19](areas/A22.md) | 显示媒体同步进度并允许取消或恢复查看 | PARTIAL |
-| [A22-20](areas/A22.md) | 全量覆盖下载或上传前安全备份当前集合并等待完成 | PARTIAL |
+| [A22-20](areas/A22.md) | 全量覆盖下载或上传前安全备份当前集合并等待完成 | IMPLEMENTED |
 | [A23-01](areas/A23.md) | 从牌组菜单进入提醒管理，并区分全局与指定牌组范围 | IMPLEMENTED |
 | [A23-02](areas/A23.md) | 创建、编辑、删除、启停提醒并持久化 | IMPLEMENTED |
 | [A23-03](areas/A23.md) | 提醒时间按本地时区每日触发，跨夏令时保持墙钟时间 | PARTIAL |

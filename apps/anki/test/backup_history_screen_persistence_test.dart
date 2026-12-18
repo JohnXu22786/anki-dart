@@ -81,19 +81,33 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 void main() {
-  setUp(() {
+  late Directory root;
+  late CollectionRuntime runtime;
+
+  // Prepare the real filesystem and SQLite runtime outside widget fake time.
+  setUp(() async {
+    root = Directory.systemTemp.createTempSync('backup-history-');
+    addTearDown(() => root.deleteSync(recursive: true));
     final previous = SharedPreferencesAsyncPlatform.instance;
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
     addTearDown(() => SharedPreferencesAsyncPlatform.instance = previous);
+    runtime = CollectionRuntime(
+      locationForProfile: (_) async => path.join(root.path, 'settings.anki2'),
+      createDriver: () async => CollectionSqliteDriver(
+        openDatabase: (_) => sqlite3.openInMemory(),
+      ),
+    );
+    addTearDown(runtime.close);
+    await runtime.openOrCreate(
+      ProfileId.defaultId,
+      callbacks: (storage) =>
+          appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+    );
   });
   testWidgets(
     'settings entry lists persistent native files after reopening and keeps profiles separate',
     (tester) async {
-      final root = (await tester.runAsync(
-        () => Directory.systemTemp.createTemp('backup-screen-'),
-      ))!;
-      addTearDown(() => root.delete(recursive: true));
       final firstLocation = path.join(root.path, 'a', 'collection.anki2');
       final secondLocation = path.join(root.path, 'b', 'collection.anki2');
       final firstProfile = _NativeHistory(firstLocation);
@@ -109,20 +123,6 @@ void main() {
         await backup.create(recursive: true);
         await backup.writeAsBytes([0x58], flush: true);
       });
-
-      final runtime = CollectionRuntime(
-        locationForProfile: (_) async =>
-            path.join(root.path, 'settings.anki2'),
-        createDriver: () async => CollectionSqliteDriver(
-          openDatabase: (_) => sqlite3.openInMemory(),
-        ),
-      );
-      await runtime.openOrCreate(
-        ProfileId.defaultId,
-        callbacks: (storage) =>
-            appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
-      );
-      addTearDown(runtime.close);
 
       Future<void> openPreferences(_NativeHistory flows) async {
         await tester.pumpWidget(
@@ -163,10 +163,6 @@ void main() {
   );
 
   testWidgets('history listing failure has an actionable retry', (tester) async {
-    final root = (await tester.runAsync(
-      () => Directory.systemTemp.createTemp('backup-retry-'),
-    ))!;
-    addTearDown(() => root.delete(recursive: true));
     final history = _NativeHistory(path.join(root.path, 'collection.anki2'));
     await tester.pumpWidget(
       MaterialApp(

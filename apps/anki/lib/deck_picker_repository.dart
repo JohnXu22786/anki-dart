@@ -182,6 +182,7 @@ final class CollectionDeckPickerRepository
         DeckPickerRenameProvider,
         DeckPickerCreateSubdeckProvider,
         DeckPickerDeleteProvider,
+        DeckPickerConfirmedDeleteProvider,
         DeckPickerRebuildFilteredDeckProvider,
         DeckPickerUnburyProvider,
         FilteredDeckEditorProvider,
@@ -2796,6 +2797,132 @@ final class CollectionDeckPickerRepository
     if (epoch != _coreUndoStatusEpoch) return;
     _coreUndoStatus = result.newStatus;
     _coreUndoGeneration++;
+  }
+
+  @override
+  bool Function() captureDeckDeletionTarget(String? visibleProfileId) {
+    final profile = collections.openProfileId;
+    final owner = collections.coreBackend ?? collections.storage;
+    return () =>
+        profile != null &&
+        (visibleProfileId == null || profile.toString() == visibleProfileId) &&
+        owner != null &&
+        collections.openProfileId == profile &&
+        identical(collections.coreBackend ?? collections.storage, owner);
+  }
+
+  @override
+  Future<ConfirmedDeckDeletion> prepareDeckDeletion(
+    DeckPickerDeck deck,
+    Set<Int64> expectedDeckIds,
+  ) async {
+    final id = deck.exactId ?? Int64(deck.id);
+    final expected = Set<Int64>.unmodifiable(expectedDeckIds);
+    final profile = collections.openProfileId;
+    if (profile == null || !expected.contains(id)) {
+      throw StateError('No active collection or invalid deletion scope.');
+    }
+
+    void checkIds(Iterable<Int64> actual) {
+      final current = actual.toSet();
+      if (current.length != expected.length || !current.containsAll(expected)) {
+        throw StateError('The deck changed before deletion.');
+      }
+    }
+
+    if (collections.coreOwnsCollection) {
+      final owner = collections.coreBackend;
+      if (owner == null) throw StateError('The active collection changed.');
+
+      Future<void> validate(
+        CoreBackendTransport backend,
+        CoreCollectionServices services,
+      ) async {
+        if (!identical(backend, owner) || collections.openProfileId != profile) {
+          throw StateError('The active collection changed.');
+        }
+        final root = await services.getDeck(id);
+        if (root.name.replaceAll('\x1f', '::') != deck.name ||
+            root.hasFiltered() != deck.filtered) {
+          throw StateError('The deck changed before deletion.');
+        }
+        final tree = await services.deckTree(
+          deck_proto.DeckTreeRequest(
+            now: Int64(DateTime.now().millisecondsSinceEpoch ~/ 1000),
+          ),
+        );
+        DeckTreeNode? find(DeckTreeNode node) {
+          if (node.deckId == id) return node;
+          for (final child in node.children) {
+            final match = find(child);
+            if (match != null) return match;
+          }
+          return null;
+        }
+
+        Iterable<Int64> ids(DeckTreeNode node) sync* {
+          yield node.deckId;
+          for (final child in node.children) {
+            yield* ids(child);
+          }
+        }
+
+        final subtree = find(tree);
+        if (subtree == null) throw StateError('The deck changed before deletion.');
+        checkIds(ids(subtree));
+      }
+
+      await collections.withCoreCollection((backend, _) async {
+        await validate(backend, _coreServices(backend));
+      }, exclusive: true);
+      return (defaultDeckName) async {
+        final result = await collections.withCoreCollection((backend, _) async {
+          final services = _coreServices(backend);
+          // The active profile and complete subtree must still match consent.
+          // No other app Core call may interleave between validate and remove.
+          await validate(backend, services);
+          return services.removeDecks([id]);
+        }, exclusive: true);
+        if (identical(collections.coreBackend, owner) &&
+            collections.openProfileId == profile &&
+            (result.count > 0 || result.changes.deck || result.changes.card)) {
+          await _refreshCoreUndoStatus(mutation: true);
+        }
+        return DeckPickerDeletionResult(
+          deckName: deck.name,
+          cardsDeleted: result.count,
+          collectionUndoGeneration: _coreUndoGeneration,
+        );
+      };
+    }
+
+    final storage = _storage;
+    final root = storage.decks.getDeck(id);
+    if (root == null ||
+        root.name.replaceAll('\x1f', '::') != deck.name ||
+        (root.kind is FilteredDeckKind) != deck.filtered) {
+      throw StateError('The deck changed before deletion.');
+    }
+    checkIds(storage.decks.deckWithChildren(id).map((deck) => deck.id));
+    return (defaultDeckName) async {
+      final result = await collections.withCapturedSqliteCollection(
+        profile,
+        storage,
+        (owner) => owner.removeDeckAndChildren(
+          id,
+          defaultDeckName: defaultDeckName,
+          expectedDeckIds: expected,
+          expectedDeckName: deck.name,
+          expectedFiltered: deck.filtered,
+        ),
+      );
+      return DeckPickerDeletionResult(
+        deckName: result.deckName,
+        cardsDeleted: result.cardsDeleted,
+        collectionUndoGeneration: result.collectionUndoGeneration,
+        persistenceWarning: result.persistenceWarning,
+      );
+    };
   }
 
   @override

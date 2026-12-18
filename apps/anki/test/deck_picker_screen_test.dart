@@ -2636,11 +2636,12 @@ void main() {
     await tester.drag(find.byType(ListView).last, const Offset(0, -500));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete deck'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('confirm-delete-deck')));
     await tester.pump();
 
     expect(find.text('Deleting deck…'), findsOneWidget);
     expect(repository.deletedExact, [Int64.parseInt('9007199254740995')]);
-    expect(find.text('Are you sure?'), findsNothing);
 
     deletion.complete(
       const DeckPickerDeletionResult(
@@ -2749,6 +2750,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete deck'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('confirm-delete-deck')));
+    await tester.pumpAndSettle();
 
     expect(find.text('Deleting deck…'), findsNothing);
     expect(find.text('Deck action could not be completed'), findsOneWidget);
@@ -2772,6 +2775,8 @@ void main() {
     await tester.drag(find.byType(ListView).last, const Offset(0, -500));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete deck'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('confirm-delete-deck')));
     await tester.pump();
     deletion.complete(
       const DeckPickerDeletionResult(
@@ -2806,6 +2811,8 @@ void main() {
     await tester.drag(find.byType(ListView).last, const Offset(0, -500));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete deck'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('confirm-delete-deck')));
     await tester.pumpAndSettle();
 
     expect(repository.collectionUndoGeneration, 2);

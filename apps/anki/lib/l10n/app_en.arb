@@ -1634,6 +1634,12 @@
       }
     }
   },
+  "deckDeletionSubdeckCount": "{count, plural, =0{No subdecks} =1{Includes 1 subdeck} other{Includes {count} subdecks}}",
+  "@deckDeletionSubdeckCount": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "deckDeletionRegularWarning": "Cards in affected regular decks will also be deleted.",
+  "deckDeletionFilteredWarning": "Cards in this filtered deck will return to their original decks.",
   "deckDeletionUndone": "Deck deletion undone",
   "deckDeletionRedone": "Deck deletion redone",
   "deckDeletionFlushWarning": "Storage could not be synced.",

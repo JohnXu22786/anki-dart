@@ -67,7 +67,10 @@ void main() {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       locale: const Locale('en'),
-      home: DeckPickerScreen(repository: repository, profileId: 'sqlite-v13'),
+      home: DeckPickerScreen(
+        repository: repository,
+        profileId: ProfileId.defaultId.toString(),
+      ),
     );
 
     List<List<Object?>> rows(String table) => [
@@ -268,6 +271,144 @@ void main() {
     expectRemoved();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'an open deck actions menu cannot delete from an identical switched profile',
+    (tester) async {
+      final previousPreferences = SharedPreferencesAsyncPlatform.instance;
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      addTearDown(
+        () => SharedPreferencesAsyncPlatform.instance = previousPreferences,
+      );
+
+      final strings = AppLocalizationsEn();
+      final source = ProfileId.defaultId;
+      final clone = ProfileId('menu-clone');
+      late Directory directory;
+      late Database database;
+      late CollectionRuntime runtime;
+      late CollectionDeckPickerRepository repository;
+      String location(ProfileId id) => '${directory.path}/${id.value}.anki2';
+
+      Future<void> open(ProfileId profile) async {
+        await runtime.openOrCreate(
+          profile,
+          callbacks: (storage) => appCollectionOpenCallbacks(storage, strings),
+        );
+      }
+
+      Map<String, List<List<Object?>>> snapshot(Database db) => {
+        for (final table in ['decks', 'cards', 'notes', 'revlog', 'graves'])
+          table: [
+            for (final row in db.select('SELECT * FROM $table ORDER BY 1, 2, 3'))
+              row.values.toList(),
+          ],
+      };
+
+      Iterable<(Int64, String, bool)> subtree(DeckPickerDeck deck) sync* {
+        yield (deck.exactId ?? Int64(deck.id), deck.name, deck.filtered);
+        for (final child in deck.children) {
+          yield* subtree(child);
+        }
+      }
+
+      Future<DeckPickerDeck> parent() async => (await repository.loadDecks())
+          .singleWhere((deck) => deck.name == 'Parent');
+
+      late Map<String, List<List<Object?>>> sourceBefore;
+      late Map<String, List<List<Object?>>> cloneBefore;
+      late List<(Int64, String, bool)> expectedScope;
+      await tester.runAsync(() async {
+        directory = await Directory.systemTemp.createTemp('anki-menu-clone-');
+        runtime = CollectionRuntime(
+          locationForProfile: (id) async => location(id),
+          createDriver: () async => CollectionSqliteDriver(
+            openDatabase: (path) => database = sqlite3.open(path),
+          ),
+        );
+        addTearDown(() async {
+          await runtime.close();
+          await directory.delete(recursive: true);
+        });
+        repository = CollectionDeckPickerRepository(runtime);
+        await open(source);
+        await repository.createDeck('Parent::Child');
+        await repository.createDeck('Unrelated');
+        // Copy a closed collection so source and clone share the real deck
+        // IDs as well as names, types and complete descendant scope.
+        await runtime.close();
+        await File(location(source)).copy(location(clone));
+        await open(source);
+        expectedScope = subtree(await parent()).toList();
+        expect(expectedScope.map((deck) => deck.$2), ['Parent', 'Parent::Child']);
+        sourceBefore = snapshot(database);
+        expect(repository.captureDeckDeletionTarget(source.toString())(), isTrue);
+      });
+
+      Future<void> settle() async {
+        await tester.pumpAndSettle(
+          const Duration(milliseconds: 50),
+          EnginePhase.sendSemanticsUpdate,
+          const Duration(seconds: 8),
+        );
+      }
+
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: DeckPickerScreen(
+            repository: repository,
+            profileId: source.toString(),
+          ),
+        ),
+      );
+      await settle();
+      final picker = find.byType(DeckPickerScreen);
+      final originalElement = tester.element(picker);
+      await tester.tap(find.byTooltip(strings.deckActions('Parent')));
+      await settle();
+      final delete = find.text(strings.deleteDeck);
+      if (delete.hitTestable().evaluate().isEmpty) {
+        await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+        await settle();
+      }
+      expect(delete.hitTestable(), findsOneWidget);
+
+      await tester.runAsync(() async {
+        await runtime.switchProfile(clone, () async {});
+        await open(clone);
+        expect(runtime.openProfileId, clone);
+        expect(subtree(await parent()).toList(), expectedScope);
+        cloneBefore = snapshot(database);
+      });
+      // The actual collection has changed under the same repository. Do not
+      // pump a replacement picker or give it the new profile ID.
+      expect(tester.element(picker), same(originalElement));
+      expect(tester.widget<DeckPickerScreen>(picker).repository, same(repository));
+      expect(tester.widget<DeckPickerScreen>(picker).profileId, source.toString());
+      await tester.tap(delete);
+      await settle();
+
+      expect(find.byKey(const ValueKey('confirm-delete-deck')), findsNothing);
+      expect(delete, findsNothing);
+      expect(snapshot(database), cloneBefore);
+      await tester.runAsync(() async {
+        final original = sqlite3.open(
+          location(source),
+          mode: OpenMode.readOnly,
+        );
+        try {
+          expect(snapshot(original), sourceBefore);
+        } finally {
+          original.close();
+        }
+      });
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   test('prepared SQLite deletion rejects a new child and an active profile change', () async {
     final directory = await Directory.systemTemp.createTemp('anki-deck-consent-');

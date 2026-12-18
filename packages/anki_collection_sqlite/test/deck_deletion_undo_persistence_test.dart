@@ -155,7 +155,7 @@ void main() {
       storage = await _open(path, (opened) => database = opened);
       expect(
         await _snapshot(database),
-        afterDelete,
+        afterRedo,
         reason:
             'the redone deletion must remain committed after closing and reopening SQLite',
       );

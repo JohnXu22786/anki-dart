@@ -107,11 +107,29 @@ void main() {
       database.execute(
         'INSERT INTO revlog VALUES (902, 102, 0, 3, 18, 9, 2500, 700, 1)',
       );
+      expect(storage.currentDeckId, parent.id);
       final before = await _snapshot(database);
 
       await storage.removeDeckAndChildren(parent.id);
       final afterDelete = await _snapshot(database);
       expect(afterDelete, isNot(before));
+      expect(storage.currentDeckId, Int64.ONE);
+      for (final deckId in [parent.id, child.id]) {
+        expect(
+          database.select(
+            'SELECT KEY FROM config WHERE KEY LIKE ?',
+            ['_deck_${deckId}_%'],
+          ),
+          isEmpty,
+        );
+      }
+      expect(
+        database.select(
+          'SELECT KEY FROM config WHERE KEY = ?',
+          ['_deck_${sibling.id}_test'],
+        ),
+        hasLength(1),
+      );
       expect(storage.hasDeckDeletionGrave(parent.id), isTrue);
       expect(storage.hasDeckDeletionGrave(child.id), isTrue);
 

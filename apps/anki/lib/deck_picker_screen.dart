@@ -2552,8 +2552,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
             Expanded(
               child: InkWell(
                 onTap: () => _selectDeck(deck),
-                onSecondaryTapDown: (_) =>
-                    _showDeckActions(deck, s, confirmDeletion: false),
+                onSecondaryTapDown: (_) => _showDeckActions(deck, s),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Row(
@@ -2756,12 +2755,12 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       } else if (action == DeckPickerAction.createSubdeck &&
           widget.repository is DeckPickerCreateSubdeckProvider) {
         await _createSubdeck(deck, s);
-      } else if (action == DeckPickerAction.deleteDeck &&
-          widget.repository is DeckPickerDeleteProvider) {
-        if (confirmDeletion) {
+      } else if (action == DeckPickerAction.deleteDeck) {
+        if (widget.repository is DeckPickerDeleteProvider) {
           await _confirmDeckDeletion(deck, s, generation);
         } else {
-          await _deleteDeck(deck, s);
+          // Never route destructive deletion through the generic fallback.
+          return;
         }
       } else if (action == DeckPickerAction.unbury &&
           widget.repository is DeckPickerUnburyProvider) {

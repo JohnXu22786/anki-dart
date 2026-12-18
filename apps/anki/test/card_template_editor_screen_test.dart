@@ -534,8 +534,14 @@ void main() {
     await tester.tap(find.byKey(const Key('card-template-remove')));
     await tester.pumpAndSettle();
     await tester.tap(save);
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    // _save intentionally keeps an indeterminate progress indicator active
+    // while the destructive slot-mapping confirmation is open. Pump only the
+    // route transition instead of waiting for the whole scheduler to settle.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    final confirmation = find.widgetWithText(FilledButton, 'Save');
+    expect(confirmation, findsOneWidget);
+    await tester.tap(confirmation);
     await tester.pumpAndSettle();
 
     expect(port.lastSavedDraft!.templates.map((item) => item.sourceOrdinal), [

@@ -4081,6 +4081,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
 
   void _debugTraceDeckDeletionUndo(String Function() message) {
     assert(() {
+      if (!mounted) return true;
       widget.debugOnDeckDeletionUndo?.call(message());
       return true;
     }());

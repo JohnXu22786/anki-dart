@@ -224,6 +224,10 @@ abstract interface class DeckPickerExportDeckProvider {
 /// Backend adapter for a platform-selected file. The host owns import
 /// execution and returns a user-safe summary without exposing credentials or
 /// platform URI details to the shared UI.
+abstract interface class DeckPickerImportTargetProvider {
+  bool Function() captureImportTarget();
+}
+
 abstract interface class DeckPickerImportProvider {
   bool get canImportFiles;
   Future<String> importFile(
@@ -4403,10 +4407,14 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     final strings = AppLocalizations.of(context)!;
     final repository = widget.repository;
     final profileId = widget.profileId;
+    final isOriginalCollection = repository is DeckPickerImportTargetProvider
+        ? (repository as DeckPickerImportTargetProvider).captureImportTarget()
+        : null;
     bool isOriginalTarget() =>
         mounted &&
         identical(widget.repository, repository) &&
-        widget.profileId == profileId;
+        widget.profileId == profileId &&
+        (isOriginalCollection?.call() ?? true);
     if (repository is! DeckPickerImportProvider) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(strings.importUnavailable)));
@@ -4499,6 +4507,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           withCoreApkgScheduling: selection,
         );
       }
+      if (!isOriginalTarget()) return;
       final progressValue = ValueNotifier<ImportProgress?>(null);
       final progress = showDialog<void>(
         context: context,

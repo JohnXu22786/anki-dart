@@ -1107,7 +1107,6 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: Text(strings.checkDatabase),
-          content: Text(strings.databaseCheckConfirmation),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),

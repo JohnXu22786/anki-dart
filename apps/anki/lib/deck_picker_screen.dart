@@ -10,7 +10,7 @@ import 'browser_drop_stub.dart'
     if (dart.library.js_interop) 'browser_drop_web.dart';
 
 import 'package:desktop_drop/desktop_drop.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, setEquals;
 
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
     show DeckConfig_Config_LeechAction;
@@ -2552,7 +2552,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
             Expanded(
               child: InkWell(
                 onTap: () => _selectDeck(deck),
-                onSecondaryTapDown: (_) => _showDeckActions(deck, s),
+                onSecondaryTapDown: (_) =>
+                    _showDeckActions(deck, s, confirmDeletion: false),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Row(
@@ -2654,8 +2655,14 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     );
   }
 
-  Future<void> _showDeckActions(DeckPickerDeck deck, AppLocalizations s) async {
+  Future<void> _showDeckActions(
+    DeckPickerDeck deck,
+    AppLocalizations s, {
+    bool confirmDeletion = true,
+  }) async {
     final generation = ++_deckActionGeneration;
+    final sourceRepository = widget.repository;
+    final sourceProfileId = widget.profileId;
     var canCreateShortcut = false;
     final shortcutHost = widget.shortcutHost;
     if (!deck.filtered && shortcutHost != null) {
@@ -2702,7 +2709,12 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       ),
     );
     if (action != null) {
-      if (!mounted || generation != _deckActionGeneration) return;
+      if (!mounted ||
+          generation != _deckActionGeneration ||
+          sourceProfileId != widget.profileId ||
+          !identical(sourceRepository, widget.repository)) {
+        return;
+      }
       if (action == DeckPickerAction.createShortcut) {
         await _createDeckShortcut(deck, s, generation);
         return;
@@ -2746,7 +2758,11 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         await _createSubdeck(deck, s);
       } else if (action == DeckPickerAction.deleteDeck &&
           widget.repository is DeckPickerDeleteProvider) {
-        await _deleteDeck(deck, s);
+        if (confirmDeletion) {
+          await _confirmDeckDeletion(deck, s, generation);
+        } else {
+          await _deleteDeck(deck, s);
+        }
       } else if (action == DeckPickerAction.unbury &&
           widget.repository is DeckPickerUnburyProvider) {
         await _unburyDeck(deck, s);
@@ -3872,6 +3888,70 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         SnackBar(content: Text(AppLocalizations.of(context)!.deckActionFailed)),
       );
     }
+  }
+
+  Future<void> _confirmDeckDeletion(
+    DeckPickerDeck deck,
+    AppLocalizations strings,
+    int generation,
+  ) async {
+    final repository = widget.repository;
+    final profileId = widget.profileId;
+    final targetId = deck.exactId ?? Int64(deck.id);
+    Set<Int64> descendants(DeckPickerDeck parent) => {
+      for (final child in parent.children) ...{
+        child.exactId ?? Int64(child.id),
+        ...descendants(child),
+      },
+    };
+
+    final affectedChildren = descendants(deck);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        scrollable: true,
+        title: Text(strings.deleteDeck),
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(deck.name),
+            Text(strings.deckDeletionSubdeckCount(affectedChildren.length)),
+            Text(
+              deck.filtered && affectedChildren.isEmpty
+                  ? strings.deckDeletionFilteredWarning
+                  : strings.deckDeletionRegularWarning,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(strings.cancel),
+          ),
+          FilledButton(
+            key: const ValueKey('confirm-delete-deck'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(strings.deleteDeck),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        !identical(widget.repository, repository) ||
+        widget.profileId != profileId ||
+        generation != _deckActionGeneration) {
+      return;
+    }
+    final current = _findDeck(_loadedDecks, targetId);
+    if (current == null ||
+        current.name != deck.name ||
+        current.filtered != deck.filtered ||
+        !setEquals(descendants(current), affectedChildren)) {
+      return;
+    }
+    await _deleteDeck(current, strings);
   }
 
   Future<void> _deleteDeck(DeckPickerDeck deck, AppLocalizations s) async {

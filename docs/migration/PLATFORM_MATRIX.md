@@ -5,6 +5,8 @@
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
 ## IMPLEMENTED（311）
+- [A22-20](areas/A22.md) 覆盖前安全备份 — native Core 全量上传/下载路径可要求备份完成后再覆盖；备份不含媒体，也不代表服务端副本；Web SQLite 无该 Core 操作
+- [A22-17](areas/A22.md) 手动同步 — 手动入口连接 Anki Core sync RPC，但仅 native active profile 有 Core transport；Web SQLite 不支持。真实同步仍需隔离端点验证
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -427,10 +429,8 @@
 - [A22-14](areas/A22.md) 开发者调试与实验项 — 部分功能以常规入口提供，调试命令未见对应开关
 - [A22-15](areas/A22.md) 通知、复习提醒、同步端点/凭据及备份目录等系统级偏好 — 通知权限、后台任务、文件选择器和系统账户均为平台能力，行为不可直接按原生控件类比
 - [A22-16](areas/A22.md) 旧键读取及替代设置迁移 — 动态键和明文键不能互相替代，详见下方逐项记录
-- [A22-17](areas/A22.md) 手动同步 — 手动入口连接 Anki Core sync RPC，但仅 native active profile 有 Core transport；Web SQLite 不支持。真实同步仍需隔离端点验证
 - [A22-18](areas/A22.md) 全量冲突方向选择 — Dart FULL_SYNC 不开放本地/远端覆盖方向；只有明确 forced 状态有单一方向选项。Web 无 Core transport；覆盖风险必须由隔离测试验证
 - [A22-19](areas/A22.md) 媒体同步进度和取消 — Android SyncMediaWorker 可后台执行并通过系统通知；Flutter 目前页面内进度/取消，未证后台重开恢复；Web 无 Core transport
-- [A22-20](areas/A22.md) 覆盖前安全备份 — native Core 全量上传/下载路径可要求备份完成后再覆盖；备份不含媒体，也不代表服务端副本；Web SQLite 无该 Core 操作
 - [A23-03](areas/A23.md) 提醒时间按本地时区每日触发，跨夏令时保持墙钟时间 — review_reminder_notifications.dart:475–477 iOS 按时间每日匹配，macOS 按星期与时间匹配，Web 无后台闹钟
 - [A23-09](areas/A23.md) 重启、系统时区变更或应用恢复时重建/协调已存闹钟 — 重启及安装更新接收器与时区切换不同，后者另见 A23-11
 - [A23-16](areas/A23.md) 桌面、Web等缺少原生定时能力时明确告知提醒仅前台可用或不支持 — Web、Linux、Windows 依赖前台评估。Android 使用 AlarmManager，Apple 按规则分流

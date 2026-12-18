@@ -463,5 +463,5 @@
 - [A14-21](areas/A14.md) 卡片脚本 API · 查询与界面 — 共享协议模型 ankidroid_js_api_contract.dart 没有接入复习页面。预览导航不等于方法调用
 - [A14-22](areas/A14.md) 卡片脚本 API · 翻面与评分 — 共享协议模型 ankidroid_js_api_contract.dart 没有接入复习页面。预览导航不等于方法调用
 - [A14-23](areas/A14.md) 卡片脚本 API · 标签与语音识别 — 共享协议模型 ankidroid_js_api_contract.dart 没有接入复习页面。预览导航不等于方法调用
-- [A20-18](areas/A20.md) 无法通过完整性检查时抢救损坏集合 — 未找到从错误界面触发等效抢救的共享入口。备份恢复见 A21
+- [A20-18](areas/A20.md) 无法通过完整性检查时抢救损坏集合 — 目前仅 SQLite 纯 Dart 恢复内核有文件级验证；应用内入口和 Core/各平台尚未接入
 - [A23-18](areas/A23.md) 通知操作中稍后 5 分钟或 1 小时再提醒 — 共享层与 Android 接收器未见对应处理，其他平台需评估通知动作支持

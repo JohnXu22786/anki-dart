@@ -839,9 +839,16 @@ async function verifyPortablePublishAbort(page, backup, download, dir) {
     };
   }, pointer);
 
+  // Re-activate this page after the download and click the enabled control
+  // with a real pointer gesture before exercising the restore transaction.
+  await page.bringToFront();
+  const restoreFromFile = page.getByRole('button', {
+    name: 'Restore from file', exact: true, disabled: false,
+  });
+  await restoreFromFile.waitFor({ state: 'visible' });
   const [backupChooser] = await Promise.all([
     page.waitForEvent('filechooser'),
-    button('Restore from file').press('Enter'),
+    restoreFromFile.click(),
   ]);
   await backupChooser.setFiles(backup);
   await button('Restore').press('Enter', { timeout: 60000 });

@@ -221,11 +221,13 @@ void main() {
     expect(row(parentId), findsOneWidget);
     expect(row(childId), findsOneWidget);
     expect(row(unrelatedId), findsOneWidget);
-    final currentReviewLabel = find.bySemanticsLabel('${strings.reviewCards}: 1');
+    final currentReviewLabel = find.bySemanticsLabel(
+      'Parent::Child, ${strings.deckCounts(0, 0, 1)}',
+    );
     final semantics = tester.ensureSemantics();
     addTearDown(semantics.dispose);
     expect(
-      find.descendant(of: row(childId), matching: currentReviewLabel),
+      currentReviewLabel,
       findsOneWidget,
     );
 
@@ -249,7 +251,7 @@ void main() {
     expect(row(parentId), findsOneWidget);
     expect(row(childId), findsOneWidget);
     expect(
-      find.descendant(of: row(childId), matching: currentReviewLabel),
+      currentReviewLabel,
       findsOneWidget,
     );
     expect(rows('cards'), before['cards']);

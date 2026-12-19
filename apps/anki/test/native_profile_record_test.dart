@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:anki_app/profile_write_native.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
@@ -94,7 +95,7 @@ Future<({SendPort start, Future<_Outcome> outcome})> _worker(
 
 void _record(String label, _Outcome result) {
   // All paths and profile data are synthetic, but log only the lock metadata.
-  print('$label: elapsed_us=${result.elapsedMicros}, '
+  debugPrint('$label: elapsed_us=${result.elapsedMicros}, '
       'primary=${result.primary}, extended=${result.extended}, '
       'statement=${result.statement}, operation=${result.failure}, '
       'legacy_calls=${result.legacyCalls}, change_calls=${result.changeCalls}');
@@ -201,7 +202,7 @@ void main() {
     final db = sqlite3.openInMemory();
     try {
       final version = db.select('SELECT sqlite_version(), sqlite_source_id()');
-      print('SQLite runtime: ${version.single}');
+      debugPrint('SQLite runtime: ${version.single}');
       // Production configures PRAGMA busy_timeout=3000 on its own connection;
       // the in-memory fingerprint does not measure that connection's timeout.
     } finally {

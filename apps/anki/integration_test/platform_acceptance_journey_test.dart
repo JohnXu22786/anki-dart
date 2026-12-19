@@ -16,6 +16,7 @@ import 'dart:io';
 import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/core_backend_transport_native.dart';
 import 'package:anki_app/core_collection_services.dart';
+import 'package:anki_app/database_check_capacity.dart';
 import 'package:anki_app/database_check_capacity_android.dart';
 import 'package:anki_app/deck_picker_repository.dart';
 import 'package:anki_app/deck_picker_screen.dart'
@@ -87,6 +88,123 @@ void main() {
         if (await directory.exists()) await directory.delete(recursive: true);
       }
     });
+  });
+
+  testWidgets('Android maintenance menu probes the active Core database', (
+    tester,
+  ) async {
+    if (!Platform.isAndroid) return;
+    final profile = ProfileId(
+      'capacity-menu-acceptance-${DateTime.now().microsecondsSinceEpoch}',
+    );
+    final previousPreferences = SharedPreferencesAsyncPlatform.instance;
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    CollectionRuntime? openedRuntime;
+    Directory? directory;
+    try {
+      await tester.runAsync(() async {
+        final support = await getApplicationSupportDirectory();
+        final key = collectionProfileKey(profile);
+        final fixture = Directory('${support.path}/collections/$key');
+        expect(await fixture.exists(), isFalse);
+        directory = await fixture.create(recursive: true);
+        openedRuntime = await createPlatformCollectionRuntime();
+        await openedRuntime!.openCore(profile);
+      });
+      final runtime = openedRuntime!;
+      final db = File('${directory!.path}/collection.anki2');
+      var probeCalls = 0;
+      ({int collectionBytes, int availableBytes})? measured;
+      final repository = CollectionDeckPickerRepository(
+        runtime,
+        databaseCheckCapacityProbe: (capturedRuntime) async {
+          probeCalls++;
+          expect(capturedRuntime, same(runtime));
+          expect(capturedRuntime.openProfileId, profile);
+          final actual = await readAndroidCollectionVolumeCapacity(
+            capturedRuntime,
+          );
+          expect(actual, isNotNull);
+          expect(actual!.collectionBytes, await db.length());
+          expect(actual.availableBytes, greaterThanOrEqualTo(0));
+          measured = actual;
+          return (
+            collectionBytes: BigInt.from(actual.collectionBytes),
+            availableBytes: BigInt.from(actual.availableBytes),
+            source: DatabaseCheckCapacitySource.collectionVolume,
+          );
+        },
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: DeckPickerScreen(
+            repository: repository,
+            profileId: profile.value,
+          ),
+        ),
+      );
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(DeckPickerScreen)),
+      )!;
+      final menu = find.byTooltip(strings.checkDatabase).first;
+      await _pumpUntil(tester, () => menu.evaluate().isNotEmpty);
+      await tester.tap(menu);
+      final item = find.text(strings.checkDatabase).hitTestable().last;
+      await _pumpUntil(tester, () => item.evaluate().isNotEmpty);
+      await tester.tap(item);
+      final confirmation = find.text(strings.databaseCheckConfirmation);
+      await _pumpUntil(tester, () => confirmation.evaluate().isNotEmpty);
+      expect(probeCalls, 0);
+      await tester.tap(find.widgetWithText(FilledButton, strings.ok));
+      await _pumpUntil(tester, () => measured != null);
+      expect(probeCalls, 1);
+
+      final actual = measured!;
+      final enough =
+          BigInt.from(actual.availableBytes) >=
+          BigInt.from(actual.collectionBytes) * BigInt.two;
+      final proceed = find.text('Continue anyway');
+      if (!enough) {
+        // Respect the emulator's actual capacity without filling its disk
+        // or issuing maintenance when it is already short of space.
+        await _pumpUntil(tester, () => proceed.evaluate().isNotEmpty);
+        await tester.tap(find.widgetWithText(TextButton, strings.cancel));
+        await tester.pumpAndSettle();
+        expect(proceed, findsNothing);
+      } else {
+        final close = find.widgetWithText(TextButton, strings.close);
+        await _pumpUntil(tester, () => close.evaluate().isNotEmpty);
+        expect(proceed, findsNothing);
+        expect(
+          find.text(strings.databaseCheckFailed(strings.tryAgain)),
+          findsNothing,
+        );
+        expect(find.text(strings.databaseCheckCorrupt), findsNothing);
+        await tester.tap(close);
+        await tester.pumpAndSettle();
+      }
+      expect(probeCalls, 1);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      try {
+        await tester.runAsync(() async {
+          await openedRuntime?.close();
+          final root = directory;
+          if (root != null && await root.exists()) {
+            await root.delete(recursive: true);
+          }
+        });
+      } finally {
+        SharedPreferencesAsyncPlatform.instance = previousPreferences;
+      }
+    }
   });
 
   testWidgets('real Core card is revealed and graded in the shared Reviewer', (

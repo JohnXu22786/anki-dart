@@ -3,12 +3,14 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:anki_app/app_collection_callbacks.dart';
 import 'package:anki_app/collection_runtime.dart';
+import 'package:anki_app/database_check_capacity.dart';
 import 'package:anki_app/deck_picker_repository.dart';
 import 'package:anki_app/deck_picker_screen.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
@@ -23,9 +25,15 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+typedef _CapacityMeasurement = ({
+  BigInt? collectionBytes,
+  BigInt? availableBytes,
+  DatabaseCheckCapacitySource source,
+});
+
 void main() {
   testWidgets(
-    'database maintenance confirmation only checks its selected SQLite file',
+    'capacity consent checks only the selected SQLite file',
     (tester) async {
       final previousPreferences = SharedPreferencesAsyncPlatform.instance;
       SharedPreferencesAsyncPlatform.instance =
@@ -43,7 +51,34 @@ void main() {
           openDatabase: (path) => database = sqlite3.open(path),
         ),
       );
-      final repository = CollectionDeckPickerRepository(runtime);
+      final collectionBytes = BigInt.from(1024);
+      final _CapacityMeasurement enough = (
+        collectionBytes: collectionBytes,
+        availableBytes: collectionBytes * BigInt.two,
+        source: DatabaseCheckCapacitySource.collectionVolume,
+      );
+      final short = (
+        collectionBytes: collectionBytes,
+        availableBytes: collectionBytes * BigInt.two - BigInt.one,
+        source: DatabaseCheckCapacitySource.collectionVolume,
+      );
+      const _CapacityMeasurement unknown = (
+        collectionBytes: null,
+        availableBytes: null,
+        source: DatabaseCheckCapacitySource.unknown,
+      );
+      var measurement = enough;
+      var probeCalls = 0;
+      Completer<_CapacityMeasurement>? pendingProbe;
+      final repository = CollectionDeckPickerRepository(
+        runtime,
+        databaseCheckCapacityProbe: (capturedRuntime) async {
+          expect(capturedRuntime, same(runtime));
+          probeCalls++;
+          final pending = pendingProbe;
+          return pending == null ? measurement : await pending.future;
+        },
+      );
       addTearDown(() async {
         try {
           await runtime.close();
@@ -223,6 +258,70 @@ void main() {
       setPickerState(() => selected = first);
       await tester.pumpAndSettle();
       expect(nextPosition(database), 101);
+      expect(probeCalls, 0, reason: 'Do not probe before a valid confirmation.');
+
+      final proceed = find.text('Continue anyway');
+
+      Future<void> confirmAndExpectCapacityWarning() async {
+        await openConfirmation();
+        await tester.tap(find.widgetWithText(FilledButton, strings.ok));
+        await tester.pumpAndSettle();
+        expect(proceed, findsOneWidget);
+      }
+
+      // One byte short: cancel before either real database is checked.
+      measurement = short;
+      await confirmAndExpectCapacityWarning();
+      await tester.tap(find.widgetWithText(TextButton, strings.cancel));
+      await tester.pumpAndSettle();
+      expect(nextPosition(database), 101);
+      expectFile(second, 202, secondBefore);
+
+      // An unavailable measurement is not the same as enough space.
+      measurement = unknown;
+      await confirmAndExpectCapacityWarning();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(proceed, findsNothing);
+      expect(nextPosition(database), 101);
+      expectFile(second, 202, secondBefore);
+
+      // Switch the actual runtime while the measurement is pending. Keep
+      // the widget's selected ID unchanged until after the probe completes.
+      pendingProbe = Completer<_CapacityMeasurement>();
+      await openConfirmation();
+      await tester.tap(find.widgetWithText(FilledButton, strings.ok));
+      await tester.pumpAndSettle();
+      expect(probeCalls, 3);
+      await tester.runAsync(() => open(second));
+      pendingProbe!.complete(short);
+      pendingProbe = null;
+      await tester.pumpAndSettle();
+      expect(proceed, findsNothing);
+      expect(nextPosition(database), 202);
+      expectFile(first, 101, firstBefore);
+
+      await tester.runAsync(() => open(first));
+      expect(nextPosition(database), 101);
+
+      // Switching while the warning is open invalidates its Continue action.
+      measurement = short;
+      await confirmAndExpectCapacityWarning();
+      await tester.runAsync(() => open(second));
+      setPickerState(() => selected = second);
+      await tester.pumpAndSettle();
+      expect(proceed, findsOneWidget);
+      await tester.tap(proceed);
+      await tester.pumpAndSettle();
+      expect(proceed, findsNothing);
+      expect(nextPosition(database), 202);
+      expectFile(first, 101, firstBefore);
+
+      // Exactly twice the file size runs directly, with no second dialog.
+      await tester.runAsync(() => open(first));
+      setPickerState(() => selected = first);
+      await tester.pumpAndSettle();
+      measurement = enough;
       await openConfirmation();
       await tester.tap(find.widgetWithText(FilledButton, strings.ok));
       final result = find.textContaining(strings.databaseCheckNextPositionFixed);
@@ -234,13 +333,34 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(TextButton, strings.close));
       await tester.pumpAndSettle();
+      expect(proceed, findsNothing);
+      expect(nextPosition(database), 0);
+      expectFile(second, 202, secondBefore);
+
+      // Consent to an insufficient measurement on the second file. Its
+      // distinct marker lets us observe that this path actually checked it.
+      await tester.runAsync(() => open(second));
+      setPickerState(() => selected = second);
+      await tester.pumpAndSettle();
+      measurement = short;
+      await confirmAndExpectCapacityWarning();
+      await tester.tap(proceed);
+      for (var frame = 0; frame < 160 && result.evaluate().isEmpty; frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      }
+      expect(result, findsOneWidget);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, strings.close));
+      await tester.pumpAndSettle();
+      expect(probeCalls, 6);
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.runAsync(() async {
         await runtime.close();
         expectFile(first, 0, firstBefore);
-        expectFile(second, 202, secondBefore);
+        expectFile(second, 0, secondBefore);
       });
     },
   );

@@ -246,6 +246,9 @@ void main() {
     await tester.tap(find.text('Check Database').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Continue anyway'), findsOneWidget);
+    await tester.tap(find.text('Continue anyway'));
     await tester.pump();
 
     expect(repository.databaseCheckCalls, 1);

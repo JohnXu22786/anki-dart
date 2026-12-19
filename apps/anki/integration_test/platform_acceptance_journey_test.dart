@@ -16,6 +16,7 @@ import 'dart:io';
 import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/core_backend_transport_native.dart';
 import 'package:anki_app/core_collection_services.dart';
+import 'package:anki_app/database_check_capacity_android.dart';
 import 'package:anki_app/deck_picker_repository.dart';
 import 'package:anki_app/deck_picker_screen.dart'
     show DeckPickerDeck, DeckPickerScreen;
@@ -27,13 +28,66 @@ import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes;
 import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('Android capacity reads the active disposable Core database', (
+    tester,
+  ) async {
+    if (!Platform.isAndroid) return;
+    await tester.runAsync(() async {
+      final profile = ProfileId(
+        'capacity-acceptance-${DateTime.now().microsecondsSinceEpoch}',
+      );
+      final key = collectionProfileKey(profile);
+      final support = await getApplicationSupportDirectory();
+      final directory = Directory('${support.path}/collections/$key');
+      expect(await directory.exists(), isFalse);
+      final db = File('${directory.path}/collection.anki2');
+      final runtime = await createPlatformCollectionRuntime();
+      const channel = MethodChannel('net.anki/collection_capacity');
+
+      Future<Map<String, int>?> readRawKey(String key) =>
+          channel.invokeMapMethod<String, int>('readActiveProfileCapacity', key);
+
+      try {
+        expect(await readAndroidCollectionVolumeCapacity(runtime), isNull);
+        expect(await readRawKey('../$key'), isNull);
+        expect(await readRawKey(key), isNull);
+        await runtime.openCore(profile);
+        final before = await db.readAsBytes();
+        expect(before, isNotEmpty);
+        final measurement = await readAndroidCollectionVolumeCapacity(runtime);
+        expect(measurement, isNotNull);
+        expect(measurement!.collectionBytes, before.length);
+        expect(measurement.availableBytes, greaterThan(0));
+        expect(await db.readAsBytes(), before);
+        await runtime.close();
+        expect(await readAndroidCollectionVolumeCapacity(runtime), isNull);
+
+        // A directory or a symlink at the canonical collection filename isn't
+        // a database file for which we can report trusted capacity.
+        final sibling = File('${directory.path}/isolated-probe-target');
+        await db.rename(sibling.path);
+        await Directory(db.path).create();
+        expect(await readRawKey(key), isNull);
+        await Directory(db.path).delete();
+        await Link(db.path).create(sibling.path);
+        expect(await readRawKey(key), isNull);
+        expect(await sibling.readAsBytes(), isNotEmpty);
+      } finally {
+        await runtime.close();
+        if (await directory.exists()) await directory.delete(recursive: true);
+      }
+    });
+  });
 
   testWidgets('real Core card is revealed and graded in the shared Reviewer', (
     tester,

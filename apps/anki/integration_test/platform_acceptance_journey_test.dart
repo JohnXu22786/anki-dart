@@ -235,7 +235,11 @@ void main() {
               localizationsDelegates: appLocalizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
               home: DeckPickerScreen(
-                repository: CollectionDeckPickerRepository(target),
+                repository: CollectionDeckPickerRepository(
+                  target,
+                  importFileHandler:
+                      CoreCollectionFlows(target).importFile,
+                ),
                 profileId: profile.value,
                 importFilePicker: picker,
               ),

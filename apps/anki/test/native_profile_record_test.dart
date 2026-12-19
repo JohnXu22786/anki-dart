@@ -13,36 +13,114 @@ Future<String?> _append(String path, String item) => nativeProfileRecord(
   databasePath: path,
 );
 
-// This worker deliberately uses the real app entry point in a separate isolate.
-// Only fixed test values and timings are sent back; no profile data is logged.
-Future<void> _lockedWriterWorker(List<Object?> arguments) async {
-  final path = arguments[0] as String;
-  final sendPort = arguments[1] as SendPort;
-  sendPort.send('ready');
-  final stopwatch = Stopwatch()..start();
+const _schema = 'CREATE TABLE profiles (id INTEGER PRIMARY KEY, data TEXT)';
+const _timeout = Duration(seconds: 10);
+typedef _Outcome = ({
+  String? value,
+  int elapsedMicros,
+  int legacyCalls,
+  int changeCalls,
+  int? primary,
+  int? extended,
+  String? statement,
+  String? failure,
+});
+
+Future<void> _profileWorker(
+  ({String path, String? edit, SendPort ready, SendPort result}) request,
+) async {
+  final start = ReceivePort();
+  request.ready.send(start.sendPort);
+  await start.first;
+  final clock = Stopwatch()..start();
+  var legacyCalls = 0;
   var changeCalls = 0;
+  final edit = request.edit;
+  String? value;
+  int? primary;
+  int? extended;
+  String? statement;
+  String? failure;
   try {
-    final value = await nativeProfileRecord(
-      () async => 'unused-seed',
-      (current) {
-        changeCalls++;
-        return '${current!}|worker';
+    value = await nativeProfileRecord(
+      () async {
+        legacyCalls++;
+        return 'seed';
       },
-      databasePath: path,
+      edit == null ? null : (current) {
+        changeCalls++;
+        return '${current!}|$edit';
+      },
+      databasePath: request.path,
     );
-    sendPort.send({
-      'ok': true,
-      'value': value,
-      'elapsedMicros': stopwatch.elapsedMicroseconds,
-      'changeCalls': changeCalls,
-    });
+  } on SqliteException catch (error) {
+    primary = error.resultCode;
+    extended = error.extendedResultCode;
+    statement = error.causingStatement;
+    failure = error.operation;
   } catch (error) {
-    sendPort.send({
-      'ok': false,
-      'error': error.toString(),
-      'elapsedMicros': stopwatch.elapsedMicroseconds,
-      'changeCalls': changeCalls,
-    });
+    failure = error.runtimeType.toString();
+  }
+  request.result.send((
+    value: value,
+    elapsedMicros: clock.elapsedMicroseconds,
+    legacyCalls: legacyCalls,
+    changeCalls: changeCalls,
+    primary: primary,
+    extended: extended,
+    statement: statement,
+    failure: failure,
+  ));
+}
+
+Future<({SendPort start, Future<_Outcome> outcome})> _worker(
+  String path,
+  String? edit,
+) async {
+  final ready = ReceivePort();
+  final result = ReceivePort();
+  addTearDown(ready.close);
+  addTearDown(result.close);
+  final isolate = await Isolate.spawn(
+    _profileWorker,
+    (path: path, edit: edit, ready: ready.sendPort, result: result.sendPort),
+  );
+  addTearDown(() => isolate.kill(priority: Isolate.immediate));
+  return (
+    start: await ready.first.timeout(_timeout) as SendPort,
+    outcome: result.first.then((event) => event as _Outcome),
+  );
+}
+
+void _record(String label, _Outcome result) {
+  // All paths and profile data are synthetic, but log only the lock metadata.
+  print('$label: elapsed_us=${result.elapsedMicros}, '
+      'primary=${result.primary}, extended=${result.extended}, '
+      'statement=${result.statement}, operation=${result.failure}, '
+      'legacy_calls=${result.legacyCalls}, change_calls=${result.changeCalls}');
+}
+
+Future<String> _freshPath() async {
+  final dir = await Directory.systemTemp.createTemp();
+  addTearDown(() => dir.delete(recursive: true));
+  return '${dir.path}/profile.sqlite';
+}
+
+void _expectRows(String path, String expected) {
+  final db = sqlite3.open(path, mode: OpenMode.readOnly);
+  try {
+    final row = db.select('SELECT id, data FROM profiles').single;
+    expect(row['id'], 1);
+    expect(row['data'], expected);
+  } finally {
+    db.close();
+  }
+}
+
+void _createSchema(Database db, {required bool seed}) {
+  db.execute(_schema);
+  if (seed) {
+    db.execute("INSERT INTO profiles(id, data) VALUES (1, 'seed')");
   }
 }
 
@@ -75,64 +153,164 @@ void main() {
       result,
     );
   });
-  test('write lock released before busy timeout allows the real writer to finish', () async {
-    final dir = await Directory.systemTemp.createTemp();
-    addTearDown(() => dir.delete(recursive: true));
-    final path = '${dir.path}/profile.sqlite';
-    final holder = sqlite3.open(path);
-    addTearDown(holder.close);
-    holder.execute('CREATE TABLE profiles (id INTEGER PRIMARY KEY, data TEXT)');
-    holder.execute("INSERT INTO profiles(id, data) VALUES (1, 'seed')");
-    holder.execute('BEGIN IMMEDIATE');
+  test('independent writers without a start barrier report timings', () async {
+    final path = await _freshPath();
+    Future<String?> append(String item) async {
+      final clock = Stopwatch()..start();
+      var legacyCalls = 0;
+      var changeCalls = 0;
+      try {
+        return await nativeProfileRecord(
+          () async {
+            legacyCalls++;
+            return 'legacy';
+          },
+          (value) {
+            changeCalls++;
+            return '$value$item';
+          },
+          databasePath: path,
+        );
+      } on SqliteException catch (error) {
+        _record('natural writer $item', (
+          value: null,
+          elapsedMicros: clock.elapsedMicroseconds,
+          legacyCalls: legacyCalls,
+          changeCalls: changeCalls,
+          primary: error.resultCode,
+          extended: error.extendedResultCode,
+          statement: error.causingStatement,
+          failure: error.operation,
+        ));
+        rethrow;
+      }
+    }
 
-    final messages = ReceivePort();
-    addTearDown(messages.close);
-    final worker = await Isolate.spawn(_lockedWriterWorker, [path, messages.sendPort]);
-    addTearDown(() => worker.kill(priority: Isolate.immediate));
-    expect(await messages.first.timeout(const Duration(seconds: 2)), 'ready');
-
-    // The worker is now calling nativeProfileRecord on another isolate while
-    // this connection owns SQLite's write lock. Release well inside 3000 ms.
-    await Future<void>.delayed(const Duration(milliseconds: 150));
-    holder.execute('COMMIT');
-    final outcome = await messages.first.timeout(const Duration(seconds: 5)) as Map;
-    expect(outcome['ok'], isTrue, reason: outcome['error']?.toString());
-    expect(outcome['changeCalls'], 1);
-    expect(outcome['value'], 'seed|worker');
-    expect(outcome['elapsedMicros'], greaterThanOrEqualTo(100000));
+    await Future.wait([
+      Isolate.run(() => append('a')),
+      Isolate.run(() => append('b')),
+    ]);
+    final result = await nativeProfileRecord(
+      () async => fail('legacy value already migrated'), null, databasePath: path,
+    );
+    expect(result, anyOf('legacyab', 'legacyba'));
+    _expectRows(path, result!);
   });
 
-  test('write lock beyond busy timeout fails boundedly without calling change', () async {
-    final dir = await Directory.systemTemp.createTemp();
-    addTearDown(() => dir.delete(recursive: true));
-    final path = '${dir.path}/profile.sqlite';
-    final holder = sqlite3.open(path);
-    addTearDown(holder.close);
-    holder.execute('CREATE TABLE profiles (id INTEGER PRIMARY KEY, data TEXT)');
-    holder.execute("INSERT INTO profiles(id, data) VALUES (1, 'seed')");
-    holder.execute('BEGIN IMMEDIATE');
-
-    final messages = ReceivePort();
-    addTearDown(messages.close);
-    final worker = await Isolate.spawn(_lockedWriterWorker, [path, messages.sendPort]);
-    addTearDown(() => worker.kill(priority: Isolate.immediate));
-    expect(await messages.first.timeout(const Duration(seconds: 2)), 'ready');
-
-    // nativeProfileRecord configures a 3000 ms busy_timeout. Keep the
-    // independent writer locked beyond that budget, then release the holder.
-    await Future<void>.delayed(const Duration(milliseconds: 3300));
-    holder.execute('COMMIT');
-    final outcome = await messages.first.timeout(const Duration(seconds: 5)) as Map;
-    expect(outcome['ok'], isFalse);
-    expect(outcome['changeCalls'], 0);
-    expect(outcome['elapsedMicros'], greaterThanOrEqualTo(2700000));
-    expect(outcome['elapsedMicros'], lessThan(5000000));
-    expect(outcome['error'].toString().toLowerCase(), contains('locked'));
-
-    final db = sqlite3.open(path);
-    addTearDown(db.close);
-    expect(db.select('SELECT data FROM profiles WHERE id=1').single['data'], 'seed');
+  test('reports SQLite version and source in a separate database', () {
+    final db = sqlite3.openInMemory();
+    try {
+      final version = db.select('SELECT sqlite_version(), sqlite_source_id()');
+      print('SQLite runtime: ${version.single}');
+      // Production configures PRAGMA busy_timeout=3000 on its own connection;
+      // the in-memory fingerprint does not measure that connection's timeout.
+    } finally {
+      db.close();
+    }
   });
+
+  for (final seeded in [false, true]) {
+    for (final releaseEarly in [false, true]) {
+      test('held writer seeded=$seeded releaseEarly=$releaseEarly', () async {
+        final path = await _freshPath();
+        final holder = sqlite3.open(path);
+        late final _Outcome outcome;
+        try {
+          if (seeded) _createSchema(holder, seed: true);
+          holder.execute('BEGIN IMMEDIATE');
+
+          final worker = await _worker(path, 'worker');
+          worker.start.send(null);
+          if (releaseEarly) {
+            final early = await Future.any<_Outcome?>([
+              worker.outcome,
+              Future<_Outcome?>.delayed(const Duration(milliseconds: 300)),
+            ]);
+            expect(early, isNull, reason: 'worker returned while holder active');
+            holder.execute('COMMIT');
+            outcome = await worker.outcome.timeout(_timeout);
+          } else {
+            // Keep the transaction open until the real operation returns.
+            // The timeout is a watchdog, not the release trigger.
+            outcome = await worker.outcome.timeout(_timeout);
+            holder.execute('COMMIT');
+          }
+        } finally {
+          holder.close();
+        }
+
+        _record('held writer seeded=$seeded releaseEarly=$releaseEarly', outcome);
+        if (releaseEarly) {
+          expect(outcome.failure, isNull);
+          expect(outcome.primary, isNull);
+          expect(outcome.changeCalls, 1);
+          expect(outcome.legacyCalls, seeded ? 0 : 1);
+          _expectRows(path, 'seed|worker');
+        } else {
+          expect(outcome.primary, 5);
+          expect(outcome.extended, isNotNull);
+          expect(outcome.statement, isNotNull);
+          expect(outcome.changeCalls, 0);
+          expect(outcome.legacyCalls, 0);
+          expect(outcome.elapsedMicros, lessThan(_timeout.inMicroseconds));
+          if (seeded) {
+            _expectRows(path, 'seed');
+          } else {
+            final db = sqlite3.open(path, mode: OpenMode.readOnly);
+            try {
+              expect(db.select("SELECT name FROM sqlite_master WHERE name='profiles'"),
+                  isEmpty);
+            } finally {
+              db.close();
+            }
+          }
+        }
+      });
+    }
+  }
+
+  for (final startingState in ['fresh', 'schema-only', 'seeded']) {
+    for (final firstIsReader in [false, true]) {
+      test('paired callers state=$startingState reader=$firstIsReader', () async {
+        final path = await _freshPath();
+        if (startingState != 'fresh') {
+          final db = sqlite3.open(path);
+          try {
+            _createSchema(db, seed: startingState == 'seeded');
+          } finally {
+            db.close();
+          }
+        }
+        final a = await _worker(path, firstIsReader ? null : 'a');
+        final b = await _worker(path, 'b');
+        a.start.send(null);
+        b.start.send(null);
+        final results = await Future.wait([a.outcome, b.outcome]).timeout(_timeout);
+        for (final indexed in results.indexed) {
+          _record('$startingState reader=$firstIsReader worker=${indexed.$1}',
+              indexed.$2);
+        }
+        expect(results.map((r) => r.primary), everyElement(isNull));
+        expect(results.map((r) => r.failure), everyElement(isNull));
+        expect(results.first.changeCalls, firstIsReader ? 0 : 1);
+        expect(results.last.changeCalls, 1);
+        if (startingState == 'seeded') {
+          expect(results.map((r) => r.legacyCalls), everyElement(0));
+        }
+        if (firstIsReader) {
+          expect(results.first.value, anyOf('seed', 'seed|b'));
+          _expectRows(path, 'seed|b');
+        } else {
+          final values = results.map((r) => r.value).toList();
+          expect(values, anyOf(
+            ['seed|a', 'seed|a|b'], ['seed|b|a', 'seed|b'],
+          ));
+          _expectRows(path, values.first!.length > values.last!.length
+              ? values.first! : values.last!);
+        }
+      });
+    }
+  }
 
   test('legacy await holds no write lock and transaction re-reads the winner', () async {
     final dir = await Directory.systemTemp.createTemp();

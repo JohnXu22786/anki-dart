@@ -13,7 +13,6 @@ Future<String?> _append(String path, String item) => nativeProfileRecord(
   databasePath: path,
 );
 
-
 // This worker deliberately uses the real app entry point in a separate isolate.
 // Only fixed test values and timings are sent back; no profile data is logged.
 Future<void> _lockedWriterWorker(List<Object?> arguments) async {
@@ -108,7 +107,7 @@ void main() {
     addTearDown(() => dir.delete(recursive: true));
     final path = '${dir.path}/profile.sqlite';
     final holder = sqlite3.open(path);
-    addTearDown(holder.dispose);
+    addTearDown(holder.close);
     holder.execute('CREATE TABLE profiles (id INTEGER PRIMARY KEY, data TEXT)');
     holder.execute("INSERT INTO profiles(id, data) VALUES (1, 'seed')");
     holder.execute('BEGIN IMMEDIATE');
@@ -178,7 +177,7 @@ void main() {
     expect(concurrentChanges, 1);
 
     final db = sqlite3.open(path);
-    addTearDown(db.dispose);
+    addTearDown(db.close);
     expect(db.select('SELECT data FROM profiles WHERE id=1').single['data'], 'seed|b|a');
   });
 
@@ -196,7 +195,7 @@ void main() {
     );
 
     final db = sqlite3.open(path);
-    addTearDown(db.dispose);
+    addTearDown(db.close);
     expect(db.select('SELECT COUNT(*) AS count FROM profiles').single['count'], 0);
     expect(
       await nativeProfileRecord(
@@ -207,5 +206,4 @@ void main() {
       'seed|retry',
     );
   });
-
 }

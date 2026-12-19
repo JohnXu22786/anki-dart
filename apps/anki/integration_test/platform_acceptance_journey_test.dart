@@ -4,7 +4,7 @@
  */
 
 import 'package:anki_app/core_collection_flows.dart';
-import 'package:anki_app/import_file.dart' show ImportFile;
+import 'package:anki_app/import_file.dart' show ImportFile, ImportFilePicker;
 import 'package:anki_dart/deck_picker.dart'
     show
         DeckPickerExportDeckRequest,
@@ -12,6 +12,7 @@ import 'package:anki_dart/deck_picker.dart'
         DeckPickerExportOptions;
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/core_backend_transport_native.dart';
@@ -150,9 +151,12 @@ void main() {
       );
       expect(reopenedCard!.queue, isNot(0));
       expect(reopenedCard.reps, 1);
+      late List<int> bytes;
+      late List<_ReviewEvidence> sourceHistory;
+      const query = '"Platform acceptance answer"';
       await tester.runAsync(() async {
         final flows = CoreCollectionFlows(runtime);
-        final bytes = await flows.exportApkg(
+        bytes = await flows.exportApkg(
           DeckPickerExportDeckRequest(
             format: DeckPickerExportFormat.apkg,
             deckId: deck.exactId ?? Int64(deck.id),
@@ -164,11 +168,10 @@ void main() {
         );
         expect(bytes, isNotEmpty);
         await runtime.close();
-        final sourceHistory = _readClosedHistory(root!, cardId);
+        sourceHistory = _readClosedHistory(root!, cardId);
         // The review-rating-good button must write the Good rating once.
         expect(sourceHistory.single.ease, 3);
 
-        const query = '"Platform acceptance answer"';
         for (final withScheduling in [false, true]) {
           final name = withScheduling ? 'with-progress' : 'content-only';
           final directory = await Directory('${root!.path}/$name').create();
@@ -209,6 +212,91 @@ void main() {
           }
         }
       });
+      // Reuse the exact same reviewed export, but let Deck Picker collect
+      // scheduling consent through its real dialog for these three targets.
+      for (final consent in _ApkgMenuConsent.values) {
+        final directory = (await tester.runAsync(
+          () => Directory('${root!.path}/menu-${consent.name}').create(),
+        ))!;
+        final profile = ProfileId('menu-${consent.name}');
+        final target = _acceptanceRuntime(() => directory);
+        final picker = _AcceptanceApkgPicker(bytes);
+        final services = CoreCollectionServices(target.runCoreServiceMethod);
+        Int64? importedCardId;
+        try {
+          await tester.runAsync(() async {
+            await target.openCore(profile);
+            expect((await services.searchCards(query)).ids, isEmpty);
+            expect((await services.searchNotes(query)).ids, isEmpty);
+          });
+          await tester.pumpWidget(
+            MaterialApp(
+              locale: const Locale('en'),
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: DeckPickerScreen(
+                repository: CollectionDeckPickerRepository(target),
+                profileId: profile.value,
+                importFilePicker: picker,
+              ),
+            ),
+          );
+          await _chooseApkgThroughMenu(tester, consent);
+          expect(picker.picks, 1);
+          expect(picker.reads, consent == _ApkgMenuConsent.cancel ? 0 : 1);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+          await tester.runAsync(() async {
+            await target.flushPendingWrites();
+            await target.close();
+            await target.openCore(profile);
+            final noteIds = (await services.searchNotes(query)).ids;
+            final cardIds = (await services.searchCards(query)).ids;
+            if (consent == _ApkgMenuConsent.cancel) {
+              expect(noteIds, isEmpty);
+              expect(cardIds, isEmpty);
+              return;
+            }
+            expect((await services.getNote(noteIds.single)).fields, [
+              'Platform acceptance question',
+              'Platform acceptance answer',
+            ]);
+            final id = cardIds.single;
+            importedCardId = id;
+            final importedCard = await services.getCard(id);
+            final withScheduling = consent == _ApkgMenuConsent.optIn;
+            expect(importedCard.reps, withScheduling ? reopenedCard.reps : 0);
+            expect(importedCard.queue, withScheduling ? reopenedCard.queue : 0);
+          });
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+          await tester.runAsync(() => target.close());
+        }
+        if (consent == _ApkgMenuConsent.cancel) {
+          final db = sqlite3.open(
+            '${directory.path}/collection.anki2',
+            mode: OpenMode.readOnly,
+          );
+          try {
+            for (final table in ['notes', 'cards', 'revlog']) {
+              expect(
+                db.select('SELECT COUNT(*) AS count FROM $table')
+                    .single['count'],
+                0,
+              );
+            }
+          } finally {
+            db.close();
+          }
+        } else {
+          expect(
+            _readClosedHistory(directory, importedCardId!),
+            consent == _ApkgMenuConsent.optIn ? sourceHistory : isEmpty,
+          );
+        }
+        debugPrint('acceptance: APKG menu ${consent.name} verified after reopen');
+      }
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
@@ -219,6 +307,76 @@ void main() {
       SharedPreferencesAsyncPlatform.instance = previousPreferences;
     }
   });
+}
+
+enum _ApkgMenuConsent { cancel, contentOnly, optIn }
+
+final class _AcceptanceApkgPicker implements ImportFilePicker {
+  _AcceptanceApkgPicker(this.bytes);
+
+  final List<int> bytes;
+  int picks = 0;
+  int reads = 0;
+
+  @override
+  Future<ImportFile?> pickImportFile() async {
+    picks++;
+    return ImportFile.fromByteStream(
+      name: 'journey.apkg',
+      size: bytes.length,
+      byteStream: _read(),
+    );
+  }
+
+  Stream<Uint8List> _read() async* {
+    reads++;
+    yield Uint8List.fromList(bytes);
+  }
+}
+
+Future<void> _chooseApkgThroughMenu(
+  WidgetTester tester,
+  _ApkgMenuConsent consent,
+) async {
+  final strings = AppLocalizations.of(
+    tester.element(find.byType(DeckPickerScreen)),
+  )!;
+  final add = find.byKey(const ValueKey('deck-picker-add')).hitTestable();
+  await _pumpUntil(tester, () => add.evaluate().isNotEmpty);
+  await tester.tap(add);
+  final importAction = find.text(strings.importDeck).hitTestable();
+  await _pumpUntil(tester, () => importAction.evaluate().isNotEmpty);
+  await tester.tap(importAction);
+  final dialog = find.byType(AlertDialog);
+  final scheduling = find.descendant(
+    of: dialog,
+    matching: find.widgetWithText(CheckboxListTile, strings.includeScheduling),
+  ).hitTestable();
+  await _pumpUntil(tester, () => scheduling.evaluate().isNotEmpty);
+  expect(tester.widget<CheckboxListTile>(scheduling).value, isFalse);
+
+  if (consent == _ApkgMenuConsent.optIn) {
+    await tester.tap(scheduling);
+    await tester.pump();
+    expect(tester.widget<CheckboxListTile>(scheduling).value, isTrue);
+  }
+
+  final submit = find.descendant(
+    of: dialog,
+    matching: consent == _ApkgMenuConsent.cancel
+        ? find.widgetWithText(TextButton, strings.deckPickerCancel)
+        : find.widgetWithText(FilledButton, strings.importDeck),
+  ).hitTestable();
+  expect(submit, findsOneWidget);
+  await tester.tap(submit);
+  if (consent == _ApkgMenuConsent.cancel) {
+    await _pumpUntil(tester, () => dialog.evaluate().isEmpty);
+    expect(find.text(strings.importInProgress), findsNothing);
+  } else {
+    final complete = find.textContaining(strings.importComplete(''));
+    await _pumpUntil(tester, () => complete.evaluate().isNotEmpty);
+    expect(find.text(strings.importFailed), findsNothing);
+  }
 }
 
 CollectionRuntime _acceptanceRuntime(Directory Function() directory) =>

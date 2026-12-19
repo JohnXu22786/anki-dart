@@ -103,12 +103,8 @@ void main() {
         setup.execute(
           'INSERT INTO revlog VALUES (333, 222, 1, 3, 9, -1, 2500, 20, 1)',
         );
-        setup.execute(
-          'INSERT INTO graves (usn, oid, type) VALUES (2, 444, 0)',
-        );
-        setup.execute(
-          'INSERT INTO graves (usn, oid, type) VALUES (3, 555, 1)',
-        );
+        setup.execute('INSERT INTO graves (usn, oid, type) VALUES (2, 444, 0)');
+        setup.execute('INSERT INTO graves (usn, oid, type) VALUES (3, 555, 1)');
         setup.execute(
           'UPDATE col SET crt = 123456789, mod = 1712345678, usn = 6, '
           'dty = 1, ls = 1712345600 WHERE id = 1',
@@ -169,8 +165,9 @@ void main() {
         source.path,
       ]);
 
-      final createdDamagedWorkspace =
-          await Directory.systemTemp.createTemp('anki-recovery-damaged-');
+      final createdDamagedWorkspace = await Directory.systemTemp.createTemp(
+        'anki-recovery-damaged-',
+      );
       addTearDown(() => createdDamagedWorkspace.delete(recursive: true));
       final damagedWorkspace = Directory(
         await createdDamagedWorkspace.resolveSymbolicLinks(),
@@ -200,18 +197,15 @@ void main() {
       final damagedBytes = await damagedSource.readAsBytes();
       final pageStart = (indexPage - 1) * pageSize;
       expect(damagedBytes[pageStart], 0x0a);
-      final cellOffset = ByteData.sublistView(damagedBytes).getUint16(
-        pageStart + 8,
-      );
+      final cellOffset = ByteData.sublistView(
+        damagedBytes,
+      ).getUint16(pageStart + 8);
       final cell = pageStart + cellOffset;
       expect(damagedBytes.sublist(cell, cell + 6), [5, 3, 1, 1, 17, 111]);
       damagedBytes[cell + 4] = 18;
       await damagedSource.writeAsBytes(damagedBytes, flush: true);
 
-      final damaged = sqlite3.open(
-        damagedSource.path,
-        mode: OpenMode.readOnly,
-      );
+      final damaged = sqlite3.open(damagedSource.path, mode: OpenMode.readOnly);
       late final List<String> quickCheckOutput;
       late final List<String> integrityCheckOutput;
       try {
@@ -232,10 +226,7 @@ void main() {
       print('A20-18 PRAGMA quick_check output: $quickCheckOutput');
       print('A20-18 PRAGMA integrity_check output: $integrityCheckOutput');
       expect(quickCheckOutput, ['ok']);
-      expect(
-        integrityCheckOutput,
-        ['row 1 missing from index ix_notes_usn'],
-      );
+      expect(integrityCheckOutput, ['row 1 missing from index ix_notes_usn']);
 
       final recovered = await rebuildDetachedCollectionIndexes(
         damagedWorkspace,

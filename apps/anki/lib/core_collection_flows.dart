@@ -221,9 +221,15 @@ final class CoreCollectionFlows implements BackupHistoryActions {
     void Function(ImportProgress progress)? onProgress,
   }) async {
     _requireAvailable();
+    final importBackend = collections.coreBackend;
+    final importProfile = collections.openProfileId;
     if (file.name.toLowerCase().endsWith('.colpkg')) {
       onProgress?.call(ImportProgress(completed: 0));
       await collections.withCoreCollection((backend, collectionPath) async {
+        if (!identical(backend, importBackend) ||
+            collections.openProfileId != importProfile) {
+          throw StateError('The active collection changed. Import was cancelled.');
+        }
         await files.withStagedImportFile(file, (packagePath) async {
           await _importCollectionPackageWithBackend(
             backend,
@@ -246,21 +252,27 @@ final class CoreCollectionFlows implements BackupHistoryActions {
       throw UnsupportedError(message);
     }
     onProgress?.call(ImportProgress(completed: 0, total: 1));
-    final response = await files.withStagedImportFile(file, (path) async {
-      final presetBytes = await _call(
-        CoreServiceMethod.getImportAnkiPackagePresets,
-        generic.Empty().writeToBuffer(),
-      );
-      final presets = io.ImportAnkiPackageOptions.fromBuffer(presetBytes);
-      final request = io.ImportAnkiPackageRequest(
-        packagePath: path,
-        options: presets,
-      );
-      final result = await _call(
-        CoreServiceMethod.importAnkiPackage,
-        request.writeToBuffer(),
-      );
-      return io.ImportResponse.fromBuffer(result);
+    final response = await files.withStagedImportFile(file, (path) {
+      return collections.withCoreCollection((backend, _) async {
+        if (!identical(backend, importBackend) ||
+            collections.openProfileId != importProfile) {
+          throw StateError('The active collection changed. Import was cancelled.');
+        }
+        final presetBytes = await backend.runServiceMethod(
+          CoreServiceMethod.backendImportExportService,
+          CoreServiceMethod.getImportAnkiPackagePresets,
+          generic.Empty().writeToBuffer(),
+        );
+        final options = io.ImportAnkiPackageOptions.fromBuffer(presetBytes)
+          ..withScheduling = file.withCoreApkgScheduling;
+        final result = await backend.runServiceMethod(
+          CoreServiceMethod.backendImportExportService,
+          CoreServiceMethod.importAnkiPackage,
+          io.ImportAnkiPackageRequest(packagePath: path, options: options)
+              .writeToBuffer(),
+        );
+        return io.ImportResponse.fromBuffer(result);
+      });
     });
     onProgress?.call(ImportProgress(completed: 1, total: 1));
     return '${response.log.new_1.length} new, ${response.log.updated.length} updated';

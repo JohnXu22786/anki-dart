@@ -252,6 +252,10 @@ abstract interface class DeckPickerExportDeckProvider {
 /// Backend adapter for a platform-selected file. The host owns import
 /// execution and returns a user-safe summary without exposing credentials or
 /// platform URI details to the shared UI.
+abstract interface class DeckPickerImportTargetProvider {
+  bool Function() captureImportTarget();
+}
+
 abstract interface class DeckPickerImportProvider {
   bool get canImportFiles;
   Future<String> importFile(
@@ -4720,10 +4724,31 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     }
   }
 
+  bool _importPending = false;
+
   Future<void> _importSource([ImportFile? incoming]) async {
+    if (_importPending) return;
+    _importPending = true;
+    try {
+      await _importSelectedSource(incoming);
+    } finally {
+      _importPending = false;
+    }
+  }
+
+  Future<void> _importSelectedSource(ImportFile? incoming) async {
     setState(() => _showAddActions = false);
     final strings = AppLocalizations.of(context)!;
     final repository = widget.repository;
+    final profileId = widget.profileId;
+    final isOriginalCollection = repository is DeckPickerImportTargetProvider
+        ? (repository as DeckPickerImportTargetProvider).captureImportTarget()
+        : null;
+    bool isOriginalTarget() =>
+        mounted &&
+        identical(widget.repository, repository) &&
+        widget.profileId == profileId &&
+        (isOriginalCollection?.call() ?? true);
     if (repository is! DeckPickerImportProvider) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(strings.importUnavailable)));
@@ -4737,8 +4762,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     }
 
     try {
-      final file = incoming ?? await widget.importFilePicker.pickImportFile();
-      if (!mounted || file == null) return;
+      var file = incoming ?? await widget.importFilePicker.pickImportFile();
+      if (!mounted) return;
+      if (!isOriginalTarget() || file == null) return;
       if (file.name.toLowerCase().endsWith('.colpkg') &&
           (repository is! DeckPickerCollectionPackageImportProvider ||
               !(repository as DeckPickerCollectionPackageImportProvider)
@@ -4775,8 +4801,51 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
             ],
           ),
         );
-        if (!mounted || confirmed != true) return;
+        if (!mounted) return;
+        if (!isOriginalTarget() || confirmed != true) return;
       }
+      if (file.name.toLowerCase().endsWith('.apkg') &&
+          repository is DeckPickerCollectionPackageImportProvider &&
+          (repository as DeckPickerCollectionPackageImportProvider)
+              .canImportCollectionPackages) {
+        var includeScheduling = false;
+        final selection = await showDialog<bool>(
+          context: context,
+          builder: (context) => StatefulBuilder(
+            builder: (context, setDialogState) => AlertDialog(
+              scrollable: true,
+              title: Text(strings.importDeck),
+              content: CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(strings.includeScheduling),
+                value: includeScheduling,
+                onChanged: (value) =>
+                    setDialogState(() => includeScheduling = value == true),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(strings.deckPickerCancel),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, includeScheduling),
+                  child: Text(strings.importDeck),
+                ),
+              ],
+            ),
+          ),
+        );
+        if (!mounted) return;
+        if (!isOriginalTarget() || selection == null) return;
+        file = ImportFile.fromByteStream(
+          name: file.name,
+          size: file.size,
+          byteStream: file.openRead(),
+          withCoreApkgScheduling: selection,
+        );
+      }
+      if (!mounted) return;
+      if (!isOriginalTarget()) return;
       final progressValue = ValueNotifier<ImportProgress?>(null);
       final progress = showDialog<void>(
         context: context,
@@ -4826,15 +4895,16 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                         size: file.size,
                         byteStream: file.openRead(),
                         confirmScheduling: (cards, reviews, duplicates) async {
-                          if (!mounted) return false;
-                          return await showDialog<bool>(
+                          if (!isOriginalTarget()) return false;
+                          final approved = await showDialog<bool>(
                             context: context,
                             builder: (_) => ApkgScheduleDialog(
                               cards: cards,
                               reviews: reviews,
                               duplicates: duplicates,
                             ),
-                          ) ?? false;
+                          );
+                          return isOriginalTarget() && approved == true;
                         },
                       )
                     : file,

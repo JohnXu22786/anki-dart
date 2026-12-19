@@ -31,7 +31,12 @@ final class ImportProgress {
 /// One selected import file with a single-use byte stream. It deliberately
 /// contains no platform path or URI.
 final class ImportFile {
-  ImportFile.fromBytes({required this.name, required List<int> bytes, this.confirmScheduling})
+  ImportFile.fromBytes({
+    required this.name,
+    required List<int> bytes,
+    this.confirmScheduling,
+    this.withCoreApkgScheduling = false,
+  })
     : _snapshot = _copyValidatedBytes(name, bytes),
       _byteStream = null,
       size = bytes.length,
@@ -42,6 +47,7 @@ final class ImportFile {
     required Stream<Uint8List> byteStream,
     required this.size,
     this.confirmScheduling,
+    this.withCoreApkgScheduling = false,
   }) : _snapshot = null,
        _byteStream = _requireNonEmpty(byteStream),
        kind = _kindForName(name) {
@@ -54,6 +60,9 @@ final class ImportFile {
   /// Only consulted by the SQLite importer for packages with study data.
   final Future<bool> Function(int cards, int reviews, int duplicates)?
       confirmScheduling;
+
+  /// Explicit opt-in for the Core APKG importer; never inherit a saved preset.
+  final bool withCoreApkgScheduling;
 
   final String name;
   final int? size;

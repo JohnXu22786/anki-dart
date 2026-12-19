@@ -600,9 +600,83 @@ void main() {
       stagedPath = request.packagePath;
       expect(stagedPath, isNot(contains('content://')));
       expect(await File(stagedPath).exists(), isFalse);
-      expect(request.options.hasWithScheduling(), isTrue);
+      expect(request.options.withScheduling, isFalse);
     },
   );
+
+  test('explicit APKG scheduling choice is forwarded to Core', () async {
+    final transport = _Transport();
+    final runtime = _runtime(transport);
+    await runtime.openCore(const ProfileId('active'));
+    addTearDown(runtime.close);
+
+    await CoreCollectionFlows(runtime).importFile(
+      ImportFile.fromBytes(
+        name: 'reviewed.apkg',
+        bytes: [1, 2, 3],
+        withCoreApkgScheduling: true,
+      ),
+    );
+
+    final request = io.ImportAnkiPackageRequest.fromBuffer(
+      transport.calls.last.$3,
+    );
+    expect(request.options.withScheduling, isTrue);
+  });
+
+  test('switch during Core APKG staging cancels before every RPC', () async {
+    const originalProfile = ProfileId('original');
+    const nextProfile = ProfileId('next');
+    final original = _Transport();
+    final next = _Transport();
+    final runtime = CollectionRuntime(
+      locationForProfile: (profile) async => '/${profile.value}/collection.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (profile) async =>
+          profile == originalProfile ? original : next,
+      openCoreCollectionForProfile: (_, _, _) async {},
+    );
+    addTearDown(runtime.close);
+    await runtime.openCore(originalProfile);
+
+    final temporary = await Directory.systemTemp.createTemp('anki-import-test-');
+    addTearDown(() => temporary.delete(recursive: true));
+    final streamStarted = Completer<void>();
+    final release = Completer<void>();
+    final file = ImportFile.fromByteStream(
+      name: 'switch.apkg',
+      size: 2,
+      byteStream: (() async* {
+        yield Uint8List.fromList([1]);
+        streamStarted.complete();
+        await release.future;
+        yield Uint8List.fromList([2]);
+      })(),
+    );
+    final pending = IOOverrides.runZoned(
+      () => CoreCollectionFlows(runtime).importFile(file),
+      getSystemTempDirectory: () => temporary,
+    );
+    final rejected = expectLater(
+      pending,
+      throwsA(isA<StateError>().having(
+        (error) => error.message, 'reason', contains('active collection changed'),
+      )),
+    );
+
+    await streamStarted.future;
+    try {
+      expect(await temporary.list().toList(), hasLength(1));
+      await runtime.switchProfile(nextProfile, () async {});
+      await runtime.openCore(nextProfile);
+    } finally {
+      release.complete();
+    }
+    await rejected;
+    expect(original.calls, isEmpty);
+    expect(next.calls, isEmpty);
+    expect(await temporary.list().toList(), isEmpty);
+  });
 
   test('cleans temporary import data when Core returns an error', () async {
     final transport = _Transport()..importError = StateError('import failed');

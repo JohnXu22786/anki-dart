@@ -944,6 +944,56 @@ void main() {
     expect(find.text('Import CSV'), findsOneWidget);
   });
 
+  for (final selection in <bool?>[null, false, true]) {
+    testWidgets('Core APKG progress choice is explicit: $selection', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repository =
+          _DeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
+            ..canImportFiles = true
+            ..canImportPackages = true
+            ..canImportCollectionPackages = true;
+      await tester.pumpWidget(
+        _app(
+          repository,
+          importFilePicker: _FakeImportFilePicker([
+            ImportFile.fromBytes(name: 'reviewed.apkg', bytes: [1]),
+          ]),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Import'));
+      await tester.pumpAndSettle();
+
+      final checkbox = find.byType(CheckboxListTile);
+      expect(tester.widget<CheckboxListTile>(checkbox).value, isFalse);
+      expect(repository.importedFiles, isEmpty);
+      if (selection == null) {
+        await tester.tap(
+          find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextButton)),
+        );
+      } else {
+        if (selection) await tester.tap(checkbox);
+        await tester.pump();
+        await tester.tap(
+          find.descendant(of: find.byType(AlertDialog), matching: find.byType(FilledButton)),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(
+        repository.importedApkgScheduling,
+        selection == null ? isEmpty : orderedEquals([selection]),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final chinese in [false, true]) {
     testWidgets(
       'Core replacement can be cancelled at large text, Chinese=$chinese',
@@ -989,6 +1039,69 @@ void main() {
       },
     );
   }
+  for (final (extension, button, runtimeOnly) in [
+    ('apkg', 'Import', false),
+    ('colpkg', 'Replace', false),
+    ('apkg', 'Import', true),
+    ('colpkg', 'Replace', true),
+  ]) {
+    testWidgets('$extension rejects a switched profile (runtime only: $runtimeOnly)', (
+      tester,
+    ) async {
+      final repository =
+          _DeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
+            ..canImportFiles = true
+            ..canImportPackages = true
+            ..canImportCollectionPackages = true;
+      var fileWasRead = false;
+      final picker = _FakeImportFilePicker([
+        ImportFile.fromByteStream(
+          name: 'collection.$extension',
+          size: 1,
+          byteStream: (() async* {
+            fileWasRead = true;
+            yield Uint8List.fromList([1]);
+          })(),
+        ),
+      ]);
+      late StateSetter setProfile;
+      var profileId = 'original';
+      await tester.pumpWidget(MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            setProfile = setState;
+            return DeckPickerScreen(
+              repository: repository,
+              profileId: profileId,
+              importFilePicker: picker,
+            );
+          },
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await _openImportAction(tester);
+      final confirm = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, button),
+      );
+      expect(confirm, findsOneWidget);
+      if (runtimeOnly) {
+        repository.importRuntimeTarget = Object();
+      } else {
+        setProfile(() => profileId = 'next');
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(repository.importedFiles, isEmpty);
+      expect(fileWasRead, isFalse);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('SQLite-only host rejects collection packages before confirm', (
     tester,
   ) async {
@@ -4663,6 +4776,7 @@ class _DeckRepository
     implements
         DeckPickerRepository,
         DeckPickerImportProvider,
+        DeckPickerImportTargetProvider,
         DeckPickerPackageImportProvider,
         DeckPickerCollectionPackageImportProvider,
         DeckPickerCsvImportProvider,
@@ -4686,6 +4800,13 @@ class _DeckRepository
         DeckPickerFsrsOptimizationProvider,
         DeckPickerCollectionUndoProvider {
   _DeckRepository(this.decks);
+  Object importRuntimeTarget = Object();
+  @override
+  bool Function() captureImportTarget() {
+    final target = importRuntimeTarget;
+    return () => identical(importRuntimeTarget, target);
+  }
+
   @override
   bool canImportFiles = false;
   @override
@@ -4693,6 +4814,7 @@ class _DeckRepository
   @override
   bool canImportCollectionPackages = false;
   final importedFiles = <String>[];
+  final importedApkgScheduling = <bool>[];
   final importedBytes = <List<int>>[];
   import_proto.CsvMetadata? configuredCsvMetadata;
   int failImportCount = 0;
@@ -4994,6 +5116,9 @@ class _DeckRepository
     void Function(ImportProgress progress)? onProgress,
   }) async {
     importedFiles.add(file.name);
+    if (file.name.endsWith('.apkg')) {
+      importedApkgScheduling.add(file.withCoreApkgScheduling);
+    }
     final bytes = BytesBuilder(copy: false);
     await for (final chunk in file.openRead()) {
       bytes.add(chunk);

@@ -8,7 +8,7 @@
 
 ## 已对账 24 / 24 个领域，共 453 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 311 · PARTIAL 125 · MISSING 17 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 311 · PARTIAL 126 · MISSING 16 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -274,7 +274,7 @@ VERIFIED 0 · IMPLEMENTED 311 · PARTIAL 125 · MISSING 17 · BLOCKED 0 · EXCLU
 | [A13-08](areas/A13.md) | 编辑卡片正面、背面、样式及预览 | IMPLEMENTED |
 | [A13-09](areas/A13.md) | 新增卡片模板并保持模板来源序号 | IMPLEMENTED |
 | [A13-10](areas/A13.md) | 删除模板并确认损失 | PARTIAL |
-| [A13-11](areas/A13.md) | 重命名模板并保存卡片名称/序号关系 | MISSING |
+| [A13-11](areas/A13.md) | 重命名模板并保存卡片名称/序号关系 | PARTIAL |
 | [A13-12](areas/A13.md) | 调整模板顺序并将旧模板序号映射到新序号 | IMPLEMENTED |
 | [A13-13](areas/A13.md) | 填空类型约束字段、模板结构及卡片生成 | IMPLEMENTED |
 | [A13-14](areas/A13.md) | 模板内插入字段名，并按笔记类型字段生成可选项 | PARTIAL |

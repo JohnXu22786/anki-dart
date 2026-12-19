@@ -12,7 +12,7 @@ import 'package:anki_dart/deck_picker.dart'
         DeckPickerExportOptions;
 
 import 'dart:io';
-import 'dart:typed_data';
+import 'dart:typed_data' as apkg_data show Uint8List;
 
 import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/core_backend_transport_native.dart';
@@ -332,9 +332,9 @@ final class _AcceptanceApkgPicker implements ImportFilePicker {
     );
   }
 
-  Stream<Uint8List> _read() async* {
+  Stream<apkg_data.Uint8List> _read() async* {
     reads++;
-    yield Uint8List.fromList(bytes);
+    yield apkg_data.Uint8List.fromList(bytes);
   }
 }
 

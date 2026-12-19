@@ -194,23 +194,27 @@ void main() {
 
       var selected = first;
       late StateSetter setPickerState;
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          locale: const Locale('en'),
-          home: StatefulBuilder(
-            builder: (context, setState) {
-              setPickerState = setState;
-              return DeckPickerScreen(
-                repository: repository,
-                profileId: selected.value,
-              );
-            },
+      Future<void> mountPicker() async {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('en'),
+            home: StatefulBuilder(
+              builder: (context, setState) {
+                setPickerState = setState;
+                return DeckPickerScreen(
+                  repository: repository,
+                  profileId: selected.value,
+                );
+              },
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await mountPicker();
 
       Future<void> openConfirmation() async {
         await tester.tap(find.byTooltip(strings.checkDatabase).first);
@@ -317,6 +321,33 @@ void main() {
       expect(nextPosition(database), 202);
       expectFile(first, 101, firstBefore);
 
+      // A second click must not start maintenance while the first probe is
+      // pending. Leaving the route before it resolves must discard it.
+      pendingProbe = Completer<_CapacityMeasurement>();
+      await openConfirmation();
+      await tester.tap(find.widgetWithText(FilledButton, strings.ok));
+      await tester.pumpAndSettle();
+      expect(probeCalls, 5);
+      await tester.tap(find.byTooltip(strings.checkDatabase).first);
+      await tester.pumpAndSettle();
+      final retry = find.ancestor(
+        of: find.text(strings.checkDatabase).last,
+        matching: find.byType(PopupMenuItem<String>),
+      );
+      expect(retry, findsOneWidget);
+      expect(tester.widget<PopupMenuItem<String>>(retry).enabled, isFalse);
+      await tester.tap(find.text(strings.checkDatabase).last);
+      await tester.pumpAndSettle();
+      expect(probeCalls, 5);
+      await tester.pumpWidget(const SizedBox.shrink());
+      pendingProbe!.complete(short);
+      pendingProbe = null;
+      await tester.pumpAndSettle();
+      expect(proceed, findsNothing);
+      expect(nextPosition(database), 202);
+      expectFile(first, 101, firstBefore);
+      await mountPicker();
+
       // Exactly twice the file size runs directly, with no second dialog.
       await tester.runAsync(() => open(first));
       setPickerState(() => selected = first);
@@ -353,7 +384,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(TextButton, strings.close));
       await tester.pumpAndSettle();
-      expect(probeCalls, 6);
+      expect(probeCalls, 7);
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());

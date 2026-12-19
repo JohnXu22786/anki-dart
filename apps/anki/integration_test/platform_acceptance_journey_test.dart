@@ -16,7 +16,6 @@ import 'dart:io';
 import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/core_backend_transport_native.dart';
 import 'package:anki_app/core_collection_services.dart';
-import 'package:anki_app/database_check_capacity.dart';
 import 'package:anki_app/database_check_capacity_android.dart';
 import 'package:anki_app/deck_picker_repository.dart';
 import 'package:anki_app/deck_picker_screen.dart'
@@ -114,28 +113,14 @@ void main() {
       });
       final runtime = openedRuntime!;
       final db = File('${directory!.path}/collection.anki2');
-      var probeCalls = 0;
-      ({int collectionBytes, int availableBytes})? measured;
-      final repository = CollectionDeckPickerRepository(
-        runtime,
-        databaseCheckCapacityProbe: (capturedRuntime) async {
-          probeCalls++;
-          expect(capturedRuntime, same(runtime));
-          expect(capturedRuntime.openProfileId, profile);
-          final actual = await readAndroidCollectionVolumeCapacity(
-            capturedRuntime,
-          );
-          expect(actual, isNotNull);
-          expect(actual!.collectionBytes, await db.length());
-          expect(actual.availableBytes, greaterThanOrEqualTo(0));
-          measured = actual;
-          return (
-            collectionBytes: BigInt.from(actual.collectionBytes),
-            availableBytes: BigInt.from(actual.availableBytes),
-            source: DatabaseCheckCapacitySource.collectionVolume,
-          );
-        },
-      );
+      final expected = await tester.runAsync(() async {
+        final measured = await readAndroidCollectionVolumeCapacity(runtime);
+        expect(measured, isNotNull);
+        expect(measured!.collectionBytes, await db.length());
+        expect(measured.availableBytes, greaterThanOrEqualTo(0));
+        return measured;
+      });
+      final repository = CollectionDeckPickerRepository(runtime);
 
       await tester.pumpWidget(
         MaterialApp(
@@ -159,27 +144,38 @@ void main() {
       await tester.tap(item);
       final confirmation = find.text(strings.databaseCheckConfirmation);
       await _pumpUntil(tester, () => confirmation.evaluate().isNotEmpty);
-      expect(probeCalls, 0);
       await tester.tap(find.widgetWithText(FilledButton, strings.ok));
-      await _pumpUntil(tester, () => measured != null);
-      expect(probeCalls, 1);
 
-      final actual = measured!;
+      final actual = expected!;
       final enough =
           BigInt.from(actual.availableBytes) >=
           BigInt.from(actual.collectionBytes) * BigInt.two;
-      final proceed = find.text('Continue anyway');
+      final warning = find.byKey(
+        const ValueKey('database-check-capacity-warning'),
+      );
+      final close = find.widgetWithText(TextButton, strings.close);
+      await _pumpUntil(
+        tester,
+        () => warning.evaluate().isNotEmpty || close.evaluate().isNotEmpty,
+      );
       if (!enough) {
-        // Respect the emulator's actual capacity without filling its disk
-        // or issuing maintenance when it is already short of space.
-        await _pumpUntil(tester, () => proceed.evaluate().isNotEmpty);
+        // Respect the emulator's actual capacity. In particular, a default
+        // repository that never reaches Android would instead show unknown.
+        expect(warning, findsOneWidget);
+        expect(
+          find.descendant(
+            of: warning,
+            matching: find.textContaining('bytes are available on this volume.'),
+          ),
+          findsOneWidget,
+        );
         await tester.tap(find.widgetWithText(TextButton, strings.cancel));
         await tester.pumpAndSettle();
-        expect(proceed, findsNothing);
+        expect(warning, findsNothing);
       } else {
-        final close = find.widgetWithText(TextButton, strings.close);
-        await _pumpUntil(tester, () => close.evaluate().isNotEmpty);
-        expect(proceed, findsNothing);
+        // Falling back to unknown would show the second confirmation here.
+        expect(warning, findsNothing);
+        expect(close, findsOneWidget);
         expect(
           find.text(strings.databaseCheckFailed(strings.tryAgain)),
           findsNothing,
@@ -188,7 +184,6 @@ void main() {
         await tester.tap(close);
         await tester.pumpAndSettle();
       }
-      expect(probeCalls, 1);
       expect(tester.takeException(), isNull);
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());

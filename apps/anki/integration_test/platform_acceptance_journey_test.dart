@@ -26,7 +26,9 @@ import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/reviewer_screen.dart';
 import 'package:anki_app/study_preferences.dart';
 import 'package:anki_backend_protocol/anki/backend.pb.dart' show BackendInit;
+import 'package:anki_backend_protocol/anki/collection.pb.dart' as collection;
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart' as deck_config;
+import 'package:anki_backend_protocol/anki/import_export.pb.dart' as core_io;
 import 'package:anki_backend_protocol/anki/media.pb.dart' as media;
 import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes;
 import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
@@ -35,6 +37,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -55,6 +58,11 @@ void main() {
   testWidgets(
     'valid media-bearing COLPKG replaces selected collection and restores study state after reopen',
     _runValidColpkgJourney,
+  );
+
+  testWidgets(
+    'successful media-bearing COLPKG persists after the first Core reopen fails',
+    (tester) => _runValidColpkgJourney(tester, failFirstReopen: true),
   );
 
   testWidgets('Android capacity reads the active disposable Core database', (
@@ -537,10 +545,19 @@ Widget _colpkgDeckPicker(
   CollectionRuntime runtime,
   ProfileId profile, {
   ImportFilePicker? picker,
+  void Function(Object error)? observeImportError,
 }) {
+  final flows = CoreCollectionFlows(runtime);
   final repository = CollectionDeckPickerRepository(
     runtime,
-    importFileHandler: CoreCollectionFlows(runtime).importFile,
+    importFileHandler: (file, {onProgress}) async {
+      try {
+        return await flows.importFile(file, onProgress: onProgress);
+      } on Object catch (error) {
+        observeImportError?.call(error);
+        rethrow;
+      }
+    },
   );
   final screen = picker == null
       ? DeckPickerScreen(repository: repository, profileId: profile.value)
@@ -702,12 +719,20 @@ final class _InvalidColpkgPicker implements ImportFilePicker {
 }
 
 final class _NativeColpkgRpcProbe {
+  _NativeColpkgRpcProbe({this.failFirstReopen = false});
+
+  static const reopenFailure = 'acceptance: injected first COLPKG reopen failure';
+
+  final bool failFirstReopen;
   int calls = 0;
   CoreBackendException? rejection;
+  core_io.ImportCollectionPackageRequest? completedImport;
+  Object? undoProbeError;
+  collection.OpenCollectionRequest? failedReopen;
 }
 
-/// Observes only the real native collection-package RPC. The normal transport
-/// and its optional start-ack capability still do all the actual work.
+/// Forwards native calls including start-ack, except the single reopen RPC
+/// explicitly faulted by the post-import acceptance case.
 final class _ColpkgObservedTransport
     implements CoreBackendTransport, CoreBackendTransportWithStartAck {
   _ColpkgObservedTransport(this.native, this.probe);
@@ -718,25 +743,48 @@ final class _ColpkgObservedTransport
   Future<apkg_data.Uint8List> _observe(
     int service,
     int method,
-    Future<apkg_data.Uint8List> Function() run,
-  ) {
-    if (service != CoreServiceMethod.backendImportExportService ||
-        method != CoreServiceMethod.importCollectionPackage) {
-      return run();
-    }
-    return _recordNativeImport(run);
-  }
-
-  Future<apkg_data.Uint8List> _recordNativeImport(
+    apkg_data.Uint8List request,
     Future<apkg_data.Uint8List> Function() run,
   ) async {
-    probe.calls++;
-    try {
-      return await run();
-    } on CoreBackendException catch (error) {
-      probe.rejection = error;
-      rethrow;
+    if (service == CoreServiceMethod.backendImportExportService &&
+        method == CoreServiceMethod.importCollectionPackage) {
+      probe.calls++;
+      final importRequest = probe.failFirstReopen
+          ? core_io.ImportCollectionPackageRequest.fromBuffer(request)
+          : null;
+      try {
+        final result = await run();
+        probe.completedImport = importRequest;
+        return result;
+      } on CoreBackendException catch (error) {
+        probe.rejection = error;
+        rethrow;
+      }
     }
+    if (service == CoreServiceMethod.backendCollectionService &&
+        probe.completedImport != null &&
+        probe.failedReopen == null) {
+      if (method == CoreServiceMethod.backendCollectionGetUndoStatus) {
+        try {
+          return await run();
+        } on Object catch (error) {
+          probe.undoProbeError = error;
+          rethrow;
+        }
+      }
+      if (method == CoreServiceMethod.backendCollectionOpen &&
+          probe.undoProbeError != null) {
+        final reopen = collection.OpenCollectionRequest.fromBuffer(request);
+        final imported = probe.completedImport!;
+        if (path.equals(reopen.collectionPath, imported.colPath) &&
+            path.equals(reopen.mediaFolderPath, imported.mediaFolder) &&
+            path.equals(reopen.mediaDbPath, imported.mediaDb)) {
+          probe.failedReopen = reopen;
+          throw StateError(_NativeColpkgRpcProbe.reopenFailure);
+        }
+      }
+    }
+    return run();
   }
 
   @override
@@ -748,6 +796,7 @@ final class _ColpkgObservedTransport
   }) => _observe(
     serviceId,
     methodId,
+    protobufRequest,
     () => native.runServiceMethod(
       serviceId,
       methodId,
@@ -766,6 +815,7 @@ final class _ColpkgObservedTransport
   }) => _observe(
     serviceId,
     methodId,
+    protobufRequest,
     () => native.runServiceMethodWithStartAck(
       serviceId,
       methodId,
@@ -1207,7 +1257,10 @@ Future<Map<String, Object?>> _readColpkgRoundTrip(
   }
 }
 
-Future<void> _runValidColpkgJourney(WidgetTester tester) async {
+Future<void> _runValidColpkgJourney(
+  WidgetTester tester, {
+  bool failFirstReopen = false,
+}) async {
   final previousPreferences = SharedPreferencesAsyncPlatform.instance;
   SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty();
   Directory? root;
@@ -1262,12 +1315,24 @@ Future<void> _runValidColpkgJourney(WidgetTester tester) async {
       }
     });
 
-    final runtime = _acceptanceRuntime(() => target.directory);
+    final probe = failFirstReopen
+        ? _NativeColpkgRpcProbe(failFirstReopen: true)
+        : null;
+    final runtime = _acceptanceRuntime(
+      () => target.directory,
+      colpkgProbe: probe,
+    );
     targetRuntime = runtime;
     await tester.runAsync(() => runtime.openCore(target.profile));
     final picker = _ValidColpkgPicker(package);
+    Object? importError;
     await tester.pumpWidget(
-      _colpkgDeckPicker(runtime, target.profile, picker: picker),
+      _colpkgDeckPicker(
+        runtime,
+        target.profile,
+        picker: picker,
+        observeImportError: (error) => importError = error,
+      ),
     );
     final oldDeck = find.text(target.deckName);
     final newDeck = find.text(source.deckName);
@@ -1296,10 +1361,69 @@ Future<void> _runValidColpkgJourney(WidgetTester tester) async {
     await tester.tap(replace);
 
     final complete = find.text(strings.importComplete('Collection replaced'));
-    await _pumpUntil(tester, () => complete.evaluate().isNotEmpty);
-    await _pumpUntil(tester, () => newDeck.evaluate().isNotEmpty);
-    expect(oldDeck, findsNothing);
-    expect(find.text(strings.importFailed), findsNothing);
+    final failed = find.text(strings.importFailed);
+    await _pumpUntil(
+      tester,
+      () => complete.evaluate().isNotEmpty || failed.evaluate().isNotEmpty,
+    );
+    if (probe == null) {
+      expect(complete, findsOneWidget);
+      await _pumpUntil(tester, () => newDeck.evaluate().isNotEmpty);
+      expect(oldDeck, findsNothing);
+      expect(failed, findsNothing);
+    } else {
+      expect(probe.calls, 1);
+      expect(probe.rejection, isNull);
+      expect(probe.completedImport, isNotNull);
+      expect(
+        probe.undoProbeError,
+        isNotNull,
+        reason: 'The real closed-collection probe must take the reopen path.',
+      );
+      expect(probe.failedReopen, isNotNull);
+      final imported = probe.completedImport!;
+      final reopened = probe.failedReopen!;
+      final targetPath = target.directory.path;
+      expect(
+        path.equals(imported.colPath, path.join(targetPath, 'collection.anki2')),
+        isTrue,
+      );
+      expect(path.equals(reopened.collectionPath, imported.colPath), isTrue);
+      expect(
+        path.equals(reopened.mediaFolderPath, path.join(targetPath, 'media')),
+        isTrue,
+      );
+      expect(
+        path.equals(reopened.mediaDbPath, path.join(targetPath, 'media.db')),
+        isTrue,
+      );
+      expect(
+        importError,
+        isA<StateError>().having(
+          (error) => error.message,
+          'message',
+          allOf(
+            contains('was imported, but the collection could not be reopened'),
+            contains(_NativeColpkgRpcProbe.reopenFailure),
+          ),
+        ),
+      );
+      expect(complete, findsNothing);
+      expect(failed, findsOneWidget);
+      expect(find.text(strings.importRetry), findsOneWidget);
+      expect(runtime.isInitialized, isFalse);
+      var enteredCore = false;
+      await tester.runAsync(() async {
+        await expectLater(
+          runtime.withCoreCollection((_, _) async => enteredCore = true),
+          throwsA(isA<StateError>()),
+        );
+        expect(enteredCore, isFalse);
+        final staged = File(imported.backupPath);
+        expect(await staged.exists(), isFalse);
+        expect(await staged.parent.exists(), isFalse);
+      });
+    }
     expect(picker.picks, 1);
     expect(picker.reads, 1);
     expect(tester.takeException(), isNull);
@@ -1319,7 +1443,15 @@ Future<void> _runValidColpkgJourney(WidgetTester tester) async {
       expect(await _readColpkgRoundTrip(source, source, reps: 1), sourceBefore);
       expect(await _readColpkgRoundTrip(control, control, reps: 0), controlBefore);
     });
-    debugPrint('acceptance: media-bearing COLPKG round trip verified after reopen');
+    if (probe == null) {
+      debugPrint(
+        'acceptance: media-bearing COLPKG round trip verified after reopen',
+      );
+    } else {
+      debugPrint(
+        'acceptance: media-bearing COLPKG persisted after injected reopen failure',
+      );
+    }
   } finally {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();

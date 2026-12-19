@@ -8,6 +8,12 @@ enum DatabaseCheckCapacitySource { collectionVolume, webOrigin, unknown }
 
 enum DatabaseCheckCapacity { sufficient, insufficient, unknown }
 
+typedef DatabaseCheckVolumeCapacity = ({
+  BigInt? collectionBytes,
+  BigInt? availableBytes,
+  DatabaseCheckCapacitySource source,
+});
+
 /// Classifies the space needed by a database check without touching storage.
 ///
 /// Only measurements for the volume holding the captured collection file

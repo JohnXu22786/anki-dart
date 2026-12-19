@@ -63,6 +63,9 @@ import 'package:fixnum/fixnum.dart';
 import 'package:protobuf/protobuf.dart';
 
 import 'collection_runtime.dart';
+import 'database_check_capacity.dart';
+import 'database_check_capacity_stub.dart'
+    if (dart.library.io) 'database_check_capacity_android.dart';
 import 'core_backend_transport.dart';
 import 'core_collection_flows.dart';
 import 'core_collection_services.dart';
@@ -206,6 +209,7 @@ final class CollectionDeckPickerRepository
         DeckPickerCollectionUndoProvider,
         DeckPickerDatabaseCheckProvider,
         DeckPickerDatabaseCheckTargetProvider,
+        DeckPickerDatabaseCheckCapacityTargetProvider,
         StatisticsMediaProvider,
         EmptyCardsProvider {
   @override
@@ -383,9 +387,12 @@ final class CollectionDeckPickerRepository
     this.collections, {
     this.exportDeckHandler,
     this.importFileHandler,
+    this.databaseCheckCapacityProbe,
   });
 
   final CollectionRuntime collections;
+  final Future<DatabaseCheckVolumeCapacity> Function(CollectionRuntime runtime)?
+  databaseCheckCapacityProbe;
   final Future<TextExportArtifact> Function(
     DeckPickerExportDeckRequest request,
   )?
@@ -727,31 +734,69 @@ final class CollectionDeckPickerRepository
       : _storage.checkDatabase(onProgress: onProgress);
 
   @override
-  CapturedDatabaseCheck? captureDatabaseCheckTarget() {
+  CapturedDatabaseCheck? captureDatabaseCheckTarget() =>
+      captureDatabaseCheckCapacityTarget()?.check;
+
+  @override
+  CapturedDatabaseCheckTarget? captureDatabaseCheckCapacityTarget() {
     final profileId = collections.openProfileId;
     if (profileId == null) return null;
     if (collections.coreOwnsCollection) {
       final owner = collections.coreBackend;
       if (owner == null) return null;
-      return ({required onProgress}) => _checkCoreDatabase(
-        onProgress,
-        validateTarget: (current) {
-          if (!identical(current, owner) ||
-              collections.openProfileId != profileId) {
-            throw StateError('The active collection changed.');
-          }
-        },
+      bool isCurrent() =>
+          collections.coreOwnsCollection &&
+          identical(collections.coreBackend, owner) &&
+          collections.openProfileId == profileId;
+      return CapturedDatabaseCheckTarget(
+        isCurrent: isCurrent,
+        readCapacity: _readDatabaseCheckCapacity,
+        check: ({required onProgress}) => _checkCoreDatabase(
+          onProgress,
+          validateTarget: (current) {
+            if (!identical(current, owner) || !isCurrent()) {
+              throw StateError('The active collection changed.');
+            }
+          },
+        ),
       );
     }
     final storage = collections.storage;
     if (storage == null) return null;
-    return ({required onProgress}) {
-      if (!identical(collections.storage, storage) ||
-          collections.openProfileId != profileId) {
-        throw StateError('The active collection changed.');
-      }
-      return storage.checkDatabase(onProgress: onProgress);
-    };
+    bool isCurrent() =>
+        !collections.coreOwnsCollection &&
+        identical(collections.storage, storage) &&
+        collections.openProfileId == profileId;
+    return CapturedDatabaseCheckTarget(
+      isCurrent: isCurrent,
+      readCapacity: _readDatabaseCheckCapacity,
+      check: ({required onProgress}) {
+        if (!isCurrent()) {
+          throw StateError('The active collection changed.');
+        }
+        return storage.checkDatabase(onProgress: onProgress);
+      },
+    );
+  }
+
+  Future<DatabaseCheckVolumeCapacity> _readDatabaseCheckCapacity() async {
+    final probe = databaseCheckCapacityProbe;
+    if (probe != null) return probe(collections);
+
+    final measured = await readAndroidCollectionVolumeCapacity(collections);
+    // A browser's quota is not capacity on the collection's filesystem.
+    // Other platforms need their own same-volume read-only adapters.
+    return measured == null
+        ? (
+            collectionBytes: null,
+            availableBytes: null,
+            source: DatabaseCheckCapacitySource.unknown,
+          )
+        : (
+            collectionBytes: BigInt.from(measured.collectionBytes),
+            availableBytes: BigInt.from(measured.availableBytes),
+            source: DatabaseCheckCapacitySource.collectionVolume,
+          );
   }
 
   Future<DatabaseCheckResult> _checkCoreDatabase(

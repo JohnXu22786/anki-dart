@@ -400,7 +400,7 @@
 - [A16-20](areas/A16.md) 复习日历 — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
 - [A17-03](areas/A17.md) APKG调度/复习历史导入前征求用户同意 — Android 模拟器、Linux、Windows 的 Core 真实牌组菜单已验证取消、默认不带和明确带调度，测试替代系统选择器；本地 SQLite 遇到含调度的包另行确认，既有切库拒绝测试仍保留。
 - [A17-05](areas/A17.md) APKG牌组冲突、类型不兼容、文件/条目和数量上限失败 — 本地快照只接受 schema 18，旧容器识别不等于旧库可导入
-- [A17-08](areas/A17.md) 导入COLPKG关闭集合、导入包与媒体并重新打开 — 牌组页仅 Core 支持整库操作。Android 模拟器、Linux、Windows 已实测取消和确认坏包后的原集合保留（系统文件选择以流替代）；本次无 Apple 运行证据。Web SQLite 从备份历史下载与恢复，见 A17-16
+- [A17-08](areas/A17.md) 导入COLPKG关闭集合、导入包与媒体并重新打开 — 牌组页仅 Core 支持整库操作。Android 模拟器、Linux、Windows 已实测取消和确认坏包后的原集合保留（系统文件选择以流替代）；同三平台已实测成功导入后注入首次重开 RPC 故障并用新 runtime 复查；本次无 Apple/Web 运行证据。Web SQLite 从备份历史下载与恢复，见 A17-16
 - [A17-09](areas/A17.md) COLPKG内调度、复习历史、配置与媒体恢复 — 牌组页仅 Core 支持整库操作。Android 模拟器、Linux、Windows 已实测确认替换含媒体的 Core 导出包并用新 runtime 重开（以流替代系统文件选择；未测试导出界面）；本次无 Apple/Web 运行证据。Web SQLite 从备份历史下载与恢复，见 A17-16
 - [A17-13](areas/A17.md) 导出COLPKG并配置是否含媒体及旧格式 — 牌组页仅 Core 支持整库操作。Web SQLite 从备份历史下载与恢复，见 A17-16
 - [A17-14](areas/A17.md) 文件导出交付和取消 — Android文件访问框架、桌面保存对话框与Web下载行为不同；宿主文件访问失败可能发生在Core导出之后

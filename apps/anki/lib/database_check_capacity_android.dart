@@ -5,6 +5,7 @@
 
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
@@ -37,7 +38,7 @@ readAndroidCollectionVolumeCapacity(CollectionRuntime runtime) async {
       if (collectionPath != expected || runtime.openProfileId != profile) {
         return null;
       }
-      final result = await _channel.invokeMapMethod<String, int>(
+      final result = await _channel.invokeMethod<Object?>(
         'readActiveProfileCapacity',
         key,
       );
@@ -45,15 +46,7 @@ readAndroidCollectionVolumeCapacity(CollectionRuntime runtime) async {
           runtime.openProfileId != profile) {
         return null;
       }
-      final collectionBytes = result?['collectionBytes'];
-      final availableBytes = result?['availableBytes'];
-      if (collectionBytes == null ||
-          availableBytes == null ||
-          collectionBytes < 0 ||
-          availableBytes < 0) {
-        return null;
-      }
-      return (collectionBytes: collectionBytes, availableBytes: availableBytes);
+      return decodeAndroidCollectionVolumeCapacity(result);
     });
   } on PlatformException {
     return null;
@@ -62,4 +55,20 @@ readAndroidCollectionVolumeCapacity(CollectionRuntime runtime) async {
   } on StateError {
     return null;
   }
+}
+
+/// Accepts only nonnegative signed integers from the native platform codec.
+@visibleForTesting
+({int collectionBytes, int availableBytes})?
+decodeAndroidCollectionVolumeCapacity(Object? message) {
+  if (message is! Map<Object?, Object?>) return null;
+  final collectionBytes = message['collectionBytes'];
+  final availableBytes = message['availableBytes'];
+  if (collectionBytes is! int ||
+      availableBytes is! int ||
+      collectionBytes < 0 ||
+      availableBytes < 0) {
+    return null;
+  }
+  return (collectionBytes: collectionBytes, availableBytes: availableBytes);
 }

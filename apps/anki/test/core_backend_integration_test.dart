@@ -1253,7 +1253,12 @@ void main() {
     final profile = ProfileId.defaultId;
     late _FailAfterCoreOperationTransport faultingBackend;
     late CollectionRuntime runtime;
+    var originalStarted = false;
     var originalClosed = false;
+    var originalReadPending = false;
+    Future<bool>? originalClose;
+    var freshOwnerMayBeOpen = false;
+    var readOnlyProbeMayBeOpen = false;
     final questions = <Int64, String>{};
     final cardsBefore = <Int64, cards.Card>{};
 
@@ -1294,13 +1299,59 @@ void main() {
       expect(finder, findsOneWidget);
     }
 
-    runtime = createRuntime(inject: true);
+    Future<T> awaitPumped<T>(
+      String stage,
+      Future<T> Function() start,
+    ) async {
+      late T result;
+      Object? operationError;
+      StackTrace? operationStack;
+      var completed = false;
+      // Start and observe the owner operation in the widget's zone. Its
+      // transport tail may have been created by an earlier widget callback.
+      unawaited(
+        Future<T>.sync(start).then<void>(
+          (value) {
+            result = value;
+            completed = true;
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            operationError = error;
+            operationStack = stackTrace;
+            completed = true;
+          },
+        ),
+      );
+      await tester.pump();
+      for (var i = 0; i < 120 && !completed; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      if (!completed) throw TimeoutException('Reviewer retry: $stage');
+      final error = operationError;
+      if (error != null) Error.throwWithStackTrace(error, operationStack!);
+      return result;
+    }
+
+    Future<bool> closeOriginal() => originalClose ??= () async {
+      await runtime.close();
+      originalClosed = true;
+      return true;
+    }();
+
     try {
       late DeckPickerDeck deck;
       late CollectionDeckPickerRepository repository;
+      debugPrint('reviewer retry checkpoint: native fixture start');
       final initialized = await tester.runAsync(() async {
         root = await Directory.systemTemp.createTemp('anki-core-review-retry-');
+        // Seed the runtime queues in the real async zone, not widget FakeAsync.
+        runtime = createRuntime(inject: true);
+        originalStarted = true;
         await runtime.openCore(profile);
+        debugPrint('reviewer retry checkpoint: original Core opened');
         final services = servicesFor(runtime);
         final preferences = await services.getPreferences();
         preferences.reviewing.timeLimitSecs = 0;
@@ -1328,6 +1379,7 @@ void main() {
         return true;
       });
       expect(initialized, isTrue);
+      debugPrint('reviewer retry checkpoint: fixture ready');
       final session = repository.createReviewSession(deck);
       await tester.pumpWidget(
         MaterialApp(
@@ -1382,14 +1434,20 @@ void main() {
       expect(session.audioError, isNull);
       expect(faultingBackend.failNextAnswerResponseAfterCommit, isFalse);
       expect(faultingBackend.answerCalls, 1);
-      final committed = await tester.runAsync(() async {
-        final services = servicesFor(runtime);
-        expect(
-          (await services.getCard(first)).reps,
-          cardsBefore[first]!.reps + 1,
-        );
-        expect(await services.getCard(next), cardsBefore[next]);
-        return true;
+      debugPrint('reviewer retry checkpoint: lost response rendered');
+      final committed = await awaitPumped('original commit read', () async {
+        originalReadPending = true;
+        try {
+          final services = servicesFor(runtime);
+          expect(
+            (await services.getCard(first)).reps,
+            cardsBefore[first]!.reps + 1,
+          );
+          expect(await services.getCard(next), cardsBefore[next]);
+          return true;
+        } finally {
+          originalReadPending = false;
+        }
       });
       expect(committed, isTrue);
       await tester.ensureVisible(retry);
@@ -1401,13 +1459,16 @@ void main() {
       expect(session.current?.schedulingSnapshot, next);
       expect(session.error, isNull);
       expect(faultingBackend.answerCalls, 1);
+      debugPrint('reviewer retry checkpoint: retry advanced');
 
       // The mounted ReviewerScreen owns the session and disposes it on unmount.
       await tester.pumpWidget(const SizedBox.shrink());
+      debugPrint('reviewer retry checkpoint: original close start');
+      expect(await awaitPumped('original close', closeOriginal), isTrue);
+      debugPrint('reviewer retry checkpoint: original Core closed');
       final persisted = await tester.runAsync(() async {
-        await runtime.close();
-        originalClosed = true;
         final reopened = createRuntime(inject: false);
+        freshOwnerMayBeOpen = true;
         try {
           await reopened.openCore(profile);
           final services = servicesFor(reopened);
@@ -1418,18 +1479,22 @@ void main() {
           expect(await services.getCard(next), cardsBefore[next]);
         } finally {
           await reopened.close();
+          freshOwnerMayBeOpen = false;
         }
+        debugPrint('reviewer retry checkpoint: fresh Core checked and closed');
         final database = sqlite.sqlite3.open(
           collectionPath(),
           mode: sqlite.OpenMode.readOnly,
         );
+        readOnlyProbeMayBeOpen = true;
         try {
           final logs = database.select('SELECT cid, ease FROM revlog');
           expect(logs, hasLength(1));
           expect(logs.single['cid'], first.toInt());
           expect(logs.single['ease'], 4);
         } finally {
-          database.dispose();
+          database.close();
+          readOnlyProbeMayBeOpen = false;
         }
         return true;
       });
@@ -1440,15 +1505,26 @@ void main() {
     } finally {
       try {
         await tester.pumpWidget(const SizedBox.shrink());
+        // Do not reissue a pending or failed close, or race an unsettled read.
+        if (originalStarted && originalClose == null && !originalReadPending) {
+          expect(
+            await awaitPumped('original cleanup close', closeOriginal),
+            isTrue,
+          );
+        }
         await tester.runAsync(() async {
-          if (!originalClosed) await runtime.close();
-          if (root != null) await root!.delete(recursive: true);
+          if (root != null &&
+              (!originalStarted || originalClosed) &&
+              !freshOwnerMayBeOpen &&
+              !readOnlyProbeMayBeOpen) {
+            await root!.delete(recursive: true);
+          }
         });
       } finally {
         SharedPreferencesAsyncPlatform.instance = previousPreferences;
       }
     }
-  });
+  }, timeout: const Timeout(Duration(minutes: 1)));
 
   test('native Core Deck Picker RPCs use pinned method indices', () async {
     final root = await Directory.systemTemp.createTemp('anki-core-decks-');

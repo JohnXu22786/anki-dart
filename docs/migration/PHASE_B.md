@@ -32,8 +32,8 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 
 ### S01 集合维护、撤销与抢救
 
-- [ ] [A20-01](areas/A20.md) 从牌组页维护菜单启动数据库检查并确认操作 · PARTIAL · Flutter增加等价确认，再对照Android检查用户能取消且不会误启动
-- [ ] [A20-02](areas/A20.md) 检查前按磁盘空间状态警告用户 · PARTIAL · 明确Flutter低空间场景策略，并实现/验证继续与取消行为
+- [ ] [A20-01](areas/A20.md) 从牌组页维护菜单启动数据库检查并确认操作 · PARTIAL · 双 SQLite 文件测试覆盖确认、取消及切换配置；损坏文件与原生 Core 修复验收仍待补齐
+- [ ] [A20-02](areas/A20.md) 检查前按磁盘空间状态警告用户 · PARTIAL · 双 SQLite 文件测试覆盖容量警告和取消；Android 模拟器验证当前 Core 资料库的实际读取，仍需其他平台和实际低空间验收
 - [ ] [A20-03](areas/A20.md) 检查期间显示阶段及进度，完成后汇报 · IMPLEMENTED · 在大型集合上验证Core与SQLite进度阶段及完成时机
 - [ ] [A20-04](areas/A20.md) 执行 SQLite 完整性、优化及卡片/笔记/历史扫描 · IMPLEMENTED · 分别用 Core 与 SQLite 集合构造损坏/正常样本并比对报告和持久结果
 - [ ] [A20-05](areas/A20.md) 修复损坏项并呈现Core问题或SQLite修复计数 · PARTIAL · 分别对照Core问题摘要与SQLite每类修复计数，验证实际修复内容和重复检查结果

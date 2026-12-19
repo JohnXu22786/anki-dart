@@ -55,6 +55,7 @@ import 'package:sqlite3/common.dart' show SqliteException;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'l10n/app_localizations.dart';
+import 'database_check_capacity.dart';
 import 'deck_shortcut_host.dart';
 import 'deck_picker_export_dialog.dart';
 import 'text_export_delivery.dart';
@@ -206,6 +207,23 @@ typedef CapturedDatabaseCheck = Future<DatabaseCheckResult> Function({
 
 abstract interface class DeckPickerDatabaseCheckTargetProvider {
   CapturedDatabaseCheck? captureDatabaseCheckTarget();
+}
+
+/// Capacity and execution share the same captured collection identity.
+final class CapturedDatabaseCheckTarget {
+  const CapturedDatabaseCheckTarget({
+    required this.check,
+    required this.isCurrent,
+    required this.readCapacity,
+  });
+
+  final CapturedDatabaseCheck check;
+  final bool Function() isCurrent;
+  final Future<DatabaseCheckVolumeCapacity> Function() readCapacity;
+}
+
+abstract interface class DeckPickerDatabaseCheckCapacityTargetProvider {
+  CapturedDatabaseCheckTarget? captureDatabaseCheckCapacityTarget();
 }
 
 abstract interface class DeckPickerDatabaseCheckProvider {
@@ -1130,7 +1148,15 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     final repository = widget.repository;
     final profileId = widget.profileId;
     final provider = repository as DeckPickerDatabaseCheckProvider;
-    final check = provider is DeckPickerDatabaseCheckTargetProvider
+    final capacityProvider =
+        provider is DeckPickerDatabaseCheckCapacityTargetProvider
+        ? provider as DeckPickerDatabaseCheckCapacityTargetProvider
+        : null;
+    final capacityTarget =
+        capacityProvider?.captureDatabaseCheckCapacityTarget();
+    final check = capacityProvider != null
+        ? capacityTarget?.check
+        : provider is DeckPickerDatabaseCheckTargetProvider
         ? (provider as DeckPickerDatabaseCheckTargetProvider)
               .captureDatabaseCheckTarget()
         : provider.checkDatabase;
@@ -1141,10 +1167,15 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       );
       return;
     }
-    _confirmingDatabaseCheck = true;
-    late final bool? confirmed;
+    bool targetIsCurrent() =>
+        mounted &&
+        widget.profileId == profileId &&
+        identical(widget.repository, repository) &&
+        ModalRoute.of(context)?.isCurrent != false &&
+        (capacityTarget?.isCurrent() ?? true);
+    setState(() => _confirmingDatabaseCheck = true);
     try {
-      confirmed = await showDialog<bool>(
+      final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           scrollable: true,
@@ -1162,19 +1193,40 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           ],
         ),
       );
+      if (confirmed != true || !targetIsCurrent()) return;
+      // Legacy providers and failed probes cannot prove available space.
+      DatabaseCheckVolumeCapacity measured = (
+        collectionBytes: null,
+        availableBytes: null,
+        source: DatabaseCheckCapacitySource.unknown,
+      );
+      if (capacityTarget != null) {
+        try {
+          measured = await capacityTarget.readCapacity();
+        } on Exception {
+          // Keep the unknown measurement; programmer errors still propagate.
+        }
+      }
+      if (!targetIsCurrent()) return;
+      final capacity = classifyDatabaseCheckCapacity(
+        collectionBytes: measured.collectionBytes,
+        availableBytes: measured.availableBytes,
+        source: measured.source,
+      );
+      if (capacity != DatabaseCheckCapacity.sufficient) {
+        final continueAnyway = await _showDatabaseCheckCapacityWarning(
+          strings,
+          capacity,
+          measured,
+        );
+        if (continueAnyway != true || !targetIsCurrent()) return;
+      }
+      setState(() => _checkingDatabase = true);
     } finally {
-      _confirmingDatabaseCheck = false;
+      if (mounted) setState(() => _confirmingDatabaseCheck = false);
     }
-    if (!mounted ||
-        confirmed != true ||
-        widget.profileId != profileId ||
-        !identical(widget.repository, repository)) {
-      return;
-    }
+    if (!mounted) return;
     final progressNotifier = ValueNotifier<DatabaseCheckProgress?>(null);
-    setState(() {
-      _checkingDatabase = true;
-    });
     unawaited(
       showDialog<void>(
         context: context,
@@ -1253,6 +1305,42 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         });
       }
     }
+  }
+
+  Future<bool?> _showDatabaseCheckCapacityWarning(
+    AppLocalizations strings,
+    DatabaseCheckCapacity capacity,
+    DatabaseCheckVolumeCapacity measured,
+  ) {
+    final bytes = measured.collectionBytes;
+    final requiredSpace = bytes == null || bytes.isNegative
+        ? strings.databaseCheckCapacityReference
+        : strings.databaseCheckCapacityBytes((bytes * BigInt.two).toString());
+    final description = capacity == DatabaseCheckCapacity.insufficient
+        ? strings.databaseCheckCapacityInsufficient(
+            requiredSpace,
+            measured.availableBytes!.toString(),
+          )
+        : strings.databaseCheckCapacityUnknown(requiredSpace);
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const ValueKey('database-check-capacity-warning'),
+        scrollable: true,
+        title: Text(strings.checkDatabase),
+        content: Text(description),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(strings.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(strings.databaseCheckCapacityContinue),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _showDatabaseCheckResult(DatabaseCheckResult result) async {

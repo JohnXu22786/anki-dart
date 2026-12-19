@@ -4,7 +4,9 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（309）
+## IMPLEMENTED（311）
+- [A22-20](areas/A22.md) 全量下载覆盖本地之前创建并等待安全备份 — 原生 Core 下载前保护本地集合；Dart 上传前也另存本地副本，但不保护远端数据。备份不含媒体；Web 无 Core 同步传输
+- [A22-17](areas/A22.md) 手动同步 — 手动入口连接 Anki Core sync RPC，但仅 native active profile 有 Core transport；Web SQLite 不支持。真实同步仍需隔离端点验证
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — Dart由Flutter承载页面；Android额外处理生命周期、后台备份与设备入口
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — Android节点呈现依赖原生列表布局；Dart以Flutter组件构建
@@ -273,7 +275,7 @@
 - [A20-15](areas/A20.md) 防止过期空卡报告删除新的/已变化卡片 — 两条路径在 _sameEmptyCardsPreview 不匹配时均拒绝删除
 - [A20-16](areas/A20.md) 本地空卡删除事务 — 本地操作使用撤销事务，Core 使用独立服务
 - [A20-17](areas/A20.md) 本地修复提交与失败回滚 — 提交后刷盘失败不能描述成仍可回滚
-- [A21-01](areas/A21.md) 查看备份历史并读取快照列表 — Android使用文件系统/Core备份；Web历史保存在当前浏览器配置文件IndexedDB
+- [A21-01](areas/A21.md) 查看备份历史并读取快照列表 — Android/Core使用备份目录、Web历史存当前浏览器IndexedDB；#580仅实测临时native目录与页面列表/重试，未验真实设备、runtime切库、重启或Web
 - [A21-02](areas/A21.md) 用户手动创建即时备份 — Web快照按profile保存至IndexedDB；原生由Core备份目录管理
 - [A21-03](areas/A21.md) 打开集合时自动备份并受最小间隔控制 — Web在浏览器集合打开生命周期生成本地快照；Android受存储权限/空间影响
 - [A21-04](areas/A21.md) 自动备份保留预览与清理候选筛选 — Web 实际清理已确认的候选，Core 使用独立保留策略
@@ -316,7 +318,7 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — Android搜索组件由宿主持有；Flutter控件显式dispose
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — Flutter刷新状态与Activity/ViewModel观察周期不同
 
-## PARTIAL（123）
+## PARTIAL（125）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -395,7 +397,7 @@
 - [A16-18](areas/A16.md) 记忆保持率 — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
 - [A16-19](areas/A16.md) 易度分布 — 需要 Core，本地未生成
 - [A16-20](areas/A16.md) 复习日历 — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
-- [A17-03](areas/A17.md) APKG调度/复习历史导入前征求用户同意 — 仅本地分支使用该确认。Core 直接读取导入预设，未见同样回调
+- [A17-03](areas/A17.md) APKG调度/复习历史导入前征求用户同意 — Android 模拟器、Linux、Windows 的 Core 真实牌组菜单已验证取消、默认不带和明确带调度，测试替代系统选择器；本地 SQLite 遇到含调度的包另行确认，既有切库拒绝测试仍保留。
 - [A17-05](areas/A17.md) APKG牌组冲突、类型不兼容、文件/条目和数量上限失败 — 本地快照只接受 schema 18，旧容器识别不等于旧库可导入
 - [A17-08](areas/A17.md) 导入COLPKG关闭集合、导入包与媒体并重新打开 — 牌组页仅 Core 支持整库操作。Web SQLite 从备份历史下载与恢复，见 A17-16
 - [A17-09](areas/A17.md) COLPKG内调度、复习历史、配置与媒体恢复 — 牌组页仅 Core 支持整库操作。Web SQLite 从备份历史下载与恢复，见 A17-16
@@ -405,19 +407,19 @@
 - [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 — 本地实现依所选全局类型字段映射，异构行支持范围有限
 - [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 — 本地拒绝非 UTF-8，Core 需独立测试
 - [A19-06](areas/A19.md) 从模板字段展开常见媒体引用 — Dart本地扫描会尝试静态替换模板字段，但条件模板依赖卡片上下文，未能解析时保持不确定
-- [A19-07](areas/A19.md) 从笔记、模板、CSS收集静态引用并阻止不确定结果的删除 — Flutter非Core路径静态扫描HTML/字段/CSS并报告不确定项；无法执行卡片脚本或动态HTML
+- [A19-07](areas/A19.md) 从笔记、模板、CSS收集静态引用并阻止不确定结果的删除 — Flutter非Core路径静态扫描HTML/字段/CSS并报告不确定项；无法执行卡片脚本或动态HTML；本地临时目录防误删已有运行证据，非 Core/Web 验证
 - [A19-14](areas/A19.md) 读取Core媒体文件并安全处理平台文件句柄 — collection_runtime_platform_web.dart:345–356 明确拒绝 Core 文件读取和暂存，不代表本地媒体不可用
 - [A19-15](areas/A19.md) 在编辑器中暂存新媒体并在操作结束清理临时文件 — 暂存文件生命周期和已上传集合媒体的回收不同
 - [A19-16](areas/A19.md) 创建/恢复媒体备份及导出含媒体集合包 — AnkiDroid自动备份委托Core；Dart另有包含媒体的便携备份/导出与浏览器存储约束，不能把no-media历史备份视作包含媒体
 - [A19-17](areas/A19.md) 检查时修复非法文件名及引用 — 本地扫描未见同等重命名和批量引用修正
-- [A20-01](areas/A20.md) 从牌组页维护菜单启动数据库检查并确认操作 — Android先显示确认框；Flutter菜单动作立即执行，没有同等确认步骤
-- [A20-02](areas/A20.md) 检查前按磁盘空间状态警告用户 — Android低空间时可选择继续或取消；Dart未见同等检查
+- [A20-01](areas/A20.md) 从牌组页维护菜单启动数据库检查并确认操作 — Android 先提示确认；Flutter 维护菜单也会确认并绑定所选资料库。[Flutter 双 SQLite 文件测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50431170719/job/155604752706)覆盖取消、关闭、切换配置与选中库检查；未验收 Android 系统对话框路径
+- [A20-02](areas/A20.md) 检查前按磁盘空间状态警告用户 — Flutter 检查前按同卷容量区分足够、不足及未知；不足或未知可取消或继续。Android 模拟器验证默认维护菜单读取当前临时 Core 库；不覆盖 Android Dart SQLite、其他原生平台读取或实体设备；Web 配额与同卷容量分开
 - [A20-05](areas/A20.md) 修复损坏项并呈现Core问题或SQLite修复计数 — Core 返回本地化问题列表，SQLite 返回各修复类别计数
 - [A20-10](areas/A20.md) 删除空卡后提供撤销入口并在完成页报告删除数 — Android删除结果Snackbar直接带undo动作；Flutter结果提示只有计数，未连接撤销操作
 - [A20-11](areas/A20.md) 展示当前撤销可用状态和历史动作 — Android显示持续菜单项；Flutter历史操作通过上下文SnackBar动作暴露，不是持久历史菜单
 - [A21-06](areas/A21.md) 导出便携式 `.ankibackup`，包含媒体 — backup_history_screen.dart:420 需要 PortableBackupActions，只有 Web 实现。原生 Core 集合导出见 A17
 - [A21-15](areas/A21.md) 恢复失败回退与普通启动的边界 — verifiedCandidates 负责保留清理，不是启动恢复
-- [A21-16](areas/A21.md) 处理迁移/恢复中途失败，避免半写状态冒充成功 — Web有generation回滚与事务完成检测；Native实现依赖Core/平台持久化，静态路径尚不足以证明跨故障原子性
+- [A21-16](areas/A21.md) 处理迁移/恢复中途失败，避免半写状态冒充成功 — Web 已验证 IndexedDB 发布中止后的页面刷新；原生后端跨故障原子性尚未验证
 - [A22-01](areas/A22.md) 打开设置、按分组浏览并搜索偏好 — Flutter 只呈现已实现的分组；原生 PreferenceFragment 的其余分组不能据此视为已迁移
 - [A22-07](areas/A22.md) 调整卡片、图片与答题按钮缩放 — preferences_accessibility.xml:8–29 卡片、图片、按钮分别为 10–300、50–300、10–200，reviewer_display_preferences.dart:18–21 仅支持 50–200、50–200、80–160
 - [A22-08](areas/A22.md) 导入显示偏好并预览兼容键 — preferences_accessibility.xml:8–29 卡片、图片、按钮分别为 10–300、50–300、10–200，reviewer_display_preferences.dart:18–21 仅支持 50–200、50–200、80–160
@@ -427,15 +429,17 @@
 - [A22-14](areas/A22.md) 开发者调试与实验项 — 部分功能以常规入口提供，调试命令未见对应开关
 - [A22-15](areas/A22.md) 通知、复习提醒、同步端点/凭据及备份目录等系统级偏好 — 通知权限、后台任务、文件选择器和系统账户均为平台能力，行为不可直接按原生控件类比
 - [A22-16](areas/A22.md) 旧键读取及替代设置迁移 — 动态键和明文键不能互相替代，详见下方逐项记录
+- [A22-18](areas/A22.md) 全量冲突方向选择 — Dart FULL_SYNC 不开放本地/远端覆盖方向；只有明确 forced 状态有单一方向选项。Web 无 Core transport；覆盖风险必须由隔离测试验证
+- [A22-19](areas/A22.md) 媒体同步进度和取消 — Android SyncMediaWorker 可后台执行并通过系统通知；Flutter 目前页面内进度/取消，未证后台重开恢复；Web 无 Core transport
 - [A23-03](areas/A23.md) 提醒时间按本地时区每日触发，跨夏令时保持墙钟时间 — review_reminder_notifications.dart:475–477 iOS 按时间每日匹配，macOS 按星期与时间匹配，Web 无后台闹钟
 - [A23-09](areas/A23.md) 重启、系统时区变更或应用恢复时重建/协调已存闹钟 — 重启及安装更新接收器与时区切换不同，后者另见 A23-11
 - [A23-16](areas/A23.md) 桌面、Web等缺少原生定时能力时明确告知提醒仅前台可用或不支持 — Web、Linux、Windows 依赖前台评估。Android 使用 AlarmManager，Apple 按规则分流
 - [A23-17](areas/A23.md) Apple 无条件与条件提醒 — iOS、macOS 指定牌组、阈值大于零或仅未复习时提醒均需前台检查
-- [A24-03](areas/A24.md) 快速重复答题不产生重复提交或队列/统计偏差 — 输入事件与提交中按钮禁用时序不同
+- [A24-03](areas/A24.md) 快速重复答题不产生重复提交或队列/统计偏差 — Flutter 控件与本地 SQLite 已测，未覆盖 Core、Web、真机输入或统计页。
 - [A24-08](areas/A24.md) 卡片浏览失败展示可理解反馈并允许恢复 — Snackbar/dialog呈现方式及数据库错误包装不同
 - [A24-09](areas/A24.md) 大型卡片集合的列表加载和滚动开销可控 — RecyclerView回收与Flutter lazy list/本地快照成本不同
 - [A24-10](areas/A24.md) 浏览器编辑/删除及批量动作保持卡片与笔记一致 — 操作确认及数据库事务细节取决于后端
-- [A24-12](areas/A24.md) 删除牌组后的撤销/重做维持存储与可见树一致 — 删除确认交互不同；实际存储仍由所选后端负责
+- [A24-12](areas/A24.md) 删除牌组后的撤销/重做维持存储与可见树一致 — 普通菜单与右键菜单都增加确认，是有意的安全差异；当前实际操作证据仅限 Flutter 控件和本地 SQLite，不代表 Core、Web 或原生设备。
 - [A24-13](areas/A24.md) 屏幕异步响应过期或页面销毁后不覆盖新状态 — Flutter mounted/disposed保护与Activity生命周期检查不同
 - [A24-14](areas/A24.md) 大字体/窄屏下复习、浏览和牌组管理仍可操作 — 系统字体缩放、窗口断点和原生布局适配方式不同
 - [A24-15](areas/A24.md) 牌组、浏览和模板编辑控件具备可访问语义和操作名称 — Flutter需显式合并自定义控件语义；Android原生控件可继承默认语义

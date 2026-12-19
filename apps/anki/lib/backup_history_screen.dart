@@ -119,7 +119,9 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
         }
         await widget.onRestoreCompleted?.call();
         if (!mounted || !identical(widget.flows, actionsAtStart)) return;
-        setState(() => _history = widget.flows.listBackupHistory());
+        setState(() {
+          _history = widget.flows.listBackupHistory();
+        });
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(s.backupRestoreSuccess)));
       } else {
@@ -285,6 +287,13 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
     }
   }
 
+  void _reloadHistory() {
+    if (!mounted || _creating || _restoring) return;
+    setState(() {
+      _history = widget.flows.listBackupHistory();
+    });
+  }
+
   Future<void> _confirmRestore(CoreBackupHistoryEntry backup) async {
     if (_creating || _restoring) return;
     final flowsAtStart = widget.flows;
@@ -368,8 +377,18 @@ final class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
               return Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
-                  child: Text(
-                    strings.backupHistoryLoadFailed(strings.tryAgain),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(strings.backupHistoryLoadFailed(strings.tryAgain)),
+                      const SizedBox(height: 8),
+                      TextButton.icon(
+                        key: const ValueKey('backup-history-retry'),
+                        onPressed: _reloadHistory,
+                        icon: const Icon(Icons.refresh),
+                        label: Text(strings.tryAgain),
+                      ),
+                    ],
                   ),
                 ),
               );

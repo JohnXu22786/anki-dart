@@ -83,9 +83,14 @@ final class AppServices {
                                    'Collection package import is not supported by the local SQLite importer.',
                                  );
                                }
+                               final storage = collections.storage;
+                               final profile = collections.openProfileId;
                                if (file.kind == ImportFileKind.ankiPackage &&
-                                   collections.storage?.supportsApkgImport ==
-                                       true) {
+                                   storage != null &&
+                                   storage.supportsApkgImport) {
+                                 bool isOriginalCollection() =>
+                                     identical(collections.storage, storage) &&
+                                     collections.openProfileId == profile;
                                  if (file.size != null &&
                                      file.size! > maxLocalApkgBytes) {
                                    throw const CollectionApkgImportRejectedException(
@@ -102,11 +107,24 @@ final class AppServices {
                                    }
                                    bytes.addAll(chunk);
                                  }
-                                 final storage = collections.storage!;
+                                 if (!isOriginalCollection()) {
+                                   throw StateError(
+                                     'The active collection changed. Import was cancelled.',
+                                   );
+                                 }
+                                 final confirmScheduling = file.confirmScheduling;
                                  final result = await storage.importApkg(
                                    bytes,
                                    deckId: storage.currentDeckId,
-                                   confirmScheduling: file.confirmScheduling,
+                                   confirmScheduling: confirmScheduling == null
+                                       ? null
+                                       : (cards, reviews, duplicates) async {
+                                           if (!isOriginalCollection()) return false;
+                                           final approved = await confirmScheduling(
+                                             cards, reviews, duplicates,
+                                           );
+                                           return approved && isOriginalCollection();
+                                         },
                                  );
                                  return 'Imported ${result.added} new notes, updated ${result.updated}, preserved ${result.preserved}, and imported ${result.media} media files.';
                                }

@@ -210,6 +210,69 @@ void main() {
   );
 
   test(
+    'captured repair rejects a switched runtime on the same repository',
+    () async {
+      const beforePrompt = ProfileId('before-prompt');
+      const afterPrompt = ProfileId('after-prompt');
+      const beforePath = '/tmp/core-check-before-prompt.anki2';
+      const afterPath = '/tmp/core-check-after-prompt.anki2';
+      var selectedProfile = beforePrompt;
+      final openedCollections = <(ProfileId, String)>[];
+      final repairedCollections = <(ProfileId, String)>[];
+      final backend = _FakeCoreBackend((serviceId, methodId, _, _) async {
+        expect(serviceId, 3);
+        if (methodId == 4) return collection.Progress().writeToBuffer();
+        expect(methodId, 6);
+        repairedCollections.add(openedCollections.last);
+        return collection.CheckDatabaseResponse().writeToBuffer();
+      });
+      final runtime = CollectionRuntime(
+        locationForProfile: (profile) async =>
+            profile == beforePrompt ? beforePath : afterPath,
+        coreOwnsCollection: true,
+        // Reuse the transport identity to test the profile guard separately.
+        createCoreBackend: (_) async => backend,
+        openCoreCollectionForProfile: (profile, _, path) async {
+          expect(profile, selectedProfile);
+          openedCollections.add((profile, path));
+        },
+      );
+      addTearDown(runtime.close);
+      await runtime.openCore(beforePrompt);
+      final repository = CollectionDeckPickerRepository(runtime);
+      final prior = repository.captureDatabaseCheckTarget()!;
+
+      await runtime.switchProfile(afterPrompt, () async {
+        selectedProfile = afterPrompt;
+      });
+      expect(runtime.openProfileId, isNull);
+      await runtime.openCore(afterPrompt);
+      expect(runtime.openProfileId, afterPrompt);
+      expect(openedCollections, [
+        (beforePrompt, beforePath),
+        (afterPrompt, afterPath),
+      ]);
+      await expectLater(
+        prior(onProgress: (_) {}),
+        throwsA(
+          isA<StateError>().having(
+            (error) => error.message,
+            'message',
+            'The active collection changed.',
+          ),
+        ),
+      );
+      expect(backend.calls, isEmpty);
+      expect(repairedCollections, isEmpty);
+
+      final current = repository.captureDatabaseCheckTarget()!;
+      expect((await current(onProgress: (_) {})).isComplete, isTrue);
+      expect(backend.calls.where((call) => call.$2 == 6), hasLength(1));
+      expect(repairedCollections, [(afterPrompt, afterPath)]);
+    },
+  );
+
+  test(
     'Core database check holds its active collection lease through completion',
     () async {
       final checkResult = Completer<Uint8List>();

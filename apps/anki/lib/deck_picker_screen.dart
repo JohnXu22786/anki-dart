@@ -10,7 +10,8 @@ import 'browser_drop_stub.dart'
     if (dart.library.js_interop) 'browser_drop_web.dart';
 
 import 'package:desktop_drop/desktop_drop.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, setEquals, visibleForTesting;
 
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
     show DeckConfig_Config_LeechAction;
@@ -50,9 +51,11 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:protobuf/protobuf.dart';
+import 'package:sqlite3/common.dart' show SqliteException;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'l10n/app_localizations.dart';
+import 'database_check_capacity.dart';
 import 'deck_shortcut_host.dart';
 import 'deck_picker_export_dialog.dart';
 import 'text_export_delivery.dart';
@@ -198,6 +201,31 @@ abstract interface class DeckPickerNewNotePortProvider {
 }
 
 /// Runs the shared collection database check and forwards its live progress.
+typedef CapturedDatabaseCheck = Future<DatabaseCheckResult> Function({
+  required void Function(DatabaseCheckProgress progress) onProgress,
+});
+
+abstract interface class DeckPickerDatabaseCheckTargetProvider {
+  CapturedDatabaseCheck? captureDatabaseCheckTarget();
+}
+
+/// Capacity and execution share the same captured collection identity.
+final class CapturedDatabaseCheckTarget {
+  const CapturedDatabaseCheckTarget({
+    required this.check,
+    required this.isCurrent,
+    required this.readCapacity,
+  });
+
+  final CapturedDatabaseCheck check;
+  final bool Function() isCurrent;
+  final Future<DatabaseCheckVolumeCapacity> Function() readCapacity;
+}
+
+abstract interface class DeckPickerDatabaseCheckCapacityTargetProvider {
+  CapturedDatabaseCheckTarget? captureDatabaseCheckCapacityTarget();
+}
+
 abstract interface class DeckPickerDatabaseCheckProvider {
   Future<DatabaseCheckResult> checkDatabase({
     required void Function(DatabaseCheckProgress progress) onProgress,
@@ -224,6 +252,10 @@ abstract interface class DeckPickerExportDeckProvider {
 /// Backend adapter for a platform-selected file. The host owns import
 /// execution and returns a user-safe summary without exposing credentials or
 /// platform URI details to the shared UI.
+abstract interface class DeckPickerImportTargetProvider {
+  bool Function() captureImportTarget();
+}
+
 abstract interface class DeckPickerImportProvider {
   bool get canImportFiles;
   Future<String> importFile(
@@ -319,6 +351,20 @@ abstract interface class DeckPickerDeleteProvider {
     DeckPickerDeck deck, {
     required String defaultDeckName,
   });
+}
+
+typedef ConfirmedDeckDeletion =
+    Future<DeckPickerDeletionResult> Function(String defaultDeckName);
+
+/// Captures the actual collection and validates the displayed deletion scope.
+/// The resulting operation must recheck the scope at the write boundary.
+abstract interface class DeckPickerConfirmedDeleteProvider {
+  bool Function() captureDeckDeletionTarget(String? visibleProfileId);
+
+  Future<ConfirmedDeckDeletion> prepareDeckDeletion(
+    DeckPickerDeck deck,
+    Set<Int64> expectedDeckIds,
+  );
 }
 
 /// Collection-backed Deck Picker unbury route preserving the exact deck ID.
@@ -735,6 +781,7 @@ final class DeckPickerScreen extends StatefulWidget {
     this.deckOptionsLaunchGeneration = 0,
     this.reviewLaunchGeneration = 0,
     this.cardInfoLoader,
+    this.debugOnDeckDeletionUndo,
     super.key,
   });
   final DeckPickerRepository repository;
@@ -756,6 +803,11 @@ final class DeckPickerScreen extends StatefulWidget {
   final int deckOptionsLaunchGeneration;
   final int reviewLaunchGeneration;
   final CardInfoLoader? cardInfoLoader;
+
+  /// Debug-only observations of the delete snackbar's Undo action.
+  @visibleForTesting
+  final ValueChanged<String>? debugOnDeckDeletionUndo;
+
   @override
   State<DeckPickerScreen> createState() => _DeckPickerScreenState();
 }
@@ -788,6 +840,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   final RestorableInt _handledAddNoteGeneration = RestorableInt(0);
   final RestorableInt _handledDeckOptionsLaunchGeneration = RestorableInt(0);
   bool _checkingDatabase = false;
+  bool _confirmingDatabaseCheck = false;
   Future<void> _selectionTail = Future<void>.value();
   List<DeckPickerDeck> _loadedDecks = const [];
   @override
@@ -1089,14 +1142,95 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
 
   Future<void> _checkDatabase() async {
     if (widget.repository is! DeckPickerDatabaseCheckProvider ||
-        _checkingDatabase) {
+        _checkingDatabase ||
+        _confirmingDatabaseCheck) {
       return;
     }
-    final provider = widget.repository as DeckPickerDatabaseCheckProvider;
+    // Bind the confirmation to the collection selected when the user
+    // requested the check. A profile switch while the dialog is open must not
+    // redirect the repair to a different collection.
+    final repository = widget.repository;
+    final profileId = widget.profileId;
+    final provider = repository as DeckPickerDatabaseCheckProvider;
+    final capacityProvider =
+        provider is DeckPickerDatabaseCheckCapacityTargetProvider
+        ? provider as DeckPickerDatabaseCheckCapacityTargetProvider
+        : null;
+    final capacityTarget =
+        capacityProvider?.captureDatabaseCheckCapacityTarget();
+    final check = capacityProvider != null
+        ? capacityTarget?.check
+        : provider is DeckPickerDatabaseCheckTargetProvider
+        ? (provider as DeckPickerDatabaseCheckTargetProvider)
+              .captureDatabaseCheckTarget()
+        : provider.checkDatabase;
+    final strings = AppLocalizations.of(context)!;
+    if (check == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(strings.databaseCheckFailed(strings.tryAgain))),
+      );
+      return;
+    }
+    bool targetIsCurrent() =>
+        mounted &&
+        widget.profileId == profileId &&
+        identical(widget.repository, repository) &&
+        ModalRoute.of(context)?.isCurrent != false &&
+        (capacityTarget?.isCurrent() ?? true);
+    setState(() => _confirmingDatabaseCheck = true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          scrollable: true,
+          title: Text(strings.checkDatabase),
+          content: Text(strings.databaseCheckConfirmation),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(strings.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(strings.ok),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !targetIsCurrent()) return;
+      // Legacy providers and failed probes cannot prove available space.
+      DatabaseCheckVolumeCapacity measured = (
+        collectionBytes: null,
+        availableBytes: null,
+        source: DatabaseCheckCapacitySource.unknown,
+      );
+      if (capacityTarget != null) {
+        try {
+          measured = await capacityTarget.readCapacity();
+        } on Exception {
+          // Keep the unknown measurement; programmer errors still propagate.
+        }
+      }
+      if (!targetIsCurrent()) return;
+      final capacity = classifyDatabaseCheckCapacity(
+        collectionBytes: measured.collectionBytes,
+        availableBytes: measured.availableBytes,
+        source: measured.source,
+      );
+      if (capacity != DatabaseCheckCapacity.sufficient) {
+        final continueAnyway = await _showDatabaseCheckCapacityWarning(
+          strings,
+          capacity,
+          measured,
+        );
+        if (continueAnyway != true || !targetIsCurrent()) return;
+      }
+      setState(() => _checkingDatabase = true);
+    } finally {
+      if (mounted) setState(() => _confirmingDatabaseCheck = false);
+    }
+    if (!mounted) return;
     final progressNotifier = ValueNotifier<DatabaseCheckProgress?>(null);
-    setState(() {
-      _checkingDatabase = true;
-    });
     unawaited(
       showDialog<void>(
         context: context,
@@ -1136,7 +1270,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     try {
       late final DatabaseCheckResult result;
       try {
-        result = await provider.checkDatabase(
+        result = await check(
           onProgress: (progress) {
             progressNotifier.value = progress;
           },
@@ -1175,6 +1309,42 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         });
       }
     }
+  }
+
+  Future<bool?> _showDatabaseCheckCapacityWarning(
+    AppLocalizations strings,
+    DatabaseCheckCapacity capacity,
+    DatabaseCheckVolumeCapacity measured,
+  ) {
+    final bytes = measured.collectionBytes;
+    final requiredSpace = bytes == null || bytes.isNegative
+        ? strings.databaseCheckCapacityReference
+        : strings.databaseCheckCapacityBytes((bytes * BigInt.two).toString());
+    final description = capacity == DatabaseCheckCapacity.insufficient
+        ? strings.databaseCheckCapacityInsufficient(
+            requiredSpace,
+            measured.availableBytes!.toString(),
+          )
+        : strings.databaseCheckCapacityUnknown(requiredSpace);
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const ValueKey('database-check-capacity-warning'),
+        scrollable: true,
+        title: Text(strings.checkDatabase),
+        content: Text(description),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(strings.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(strings.databaseCheckCapacityContinue),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _showDatabaseCheckResult(DatabaseCheckResult result) async {
@@ -1551,7 +1721,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                     itemBuilder: (context) => [
                       PopupMenuItem(
                         value: 'check-database',
-                        enabled: !_checkingDatabase,
+                        enabled:
+                            !_checkingDatabase && !_confirmingDatabaseCheck,
                         child: Text(s.checkDatabase),
                       ),
                       if (widget.repository is DeckPickerSyncAccountProvider &&
@@ -2654,8 +2825,22 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     );
   }
 
-  Future<void> _showDeckActions(DeckPickerDeck deck, AppLocalizations s) async {
+  Future<void> _showDeckActions(
+    DeckPickerDeck deck,
+    AppLocalizations s,
+  ) async {
     final generation = ++_deckActionGeneration;
+    final sourceRepository = widget.repository;
+    final sourceProfileId = widget.profileId;
+    final runtimeTarget = sourceRepository is DeckPickerConfirmedDeleteProvider
+        ? (sourceRepository as DeckPickerConfirmedDeleteProvider)
+              .captureDeckDeletionTarget(sourceProfileId)
+        : null;
+    bool stillOnCollection() =>
+        mounted &&
+        sourceProfileId == widget.profileId &&
+        identical(sourceRepository, widget.repository) &&
+        (runtimeTarget?.call() ?? true);
     var canCreateShortcut = false;
     final shortcutHost = widget.shortcutHost;
     if (!deck.filtered && shortcutHost != null) {
@@ -2702,7 +2887,12 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       ),
     );
     if (action != null) {
-      if (!mounted || generation != _deckActionGeneration) return;
+      if (!mounted ||
+          generation != _deckActionGeneration ||
+          sourceProfileId != widget.profileId ||
+          !identical(sourceRepository, widget.repository)) {
+        return;
+      }
       if (action == DeckPickerAction.createShortcut) {
         await _createDeckShortcut(deck, s, generation);
         return;
@@ -2744,9 +2934,14 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       } else if (action == DeckPickerAction.createSubdeck &&
           widget.repository is DeckPickerCreateSubdeckProvider) {
         await _createSubdeck(deck, s);
-      } else if (action == DeckPickerAction.deleteDeck &&
-          widget.repository is DeckPickerDeleteProvider) {
-        await _deleteDeck(deck, s);
+      } else if (action == DeckPickerAction.deleteDeck) {
+        if (widget.repository is DeckPickerDeleteProvider) {
+          if (!stillOnCollection()) return;
+          await _confirmDeckDeletion(deck, s, generation, stillOnCollection);
+        } else {
+          // Never route destructive deletion through the generic fallback.
+          return;
+        }
       } else if (action == DeckPickerAction.unbury &&
           widget.repository is DeckPickerUnburyProvider) {
         await _unburyDeck(deck, s);
@@ -3874,7 +4069,97 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     }
   }
 
-  Future<void> _deleteDeck(DeckPickerDeck deck, AppLocalizations s) async {
+  Future<void> _confirmDeckDeletion(
+    DeckPickerDeck deck,
+    AppLocalizations strings,
+    int generation,
+    bool Function() stillOnCollection,
+  ) async {
+    final repository = widget.repository;
+    final targetId = deck.exactId ?? Int64(deck.id);
+    Set<Int64> descendants(DeckPickerDeck parent) => {
+      for (final child in parent.children) ...{
+        child.exactId ?? Int64(child.id),
+        ...descendants(child),
+      },
+    };
+
+    final affectedChildren = descendants(deck);
+    ConfirmedDeckDeletion? delete;
+    if (repository is DeckPickerConfirmedDeleteProvider) {
+      try {
+        delete = await (repository as DeckPickerConfirmedDeleteProvider)
+            .prepareDeckDeletion(deck, {targetId, ...affectedChildren});
+      } on Object {
+        if (mounted && stillOnCollection() && generation == _deckActionGeneration) {
+          _reload();
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(strings.deckActionFailed)));
+        }
+        return;
+      }
+      if (!mounted || !stillOnCollection() || generation != _deckActionGeneration) {
+        return;
+      }
+    }
+    if (!mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        scrollable: true,
+        title: Text(strings.deleteDeck),
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(deck.name),
+            Text(strings.deckDeletionSubdeckCount(affectedChildren.length)),
+            Text(
+              deck.filtered && affectedChildren.isEmpty
+                  ? strings.deckDeletionFilteredWarning
+                  : strings.deckDeletionRegularWarning,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(strings.cancel),
+          ),
+          FilledButton(
+            key: const ValueKey('confirm-delete-deck'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(strings.deleteDeck),
+          ),
+        ],
+      ),
+    );
+    if (!stillOnCollection() ||
+        confirmed != true ||
+        generation != _deckActionGeneration) {
+      return;
+    }
+    final current = _findDeck(_loadedDecks, targetId);
+    if (current == null ||
+        current.name != deck.name ||
+        current.filtered != deck.filtered ||
+        !setEquals(descendants(current), affectedChildren)) {
+      return;
+    }
+    await _deleteDeck(
+      current,
+      strings,
+      confirmedDeletion: delete,
+      stillOnCollection: stillOnCollection,
+    );
+  }
+
+  Future<void> _deleteDeck(
+    DeckPickerDeck deck,
+    AppLocalizations s, {
+    ConfirmedDeckDeletion? confirmedDeletion,
+    required bool Function() stillOnCollection,
+  }) async {
     final provider = widget.repository as DeckPickerDeleteProvider;
     final navigator = Navigator.of(context, rootNavigator: true);
     final progress = showDialog<void>(
@@ -3894,13 +4179,12 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       ),
     );
     try {
-      final result = await provider.deleteDeck(
-        deck,
-        defaultDeckName: s.collectionDefaultDeck,
-      );
+      final result = await (confirmedDeletion == null
+          ? provider.deleteDeck(deck, defaultDeckName: s.collectionDefaultDeck)
+          : confirmedDeletion(s.collectionDefaultDeck));
       if (navigator.canPop()) navigator.pop();
       await progress;
-      if (!mounted) return;
+      if (!mounted || !stillOnCollection()) return;
       _reload();
       final message = result.persistenceWarning
           ? '${s.deckDeletionResult(result.cardsDeleted, result.deckName)}\n${s.deckDeletionFlushWarning}'
@@ -3914,6 +4198,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           undo.canUndoCollectionOperation &&
           undo.collectionUndoGeneration == result.collectionUndoGeneration) {
         final generation = result.collectionUndoGeneration;
+        _debugTraceDeckDeletionUndo(() => 'snackbar captured=$generation');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(message),
@@ -3925,7 +4210,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                   isCustom: undo.collectionUndoIsCustom,
                 ),
               ),
-              onPressed: () => _undoDeckDeletion(undo, generation),
+              onPressed: () =>
+                  _undoDeckDeletion(undo, generation, stillOnCollection),
             ),
           ),
         );
@@ -3936,24 +4222,47 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     } on Object {
       if (navigator.canPop()) navigator.pop();
       await progress;
-      if (!mounted) return;
+      if (!mounted || !stillOnCollection()) return;
       _reload();
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(s.deckActionFailed)));
     }
   }
 
+  void _debugTraceDeckDeletionUndo(String Function() message) {
+    assert(() {
+      if (!mounted) return true;
+      widget.debugOnDeckDeletionUndo?.call(message());
+      return true;
+    }());
+  }
+
   Future<void> _undoDeckDeletion(
     DeckPickerCollectionUndoProvider provider,
     int generation,
+    bool Function() stillOnCollection,
   ) async {
-    if (!provider.canUndoCollectionOperation ||
-        provider.collectionUndoGeneration != generation) {
+    _debugTraceDeckDeletionUndo(() => 'callback captured=$generation');
+    final onCollection = stillOnCollection();
+    final canUndo = onCollection ? provider.canUndoCollectionOperation : null;
+    final currentGeneration =
+        canUndo == true ? provider.collectionUndoGeneration : null;
+    _debugTraceDeckDeletionUndo(
+      () => 'guard stillOnCollection=$onCollection canUndo=$canUndo '
+          'captured=$generation current=$currentGeneration',
+    );
+    if (!onCollection || canUndo != true || currentGeneration != generation) {
+      _debugTraceDeckDeletionUndo(() => 'guard returned');
       return;
     }
     try {
+      _debugTraceDeckDeletionUndo(() => 'provider invoked');
       await provider.undoLastCollectionOperation();
-      if (!mounted) return;
+      _debugTraceDeckDeletionUndo(() => 'provider returned mounted=$mounted');
+      if (!mounted || !stillOnCollection()) {
+        _debugTraceDeckDeletionUndo(() => 'post-provider guard returned');
+        return;
+      }
       _reload();
       final redoGeneration = provider.collectionUndoGeneration;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -3967,12 +4276,37 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 isCustom: provider.collectionRedoIsCustom,
               ),
             ),
-            onPressed: () => _redoDeckDeletion(provider, redoGeneration),
+            onPressed: () =>
+                _redoDeckDeletion(provider, redoGeneration, stillOnCollection),
           ),
         ),
       );
-    } on Object {
-      if (!mounted) return;
+    } on Object catch (error, stack) {
+      _debugTraceDeckDeletionUndo(() {
+        if (error is! SqliteException) return 'replay exception=${error.runtimeType}';
+        // Match only compile-time SQL. Never print exception messages, bound
+        // parameters, unknown SQL, or filesystem locations from the driver.
+        final statement = error.causingStatement?.trim().replaceAll(RegExp(r'\s+'), ' ');
+        const templates = <String>[
+          'begin exclusive', 'commit', 'rollback',
+          'DELETE FROM config WHERE key = ?',
+          'INSERT OR REPLACE INTO config (key, usn, mtime_secs, val) VALUES (?, ?, ?, ?)',
+          'INSERT OR REPLACE INTO decks (id, name, mtime_secs, usn, common, kind) VALUES (?, ?, ?, ?, ?, ?)',
+          'DELETE FROM graves WHERE oid = ? AND type = 2',
+          'DELETE FROM graves WHERE oid = ? AND type = ?',
+          "INSERT OR REPLACE INTO notes ( id, guid, mid, mod, usn, tags, flds, sfld, csum, flags, data ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '')",
+          'INSERT OR REPLACE INTO cards ( id, nid, did, ord, mod, usn, type, queue, due, ivl, factor, reps, lapses, left, odue, odid, flags, data ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT OR IGNORE INTO revlog ( id, cid, usn, ease, ivl, lastIvl, factor, time, type ) VALUES ( CASE WHEN ?1 AND ?2 IN (SELECT id FROM revlog) THEN (SELECT max(id) + 1 FROM revlog) ELSE ?2 END, ?, ?, ?, ?, ?, ?, ?, ? )',
+          'UPDATE col SET mod = ?',
+        ];
+        final template = templates.firstWhere(
+          (candidate) => candidate == statement,
+          orElse: () => '<unlisted>',
+        );
+        return 'deck-delete/undo sqlite primary=${error.resultCode} '
+            'extended=${error.extendedResultCode} template=$template\n$stack';
+      });
+      if (!mounted || !stillOnCollection()) return;
       _reload();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context)!.deckActionFailed)),
@@ -3983,14 +4317,16 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   Future<void> _redoDeckDeletion(
     DeckPickerCollectionUndoProvider provider,
     int generation,
+    bool Function() stillOnCollection,
   ) async {
-    if (!provider.canRedoCollectionOperation ||
+    if (!stillOnCollection() ||
+        !provider.canRedoCollectionOperation ||
         provider.collectionUndoGeneration != generation) {
       return;
     }
     try {
       await provider.redoLastCollectionOperation();
-      if (!mounted) return;
+      if (!mounted || !stillOnCollection()) return;
       _reload();
       final strings = AppLocalizations.of(context)!;
       final label = _localizedDeckPickerUndoLabel(
@@ -4005,13 +4341,14 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           action: provider.canUndoCollectionOperation
               ? SnackBarAction(
                   label: strings.collectionOperationUndo(label),
-                  onPressed: () => _undoDeckDeletion(provider, undoGeneration),
+                  onPressed: () =>
+                      _undoDeckDeletion(provider, undoGeneration, stillOnCollection),
                 )
               : null,
         ),
       );
     } on Object {
-      if (!mounted) return;
+      if (!mounted || !stillOnCollection()) return;
       _reload();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context)!.deckActionFailed)),
@@ -4212,7 +4549,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     if (!d.filtered && includeCreateShortcut) DeckPickerAction.createShortcut,
     if (widget.repository.scheduleRemindersEnabled)
       DeckPickerAction.scheduleReminders,
-    DeckPickerAction.deleteDeck,
+    if (widget.repository is DeckPickerDeleteProvider)
+      DeckPickerAction.deleteDeck,
   ];
 
   bool get _canImportSharedDecks =>
@@ -4386,10 +4724,31 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     }
   }
 
+  bool _importPending = false;
+
   Future<void> _importSource([ImportFile? incoming]) async {
+    if (_importPending) return;
+    _importPending = true;
+    try {
+      await _importSelectedSource(incoming);
+    } finally {
+      _importPending = false;
+    }
+  }
+
+  Future<void> _importSelectedSource(ImportFile? incoming) async {
     setState(() => _showAddActions = false);
     final strings = AppLocalizations.of(context)!;
     final repository = widget.repository;
+    final profileId = widget.profileId;
+    final isOriginalCollection = repository is DeckPickerImportTargetProvider
+        ? (repository as DeckPickerImportTargetProvider).captureImportTarget()
+        : null;
+    bool isOriginalTarget() =>
+        mounted &&
+        identical(widget.repository, repository) &&
+        widget.profileId == profileId &&
+        (isOriginalCollection?.call() ?? true);
     if (repository is! DeckPickerImportProvider) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(strings.importUnavailable)));
@@ -4403,8 +4762,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     }
 
     try {
-      final file = incoming ?? await widget.importFilePicker.pickImportFile();
-      if (!mounted || file == null) return;
+      var file = incoming ?? await widget.importFilePicker.pickImportFile();
+      if (!mounted) return;
+      if (!isOriginalTarget() || file == null) return;
       if (file.name.toLowerCase().endsWith('.colpkg') &&
           (repository is! DeckPickerCollectionPackageImportProvider ||
               !(repository as DeckPickerCollectionPackageImportProvider)
@@ -4441,8 +4801,51 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
             ],
           ),
         );
-        if (!mounted || confirmed != true) return;
+        if (!mounted) return;
+        if (!isOriginalTarget() || confirmed != true) return;
       }
+      if (file.name.toLowerCase().endsWith('.apkg') &&
+          repository is DeckPickerCollectionPackageImportProvider &&
+          (repository as DeckPickerCollectionPackageImportProvider)
+              .canImportCollectionPackages) {
+        var includeScheduling = false;
+        final selection = await showDialog<bool>(
+          context: context,
+          builder: (context) => StatefulBuilder(
+            builder: (context, setDialogState) => AlertDialog(
+              scrollable: true,
+              title: Text(strings.importDeck),
+              content: CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(strings.includeScheduling),
+                value: includeScheduling,
+                onChanged: (value) =>
+                    setDialogState(() => includeScheduling = value == true),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(strings.deckPickerCancel),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, includeScheduling),
+                  child: Text(strings.importDeck),
+                ),
+              ],
+            ),
+          ),
+        );
+        if (!mounted) return;
+        if (!isOriginalTarget() || selection == null) return;
+        file = ImportFile.fromByteStream(
+          name: file.name,
+          size: file.size,
+          byteStream: file.openRead(),
+          withCoreApkgScheduling: selection,
+        );
+      }
+      if (!mounted) return;
+      if (!isOriginalTarget()) return;
       final progressValue = ValueNotifier<ImportProgress?>(null);
       final progress = showDialog<void>(
         context: context,
@@ -4492,15 +4895,16 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                         size: file.size,
                         byteStream: file.openRead(),
                         confirmScheduling: (cards, reviews, duplicates) async {
-                          if (!mounted) return false;
-                          return await showDialog<bool>(
+                          if (!isOriginalTarget()) return false;
+                          final approved = await showDialog<bool>(
                             context: context,
                             builder: (_) => ApkgScheduleDialog(
                               cards: cards,
                               reviews: reviews,
                               duplicates: duplicates,
                             ),
-                          ) ?? false;
+                          );
+                          return isOriginalTarget() && approved == true;
                         },
                       )
                     : file,

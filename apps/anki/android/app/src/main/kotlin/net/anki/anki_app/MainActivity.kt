@@ -7,6 +7,8 @@ package net.anki.anki_app
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.StatFs
+import java.io.File
 import org.json.JSONObject
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
@@ -23,6 +25,7 @@ class MainActivity : FlutterActivity() {
     private var pendingHomeWidgetLaunch: HomeWidgetLaunch? = null
     private var statisticsPrintChannel: MethodChannel? = null
     private var externalLaunchChannel: MethodChannel? = null
+    private var collectionCapacityChannel: MethodChannel? = null
     private val statisticsPrintBridge by lazy { StatisticsPrintBridge(this) }
     private val reviewDeckLaunchState = ReviewDeckLaunchState()
     private val shortcutBridge by lazy {
@@ -103,6 +106,18 @@ class MainActivity : FlutterActivity() {
         ).also { channel ->
             channel.setMethodCallHandler(statisticsPrintBridge::handle)
         }
+        collectionCapacityChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            COLLECTION_CAPACITY_CHANNEL,
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                if (call.method == "readActiveProfileCapacity") {
+                    result.success(readCollectionCapacity(call.arguments as? String))
+                } else {
+                    result.notImplemented()
+                }
+            }
+        }
         externalLaunchChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, EXTERNAL_LAUNCH_CHANNEL)
             .also { channel -> channel.setMethodCallHandler { call, result ->
                 if (call.method == "clearExternalLaunches") {
@@ -157,6 +172,28 @@ class MainActivity : FlutterActivity() {
             } }
     }
 
+    // The channel accepts a profile key, never a caller-supplied filesystem path.
+    private fun readCollectionCapacity(profileKey: String?): Map<String, Long>? {
+        if (profileKey == null || !PROFILE_KEY_PATTERN.matches(profileKey)) return null
+        return runCatching {
+            val collections = File(filesDir.canonicalFile, "collections")
+            val collection = File(File(collections, profileKey), "collection.anki2")
+            // An app-owned directory or file redirected by a symlink is not a
+            // trustworthy source for this collection's volume measurement.
+            if (collection.canonicalFile != collection || !collection.isFile) {
+                return null
+            }
+            val collectionBytes = android.system.Os.stat(collection.path).st_size
+            val availableBytes = StatFs(collection.path).availableBytes
+            if (collection.canonicalFile != collection ||
+                !collection.isFile || collectionBytes < 0 || availableBytes < 0
+            ) {
+                return null
+            }
+            mapOf("collectionBytes" to collectionBytes, "availableBytes" to availableBytes)
+        }.getOrNull()
+    }
+
     override fun onDestroy() {
         if (reviewReminderAlarmChannel === reminderChannel) {
             reviewReminderAlarmChannel = null
@@ -170,6 +207,8 @@ class MainActivity : FlutterActivity() {
         statisticsPrintChannel = null
         externalLaunchChannel?.setMethodCallHandler(null)
         externalLaunchChannel = null
+        collectionCapacityChannel?.setMethodCallHandler(null)
+        collectionCapacityChannel = null
         statisticsPrintBridge.dispose()
         super.onDestroy()
     }
@@ -471,6 +510,8 @@ class MainActivity : FlutterActivity() {
         private const val WIDGET_CHANNEL = "net.anki/android_widgets"
         private const val STATISTICS_PRINT_CHANNEL = "net.anki/statistics_print"
         private const val EXTERNAL_LAUNCH_CHANNEL = "net.anki/external_launch"
+        private const val COLLECTION_CAPACITY_CHANNEL = "net.anki/collection_capacity"
+        private val PROFILE_KEY_PATTERN = Regex("[A-Za-z0-9_-]+")
         private val readSlots = java.util.concurrent.Semaphore(2)
         private const val MAX_EXTERNAL_LENGTH = 8192
         private const val REVIEW_DECK_LAUNCH_METHOD = "reviewDeckLaunch"

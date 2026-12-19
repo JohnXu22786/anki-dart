@@ -588,6 +588,36 @@
     }
   },
   "checkDatabase": "Check Database",
+  "databaseCheckConfirmation": "Anki will check the collection database and repair problems it finds. This may take a long time.",
+  "databaseCheckCapacityReference": "approximately 150 MB when the database size cannot be read",
+  "databaseCheckCapacityBytes": "{count} bytes",
+  "@databaseCheckCapacityBytes": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "databaseCheckCapacityInsufficient": "The database check may need {requiredSpace}. Only {availableBytes} bytes are available on this volume.",
+  "@databaseCheckCapacityInsufficient": {
+    "placeholders": {
+      "requiredSpace": {
+        "type": "String"
+      },
+      "availableBytes": {
+        "type": "String"
+      }
+    }
+  },
+  "databaseCheckCapacityUnknown": "The available space on the database volume could not be verified. The database check may need {requiredSpace}.",
+  "@databaseCheckCapacityUnknown": {
+    "placeholders": {
+      "requiredSpace": {
+        "type": "String"
+      }
+    }
+  },
+  "databaseCheckCapacityContinue": "Continue anyway",
   "databaseCheckProgressTitle": "Checking database",
   "databaseCheckStageIntegrity": "Checking database integrity",
   "databaseCheckStageOptimize": "Optimizing database",
@@ -1646,6 +1676,12 @@
       }
     }
   },
+  "deckDeletionSubdeckCount": "{count, plural, =0{No subdecks} =1{Includes 1 subdeck} other{Includes {count} subdecks}}",
+  "@deckDeletionSubdeckCount": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "deckDeletionRegularWarning": "Cards in affected regular decks will also be deleted.",
+  "deckDeletionFilteredWarning": "Cards in this filtered deck will return to their original decks.",
   "deckDeletionUndone": "Deck deletion undone",
   "deckDeletionRedone": "Deck deletion redone",
   "deckDeletionFlushWarning": "Storage could not be synced.",

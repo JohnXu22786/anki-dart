@@ -4,7 +4,9 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（309）
+## IMPLEMENTED（311）
+- [A22-20](areas/A22.md) Core backup flow 单测不证明 full sync 前的实际文件备份顺序和下载失败时本地回滚 — 未验证备份文件能恢复或覆盖失败回滚；Core 备份不包含媒体
+- [A22-17](areas/A22.md) 实际用户手动同步入口/结果尚未通过隔离服务验证；deck_picker_screen_test.dart:934 是替身测试 — 真实隔离同步端点/独立测试 profile 未执行；Web SQLite runtime 不支持 Core sync，未检查真实持久化
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — `test/deck_picker_load_deck_list_test.dart`、`test/deck_picker_previous_version_test.dart`覆盖纯Dart顺序/投影；未验证原生生命周期集成
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — `test/deck_picker_expand_toggle_effects_test.dart`、`packages/anki_collection_sqlite/test/deck_tree_test.dart`；不覆盖像素/无障碍树
@@ -273,7 +275,7 @@
 - [A20-15](areas/A20.md) 防止过期空卡报告删除新的/已变化卡片 — core_empty_cards_provider_test.dart:21，未运行
 - [A20-16](areas/A20.md) 本地空卡删除事务 — empty_cards_screen_test.dart:19–231 页面交互，未运行
 - [A20-17](areas/A20.md) 本地修复提交与失败回滚 — database_check_test.dart:242 修复异常回滚，未验证提交后故障
-- [A21-01](areas/A21.md) 查看备份历史并读取快照列表 — `backup_history_native_test.dart`；未覆盖真实设备目录与历史读写集成
+- [A21-01](areas/A21.md) 查看备份历史并读取快照列表 — #580：设置入口真实临时目录列表、返回后重开、profile flow隔离、列表错误后重试成功；CI `50294197950` / Flutter作业 `155131649062`。不等同真实runtime切库、设备重启、Web或备份恢复验证
 - [A21-02](areas/A21.md) 用户手动创建即时备份 — `backup_history_native_test.dart`；没有覆盖完整Core文件写入
 - [A21-03](areas/A21.md) 打开集合时自动备份并受最小间隔控制 — `backup_policy_test.dart` 验证策略；不能证明启动链路和文件写入
 - [A21-04](areas/A21.md) 自动备份保留预览与清理候选筛选 — `backup_policy_test.dart`；不覆盖实际清理落盘
@@ -316,7 +318,7 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — 源码存在释放调用，未测反复打开关闭
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — 局部加载/投影测试可验证变换，不能证明Core提交与页面刷新端到端一致
 
-## PARTIAL（123）
+## PARTIAL（125）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -395,7 +397,7 @@
 - [A16-18](areas/A16.md) 记忆保持率 — statistics_screen_test.dart 页面测试，未运行全端
 - [A16-19](areas/A16.md) 易度分布 — statistics_screen_test.dart 页面测试，未运行全端
 - [A16-20](areas/A16.md) 复习日历 — statistics_screen_test.dart 页面测试，未运行全端
-- [A17-03](areas/A17.md) APKG调度/复习历史导入前征求用户同意 — deck_picker_screen_test.dart:55 scheduled APKG needs explicit consent，界面测试
+- [A17-03](areas/A17.md) APKG调度/复习历史导入前征求用户同意 — 提交 `a6f18c0`：[Flutter](https://github.com/JohnXu22786/anki-dart/actions/runs/50289427594/job/155115532624) 验证取消/不带/带调度、切库拒绝以及 SQLite 流式导入切库后两库四表未改。打包的 Core 在 [Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/50289427594/job/155115533259) 和 [Windows](https://github.com/JohnXu22786/anki-dart/actions/runs/50289427594/job/155115533103) 将同一 APKG 分别导入两个临时配置，重开后核对内容、reps/queue；关闭后读取 revlog，选择带调度才保留历史。 提交 `4d6bb2d`：打包的 Core 在 [Android 模拟器](https://github.com/JohnXu22786/anki-dart/actions/runs/50456541164/job/155686263811)、[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/50456541164/job/155686263956) 和 [Windows](https://github.com/JohnXu22786/anki-dart/actions/runs/50456541164/job/155686263899) 从实际牌组菜单导入同一已评分 APKG。只在文件选择器边界提供测试包。分别关闭重开三个临时库：取消后未导入笔记、卡片和复习记录；默认未勾选只导入内容，`reps=0`、新卡队列且无 `revlog`；明确勾选时 `reps`、队列与复习记录和源卡一致。
 - [A17-05](areas/A17.md) APKG牌组冲突、类型不兼容、文件/条目和数量上限失败 — apkg_import_operation_test.dart:25–50 无效类型和模板拒绝
 - [A17-08](areas/A17.md) 导入COLPKG关闭集合、导入包与媒体并重新打开 — core_backend_integration_test.dart:61 提供错误恢复参考，未证明全部配置往返
 - [A17-09](areas/A17.md) COLPKG内调度、复习历史、配置与媒体恢复 — core_backend_integration_test.dart:61 提供错误恢复参考，未证明全部配置往返
@@ -405,19 +407,19 @@
 - [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 — `local_csv_import_test.dart`仅纯逻辑覆盖
 - [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 — `local_csv_import_test.dart`；未覆盖UTF-8 BOM及非UTF-8矩阵
 - [A19-06](areas/A19.md) 从模板字段展开常见媒体引用 — statistics_media_repository_test.dart:32 静态字段与动态保护
-- [A19-07](areas/A19.md) 从笔记、模板、CSS收集静态引用并阻止不确定结果的删除 — `statistics_media_repository_test.dart`存在未执行；未实测脚本生成引用
+- [A19-07](areas/A19.md) 从笔记、模板、CSS收集静态引用并阻止不确定结果的删除 — 提交 `9329b19` 的[运行日志](https://github.com/JohnXu22786/anki-dart/actions/runs/50195906122/job/154804751897)：真实 SQLite 笔记在预览后加入动态脚本，媒体版本不变；移动和清空均被拒绝，两次尝试后临时文件字节未改，取消引用后可移入垃圾箱并恢复。仅覆盖本地扫描及生产前置检查，垃圾箱为临时目录测试适配器；未覆盖实际 UI、Native Core 或 Web IndexedDB。
 - [A19-14](areas/A19.md) 读取Core媒体文件并安全处理平台文件句柄 — collection_runtime_platform_native_test.dart:15–114 读取、符号链接及 FIFO 拒绝
 - [A19-15](areas/A19.md) 在编辑器中暂存新媒体并在操作结束清理临时文件 — `note_editor_media_markup_test.dart`存在未执行；暂存路径测试需定位
 - [A19-16](areas/A19.md) 创建/恢复媒体备份及导出含媒体集合包 — 本任务未运行备份测试；源码和本地化说明限定便携备份及导入包大小，但未验证真实文件内容/恢复
 - [A19-17](areas/A19.md) 检查时修复非法文件名及引用 — 仅核查服务分流，未改文件
-- [A20-01](areas/A20.md) 从牌组页维护菜单启动数据库检查并确认操作 — `apps/anki/test/deck_picker_screen_test.dart`覆盖相关菜单/检查UI；不覆盖平台交互集成
-- [A20-02](areas/A20.md) 检查前按磁盘空间状态警告用户 — `deck_picker_screen_test.dart`检查进度及失败UI，不验证低空间行为
+- [A20-01](areas/A20.md) 从牌组页维护菜单启动数据库检查并确认操作 — [Flutter 双 SQLite 文件测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50431170719/job/155604752706)：真实菜单确认后重开，选中库 `nextPos` 从 101 校准为 0，另一库保持 202；取消、关闭与切换配置不校准，双库笔记、卡片及复习记录不变。[独立 Core 记录后端测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50260593452/job/155017996507)仅验证租约与调用边界
+- [A20-02](areas/A20.md) 检查前按磁盘空间状态警告用户 — [双 SQLite 文件测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50445665164/job/155652014886)用受控容量证明等于阈值时不弹第二框，不足或未知可取消，切库不误检查，继续只检查选中库，重开两库核对笔记、卡片和复习记录；[Android 模拟器](https://github.com/JohnXu22786/anki-dart/actions/runs/50445665164/job/155652015003)通过默认菜单读取当前临时 Core 库容量，不等于实测磁盘不足或实体设备验收
 - [A20-05](areas/A20.md) 修复损坏项并呈现Core问题或SQLite修复计数 — database_check_test.dart:259、273、313、329、344 覆盖重复序号、无模板卡、缺失类型、UTF-8 和标签
 - [A20-10](areas/A20.md) 删除空卡后提供撤销入口并在完成页报告删除数 — `apps/anki/test/deck_picker_screen_test.dart`覆盖历史动作UI；空卡测试未证明删除后可撤销
 - [A20-11](areas/A20.md) 展示当前撤销可用状态和历史动作 — `apps/anki/test/deck_picker_screen_test.dart`覆盖历史动作；`collection_undo_status_test.dart`覆盖状态
 - [A21-06](areas/A21.md) 导出便携式 `.ankibackup`，包含媒体 — `portable_backup_test.dart`覆盖格式逻辑；不验证浏览器下载交付或原生分享
 - [A21-15](areas/A21.md) 恢复失败回退与普通启动的边界 — `web_backup_lifecycle_test.dart`；没有浏览器级损坏数据库或升级迁移实测
-- [A21-16](areas/A21.md) 处理迁移/恢复中途失败，避免半写状态冒充成功 — `web_backup_lifecycle_test.dart`、`shared_profile_runtime_test.dart`只覆盖抽象状态/顺序
+- [A21-16](areas/A21.md) 处理迁移/恢复中途失败，避免半写状态冒充成功 — [Web CI（3ad75e6）](https://github.com/JohnXu22786/anki-dart/actions/runs/50194158992/job/154798768889)：Chromium、Firefox、WebKit 通过真实文件恢复入口触发 IndexedDB 发布事务中止。失败提示后和页面刷新后，活动集合/媒体指针、全部卡片行、非空复习记录及媒体字节摘要均与失败前一致。
 - [A22-01](areas/A22.md) 打开设置、按分组浏览并搜索偏好 — shared_preferences_screen_test.dart:257、276 当前备份分支及本地化搜索
 - [A22-07](areas/A22.md) 调整卡片、图片与答题按钮缩放 — shared_preferences_screen_test.dart:41、114 范围及持久化，未运行
 - [A22-08](areas/A22.md) 导入显示偏好并预览兼容键 — shared_preferences_screen_test.dart:416 XML 决策预览
@@ -427,15 +429,17 @@
 - [A22-14](areas/A22.md) 开发者调试与实验项 — `shared_preferences_screen_test.dart` 仅覆盖现有屏幕；没有开发者选项覆盖证据
 - [A22-15](areas/A22.md) 通知、复习提醒、同步端点/凭据及备份目录等系统级偏好 — 相关服务测试各自验证局部映射；无证据表明每个 XML key 均由设置屏连接
 - [A22-16](areas/A22.md) 旧键读取及替代设置迁移 — shared_preferences_screen_test.dart:319 兼容键，静态反查 246 个 XML 节点
+- [A22-18](areas/A22.md) deck_picker_screen_test.dart:1145 未覆盖真实 FULL_SYNC 双向冲突；必须由确认测试证明未确认不覆盖 — 未运行隔离全量冲突测试；现有测试为替身，无法据此证明覆盖安全
+- [A22-19](areas/A22.md) deck_picker_screen_test.dart:1069,1236,1289,1386,1427 覆盖局部进度/取消 UI，不证明真实媒体传输及后台恢复 — 未传输真实媒体或验证 Android 后台 Worker/通知重开；Web 无 Core transport
 - [A23-03](areas/A23.md) 提醒时间按本地时区每日触发，跨夏令时保持墙钟时间 — review_reminder_service_test.dart 61、384、395 resume refreshes a changed time zone only once / next local alarm keeps its wall-clock time over daylight saving
 - [A23-09](areas/A23.md) 重启、系统时区变更或应用恢复时重建/协调已存闹钟 — review_reminder_service_test.dart startup detects revoked delivery without replacing a live alarm on retry，重启接收器待测
 - [A23-16](areas/A23.md) 桌面、Web等缺少原生定时能力时明确告知提醒仅前台可用或不支持 — review_reminder_service_test.dart notification adapter localizes platform availability and errors
 - [A23-17](areas/A23.md) Apple 无条件与条件提醒 — review_reminder_service_test.dart Darwin checks conditional rules in foreground and schedules simple rules
-- [A24-03](areas/A24.md) 快速重复答题不产生重复提交或队列/统计偏差 — 有答题入口与服务调用；没有并发/重复提交验收证据
+- [A24-03](areas/A24.md) 快速重复答题不产生重复提交或队列/统计偏差 — [`e5e7ac1` 两条实际 SQLite 用例](https://github.com/JohnXu22786/anki-dart/actions/runs/50397190339/job/155490124694)：点 Easy 后在写回等待期间发送 Good 快捷键并推进时钟越过 Hard 期限；另在提交后让下一张卡渲染失败，修复夹具后点重试。两例关闭并重开数据库后均只有一条评分记录，首卡 reps 仅加一，次卡未变且队列剩一张新卡。
 - [A24-08](areas/A24.md) 卡片浏览失败展示可理解反馈并允许恢复 — card_browser_screen_test.dart:1544、1608、2076 保存搜索、查询及批量撤销失败路径
 - [A24-09](areas/A24.md) 大型卡片集合的列表加载和滚动开销可控 — 已确认Core逐ID取行及本地快照；未找到可复现性能基准/大集合结果
 - [A24-10](areas/A24.md) 浏览器编辑/删除及批量动作保持卡片与笔记一致 — controller含Core/local路径和操作前后快照代码；屏幕替身测试不证明存储原子性
-- [A24-12](areas/A24.md) 删除牌组后的撤销/重做维持存储与可见树一致 — `test/deck_picker_delete_deck_plan_test.dart`、`test/deck_picker_delete_selected_deck_callbacks_test.dart`覆盖计划/回调，不覆盖真实Core持久化
+- [A24-12](areas/A24.md) 删除牌组后的撤销/重做维持存储与可见树一致 — [Flutter 菜单用例](https://github.com/JohnXu22786/anki-dart/actions/runs/50381732773/job/155436044383) 和 [SQLite 适配器用例](https://github.com/JohnXu22786/anki-dart/actions/runs/50381732773/job/155436045058) 在 `72ccb0ca` 的合并预览中通过：真实临时 SQLite 中取消不写入、确认删除、撤销恢复卡片/笔记（含旧 flags/data）和复习记录，重做后关闭并重开文件核对结果；切换同构配置或新增子牌组会拒绝旧操作。
 - [A24-13](areas/A24.md) 屏幕异步响应过期或页面销毁后不覆盖新状态 — deck_picker_screen_test.dart:3529 选择结果乱序、reviewer_screen_test.dart:2879 过期计时器，仍需覆盖页面销毁时返回
 - [A24-14](areas/A24.md) 大字体/窄屏下复习、浏览和牌组管理仍可操作 — reviewer_screen_test.dart:1728、card_browser_screen_test.dart:27、266、card_browser_preview_screen_test.dart:64、deck_picker_screen_test.dart:3289、3630、card_template_editor_screen_test.dart:263 覆盖部分大字和窄屏布局，未运行
 - [A24-15](areas/A24.md) 牌组、浏览和模板编辑控件具备可访问语义和操作名称 — card_browser_screen_test.dart:1257 行选择语义、deck_picker_screen_test.dart:3233 RTL 旋转后键盘操作、card_template_editor_screen_test.dart:300 键盘返回，需平台读屏实测

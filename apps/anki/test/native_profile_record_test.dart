@@ -109,7 +109,7 @@ Future<String> _freshPath() async {
 void _expectRows(String path, String expected) {
   final db = sqlite3.open(path, mode: OpenMode.readOnly);
   try {
-    final row = db.select('SELECT id, data FROM profiles').single;
+    final row = db.select('SELECT id, data FROM profiles ORDER BY id').single;
     expect(row['id'], 1);
     expect(row['data'], expected);
   } finally {
@@ -354,9 +354,7 @@ void main() {
     expect(delayedChanges, 1);
     expect(concurrentChanges, 1);
 
-    final db = sqlite3.open(path);
-    addTearDown(db.close);
-    expect(db.select('SELECT data FROM profiles WHERE id=1').single['data'], 'seed|b|a');
+    _expectRows(path, 'seed|b|a');
   });
 
   test('failed legacy read commits nothing and a later call can initialize', () async {
@@ -372,9 +370,12 @@ void main() {
       throwsStateError,
     );
 
-    final db = sqlite3.open(path);
-    addTearDown(db.close);
-    expect(db.select('SELECT COUNT(*) AS count FROM profiles').single['count'], 0);
+    final db = sqlite3.open(path, mode: OpenMode.readOnly);
+    try {
+      expect(db.select('SELECT COUNT(*) AS count FROM profiles').single['count'], 0);
+    } finally {
+      db.close();
+    }
     expect(
       await nativeProfileRecord(
         () async => 'seed',
@@ -383,5 +384,6 @@ void main() {
       ),
       'seed|retry',
     );
+    _expectRows(path, 'seed|retry');
   });
 }

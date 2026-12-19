@@ -24,7 +24,10 @@ import 'package:anki_app/deck_picker_screen.dart'
 import 'package:anki_app/l10n/app_localization_delegates.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/reviewer_screen.dart';
+import 'package:anki_app/study_preferences.dart';
 import 'package:anki_backend_protocol/anki/backend.pb.dart' show BackendInit;
+import 'package:anki_backend_protocol/anki/deck_config.pb.dart' as deck_config;
+import 'package:anki_backend_protocol/anki/media.pb.dart' as media;
 import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes;
 import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 import 'package:fixnum/fixnum.dart';
@@ -47,6 +50,11 @@ void main() {
   testWidgets(
     'invalid COLPKG confirmed from menu leaves active collection usable after reopen',
     (tester) => _runRejectedColpkgJourney(tester, confirm: true),
+  );
+
+  testWidgets(
+    'valid media-bearing COLPKG replaces selected collection and restores study state after reopen',
+    _runValidColpkgJourney,
   );
 
   testWidgets('Android capacity reads the active disposable Core database', (
@@ -943,6 +951,382 @@ Future<void> _runRejectedColpkgJourney(
         await openRuntime?.close();
         final directory = root;
         if (directory != null) await directory.delete(recursive: true);
+      });
+    } finally {
+      SharedPreferencesAsyncPlatform.instance = previousPreferences;
+    }
+  }
+}
+
+typedef _ColpkgRoundTripFixture = ({
+  ProfileId profile,
+  Directory directory,
+  String deckName,
+  Int64 deckId,
+  Int64 noteId,
+  Int64 cardId,
+  String front,
+  String back,
+  String mediaName,
+  List<int> mediaBytes,
+  String presetName,
+  int newPerDay,
+  int learnAhead,
+});
+
+final class _ValidColpkgPicker implements ImportFilePicker {
+  _ValidColpkgPicker(this.bytes);
+
+  final apkg_data.Uint8List bytes;
+  int picks = 0;
+  int reads = 0;
+
+  @override
+  Future<ImportFile?> pickImportFile() async {
+    picks++;
+    return ImportFile.fromByteStream(
+      name: 'replacement.colpkg',
+      size: bytes.length,
+      byteStream: _readBytes(),
+    );
+  }
+
+  Stream<apkg_data.Uint8List> _readBytes() async* {
+    reads++;
+    yield bytes;
+  }
+}
+
+Future<_ColpkgRoundTripFixture> _seedColpkgRoundTrip(
+  WidgetTester tester,
+  Directory root,
+  String marker, {
+  required int newPerDay,
+  required int learnAhead,
+  bool grade = false,
+}) async {
+  final profile = ProfileId('colpkg-roundtrip-$marker');
+  final directory = Directory('${root.path}/$marker');
+  final runtime = _acceptanceRuntime(() => directory);
+  final repository = CollectionDeckPickerRepository(runtime);
+  final services = CoreCollectionServices(runtime.runCoreServiceMethod);
+  final deckName = 'Roundtrip $marker deck';
+  final presetName = 'Roundtrip $marker preset';
+  final front = 'Roundtrip $marker question';
+  final mediaBytes = '<svg xmlns="http://www.w3.org/2000/svg">'
+      '<text x="1" y="12">$marker</text></svg>'.codeUnits;
+  late DeckPickerDeck deck;
+  late Int64 deckId;
+  late Int64 noteId;
+  late Int64 cardId;
+  late String mediaName;
+  late String back;
+  try {
+    await tester.runAsync(() async {
+      await directory.create();
+      await runtime.openCore(profile);
+      await repository.createDeck(deckName);
+      deck = (await repository.loadDecks()).singleWhere(
+        (deck) => deck.name == deckName,
+      );
+      deckId = deck.exactId ?? Int64(deck.id);
+      final defaults = await services.defaultsForAdding();
+      final note = await services.newNote(defaults.notetypeId);
+      note.fields[0] = front;
+      note.fields[1] = 'Roundtrip $marker answer';
+      noteId = (await services.addNote(
+        notes.AddNoteRequest(note: note, deckId: deckId),
+      )).noteId;
+      cardId = (await services.cardsOfNote(noteId)).cids.single;
+    });
+
+    if (grade) {
+      await tester.pumpWidget(_colpkgDeckPicker(runtime, profile));
+      final study = find.byKey(ValueKey('deck-study-${deck.id}'));
+      await _pumpUntil(tester, () => study.evaluate().isNotEmpty);
+      await tester.ensureVisible(study);
+      await tester.tap(study);
+      final reviewer = find.byType(ReviewerScreen);
+      await _pumpUntil(tester, () => reviewer.evaluate().isNotEmpty);
+      final strings = AppLocalizations.of(tester.element(reviewer))!;
+      final show = find.widgetWithText(FilledButton, strings.reviewerShowAnswer);
+      await _pumpUntil(tester, () => show.evaluate().isNotEmpty);
+      await tester.tap(show);
+      final good = find.byKey(const ValueKey('review-rating-good'));
+      await _pumpUntil(tester, () => good.evaluate().isNotEmpty);
+      await tester.tap(good);
+      await _waitForGradedCard(tester, services, cardId);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    }
+
+    await tester.runAsync(() async {
+      mediaName = (await services.addMediaFile(
+        media.AddMediaFileRequest(
+          desiredName: 'roundtrip-$marker.svg',
+          data: mediaBytes,
+        ),
+      )).val;
+      expect(mediaName, isNotEmpty);
+      back = 'Roundtrip $marker answer<img src="$mediaName">';
+      final note = await services.getNote(noteId);
+      note.fields[1] = back;
+      await services.updateNote(note);
+
+      final stored = await services.getDeck(deckId);
+      final original = await services.getDeckConfig(stored.normal.configId);
+      final state = await services.getDeckConfigsForUpdate(deckId);
+      final preset = deck_config.DeckConfig(
+        name: presetName,
+        config: deck_config.DeckConfig_Config.fromBuffer(
+          original.config.writeToBuffer(),
+        )..newPerDay = newPerDay,
+      );
+      await services.updateDeckConfigs(
+        deck_config.UpdateDeckConfigsRequest(
+          targetDeckId: deckId,
+          configs: [preset],
+          mode: deck_config.UpdateDeckConfigsMode.UPDATE_DECK_CONFIGS_MODE_NORMAL,
+          cardStateCustomizer: state.cardStateCustomizer,
+          fsrs: state.fsrs,
+          fsrsHealthCheck: state.fsrsHealthCheck,
+          applyAllParentLimits: state.applyAllParentLimits,
+          newCardsIgnoreReviewLimit: state.newCardsIgnoreReviewLimit,
+          limits: state.currentDeck.limits,
+        ),
+      );
+      await StudyPreferences(runtime).save(StudySetting.ahead, learnAhead);
+      await runtime.flushPendingWrites();
+    });
+  } finally {
+    if (grade) {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    }
+    await tester.runAsync(runtime.close);
+  }
+  return (
+    profile: profile,
+    directory: directory,
+    deckName: deckName,
+    deckId: deckId,
+    noteId: noteId,
+    cardId: cardId,
+    front: front,
+    back: back,
+    mediaName: mediaName,
+    mediaBytes: mediaBytes,
+    presetName: presetName,
+    newPerDay: newPerDay,
+    learnAhead: learnAhead,
+  );
+}
+
+Future<Map<String, Object?>> _readColpkgRoundTrip(
+  _ColpkgRoundTripFixture location,
+  _ColpkgRoundTripFixture contents, {
+  String? absentDeck,
+  required int reps,
+}) async {
+  final runtime = _acceptanceRuntime(() => location.directory);
+  final services = CoreCollectionServices(runtime.runCoreServiceMethod);
+  late List<String> deckNames;
+  late Int64 presetId;
+  try {
+    await runtime.openCore(location.profile);
+    final repository = CollectionDeckPickerRepository(runtime);
+    deckNames = (await repository.loadDecks()).map((deck) => deck.name).toList()
+      ..sort();
+    expect(deckNames, contains(contents.deckName));
+    if (absentDeck != null) expect(deckNames, isNot(contains(absentDeck)));
+
+    final deck = await services.getDeck(contents.deckId);
+    expect(deck.name, contents.deckName);
+    expect(deck.hasNormal(), isTrue);
+    presetId = deck.normal.configId;
+    final preset = await services.getDeckConfig(presetId);
+    expect(preset.id, presetId);
+    expect(preset.name, contents.presetName);
+    expect(preset.config.newPerDay, contents.newPerDay);
+    expect(
+      (await StudyPreferences(runtime).load())[StudySetting.ahead],
+      contents.learnAhead,
+    );
+
+    final note = await services.getNote(contents.noteId);
+    expect(note.fields, [contents.front, contents.back]);
+    expect((await services.cardsOfNote(contents.noteId)).cids, [contents.cardId]);
+    final card = await services.getCard(contents.cardId);
+    expect(card.reps, reps);
+    if (reps != 0) expect(card.queue, isNot(0));
+  } finally {
+    await runtime.close();
+  }
+
+  final directory = location.directory;
+  final db = sqlite3.open(
+    '${directory.path}/collection.anki2',
+    mode: OpenMode.readOnly,
+  );
+  try {
+    final note = Map<String, Object?>.from(
+      db.select('SELECT id, mid, tags, flds, sfld FROM notes').single,
+    );
+    final card = Map<String, Object?>.from(
+      db.select(
+        'SELECT id, nid, did, ord, type, queue, due, ivl, factor, '
+        'reps, lapses, left, odue, odid FROM cards',
+      ).single,
+    );
+    expect(note['id'], contents.noteId.toInt());
+    expect(note['flds'], '${contents.front}\u001f${contents.back}');
+    expect(card['id'], contents.cardId.toInt());
+    expect(card['nid'], contents.noteId.toInt());
+    expect(card['did'], contents.deckId.toInt());
+    final history = _readClosedHistory(directory, contents.cardId);
+    expect(history, hasLength(reps));
+    if (reps != 0) expect(history.single.ease, 3);
+
+    // Check the file referenced by the restored note, not unrelated files
+    // which the collection import need not remove from the destination.
+    final bytes = await File(
+      '${directory.path}/media/${contents.mediaName}',
+    ).readAsBytes();
+    expect(bytes, contents.mediaBytes);
+    return {
+      'decks': deckNames,
+      'presetId': presetId,
+      'note': note,
+      'card': card,
+      'history': history,
+      'mediaName': contents.mediaName,
+      'mediaBytes': bytes,
+    };
+  } finally {
+    db.close();
+  }
+}
+
+Future<void> _runValidColpkgJourney(WidgetTester tester) async {
+  final previousPreferences = SharedPreferencesAsyncPlatform.instance;
+  SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty();
+  Directory? root;
+  CollectionRuntime? targetRuntime;
+
+  try {
+    final fixtureRoot = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('anki-colpkg-roundtrip-'),
+    ))!;
+    root = fixtureRoot;
+    final source = await _seedColpkgRoundTrip(
+      tester,
+      fixtureRoot,
+      'source',
+      newPerDay: 17,
+      learnAhead: 180,
+      grade: true,
+    );
+    final target = await _seedColpkgRoundTrip(
+      tester,
+      fixtureRoot,
+      'target',
+      newPerDay: 23,
+      learnAhead: 240,
+    );
+    final control = await _seedColpkgRoundTrip(
+      tester,
+      fixtureRoot,
+      'control',
+      newPerDay: 29,
+      learnAhead: 300,
+    );
+    expect({source.mediaName, target.mediaName, control.mediaName}, hasLength(3));
+
+    late Map<String, Object?> sourceBefore;
+    late Map<String, Object?> controlBefore;
+    late apkg_data.Uint8List package;
+    await tester.runAsync(() async {
+      sourceBefore = await _readColpkgRoundTrip(source, source, reps: 1);
+      await _readColpkgRoundTrip(target, target, reps: 0);
+      controlBefore = await _readColpkgRoundTrip(control, control, reps: 0);
+      final exporter = _acceptanceRuntime(() => source.directory);
+      try {
+        await exporter.openCore(source.profile);
+        package = await CoreCollectionFlows(exporter).exportCollectionPackage(
+          includeMedia: true,
+          legacy: false,
+        );
+        expect(package, isNotEmpty);
+      } finally {
+        await exporter.close();
+      }
+    });
+
+    final runtime = _acceptanceRuntime(() => target.directory);
+    targetRuntime = runtime;
+    await tester.runAsync(() => runtime.openCore(target.profile));
+    final picker = _ValidColpkgPicker(package);
+    await tester.pumpWidget(
+      _colpkgDeckPicker(runtime, target.profile, picker: picker),
+    );
+    final oldDeck = find.text(target.deckName);
+    final newDeck = find.text(source.deckName);
+    await _pumpUntil(tester, () => oldDeck.evaluate().isNotEmpty);
+    expect(newDeck, findsNothing);
+    final strings = AppLocalizations.of(
+      tester.element(find.byType(DeckPickerScreen)),
+    )!;
+    final add = find.byKey(const ValueKey('deck-picker-add')).hitTestable();
+    await _pumpUntil(tester, () => add.evaluate().isNotEmpty);
+    await tester.tap(add);
+    final importAction = find.text(strings.importDeck).hitTestable();
+    await _pumpUntil(tester, () => importAction.evaluate().isNotEmpty);
+    await tester.tap(importAction);
+
+    final warning = find.text(strings.coreReplaceWarning);
+    await _pumpUntil(tester, () => warning.evaluate().isNotEmpty);
+    expect(find.text(strings.coreReplaceTitle), findsOneWidget);
+    expect(picker.picks, 1);
+    expect(picker.reads, 0);
+    final replace = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.widgetWithText(FilledButton, strings.coreReplaceAction),
+    ).hitTestable();
+    expect(replace, findsOneWidget);
+    await tester.tap(replace);
+
+    final complete = find.text(strings.importComplete('Collection replaced'));
+    await _pumpUntil(tester, () => complete.evaluate().isNotEmpty);
+    await _pumpUntil(tester, () => newDeck.evaluate().isNotEmpty);
+    expect(oldDeck, findsNothing);
+    expect(find.text(strings.importFailed), findsNothing);
+    expect(picker.picks, 1);
+    expect(picker.reads, 1);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    await tester.runAsync(runtime.close);
+    targetRuntime = null;
+    await tester.runAsync(() async {
+      final restored = await _readColpkgRoundTrip(
+        target,
+        source,
+        absentDeck: target.deckName,
+        reps: 1,
+      );
+      expect(restored, sourceBefore);
+      expect(await _readColpkgRoundTrip(source, source, reps: 1), sourceBefore);
+      expect(await _readColpkgRoundTrip(control, control, reps: 0), controlBefore);
+    });
+    debugPrint('acceptance: media-bearing COLPKG round trip verified after reopen');
+  } finally {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    try {
+      await tester.runAsync(() async {
+        await targetRuntime?.close();
+        await root?.delete(recursive: true);
       });
     } finally {
       SharedPreferencesAsyncPlatform.instance = previousPreferences;

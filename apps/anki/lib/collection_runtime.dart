@@ -575,6 +575,21 @@ final class CollectionRuntime {
     });
   }
 
+  /// Runs a bounded mutation against the exact SQLite collection captured
+  /// earlier, without letting a profile switch or close interleave.
+  Future<T> withCapturedSqliteCollection<T>(
+    ProfileId profileId,
+    CollectionSqliteStorage owner,
+    Future<T> Function(CollectionSqliteStorage storage) operation,
+  ) => _serializeOperation(() {
+    if (coreOwnsCollection ||
+        openProfileId != profileId ||
+        !identical(_storage, owner)) {
+      throw StateError('The active collection changed.');
+    }
+    return operation(owner);
+  });
+
   /// Runs a profile replacement while blocking profile switches. The
   /// callbacks do not re-enter the lifecycle queue, so callers can atomically
   /// prepare, switch, or roll back the active profile's storage generation.

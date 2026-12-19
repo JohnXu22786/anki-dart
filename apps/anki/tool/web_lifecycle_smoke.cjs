@@ -673,6 +673,7 @@ async function verifyPortableBackup(page, browser) {
         !copy.subarray(end + manifest.database.length).equals(Buffer.from([0,255,42]))) {
       throw new Error('Portable restore lost binary media');
     }
+    await verifyPortablePublishAbort(p, backup, download, dir);
     const mediaName = await p.evaluate(async () => {
       const dbs = await indexedDB.databases();
       const base = 'anki.collection.media.v1.ZGVmYXVsdA.';
@@ -713,4 +714,162 @@ async function verifyPortableBackup(page, browser) {
     await fresh.close();
     await fs.rm(dir, { recursive: true, force: true });
   }
+}
+
+async function verifyPortablePublishAbort(page, backup, download, dir) {
+  // Use the same browser context's restored collection, now different from
+  // the incoming package in both its cards and its media.
+  await backToDeckPicker(page);
+  const button = name => page.getByRole('button', { name, exact: true });
+  const [noteChooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: /^Add/ }).first().press('Enter')
+      .then(() => button('Import').click()),
+  ]);
+  await noteChooser.setFiles({
+    name: 'rollback-fixture.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Distinct rollback card,Must survive failed publish\n'),
+  });
+  await button('Delimiter Comma').waitFor();
+  await button('Import').click();
+  // Confirm the importer has returned to the real deck screen.
+  await button('Delimiter Comma').waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: /Preferences/ }).waitFor();
+  await page.getByRole('button', { name: /Preferences/ }).click();
+  await page.getByRole('button', { name: /Browser-local collection snapshots/ }).press('Enter');
+
+  const readPointers = () => page.evaluate(async () => {
+    const database = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('anki.collection.backups.ZGVmYXVsdA');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = database.transaction('metadata');
+        const store = tx.objectStore('metadata');
+        const generation = store.get('active-generation');
+        const media = store.get('active-media');
+        tx.oncomplete = () => resolve({ generation: generation.result, media: media.result });
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally {
+      database.close();
+    }
+  });
+
+  const pointer = await readPointers();
+  if (!pointer.generation?.startsWith('anki.collection.restore.') ||
+      !pointer.media?.startsWith('anki.collection.media.v1.ZGVmYXVsdA.')) {
+    throw new Error('Expected independently selected database and media generations');
+  }
+  const marker = [42, 255, 0, 17];
+  await page.evaluate(async ({ media, marker }) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open(media);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('anki_media_v1', 'readwrite');
+        tx.objectStore('anki_media_v1').put(new Uint8Array(marker), 'fixture.png');
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  }, { media: pointer.media, marker });
+
+  const crypto = require('node:crypto');
+  const { DatabaseSync } = require('node:sqlite');
+  const fs = require('node:fs/promises');
+  const path = require('node:path');
+  const assert = require('node:assert/strict');
+  const hash = value => crypto.createHash('sha256').update(value).digest('hex');
+  async function inspectPortable(bytes, label) {
+    const dataOffset = 48 + bytes.readUInt32BE(8);
+    const manifest = JSON.parse(bytes.subarray(48, dataOffset));
+    const mediaOffset = dataOffset + manifest.database.length;
+    assert.equal(manifest.media.length, 1);
+    assert.equal(manifest.media[0].name, 'fixture.png');
+    const filename = path.join(dir, label + '.anki2');
+    await fs.writeFile(filename, bytes.subarray(dataOffset, mediaOffset), { flag: 'wx' });
+    const db = new DatabaseSync(filename, { readOnly: true });
+    try {
+      const rows = table => db.prepare('SELECT * FROM ' + table + ' ORDER BY id').all();
+      const cards = rows('cards');
+      const revlog = rows('revlog');
+      return {
+        cards: hash(JSON.stringify(cards)),
+        revlog: hash(JSON.stringify(revlog)),
+        media: hash(bytes.subarray(mediaOffset)),
+        historyCount: revlog.length,
+        hasMarker: rows('notes').some(row => row.flds.includes('Distinct rollback card')),
+      };
+    } finally {
+      db.close();
+    }
+  }
+
+  const before = await inspectPortable(await download(page), 'before-abort');
+  assert.equal(before.hasMarker, true, 'Test card was not persisted before restore');
+  assert.ok(before.historyCount > 0, 'Empty revlog does not exercise restore safety');
+  assert.equal(before.media, hash(Buffer.from(marker)));
+
+  // Scope this interception to the disposable page and the one *candidate*
+  // write to its metadata store. Abort after both puts have been issued but
+  // before IndexedDB commits. All subsequent IDB calls use the original API.
+  await page.evaluate(pointer => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function(value, key) {
+      if (this.transaction.db.name !== 'anki.collection.backups.ZGVmYXVsdA' ||
+          this.name !== 'metadata' || this.transaction.mode !== 'readwrite' ||
+          key !== 'active-generation' || value === pointer.generation ||
+          typeof value !== 'string' || !value.startsWith('anki.collection.restore.')) {
+        return put.apply(this, arguments);
+      }
+      IDBObjectStore.prototype.put = put;
+      const request = put.apply(this, arguments);
+      this.transaction.abort();
+      window.failedPortablePublish = true;
+      return request;
+    };
+  }, pointer);
+
+  // Re-activate this page after the download and click the enabled control
+  // with a real pointer gesture before exercising the restore transaction.
+  await page.bringToFront();
+  const restoreFromFile = page.getByRole('button', {
+    name: 'Restore from file', exact: true, disabled: false,
+  });
+  await restoreFromFile.waitFor({ state: 'visible' });
+  const [backupChooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    restoreFromFile.click(),
+  ]);
+  await backupChooser.setFiles(backup);
+  await button('Restore').press('Enter', { timeout: 60000 });
+  await page.waitForFunction(() => window.failedPortablePublish === true);
+  const failure = page.getByText(/Could not restore backup:/).last();
+  await failure.waitFor({ state: 'attached' });
+  await failure.waitFor({ state: 'detached' });
+  await button('Download with media').waitFor();
+  assert.deepEqual(await readPointers(), pointer, 'Rollback changed the authoritative pair');
+  assert.deepEqual(await inspectPortable(await download(page), 'rolled-back'), before);
+
+  // Reload releases the live collection and opens from stored metadata again.
+  await page.reload({ waitUntil: 'networkidle' });
+  await waitForFlutterReady(page);
+  await page.locator('flt-semantics-placeholder').press('Enter');
+  await button('Open decks').click();
+  await page.getByRole('button', { name: /Preferences/ }).click();
+  await page.getByRole('button', { name: /Browser-local collection snapshots/ }).press('Enter');
+  assert.deepEqual(await readPointers(), pointer, 'Reload selected a partial generation');
+  assert.deepEqual(await inspectPortable(await download(page), 'reopened'), before);
+  console.log('Portable publish abort retained cards, revlog and media across reload', {
+    cards: before.cards, revlog: before.revlog, media: before.media,
+  });
 }

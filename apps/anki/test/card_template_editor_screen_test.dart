@@ -41,6 +41,78 @@ void main() {
     );
     expect(port.saveCalls, 0);
   });
+  testWidgets('renames selected template in draft and persists with ordinal', (
+    tester,
+  ) async {
+    final port = _FakeCardTemplateEditorPort();
+    await tester.pumpWidget(_app(port));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('card-template-rename')));
+    await tester.pumpAndSettle();
+    final input = find.byKey(const Key('card-template-rename-name'));
+    expect(tester.widget<TextFormField>(input).initialValue, 'First');
+    await tester.enterText(input, 'Renamed');
+    await tester.tap(find.byKey(const Key('card-template-rename-confirm')));
+    await tester.pumpAndSettle();
+    expect(find.text('Renamed'), findsOneWidget);
+    expect(port.saveCalls, 0);
+    await tester.tap(find.byKey(const Key('card-template-save')));
+    await tester.pumpAndSettle();
+    expect(port.saveCalls, 1);
+    expect(port.document.templates.first.name, 'Renamed');
+    expect(port.document.templates.first.sourceOrdinal, 0);
+    expect(port.document.templates.first.question, '{{Front}}');
+    expect(port.document.templates.first.answer, '{{FrontSide}}<hr>{{Back}}');
+    expect(port.document.templates.last.name, 'Second');
+  });
+
+  testWidgets('rename rejects empty, same, and case-insensitive duplicate names', (
+    tester,
+  ) async {
+    final port = _FakeCardTemplateEditorPort();
+    await tester.pumpWidget(_app(port));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('card-template-rename')));
+    await tester.pumpAndSettle();
+    final input = find.byKey(const Key('card-template-rename-name'));
+    final confirm = find.byKey(const Key('card-template-rename-confirm'));
+    for (final name in ['', ' fIrSt ', ' SECOND ']) {
+      await tester.enterText(input, name);
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      final decorator = find.descendant(
+        of: input,
+        matching: find.byType(InputDecorator),
+      );
+      expect(
+        tester.widget<InputDecorator>(decorator).decoration.errorText,
+        isNotNull,
+      );
+    }
+    expect(port.saveCalls, 0);
+    expect(port.document.templates.first.name, 'First');
+  });
+
+  testWidgets('canceling template rename leaves the document unchanged', (
+    tester,
+  ) async {
+    final port = _FakeCardTemplateEditorPort();
+    await tester.pumpWidget(_app(port));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('card-template-rename')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('card-template-rename-name')),
+      'Unsaved name',
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(port.saveCalls, 0);
+    expect(port.document.templates.first.name, 'First');
+    expect(find.text('First'), findsOneWidget);
+  });
+
   test('template diagnostics ignore comments and resolve filtered fields', () {
     expect(templateIssue('{{cnull}}', ['Text'], null), isNotNull);
     expect(templateIssue('{{cloze:Text}}{{c2}}', ['Text'], null), isNull);
@@ -417,7 +489,105 @@ void main() {
       'Second',
       'First',
     ]);
-    expect(port.document.templates.first.sourceOrdinal, 1);
+    expect(port.lastSavedDraft!.templates.map((item) => item.sourceOrdinal), [
+      1,
+      0,
+    ]);
+    expect(port.document.templates.map((item) => item.sourceOrdinal), [0, 1]);
+    expect(port.loadCalls, 2);
+    expect(
+      find.byKey(const Key('card-template-saved-message')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('adds then removes a non-final template using persisted slots', (
+    tester,
+  ) async {
+    final port = _FakeCardTemplateEditorPort();
+    await tester.pumpWidget(_app(port));
+    await tester.pumpAndSettle();
+
+    final save = find.byKey(const Key('card-template-save'));
+    final saved = find.byKey(const Key('card-template-saved-message'));
+    await tester.tap(find.byKey(const Key('card-template-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(port.lastSavedDraft!.templates.map((item) => item.sourceOrdinal), [
+      0,
+      1,
+      null,
+    ]);
+    expect(port.document.templates.map((item) => item.sourceOrdinal), [
+      0,
+      1,
+      2,
+    ]);
+    final addedName = port.document.templates.last.name;
+    expect(saved, findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('card-template-select-template')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('First').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('card-template-remove')));
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    // _save intentionally keeps an indeterminate progress indicator active
+    // while the destructive slot-mapping confirmation is open. Pump only the
+    // route transition instead of waiting for the whole scheduler to settle.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    final confirmation = find.widgetWithText(FilledButton, 'Save');
+    expect(confirmation, findsOneWidget);
+    await tester.tap(confirmation);
+    await tester.pumpAndSettle();
+
+    expect(port.lastSavedDraft!.templates.map((item) => item.sourceOrdinal), [
+      1,
+      2,
+    ]);
+    expect(port.document.templates.map((item) => item.sourceOrdinal), [0, 1]);
+    expect(port.document.templates.map((item) => item.name), [
+      'Second',
+      addedName,
+    ]);
+    expect(port.saveCalls, 2);
+    expect(port.loadCalls, 3);
+    expect(saved, findsOneWidget);
+  });
+
+  testWidgets('a mismatched readback cannot replay a completed write', (
+    tester,
+  ) async {
+    final port = _FakeCardTemplateEditorPort()..omitLastTemplateOnSave = true;
+    await tester.pumpWidget(_app(port));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('card-template-add')));
+    await tester.pumpAndSettle();
+
+    final save = find.byKey(const Key('card-template-save'));
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(port.saveCalls, 1);
+    expect(port.loadCalls, 2);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const Key('card-template-save-error')))
+          .data,
+      contains('its result could not be confirmed'),
+    );
+    expect(find.byKey(const Key('card-template-saved-message')), findsNothing);
+    expect(tester.widget<TextButton>(save).onPressed, isNull);
+
+    await tester.tap(find.byKey(const Key('card-template-editor-reload')));
+    await tester.pumpAndSettle();
+    expect(port.saveCalls, 1);
+    expect(port.loadCalls, 3);
+    expect(find.byKey(const Key('card-template-save-error')), findsNothing);
+    expect(find.text('First'), findsOneWidget);
   });
 
   testWidgets(
@@ -790,6 +960,8 @@ final class _FakeCardTemplateEditorPort implements CardTemplateEditorPort {
        );
   late CardTemplateEditorDocument document;
   bool failSave = false;
+  bool omitLastTemplateOnSave = false;
+  CardTemplateEditorDocument? lastSavedDraft;
   bool savingAvailable = true;
   int saveCalls = 0;
   int loadCalls = 0;
@@ -818,7 +990,16 @@ final class _FakeCardTemplateEditorPort implements CardTemplateEditorPort {
     if (failSave) {
       throw UnsupportedError('Notetype persistence is unavailable.');
     }
-    document = edited;
+    lastSavedDraft = edited;
+    final persisted = omitLastTemplateOnSave
+        ? edited.templates.take(edited.templates.length - 1)
+        : edited.templates;
+    document = edited.copyWith(
+      templates: [
+        for (final (index, template) in persisted.indexed)
+          template.copyWith(sourceOrdinal: index),
+      ],
+    );
   }
 
   @override

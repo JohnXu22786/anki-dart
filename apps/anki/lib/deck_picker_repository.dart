@@ -63,6 +63,9 @@ import 'package:fixnum/fixnum.dart';
 import 'package:protobuf/protobuf.dart';
 
 import 'collection_runtime.dart';
+import 'database_check_capacity.dart';
+import 'database_check_capacity_stub.dart'
+    if (dart.library.io) 'database_check_capacity_android.dart';
 import 'core_backend_transport.dart';
 import 'core_collection_flows.dart';
 import 'core_collection_services.dart';
@@ -172,6 +175,7 @@ final class CollectionDeckPickerRepository
         DeckPickerExactStudyProvider,
         DeckPickerExportDeckProvider,
         DeckPickerImportProvider,
+        DeckPickerImportTargetProvider,
         DeckPickerPackageImportProvider,
         DeckPickerCollectionPackageImportProvider,
         DeckPickerCsvImportProvider,
@@ -182,6 +186,7 @@ final class CollectionDeckPickerRepository
         DeckPickerRenameProvider,
         DeckPickerCreateSubdeckProvider,
         DeckPickerDeleteProvider,
+        DeckPickerConfirmedDeleteProvider,
         DeckPickerRebuildFilteredDeckProvider,
         DeckPickerUnburyProvider,
         FilteredDeckEditorProvider,
@@ -204,6 +209,8 @@ final class CollectionDeckPickerRepository
         DeckPickerExtendLimitsProvider,
         DeckPickerCollectionUndoProvider,
         DeckPickerDatabaseCheckProvider,
+        DeckPickerDatabaseCheckTargetProvider,
+        DeckPickerDatabaseCheckCapacityTargetProvider,
         StatisticsMediaProvider,
         EmptyCardsProvider {
   @override
@@ -381,9 +388,12 @@ final class CollectionDeckPickerRepository
     this.collections, {
     this.exportDeckHandler,
     this.importFileHandler,
+    this.databaseCheckCapacityProbe,
   });
 
   final CollectionRuntime collections;
+  final Future<DatabaseCheckVolumeCapacity> Function(CollectionRuntime runtime)?
+  databaseCheckCapacityProbe;
   final Future<TextExportArtifact> Function(
     DeckPickerExportDeckRequest request,
   )?
@@ -435,6 +445,18 @@ final class CollectionDeckPickerRepository
     _coreUndoGeneration++;
     _coreUndoStatus = collection_proto.UndoStatus();
     await _refreshCoreUndoStatus();
+  }
+
+  @override
+  bool Function() captureImportTarget() {
+    final profileId = collections.openProfileId;
+    final backend = collections.coreBackend;
+    final storage = collections.storage;
+    return () =>
+        profileId != null &&
+        profileId == collections.openProfileId &&
+        identical(backend, collections.coreBackend) &&
+        identical(storage, collections.storage);
   }
 
   @override
@@ -724,9 +746,77 @@ final class CollectionDeckPickerRepository
       ? _checkCoreDatabase(onProgress)
       : _storage.checkDatabase(onProgress: onProgress);
 
+  @override
+  CapturedDatabaseCheck? captureDatabaseCheckTarget() =>
+      captureDatabaseCheckCapacityTarget()?.check;
+
+  @override
+  CapturedDatabaseCheckTarget? captureDatabaseCheckCapacityTarget() {
+    final profileId = collections.openProfileId;
+    if (profileId == null) return null;
+    if (collections.coreOwnsCollection) {
+      final owner = collections.coreBackend;
+      if (owner == null) return null;
+      bool isCurrent() =>
+          collections.coreOwnsCollection &&
+          identical(collections.coreBackend, owner) &&
+          collections.openProfileId == profileId;
+      return CapturedDatabaseCheckTarget(
+        isCurrent: isCurrent,
+        readCapacity: _readDatabaseCheckCapacity,
+        check: ({required onProgress}) => _checkCoreDatabase(
+          onProgress,
+          validateTarget: (current) {
+            if (!identical(current, owner) || !isCurrent()) {
+              throw StateError('The active collection changed.');
+            }
+          },
+        ),
+      );
+    }
+    final storage = collections.storage;
+    if (storage == null) return null;
+    bool isCurrent() =>
+        !collections.coreOwnsCollection &&
+        identical(collections.storage, storage) &&
+        collections.openProfileId == profileId;
+    return CapturedDatabaseCheckTarget(
+      isCurrent: isCurrent,
+      readCapacity: _readDatabaseCheckCapacity,
+      check: ({required onProgress}) {
+        if (!isCurrent()) {
+          throw StateError('The active collection changed.');
+        }
+        return storage.checkDatabase(onProgress: onProgress);
+      },
+    );
+  }
+
+  Future<DatabaseCheckVolumeCapacity> _readDatabaseCheckCapacity() async {
+    final probe = databaseCheckCapacityProbe;
+    if (probe != null) return probe(collections);
+
+    final measured = await readAndroidCollectionVolumeCapacity(collections);
+    // A browser's quota is not capacity on the collection's filesystem.
+    // Other platforms need their own same-volume read-only adapters.
+    return measured == null
+        ? (
+            collectionBytes: null,
+            availableBytes: null,
+            source: DatabaseCheckCapacitySource.unknown,
+          )
+        : (
+            collectionBytes: BigInt.from(measured.collectionBytes),
+            availableBytes: BigInt.from(measured.availableBytes),
+            source: DatabaseCheckCapacitySource.collectionVolume,
+          );
+  }
+
   Future<DatabaseCheckResult> _checkCoreDatabase(
-    void Function(DatabaseCheckProgress progress) onProgress,
-  ) => collections.withCoreCollection((backend, _) async {
+    void Function(DatabaseCheckProgress progress) onProgress, {
+    void Function(Object backend)? validateTarget,
+  }) => collections.withCoreCollection((backend, _) async {
+    validateTarget?.call(backend);
     const serviceId = CoreCollectionServices.backendCollectionServiceId;
     var checkComplete = false;
     final check = backend
@@ -2796,6 +2886,132 @@ final class CollectionDeckPickerRepository
     if (epoch != _coreUndoStatusEpoch) return;
     _coreUndoStatus = result.newStatus;
     _coreUndoGeneration++;
+  }
+
+  @override
+  bool Function() captureDeckDeletionTarget(String? visibleProfileId) {
+    final profile = collections.openProfileId;
+    final owner = collections.coreBackend ?? collections.storage;
+    return () =>
+        profile != null &&
+        (visibleProfileId == null || profile.toString() == visibleProfileId) &&
+        owner != null &&
+        collections.openProfileId == profile &&
+        identical(collections.coreBackend ?? collections.storage, owner);
+  }
+
+  @override
+  Future<ConfirmedDeckDeletion> prepareDeckDeletion(
+    DeckPickerDeck deck,
+    Set<Int64> expectedDeckIds,
+  ) async {
+    final id = deck.exactId ?? Int64(deck.id);
+    final expected = Set<Int64>.unmodifiable(expectedDeckIds);
+    final profile = collections.openProfileId;
+    if (profile == null || !expected.contains(id)) {
+      throw StateError('No active collection or invalid deletion scope.');
+    }
+
+    void checkIds(Iterable<Int64> actual) {
+      final current = actual.toSet();
+      if (current.length != expected.length || !current.containsAll(expected)) {
+        throw StateError('The deck changed before deletion.');
+      }
+    }
+
+    if (collections.coreOwnsCollection) {
+      final owner = collections.coreBackend;
+      if (owner == null) throw StateError('The active collection changed.');
+
+      Future<void> validate(
+        CoreBackendTransport backend,
+        CoreCollectionServices services,
+      ) async {
+        if (!identical(backend, owner) || collections.openProfileId != profile) {
+          throw StateError('The active collection changed.');
+        }
+        final root = await services.getDeck(id);
+        if (root.name.replaceAll('\x1f', '::') != deck.name ||
+            root.hasFiltered() != deck.filtered) {
+          throw StateError('The deck changed before deletion.');
+        }
+        final tree = await services.deckTree(
+          deck_proto.DeckTreeRequest(
+            now: Int64(DateTime.now().millisecondsSinceEpoch ~/ 1000),
+          ),
+        );
+        DeckTreeNode? find(DeckTreeNode node) {
+          if (node.deckId == id) return node;
+          for (final child in node.children) {
+            final match = find(child);
+            if (match != null) return match;
+          }
+          return null;
+        }
+
+        Iterable<Int64> ids(DeckTreeNode node) sync* {
+          yield node.deckId;
+          for (final child in node.children) {
+            yield* ids(child);
+          }
+        }
+
+        final subtree = find(tree);
+        if (subtree == null) throw StateError('The deck changed before deletion.');
+        checkIds(ids(subtree));
+      }
+
+      await collections.withCoreCollection((backend, _) async {
+        await validate(backend, _coreServices(backend));
+      }, exclusive: true);
+      return (defaultDeckName) async {
+        final result = await collections.withCoreCollection((backend, _) async {
+          final services = _coreServices(backend);
+          // The active profile and complete subtree must still match consent.
+          // No other app Core call may interleave between validate and remove.
+          await validate(backend, services);
+          return services.removeDecks([id]);
+        }, exclusive: true);
+        if (identical(collections.coreBackend, owner) &&
+            collections.openProfileId == profile &&
+            (result.count > 0 || result.changes.deck || result.changes.card)) {
+          await _refreshCoreUndoStatus(mutation: true);
+        }
+        return DeckPickerDeletionResult(
+          deckName: deck.name,
+          cardsDeleted: result.count,
+          collectionUndoGeneration: _coreUndoGeneration,
+        );
+      };
+    }
+
+    final storage = _storage;
+    final root = storage.decks.getDeck(id);
+    if (root == null ||
+        root.name.replaceAll('\x1f', '::') != deck.name ||
+        (root.kind is FilteredDeckKind) != deck.filtered) {
+      throw StateError('The deck changed before deletion.');
+    }
+    checkIds(storage.decks.deckWithChildren(id).map((deck) => deck.id));
+    return (defaultDeckName) async {
+      final result = await collections.withCapturedSqliteCollection(
+        profile,
+        storage,
+        (owner) => owner.removeDeckAndChildren(
+          id,
+          defaultDeckName: defaultDeckName,
+          expectedDeckIds: expected,
+          expectedDeckName: deck.name,
+          expectedFiltered: deck.filtered,
+        ),
+      );
+      return DeckPickerDeletionResult(
+        deckName: result.deckName,
+        cardsDeleted: result.cardsDeleted,
+        collectionUndoGeneration: result.collectionUndoGeneration,
+        persistenceWarning: result.persistenceWarning,
+      );
+    };
   }
 
   @override

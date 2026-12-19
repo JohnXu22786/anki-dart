@@ -244,6 +244,11 @@ void main() {
     await tester.tap(find.byTooltip('Check Database').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Check Database').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Continue anyway'), findsOneWidget);
+    await tester.tap(find.text('Continue anyway'));
     await tester.pump();
 
     expect(repository.databaseCheckCalls, 1);
@@ -252,6 +257,124 @@ void main() {
     expect(find.text('Database check failed: Try again'), findsOneWidget);
     expect(find.textContaining('secret-note'), findsNothing);
     expect(find.textContaining('credential'), findsNothing);
+  });
+
+  testWidgets('database check confirmation can be cancelled or dismissed', (
+    tester,
+  ) async {
+    final repository = _DatabaseCheckDeckRepository([
+      DeckPickerDeck(id: 1, name: 'Default'),
+    ]);
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Check Database').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check Database').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Check Database'), findsOneWidget);
+    final strings = await AppLocalizations.delegate.load(const Locale('en'));
+    expect(find.text(strings.databaseCheckConfirmation), findsOneWidget);
+    expect(repository.databaseCheckCalls, 0);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(repository.databaseCheckCalls, 0);
+
+    await tester.tap(find.byTooltip('Check Database').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check Database').last);
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(repository.databaseCheckCalls, 0);
+
+    await tester.tap(find.byTooltip('Check Database').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check Database').last);
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(1, 1));
+    await tester.pumpAndSettle();
+    expect(repository.databaseCheckCalls, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('database confirmation is bound to the selected collection', (
+    tester,
+  ) async {
+    final firstRepository = _DatabaseCheckDeckRepository([
+      DeckPickerDeck(id: 1, name: 'First'),
+    ]);
+    final secondRepository = _DatabaseCheckDeckRepository([
+      DeckPickerDeck(id: 2, name: 'Second'),
+    ]);
+    var selectedRepository = firstRepository;
+    late StateSetter updateRepository;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            updateRepository = setState;
+            return DeckPickerScreen(repository: selectedRepository);
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Check Database').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check Database').last);
+    await tester.pumpAndSettle();
+
+    updateRepository(() => selectedRepository = secondRepository);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(firstRepository.databaseCheckCalls, 0);
+    expect(secondRepository.databaseCheckCalls, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('database confirmation rejects a profile change on the same repository', (
+    tester,
+  ) async {
+    final firstRepository = _DatabaseCheckDeckRepository([
+      DeckPickerDeck(id: 1, name: 'First'),
+    ]);
+    var profileId = 'first';
+    late StateSetter updateRepository;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            updateRepository = setState;
+            return DeckPickerScreen(
+              repository: firstRepository,
+              profileId: profileId,
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Check Database').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check Database').last);
+    await tester.pumpAndSettle();
+
+    updateRepository(() => profileId = 'second');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(firstRepository.databaseCheckCalls, 0);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('database check shows progress and a repair summary', (
@@ -266,6 +389,12 @@ void main() {
     await tester.tap(find.byTooltip('Check Database').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Check Database').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(repository.databaseCheckCalls, 0);
+    expect(find.text('Continue anyway'), findsOneWidget);
+    await tester.tap(find.text('Continue anyway'));
     await tester.pump();
 
     expect(repository.databaseCheckCalls, 1);
@@ -815,6 +944,56 @@ void main() {
     expect(find.text('Import CSV'), findsOneWidget);
   });
 
+  for (final selection in <bool?>[null, false, true]) {
+    testWidgets('Core APKG progress choice is explicit: $selection', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repository =
+          _DeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
+            ..canImportFiles = true
+            ..canImportPackages = true
+            ..canImportCollectionPackages = true;
+      await tester.pumpWidget(
+        _app(
+          repository,
+          importFilePicker: _FakeImportFilePicker([
+            ImportFile.fromBytes(name: 'reviewed.apkg', bytes: [1]),
+          ]),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Import'));
+      await tester.pumpAndSettle();
+
+      final checkbox = find.byType(CheckboxListTile);
+      expect(tester.widget<CheckboxListTile>(checkbox).value, isFalse);
+      expect(repository.importedFiles, isEmpty);
+      if (selection == null) {
+        await tester.tap(
+          find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextButton)),
+        );
+      } else {
+        if (selection) await tester.tap(checkbox);
+        await tester.pump();
+        await tester.tap(
+          find.descendant(of: find.byType(AlertDialog), matching: find.byType(FilledButton)),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(
+        repository.importedApkgScheduling,
+        selection == null ? isEmpty : orderedEquals([selection]),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final chinese in [false, true]) {
     testWidgets(
       'Core replacement can be cancelled at large text, Chinese=$chinese',
@@ -860,6 +1039,69 @@ void main() {
       },
     );
   }
+  for (final (extension, button, runtimeOnly) in [
+    ('apkg', 'Import', false),
+    ('colpkg', 'Replace', false),
+    ('apkg', 'Import', true),
+    ('colpkg', 'Replace', true),
+  ]) {
+    testWidgets('$extension rejects a switched profile (runtime only: $runtimeOnly)', (
+      tester,
+    ) async {
+      final repository =
+          _DeckRepository([const DeckPickerDeck(id: 1, name: 'Default')])
+            ..canImportFiles = true
+            ..canImportPackages = true
+            ..canImportCollectionPackages = true;
+      var fileWasRead = false;
+      final picker = _FakeImportFilePicker([
+        ImportFile.fromByteStream(
+          name: 'collection.$extension',
+          size: 1,
+          byteStream: (() async* {
+            fileWasRead = true;
+            yield Uint8List.fromList([1]);
+          })(),
+        ),
+      ]);
+      late StateSetter setProfile;
+      var profileId = 'original';
+      await tester.pumpWidget(MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            setProfile = setState;
+            return DeckPickerScreen(
+              repository: repository,
+              profileId: profileId,
+              importFilePicker: picker,
+            );
+          },
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await _openImportAction(tester);
+      final confirm = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, button),
+      );
+      expect(confirm, findsOneWidget);
+      if (runtimeOnly) {
+        repository.importRuntimeTarget = Object();
+      } else {
+        setProfile(() => profileId = 'next');
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(repository.importedFiles, isEmpty);
+      expect(fileWasRead, isFalse);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('SQLite-only host rejects collection packages before confirm', (
     tester,
   ) async {
@@ -2636,11 +2878,12 @@ void main() {
     await tester.drag(find.byType(ListView).last, const Offset(0, -500));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete deck'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('confirm-delete-deck')));
     await tester.pump();
 
     expect(find.text('Deleting deck…'), findsOneWidget);
     expect(repository.deletedExact, [Int64.parseInt('9007199254740995')]);
-    expect(find.text('Are you sure?'), findsNothing);
 
     deletion.complete(
       const DeckPickerDeletionResult(
@@ -2749,6 +2992,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete deck'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('confirm-delete-deck')));
+    await tester.pumpAndSettle();
 
     expect(find.text('Deleting deck…'), findsNothing);
     expect(find.text('Deck action could not be completed'), findsOneWidget);
@@ -2772,6 +3017,8 @@ void main() {
     await tester.drag(find.byType(ListView).last, const Offset(0, -500));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete deck'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('confirm-delete-deck')));
     await tester.pump();
     deletion.complete(
       const DeckPickerDeletionResult(
@@ -2806,6 +3053,8 @@ void main() {
     await tester.drag(find.byType(ListView).last, const Offset(0, -500));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete deck'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('confirm-delete-deck')));
     await tester.pumpAndSettle();
 
     expect(repository.collectionUndoGeneration, 2);
@@ -4527,6 +4776,7 @@ class _DeckRepository
     implements
         DeckPickerRepository,
         DeckPickerImportProvider,
+        DeckPickerImportTargetProvider,
         DeckPickerPackageImportProvider,
         DeckPickerCollectionPackageImportProvider,
         DeckPickerCsvImportProvider,
@@ -4550,6 +4800,13 @@ class _DeckRepository
         DeckPickerFsrsOptimizationProvider,
         DeckPickerCollectionUndoProvider {
   _DeckRepository(this.decks);
+  Object importRuntimeTarget = Object();
+  @override
+  bool Function() captureImportTarget() {
+    final target = importRuntimeTarget;
+    return () => identical(importRuntimeTarget, target);
+  }
+
   @override
   bool canImportFiles = false;
   @override
@@ -4557,6 +4814,7 @@ class _DeckRepository
   @override
   bool canImportCollectionPackages = false;
   final importedFiles = <String>[];
+  final importedApkgScheduling = <bool>[];
   final importedBytes = <List<int>>[];
   import_proto.CsvMetadata? configuredCsvMetadata;
   int failImportCount = 0;
@@ -4858,6 +5116,9 @@ class _DeckRepository
     void Function(ImportProgress progress)? onProgress,
   }) async {
     importedFiles.add(file.name);
+    if (file.name.endsWith('.apkg')) {
+      importedApkgScheduling.add(file.withCoreApkgScheduling);
+    }
     final bytes = BytesBuilder(copy: false);
     await for (final chunk in file.openRead()) {
       bytes.add(chunk);

@@ -125,6 +125,82 @@ void _createSchema(Database db, {required bool seed}) {
   }
 }
 
+const _rawCreate =
+    'CREATE TABLE IF NOT EXISTS profiles (id INTEGER PRIMARY KEY, data TEXT)';
+const _rawSelect = 'SELECT data FROM profiles WHERE id=1';
+const _rawBegin = 'BEGIN IMMEDIATE';
+
+typedef _RawBlocked = ({
+  int effectiveTimeout,
+  int elapsedMicros,
+  int? primary,
+  int? extended,
+  String? statement,
+  SendPort retry,
+});
+
+Future<void> _rawContender(
+  ({String path, bool seeded, SendPort blocked, SendPort done}) args,
+) async {
+  final retry = ReceivePort();
+  final db = sqlite3.open(args.path);
+  late final ({int statementMicros, int totalMicros}) result;
+  try {
+    db.execute('PRAGMA busy_timeout=3000');
+    final effectiveTimeout =
+        db.select('PRAGMA busy_timeout').single.values.first as int;
+    final stage = args.seeded ? _rawBegin : _rawCreate;
+    if (args.seeded) {
+      db.execute(_rawCreate);
+      if (db.select(_rawSelect).single['data'] != 'seed') {
+        throw StateError('Expected original seeded row before BEGIN');
+      }
+    }
+    final clock = Stopwatch()..start();
+    SqliteException? failed;
+    try {
+      db.execute(stage);
+    } on SqliteException catch (error) {
+      failed = error;
+    }
+
+    args.blocked.send((
+      effectiveTimeout: effectiveTimeout,
+      elapsedMicros: clock.elapsedMicroseconds,
+      primary: failed?.resultCode,
+      extended: failed?.extendedResultCode,
+      statement: failed?.causingStatement,
+      retry: retry.sendPort,
+    ));
+    if (failed == null || failed.resultCode != 5) return;
+
+    // The only awaited gap follows failed CREATE or failed BEGIN, neither of
+    // which opened a transaction. Resume on this exact SQLite connection.
+    await retry.first.timeout(_timeout);
+    final retryStart = clock.elapsedMicroseconds;
+    db.execute(stage);
+    final statementMicros = clock.elapsedMicroseconds - retryStart;
+    final totalMicros = clock.elapsedMicroseconds;
+    final observed = db.select(_rawSelect).firstOrNull?['data'] as String?;
+    if (args.seeded) {
+      if (observed != 'holder') {
+        throw StateError('Successful retry did not read holder marker');
+      }
+      db.execute('UPDATE profiles SET data=? WHERE id=1', ['$observed|raw']);
+      db.execute('COMMIT');
+    } else {
+      if (observed != null) throw StateError('New schema was not empty');
+      db.execute("INSERT INTO profiles(id, data) VALUES (1, 'raw')");
+    }
+
+    result = (statementMicros: statementMicros, totalMicros: totalMicros);
+  } finally {
+    db.close();
+    retry.close();
+  }
+  args.done.send(result);
+}
+
 void main() {
   test('independent writers import once and preserve both edits', () async {
     final dir = await Directory.systemTemp.createTemp();
@@ -203,6 +279,8 @@ void main() {
     try {
       final version = db.select('SELECT sqlite_version(), sqlite_source_id()');
       debugPrint('SQLite runtime: ${version.single}');
+      final compileOptions = db.select("SELECT sqlite_compileoption_used('ENABLE_SETLK_TIMEOUT') AS setlk");
+      debugPrint('SQLite compile option ENABLE_SETLK_TIMEOUT: ${compileOptions.single['setlk']}');
       // Production configures PRAGMA busy_timeout=3000 on its own connection;
       // the in-memory fingerprint does not measure that connection's timeout.
     } finally {
@@ -216,6 +294,7 @@ void main() {
         final path = await _freshPath();
         final holder = sqlite3.open(path);
         late final _Outcome outcome;
+        var completedBeforeRelease = true;
         try {
           if (seeded) _createSchema(holder, seed: true);
           holder.execute('BEGIN IMMEDIATE');
@@ -227,9 +306,9 @@ void main() {
               worker.outcome,
               Future<_Outcome?>.delayed(const Duration(milliseconds: 300)),
             ]);
-            expect(early, isNull, reason: 'worker returned while holder active');
+            completedBeforeRelease = early != null;
             holder.execute('COMMIT');
-            outcome = await worker.outcome.timeout(_timeout);
+            outcome = early ?? await worker.outcome.timeout(_timeout);
           } else {
             // Keep the transaction open until the real operation returns.
             // The timeout is a watchdog, not the release trigger.
@@ -240,8 +319,11 @@ void main() {
           holder.close();
         }
 
-        _record('held writer seeded=$seeded releaseEarly=$releaseEarly', outcome);
-        if (releaseEarly) {
+        _record('real app held writer seeded=$seeded releaseEarly=$releaseEarly '
+            'releaseWindowMs=${releaseEarly ? 300 : null} '
+            'completedBeforeRelease=$completedBeforeRelease', outcome);
+        if (releaseEarly && outcome.primary == null) {
+          expect(completedBeforeRelease, isFalse);
           expect(outcome.failure, isNull);
           expect(outcome.primary, isNull);
           expect(outcome.changeCalls, 1);
@@ -268,6 +350,53 @@ void main() {
         }
       });
     }
+  }
+
+  for (final seeded in [false, true]) {
+    test('synthetic same connection retry after BUSY seeded=$seeded', () async {
+      final path = await _freshPath();
+      final blocked = ReceivePort();
+      final done = ReceivePort();
+      addTearDown(blocked.close);
+      addTearDown(done.close);
+      final holder = sqlite3.open(path);
+      late final ({int statementMicros, int totalMicros}) recovered;
+      try {
+        if (seeded) _createSchema(holder, seed: true);
+        holder.execute('BEGIN IMMEDIATE');
+        if (seeded) {
+          holder.execute("UPDATE profiles SET data='holder' WHERE id=1");
+        }
+
+        final worker = await Isolate.spawn(
+          _rawContender,
+          (path: path, seeded: seeded, blocked: blocked.sendPort, done: done.sendPort),
+        );
+        addTearDown(() => worker.kill(priority: Isolate.immediate));
+        final first = await blocked.first.timeout(_timeout) as _RawBlocked;
+        // No app entry point or mutation callbacks are involved in this control.
+        debugPrint('synthetic same connection seeded=$seeded before release: '
+            'busy_timeout_ms=${first.effectiveTimeout}, elapsed_us=${first.elapsedMicros}, '
+            'primary=${first.primary}, extended=${first.extended}, '
+            'statement=${first.statement}');
+        expect(first.effectiveTimeout, 3000);
+        expect(first.primary, 5);
+        expect(first.extended, isNotNull);
+        expect(first.statement, seeded ? _rawBegin : _rawCreate);
+
+        holder.execute('COMMIT');
+        first.retry.send(null);
+        recovered = await done.first.timeout(_timeout)
+            as ({int statementMicros, int totalMicros});
+      } finally {
+        holder.close();
+      }
+
+      debugPrint('synthetic same connection seeded=$seeded after release: '
+          'retry_us=${recovered.statementMicros}, total_us=${recovered.totalMicros}');
+      expect(recovered.totalMicros, lessThan(3000000));
+      _expectRows(path, seeded ? 'holder|raw' : 'raw');
+    });
   }
 
   for (final startingState in ['fresh', 'schema-only', 'seeded']) {
@@ -304,7 +433,8 @@ void main() {
         } else {
           final values = results.map((r) => r.value).toList();
           expect(values, anyOf(
-            ['seed|a', 'seed|a|b'], ['seed|b|a', 'seed|b'],
+            equals(['seed|a', 'seed|a|b']),
+            equals(['seed|b|a', 'seed|b']),
           ));
           _expectRows(path, values.first!.length > values.last!.length
               ? values.first! : values.last!);

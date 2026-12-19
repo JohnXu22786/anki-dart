@@ -1194,27 +1194,38 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         ),
       );
       if (confirmed != true || !targetIsCurrent()) return;
+      // Legacy providers and failed probes cannot prove available space.
+      DatabaseCheckVolumeCapacity measured = (
+        collectionBytes: null,
+        availableBytes: null,
+        source: DatabaseCheckCapacitySource.unknown,
+      );
       if (capacityTarget != null) {
-        final measured = await capacityTarget.readCapacity();
-        if (!targetIsCurrent()) return;
-        final capacity = classifyDatabaseCheckCapacity(
-          collectionBytes: measured.collectionBytes,
-          availableBytes: measured.availableBytes,
-          source: measured.source,
-        );
-        if (capacity != DatabaseCheckCapacity.sufficient) {
-          final continueAnyway = await _showDatabaseCheckCapacityWarning(
-            strings,
-            capacity,
-            measured,
-          );
-          if (continueAnyway != true || !targetIsCurrent()) return;
+        try {
+          measured = await capacityTarget.readCapacity();
+        } on Exception {
+          // Keep the unknown measurement; programmer errors still propagate.
         }
+      }
+      if (!targetIsCurrent()) return;
+      final capacity = classifyDatabaseCheckCapacity(
+        collectionBytes: measured.collectionBytes,
+        availableBytes: measured.availableBytes,
+        source: measured.source,
+      );
+      if (capacity != DatabaseCheckCapacity.sufficient) {
+        final continueAnyway = await _showDatabaseCheckCapacityWarning(
+          strings,
+          capacity,
+          measured,
+        );
+        if (continueAnyway != true || !targetIsCurrent()) return;
       }
       setState(() => _checkingDatabase = true);
     } finally {
       if (mounted) setState(() => _confirmingDatabaseCheck = false);
     }
+    if (!mounted) return;
     final progressNotifier = ValueNotifier<DatabaseCheckProgress?>(null);
     unawaited(
       showDialog<void>(
@@ -1303,13 +1314,14 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   ) {
     final bytes = measured.collectionBytes;
     final requiredSpace = bytes == null || bytes.isNegative
-        ? 'approximately 150 MB when the database size cannot be read'
-        : '${bytes * BigInt.two} bytes';
+        ? strings.databaseCheckCapacityReference
+        : strings.databaseCheckCapacityBytes((bytes * BigInt.two).toString());
     final description = capacity == DatabaseCheckCapacity.insufficient
-        ? 'The database check may need $requiredSpace. '
-              'Only ${measured.availableBytes} bytes are available on this volume.'
-        : 'The available space on the database volume could not be verified. '
-              'The database check may need $requiredSpace.';
+        ? strings.databaseCheckCapacityInsufficient(
+            requiredSpace,
+            measured.availableBytes!.toString(),
+          )
+        : strings.databaseCheckCapacityUnknown(requiredSpace);
     return showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -1324,7 +1336,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Continue anyway'),
+            child: Text(strings.databaseCheckCapacityContinue),
           ),
         ],
       ),
